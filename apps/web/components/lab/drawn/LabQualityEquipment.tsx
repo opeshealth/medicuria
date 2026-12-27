@@ -7,7 +7,7 @@
  * the outcome of a control with value, target and tolerance is derived by the service, never here.
  */
 import {DateInput} from "../../ui/DateInput";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {CalendarCheck,ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
 import {useLab,rows,s,when,type Row,whenDay} from "../lab-kit";
 import {staffName as registeredName} from "../../notes/use-staff-names";
@@ -35,23 +35,27 @@ function OutcomePill({t,o}:{t:LabPageText;o:string}){
 /** The words of the daily control plan (GET qc-summary, POST qc-plan). */
 const PLAN_WORDS={
  en:{title:"Daily control plan",daily:"Run every day",yes:"Yes",no:"No, taken out of the plan",name:"Name of the control (optional)",target:"Target value (optional)",tolerance:"Tolerance (±, optional)",unit:"Unit (optional)",save:"Save the plan",saved:"Daily control plan saved.",
-  need:"Use numbers with a point. A tolerance needs its target value.",now:"In the plan",none:"This control is not in the plan."},
+  need:"Use numbers with a point. A tolerance needs its target value.",now:"In the plan",none:"This control is not in the plan.",
+  changed:"The plan of this control changed meanwhile. The values in force are shown: check them, then save again."},
  fr:{title:"Plan des contrôles du jour",daily:"À passer chaque jour",yes:"Oui",no:"Non, retiré du plan",name:"Nom du contrôle (facultatif)",target:"Valeur cible (facultatif)",tolerance:"Tolérance (±, facultatif)",unit:"Unité (facultatif)",save:"Enregistrer le plan",saved:"Plan des contrôles enregistré.",
-  need:"Utilisez des nombres avec un point. Une tolérance demande sa valeur cible.",now:"Dans le plan",none:"Ce contrôle n’est pas dans le plan."}};
+  need:"Utilisez des nombres avec un point. Une tolérance demande sa valeur cible.",now:"Dans le plan",none:"Ce contrôle n’est pas dans le plan.",
+  changed:"Le plan de ce contrôle a changé entre-temps. Les valeurs en vigueur sont affichées : vérifiez-les, puis enregistrez à nouveau."}};
 /** Which control each analyser runs every day. The service checks the right, the values and that nobody changed the line in between; a change is a new version. */
-function QcPlanPanel({t,plan,analyzers,onClose,onSaved}:{t:LabPageText;plan:Row[];analyzers:Row[];onClose:()=>void;onSaved:()=>void}){
+function QcPlanPanel({t,plan,analyzers,onClose,onSaved,onFailed}:{t:LabPageText;plan:Row[];analyzers:Row[];onClose:()=>void;onSaved:()=>void;/** Reads the plan again: the version may be an old one. */onFailed:()=>void}){
  const {lang,post,busy,t:lt}=useLab();const w=PLAN_WORDS[lang==="fr"?"fr":"en"];
  const lineOf=(code:string,level:string)=>plan.find(x=>s(x.analyzerCode)===code&&s(x.controlLevel)===level);
  const formOf=(code:string,level:string)=>{const x=lineOf(code,level);return {code,level,daily:x?.daily===false?"no":"yes",name:s(x?.controlName),target:s(x?.targetValue),tolerance:s(x?.tolerance),unit:s(x?.unit)};};
  const [form,setForm]=useState(()=>formOf(s(analyzers[0]?.analyzerCode),"LEVEL_1")),[err,setErr]=useState("");
- const line=lineOf(form.code,form.level);
+ const line=lineOf(form.code,form.level),key=form.code+"|"+form.level,version=Number(line?.version??0),seen=useRef({key,version});
+ // A colleague's newer line is shown before it can be replaced; a new version is never sent with the values of the old one.
+ useEffect(()=>{const before=seen.current;seen.current={key,version};if(before.key===key&&before.version!==version){setForm(formOf(form.code,form.level));setErr(w.changed);}},[key,version]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new version of the same line counts
  const save=async()=>{
   const target=form.target.trim(),tolerance=form.tolerance.trim();
   if(target&&!NUMERIC.test(target)||tolerance&&(!NUMERIC.test(tolerance)||Number(tolerance)<0||!target)||/\s/.test(form.unit.trim())){setErr(w.need);return;}
   setErr("");
   const ok=await post("qc-plan",{analyzerCode:form.code,controlLevel:form.level,daily:form.daily==="yes",expectedVersion:Number(line?.version??0),
    ...(form.name.trim()?{controlName:form.name.trim()}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),...(form.unit.trim()?{unit:form.unit.trim()}:{})});
-  if(ok)onSaved();else setErr(lt.notSaved);
+  if(ok)onSaved();else{setErr(lt.notSaved);onFailed();}
  };
  const box=(id:"name"|"target"|"tolerance"|"unit",max:number,extra:Record<string,unknown>={})=><div><label htmlFor={"qp-"+id}>{w[id]}</label>
   <input id={"qp-"+id} className={css.input} autoComplete="off" maxLength={max} value={form[id]} onChange={e=>{const v=e.target.value;setForm(x=>({...x,[id]:v}));}} {...extra}/></div>;
@@ -80,8 +84,9 @@ export function QualityControl({t}:{t:LabPageText}){
  const [form,setForm]=useState<QcForm|null>(null),[err,setErr]=useState(""),[saved,setSaved]=useState(false);
  const [chartFor,setChartFor]=useState("");
  // Today against the hospital's daily control plan (GET qc-summary, hospital day). Without a plan the counts below stay as they were.
- const [plan,setPlan]=useState<Row|null>(null),[planning,setPlanning]=useState(false),[planSaved,setPlanSaved]=useState(false);
- useEffect(()=>{let live=true;void get<Row>("qc-summary",true).then(r=>{if(live)setPlan(r);});return()=>{live=false;};},[get,runs,planSaved]);
+ const [plan,setPlan]=useState<Row|null>(null),[planning,setPlanning]=useState(false),[planSaved,setPlanSaved]=useState(false),[planAsked,setPlanAsked]=useState(0);
+ const planAgain=()=>setPlanAsked(n=>n+1);// read again when the form opens and after a save that failed: a colleague may have changed the plan
+ useEffect(()=>{let live=true;void get<Row>("qc-summary",true).then(r=>{if(live)setPlan(old=>r??old);});return()=>{live=false;};},[get,runs,planSaved,planAsked]);
  // The table of all control runs is not drawn: it opens from More, or at once where the hospital switched it on (GET lab-settings, showControlRunTable).
  const [allRuns,setAllRuns]=useState(false);
  useEffect(()=>{let live=true;void get<Row>("lab-settings",true).then(r=>{if(live&&r?.showControlRunTable===true)setAllRuns(true);});return()=>{live=false;};},[get]);
@@ -166,8 +171,8 @@ export function QualityControl({t}:{t:LabPageText}){
  return <div className={css.page}>
   <LabHeadMore items={[{key:"runs",icon:ClipboardList,label:allRuns?(lang==="fr"?"Masquer : ":"Hide: ")+runsWord:runsWord,onClick:()=>setAllRuns(x=>!x)},
    // Not drawn: the plan is what "Controls run today" counts against. Only the person the service lets change it (canChangePlan) is offered it.
-   ...(plan?.canChangePlan===true&&analyzers.length?[{key:"plan",icon:CalendarCheck,label:PLAN_WORDS[lang==="fr"?"fr":"en"].title,onClick:()=>{setPlanSaved(false);setPlanning(true);}}]:[])]}/>
-  {planning&&<QcPlanPanel t={t} plan={rows(plan?.plan)} analyzers={analyzers} onClose={()=>setPlanning(false)} onSaved={()=>{setPlanning(false);setSaved(false);setPlanSaved(true);}}/>}
+   ...(plan?.canChangePlan===true&&analyzers.length?[{key:"plan",icon:CalendarCheck,label:PLAN_WORDS[lang==="fr"?"fr":"en"].title,onClick:()=>{setPlanSaved(false);planAgain();setPlanning(true);}}]:[])]}/>
+  {planning&&<QcPlanPanel t={t} plan={rows(plan?.plan)} analyzers={analyzers} onClose={()=>setPlanning(false)} onFailed={planAgain} onSaved={()=>{setPlanning(false);setSaved(false);setPlanSaved(true);}}/>}
   <Tiles values={tiles}/>
   {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);

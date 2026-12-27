@@ -9,6 +9,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {call} from "../../../lib/reliability/client";
+import {useFacilityNumber} from "../../../lib/settings/use-facility-codes";
 import type {Failure} from "../../../lib/reliability/client";
 import type {Locale} from "../text";
 import {Card,Head,Meter,Pill,styles,words} from "./parts";
@@ -78,22 +79,25 @@ function duration(seconds:number|null|undefined,locale:Locale):string|null{
 }
 
 type Gauge={icon:Icon;label:string;value:string|null;note:string;percent:number|null};
-/** The four measures of the machine. A figure that is missing in the answer is said to be missing. */
-export function meters(d:View,locale:Locale):Gauge[]{
+/** The standard of disk_warn_free_pct, used until the hospital's value is read. */
+const DISK_FREE=20;
+/** The four measures of the machine. A figure that is missing in the answer is said to be missing. `diskFree`: the hospital warns when less than this share is free. */
+/** `busyFrom` and `fullFrom`: the hospital calls the processor busy, or the memory almost full, from these shares. */
+export function meters(d:View,locale:Locale,diskFree=DISK_FREE,busyFrom=80,fullFrom=85):Gauge[]{
  const tr=words(locale),h=d.host,none=notRead(locale);
  // A share and its words; the warning stands in the note, because the bar has one colour.
- const share=(icon:Icon,label:string,part:number|null,note:string,warn:number,warning:string):Gauge=>({icon,label,percent:part,value:part===null?null:part+" %",note:part===null?none:part>=warn?note+". "+warning:note});
+ const share=(icon:Icon,label:string,part:number|null,note:string,high:boolean,warning:string):Gauge=>({icon,label,percent:part,value:part===null?null:part+" %",note:part===null?none:high?note+". "+warning:note});
  const load=h.load1==null||!h.processors?null:Math.round(100*h.load1/h.processors);
  const memory=h.memoryTotalBytes&&h.memoryAvailableBytes!=null?{all:h.memoryTotalBytes,used:h.memoryTotalBytes-h.memoryAvailableBytes}:null;
  // The backups and the database may lie on two disks: the fullest one stops the work first, so it is the one shown.
  const disks=h.disks.flatMap(x=>x.totalBytes&&x.freeBytes!=null?[{name:x.name,all:x.totalBytes,used:x.totalBytes-x.freeBytes}]:[]).sort((a,b)=>b.used/b.all-a.used/a.all);
  const disk=disks[0],unread=h.disks.length>disks.length;
  const diskName=disk?.name==="backups"?tr("Backup disk","Disque des sauvegardes"):tr("Server disk","Disque du serveur");
- const running=duration(h.uptimeSeconds,locale);
+ const running=duration(h.uptimeSeconds,locale),memoryUsed=memory&&Math.round(100*memory.used/memory.all);
  return [
-  share(Cpu,tr("Processor load","Charge du processeur"),load,h.processors+" "+(h.processors===1?tr("processor","processeur"):tr("processors","processeurs")),80,tr("Very busy","Très chargé")),
-  share(MemoryStick,tr("Memory used","Mémoire utilisée"),memory&&Math.round(100*memory.used/memory.all),memory?sizes(locale,memory.used,memory.all):"",85,tr("Almost full","Presque pleine")),
-  share(HardDrive,tr("Disk used","Disque utilisé"),disk?Math.round(100*disk.used/disk.all):null,disk?`${diskName}${tr(": "," : ")}${sizes(locale,disk.used,disk.all)}${unread?tr(". Another disk could not be read",". Un autre disque n’a pas pu être lu"):""}`:"",85,tr("Almost full","Presque plein")),
+  share(Cpu,tr("Processor load","Charge du processeur"),load,h.processors+" "+(h.processors===1?tr("processor","processeur"):tr("processors","processeurs")),load!==null&&load>=busyFrom,tr("Very busy","Très chargé")),
+  share(MemoryStick,tr("Memory used","Mémoire utilisée"),memoryUsed,memory?sizes(locale,memory.used,memory.all):"",memoryUsed!==null&&memoryUsed>=fullFrom,tr("Almost full","Presque pleine")),
+  share(HardDrive,tr("Disk used","Disque utilisé"),disk?Math.round(100*disk.used/disk.all):null,disk?`${diskName}${tr(": "," : ")}${sizes(locale,disk.used,disk.all)}${unread?tr(". Another disk could not be read",". Un autre disque n’a pas pu être lu"):""}`:"",/* Compared unrounded, as the overview and the warning of the server do. */!!disk&&100*(disk.all-disk.used)/disk.all<diskFree,tr("Almost full","Presque plein")),
   {icon:Clock,label:tr("Running for","En marche depuis"),percent:null,value:running,note:running===null?none:tr("Since ","Depuis le ")+showTime(new Date(d.serverTime).getTime()-h.uptimeSeconds!*1000)},
  ];
 }
@@ -140,11 +144,11 @@ function ServiceRow({s,locale}:{s:Probe;locale:Locale}){
 }
 
 /** What the server answered, drawn. */
-export function ServerView({data:d,failover,locale}:{data:View;failover:Read<Failover>;locale:Locale}){
+export function ServerView({data:d,failover,locale,diskFree,busyFrom,fullFrom}:{data:View;failover:Read<Failover>;locale:Locale;diskFree?:number;busyFrom?:number;fullFrom?:number}){
  const tr=words(locale),db=d.database,none=notRead(locale),certificate=certificateState(d.certificate,locale),standby=standbyState(failover,locale);
  const takeover=failover.data?.standbyReady?failover.data.takeoverSeconds:0;
  return <>
-  <div className={styles.g4}>{meters(d,locale).map(m=><Meter key={m.label} {...m}/>)}</div>
+  <div className={styles.g4}>{meters(d,locale,diskFree,busyFrom,fullFrom).map(m=><Meter key={m.label} {...m}/>)}</div>
   <div className={styles.two}>
    <Card icon={Database} title={tr("Database","Base de données")}><dl>
     <dt>{tr("Main copy","Copie principale")}</dt><dd><Pill tone={db.reachable?"ok":"bad"}>{db.reachable?tr("Up","En marche"):tr("No answer","Pas de réponse")}</Pill></dd>
@@ -200,6 +204,8 @@ function useServer(){
 export function Server({locale}:PanelProps){
  useFacilityProfile();
  const tr=words(locale),{server,failover,busy,read}=useServer(),{data,failure}=server;
+ const diskFree=useFacilityNumber("/api/reliability/proxy/facility-settings","disk_warn_free_pct")??undefined;
+ const busyFrom=useFacilityNumber("/api/reliability/proxy/facility-settings","processor_warn_pct")??undefined,fullFrom=useFacilityNumber("/api/reliability/proxy/facility-settings","memory_warn_pct")??undefined;
  const checked=data&&showTime(data.serverTime);
  return <>
   <Head about="server" locale={locale} title={tr("Server and services","Serveur et services")} note={(checked?tr(`Checked ${checked}. `,`Vérifié le ${checked}. `):"")+tr("The page asks again every minute.","La page redemande chaque minute.")}>
@@ -207,6 +213,6 @@ export function Server({locale}:PanelProps){
   </Head>
   {failure&&<ReadFailure failure={failure} locale={locale} retry={()=>void read()}/>}
   {failure&&checked&&<p className={styles.n}>{tr(`The figures below are those of ${checked}.`,`Les chiffres ci-dessous sont ceux du ${checked}.`)}</p>}
-  {data?<ServerView data={data} failover={failover} locale={locale}/>:!failure&&<StateMessage kind="loading" lang={locale} message={tr("Reading the state of the server…","Lecture de l’état du serveur…")}/>}
+  {data?<ServerView data={data} failover={failover} locale={locale} diskFree={diskFree} busyFrom={busyFrom} fullFrom={fullFrom}/>:!failure&&<StateMessage kind="loading" lang={locale} message={tr("Reading the state of the server…","Lecture de l’état du serveur…")}/>}
  </>;
 }

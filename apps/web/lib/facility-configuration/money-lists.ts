@@ -54,7 +54,7 @@ export const refusedWords=(code:string,locale:Locale)=>REFUSED[code]?said(locale
 /* ---------------------------------------------------------------- billing */
 /** What the billing forms and lines need to know: the approved currencies, accounts and tax rates, the decimals of each currency, and how a day is written.
  * askBasis: the hospital asks for the decision behind a price (M19 tariff_basis_reference_required). */
-export type BillingContext={askBasis?:boolean;digits?:DecimalsMap;currencies?:Option[];accounts?:Option[];taxes?:Option[];day?:(iso:string)=>string};
+export type BillingContext={askBasis?:boolean;/** The hospital's name of a currency; without it the code is written. */names?:(code:string)=>string;digits?:DecimalsMap;currencies?:Option[];accounts?:Option[];taxes?:Option[];day?:(iso:string)=>string};
 /** The billing list behind a setting's key. */
 export const billingKind=(key:string)=>key.startsWith("m19.clearancePolicy.")?"clearance-policies":key.slice("m19.".length);
 const ROLES=["PATIENT_RECEIVABLE","PAYER_RECEIVABLE","PAYER_SETTLEMENT_CLEARING","TAX_PAYABLE","PATIENT_DEPOSITS","SUPPLIER_PAYABLE"];
@@ -132,7 +132,7 @@ const stateOf=(status:unknown):LineState=>status==="ACTIVE"?"on":status==="DRAFT
 /** One line of a billing list, in words. */
 export function billingLine(kind:string,r:Row,locale:Locale,c:BillingContext):Line{
  const tr=(en:string,fr:string)=>locale==="fr"?fr:en,mark=(s:string)=>locale==="fr"?s.replace(".",","):s;
- const money=(minor:unknown,cur:unknown)=>{const d=c.digits?.[text(cur)];return d===undefined?tr("amount in ","montant en ")+text(cur):formatMinor(text(minor),d,text(cur),locale);};
+ const money=(minor:unknown,cur:unknown)=>{const d=c.digits?.[text(cur)];return d===undefined?tr("amount in ","montant en ")+text(cur):formatMinor(text(minor),d,c.names?.(text(cur))??text(cur),locale);};
  const code=text(r.code),join=(...x:unknown[])=>x.map(text).filter(Boolean).join(" · ");
  const line=(id:string,name:string,note:string,values:Values={},state=stateOf(r.status)):Line=>({id,name,note,state,mine:r.proposedByMe===true&&r.ownDecisionAllowed!==true,values,raw:r});
  switch(kind){

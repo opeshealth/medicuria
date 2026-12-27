@@ -17,6 +17,8 @@ import {intentIds} from "../../../../lib/uuid";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
+import {phoneOf} from "../../../../lib/consultation/patient-card.mjs";
+import type {AttributeItem} from "../../../../lib/registry/attributes";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
@@ -26,9 +28,11 @@ import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {CALL_ANSWERS,callRecord,type CallAnswer} from "../../../../lib/patient-call-record.mjs";
 import {useStaffNames} from "../../../notes/use-staff-names";
+import {printDocument} from "../../../print/PrintPreview";
 import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang} from "./Kit";
-import {Facts,ImagingReport,LabReport,Lines,PaperActs,ResultPaper,paperHead,readImaging,readLab,type ImagingData,type LabData} from "./ResultReport";
+import {reportNote} from "../../../../lib/dashboards/doctor.mjs";
+import {Facts,ImagingReport,LabReport,Lines,paperHead,readImaging,readLab,resultPaper,type ImagingData,type LabData} from "./ResultReport";
 
 const TEXT={
  en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",critical:"Critical: {v}. Act and record what you did.",notValidated:"Not yet validated by the laboratory. You can act now; the same alert will show when it is validated.",notReleased:"Not released yet",replaced:"The laboratory replaced or withdrew this value. Read the order again.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
@@ -51,7 +55,7 @@ async function load(item:ResultItem):Promise<Loaded|null>{
  if(item.source==="BLOOD")return {lab:null,img:null,report:null,alerts:[]};
  if(item.source==="IMAGING"){
   // The version that was listed, so the doctor signs for exactly what is on the page.
-  const img=await readImaging(item.sourceId,item.versionRef);
+  const img=await readImaging(item.sourceId,item.versionRef,item.notVerified);
   return img&&img!=="none"?{lab:null,img,report:null,alerts:img.alerts.filter(a=>a.status==="OPEN").map(a=>({id:String(a.alertId),version:Number(a.version),may:a.canAcknowledge===true}))}:null;
  }
  const lab=await readLab(item.sourceId);
@@ -62,12 +66,12 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  onClose:()=>void;onReviewed:(item:ResultItem)=>void}){
  const t=TEXT[lang],booking=useModuleOn("M02");
  const [data,setData]=useState<Loaded|null>(null),[phase,setPhase]=useState<"reading"|"ready"|"failed">("reading");
- const [did,setDid]=useState(""),[readBack,setReadBack]=useState(false),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[owned,setOwned]=useState(false),[calling,setCalling]=useState(false),[onPaper,setOnPaper]=useState(false);
- const ids=useRef(intentIds()),paper=useRef<HTMLDivElement>(null),names=useStaffNames();
+ const [did,setDid]=useState(""),[readBack,setReadBack]=useState(false),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[owned,setOwned]=useState(false),[calling,setCalling]=useState(false);
+ const ids=useRef(intentIds()),names=useStaffNames();
  const allergy=usePatientAllergyStatus(item.patientId,lang);
  // One read per result: the page mounts the drawer again (key) for the next one.
  useEffect(()=>{let live=true;void load(item).then(d=>{if(live){setData(d);setPhase(d?"ready":"failed");}});return()=>{live=false;};},[item]);
- const patient=who?.name??"—",facts=who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"";
+ const patient=who?.name??"—",facts=who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"";
  const action=desk.reviewActions.find(a=>a.code===did),doneAction=done?.action?desk.reviewActions.find(a=>a.code===done.action)?.[lang]??stateLabel(done.action,lang):null;
  const blocked=item.critical&&(item.source==="LAB_CRITICAL"?!item.mayAcknowledge:!!data?.alerts.length&&data.alerts.some(a=>!a.may));
  /** One owner command; the id stays the same until the service gives a definite answer. */
@@ -90,6 +94,8 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
   }
   if(item.source==="IMAGING"){
    for(const a of data?.alerts??[]){const r=await send("critical-alerts/"+a.id+"/acknowledge",{readBackConfirmed:true,expectedVersion:a.version,...note},img);if(!r.ok&&r.error!=="alert_closed")return r.error;}
+   // Nobody verified the report yet: the doctor confirms the critical finding only, and the verified report comes back to the list for its own review.
+   if(item.notVerified)return null;
    const r=await send("reports/"+item.versionRef+"/acknowledge",{},img);return r.ok?null:r.error;
   }
   return null;
@@ -108,7 +114,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    setOwned(true);
   }
   // The version that was listed: a result that arrived since, or a corrected report, is another version and comes back to the list.
-  const version=item.versionRef;
+  const version=item.notVerified?null:item.versionRef;
   const kept=await send("result-reviews",{source:item.source,sourceId:item.sourceId,...(version?{versionRef:version}:{}),patientId:item.patientId,resultName:item.name.slice(0,200),critical:item.critical,...(did?{actionCode:did}:{})},
    (route,body,id)=>bff<unknown>("beds","POST",route,{body,idempotencyKey:id}));
   setBusy(false);
@@ -121,20 +127,19 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  const title=fill(t.title,{n:patient}),head=paperHead(lang,data?.lab??null,data?.img??null,names);
  // What the page says about the result, and the result: the same on the screen and on the paper.
  const result=(print:boolean)=><>
-   {item.critical&&<p><Pill tone="urg" icon={AlertTriangle}>{fill(t.critical,{v:item.value??text(data?.img?.study.impression)??item.name})}</Pill></p>}
-   {item.state==="NOT_VALIDATED"&&<p className={cx.note}><Ic icon={AlertTriangle}/> {t.notValidated}</p>}
+   {item.critical&&<p data-read-first=""><Pill tone="crit" icon={AlertTriangle}>{fill(t.critical,{v:item.value??text(data?.img?.study.impression)??item.name})}</Pill></p>}
+   {item.state==="NOT_VALIDATED"&&<p data-not-released="" className={cx.note}><Ic icon={AlertTriangle}/> {t.notValidated}</p>}
    {item.state==="REPLACED"&&<p className={cx.note} role="alert"><Ic icon={AlertTriangle}/> {t.replaced}</p>}
-   {unreleased&&<p><Pill tone="warn" icon={AlertTriangle}>{t.notReleased}</Pill></p>}
+   {reportNote(item,lang)&&<p data-not-verified=""><Pill tone="warn" icon={AlertTriangle}>{reportNote(item,lang)}</Pill></p>}
+   {unreleased&&<p data-not-released=""><Pill tone="warn" icon={AlertTriangle}>{t.notReleased}</Pill></p>}
    {data&&item.blood&&<Lines head={[t.test,t.result]} rows={[[item.blood.kind==="GROUPING"?t.grouping:t.crossmatch,<b key="v">{item.blood.value}</b>]]}/>}
    {!print&&data&&<Facts rows={head.facts}/>}
    {data?.img&&<ImagingReport lang={lang} data={data.img} names={names}/>}
    {data?.lab&&<LabReport lang={lang} data={data.lab} names={names} paper={print}/>}</>;
  const allergyLine=allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:allergyGapWords(allergy.why,lang);
  // "Print": the paper is shown first, as drawn, with the hospital's letterhead.
- if(onPaper)return <Drawer title={title} onClose={onClose} width={900} lang={lang}>
-  <PaperActs lang={lang} paper={paper} title={title} onBack={()=>setOnPaper(false)}/>
-  <ResultPaper lang={lang} {...head} who={who} patientId={item.patientId} innerRef={paper}><p><b>{item.name}</b> · {item.dept+(item.at?" · "+showTime(item.at):"")}<br/>{allergyLine}</p>{result(true)}</ResultPaper>
- </Drawer>;
+ const print=()=>printDocument(resultPaper({lang,...head,who,patientId:item.patientId,children:<><p><b>{item.name}</b> · {item.dept+(item.at?" · "+showTime(item.at):"")}<br/>{allergyLine}</p>{result(true)}</>,
+  record:{kind:item.source==="IMAGING"?"IMAGING_REPORT":item.source==="BLOOD"?"RESULT":"LAB_RESULT",ref:item.sourceId,version:Number(data?.lab?.report?.reportVersion??data?.img?.study.versionNo??1)||1,name:item.name}}),lang);
  return <Drawer title={title} onClose={onClose} width={860} lang={lang}>
    <PatientWho who={who} lang={lang} line={[facts,t.mrn+" "+recordNumber(item.patientId)].filter(Boolean).join(" · ")}/>
    <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergyLine}</Pill></p>
@@ -159,7 +164,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    <PatientTaskLink screen="M04-S03" patient={item.patientId} className={cx.sm}><Ic icon={Bed}/>{t.admit}</PatientTaskLink>
    {booking&&<PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>}
    <PatientTaskLink screen="M01-S03" patient={item.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
-   {phase==="ready"&&<Btn icon={Printer} onClick={()=>setOnPaper(true)}>{t.print}</Btn>}
+   {phase==="ready"&&<Btn icon={Printer} onClick={print}>{t.print}</Btn>}
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>
     :<PatientTaskLink screen={screen} patient={item.patientId} order={item.source==="LAB"?item.sourceId:undefined} className={cx.sm}><Ic icon={ExternalLink}/>{t.full}</PatientTaskLink>}
   </Acts>
@@ -171,6 +176,17 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
 function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}){
  const t=TEXT[lang],ids=useRef(intentIds());
  const [phone,setPhone]=useState(""),[msg,setMsg]=useState(""),[outcome,setOutcome]=useState<CallAnswer>("REACHED"),[busy,setBusy]=useState(false),[said,setSaid]=useState(""),[err,setErr]=useState("");
+ // The number on the registration record, when this doctor may read it (the registry decides). What was typed meanwhile stays; every number can be changed.
+ useEffect(()=>{
+  let live=true;
+  void bff<{items:AttributeItem[]}>("registry","GET","attributes/"+patientId).then(r=>{
+   if(!live||!r.ok||!Array.isArray(r.data?.items))return;
+   // The registry lists the oldest first: the newest number of the patient is the one to call.
+   const known=phoneOf(r.data.items.filter(i=>i.kind==="CONTACT").map(i=>({use:i.code,labelEn:null,labelFr:null,value:i.fields.value??null})).reverse());
+   if(known)setPhone(p=>p||known);
+  });
+  return()=>{live=false;};
+ },[patientId]);
  /** Records a phone call to the patient (what was said, the number dialled). The same words keep their command id until a definite answer. */
  const record=async()=>{
   const n=phone.trim();

@@ -337,29 +337,23 @@ public final class StockOfficeCommandsService {
   });
  }
  public record ReorderRequisitionsRequest(UUID commandId) {}
- /** Plan of "Create requisition for all": items at or below their reorder point, grouped by supplier, cost centre and currency. */
- private Map<String, Object> reorderPlan(OperationWorkflow.Actor a) {
-  var rows = jdbc.queryForList("SELECT i.id AS item_id,i.fields->>'sku' AS sku,i.fields->>'title' AS title,"
-    + "p.preferred_supplier_ref AS supplier,p.cost_centre AS centre,c.currency,"
+ /** Plan of "Create requisition for all": the lines of the Reorder page (same query, whole packs), grouped by supplier, cost centre and currency. zone is read before the transaction. */
+ private Map<String, Object> reorderPlan(OperationWorkflow.Actor a, String zone) {
+  // factor: pieces in one pack, always above zero. need: whole packs, counted in issue units.
+  var rows = jdbc.queryForList("WITH q AS (" + StockOfficeReadsService.REORDER + "),w AS (SELECT q.*,ceil(q.\"suggestedQuantity\"::numeric/q.factor)::bigint AS packs FROM q)"
+    + " SELECT w.\"itemId\"::uuid AS item_id,w.sku,w.title,w.\"beingBought\" AS being_bought,w.packs,ceil(w.packs*w.factor)::bigint AS need,"
+    + "p.preferred_supplier_ref AS supplier,p.cost_centre AS centre,w.currency,"
     // The need is in issue units: the price of a line bought in packs is divided by the pack factor.
     + "COALESCE((SELECT round(pl.unit_price_minor/(CASE WHEN p.pack_factor IS NOT NULL AND pl.unit=p.purchase_unit"
-    + "  AND pl.unit IS DISTINCT FROM p.issue_unit THEN p.pack_factor ELSE 1 END))::bigint FROM medicuria_operations.procurement_lines pl WHERE pl.cell_id=i.cell_id"
-    + "  AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id ORDER BY pl.recorded_at DESC LIMIT 1),round(c.weighted_avg_minor)::bigint) AS price,"
-    + "CASE WHEN r.max_level IS NOT NULL THEN r.max_level-q.available ELSE r.reorder_quantity END AS need,"
-    + "NOT (NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)) AS retired"
-    + " FROM medicuria_operations.items i JOIN medicuria_operations.stock_reorder_levels r"
-    + "  ON r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.item_id=i.id"
-    + " CROSS JOIN LATERAL (SELECT COALESCE(sum(b.on_hand-b.reserved-b.held),0) AS available FROM medicuria_operations.stock_balances b"
-    + "  WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id) q"
-    + " LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
-    + " LEFT JOIN medicuria_operations.stock_item_costs c ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
-    + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' AND q.available<=r.reorder_point"
-    + " ORDER BY i.fields->>'sku',i.id", a.cell(), a.facility());
+    + "  AND pl.unit IS DISTINCT FROM p.issue_unit THEN p.pack_factor ELSE 1 END))::bigint FROM medicuria_operations.procurement_lines pl WHERE pl.cell_id=?"
+    + "  AND pl.facility_id=? AND pl.stock_item_id=w.\"itemId\"::uuid ORDER BY pl.recorded_at DESC LIMIT 1),round(w.cost)::bigint) AS price"
+    + " FROM w LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=? AND p.facility_id=? AND p.item_id=w.\"itemId\"::uuid"
+    + " ORDER BY w.sku,w.\"itemId\"", zone, a.cell(), a.facility(), a.cell(), a.facility(), a.cell(), a.facility());
   Map<String, List<Map<String, Object>>> groups = new TreeMap<>();
   List<Map<String, Object>> skipped = new ArrayList<>();
   for (var row : rows) {
    String reason = null, supplier = (String) row.get("supplier");
-   if (Boolean.TRUE.equals(row.get("retired"))) reason = "item_retired";
+   if (Boolean.TRUE.equals(row.get("being_bought"))) reason = "already_being_bought";
    else if (supplier == null || supplier.isBlank()) reason = "no_preferred_supplier";
    else { try { UUID.fromString(supplier.strip()); } catch (IllegalArgumentException e) { reason = "no_preferred_supplier"; } }
    if (reason == null && row.get("centre") == null) reason = "no_cost_centre";
@@ -381,8 +375,9 @@ public final class StockOfficeCommandsService {
  @SuppressWarnings("unchecked")
  public Map<String, Object> reorderPreview(OperationWorkflow.Actor a) {
   a.require("m22:read");
+  String zone = zone(a);
   return store.scoped(a, () -> {
-   var plan = reorderPlan(a);
+   var plan = reorderPlan(a, zone);
    List<Map<String, Object>> groups = new ArrayList<>();
    for (var g : ((Map<String, List<Map<String, Object>>>) plan.get("groups")).entrySet()) {
     String[] k = g.getKey().split("\\|", -1);
@@ -390,6 +385,7 @@ public final class StockOfficeCommandsService {
     for (var row : g.getValue()) total += StockOfficeService.num(row.get("need")) * StockOfficeService.num(row.get("price"));
     Map<String, Object> m = new LinkedHashMap<>();
     m.put("supplierRef", k[0]); m.put("costCentre", k[1]); m.put("currency", k[2]); m.put("lines", g.getValue().size()); m.put("amountMinor", total);
+    m.put("items", g.getValue().stream().map(x -> Map.of("stockItemId", x.get("item_id").toString(), "quantity", x.get("need"), "packs", x.get("packs"))).toList());
     groups.add(m);
    }
    return Map.of("groups", groups, "skipped", plan.get("skipped"));
@@ -400,7 +396,8 @@ public final class StockOfficeCommandsService {
  public Map<String, Object> reorderRequisitions(OperationWorkflow.Actor a, ReorderRequisitionsRequest r) {
   a.require("m21:create"); a.require("m22:read");
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_reference");
-  var plan = store.scoped(a, () -> reorderPlan(a));
+  String zone = zone(a);
+  var plan = store.scoped(a, () -> reorderPlan(a, zone));
   var groups = (Map<String, List<Map<String, Object>>>) plan.get("groups");
   if (groups.isEmpty()) throw new WorkflowViolation("nothing_to_reorder");
   List<Map<String, Object>> made = new ArrayList<>();

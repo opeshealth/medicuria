@@ -9,7 +9,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
-import {usePreview} from "../../drawn-support/DualPreview";
+import {printRegister} from "../../print/print-register";
 import {BINDINGS,UNCONNECTED,type Values} from "../../../lib/identity-and-access/admin-it/bindings";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {attachFile,correctRecord,fileHref,readTrail,trailLines,type Trail} from "../../../lib/identity-and-access/admin-it/record-trail";
@@ -22,6 +22,7 @@ import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/wh
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {LiveHandRuns} from "../../facility-configuration/control-panel/Backups";
+import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -63,12 +64,12 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const create=()=>{
   // A template is written in the designer, which is the working form of its own address.
   if(page==="templates"&&mayForm("form.templates.create")){router.push(screenPath("M31-S02")+"?forms=open");return;}
-  const form=opens("create");if(form){form();return;}
-  const make=binding?.create;if(!make&&working){working();return;}const noteOnly=make?.recordOnly;
+  const form=opens("create");if(form){form("create");return;}
+  const make=binding?.create;if(!make&&working){working("create");return;}const noteOnly=make?.recordOnly;
   setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f,...(make?.add??[])],load:make?.load,
   intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):undefined,
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:noteOnly?t.noted:t.done}:{ok:false as const,code:r.code};}:undefined}));};
- const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!():!binding?.acts?.[a.id]&&working?working():setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
+ const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!(a.id):!binding?.acts?.[a.id]&&working?working(a.id):setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
   done:binding?.acts?.[a.id]?.recordOnly?t.noted:undefined,
   subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. A correction changes no value,
@@ -114,26 +115,25 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
  const read=data.reads[page]??{phase:"loading" as const,raws:[]};
  const rows=data.rows[page]??[];
  const forms=useForms(page,s,role,data,read.raws);
- const preview=usePreview(lang);
  const binding=BINDINGS[page];
  const why=bi(binding?.why??UNCONNECTED[page],lang);
  const name=bi(s.n,lang);
  const row=record?rows.find(r=>r.key===record):undefined;
- const may=useMayWork(),authorities=useAuthorities(),rights:Rights={may,authorities};
+ const may=useMayWork(),authorities=useAuthorities(),me=useCurrentStaff(),rights:Rights={may,authorities,me};
  return <>
   <Dw15 className={css.root}>
-  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} rights={rights} data={data} forms={forms} preview={preview} under={under} onBack={()=>router.push(pageHref(page))}/>
-   :under?null:<ListView s={s} page={page} role={role} user={user} rights={rights} data={data} rows={rows} phase={read.phase} forms={forms} preview={preview} name={name} why={why}
+  {record&&row?<RecordView s={s} page={page} role={role} user={user} row={row} rights={rights} data={data} forms={forms} under={under} onBack={()=>router.push(pageHref(page))}/>
+   :under?null:<ListView s={s} page={page} role={role} user={user} rights={rights} data={data} rows={rows} phase={read.phase} forms={forms} name={name} why={why}
      onOpen={r=>router.push(pageHref(page,r.key))}/>}
-  {forms.node}{preview.node}
+  {forms.node}
   <span className="visually-hidden" aria-live="polite">{record&&!row&&read.phase==="ready"?t.nothing:""}</span>
  </Dw15>
  {below}
  </>;
 }
 
-function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;rights:Rights;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
- preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
+function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;rights:Rights;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
+ name:string;why:string;onOpen:(r:Row)=>void}){
  const router=useRouter();
  const {lang}=data,t=TEXT[lang];
  const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
@@ -201,12 +201,12 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" disabled={!shown.length} onClick={exportCsv}/>
-   <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:name,table:table(),landscape:head.length>5})}/>
+   <Btn label={t.printList} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:name,table:table()},lang)}/>
   </div>
  </>;
 }
 
-function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;rights:Rights;data:AdminData;forms:ReturnType<typeof useForms>;preview:ReturnType<typeof usePreview>;onBack:()=>void}){
+function RecordView({s,page,role,user,row,rights,data,forms,onBack,under}:{under?:boolean;s:ScreenDef;page:string;role:RoleKey;user?:string|null;row:Row;rights:Rights;data:AdminData;forms:ReturnType<typeof useForms>;onBack:()=>void}){
  const {lang}=data,t=TEXT[lang];
  // A correction and a file are kept by the operations service; without its right both would be refused after the person typed them.
  const mayAdd=useMayRead("recordTrail");
@@ -228,9 +228,9 @@ function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under
  const log=[...added,...kept,...row.log];
  const files=trail?.files??[];
  const details:[string,ReactNode][]=[...s.f.map(f=>[fieldLabel(f,lang),row.v[f.k]||""] as [string,ReactNode]),...(row.extra??[])];
- const print=()=>preview.open({title:name+" · "+title,sections:[
+ const print=()=>printRegister({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
-  {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
+  {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]},lang);
  const buttons=acts.map(a=><Btn key={a.id} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup
   disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
  return <>

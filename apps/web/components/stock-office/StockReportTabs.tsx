@@ -19,7 +19,11 @@ type Answer=Record<string,unknown>;
 export const REPORT_TABS=["stock","usage","expiry","requests","buying"] as const;
 type Tab=typeof REPORT_TABS[number];
 const TAB_WORDS:Record<Tab,[string,string]>={stock:["Stock","Stock"],usage:["Usage","Consommation"],expiry:["Expiry","Péremption"],requests:["Requests","Demandes"],buying:["Buying","Achats"]};
-const EXPIRY_WORDS:Record<string,[string,string]>={EXPIRED:["Expired","Périmé"],DAYS_30:["30 days","30 jours"],DAYS_31_90:["31 to 90 days","31 à 90 jours"],DAYS_91_180:["91 to 180 days","91 à 180 jours"]};
+/** The name of a band of the expiry report. The hospital chooses its limits, so the days are read from the code: DAYS_30, DAYS_31_90. */
+const expiryBand=(code:string,fr:boolean)=>{
+ const d=/^DAYS_(\d+)(?:_(\d+))?$/.exec(code);
+ return code==="EXPIRED"?fr?"Périmé":"Expired":!d?code:d[2]?d[1]+(fr?" à ":" to ")+d[2]+(fr?" jours":" days"):d[1]+(fr?" jours":" days");
+};
 const ABC_WORDS:Record<string,string>={A:"A (80%)",B:"B (15%)",C:"C (5%)"};
 const rowsOf=(v:unknown):ReportRow[]=>Array.isArray(v)?v as ReportRow[]:[];
 
@@ -66,12 +70,13 @@ export function StockReportTabs({lang}:{lang:Lang}){
     {card("share",share,worth(rows,unitName),d=><StockRing label={share} data={d} show={show(rows)}/>,show(rows),true)}</div>
     {unpriced>0&&<Line>{t("Units issued with no recorded cost, not counted in the value: ","Unités sorties sans coût enregistré, non comptées dans la valeur : ")+count(unpriced)}</Line>}</>;
   }else if(tab==="expiry"){
-   const by=t("Value at risk by expiry date","Valeur à risque par date de péremption"),name=(x:string)=>EXPIRY_WORDS[x]?.[fr?1:0]??x;
+   const by=t("Value at risk by expiry date","Valeur à risque par date de péremption"),name=(x:string)=>expiryBand(x,fr),days=(Array.isArray(a.bandDays)?a.bandDays:[30,90,180]).map(Number),first=days[0],last=days[days.length-1];
    kpis=[tile("batches",CalendarClock,t("Batches at risk","Lots à risque"),count(a.batchesAtRisk),undefined,"warn"),tile("risk",Coins,t("Value at risk","Valeur à risque"),money(a.valueAtRisk),undefined,"urg"),
     tile("gone",Trash2,t("Destroyed","Détruit"),money(a.destroyedThisYear),t("this year","cette année"))];
    for(const [k,v] of worth(a.byExpiry,name))lines.push([by,k,show(a.byExpiry)(v)]);
    body=<><Card id="stock-report-expiry" title={by}>{worth(a.byExpiry,name).some(x=>x[1]>0)?<Cols label={by} data={worth(a.byExpiry,name)} show={show(a.byExpiry)}/>:none}
-    <Line>{t("Action: use first or transfer (31 to 180 days), return to the supplier (within 30 days), dispose (expired).","Action : utiliser d’abord ou transférer (31 à 180 jours), retourner au fournisseur (sous 30 jours), détruire (périmé).")}</Line></Card></>;
+    <Line>{days.length>1?t(`Action: use first or transfer (${first+1} to ${last} days), return to the supplier (within ${first} days), dispose (expired).`,`Action : utiliser d’abord ou transférer (${first+1} à ${last} jours), retourner au fournisseur (sous ${first} jours), détruire (périmé).`)
+     :t(`Action: return to the supplier (within ${first} days), dispose (expired).`,`Action : retourner au fournisseur (sous ${first} jours), détruire (périmé).`)}</Line></Card></>;
   }else if(tab==="requests"){
    const status=(x:string)=>OFFICE_STATUS[lang][x as keyof (typeof OFFICE_STATUS)["en"]]??x,st=t("By status","Par état"),dep=t("By department","Par département");
    kpis=[tile("all",ClipboardList,t("Requests","Demandes"),count(a.requests)),tile("waiting",Clock,t("Waiting","En attente"),count(a.waiting),undefined,"warn"),
@@ -89,7 +94,9 @@ export function StockReportTabs({lang}:{lang:Lang}){
  const today=showDate(facilityToday()+"T12:00:00Z",lang),covers:Record<Tab,string>={stock:t("The stock of today, ","Le stock du ")+today,usage:t("From the first day of last month; losses of this month","Depuis le premier jour du mois dernier ; pertes de ce mois"),
   expiry:t("Batches in stock today, ","Lots en stock le ")+today,requests:t("Every request since the start","Toutes les demandes depuis le début"),buying:t("Every order that was not cancelled, since the start","Toutes les commandes non annulées, depuis le début")};
  const sheet:Sheet={title:t("Stock report: ","Rapport des stocks : ")+TAB_WORDS[tab][fr?1:0],cols:[t("Figure","Chiffre"),t("Line","Ligne"),t("Value","Valeur")],
-  rows:[...kpis.map(k=>[String(k.label),k.sub?String(k.sub):"—",String(k.value)]),...lines]};
+  rows:[...kpis.map(k=>[String(k.label),k.sub?String(k.sub):"—",String(k.value)]),...lines],
+  // On paper the key figures open the report; the table keeps them for the reader who exports it.
+  figures:kpis.map(k=>({label:String(k.label),value:String(k.value),...(k.sub?{note:String(k.sub)}:{})}))};
  return <section aria-label={t("Charts","Graphiques")} data-stock-report={tab}>
   <Chips label={t("Charts","Graphiques")} items={REPORT_TABS.map(k=>({key:k,label:TAB_WORDS[k][fr?1:0]}))} active={tab} onChange={k=>setTab(k as Tab)}/>
   <Line>{t("What these figures cover: ","Ce que couvrent ces chiffres : ")+covers[tab]+"."}</Line>

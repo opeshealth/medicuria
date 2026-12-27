@@ -2,11 +2,14 @@
 import {ArrowRight,Printer,Search,Send} from "lucide-react";
 import {programmeDisplayText} from "../../lib/programmes/pages";
 import Link from "next/link";
-import {useEffect,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import styles from "../offline/offline.module.css";
 import {StateMessage} from "../dashboards/kit";
 import {OutsideShell} from "../app-shell/ShellControls";
+import {printDocument} from "../print/PrintPreview";
+import {sectionsOf} from "../print/print-page";
+import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {PatientPicker} from "../shared-pickers/pickers";
 import {api as insurance} from "../../lib/insurance/client";
@@ -172,17 +175,18 @@ function Feedback({c,dataset}:{c:Ctx;dataset:string}){
   cols={[["receivedAt","Received","Reçu"],["eventId","Message","Message"],["sourceVersion","Version","Version"],["state","State","État"],["ownerRecordRef","Insurance record","Enregistrement d’assurance"]]}/>}</Loaded>
   <p><a className={styles.link} href="/workforce/programmes/exchange/inbox"><ArrowRight size={20} aria-hidden="true"/>{c.lang==="fr"?"Messages reçus":"Received messages"}</a></p></section>;
 }
-function PatientCoverage({c,children}:{c:Ctx;children?:ReactNode}){
- const [patient,setPatient]=useState("");
+function PatientCoverage({c,children,print}:{c:Ctx;children?:ReactNode;/** With a Print button: the patient's coverages on paper. */print?:boolean}){
+ const [patient,setPatient]=useState(""),lines=useRef<HTMLDivElement>(null),name=usePatientNames([patient||null]);
+ const paper=()=>{if(lines.current)printDocument({kind:"document",title:c.w("coverage"),subject:[["Patient",name(patient)]],sections:[...sectionsOf(lines.current),{type:"text",text:c.w("emergency")}],record:{kind:"COVERAGE_SHEET",ref:patient}},c.lang);};
  return <section className={styles.panel}><PatientPicker id="pc-patient" value={patient} onChange={setPatient} lang={c.lang} label={c.w("patient")}/>
-  {children}{patient?<><h2>{c.w("coverage")}</h2><Coverage c={c} patient={patient}/></>:<p className={styles.hint}>{c.w("pickPatient")}</p>}</section>;
+  {children}{patient?<><h2>{c.w("coverage")}</h2>{print&&<div className={styles.actions}><button type="button" className="button-secondary" aria-haspopup="dialog" onClick={paper}><Printer aria-hidden="true"/>{c.w("print")}</button></div>}
+   <div ref={lines}><Coverage c={c} patient={patient}/></div></>:<p className={styles.hint}>{c.w("pickPatient")}</p>}</section>;
 }
 function Benefits({c}:{c:Ctx}){
  return <><OwnerScreens c={c} ids={["M20-S01","M19-S03"]}/>
   <div className={`${styles.banner} ${styles.bannerWarn}`} role="status">{c.lang==="fr"?"Aucun forfait ni prix n'est livré. Le montant vient du payeur (adaptateur) ou d'un tarif approuvé par deux personnes ; c'est une estimation, pas un règlement. Les frais restent dans la facturation.":"No package or price is shipped. The amount comes from the payer (adapter) or a tariff two people approved; it is an estimate, not a settlement. Charges stay in billing."}</div>
   <TariffLookup c={c}/><Answers c={c} kind="TARIFF"/><Tariffs c={c}/>
-  <PatientCoverage c={c}><div className={styles.actions}><button type="button" className="button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{c.w("print")}</button></div>
-   <p>{c.w("emergency")}</p></PatientCoverage></>;
+  <PatientCoverage c={c} print><p>{c.w("emergency")}</p></PatientCoverage></>;
 }
 /** The coverage pages. An eligibility shown here does not bind the insurer, and the page says so. */
 const BODY:Record<UhcSlug,(p:{c:Ctx})=>ReactNode>={

@@ -19,6 +19,7 @@ import {useRunLines} from "./hooks";
 import {Crumb,Failed,M24,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole,type PayRow} from "./kit";
 import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} from "./Catalogue";
 import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
+import {advanceKind} from "./RegisterLive";
 import {payHref} from "./routes";
 import {PayMonths} from "../../office-reports/PayMonths";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -113,7 +114,7 @@ export function Reports(){
   <DwCard title={t("run.documents")}><div className="cx-row">
    <PayBtn label={t("reports.grid")} icon={Printer} onClick={()=>void printList<GradeRow>("pay-grades",g=>prev.open(gridDoc(lang,g)))}/>
    <PayBtn label={t("reports.year")} icon={Printer} reason={runs.phase==="ready"&&done.length===0?t("reports.noRuns"):null} onClick={()=>prev.open(yearDoc(lang,done))}/>
-   <PayBtn label={t("reports.loans")} icon={Printer} onClick={()=>void printList<AdvanceRow>("advances",a=>prev.open(loansDoc(lang,a)))}/></div>
+   <PayBtn label={t("reports.loans")} icon={Printer} onClick={()=>void printList<AdvanceRow>("advances",a=>prev.open(loansDoc(lang,a.map(x=>({...x,kind:advanceKind(x.kind,lang)})))))}/></div>
    {listFail&&<ActionFailText/>}
    {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}</DwCard>
   <PayMonths/>
@@ -124,7 +125,7 @@ export function Reports(){
 }
 
 /* ---------------------------------------------------------------- settings */
-/** Kept for later: no calculation reads these yet, and the page says so. */
+/** Kept for later: no calculation reads these yet. The page says so and shows them without a way to change them. */
 const NOT_USED=new Set(["day","cut","m13","cur","hours"]);
 const SETTINGS:{id:string;icon:typeof Settings;en:string;fr:string;descEn?:string;descFr?:string;rows:{k:string;type:"number"|"toggle"|"select"|"lock"|"text";en:string;fr:string;unit?:[string,string];helpEn?:string;helpFr?:string}[]}[]=[
  {id:"cal",icon:CalendarDays,en:"Pay calendar",fr:"Calendrier de paie",rows:[
@@ -183,8 +184,8 @@ export function PaySettings(){
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{l(cur.en,cur.fr)}</h2><p>{cur.descEn?l(cur.descEn,cur.descFr??""):""}</p></header>
     {cur.rows.map(r=>{
      const label=l(r.en,r.fr);
-     const live=!!SETTING_OF[r.k]&&held!==null&&mayEdit!==false;
-     return <div className="su-row" key={r.k}><div><b>{label}</b><small>{NOT_USED.has(r.k)?l("Not in use yet: changing it has no effect.","Pas encore utilisé : le changer n’a aucun effet."):r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
+     const live=!NOT_USED.has(r.k)&&!!SETTING_OF[r.k]&&held!==null&&mayEdit!==false;
+     return <div className="su-row" key={r.k}><div><b>{label}</b><small>{NOT_USED.has(r.k)?l("Not in use yet: shown only.","Pas encore utilisé : affiché seulement."):r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
        :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled={!live} aria-label={label} checked={valOf(r.k)==="1"} onChange={e=>set(r.k,e.target.checked?"1":"0")}/><span/><em>{valOf(r.k)===""?"—":valOf(r.k)==="1"?l("Yes","Oui"):l("No","Non")}</em></label>
        :r.type==="select"?<select disabled={!live} aria-label={label} value={r.k==="zone"?zone:valOf(r.k)} onChange={e=>set(r.k,e.target.value)}>

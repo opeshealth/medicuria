@@ -8,8 +8,8 @@
  */
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
 import {Clock3,Inbox,Lock,RotateCw,TriangleAlert} from "lucide-react";
-import {facilityDay} from "../../lib/facility-format";
-import {facilityZone} from "../../lib/facility-profile";
+import {facilityClockIn,facilityDay} from "../../lib/facility-format";
+import {facilityInstant,facilityZone} from "../../lib/facility-profile";
 import {s,useLab,type Row} from "./lab-kit";
 import {OperationsError,call} from "../../lib/facility-configuration/api";
 import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
@@ -61,9 +61,15 @@ export const sameWeekFrom=(v:unknown,now=new Date()):boolean=>{
  const day=(x:Date)=>{const t=new Date(facilityDay(x,facilityZone())+"T00:00:00Z");t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.getTime();};
  return day(d)===day(now);
 };
-/** Local value for a datetime-local input, and back to an ISO instant (the same pair the drawn panels use). */
-export const nowLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16);};
-export const fromLocal=(v:string)=>{const d=new Date(v);return Number.isFinite(d.getTime())?d.toISOString():"";};
+/** A stored moment as a date-and-time field shows it, on the hospital's clock like every list (this computer's only while the hospital's zone is not known). */
+export const toLocal=(iso:string|number)=>{const z=facilityZone();return facilityDay(iso,z)+"T"+facilityClockIn(iso,z);};
+export const nowLocal=()=>toLocal(Date.now());
+/** What was typed in such a field, as a moment; "" when it is not a date and a time. */
+export const fromLocal=(v:string)=>{
+ const m=/^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)/.exec(v);
+ if(!m||!Number.isFinite(Date.parse(m[1]+"T00:00:00Z")))return "";
+ return facilityInstant(m[1],m[2]+":"+m[3])??new Date(v).toISOString();
+};
 export const CODE_OK=/^[A-Za-z0-9][A-Za-z0-9._:\-]{0,63}$/;
 export const NUMERIC=/^-?\d{1,18}(\.\d{1,12})?$/;
 

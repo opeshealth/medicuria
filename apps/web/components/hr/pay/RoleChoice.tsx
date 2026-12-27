@@ -10,7 +10,7 @@ import {LogIn,LogOut,RefreshCw} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {call} from "../../../lib/hr/client";
-import {useFacilityProfile} from "../../../lib/facility-profile";
+import {useHospitalName} from "../../../lib/hospital-name";
 import {Dw22} from "../../drawn/Dw22";
 
 const W={
@@ -28,7 +28,7 @@ const hm=(v:string)=>String(v??"").slice(0,5);
 export function RoleChoice(){
  const [lang]=useShellLanguage();
  const w=W[lang==="fr"?"fr":"en"];
- const hospital=useFacilityProfile().values.hospitalName;
+ const hospital=useHospitalName(lang==="fr"?"fr":"en");
  const [opts,setOpts]=useState<Options|null>(null);
  const [failed,setFailed]=useState(false);
  const [v,setV]=useState({fac:"",job:"",shift:""});

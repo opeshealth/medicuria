@@ -16,12 +16,12 @@ import {ofEarlierDay} from "../../../lib/consultation/earlier-day";
 import {useHomeRules} from "../../../lib/consultation/home-rules";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,nameState,shortRef,acuityCounts,parseBloodAsked,
- type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
+ reportNote,type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../kit/Kit";
 import {HOME_TEXT,HomeFailed,HomeRetry,HomeSkeleton} from "../../app-shell/RoleDashboard";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {facilityDay} from "../../../lib/facility-format";
 import {CLINICAL_WORKSPACE_ROUTE,clinicalWorkspaceSessionBoundary,handoffQueueWorkspace} from "../../../lib/clinical-notes-and-diagnoses/clinical-workspace-entry";
 import {newIntentKey} from "../../../lib/clinical-bff";
@@ -90,11 +90,11 @@ export function stateOf(phase:Loaded,t:T,retry?:ReactNode):StateProps|undefined{
  return phase==="unavailable"?{kind:phase,message:t.unavailable,action:retry}:{kind:phase,message:t[phase]};
 }
 
-export function PatientCell({id,data,t,screen,encounter,caseId,orderId,wardId,tab}:{id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
+export function PatientCell({id,data,t,screen,encounter,caseId,orderId,wardId,tab,resultId}:{resultId?:string|null;id:string|null;data:DoctorData;t:T;screen:string;encounter?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
  if(!id)return <span className={styles.muted}>{t.nameUnavailable}</span>;
  const n=data.names[id],name=typeof n==="object"?n.name:null;
  return <span className={styles.patient}>
-  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId} wardId={wardId} tab={tab}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
+  <ScreenLink screen={screen} className={styles.patientName} context={encounter?{patient:id,encounter}:undefined} patientId={id} caseId={caseId} orderId={orderId} wardId={wardId} tab={tab} resultId={resultId}>{name??t.ref+" "+shortRef(id)}</ScreenLink>
   {name&&<span className={styles.ref}>{t.ref} {shortRef(id)}</span>}
   {/* A refused or failed name read is said plainly; the reference alone must not look like a patient without a name. */}
   {(n==="denied"||n==="unavailable")&&<span className={styles.muted}>{t.nameUnavailable}</span>}
@@ -258,8 +258,8 @@ function Welcome({who,t,lang,now,timeZone,role,note}:{who?:DoctorWho;t:T;lang:La
  const today=facilityDay(now,timeZone);
  const locale=lang==="fr"?"fr-FR":"en-GB";
  const words=today?new Intl.DateTimeFormat(locale,{timeZone:"UTC",weekday:"long",day:"numeric",month:"long",year:"numeric"}).format(new Date(today+"T00:00:00Z")):"";
- const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):role;
- const line=[[job,who?.department].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
+ const job=who?.job?jobTitle(who.job,lang):role;
+ const line=[[job,departmentName(who?.department,lang)].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
  return <header className={styles.welcome} data-doctor-welcome>
   <span>{t.welcome}</span><strong>{who?.name??"—"}</strong><span className={styles.welcomeLine} suppressHydrationWarning>{line}</span>
   {note&&<span className="visually-hidden" aria-live="polite">{note}</span>}
@@ -397,8 +397,8 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const d=data.data;
  const anyLoading=Object.values(data.phases).includes("loading");
  const critical=criticalResults(d);
- const criticalDown=(["labCritical","imagingResults"] as SourceId[]).some(id=>ph(id)==="unavailable");
- const criticalReading=(["labCritical","imagingResults"] as SourceId[]).some(id=>ph(id)==="loading"),hasCritical=critical.length>0;
+ const criticalDown=(["labCritical","imagingResults","imagingCritical"] as SourceId[]).some(id=>ph(id)==="unavailable");
+ const criticalReading=(["labCritical","imagingResults","imagingCritical"] as SourceId[]).some(id=>ph(id)==="loading"),hasCritical=critical.length>0;
  useEffect(()=>{if(!criticalReading)barWasShown=hasCritical;},[criticalReading,hasCritical]);
  const attention=attentionItems(d);
  const attentionSources:SourceId[]=["alerts","triage","referrals","medication"];
@@ -412,7 +412,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const attentionRefused=attentionSources.every(id=>["off","denied","login"].includes(ph(id)));
  const attentionOn=attentionSources.some(id=>ph(id)!=="off")||returned.items.length>0;
  const results=resultsToReview(d);
- const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
+ const queuePhase=ph("queue"),counts_=queueCounts(d.queue),resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults"),ph("imagingCritical")]);
  const firstCritical=critical[0];
  // A critical result is never headed by a code: the name, or the words that say why there is none yet. The record number stands beside it.
  const nameOf=(id:string)=>{const n=nameState(data.names[id],data.namesConnected);return n.name??(n.state==="reading"?t.nameReading:n.state==="unrecorded"?t.nameUnrecorded:t.nameUnread);};
@@ -431,10 +431,12 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  const followUpsHref=navigable(state.statuses.M02)?routes.get("M02-S04"):undefined;
  // The drawn "Results ready" card shows two lines: the results that are not already the critical alert, else the critical ones.
  const readyResults=readyOnHome(d);
- const resultWhat=(r:Result)=>r.critical?(r.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)
+ // A critical finding is told to the doctor before a second person verified the report, and the line says so.
+ const criticalWhat=(r:Result)=>r.source==="imaging"?t.criticalImagingWhat+(reportNote(r,lang)?" · "+reportNote(r,lang):""):t.criticalLabWhat;
+ const resultWhat=(r:Result)=>r.critical?criticalWhat(r)
   :t.verifiedWhat.replace("{what}",r.source==="imaging"?(r.procedure??t.imaging):t.labResult+(r.interpretation?" · "+plainCode(r.interpretation,lang):""));
  // A critical imaging finding is acknowledged by the doctor on M12-S01; M12-S07 is the radiologist's verification queue.
- const resultScreen=(r:Result)=>r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09";
+ const resultScreen=(r:Result)=>r.source==="imaging"&&!r.notVerified?"M12-S01":r.critical?"M11-S08":"M11-S09";
  /** The rows of the queue's tab "Results ready": every result this home has read. */
  const readyPhase:StagePhase=resultsPhase==="ready"||resultsPhase==="empty"?"ready":resultsPhase==="loading"?"reading":resultsPhase==="login"?"login":resultsPhase==="unavailable"?"failed":"denied";
  const readyRows=results.map(r=>({key:(r.source??"")+r.id,patientId:r.patientId,screen:r.sourceId&&routes.has("M11-S08")?"M11-S08":resultScreen(r),result:routes.has("M11-S08")?r.sourceId:undefined,orderId:r.source==="lab"&&!r.critical?r.id:undefined,what:resultWhat(r),critical:Boolean(r.critical)}));
@@ -454,7 +456,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
   {(critical.length>0||criticalDown)&&<div id="doctor-urgent" className={styles.urgent} data-doctor-urgent>
    {criticalDown&&<HomeFailed lang={lang} onRetry={data.refresh}/>}
    {firstCritical&&<CriticalAlerts label={t.urgent}><CriticalAlert id="criticalResults" title={critical.length===1?t.criticalOne:fill(t.criticalMany,critical.length)}
-    detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",firstCritical.source==="imaging"?t.criticalImagingWhat:t.criticalLabWhat)}
+    detail={t.criticalDetail.replace("{name}",criticalName).replace("{what}",criticalWhat(firstCritical))}
     href={routes.has("M11-S08")?routes.get("M11-S08")+(firstCritical.sourceId?"?result="+encodeURIComponent(firstCritical.sourceId):""):routes.get(firstCritical.source==="imaging"?"M12-S01":"M11-S08")} actionLabel={t.reviewResult}/></CriticalAlerts>}
   </div>}
 

@@ -42,6 +42,11 @@ export function showLongDate(value:string|number|Date,lang:"en"|"fr",zone?:strin
  if(!day)return "—";
  return new Intl.DateTimeFormat(lang==="fr"?"fr":"en-GB",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"}).format(new Date(day+"T00:00:00Z"));
 }
+let hospitalZone:string|null=null;
+/** Told by facility-profile.ts when the profile is read, so code that cannot use the profile itself still knows the hospital's clock. One installation is one hospital. */
+export function keepHospitalZone(zone:string|null|undefined):void{if(zone)hospitalZone=zone;}
+/** The hospital's day of a moment, today by default: for an age. This device's day only while the hospital's zone is not known. */
+export function hospitalDay(moment:string|number|Date=Date.now()):string{return facilityDay(moment,hospitalZone);}
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
 /** Whole years from a birth date to a day (both YYYY-MM-DD; the day is the hospital's today). Null for a date that is not one, or a birth after the day. */
 export function yearsOld(birthDate:string,today:string):number|null{

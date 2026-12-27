@@ -59,7 +59,8 @@ public final class TransportRegisterService {
   jdbc.update("INSERT INTO medicuria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M25',?,?,?::jsonb)",
    ev,a.cell(),a.facility(),subject,"M25_"+action,ver==null?1:ver,"{\"digest\":\""+sha+"\"}");
  }
- private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,source_case::text AS source_case,version,"
+ private static final String COLS="id::text AS id,screen,status,fields::text AS fields,patient_ref::text AS patient_ref,"
+  +"medicuria_operations.patient_is_deceased(cell_id,facility_id,patient_ref::text) AS patient_deceased,source_case::text AS source_case,version,"
   +"created_by::text AS created_by,last_actor::text AS last_actor,created_at::text AS created_at,updated_at::text AS updated_at,"
   // What the crew wrote at "Arrived" and "Hand over patient" lives on those steps: the list shows it instead of an empty arrival. Trips only.
   +tripStep("a1","to_char(s.occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')")+" AS arrived_at,"+tripStep("a2","s.note")+" AS handover_note";

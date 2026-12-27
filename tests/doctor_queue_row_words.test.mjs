@@ -23,7 +23,7 @@ test("the waiting time reads as drawn: minutes, then hours and minutes, then day
 test("the line under the name reads 'Female · 34 years', male or female only, the day's number kept",()=>{
  assert.equal(rowFacts({administrativeSex:"FEMALE",ageYears:34}),"Female · 34 years");
  assert.equal(rowFacts({administrativeSex:"male",ageYears:58,queueNumber:6}),"Male · 58 years · No. 6");
- assert.equal(rowFacts({administrativeSex:"male",ageYears:58,queueNumber:6},"fr"),"Homme · 58 ans · N° 6");
+ assert.equal(rowFacts({administrativeSex:"male",ageYears:58,queueNumber:6},"fr"),"Masculin · 58 ans · N° 6");
  assert.equal(rowFacts({ageYears:1}),"1 year");assert.equal(rowFacts({ageYears:1},"fr"),"1 an");
  assert.equal(rowFacts({ageYears:40,ageEstimated:true}),"40 years (est.)");
  assert.equal(rowFacts({administrativeSex:"OTHER",ageYears:3}),"3 years","a sex other than male or female is never shown");

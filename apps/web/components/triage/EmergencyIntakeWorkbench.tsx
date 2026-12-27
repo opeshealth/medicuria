@@ -74,7 +74,7 @@ const dict={
   dKnown:"Déjà enregistré ? Choisir le dossier",dKnownWhy:"Non relié : choisir un dossier existant à l’arrivée demande que le service d’admission accepte un dossier.",dArrival:"Mode d’arrivée",
   sDenied:"Votre rôle ne permet pas de rechercher les patients connus.",sSignin:"Les patients connus n’ont pas pu être recherchés : votre session a expiré. Reconnectez-vous.",sLimited:"Trop de recherches en peu de temps. Patientez un instant, puis réessayez.",sFailed:"Les patients connus n’ont pas pu être recherchés.",sUnnamed:"Des patients connus ont été trouvés mais n’ont pas pu être affichés.",
   sAfter:"Ce patient a peut-être déjà un dossier. En urgence, enregistrez l’arrivée maintenant et faites vérifier le dossier ensuite.",
-  dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Homme",female:"Femme",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
+  dName:"Nom (vide si inconnu)",dSex:"Sexe (vide avant l’examen)",male:"Masculin",female:"Féminin",dSexWhy:"Non relié : le service d’admission ne prend pas encore le sexe ; il est saisi au tri.",
   dAge:"Âge estimé",dConcern:"Motif",dKin:"Accompagnant",dKinWhy:"Non relié : le service d’admission n’enregistre pas encore d’accompagnant.",dSubmit:"Enregistrer l’arrivée"}
 } as const;
 const ERRORS=new Set<Notice>(["invalid","e401","e404","e503","reconcile"]);

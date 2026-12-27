@@ -2085,7 +2085,8 @@
                           "legalName": {"type": ["string", "null"]},
                           "dateOfBirth": {"type": ["string", "null"], "format": "date"},
                           "estimatedAgeYears": {"type": ["integer", "null"]},
-                          "administrativeSex": {"type": ["string", "null"], "enum": ["female", "male", null]}
+                          "administrativeSex": {"type": ["string", "null"], "enum": ["female", "male", null]},
+                          "deceased": {"type": ["boolean", "null"], "description": "A death is recorded and not corrected; null for a job with patient:names alone."}
                         }
                       }
                     }

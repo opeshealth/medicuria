@@ -480,7 +480,7 @@ public final class ProductionCompositionRoot {
 
   // Endpoints served by Spring MVC (ADR-clinical-core-spring-mvc-2026-12-19). Each owns() is the predicate its route had here; the legacy servlet hands
   // those paths to the dispatcher before this router sees them, so the order of the routes below no longer matters for them.
-  var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock);
+  var wardListSettings=new org.medicuria.wardlist.WardListSettingsHttpHandler(bearer,beds,clock).visitDoctor(new org.medicuria.longitudinal.VisitDoctorChange(longitudinal,evidence));
   var handOffs=new org.medicuria.events.HandoffHttpHandler(bearer,a->scoped.open(a),clock,handOffLate);
   var restrictedRecords=new org.medicuria.audit.RestrictedRecordsHttpHandler(bearer,a->scoped.open(a),clock);
   // The hospital director reads signed notes only when the hospital opened this (note.director_reads).

@@ -6,6 +6,8 @@
  * Read-only over the existing same-origin routes. No reference range or clinical threshold lives here: a value is
  * flagged only when the clinical service itself marked it. A section that cannot be read says so and offers "Try again".
  */
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
+import {badgeTone} from "../../lib/status-colours";
 import {inChart} from "../../lib/patients/chart-of.mjs";
 import {Fragment,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -59,6 +61,7 @@ import {triageRows} from "../../lib/consultation/triage-rows.mjs";
 import {triageNews} from "../../lib/triage-news.mjs";
 import {ConsultationOnePage,SafetyLines,type RequestLine,type VitalTile} from "./ConsultationOnePage";
 import {useVisitNote} from "./use-visit-note";
+import {NOT_RELEASED,labUnreleased} from "../../lib/dashboards/doctor.mjs";
 import "./consultation-overview.css";
 
 type Lang="en"|"fr";
@@ -87,7 +90,7 @@ type AllergyItem={clinicalStatus:string|null;verificationStatus:string;criticali
 type Diagnosis={diagnosisId:string;code:string;display:string;certainty?:string;role?:string;status:string};
 type MedOrder={orderId:string;medication:string;doseLine:string;/** The row as read, so that the dose follows the page's language. */raw?:Record<string,unknown>;status:string;openStop:boolean;reviewRequired:boolean;priority?:string;updatedAt?:string;prescriberId?:string};
 type DispenseRow={dispenseId:string;status:string;quantity:string;unit:string;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnit:string|null};
-type LabOrder={indication?:string;priority?:string;orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
+type LabOrder={/** The laboratory validated something it has not released yet. */unreleased?:boolean;indication?:string;priority?:string;orderId:string;encounter:string;requestedAt:string;status:string;tests:OrderTest[];specimenStatus:string|null};
 type LabResult={resultId:string;testCode:string;analyteCode:string;value:string;unit:string;interpretation:string;status:string;/** The outside laboratory that gave this answer. */outside?:string};
 type ImagingReq={question?:string;requestId:string;encounter:string;accessionNumber:string;procedureDisplay:string;modalityCode:string;lifecycleState:string};
 type ImagingRes={id:string;requestId:string;accessionNumber:string;procedureDisplay:string;criticalFinding:boolean;verifiedAt:string|null;kind:string};
@@ -315,9 +318,9 @@ function labStageIndex(status:string):number{
 
 function interpTone(code:string):Tone|undefined{
  const u=code.toUpperCase();
- if(u.includes("CRITICAL")||u==="HH"||u==="LL"||u==="AA")return "urgent";
- if(u==="HIGH"||u==="LOW"||u==="H"||u==="L"||u==="ABNORMAL"||u==="A")return "warning";
- if(u==="NORMAL"||u==="N")return "good";
+ if(u.includes("CRITICAL")||u==="HH"||u==="LL"||u==="AA")return "critical";
+ if(u==="HIGH"||u==="LOW"||u==="H"||u==="L"||u==="ABNORMAL"||u==="A"||u==="OUTSIDE_REFERENCE")return "warning";
+ if(u==="NORMAL"||u==="N"||u==="WITHIN_REFERENCE")return "good";
  return undefined;
 }
 /** Laboratory flags as words: the short letters of the analyser are not shown to staff. */
@@ -590,7 +593,7 @@ export default function ConsultationOverview({
       orderId:str(o.orderId)||str(o.id),
       encounter:str(o.encounterId),requestedAt:str(o.requestedAt),
       indication:str(o.indication),priority:str(o.priority),
-      status:str(o.status),
+      status:str(o.status),unreleased:labUnreleased(o),
       tests,
       specimenStatus:specs.length?specs.map(sp=>str(sp.status)).filter(Boolean).join(", "):str(o.specimenStatus)||null
      };
@@ -834,7 +837,7 @@ export default function ConsultationOverview({
   reading:refStatus==="loading"||apptStatus==="loading",
   vitals:done?tiles.flatMap(x=>{const row=x.found.find(f=>f.row)?.row;return row?[{label:locale==="fr"?x.def.fr:x.def.en,value:row.value+(row.unit?" "+row.unit:""),at:showTime(row.measuredAt)}]:[];}):null,
   notes:notes===null?null:notes.filter(n=>!n.confidential).map(n=>({title:n.title,status:stateLabel(n.status,locale)})),
-  labs:labStatus==="ready"?labOrders.map(o=>{const res=labResults[o.orderId];return {test:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",state:stateLabel(o.status,locale),
+  labs:labStatus==="ready"?labOrders.map(o=>{const res=labResults[o.orderId];return {test:o.tests.map(x=>testLabel(x,testNames)).join(", ")||"—",state:stateLabel(o.status,locale)+(o.unreleased&&res?.length?" · "+NOT_RELEASED[locale]:""),
    results:Array.isArray(res)?res.map(r=>`${r.analyteCode||r.testCode} ${r.value}${r.unit?" "+r.unit:""}${r.outside?" ("+r.outside+")":""}`).join("; "):""};}):null,
   imaging:imgStatus==="ready"?imgRequests.map(r=>({study:r.procedureDisplay,state:stateLabel(r.lifecycleState,locale),critical:imgResults.some(x=>x.requestId===r.requestId&&x.criticalFinding)})):null,
   referrals:refStatus==="ready"?referrals.map(r=>({urgency:stateLabel(r.urgency,locale),status:stateLabel(r.status,locale),side:stateLabel(r.side,locale),at:r.updatedAt?showTime(r.updatedAt):""})):null,
@@ -846,8 +849,8 @@ export default function ConsultationOverview({
   encounterId,
   name:patientLabel(identity,locale),
   dob:null,
-  age:identity?.age??null,
-  sex:/^m/i.test(identity?.sex??"")?(locale==="fr"?"Homme":"Male"):/^f/i.test(identity?.sex??"")?(locale==="fr"?"Femme":"Female"):"—",
+  age:identity?.age??null,ageText:identityAge(identity,locale),
+  sex:/^m/i.test(identity?.sex??"")?(locale==="fr"?"Masculin":"Male"):/^f/i.test(identity?.sex??"")?(locale==="fr"?"Féminin":"Female"):"—",
   inBed:Boolean(placement&&typeof placement==="object"&&placement.bed),
   weight:(()=>{const w=tiles.find(x=>x.def.key==="wt")?.found.find(f=>f.row)?.row;return w?{value:String(w.value),unit:w.unit??"",at:showTime(w.measuredAt)}:null;})(),weightUnread:obsUnread.has("BODY_WEIGHT"),
   wardBed:placement&&typeof placement==="object"?[placement.ward,placement.bed?`${t.bed} ${placement.bed}`:""].filter(Boolean).join(" · "):placement==="none"?t.outpatient:"—",
@@ -859,7 +862,7 @@ export default function ConsultationOverview({
  }),[record,tiles,obsUnread,patientId,encounterId,identity,locale,placement,t.bed,t.outpatient,liveAllergies,allergyGap,activeDx,dxStatus,labStatus,labOrders,testNames,imgStatus,imgRequests]);
 
  const diagCount=(labStatus==="ready"?labOrders.length:0)+(imgStatus==="ready"?imgRequests.length+imgResults.length:0);
- const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="urgent"));
+ const hasCritDiag=imgResults.some(r=>r.criticalFinding)||Object.values(labResults).some(list=>list?.some(r=>interpTone(r.interpretation)==="critical"));
  const followupCount=(refStatus==="ready"?referrals.length:0)+(apptStatus==="ready"?appointments.length:0)+followUps.length;
 
  const waitingLab=labStatus==="ready"?labOrders.filter(o=>labStageIndex(o.status)<4&&!/CANCEL|REJECT|ENTERED_IN_ERROR/i.test(o.status)):[];
@@ -898,17 +901,17 @@ export default function ConsultationOverview({
  const lines=<R,>(status:ReadStatus,rows:R[],line:(row:R)=>RequestLine)=>status==="ready"?{lines:rows.map(line)}:{say:notReady(status)};
  const labLines=lines(labStatus,labOrders.filter(o=>hereOnly(o.encounter)&&!dropped.test(o.status)),o=>{
   // A result counts here only once the laboratory verified it (the read above keeps no other).
-  const res=labResults[o.orderId],tones=(res??[]).map(x=>interpTone(x.interpretation)),out=tones.includes("urgent"),off=tones.includes("warning");
+  const res=labResults[o.orderId],tones=(res??[]).map(x=>interpTone(x.interpretation)),out=tones.includes("critical"),off=tones.includes("warning");
   // Nobody here compared an outside laboratory's answer with a range: it is never shown as good.
   const unjudged=(res??[]).some(x=>x.outside);
   const word=res?.length===1?[res[0].value,res[0].unit].filter(Boolean).join(" "):"",said=out?t.critResult:off?t.outside:res?.length&&tones.every(x=>x==="good")?t.normal:t.ready;
   const unread=res===null,wait=(labEntered[o.orderId]??0)>0;
-  return {key:o.orderId,what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.labRef+" "+o.orderId.slice(0,8).toUpperCase(),state:stateLabel(o.status,locale)+(wait?" · "+t.enteredWaiting:""),
-   ...(res?.length?{tone:out?"urgent" as const:off||unjudged?"warning" as const:"good" as const,result:word?(said===t.ready?word:word+" · "+said):said}:unread?{tone:"warning" as const,result:t.resultUnread}:{}),
+  return {key:o.orderId,what:o.tests.map(x=>testLabel(x,testNames)).join(", ")||t.labRef+" "+o.orderId.slice(0,8).toUpperCase(),state:stateLabel(o.status,locale)+(wait?" · "+t.enteredWaiting:"")+(o.unreleased&&res?.length?" · "+NOT_RELEASED[locale]:""),
+   ...(res?.length?{tone:out?"critical" as const:off||unjudged?"warning" as const:"good" as const,result:word?(said===t.ready?word:word+" · "+said):said}:unread?{tone:"warning" as const,result:t.resultUnread}:{}),
    view:res?.length||unread?<PatientTaskLink screen="M11-S09" patient={patientId} encounter={encounterId} order={o.orderId} className="cv1-view" aria-label={t.viewResult+": "+o.tests.map(x=>testLabel(x,testNames)).join(", ")}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>:undefined};});
  const scanLines=lines(imgStatus,imgRequests.filter(x=>hereOnly(x.encounter)&&!dropped.test(x.lifecycleState)),x=>{
   const report=imgResults.find(y=>y.requestId===x.requestId);
-  return {key:x.requestId,what:x.procedureDisplay,state:stateLabel(x.lifecycleState,locale),...(report?{tone:report.criticalFinding?"urgent" as const:"good" as const,result:report.criticalFinding?t.criticalFinding:t.verifiedReport,
+  return {key:x.requestId,what:x.procedureDisplay,state:stateLabel(x.lifecycleState,locale),...(report?{tone:report.criticalFinding?"critical" as const:"good" as const,result:report.criticalFinding?t.criticalFinding:t.verifiedReport,
    view:<PatientTaskLink screen="M12-S01" patient={patientId} encounter={encounterId} className="cv1-view" aria-label={t.viewResult+": "+x.procedureDisplay}><Eye aria-hidden="true"/>{t.viewResult}</PatientTaskLink>}:{})};});
  const dxLines=lines(dxStatus,activeDx,d=>({key:d.diagnosisId||d.code,what:[d.code,d.display].filter(Boolean).join(" · "),state:stateLabel(d.status,locale),tone:"good",result:d.certainty?stateLabel(d.certainty,locale):undefined}));
  const rxLines=lines(medStatus,medOrders.filter(o=>onThisPage(o,encounterId)),o=>{
@@ -1041,7 +1044,7 @@ export default function ConsultationOverview({
        return <li key={def.key} data-critical={crit||undefined}>
         <span className="cvw-vital-name">{def[locale]}</span>
         <span className="cvw-vital-value"><strong>{value}</strong> {first.unit}</span>
-        <span className="cvw-vital-trend">{crit?<Badge tone="urgent">{t.critical}</Badge>:move&&before?<><Arrow aria-hidden="true"/><span>{move==="same"?t.sameAs:(move==="up"?t.upFrom:t.downFrom)+" "+before.value}</span></>:null}</span>
+        <span className="cvw-vital-trend">{crit?<Badge tone="critical">{t.critical}</Badge>:move&&before?<><Arrow aria-hidden="true"/><span>{move==="same"?t.sameAs:(move==="up"?t.upFrom:t.downFrom)+" "+before.value}</span></>:null}</span>
        </li>;})}</ul>
       <p className="cvw-muted">{t.takenAt} {showTime(latestTime(tiles))}</p>
      </>}
@@ -1117,7 +1120,7 @@ export default function ConsultationOverview({
       <span className="cvw-tile-name">{def[locale]}</span>
       <span className="cvw-tile-val">{value}<small>{first.unit}</small></span>
       <span className="cvw-tile-meta">{showTime(first.measuredAt)}</span>
-      {crit&&<Badge tone="urgent">{first.interpretation&&isCritical(first)?interpretationText(first.interpretation,locale):t.critical}</Badge>}
+      {crit&&<Badge tone="critical">{first.interpretation&&isCritical(first)?interpretationText(first.interpretation,locale):t.critical}</Badge>}
       {rows.some(r=>r?.status==="TRIAGE")&&<Badge>{t.atTriage}</Badge>}
       {unverified&&<Badge>{t.unverified}: {stateLabel(first.status,locale)}</Badge>}
      </button></li>;})}</ul>}
@@ -1218,6 +1221,7 @@ export default function ConsultationOverview({
         {LAB_STAGES.map((st,i)=><li key={st}><Badge tone={i<=stageIdx?"good":undefined}>{t[`stage_${st}`]}</Badge></li>)}
        </ol>
        {(labEntered[ord.orderId]??0)>0&&<p><Badge tone="warning">{t.enteredWaiting}</Badge></p>}
+       {ord.unreleased&&!!resList?.length&&<p data-not-released=""><Badge tone="warning">{NOT_RELEASED[locale]}</Badge></p>}
        {!resList?.length?<p className="cvw-muted">{resList===undefined?t.detailNotLoaded:resList===null?t.detailsUnavailable:t.noResults}</p>:
         <div className="cvw-table-wrap"><table className="cvw-table">
          <thead><tr><th scope="col">{t.colTests}</th><th scope="col">{t.colAnalyte}</th><th scope="col">{t.colValue}</th><th scope="col">{t.colUnit}</th><th scope="col">{t.colInterp}</th></tr></thead>
@@ -1249,7 +1253,7 @@ export default function ConsultationOverview({
          <td data-label={t.colModality}>{req.modalityCode}</td>
          <td data-label={t.colLifecycle}><Badge>{stateLabel(req.lifecycleState,locale)}</Badge></td>
          <td data-label={t.colFinding}>{match?<span className="cvw-tags">
-          <Badge tone={match.criticalFinding?"urgent":"good"}>{match.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
+          <Badge tone={match.criticalFinding?"critical":"good"}>{match.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
           {match.verifiedAt&&<span className="cvw-muted">{showTime(match.verifiedAt)}</span>}
          </span>:"—"}</td>
         </tr>;})}
@@ -1259,7 +1263,7 @@ export default function ConsultationOverview({
         <td data-label={t.colModality}>—</td>
         <td data-label={t.colLifecycle}><Badge>{stateLabel(res.kind,locale)}</Badge></td>
         <td data-label={t.colFinding}><span className="cvw-tags">
-         <Badge tone={res.criticalFinding?"urgent":"good"}>{res.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
+         <Badge tone={res.criticalFinding?"critical":"good"}>{res.criticalFinding?t.criticalFinding:t.verifiedReport}</Badge>
          {res.verifiedAt&&<span className="cvw-muted">{showTime(res.verifiedAt)}</span>}
         </span></td>
        </tr>)}
@@ -1300,7 +1304,7 @@ export default function ConsultationOverview({
      <div className="cvw-table-wrap"><table className="cvw-table">
       <thead><tr><th scope="col">{t.colUrgency}</th><th scope="col">{t.status}</th><th scope="col">{t.colSide}</th><th scope="col">{t.colUpdated}</th></tr></thead>
       <tbody>{referrals.map(r=><tr key={r.id}>
-       <td data-label={t.colUrgency}><Badge tone={r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}>{stateLabel(r.urgency,locale)}</Badge></td>
+       <td data-label={t.colUrgency}><Badge tone={badgeTone(r.urgency)}>{stateLabel(r.urgency,locale)}</Badge></td>
        <td data-label={t.status}><Badge>{stateLabel(r.status,locale)}</Badge></td>
        <td data-label={t.colSide}>{stateLabel(r.side,locale)}</td>
        <td data-label={t.colUpdated}>{r.updatedAt?showTime(r.updatedAt):"—"}</td>

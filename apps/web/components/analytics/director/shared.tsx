@@ -9,6 +9,7 @@ import {useEffect,useState} from "react";
 import {Btn,Card,Empty,NotConnected,Row,Table} from "../../dashboards/dw/dw";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {currencyNameNow} from "../../../lib/currency-words";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
 import {Busy} from "../../statistics/ui";
 
@@ -217,10 +218,12 @@ export function dayStart(d:string,zone:string|null|undefined):string{
  const local=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second));
  return new Date(guess.getTime()-(local-guess.getTime())).toISOString();
 }
-/** One money figure per currency from the billing money summary (M19), each with the currency's own decimals. */
-export function summaryFigure(rows:unknown,field:"revenueMinor"|"invoicedMinor"|"owedByInsurersMinor",lang:"en"|"fr"="en"):string|null{
+/** Money received, as the cashier and finance count it: payments of bills and deposits (a direct payment at the desk is kept as a deposit). null: a service that does not give the deposits. */
+export const receivedOf=(x:DRow):number|null=>x.depositsMinor==null?null:nOf(x.revenueMinor)+nOf(x.depositsMinor);
+/** One money figure per currency from the billing money summary (M19), each with the currency's own decimals. receivedMinor is worked out here (receivedOf). */
+export function summaryFigure(rows:unknown,field:"revenueMinor"|"receivedMinor"|"invoicedMinor"|"owedByInsurersMinor"|"paidBackMinor",lang:"en"|"fr"="en"):string|null{
  if(!Array.isArray(rows)||rows.length===0)return null;
- const l=rows as Record<string,unknown>[];const nz=l.filter(x=>Number(x[field])!==0);
+ const l=(rows as DRow[]).map(x=>field==="receivedMinor"?{...x,receivedMinor:receivedOf(x)??nOf(x.revenueMinor)}:x) as Record<string,unknown>[];const nz=l.filter(x=>Number(x[field])!==0);
  return (nz.length?nz:l.slice(0,1)).map(x=>moneyOf(x[field],x.currency,lang)).join(" · ");
 }
 export const nOf=(v:unknown)=>typeof v==="number"?v:typeof v==="string"&&v!==""&&Number.isFinite(Number(v))?Number(v):0;
@@ -252,7 +255,7 @@ export function currencyDigits(code:unknown):number{
 /** An amount held in minor units, shown with its currency's own number of decimals. */
 export function moneyOf(minor:unknown,currency:unknown,lang:"en"|"fr"="en"):string{
  const n=typeof minor==="number"?Math.trunc(minor):typeof minor==="string"&&/^-?\d+$/.test(minor)?minor:0;
- return formatMinor(n,currencyDigits(currency),String(currency??""),lang);
+ return formatMinor(n,currencyDigits(currency),currencyNameNow(String(currency??""),lang),lang);
 }
 /** The sum of one amount for each currency ("44 000 XAF · 12.50 EUR"): two currencies are never added together. null when there is no line. */
 export function perCurrency(rows:unknown,field:string,lang:"en"|"fr"="en"):string|null{

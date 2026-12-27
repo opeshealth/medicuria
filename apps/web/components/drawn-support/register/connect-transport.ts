@@ -12,7 +12,7 @@ import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadRes
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {typedMinor} from "../../../lib/typed-amount";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
-import {facilityClock} from "../../../lib/facility-profile";
+import {facilityClock,facilityToday} from "../../../lib/facility-profile";
 import {notFollowed} from "./known-values";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
@@ -233,9 +233,18 @@ const tripFacts=async(row:RegRow):Promise<Extra>=>{
 /** Who received the patient and when: kept on the handover step itself. */
 const HANDOVER:Field[]=[{k:"h1",l:b("Received by","Reçu par"),t:"text",r:true},{k:"h2",l:b("Time","Heure"),t:"time",r:true}];
 const handoverNote=(step:string,input:Input)=>step==="a2"?"Received by / Reçu par : "+str(input.h1).trim().slice(0,400)+", "+str(input.h2).trim():null;
+/** The dates of a vehicle that have passed: its insurance ended, or its service is overdue. The last day itself still counts as good. */
+export const vehicleDatesPassed=(v:Record<string,string>,today:string):Bi|undefined=>{
+ const day=(x:string|undefined)=>x&&/^\d{4}-\d{2}-\d{2}/.test(x)&&x.slice(0,10)<today?facilityDayText(x.slice(0,10)):"";
+ const ins=day(v.f2),svc=day(v.f3);
+ if(!ins&&!svc)return undefined;
+ return b([ins&&"the insurance ended on "+ins,svc&&"the service was due on "+svc].filter(Boolean).join(" and "),[ins&&"l’assurance a pris fin le "+ins,svc&&"la révision était prévue le "+svc].filter(Boolean).join(" et "));
+};
+const vehicleWarning=(v:Record<string,string>,today:string):{warn?:Bi}=>{const d=vehicleDatesPassed(v,today);
+ return d?{warn:b("Check before it leaves: "+d.en+".","À vérifier avant le départ : "+d.fr+".")}:{};};
 /** The vehicles offered for an assignment, those in service first. Another plate may be typed: the form then says that nothing is checked for it. */
 const vehicleChoices=(list:ReadResult):Choices=>({f1:{
- list:list.phase==="ready"?[...list.rows].sort((x,y)=>Number(x.st==="OFF")-Number(y.st==="OFF")).map(x=>({v:x.v.f0,l:x.st==="OFF"?b("Out of service","Hors service"):x.v.f1==="Ambulance"?b("Ambulance","Ambulance"):b("Utility","Utilitaire")})):null,
+ list:list.phase==="ready"?[...list.rows].sort((x,y)=>Number(x.st==="OFF")-Number(y.st==="OFF")).map(x=>({v:x.v.f0,l:x.st==="OFF"?b("Out of service","Hors service"):x.v.f1==="Ambulance"?b("Ambulance","Ambulance"):b("Utility","Utilitaire"),...vehicleWarning(x.v,facilityToday())})):null,
  other:b("This vehicle is not in the fleet: its service state and faults are not checked.","Ce véhicule n’est pas dans le parc : son état et ses pannes ne sont pas contrôlés."),
  unread:b("The fleet could not be read. Type the registration carefully.","Le parc n’a pas pu être lu. Saisissez l’immatriculation avec soin.")}});
 const NONE=b("","");

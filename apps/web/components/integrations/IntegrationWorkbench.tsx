@@ -34,7 +34,7 @@ const languages={
   status:"Status",created:"Created",type:"Type",none:"Nothing has been recorded here yet.",noMatch:"Nothing matches the search or the status chosen.",
   code:"Partner code",partnerType:"Partner type",partner:"Partner (switched on)",proof:"Verification proof reference",
   createPartner:"Register partner",verify:"Verify partner identity",enable:"Switch partner on",
-  suspend:"Suspend",retire:"Retire",apiCode:"Service code",apiVersion:"Service version",
+  suspend:"Suspend",resume:"Switch partner on again",retire:"Retire",apiCode:"Service code",apiVersion:"Service version",
   digest:"Contract checksum (SHA-256)",publish:"Publish reviewed service",createApi:"Register data service",
   product:"Data service (published)",appCode:"Application code",appRequest:"Request application",
   appApprove:"Approve application",source:"Source system",target:"Target system",
@@ -50,7 +50,7 @@ const languages={
   status:"État",created:"Créé",type:"Type",none:"Rien n’a encore été enregistré ici.",noMatch:"Rien ne correspond à la recherche ou à l’état choisi.",
   code:"Code du partenaire",partnerType:"Type de partenaire",partner:"Partenaire (activé)",proof:"Référence de la preuve de vérification",
   createPartner:"Enregistrer le partenaire",verify:"Vérifier l’identité du partenaire",enable:"Activer le partenaire",
-  suspend:"Suspendre",retire:"Retirer",apiCode:"Code du service",apiVersion:"Version du service",
+  suspend:"Suspendre",resume:"Réactiver le partenaire",retire:"Retirer",apiCode:"Code du service",apiVersion:"Version du service",
   digest:"Empreinte du contrat (SHA-256)",publish:"Publier le service revu",createApi:"Enregistrer le service de données",
   product:"Service de données (publié)",appCode:"Code de l’application",appRequest:"Demander une application",
   appApprove:"Approuver l’application",source:"Système source",target:"Système cible",
@@ -219,7 +219,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   screen==="M35-S01"?(st==="PENDING"?[{key:"verify",label:t.verify,icon:ShieldCheck,command:"verify",proof:true}]:
    st==="VERIFIED"?[{key:"enable",label:t.enable,icon:Power,command:"enable"}]:
    st==="ENABLED"?[{key:"suspend",label:t.suspend,icon:CirclePause,command:"suspend",danger:true}]:
-   st==="SUSPENDED"?[{key:"retire",label:t.retire,icon:Archive,command:"retire",danger:true}]:[]):
+   st==="SUSPENDED"?[{key:"resume",label:t.resume,icon:Power,command:"enable"},{key:"retire",label:t.retire,icon:Archive,command:"retire",danger:true}]:[]):
   screen==="M35-S02"?(st==="DRAFT"?[{key:"publish",label:t.publish,icon:Upload,command:"publish"}]:[]):
   screen==="M35-S03"?(st==="REQUESTED"?[{key:"approve",label:t.appApprove,icon:Check,command:"approve"}]:
    st==="APPROVED"?[{key:"suspend",label:t.suspend,icon:CirclePause,command:"suspend",danger:true}]:[]):

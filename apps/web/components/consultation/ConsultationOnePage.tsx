@@ -26,7 +26,7 @@ import {icd10Words} from "./use-icd10";
 import type {VisitNoteDesk} from "./use-visit-note";
 
 type Lang="en"|"fr";
-type Tone="good"|"warning"|"urgent";
+type Tone="critical"|"good"|"warning"|"urgent";
 /** One request of this visit with where it stands; `view` opens its result or report. */
 export type RequestLine={key:string;what:string;state:string;tone?:Tone;result?:string;view?:ReactNode};
 export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean;/** Not all readings of this sign could be read: said in words, never shown as a value or as none. */unread?:boolean;/** How it was measured, shown under the value: "on oxygen". */note?:string};
@@ -80,7 +80,7 @@ function Sent({of,none}:{of:Lines;none?:string}){
  if("say" in of)return <div className="cv1-say">{of.say}</div>;
  if(!of.lines.length)return none?<p className="cv1-muted">{none}</p>:null;
  return <ul className="cv1-lines">{of.lines.map(r=><li key={r.key} data-tone={r.tone}><span className="cv1-line-name">{r.what}</span>
-  <span className="cv1-state" data-tone={r.tone??"wait"}>{r.tone==="urgent"?<AlertTriangle aria-hidden="true"/>:r.tone?<Check aria-hidden="true"/>:<Clock aria-hidden="true"/>}{r.result??r.state}</span>{r.view}</li>)}</ul>;
+  <span className="cv1-state" data-tone={r.tone??"wait"}>{r.tone==="urgent"||r.tone==="critical"?<AlertTriangle aria-hidden="true"/>:r.tone?<Check aria-hidden="true"/>:<Clock aria-hidden="true"/>}{r.result??r.state}</span>{r.view}</li>)}</ul>;
 }
 /** Chosen and not sent yet, with the way to take it back. */
 function Chosen({items,icon:Icon,remove}:{items:{id:string;label:string}[];icon:LucideIcon;remove:(id:string)=>[string,()=>void]}){

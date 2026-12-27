@@ -54,7 +54,7 @@ const TEXT={
  fr:{title:"Patients",line:"Recherche de patient · Par nom, n° de dossier ou téléphone",tabs:"Pages des patients",list:"Recherche de patient",search:"Rechercher par nom, n° de dossier ou téléphone",
   openRecord:"Ouvrir le dossier",patient:"Patient",sexAge:"Sexe et âge",last:"Dernière visite",state:"État",action:"Action",active:"Actif",today:"Aujourd’hui",
   showing:"Affichage de {a} à {b} sur {n}",none:"Aucun de vos patients aujourd’hui.",noHit:"Aucun patient trouvé.",noOwn:"Personne avec ce nom ou ce n° de dossier sur vos listes.",searching:"Recherche…",searchFailed:"La recherche n’a pas pu être faite. Réessayez.",
-  srcQueue:"file de consultation",srcMine:"vos patients hospitalisés",charts:"Graphiques des patients",bySex:"Mes patients du jour par sexe",byAge:"Par âge",female:"Femme",male:"Homme",notRecorded:"Non renseigné",patients:"patients",
+  srcQueue:"file de consultation",srcMine:"vos patients hospitalisés",charts:"Graphiques des patients",bySex:"Mes patients du jour par sexe",byAge:"Par âge",female:"Féminin",male:"Masculin",notRecorded:"Non renseigné",patients:"patients",
   mrn:"N° de dossier : {m}",ofN:"{a} sur {b}",prev:"Précédent",next:"Suivant",page:"Page {p} / {n}",pages:"Pages de la liste",srcTriage:"file de triage",srcBeds:"vos lits de cette garde",searchNurse:"Rechercher un patient ou un n° de dossier",consent:"Consentement",emergency:"Accès d’urgence"},
 } as const;
 export const PATIENT_TOP=[
@@ -142,7 +142,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
       <th scope="col">{!nurse&&<ThIcon icon={Activity}/>}{t.state}</th><th scope="col">{!nurse&&<ThIcon icon={MousePointerClick}/>}{t.action}</th></tr></thead>
      <tbody>{pageRows.map((r,i)=>{const w=who[r.id];return <tr key={r.id}>
       <td data-primary="" data-label={t.patient}><WhoCell who={w} lang={lang} line={r.mrn?fill(t.mrn,{m:r.mrn}):""}/></td>
-      <td data-label={t.sexAge}>{w&&!w.loading?rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)||"—":"…"}</td>
+      <td data-label={t.sexAge}>{w&&!w.loading?rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)||"—":"…"}</td>
       <td data-label={t.last}>{asking?"—":lastVisit(r.at)}</td>
       <td data-label={t.state}>{asking?"—":<Pill tone="good">{t.active}</Pill>}</td>
       <td data-action=""><PatientTaskLink screen="M01-S03" patient={r.id} className={(nurse&&i>0?"button-secondary ":"button-primary ")+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</PatientTaskLink></td>

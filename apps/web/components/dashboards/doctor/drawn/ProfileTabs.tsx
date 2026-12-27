@@ -25,7 +25,8 @@ import {useSubmit} from "../../../profile/use-submit";
 import {Acts,Btn,Drawer,Field,Ic,Pill,Table,cx,type Lang,type Tone} from "./Kit";
 import p from "./profile.module.css";
 import type {MyPayslip,MyPayslips} from "../../../../lib/hr/my-payslips";
-import {StaffIdCardFaces} from "../../../profile/StaffIdCard";
+import {StaffIdCardFaces,printStaffCard} from "../../../profile/StaffIdCard";
+import {printDocument} from "../../../print/PrintPreview";
 
 const T={
  en:{cardTitle:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
@@ -85,9 +86,11 @@ function FailLine({failure,lang,what,onRetry}:{failure:Failure;lang:Lang;what:st
 
 /* ---------- Staff ID card ---------- */
 export function DrawnIdCard({lang,employment,profile,credentials}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials:Credential[]}){
- const t:W=T[lang];
- return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn>}>
-  <StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/>
+ const t:W=T[lang],card=useRef<HTMLDivElement>(null);
+ // Both faces in their real size, side by side on one sheet to cut out.
+ const print=()=>printStaffCard(card.current,employment.staffId??employment.staffNumber,lang);
+ return <Sheet icon={BadgeCheck} title={t.cardTitle} id="dp-card" actions={<Btn primary icon={Printer} onClick={print}>{t.print}</Btn>}>
+  <div ref={card}><StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/></div>
  </Sheet>;
 }
 
@@ -111,6 +114,11 @@ export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
  const shifts=state?.ok?uniqueShifts(state.days):[];
  const next=shifts.filter(s=>Date.parse(s.startsAt)>now).sort((a,b)=>a.startsAt.localeCompare(b.startsAt))[0];
  const att=state?.ok?state.days.reduce((n,d)=>n+d.attendance.length,0):0;
+ const clock=(a:Entry)=>time(a.startsAt)+" – "+(a.endsAt?time(a.endsAt):t.clockOut);
+ const print=()=>{if(!state?.ok)return;printDocument({kind:"list",title:t.weekWhat.replace(/^./,c=>c.toUpperCase()),period:(first?day(first):"—")+" – "+(dates[6]?day(dates[6]):"—"),record:{kind:"DUTY_WEEK",ref:"DUTY-WEEK-"+first},
+  sections:[{type:"figures",items:[{label:t.hours,value:shiftHours(shifts)},{label:t.shiftsN,value:shifts.length},{label:t.attendanceN,value:att},{label:t.nextDuty,value:next?wd(facilityDayOf(next.startsAt)??next.startsAt.slice(0,10))+" "+time(next.startsAt):"—"}]},
+   {type:"table",columns:["Date",t.shiftsN,t.attendanceN],note:t.scheduleWhy,rows:state.days.map((d,i)=>[{text:wd(dates[i]??"")+" "+day(dates[i]??""),strong:true},d.shifts.map(s=>clock(s)+" ("+enumLabel(lang,"roster",s.status)+")").join("; ")||t.noShift,
+    d.attendance.map(a=>clock(a)+" ("+(a.status==="ON_SITE"?t.onSite:enumLabel(lang,"att",a.status))+")").join("; ")||"—"])}]},lang);};
  return <section className={p.sheet} aria-labelledby="dp-schedule">
   <h2 className={cx.why} id="dp-schedule">{T[lang].thisWeek}</h2>
   <div className={p.weekBar}>
@@ -119,7 +127,7 @@ export function DrawnSchedule({lang,onLeave}:{lang:Lang;onLeave:()=>void}){
    <Btn icon={ChevronRight} label={t.nextWeek} onClick={()=>setOffset(n=>n+1)}>{""}</Btn>
    <b>{first?day(first):"—"} – {dates[6]?day(dates[6]):"—"}</b><span className={p.spring}/>
    <Btn icon={CalendarClock} onClick={onLeave}>{t.requestLeave}</Btn><Btn icon={CalendarClock} href={screenPath("M24-S04")}>{t.swap}</Btn>
-   <Btn primary icon={Printer} onClick={()=>window.print()}>{t.printBtn}</Btn>
+   <Btn primary icon={Printer} why={state?.ok?null:t.readingWeek} onClick={print}>{t.printBtn}</Btn>
   </div>
   {!state&&<p role="status" className={p.note}>{t.readingWeek}</p>}
   {state&&!state.ok&&<FailLine failure={state} lang={lang} what={t.weekWhat} onRetry={()=>setTick(n=>n+1)}/>}
@@ -316,13 +324,16 @@ export function DrawnAttendance({lang}:{lang:Lang}){
   return()=>control.abort();},[first,tick]);
  const time=(v:string)=>showTime(v,{part:"time"});
  const rows=state?.ok?state.days.flatMap((d,i)=>d.attendance.map(a=>({date:dates[i]??"",a}))):[];
+ const print=()=>printDocument({kind:"list",title:w.title,period:(first?day(first):"—")+" – "+(dates[6]?day(dates[6]):"—"),record:{kind:"OWN_ATTENDANCE",ref:"ATTENDANCE-"+first},
+  sections:[{type:"facts",rows:[[w.days,String(new Set(rows.map(r=>r.date)).size)]]},{type:"table",columns:[w.date,w.came,w.left,w.state],empty:w.none,note:w.note,
+   rows:rows.map(({date,a})=>[day(date),time(a.startsAt),a.endsAt?time(a.endsAt):t.clockOut,a.status==="ON_SITE"?t.onSite:enumLabel(lang,"att",a.status)])}]},lang);
  return <Sheet icon={Clock} title={w.title} id="dp-attendance">
   <div className={p.weekBar}>
    <Btn icon={ChevronLeft} label={t.prevWeek} onClick={()=>setOffset(n=>n-1)}>{""}</Btn>
    <Btn icon={CalendarDays} onClick={()=>setOffset(0)}>{t.thisWeek}</Btn>
    <Btn icon={ChevronRight} label={t.nextWeek} onClick={()=>setOffset(n=>n+1)}>{""}</Btn>
    <b>{first?day(first):"—"} – {dates[6]?day(dates[6]):"—"}</b><span className={p.spring}/>
-   <Btn icon={Printer} onClick={()=>window.print()}>{t.printBtn}</Btn>
+   <Btn icon={Printer} why={state?.ok?null:t.readingWeek} onClick={print}>{t.printBtn}</Btn>
   </div>
   {!state&&<p role="status" className={p.note}>{t.readingWeek}</p>}
   {state&&!state.ok&&<FailLine failure={state} lang={lang} what={t.weekWhat} onRetry={()=>setTick(n=>n+1)}/>}

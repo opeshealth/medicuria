@@ -51,11 +51,13 @@ export const ROLLOUT:Binding={working:["create"],
  /* Roll out to all (advance to the next stage, gated by the service's evidence) and Roll back (stop with a reason): the fleet service's rollout. */
  acts:{
   all:{noReason:true,run:async row=>svcPost(fleet("POST","rollouts/"+row.key+"/advance",{body:{expectedVersion:rollVer.get(row.key)??0}}))},
-  back:{check:v=>s(v.why).trim().length>=5?null:"reason",
+  /* The drawing says "Roll back"; the service only stops (model.ts names the button so). */
+  back:{about:["No further site gets this version. Sites that already have it stay on it.","Aucun autre site ne reçoit cette version. Les sites qui l’ont déjà la gardent."],
+   check:v=>s(v.why).trim().length>=5?null:"reason",
    run:async (row,v)=>svcPost(fleet("POST","rollouts/"+row.key+"/stop",{body:{expectedVersion:rollVer.get(row.key)??0,reason:s(v.why).trim().slice(0,300)}}))}},
  read:()=>pageList(fleet("GET","rollouts",{query:{page:0,size:20}}),20),
  map:r=>(rollVer.set(s(r.id),Number(r.version??0)),
   row(s(r.id),ROLLOUT_STATE[s(r.status)]??stateOf(r.status),{ver:s(r.releaseKey),first:"",mig:"",gates:s(r.currentStage)&&s(r.stageCount)?s(r.currentStage)+" / "+s(r.stageCount):""},
-   {title:s(r.releaseKey)})),
+   {title:s(r.releaseKey),/* The service stops only a running rollout. */...(s(r.status)==="COMPLETED"?{without:["back"]}:{})})),
  why:FLEET_WHY
 };

@@ -10,6 +10,7 @@ import {useCallback,useContext,useEffect,useState} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {currencyNameNow,useCurrencyNames} from "../../../lib/currency-names";
 import {call,OperationsError} from "../../../lib/facility-configuration/api";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -36,7 +37,7 @@ const clean=(text:string)=>text.replace(/\s+/g," ").trim();
 function amount(minor:number,currency:string|null|undefined,locale:Locale){
  const code=currency??"";let digits=2;
  try{digits=new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??2;}catch{/* an unknown currency keeps two decimals */}
- return formatMinor(minor,digits,code,locale);
+ return formatMinor(minor,digits,currencyNameNow(code,locale),locale);
 }
 /** A refusal of the profile service in words. */
 export function refusalWords(code:string,locale:Locale){
@@ -144,7 +145,7 @@ export function ProfileProposals({locale,withPropose=true,onChanged}:{locale:Loc
 
 /** The limit for two signatures and the main fees in force, in amounts. They are changed where they are kept: stores and purchasing settings, and the price list. */
 export function LimitsAndFees({locale,go}:PanelProps){
- const tr=words(locale),access=useContext(ViewerAccess),hospital=useFacilityProfile();
+ const tr=words(locale),access=useContext(ViewerAccess),hospital=useFacilityProfile();useCurrencyNames();
  const [limit,setLimit]=useState<Read<number>>("loading"),[fees,setFees]=useState<Read<Fee[]>>("loading");
  const load=useCallback(async()=>{
   const limitRead=async()=>{try{const b=await call<{twoSignaturesAboveMinor?:unknown}>("governance/approvals-policy");setLimit(typeof b.twoSignaturesAboveMinor==="number"?b.twoSignaturesAboveMinor:"failed");}

@@ -5,14 +5,13 @@
  * operations proxy the stock office uses), bounded by the drawn Stock count (a count captured in the stores,
  * reviewed there), Receive delivery (a lot recorded in the stores) and Discard (a zero count plus an
  * expired-write-off adjustment proposed to the stores). No parallel laboratory stock is invented.
- * Reports: the ten drawn reports from the laboratory aggregates (reports/today|week|month), printed on the
- * universal letterhead like the bench worklist and exported as CSV from the same read. Money stays in billing:
+ * Reports: the ten drawn reports from the laboratory aggregates (reports/today|week|month), printed with
+ * the one print preview like the bench worklist and exported as CSV from the same read. Money stays in billing:
  * its report carries the verified-test counts and says amounts are not in the laboratory service.
  */
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {createPortal} from "react-dom";
 import Link from "next/link";
 import {ClipboardCheck,Download,FileDown,PackagePlus,Printer,Send,Trash2} from "lucide-react";
 import {useLab,useTestNames,rows,s,when,type Row,whenDay} from "../lab-kit";
@@ -29,17 +28,15 @@ import {refusalText} from "../../../lib/stock-requests/labels";
 import {call as billingCall} from "../../../lib/billing-and-cashier/client";
 import {uuidV4} from "../../../lib/uuid";
 import {useMayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
+import {printDocument} from "../../print/PrintPreview";
+import {docFromReport} from "../../print/print-adapters";
 import type {LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
 import {ReportChart,ReportFigures} from "../../reports/ReportParts";
-import {countRows,periodBefore,rangeWords,type Breakdown} from "../../reports/report-model";
+import {countRows,periodBefore,rangeWords,type Breakdown,type Figure} from "../../reports/report-model";
 import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
-import {LabPaperPreview} from "../LabPaperPreview";
-import "../lab-print.css";
-import {printWithRelease} from "../../print/print-release";
 
 /** The real stock-request system (M22 department requests), where a laboratory request is made and followed. */
 const STOCK_REQUESTS="/workforce/stock-requests",STOCK_NEW=STOCK_REQUESTS+"/new";
@@ -261,8 +258,6 @@ export function Reports({t}:{t:LabPageText}){
  /** The days in the two boxes: the chosen ones, or those of the period button, so the page opens on today's hospital date as drawn. */
  const shown=ranged?range:periodDays(period,facilityToday());
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false);
- const [printedAt,setPrintedAt]=useState(""),[previewAt,setPreviewAt]=useState("");
- const model=usePrintLetterhead(lang,!!(printedAt||previewAt));
  const testNames=useTestNames();
  // The section of each test, from the hospital's own active test list.
  const [sectionOf,setSectionOf]=useState<Record<string,string>>({});
@@ -301,17 +296,6 @@ export function Reports({t}:{t:LabPageText}){
  },[report,data]);
  const amount=(minor:unknown,row:Row)=>{const m=Number(minor),c=s(row.currency);if(!Number.isFinite(m))return "—";let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency:c}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
   return formatMinor(Math.round(m),dp,s(lang==="fr"?row.currencyNameFr:row.currencyNameEn)||c,lang==="fr"?"fr":"en");};
- useEffect(()=>{
-  if(!printedAt)return;
-  document.body.dataset.labPrint="reports";
-  // A PDF saved from the print window takes the page title as its file name.
-  const title=document.title;document.title=t.reportNames[report]+" "+facilityToday();
-  const done=()=>{delete document.body.dataset.labPrint;document.title=title;setPrintedAt("");};
-  window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"LAB_STOCK_REPORT",documentRef:""}));
-  return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.labPrint;document.title=title;};
-  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[printedAt]);
  const totals=(data?.totals??{}) as Row;
  const byTest=rows(data?.byTest);
  const byType=rows(data?.bySpecimenType);
@@ -391,6 +375,21 @@ export function Reports({t}:{t:LabPageText}){
  /** The drawn line under a report, also printed: hospital, laboratory, report, period, who prepared it. */
  const windowWords=ranged?t.from+" "+range.from+" "+t.to.toLowerCase()+" "+range.to+(range.sec?" · "+plainCode(range.sec,lang):""):t.periods[period];
  const signature=[facility.values.hospitalName,t.preparedFor,t.reportNames[report],windowWords,person?t.repPreparedBy.toLowerCase()+" "+person:""].filter(Boolean).join(" · ");
+ const tiles:Figure[]=report!==0?[]:[{key:"requested",label:t.reportTiles[0],value:count(totals,"requested"),before:was&&count(was,"requested")},{key:"released",label:t.reportTiles[1],value:count(totals,"released"),before:was&&count(was,"released")},
+  {key:"median",label:t.reportTiles[2],value:minutes(totals.medianReceiptToReleaseMinutes,lang),note:was?words2("Period before: ","Période précédente : ")+minutes(was.medianReceiptToReleaseMinutes,lang):undefined},
+  {key:"rejected",label:t.reportTiles[3],value:count(totals,"rejected"),before:was&&count(was,"rejected")}];
+ /** The report on paper: period, what it was narrowed to, figures, table, where the requests came from, charts, and the drawn line of who prepared it. */
+ const print=()=>{
+  if(!data)return;
+  const sheet=(x:ReportTable,title?:string)=>({title,columns:x.head,rows:x.rows,totals:x.total?[x.total]:undefined,empty:t.noRows,note:x.note||undefined});
+  printDocument(docFromReport({title:t.reportNames[report],period:windowWords+" ("+showTime(s(data.periodStart),{zone:true})+" - "+showTime(s(data.periodEnd),{zone:true})+")",
+   filters:[...(range.sec?[t.cols.section+": "+plainCode(range.sec,lang)]:[]),...(report===0&&section?[t.repSpecimenType+": "+plainCode(section,lang)]:[]),...(report===0&&beforeDays?[words2("Compared with: ","Comparé à : ")+rangeWords(beforeDays,words)]:[])],
+   figures:tiles.map(x=>({label:x.label,value:x.value,note:x.note??(typeof x.before==="number"?words2("Period before: ","Période précédente : ")+x.before:undefined)})),
+   tables:[sheet(table),...(origin?[sheet(origin,t.repWhereFrom)]:[])],
+   // The table above gives the numbers of the first chart; every chart says them again beside its bars.
+   charts:charts.filter(x=>x.rows.length).map(x=>({title:x.title,points:x.rows.map(([label,value])=>({label,value}))})),
+   notes:[signature],record:{kind:"LAB_STOCK_REPORT"},more:{printedBy:person||undefined,file:t.reportNames[report]+" "+facilityToday()}}),lang);
+ };
  const csv=()=>{
   const esc=(v:string)=>`"${v.replaceAll('"','""')}"`;
   const body="\uFEFF"+[table.head,...all(table),...(cutNote?[[cutNote]]:[]),...(origin?[[],origin.head,...all(origin)]:[])].map(r=>r.map(esc).join(",")).join("\r\n");
@@ -407,9 +406,9 @@ export function Reports({t}:{t:LabPageText}){
    <select className={css.input} aria-label={t.cols.section} value={range.sec} onChange={e=>setRange({from:shown.from,to:shown.to,sec:e.target.value})}>
     <option value="">{lang==="fr"?"Toutes les sections":"All sections"}</option>{(Array.isArray(data?.sections)?data.sections as string[]:range.sec?[range.sec]:[]).map(x=><option key={x} value={x}>{plainCode(x,lang)}</option>)}</select>
    <span className={css.spacer}/>
-   <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" onClick={()=>setPreviewAt(new Date().toISOString())}><Printer aria-hidden="true"/>{t.print}</button>
-   {/* The browser makes the PDF: this goes straight to its print window. */}
-   <button type="button" className={css.chip} disabled={!ready||!!printedAt} title={t.repPdfHint} onClick={()=>setPrintedAt(new Date().toISOString())}><FileDown aria-hidden="true"/>{t.pdf}</button>
+   <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{t.print}</button>
+   {/* The preview saves the PDF with the browser's own print window. */}
+   <button type="button" className={css.chip} disabled={!ready} aria-haspopup="dialog" title={t.repPdfHint} onClick={print}><FileDown aria-hidden="true"/>{t.pdf}</button>
    <button type="button" className={css.chip} disabled={!ready} title={t.repCsv} onClick={csv}><Download aria-hidden="true"/>{t.excel}</button>
   </div>
   <div className={css.bar} role="group" aria-label={t.title.reports}>
@@ -422,9 +421,7 @@ export function Reports({t}:{t:LabPageText}){
    </select></div>}
   {!data?<ReadLine failed={failed} reload={()=>void load()}/>
    :<>
-    {report===0&&<ReportFigures lang={words} figures={[{key:"requested",label:t.reportTiles[0],value:count(totals,"requested"),before:was&&count(was,"requested")},{key:"released",label:t.reportTiles[1],value:count(totals,"released"),before:was&&count(was,"released")},
-     {key:"median",label:t.reportTiles[2],value:minutes(totals.medianReceiptToReleaseMinutes,lang),note:was?(lang==="fr"?"Période précédente : ":"Period before: ")+minutes(was.medianReceiptToReleaseMinutes,lang):undefined},
-     {key:"rejected",label:t.reportTiles[3],value:count(totals,"rejected"),before:was&&count(was,"rejected")}]}/>}
+    {report===0&&<ReportFigures lang={words} figures={tiles}/>}
     {report===0&&beforeDays&&<p className={css.hint}>{(lang==="fr"?"Comparé à : ":"Compared with: ")+rangeWords(beforeDays,words)}</p>}
     <DrawnTable label={t.reportNames[report]} head={table.head} note={nothing}>
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(table)}
@@ -436,23 +433,5 @@ export function Reports({t}:{t:LabPageText}){
     </DrawnTable>}
    </>}
   <p className={css.foot}>{signature}</p>
-  {(printedAt||previewAt)&&data&&(()=>{
-   const stamp=printedAt||previewAt;
-   const line=signature+` (${showTime(s(data.periodStart),{zone:true})} - ${showTime(s(data.periodEnd),{zone:true})})`;
-   const sheet=(x:ReportTable)=><table><thead><tr>{x.head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-    <tbody>{x.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}{totalRow(x)}</tbody></table>;
-   const grid=<>{sheet(table)}{origin&&sheet(origin)}{table.note&&<p>{table.note}</p>}</>;
-   const paper=<>
-    <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-    <PrintTitle title={t.reportNames[report]} lang={lang} date={showTime(stamp,{zone:true})}/>
-    <p>{line}</p>{grid}
-    <PrintFooter model={model} lang={lang} printedAt={showTime(stamp,{zone:true})} printedBy={person||null}/>
-   </>;
-   return <>
-    {previewAt&&<LabPaperPreview title={t.reportNames[report]} lang={lang} paper={paper} onClose={()=>setPreviewAt("")} printDisabled={!!printedAt} onPrint={()=>setPrintedAt(new Date().toISOString())}
-     screen={<><h3>{t.reportNames[report]}</h3><p>{line}</p>{grid}</>}/>}
-    {printedAt&&typeof document!=="undefined"&&createPortal(<div className="lab-print-root" lang={lang} aria-hidden="true"><article className="lab-print-sheet mc-lh-paper">{paper}</article></div>,document.body)}
-   </>;
-  })()}
  </div>;
 }

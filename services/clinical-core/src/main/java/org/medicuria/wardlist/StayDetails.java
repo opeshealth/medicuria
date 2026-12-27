@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
+import org.medicuria.facility.api.VisitDoctor;
+import org.medicuria.facility.api.VisitDoctorReads;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -29,7 +31,12 @@ public final class StayDetails {
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Change(UUID command,int expectedRevision,String admissionReason,UUID responsibleDoctor,String diet,String allergies,String resuscitationStatus){}
+ /** {@code seenDoctor}: the doctor the page showed when the person began ({@code seenSent}: the page said so, null included). A doctor equal to it is not a change. */
+ public record Change(UUID command,int expectedRevision,String admissionReason,UUID responsibleDoctor,String diet,String allergies,String resuscitationStatus,UUID seenDoctor,boolean seenSent){
+  public Change(UUID command,int expectedRevision,String admissionReason,UUID responsibleDoctor,String diet,String allergies,String resuscitationStatus){
+   this(command,expectedRevision,admissionReason,responsibleDoctor,diet,allergies,resuscitationStatus,null,false);
+  }
+ }
  public record Outcome(boolean replayed,int revision){}
 
  public static void checkRead(TrustedAccessContext a){
@@ -55,16 +62,23 @@ public final class StayDetails {
   UUID t=a.tenantId(),f=a.facilityId();
   Map<String,Object> res=new LinkedHashMap<>();
   res.put("encounterId",encounter.toString());res.put("patientId",patient.toString());
-  Map<String,Object> cur=null;
+  Map<String,Object> cur=null;UUID visitDoctorThen=null;
   List<Map<String,Object>> hist=new ArrayList<>();
-  try(PreparedStatement s=ps(c,"SELECT revision,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,recorded_by,recorded_at FROM adt_stay_details WHERE tenant_id=? AND facility_id=? AND encounter_id=? AND patient_id=? ORDER BY revision DESC LIMIT 50",t,f,encounter,patient);
+  try(PreparedStatement s=ps(c,"SELECT revision,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,recorded_by,recorded_at,visit_doctor_then FROM adt_stay_details WHERE tenant_id=? AND facility_id=? AND encounter_id=? AND patient_id=? ORDER BY revision DESC LIMIT 50",t,f,encounter,patient);
       ResultSet r=s.executeQuery()){
    while(r.next()){
     if(cur==null){cur=new LinkedHashMap<>();
      cur.put("revision",r.getInt(1));cur.put("admissionReason",r.getString(2));cur.put("responsibleDoctorId",r.getString(3));cur.put("diet",r.getString(4));
-     cur.put("allergies",r.getString(5));cur.put("resuscitationStatus",r.getString(6));cur.put("recordedBy",r.getString(7));cur.put("recordedAt",iso(r,8));}
+     cur.put("allergies",r.getString(5));cur.put("resuscitationStatus",r.getString(6));cur.put("recordedBy",r.getString(7));cur.put("recordedAt",iso(r,8));visitDoctorThen=r.getObject(9,UUID.class);}
     hist.add(event(iso(r,8),"DETAILS_CHANGED",r.getString(7),r.getString(6)));
    }
+  }
+  // One doctor for the whole hospital: the one of the visit (results, lists and handovers use it). The ward's own entry only while the visit has none,
+  // or while the visit still answers to the doctor the ward deliberately named another beside (V1630). visitDoctorId says so when the two differ.
+  var visitDoctor=VisitDoctorReads.responsible(c,t,f,encounter);
+  if(cur!=null&&visitDoctor.isPresent()){
+   if(!visitDoctor.get().equals(visitDoctorThen))cur.put("responsibleDoctorId",visitDoctor.get().toString());
+   cur.put("visitDoctorId",visitDoctor.get().toString());
   }
   res.put("revision",cur==null?0:cur.get("revision"));
   res.put("details",cur);
@@ -106,7 +120,12 @@ public final class StayDetails {
  }
 
  /** Records a new revision. Same command with the same values = replay; different values = command_id_reused; stale revision = stale. */
- public static Outcome record(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,Change ch,Instant now)throws SQLException{
+ public static Outcome record(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,Change ch,Instant now)throws SQLException{return record(c,a,encounter,patient,ch,now,null);}
+ /**
+  * The same; {@code visit} makes the visit answer to a newly chosen doctor before the details are committed. Whoever may record the details may name
+  * another doctor, as before: when the visit cannot be changed by this person (no right to assign) or has not started, the ward's entry stands beside it.
+  */
+ public static Outcome record(Connection c,TrustedAccessContext a,UUID encounter,UUID patient,Change ch,Instant now,VisitDoctor visit)throws SQLException{
   checkRecord(a,ch);
   UUID t=a.tenantId(),f=a.facilityId();
   try(PreparedStatement s=ps(c,"SELECT pg_advisory_xact_lock(hashtextextended(?,0))","stay-details|"+t+"|"+f+"|"+encounter)){s.executeQuery().close();}
@@ -120,15 +139,26 @@ public final class StayDetails {
     return new Outcome(true,r.getInt(1));
    }
   }
-  int latest=0;String prev="FULL_TREATMENT";
-  try(PreparedStatement s=ps(c,"SELECT revision,resuscitation_status FROM adt_stay_details WHERE tenant_id=? AND facility_id=? AND encounter_id=? ORDER BY revision DESC LIMIT 1",t,f,encounter);
-      ResultSet r=s.executeQuery()){if(r.next()){latest=r.getInt(1);prev=r.getString(2);}}
+  int latest=0;String prev="FULL_TREATMENT";UUID stored=null,storedVisit=null;
+  try(PreparedStatement s=ps(c,"SELECT revision,resuscitation_status,responsible_doctor_id,visit_doctor_then FROM adt_stay_details WHERE tenant_id=? AND facility_id=? AND encounter_id=? ORDER BY revision DESC LIMIT 1",t,f,encounter);
+      ResultSet r=s.executeQuery()){if(r.next()){latest=r.getInt(1);prev=r.getString(2);stored=r.getObject(3,UUID.class);storedVisit=r.getObject(4,UUID.class);}}
   if(latest!=ch.expectedRevision())throw new Refused("stale_revision");
   boolean prescriber=a.capabilities().contains(PRESCRIBER);
   if(!prev.equals(ch.resuscitationStatus())&&!prescriber)throw new Refused("prescriber_required");
   int rev=latest+1;
-  try(PreparedStatement s=ps(c,"INSERT INTO adt_stay_details(tenant_id,facility_id,encounter_id,revision,command_id,patient_id,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,author_is_prescriber,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-    t,f,encounter,rev,ch.command(),patient,reason,ch.responsibleDoctor(),diet,allergies,ch.resuscitationStatus(),prescriber,a.actorId(),now)){s.executeUpdate();}
+  UUID chosen=ch.responsibleDoctor(),beside=null;
+  if(visit!=null&&chosen!=null){
+   UUID answers=VisitDoctorReads.responsible(c,t,f,encounter).orElse(null),shown=ch.seenSent()?ch.seenDoctor():stored;
+   // The ward's own entry that still stands beside the visit: whoever may assign settles it by saving; nobody else loses it.
+   boolean standing=chosen.equals(stored)&&answers!=null&&answers.equals(storedVisit);
+   if(!chosen.equals(answers)&&(answers==null||standing||!chosen.equals(shown))){
+    boolean changed;
+    try{changed=visit.change(a,encounter,patient,chosen,now);}catch(VisitDoctor.NotChanged meanwhile){throw new Refused("visit_doctor_not_changed");}
+    if(!changed)beside=answers;
+   }
+  }
+  try(PreparedStatement s=ps(c,"INSERT INTO adt_stay_details(tenant_id,facility_id,encounter_id,revision,command_id,patient_id,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,author_is_prescriber,recorded_by,recorded_at,visit_doctor_then) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::uuid)",
+    t,f,encounter,rev,ch.command(),patient,reason,ch.responsibleDoctor(),diet,allergies,ch.resuscitationStatus(),prescriber,a.actorId(),now,beside)){s.executeUpdate();}
   try(PreparedStatement s=ps(c,"INSERT INTO clinical_outbox (tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload) VALUES (?,?,?,'stay_details',?,?,'stay.details_changed',1,?,'{}'::jsonb)",
     t,f,UUID.randomUUID(),encounter,(long)rev,ch.command())){s.executeUpdate();}
   return new Outcome(false,rev);

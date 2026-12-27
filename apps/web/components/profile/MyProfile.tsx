@@ -27,6 +27,7 @@ import {ProfileReviews} from "./ProfileReviews";
 import {StaffIdCard} from "./StaffIdCard";
 import {useSubmit} from "./use-submit";
 import styles from "./profile.module.css";
+import {departmentName,jobTitle} from "../../lib/service-names";
 
 // The existing browser-only preferences screen, reused as it is (one preferences form in the app).
 const StaffPreferences=nextDynamic(()=>import("../../app/workforce/clinical/StaffPreferences"));
@@ -114,7 +115,7 @@ export function MyProfile(){
 /** The record heading shared by every tab: who this is, and the state of their employment and licence. */
 function Identity({lang,employment,credentials}:{lang:Lang;employment:Employment;credentials:Credential[]}){
  const m=more[lang];
- const role=[employment.positionTitle,employment.departmentName].filter(Boolean).join(" · ");
+ const role=[jobTitle(employment.positionTitle,lang),departmentName(employment.departmentName,lang)].filter(Boolean).join(" · ");
  return <section className={styles.identity+" "+styles.noPrint} aria-label={m.record}>
   <IdCard aria-hidden="true" className="icon-md"/>
   <div>
@@ -143,7 +144,7 @@ function Overview({lang,data,employment,onSaved}:{lang:Lang;data:Mine;employment
      [t.emergency,has(c?.emergencyName,c?.emergencyPhone)],[t.languages,(c?.languages??[]).join(", ")]]}/>
    </Panel>
    <Panel title={m.appointment} icon={LayoutGrid} description={t.changeHr}>
-    <Facts rows={[[t.position,employment.positionTitle],[t.department,employment.departmentName],[t.status,label(employment.status,lang)],[t.hired,hireDateText(employment,lang==="fr",day)],
+    <Facts rows={[[t.position,jobTitle(employment.positionTitle,lang)],[t.department,departmentName(employment.departmentName,lang)],[t.status,label(employment.status,lang)],[t.hired,hireDateText(employment,lang==="fr",day)],
      ...(employment.staffId&&employment.staffNumber!==employment.staffId?[[t.oldNumber,employment.staffNumber] as [string,string]]:[]),
      [m.room,(c?.consultationPoints??[]).join(", ")]]}/>
    </Panel>

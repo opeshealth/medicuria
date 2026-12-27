@@ -68,8 +68,8 @@ function parseStays(body:unknown):Stay[]|null{
  return l.map(obj).filter(x=>s(x.encounterId)&&(x.stage==="ACTIVE"||x.stage==="DISCHARGE_PLANNED")).map(x=>({encounterId:s(x.encounterId).toLowerCase(),patientId:s(x.patientId).toLowerCase(),startedAt:s(x.startedAt)||null}));
 }
 const source=(id:string)=>{const x=SOURCES.find(y=>y.id===id);if(!x)throw new Error("Unknown doctor read "+id);return x;};
-const CRIT=source("labCritical"),LAB=source("labResults"),IMG=source("imagingResults");
-const pCrit=(b:unknown)=>CRIT.parse(b) as Result[]|null,pLab=(b:unknown)=>LAB.parse(b) as Result[]|null,pImg=(b:unknown)=>IMG.parse(b) as Result[]|null;
+const CRIT=source("labCritical"),LAB=source("labResults"),IMG=source("imagingResults"),IMG_CRIT=source("imagingCritical");
+const pCrit=(b:unknown)=>CRIT.parse(b) as Result[]|null,pLab=(b:unknown)=>LAB.parse(b) as Result[]|null,pImg=(b:unknown)=>IMG.parse(b) as Result[]|null,pImgCrit=(b:unknown)=>IMG_CRIT.parse(b) as Result[]|null;
 const pCount=(b:unknown)=>{const v=obj(b).referralsCreated;return typeof v==="number"&&v>=0?v:null;};
 
 /** One GET per key, four at a time; a refusal or a failure is "unread", never "none". */
@@ -145,9 +145,9 @@ export function useReportData(period:Period,day:string,zone:string|null){
  const marked=referrals.rows.length===0||referrals.rows.some(r=>s(r.creator_id));
  const refRows=referrals.rows.filter(r=>!!me&&s(r.creator_id).toLowerCase()===me&&inside(s(r.created_at)));
  const queue=useJsonRead<QueueRow[]>(QUEUE_API,parseQueueRows);
- const crit=useJsonRead<Result[]>(CRIT.url(now),pCrit),labRes=useJsonRead<Result[]>(LAB.url(now),pLab),imgRes=useJsonRead<Result[]>(IMG.url(now),pImg);
- const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:labRes.data??[],imagingResults:imgRes.data??[]});
- const resultReads=[crit.phase,labRes.phase,imgRes.phase];
+ const crit=useJsonRead<Result[]>(CRIT.url(now),pCrit),labRes=useJsonRead<Result[]>(LAB.url(now),pLab),imgRes=useJsonRead<Result[]>(IMG.url(now),pImg),imgCrit=useJsonRead<Result[]>(IMG_CRIT.url(now),pImgCrit);
+ const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:labRes.data??[],imagingResults:imgRes.data??[],imagingCritical:imgCrit.data??[]});
+ const resultReads=[crit.phase,labRes.phase,imgRes.phase,imgCrit.phase];
  const tasks=useAllPages("/api/nursing/proxy/my-tasks?limit=100","tasks","nextAfter","after");
  const openTasks=tasks.rows.filter(x=>!CLOSED_TASK.includes(s(x.status).toUpperCase()));
  const stays=useJsonRead<Stay[]>("/api/beds/proxy/encounter-worklist-my-stays",parseStays);

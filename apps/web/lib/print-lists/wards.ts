@@ -2,7 +2,9 @@
  * Printable lists of the wards: the services' answers turned into sheets. No reads here, so every list is tested without a browser.
  * What a service does not hold is never invented: a bed has no room and no type in the bed board, so no column promises one.
  */
-import {facilityClockIn,facilityDay,yearsOld} from "../facility-format.ts";
+import {facilityClockIn,facilityDay} from "../facility-format.ts";
+import {ageWords} from "../pharmacy/dose-line.mjs";
+import {SEX_WORDS} from "../registry/sex-words.mjs";
 import type {Bi,Cell,Lang,Sheet,Tone} from "../../components/print-lists/types.ts";
 
 /** The hospital's date format and time zone, from its profile. */
@@ -78,13 +80,13 @@ export function freeBedsSheet(boards:readonly Board[],l:Lang,c:Clock):Sheet{
   legend:legend(l,"free","clean"),notes:none.length?[say(l,["No free bed in: ","Aucun lit libre dans : "])+none.join(", ")+"."]:undefined};
 }
 
-const SEX:Record<string,Bi>={FEMALE:["Female","Féminin"],MALE:["Male","Masculin"],F:["Female","Féminin"],M:["Male","Masculin"]};
+const SEX:Record<string,Bi>={FEMALE:SEX_WORDS.female as Bi,MALE:SEX_WORDS.male as Bi,F:SEX_WORDS.female as Bi,M:SEX_WORDS.male as Bi};
 export const sexWord=(v:unknown,l:Lang):string|null=>{const x=SEX[String(v??"").toUpperCase()];return x?say(l,x):null;};
 const find=(p:People,id:unknown)=>p.get(String(id??"").toLowerCase());
 export const personName=(p:People,id:unknown)=>text(find(p,id)?.legalName);
 const age=(p:Person|undefined,c:Clock,l:Lang)=>{
- const n=p?.dateOfBirth?yearsOld(p.dateOfBirth,facilityDay(c.now,c.zone)):p?.estimatedAgeYears;
- return typeof n==="number"?n+say(l,[n===1?" year":" years",n<2?" an":" ans"]):null;
+ // Months under two years, "about" for an estimate: the pharmacy's words.
+ return ageWords(p?.dateOfBirth,facilityDay(c.now,c.zone),p?.estimatedAgeYears,l)||null;
 };
 const nameNote=(ids:readonly unknown[],p:People,l:Lang):string[]=>{
  const n=new Set(ids.filter(id=>id&&!personName(p,id)).map(String)).size;

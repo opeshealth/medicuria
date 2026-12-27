@@ -49,6 +49,8 @@ public final class WardListSettingsHttpHandler {
   this.registerCounts=new WardRegisterCountsHttpHandler(bearer,connections,clock);
   this.transferDetails=new TransferDetailsHttpHandler(bearer,connections,clock);
  }
+ /** A doctor chosen on the ward becomes the doctor of the visit ({@link StayDetails}). */
+ public WardListSettingsHttpHandler visitDoctor(org.medicuria.facility.api.VisitDoctor changes){stay.visitDoctor(changes);return this;}
  /** V700 ward fluid balance shares this mount. */
  private final FluidBalanceHttpHandler fluids;
  private final StayDetailsHttpHandler stay;

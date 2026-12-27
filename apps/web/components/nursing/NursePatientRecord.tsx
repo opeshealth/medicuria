@@ -3,7 +3,7 @@
  * The nurse's unified Patient record (3-nurse.html, drawn Patient record with seven tabs), assembled from
  * the reads the nurse screens already use — nothing new is invented here:
  *  - Summary: the drawn cards Today (where, reason, blood group, warning score), Latest vital signs, Medicines, Orders and samples, then the
- *    checks due today. No service records a patient's blood group for this screen, so it shows a dash.
+ *    checks due today. The blood group is the one the blood bank verified, in the words of the doctor's card; a job that may not read it has no such line.
  *  - Vital signs: the longitudinal observations of the stay, grouped by taking time (the care chart's codes).
  *  - Medicines: the medication administration record (M09 MAR).
  *  - Orders and samples: the stay's nursing tasks and the laboratory orders of the patient.
@@ -13,6 +13,10 @@
  * The patient and stay arrive as props from the nurse home (Inpatients "Patient record"); the route
  * wrapper below takes them from the shared patient context, like the vital-signs form.
  */
+import {useBloodGroup} from "../../lib/blood-bank/use-blood-group";
+import {groupWords} from "../../lib/blood-bank/blood-group-words.mjs";
+import {DeceasedNote} from "../registry/DeathMark";
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {useEffect,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {Activity,ClipboardList,FileText,HeartPulse,LayoutGrid,NotebookText,Pill,Stethoscope,TriangleAlert} from "lucide-react";
@@ -59,7 +63,7 @@ export const PATIENT_RECORD_TEXT={
   recordVitals:"Record vital signs",wardRound:"Bedside",giveMedicines:"Give medicines",openCarePlan:"Open care plan",noPatient:"Choose the patient from Inpatients first.",backInpatients:"Inpatients",
   ordersWord:"Doctor's orders",noTitle:"No title written",newCarePlan:"New care plan"},
  fr:{title:"Dossier patient",summary:"Résumé",vitals:"Signes vitaux",medicines:"Médicaments",orders:"Prescriptions et prélèvements",chart:"Feuille du service",careplan:"Plan de soins",documents:"Documents",
-  tabs:"Sections du dossier patient",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",
+  tabs:"Sections du dossier patient",years:"ans",female:"Féminin",male:"Masculin",notRecorded:"Non renseigné",allergy:"Allergie : {a}",noAllergy:"Aucune allergie connue",
   inFor:"Motif",dueToday:"Contrôles dus aujourd’hui",nothingDue:"Rien n’est listé pour aujourd’hui.",planUnread:"La liste des contrôles n’a pas pu être lue.",loading:"Chargement…",failed:"Cette partie n’a pas pu être chargée. Cela ne veut pas dire qu’il n’y a rien.",
   when:"Heure",by:"Par",readings:"Mesures",medicine:"Médicament",route:"Voie",due:"À faire",state:"État",orderOrSample:"Prescription ou prélèvement",sample:"Prélèvement : {t}",latestVitals:"Dernières constantes",bloodGroup:"Groupe sanguin",today:"Aujourd’hui",where:"Lieu",score:"Score d’alerte",triage:"Triage",noReadings:"Aucune mesure pour l’instant.",noMedicine:"Aucun médicament n’est prescrit.",noOrder:"Aucune prescription.",conscious:"Conscience",problem:"Problème",review:"Révision",
   recordVitals:"Noter les constantes",wardRound:"Au chevet",giveMedicines:"Donner les médicaments",openCarePlan:"Ouvrir le plan",noPatient:"Choisissez d’abord le patient dans Hospitalisés.",backInpatients:"Hospitalisés",
@@ -80,7 +84,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
  const w=WARD_ROUND_TEXT[L] as Record<string,string>;
  const pid=patientId.toLowerCase(),enc=encounterId.toLowerCase();
  const who=usePatientIdentities([pid])[pid];
- const allergy=usePatientAllergyStatus(pid,L);
+ const allergy=usePatientAllergyStatus(pid,L),blood=useBloodGroup(pid);
  const [tab,setTab]=useState<Tab>("summary");
  const [plan,setPlan]=useState<Plan|null>(null);
  const [vitals,setVitals]=useState<ReadState>(LOADING);
@@ -139,7 +143,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   setTab(next);window.scrollTo(0,0);
  };
  const name=who?.name??(who?.loading?"…":t.notRecorded);
- const demo=[who?.sex?(/^f/i.test(who.sex)?t.female:t.male):"",who?.age!=null?who.age+" "+t.years:"",UUID.test(pid)?patientRef(pid):""].filter(Boolean).join(" · ");
+ const demo=[who?.sex?(/^f/i.test(who.sex)?t.female:t.male):"",identityAge(who,L),UUID.test(pid)?patientRef(pid):""].filter(Boolean).join(" · ");
  const ready=plan?.phase==="ready"?plan:null;
  const due=[...listedChecks(plan).values()];
  const vitLabel=(code:string)=>{const c=OBSERVATION_CODES.find(x=>x.code===code);return code==="CONSCIOUSNESS_AVPU"?t.conscious:c?(L==="fr"?c.fr:c.en):code;};
@@ -182,6 +186,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
   <DrawnHead icon={LayoutGrid} title={t.title} sub={[name,demo].filter(Boolean).join(" · ")}>
    {backHref?<a className={"button-secondary "+s.btn} href={backHref}>{t.backInpatients}</a>:null}
   </DrawnHead>
+  <DeceasedNote patient={pid} lang={L}/>
   <section className={s.card} aria-label={name} data-nurse-record-banner="">
    <b className={s.who}>{name}</b>
    {demo?<div className={s.g}>{demo}</div>:null}
@@ -204,7 +209,7 @@ export function NursePatientRecord({patientId,encounterId,backHref}:{patientId:s
     <ChartGrid data-nurse-record-summary="">
      <ChartCard title={t.today}><dl className="cx-kv"><dt>{t.where}</dt><dd>{where==="waiting-for-bed"?(lang==="fr"?"En attente d’un lit":"Waiting for a bed"):where?<><BedMark/>{where}</>:"—"}</dd>
       <dt>{t.inFor}</dt><dd>{plan===null?"…":ready?(ready.admissionReason??"—"):<span className={s.g}>{t.planUnread}</span>}</dd>
-      <dt>{t.bloodGroup}</dt><dd>—</dd><dt>{t.score}</dt><dd>{score!==null&&newsApplies(who)?score:"—"}</dd></dl></ChartCard>
+      {blood.phase!=="denied"&&<><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupWords(blood,L).text}</dd></>}<dt>{t.score}</dt><dd>{score!==null&&newsApplies(who)?score:"—"}</dd></dl></ChartCard>
      <ChartCard title={t.latestVitals}>{vitalsTable(vitals.rows.slice(0,1))}</ChartCard>
      <ChartCard title={t.medicines}>{medicinesTable()}</ChartCard>
      <ChartCard title={t.orders}>{ordersTable()}</ChartCard>

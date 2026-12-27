@@ -122,8 +122,9 @@ const pharmacyReads=()=>({
  movements:ok([{movementId:"m1",movementType:"ADJUST_OUT",status:"PROPOSED",quantity:1,locationCode:"PH-1",reasonCode:"BREAKAGE",proposedAt:"2026-12-04T08:00:00Z"},{movementId:"m2",status:"APPROVED"}]),
  stock:ok([{batchId:"b1",productCode:"P1",batchNo:"L1",expiryDate:"2026-12-03",status:"ACTIVE",onHand:4,available:4,locationCode:"PH-1"},
   {batchId:"b2",productCode:"P2",batchNo:"L2",expiryDate:"2027-06-01",status:"QUARANTINED",onHand:3,available:3},
-  {batchId:"b3",productCode:"P3",batchNo:"L3",expiryDate:"2027-06-01",status:"ACTIVE",onHand:2,available:0},
+  {batchId:"b3",productCode:"P3",batchNo:"L3",expiryDate:"2027-06-01",status:"ACTIVE",onHand:2,available:0,reserved:2},
   {batchId:"b4",productCode:"P4",batchNo:"L4",expiryDate:"2026-12-04",status:"ACTIVE",onHand:2,available:2}]),
+ references:ok([{productCode:"P5",reorderLevel:"100"}]),
  reorder:ok([{itemId:"i1",title:"Gloves",usableAvailable:2,reorderPoint:10},{itemId:"i2",title:"Gauze",usableAvailable:50,reorderPoint:10}]),
  expiry:ok([{itemId:"i3",title:"Saline",lot:"S1",bin:"B1",expiryDate:"2026-12-20",status:"EXPIRING",daysToExpiry:16}]),
  // Updated 2026-12-13 (pharmacy drawing 5-pharmacy.html): the dispenses read gives Dispensed Today, Patients Served, Common Medicines and Patient History.
@@ -148,11 +149,12 @@ test("pharmacist: STAT first, stages from the latest dispense, open intervention
  assert.deepEqual(v.stat.map(r=>r.orderRef),["o2","o4"]);
  assert.deepEqual(v.exceptions.map(e=>e.exceptionId),["e1","e3"],"a resolved stop still waiting for M08 confirmation stays open");
  assert.deepEqual(v.registerChecks.map(m=>m.movementId),["m1"]);
- assert.deepEqual(v.expired.map(b=>b.batchId),["b1"],"expiring today is not yet expired");
- assert.deepEqual(v.blocked.map(b=>b.batchId),["b2"]);assert.deepEqual(v.outOfStock.map(b=>b.batchId),["b3"]);
- assert.deepEqual(v.lowStock.map(r=>r.itemId),["i1"]);assert.equal(v.nearExpiry.length,1);
+ assert.deepEqual(v.expired.map(b=>b.batchId),["b1","b4"],"the last day itself is already expired, as in the service");
+ assert.deepEqual(v.blocked.map(b=>b.batchId),["b2"]);assert.deepEqual(v.outOfStock.map(b=>b.batchId),["b1","b2","b3","b4"],"medicines with nothing that can be given");
+ assert.deepEqual(v.lowStock,[]);assert.deepEqual(v.nearExpiry,[]);
+ assert.deepEqual(v.storeLow.map(r=>r.itemId),["i1"],"gloves are supplies of the stores");assert.equal(v.storeNear.length,1);
  const items=diag.urgentItems("pharmacy",pharmacyReads(),NOW);
- assert.deepEqual(items.map(i=>[i.id,i.count]),[["stopRequests",2],["statQueue",2],["expiredStock",1],["releaseDenied",1]]);
+ assert.deepEqual(items.map(i=>[i.id,i.count]),[["stopRequests",2],["statQueue",2],["expiredStock",2],["releaseDenied",1]]);
  const failed={...pharmacyReads(),queue:{phase:"unavailable"}};
  assert.ok(!diag.urgentItems("pharmacy",failed,NOW).some(i=>i.id==="statQueue"),"a failed read never produces an urgent figure");
  assert.equal(diag.failedReads("pharmacy",failed),1);
@@ -163,6 +165,26 @@ const labReads=()=>({
   {notificationId:"n2",interpretation:"LL",createdAt:"2026-12-04T11:50:00Z",dueAt:"2026-12-04T12:30:00Z",attempts:0,status:"OPEN",escalatedAt:null}]),
  bench:ok([{specimenId:"s1",accessionNo:"A-1",priority:"ROUTINE",specimenTypeCode:"BLD"},{specimenId:"s2",accessionNo:"A-2",priority:"STAT",specimenTypeCode:"SER"}]),
  ...Object.fromEntries(diag.LAB_ORDER_STATUSES.map((s,i)=>["orders-"+s,ok(Array.from({length:i},(_,k)=>({orderId:s+k,priority:k===0?"STAT":"ROUTINE"})),s==="PROCESSED")])),
+});
+test("blood bank: 'expiring soon' is the hospital's own rule, as the service says it",()=>{
+ const units=[{unitId:"u1",unitRef:"U-1",groupCode:"O+",state:"AVAILABLE",expiresAt:"2026-12-16T00:00:00Z",expired:false,expiringSoon:true},{unitId:"u2",unitRef:"U-2",groupCode:"O+",state:"AVAILABLE",expiresAt:"2026-12-06T00:00:00Z",expired:false,expiringSoon:false}];
+ const reads={...bloodReads(),"units-AVAILABLE":ok(units)};
+ assert.match(view("bloodbank","en",reads),/Expiring soon \(1\)/);assert.match(view("bloodbank","fr",reads),/Bientôt périmées \(1\)/);
+ assert.doesNotMatch(readFileSync(path.join(root,"apps/web/components/blood-bank/BloodBankWorkbench.tsx"),"utf8"),/hours<=168/);
+});
+test("pharmacist: low stock, near expiry and out of stock are counted by medicine, from the pharmacy's own stock",()=>{
+ const E="0A1B2C3D-0000-4000-8000-00000000000",entries=[{id:E+"1",code:"PARA",name:"Paracetamol"},{id:E+"2",code:"AMOX",name:"Amoxicillin"}];
+ const b=(batchId,o)=>({batchId,status:"ACTIVE",unit:"BOX",reserved:0,available:o.onHand,...o});
+ const reads={...pharmacyReads(),references:ok([{productCode:"PARA",reorderLevel:"100"}]),stock:ok([
+  // Saved under the entry id, while the level was approved under the product code.
+  b("p1",{productCode:E+"1",medicineCodes:[E+"1","PARA"],onHand:100,expiryDate:"2027-12-01"}),
+  b("a1",{productCode:"AMOX",onHand:0,expiryDate:"2027-12-01"}),b("a2",{productCode:"AMOX",onHand:30,expiryDate:"2027-01-10"})])};
+ const v=diag.pharmacyView(reads,NOW,{today:"2026-12-04",entries,soonDays:90});
+ assert.deepEqual(v.lowStock.map(m=>m.name),["Paracetamol"],"exactly at its level is low");
+ assert.deepEqual(v.nearExpiry.map(m=>m.name),["Amoxicillin"]);
+ assert.deepEqual(v.outOfStock,[],"one empty batch is no shortage while another can be given");
+ assert.equal(diag.SOURCES.pharmacy.find(s=>s.id==="stock").cap,undefined,"the service gives the whole stock: a long list is not 'at least'");
+ for(const [lang,word] of [["en","Store supplies: Gloves"],["fr","Fournitures du magasin : Gloves"]])assert.ok(view("pharmacy",lang,{...reads,references:ok([])}).includes(word),word);
 });
 test("laboratory: statuses, bench STAT first, overdue critical results; TAT and QC are honestly not connected",()=>{
  const v=diag.labView(labReads(),NOW);

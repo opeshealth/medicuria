@@ -19,10 +19,10 @@ export function registerDoc(s:Screen,rows:Item[],lang:Lang):PreviewContent{
 export function recordDoc(s:Screen,r:Item,lang:Lang,history?:{at:string;what:string;note?:string}[]|null):PreviewContent{
  const w=W[lang];
  // Typed loosely so the history and signature sections can follow the details section.
- const sections:{heading:string;rows:[string,string|null][]}[]=[
+ const sections:NonNullable<PreviewContent["sections"]>=[
   {heading:w.details,rows:[[w.state,stateLabel(r.st,lang).text] as [string,string|null],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,r.v[f.k],lang,w)==="—"?null:showValue(f,r.v[f.k],lang,w)] as [string,string|null])]}];
  if(history&&history.length)sections.push({heading:w.history,rows:history.map(h=>[h.at,h.what+(h.note?" · "+h.note:"")] as [string,string|null])});
  // Signature lines as drawn: French first with the English under it, whatever the screen language.
- sections.push({heading:"Signatures",rows:[["Établi par · Prepared by","______________________"],["Vérifié par · Checked by","______________________"]]});
+ sections.push({heading:"Signatures",toSign:true,rows:[["Établi par · Prepared by",null],["Vérifié par · Checked by",null]]});
  return {title:pick(s.n,lang)+" - "+(r.ref||r.id),sections};
 }

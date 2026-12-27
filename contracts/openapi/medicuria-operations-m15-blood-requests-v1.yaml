@@ -219,3 +219,4 @@ components:
         emergencyReviewedBy: {type: [string, 'null'], format: uuid}
         emergencyReviewedAt: {type: [string, 'null'], format: date-time}
         emergencyReviewOutcome: {type: [string, 'null'], enum: [JUSTIFIED, NOT_JUSTIFIED, null]}
+        patientDeceased: {type: boolean, description: 'V1810: the registry says the patient has died: cancel or release'}

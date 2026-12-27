@@ -61,6 +61,8 @@ import {reportsPage} from "./Reports";
 import {settingsPage} from "./HospitalSettings";
 import {helpPage} from "./Help";
 
+import {useCurrencyNames} from "../../../lib/currency-names";
+
 /* The names other files and the tests import from here; their code is in shared.tsx and decisions.ts. */
 export type {View,DirectorRegister} from "./shared";
 export {dmy,sameRecord,govPost,toMinor,searchSort,addDays,dayStart,summaryFigure,closingsByDay,currencyDigits,moneyOf,cashBankFigure} from "./shared";
@@ -72,8 +74,9 @@ const PAGES:Record<View,(w:Director)=>ReactNode>={home:homePage,approvals:approv
  account:accountPage,notices:()=><NotificationsView/>,help:helpPage};
 
 function Body({state,profile}:{state:ShellState;profile:string|null}){
+ useCurrencyNames();// the amounts are drawn again with the hospital's own name of the currency
  const w=useDirector(state,profile),notice=useSavedNotice();
- const {role,view,L,doc,askedRole,tr,go,form,setForm,dlg,setDlg,sheet,docTitle,docNode}=w;
+ const {role,view,L,doc,askedRole,tr,go,form,setForm,dlg,setDlg}=w;
  const allowed=MENUS[role].includes(view);
  const ctx={L,doc};
  return <>
@@ -88,8 +91,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
     <SavedNotice notice={notice} className={dirCss.toast}/>
     {dlg&&<Drawer title={dlg.title} onClose={()=>setDlg(null)}>{dlg.body}</Drawer>}
    </div></DwCtx.Provider>
-  </Dw>
-  {sheet.sheet(docTitle,docNode)}</>;
+  </Dw></>;
 }
 
 export function DirectorWorkspace({state}:{state:ShellState}){

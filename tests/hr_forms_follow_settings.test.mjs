@@ -44,6 +44,11 @@ test("the CNPS return prints the rates of the run, and never the settings",()=>{
  const java=read("services/hr-payroll-core/src/main/java/org/medicuria/hr/PayCatalogService.java");
  assert.doesNotMatch(java,/cur\.get\("cnps_/);assert.match(java,/JOIN medicuria_hr\.rule_sets s ON s\.id=r\.rule_set_id/);
 });
+test("the CNPS return names its columns in words, in both languages",()=>{
+ const run={id:"r",currency:"XAF",periodStart:"2026-12-01",periodEnd:"2026-12-31",employerCode:"H",staffCount:1},line={staffNumber:"1",familyName:"SYNTHETIC",gross:"100",code:"CNPS",itemKind:"DEDUCTION",amount:"3"};
+ const heads=lang=>returnDoc(lang,{run,kind:"CNPS",codes:["CNPS","CNPS_PF","OWN_CODE"],lines:[line],totals:["CNPS","CNPS_PF","OWN_CODE"].map(code=>({...line,code}))}).table.columns.slice(3);
+ assert.deepEqual(heads("fr"),["CNPS pension, salarié","CNPS prestations familiales","OWN_CODE"]);assert.deepEqual(heads("en").slice(0,2),["CNPS pension, employee","CNPS family allowances"]);
+});
 test("the new shift of the control panel starts from the length of the setting",()=>{
  assert.match(read("apps/web/components/facility-configuration/control-panel/forms/ShiftTemplates.tsx"),/useFacilityNumber\(SETTINGS,"shift_template_minutes"\)/);
 });

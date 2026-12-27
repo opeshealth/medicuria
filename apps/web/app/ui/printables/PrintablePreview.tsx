@@ -8,8 +8,13 @@ import {useFacilityProfile} from "../../../lib/facility-profile";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../components/print/Letterhead";
 import {paperOf} from "../../../components/print/letterhead-model";
 import {profileFor} from "./print-profiles";
-import {PrintMark,PrintText} from "../../../components/print-marks/PrintMark";
+import {PrintMark,PrintText,frenchText} from "../../../components/print-marks/PrintMark";
 import {DocumentQrCode} from "../../../components/print-marks/DocumentQrCode";
+import {printDocument} from "../../../components/print/PrintPreview";
+import {PagePaper} from "../../../components/print/PagePaper";
+import {sectionsFrom} from "../../../components/print/print-page";
+import type {Cell,Section} from "../../../components/print/print-doc";
+import {proofPaper,proofSections} from "../../documents/proof-paper";
 import "./printable.css";
 import {Dw1} from "../../../components/drawn/Dw1";
 import bar from "./printable-bar.module.css";
@@ -56,8 +61,23 @@ export default function PrintablePreview({template}:{template:PrintTemplate}){
  const financial=["invoice","receipt","estimate","payslip","financial-statement","reconciliation","claim","purchase-order","goods-receipt"].includes(template.kind);
  const consent=template.kind==="consent";
  const paperName={"a4-portrait":"A4 portrait","a4-landscape":"A4 landscape","a5-proof":"A5 proof","label-proof":"A4 label proof","receipt-proof":"80mm thermal proof"}[p.media];
- const printSample=()=>window.print();
- return <div className="syn-doc-view" data-print-code={template.id}>
+ const own=(s:string)=>locale==="fr"?frenchText(s)??s:s,title=locale==="fr"?template.fr:template.en;
+ /** The blank form on the hospital's paper, marked as a sample on every page. */
+ const samplePaper=()=>{
+  const boxes=template.kind==="checklist"||template.kind==="screening",table=isTableKind(template.kind,p.columns),blank:Cell={blank:true};
+  const sections:Section[]=[{type:"facts",title:t.context,rows:contextFields(template.context,t).map(([label]):[string,Cell]=>[label,known[label]??blank])},
+   ...template.sections.flatMap(s=>boxes?[{type:"table" as const,title:own(s.heading),columns:[{label:own("Safety / completion item"),width:70},...["Yes","No","N/A"].map(x=>({label:own(x),align:"center" as const,width:10}))],rows:s.fields.map(f=>[own(f),"□","□","□"])}]
+    :proofSections([{title:own(s.heading),fields:s.fields.map(f=>({label:own(f)}))}])),
+   ...(table?proofSections([{title:t.columns,fields:[{label:"",columns:p.columns.map(own)}]}]):[]),
+   ...(financial?[{type:"totals" as const,title:t.money,rows:[["Currency / Devise",currency||"____"],["Subtotal / Sous-total","—"],["Taxes / Taxes","—"],["Discount / Remise","—"],["Amount due / Montant dû","—"],["Ledger source / Référence comptable","—"]].map(([label,value],i)=>({label,value,strong:i===4}))},{type:"notes" as const,items:[t.moneyText]}]:[]),
+   ...(consent?[{type:"text" as const,title:t.legal,text:t.consentText+"\n"+["□ "+t.yes,"□ "+t.no,"□ "+t.notEvaluated].join("     ")+"\n"+t.statusChoice}]:[]),
+   {type:"notes",title:t.notSuitable,items:[own(p.safetyText),t.patientWarning,t.fieldWarning+" "+t.sourceNote,...(p.media==="label-proof"?[t.labelText]:[]),t.signerNote,t.generated]},
+   ...sectionsFrom(<DocumentQrCode templateId={template.id} title={title} mode="sample" locale={locale} compact={p.media==="label-proof"||p.media==="receipt-proof"}/>).sections];
+  return proofPaper({id:template.id,title,lang:locale,media:p.media,sections,status:t.sample,warnings:[t.notIssued],
+   meta:[[t.version,"TEMPLATE 0.1"],...(formReference(template.id)?[[t.template,formReference(template.id)] as [string,string]]:[])],signs:p.signers.map(role=>({label:own(role),hint:t.signed+" · Date/time / Date/heure"}))});
+ };
+ const printSample=()=>printDocument(samplePaper(),locale);
+ return <div className="syn-doc-view" data-print-code={template.id}><PagePaper make={samplePaper} lang={locale}/>
   <Dw1><nav className={bar.bar} aria-label="Document actions"><div className="cx-card"><div className="cx-row between"><Link className="button-secondary" href="/ui/printables"><ArrowLeft aria-hidden="true"/>{t.back}</Link><span>{t.template}: <strong>{locale==="fr"?template.fr:template.en}</strong></span><div className="cx-chips bare" role="group" aria-label={t.choose}><Languages aria-hidden="true"/><button type="button" aria-pressed={locale==="en"} onClick={()=>setLocale("en")}>English</button><button type="button" aria-pressed={locale==="fr"} onClick={()=>setLocale("fr")}>Français</button></div><button type="button" className="button-primary" onClick={printSample}><Printer aria-hidden="true"/>{t.print}</button></div></div></nav></Dw1>
   <aside className="syn-doc-screen-warning" role="status"><strong>{t.notIssued}</strong><p>{t.notAForm} {t.printHelp}</p></aside>
   <div className="syn-doc-paper-wrap"><article className="syn-doc-sheet mc-lh-paper print-marked" lang={locale} data-media={p.media} aria-label={locale==="fr"?template.fr:template.en}>

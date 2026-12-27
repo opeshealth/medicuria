@@ -16,7 +16,7 @@ const batch=(code,no,exp,onHand,o={})=>({batchId:id(9),productCode:code,batchNo:
 const stock=[batch("PPH-1","Z1","2028-01-31","1200",{reserved:"200"}),batch("PPH-1","Z0","2026-12-23","5"),batch("PPH-2","A1","2027-01-10","7",{locationCode:"FRIDGE"}),batch("PPH-3","E1","2026-12-01","3"),batch(id(5),"X1","2027-05-01","2",{medicineCodes:[id(5)]}),batch("PPH-4","M1","2028-01-01",null,{locationCode:null})];
 const references=[{productCode:"PPH-1",strength:"20 mg",medicineClass:"Minerals",reorderLevel:"1500"}];
 const prices=[{productCode:"PPH-1",amountMinor:4350,currency:"XAF",chargeCode:"C1"}];
-const read=(o={})=>({lang:"en",today,formulary,stock,references,prices,...o});
+const read=(o={})=>({lang:"en",today,soonDays:90,formulary,stock,references,prices,...o});
 const text=c=>c&&typeof c==="object"?c.text:c,flat=x=>x.sections.flatMap(y=>y.rows),names=x=>flat(x).map(r=>text(r[0])),find=(x,name)=>flat(x).find(r=>text(r[0])===name).map(text);
 const sound=x=>{for(const r of flat(x))assert.equal(r.length,x.cols.length);
  const all=JSON.stringify(x);assert.doesNotMatch(all,/[0-9a-f]{8}-[0-9a-f]{4}-/i,"no internal id");assert.doesNotMatch(all,/HIGH_ALERT|PARENTERAL|MAIN_SHELVES|SUPPLIER_|FCFA|undefined|NaN/,"no code, no price from the import text");

@@ -37,12 +37,30 @@ public class MedicineReferenceService {
   return v.strip();
  }
 
+ /**
+  * The approved reference (productCode, medicineClass, reorderLevel) by every code of its medicine. Call inside a scope; the medicines list is read
+  * before the scope opens. A code that names two medicines keeps only its own reference.
+  */
+ static Map<String,Map<String,Object>> inForceByCode(Db db,List<MedicineCodes.Entry> list){
+  Map<String,Map<String,Object>> newest=new LinkedHashMap<>();
+  for(Map<String,Object> r:db.whole("SELECT product_code,medicine_class,reorder_level FROM "+S+"medicine_reference WHERE status='ACTIVE' ORDER BY decided_at DESC NULLS LAST,product_code"))
+   newest.putIfAbsent((String)r.get("productCode"),r);
+  return MedicineCodes.spread(list,newest);
+ }
+ /** The medicine group by every code of its medicine, as JSON for jsonb_each_text. Medicines without a group are left out. */
+ static String classesByCode(Db db,List<MedicineCodes.Entry> list){
+  Map<String,Object> out=new TreeMap<>();
+  inForceByCode(db,list).forEach((code,r)->{if(r.get("medicineClass")!=null)out.put(code,r.get("medicineClass"));});
+  return db.encode(out);
+ }
+
  // ------------------------------------------------------------------ reads
  /** The medicine's ACTIVE reference, any pending proposal, whether PRODUCT_CONTROL lists it as controlled, its ACTIVE relations, and stock of substitutes. */
  public Map<String,Object> read(Actor a,String productCode){
   a.require(Perm.READ);
   String code=Domain.code(productCode,"invalid_code");
-  boolean byName=MedicineCodes.controlledByName(medicines.entries(a)).contains(code);
+  List<MedicineCodes.Entry> list=medicines.entries(a);
+  boolean byName=MedicineCodes.controlledByName(list).contains(code);
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("productCode",code);
@@ -61,8 +79,10 @@ public class MedicineReferenceService {
    List<Map<String,Object>> pairs=new ArrayList<>(),subs=new ArrayList<>();
    for(Map<String,Object> r:rel){
     if("SUBSTITUTE".equals(r.get("kind"))){
+     // A batch of the substitute may be kept under any code of that medicine. Its last day no longer counts, by the hospital's date.
      Object inStock=db.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id "+
-      "WHERE b.product_code=? AND b.status='ACTIVE' AND b.expiry_date>=current_date AND s.on_hand>s.reserved)",Boolean.class,r.get("otherCode"));
+      "WHERE b.product_code IN (SELECT jsonb_array_elements_text(?::jsonb)) AND b.status='ACTIVE' AND b.expiry_date>? AND s.on_hand>s.reserved)",Boolean.class,
+      db.encode(MedicineCodes.match(list,(String)r.get("otherCode")).codes()),db.today());
      r.put("inStock",inStock);subs.add(r);
     }else pairs.add(r);
    }

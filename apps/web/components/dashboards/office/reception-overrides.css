@@ -1,9 +1,9 @@
 /*
  * Reception pages: what the app adds to the drawing's own sheet (styles/drawn/4-reception.css, loaded by components/drawn/Dw4). Everything the
  * drawing draws comes from that sheet through its own class names (.cx-head, .cx-card, table.list-rows .cx-tb, .pill, .cx-tabs, .cx-kpis,
- * .cx-chips, #cx-preview ...); only the differences are here:
+ * .cx-chips ...); only the differences are here:
  *   - AGENTS section 6: controls 44px desktop and 48px phone, row controls 32px (48px phone), Lucide icon sizes, one layering scale, flat, focus ring;
- *   - the 17 December 2026 deltas (dual preview .mcv, status tones .pill.crit/.info/.off, urgent row edge, home seal and glass);
+ *   - the 17 December 2026 deltas (status tones .pill.crit/.info/.off, urgent row edge, home seal and glass);
  *   - the few pieces the reception pages have that the drawing's sheet does not style (rc-*): phone frame, waiting-room screen, point
  *     picker, identity search row, row actions.
  * Selectors are the drawing's, under .dw-4. Tokens are the app's own (app/globals.css).
@@ -88,22 +88,6 @@
     width: var(--icon-sm);
     height: var(--icon-sm)
 }
-.dw-4 #cx-preview {
-    z-index: var(--layer-modal)
-}
-.dw-4 #cx-preview select {
-    min-height: 44px
-}
-.dw-4 #cx-preview button {
-    min-height: 44px
-}
-.dw-4 .pv-frame {
-    display: block;
-    width: 100%;
-    min-height: 1000px;
-    border: 0;
-    background: var(--surface)
-}
 .dw-4 .in {
     height: 44px
 }
@@ -174,96 +158,6 @@
     font-size: 1rem;
     width: 100%;
     text-decoration: none
-}
-.dw-4 .mcv-bar {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    margin: 8px auto 12px;
-    width: 100%
-}
-.dw-4 .mcv-bar button {
-    min-height: 44px;
-    min-width: 140px;
-    padding: 0 16px;
-    border: 1px solid var(--navy);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--navy);
-    font: 600 14px var(--font-ui);
-    cursor: pointer
-}
-.dw-4 .mcv-bar button[aria-pressed=true] {
-    background: var(--navy);
-    color: var(--surface)
-}
-.dw-4 .mcv {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border-drawn);
-    border-radius: 8px;
-    color: var(--paper-ink);
-    text-align: left;
-    overflow: auto
-}
-.dw-4 .mcv * {
-    box-sizing: border-box;
-    position: static !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-width: 100% !important;
-    transform: none !important;
-    font-family: var(--font-ui);
-    font-size: 0.9375rem !important;
-    line-height: 1.45 !important
-}
-.dw-4 .mcv h1, .dw-4 .mcv h2, .dw-4 .mcv h3, .dw-4 .mcv .lh-title, .dw-4 .mcv .lh-title * {
-    font-size: 1.125rem !important;
-    color: var(--navy) !important
-}
-.dw-4 .mcv table {
-    width: 100% !important;
-    border-collapse: collapse;
-    margin: 10px 0
-}
-.dw-4 .mcv th, .dw-4 .mcv td {
-    padding: 9px 8px !important;
-    border: 0 !important;
-    border-bottom: 1px solid var(--border-drawn) !important;
-    text-align: left;
-    vertical-align: top
-}
-.dw-4 .mcv th {
-    background: var(--surface-subtle) !important;
-    color: var(--navy) !important
-}
-.dw-4 .mcv .lh-title {
-    background: var(--surface) !important;
-    border-left: 1px solid var(--navy);
-    padding: 6px 10px
-}
-.dw-4 .pv-hide {
-    position: absolute !important;
-    inline-size: 1px !important;
-    block-size: 1px !important;
-    overflow: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    margin: 0 !important
-}
-@media (max-width:767px) {
-    .dw-4 .mcv-bar button {
-        min-height: 48px
-    }
-}
-@media print {
-    .dw-4 .mcv, .dw-4 .mcv-bar {
-        display: none !important
-    }
 }
 .dw-4 .pill.crit {
     background: var(--danger);
@@ -336,9 +230,6 @@
 .dw-4 .rc-cols-empty{height:210px;margin-top:12px;display:flex;align-items:center;justify-content:center}
 .dw-4 .rc-row-acts{display:flex;gap:6px;flex-wrap:wrap}
 .dw-4 .rc-row-acts>a{text-decoration:none}
-.dw-4 .rc-only-poster figure:has([data-sheet="card"]),.dw-4 .rc-only-card figure:has([data-sheet="poster"]){display:none}
-/* the preview shows only the sheet: its toolbar carries the name and Print (the administrator's page keeps the caption and the button) */
-.dw-4 .rc-only-poster figcaption,.dw-4 .rc-only-poster figure>button,.dw-4 .rc-only-card figcaption,.dw-4 .rc-only-card figure>button{display:none}
 /* check-in point steps: a step drawn as a button has no pill behind it; a step not reached yet is a plain pill */
 .dw-4 [data-reception-point-wizard] .cx-steps li:has(button){padding:0;background:none}
 .dw-4 [data-reception-point-wizard] .cx-steps li:not(:has(button)){padding:8px 10px}
@@ -361,23 +252,12 @@
 .dw-4 .rc-screen-next{margin-top:18px;font-size:1.125rem}
 .dw-4 .rc-screen-earlier{margin-top:8px;font-size:0.9375rem;color:var(--sidebar-muted)}
 .dw-4 .rc-screen-links{margin-top:12px}
-.dw-4 .rc-pv-note{margin:0 auto;text-align:center;color:var(--text)}
-.dw-4 .rc-sheet-host{display:contents}
-.dw-4 .pv-paper table{border-collapse:collapse;width:100%}
-.dw-4 .pv-paper th,.dw-4 .pv-paper td{border:1px solid var(--border);padding:4px 6px;text-align:left;vertical-align:top}
-/* the reception sheets, as drawn: a line under each row and a thicker one under the headings; other sheets keep their boxes */
-.dw-4 .pv-paper [data-reception-sheet] th,.dw-4 .pv-paper [data-reception-sheet] td{border:0;border-bottom:1px solid var(--border)}
-.dw-4 .pv-paper [data-reception-sheet] thead th{border-bottom:2px solid var(--navy)}
 @media(max-width:767px){.dw-4 .rc-find{grid-template-columns:1fr}.dw-4 .rc-screen{padding:18px}.dw-4 .rc-phone-frame{height:520px}}
 .dw-4 .mc-glass .cx-greet,.dw-4 .mc-glass .cx-line{background-color:rgba(255,255,255,.55)}
 
 /* the drawing greys every button on hover; a disabled primary keeps its own look */
 .dw-4 .button-primary:disabled:hover{background-color:var(--action);color:var(--on-action)}
 .dw-4 .button-secondary:disabled:hover{background-color:var(--surface)}
-
-/* the drawing's #cx-preview button rule (id weight) would paint the chosen view of the preview white */
-.dw-4 #cx-preview .mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
-
 
 /* Visual pass 18 Dec (measured, drawing 4 at 1366 vs app):
    - count tiles: drawn five in one row (each 1/5 of the page); the app's main area is narrower, so a 160px minimum keeps the five in one row;

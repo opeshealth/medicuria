@@ -3,7 +3,7 @@ import {heldWords,readHeld,workWords,type Held} from "../../lib/registry/merge-w
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,evidence,reason} from "../../lib/clinical-bff";
 import {ReversalImpact,ReversalItems,type ReversalPreview} from "./MergeReversal";
@@ -154,7 +154,7 @@ export function MergeGovernance({lang,source,selected,onSelect}:{lang:Locale;sou
  };
  const side=(title:string,id:string)=>{const p=people[id];return <div className={styles.panel} data-merge-side={title}>
   <h3>{title}</h3>{p==="failed"?<p role="alert">{t.unreadable}</p>:!p?<p className={styles.muted}>…</p>:
-  <dl className={ps.facts}><div><dt>{t.name}</dt><dd><strong>{p.legalName??t.unknownName}</strong></dd></div><div><dt>{t.dob}</dt><dd>{p.dateOfBirth??(p.estimatedAgeYears!=null?"~"+p.estimatedAgeYears:"—")}</dd></div>
+  <dl className={ps.facts}><div><dt>{t.name}</dt><dd><strong>{p.legalName??t.unknownName}</strong></dd></div><div><dt>{t.dob}</dt><dd>{p.dateOfBirth?showDate(p.dateOfBirth,lang,"UTC"):(p.estimatedAgeYears!=null?"~"+p.estimatedAgeYears:"—")}</dd></div>
    <div><dt>{t.sex}</dt><dd>{sexLabel(p.administrativeSex,lang)}</dd></div><div><dt>{t.record}</dt><dd className={ps.mono}>{recordNumber(id)}</dd></div>
    {p.identityStatus&&<div><dt>{t.identity}</dt><dd>{stateLabel(p.identityStatus,lang)}</dd></div>}</dl>}</div>;};
  const row=(k:"merge"|"unmerge",id:string,cells:React.ReactNode)=><tr key={id}><td><button className={act.secondary} type="button" aria-pressed={selected===id&&kind===k} onClick={()=>{setKind(k);onSelect(id);}}><Check className={ps.icon} size={20} aria-hidden="true"/>{t.choose}</button></td><td>{k==="merge"?t.mergeRow:t.unmergeRow}</td>{cells}</tr>;

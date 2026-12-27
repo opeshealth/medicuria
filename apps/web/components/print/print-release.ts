@@ -13,8 +13,8 @@ import {printAndReturn} from "./print-frame.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
 export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
- /** Optional: the printed language ("both" = one bilingual FR + EN sheet, V1274) and paper (A4, A5, THERMAL_80). Sent only when given. */
- language?:"en"|"fr"|"both";paper?:"A4"|"A5"|"THERMAL_80"};
+ /** Optional: the printed language ("both" = one bilingual FR + EN sheet, V1274) and paper (A4, A5, THERMAL_80, THERMAL_58). Sent only when given. */
+ language?:"en"|"fr"|"both";paper?:"A4"|"A5"|"THERMAL_80"|"THERMAL_58"};
 
 const CSRF="__Host-synq_ops_csrf=";
 function csrf():string{
@@ -134,7 +134,7 @@ export function installPagePrintReleases(){
   if(!isPrintKey(e)||e.defaultPrevented)return;
   e.preventDefault();
   if(e.repeat)return;
-  const preview=document.querySelector<HTMLButtonElement>("#cx-preview .pv-bar .button-primary");
+  const preview=document.querySelector<HTMLButtonElement>("[data-print-preview] [data-print-now],#cx-preview .pv-bar .button-primary");
   if(preview){if(!preview.disabled)preview.click();return;}
   window.print();
  });

@@ -4,7 +4,7 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {Fragment,useEffect,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,RotateCcw,Users,X} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,Clock,GitMerge,Pencil,RotateCcw,Users,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {bff,csrfHeader,evidence,uuid} from "../../../lib/clinical-bff";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
@@ -19,13 +19,9 @@ import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSett
 import {doorRefusal,readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
-import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
-import {copiesReleased,recordPrintRelease,releaseRef,type PrintRelease} from "../../print/print-release";
-import {InertHtml} from "../../print/InertHtml";
-import "../../print/paper-preview.css";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -61,7 +57,7 @@ const W={
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
   needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doctorBusy:"{n} is already at {p}. Close that point or choose another doctor.",waitingSee:"{n} waiting patient(s) will see the change on their phones",doorUsed:"Another point already uses that door",
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
-  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",paperView:"Print preview",exported:"Saved as a spreadsheet file",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
+  close:"Close",exported:"Saved as a spreadsheet file"},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
@@ -87,7 +83,7 @@ const W={
   qrSame:"Le QR code reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le QR code reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
   needNames:"Saisissez les deux noms et choisissez le département",needPlace:"Choisissez le bloc et l’étage, et saisissez la porte",needDoctor:"Choisissez le médecin",doctorBusy:"{n} est déjà à {p}. Fermez ce point ou choisissez un autre médecin.",waitingSee:"{n} patient(s) en attente verront le changement sur leur téléphone",doorUsed:"Un autre point utilise déjà cette porte",
   createdMsg:"{n} créé avec son propre QR code. Imprimez l’affiche et la carte de porte.",savedMsg:"{n} enregistré. La modification est enregistrée avec votre nom et l’heure.",
-  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",paperView:"Aperçu d’impression",exported:"Enregistré en feuille de calcul",onScreen:"À l’écran",onScreenFailed:"La copie à l’écran n’a pas pu être lue.",working:"Chargement…",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital",both:"FR + EN",printRecorded:"Impression enregistrée.",printNotRecorded:"Imprimé, mais l’impression n’a pas pu être enregistrée."}
+  close:"Fermer",exported:"Enregistré en feuille de calcul"}
 } as const;
 export type WT=(typeof W)["en"];
 export const workflowText=(lang:Lang)=>W[lang] as WT;
@@ -659,94 +655,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  </div></UnsavedScope>;
 }
 
-/* ---------------- Print preview (the drawn #cx-preview) ---------------- */
-/**
- * The drawn print preview: a bar with the document name, In platform / To be built, Paper, Language, Print, Export and Close, over the sheet.
- * The sheet is the platform's own printout (the print page in a frame, or the point's poster or door card); nothing is drawn from sample data.
- */
-/** The language of a printed sheet: French, English, or both on one sheet (French first, then English: "FR + EN"). */
-export type PrintLang=Lang|"both";
-/**
- * After a print the preview records it as an M31 print release (POST M31/print-releases): the document kind, the record it is
- * about (documentRef patient:<subjectRef>, or the kind and day for a list), the paper and the language. One command id per opened preview and print, so a retry is not counted twice.
- */
-/** documentRef: the printed record's own reference when it is not a patient (a ticket, a list of the day, a check-in point).
- *  title: the fixed name of the document in both languages, the same whatever the screen or print language, so the day's prints count together. */
-export type PrintRecord={documentType:string;subjectRef?:string;documentRef?:string;title?:string};
 /** The drawing's toast(): one message at the foot of the screen (SavedNotice). */
 export function useToast(){
  const notice=useSavedNotice();
  return {toast:<SavedNotice notice={notice} className="toast"/>,say:notice.say};
-}
-/** onPaper and onCopy tell the sheet inside which paper is chosen and which copy the next print will be (null while that is not known). */
-export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record,onPaper,onCopy}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:(release:Promise<PrintRelease|null>)=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord;
- onPaper?:(p:"A4"|"A5"|"80mm")=>void;onCopy?:(n:number|null)=>void}){
- const [paper,setPaper]=useState(paper0),{toast,say}=useToast();
- // Copies already recorded of this document: from the second one on, the sheet carries the drawn duplicate mark.
- const [made,setMade]=useState<number|null>(null);
- const kind=record?.documentType??"",ref=record?releaseRef(record.documentRef??(record.subjectRef?"patient:"+record.subjectRef:""),kind):"";
- useEffect(()=>{setMade(null);if(!kind)return;let live=true;void copiesReleased(kind,ref).then(n=>{if(live)setMade(x=>x??n);});return()=>{live=false;};},[kind,ref]);
- // eslint-disable-next-line react-hooks/exhaustive-deps
- useEffect(()=>{onCopy?.(made===null?null:made+1);},[made]);
- const close=useRef(onClose);close.current=onClose;   // a new handler from a page refresh must not move the focus again
- const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null),paperEl=useRef<HTMLElement>(null);
- /* Two views of the same document (drawing mc-inapp): Print preview first (the paper), then On screen (the same copy, read in the app). */
- const [view,setView]=useState<"paper"|"screen">("paper"),[copy,setCopy]=useState<{html:string|null;failed:boolean}>({html:null,failed:false});
- useEffect(()=>{setView("paper");setCopy({html:null,failed:false});},[src,title]);
- useEffect(()=>{if(view!=="screen")return;let live=true;
-  void (async()=>{try{
-   // A framed document reads its data in the browser, so its content is the frame's own page; the address is read only when the frame has none yet.
-   const framed=src?frame.current?.contentDocument?.querySelector("main.syn-doc-paper")?.outerHTML:undefined;
-   const raw=framed?framed:src?await fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw new globalThis.Error("http");return r.text();}):paperEl.current?.innerHTML??"";
-   const html=onScreenHtml(raw);if(live)setCopy({html:html||null,failed:!html});
-  }catch{if(live)setCopy({html:null,failed:true});}})();
-  return()=>{live=false;};},[view,src,language?.value]);
- // Modal focus: remember the opener, move focus in, keep Tab inside #cx-preview, Escape closes, and focus returns to the opener on close.
- useEffect(()=>{const opener=document.activeElement as HTMLElement|null;first.current?.focus();
-  const k=(e:KeyboardEvent)=>{if(e.key==="Escape"){close.current();return;}
-   if(e.key!=="Tab")return;const box=document.getElementById("cx-preview");if(!box)return;
-   const f=[...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),select:not([disabled]),input:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];
-   if(!f.length)return;const a=f[0],z=f[f.length-1];
-   if(!box.contains(document.activeElement)){e.preventDefault();a.focus();}
-   else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}};
-  addEventListener("keydown",k);return()=>{removeEventListener("keydown",k);if(opener&&document.contains(opener))opener.focus();};},[]);
- const [recorded,setRecorded]=useState<""|"ok"|"failed">(""),printKey=useRef<{k:string;id:string}|null>(null);
- /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
- async function recordPrint():Promise<PrintRelease|null>{
-  if(!record)return null;
-  // Bilingual (FR + EN) is recorded as "both" (V1274), so the print log shows one bilingual sheet, not just its first language.
-  const lg=language?.value;
-  const req={documentKind:kind,documentRef:ref,documentTitle:record.title??title,
-   ...(lg?{language:lg}:{}),paper:paper==="80mm"?"THERMAL_80" as const:paper};
-  const k=JSON.stringify(req);if(!printKey.current||printKey.current.k!==k)printKey.current={k,id:uuidV4()};
-  const r=await recordPrintRelease(req,printKey.current.id);
-  if(r){printKey.current=null;setMade(r.copyNumber);}
-  setRecorded(r?"ok":"failed");
-  return r;
- }
- // One release per print: onPrint is handed that release, so its paper can carry the copy number without recording a second one.
- const print=()=>{if(onPrint){onPrint(recordPrint());return;}if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
- return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview data-reception-print-preview>
-  <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
-   <label>{t.paper}<select value={paper} onChange={e=>{const p=e.target.value as typeof paper;setPaper(p);onPaper?.(p);}}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
-   <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as PrintLang)}><option value="both">{t.both}</option><option value="fr">FR</option><option value="en">EN</option></select>
-    :<select disabled title={t.langOff} aria-description={t.langOff}><option>{t.both}</option></select>}</label>
-   <button ref={first} type="button" className="button-primary" onClick={print} data-reception-print-confirm><Printer aria-hidden="true"/><span>{t.print}</span></button>
-   {onExport?<button type="button" className="button-secondary" onClick={()=>{onExport();say(t.exported);}} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
-    :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
-   <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button>
-   {/* As drawn the bar says nothing after a print: success is for screen readers only, a print that was not recorded is said to everyone. */}
-   {recorded&&<span role="status" className={recorded==="ok"?"visually-hidden":"cx-note urg"}>{recorded==="ok"?t.printRecorded:t.printNotRecorded}</span>}</div>
-  {toast}
-  <div className="pv-stage">
-   <div className="mcv-bar" role="group" aria-label={t.preview}>
-    <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
-    <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.paperView}</button></div>
-   {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<InertHtml className="mcv" html={copy.html}/>)}
-   {/* An inline sheet in one chosen language says so (WCAG 3.1.2); FR + EN keeps the page language. A framed sheet carries its own. */}
-   <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}
-    lang={!src&&language&&language.value!=="both"?language.value:undefined}>
-    {(made??0)>0&&<div className="pv-mark">DUPLICATA · DUPLICATE</div>}
-    {src?<iframe ref={frame} className="pv-frame" src={src} title={title}/>:children}</article></div>
- </div>;
 }

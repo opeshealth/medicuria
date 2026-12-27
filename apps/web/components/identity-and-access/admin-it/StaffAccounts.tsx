@@ -9,7 +9,7 @@ import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../../drawn/Dw15";
 import {DateInput} from "../../ui/DateInput";
-import {usePreview} from "../../drawn-support/DualPreview";
+import {printRegister} from "../../print/print-register";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant,showDate,showTime} from "../../../lib/facility-profile";
@@ -59,7 +59,7 @@ export function StaffAccountsPage({role,user,record,below}:{role:RoleKey;user?:s
 
 function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang:Lang;role:RoleKey}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter(),preview=usePreview(lang),earlier=useAdminData(["accounts"]);
+ const router=useRouter(),earlier=useAdminData(["accounts"]);
  const [q,setQ]=useState(""),[tab,setTab]=useState(""),[sort,setSort]=useState(""),[shownPage,setPage]=useState(0),[picked,setPicked]=useState<ReadonlySet<string>>(new Set());
  const [busy,setBusy]=useState<number|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const all=useMemo(()=>st.list?.accounts??[],[st.list]);
@@ -111,13 +111,13 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
    </>}
   </div>
   <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
-   <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title,table:table(),landscape:true})}/></div>
+   <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title,table:table()},lang)}/></div>
   {before.length>0&&<Card title={t("Accounts opened earlier","Comptes ouverts auparavant")}>
    <p className="fnote">{t("Opened with the older form or at installation. They keep working and open on their own record.","Ouverts avec l’ancien formulaire ou à l’installation. Ils continuent de fonctionner et s’ouvrent sur leur fiche.")}</p>
    <div className="cx-tb"><table className="list-rows"><thead><tr><th scope="col">{cols[0]}</th><th scope="col">{cols[2]}</th><th scope="col">{cols[5]}</th><th scope="col"><span className="visually-hidden">{t("Open","Ouvrir")}</span></th></tr></thead>
     <tbody>{before.map(r=><tr key={r.key}><td data-l={cols[0]}><div><b>{r.title||r.v.name||"—"}</b></div></td><td data-l={cols[2]}><div>{r.v.job||"—"}</div></td><td data-l={cols[5]}><div><Pill code={r.st} lang={lang}/></div></td>
      <td><div><Btn label={t("Open","Ouvrir")} icon="eye" onClick={()=>router.push(pageHref("accounts",r.key))}/></div></td></tr>)}</tbody></table></div></Card>}
-  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}{preview.node}
+  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}
  </>;
 }
 
@@ -125,7 +125,7 @@ type LinkState="linked"|"waiting"|"none"|"no_file"|"unknown";
 /** One staff account: its jobs, its link to the staff file and the PIN, password and lock actions. */
 function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:StaffJob[];lang:Lang;role:RoleKey;onChange:()=>unknown}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter(),preview=usePreview(lang);
+ const router=useRouter();
  const [a,setA]=useState(first),[org,setOrg]=useState<Org|null>(null),[link,setLink]=useState<{state:LinkState;file:string|null}>({state:"unknown",file:null});
  const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|{kind:"unlock"}|{kind:"pin"}|{kind:"password"}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const [busy,setBusy]=useState(false),[failed,setFailed]=useState<Failed|null>(null);
@@ -153,10 +153,10 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  const prepares=mayPrepare(useAuthorities()),steps=useGrantSteps(),ends=prepares||!steps||steps.includes("REVOKE");
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
  /** The account on paper: who, which jobs, and the state. Never a password or a PIN. */
- const print=()=>preview.open({title:t("Staff account","Compte du personnel")+" · "+personOf(a),sections:[
+ const print=()=>printRegister({title:t("Staff account","Compte du personnel")+" · "+personOf(a),sections:[
   {heading:t("Details","Détails"),rows:[[t("Name","Nom"),personOf(a)],[t("Staff ID","Matricule"),a.staff_id],[t("State","État"),state.text],[t("Human Resources file","Dossier RH"),words[link.state]],
    [t("Prepared by","Préparé par"),[a.created_by_name,a.created_at&&showTime(a.created_at)].filter(Boolean).join(" · ")],[t("Decided by","Décidé par"),[a.decided_by_name,a.decided_at&&showTime(a.decided_at)].filter(Boolean).join(" · ")]]},
-  {heading:t("Jobs","Postes"),rows:a.jobs.map(j=>[jobName(j,lang),[dept(j.department_id),[day(j.starts_at,lang),day(j.ends_at,lang)||t("No end","Sans fin")].filter(Boolean).join(" – "),jobState(lang,j.status).text].filter(x=>x&&x!=="—").join(" · ")] as [string,string])}]});
+  {heading:t("Jobs","Postes"),rows:a.jobs.map(j=>[jobName(j,lang),[dept(j.department_id),[day(j.starts_at,lang),day(j.ends_at,lang)||t("No end","Sans fin")].filter(Boolean).join(" – "),jobState(lang,j.status).text].filter(x=>x&&x!=="—").join(" · ")] as [string,string])}]},lang);
  const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),waiting:t("Waiting for Human Resources to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par les ressources humaines (En attente pour moi, Comptes de connexion)"),
   none:t("Not linked yet","Pas encore lié"),no_file:t("No staff file carries this staff ID","Aucun dossier ne porte ce matricule"),unknown:t("Your job cannot read the staff file, or it did not answer","Votre poste ne peut pas lire le dossier, ou il n’a pas répondu")};
  return <>
@@ -199,7 +199,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
     send={async why=>{const r=await resetPin(a.account_id,why);if(!r.ok)return r.code;setDlg(null);say(t("PIN reset. The person signs in with their password and chooses a new PIN.","PIN réinitialisé. La personne se connecte avec son mot de passe et choisit un nouveau PIN."));changed();return "";}}/>}
   {dlg?.kind==="password"&&<HelpDialog title={t("New one-time password","Nouveau mot de passe à usage unique")} note={t("The person’s own password and PIN stop working, and they are signed out everywhere. They choose new ones at the next sign-in.","Le mot de passe et le code de la personne ne marchent plus, et elle est déconnectée partout. Elle en choisit de nouveaux à la prochaine connexion.")} a={a} lang={lang} onClose={()=>setDlg(null)}
     send={async why=>{const r=await replacePassword(a.account_id,why);if(!r.ok)return r.code;setDlg(null);setGiven({slips:[{account:a,password:r.data}],refused:[]});changed();return "";}}/>}
-  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}{preview.node}<Toast notice={notice}/>
+  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}<Toast notice={notice}/>
  </>;
 }
 

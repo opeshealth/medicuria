@@ -45,12 +45,15 @@ import {isFinished,isPart,notListed,actWord,nameOf,priorityOf,since,sortedWaitin
 import {refusalWords,DispenseDrawer,PatientOf,PharmacyTechnician,codesOf,drawerTitle,type CareKind} from "./dispense";
 import {allergyNotRead,deliveryReason,openProblemOf,readyNow,stoppedByChange,factText} from "./next-step";
 import {DocPreview} from "./prints";
+import {medicineLabel} from "./prints-doc";
+import {PrintPreview} from "../../print/PrintPreview";
+import type {PrintDoc} from "../../print/print-doc";
 import {NotReceived} from "./NotReceived";
 import {DecideClaimForm} from "./SupplierClaims";
 import {MedicineList} from "./MedicineList";
 import {countScope,type DocData,type DocId} from "./prints-data";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {usePrintLetterhead} from "../../print/Letterhead";
+import {InFrontDialog} from "../../dashboards/kit";
 import {medicationCall} from "../../../lib/medication/client";
 import {createMedicineRequest,failure,getCatalogue,listRequests,newCommandId,retryable,type CatalogueEntry,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import {refusalText} from "../../../lib/stock-requests/labels";
@@ -79,7 +82,7 @@ export const PHARMACY_PAGE_TITLE:Record<Exclude<PharmacyPage,"count">,[string,st
 const FocusContext=createContext<PharmacyFocus>({});
 const useFocus=()=>useContext(FocusContext);
 /** What this job may do with stock (server-side rights; the service checks each again): record movements, and approve them. */
-const StockRights=createContext({record:true,approve:true,classify:true});
+export const StockRights=createContext({record:true,approve:true,classify:true});
 /** Runs `act` once, the first time `ready` is true. */
 function useOnce(ready:boolean,act:()=>void){const done=useRef(false);useEffect(()=>{if(ready&&!done.current){done.current=true;act();}});}
 export function PharmacyDrawnPage({page,focus={},accounts=false,technician=false,records=true,rules=true}:{page:PharmacyPage;focus?:PharmacyFocus;/** May approve stock movements and see supplier accounts. */accounts?:boolean;technician?:boolean;/** May register batches and record movements. */records?:boolean;/** May propose a pharmacy rule, such as the classification of a medicine. */rules?:boolean}){
@@ -359,36 +362,23 @@ export function More({r,q}:{r:Row;q:ReturnType<typeof useQueue>}){
 /** The drawing's dispensing label preview, from the recorded dispense. */
 export function LabelPreview({id,onClose,med}:{id:string;onClose:()=>void;med:(c:unknown)=>string}){
  const {lang,say}=useSay();const d=useRead<Row>(id?"dispenses/"+id.toLowerCase():null);const {time,date}=useClock();
- const drawer=useDrawer();
- const head=usePrintLetterhead(lang,!!id);
  const x=d&&d!=="failed"?d:null;
  const names=usePatientNames(x?[s(x.patientRef)]:[]);
  const handedAt=s(x?.handedOverAt)||s((x?.handover as Row[]|undefined)?.[0]?.occurredAt);
- const [view,setView]=useState<"paper"|"screen">("paper");
  // The instructions come from the prescription itself, in French and English; a part it lacks is said to be missing, never filled in.
  const [rx,setRx]=useState<{order:string;data:Row|null}|null>(null),order=s(x?.orderRef).toLowerCase();
  useEffect(()=>{if(!isId(order))return;let live=true;void medicationCall<Row>("GET","prescription/"+order).then(r=>{if(live)setRx({order,data:r.ok&&r.data?r.data:null});});return()=>{live=false;};},[order]);
  const how=rx&&rx.order===order?rx:null;
+ // Printed only once the dispense and its instructions were read (or could not be read, which the label then says).
+ const said=x&&how?JSON.stringify(medicineLabel({patient:s(x.patientRef)?names(x.patientRef):"-",
+  facts:[["Médicament · Medicine",med(x.productCode)],["Quantité · Quantity",quantityWords(x.quantity,x.unit,lang)],["Lot · Batch",s(x.batchNo)||"-"],["Exp. · Expiry",showDay(x.expiryDate)||"-"]],
+  how:{title:"Comment prendre · How to take",lines:how.data?[doseLine(asGiven(how.data,x),"fr")??"Dose non enregistrée, demandez au pharmacien",doseLine(asGiven(how.data,x),"en")??"Dose not recorded, ask the pharmacist",...(isId(x.substitutionId)?["Remplace · Replaces: "+med(x.originalProductCode)]:[]),
+   ...(isId(x.substitutionId)&&!s(x.newDoseValue)?["Dose du nouveau médicament non enregistrée, demandez au pharmacien · Dose of the new medicine not recorded, ask the pharmacist"]:[])]:["Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist"]},
+  notes:[`Délivré · Dispensed ${date(handedAt)} ${time(handedAt)} · Réf. ${s(x.dispenseId).slice(0,8).toUpperCase()}`,"Données enregistrées uniquement · Recorded details only"],ref:s(x.dispenseId),record:"PHARMACY_LABEL"})):"";
+ const label=useMemo(()=>said?JSON.parse(said) as PrintDoc:null,[said]);
  if(!id)return null;
- const labelBody=<>
-  <p><b>ÉTIQUETTE DE DISPENSATION</b><br/>Dispensing label</p>
-  {x?<><p><b>{s(x.patientRef)?names(x.patientRef):"-"}</b></p><table className={css.tbl}><thead><tr><th>Médicament · Medicine</th><th>Qté</th><th>Lot</th><th>Exp.</th></tr></thead><tbody><tr><td>{med(x.productCode)}</td><td>{quantityWords(x.quantity,x.unit,lang)}</td><td>{s(x.batchNo)||"-"}</td><td>{showDay(x.expiryDate)||"-"}</td></tr></tbody></table>
-   <div data-testid="label-how"><b>Comment prendre · How to take</b>{how?.data?<><p>{doseLine(asGiven(how.data,x),"fr")}</p><p>{doseLine(asGiven(how.data,x),"en")}</p>{isId(x.substitutionId)&&<p>Remplace · Replaces: {med(x.originalProductCode)}</p>}{isId(x.substitutionId)&&!s(x.newDoseValue)&&<p><b>Dose du nouveau médicament non enregistrée, demandez au pharmacien · Dose of the new medicine not recorded, ask the pharmacist</b></p>}</>
-     :<p>{how?"Consignes non lues, demandez au pharmacien · Instructions not read, ask the pharmacist":"…"}</p>}</div>
-   <p>Délivré · Dispensed {date(handedAt)} {time(handedAt)} · Réf. {s(x.dispenseId).slice(0,8).toUpperCase()}</p><p>Données enregistrées uniquement · Recorded details only</p></>:<p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n'a pas pu être lue."):"."}</p>}
- </>;
- return <div role="dialog" aria-modal="true" aria-label={say("Dispensing label","Étiquette de dispensation")} className={css.veil} onClick={e=>{if(e.target===e.currentTarget)onClose();}}>
-  <div className={`${css.box} ${css.wide}`}><button type="button" className={css.b} style={{float:"right"}} onClick={onClose}>{say("Close","Fermer")}</button><h2>{say("Dispensing label","Étiquette de dispensation")}</h2>
-   <div className={css.viewBar} role="group" aria-label={say("Document view","Affichage du document")}>
-     <button type="button" className={`${css.b} ${view==="screen"?css.p:""}`} aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{say("On screen","À l’écran")}</button>
-     <button type="button" className={`${css.b} ${view==="paper"?css.p:""}`} aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{say("Print preview","Aperçu avant impression")}</button></div>
-    {view==="screen"&&<div className={css.screenView} lang={lang}>{labelBody}</div>}
-    <div className={`${css.preview} ${view==="screen"?css.paperOff:""}`}><div className={`${css.paper} ${css.label} mc-lh-paper`} lang={lang}>
-    <div className={css.lh}>{head.emblem&&<img src={head.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{head.name??""}</b><br/>{say("Pharmacy","Pharmacie")}</div></div>
-     {labelBody}
-   </div></div>
-   <button type="button" className={`${css.b} ${css.p}`} style={{width:"100%",justifyContent:"center",marginTop:10}} disabled={!x||!how} onClick={()=>window.print()}><Printer aria-hidden="true"/><span>{say("Print","Imprimer")}</span></button>
-  </div>{drawer.node}</div>;
+ if(label)return <PrintPreview doc={label} lang={lang} onClose={onClose}/>;
+ return <InFrontDialog open onClose={onClose} title={say("Dispensing label","Étiquette de dispensation")} lang={lang} initialFocus="close" dirty={false}><p role="status">{d==="failed"?say("The dispense could not be read.","La dispensation n'a pas pu être lue."):x&&!isId(order)?say("This dispense names no prescription, so its label cannot be printed.","Cette dispensation ne nomme aucune ordonnance, son étiquette ne peut donc pas être imprimée."):say("Reading…","Lecture…")}</p></InFrontDialog>;
 }
 /** Today's facility date (YYYY-MM-DD) for document numbers and windows. */
 const todayStr=()=>facilityToday();
@@ -1249,7 +1239,7 @@ function ReportsPage(){
   <Card title={say("Documents","Documents")}><Table2 head={[say("Document","Document"),say("French title","Titre français"),say("Paper","Papier"),""]} rows={docs.map(([id,en,name,fr,paper])=>[<span key="d">{say(en,name)}</span>,fr,paper,<B key="p" icon={Eye} onClick={()=>preview(id,say(en,name))}>{say("Preview","Aperçu")}</B>])}/></Card>
   <Card title={say("Given by medicine group","Donnés par classe de médicaments")}><Table2 head={[say("Group","Groupe"),say("Prescriptions","Ordonnances"),say("Units","Unités")]} rows={ofSummary(byProduct.map(r=>[medNames(r.productCode)+" · "+unitWord(r.unit,lang),s(r.prescriptions),s(r.units)]))}/></Card>
   <Card title={say("Not fully given","Pas donné en totalité")}><Table2 head={[say("Patient","Patient"),say("Medicine","Médicament"),say("Given","Donné"),say("Why","Pourquoi")]} rows={ofSummary(partials.map(r=>[names(r.patientRef),medNames(r.productCode),say(`${qty(r.given)} of ${qty(r.ordered)} ${unitWord(r.unit,lang,r.ordered)}`,`${qty(r.given)} sur ${qty(r.ordered)} ${unitWord(r.unit,lang,r.ordered)}`),s(r.partialReasonCode)?(why[s(r.partialReasonCode)]?say(...why[s(r.partialReasonCode)]):stateLabel(r.partialReasonCode,lang)):say("Not fully given yet","Pas encore donné en totalité")]))}/></Card>
-  <Card title={say("Stock movement and controlled drugs","Mouvements de stock et médicaments contrôlés")}><Table2 head={[say("Item","Article"),say("Quantity","Quantité")]} rows={ofSummary(!summary?[]:[[say("Received","Reçu"),movedOf("RECEIPT",summary.receivedEvents)],[say("Given","Donné"),unitsOf(byProduct)||"0"],[say("Returned","Retourné"),movedOf("RETURN",summary.returnedEvents)],[say("Broken or expired","Cassé ou périmé"),movedOf("ADJUST_OUT",summary.wasteEvents)],...controlled.map(c=>[`${medNames(c.productCode)} ${say("left","restant")}`,quantityWords(c.available,c.unit,lang)]),[say("Medicines out of stock","Médicaments en rupture"),s(summary.outOfStockProducts)],[say("Batches expiring in 90 days","Lots qui périment dans 90 jours"),s(summary.batchesExpiring90)]])}/></Card>
+  <Card title={say("Stock movement and controlled drugs","Mouvements de stock et médicaments contrôlés")}><Table2 head={[say("Item","Article"),say("Quantity","Quantité")]} rows={ofSummary(!summary?[]:[[say("Received","Reçu"),movedOf("RECEIPT",summary.receivedEvents)],[say("Given","Donné"),unitsOf(byProduct)||"0"],[say("Returned","Retourné"),movedOf("RETURN",summary.returnedEvents)],[say("Broken or expired","Cassé ou périmé"),movedOf("ADJUST_OUT",summary.wasteEvents)],...controlled.map(c=>[`${medNames(c.productCode)} ${say("left","restant")}`,quantityWords(c.available,c.unit,lang)]),[say("Medicines out of stock","Médicaments en rupture"),s(summary.outOfStockProducts)],[(d=>say(`Batches expiring in ${d} days`,`Lots qui périment dans ${d} jours`))(s(summary.expiryWarningDays??90)),s(summary.batchesExpiringSoon??summary.batchesExpiring90)]])}/></Card>
   {/* The drawn charts, with the drawing's own .ph-bar, .ph-cols and .ph-ring. Bars are compared only inside one unit. */}
   <Card title={say("Units given, by medicine group","Unités données, par classe")}>{byProduct.length?byProduct.map(r=>{const max=Math.max(1,...byProduct.filter(x=>s(x.unit)===s(r.unit)).map(x=>Number(s(x.units)||"0")));return <div className="ph-bar" key={s(r.productCode)+s(r.unit)}><span>{medNames(r.productCode)}</span><span aria-hidden="true"><i style={{width:Math.round(Number(s(r.units)||"0")/max*100)+"%"}}/></span><b>{qty(r.units)} {unitWord(r.unit,lang,r.units)}</b></div>;}):<small>{unread(summaryRaw)??say("Nothing to show.","Rien à afficher.")}</small>}</Card>
   <Card title={say("Handed over, last 7 days","Remis, 7 derniers jours")}>{summary?<div className="ph-cols">{week.map(d=><div key={d.day} title={date(d.day)}><b>{d.n}</b><i aria-hidden="true" style={{height:Math.round(d.n/Math.max(1,...week.map(x=>x.n))*100)}}/><span>{d.name}</span></div>)}</div>:<small>{unread(summaryRaw)??say("Nothing to show.","Rien à afficher.")}</small>}</Card>
@@ -1293,7 +1283,7 @@ function UsersPage(){
 }
 const RULE_KINDS:[string,string,string][]=[["PRODUCT_CONTROL","Controlled medicines and limits","Médicaments contrôlés et limites"],["MOVEMENT_REASONS","Stock movement reasons","Motifs de mouvement de stock"],["RECIPIENT_CHECKS","Recipient checks","Contrôles du destinataire"],["PREPARATION_CHECKS","Preparation checks","Contrôles de préparation"],["RELEASE_TIMING","Release timing","Délai de libération"],["COUNT_REASONS","Count reasons","Motifs d’inventaire"],["STATISTICS","Statistics","Statistiques"],["DISPENSING","Second check and giving less","Second contrôle et remise partielle"]];
 const DISPENSING_WORDS:Record<string,[string,string]>={SECOND_CHECK_SCOPE:["Medicines that need a second person","Médicaments qui exigent une seconde personne"],PARTIAL_REASON_REQUIRED:["Giving less needs a reason","Remettre moins exige un motif"],PARTIAL_REASONS:["Reasons for giving less","Motifs de remise partielle"],ALLERGY_HOLD:["Hold a medicine when the patient has an allergy","Retenir un médicament quand le patient a une allergie"],TECHNICIAN_MAY_DISPENSE:["Pharmacy technicians may dispense","Les préparateurs en pharmacie peuvent dispenser"],MEDICINES_WAIT_FOR_PAYMENT:["Medicines wait for payment","Les médicaments attendent le paiement"],
- COUNSELLING_REQUIRED_FOR:["Advice is given for","Un conseil est donné pour"],COUNSELLING_BLOCKS_HANDOVER:["Advice must be given before the medicine","Le conseil doit être donné avant le médicament"],PRESCRIPTION_GROUP_MINUTES:["Medicines that arrive together share one prescription number, within","Les médicaments qui arrivent ensemble partagent un numéro d’ordonnance, dans un délai de"],
+ COUNSELLING_REQUIRED_FOR:["Advice is given for","Un conseil est donné pour"],COUNSELLING_BLOCKS_HANDOVER:["Advice must be given before the medicine","Le conseil doit être donné avant le médicament"],MEDICINE_EXPIRY_WARNING_DAYS:["Warn before expiry","Alerte avant péremption"],PRESCRIPTION_GROUP_MINUTES:["Medicines that arrive together share one prescription number, within","Les médicaments qui arrivent ensemble partagent un numéro d’ordonnance, dans un délai de"],
  SUBSTITUTION_SECOND_PERSON:["Change of medicine needs a second person","Le changement de médicament exige une seconde personne"],RECIPIENT_NAME_REQUIRED:["Name of the person who collects is needed","Le nom de la personne qui retire est exigé"],
  NOT_SUPPLIED_REASONS:["Reasons for not supplying","Motifs de non-remise"],RETURN_DEFAULT:["What happens to a returned medicine","Ce que devient un médicament rendu"],QUARANTINE_PLACES:["Quarantine places","Emplacements de quarantaine"]};
 /** The DISPENSING rules that hold one of a few choices; the first is the default. */
@@ -1329,6 +1319,7 @@ function SettingsProposeForm({done}:{done:(m:string)=>void}){
    :kind==="DISPENSING"&&(f.key==="PARTIAL_REASON_REQUIRED"||f.key==="COUNSELLING_BLOCKS_HANDOVER"||f.key==="TECHNICIAN_MAY_DISPENSE"||f.key==="MEDICINES_WAIT_FOR_PAYMENT")?<Field label={f.key==="MEDICINES_WAIT_FOR_PAYMENT"?say("An outpatient pays before the medicine is handed over","Un patient externe paie avant la remise du médicament"):f.key==="TECHNICIAN_MAY_DISPENSE"?say("Technicians dispense ordinary medicines","Les préparateurs dispensent les médicaments ordinaires"):f.key==="COUNSELLING_BLOCKS_HANDOVER"?say("The medicine waits for the advice","Le médicament attend le conseil"):say("Reason needed","Motif exigé")}><select value={f.required??(f.key==="COUNSELLING_BLOCKS_HANDOVER"?"false":"true")} onChange={set("required")}><option value="true">{say("Yes","Oui")}</option><option value="false">{say("No","Non")}</option></select></Field>
    :kind==="DISPENSING"&&CHOICES[f.key]?<Field label={say("Choice","Choix")}><select value={f.codes??CHOICES[f.key][0][0]} onChange={set("codes")}>{CHOICES[f.key].map(([v,en,fr])=><option key={v} value={v}>{say(en,fr)}</option>)}</select></Field>
    :kind==="DISPENSING"&&f.key==="PRESCRIPTION_GROUP_MINUTES"?field("minutes",say("Minutes (0 to 1440; 0 gives each medicine its own number)","Minutes (0 à 1440 ; 0 donne un numéro à chaque médicament)"),"number")
+   :kind==="DISPENSING"&&f.key==="MEDICINE_EXPIRY_WARNING_DAYS"?field("days",say("Days (1 to 730)","Jours (1 à 730)"),"number")
    :kind==="STATISTICS"&&(f.key==="RELEASE_WAIT_HOURS"||f.key==="MOVEMENT_WAIT_HOURS")?field("hours",say("Hours","Heures"),"number")
    :kind==="RELEASE_TIMING"?<>{field("unconfirmed",say("Seconds before an unconfirmed release becomes an exception","Secondes avant qu’une libération non confirmée devienne une exception"),"number")}{field("escalation",say("Seconds before the exception is escalated","Secondes avant l’escalade de l’exception"),"number")}</>
    :kind==="PRODUCT_CONTROL"?<>{yesNo("controlled",say("Controlled medicine","Médicament contrôlé"))}{yesNo("witness",say("Witness required","Témoin requis"))}{field("maxQty",say("Largest quantity per dispense","Quantité maximale par dispensation"))}{field("unit",say("Unit","Unité"))}</>

@@ -111,12 +111,16 @@ async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:
 const kitchenSay={day:(v:string)=>dayShown(v),at:(v:string|null)=>v?[dayShown(facilityDayOf(v)),hhmm(v)].join(" "):"",name:colleague};
 /** One record of the nutrition service as it is now; null when it could not be read. */
 async function nutOne<T>(path:string,signal?:AbortSignal):Promise<T|null>{const [r]=await Promise.all([nutrition<T>("GET",path,{signal}),readStaffNames(signal)]);return r.ok?r.data:null;}
+/** Patients whose own page showed an order that waits for approval: the worklist names approved orders only. */
+const orderWaits=new Set<string>();
 const patients:Conn={
  settled:["ACTIVE"],
  /** The patient's own orders, fasting and meals, from the same service. */
- parts:async(row,{signal})=>{const x=await nutOne<PatientFile>("worklist/"+encodeURIComponent(row.id),signal);return x&&patientParts(x,kitchenSay);},
- /** A patient without a diet order needs one; the order he has is opened from the list of his orders. */
- goTo:row=>{const w=fastRaw.get(row.id);return w&&!w.orderId?[{label:b("New diet order","Nouvelle prescription"),icon:"plus",screen:"orders",about:row.id}]:[];},
+ parts:async(row,{signal})=>{const x=await nutOne<PatientFile>("worklist/"+encodeURIComponent(row.id),signal);
+  if(x?.orders?.some(o=>o.status==="PRESCRIBED"))orderWaits.add(row.id);else if(x)orderWaits.delete(row.id);
+  return x&&patientParts(x,kitchenSay);},
+ /** A patient without a diet order needs one; the order he has, or one that waits for approval (a second is refused), is opened from the list of his orders. */
+ goTo:row=>{const w=fastRaw.get(row.id);return w&&!w.orderId&&!orderWaits.has(row.id)?[{label:b("New diet order","Nouvelle prescription"),icon:"plus",screen:"orders",about:row.id}]:[];},
  why:NUT_WHY,actWhy:b("Fasting sent by the clinical record is changed in the clinical record; only a ward entry is updated here.","Le jeûne transmis par le dossier clinique se modifie dans le dossier clinique ; seule une saisie du service se modifie ici."),
  link:detailed("M26-S01"),
  /** Add: a ward fasting entry the clinical feed has not sent yet, for an admitted patient of the worklist. The diet itself is a diet order. */
@@ -694,11 +698,12 @@ const commissioning:Conn={
 /** What a repair used and cost, written on the repair itself. The service keeps these as a reference: no stock is taken and nothing is paid. */
 const PAPERS=["SUPPLIER_REPORT","ENGINEER_CERTIFICATE","MANUFACTURER_BULLETIN"] as const;
 const OPEN_REPAIR=["PROGRESS","HELD","ALERT","PENDING"],anyRepair=[...OPEN_REPAIR,"DONE"];
-const extraStep=(id:string,en:string,fr:string,icon:string,from:readonly string[]):ActDef=>({id,en,fr,icon,from,to:"",by:["biomed"],second:false,reason:false,confirm:false,aside:true});
+/** Each stands on the card of what it adds to: parts, costs, papers. */
+const extraStep=(id:string,en:string,fr:string,icon:string,from:readonly string[]):ActDef=>({id,en,fr,icon,from,to:"",by:["biomed"],second:false,reason:false,confirm:false,aside:true,part:id+"s"});
 const REPAIR_STEPS:readonly ActDef[]=[extraStep("part","Add a part used","Ajouter une pièce","plus",OPEN_REPAIR),extraStep("cost","Add a cost","Ajouter un coût","cash",anyRepair),extraStep("paper","Add a service paper","Ajouter un document d’intervention","file-text",anyRepair)];
 const repairPage:Pick<Conn,"parts"|"history"|"goTo">={
  parts:async(row,{signal})=>{const i=opsItem(row.id),x=i&&await machineFile(F(i,"assetRef"),signal);return x?repairParts(x,row.id) as Part[]:null;},
- goTo:row=>{const a=opsItem(F(opsItem(row.id)??{} as Item,"assetRef"));return a?[{label:b("Machine file","Fiche de l’équipement"),icon:"device-desktop",screen:"assets",record:a.id}]:[];},
+ goTo:row=>{const a=opsItem(F(opsItem(row.id)??{} as Item,"assetRef"));return a?[{label:b("Machine file","Fiche de l’équipement"),icon:"device-desktop",screen:"assets",record:a.id,part:"identity"}]:[];},
 };
 const work:Conn={
  ...repairPage,moreActs:REPAIR_STEPS,rights:{part:"m23:pm_record",cost:"m23:pm_record",paper:"m23:pm_record"},

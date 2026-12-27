@@ -51,8 +51,6 @@ test("the look rules hold in every file: no literal colours, shadows, gradients,
  }
  const css=read("statistics.module.css");
  assert.doesNotMatch(css.replace(/@page[^}]*\{[^{}]*\{[^}]*\}[^}]*\}/g,"").replace(/\/\*[\s\S]*?\*\//g,"").replace(/\b1px\b|\b1pt\b|-1px|min-width:768px/g,""),/\d(px|pt|mm)\b/,"sizes come from tokens");
- assert.match(css,/@page stat-document\{size:A4/);
- assert.match(css,/counter\(page\)/);
 });
 
 test("the five screens are exported under their names, as client components without props",()=>{
@@ -66,7 +64,7 @@ test("the five screens are exported under their names, as client components with
 });
 
 test("a printout or a file is recorded before it is handed over, and only two files hand anything over",()=>{
- const handing=code.filter(f=>/window\.print\(|printWithRelease\(|createObjectURL|\.download=/.test(read(f)));
+ const handing=code.filter(f=>/window\.print\(|<PrintPreview |createObjectURL|\.download=/.test(read(f)));
  assert.deepEqual(handing.sort(),["StatPrint.tsx","download.ts"]);
  const download=read("download.ts");
  assert.match(download,/await recordOutput\(\{kind,\.\.\.s\}\)/);
@@ -75,9 +73,8 @@ test("a printout or a file is recorded before it is handed over, and only two fi
  assert.ok(saved.indexOf("if(!done.ok)return done;")<saved.indexOf("save(file.name"),"nothing is saved after a refusal");
  assert.equal((download.match(/\bsave\(/g)??[]).length,2,"save is called from recordedDownload only");
  const print=read("StatPrint.tsx");
- // The print window opens through the universal print release (it records the copy), only after the audit record answered yes.
- assert.equal((print.match(/window\.print\(|printWithRelease\(/g)??[]).length,1);
- assert.match(print,/const done=await recordAll\("PRINT",doc\.subjects\);[\s\S]{0,80}if\(done\.ok\)void printWithRelease\(\{documentKind:"STATISTICS_REPORT"[^}]*\}\);else setNote\(/);
+ // The one print preview sends the paper only after the audit record answered yes (tests/statistics_report_forms.test.mjs).
+ assert.match(print,/const done=await recordAll\("PRINT",doc\.subjects\);return done\.ok\?null:/);assert.match(print,/beforePrint=\{allowed\}/);
  assert.match(print,/recordedDownload\(kind,doc\.subjects/);
  // An empty document is not handed over, and both languages say that nothing was printed or saved.
  assert.match(download,/if\(subjects\.length===0\)return \{ok:false,failure:null\};/);
@@ -127,7 +124,7 @@ test("the draft note of the RMA template is on screen and on paper, in both lang
  assert.match(template.note.en,/^Draft layout for configuration\. Not the official/);
  const print=read("StatPrint.tsx");
  assert.match(print,/RMA_TEMPLATE\.note\.en/);assert.match(print,/RMA_TEMPLATE\.note\.fr/);
- assert.match(print,/\{doc\.rma&&<RmaNote\/>\}/);
+ assert.match(print,/warnings:doc\.rma\?formNotes\(doc\.layout\):\[\]/);
  // The note opens the RMA on screen, directly or inside the provider of the form layout assigned to it.
  for(const f of ["ReportView.tsx","PrepareReport.tsx"])assert.match(read(f),/rma&&<(?:|RmaLayout\.Provider [^>]*)><RmaNote\/>/,f);
  assert.match(read("documents.ts"),/buildRma\(RMA_TEMPLATE,/);
@@ -186,7 +183,7 @@ test("periods: presets, strict report periods and the 366-day limit",()=>{
 
 test("accessibility of the shared parts: labelled controls, a real dialog, tabs from the kit, status in words",()=>{
  const print=read("StatPrint.tsx");
- assert.match(print,/<dialog ref=\{ref\}[^>]*aria-labelledby="stat-print-h"/);assert.match(print,/showModal\(\)/);assert.match(print,/trigger\.current\?\.focus\(\)/);
+ assert.match(print,/<PrintPreview doc=\{paper\}/);assert.match(readFileSync(join(root,"apps/web/components/print/PrintPreview.tsx"),"utf8"),/<InFrontDialog open host/);
  for(const f of ["StatAttention.tsx","StatReports.tsx","StatArchive.tsx"]){assert.match(read(f),/<TabList /,f);assert.match(read(f),/<TabPanel /,f);}
  for(const f of code.filter(x=>x.endsWith(".tsx"))){
   const src=read(f);
@@ -229,8 +226,7 @@ test("words: once and n times, the due list in pages, and no word broken inside 
  const css=read("statistics.module.css");
  assert.doesNotMatch(css,/overflow-wrap:anywhere[^}]*\}\s*\.figures tbody th::before/,"table cells wrap between words");
  assert.match(css,/\.figures thead th\{[^}]*overflow-wrap:normal/);assert.match(css,/\.figures \[data-num\]\{text-align:end;white-space:nowrap\}/);
- assert.match(css,/\.statusCell>span:first-of-type\{white-space:nowrap\}/);assert.match(css,/\.doc \.docTable th\{overflow-wrap:normal/);
- assert.equal((read("StatPrint.tsx").match(/styles\.docTable/g)??[]).length,3);
+ assert.match(css,/\.statusCell>span:first-of-type\{white-space:nowrap\}/);
 });
 
 test("plurals follow the number in both languages, and French keeps its own rule for zero and one",()=>{
@@ -276,7 +272,7 @@ test("phone and tablet: a table becomes a table only where its own frame is wide
  // The frame of a table is the measure, not the window: beside the sidebar at 768 a table that does not fit stays stacked, labelled rows.
  assert.match(css,/\.figureWrap\{[^}]*container:statfigures\/inline-size/);assert.match(css,/\.crossWrap\{[^}]*container:statcross\/inline-size/);
  assert.match(css,/@container statfigures \(min-width:40rem\)\{/);assert.match(css,/@container statcross \(min-width:60rem\)\{/);
- assert.doesNotMatch(css.slice(0,css.indexOf("@page stat-document")),/@media\(min-width:768px\)\{\s*\.facts|\.figures tbody tr\{display:table-row[^}]*\}[^@]*@media/);
+ assert.doesNotMatch(css.slice(0,css.indexOf("@page stat-document")),/@media\(min-width:768px\)\{\s*\.facts|\.figures tbody tr\{display:table-row[^}]*\}[^@]*@media(?! print)/);
  assert.match(css,/\.figures\{[^}]*font-variant-numeric:tabular-nums/);
  assert.match(css,/\.figures tbody th,\.figures tbody td\{[^}]*overflow-wrap:break-word[^}]*hyphens:auto/);
  assert.match(css,/\.statTabs>button\{[^}]*min-block-size:var\(--control-height\)[^}]*white-space:normal/);

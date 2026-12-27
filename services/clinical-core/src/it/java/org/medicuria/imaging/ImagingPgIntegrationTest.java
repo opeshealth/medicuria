@@ -212,6 +212,29 @@ final class ImagingPgIntegrationTest {
   assertEquals(0L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.critical_finding' AND payload->>'requestId'=?",req2.toString()));
  }
 
+ /** A critical report sent back, then a report that is not critical: the first finding says so, stays open, and the doctors can be told. */
+ @Test void aCriticalFindingSentBackSaysThatItWasReplaced()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("CT");UUID req=s.acquiredRequest("CT",s.patient());
+  UUID v1=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(true),null,null,s.now).id();
+  s.svc(rl()).submitReport(rl(),UUID.randomUUID(),v1,1,s.now);
+  assertEquals("STANDS|null",finding(req,v1));
+  s.svc(rl2()).returnReport(rl2(),UUID.randomUUID(),v1,"SYN_CLARIFY",2,s.now);
+  assertEquals("RETURNED|null",finding(req,v1));
+  assertEquals(1L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.report_returned' AND payload->>'reportVersionId'=? AND payload->>'criticalFinding'='true' AND payload->>'requestingClinicianId'=? AND payload->>'patientId' IS NOT NULL",v1.toString(),s.requester.toString()));
+  UUID v2=s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(false),null,null,s.now).id();
+  assertEquals("RETURNED|null",finding(req,v1),"a draft replaces nothing");
+  s.svc(rl()).submitReport(rl(),UUID.randomUUID(),v2,1,s.now);
+  assertEquals("REPLACED|false",finding(req,v1));
+  assertEquals("OPEN",s.str("SELECT status FROM imaging_critical_alerts WHERE report_version_id=?",v1),"still waits for a doctor's acknowledgement");
+ }
+ /** The same words on the request and on the doctor's list. */
+ private String finding(UUID req,UUID version)throws Exception{
+  var listed=s.svc(rq()).listCriticalAlerts(rq(),"open",s.now).stream().filter(a->version.toString().equals(String.valueOf(a.get("reportVersionId")))).findFirst().orElseThrow();
+  var shown=((List<?>)s.svc(rq()).detail(rq(),req).get("criticalAlerts")).stream().map(a->(Map<?,?>)a).filter(a->version.toString().equals(String.valueOf(a.get("reportVersionId")))).findFirst().orElseThrow();
+  assertEquals(listed.get("findingState"),shown.get("findingState"));
+  return listed.get("findingState")+"|"+listed.get("laterCriticalFinding");
+ }
+
  @Test void theSonographerIsToldWhenOnlyTheRadiologistWritesUltrasoundReports()throws Exception{
   ready();s.fixtures();s.seedConfiguration("US");UUID p=s.patient(),req=s.acquiredRequest("US",p);
   var echo=s.who(s.radiographer,Set.of("imaging:report","imaging:read"));var k=s.who(s.checker,CONFIG_CHECKER);
@@ -495,6 +518,26 @@ final class ImagingPgIntegrationTest {
   var k=s.who(s.checker,CONFIG_CHECKER);
   s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_MACHINE",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,true,"fr-FR"),s.now);
   refused("machine_required",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),second,acquisition("CT","1.2.3.91.2",s.now),2,s.now));
+ }
+
+ /** R1620: maintenance hears once of a repair asked for and of a machine taken out of service; a quality check and a machine back in service tell nobody. */
+ @Test void maintenanceHearsOfABrokenMachine()throws Exception{
+  ready();s.fixtures();
+  var maker=s.who(s.maker,CONFIG_MAKER);var checker=s.who(s.checker,CONFIG_CHECKER);
+  UUID machine=s.svc(maker).createMachine(maker,UUID.randomUUID(),"SYN-CT1","Synthetic scanner","Room 1","CT",null,null,null,null,s.now).id();
+  String told="SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.machine_fault' AND payload->>'machineId'=?";
+  UUID command=UUID.randomUUID();
+  for(int i=0;i<2;i++)s.svc(rg()).reportMaintenance(rg(),command,machine,"WORK_ORDER","Synthetic noise",null,null,"Synthetic note",null,s.now);
+  assertEquals(1L,s.count(told,machine.toString()),"the same report again is told once");
+  assertEquals(Set.of("machineId","machineCode","stateCode","authorizationRef"),new HashSet<>(List.of(s.str("SELECT string_agg(k,',') FROM clinical_outbox,jsonb_object_keys(payload) k WHERE event_type='imaging.machine_fault' AND payload->>'machineId'=?",machine.toString()).split(","))),"no note");
+  s.svc(rg()).reportMaintenance(rg(),UUID.randomUUID(),machine,"QC_CHECK","Synthetic check",null,null,null,null,s.now);
+  assertEquals(1L,s.count(told,machine.toString()),"a quality check is no fault");
+  s.svc(rg()).reportMaintenance(rg(),UUID.randomUUID(),machine,"WORK_ORDER","Synthetic stop",null,null,null,"OUT_OF_SERVICE",s.now);
+  assertEquals(2L,s.count(told,machine.toString()),"one message for the report and the stop");
+  s.svc(checker).changeMachineState(checker,UUID.randomUUID(),machine,"IN_SERVICE","SYN_REPAIRED",s.now);
+  assertEquals(2L,s.count(told,machine.toString()));
+  s.svc(checker).changeMachineState(checker,UUID.randomUUID(),machine,"OUT_OF_SERVICE","SYN_STOPPED",s.now);
+  assertEquals(3L,s.count(told,machine.toString()));
  }
 
  /** V1249: an outpatient pays before the scan; the reason of a person, an urgent order and a silent billing let it go on, and each ground is kept. */

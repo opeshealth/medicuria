@@ -62,8 +62,8 @@ test("the file keeps a formula as text and the page says which rows it shows",()
  assert.equal(csvOf(["a"],[["=1+1"]],separatorFor("fr")),'\uFEFF"a"\r\n"\'=1+1"');assert.equal(separatorFor("fr"),";");
  assert.deepEqual(pageOf([1,2,3],1,2),{rows:[3],page:1,pages:2,from:3,to:3});
 });
-test("the pages offer the print and the export, with one shared panel and the letterhead",()=>{
- const out=read("apps/web/components/print/ListOutput.tsx");assert.match(out,/<PrintLetterhead model=\{model\}/);assert.match(out,/csvOf\(/);
+test("the pages offer the print and the export, with one shared panel and the one print preview",()=>{
+ const out=read("apps/web/components/print/ListOutput.tsx");assert.match(out,/printDocument\(docFromList\(/);assert.match(out,/csvOf\(/);
  for(const [f,kind] of [["lab/LabTestListOutput.tsx","LAB_TEST_LIST"],["pharmacy/drawn/MedicineList.tsx","MEDICINE_LIST"],["stock-office/StockItemsOutput.tsx","STOCK_ITEM_LIST"]]){
   const src=read("apps/web/components/"+f);assert.match(src,/<ListOutput/,f);assert.ok(src.includes('documentKind="'+kind+'"'),f);}
  const list=read("apps/web/components/pharmacy/drawn/MedicineList.tsx");

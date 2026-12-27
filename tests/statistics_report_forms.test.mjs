@@ -239,41 +239,16 @@ test("a transmission is said in words that follow the status the service gives, 
 });
 
 // ---------- print recorded once ----------
-test("a printout is recorded once: the Print button records it, and the print event that follows does not record it again",()=>{
- const gate=forms.printGate();
- let records=0;
- const beforePrint=()=>{if(gate.mustRecord())records+=1;};
- // Ctrl+P or the browser menu: nothing recorded it, so the event does.
- beforePrint();gate.printed();
- assert.equal(records,1);
- // The Print button: recorded by the button, then the browser raises the event.
- records+=1;gate.recorded();
- beforePrint();gate.printed();
- assert.equal(records,2);
- // The next print from the browser menu is a new printout.
- beforePrint();gate.printed();
- assert.equal(records,3);
- // A button print whose event never came does not hide the next printout.
- gate.recorded();gate.printed();
- beforePrint();
- assert.equal(records,4);
- // Some browsers raise the event twice for one print window: it is one printout.
- beforePrint();
- assert.equal(records,4);
- gate.printed();beforePrint();
- assert.equal(records,5);
-});
-
-test("the print preview listens for the browser's own print and records before the button prints",()=>{
- const print=read("components/statistics/StatPrint.tsx");
- assert.match(print,/addEventListener\("beforeprint",/);assert.match(print,/removeEventListener\("beforeprint",/);
- assert.match(print,/addEventListener\("afterprint",/);
- assert.match(print,/gate\.current\.mustRecord\(\)/);
- assert.match(print,/gate\.current\.recorded\(\)/);
- assert.equal((print.match(/recordAll\("PRINT",/g)??[]).length,2,"the button and the print event, nothing else");
- // The button records first, then opens the print window.
- const button=print.slice(print.indexOf("const print=async"));
- assert.ok(button.indexOf("printWithRelease(")>0&&button.indexOf('recordAll("PRINT"')<button.indexOf("printWithRelease("));
+test("every print of a statistic is recorded first by the statistics service, whatever starts it, and a refusal prints nothing",()=>{
+ const print=read("components/statistics/StatPrint.tsx"),preview=read("components/print/PrintPreview.tsx");
+ assert.equal((print.match(/recordAll\("PRINT",/g)??[]).length,1);
+ assert.match(print,/const done=await recordAll\("PRINT",doc\.subjects\);return done\.ok\?null:refusal\(t,done\);/);
+ assert.match(print,/beforePrint=\{allowed\}/);
+ // The preview asks at each print, before the copy is recorded and the sheets are sent; the browser's own menu then prints words, not the figures.
+ const send=preview.slice(preview.indexOf("const print=useCallback"));
+ assert.ok(send.indexOf("await beforePrint?.()")>0&&send.indexOf("await beforePrint?.()")<send.indexOf("recordPrintRelease(")&&send.indexOf("recordPrintRelease(")<send.indexOf("printAndReturn("));
+ assert.match(send,/if\(refused\)\{setNote\(refused\);return;\}/);
+ assert.match(preview,/useBrowserPrint\(root,!quiet,beforePrint\?t\.useButton:""\)/);
 });
 
 // ---------- partial data ----------

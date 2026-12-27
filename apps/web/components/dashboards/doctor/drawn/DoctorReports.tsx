@@ -12,14 +12,16 @@
 import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import qrcode from "qrcode-generator";
-import {printElement} from "../../../consultation/print-document";
+import {printDocument} from "../../../print/PrintPreview";
+import {whenStill} from "../../../print/print-page";
+import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {ArrowRight,BarChart3,BedDouble,CalendarDays,ChartColumn,ClipboardList,Download,FileText,FlaskConical,FolderOpen,Hash,Languages,ListChecks,MousePointerClick,PieChart,Pill as PillIcon,Printer,Stamp} from "lucide-react";
 import {useSidebarRoutes} from "../../../app-shell/ShellControls";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
-import {Bars,Btn,Card,Chart,Charts,Cols,Drawer,Head,Page,Panel,Ring,Table,Tabs,cx,dayWords,fill,matches,useLang,type ChartRow,type Lang} from "./Kit";
-import {OtherPrintout,REPORT_TYPES,ReportSheet,type Figure,type ReportType} from "./ReportSheet";
+import {Bars,Btn,Card,Chart,Charts,Cols,Head,Page,Panel,Ring,Table,Tabs,cx,dayWords,fill,matches,useLang,type ChartRow,type Lang} from "./Kit";
+import {OtherPrintout,REPORT_TYPES,ReportSheet,printoutPaper,reportPaper,type Figure,type ReportType} from "./ReportSheet";
 import {usePeriodBefore,useReportData,type Period} from "./report-data";
 import {ReportTable} from "../../../reports/ReportParts";
 import {changeWords,periodBefore,rangeWords} from "../../../reports/report-model";
@@ -43,7 +45,7 @@ const TEXT={
   date:"Date",reportType:"Report",views:"Report views",viewReport:"Report",viewFigures:"Figures",viewDocuments:"Documents",figures:"Figures",seen:"Patients seen",signed:"Consultations signed",
   unsigned:"Notes not signed",waiting:"Average waiting",onTime:"Results reviewed on time",rx:"Prescriptions",lab:"Lab requests",imaging:"Imaging requests",referrals:"Referrals",admissions:"Admissions",min:"{n} min",
   charts:"Report charts",diagnoses:"Most common diagnoses (%)",byKind:"My work by kind",seenWeek:"Patients seen this week",finish:"Still to finish",work:"Work",number:"Number",action:"Action",open:"Open",
-  results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",file:"my-reports.csv",preview:"Preview before printing",exportCopy:"Export a copy",report:"My activity report",
+  results:"Results to review",missed:"Follow-ups missed",tasks:"Tasks for me",file:"my-reports.csv",report:"My activity report",
   noFigure:"This figure could not be read just now.",noChart:"Nothing to show for this period.",reading:"Reading your work…",other:"Other printouts",todayList:"Today's patient list",handSheet:"Handover sheet",
   how_seen:"Different patients whose consultation you started",how_signed:"Notes you signed",how_unsigned:"Notes you wrote that are not signed, today",how_wait:"Average minutes from joining the queue to your call",how_waitNow:"Average of the minutes the patients in the queue have waited now",
   how_noWait:"You called no patient from the queue in this period",how_onTime:"{a} of the {b} laboratory reports you acknowledged, within {t} minutes of their release",how_noReview:"You acknowledged no laboratory report in this period",
@@ -54,7 +56,7 @@ const TEXT={
   date:"Date",reportType:"Rapport",views:"Vues du rapport",viewReport:"Rapport",viewFigures:"Chiffres",viewDocuments:"Documents",figures:"Chiffres",seen:"Patients vus",signed:"Consultations signées",
   unsigned:"Notes non signées",waiting:"Attente moyenne",onTime:"Résultats examinés à temps",rx:"Ordonnances",lab:"Demandes de labo",imaging:"Demandes d’imagerie",referrals:"Orientations",admissions:"Admissions",min:"{n} min",
   charts:"Graphiques du rapport",diagnoses:"Diagnostics les plus fréquents (%)",byKind:"Mon travail par nature",seenWeek:"Patients vus cette semaine",finish:"Reste à terminer",work:"Travail",number:"Nombre",action:"Action",open:"Ouvrir",
-  results:"Résultats à lire",missed:"Suivis manqués",tasks:"Mes tâches",file:"mes-rapports.csv",preview:"Aperçu avant impression",exportCopy:"Exporter une copie",report:"Mon rapport d’activité",
+  results:"Résultats à lire",missed:"Suivis manqués",tasks:"Mes tâches",file:"mes-rapports.csv",report:"Mon rapport d’activité",
   noFigure:"Ce chiffre n’a pas pu être lu pour le moment.",noChart:"Rien à afficher pour cette période.",reading:"Lecture de votre travail…",other:"Autres impressions",todayList:"Liste des patients du jour",handSheet:"Fiche de relève",
   how_seen:"Patients différents dont vous avez commencé la consultation",how_signed:"Notes que vous avez signées",how_unsigned:"Notes que vous avez écrites et non signées, aujourd’hui",how_wait:"Minutes moyennes entre l’entrée dans la file et votre appel",how_waitNow:"Moyenne des minutes d’attente des patients actuellement dans la file",
   how_noWait:"Vous n’avez appelé aucun patient de la file sur cette période",how_onTime:"{a} des {b} comptes rendus de laboratoire dont vous avez pris connaissance, dans les {t} minutes suivant leur diffusion",how_noReview:"Vous n’avez pris connaissance d’aucun compte rendu de laboratoire sur cette période",
@@ -129,7 +131,21 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
   const n=tot?.[key]??null,b=was?.totals[key]??null;return [t[k],n===null?"—":String(n),b===null?"—":String(b),changeWords(n,b)?.words||"—"];});
  const weekRows:ChartRow[]=(data.totals.data?.seenByDay??[]).map(d=>{const [y,m,n]=d.date.split("-").map(Number),w=WEEKDAY[lang][new Date(Date.UTC(y,m-1,n)).getUTCDay()];
   return {key:d.date,label:period==="month"?w+" "+n:w,value:d.patientsSeen,tone:"navy"};});
- const sheet=(ref?:typeof paper)=>data.reading?<Card icon={FileText} title={t.report} id={ref?"rp-reading-print":"rp-reading"}><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
+ const input={data,type:rtype,figures,periodWords,check,number,checkQr};
+ const sheet=()=>data.reading?<Card icon={FileText} title={t.report} id="rp-reading"><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet input={input} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
+ // A print is asked for: its sheet is drawn aside, and handed to the print preview when all its names are there.
+ const me=useStaffDirectory().find(data.me),make=useRef<(node:HTMLElement,kind:"own"|"queue"|"hand")=>void>(()=>{});
+ make.current=(node,kind)=>{
+  const chart=(title:string,rows:ChartRow[],say?:(n:number)=>string)=>({title,points:rows.map(r=>({label:r.label,value:r.value,...(say?{said:say(r.value)}:{})}))});
+  printDocument(kind==="own"?reportPaper(node,input,{checkLine:t.checkLine,compared:{title:t.compared,head:[t.work,t.now,t.before,t.change],rows:compared,note:before?t.before+(lang==="fr"?" : ":": ")+rangeWords(before,lang):undefined},
+   charts:[chart(t.byKind,kindRows),chart(t.diagnoses,dxRows,n=>n+" %"),...(weekRows.length>1?[chart(period==="week"?t.seenWeek:t.seen,weekRows)]:[])]},me,lang):printoutPaper(node,kind,data.now,lang),lang,kind==="own"?{onExport:exportCsv}:{});
+  setPreview(null);
+ };
+ useEffect(()=>{
+  const node=paper.current;
+  if(!preview||data.reading||!node)return;
+  return whenStill(node,()=>make.current(node,preview));
+ },[preview,data.reading]);
  const address=(id:string|null)=>{if(!id)return null;const p=screenPath(id);return routes.includes(p)?p:null;};
  const [name,other]=lang==="fr"?[2,1] as const:[1,2] as const;
  const found=DOCUMENTS.filter(x=>(bloodOn||x[0]!=="blood")&&matches(docQ,x[1],x[2]));
@@ -140,12 +156,11 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
    <div className={cx.bar}><input className={cx.in+" "+cx.search} type="search" value={docQ} maxLength={100} onChange={e=>setDocQ(e.target.value)} placeholder={t.docSearch} aria-label={t.docSearch}/></div>
    <Table lang={lang} caption={t.viewDocuments} empty={!listed.length} cols={[{icon:FileText,label:t.document},{icon:Languages,label:t.language},{icon:Hash,label:t.kind},{icon:MousePointerClick,label:t.action}]}>
     {listed.map(x=>{const to=address(x[4]);return <tr key={x[0]}><td><b>{x[name]}</b></td><td lang={lang==="fr"?"en":"fr"}>{x[other]}</td><td>{t[`k_${x[3]}`]}</td><td><span data-row-actions="">{x[3]==="report"
-      ?<Btn primary icon={Printer} onClick={()=>setPreview(x[0] as "own"|"queue"|"hand")} label={t.print+": "+x[name]}>{t.print}</Btn>:<Btn icon={ArrowRight} href={to} why={to?null:t.noPage} label={t.open+": "+x[name]}>{t.open}</Btn>}</span></td></tr>;})}
+      ?<Btn primary icon={Printer} busy={!!preview} onClick={()=>setPreview(x[0] as "own"|"queue"|"hand")} label={t.print+": "+x[name]}>{t.print}</Btn>:<Btn icon={ArrowRight} href={to} why={to?null:t.noPage} label={t.open+": "+x[name]}>{t.open}</Btn>}</span></td></tr>;})}
    </Table></Panel>
  </Card>;
- const previewTitle=preview==="queue"?t.todayList:preview==="hand"?t.handSheet:t.report;
  return <Page data-drawn-doctor="reports">
-  <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} onClick={()=>setPreview("own")}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
+  <Head icon={ChartColumn} title={t.title} line={t.line} id="rp-title" actions={<><Btn icon={Printer} busy={!!preview} onClick={()=>setPreview("own")}>{t.print}</Btn><Btn primary icon={Download} onClick={exportCsv}>{t.export}</Btn></>}/>
   <div className={cx.bar} data-report-bar="">
    <Tabs idPrefix="rpp" label={t.period} active={period} onChange={setPeriod} tabs={[{key:"today",label:day===todayDay?t.today:dayWords(day,lang),icon:CalendarDays},{key:"week",label:t.week,icon:CalendarDays},{key:"month",label:t.month,icon:CalendarDays}]}/>
    <label className={cx.f}><span className={cx.keep}>{t.date}</span> <DateInput type="date" className={cx.in} value={day} max={todayDay} onChange={e=>setDay(/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)&&e.target.value<=todayDay?e.target.value:todayDay)}/></label>
@@ -170,13 +185,10 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
      </Table>
     </Card></>
    :section==="report"?<>{sheet()}
-    <Card icon={Printer} title={t.other} id="rp-other"><div className={cx.acts}><Btn icon={ListChecks} onClick={()=>setPreview("queue")}>{t.todayList}</Btn><Btn icon={ClipboardList} onClick={()=>setPreview("hand")}>{t.handSheet}</Btn></div></Card></>:documentsView}
+    <Card icon={Printer} title={t.other} id="rp-other"><div className={cx.acts}><Btn icon={ListChecks} busy={!!preview} onClick={()=>setPreview("queue")}>{t.todayList}</Btn><Btn icon={ClipboardList} busy={!!preview} onClick={()=>setPreview("hand")}>{t.handSheet}</Btn></div></Card></>:documentsView}
   </Panel>
   <div className={cx.end}/>
-  {preview&&<Drawer title={t.preview} onClose={()=>setPreview(null)} lang={lang} width={860}>
-   <Btn primary icon={Printer} busy={data.reading} onClick={()=>{if(paper.current)printElement(paper.current,previewTitle,lang);}}>{t.print}</Btn> {preview==="own"&&<Btn icon={Download} onClick={exportCsv}>{t.exportCopy}</Btn>}<div className={cx.gap10}/>
-   {preview==="own"?sheet(paper):data.reading?<p role="status">{t.reading}</p>:<OtherPrintout kind={preview} data={data} lang={lang} innerRef={paper}/>}
-  </Drawer>}
+  {preview&&!data.reading&&<div hidden>{preview==="own"?<ReportSheet innerRef={paper} input={input} lang={lang}/>:<OtherPrintout kind={preview} data={data} lang={lang} innerRef={paper}/>}</div>}
  </Page>;
 }
 export default DoctorReports;

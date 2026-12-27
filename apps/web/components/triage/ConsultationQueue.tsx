@@ -218,7 +218,7 @@ function VisitDiagnosis({encounterId,t}:{encounterId:string|null;t:Words}){
  const found=(read.data??[]).find(d=>!/REFUTED|RULED_OUT|ENTERED_IN_ERROR/i.test(d.certainty+" "+d.status));
  return found?<span>{found.display}</span>:<span className={q.sub}>{t.noDiagnosis}</span>;
 }
-type StageLine={key:string;patientId:string;what:ReactNode;tone:"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string;result?:string|null};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
+type StageLine={key:string;patientId:string;what:ReactNode;tone:"critical"|"urgent"|"routine"|"warning"|"ok";state:string;open:{screen:string;encounter?:string|null;order?:string;result?:string|null};/** The patient may be put in the doctor's queue again from this line. */back?:boolean};
 /** The rows of the three later stages as drawn: number, patient, MRN, what it is about, the state and Open. */
 function StageTable({lines,first,heading,names,same,lang,t,onBack}:{onBack:()=>void;same:ReturnType<typeof sameNames>;lines:StageLine[];first:number;heading:string;names:ReturnType<typeof usePatientIdentities>;lang:Lang;t:Words}){
  return <div className="list-rows-wrap"><table className={"list-rows "+q.table} data-stage-table="">
@@ -330,7 +330,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
   if(stage==="investigations")return {phase:awaiting.phase,partial:awaiting.partial,hidden:stages.data?.hidden??0,heading:t.colWaitingFor,words:t.tabInvestigations.toLocaleLowerCase(),
    lines:awaiting.rows.map((r):StageLine=>({key:r.patientId,patientId:r.patientId,what:<><span>{r.names.join(", ")||t.noTestName}</span>{r.since&&<small className={q.sub}>{t.since} {showTime(r.since)}</small>}</>,tone:"warning",state:t.requested,open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   if(stage==="results")return {phase:results?.phase??"denied",partial:false,hidden:0,heading:t.colResult,words:t.stageResults,
-   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"urgent":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId,result:r.result},back:true}))};
+   lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"critical":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId,result:r.result},back:true}))};
   if(stage==="completed")return {phase:stages.phase,partial:false,hidden:stages.data?.hidden??0,heading:t.colDiagnosis,words:t.stageCompleted,
    lines:(stages.data?.completed??[]).map((r):StageLine=>({key:r.entryId,patientId:r.patientId,what:<VisitDiagnosis encounterId={r.encounterId} t={t}/>,tone:"ok",state:t.endedAt.replace("{time}",r.endedAt?showTime(r.endedAt,{part:"time"}):"—"),open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   return null;
@@ -589,7 +589,7 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
          {e.state!=="IN_CONSULTATION"&&e.returnOf&&<small className={q.sub} data-queue-return="">{e.returnTo?t.cameBack+(e.returnTo===me||!directory.find(e.returnTo)?"":" · "+(directory.find(e.returnTo)?.displayName??"")):t.sentOn}</small>}
         </div></td>
         <td data-label={t.colPriority}><div className={q.badges}>
-         {e.emergency&&<span className={q.pill} data-tone="urgent"><Siren aria-hidden="true"/>{t.emergency}</span>}
+         {e.emergency&&<span className={q.pill} data-tone="critical"><Siren aria-hidden="true"/>{t.emergency}</span>}
          {ranked?<span className={q.pill} data-tone={urgentLevel(e)?"urgent":"routine"}>{urgentLevel(e)?<TriangleAlert aria-hidden="true"/>:<Info aria-hidden="true"/>}{(lang==="fr"?e.priorityLabelFr:e.priorityLabelEn)??t.ranked}</span>:!e.emergency&&<span className={q.sub} data-queue-unranked=""><span className="visually-hidden">{t.unrankedFull}</span><span aria-hidden="true">{t.unranked}</span></span>}
          {e.paymentState&&!CLEARED.includes(e.paymentState)&&<span className={q.pill} data-tone={PAYS_LATER.includes(e.paymentState)?undefined:"warning"}><CreditCard aria-hidden="true"/>{PAYS_LATER.includes(e.paymentState)?t.paysLater:e.paymentState==="TO_BE_PAID"?t.toPay:t.unpaid}</span>}
         </div></td>

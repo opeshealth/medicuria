@@ -1,10 +1,11 @@
 "use client";
+import {DeceasedNote} from "../registry/DeathMark";
 import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,UNPAID_WHY} from "../../lib/payment-state";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OperativeSummary} from "../signing/OperativeSummary";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -29,7 +30,10 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {uuid} from "../../lib/clinical-bff";
 import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
-import {useNurseSheet} from "../nursing/NursePrintSheet";
+import {paperTable,printNurse,type NursePaper} from "../nursing/NursePrintSheet";
+import type {Cell,Section} from "../print/print-doc";
+import {anaesthesiaPart,assessmentPart,consentPart} from "./theatre-papers";
+import {get} from "./theatre-data";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
 import {DrawnDialog,Kv,PTabs,Profile,Stack,Timeline,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
@@ -112,12 +116,12 @@ import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
 import {CaseSterileSets} from "./CaseSterileSets";
 import {CasePatientSteps} from "./CasePatientSteps";
 import {ListButtons} from "../drawn-support/ListButtons";
-import {CaseImplants,CaseIncidents,CaseTimesCard} from "./CaseIncidentsImplants";
+import {CaseImplants,CaseIncidents,CaseTimesCard,type CaseTimes} from "./CaseIncidentsImplants";
 import {useCssd,useM14Setting} from "./cssd-data";
 import {TheatreCareView} from "./TheatreCare";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
-import {AssessmentCard,ConsentPaper,FinishOperation,MedicationCard,MedicationPaper,OperativeNoteCard,VitalsChart} from "./PeriopCards";
+import {AssessmentCard,FinishOperation,MedicationCard,OperativeNoteCard,VitalsChart,type Assessment,type Medication} from "./PeriopCards";
 export {theatreViewerRole,type TheatreViewerRole};
 /**
  * The theatre screens M14, from request to recovery. Every step carries a command id that a repeat uses again; details that belong to another case
@@ -136,7 +140,6 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // The surgeon orders tests and medicines in the patient's record; the team in theatre asks the blood bank for blood.
  const mayOrder=useMayRead("labOrder")&&viewerRole==="surgeon",bloodOn=useModuleOn("M15"),mayBlood=useMayRead("bloodRequests")&&bloodOn&&(viewerRole==="surgeon"||viewerRole==="anaes"||viewerRole==="nurse");
  const staffList=useStaffNames();
- const sheetHook=useNurseSheet(locale);
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [status,setStatus]=useState<Record<string,number>|null>(null);
  const [cases,setCases]=useState<CaseRow[]>([]);
@@ -179,7 +182,6 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [closing,setClosing]=useState<string>("");
  // A form in front opens without the message of an earlier step; its own refusal is then said inside it (inFront below).
  useEffect(()=>{if(bookOpen||closing)setNotice(null);},[bookOpen,closing]);
- const [sheetOpen,setSheetOpen]=useState("");
 
  const fail=useCallback((e:unknown)=>{
   const k=errorKind(e);
@@ -399,7 +401,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    <Chips label={t.worklist} items={tabs} active={active} onChange={setTab}/>
    {shown.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={t.worklist} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
     <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
-    <Pill key="pr" tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"waiting":"idle"}>{state(c.priority)}</Pill>,<>{pill(c.state)}{waitsForTime(c.displacedAt)}</>,
+    <Pill key="pr" tone={c.priority==="EMERGENCY"?"critical":c.priority==="URGENT"?"urgent":"idle"}>{state(c.priority)}</Pill>,<>{pill(c.state)}{waitsForTime(c.displacedAt)}</>,
     <button key="o" className="button-secondary b" type="button" onClick={()=>screen==="M14-S02"?openOn("M14-S01",c.caseId):setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
   </section>;
  };
@@ -411,14 +413,14 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    <div className="ch"><h2>{w("Handed over")}</h2></div>
    {done.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={w("Handed over")} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={done.map(c=>({key:c.caseId,cells:[
     <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
-    <Pill key="pr" tone={c.priority==="EMERGENCY"?"urgent":c.priority==="URGENT"?"waiting":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
+    <Pill key="pr" tone={c.priority==="EMERGENCY"?"critical":c.priority==="URGENT"?"urgent":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
     <button key="o" className="button-secondary b" type="button" onClick={()=>setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
   </section>;
  };
  /** Name, date of birth or recorded age and record number, or a blocking message when they cannot be shown. */
  const idDetails=(ref:unknown)=>{
   const card=cards[String(ref??"")];
-  if(identityShown(card))return <p className="fnote"><strong>{card.name}</strong> · {card.dob?x.born+" "+card.dob:x.ageRecorded+": "+card.age+" "+x.years} · {x.record} {card.record}</p>;
+  if(identityShown(card))return <p className="fnote"><strong>{card.name}</strong> · {card.dob?x.born+" "+showDate(card.dob,l,"UTC"):x.ageRecorded+": "+card.age+" "+x.years} · {x.record} {card.record}</p>;
   if(card?.state==="loading")return <StateMessage kind="loading" message={x.idLoading}/>;
   return <div role="alert"><StateMessage kind="error" message={x.idUnavailable}/></div>;
  };
@@ -499,29 +501,34 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  /** The first count, before the incision, is named as such: it is not the count at closing. */
  const countItem=(e:Row)=>label("COUNT_ITEM",e.itemCode)+(e.countPhase==="FIRST"?" · "+(locale==="fr"?"premier comptage":"first count"):"");
  const countRows=details?details.intraop.filter(e=>e.eventKind==="COUNT"):[];
+ /** The papers of one case. Every paper names the patient, the procedure and the side: a loose sheet must never be anybody's. */
  const docButtons=(d:Details)=>{
-  const items:{key:string;title:string;head:string[];rows:ReactNode[][];ready:boolean}[]=[
-   {key:"who",title:w("WHO checklist"),head:[t.phase,t.item,t.result,t.observedAt],rows:d.checklist.map(r=>[state(r.phase),label("CHECKLIST_ITEM",r.itemCode),state(r.result),when(r.recordedAt)]),ready:d.checklist.length>0},
-   {key:"anaes",title:w("Anaesthesia record"),head:[t.entryKind,t.field,t.value,t.observedAt,t.by],rows:d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),ready:d.anaesthesia.length>0},
-   {key:"count",title:w("Count sheet"),head:[w("Item"),w("Before"),w("After"),w("Result")],rows:d.intraop.filter(e=>e.eventKind==="COUNT").map(e=>[countItem(e),s(e.countBefore),closingCount(e),e.countPhase==="FIRST"?"—":Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?w("Correct"):w("WRONG")]),ready:d.intraop.some(e=>e.eventKind==="COUNT")},
-   {key:"sbar",title:w("Recovery handover"),head:["",w("Message")],rows:d.handover?SBAR.map(p=>[t[p],s(d.handover?.[p])]):[],ready:!!d.handover},
+  const card=cards[String(d.case.patientRef??"")],specimens=d.intraop.filter(e=>e.eventKind==="SPECIMEN"),caseId=selected,base="cases/"+encodeURIComponent(selected)+"/";
+  const about:Section={type:"facts",rows:[[t.procedure,{text:label("PROCEDURE",d.case.procedureCode),strong:true}],[locale==="fr"?"Côté":"Side",state(d.case.laterality)],[t.room,d.case.roomCode?label("ROOM",d.case.roomCode):null],[t.start,d.case.scheduledStart?when(d.case.scheduledStart):null]]};
+  const paper=(title:string,sections:Section[],more:Partial<NursePaper>={})=>printNurse({title,record:{kind:"NURSING_SHEET",ref:"theatre:"+caseId},
+   subject:identityShown(card)?[[t.patient,{text:card.name,strong:true}],[x.record,card.record],card.dob?[x.born,showDate(card.dob,l,"UTC")]:[x.ageRecorded,card.age+" "+x.years]]:[[t.patient,null]],
+   ...more,sections:[about,...sections],warnings:[...(identityShown(card)?[]:[x.idUnavailable]),...(more.warnings??[])]},locale);
+  const anaesthesia=async()=>{const [medicines,times]=await Promise.all([get<{items:Medication[]}>(base+"medications"),get<{current:CaseTimes|null}>(base+"times")]);
+   const part=anaesthesiaPart(l,medicines,times,staff);
+   paper(w("Anaesthesia record"),[paperTable([t.entryKind,t.field,t.value,t.observedAt,t.by],d.anaesthesia.map(a=>[state(a.entryKind),label("MONITORING_FIELD",a.fieldCode),s(a.value),when(a.observedAt),staff(a.clinicianId)]),locale==="fr"?"Relevés":"Readings"),...part.sections],{warnings:part.warnings});};
+  const assessment=async()=>{const part=assessmentPart(l,await get<{items:Assessment[]}>(base+"preop-assessments"));paper(w("Anaesthesia assessment"),part.sections,{warnings:part.warnings});};
+  const counts=d.intraop.filter(e=>e.eventKind==="COUNT"),countResult=(e:Row):Cell=>e.countPhase==="FIRST"?null:Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?w("Correct"):{text:w("WRONG"),tone:"critical"};
+  const items:{key:string;title:string;ready:boolean;print:()=>void}[]=[
+   {key:"who",title:w("WHO checklist"),ready:d.checklist.length>0,print:()=>paper(w("WHO checklist"),[paperTable([t.phase,t.item,t.result,t.observedAt],d.checklist.map(r=>[state(r.phase),label("CHECKLIST_ITEM",r.itemCode),state(r.result),when(r.recordedAt)]))])},
+   {key:"anaes",title:w("Anaesthesia record"),ready:d.anaesthesia.length>0,print:()=>void anaesthesia()},
+   {key:"count",title:w("Count sheet"),ready:counts.length>0,print:()=>paper(w("Count sheet"),[paperTable([w("Item"),{label:w("Before"),align:"right"},{label:w("After"),align:"right"},w("Result")],counts.map(e=>[countItem(e),s(e.countBefore),closingCount(e),countResult(e)]))])},
+   {key:"sbar",title:w("Recovery handover"),ready:!!d.handover,print:()=>paper(w("Recovery handover"),SBAR.map(p=>({type:"text",title:t[p],text:s(d.handover?.[p])})))},
   ];
-  const sheetFor=items.find(i=>i.title===sheetOpen),specimens=d.intraop.filter(e=>e.eventKind==="SPECIMEN");
-  // Every paper of the case names the patient, the procedure and the side: a loose sheet must never be anybody's.
-  const caseHead=<div>{idDetails(d.case.patientRef)}<p><b>{label("PROCEDURE",d.case.procedureCode)}</b> · {state(d.case.laterality)}{d.case.roomCode?" · "+label("ROOM",d.case.roomCode):""}{d.case.scheduledStart?" · "+when(d.case.scheduledStart):""}</p></div>;
-  return <>
-   <div className="cx-row">{items.map(i=><button key={i.key} type="button" className="button-secondary b" disabled={!i.ready} title={i.ready?undefined:t.none} onClick={()=>{setSheetOpen(i.title);sheetHook.print(i.title);}}><Printer aria-hidden="true"/><span>{i.title}</span></button>)}
+  const button=(title:string,ready:boolean,print:()=>void)=><button key={title} type="button" className="button-secondary b" disabled={!ready} title={ready?undefined:t.none} onClick={print}><Printer aria-hidden="true"/><span>{title}</span></button>;
+  return <div className="cx-row">{items.map(i=>button(i.title,i.ready,i.print))}
     {(()=>{const href=operativeSummaryPrintPath(selected,String(d.case.state??""),Boolean(d.outcome));return href?<a className="button-secondary b" href={href}><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></a>:<button type="button" className="button-secondary b" disabled><Printer aria-hidden="true"/><span>{w("Operative summary")}</span></button>;})()}
     {/* A paper to sign, the assessment as recorded, and one label for each numbered specimen: all from what the case already holds. */}
-    {[w("Consent form"),w("Anaesthesia assessment"),w("Specimen labels")].map(n=><button key={n} type="button" className="button-secondary b" disabled={n===w("Specimen labels")&&specimens.length===0} title={n===w("Specimen labels")&&specimens.length===0?t.none:undefined} onClick={()=>{setSheetOpen(n);sheetHook.print(n);}}><Printer aria-hidden="true"/><span>{n}</span></button>)}
-   </div>
-   {sheetOpen===w("Consent form")&&sheetHook.sheet(sheetOpen,<>{caseHead}<ConsentPaper lang={l} surgeon={staff(d.case.surgeonId)}/></>)}
-   {sheetOpen===w("Anaesthesia assessment")&&sheetHook.sheet(sheetOpen,<>{caseHead}<AssessmentCard caseId={selected} lang={l} canRecord={false}/></>)}
-   {sheetOpen===w("Specimen labels")&&sheetHook.sheet(sheetOpen,<>{specimens.map(e=><section key={String(e.eventId??e.specimenNo)} style={{border:"1px solid",padding:8,marginBlockEnd:8,breakInside:"avoid"}}>{caseHead}<p><b>{s(e.specimenNo)}</b> · {s(e.value)}{e.note?" · "+s(e.note):""}</p><p>{when(e.recordedAt)}</p></section>)}</>)}
-   {sheetFor&&sheetHook.sheet(sheetFor.title,<>{caseHead}<table><thead><tr>{sheetFor.head.map((h,i)=><th key={i}>{h}</th>)}</tr></thead><tbody>{sheetFor.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>
-    {/* The anaesthesia record on paper is whole: the medicines given and the times stand beside the readings. */}
-    {sheetFor.key==="anaes"&&<><h3>{w("Medicine or fluid given")}</h3><MedicationPaper caseId={selected} lang={l}/><h3>{w("Times")}</h3><CaseTimesCard caseId={selected} lang={l} canRecord={false}/></>}</>)}
-  </>;
+    {button(w("Consent form"),true,()=>{const {signs,...part}=consentPart(l,staff(d.case.surgeonId));paper(w("Consent form"),part.sections,{signs});})}
+    {button(w("Anaesthesia assessment"),true,()=>void assessment())}
+    {button(w("Specimen labels"),specimens.length>0,()=>paper(w("Specimen labels"),specimens.map(e=>({type:"facts" as const,title:s(e.specimenNo),rows:[
+     [t.patient,identityShown(card)?{text:card.name+" · "+card.record,strong:true}:null],[t.procedure,label("PROCEDURE",d.case.procedureCode)+" · "+state(d.case.laterality)],
+     [locale==="fr"?"Prélèvement":"Specimen",s(e.value)+(e.note?" · "+s(e.note):"")],[w("Time"),when(e.recordedAt)]]})))) }
+   </div>;
  };
  const readTab=(k:string,d:Details):ReactNode=>{
   switch(k){
@@ -575,7 +582,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {section(w("Counts"),tbl(w("Counts"),[w("Item"),w("Before"),w("After"),w("Result")],countRows.map(e=>[countItem(e),s(e.countBefore),closingCount(e),e.countPhase==="FIRST"?"—":Number(e.countBefore)+Number(e.countAdded??0)===Number(e.countAfter)?<Pill key="r" tone="done">{w("Correct")}</Pill>:<Pill key="r" tone="urgent">{w("WRONG")}</Pill>]),w("Not counted")))}
     {section(w("Specimens and implants"),<>{tbl(w("Specimens and implants"),[w("Kind"),w("Detail"),w("Number")],d.intraop.filter(e=>e.eventKind==="SPECIMEN").map(e=>[t.specimen,[e.value,e.note].filter(Boolean).join(" · ")||"—",s(e.specimenNo)]),t.none)}<div className="cx-row">{drawnGo("op","Add specimen",<Plus aria-hidden="true"/>)}</div><CaseImplants caseId={selected} lang={l} canRecord={may("intraop")}/></>)}
     {section(w("Operation record"),<>{/* While the operation goes on the record is written in the form that ends it (Operation page), not in a second one. */}
-     <OperativeNoteCard key={String(d.case.state)} caseId={selected} lang={l} canRecord={may("outcome")} first={d.case.state!=="IN_PROCEDURE"}/>{d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:null}</>)}
+     <OperativeNoteCard key={String(d.case.state)} caseId={selected} patient={String(d.case.patientRef??"")||undefined} lang={l} canRecord={may("outcome")} first={d.case.state!=="IN_PROCEDURE"}/>{d.outcome?<Kv rows={[[t.completedAt,when(d.outcome.completedAt)],[t.summary,s(d.outcome.summary)]]}/>:null}</>)}
    </>;
    case "rec":return <>{ownerLink("rec")}
     {section(w("Recovery observations"),tbl(w("Recovery observations"),[t.criterion,t.result,t.observation,t.by,t.observedAt],d.recovery.map(r=>[label("RECOVERY_CRITERION",r.criterionCode),r.met?t.met:t.notMet,s(r.observation),staff(r.assessedBy),when(r.assessedAt)]),w("No observation yet.")))}
@@ -597,11 +604,13 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const owned=nodes[active];
   return <>
    {back}
+   {/* The death came after the booking: said first, on every tab of the case. Nothing is cancelled by the page. */}
+   {identityShown(cards[caseRef])&&<DeceasedNote patient={caseRef} lang={l} known={cards[caseRef].deceased}/>}
    {caseAllergy.status==="present"&&<div className="crit" role="alert"><ShieldAlert aria-hidden="true"/><div><b>{x.allergy}</b><span>{caseAllergy.summary}</span></div></div>}
    {/* Silence would read as "no allergy" in the theatre: a gap is said in words. */}
    {caseAllergy.status==="unknown"&&<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(caseAllergy.why,locale)}</Pill>}
    <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+(identityShown(cards[caseRef])?cards[caseRef].record:shortCode(caseRef)):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
-    <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
+    <Pill tone={caseRow.priority==="EMERGENCY"?"critical":caseRow.priority==="URGENT"?"urgent":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
     {uuid.test(caseRef)&&<CasePatientSteps key={caseRef} patient={caseRef} name={who(caseRow.patientRef)} lang={l} record={mayOrder} blood={mayBlood&&!["COMPLETED","CANCELLED"].includes(String(caseRow.state))}/>}
    </Profile>
    <PTabs label={x.caseTabs} active={active} onChange={setCtab} tabs={CASE_TABS.map(([k,e,icon])=>({key:k,label:w(e),icon}))}/>

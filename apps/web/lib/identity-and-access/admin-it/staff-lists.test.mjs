@@ -15,7 +15,7 @@ test("the accounts list is sorted by name on request and shown page by page; the
 });
 test("the onboarding list is exported and printed whole", () => {
   const list = read("StaffOnboarding.tsx");
-  assert.match(list, /csvText\(/); assert.match(list, /preview\.open\(/); assert.match(list, /rows:shown\.map\(p=>/);
+  assert.match(list, /csvText\(/); assert.match(list, /printRegister\(/); assert.match(list, /rows:shown\.map\(p=>/);
 });
 test("a correction is called a note, and the lower Reset PIN says that it gives a recovery code", () => {
   assert.deepEqual([TEXT.en.correct, TEXT.fr.correct], ["Add a correction note", "Ajouter une note de correction"]);

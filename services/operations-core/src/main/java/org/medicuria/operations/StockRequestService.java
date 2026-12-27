@@ -415,7 +415,9 @@ public final class StockRequestService {
 
  // ---------------------------------------------------------------- reads: units, catalogue, lists, one request
  /** One department of the signed-in person as the staff register names it; head: HR recorded them as its head. */
- public record Department(String code, String name, boolean head) {}
+ public record Department(String code, String name, String nameFr, boolean head) {
+  public Department(String code, String name, boolean head) { this(code, name, null, head); }
+ }
  /** A department name or code in the form of a unit code: capitals without accents, anything else an underscore. */
  static String unitKey(String v) {
   if (v == null) return "";
@@ -449,11 +451,15 @@ public final class StockRequestService {
     if (unit == null) {
      unit = unitKey(d.code()).length() >= 2 ? unitKey(d.code()) : unitKey(d.name());
      if (unit.length() < 2 || d.name() == null || d.name().isBlank()) continue;
-     String title = d.name().strip();
+     String title = d.name().strip(), french = d.nameFr() == null || d.nameFr().isBlank() ? title : d.nameFr().strip();
      if (jdbc.update("INSERT INTO medicuria_operations.stock_request_units (cell_id,facility_id,unit_code,name_en,name_fr,active) "
-       + "VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING", a.cell(), a.facility(), unit, title, title) == 1)
+       + "VALUES (?,?,?,?,?,true) ON CONFLICT DO NOTHING", a.cell(), a.facility(), unit, title, french) == 1)
       audit(a, "STOCK_UNIT_FROM_DEPARTMENT", null, null, UUID.randomUUID(), null, unit);
     }
+    // A name that was only copied (both languages alike) follows the French name of the department; one the hospital wrote itself is never changed.
+    if (d.nameFr() != null && !d.nameFr().isBlank() && jdbc.update("UPDATE medicuria_operations.stock_request_units SET name_fr=? "
+      + "WHERE cell_id=? AND facility_id=? AND unit_code=? AND name_fr=name_en AND name_fr<>?", d.nameFr().strip(), a.cell(), a.facility(), unit, d.nameFr().strip()) == 1)
+     audit(a, "STOCK_UNIT_FRENCH_NAME", null, null, UUID.randomUUID(), null, unit);
     wanted.merge(unit, d.head() ? "HEAD" : "REQUESTER", (x, y) -> "HEAD".equals(x) ? x : y);
    }
   }

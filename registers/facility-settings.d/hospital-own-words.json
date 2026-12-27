@@ -1,0 +1,476 @@
+[
+ {
+  "key": "m06.alerts.ownAnswers",
+  "module": "M06",
+  "labelEn": "Your own answers to “What was done?” after an alert on a measurement",
+  "labelFr": "Vos propres réponses à « Qu’a-t-on fait ? » après une alerte sur une mesure",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The five standard answers cover the common cases; a hospital may need its own. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621). That an alert needs an answer is not a setting.",
+  "helpEn": "Added after the five standard answers. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutées après les cinq réponses standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "observationAnswers",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own answers to “What was done?” after an alert on a measurement",
+      "labelFr": "Vos propres réponses à « Qu’a-t-on fait ? » après une alerte sur une mesure",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "OBSERVATION_ANSWERS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m09.check.ownScanReasons",
+  "module": "M09",
+  "labelEn": "Your own reasons why the scanner was not used before a dose",
+  "labelFr": "Vos propres raisons de ne pas avoir utilisé le lecteur avant une dose",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "A dose checked by hand always carries its reason and, where the hospital asks for it, a second person; neither changes here. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621).",
+  "helpEn": "Added after the four standard reasons, on the computer. The phone shows the standard ones. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutées après les quatre raisons standard, sur l’ordinateur. Le téléphone montre les raisons standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "scanReasons",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own reasons why the scanner was not used before a dose",
+      "labelFr": "Vos propres raisons de ne pas avoir utilisé le lecteur avant une dose",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "SCAN_REASONS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m10.newborn.ownCare",
+  "module": "M10",
+  "labelEn": "Your own steps of the care of a newborn",
+  "labelFr": "Vos propres étapes des soins du nouveau-né",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The six standard steps (vitamin K, eye care, breastfeeding, BCG, polio, hepatitis B) always stand. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621).",
+  "helpEn": "Shown after the six standard steps, for each live birth. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Affichées après les six étapes standard, pour chaque naissance vivante. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "newbornCare",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own steps of the care of a newborn",
+      "labelFr": "Vos propres étapes des soins du nouveau-né",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "NEWBORN_CARE"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.queue.ownRemoveReasons",
+  "module": "M03",
+  "labelEn": "Your own reasons for taking a patient off the queue",
+  "labelFr": "Vos propres motifs pour retirer un patient de la file",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The four reasons of the approved drawing always stand. Removing a ticket keeps needing a reason. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service refuse a code that is on neither list.",
+  "helpEn": "Added after the four standard reasons. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutés après les quatre motifs standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "queueRemoveReasons",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own reasons for taking a patient off the queue",
+      "labelFr": "Vos propres motifs pour retirer un patient de la file",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "QUEUE_REMOVE_REASONS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.checkIn.selfPerMinute",
+  "module": "M03",
+  "labelEn": "Self check-ins one check-in point takes in a minute",
+  "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
+  "type": "integer",
+  "default": 20,
+  "min": 5,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "20 a minute, as the service always took. It keeps one poster from flooding the queue; the limit of 240 a minute for the whole hospital stays.",
+  "helpEn": "20 (default). More are asked to wait a minute. Raise it when many patients arrive together.",
+  "helpFr": "20 (défaut). Au-delà, on demande d’attendre une minute. Augmentez-le si beaucoup de patients arrivent ensemble.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "selfCheckinsPerMinute",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Self check-ins one check-in point takes in a minute",
+      "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 60
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "SELF_CHECKINS_PER_MINUTE"
+    }
+   }
+  }
+ },
+ {
+  "key": "m05.directorNotes.visits",
+  "module": "M05",
+  "labelEn": "Latest visits whose signed notes a director may read",
+  "labelFr": "Dernières visites dont un directeur peut lire les notes signées",
+  "unitEn": "visits",
+  "unitFr": "visites",
+  "type": "integer",
+  "default": 20,
+  "min": 5,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "20 visits, as before. It opens nothing by itself: the rule that lets a director read stays off by default, confidential notes stay closed and each reading is logged.",
+  "helpEn": "20 (default). Only used when the hospital allows directors to read notes. Each reading stays in the activity log.",
+  "helpFr": "20 (défaut). Utilisé seulement si l’hôpital permet aux directeurs de lire les notes. Chaque lecture reste au journal.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "directorNoteVisits",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Latest visits whose signed notes a director may read",
+      "labelFr": "Dernières visites dont un directeur peut lire les notes signées",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 100
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "DIRECTOR_NOTE_VISITS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.triage.waitAttentionMinutes",
+  "module": "M03",
+  "labelEn": "Minutes of waiting before the triage page asks for attention",
+  "labelFr": "Minutes d’attente avant que la page de triage attire l’attention",
+  "unitEn": "minutes",
+  "unitFr": "minutes",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "30 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
+  "helpEn": "30 (default). The waiting time takes the colour of a warning.",
+  "helpFr": "30 (défaut). Le temps d’attente prend la couleur d’un avertissement.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "triageWaitAttentionMinutes",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Minutes of waiting before the triage page asks for attention",
+      "labelFr": "Minutes d’attente avant que la page de triage attire l’attention",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "TRIAGE_WAIT_ATTENTION_MINUTES"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.triage.waitLateMinutes",
+  "module": "M03",
+  "labelEn": "Minutes of waiting before the triage page shows it as late",
+  "labelFr": "Minutes d’attente avant que la page de triage l’affiche en retard",
+  "unitEn": "minutes",
+  "unitFr": "minutes",
+  "type": "integer",
+  "default": 60,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "60 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
+  "helpEn": "60 (default). The waiting time turns red.",
+  "helpFr": "60 (défaut). Le temps d’attente devient rouge.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "triageWaitLateMinutes",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Minutes of waiting before the triage page shows it as late",
+      "labelFr": "Minutes d’attente avant que la page de triage l’affiche en retard",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "TRIAGE_WAIT_LATE_MINUTES"
+    }
+   }
+  }
+ }
+]

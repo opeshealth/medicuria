@@ -4,7 +4,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {useContext,useEffect,useMemo,useState,type CSSProperties} from "react";
 import {Dw15} from "../../drawn/Dw15";
-import {usePreview} from "../../drawn-support/DualPreview";
+import {printRegister} from "../../print/print-register";
 import {showDate,useFacilityProfile,showTime} from "../../../lib/facility-profile";
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
@@ -105,7 +105,6 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
 export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
  const roles=rolesOf(role,profile),regs=registersOf(roles);
  const data=useRegisters(roles);
- const preview=usePreview(data.lang);
  const {lang}=data,t=TEXT[lang],period=useOfficePeriod("all");
  return <Dw15 className={css.root}>
   <Head icon="chart-bar" title={t.reports} sub={t.reportsSub}/>
@@ -116,12 +115,11 @@ export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
    const name=bi(s.n,lang);
    const cols=s.f.slice(0,3);
    return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
-     onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
+     onClick={()=>printRegister({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}},lang)}/>}>
     {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),inside.filter(r=>r.st===k).length] as [string,number])} empty={period.range?OW[lang].nothing:t.nothingRecorded}/>
      :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
   </RegisterReport>
-  {preview.node}
  </Dw15>;
 }
 

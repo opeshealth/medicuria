@@ -6,10 +6,11 @@
 // service sends it, the figure keeps the bill count and no patient is marked.
 import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Printer,Radiation,ReceiptText,Search,Smartphone,Stethoscope,Tags,TriangleAlert,Undo2,Users,type LucideIcon} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
+import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,partRead,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Card,Chart,Empty,Hero,HomePage,Kpis,Line,NavLink,Person,Pill,ReadState,RowLink,Rows,Soon,Tiles,Bars,plural,stateWhy,styles,type Task} from "./FinanceHomeParts";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {CAT_FR,catOf,shareByCategory} from "../../../lib/billing-and-cashier/categories";
 import {receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 
 /** The drawn icon of each service chip (the drawing's Tabler icons, drawn with their Lucide counterparts). */
@@ -38,7 +39,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
   w.list.push(r);w.emergency=w.emergency||isEmergency(r);byPatient.set(key,w);
  }
  const waiting=[...byPatient.values()].sort((a,b)=>Number(b.emergency)-Number(a.emergency));
- const patients=waiting.length;
+ const patients=waiting.length,cut=partRead(src.unpaid);// more bills than are read here: the figures say "at least"
  const emergencyKnown=unpaid.some(r=>typeof r.emergency==="boolean"),emergencies=waiting.filter(w=>w.emergency).length;
  const payments=rows(src.payments)??[];
  // Today's money is added up by the service over the whole day; the list of payments stops at 200 and only gives the latest receipts.
@@ -72,8 +73,10 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
   ...(toPayBack?[{key:"payback",icon:Undo2,title:plural(t.refundToPay,t.refundsToPay,toPayBack),sub:t.refundToPaySub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(mine?[{key:"mine",icon:Clock,title:plural(t.requestWaiting,t.requestsWaiting,mine),sub:t.withSupervisor,href:refundHref}]:[])];
  const alertsPhase=joined(src.unpaid,src.shifts,src.payments);
- const cats=unpaid.filter(r=>str(r.orderCategory)),cur=mainCurrency(unpaid);
- const byCat=[...cats.reduce((m,r)=>{const c=catName(str(r.orderCategory));m.set(c,(m.get(c)??0)+num(r.patientDueMinor));return m;},new Map<string,number>())].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
+ const cats=unpaid.filter(r=>str(r.orderCategory)||shareByCategory(r.categories,1).length),cur=mainCurrency(unpaid);
+ // Shared over the categories of each bill, as on the cashier desk, in one currency.
+ const byCat=[...cats.filter(r=>str(r.currency)===cur).reduce((m,r)=>{const due=num(r.patientDueMinor),parts=shareByCategory(r.categories,due);
+  for(const [k,v] of parts.length?parts:[[catOf(r.orderCategory),due] as const]){const c=lang==="fr"?CAT_FR[k]:k;m.set(c,(m.get(c)??0)+v);}return m;},new Map<string,number>())].filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
  const how=(r:Row)=>tenderWord(r.tenderCode,lang);
 
  return <HomePage name="cashier">
@@ -81,9 +84,9 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    {key:"next",label:t.takeNext,icon:Play,href:nextPay,primary:true},{key:"find",label:t.findPayment,icon:Search,href:receiptHref},
    {key:"resume",label:t.resumePayment,icon:History,href:toCheck?receiptHref:undefined,title:toCheck?undefined:t.nothingToResume}]}/>
   <Kpis t={t} items={[
-   {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?patients:null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
+   {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?(cut?patients+"+":patients):null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
-   {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
+   {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?(cut?t.atLeast+" ":"")+money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,cut?patients+"+":patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
   <Card id="quick" title={t.quick} t={t}>
    <ul className={styles.quick}>{quick.filter(q=>q[3]).map(([k,I,label,href])=><li key={k}><NavLink href={href!} className={styles.qa} data={k}><I aria-hidden="true"/><span>{label}</span></NavLink></li>)}</ul>
@@ -123,7 +126,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
       <span key="r"><b>{receiptNo(p.receiptNumber)||str(inv?.invoiceNumber)||"—"}</b><small>{p.createdAt?showTime(str(p.createdAt),isToday(p.createdAt,zone,now)?{part:"time"}:{}):""}</small></span>,
       name?<Person key="p" name={name} sub={str(p.mrn)||undefined}/>:<span key="p">—</span>,<span key="h">{how(p)}</span>,<b key="a">{money.one(p.amountMinor,p.currency)}</b>,<Pill key="s" text={st} tone={tone}/>]};})}/>}
    </Card>
-   <Chart id="bycategory" title={t.byCategory} sub={t.stillOwed}>
+   <Chart id="bycategory" title={t.byCategory} sub={t.stillOwed+(cut?" · "+t.atLeast:"")}>
     <ReadState phase={ph("unpaid")} t={t} onRetry={refresh}/>
     {src.unpaid?.phase==="ready"&&(!unpaid.length?<Empty text={t.allDone}/>:byCat.length?<Bars list={byCat} show={v=>money.one(v,cur)} t={t}/>:<Soon text={t.noCategory}/>)}
    </Chart>

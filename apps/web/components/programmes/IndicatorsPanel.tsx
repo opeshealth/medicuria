@@ -6,6 +6,7 @@ import {InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {call as m28,type Result as M28Result} from "../../lib/analytics/client";
 import {errorText} from "../../lib/programmes/pages";
 import {Decide,Loaded,Pick,Table,Text,s,useCommand,useData,type Ctx,type Row} from "./ExchangeWorkspace";
+import {amountText} from "../../lib/currency-words";
 const L=(c:Ctx,en:string,fr:string)=>c.lang==="fr"?fr:en;
 
 /**
@@ -28,7 +29,7 @@ function shown(c:Ctx,unit:unknown,v:Row){
  if(v.value===null||v.value===undefined)return L(c,...(STATE[String(v.state)]??[String(v.state),String(v.state)]));
  const n=Number(v.value);
  if(unit==="PERCENT")return n.toLocaleString(c.lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:1})+" %";
- if(unit==="AMOUNT")return n.toLocaleString(c.lang==="fr"?"fr-FR":"en-GB")+" "+s(v.currency)+" "+L(c,"(minor units)","(unités mineures)");
+ if(unit==="AMOUNT")return amountText(n,v.currency,c.lang);
  return n.toLocaleString(c.lang==="fr"?"fr-FR":"en-GB");
 }
 

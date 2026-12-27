@@ -155,11 +155,11 @@ export function Who({name,line,kind}:{name:string;line?:string|null;kind?:string
 
 /** A patient from the registry: the glyph by sex and age, the name, "Female · 34 years" (or the line given). */
 export function PatientWho({who,lang,line}:{who:PatientIdentity|undefined;lang:Lang;line?:string|null}){
- const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"");
+ const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"");
  return <Who name={patientLabel(who?{...who,age:null}:undefined,lang)} line={facts||null} kind={faceKind(who?.sex,who?.age)}/>;
 }
 
-export type Tone="urg"|"rou"|"ok"|"warn"|"grey";
+export type Tone="crit"|"urg"|"rou"|"ok"|"warn"|"grey";
 export function Pill({tone,icon,children}:{tone:Tone;icon?:Icon;children:ReactNode}){return <span className={s.pill+" "+s[tone]}>{icon&&<Ic icon={icon}/>}{children}</span>;}
 
 /** The drawn progress circles with the word under them; the steps reached are navy. */

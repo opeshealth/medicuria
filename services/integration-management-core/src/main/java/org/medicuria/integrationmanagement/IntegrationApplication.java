@@ -120,7 +120,7 @@ public class IntegrationApplication{
     case "grant_denied","permission_denied","independent_checker_required"->403;
     case "not_found"->404;
     case "stale_version","invalid_transition","proof_unavailable","partner_not_enabled",
-      "api_not_published","idempotency_collision","message_not_quarantined",
+      "api_not_published","idempotency_collision","message_not_quarantined","replay_already_asked",
       "event_type_not_registered","delivery_not_allowed","mapping_not_approved"->409;
     case "db_role_denied"->503;
     default->422;

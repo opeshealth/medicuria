@@ -9,7 +9,7 @@ export type ArchiveRow={itemId:string;title:string;/** The patient the document 
  printCount:number;lastPrintedAt:string|null;printRefusal:string|null};
 export type VersionRow={documentVersion:number;disposition:string;language:string|null;contentDigest:string;retentionCode:string|null;recordedAt:string};
 export type PrintRow={printId:string;printSequence:number;documentVersion:number;printKind:PrintKind|null;copyNumber:number|null;purpose:string;printedBy:string;printedAt:string};
-export type ArchiveDetail=ArchiveRow&{versions:VersionRow[];prints:PrintRow[]};
+export type ArchiveDetail=ArchiveRow&{versions:VersionRow[];prints:PrintRow[];/** The usual reasons this hospital offers; another one may be typed. */printPurposes?:{code:string;en:string;fr:string}[]};
 export type PrintBody={documentVersion:number;expectedVersion:number;printPurpose:string;printKind:PrintKind;commandId:string};
 export type PrintRelease={printId:string;itemId:string;documentVersion:number;contentDigest:string;printSequence:number;printKind:PrintKind;copyNumber:number;printedAt:string;html:string};
 

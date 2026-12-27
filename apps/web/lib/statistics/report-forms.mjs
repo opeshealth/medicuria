@@ -296,26 +296,3 @@ export async function readAllRows(first,total,page,limit){
  }
  return rows.length===total?{ok:true,rows}:{ok:false,failure:null};
 }
-
-// ---------- printing ----------
-
-/**
- * Keeps a printout from being recorded twice. The Print button records the printout and then opens the print window, which raises the browser's
- * print event; Ctrl+P and the browser menu raise the event alone. `mustRecord` is asked in the event: true when nothing has recorded this printout.
- */
-export function printGate(){
- let byButton=false,open=false;
- return {
-  /** The Print button has recorded the printout it is about to open. */
-  recorded(){byButton=true;},
-  /** Asked when the browser is about to print. One print window is one printout, even when the event comes twice. */
-  mustRecord(){
-   if(open)return false;
-   open=true;
-   if(byButton){byButton=false;return false;}
-   return true;
-  },
-  /** The print window has closed. */
-  printed(){open=false;byButton=false;}
- };
-}

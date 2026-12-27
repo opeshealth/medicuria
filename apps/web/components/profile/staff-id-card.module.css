@@ -45,4 +45,3 @@
 /* Phones: the drawn face is fixed-size artwork; scale the whole card so it fits 375px with no sideways scroll. */
 @media (max-width:440px){.face{zoom:.82}.cards{gap:16px}}
 @media (max-width:340px){.face{zoom:.7}}
-@media print{.cards{gap:12px}.face{break-inside:avoid;zoom:1}}

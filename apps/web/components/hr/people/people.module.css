@@ -49,18 +49,6 @@
 .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:var(--layer-toast);background:var(--navy);color:var(--surface);padding:10px 16px;border-radius:8px;max-width:calc(100vw - 24px)}
 .banner{border:1px solid var(--border-strong);border-radius:8px;padding:10px 14px;margin:10px 0;background:var(--surface-subtle)}
 .warn{border-color:var(--amber-ring)}
-.paper{background:var(--paper);color:var(--paper-ink);border:1px solid var(--border-strong);padding:24px;margin:10px auto;max-width:794px}
-.paper table{width:100%;border-collapse:collapse;font-size:12.5px}
-.paper th,.paper td{border-bottom:1px solid var(--border-drawn);padding:5px 6px;text-align:left;vertical-align:top}
-.paperA5{max-width:560px}
-.paper80{max-width:320px;font-size:11px}
-.screenCopy{max-width:860px;margin:10px auto}
-.screenCopy h3{margin:0 0 8px}
-.viewbar{display:inline-flex;gap:0;margin:0 0 8px}
-.viewbar button{min-height:var(--control-height);border:1px solid var(--control-border);background:var(--surface);padding:0 14px}
-.viewbar button[aria-pressed="true"]{background:var(--selected-bg);color:var(--selected-fg);font-weight:600}
-.pvbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.pvbar b{margin-right:auto}
 /* The seven days of a person's week: columns on a desktop, one line a day on a phone. */
 .week{list-style:none;margin:0;padding:12px 14px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .week li{border:1px solid var(--border-drawn);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0;min-height:72px}
@@ -81,7 +69,6 @@
  .week li{flex-direction:row;flex-wrap:wrap;gap:8px 12px;align-items:center;min-height:48px}
  .week li>small:first-child{min-width:112px}
 }
-@media print{.dialog::backdrop{display:none}}
 /* The drawing's own sheet comes later on some pages and took the filters back to 34px: 44px on a desktop, 48px on a phone. */
 .root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:44px}
 @media(max-width:900px){.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:48px}}

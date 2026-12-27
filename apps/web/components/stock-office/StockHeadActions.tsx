@@ -1,22 +1,22 @@
 "use client";
 /** Head buttons of the drawn stock office lists that act on the whole list: a printable copy of it, and the drawn "Prepare for sign-off". */
 import {Printer} from "lucide-react";
-import {useState,type ReactNode} from "react";
-import {DrawnDialog} from "../drawn-work/DrawnKit";
-import {Empty,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import type {ReactNode} from "react";
+import {cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {printDocument} from "../print/PrintPreview";
+import {sectionsFrom} from "../print/print-page";
+import {facilityToday,showDate} from "../../lib/facility-profile";
 import {StockFormButton} from "./StockDrawnForms";
 
-/** A list as it stands on the page (after search and filters), in the drawn preview with its Print button. */
+/** The paper of a stock list: the cells as the page writes them, the day, and what the paper leaves out. */
+export function printStockList({title,cols,rows,lang,note}:{title:string;cols:string[];rows:ReactNode[][];lang:Lang;note?:string}){
+ const {sections,warnings}=sectionsFrom(<table><thead><tr>{cols.map((c,i)=><th key={i}>{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{cols.map((_,j)=><td key={j}>{r[j]??"—"}</td>)}</tr>)}</tbody></table>);
+ printDocument({kind:"list",title,date:showDate(facilityToday()+"T12:00:00Z",lang),business:true,warnings:note?[...warnings,note]:warnings,sections,record:{kind:"STOCK_LIST",title}},lang);
+}
+/** A list as it stands on the page (after search and filters), in the print preview. */
 export function StockListPreview({label,title,cols,rows,lang}:{label:string;title:string;cols:string[];rows:{key:string;cells:ReactNode[]}[];lang:Lang}){
- const [open,setOpen]=useState(false);const fr=lang==="fr";
- return <><button type="button" className={cx("button-secondary",css.btn)} onClick={()=>setOpen(true)}><Printer aria-hidden="true"/>{label}</button>
-  {open&&<DrawnDialog label={title} onClose={()=>setOpen(false)} wide>
-   <div className={css.cardHead}><h2>{title}</h2><span className={css.actions}>
-    <button type="button" className={cx("button-primary",css.rowBtn)} disabled={!rows.length} onClick={()=>window.print()}><Printer aria-hidden="true"/> {fr?"Imprimer":"Print"}</button>
-    <button type="button" className={cx("button-secondary",css.rowBtn)} onClick={()=>setOpen(false)}>{fr?"Fermer":"Close"}</button></span></div>
-   <Table caption={title} cols={cols} rows={rows.map(r=>({key:r.key,cells:r.cells.slice(0,cols.length)}))}/>
-   {!rows.length&&<Empty>{fr?"Rien à imprimer.":"Nothing to print."}</Empty>}
-  </DrawnDialog>}</>;
+ return <button type="button" className={cx("button-secondary",css.btn)} disabled={!rows.length} title={rows.length?undefined:lang==="fr"?"Rien à imprimer.":"Nothing to print."} aria-haspopup="dialog"
+  onClick={()=>printStockList({title,cols,lang,rows:rows.map(r=>r.cells)})}><Printer aria-hidden="true"/>{label}</button>;
 }
 
 /** The drawn reconciliation pages: the first head button prepares the page for a second person's signature. */

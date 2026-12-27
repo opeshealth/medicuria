@@ -100,8 +100,8 @@ const pauseText={
  *  the result. A failed read is said, never hidden, and does not stop the doctor either. */
 const READING_GATE:{phase:"reading"}&Omit<FinishGate,"phase">={phase:"reading",unread:[],tests:0,critical:[]};
 const gateText={
- en:{title:"Before you finish",testsOrdered:"Tests were ordered for this visit",testsNone:"No test was ordered for this visit",testsCount:"Tests ordered for this visit: {n}",criticalOk:"No critical result is waiting for your acknowledgement",criticalBlocked:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing.",criticalSeen:"I have seen it",criticalTick:"Tick “I have seen it” to finish now. Your confirmation is recorded; the result stays in the Results inbox until it is acknowledged.",unread:"{l} could not be read. This does not mean there are none. Try again, or check them yourself: you can still finish.",unread_lab:"This patient's laboratory orders",unread_imaging:"This patient's imaging requests",unread_critical:"This patient's critical results",cancelGate:"Cancel",readingGate:"Reading this visit's tests and critical results.",openResults:"Open Results inbox",retryGate:"Try again"},
- fr:{title:"Avant de terminer",testsOrdered:"Des examens ont été demandés pour cette consultation",testsNone:"Aucun examen n’a été demandé pour cette consultation",testsCount:"Examens demandés pour cette consultation : {n}",criticalOk:"Aucun résultat critique n’attend votre acquittement",criticalBlocked:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer.",criticalSeen:"Je l’ai vu",criticalTick:"Cochez « Je l’ai vu » pour terminer maintenant. Votre confirmation est enregistrée ; le résultat reste dans la boîte des résultats jusqu’à son acquittement.",unread:"Lecture impossible : {l}. Cela ne veut pas dire qu’il n’y en a pas. Réessayez ou vérifiez vous-même : vous pouvez tout de même terminer.",unread_lab:"les demandes de laboratoire de ce patient",unread_imaging:"les demandes d’imagerie de ce patient",unread_critical:"les résultats critiques de ce patient",cancelGate:"Annuler",readingGate:"Lecture des examens et résultats critiques de cette consultation.",openResults:"Ouvrir la boîte des résultats",retryGate:"Réessayer"},
+ en:{title:"Before you finish",testsOrdered:"Tests were ordered for this visit",testsNone:"No test was ordered for this visit",testsCount:"Tests ordered for this visit: {n}",criticalOk:"No critical result is waiting for your acknowledgement",criticalBlocked:"A critical result for this patient has not been acknowledged yet. Read it in the Results inbox before finishing.",criticalSeen:"I have seen it",criticalTick:"Tick “I have seen it” to finish now. Your confirmation is recorded; the result stays in the Results inbox until it is acknowledged.",unread:"{l} could not be read. This does not mean there are none. Try again, or check them yourself: you can still finish.",unread_lab:"This patient's laboratory orders",unread_imaging:"This patient's imaging requests",unread_critical:"This patient's critical results",unread_imagingCritical:"This patient's critical imaging findings",cancelGate:"Cancel",readingGate:"Reading this visit's tests and critical results.",openResults:"Open Results inbox",retryGate:"Try again"},
+ fr:{title:"Avant de terminer",testsOrdered:"Des examens ont été demandés pour cette consultation",testsNone:"Aucun examen n’a été demandé pour cette consultation",testsCount:"Examens demandés pour cette consultation : {n}",criticalOk:"Aucun résultat critique n’attend votre acquittement",criticalBlocked:"Un résultat critique de ce patient n’a pas encore été acquitté. Lisez-le dans la boîte des résultats avant de terminer.",criticalSeen:"Je l’ai vu",criticalTick:"Cochez « Je l’ai vu » pour terminer maintenant. Votre confirmation est enregistrée ; le résultat reste dans la boîte des résultats jusqu’à son acquittement.",unread:"Lecture impossible : {l}. Cela ne veut pas dire qu’il n’y en a pas. Réessayez ou vérifiez vous-même : vous pouvez tout de même terminer.",unread_lab:"les demandes de laboratoire de ce patient",unread_imaging:"les demandes d’imagerie de ce patient",unread_critical:"les résultats critiques de ce patient",unread_imagingCritical:"les constatations critiques d’imagerie de ce patient",cancelGate:"Annuler",readingGate:"Lecture des examens et résultats critiques de cette consultation.",openResults:"Ouvrir la boîte des résultats",retryGate:"Réessayer"},
 } as const;
 const finishWarnText={
  en:{noNote:"This visit has no note yet.",unsignedNote:"A note of this visit is not signed yet.",notesUnread:"The notes of this visit could not be read: check that yours is signed.",noDiagnosis:"No diagnosis is recorded for this visit.",diagnosisUnread:"The diagnoses of this visit could not be read.",sign:"Sign now",dx:"Add diagnosis"},
@@ -286,10 +286,11 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    // Every page of the visit's notes: one that waits for a signature may stand on a later page.
    const allNotes=async():Promise<GateRead>=>{let status=0;const notes=await everyPage("/api/clinical/longitudinal/"+visit.patient+"/"+visit.encounter+"/note-index",async a=>{const r=await get(a);status=r.status;return r.status===200?r.body:null;});
     return notes?{status:200,body:{data:{notes}}}:{status:status===200?0:status,body:null};};
-   const [lab,imaging,critical]=await Promise.all([
+   const [lab,imaging,critical,imagingCritical]=await Promise.all([
     get("/api/lab/proxy/patients/"+visit.patient+"/orders"),
     get("/api/imaging/proxy/patients/"+visit.patient.toLowerCase()+"/requests"),
-    get("/api/lab/proxy/critical/open")]);
+    get("/api/lab/proxy/critical/open"),
+    get("/api/imaging/proxy/critical-alerts?state=open")]);
    if(c.signal.aborted)return;
    // What the record still lacks is said in the same place; it warns and never stops the doctor.
    void Promise.all([allNotes(),get("/api/diagnoses/proxy/lineage/"+visit.encounter)])
@@ -298,15 +299,15 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
      // When the only unsigned note is the one signed on finishing, saying "not signed yet" would be wrong.
      const listed=(notes.body as {data?:{notes?:{id?:string;status?:string}[]}}|null)?.data?.notes,open=Array.isArray(listed)?listed.filter(n=>["DRAFT","REVIEW","READY"].includes(String(n.status))):[];
      setOnlyMine(open.length>0&&open.every(n=>n.id===ownNote.current));setWarnRead(true);});
-   // "No tests" and "no critical result" may only be said after all three were really read; a read that failed is named.
-   setGate(finishGate({lab,imaging,critical},visit.patient,visit.encounter));
+   // "No tests" and "no critical result" may only be said after all of them were really read; a read that failed is named.
+   setGate(finishGate({lab,imaging,critical,imagingCritical},visit.patient,visit.encounter));
   })();
   return()=>c.abort();},[gateOpen,gateRetry,visit.patient,visit.encounter]);
  const ownNote=useRef<string|null>(null);ownNote.current=note.state.noteId;
  const warnings=gateWarn.filter(w=>w!=="unsignedNote"||!(maySign&&signNote&&onlyMine));
  const g=gateText[lang];
  const unreadParts=gate.unread.map(x=>g[`unread_${x}`]).join(", "),gateUnread=g.unread.replace("{l}",unreadParts);
- const testsRead=gate.phase!=="reading"&&!gate.unread.includes("lab")&&!gate.unread.includes("imaging"),criticalRead=gate.phase!=="reading"&&!gate.unread.includes("critical");
+ const testsRead=gate.phase!=="reading"&&!gate.unread.includes("lab")&&!gate.unread.includes("imaging"),criticalRead=gate.phase!=="reading"&&(gate.critical.length>0||!gate.unread.includes("critical")&&!gate.unread.includes("imagingCritical"));
  const criticalKey=visit.patient+"|"+gate.critical.map(r=>r.resultId+"="+r.words).join(","),criticalSeen=gate.critical.length>0&&gateSeen===criticalKey;
  // One tick of the doctor's own, never a refusal: "I have seen it" when a critical result is open. That no test was ordered is said, not asked.
  const gateBlocked=gate.critical.length>0&&!criticalSeen?g.criticalTick:null;

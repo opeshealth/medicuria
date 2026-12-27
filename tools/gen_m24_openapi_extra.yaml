@@ -797,6 +797,7 @@
                       id: {type: string, format: uuid}
                       code: {type: string}
                       name: {type: string}
+                      nameFr: {type: [string, 'null'], description: "The French name the hospital gave the department; null when it gave none."}
                       role: {type: string, enum: [HEAD, ASSISTANT, MEMBER]}
                       actingHead: {type: boolean, description: The assistant stands in for the head today.}
                       head: {$ref: '#/components/schemas/DepartmentPerson'}
@@ -831,6 +832,7 @@
                     properties:
                       id: {type: string, format: uuid}
                       staffNumber: {type: string}
+                      signInId: {type: [string, 'null']}
                       givenName: {type: string}
                       familyName: {type: string}
                       jobTitle: {type: string}

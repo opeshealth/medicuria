@@ -629,7 +629,7 @@ export const FR13:Record<string,string>={
  "This will be recorded.":"Ceci sera enregistré.",
  "This workstation":"Ce poste",
  "Tick the confirmation.":"Cochez la confirmation.",
- "Time":"Palier",
+ "Time":"Heure",
  "Time between two cases":"Intervalle entre deux cas",
  "Time out (before incision)":"Avant l’incision",
  "Times":"Horaires",

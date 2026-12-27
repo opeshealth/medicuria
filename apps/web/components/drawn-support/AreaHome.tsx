@@ -64,8 +64,8 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
  const fp=useFacilityProfile() as {timeZone?:string|null;values?:{sealBase64?:string|null;sealMediaType?:string|null}};
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const data=useMemo(()=>{const d:Data={};for(const s of spec.sources){const r=reads[s.id];if(r?.phase==="ready"&&r.rows)d[s.id]=r.rows;}return d;},[reads,spec]);
- const unread=spec.sources.filter(s=>reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
- const loading=spec.sources.some(s=>!reads[s.id]||reads[s.id].phase==="loading");
+ const unread=spec.sources.filter(s=>!s.quiet&&reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
+ const loading=spec.sources.some(s=>!s.quiet&&(!reads[s.id]||reads[s.id].phase==="loading"));
  const areas=spec.areas.map(a=>({a,items:a.off?null:a.sources.every(id=>data[id])?a.pick(data):null}));
  const todo=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.needs).map(i=>({a,i})));
  const names=usePatientNames(todo.map(x=>x.i.patientRef));

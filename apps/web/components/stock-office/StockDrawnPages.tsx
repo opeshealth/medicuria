@@ -25,11 +25,12 @@ import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {listRows,readList} from "./stock-lists";
+import {isOpenOrder} from "../../lib/print-lists/stores";
 import {StockPager,stockActionWords,stockClassName,useStockRuleOff,useStockSettings,useStockUnitNames} from "./StockOfficeShared";
 import {coldHeading,coldLimits,storageWords} from "./stock-settings";
 import {StockItemsOutput} from "./StockItemsOutput";
 import {StockReportTabs} from "./StockReportTabs";
-import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
+import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview,printStockList} from "./StockHeadActions";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,facilityZone,useFacilityProfile} from "../../lib/facility-profile";
@@ -974,7 +975,7 @@ function ReturnActions({row, lang, onDone}: {row: Row; lang: Lang; onDone: () =>
 function ReceivingSecondList({lang, w, tick, onReceive}: {lang: Lang; w: Words; tick: number; onReceive: (itemId: string) => void}) {
  const [orders, setOrders] = useState<Read>({state: "loading"});
  useEffect(() => { void readRows(BUY + "orders?limit=100").then(setOrders); }, [tick]);
- const waiting = orders.state === "ok" ? orders.rows.filter(r => str(r.state) === "ORDERED" || str(r.status) === "ORDERED") : [];
+ const waiting = orders.state === "ok" ? orders.rows.filter(isOpenOrder) : [];
  return <section className={cx(css.card, css.flush)} aria-label={lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}>
   <div className={css.bar}><h2 className={css.cardTitle}>{lang === "fr" ? "Commandes en attente de livraison" : "Orders waiting for delivery"}</h2></div>
   {orders.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
@@ -1093,17 +1094,18 @@ function ListSheet({page, title, lang, w, onClose}: {page: StockSpecPage; title:
  useEffect(() => { if (cfg?.path) void readRows(cfg.path).then(setRead); else setRead({state: "ok", rows: []}); }, [cfg]);
  const allCols = STOCK_SPEC[page][lang].lists?.[0]?.cols ?? [];
  const cols = allCols.length && allCols[allCols.length - 1] === "" ? allCols.slice(0, -1) : allCols;
+ const lines = read.state !== "ok" ? [] : read.rows.map((r, i) => { const c = cfg ? cfg.cells(named(r), w, lang).slice(0, cols.length) : []; while (c.length < cols.length) c.push("—"); return {key: rk(r, i), cells: c}; });
+ // Never cap silently: the page and the paper say so when the read returned its full page.
+ const firstOnly = read.state === "ok" && read.more ? lang === "fr" ? `Les ${read.rows.length} premières lignes sont imprimées ; affinez la liste sur sa page pour le reste.` : `The first ${read.rows.length} lines are printed; narrow the list on its page for the rest.` : undefined;
  return <DrawnDialog label={title} onClose={onClose} wide>
   <div className={css.cardHead}><h2>{title}</h2><span className={css.actions}>
-   <button type="button" className={cx("button-primary", css.rowBtn)} onClick={() => window.print()}><Printer aria-hidden="true"/> {lang === "fr" ? "Imprimer" : "Print"}</button>
+   <button type="button" className={cx("button-primary", css.rowBtn)} disabled={!lines.length} aria-haspopup="dialog" onClick={() => printStockList({title, cols, lang, rows: lines.map(l => l.cells), note: firstOnly})}><Printer aria-hidden="true"/> {lang === "fr" ? "Imprimer" : "Print"}</button>
    <button type="button" className={cx("button-secondary", css.rowBtn)} onClick={onClose}>{w.close}</button></span></div>
   <p className={css.line}>{dayOf(new Date().toISOString(), lang)}</p>
   {read.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state === "failed" ? <FailureNote read={read} w={w} lang={lang} onRetry={() => cfg?.path && void readRows(cfg.path).then(setRead)}/>
    : read.rows.length === 0 ? <><Table caption={title} cols={cols} rows={[]}/><Empty>{w.nothing}</Empty></>
-   : <><Table caption={title} cols={cols} rows={read.rows.map((r, i) => { const c = cfg ? cfg.cells(named(r), w, lang).slice(0, cols.length) : []; while (c.length < cols.length) c.push("—"); return {key: rk(r, i), cells: c}; })}/>
-    {/* Never cap silently: say so when the read returned its full page. */}
-    {read.more && <p className={css.line} role="status">{lang === "fr" ? `Les ${read.rows.length} premières lignes sont imprimées ; affinez la liste sur sa page pour le reste.` : `The first ${read.rows.length} lines are printed; narrow the list on its page for the rest.`}</p>}</>}
+   : <><Table caption={title} cols={cols} rows={lines}/>{firstOnly && <p className={css.line} role="status">{firstOnly}</p>}</>}
  </DrawnDialog>;
 }
 type SettingRow = {key: string; labelEn?: string; labelFr?: string; type?: string; min?: number; max?: number; value?: unknown; version?: number; default?: unknown};
@@ -1218,7 +1220,7 @@ function ReceivingForm({lang, onDone, order = "", onClose}: {lang: Lang; onDone:
  const [problem, setProblem] = useState<string | null>(null); const [done, setDone] = useState<string | null>(null); const [busy, setBusy] = useState(false);
  useEffect(() => {
   void readRows(OFFICE + "items-overview?limit=100").then(r => { if (r.state === "ok") setItems(r.rows); });
-  void readRows(BUY + "orders?limit=100").then(r => { if (r.state === "ok") setOrders(r.rows.filter(o => str(o.state) === "ORDERED" || str(o.status) === "ORDERED")); });
+  void readRows(BUY + "orders?limit=100").then(r => { if (r.state === "ok") setOrders(r.rows.filter(isOpenOrder)); });
  }, []);
  const me = useCurrentStaff(), directory = useStaffDirectory(); const [rules, setRules] = useState<{key?: string; value?: unknown}[] | null>(null); const [people, setPeople] = useState<Row[] | "failed" | null>(null);
  // Short-dated goods need a reason, and who accepts them is a setting: the hospital's limits, its rule and the people who may be named.

@@ -27,7 +27,7 @@ import type {DirectorData} from "./data";
 
 /** The words, lists, tiles and buttons that more than one page shows. */
 export function directorPieces(w:DirectorData){
- const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,key,incidents}=w;
+ const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents}=w;
  const amt=(v:unknown,cur:unknown)=>moneyOf(v,cur,L==="fr"?"fr":"en");
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature")
   :st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
@@ -58,7 +58,7 @@ export function directorPieces(w:DirectorData){
  const moneyText=(x:DRow)=>x.amountMinor!=null?amt(x.amountMinor,x.currency)
   :x.amount!=null&&x.amount!==""?showMoney(String(x.amount),L)+" "+String(x.currency??cur).trim():"—";
  const askedBy=(x:DRow)=>x.requestedByName?String(x.requestedByName):x.requestedBy!=null?personName(x.requestedBy):x.who==null?"—":String(x.who);
- const decisionPill=(x:DRow)=>/REJECT|REFUS/.test(String(x.decision))?<Pill tone="crit" icon={X}>{tr("Refused","Refusé")}</Pill>
+ const decisionPill=(x:DRow)=>/REJECT|REFUS/.test(String(x.decision))?<Pill tone="urg" icon={X}>{tr("Refused","Refusé")}</Pill>
   :<Pill tone="ok" icon={Check}>{x.decision==="SIGNED"?tr("First signature given","Première signature donnée"):tr("Approved","Approuvé")}</Pill>;
  /** The lines of a list of requests, in the order given: `waiting` is already urgent first. */
  const inboxRows=(l:DRow[])=>l.map((x,i)=>({key:String(x.source??"")+String(x.id??i),urgent:isUrgent(x),
@@ -136,7 +136,7 @@ export function directorPieces(w:DirectorData){
  const orUnrecorded=(v:number|null|undefined,c:unknown)=>v==null?tr("Not recorded","Non enregistré"):moneyOf(v,c,L);
  const approvalCols=[tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""];
  const m=(v:number,c:unknown)=>moneyOf(v,c,L);
- const incidentTone=(i:Incident)=>i.status==="CLOSED"?"ok" as const:"warn" as const;
+ const incidentTone=(i:Incident)=>i.status==="CLOSED"?"off" as const:"warn" as const;
  const incidentWord=(i:Incident)=>i.status==="CLOSED"?tr("Closed","Clos"):i.status==="ASSIGNED"?tr("Assigned","Confié"):tr("Open","Ouvert");
  const incidentPill=(i:Incident)=><Pill tone={incidentTone(i)} icon={i.status==="CLOSED"?Check:Clock}>{incidentWord(i)}</Pill>;
  const incidentCols=[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""];
@@ -148,6 +148,6 @@ export function directorPieces(w:DirectorData){
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
  return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,buyTitle,
   askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
-  waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
+  waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,stockShort,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }
 export type DirectorPieces=ReturnType<typeof directorPieces>;

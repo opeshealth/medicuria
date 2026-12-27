@@ -272,8 +272,8 @@ public class Governance {
    if(!db.rows("SELECT id FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE'",r.get("dataset")).isEmpty())throw new Violation("invalid_transition");
    UUID nid=UUID.randomUUID();int rev=revision("sharing_policies","dataset=?",r.get("dataset"));
    db.jdbc.update("INSERT INTO "+S+"sharing_policies(id,cell_id,facility_id,dataset,revision,status,purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,effective_from,effective_to,created_by,approved_by,decided_at,reason) "+
-    "SELECT ?,cell_id,facility_id,dataset,?,'ACTIVE',purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,greatest(effective_from,current_date),effective_to,created_by,?,clock_timestamp(),? FROM "+S+"sharing_policies WHERE id=?",
-    nid,rev,a.id(),why,id);
+    "SELECT ?,cell_id,facility_id,dataset,?,'ACTIVE',purpose,basis,legal_basis,recipient,data_classification,field_allowlist,retention_ref,approval_ref,greatest(effective_from,?::date),effective_to,created_by,?,clock_timestamp(),? FROM "+S+"sharing_policies WHERE id=?",
+    nid,rev,java.sql.Date.valueOf(db.today(a)),a.id(),why,id);
    db.audit(a,cmd,"SHARING_POLICY",nid,"RESUMED","RETIRED","ACTIVE",1,m("from",id.toString(),"revision",rev));
    return new Reply(201,db.one("SELECT * FROM "+S+"sharing_policies WHERE id=?",nid));
   });
@@ -287,7 +287,7 @@ public class Governance {
    if(!"ACTIVE".equals(r.get("status")))throw new Violation("invalid_transition");
    UUID nid=UUID.randomUUID();int rev=revision("mapping_versions","dataset=? AND field=?",r.get("dataset"),r.get("field"));
    db.jdbc.update("INSERT INTO "+S+"mapping_versions(id,cell_id,facility_id,dataset,field,revision,source_system,target_system,status,effective_from,approval_ref,line_count,digest,created_by,reason) "+
-    "SELECT ?,cell_id,facility_id,dataset,field,?,source_system,target_system,'DRAFT',greatest(effective_from,current_date),approval_ref,line_count,digest,?,? FROM "+S+"mapping_versions WHERE id=?",nid,rev,a.id(),why,id);
+    "SELECT ?,cell_id,facility_id,dataset,field,?,source_system,target_system,'DRAFT',greatest(effective_from,?::date),approval_ref,line_count,digest,?,? FROM "+S+"mapping_versions WHERE id=?",nid,rev,java.sql.Date.valueOf(db.today(a)),a.id(),why,id);
    db.jdbc.update("INSERT INTO "+S+"mapping_lines SELECT cell_id,facility_id,?,source_code,target_code FROM "+S+"mapping_lines WHERE mapping_id=?",nid,id);
    db.audit(a,cmd,"MAPPING",nid,"DRAFTED",null,"DRAFT",1,m("from",id.toString(),"revision",rev));
    return new Reply(201,db.one("SELECT * FROM "+S+"mapping_versions WHERE id=?",nid));

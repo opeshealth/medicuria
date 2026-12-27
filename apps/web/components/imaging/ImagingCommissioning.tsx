@@ -93,7 +93,7 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
    <FormActions primary={t.propose} icon={<Send {...I}/>} busy={list.busy}/></form>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<StateMessage {...unread(lang,list.failure,list.load)}/>:!list.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{list.items.map(x=><li key={x.mappingId}>
-   <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"info":undefined}>{text(t.status,x.status,lang)}</Badge> · {t.proposedBy} {x.proposedByMe?t.you:t.staff}</span>
+   <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"warning":undefined}>{text(t.status,x.status,lang)}</Badge> · {t.proposedBy} {x.proposedByMe?t.you:t.staff}</span>
    <span className={"row "+styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&!x.ownProposalAllowed&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&(!x.proposedByMe||x.ownProposalAllowed)&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
    {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}
   {dialog}</Panel>;
@@ -152,7 +152,7 @@ function PacsConnection({lang}:{lang:Lang}){
    <ul className={styles.list}>{Object.entries(data.credentials).map(([k,v])=><li key={k}><span>{text(t.credentials,k,lang)}</span><Badge tone={v?"good":"warning"}>{v?t.set:t.missing}</Badge></li>)}</ul>
    <h3>{t.versions}</h3>
    {!data.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.items.map(x=><li key={x.configId}>
-    <span><Badge tone={x.status==="ACTIVE"?"good":x.status==="DRAFT"?"info":undefined}>{x.version} · {text(t.status,x.status,lang)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k,lang)+": "+v).join(" · ")} · {t.draftedBy} {x.draftedByMe?t.you:t.staff}</span>
+    <span><Badge tone={x.status==="ACTIVE"?"good":undefined}>{x.version} · {text(t.status,x.status,lang)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k,lang)+": "+v).join(" · ")} · {t.draftedBy} {x.draftedByMe?t.you:t.staff}</span>
     <span className={"row "+styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&!x.ownProposalAllowed&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed)&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
     {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}</>}
   {dialog}</Panel>;

@@ -11,7 +11,7 @@ import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -166,7 +166,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <dl className={s.facts}><div><dt>{t.name}</dt><dd><strong>{sel.legalName??"—"}</strong></dd></div><div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
-    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
+    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth?showDate(sel.dateOfBirth,lang,"UTC"):(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl>
    {(()=>{const href=identityCardPrintPath(sel.patientId,sel.identityStatus,sel.mergedInto,sel.legalName);return href?<p><a className={s.secondary} href={href}><Printer size={20} aria-hidden="true"/>{t.printCard}</a></p>:null;})()}</Panel>}
   {screen==="M01-S02"&&<div className={styles.panel}>

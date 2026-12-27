@@ -32,6 +32,9 @@ test("money is the service's day sums: deposits included, currencies apart, neve
  assert.equal(moneyDays({from:"2025-01-01",to:"2025-01-31"},"2026-12-27"),null,"further back than the service adds up");
  assert.deepEqual(byMonth(xaf.days).map(x=>[x.day,x.amountMinor]),[["2026-12",550]]);
 });
+test("one currency: the page head alone prints and exports the money of the period",()=>{
+ assert.match(read("components/office-reports/MoneyPeriod.tsx"),/bare=\{parts\.length===1\}/);assert.match(read("components/office-reports/OfficeReports.tsx"),/\{!bare&&<SheetActions/);
+});
 test("a register that may be cut is never compared, and rows without a date are said",()=>{
  const rows=[{state:"Open",day:"2026-12-05"},{state:"Closed",day:"2026-11-25"},{state:"Open",day:null}],r={from:"2026-12-01",to:"2026-12-10"};
  const l=registerLine({id:"a",name:"A",phase:"ready",rows,cut:false},r);assert.deepEqual([l.now,l.was,l.undated],[1,1,1]);

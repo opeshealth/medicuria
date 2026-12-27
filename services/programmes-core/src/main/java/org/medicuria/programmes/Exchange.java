@@ -125,17 +125,16 @@ public class Exchange {
   }
   return null;
  }
- private LocalDate today(){return LocalDate.ofInstant(db.clock.instant(),ZoneOffset.UTC);}
  /** The sharing policy in force today for a dataset, or null: then nothing may leave. */
- private Map<String,Object> policy(String dataset){
-  var l=db.rows("SELECT * FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE' AND effective_from<=? AND (effective_to IS NULL OR effective_to>?)",dataset,today(),today());
+ private Map<String,Object> policy(Actor a,String dataset){LocalDate day=db.today(a);
+  var l=db.rows("SELECT * FROM "+S+"sharing_policies WHERE dataset=? AND status='ACTIVE' AND effective_from<=? AND (effective_to IS NULL OR effective_to>?)",dataset,day,day);
   return l.isEmpty()?null:l.getFirst();
  }
  /** Builds the message for OHN. Only the fields the policy allows are kept, and codes are translated by the approved mapping. */
- private Map<String,Object> envelope(Map<String,Object> c,Map<String,Object> p,Map<String,Object> r){
+ private Map<String,Object> envelope(Actor a,Map<String,Object> c,Map<String,Object> p,Map<String,Object> r){
   @SuppressWarnings("unchecked") Map<String,Object> source=new TreeMap<>((Map<String,Object>)r.get("payload"));
   source.keySet().retainAll((List<?>)p.get("fieldAllowlist"));
-  Map<String,Object> payload=governance.translate((String)r.get("dataset"),source,today()),e=new TreeMap<>();
+  Map<String,Object> payload=governance.translate((String)r.get("dataset"),source,db.today(a)),e=new TreeMap<>();
   e.put("schema_version",r.get("schemaVersion"));e.put("event_id",r.get("eventId").toString());e.put("event_type",r.get("dataset"));
   e.put("source_system",c.get("sourceSystemRef")+"/"+r.get("sourceSystem"));e.put("source_record_ref",r.get("sourceRecordRef"));
   e.put("aggregate_type",r.get("aggregateType"));e.put("aggregate_ref",r.get("aggregateRef"));e.put("aggregate_version",r.get("aggregateVersion"));
@@ -186,7 +185,7 @@ public class Exchange {
     "ORDER BY seq LIMIT 1 FOR UPDATE OF q SKIP LOCKED",now,now);
    if(l.isEmpty())return new Claim(Claimed.NONE,null);
    var r=l.getFirst();UUID id=(UUID)r.get("eventId");String dataset=(String)r.get("dataset");
-   var c=Governance.active(db);var p=policy(dataset);
+   var c=Governance.active(db);var p=policy(a,dataset);
    String hold=gate(a,c,p,dataset,(Boolean)r.get("synthetic"),(UUID)r.get("consentSubjectRef"));
    if(hold!=null){
     db.jdbc.update("UPDATE "+S+"outbox_messages SET hold_reason=?,next_attempt_at=?,version=version+1 WHERE event_id=?",hold,in(set.get("send_interval_seconds")),id);
@@ -199,7 +198,7 @@ public class Exchange {
      if(why!=null)throw new Violation(why);
     }
     if(wire==null){
-     var e=envelope(c,p,r);
+     var e=envelope(a,c,p,r);
      e.put("signature_ref",secrets.sign(a.facility(),(String)c.get("signingKeyRef"),canonical(e)));
      wire=OhnClient.wire(c,e,(String)p.get("dataClassification"));
     }else{
@@ -409,7 +408,7 @@ public class Exchange {
   if(d==null||d.outbound())return "unknown_dataset";
   @SuppressWarnings("unchecked") Map<String,Object> payload=(Map<String,Object>)e.get("payload");
   try{d.check(payload);}catch(Violation v){return v.code();}
-  var p=policy(d.code());
+  var p=policy(a,d.code());
   String hold=gate(a,c,p,d.code(),null,null);
   if(hold!=null)return hold;
   if(!((List<?>)p.get("fieldAllowlist")).containsAll(payload.keySet()))return "field_not_allowed";
@@ -559,7 +558,7 @@ public class Exchange {
    var r=db.one("SELECT * FROM "+S+"reconciliation_runs WHERE id=?",run);var c=Governance.active(db);String ds=(String)r.get("dataset");
    Timestamp s=Timestamp.from(Instant.parse((String)r.get("periodStart"))),e=Timestamp.from(Instant.parse((String)r.get("periodEnd")));
    var rows=db.rows("SELECT *,(state='quarantined' AND NOT EXISTS(SELECT 1 FROM "+S+"exchange_exceptions x WHERE x.message_ref=event_id AND x.status<>'RESOLVED')) AS closed"+PERIOD+"ORDER BY seq",ds,s,e);
-   var p=policy(ds);
+   var p=policy(a,ds);
    for(var m:rows)m.put("hold",gate(a,c,p,ds,(Boolean)m.get("synthetic"),(UUID)m.get("consentSubjectRef")));
    return new Work(c,r,rows,FacilitySettings.current(db).get("request_timeout_ms"),gate(a,c,p,ds,null,null));
   });

@@ -1,0 +1,32 @@
+/* Colours of the papers: swatches with their names, and a sample sheet beside them. The shades themselves come from components/print/print-colours.ts. */
+.colours{display:grid;gap:var(--space-3)}
+.colours p,.colours h3{margin:0}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:var(--space-4);align-items:start}
+.list{display:grid;min-inline-size:0}
+.meaning{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-3);align-items:center;min-inline-size:0;margin:0;padding:var(--space-3) 0;border:0;border-block-start:1px solid var(--border)}
+.meaning legend{float:left;grid-column:1/-1;margin:0;padding:0;font-size:16px;font-weight:600;color:var(--navy)}
+.meaning p{color:var(--muted);font-size:14px;text-wrap:pretty}
+.sample{justify-self:end;padding:2px 10px;border:1px solid;border-radius:4px;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.swatches{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.swatches .swatch{position:relative;display:inline-flex;flex-direction:row;align-items:center;gap:var(--space-2);inline-size:auto;min-block-size:44px;margin:0;padding:0 var(--space-3) 0 var(--space-2);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font-size:14px;font-weight:400;cursor:pointer}
+.swatches .swatch input{position:absolute;inset:0;inline-size:100%;block-size:100%;min-block-size:0;margin:0;opacity:0;cursor:pointer}
+.swatch i{display:grid;place-items:center;inline-size:28px;block-size:28px;border-radius:4px;pointer-events:none}
+.swatch i svg{inline-size:18px;block-size:18px;color:var(--paper);visibility:hidden}
+.swatches .swatch:has(input:checked){border-color:var(--navy);outline:1px solid var(--navy);font-weight:600}
+.swatch:has(input:checked) i svg{visibility:visible}
+.swatches .swatch:has(input:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.swatches .swatch:has(input:disabled){cursor:default}
+.paper{position:sticky;inset-block-start:var(--space-4);margin:0;min-inline-size:0}
+.paper figcaption{margin-block-end:var(--space-2);font-weight:600;color:var(--navy)}
+.paper iframe{display:block;inline-size:100%;border:1px solid var(--border-strong);background:var(--paper)}
+.warn{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);padding:var(--space-2) var(--space-3);border:1px solid var(--warning-border);border-radius:var(--radius-control);background:var(--warning-bg);color:var(--warning)}
+.warn>span{flex:1 1 240px;min-inline-size:0}
+.warn>svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none}
+.foot{display:flex;flex-wrap:wrap;align-items:end;gap:var(--space-2)}
+.foot label{display:grid;gap:var(--space-1);flex:1 1 260px;margin:0;font-size:14px;font-weight:500}
+.foot input{inline-size:100%;min-block-size:var(--control-height);padding:0 var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:16px;font-weight:400}
+.note{color:var(--muted);font-size:14px}
+.error{color:var(--danger);font-weight:600}
+.note:empty{display:none}
+@media (max-width:1199px){.sides{grid-template-columns:minmax(0,1fr)}.paper{position:static;max-inline-size:480px}}
+@media (max-width:767px){.meaning{grid-template-columns:minmax(0,1fr)}.sample{justify-self:start}.swatches{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.swatches .swatch{min-block-size:48px}}

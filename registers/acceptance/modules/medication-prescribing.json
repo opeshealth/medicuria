@@ -598,6 +598,8 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "Engineering only, 27 December 2026 (open points of the dashboards): a prescription without a duration says before the signature that it runs until the doctor stops it. Nothing is refused. Test: tests/dashboard_open_points.test.mjs (node, passed). No requirement status changed; not type-checked and not seen in a browser; not a clinical, legal or production approval.",
+    "Engineering only, 27 December 2026 (one print, doctors): the prescription prints its signed medicines, how to take them, the quantity and the prescriber through the one print engine, no longer the page of the form. Tests: clinical_papers.browser (real Chrome, synthetic data), print_page_reading. No requirement status changed; not seen on a printer, the demo or live; not a clinical, legal or production approval.",
     "Engineering only, 27 December 2026 (missing buttons, doctor): an order that is signed and in force has Print prescription in its panel on the Orders page, with the paper of the consultation. Test: clinical_documents (node). No requirement status changed; not seen in a browser; not a clinical, legal or production approval.",
     "Engineering only, 23 December 2026 (hospital stay and death mark): V1240: signing a ward order makes its doses at the hospital round times (setting m08 medicine round times); the end of a stay stops the ward orders; an as-needed dose can be given at once. No requirement status changed; unverified: Java not compiled, no PostgreSQL, no browser.",
     "Engineering only, 22 December 2026 (hand-offs): the first Save without a quantity to give warns that the pharmacy will not receive the prescription; the second Save keeps it. Not run: browser.",

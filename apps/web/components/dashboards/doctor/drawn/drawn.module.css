@@ -114,7 +114,7 @@
 .root.root :global(.tb) td{height:44px;border-top:1.5px solid var(--navy);border-bottom:1.5px solid var(--navy);word-break:normal}
 .root.root :global(.tb) td:first-child{border-left:1.5px solid var(--navy)}
 .root.root :global(.tb) td:last-child{border-right:1.5px solid var(--navy);white-space:nowrap}
-.root.root :global(.tb tr:has(.urg) td),.root.root :global(.tb tr[data-state="urgent"] td),.root.root :global(.tb tr[data-state="critical"] td){border-color:var(--danger)}
+.root.root :global(.tb tr:has(.urg) td),.root.root :global(.tb) tr:has(.crit) td,.root.root :global(.tb tr[data-state="urgent"] td),.root.root :global(.tb tr[data-state="critical"] td){border-color:var(--danger)}
 .root.root :global(.tb) td :global(.sm){margin-right:6px}
 .th{white-space:nowrap;display:inline-flex;align-items:center}
 .th svg.i{margin-right:6px;font-size:1.2em;color:inherit}
@@ -127,6 +127,7 @@
 
 /* .pill: the drawing's 32px pill; a neutral one for a state with no colour of its own. */
 .root :global(.pill) svg.i{font-size:19px}
+.crit{background:var(--danger);color:var(--on-danger)}
 .grey{background:var(--surface-subtle);color:var(--muted)}
 
 /* The drawn progress steps: 26px circles, 14px glyph, 1px edge; done navy, to come white #CBD2D5 edge; a 10 x 2 joint between. */
@@ -245,6 +246,7 @@ html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w
 .signs{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}
 .signs span{display:block;border-top:1px solid var(--text);padding-top:6px;font-size:13px}
 @media(max-width:767px){.signs{grid-template-columns:1fr}}
+.commentLine{height:26px;border-bottom:1px solid var(--text)}
 
 /* #toast: centred at the bottom, #172B4D, white, 11px 20px, radius 8, 14px. */
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 20px;border-radius:8px;font-size:14px;z-index:var(--layer-toast)}
@@ -260,7 +262,7 @@ html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w
  .pg *{min-width:0}
  .root.root :global(.sm){max-width:100%;white-space:normal}
  .root.root :global(table.tb tr){display:flex!important;flex-wrap:wrap;gap:4px 12px;align-items:center;border:1.5px solid var(--navy)!important;border-radius:8px;background:var(--surface);padding:10px!important;margin-bottom:8px}
- .root.root :global(table.tb tr:has(.urg)),.root.root :global(table.tb tr[data-state="urgent"]),.root.root :global(table.tb tr[data-state="critical"]){border-color:var(--danger)!important}
+ .root.root :global(table.tb tr:has(.urg)),.root.root :global(table.tb) tr:has(.crit),.root.root :global(table.tb tr[data-state="urgent"]),.root.root :global(table.tb tr[data-state="critical"]){border-color:var(--danger)!important}
  .root.root :global(table.tb thead),.root.root :global(table.tb tr:has(>th)){display:none!important}
  .root.root :global(table.tb),.root.root :global(table.tb tbody){display:block;width:auto}
  .root.root :global(table.tb td){border:0!important;background:none!important;padding:0!important;height:auto!important;white-space:normal}
@@ -303,18 +305,8 @@ html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w
 .box .dl td[data-group]{background:var(--surface-subtle);color:var(--navy)}
 .box [data-result-report] details{margin:8px 0}
 .box [data-result-report] summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--navy)}
-.paperScroll{overflow-x:auto;margin-top:12px}
-.paperScroll>.sheet{min-width:680px}
-.box .paperScroll table{display:table}
 @media screen and (max-width:767px){
  .resultFacts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .box [data-result-report] summary{min-height:48px}
  .box .dl[data-stack] td[data-group]{justify-content:flex-start;text-align:left}
- /* The paper keeps its table on a phone; it scrolls. */
- .box .paperScroll .dl[data-stack],.box .paperScroll .dl[data-stack] tbody{display:table;width:100%}
- .box .paperScroll .dl[data-stack] tbody{display:table-row-group}
- .box .paperScroll .dl[data-stack] thead{position:static;display:table-header-group;width:auto;height:auto;clip-path:none}
- .box .paperScroll .dl[data-stack] tr{display:table-row}
- .box .paperScroll .dl[data-stack] td{display:table-cell;text-align:left}
- .box .paperScroll .dl[data-stack] td::before{content:none}
 }

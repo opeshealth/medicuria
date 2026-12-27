@@ -90,10 +90,10 @@ export function qualityPage(w:Director){
   run:()=>gov("complaints/"+String(c.complaintId)+"/close",{expectedVersion:c.version}).then(e=>e?refusal(e):reread())});
  const oneNo=one?.number?incidentNo({number:one.number}):tr("Incident","Incident");
  const categoryWord=(code:string)=>INCIDENT_CATEGORIES.find(c=>c.code===code)?.[L]??whatOf(code,L);
- const CPL:Record<string,[string,string,"ok"|"warn"]>={OPEN:["Open","Ouverte","warn"],ASSIGNED:["Assigned","Confiée","warn"],ANSWERED:["Answered","Répondue","ok"],
-  CLOSED:["Closed","Close","ok"]};
+ const CPL:Record<string,[string,string,"ok"|"warn"|"off"]>={OPEN:["Open","Ouverte","warn"],ASSIGNED:["Assigned","Confiée","warn"],ANSWERED:["Answered","Répondue","ok"],
+  CLOSED:["Closed","Close","off"]};
  const cplPill=(c:GovRow)=>{const w=CPL[String(c.state)];
-  return <Pill tone={w?.[2]??"warn"} icon={w?.[2]==="ok"?Check:Clock}>{w?tr(w[0],w[1]):whatOf(String(c.state),L)}</Pill>;};
+  return <Pill tone={w?.[2]??"warn"} icon={w&&w[2]!=="warn"?Check:Clock}>{w?tr(w[0],w[1]):whatOf(String(c.state),L)}</Pill>;};
  const CPL_FROM:Record<string,[string,string]>={PATIENT:["Patient","Patient"],FAMILY:["Family","Famille"],VISITOR:["Visitor","Visiteur"],STAFF:["Staff","Personnel"],
   OTHER:["Other","Autre"]};
  const cplFrom=(c:GovRow)=>{const w=CPL_FROM[String(c.source)];return w?tr(w[0],w[1]):"";};

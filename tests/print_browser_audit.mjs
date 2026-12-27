@@ -67,9 +67,8 @@ try{
      if(title!==doc.fr)failures.push({id:doc.id,width,issue:"fr-title",title});
      if(!(await page.locator(".syn-doc-status-badge").innerText()).includes("NON VALIDE"))failures.push({id:doc.id,width,issue:"fr-warning"});
      await page.getByRole("button",{name:"English"}).click();
-     await page.evaluate(()=>{window.__synPrintCalled=false;window.print=()=>{window.__synPrintCalled=true;};});
      await page.getByRole("button",{name:"Print marked blank sample"}).click();
-     const invoked=await page.evaluate(()=>window.__synPrintCalled===true);
+     const invoked=await page.locator("[data-print-preview] [data-print-now]").waitFor({timeout:12000}).then(()=>true,()=>false);
      if(!invoked)failures.push({id:doc.id,width,issue:"print-button"});
      printed.push(doc.id);
     }

@@ -101,4 +101,4 @@
 @media (max-width:859px){.grid,.figs,.payTiles{grid-template-columns:1fr}.facts,.prefs{grid-template-columns:1fr}.facts dt{border-bottom:0;padding-bottom:0}.verify{display:none}
  .days{grid-template-columns:1fr}.dayCol{min-height:0}}
 @media (max-width:767px){.tab,.choice.choice button{min-height:48px}}
-@media print{.links,.tabs,.record,.weekBar{display:none}}
+

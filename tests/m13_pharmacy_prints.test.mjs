@@ -1,10 +1,9 @@
-// Source-level guard: M13 dispense label and restock list print only returned data, in EN and FR, through the app's existing window.print mechanism. Not a browser test.
+// Source-level guard: M13 dispense label and restock list print only returned data, in EN and FR, through the one print preview (components/print). Not a browser test.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const prints=read("apps/web/components/pharmacy/PharmacyPrints.tsx");
-const css=read("apps/web/components/pharmacy/pharmacy-print.css");
 const bench=read("apps/web/components/pharmacy/PharmacyWorkbench.tsx");
 const stripped=prints.replace(/\/\*[\s\S]*?\*\//g,"");
 
@@ -41,22 +40,12 @@ test("English and French strings exist for every printed label",()=>{
  assert.match(prints,/printList:"Print restock list"/);
  assert.match(prints,/printList:"Imprimer la liste de réapprovisionnement"/);
 });
-test("printing records the release first, then uses the browser print with print rules; the view itself sends nothing",()=>{
- // Record before print: printWithRelease records the M31 print release (copy number, QR) and then opens the browser print.
- assert.match(prints,/onClick=\{\(\)=>void printWithRelease\(\{documentKind:\("PHARMACY_"\+kind\)/);assert.doesNotMatch(stripped,/window\.print\(\)/);
- assert.match(read("apps/web/components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);
- assert.match(prints,/document\.body\.dataset\.pharmacyPrint=kind/);
- assert.match(prints,/delete document\.body\.dataset\.pharmacyPrint/);
- assert.match(css,/@media print\{/);
- assert.match(css,/body\[data-pharmacy-print\]>\*:not\(\.pharmacy-print-root\)\{display:none!important\}/);
- assert.doesNotMatch(stripped,/fetch\(|XMLHttpRequest|sendBeacon/);
- assert.match(prints,/useLetterhead\(lang\)/);
- // The A4 restock list carries the universal letterhead and footer; the 100 x 75 mm dispense label keeps its own small head.
- assert.match(prints,/usePrintLetterhead\(lang\)/);assert.match(prints,/<PrintLetterhead model=\{h\} lang=\{lang\}\/>/);assert.match(prints,/<PrintFooter model=\{h\} lang=\{lang\}\/>/);
+test("both papers go to the one print preview, which records them; the view itself sends nothing",()=>{
+ assert.match(prints,/<PrintPreview doc=\{kept\}/);assert.match(prints,/kind:"PHARMACY_LABEL",ref:s\(d\.dispenseId\)/);assert.match(prints,/kind:"PHARMACY_MANIFEST"/);
+ assert.match(prints,/label:\{width:100,height:75\}/,"the label keeps its size");
+ assert.doesNotMatch(stripped,/window\.print\(\)|createPortal|fetch\(|XMLHttpRequest|sendBeacon/);
 });
-test("flat styling and an icon on every action",()=>{
- assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/box-shadow|text-shadow|gradient|backdrop-filter|filter:/);
- for(const icon of ["Printer","X"])assert.match(prints,new RegExp("<"+icon+" size=\\{20\\} aria-hidden=\"true\"/>"));
+test("an icon on every action",()=>{
  assert.match(bench,/<Tag \{\.\.\.I\}\/>\{PRINT_TEXT\[lang\]\.printLabel\}/);
  assert.match(bench,/<Printer \{\.\.\.I\}\/>\{PRINT_TEXT\[langOfT\(t\)\]\.printList\}/);
 });

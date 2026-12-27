@@ -1,43 +1,28 @@
-/* The printable lists. Flat: 1px borders, no shadow, no gradient. While printing, body[data-list-print] leaves only the paper under <body>. */
-.pl-root{display:none}
-@page pl-portrait{size:A4 portrait;margin:11mm 11mm 14mm}
-@page pl-landscape{size:A4 landscape;margin:11mm 11mm 14mm}
-@media print{
- html:has(body[data-list-print]),body[data-list-print]{margin:0!important;padding:0!important;background:#fff!important;height:auto!important;overflow:visible!important}
- body[data-list-print]>*:not(.pl-root){display:none!important}
- body[data-list-print]>.pl-root{display:block;color:var(--print-ink,#17202A)}
- .pl-root[data-paper="a4"]{page:pl-portrait}
- .pl-root[data-paper="a4-landscape"]{page:pl-landscape}
-}
-.pl-sheet{font-family:var(--font-ui,Inter,sans-serif);font-size:11px;line-height:1.45;color:var(--print-ink,#17202A);font-variant-numeric:tabular-nums;text-align:left}
-.pl-sheet .mc-lh-title-text{font-size:19px!important}
-.pl-facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border,#D9E0E7);margin:0 0 12px}
-.pl-facts div{display:grid;grid-template-columns:42% 1fr;gap:8px;padding:5px 12px;border-bottom:1px solid var(--border,#D9E0E7);font-size:11.5px}
-.pl-facts div:nth-child(odd){border-right:1px solid var(--border,#D9E0E7)}
+/* The printable lists on the screen: flat, 1px borders, no shadow, no gradient. Their paper is the print engine's (components/print). */
+.pl-sheet{font-family:var(--font-ui);font-size:14px;line-height:1.45;color:var(--text);font-variant-numeric:tabular-nums;text-align:left}
+.pl-facts{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--border);margin:0 0 12px}
+.pl-facts div{display:grid;grid-template-columns:42% 1fr;gap:8px;padding:5px 12px;border-bottom:1px solid var(--border);font-size:14px}
+.pl-facts div:nth-child(odd){border-right:1px solid var(--border)}
 .pl-facts div:nth-child(odd):last-child{grid-column:1/-1;grid-template-columns:20.6% 1fr;border-right:0}
-.pl-facts span{color:var(--print-muted,#52606D)}.pl-facts b{font-weight:600}
-.pl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px;padding:0;list-style:none;font-size:11px}
+.pl-facts span{color:var(--muted)}.pl-facts b{font-weight:600}
+.pl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 8px;padding:0;list-style:none;font-size:14px}
 .pl-legend li{display:flex;gap:6px;align-items:center}
 .pl-table{width:100%;border-collapse:collapse;margin:0 0 12px;background:none}
-/* A long list begins under its heading and goes on over the pages: the general "keep a table together" rule for printing left the first page empty. */
-@media print{.pl-sheet .pl-table{break-inside:auto}}
 .pl-table thead{display:table-header-group}
-.pl-table th{background:var(--navy,#073656);color:#fff;font-size:10.5px;font-weight:600;text-align:left;vertical-align:bottom;padding:6px 7px;border:1px solid var(--navy,#073656);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pl-table td{border-bottom:1px solid var(--border,#D9E0E7);padding:5px 7px;vertical-align:top;font-size:11px;overflow-wrap:anywhere;color:inherit}
-.pl-table tbody tr{break-inside:avoid}
-.pl-table tbody tr:nth-child(even) td{background:rgba(7,54,86,.035);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pl-sheet .pl-facts svg,.pl-sheet .pl-table svg{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;flex:none}.pl-sheet .pl-table td svg{width:13px;height:13px;color:var(--navy,#073656)}
+.pl-table th{background:var(--navy);color:var(--surface);font-size:13px;font-weight:600;text-align:left;vertical-align:bottom;padding:6px 7px;border:1px solid var(--navy)}
+.pl-table td{border-bottom:1px solid var(--border);padding:5px 7px;vertical-align:top;font-size:14px;overflow-wrap:anywhere;color:inherit}
+.pl-table tbody tr:nth-child(even) td{background:var(--surface-subtle)}
+.pl-sheet .pl-facts svg,.pl-sheet .pl-table svg{display:inline-block;width:12px;height:12px;margin-right:4px;vertical-align:-2px;flex:none}.pl-sheet .pl-table td svg{width:13px;height:13px;color:var(--navy)}
 .pl-table .r{text-align:right}.pl-table .c{text-align:center}.pl-table .n{white-space:nowrap;overflow-wrap:normal}
-.pl-table td.num{color:var(--print-muted,#52606D);width:30px;text-align:right;white-space:nowrap}
+.pl-table td.num{color:var(--muted);width:30px;text-align:right;white-space:nowrap}
 .pl-table th.num{text-align:right;width:30px}
-.pl-table tr.pl-sec td{background:#E8EEF3!important;color:var(--navy,#073656);font-weight:700;font-size:11.5px;border-top:1px solid var(--navy,#073656);break-after:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pl-table tr.pl-sec{break-after:avoid}
+.pl-table tr.pl-sec td{background:var(--surface-subtle)!important;color:var(--navy);font-weight:700;font-size:14px;border-top:1px solid var(--navy)}
 /* A sheet filled by hand. */
-.pl-blank tbody td{height:34px;border:1px solid var(--border,#D9E0E7)}
-.pl-tone{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:4px;font-weight:600;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.pl-low{color:#1D4E89;background:#E8F0FA}.pl-normal{color:#1B5E3A;background:#E7F4EC}.pl-high{color:#8A4B00;background:#FDF1DF}.pl-danger{color:#9B1C1C;background:#FDEAEA}.pl-muted{color:#52606D;background:#F3F5F7}
-.pl-notes{margin:0 0 10px;padding-left:16px;font-size:11px;color:var(--print-muted,#52606D)}
-.pl-empty{border:1px dashed var(--border,#D9E0E7);padding:18px;text-align:center;color:var(--print-muted,#52606D)}
+.pl-blank tbody td{height:34px;border:1px solid var(--border)}
+.pl-tone{display:inline-block;padding:1px 6px;border:1px solid currentColor;border-radius:4px;font-weight:600}
+.pl-low{color:var(--info);background:var(--info-bg)}.pl-normal{color:var(--success);background:var(--success-bg)}.pl-high{color:var(--warning);background:var(--warning-bg)}.pl-danger{color:var(--danger);background:var(--danger-bg)}.pl-muted{color:var(--neutral-fg);background:var(--neutral-bg)}
+.pl-notes{margin:0 0 10px;padding-left:16px;font-size:14px;color:var(--muted)}
+.pl-empty{border:1px dashed var(--border);padding:18px;text-align:center;color:var(--muted)}
 @media screen{
  .pl-page{max-width:1240px}
  .pl-top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin:0 0 16px}
@@ -55,15 +40,8 @@
  .pl-card svg{width:24px;height:24px;color:var(--navy);grid-row:1/3}.pl-card b{color:var(--navy)}.pl-card span{font-size:14px;color:var(--muted)}
  .pl-card:hover{border-color:var(--navy)}
  .pl-stage{background:var(--surface-subtle);border:1px solid var(--border);border-radius:8px;padding:18px;overflow:auto}
- .pl-paper{background:#fff;margin:0 auto;border:1px solid var(--border-strong);padding:40px 44px;width:794px;min-height:1123px;display:flex;flex-direction:column}
- .pl-paper[data-paper="a4-landscape"]{width:1123px;min-height:794px}
- .pl-paper .pl-body{flex:1}
- .pl-paper .mc-lh-qr[data-not-connected] .mc-lh-qr-box{font-size:0}
- .pl-paper .mc-lh-qr[data-not-connected] .mc-lh-qr-box::after{content:attr(data-x) "QR";font-size:13px;font-weight:600;color:var(--navy)}
- .pl-paper .mc-lh-pages .mc-lh-screen{display:none}
  .pl-said{padding:14px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
- .pl-hint{margin:8px 0 0;color:var(--muted);font-size:14px}
  @media (max-width:767px){.pl-btn,.pl-choices :is(select,input){min-height:48px}.pl-choices label,.pl-choices :is(select,input){width:100%}.pl-stage{padding:8px}}
 }
 /* A month roster: one narrow column per day. */
-.pl-dense td,.pl-dense th{padding:4px 2px;font-size:9.5px;overflow-wrap:normal}
+.pl-dense td,.pl-dense th{padding:4px 2px;font-size:12px;overflow-wrap:normal}

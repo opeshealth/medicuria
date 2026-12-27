@@ -479,6 +479,8 @@ class PatientScreensPgTest {
   ps.cancelAppointment(sess(patientAcct),key(),null,appt,new Cancel(1,"CHANGED_MIND"));
   assertEquals(1,ps.appointmentHistory(sess(patientAcct),null).size());
   assertEquals("no_live_proxy_grant",code(()->ps.appointmentHistory(sess(strangerAcct),PATIENT)));
+  ps.zones(FacilityZones.fixed("Africa/Douala"));
+  assertEquals(java.time.LocalDate.parse("2026-12-15"),ps.today(who(A),Instant.parse("2026-12-14T23:30:00Z")),"the hospital's day");
   // proxy request: patient asks, staff decide, the requester never decides, replay makes no duplicate
   var body=new ProxyRequest("Sarah Tamba","TEST_RELATIONSHIP","Birth certificate",List.of("VIEW_BILLING"),java.time.LocalDate.now().plusYears(1));
   UUID pk=key();

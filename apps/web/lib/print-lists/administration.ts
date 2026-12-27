@@ -4,6 +4,7 @@
  */
 import {KINDS,areaName,kindLabel} from "../hospital-areas/areas.mjs";
 import type {Area} from "../hospital-areas/areas.mjs";
+import {allergenKnown,allergenName} from "../nutrition/allergens.ts";
 import {enumLabel} from "../nutrition/i18n.ts";
 import {byWords,dateOf,dayText,momentOf,say,text,type Clock} from "./wards.ts";
 import type {Bi,Cell,Lang,Sheet,Tone} from "../../components/print-lists/types.ts";
@@ -191,10 +192,10 @@ export function settingsSheet(h:Hospital|null,zone:string|null,parts:readonly Se
 }
 
 export type Diet={patientLabel:string;wardCode:string;bedCode:string;orderStatus:string|null;dietCategory:string|null;texture:string|null;restrictions:string[]|null;allergenCodes:string[]|null;allergyWords?:string[]|null;noKnownAllergies:boolean|null;fastingReason:string|null;fastingUntil:string|null};
-const FOOD:Record<string,Bi>={PEANUT:["Peanut","Arachide"],PEANUTS:["Peanut","Arachide"],MILK:["Milk","Lait"],EGG:["Egg","Œuf"],EGGS:["Egg","Œuf"],FISH:["Fish","Poisson"],SHELLFISH:["Shellfish","Crustacés"],CRUSTACEANS:["Shellfish","Crustacés"],GLUTEN:["Gluten","Gluten"],WHEAT:["Wheat","Blé"],
- SOY:["Soya","Soja"],SOYA:["Soya","Soja"],NUTS:["Nuts","Fruits à coque"],TREE_NUTS:["Nuts","Fruits à coque"],SESAME:["Sesame","Sésame"],LACTOSE:["Lactose","Lactose"],PORK:["Pork","Porc"],BEEF:["Beef","Bœuf"]};
+/** Foods left out for another reason than an allergy. The allergens have the words of the diet page: one code, one meaning. */
+const FOOD:Record<string,Bi>={PORK:["Pork","Porc"],BEEF:["Beef","Bœuf"]};
 /** An allergy is never dropped: one without a known name is printed as it was written. */
-const food=(codes:readonly string[],l:Lang)=>codes.map(x=>FOOD[x.toUpperCase()]?say(l,FOOD[x.toUpperCase()]):x.replaceAll("_"," ").toLowerCase()).join(", ");
+const food=(codes:readonly string[],l:Lang)=>[...new Set(codes.map(x=>{const code=x.toUpperCase();return FOOD[code]?say(l,FOOD[code]):allergenKnown(code)?allergenName(code,l):x.replaceAll("_"," ").toLowerCase();}))].join(", ");
 export function dietsSheet(list:readonly Diet[],wards:Names|null,l:Lang,c:Clock):Sheet{
  const ward=(x:Diet)=>wards?.get(x.wardCode)??x.wardCode,groups=new Map<string,Diet[]>();
  for(const x of list)groups.set(ward(x),[...groups.get(ward(x))??[],x]);

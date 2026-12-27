@@ -3,7 +3,7 @@ import {facilityToday} from "../../../lib/facility-profile.ts";
 import type {PillTone} from "../dw/Dw";
 
 export type Component={kind:string;code:string;amount:string};
-export type Line={id:string;staffId:string;staffNumber:string;familyName:string;givenName?:string;currency:string;gross:string;totalDeductions:string;net:string;employerCharges?:string;breakdown:Component[]};
+export type Line={id:string;staffId:string;staffNumber:string;/** The staff ID people sign in with (staffId is the record). */signInId?:string|null;familyName:string;givenName?:string;currency:string;gross:string;totalDeductions:string;net:string;employerCharges?:string;breakdown:Component[]};
 export type Variance={previousRunId?:string|null;previousPeriodStart?:string;previousPeriodEnd?:string;currencyChanged?:boolean;totalGrossDelta?:string;totalNetDelta?:string;staffCountDelta?:number;
  lines:{staffId:string;staffNumber?:string;kind:string;previousNet?:string;net?:string;netDelta?:string}[];truncated?:boolean};
 export type Run={id:string;runNo:number;periodId:string;employerCode:string;countryCode:string;periodStart:string;periodEnd:string;status:string;version:number;staffCount:number;
@@ -73,15 +73,15 @@ export type StaffRow={id:string;staffId:string|null;staffNumber:string;givenName
 export function runTone(status:string):PillTone{
  switch(status){
   case "APPROVED":case "RECONCILED":return "ok";
-  case "CALCULATED":case "SUBMITTED":return "warn";
-  case "REJECTED":case "REVERSED":return "urg";
+  case "SUBMITTED":return "warn";
+  case "REJECTED":return "urg";
   default:return "rou";
  }
 }
 export function requestTone(status:string):PillTone{
  switch(status){
   case "APPROVED":case "APPLIED":case "CONFIRMED":return "ok";
-  case "REQUESTED":case "DRAFT":case "INSTRUCTED":return "warn";
+  case "REQUESTED":return "warn";
   case "REJECTED":case "FAILED":case "MISMATCH":return "urg";
   default:return "rou";
  }

@@ -62,7 +62,7 @@ test("the card is bilingual, flat and reads through the audited routes only",()=
 test("a queue row shows number, age and sex only when the server sent them",async()=>{
  const {queueRowFacts}=await import("../apps/web/lib/consultation/patient-summary.mjs");
  assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:34,ageEstimated:false,administrativeSex:"female"},"en"),"No. A-012 · 34 yrs · Female","the age is worded as everywhere else in the app (yrs)");
- assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:2,ageEstimated:true,administrativeSex:"MALE"},"fr"),"N°\u00a0A-012 · 2 ans (estimé) · Homme","the number never separates from its sign");
+ assert.equal(queueRowFacts({queueNumber:"A-012",ageYears:2,ageEstimated:true,administrativeSex:"MALE"},"fr"),"N°\u00a0A-012 · 2 ans (estimé) · Masculin","the number never separates from its sign");
  assert.equal(queueRowFacts({ageYears:null,administrativeSex:"x"},"en"),"");
  for(const notASex of ["other","unknown","intersex",null])assert.equal(queueRowFacts({ageYears:null,administrativeSex:notASex},"en"),"","only male or female is shown: "+notASex);
  assert.equal(queueRowFacts(null,"en"),"");

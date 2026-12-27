@@ -25,18 +25,21 @@ public final class StayDetailsHttpHandler {
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern PATH=Pattern.compile("^/api/v1/clinical/adt/encounters/("+U+")/stay-details$");
  public static boolean handles(String raw){return raw!=null&&PATH.matcher(raw).matches();}
- private static final Set<String> KEYS=Set.of("commandId","expectedRevision","admissionReason","responsibleDoctorId","diet","allergies","resuscitationStatus");
+ private static final Set<String> KEYS=Set.of("commandId","expectedRevision","admissionReason","responsibleDoctorId","responsibleDoctorSeenId","diet","allergies","resuscitationStatus");
 
  private final BearerAdmission bearer;private final BedOccupancyHttpHandler.ScopedConnections connections;private final Clock clock;
  public StayDetailsHttpHandler(BearerAdmission bearer,BedOccupancyHttpHandler.ScopedConnections connections,Clock clock){
   this.bearer=Objects.requireNonNull(bearer);this.connections=Objects.requireNonNull(connections);this.clock=Objects.requireNonNull(clock);
  }
+ /** Set by the composition root once the visits are wired; null only in tests without visits. */
+ private volatile org.medicuria.facility.api.VisitDoctor visitDoctor;
+ void visitDoctor(org.medicuria.facility.api.VisitDoctor changes){this.visitDoctor=changes;}
  /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int statusFor(String code){
   return switch(code){
    case "permission_denied"->403;
    case "not_found","encounter_not_in_bed"->404;
-   case "command_id_reused","stale_revision"->409;
+   case "command_id_reused","stale_revision","visit_doctor_not_changed"->409;
    case "prescriber_required"->403;
    case "invalid_input"->422;
    default->503;
@@ -103,10 +106,12 @@ public final class StayDetailsHttpHandler {
      ||!(body.get("admissionReason") instanceof String reason)||!(body.get("diet") instanceof String diet)||!(body.get("allergies") instanceof String allergies)||!(body.get("resuscitationStatus") instanceof String status))throw new IllegalArgumentException("fields");
     UUID doctor=null;
     if(body.get("responsibleDoctorId")!=null){if(!(body.get("responsibleDoctorId") instanceof String d)||!d.matches(U))throw new IllegalArgumentException("doctor");doctor=UUID.fromString(d);}
-    var change=new StayDetails.Change(UUID.fromString(cmd),ev.intValue(),reason,doctor,diet,allergies,status);
+    UUID seen=null;boolean seenSent=body.containsKey("responsibleDoctorSeenId");
+    if(body.get("responsibleDoctorSeenId")!=null){if(!(body.get("responsibleDoctorSeenId") instanceof String d)||!d.matches(U))throw new IllegalArgumentException("doctor");seen=UUID.fromString(d);}
+    var change=new StayDetails.Change(UUID.fromString(cmd),ev.intValue(),reason,doctor,diet,allergies,status,seen,seenSent);
     StayDetails.checkRecord(a,change);
     UUID patient=patientOf(a,encounter);
-    var o=tx(a,c->StayDetails.record(c,a,encounter,patient,change,now));
+    var o=tx(a,c->StayDetails.record(c,a,encounter,patient,change,now,visitDoctor));
     send(x,o.replayed()?200:201,"{\"revision\":"+o.revision()+",\"replayed\":"+o.replayed()+"}",rid);
    }catch(StayDetails.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}

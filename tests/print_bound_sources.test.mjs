@@ -161,8 +161,8 @@ test("every refusal, gap, fact and value has EN and FR wording, and every French
 test("the renderer keeps the preview mark and the blocked gate, reads again before printing and has no blank line for a missing value",()=>{
  const doc=read("apps/web/components/print-bound/BoundDocument.tsx");
  assert.match(doc,/kind="preview" reference=/);assert.ok(doc.includes("NO_PRINT_EVIDENCE")&&doc.includes('status:"SAMPLE_ONLY"'));
- assert.ok(!doc.includes("____"));assert.match(doc,/const next=await fetchState\(\);[\s\S]*if\(same\)void printWithRelease\(\{documentKind:"BOUND_DOCUMENT"/);
- assert.equal(doc.match(/printWithRelease\(\{/g).length,1);assert.doesNotMatch(doc,/window\.print\(/);
+ assert.ok(!doc.includes("____"));assert.match(doc,/const next=await fetchState\(\);[\s\S]*if\(same&&next\.k==="ready"\)printDocument\(paper\(next\),lang\)/);assert.match(doc,/kind:"BOUND_DOCUMENT",ref:reference/);
+ assert.equal(doc.match(/printDocument\(/g).length,1);assert.doesNotMatch(doc,/window\.print\(/);
  assert.equal(at("not a date"),"");assert.equal(at("2026-12-10T08:00:00Z","No/Zone"),"2026-12-10 08:00 UTC");
 });
 

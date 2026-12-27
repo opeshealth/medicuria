@@ -10,7 +10,7 @@
  * Every button is the service's own command with the appointment's version; the service says which commands this person may use (viewerMay).
  */
 import {DateInput} from "../../../ui/DateInput";
-import {useMemo,useRef,useState} from "react";
+import {useMemo,useState} from "react";
 import {ArrowLeft,ArrowRight,Bandage,CalendarCheck,CalendarClock,CalendarDays,CalendarPlus,Check,ChevronRight,CircleCheck,Clock,DoorOpen,Eye,FlaskConical,FolderOpen,History,List,Loader,Lock,
  MessageSquare,MousePointerClick,Plus,Printer,Shapes,Stethoscope,User,UserX,X} from "lucide-react";
 import {api,serviceName,uuid as uuidRe,type Result} from "../../../../lib/scheduling/client";
@@ -21,11 +21,12 @@ import {actionTitle,appointmentActions,confirmationText} from "../../../scheduli
 import {confirmAccessible} from "../../kit";
 import {ResourceSelect,SlotDayPicker,resourceName} from "../../../scheduling/pickers";
 import {IdentityProofIssue} from "../../../registry/IdentityProofIssue";
-import {printElement} from "../../../consultation/print-document";
+import {printDocument} from "../../../print/PrintPreview";
 import {facilityClockIn,facilityDay} from "../../../../lib/facility-format";
 import {facilityToday,showTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {useStaffDirectory,type StaffDirectory} from "../../../../lib/hr/staff-directory";
 import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
+import {recordNumber} from "../../../../lib/registry/patient-search";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -175,8 +176,7 @@ const doctorOf=(x:DiaryItem|undefined,staff:StaffDirectory,lang:Lang):string=>st
  */
 function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,onDone,onStale,onBook}:{x:DiaryItem;t:Words;lang:Lang;zone:string|null;today:string;may:string[];who:ReturnType<typeof usePatientIdentities>;
  staff:StaffDirectory;hospital:string;onClose:()=>void;onDone:(m:string)=>void;onStale:()=>void;onBook:(b:Asked)=>void}){
- const [busy,setBusy]=useState(""),[error,setError]=useState(""),[reason,setReason]=useState(""),[slip,setSlip]=useState(false);
- const sheet=useRef<HTMLDivElement>(null);
+ const [busy,setBusy]=useState(""),[error,setError]=useState(""),[reason,setReason]=useState("");
  const at=stepOf(x),open=at>=0&&at<3,st=stateOf(x,t);
  const name=patientLabel(x.patientId&&who[x.patientId]?{...who[x.patientId],age:null}:undefined,lang);
  const when=dayName(facilityDay(x.startsAt,zone),lang)+", "+showTime(x.startsAt,{part:"time"}),room=x.location||serviceName(x,lang)||"—";
@@ -199,11 +199,8 @@ function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,on
  /** The consultation opens at once. The step "With doctor" is stamped beside it, when this person may write it; it never holds the doctor up. */
  const started=()=>{if(at===1&&can("start"))void api("POST","appointments/"+x.id+"/start",{body:{expectedVersion:x.version}});};
  const record=x.patientId&&<PatientTaskLink screen="M01-S03" patient={x.patientId} className={cx.sm}><Ic icon={FolderOpen}/>{t.record}</PatientTaskLink>;
- if(slip)return <Drawer title={t.slipTitle} onClose={()=>setSlip(false)} lang={lang}>
-  <Btn primary icon={Printer} onClick={()=>{if(sheet.current)printElement(sheet.current,t.slipTitle,lang);}}>{t.print}</Btn><div className={cx.gap10}/>
-  <div ref={sheet} className={cx.sheet}>{hospital&&<h2 className={cx.sheetTitle}>{hospital}</h2>}<h3>{t.slipTitle}</h3>
-   <Detail lang={lang} rows={[[t.patient,name],[t.date,dayName(facilityDay(x.startsAt,zone),lang)],[t.time,showTime(x.startsAt,{part:"time"})],[t.doctor,doctorOf(x,staff,lang)],[t.room,room]]}/></div>
- </Drawer>;
+ const slip=()=>printDocument({kind:"document",title:t.slipTitle,paper:"A5",record:{kind:"APPOINTMENT_SLIP",ref:x.id},subject:[[t.patient,name],...(x.patientId?[[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(x.patientId)] as [string,string]]:[])],
+  sections:[{type:"facts",columns:1,rows:[[t.date,{text:dayName(facilityDay(x.startsAt,zone),lang),strong:true}],[t.time,{text:showTime(x.startsAt,{part:"time"}),strong:true}],[t.doctor,doctorOf(x,staff,lang)],[t.room,room]]}]},lang);
  return <Drawer title={fill(t.panel,{n:name})} onClose={onClose} lang={lang}>
   {x.patientId&&<PatientWho who={who[x.patientId]} lang={lang}/>}
   <div className={a.stand}>{at<0?<Pill tone={st.tone}>{st.word}</Pill>:<Steps steps={steps(t)} reached={at} word={st.word}/>}</div>
@@ -214,7 +211,7 @@ function AppointmentPanel({x,t,lang,zone,today,may,who,staff,hospital,onClose,on
      :x.patientId&&<PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={x.patientId} className={cx.sm+" "+cx.p} onNavigate={started}><Ic icon={Stethoscope}/>{t.start}</PatientTaskLink>}
     {at===0&&<Btn icon={CalendarClock} why={can("book")?null:t.noRight} onClick={()=>onBook({move:x})}>{t.move}</Btn>}
     {at===0&&<Btn icon={UserX} busy={busy!==""} why={can("no-show",...(needsConfirm?["confirm"]:[]))?null:t.noRight} onClick={()=>void act("no-show",t.markedMissed)}>{t.noShow}</Btn>}
-    <Btn icon={Printer} onClick={()=>setSlip(true)}>{t.slip}</Btn>
+    <Btn icon={Printer} onClick={()=>slip()}>{t.slip}</Btn>
     {record}
    </Acts>
    {at===0&&isToday&&!can("arrive")&&<p className={cx.note}>{t.noCheckIn}</p>}

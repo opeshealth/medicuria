@@ -155,7 +155,8 @@ test("bedside witness: the PIN goes only to the sign-in service, and only its pr
 test("a manual check carries a closed reason, never together with a scan",()=>{
  const {scanRef,...manual}=check();
  assert.ok(parseBody("check",{...manual,identityMethod:"SYNTHETIC_MANUAL",scanUnavailableReason:"SCANNER_UNAVAILABLE"}));
- assert.equal(parseBody("check",{...manual,scanUnavailableReason:"DID_NOT_MATCH"}),null);
+ assert.equal(parseBody("check",{...manual,scanUnavailableReason:"did not match"}),null);
+ assert.ok(parseBody("check",{...manual,identityMethod:"SYNTHETIC_MANUAL",scanUnavailableReason:"HOSPITAL_POWER_CUT"}),"a reason the hospital added: the service knows the list");
  assert.equal(parseBody("check",{...check(),scanUnavailableReason:"SCANNER_UNAVAILABLE"}),null);
 });
 

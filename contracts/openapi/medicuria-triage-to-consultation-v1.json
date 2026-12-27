@@ -5266,6 +5266,12 @@
               "null"
             ]
           },
+          "ageMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years."
+          },
           "ageEstimated": {
             "type": "boolean",
             "description": "True when the age is an estimate recorded at registration."
@@ -5856,6 +5862,12 @@
                   "integer",
                   "null"
                 ]
+              },
+              "ageMonths": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23,
+                "description": "Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years."
               },
               "ageEstimated": {
                 "type": "boolean"
@@ -6768,13 +6780,8 @@
           },
           "reasonCode": {
             "type": "string",
-            "enum": [
-              "PATIENT_LEFT",
-              "REGISTERED_TWICE",
-              "SENT_TO_EMERGENCY",
-              "OTHER"
-            ],
-            "description": "Required for REMOVE and refused with any other action."
+            "pattern": "^[A-Z][A-Z0-9_]{2,39}$",
+            "description": "A standard code (PATIENT_LEFT, REGISTERED_TWICE, SENT_TO_EMERGENCY, OTHER) or the code of one the hospital added (setting m03.queue.ownRemoveReasons, V1621); any other is refused. Required for REMOVE and refused with any other action."
           }
         }
       },

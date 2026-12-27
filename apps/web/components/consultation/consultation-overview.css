@@ -54,7 +54,6 @@
 /* The drawn page takes the look off every button; in the forms at the side the main button is navy and the other one has its line, as on the page itself. */
 .cvw-drawer .cvw-primary{padding:var(--space-2) var(--space-4);border:1px solid var(--action);background-color:var(--action);color:var(--on-action)}
 .cvw-drawer .cvw-secondary{padding:var(--space-2) var(--space-4);border:1px solid var(--control-border)}
-.cvw .cvw-doc-view.cvw-doc-view[aria-pressed="true"]:hover{background-color:var(--navy);color:var(--surface)}
 .cvw-secondary{background:var(--surface);color:var(--navy);border-color:var(--control-border)}
 .cvw-secondary:hover{background:var(--surface-subtle)}
 /* A step's hidden "saved" label stays inside its step: without this it widened the whole page on a phone. */
@@ -133,11 +132,6 @@
  .cvw-table :is(th,td),.cvw-table :is(th,td) *{min-width:0}
  .cvw-table .cvw-row-actions>*{white-space:normal}
 }
-@media print{
- .cvw-noprint,.cvw-pick,.cvw-tabs{display:none}
- .cvw-card,.cvw-note-card,.cvw-table-wrap{break-inside:avoid}
-}
-
 /* Consultation drawers (ConsultationDrawers.tsx). Flat, tokens only (UI rules 4.1, 4.2): an overlay, a surface with a 1px border,
    no blur, gradient or shadow. 44 px close button and controls, body-size input text (no zoom on phones), a save bar that stays in view. */
 .cvw-drawer-backdrop{position:fixed;inset:0;z-index:var(--layer-modal);background:var(--overlay);display:flex;justify-content:flex-end;align-items:stretch}
@@ -191,28 +185,16 @@
 
 /* Patient document preview inside the print drawer. */
 .cvw-doc-sheet{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-5);color:var(--text);display:grid;gap:var(--space-3)}
-.cvw-doc-head{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-3);padding-bottom:var(--space-3);border-bottom:2px solid var(--navy)}
-.cvw-doc-seal{flex:none;display:inline-flex;align-items:center;justify-content:center;padding:var(--space-1);border-radius:50%;background:var(--surface-subtle);border:1px solid var(--border)}
-.cvw-doc-inst{display:grid;gap:var(--space-1)}
-.cvw-doc-inst strong{font-size:var(--type-helper);color:var(--navy)}
-.cvw-doc-inst span{font-size:var(--type-helper);color:var(--text-muted)}
 .cvw-doc-title{margin:0;text-align:center;font-size:var(--type-body);font-weight:var(--weight-title);color:var(--navy);padding:var(--space-1) var(--space-3);background:var(--subtle);border-radius:var(--radius-control)}
 .cvw-doc-meta{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:var(--space-2);padding:var(--space-2) var(--space-3);background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--radius-control)}
 .cvw-doc-meta dt{font-size:var(--type-helper);font-weight:var(--weight-title);color:var(--text-muted)}
 .cvw-doc-meta dd{margin:var(--space-1) 0 0;font-size:var(--type-helper);font-weight:var(--weight-title);color:var(--text)}
-.cvw-doc-allergy{margin:0;padding:var(--space-2) var(--space-3);border-radius:var(--radius-control);background:var(--danger-bg);border:1px solid var(--danger-border);color:var(--danger-fg);font-size:var(--type-helper)}
 .cvw-doc-body{display:grid;gap:var(--space-2);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .cvw-doc-body ul{margin:0;padding-left:var(--space-5);display:grid;gap:var(--space-1)}
 .cvw-doc-body p{margin:0;color:var(--text-muted)}
 .cvw-doc-section{display:grid;gap:var(--space-1);break-inside:avoid}
 .cvw-doc-section>strong{color:var(--navy)}
 /* 17 Dec: the printed summary opens as the print preview; "On screen" is the same content without the letterhead frame. Filter-chip look (32px pills). */
-.cvw-doc-views{display:flex;flex-wrap:wrap;gap:var(--space-2)}
-.cvw-doc-view{min-height:32px;padding:0 14px;border-radius:16px;color:var(--navy);font-weight:600}
-.cvw-doc-view[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:700}
-.cvw-doc-screen{border-style:dashed}
-@media(max-width:767px){.cvw-doc-view{min-height:48px}}
-.cvw-doc-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);border-top:1px solid var(--border-strong);font-size:var(--type-helper);color:var(--text-muted)}
 
 /* FINAL-doctor.html (13 Dec), consultation. The seven numbered steps: white cards (1px border, radius 10, padding 10px 12px), 8px apart;
    the 22px navy number (a check once saved), the 18px navy icon, the 15px bold name and one line under it. The next step has a navy edge. */
@@ -319,6 +301,7 @@
 .cv1-state{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;border-radius:6px;background:var(--warning-bg);color:var(--warning);font-size:12px;font-weight:700}
 .cvw .cv1-state svg{width:14px;height:14px}
 .cv1-state[data-tone="good"]{background:var(--success-bg);color:var(--success)}
+.cv1-state[data-tone="critical"]{background:var(--danger);color:var(--on-danger)}
 .cv1-state[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
 .cvw .cv1-view{display:inline-flex;align-items:center;gap:6px;min-height:var(--control-height-row);padding:0 10px;border:1px solid var(--border-strong);border-radius:5px;background:var(--surface);color:var(--text);font-size:12.5px;font-weight:600;text-decoration:none}
 .cvw .cv1-view svg{width:16px;height:16px}

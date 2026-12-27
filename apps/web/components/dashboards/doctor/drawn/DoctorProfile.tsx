@@ -36,6 +36,8 @@ import {Btn,Drawer,Ic,Page,Pill,cx,type Lang} from "./Kit";
 import p from "./profile.module.css";
 import {parseSignIns} from "../../../../lib/identity-and-access/sign-ins.mjs";
 import {OwnStaffId} from "../../../profile/OwnStaffId";
+import {departmentName,jobTitle} from "../../../../lib/service-names";
+import {useHospitalName} from "../../../../lib/hospital-name";
 
 type Mine={linked:boolean;linkRequest?:LinkState;employment?:Employment;profile?:Contacts|null;credentials?:Credential[];pay?:Pay};
 type Tab="overview"|"job"|"qualifications"|"employment"|"timetable"|"attendance"|"leave"|"pay"|"training"|"documents"|"contact"|"security"|"preferences";
@@ -123,7 +125,7 @@ export function DoctorProfile(){
  const [lang,setLang]=useShellLanguage();
  const L:Lang=lang==="fr"?"fr":"en";
  const t=T[L];
- const hospital=useFacilityProfile();
+ const hospital=useFacilityProfile(),hospitalName=useHospitalName(L);
  const [state,setState]=useState<Result<Mine>|null>(null);
  const [tick,setTick]=useState(0);
  const [tab,setTab]=useState<Tab>("overview");
@@ -174,7 +176,7 @@ export function DoctorProfile(){
  if(!emp)return <Page data-drawn-doctor="profile">{head}<OwnStaffId lang={L}/><LinkRequest lang={L} request={data?.linkRequest??null} onDone={reload}/></Page>;
  /** Shown in Overview and in Job & permissions; one tab is drawn at a time, so its id stays single. */
  const appointment=<Sheet icon={CalendarDays} title={t.appointment} id="dp-appointment">
-    <Facts t={t} rows={[[t.position,emp.positionTitle],[t.department,emp.departmentName],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,hireDateText(emp,L==="fr",day)],
+    <Facts t={t} rows={[[t.position,jobTitle(emp.positionTitle,L)],[t.department,departmentName(emp.departmentName,L)],[t.grade,null],[t.employment,label(emp.status,L)],[t.joined,hireDateText(emp,L==="fr",day)],
      [t.reportsTo,null],[t.room,(c?.consultationPoints??[]).join(", ")||null],[t.extension,null],[t.onCall,null]]}/>
    </Sheet>;
  const activityList=<Sheet icon={History} title={t.actTitle} id="dp-activity"><table className="list-rows"><caption><Missing why={t.activityWhy}/></caption>
@@ -206,7 +208,7 @@ export function DoctorProfile(){
    {caps.phase==="reading"?<tr><td colSpan={2} role="status">…</td></tr>:(caps.data??[]).length===0?<tr><td colSpan={2}>{t.noPrivileges}</td></tr>
     :(caps.data??[]).map(c=><tr key={c}><td>{CAP_WORDS[c]?.[L]??c}</td><td><Pill tone="ok">{t.allowed}</Pill></td></tr>)}</tbody></table></Sheet></div>,
   documents:<div className={p.stack}><DrawnDocuments lang={L}/><Sheet icon={FileSignature} title={t.sigTitle} id="dp-signature"><SignerKeys lang={L}/><Missing why={t.signatureWhy}/>
-   <Facts t={t} rows={[[t.stampName,[emp.givenName,emp.familyName].filter(Boolean).join(" ")||null],[t.position,emp.positionTitle],[t.staffId,staffId],
+   <Facts t={t} rows={[[t.stampName,[emp.givenName,emp.familyName].filter(Boolean).join(" ")||null],[t.position,jobTitle(emp.positionTitle,L)],[t.staffId,staffId],
     [t.stampLicence,creds[0]?[creds[0].title,creds[0].number].filter(Boolean).join(" · "):null]]}/></Sheet></div>,
   contact:<div className={p.grid}>
    <Sheet icon={Contact} title={t.editTitle} id="dp-contact" actions={<Btn icon={Pencil} onClick={()=>setEditing(true)}>{t.requestChange}</Btn>}>
@@ -238,7 +240,7 @@ export function DoctorProfile(){
    <div>
     <div className={p.kicker}>{t.record}</div>
     <h1 className={p.name}>{emp.givenName} {emp.familyName}</h1>
-    <div className={p.role}>{[[emp.positionTitle,emp.departmentName].filter(Boolean).join(" · "),hospital.values.hospitalName].filter(Boolean).join(", ")}</div>
+    <div className={p.role}>{[[jobTitle(emp.positionTitle,L),departmentName(emp.departmentName,L)].filter(Boolean).join(" · "),hospitalName].filter(Boolean).join(", ")}</div>
     <div className={p.ids}><b className={p.staffId}>{t.staffId}: {staffId}</b>{onDuty&&<Pill tone="ok">{t.onDuty}</Pill>}
      {hasActiveLicence(data?.credentials??[],today)&&<Pill tone="ok">{t.licenceActive}</Pill>}</div>
    </div>

@@ -1,4 +1,5 @@
 // Emergency patient file, visit list and "Add staff member": what the page says must match what is known (audit of 22 December 2026).
+import {allergyGapWords} from "../apps/web/lib/allergies/allergy-reading.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -11,7 +12,8 @@ test("the header of the emergency file shows the sex and age of the registration
 });
 test("allergies nobody asked about say so and send staff to the patient; never none, never a broken read",()=>{
  const s=read(ED+"ed-file.ts");
- assert.match(s,/NOT_ASSESSED"\)return fr\?"[^"]*interroger le patient":"No allergy information recorded: ask the patient"/);
+ assert.match(s,/NOT_ASSESSED"\)return allergyGapWords\("not-assessed",lang\)/);
+ assert.match(allergyGapWords("not-assessed","en"),/ask the patient/);assert.match(allergyGapWords("not-assessed","fr"),/interroger le patient/);
  // The web answers 404 when the job has no right to the read: that is a refusal, not a service that failed.
  assert.match(s,/s===401\|\|s===403\|\|s===404\?"denied"/);
  assert.match(s,/mayRead\("allergies"\)/);

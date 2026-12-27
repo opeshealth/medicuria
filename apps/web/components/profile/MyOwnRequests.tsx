@@ -35,7 +35,7 @@ const copy={
   kind:"Demande",when:"Jour",reason:"Motif",state:"État",answer:"Réponse",unread:"Les choix n’ont pas pu être lus. Fermez et rouvrez.",
   answered:"Répondu",partly:"Certaines de vos demandes n’ont pas pu être lues.",accept:"Accepter",accepted:"Vous avez accepté. La demande attend maintenant le responsable du planning.",asksYou:"{who} vous demande de prendre cette garde.",yourAnswer:"Votre part",caption:"Mes demandes"}
 };
-const TONE:Record<string,"good"|"urgent"|"info"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"info",REQUESTED:"info",ISSUED:"good",ANSWERED:"good"};
+const TONE:Record<string,"good"|"urgent"|"warning"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"warning",REQUESTED:"warning",ISSUED:"good",ANSWERED:"good"};
 
 function Ask({lang,onSent}:{lang:Lang;onSent:()=>void}){
  const t=copy[lang],fr=lang==="fr";
@@ -98,7 +98,7 @@ export function MyOwnRequests({lang}:{lang:Lang}){
    const staffId=r.data.staffId;
    if(!staffId)return;
    setMe(staffId);
-   const [own,asked]=await Promise.all([call<{items?:Swap[]}>("GET","roster-swaps",{signal:c.signal,query:{staffId,size:50}}),call<{items?:(Question&{staffId:string})[]}>("GET","pay-questions",{signal:c.signal,query:{size:100}})]);
+   const [own,asked]=await Promise.all([call<{items?:Swap[]}>("GET","roster-swaps",{signal:c.signal,query:{staffId,size:50}}),call<{items?:(Question&{staffId:string})[]}>("GET","pay-questions",{signal:c.signal,query:{staffId,size:100}})]);
    if(c.signal.aborted)return;
    if(own.ok)setSwaps(own.data.items??[]);
    if(asked.ok)setQuestions((asked.data.items??[]).filter(x=>x.staffId===staffId));

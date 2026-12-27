@@ -16,7 +16,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {bff,uuid} from "../../lib/clinical-bff";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {allReadings} from "../../lib/clinical/vitals-line.mjs";
 import {interpretationText} from "../../lib/observations/source-reasons.mjs";
 import {
@@ -26,13 +26,15 @@ import {
 import {CARE_CHART_TEXT} from "../../lib/care-chart/care-chart-text.mjs";
 import {Field,TabPanel,type Column,type StateProps} from "../dashboards/kit";
 import {Badge,DrawnFrame,DrawnHead,Panel,StateMessage,WorklistTable} from "../record-detail/drawn-kit";
-import type {EncounterRow} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {setEncounterContext,isEncounterNavigation} from "../encounters/encounter-context";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
 import styles from "./care-chart.module.css";
+import {printDocument} from "../print/PrintPreview";
+import {usePatientIdentities,type EncounterRow} from "../shared-pickers/pickers";
+import {recordNumber} from "../../lib/registry/patient-search";
 
 type Lang="en"|"fr";
 type Kind="medication"|"observation"|"nursing"|"transfusion"|"other";
@@ -78,6 +80,7 @@ export default function PatientCareChart(){
  const [period,setPeriod]=useState<Period|null>(null),[kind,setKind]=useState<Kind|"all">("all"),[reload,setReload]=useState(0);
  const [now,setNow]=useState(()=>Date.now());
  const [med,setMed]=useState<Source>(LOADING),[blood,setBlood]=useState<Source>(LOADING),[obs,setObs]=useState<Source>(LOADING),[care,setCare]=useState<Source>(LOADING);
+ const identities=usePatientIdentities(uuid.test(patient)?[patient]:[]);
  const [values,setValues]=useState<Value[]>([]),[trendCode,setTrendCode]=useState("");
 
  useEffect(()=>{
@@ -116,7 +119,7 @@ export default function PatientCareChart(){
    setMed(rows?{phase:"ready",partial:false,entries:rows as Entry[]}:failed(r));
   })();
   void (async()=>{
-   const [given,issued]=await Promise.all([getJson("/api/blood-bank/proxy/units?state=ADMINISTERED&limit=200",signal),getJson("/api/blood-bank/proxy/units?state=ISSUED&limit=200",signal)]);
+   const [given,issued]=await Promise.all([getJson("/api/blood-bank/proxy/units?state=ADMINISTERED&limit=200&patientRef="+p,signal),getJson("/api/blood-bank/proxy/units?state=ISSUED&limit=200&patientRef="+p,signal)]);
    if(signal.aborted)return;
    if(!given.ok||!Array.isArray(given.body)){setBlood(failed(given));return;}
    const units=[...given.body,...(issued.ok&&Array.isArray(issued.body)?issued.body:[])];
@@ -124,7 +127,8 @@ export default function PatientCareChart(){
    const traces:Record<string,unknown[]>={};
    const reads=await Promise.allSettled(mine.map(async u=>{const tr=await getJson("/api/blood-bank/proxy/trace/"+u.unitId,signal);if(tr.ok&&Array.isArray(tr.body))traces[u.unitId]=tr.body;return tr.ok;}));
    if(signal.aborted)return;
-   const partial=!issued.ok||reads.some(x=>x.status!=="fulfilled"||!x.value);
+   // The blood bank gives 200 units at most: a full answer may leave some out, and the list says it is not complete.
+   const partial=!issued.ok||[given,issued].some(x=>x.ok&&Array.isArray(x.body)&&x.body.length>=200)||reads.some(x=>x.status!=="fulfilled"||!x.value);
    setBlood({phase:"ready",partial,entries:transfusionEntries(units,traces,p) as Entry[]});
   })();
   return()=>abort.abort();
@@ -262,10 +266,29 @@ export default function PatientCareChart(){
  const visitIsAdmission=!!current&&(current.stage==="ACTIVE"||current.stage==="DISCHARGE_PLANNED");
  const kindTabs=[{key:"all" as const,label:t.allKinds,count:all.length},...(KINDS as readonly Kind[]).filter(k=>k!=="other").map(k=>({key:k as Kind,label:t.kinds[k as Kind],count:counts[k as Kind]}))];
 
+ /** The chosen period on paper: what was given and done day by day, then the measurements. A source that was not read in full is said first. */
+ const print=()=>{
+  const names=t.kinds,named=identities[patient],what=(e:Entry)=>[names[e.kind],e.title].filter(Boolean).join(" · ");
+  const detail=(e:Entry)=>[...(e.items??[]).map(i=>measurementName(i.code,lang)+": "+i.value+" "+i.unit+(i.status!=="VERIFIED"?" ("+stateLabel(i.status,lang)+")":"")+(i.interpretation&&i.interpretation!=="NOT_EVALUATED"&&i.interpretation!=="UNAVAILABLE"?" · "+interpretationText(i.interpretation,lang):"")),
+   e.amount,e.route&&t.route+": "+e.route,e.site&&t.site+": "+e.site,e.detail,e.reason&&t.reason+": "+stateLabel(e.reason,lang)].filter(Boolean).join("; ");
+  const state=(e:Entry)=>[t.status[e.status as keyof typeof t.status]??stateLabel(e.status,lang),e.late&&t.lateEntry,e.givenLate&&t.givenLate,e.flag==="reaction"&&t.reaction].filter(Boolean).join(" · ");
+  const time=(e:Entry)=>(e.timeKind==="scheduled"?t.scheduled+" ":e.timeKind==="due"?t.due+" ":"")+when(e.at);
+  let before=0;const groups=days.map(d=>{const g={before,label:showTime(d.entries[0].at).split(" ")[0]};before+=d.entries.length;return g;});
+  const trendRows=windowValues.filter(v=>v.code===trend).sort((a,b)=>Date.parse(a.measuredAt)-Date.parse(b.measuredAt)),numbers=trendRows.map(v=>Number(v.value)),unit=trendRows[0]?.unit;
+  printDocument({kind:"report",title:t.title,period:t.periods[chosenPeriod as Period],filters:kind==="all"?undefined:[t.kindFilter+": "+names[kind]],
+   subject:[["Patient",named?.name??"—"],[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(patient)],...(named?.dob?[[lang==="fr"?"Date de naissance":"Date of birth",showDate(named.dob,lang as Lang,"UTC")] as [string,string]]:[])],
+   warnings:(Object.keys(sources) as SourceKey[]).filter(k=>sources[k].phase!=="ready"||sources[k].partial).map(k=>t.sources[k]+": "+(sources[k].phase==="ready"?t.phase.partial:t.phase[sources[k].phase])),
+   sections:[
+    {type:"table",title:t.timeline,columns:[{label:lang==="fr"?"Heure":"Time",width:12,nowrap:true},{label:t.what,width:27},{label:lang==="fr"?"Détails":"Details",width:31},{label:t.who,width:16},{label:t.state,width:14}],
+     rows:days.flatMap(d=>d.entries).map(e=>[time(e),what(e),detail(e),e.kind==="observation"?"":who(e.actor),{text:state(e),alert:e.flag==="reaction"}]),groups,empty:all.length?t.timelineNoMatch:t.timelineEmpty},
+    ...(numbers.length>1&&numbers.every(Number.isFinite)?[{type:"chart" as const,kind:"line" as const,title:measurementName(trend,lang)+(unit?" ("+unit+")":""),points:trendRows.map((v,i)=>({label:showTime(v.measuredAt).replace(/^(\S+?)[/-]\d{4}/,"$1"),value:numbers[i]}))}]:[]),
+    {type:"table",title:t.vitals,columns:[t.measuredAt,t.measurement,t.value,t.state],rows:sortedValues.map(v=>[showTime(v.measuredAt),measurementName(v.code,lang),v.value+" "+v.unit,stateLabel(v.status,lang)]),empty:obsState?.message??t.vitalsEmpty}],
+   record:{kind:"CARE_CHART",ref:patient}},lang as Lang);
+ };
  return <DrawnFrame wrap={Dw2} variant="nt"><section className={styles.root} lang={lang} data-care-chart>
   <DrawnHead icon={ClipboardCheck} title={t.title} lead={t.intro} actions={uuid.test(patient)?<>
     <button type="button" className="nt-b" disabled={loading} onClick={()=>setReload(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-    <button type="button" className="nt-b" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button></>:undefined}/>
+    <button type="button" className="nt-b" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{t.print}</button></>:undefined}/>
   {seeded&&<PatientContextBar idPrefix="cc" lang={lang as Lang} patient={patient} encounter={current?.encounterId??""} visitRequired={false} onChange={changePatient}/>}
   {uuid.test(patient)&&<>
    <div className={styles.controls}>
@@ -286,7 +309,7 @@ export default function PatientCareChart(){
     </ul>
    </Panel>
    <Panel title={t.timeline} icon={ClipboardCheck}>
-    <div className={"nt-tabs "+styles.noPrint} role="group" aria-label={t.kindFilter}>{kindTabs.map(k=><button key={k.key} id={"cc-kind-tab-"+k.key} type="button" className={"nt-chip"+(kind===k.key?" on":"")} aria-pressed={kind===k.key} onClick={()=>setKind(k.key)}>{k.label} <b>{k.count}</b></button>)}</div>
+    <div className="nt-tabs" role="group" aria-label={t.kindFilter}>{kindTabs.map(k=><button key={k.key} id={"cc-kind-tab-"+k.key} type="button" className={"nt-chip"+(kind===k.key?" on":"")} aria-pressed={kind===k.key} onClick={()=>setKind(k.key)}>{k.label} <b>{k.count}</b></button>)}</div>
     <TabPanel idPrefix="cc-kind" tabKey={kind} active>
      {loading&&!all.length?<StateMessage kind="loading" message={t.loading}/>
       :!shown.length?<StateMessage kind="empty" message={all.length?t.timelineNoMatch:t.timelineEmpty}/>
@@ -297,7 +320,7 @@ export default function PatientCareChart(){
     </TabPanel>
    </Panel>
    <Panel title={t.vitals} icon={HeartPulse}>
-    {!obsState&&codesPresent.length>0&&<div className={styles.noPrint}><Field label={t.trendFor} lang={lang as Lang}><select value={trend} onChange={event=>setTrendCode(event.target.value)}>
+    {!obsState&&codesPresent.length>0&&<div><Field label={t.trendFor} lang={lang as Lang}><select value={trend} onChange={event=>setTrendCode(event.target.value)}>
      {codesPresent.map(c=><option key={c.code} value={c.code}>{measurementName(c.code,lang)}</option>)}
     </select></Field></div>}
     {!obsState&&trend&&<VitalsTrendChart rows={windowValues.filter(v=>v.code===trend)} locale={lang as Lang}/>}

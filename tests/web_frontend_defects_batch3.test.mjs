@@ -57,6 +57,6 @@ test("guards for defects repaired earlier: triage row actions, nurse search name
  assert.ok(!drawers.includes('role="listbox"'));
  assert.ok(!drawers.includes("ICD-10 presets"));
  assert.ok(drawers.includes('role="group" aria-label={fr?"Diagnostics proposés":"Diagnoses offered"}'));
- // The printed document title sits in the universal letterhead title box, one level under the drawer heading.
- assert.ok(drawers.indexOf("<h2>")>0&&drawers.indexOf("<h2>")<drawers.indexOf("<PrintTitle level=\"h3\""),"the drawer heading comes before the document heading");
+ // The title of the paper shown before it is printed stands one level under the drawer heading.
+ assert.ok(drawers.includes("<h2>")&&drawers.includes('<h3 className="cvw-doc-title">'),"the drawer heading comes before the document heading");
 });

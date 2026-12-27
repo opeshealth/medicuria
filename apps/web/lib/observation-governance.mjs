@@ -195,6 +195,8 @@ export async function resolveQuarantine(request,quarantineId,options={}){
 /** Critical and uninterpreted measurements. Acknowledgement and the documented action are separate, and an item stays open until both exist. */
 export const ALERT_ACTIONS=Object.freeze({acknowledge:"observation:alert_acknowledge",action:"observation:alert_act",escalate:"observation:alert_escalate"});
 export const ALERT_ACTION_CODES=Object.freeze(["PATIENT_ASSESSED","MEASUREMENT_REPEATED","CARE_CHANGED","SENIOR_REVIEW_REQUESTED","MEASUREMENT_ENTERED_IN_ERROR"]);
+/** A standard answer or one the hospital added (V1621): the clinical service knows the list and refuses any other code. */
+const ANSWER=/^[A-Z][A-Z0-9_]{2,39}$/;
 export const ALERT_REFUSALS=Object.freeze(["acknowledger_is_recorder","already_acknowledged","action_already_recorded","alert_resolved","alert_not_critical","stale_version"]);
 const ALERT_KEYS="acknowledgedAt,acknowledgedBy,actionAt,actionBy,actionCode,actionNoteId,alertId,direction,encounterId,escalatedAt,handoff,handoffAt,kind,observationId,patientId,raisedAt,reason,recipientId,resolved,route,version";
 const orNull=(v,f)=>v===null||f(v),time=v=>typeof v==="string"&&iso.test(v);
@@ -203,11 +205,11 @@ function verifyAlert(a){
   ["CRITICAL","INTERPRETATION_UNAVAILABLE"].includes(a.kind)&&orNull(a.reason,v=>typeof v==="string"&&v.length<=128)&&orNull(a.direction,v=>v==="LOW"||v==="HIGH")&&
   ["RESPONSIBLE_CLINICIAN","ON_DUTY_TEAM"].includes(a.route)&&["NOT_SENT","PENDING","ACCEPTED"].includes(a.handoff)&&time(a.raisedAt)&&
   [a.recipientId,a.acknowledgedBy,a.actionBy,a.actionNoteId].every(v=>orNull(v,validUuid))&&[a.handoffAt,a.escalatedAt,a.acknowledgedAt,a.actionAt].every(v=>orNull(v,time))&&
-  orNull(a.actionCode,v=>ALERT_ACTION_CODES.includes(v))&&Number.isSafeInteger(a.version)&&a.version>0&&a.resolved===(a.acknowledgedBy!==null&&a.actionBy!==null);
+  orNull(a.actionCode,v=>typeof v==="string"&&ANSWER.test(v))&&Number.isSafeInteger(a.version)&&a.version>0&&a.resolved===(a.acknowledgedBy!==null&&a.actionBy!==null);
 }
 export function parseAlertChange(action,v){
  if(typeof action!=="string"||!Object.hasOwn(ALERT_ACTIONS,action)||!exactKeys(v,["commandId","version",...(action==="action"?["actionCode"]:[])],action==="action"?["noteId"]:[]))return null;
- if(!validUuid(v.commandId)||!Number.isSafeInteger(v.version)||v.version<1||(action==="action"&&!ALERT_ACTION_CODES.includes(v.actionCode))||("noteId" in v&&!validUuid(v.noteId)))return null;
+ if(!validUuid(v.commandId)||!Number.isSafeInteger(v.version)||v.version<1||(action==="action"&&!(typeof v.actionCode==="string"&&ANSWER.test(v.actionCode)))||("noteId" in v&&!validUuid(v.noteId)))return null;
  return Object.freeze({commandId:v.commandId.toLowerCase(),version:v.version,...(action==="action"?{actionCode:v.actionCode}:{}),...("noteId" in v?{noteId:v.noteId.toLowerCase()}:{})});
 }
 /**

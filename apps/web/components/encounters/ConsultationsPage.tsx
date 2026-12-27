@@ -232,7 +232,7 @@ export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRe
  const queueReady=queue.phase==="ready",ownReady=ownPhase==="ready";
  const count=(ok:boolean,n:number)=>ok?n:<span className={drawn.notYet}>{t.noCount}</span>;
  const person=(id:string)=>{const w=who[id];return <span className={drawnMore.who}><span>{patientLabel(w?{...w,age:null}:undefined,lang)}</span>
-  {w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span>;};
+  {w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)}</small>}</span>;};
  const queueState=queue.phase==="reading"?<StateMessage kind="loading" message={t.reading}/>:queue.phase==="denied"||queue.phase==="off"?<NotConnected>{t.queueDenied}</NotConnected>
   :queue.phase!=="ready"?<StateMessage kind="unavailable" message={t.queueFailed}/>:null;
  if(record)return <Dw2Page data-drawn-consultations="record">

@@ -7,7 +7,7 @@
  * as drawn; the service checks each read again.
  */
 import {useState,type ReactNode} from "react";
-import {Building2,Coins,Contact,FileCheck,FilePlus,Files,FileText,History,Package,Plus,Printer,Receipt,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
+import {Building2,Coins,Contact,FileCheck,FilePlus,Files,FileText,History,Package,Plus,Printer,ReceiptText,ScrollText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {Dw7} from "../drawn/Dw7";
 import {Card,Chips,GoButton,Line,Tabs,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {call} from "../../lib/facility-configuration/api";
@@ -29,7 +29,7 @@ export const MONEY_RIGHTS=["m21:match","m21:approve","m21:order"] as const;
 type Key="info"|"contacts"|"products"|"quotes"|"history"|"expected"|"orders"|"money"|"invoices"|"receipts"|"claims"|"docs";
 const TABS:[Key,LucideIcon,string,string,boolean?][]=[["info",Building2,"Business information","Informations sur l’entreprise"],["contacts",Contact,"Contacts","Contacts"],
  ["products",Package,"Products supplied","Produits fournis"],["quotes",FileText,"Quotations","Devis"],["history",History,"Supply history","Historique des livraisons"],["expected",Truck,"Expected next","Attendu ensuite"],
- ["orders",FileCheck,"Purchase orders","Bons de commande"],["money",Coins,"Balance and payments","Solde et paiements",true],["invoices",Receipt,"Invoices","Factures",true],
+ ["orders",FileCheck,"Purchase orders","Bons de commande"],["money",Coins,"Balance and payments","Solde et paiements",true],["invoices",ScrollText,"Invoices","Factures",true],
  ["receipts",ReceiptText,"Receipts","Reçus",true],["claims",Undo2,"Returns and claims","Retours et réclamations"],["docs",Files,"Documents","Documents"]];
 /** What the stores service says is owed, one line per currency. */
 type Balance={currency?:string;invoicedMinor?:unknown;creditedMinor?:unknown;paidMinor?:unknown;owedMinor?:unknown;statementMinor?:unknown;statementAt?:unknown;differenceMinor?:unknown};
@@ -121,7 +121,7 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
     r=>[<To key="c" href={recordHref.complaint(r.complaintId)}>{str(r.recordNo)||day(r.createdAt)}</To>,str(r.itemTitle),str(r.lot)||"—",str(r.description),codeWord(r.status,lang)],["No claim","Aucune réclamation"],
     {note:latest(allClaims),actions:<GoButton href={stepHref("/workforce/stores/quality-complaints","new")} icon={Plus} label={say("Report a product","Signaler un produit")}/>})}</>,
   docs:()=><>{list("documents",["Documents","Documents"],papers,[["Document","Document"],["Reference","Référence"],["Valid until","Valable jusqu’au"],["State","État"]],
-    r=>[str(r.title)||codeWord(r.kind,lang),str(r.documentRef),day(r.validUntil),<span key="s" className={pillClass(str(r.state)==="VALID"?"done":str(r.state)==="EXPIRED"?"urgent":"waiting")}>{codeWord(r.state,lang)}</span>],["No document on file","Aucun document"],{note:cutNote(papers,lang),actions:<>{statement}{newDocument}</>})}{contractList}</>,
+    r=>[str(r.title)||codeWord(r.kind,lang),str(r.documentRef),day(r.validUntil),<span key="s" className={pillClass(str(r.state)==="VALID"?"done":"waiting")}>{codeWord(r.state,lang)}</span>],["No document on file","Aucun document"],{note:cutNote(papers,lang),actions:<>{statement}{newDocument}</>})}{contractList}</>,
  };
  return <Dw7><section aria-label={say("Supplier profile","Fiche fournisseur")}>
   <Tabs label={say("Supplier profile","Fiche fournisseur")} active={tab} onChange={k=>setAt(k as Key)} items={tabs.map(([key,icon,en,f])=>({key,icon,label:say(en,f)}))}/>

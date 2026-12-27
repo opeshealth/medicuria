@@ -20,17 +20,20 @@ const settingChange=/^(?:facility-settings|setting)\/[a-z][a-z0-9_]{2,59}$/;
 const settingDecision=new RegExp("^setting-decision/"+uuid+"$");
 /** Correct details of a donor (V780): append-only correction with a reason (m15:intake). */
 const donorCorrection=new RegExp("^donor-correction/"+uuid+"$");
+/** What a record holds before a merge closes it (m15:merge_check, contract medicuria-merge-check-v1). */
+const mergeCheck=new RegExp("^merge-check/"+uuid+"$");
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=2&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
- return method==="GET"?route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||route==="requests"||route==="request-options"||route==="donors"||route==="facility-settings"||reads.test(route)
+ return method==="GET"?mergeCheck.test(route)||route==="units"||route==="policy"||route==="policy-proposals"||route==="policy-rows"||route==="custody-receivers"||route==="lab-results"||route==="open-reactions"||route==="requests"||route==="request-options"||route==="donors"||route==="facility-settings"||reads.test(route)
   :route==="receive"||route==="policy-proposals"||route==="lab-results"||writes.test(route)||decision.test(route)||labDecision.test(route)||route==="requests"||requestDecision.test(route)||requestStayEnded.test(route)||requestEmergency.test(route)||route==="donors"||donorStep.test(route)||settingChange.test(route)||settingDecision.test(route)||donorCorrection.test(route);
 }
 export function upstreamRoute(route:string){
  const base="/api/v1/operations/M15";
  if(route==="units")return base+"/units";
+ if(mergeCheck.test(route))return base+"/"+route;
  if(route==="policy")return base+"/policy-status";
  if(route==="receive")return base+"/units";
  if(route==="policy-proposals")return base+"/policy-proposals";

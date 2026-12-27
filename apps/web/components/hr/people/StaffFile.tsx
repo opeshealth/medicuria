@@ -32,6 +32,7 @@ import {STAFF_STATUS} from "./StaffRegister";
 import {AccountCard,MonthClock,MonthRoster,OverviewFigures,overviewDays,PlaceOfWork,useStaffWork,WeekCard,WeeklySummary,type WorkRead} from "./StaffWork";
 import {facilityToday,useFacilityProfile,facilityDayOf,showTime} from "../../../lib/facility-profile";
 import {rememberResume} from "./Home";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;version:number;privateShown?:boolean;identity?:Record<string,any>|null;grade?:{grade:string;since:string}|null;contracts?:any[];history?:any[];changes?:any[]};
 type Profile={profile:Record<string,any>|null;credentials:any[]};
@@ -196,7 +197,7 @@ export function StaffFile({id}:{id:string}){
  const name=`${s.givenName} ${s.familyName}`;
  const st=STAFF_STATUS[s.status]??{l:[s.status,s.status],tone:"n" as const};
  const contacts=prof.data?.profile;
- const deptName=org?.departments.find(d=>d.code===s.departmentCode)?.name??s.departmentCode;
+ const deptName=departmentName(org?.departments.find(d=>d.code===s.departmentCode)?.name??s.departmentCode,lang),job=jobTitle(s.positionTitle,lang);
  /** Builds the form of an employment change (suspend, take back, end, transfer). It makes a proposal; the change applies when it is approved. */
  const changeSpec=(kind:"ACTIVATE"|"SUSPEND"|"REINSTATE"|"TERMINATE"|"TRANSFER",title:string,fields:FormField[],reasonOf:(v:Record<string,string>)=>string,dateKey:string,extra?:string):FormSpec=>({
   title,fields,ok:t("Save and send","Enregistrer et envoyer"),note:extra,
@@ -209,26 +210,26 @@ export function StaffFile({id}:{id:string}){
  // The checklist of the leaving case replaces the clearance questions the old form put into the reason text.
  const exit=()=>p.openForm(startLeavingSpec({t,fr:lang==="fr",staffId:s.id,name:`${s.givenName} ${s.familyName}`,onDone:()=>{setLeft(x=>x+1);go("work");reload();}}));
  const transfer=()=>p.openForm(changeSpec("TRANSFER",t("Request a transfer","Demander un transfert"),[{k:"dept",label:t("New department","Nouveau service"),type:"dept",req:true},
-  {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.title} · ${org?.departments.find(d=>d.id===x.departmentId)?.name??""}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
+  {k:"pos",label:t("New position","Nouveau poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${jobTitle(x.title,lang)} · ${departmentName(org?.departments.find(d=>d.id===x.departmentId)?.name??"",lang)}`] as [string,string])},date("eff",t("Effective","À compter du")),{k:"why",label:t("Reason","Motif"),type:"area",req:true}],v=>v.why.trim(),"eff"));
  const proposal=gradeOpen.data?.proposed??null;
  const decideGrade=(approve:boolean)=>{if(!proposal)return;p.openForm({title:approve?t("Approve grade change","Approuver le changement de grade"):t("Refuse grade change","Refuser le changement de grade"),
   fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
   note:t(`Proposed: grade ${proposal.gradeCode}, step ${proposal.step}. Someone other than the proposer and the person must decide.`,`Proposé : grade ${proposal.gradeCode}, échelon ${proposal.step}. Une autre personne que l’auteur et l’intéressé(e) doit décider.`),
   run:(v,key)=>call("POST",`grade-assignments/${proposal.id}/decision`,{key,body:{expectedVersion:proposal.version,approve,note:approve?undefined:v.note?.trim()}}),onDone:reload});};
  const card=()=>p.openPreview({name:t("Staff card","Fiche individuelle"),no:idOf(s),title:t("STAFF CARD","FICHE INDIVIDUELLE"),body:<table><tbody>
-  {[[t("Staff ID","Matricule"),idOf(s)],[t("Name","Nom"),name],[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],[t("Status","Statut"),st.l[lang==="fr"?1:0]]].map(r=><tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td></tr>)}</tbody></table>});
+  {[[t("Staff ID","Matricule"),idOf(s)],[t("Name","Nom"),name],[t("Job","Poste"),job],[t("Department","Service"),deptName],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],[t("Status","Statut"),st.l[lang==="fr"?1:0]]].map(r=><tr key={r[0]}><th scope="row">{r[0]}</th><td>{r[1]}</td></tr>)}</tbody></table>});
  // Both letters certify the hire date: none is opened while that date is not known.
  const noLetter=certificateRefusal(s,lang==="fr");
  const letter=(kind:"cert"|"attest")=>noLetter?p.fail(noLetter):p.openPreview({name:kind==="cert"?t("Work certificate","Certificat de travail"):t("Employment attestation","Attestation d’emploi"),no:(kind==="cert"?"CT-":"AT-")+idOf(s),
   title:kind==="cert"?t("WORK CERTIFICATE","CERTIFICAT DE TRAVAIL"):t("EMPLOYMENT ATTESTATION","ATTESTATION D’EMPLOI"),body:
-  <p>{kind==="cert"?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${s.positionTitle}, from ${fmtDate(s.hireDate,lang)}${s.terminationDate?" to "+fmtDate(s.terminationDate,lang):""}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${s.positionTitle}, du ${fmtDate(s.hireDate,lang)}${s.terminationDate?" au "+fmtDate(s.terminationDate,lang):""}.`)
-   :t(`We certify that ${name} (${idOf(s)}) is employed at this hospital as ${s.positionTitle}, in ${deptName}, since ${fmtDate(s.hireDate,lang)}.`,`Nous attestons que ${name} (${idOf(s)}) est employé(e) dans cet hôpital comme ${s.positionTitle}, au service ${deptName}, depuis le ${fmtDate(s.hireDate,lang)}.`)}</p>});
+  <p>{kind==="cert"?t(`We certify that ${name} (${idOf(s)}) worked at this hospital as ${job}, from ${fmtDate(s.hireDate,lang)}${s.terminationDate?" to "+fmtDate(s.terminationDate,lang):""}.`,`Nous certifions que ${name} (${idOf(s)}) a travaillé dans cet hôpital comme ${job}, du ${fmtDate(s.hireDate,lang)}${s.terminationDate?" au "+fmtDate(s.terminationDate,lang):""}.`)
+   :t(`We certify that ${name} (${idOf(s)}) is employed at this hospital as ${job}, in ${deptName}, since ${fmtDate(s.hireDate,lang)}.`,`Nous attestons que ${name} (${idOf(s)}) est employé(e) dans cet hôpital comme ${job}, au service ${deptName}, depuis le ${fmtDate(s.hireDate,lang)}.`)}</p>});
 
  return <>
   <Crumb><a className="lnk" href={HR_PATH.staff}>{t("Staff register","Registre du personnel")}</a> / {idOf(s)}</Crumb>
   <div className="cx-card profile">
    <span className="photo" aria-hidden="true">{(s.givenName[0]??"")+(s.familyName[0]??"")}</span>
-   <div className="who360"><h1>{name}</h1><p><b>{t("Staff ID","Matricule")} {idOf(s)}</b></p><p>{s.positionTitle} · {deptName}</p>
+   <div className="who360"><h1>{name}</h1><p><b>{t("Staff ID","Matricule")} {idOf(s)}</b></p><p>{job} · {deptName}</p>
     <p>{contacts?.workPhone||contacts?.personalPhone||"—"} &nbsp; {contacts?.workEmail||contacts?.personalEmail||"—"}</p>
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
    <div className="cx-row">
@@ -297,7 +298,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
   case "overview":return <>
    <OverviewFigures read={work} hireDate={s.hireDate} hireDateKnown={s.hireDateKnown} credentials={credentials}/>
    <WeekCard read={work} fallback={<PersonShifts staffId={s.id} span="week"/>} extra={weekly}/>
-   <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),s.positionTitle],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],
+   <Two a={<DwCard title={t("Job now","Poste actuel")}><DwKv rows={[[t("Job","Poste"),jobTitle(s.positionTitle,env.lang)],[t("Department","Service"),deptName],[t("Classification","Classification"),s.classification],[t("Hired","Embauché le"),hireDateText(s,lang==="fr",d=>fmtDate(d,lang))],
      [t("Professional licence","Autorisation d’exercer"),credentials.find(c=>c.kind==="LICENCE")?`${paperWord(credentials.find(c=>c.kind==="LICENCE").status,lang==="fr")} · ${fmtDate(credentials.find(c=>c.kind==="LICENCE").expiresOn,lang)}`:"—"]]}/></DwCard>}
     b={<DwCard title={t("Contact","Contact")}>{contacts?<DwKv rows={[[t("Telephone","Téléphone"),join(contacts.workPhone,contacts.personalPhone)],["Email",join(contacts.workEmail,contacts.personalEmail)],[t("Address","Adresse"),join(contacts.addressLine,contacts.city,contacts.region,contacts.country)],[t("Emergency contact","Personne à prévenir"),join(contacts.emergencyName,contacts.emergencyRelationship,contacts.emergencyPhone)]]}/>:<p className="fnote">{s.privateShown===false&&!own?PRIVATE(t):t("No contact details recorded.","Aucun contact enregistré.")}</p>}</DwCard>}/>
    {(role==="officer"||role==="manager"||role==="director")&&!own&&<DwCard title={t("Notes of Human Resources","Notes des ressources humaines")}><Entries kinds={["note"]} staffId={s.id} on={s.id} labels={{note:t("Note","Note")}}/></DwCard>}</>;
@@ -319,7 +320,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    {rc(t("Licences, qualifications and competence","Autorisations, diplômes et compétences"),["licences","qualifications","competencies","privileges","temporary-privileges","permits"])}</>;
   case "work":return <>
    <PlaceOfWork staffId={s.id} departmentCode={s.departmentCode} department={deptName} points={contacts?(contacts.consultationPoints??[]):null}/>
-   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...timeline(true),{title:`${s.positionTitle}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
+   <DwCard title={t("Career at this hospital","Parcours dans l’hôpital")}><Timeline items={[...timeline(true),{title:`${jobTitle(s.positionTitle,env.lang)}, ${deptName}`,sub:`${hireDateText(s,lang==="fr",d=>fmtDate(d,lang))} → ${s.terminationDate?fmtDate(s.terminationDate,lang):t("now","aujourd’hui")}`}]}/></DwCard>
    <DwCard title={t("Contracts and probation","Contrats et essai")}>{(s.contracts??[]).length?<DwTable cols={[t("What","Objet"),t("Details","Détails"),t("Status","Statut")]} keys={(s.contracts??[]).map((c:any,i:number)=>String(c.id??i))}
      rows={(s.contracts??[]).map((c:any)=>{const st=statusOf(contracts,String(c.status??""));return [<b key="a">{pick(contracts.one,lang)}</b>,`${fmtDate(String(c.startDate??c.effectiveFrom??"").slice(0,10),lang)} → ${c.endDate??c.effectiveTo?fmtDate(String(c.endDate??c.effectiveTo).slice(0,10),lang):"—"}`,<Pill key="s" tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill>];})}/>
     /* The file carries the contracts only for a person with the pay right; the contract list, without amounts, is for everyone who reads staff files. */
@@ -337,7 +338,7 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <MonthRoster staffId={s.id} fallback={<PersonShifts staffId={s.id} span="month"/>}/>
    <Balances id={s.id}/>
    {rc(t("Swaps, on-call and cover","Échanges, astreintes et remplacements"),["shifts","oncall","callbacks","cover","overtime","time-off","premiums","permissions"])}</>;
-  case "week":return <WeeklySummary staffId={s.id} name={name} staffNo={idOf(s)} job={s.positionTitle} department={deptName}/>;
+  case "week":return <WeeklySummary staffId={s.id} name={name} staffNo={idOf(s)} job={jobTitle(s.positionTitle,env.lang)} department={deptName}/>;
   case "attendance":return <>{seesAttendance?<Attendance id={s.id} name={name} staffNo={idOf(s)}/>:<MonthClock staffId={s.id}/>}{rc(t("Exceptions and follow-up","Anomalies et suivi"),seesAttendance||own?["attendance","absences"]:["absences"])}</>;
   case "leave":return <><Balances id={s.id}/>{rc(t("Leave requests and plan","Demandes et plan de congés"),["leave","leave-plan"])}</>;
   case "pay":return <>

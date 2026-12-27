@@ -134,7 +134,7 @@ public class PayrollService {
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   return db.scoped(a,()->{
    if(db.rows("SELECT 1 FROM medicuria_hr.pay_periods WHERE id=?",periodId).isEmpty())throw new Violation("not_found");
-   return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
+   return m("items",db.rows("SELECT x.id,x.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.family_name,x.kind,x.amount,x.reason,x.status,x.requested_by,x.approved_by,x.version,x.corrects_run_id FROM medicuria_hr.pay_adjustments x JOIN medicuria_hr.staff s ON s.id=x.staff_id WHERE x.period_id=? ORDER BY x.created_at,x.id",periodId));
   });
  }
  /** Decided by another person, never by the one it pays. Approval is refused while the period has a live run, which would not contain it. */
@@ -339,7 +339,7 @@ public class PayrollService {
  }
  Map<String,Object> runView(UUID id,boolean withLines){
   Map<String,Object> r=new LinkedHashMap<>(db.one("SELECT * FROM medicuria_hr.payroll_runs WHERE id=?",id));
-  if(withLines)r.put("lines",db.rows("SELECT l.id,l.staff_id,s.staff_number,s.family_name,s.given_name,l.currency,l.gross,l.total_deductions,l.net,l.employer_charges,l.breakdown FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? ORDER BY s.staff_number",id));
+  if(withLines)r.put("lines",db.rows("SELECT l.id,l.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.family_name,s.given_name,l.currency,l.gross,l.total_deductions,l.net,l.employer_charges,l.breakdown FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.staff s ON s.id=l.staff_id WHERE l.run_id=? ORDER BY s.staff_number",id));
   return r;
  }
  /** Hands a calculated run to the approvers. The calculated amounts can no longer be changed here. */
@@ -723,13 +723,13 @@ public class PayrollService {
  public Map<String,Object> listPayments(Actor a,String status){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
   if(status!=null&&!status.matches("[A-Z_]{1,20}"))throw new Violation("invalid_status");
-  return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.run_id,i.staff_id,s.staff_number,s.given_name,s.family_name,i.reference,i.amount,i.currency,i.account_mask,i.status,i.failure_reason,i.version,i.created_at "+
+  return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.run_id,i.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,i.reference,i.amount,i.currency,i.account_mask,i.status,i.failure_reason,i.version,i.created_at "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE (?::text IS NULL OR i.status=?) ORDER BY i.created_at DESC,i.id LIMIT 200",status,status)));
  }
  /** The payment instructions of a run. Accounts are shown as a mask only. */
  public Map<String,Object> listInstructions(Actor a,UUID runId){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
-  return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
+  return db.scoped(a,()->m("items",db.rows("SELECT i.id,i.staff_id,s.staff_number,s.staff_id AS sign_in_id,i.reference,i.amount,i.currency,i.account_mask,i.status,i.instructed_by,i.provider_ref,i.confirmed_amount,i.confirmed_by,i.confirmed_at,i.failure_reason,i.version "+
    "FROM medicuria_hr.payment_instructions i JOIN medicuria_hr.staff s ON s.id=i.staff_id WHERE i.run_id=? ORDER BY s.staff_number,i.created_at",runId)));
  }
  /**
@@ -739,11 +739,11 @@ public class PayrollService {
  public Map<String,Object> myPayslips(Actor a){
   a.require(Perm.SELF_PROFILE);
   return db.scoped(a,()->{
-   List<Map<String,Object>> own=db.rows("SELECT id,staff_number,given_name,family_name FROM medicuria_hr.self_staff()");
+   List<Map<String,Object>> own=db.rows("SELECT id,staff_number,staff_id AS sign_in_id,given_name,family_name FROM medicuria_hr.self_staff()");
    if(own.size()!=1)return m("linked",false,"items",List.of());
    Map<String,Object> me=own.getFirst();
    UUID staff=UUID.fromString(String.valueOf(me.get("id")));
-   return m("slipLanguage",FacilitySettings.current(db).get("payslip_language"),"linked",true,"staff",m("staffNumber",me.get("staffNumber"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
+   return m("slipLanguage",FacilitySettings.current(db).get("payslip_language"),"linked",true,"staff",m("staffNumber",me.get("staffNumber"),"signInId",me.get("signInId"),"givenName",me.get("givenName"),"familyName",me.get("familyName")),"items",db.rows("SELECT l.id,l.run_id,r.status AS run_status,p.period_start,p.period_end,l.currency,l.gross,l.total_deductions,l.net,l.breakdown "+
     "FROM medicuria_hr.payroll_lines l JOIN medicuria_hr.payroll_runs r ON r.id=l.run_id JOIN medicuria_hr.pay_periods p ON p.id=r.period_id "+
     "WHERE l.staff_id=? AND r.status IN ('APPROVED','RECONCILED') AND (r.held_staff_id IS DISTINCT FROM l.staff_id OR r.held_approved_by IS NOT NULL) ORDER BY p.period_start DESC,r.run_no DESC LIMIT 24",staff));
   });

@@ -8,6 +8,10 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState} from "react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {printDocument} from "../print/PrintPreview";
+import {PagePaper} from "../print/PagePaper";
+import {sectionsFrom} from "../print/print-page";
+import {proofPaper,proofSections} from "../../app/documents/proof-paper";
 import {PrintMark} from "../print-marks/PrintMark";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {CheckField,FacilityDateTimeInput,Field} from "../dashboards/kit";
@@ -62,6 +66,16 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
  const columns=stored?.definition.layout?.columns===2&&mode!=="mobile"?2:1;
  const modeLabel=(m:PreviewMode)=>m==="desktop"?t.desktop:m==="mobile"?t.mobile:t.print;
  const actionLabel=action?(t as Record<string,string>)["action_"+action]:"";
+ /** The saved template on the hospital's paper with what was typed as a sample; nothing of it is issued. */
+ const samplePaper=()=>{
+  if(!selected||!stored)return null;
+  const title=String(selected.fields?.title||selected.fields?.templateName||"Clinical Template");
+  const said=(f:TemplateField)=>{const v=sample[f.key]||"";return f.type==="checkbox"?(v==="true"?"[x]":"[ ]"):f.type==="select"?f.options?.find(o=>o.value===v)?.label[lang]??v:v;};
+  return proofPaper({id:selected.id,title,lang,media:"a4",kind:"preview",status:t.sample,warnings:[],meta:[["Version",String(selected.version)]],record:{kind:"TEMPLATE_PROOF",ref:selected.id,version:selected.version,title},
+   sections:[...proofSections(stored.definition.sections.map(s=>({title:s.title[lang],fields:s.fields.map(f=>({label:f.label[lang]+(f.required?" *":""),value:said(f)}))}))),
+    ...sectionsFrom(<DocumentQrCode templateId={selected.id} title={title} reference={"v"+selected.version} digest={stored.contentDigest} mode="preview" locale={lang}/>).sections]});
+ };
+ const print=()=>{const paper=samplePaper();if(paper)printDocument(paper,lang);};
  return <TemplateFrame screenId="M31-S03" name={name} nameFr={nameFr} locale={locale} setLocale={setLocale} t={t} state={state} notice={notice} onRefresh={load}>
   <div className={styles.opsColumns}>
    <TemplateList items={items} selected={selected?.id||null} onSelect={open} empty={t.none} title={t.templates}/>
@@ -72,16 +86,16 @@ export function TemplatePreview({name,nameFr}:{name:string;nameFr:string}){
        {PREVIEW_MODES.map(m=><button key={m} id={`m31-preview-tab-${m}`} type="button" role="tab" aria-selected={mode===m} aria-controls="m31-preview-panel" tabIndex={mode===m?0:-1} onClick={()=>show(m)}>{m==="desktop"?<Monitor aria-hidden="true"/>:m==="mobile"?<Smartphone aria-hidden="true"/>:<Printer aria-hidden="true"/>}{modeLabel(m)}</button>)}
       </div>
       <label className={styles.opsField}><span>EN / FR</span><select value={lang} onChange={e=>setLang(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label>
-      {mode==="print"&&<button type="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.printNow}</button>}
+      {mode==="print"&&<button type="button" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{t.printNow}</button>}
      </div>
-     <h3>{t.sample}</h3>
+     <h3>{t.sample}</h3><PagePaper make={samplePaper} lang={lang}/>
      {/* The repeating PREVIEW mark is the panel's first child so it heads every printed page, before the branding header. */}
      <div id="m31-preview-panel" role="tabpanel" aria-labelledby={`m31-preview-tab-${mode}`} data-preview-mode={mode} className="mc-lh-paper print-marked" style={{width:previewWidth[mode],maxWidth:"100%",background:mode==="print"?"#fff":undefined,color:mode==="print"?"#000":undefined,padding:16,border:"1px solid currentColor"}}>
       <PrintMark id="M31" title="Template preview" titleFr="Aperçu du modèle" locale={lang} kind="preview" reference={selected.id+" v"+selected.version}/>
       {/* Universal letterhead (owner's drawing), from the hospital settings; the template name and version line stays. */}
       <PrintWatermark model={head}/>
       <PrintLetterhead model={head} paper={mode==="mobile"?"receipt-80mm":"a4"} lang={lang}/>
-      <p style={{margin:"0 0 12px"}}><small style={{fontSize:11,color:"#475569"}}>{String(selected.fields?.title||selected.fields?.templateName||"Clinical Template")} · v{selected.version}</small></p>
+      <p style={{margin:"0 0 12px"}}><small style={{fontSize:11,color:"var(--neutral-fg)"}}>{String(selected.fields?.title||selected.fields?.templateName||"Clinical Template")} · v{selected.version}</small></p>
       {stored.definition.sections.map(s=><section key={s.key} aria-label={s.title[lang]}>
        <h4>{s.title[lang]}</h4>
        <div style={{display:"grid",gridTemplateColumns:"repeat("+columns+",minmax(0,1fr))",gap:12}}>

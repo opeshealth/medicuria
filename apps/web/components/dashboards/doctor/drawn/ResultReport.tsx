@@ -7,8 +7,8 @@
  * Nothing is judged here: values, units, intervals, flags and states are those of the laboratory and imaging services. A value is never left out without
  * a sentence that says so, and a value the laboratory replaced stays on the page, marked.
  */
-import {useEffect,useRef,useState,type ReactNode,type Ref} from "react";
-import {AlertTriangle,ArrowDown,ArrowLeft,ArrowUp,Printer} from "lucide-react";
+import {useEffect,useState,type ReactNode} from "react";
+import {AlertTriangle,ArrowDown,ArrowUp,Printer} from "lucide-react";
 import {bff} from "../../../../lib/clinical-bff";
 import {imaging} from "../../../../lib/imaging/client";
 import {stateLabel} from "../../../../lib/clinical/server-message";
@@ -21,8 +21,9 @@ import {recordNumber} from "../../../../lib/registry/patient-search";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {showDate,showTime} from "../../../../lib/facility-profile";
 import {staffName,useStaffNames,type StaffList} from "../../../notes/use-staff-names";
-import {PrintFooter,PrintLetterhead,PrintPatient,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../../print/Letterhead";
-import {printElement} from "../../../consultation/print-document";
+import {printDocument} from "../../../print/PrintPreview";
+import {sectionsFrom} from "../../../print/print-page";
+import type {PrintDoc} from "../../../print/print-doc";
 import {emptyLineWord,notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {fill,text} from "../desk";
@@ -38,7 +39,7 @@ const TEXT={
   labTitle:"Laboratory result report",imgTitle:"Radiology report",usTitle:"Ultrasound report",otherTitle:"Result",dob:"Date of birth",patient:"Patient",mrn:"Hospital number",sexAge:"Sex, age",
   exam:"Examination",examNo:"Examination number",performed:"Performed",images:"Images",contrast:"Contrast",noContrast:"No contrast given",dose:"Dose",verified:"Verified",writtenBy:"Written by ",verifiedBy:"verified by ",versionWord:"version ",
   addendum:"Addendum",amendment:"Amended report",newer:"The imaging department has verified a newer version of this report. Open the full result to read it.",older:"Earlier version, replaced",measure:"Measurement",value:"Value",imgCritical:"Critical finding",
-  back:"Back to the result",print:"Print",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",noReport:"No verified report yet.",notReleased:"Not released yet",heldValues:"Not released yet: {v}. The released report, version {n}, does not contain this.",someHeld:"with values not released yet",preview:"Preview"},
+  print:"Print",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",noReport:"No verified report yet.",notReleased:"Not released yet",heldValues:"Not released yet: {v}. The released report, version {n}, does not contain this.",someHeld:"with values not released yet",preview:"Preview"},
  fr:{test:"Examen",result:"Résultat",range:"Valeurs normales",unit:"Unité",flag:"Alerte",report:"Compte rendu",detail:"Détail",findings:"Description",conclusion:"Conclusion",compared:"Comparé à",earlier:"Avant : ",noEarlier:"Aucun résultat antérieur",
   unverified:"{n} valeur(s) ne sont pas encore validées et ne sont pas affichées.",none:"Aucune valeur validée n’est enregistrée.",notEvaluated:"Aucune norme définie",normal:"Normal",high:"Élevé",low:"Bas",outside:"Hors norme",notDone:"Non réalisé",early:"pas encore validé",
   correcting:"Le laboratoire corrige cette valeur ; la nouvelle attend la validation",corrected:"Corrigé par le laboratoire : ",before:", valeur rendue avant : ",correctedPill:"Corrigé",
@@ -48,7 +49,7 @@ const TEXT={
   labTitle:"Compte rendu d’analyses",imgTitle:"Compte rendu de radiologie",usTitle:"Compte rendu d’échographie",otherTitle:"Résultat",dob:"Date de naissance",patient:"Patient",mrn:"Numéro d’hôpital",sexAge:"Sexe, âge",
   exam:"Examen",examNo:"Numéro d’examen",performed:"Réalisé",images:"Images",contrast:"Produit de contraste",noContrast:"Aucun produit de contraste",dose:"Dose",verified:"Vérifié",writtenBy:"Rédigé par ",verifiedBy:"vérifié par ",versionWord:"version ",
   addendum:"Complément",amendment:"Compte rendu rectifié",newer:"L’imagerie a vérifié une version plus récente de ce compte rendu. Ouvrez le résultat complet pour la lire.",older:"Version antérieure, remplacée",measure:"Mesure",value:"Valeur",imgCritical:"Résultat critique",
-  back:"Retour au résultat",print:"Imprimer",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",noReport:"Aucun compte rendu vérifié pour l’instant.",notReleased:"Pas encore libéré",heldValues:"Pas encore libéré : {v}. Le compte rendu libéré, version {n}, ne le contient pas.",someHeld:"avec des valeurs pas encore libérées",preview:"Aperçu"},
+  print:"Imprimer",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",noReport:"Aucun compte rendu vérifié pour l’instant.",notReleased:"Pas encore libéré",heldValues:"Pas encore libéré : {v}. Le compte rendu libéré, version {n}, ne le contient pas.",someHeld:"avec des valeurs pas encore libérées",preview:"Aperçu"},
 } as const;
 type Row=Record<string,unknown>;
 type T=(typeof TEXT)[Lang];
@@ -74,11 +75,12 @@ export async function readLab(orderId:string):Promise<LabData|null>{
   order:order.ok?order.data:null,critical:critical.ok?rowsOf(critical.data,"notifications"):null,
   tests:Object.fromEntries((names?.ok?rowsOf(names.data,"versions"):[]).filter(v=>v.status==="ACTIVE"&&text(v.display)).map(v=>[String(v.testCode),String(v.display)]))};
 }
-/** One verified report. With a version, exactly that one (the doctor signs for what is on the page); without, the latest. */
-export async function readImaging(requestId:string,version?:string|null):Promise<ImagingData|"none"|null>{
+/** One verified report. With a version, exactly that one (the doctor signs for what is on the page); without, the latest. `submitted`: the version of a critical
+ * finding is read before anyone verified it. */
+export async function readImaging(requestId:string,version?:string|null,submitted=false):Promise<ImagingData|"none"|null>{
  const r=await imaging<Row>("GET","requests/"+requestId);
  if(!r.ok)return null;
- const verified=rowsOf(r.data,"reports").filter(v=>v.status==="VERIFIED").sort((a,b)=>Number(b.versionNo)-Number(a.versionNo));
+ const verified=rowsOf(r.data,"reports").filter(v=>v.status==="VERIFIED"||(submitted&&String(v.versionId).toLowerCase()===version)).sort((a,b)=>Number(b.versionNo)-Number(a.versionNo));
  const at=version===undefined?0:verified.findIndex(v=>String(v.versionId).toLowerCase()===version);
  if(version===undefined&&!verified.length)return "none";
  return at<0?null:{request:r.data,study:verified[at],older:verified.slice(at+1),newer:at>0,alerts:rowsOf(r.data,"criticalAlerts")};
@@ -137,8 +139,8 @@ export function LabReport({lang,data,names,paper}:{lang:Lang;data:LabData;names:
  const line=(r:Row):ReactNode[]=>{
   const flag=text(r.interpretation),way=side(r,flag),off=tone(flag)==="urg"||tone(flag)==="warn",words=flagWord(r,flag)+(early(r)?" · "+t.early:"")+(held.includes(r)?" · "+t.notReleased:"");
   const old=data.corrected[String(r.amendsResultId)],was=old?valueOf(old,t,lang):null,past=earlierOf(r);
-  return [testOf(r,lang),<span key="v"><b data-off={off?"":undefined} className={off?cx.offRange:undefined}>{valueOf(r,t,lang)}</b>{was&&<small><s>{was}</s> {t.correctedPill.toLowerCase()}</small>}{inRow&&past&&<small>{t.earlier+past}</small>}</span>,
-   range(r),text(r.unit)??"—",r.valueKind==="NOT_PERFORMED"?(held.includes(r)?t.notReleased:"—"):paper?<b key="f">{words}</b>:<Pill key="f" tone={tone(flag)} icon={tone(flag)==="urg"?AlertTriangle:way==="high"?ArrowUp:way==="low"?ArrowDown:undefined}>{words}</Pill>];};
+  return [testOf(r,lang),<span key="v"><b data-critical={tone(flag)==="urg"?"":undefined} data-off={off?"":undefined} className={off?cx.offRange:undefined}>{valueOf(r,t,lang)}</b>{was&&<small><s>{was}</s> {t.correctedPill.toLowerCase()}</small>}{inRow&&past&&<small>{t.earlier+past}</small>}</span>,
+   range(r),text(r.unit)??"—",r.valueKind==="NOT_PERFORMED"?(held.includes(r)?t.notReleased:"—"):paper?<b key="f" data-critical={tone(flag)==="urg"?"":undefined}>{words}</b>:<Pill key="f" tone={tone(flag)} icon={tone(flag)==="urg"?AlertTriangle:way==="high"?ArrowUp:way==="low"?ArrowDown:undefined}>{words}</Pill>];};
  const codes=[...new Set(data.values.map(v=>String(v.testCode??"")))];
  const rows=codes.length>1?codes.flatMap(c=>[{group:data.tests[c]??plainCode(c,lang)},...data.values.filter(v=>String(v.testCode??"")===c).map(line)]):data.values.map(line);
  const warn=!paper&&<><Ic icon={AlertTriangle}/>{" "}</>;
@@ -188,7 +190,7 @@ export function ImagingReport({lang,data,names}:{lang:Lang;data:ImagingData;name
  return <div data-result-report="imaging">
   {data.newer&&<p className={cx.note} role="alert">{t.newer}</p>}
   {kind(v)&&<p><b>{kind(v)}</b>{reason(v.amendmentReasonCode,lang)?" ("+reason(v.amendmentReasonCode,lang)+")":""}</p>}
-  {v.criticalFinding===true&&<p><Pill tone="urg" icon={AlertTriangle}>{t.imgCritical}</Pill></p>}
+  {v.criticalFinding===true&&<p data-critical=""><Pill tone="urg" icon={AlertTriangle}>{t.imgCritical}</Pill></p>}
   <Lines head={[t.report,t.detail]} rows={[...(text(r.indication)?[[t.why,written(r.indication)]]:[]),[t.findings,written(v.findings)],[t.conclusion,<b key="c">{written(v.impression)}</b>],...(text(v.comparison)?[[t.compared,written(v.comparison)]]:[]),
    ...(contrast?[[t.contrast,contrast]]:[]),...(dose?[[t.dose,dose]]:[])]}/>
   {measures.length>0&&<><div className={cx.gap10}/><Lines head={[t.measure,t.value,t.unit]} rows={measures.map(x=>[measurementLabel(String(x.measurementCode),lang),<b key="v">{text(x.valueText)??"—"}</b>,measurementUnit(String(x.measurementCode),text(x.unitCode),lang)||"—"])}/></>}
@@ -202,18 +204,15 @@ export function ImagingReport({lang,data,names}:{lang:Lang;data:ImagingData;name
 /** The facts on the screen: name over value, four in a row, two on a phone. */
 export function Facts({rows}:{rows:Fact[]}){return rows.length?<dl className={cx.resultFacts}>{rows.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>:null;}
 
-/** The paper's own rules travel with it into the print frame, which carries no page style; only the text colour is used. */
-const PAPER_CSS="[data-result-paper] table{width:100%;border-collapse:collapse;margin:12px 0 8px;font-size:12px}[data-result-paper] th,[data-result-paper] td{border-bottom:1px solid currentColor;padding:5px 6px;text-align:left;vertical-align:top;height:auto}"
- +"[data-result-paper] tr{break-inside:avoid}[data-result-paper] p{margin:6px 0;font-size:12px}[data-result-paper] small{font-size:11px;display:inline}[data-result-paper] td small{display:block}[data-result-paper] [data-as-written]{white-space:pre-line}[data-result-paper] [data-off]{text-decoration:underline}[data-result-paper] summary{font-size:12px}"
- +"[data-result-paper] p svg,[data-result-paper] td svg{width:12px;height:12px}[data-result-paper] [data-signatures]{margin-top:16px;break-inside:avoid}";
 export type PaperWho={who:PatientIdentity|undefined;patientId:string};
-/** The A4 paper: the hospital's letterhead, the patient and the request, the notes the screen shows, the result, the footer with its copy number and check code. */
-export function ResultPaper({lang,title,number,date,who,patientId,facts,innerRef,children}:PaperWho&{lang:Lang;title:string;number?:string|null;date?:string|null;facts:Fact[];innerRef:Ref<HTMLDivElement>;children:ReactNode}){
- const t=TEXT[lang],head=usePrintLetterhead(lang),[at]=useState(()=>new Date().toISOString());
- const rows:Fact[]=[[t.patient,who?.name??"—"],[t.mrn,recordNumber(patientId)],[t.sexAge,who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang)||"—":"—"],[t.dob,who?.dob?showDate(who.dob,lang,"UTC"):"—"],...facts];
- return <div className={cx.paperScroll}><div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-result-paper="" lang={lang}>
-  <style>{PAPER_CSS}</style><PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/><PrintTitle title={title} lang={lang} number={number} date={date} level="h3"/><PrintPatient rows={rows} lang={lang}/>
-  {children}<PrintFooter model={head} lang={lang} printedAt={showTime(at,{zone:true})}/></div></div>;
+/** The paper of a result: the patient and the request, what must be read first, then the result with every remark the screen shows. The hospital's head and
+ * foot, the copy number and the check code are the print preview's. `kind` and `id`: the record the copies are counted for. */
+export function resultPaper({lang,title,number,date,who,patientId,facts,record,children}:PaperWho&{lang:Lang;title:string;number?:string|null;date?:string|null;facts:Fact[];record:{kind:"LAB_RESULT"|"IMAGING_REPORT"|"RESULT";ref:string;version?:number;name:string};children:ReactNode}):PrintDoc{
+ const t=TEXT[lang],{sections:[first,...rest],warnings}=sectionsFrom(children);
+ // The values stand under a heading, apart from the box of the patient.
+ const sections=!first?[]:[first.type==="table"&&!first.title?{...first,title:lang==="fr"?"Résultats":"Results"}:first,...rest];
+ return {kind:"document",title,number,date,sections,warnings,record:{kind:record.kind,ref:record.ref,version:record.version,title:title+" · "+record.name},
+  subject:[[t.patient,who?.name??"—"],[t.mrn,recordNumber(patientId)],[t.sexAge,who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang)||"—":"—"],[t.dob,who?.dob?showDate(who.dob,lang,"UTC"):"—"],...facts]};
 }
 /** The titles and the number of the paper of a result. */
 export function paperHead(lang:Lang,lab:LabData|null,img:ImagingData|null,names:StaffList){
@@ -223,16 +222,10 @@ export function paperHead(lang:Lang,lab:LabData|null,img:ImagingData|null,names:
  const facts=labFacts(lab,lang,names),no=facts.find(([k])=>k===t.sampleNo)?.[1];
  return {title:t.labTitle,number:[no&&no!=="—"?no:"",lab.report?t.versionWord+(lab.report.reportVersion??1)+(lab.unreleased.length?" "+t.someHeld:""):t.notReleased].filter(Boolean).join(" · "),date:lab.report?when(lab.report.releasedAt):null,facts};
 }
-/** The two buttons above the paper. */
-export function PaperActs({lang,paper,title,onBack}:{lang:Lang;paper:{current:HTMLElement|null};title:string;onBack:()=>void}){
- const t=TEXT[lang];
- return <Acts><Btn primary icon={Printer} onClick={()=>{if(paper.current)printElement(paper.current,title,lang);}}>{t.print}</Btn><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn></Acts>;
-}
-
 /** Preview of one result in the patient record: the whole result, then its paper. Reading here acknowledges nothing. `open`: the link to the full page. */
 export function ResultPreview({lang,kind,id,name,who,patientId,open,onClose}:PaperWho&{lang:Lang;kind:"lab"|"imaging";/** Laboratory order or imaging request. */id:string;name:string;open?:ReactNode;onClose:()=>void}){
- const t=TEXT[lang],names=useStaffNames(),sheet=useRef<HTMLDivElement>(null);
- const [data,setData]=useState<{lab:LabData|null;img:ImagingData|null}|null>(null),[phase,setPhase]=useState<"reading"|"ready"|"failed"|"none">("reading"),[onPaper,setOnPaper]=useState(false);
+ const t=TEXT[lang],names=useStaffNames();
+ const [data,setData]=useState<{lab:LabData|null;img:ImagingData|null}|null>(null),[phase,setPhase]=useState<"reading"|"ready"|"failed"|"none">("reading");
  useEffect(()=>{let live=true;
   void (async()=>{
    const got=kind==="lab"?await readLab(id):await readImaging(id);
@@ -242,15 +235,15 @@ export function ResultPreview({lang,kind,id,name,who,patientId,open,onClose}:Pap
   })();
   return()=>{live=false;};},[kind,id]);
  const head=paperHead(lang,data?.lab??null,data?.img??null,names),title=t.preview+" · "+name;
- const held=!!data?.lab?.unreleased.length&&<p><Pill tone="warn" icon={AlertTriangle}>{t.notReleased}</Pill></p>;
+ const held=!!data?.lab?.unreleased.length&&<p data-not-released=""><Pill tone="warn" icon={AlertTriangle}>{t.notReleased}</Pill></p>;
  const body=(paper:boolean)=><>{held}{data?.lab&&<LabReport lang={lang} data={data.lab} names={names} paper={paper}/>}{data?.img&&<ImagingReport lang={lang} data={data.img} names={names}/>}</>;
- if(onPaper)return <Drawer title={title} onClose={onClose} width={900} lang={lang}><PaperActs lang={lang} paper={sheet} title={title} onBack={()=>setOnPaper(false)}/>
-  <ResultPaper lang={lang} {...head} who={who} patientId={patientId} innerRef={sheet}><p><b>{name}</b></p>{body(true)}</ResultPaper></Drawer>;
+ const print=()=>printDocument(resultPaper({lang,...head,who,patientId,children:<><p><b>{name}</b></p>{body(true)}</>,
+  record:{kind:kind==="lab"?"LAB_RESULT":"IMAGING_REPORT",ref:id,version:Number(data?.lab?.report?.reportVersion??data?.img?.study.versionNo??1)||1,name}}),lang);
  return <Drawer title={title} onClose={onClose} width={860} lang={lang}>
   <PatientWho who={who} lang={lang} line={[who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"",recordNumber(patientId)].filter(Boolean).join(" · ")}/>
   <p><b>{name}</b></p>
   {phase==="reading"&&<p role="status">{t.reading}</p>}{phase==="failed"&&<p role="alert">{t.failed}</p>}{phase==="none"&&<p>{t.noReport}</p>}
   {data&&<Facts rows={head.facts}/>}{body(false)}
-  <Acts>{phase==="ready"&&<Btn icon={Printer} onClick={()=>setOnPaper(true)}>{t.print}</Btn>}{open}</Acts>
+  <Acts>{phase==="ready"&&<Btn icon={Printer} onClick={print}>{t.print}</Btn>}{open}</Acts>
  </Drawer>;
 }

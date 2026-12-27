@@ -107,7 +107,7 @@ export const NURSE_TRIAGE_TEXT={
   triage:"Trier",triageAgain:"Trier à nouveau",awaiting:"Attend le triage",emergency:"Urgence",held:"En suspens",cashier:"En attente de paiement",being:"Triage en cours",
   nobody:"Personne n’attend.",triagedToday:"Triés aujourd’hui ({n})",complaint:"Motif",triaged:"Trié",priority:"Priorité",
   waitChart:"Attente",retry:"Réessayer",arrivals:"Arrivées",today:"Aujourd’hui",arrivalsLabel:"arrivées",triagedState:"Triés",
-  title:"Triage",outpatients:"Consultations externes, sans lit",formSub:"{name} · attend depuis {n}",years:"ans",female:"Femme",male:"Homme",allergy:"Allergie : {a}",
+  title:"Triage",outpatients:"Consultations externes, sans lit",formSub:"{name} · attend depuis {n}",years:"ans",female:"Féminin",male:"Masculin",allergy:"Allergie : {a}",
   arrived:"Arrivée",arrivedOpts:["À pied","Fauteuil roulant","Brancard","Ambulance"],main:"Motif principal",since:"Depuis quand",
   danger:"Signes de danger",choose:"Choisir",none:"Aucun",dangerOpts:["Difficulté à respirer","Saignement important","Inconscient ou confus","Douleur thoracique intense","Convulsions"],
   allergies:"Allergies",noAllergy:"Aucune allergie connue",penicillin:"Pénicilline",otherAllergy:"Autre (écrire ci-dessous)",

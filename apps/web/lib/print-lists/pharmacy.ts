@@ -5,6 +5,7 @@
  */
 import type {Cell,Lang,Section,Sheet,Tone} from "../../components/print-lists/types";
 import {batchCodes} from "../pharmacy/medicine-codes.mjs";
+import {expiresSoon} from "../pharmacy/expired-stock.mjs";
 import {dispensePrices,medicineRows,type Entry,type MedicinePrice,type MedicineRow} from "../pharmacy/medicine-list.ts";
 import {sellingUnitLabel} from "../pharmacy/selling-unit.mjs";
 import {routeWords} from "../medication/route-words.mjs";
@@ -12,10 +13,8 @@ import {amountOf} from "../list-output.ts";
 
 export type Row=Record<string,unknown>;
 /** GET /api/content/proxy/formulary, every page. GET /api/pharmacy/proxy/stock: one row for each batch and place. */
-export type Read={lang:Lang;/** YYYY-MM-DD at the hospital. */today:string;formulary:Row[];stock:Row[];/** The approved reference (class, strength, reorder level); null when it was not read. */references?:Row[]|null;
+export type Read={lang:Lang;/** YYYY-MM-DD at the hospital. */today:string;/** The hospital's days of warning before an expiry; null: not read, and nothing is called "expires soon". */soonDays?:number|null;formulary:Row[];stock:Row[];/** The approved reference (class, strength, reorder level); null when it was not read. */references?:Row[]|null;
  /** Null when this job may not read the prices. */prices?:MedicinePrice[]|null;/** The PRODUCT_CONTROL rules. */rules?:Row[]};
-/** The pharmacy's own rule for "expires soon". */
-export const SOON_DAYS=90;
 const s=(v:unknown)=>v===null||v===undefined?"":String(v).trim(),up=(v:unknown)=>s(v).toUpperCase();
 const n=(v:unknown)=>{const x=Number(s(v)||"0");return Number.isFinite(x)?x:0;};
 const say=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
@@ -68,9 +67,9 @@ export function bookOf(formulary:Row[],lang:Lang):Book{
 }
 type Line=MedicineRow&{group:string|null};
 function linesOf(r:Read,book:Book):Line[]{
- const byId=new Map(book.entries.map(e=>[e.id,e])),limit=new Date(Date.parse(r.today+"T00:00:00Z")+SOON_DAYS*864e5).toISOString().slice(0,10),sort=inOrder(r.lang);
+ const byId=new Map(book.entries.map(e=>[e.id,e])),sort=inOrder(r.lang);
  const prices=r.prices?dispensePrices(r.prices,(m,c)=>amountOf(m,c,r.lang)):null;
- return medicineRows({entries:book.entries.map(({id,code,name,form})=>({id,code,name,form})),batches:r.stock,references:r.references??[],prices,today:r.today,expiresSoon:d=>d<=limit,nameOf:c=>book.of({productCode:c}).name,rules:r.rules??null})
+ return medicineRows({entries:book.entries.map(({id,code,name,form})=>({id,code,name,form})),batches:r.stock,references:r.references??[],prices,today:r.today,expiresSoon:d=>expiresSoon(d,r.today,r.soonDays),nameOf:c=>book.of({productCode:c}).name,rules:r.rules??null})
   .map(x=>({...x,group:x.listed?byId.get(x.id)?.category??null:null})).sort((a,b)=>sort(a.name,b.name));
 }
 const some=(q:Record<string,number>)=>Object.values(q).some(x=>x>0);
@@ -113,19 +112,20 @@ function batchesOf(r:Read,keep:(x:Batch)=>boolean):Batch[]{
   .sort((x,y)=>sort(x.name,y.name)||x.exp.localeCompare(y.exp)||sort(s(x.b.batchNo),s(y.b.batchNo)));
 }
 /** A batch is given only while its last day is after today, as the pharmacy service counts it. */
-function batchState(x:Batch,lang:Lang):Cell{const t=say(lang),st=up(x.b.status);
+function batchState(x:Batch,lang:Lang,soonDays?:number|null):Cell{const t=say(lang),st=up(x.b.status);
  return st==="RECALLED"?tone(t("Recalled","Rappelé"),"danger"):st==="QUARANTINED"?tone(t("In quarantine","En quarantaine"),"danger"):x.past?tone(t("Expired","Périmé"),"danger"):x.hand<=0?tone(t("No stock","Sans stock"),"muted")
-  :x.left!==null&&x.left<=SOON_DAYS?tone(t("Expires soon","Bientôt périmé"),"high"):tone(t("Good","Bon"),"normal");}
+  :typeof soonDays==="number"&&x.left!==null&&x.left<=soonDays?tone(t("Expires soon","Bientôt périmé"),"high"):tone(t("Good","Bon"),"normal");}
 const medicines=(l:Batch[])=>new Set(l.map(x=>batchCodes(x.b).sort().join("|"))).size;
 
 /** 2. Every batch. pick: "stock" (something on the shelf) or "all". */
 export function batchesSheet(r:Read,pick:string):Sheet{
  const {lang}=r,t=say(lang),l=batchesOf(r,x=>pick==="all"||x.hand>0);
  return {cols:[{label:["Medicine","Médicament"],width:"30%"},{label:["Batch","Lot"],width:"13%"},{label:["Expiry","Péremption"],nowrap:true,width:"9%"},{label:["Place","Emplacement"],width:"13%"},{label:["On the shelf","En rayon"],align:"right",width:"8%"},{label:["Reserved","Réservé"],align:"right",width:"8%"},{label:["Unit","Unité"],width:"7%"},{label:["State","État"],width:"12%"}],
-  sections:[{rows:l.map(x=>[x.name,s(x.b.batchNo)||null,dayWords(x.exp),placeWord(x.b.locationCode,lang),s(x.b.onHand)?number(x.hand,lang):null,s(x.b.reserved)?number(n(x.b.reserved),lang):null,unitWord(x.b.unit,lang),batchState(x,lang)])}],
+  sections:[{rows:l.map(x=>[x.name,s(x.b.batchNo)||null,dayWords(x.exp),placeWord(x.b.locationCode,lang),s(x.b.onHand)?number(x.hand,lang):null,s(x.b.reserved)?number(n(x.b.reserved),lang):null,unitWord(x.b.unit,lang),batchState(x,lang,r.soonDays)])}],
   facts:[[t("Covers","Contenu"),pick==="all"?t("All batches, also those without stock","Tous les lots, même sans stock"):t("Batches with stock on the shelf","Lots avec du stock en rayon")],[t("Stock on","Stock au"),dayWords(r.today)!],[t("Batches / medicines","Lots / médicaments"),number(l.length,lang)+" / "+number(medicines(l),lang)],
    [t("Expired, still on the shelf","Périmés, encore en rayon"),number(l.filter(x=>x.past&&x.hand>0).length,lang)]],
-  notes:notes(t("A batch kept in two places has one line for each place.","Un lot rangé à deux endroits a une ligne par endroit."),t("Expires soon: within 90 days. A batch is no longer given on its last day.","Bientôt périmé : dans les 90 jours. Un lot n’est plus délivré le jour de sa péremption."))};
+  notes:notes(t("A batch kept in two places has one line for each place.","Un lot rangé à deux endroits a une ligne par endroit."),typeof r.soonDays==="number"?t(`Expires soon: within ${r.soonDays} days. A batch is no longer given on its last day.`,`Bientôt périmé : dans les ${r.soonDays} jours. Un lot n’est plus délivré le jour de sa péremption.`)
+   :t("A batch is no longer given on its last day.","Un lot n’est plus délivré le jour de sa péremption."))};
 }
 /** 3. Expired, and expiring within the chosen days, only what is still on the shelf. */
 export function expirySheet(r:Read,within:number):Sheet{

@@ -140,6 +140,8 @@ const READS=Object.freeze({
  "read.theatreSettingsPropose":["operations",["m14:configure","m14:settings_manage"]],
  "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
+ // Signing that blood is given before the group is known: a doctor. The theatre nurse asks for blood without this right (BloodRequestStore.emergencyReason).
+ "read.bloodEmergencySign":["operations",["m15:reaction_review"]],
  "read.billing":["operations",["m19:read"]],
  // The insurer's answer to a request for agreement, and to a claim: rights to record, held by the finance manager. Other jobs read who is waited for.
  "read.insurerAnswer":["insurance",["m20:auth_record"]],

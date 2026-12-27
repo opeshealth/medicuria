@@ -318,6 +318,7 @@ final class ObservationSourcesPgIntegrationTest {
   assertEquals(acked,svc.acknowledge(who,a.alertId(),ack,1,now()),"a retry is the same acknowledgement");
   refusedAlert("stale_version",()->svc.act(who,a.alertId(),UUID.randomUUID(),1,"PATIENT_ASSESSED",null,now()));
   refusedAlert("invalid_action",()->svc.act(who,a.alertId(),UUID.randomUUID(),2,"NORMAL",null,now()));
+  refusedAlert("invalid_action",()->svc.act(who,a.alertId(),UUID.randomUUID(),2,"Not a code",null,now()));
   var sent=svc.escalate(who,a.alertId(),UUID.randomUUID(),2,now());assertEquals("ON_DUTY_TEAM",sent.route());assertEquals("PENDING",sent.handoff());assertNotNull(sent.escalatedAt());
   var done=svc.act(who,a.alertId(),UUID.randomUUID(),3,"PATIENT_ASSESSED",UUID.randomUUID(),now());
   assertTrue(done.resolved());assertTrue(svc.open(who,null,25).rows().isEmpty());

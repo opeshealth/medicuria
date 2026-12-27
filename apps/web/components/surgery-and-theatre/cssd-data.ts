@@ -14,7 +14,9 @@ export type CssdSet={setId:string;code:string;name:string;pieces:number;state:st
 export type CssdCycle={cycleId:string;code:string;sterilizerId:string;sterilizerName:string;programme:string;state:string;startedAt:string;startedBy:string;
  temperatureC:string|null;pressureBar:string|null;holdingMinutes:string|null;indicator:string|null;valuesBy:string|null;valuesAt:string|null;
  decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;recalledAt:string|null;recallReason:string|null;version:number;setIds:string[]};
-export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number};
+export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number;
+ /** The equipment record of the machine and what maintenance holds now (V1830); absent from an older service. */assetRef?:string|null;heldByMaintenance?:boolean;heldKind?:string|null};
+export type EquipmentRecords={items:{assetRef:string;title:string|null}[]};
 export type CssdHistory={at:string;by:string;action?:string;kind?:string;result?:string|null;note?:string|null;fromState?:string|null;toState?:string|null;caseId?:string|null;cycleId?:string|null;sterilizerName?:string};
 export type CssdUse={caseId:string;setId?:string;scheduledStart:string|null;patientRef:string;procedureCode:string;roomCode:string|null;state:string};
 export type Programme={code:string;en:string;fr:string};
@@ -96,6 +98,8 @@ export function cssdError(lang:"en"|"fr",code:string):string{
   m14_cssd_clean_method_required:[w13("en","Method"),w13("fr","Method")],
   m14_cssd_say_which_piece:[w13("en","Say which piece."),w13("fr","Say which piece.")],
   m14_cssd_issue_case_required:[w13("en","For case"),w13("fr","For case")],
+  asset_already_linked:["This equipment record is already linked to another steriliser.","Cette fiche d'équipement est déjà liée à un autre stérilisateur."],
+  invalid_asset_ref:["This equipment record is no longer in use. Choose another one.","Cette fiche d'équipement n'est plus utilisée. Choisissez-en une autre."],
   m14_cssd_steriliser_busy:[w13("en","A cycle is already running in it."),w13("fr","A cycle is already running in it.")],
   m14_cssd_programme_not_configured:["This programme is not one of the hospital's programmes.","Ce programme ne fait pas partie des programmes de l'hôpital."],
   m14_cssd_invalid_set_transition:["The set is not at that step any more. Reload the page.","La boîte n'est plus à cette étape. Rechargez la page."],

@@ -830,13 +830,19 @@ public class PatientStore {
   if(store.closedByDeath(a,(UUID)sub))throw new Problem("subject_deceased");
   return (UUID)sub;
  }
+ /** The hospital's time zone; UTC while none is installed. */
+ private FacilityZones zones=FacilityZones.fixed("");
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void zones(FacilityZones z){if(z!=null)zones=z;}
+ java.time.LocalDate today(Actor a,Instant now){return java.time.LocalDate.ofInstant(now,zones.read(a.cell(),a.facility()).orElse(java.time.ZoneId.of("UTC")));}
  /** The patient asks that another person may act for them until a date. This gives no access: staff must check it and create the grant. */
  public Reply requestProxy(PatientSession s,UUID key,ProxyRequest r){
   Actor a=actor(s);
   if(r==null)throw new Problem("invalid_text");
+  java.time.LocalDate today=today(a,clock.instant());   // before the transaction: the zone may come from another service
   return store.command(a,key,"PATIENT_PROXY_REQUEST",r,()->{
    UUID own=ownSubject(s,a);
-   if(!r.until().isAfter(java.time.LocalDate.ofInstant(clock.instant(),java.time.ZoneOffset.UTC)))throw new Problem("invalid_date");
+   if(!r.until().isAfter(today))throw new Problem("invalid_date");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_portal.proxy_requests(id,cell_id,facility_id,subject_ref,requested_by,person_name,relationship_code,"+
     "evidence_text,scopes,until_date) VALUES(?,?,?,?,?,?,?,?,?::text[],?)",id,a.cell(),a.facility(),own,s.accountId(),r.personName(),

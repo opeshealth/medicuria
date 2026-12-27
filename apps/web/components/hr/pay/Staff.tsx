@@ -23,6 +23,8 @@ import {payHref} from "./routes";
 import type {PayFile} from "../../../lib/hr/people/source";
 import {itemName} from "../../../lib/hr/pay-items";
 import {certDoc} from "./printouts";
+import {idOf} from "../../../lib/hr/people/source";
+import {jobTitle} from "../../../lib/service-names";
 
 type Contract={id:string;contractVersion:number;employerCode:string;countryCode:string;currency:string;payBasis:string;baseAmount:string;effectiveFrom:string;effectiveTo?:string|null;status:string};
 type Detail=StaffRow&{contracts?:Contract[];history?:{eventId:string;action:string;fromStatus?:string|null;toStatus?:string|null;actorId?:string|null;occurredAt:string}[];classification?:string};
@@ -43,9 +45,9 @@ export function StaffList(){
  const rows:PayRow[]=(staff.data?.items??[]).filter(s=>!chip||methodOf.get(s.id)===chip).map(s=>{
   const l=byStaff.get(s.id);
   const name=`${s.familyName} ${s.givenName}`;
-  return {key:s.id,search:`${name} ${s.staffNumber} ${s.departmentCode}`,
-   plain:[`${name} ${s.staffNumber}`,l?showMoney(l.gross,lang):"—",l?showMoney(l.net,lang):"—"],
-   cells:[<DwWho name={name} sub={`${s.staffNumber} · ${s.positionTitle} · ${s.departmentCode}`}/>,l?showMoney(l.gross,lang):"—",l?<b>{showMoney(l.net,lang)}</b>:"—",
+  return {key:s.id,search:`${name} ${s.staffNumber} ${s.staffId??""} ${s.departmentCode}`,
+   plain:[`${name} ${idOf(s)}`,l?showMoney(l.gross,lang):"—",l?showMoney(l.net,lang):"—"],
+   cells:[<DwWho name={name} sub={`${idOf(s)} · ${jobTitle(s.positionTitle,lang)} · ${s.departmentCode}`}/>,l?showMoney(l.gross,lang):"—",l?<b>{showMoney(l.net,lang)}</b>:"—",
     <PayBtn label={t("c.open")} icon={Eye} href={payHref("staff",s.id)}/>]};
  });
  return <>
@@ -99,16 +101,10 @@ export function StaffRecord({id}:{id:string}){
   cells:[runPeriod(run),showMoney(line.net,lang),<DwPill tone={runTone(run.status)}>{runState(lang,run)}</DwPill>,
    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
  return <>
-  <Crumb label={t("staff.title")} href={payHref("staff")} id={d.staffNumber}/>
+  <Crumb label={t("staff.title")} href={payHref("staff")} id={idOf(d)}/>
   <PayHead title={name} sub={`${d.positionTitle} · ${d.departmentCode}`} icon={CircleUser} acts={<>
-   <PayBtn kind={open?"s":"p"} label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
-   {open&&<PayBtn kind="p" label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>}
-   {open&&<PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/>}
-   <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setForm("allowanceGive")}/>
-   <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/>
-   <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={certificateRefusal(d,lang==="fr")??(lines.items.some(x=>paid(x.run))?null:t("staff.noRun"))}
-    onClick={()=>prev.open(certDoc(lang,{name,number:d.staffNumber,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
-     lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/></>}/>
+   <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
+   <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/></>}/>
   <div className="stack"><div>
    <DwCard title={t("staff.calc")}>
     {lines.phase==="loading"&&!latest?<Loading/>:lines.phase==="failed"&&lines.failure?<Failed failure={lines.failure} onRetry={lines.reload}/>:!latest?<DwEmpty>{t("staff.noRun")}</DwEmpty>:<>
@@ -122,7 +118,9 @@ export function StaffRecord({id}:{id:string}){
       </tbody></table></div>
      <Link className="lnk" href={payHref("runs",latest.run.id,"line",latest.line.id)}>{t("c.detail")}</Link></>}
    </DwCard>
-   <DwCard title={t("staff.payslips")}>
+   <DwCard title={t("staff.payslips")} extra={<PayBtn label={t("staff.certificate")} icon={FileBadge} reason={certificateRefusal(d,lang==="fr")??(lines.items.some(x=>paid(x.run))?null:t("staff.noRun"))}
+    onClick={()=>prev.open(certDoc(lang,{name,staffNumber:d.staffNumber,signInId:d.staffId??null,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
+     lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/>}>
     {lines.phase==="ready"&&slipRows.length===0?<DwEmpty>{t("payslips.none")}</DwEmpty>:
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.payslips")}>
       <thead><tr><th scope="col">{t("c.month")}</th><th scope="col">{t("c.net")}</th><th scope="col">{t("c.state")}</th><th scope="col"/></tr></thead>
@@ -135,8 +133,12 @@ export function StaffRecord({id}:{id:string}){
      [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",file.phase==="ready"?`${file.data?.registration?.cnpsNumber||t("c.unknown")} · ${file.data?.registration?.taxNumber||t("c.unknown")}`:file.phase==="loading"?t("c.loading"):t("c.unknown")]]}/>
     <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>
     <p className="fnote">{t("staff.accountNote")}</p>
+    {/* A grade somebody proposed waits here for the second person; the page head keeps two steps. */}
+    {open&&<Acts>
+     <PayBtn kind="p" label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>
+     <PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/></Acts>}
    </DwCard>
-   <DwCard title={t("allowances.title")}>{adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:adj.phase==="loading"&&!adj.items.length?<Loading/>:
+   <DwCard title={t("allowances.title")} extra={<PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setForm("allowanceGive")}/>}>{adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:adj.phase==="loading"&&!adj.items.length?<Loading/>:
     !allowances.length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={allowances.map(a=>[`${a.reason} · ${monthOf(a.periodId)}`,
      <span key={a.id}>{showMoney(a.amount,lang)} <DwPill tone={requestTone(a.status)}>{enumLabel(lang,"adjst",a.status)}</DwPill></span>])}/>}</DwCard>
    <DwCard title={t("advances.title")}>{debts.phase==="failed"&&debts.failure?<Failed failure={debts.failure} onRetry={debts.reload}/>:debts.phase==="loading"&&!debts.data?<Loading/>:

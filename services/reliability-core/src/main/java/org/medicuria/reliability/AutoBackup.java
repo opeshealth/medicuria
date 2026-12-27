@@ -28,7 +28,6 @@ import org.medicuria.reliability.domain.Domain.Violation;
 @Component
 public class AutoBackup {
  static final UUID RECORDER=id("medicuria:m40:automatic-backup"),VERIFIER=id("medicuria:m40:automatic-verification");
- static final Duration RETRY=Duration.ofMinutes(15);
  private static final Logger log=LoggerFactory.getLogger(AutoBackup.class);
  private final Db db;private final LogicalBackupService backups;private final BackupConfig cfg;private final BackupAlerts.Sink alerts;
  private final Map<String,Instant> failed=new ConcurrentHashMap<>();
@@ -45,13 +44,14 @@ public class AutoBackup {
  public void tick(){
   try{run();}catch(RuntimeException e){log.warn("automatic backup check failed: {}",e.getMessage());}
  }
- /** One pass over every facility and target. Returns the number of backups taken. A failing target is retried after {@link #RETRY}, and never stops the others. */
+ /** One pass over every facility and target. Returns the number of backups taken. A failing target is retried after the hospital's wait (backup_retry_minutes), and never stops the others. */
  public int run(){
   int taken=0;
   for(AutoScope s:cfg.autoScopes()){
    Actor recorder=new Actor(RECORDER,s.cell(),s.facility(),Set.of(Perm.BACKUP_CREATE,Perm.BACKUP_READ));
    Map<String,Object> settings=db.scoped(recorder,()->FacilitySettings.current(db));
    boolean verify=FacilitySettings.number(settings,"backup_auto_verify")==1;
+   Duration retry=Duration.ofMinutes(FacilitySettings.number(settings,"backup_retry_minutes"));
    if(FacilitySettings.number(settings,"backup_auto_enabled")!=1){
     // No automatic backups, but the ones people start by hand are still checked.
     if(verify)for(String target:cfg.names())try{check(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked: {}",target,e.getMessage());}
@@ -60,14 +60,14 @@ public class AutoBackup {
    for(String target:cfg.names()){
     String key=s.facility()+"|"+target,ref="target/"+target;
     Instant now=db.clock.instant(),failure=failed.get(key);
-    if(failure!=null&&now.isBefore(failure.plus(RETRY)))continue;
+    if(failure!=null&&now.isBefore(failure.plus(retry)))continue;
     try{
      Map<String,Object> last=db.scoped(recorder,()->db.rows("SELECT max(finished_at) FILTER (WHERE status<>'VERIFICATION_FAILED') AS last_good,max(finished_at) AS last_taken "+
       "FROM medicuria_reliability.backups WHERE kind='FULL' AND database_ref=?",ref).getFirst());
      Object good=last.get("lastGood"),any=last.get("lastTaken");
      boolean due=good==null||!LogicalBackupService.nextDue(Instant.parse((String)good),settings,cfg.zone).isAfter(now);
      // A backup that failed its checks is not repeated every minute: the next attempt waits like any other failure.
-     boolean settled=any==null||!Instant.parse((String)any).plus(RETRY).isAfter(now)||any.equals(good);
+     boolean settled=any==null||!Instant.parse((String)any).plus(retry).isAfter(now)||any.equals(good);
      if(due&&settled){
       // The command is named after the last backup, so two instances of this service checking at once take one backup, not two.
       backups.create(recorder,id("auto-backup|"+key+"|"+any),new CreateRequest(target,s.keyRef()));
@@ -79,8 +79,8 @@ public class AutoBackup {
     }catch(RuntimeException e){
      failed.put(key,now);
      // One notice per target and day, however often the attempt is repeated.
-     alerts.send(s.facility(),id("auto-backup-notice|failed|"+key+"|"+java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)),"Automatic backup of "+target+" failed; it is retried every "+RETRY.toMinutes()+" minutes","backup-target:"+target);
-     log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,RETRY.toMinutes(),e.getMessage());
+     alerts.send(s.facility(),id("auto-backup-notice|failed|"+key+"|"+java.time.LocalDate.ofInstant(now,java.time.ZoneOffset.UTC)),"Automatic backup of "+target+" failed; it is retried every "+retry.toMinutes()+" minutes","backup-target:"+target);
+     log.warn("automatic backup of {} failed, next attempt in {} minutes: {}",target,retry.toMinutes(),e.getMessage());
     }
    }
    if(destinations!=null)destinations.autoCopy(new Actor(COPIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ)));

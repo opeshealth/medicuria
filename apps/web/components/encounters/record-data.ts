@@ -7,6 +7,7 @@ import {useEffect,useMemo,useState} from "react";
 import {inChart} from "../../lib/patients/chart-of.mjs";
 import {comesInPages,everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {labUnreleased} from "../../lib/dashboards/doctor.mjs";
 
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
@@ -113,12 +114,12 @@ export function parseDispenses(body:unknown):Dispense[]|null{
  return rows?rows.map(d=>({by:actorOf(d,["handedOverBy","dispensedBy","pharmacistId"]),at:timeOf(d,["handedOverAt","dispensedAt","updatedAt"]),status:str(d.status)})):null;
 }
 
-export type LabOrder={orderId:string;encounterId:string;tests:string;status:string;by:string|null;at:string|null};
+export type LabOrder={orderId:string;encounterId:string;tests:string;status:string;by:string|null;at:string|null;/** The laboratory validated something it has not released yet. */unreleased:boolean};
 export function parseLabOrders(body:unknown):LabOrder[]|null{
  const rows=listOf(body,["orders","items"]);
  return rows?rows.map(o=>{
   const tests=Array.isArray(o.tests)?o.tests.map(t=>typeof t==="string"?t:t&&typeof t==="object"?str((t as Row).display)||str((t as Row).name)||str((t as Row).testCode)||str((t as Row).code):"").filter(Boolean).join(", "):"";
-  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"])};
+  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"]),unreleased:labUnreleased(o)};
  }).filter(o=>UUID.test(o.orderId)):null;
 }
 export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string;interpretation:string;/** The row as sent, for the words on a value no critical limit was compared with. */raw:Row};

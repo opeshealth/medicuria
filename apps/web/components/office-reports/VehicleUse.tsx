@@ -3,7 +3,7 @@
 import {useEffect,useState} from "react";
 import {facilityInstant} from "../../lib/facility-profile";
 import {addDays} from "../statistics/periods";
-import {SheetCard,periodWords,type Lang,type OfficePeriod} from "./OfficeReports";
+import {SheetCard,periodWords,type Lang,type OfficePeriod,type Sheet} from "./OfficeReports";
 import {OW} from "./words";
 
 const LIMIT=200,base="/api/operations/proxy/M25/";
@@ -26,8 +26,11 @@ export function VehicleUse({period,lang}:{period:OfficePeriod;lang:Lang}){
  const got=Array.isArray(rows)?rows:[],cut=got.length>=LIMIT;
  const keys=[["trips"],["completed"],["cancelled"],["in_progress","inProgress"],["active_minutes","activeMinutes"]],val=(r:Raw,k:string[])=>n(r[k[0]]??r[k[1]]);
  const vehicle=(r:Raw)=>names[String(r.vehicle_ref??r.vehicleRef??"")]??(fr?"Véhicule (nom indisponible)":"Vehicle (name not available)");
- const sheet={title:fr?"Utilisation des véhicules":"Vehicle use",cols:fr?["Véhicule","Trajets","Terminés","Annulés","En cours","Minutes en service"]:["Vehicle","Trips","Completed","Cancelled","In progress","Minutes in service"],
-  rows:got.map(r=>[vehicle(r),...keys.map(k=>String(val(r,k)))]),total:cut?undefined:[w.total,...keys.map(k=>String(got.reduce((s,r)=>s+val(r,k),0)))]};
+ const sum=(k:string[])=>got.reduce((s,r)=>s+val(r,k),0),first=fr?`Les ${LIMIT} premiers véhicules seulement : pas de total.`:`The first ${LIMIT} vehicles only: no total.`;
+ const sheet:Sheet={title:fr?"Utilisation des véhicules":"Vehicle use",cols:fr?["Véhicule","Trajets","Terminés","Annulés","En cours","Minutes en service"]:["Vehicle","Trips","Completed","Cancelled","In progress","Minutes in service"],
+  rows:got.map(r=>[vehicle(r),...keys.map(k=>String(val(r,k)))]),total:cut?undefined:[w.total,...keys.map(k=>String(sum(k)))],
+  figures:cut||!got.length?undefined:[{label:fr?"Véhicules":"Vehicles",value:String(got.length)},...keys.slice(0,3).map((k,i)=>({label:(fr?["Trajets","Terminés","Annulés"]:["Trips","Completed","Cancelled"])[i],value:String(sum(k))}))],
+  notes:cut?[first]:undefined};
  return <SheetCard sheet={sheet} period={periodWords(range,lang)} lang={lang} empty={rows===null?w.loading:rows==="failed"?w.failed:undefined}>
-  <p className="fnote">{periodWords(range,lang)}{cut?" · "+(fr?`Les ${LIMIT} premiers véhicules seulement : pas de total.`:`The first ${LIMIT} vehicles only: no total.`):""}</p></SheetCard>;
+  <p className="fnote">{periodWords(range,lang)}{cut?" · "+first:""}</p></SheetCard>;
 }

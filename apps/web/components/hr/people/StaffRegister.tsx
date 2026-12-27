@@ -22,9 +22,10 @@ import {icon} from "./icons";
 import {exportCsv,fmtDate,useOrg} from "./lists";
 import styles from "./people.module.css";
 import {PrintListLink} from "../../print-lists/PrintListLink";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 export const STAFF_STATUS:Record<string,{l:[string,string];tone:"w"|"i"|"g"|"r"|"n"}>={
- ONBOARDING:{l:["Onboarding","Intégration"],tone:"i"},ACTIVE:{l:["Active","Actif"],tone:"g"},SUSPENDED:{l:["Suspended","Suspendu"],tone:"w"},TERMINATED:{l:["Left","Parti"],tone:"r"}};
+ ONBOARDING:{l:["Onboarding","En intégration"],tone:"i"},ACTIVE:{l:["Active","Actif"],tone:"g"},SUSPENDED:{l:["Suspended","Suspendu"],tone:"w"},TERMINATED:{l:["Left","Parti"],tone:"r"}};
 
 export function StaffRegister(){
  const p=usePeople();const {t,lang,role}=p;
@@ -45,18 +46,18 @@ export function StaffRegister(){
  const hired=(x:StaffRow)=>hireDateText(x,lang==="fr",d=>fmtDate(d,lang));
  const statusLabel=(s:string)=>pick((STAFF_STATUS[s]?.l??[s,s]) as [string,string],lang);
  const header=[t("Employee","Employé"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut"),""];
- const deptName=(code:string)=>org?.departments.find(d=>d.code===code)?.name??code;
+ const deptName=(code:string)=>departmentName(org?.departments.find(d=>d.code===code)?.name??code,lang);
  const printAll=async()=>{
   const r=await loadAllStaff({q,departmentId:dept,status});
   if(!r.ok){p.fail(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
   p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+facilityToday().slice(0,4),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
    <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th><th>{t("Status","Statut")}</th></tr></thead>
-    <tbody>{r.data.map(x=><tr key={x.id}><td>{idOf(x)}</td><td>{x.familyName} {x.givenName}</td><td>{x.positionTitle}</td><td>{deptName(x.departmentCode)}</td><td>{hired(x)}</td><td>{statusLabel(x.status)}</td></tr>)}</tbody></table>});
+    <tbody>{r.data.map(x=><tr key={x.id}><td>{idOf(x)}</td><td>{x.familyName} {x.givenName}</td><td>{jobTitle(x.positionTitle,lang)}</td><td>{deptName(x.departmentCode)}</td><td>{hired(x)}</td><td>{statusLabel(x.status)}</td></tr>)}</tbody></table>});
  };
  const exportAll=async()=>{
   const r=await loadAllStaff({q,departmentId:dept,status});
   if(!r.ok){p.fail(t("The HR service did not answer.","Le service RH n’a pas répondu."));return;}
-  exportCsv("staff",[[t("Staff ID","Matricule"),t("Name","Nom"),t("Job","Poste"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut")],...r.data.map(x=>[idOf(x),`${x.givenName} ${x.familyName}`,x.positionTitle,deptName(x.departmentCode),hireDateText(x,lang==="fr",d=>d),statusLabel(x.status)])]);
+  exportCsv("staff",[[t("Staff ID","Matricule"),t("Name","Nom"),t("Job","Poste"),t("Department","Service"),t("Hired","Embauché le"),t("Status","Statut")],...r.data.map(x=>[idOf(x),`${x.givenName} ${x.familyName}`,jobTitle(x.positionTitle,lang),deptName(x.departmentCode),hireDateText(x,lang==="fr",d=>d),statusLabel(x.status)])]);
  };
  const hire=col("applications")!;
  return <>
@@ -77,7 +78,7 @@ export function StaffRegister(){
   <div className="cx-card cx-list">
    <DwChips label={t("Status","Statut")} value={status} onChange={s=>{setStatus(s);setPage(0);}} chips={[{key:"",label:t("All","Tous")},...Object.keys(STAFF_STATUS).map(k=>({key:k,label:statusLabel(k)}))]}/>
    <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("Search this list","Chercher dans la liste")} count={state.data?`${rows.length} / ${state.data.total}`:undefined}
-    filters={<><DwSelect label={t("Department","Service")} value={dept} onChange={v=>{setDept(v);setPage(0);}}><option value="">{t("All","Tous")}</option>{org?.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</DwSelect>
+    filters={<><DwSelect label={t("Department","Service")} value={dept} onChange={v=>{setDept(v);setPage(0);}}><option value="">{t("All","Tous")}</option>{org?.departments.map(d=><option key={d.id} value={d.id}>{departmentName(d.name,lang)}</option>)}</DwSelect>
      <DwSelect label={t("Job","Poste")} value={job} onChange={setJob}><option value="">{t("All","Tous")}</option>{jobs.map(j=><option key={j} value={j}>{j}</option>)}</DwSelect></>}/>
    {state.phase==="loading"&&!state.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:rows.length?
     <DwTable cols={header} keys={rows.map(r=>r.id)} label={t("Staff register","Registre du personnel")}

@@ -103,7 +103,7 @@ public final class EmergencyCaseEventHttpHandler {
   m.put("outcomeBy",text(s.outcomeBy()));m.put("outcomeConfirmedAt",text(s.outcomeConfirmedAt()));m.put("outcomeConfirmedBy",text(s.outcomeConfirmedBy()));
   m.put("secondOpinion",s.secondOpinion());m.put("secondOpinionAt",text(s.secondOpinionAt()));m.put("secondOpinionBy",text(s.secondOpinionBy()));
   m.put("reviewDueAt",text(s.reviewDueAt()));m.put("handoverTo",s.handoverTo());m.put("handoverSentAt",text(s.handoverSentAt()));m.put("handoverSentBy",text(s.handoverSentBy()));
-  m.put("handoverAcceptedAt",text(s.handoverAcceptedAt()));m.put("mortuarySentAt",text(s.mortuarySentAt()));
+  m.put("handoverAcceptedAt",text(s.handoverAcceptedAt()));m.put("mortuarySentAt",text(s.mortuarySentAt()));m.put("observationPlan",s.observationPlan());
   return m;
  }
  static Map<String,Object> view(EmergencySettings.Values v){

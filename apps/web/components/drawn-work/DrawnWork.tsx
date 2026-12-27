@@ -24,8 +24,6 @@ export const useVariant=()=>useContext(VariantContext);
 export const shellClass=ov.root;
 /** The seal and flat-glass cards behind a workspace home (SHARED-STYLE .mc-glass). */
 export const glassClass=ov.glass;
-/** The white sheet a document preview sits on, outside the drawing shell (the paper keeps the letterhead styles). */
-export const paperClass=ov.paper;
 /** Grid for the .cx-tile bed and link tiles. */
 export const tileGridClass=ov.tileGrid;
 

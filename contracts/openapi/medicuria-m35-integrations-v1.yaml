@@ -293,6 +293,7 @@ paths:
   /api/v1/integrations/partners/{id}/{action}:
     post:
       operationId: transitionPartner
+      description: A suspended partner is enabled again with enable, by the same rule as the first time (m35:partner_enable, another person than its author and its verifier, a valid proof).
       parameters:
         - $ref: '#/components/parameters/Idempotency'
         - name: id
@@ -504,6 +505,7 @@ paths:
   /api/v1/integrations/replay_requests:
     post:
       operationId: requestReplayReview
+      description: A message with an open or approved request is refused with 409 replay_already_asked, until its delivery failed for good and a person advised sending it again. The same refusal answers the approval of a second request.
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:

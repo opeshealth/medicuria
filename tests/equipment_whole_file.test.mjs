@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {costTotals,historyLines,machineParts,plainName,repairParts} from "../apps/web/lib/support-clinics/equipment-profile.ts";
+import {placeButtons} from "../apps/web/components/support-clinics/register/buttons.ts";
 import {lg} from "../apps/web/components/support-clinics/register/text.ts";
 
 const A="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",R1="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",R2="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
@@ -74,4 +75,14 @@ test("a machine page leads to the fault form, the commissioning and the return; 
  const page=readFileSync(new URL("../apps/web/components/support-clinics/register/Workspace.tsx",import.meta.url),"utf8");
  assert.match(page,/filter\(a=>!a\.aside\),works=/,"an extra step is never the button of a line");
  assert.match(page,/\.some\(a=>!a\.aside\)/,"nor work that waits");
+});
+test("the head of a record keeps one main button and two others; a step that adds to a list stands on its card, and none is lost",()=>{
+ const l=[{key:"a1",main:true},{key:"a3"},{key:"a4"},{key:"part",part:"parts"},{key:"cost",part:"costs"},{key:"file",part:"identity"},{key:"print"}],keys=x=>x.map(y=>y.key);
+ const p=placeButtons(l,["identity","parts","papers"]);
+ assert.deepEqual(keys(p.head),["a1","a3","a4"]);assert.deepEqual(keys(p.onCard("parts")),["part"]);assert.deepEqual(keys(p.onCard("identity")),["file"]);
+ assert.deepEqual(keys(p.details),["print","cost"],"a card this reader does not get leaves its button on the first card");
+ assert.deepEqual(keys(placeButtons(l,undefined).details),["print"],"nothing jumps while the cards are read");
+ assert.match(src,/aside:true,part:id\+"s"/);assert.match(src,/record:a\.id,part:"identity"/);
+ const page=readFileSync(new URL("../apps/web/components/support-clinics/register/Workspace.tsx",import.meta.url),"utf8");
+ assert.match(page,/placed\.head\.map/);assert.match(page,/extra=\{onCard\(placed\.details\)\}/);assert.match(page,/onCard\(placed\.onCard\(x\)\)/);
 });

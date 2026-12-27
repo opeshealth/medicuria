@@ -6,6 +6,7 @@
  * service checks the right again.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone} from "../../lib/status-colours";
 import {Dw8} from "../drawn/Dw8";
 import Link from "next/link";
 import {useCallback,useEffect} from "react";
@@ -33,7 +34,7 @@ const TEXT={
   acquisition:"Acquisition",outcome:"Outcome",series:"Series",instances:"Images",noAcquisition:"The examination has not been performed yet.",
   reports:"Report versions",versionNo:"Version",kind:"Kind",author:"Author",verifiedBy:"Verified by",critical:"Critical finding",noReports:"No report has been written yet.",
   latest:"Latest verified report",findings:"Findings",impression:"Impression",comparison:"Comparison",amendReason:"Amendment reason",
-  orderedBy:"Ordered by",orderedAt:"Ordered",protocol:"Protocol",arrived:"Arrived",missed:"Missed appointments",payment:"Payment",released:"Results released",performedAt:"Performed",performedBy:"Performed by",contrastGiven:"Contrast given",dose:"Radiation dose",
+  orderedBy:"Ordered by",orderedAt:"Ordered",recordedAt:"Recorded",protocol:"Protocol",arrived:"Arrived",missed:"Missed appointments",payment:"Payment",released:"Results released",performedAt:"Performed",performedBy:"Performed by",contrastGiven:"Contrast given",dose:"Radiation dose",
   safety:"Safety screening",atOrder:"Result at the order",decision:"Radiologist decision",reason:"Reason",measurements:"Measurements",measurement:"Measurement",value:"Value",
   repeats:"Repeated or rejected images",count:"Images",criticalTitle:"Critical findings",raised:"Raised",calls:"Calls recorded",acknowledged:"Acknowledged",notYet:"Not yet",
   reschedule:"Reschedule",cancel:"Cancel order",amend:"Add addendum or amendment"},
@@ -42,7 +43,7 @@ const TEXT={
   acquisition:"Acquisition",outcome:"Résultat",series:"Séries",instances:"Images",noAcquisition:"L’examen n’a pas encore été réalisé.",
   reports:"Versions du compte rendu",versionNo:"Version",kind:"Type",author:"Auteur",verifiedBy:"Vérifié par",critical:"Résultat critique",noReports:"Aucun compte rendu n’a encore été rédigé.",
   latest:"Dernier compte rendu vérifié",findings:"Constatations",impression:"Conclusion",comparison:"Comparaison",amendReason:"Motif de la modification",
-  orderedBy:"Demandé par",orderedAt:"Demandé le",protocol:"Protocole",arrived:"Arrivé le",missed:"Rendez-vous manqués",payment:"Paiement",released:"Résultats remis",performedAt:"Réalisé le",performedBy:"Réalisé par",contrastGiven:"Produit de contraste administré",dose:"Dose de rayonnement",
+  orderedBy:"Demandé par",orderedAt:"Demandé le",recordedAt:"Noté le",protocol:"Protocole",arrived:"Arrivé le",missed:"Rendez-vous manqués",payment:"Paiement",released:"Résultats remis",performedAt:"Réalisé le",performedBy:"Réalisé par",contrastGiven:"Produit de contraste administré",dose:"Dose de rayonnement",
   safety:"Dépistage de sécurité",atOrder:"Résultat à la demande",decision:"Décision du radiologue",reason:"Motif",measurements:"Mesures",measurement:"Mesure",value:"Valeur",
   repeats:"Images reprises ou rejetées",count:"Images",criticalTitle:"Découvertes critiques",raised:"Signalée le",calls:"Appels notés",acknowledged:"Accusé de réception",notYet:"Pas encore",
   reschedule:"Reprogrammer",cancel:"Annuler la demande",amend:"Ajouter un addendum ou une rectification"},
@@ -100,7 +101,7 @@ export function ImagingRequestDetail({requestId}:{requestId:string}){
     {label:x.exam,value:s(r.procedureDisplay)},
     {label:x.number,value:s(r.accessionNumber)},
     {label:x.modality,value:s(r.modalityCode)},
-    {label:x.priority,value:<Badge tone={r.priority==="STAT"?"urgent":r.priority==="URGENT"||r.priority==="ASAP"?"warning":undefined}>{stateLabel(r.priority,lang)}</Badge>},
+    {label:x.priority,value:<Badge tone={badgeTone(r.priority)}>{stateLabel(r.priority,lang)}</Badge>},
     {label:x.screening,value:stateLabel(r.screeningState,lang)},
     {label:x.indication,value:s(r.indication)},
     {label:x.contrast,value:typeof r.contrastRequired==="boolean"?(r.contrastRequired?d.yes:d.no):""},
@@ -141,7 +142,7 @@ export function ImagingRequestDetail({requestId}:{requestId:string}){
     {repeats.length>0&&<WorklistTable caption={x.repeats} rows={repeats} rowKey={v=>s(v.repeatId)} columns={[
      {key:"reason",label:x.repeats,render:v=>stateLabel(v.reasonCode,lang)},
      {key:"count",label:x.count,numeric:true,render:v=>s(v.rejectedCount)},
-     {key:"at",label:x.orderedAt,render:v=>when(v.recordedAt)}]}/>}
+     {key:"at",label:x.recordedAt,render:v=>when(v.recordedAt)}]}/>}
    </Panel>
    {measures.length>0&&<Panel title={x.measurements}><WorklistTable caption={x.measurements} rows={measures} rowKey={m=>s(m.measurementCode)} columns={[
     {key:"name",label:x.measurement,render:m=>measurementLabel(s(m.measurementCode),lang)},
@@ -153,7 +154,7 @@ export function ImagingRequestDetail({requestId}:{requestId:string}){
      {key:"status",label:x.state,render:v=>stateLabel(v.status,lang)},
      {key:"author",label:x.author,render:v=>who(v.authorId)},
      {key:"verified",label:x.verifiedBy,render:v=>v.verifiedBy?who(v.verifiedBy):"—"},
-     {key:"critical",label:x.critical,render:v=>v.criticalFinding?<Badge tone="urgent">{x.critical}</Badge>:d.no}]}/>
+     {key:"critical",label:x.critical,render:v=>v.criticalFinding?<Badge tone="critical">{x.critical}</Badge>:d.no}]}/>
      :<StateMessage kind="empty" message={x.noReports} lang={lang}/>}
    </Panel>
    {latest&&<Panel title={x.latest}>

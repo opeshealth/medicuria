@@ -73,13 +73,15 @@ const text=max=>x=>typeof x==="string"&&x.trim().length>0&&x.length<=max&&!/[\u0
 const EXPIRY=/^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$/;
 const given=b=>coded(b.medication)&&dose(b.doseValue)&&coded(b.unit)&&coded(b.route);
 
+/** A standard reason or one the hospital added (V1621): the clinical service knows the list and refuses any other code. */
+const SCAN_REASON=/^[A-Z][A-Z0-9_]{2,39}$/;
 export const SCAN_UNAVAILABLE=Object.freeze(["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]);
 /** Closed body per verb. commandId must be a canonical lower-case UUID. doseId is echoed from the order owner's record: the browser and this BFF never create one. */
 export function parseBody(verb,v){
  switch(verb){
   case "check":{
    const b=closed(v,["commandId","doseId","patientId","orderVersion","identityMethod","medication","doseValue","unit","route"],["scanRef","scanUnavailableReason","givenAt","alreadyGiven"]);
-   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>SCAN_UNAVAILABLE.includes(x))||!opt(b,"givenAt",when)||!opt(b,"alreadyGiven",x=>x===true&&b.givenAt!==undefined)||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
+   if(!b||!id(b.commandId)||!id(b.doseId)||!id(b.patientId)||!version(b.orderVersion)||typeof b.identityMethod!=="string"||!TOKEN.test(b.identityMethod)||!given(b)||!opt(b,"scanRef",ref)||!opt(b,"scanUnavailableReason",x=>typeof x==="string"&&SCAN_REASON.test(x))||!opt(b,"givenAt",when)||!opt(b,"alreadyGiven",x=>x===true&&b.givenAt!==undefined)||(b.scanRef!==undefined&&b.scanUnavailableReason!==undefined))return null;
    return Object.freeze({...b});
   }
   case "witness":{

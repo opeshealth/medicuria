@@ -22,7 +22,7 @@ import {facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profi
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {useNurseSheet} from "../nursing/NursePrintSheet";
+import {printNurseList} from "../nursing/NursePrintSheet";
 import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
@@ -77,7 +77,6 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
  const [config,setConfig]=useState<ConfigRow[]>([]);
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all"),[sort,setSort]=useState<"listed"|"name"|"time">("listed");
  const [nextDetail,setNextDetail]=useState<Details|null>(null);
- const sheetHook=useNurseSheet(locale);
  const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
   const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),readCases(signal)]);
   if(signal?.aborted)return;
@@ -146,11 +145,8 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   return [...days.entries()];
  },[openCases,locale]);
  const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",who(c.patientRef),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);
- const sheet=sheetHook.sheet(t.today,<table><thead><tr>{[t.time,t.patient,t.procedure,t.room,t.state].map(h=><th key={h}>{h}</th>)}</tr></thead>
-  <tbody>{printRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
-
  if(embedded&&phase!=="ready")return null;
-  const frame=(children:React.ReactNode)=><div lang={locale} data-theatre-drawn=""><TheatreShell>{children}</TheatreShell>{sheet}</div>;
+  const frame=(children:React.ReactNode)=><div lang={locale} data-theatre-drawn=""><TheatreShell>{children}</TheatreShell></div>;
   if(phase==="loading")return frame(<StateMessage kind="loading" message={t.loading} lang={locale}/>);
   if(phase==="dark")return frame(<StateMessage kind="unavailable" message={t.dark} lang={locale}/>);
   if(phase==="denied")return frame(<StateMessage kind="denied" message={t.denied} lang={locale}/>);
@@ -159,7 +155,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
 
   const booked=openCases.filter(c=>c.state==="BOOKED");
   const openLink=(c:CaseRow)=><Link className="button-secondary b" href={screenPath(screenForState(c.state))+"?case="+c.caseId}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>;
-  const printBtn=<button type="button" className="button-secondary b" onClick={()=>sheetHook.print(t.today)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
+  const printBtn=<button type="button" className="button-secondary b" onClick={()=>printNurseList(t.today,[t.time,t.patient,t.procedure,t.room,t.state],printRows,locale)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
   const exportBtn=<button type="button" className="button-secondary b" onClick={()=>csv("theatre-list.csv",[t.time,t.patient,t.procedure,t.room,t.state],printRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
   /* The drawn schedule: one card for each room, then the week. */
   const schedule=<>

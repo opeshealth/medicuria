@@ -39,7 +39,7 @@ import {recordVitalRound,ROUND_NOT_NOTED} from "../../lib/nursing/vital-round";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityDay} from "../../lib/facility-format";
 import {DOCTOR_REPORT_TEXT,readNurseScreenExtras,tellTheDoctor,type DoctorReport} from "./nurse-doctor-report";
-import {useNurseSheet} from "./NursePrintSheet";
+import {printNurseList} from "./NursePrintSheet";
 import {NurseTransfusion} from "./NurseTransfusion";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
@@ -236,7 +236,9 @@ export function WardRound({lang,role="nurse",wardId,startFirst=false,wardLabel,b
  const ownNames=usePatientNames(givenNameOf?[]:list.map(b=>b.patientId));
  const nameOf=givenNameOf??ownNames;
  const [plans,setPlan]=usePlans(list);
- const roundSheet=useNurseSheet(lang);
+ /** "Print round sheet": the round just read, one line for each bed. A bed whose plan is not read says so. */
+ const printRound=()=>printNurseList(t.title,[t.wardAndBed,t.patient,t.inFor,t.toCheck,t.lastEntry],list.map(b=>{const p=plans.get(b.encounterId),due=p&&p.phase==="ready"?toCheckToday(p):null;
+  return [where(b),nameOf(b.patientId),!p?"…":p.phase==="ready"?p.admissionReason:t.planUnread,!p?"…":due===null?t.planUnread:due.length?due.map(c=>t["check_"+c.kind]).join(", "):t.nothingListed,b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet];}),lang);
  const [open,setOpen]=useState<string|null>(null);
  const zone=useFacilityProfile().timeZone;
  const opened=useRef(false);
@@ -300,14 +302,7 @@ export function WardRound({lang,role="nurse",wardId,startFirst=false,wardLabel,b
    </>}
   </div>
   {list.length>0&&<>
-   {/* Drawn "Print round sheet": printed on the universal letterhead from the round just read (NursePrintSheet). */}
-   <div className={styles.printRow}><button type="button" className={cx("button-secondary",styles.printBtn)} onClick={()=>roundSheet.print(t.title)} data-ward-round-print=""><Printer aria-hidden="true"/>{t.printSheet}</button></div>
-   {roundSheet.sheet(t.title,<table><thead><tr><th scope="col">{t.wardAndBed}</th><th scope="col">{t.patient}</th><th scope="col">{t.inFor}</th><th scope="col">{t.toCheck}</th><th scope="col">{t.lastEntry}</th></tr></thead>
-    <tbody>{list.map(b=>{const p=plans.get(b.encounterId);const due=p&&p.phase==="ready"?toCheckToday(p):null;
-     return <tr key={b.bedId}><td>{where(b)}</td><td>{nameOf(b.patientId)}</td>
-      <td>{!p?"…":p.phase==="ready"?(p.admissionReason??"—"):<span className={styles.g}>{t.planUnread}</span>}</td>
-      <td>{!p?"…":due===null?<span className={styles.g}>{t.planUnread}</span>:due.length?due.map(c=>t["check_"+c.kind]).join(", "):t.nothingListed}</td>
-      <td>{b.lastRoundAt?showTime(b.lastRoundAt):t.nothingYet}</td></tr>;})}</tbody></table>)}
+   <div className={styles.printRow}><button type="button" className={cx("button-secondary",styles.printBtn)} aria-haspopup="dialog" onClick={printRound} data-ward-round-print=""><Printer aria-hidden="true"/>{t.printSheet}</button></div>
    <div className={styles.charts} data-ward-round-charts>
     <section className={styles.chartCard} aria-labelledby="ward-round-checks"><h2 id="ward-round-checks">{t.checksLeft}</h2><small className={styles.small}>{t.byBed}</small>
      <RoundBars rows={list.map(b=>{const p=plans.get(b.encounterId);return [nameOf(b.patientId),p&&p.phase==="ready"?toCheckToday(p).length:null] as [string,number|null];})} unread={t.planUnread}/></section>

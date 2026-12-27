@@ -18,7 +18,7 @@ test("the four rules are facility settings with the same defaults in register, S
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),/payment_before_scan SET DEFAULT true/); // V870 said false
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60,1\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 
@@ -128,6 +128,17 @@ test("patient cards, payment value chart and QC words come from rows the service
  assert.match(pages,/const shownPatient=n&&shown\.length===1/);
  assert.ok(pages.includes('id="pay-value"')&&pages.includes('id="rep-qc"'));
  assert.ok(forms.includes('"Passed"')&&forms.includes('"Résultat"'));
+});
+test("the hospital chooses how many days back a scan without a report is told, and maintenance hears of a broken machine",()=>{
+ const db="services/clinical-core/db/";
+ assert.match(read(db+"migration/V1620__m12_days_a_scan_without_report_is_told.sql"),/unreported_look_back_days integer NOT NULL DEFAULT 1\n CONSTRAINT \w+ CHECK \(unreported_look_back_days BETWEEN 1 AND 30\)/);
+ assert.match(jdbc,/due\.minusSeconds\(days\*24\*3600L\)/);assert.ok(http.includes('"unreportedLookBackDays"'));
+ const posted=contract.paths["/api/v1/imaging/settings"].post.requestBody.content["application/json"].schema.properties.unreportedLookBackDays;
+ assert.deepEqual([posted.type,posted.minimum,posted.maximum],["integer",1,30]);
+ const setting=JSON.parse(read("registers/facility-settings.d/imaging-workflow.json")).find(s=>s.key==="m12.workflow.unreportedLookBackDays");assert.equal(setting.default,1);
+ assert.match(read(db+"runtime-authority/R1620__m12_machine_fault_runtime_scope.sql"),/event_type='imaging\.machine_fault'/);
+ const relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");assert.match(relay,/PRICE,UNREPORTED,MACHINE_FAULT\)\)/);assert.match(relay,/"role:MAINTENANCE_TEAM"/);
+ assert.equal(jdbc.split("machineFault(c,a,ref").length-1,2,"a machine out of service and a fault that is reported");
 });
 test("images that nobody reported are told once to the doctor who asked, after the time the hospital chose",()=>{
  const sql=read("services/clinical-core/db/migration/V1535__m12_images_ready_not_reported.sql"),relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");

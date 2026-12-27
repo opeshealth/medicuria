@@ -39,4 +39,3 @@
 .barFill{display:block;height:10px;border-radius:4px}
 .barValue{font-weight:700}
 @media(max-width:767px){.rowOpen.rowOpen.rowOpen{min-height:48px}.topSearch.topSearch{width:100%}}
-@media print{.actions,.search,.tabBar,.charts{display:none}}

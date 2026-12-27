@@ -8,7 +8,9 @@ import {medicineLabel,type MedicineListState} from "../../../lib/pharmacy/medici
 import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
 import {quantityInPacks,sellingUnitLabel} from "../../../lib/pharmacy/selling-unit.mjs";
 import {facilityDay} from "../../../lib/facility-format";
-import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {expiresSoon,isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
+import {expiryWarningDays,useExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 import {showDay} from "../../record-detail/medicine-links.mjs";
 import {copiedName,holdForName,patientNameOf,patientTitle,rowName,withCopy,type PatientName} from "../../../lib/pharmacy/patient-name.mjs";
 import {readShellLang} from "../../../lib/app-shell/lang-sync";
@@ -62,6 +64,9 @@ export type MedicineNames=((code:unknown)=>string)&{/** Whether the medicines li
  /** A typed quantity in packs of this medicine ("2 boxes of 14 = 28 in all"); empty when the medicine carries no pack note. */
  packs:(code:unknown,quantity:unknown)=>string};
 export function useMedicineNames(lang:Lang):MedicineNames{
+
+ // Every pharmacy page names its medicines here: they are drawn again when the hospital's days of warning are read (stockState).
+ useExpiryWarningDays();
  const {names,details,entries,state}=useMedicineBook();
  const name=(code:unknown)=>{const n=medicineLabel(names,code,state,lang);if(!names[s(code).toLowerCase()])return n;const i=n.indexOf(" · ");return i<0?n:n.slice(0,i)+" · "+sellingUnitLabel(n.slice(i+3),lang);};
  return Object.assign(name,{state,entries,ids:Object.keys(names).filter(k=>uuid.test(k)).map(k=>k.toUpperCase()),list:Object.entries(names).filter(([k])=>!uuid.test(k)).map(([code,n])=>({code,name:n.split(" · ")[0]})),detailOf:(code:unknown)=>details[s(code).toLowerCase()]??null,packs:(code:unknown,quantity:unknown)=>quantityInPacks(quantity,details[s(code).toLowerCase()]?.formulation,lang)});
@@ -148,20 +153,20 @@ export function usePatientName(r:Row,lang:Lang):{title:string;hold:string}{
  const who=withCopy(!uuid.test(id)?patientNameOf(null):mine?.who??{state:"reading",name:""},copy);
  return {title:[patientTitle(who,id,lang),facts(mine?.record,lang)].filter(Boolean).join(" · "),hold:holdForName(who.state,lang)};
 }
-/** Stock state of one batch row (the drawing's stockState). */
-export function stockState(b:Row,today=new Date()):string{
+/** Stock state of one batch row (the drawing's stockState). today is the hospital's day; on its last day a batch is expired, as in the service. soonDays: the hospital's days of warning. */
+export function stockState(b:Row,today=facilityToday(),soonDays=expiryWarningDays()):string{
  const st=s(b.status).toUpperCase();
  if(st==="QUARANTINED")return "Quarantined";
  if(st==="RECALLED")return "Recalled";
- const exp=Date.parse(s(b.expiryDate));
- if(!Number.isNaN(exp)&&exp<today.getTime())return "Expired";
+ if(isExpired(b,today))return "Expired";
  // The reorder level is the medicine's: an empty batch is not a shortage while other batches of the medicine are full.
  const n=Number(s(b.available)||"0"),all=typeof b.medicineAvailable==="number"?b.medicineAvailable:n;
- if(all<=0)return "Out of stock";
- if(n<=0)return "Empty";
- const min=Number(s(b.reorderLevel)||"NaN");
- if(!Number.isNaN(min)&&all<min)return "Low";
- if(!Number.isNaN(exp)&&exp-today.getTime()<=90*864e5)return "Expiring";
+ if(all<=0&&b.medicineAnyLeft!==true)return "Out of stock";
+ // At or below the level, as the service and the medicines list count it. Nothing left in this unit is a shortage too, although another unit has stock.
+ const min=Number(s(b.reorderLevel)||"NaN"),low=!Number.isNaN(min)&&all<=min;
+ if(n<=0&&!(low&&all<=0))return "Empty";
+ if(low)return "Low";
+ if(expiresSoon(b.expiryDate,today,soonDays))return "Expiring";
  return "OK";
 }
 export const daysTo=(b:Row,today=new Date())=>{const e=Date.parse(s(b.expiryDate));return Number.isNaN(e)?null:Math.round((e-today.getTime())/864e5);};

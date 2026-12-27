@@ -16,6 +16,7 @@
  * a retry after a lost answer resends the same commands and skips the ones already confirmed, so no reading is stored twice.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useEffect,useRef,useState} from "react";
@@ -63,7 +64,7 @@ export const VITALS_RECORD_TEXT={
   session:"Your session has ended. Sign in again.",lost:"The answer did not arrive. Press Save readings again: nothing is recorded twice.",
   refused:"Not saved: the observation service did not accept a reading. Check the readings and try again.",held:"Not saved: the record changed meanwhile. Press Save readings again.",
   },
- fr:{title:"Noter les constantes",years:"ans",female:"Femme",male:"Homme",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
+ fr:{title:"Noter les constantes",years:"ans",female:"Féminin",male:"Masculin",notRecorded:"Non renseigné",allergy:"Allergie : {a}",
   temp:"Température (°C)",sys:"TA systolique (mmHg)",dia:"TA diastolique (mmHg)",hr:"Pouls (par minute)",rr:"Respiration (par minute)",o2:"SpO₂ (%)",pain:"Douleur (0 à 10)",
   weight:"Poids (kg)",comment:"Commentaire",oxygen:"SpO₂ prise sous",air:"Air ambiant",onOxygen:"Oxygène",avpu:"Conscience",choose:"Choisir",pregnant:"Enceinte ?",no:"Non",yes:"Oui",notKnown:"Ne sait pas",
   avpuOpts:[["A","Éveillé"],["C","Confusion nouvelle"],["V","Répond à la voix"],["P","Répond à la douleur"],["U","Ne répond pas"]],
@@ -189,7 +190,7 @@ export function NurseVitalsRecord({patientId,encounterId,where,onClose}:{patient
   }catch{setToast(t.lost);}
   finally{if(mounted.current)setBusy(false);}
  }
- const demo=[who?.sex?(/^f/i.test(who.sex)?t.female:t.male):"",who?.age!=null?who.age+" "+t.years:"",UUID.test(patientId)?patientRef(patientId):"",where??""].filter(Boolean).join(" · ");
+ const demo=[who?.sex?(/^f/i.test(who.sex)?t.female:t.male):"",identityAge(who,L),UUID.test(patientId)?patientRef(patientId):"",where??""].filter(Boolean).join(" · ");
  const name=who?.name??(who?.loading?"…":t.notRecorded);
  const fld=(id:keyof Form,label:string,Icon:LucideIcon,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"nv-"+id}><Icon aria-hidden="true"/>{label}</label>

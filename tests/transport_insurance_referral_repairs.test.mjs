@@ -14,6 +14,7 @@ registerHooks({resolve(spec,ctx,next){
  return next(spec,ctx);
 }});
 const {TRANSPORT}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
+const {vehicleDatesPassed}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
 const {withCases}=await import("../apps/web/components/drawn-support/register/connect-cases.ts");
 const REQ="11111111-1111-4111-8111-111111111111",ASN="22222222-2222-4222-8222-222222222222",TRP="33333333-3333-4333-8333-333333333333";
 const request={id:REQ,screen:"trequest",status:"PROGRESS",version:2,source:"REGISTER",fields:{f1:"Ward B",f2:"Regional hospital",f3:"Oxygen, stretcher",f4:"14:30",f5:"Nurse on ward B",f6:"Yes"}};
@@ -53,6 +54,13 @@ test("the history speaks in the drawing's words, never in codes",async()=>{
  answers={["registers/cases/"+REQ+"/steps"]:[{step:"a0",from_status:"NEW",to_status:"PROGRESS",actor_id:"x",occurred_at:"2026-12-24T10:00:00Z"}]};
  const d=await TRANSPORT.trequest.detail(row(request));
  assert.match(d.log[0].what.en,/^Accept/);assert.match(d.log[0].what.fr,/^Accepter/);assert.doesNotMatch(d.log[0].what.en,/NEW|PROGRESS/);
+});
+test("a vehicle whose insurance ended or whose service is overdue is warned about with its dates, and still offered",async()=>{
+ assert.equal(vehicleDatesPassed({f2:"2026-12-27",f3:""},"2026-12-27"),undefined,"the last day still counts");
+ assert.equal(vehicleDatesPassed({f2:"2026-12-01",f3:"2026-11-15"},"2026-12-27").en,"the insurance ended on 01/12/2026 and the service was due on 15/11/2026");
+ answers={board:{trips:[],vehicles:[]},"registers/trequest":[],"registers/assign":[],vehicles:[{registration:"LT 9",status:"ACTIVE",kind:"AMBULANCE",vehicleId:"w",insuranceUntil:"2020-01-01",nextServiceOn:"2099-01-01"}]};
+ const c=(await TRANSPORT.assign.read()).ctx.choices.f1.list[0];
+ assert.match(c.warn.en,/insurance ended on 01\/01\/2020\.$/);assert.match(c.warn.fr,/assurance a pris fin/);
 });
 test("a request that waits opens the assignment form filled in, and the vehicle is offered from the fleet",async()=>{
  answers={board:{trips:[],vehicles:[]},"registers/trequest":[request],"registers/assign":[],

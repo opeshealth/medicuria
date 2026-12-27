@@ -11,9 +11,12 @@ import {Fragment,useMemo,useRef} from "react";
 import {ArrowLeft,ClipboardCheck,FlaskConical,HeartPulse,Pill,Printer,ScanLine,ShieldCheck,Stethoscope,StickyNote} from "lucide-react";
 import {Dw2} from "../drawn/Dw2";
 import {showDate,showTime} from "../../lib/facility-profile";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
+import {NOT_RELEASED} from "../../lib/dashboards/doctor.mjs";
 import {criticalGap} from "../../lib/lab/critical-check.mjs";
-import {printElement} from "../consultation/print-document";
+import {printDocument} from "../print/PrintPreview";
+import {sectionsOf} from "../print/print-page";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {
@@ -112,15 +115,18 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
 
  const first0=(audit.data??[])[0]?.at??(latestSigned?note.data?.signedAt:null)??null;
  const date=first0?showDate(first0,lang):"—";
- const facts=identity&&!identity.loading?rowFacts({administrativeSex:identity.sex??null,ageYears:identity.age},lang):"";
+ const facts=identity&&!identity.loading?rowFacts({administrativeSex:identity.sex??null,ageYears:identity.age,ageMonths:identity.ageMonths,ageEstimated:identity.ageEstimated},lang):"";
  const state=(ph:string)=>ph==="ready"?null:<p className={r.state}>{phaseWords(ph)}</p>;
 
+ const print=()=>{if(!ref.current)return;const warnings:string[]=[],sections=sectionsOf(ref.current,warnings);
+  printDocument({kind:"document",title:t.title.replace("{d}",date),record:{kind:"CONSULTATION_RECORD",ref:e},sections,warnings,
+   subject:[["Patient",identity?.name??"—"],[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(patientId)],...(facts?[[lang==="fr"?"Sexe, âge":"Sex, age",facts] as [string,string]]:[]),...(identity?.dob?[[lang==="fr"?"Date de naissance":"Date of birth",showDate(identity.dob,lang,"UTC")] as [string,string]]:[])]},lang);};
  return <Dw2><div className={r.mv} data-consultation-record="">
   <div className={r.box+" "+r.top}>
    <div><h1>{t.title.replace("{d}",date)}</h1><div className="g">{patientLabel(identity,lang)}{facts?" · "+facts:""}</div></div>
    <div className={r.acts}>
     {onBack&&<button type="button" className="sm" onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/>{t.all}</button>}
-    <button type="button" className="sm p" onClick={()=>{if(ref.current)printElement(ref.current,t.title.replace("{d}",date),lang);}}><Printer size={16} aria-hidden="true"/>{t.print}</button>
+    <button type="button" className="sm p" onClick={print}><Printer size={16} aria-hidden="true"/>{t.print}</button>
    </div>
   </div>
   <div ref={ref} className={r.mv}>
@@ -156,7 +162,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <section className={r.box} aria-label={t.lab}><h2><FlaskConical aria-hidden="true"/>{t.lab}</h2>
     {labs.phase!=="ready"?state(labs.phase):!visitLabs.length?<p className={r.state}>{t.none}</p>:
      <div className={r.tw}><table className="tb list-rows"><thead><tr><th>{t.test}</th><th>{t.result}</th><th>{t.requestedBy}</th><th>{t.verifiedBy}</th></tr></thead>
-      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}{criticalGap(x.raw,lang)&&<small><br/>{criticalGap(x.raw,lang)!.words}</small>}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
+      <tbody>{visitLabs.flatMap(o=>{const res=results(o.orderId);return res&&res.length?res.map((x:LabResult,i)=><tr key={o.orderId+i}><td>{x.test}</td><td>{x.value}{criticalGap(x.raw,lang)&&<small><br/>{criticalGap(x.raw,lang)!.words}</small>}{o.unreleased&&<small data-not-released=""><br/>{NOT_RELEASED[lang]}</small>}</td><td>{name(o.by)}</td><td>{name(x.by)}</td></tr>)
        :[<tr key={o.orderId}><td>{o.tests}</td><td>{res===null?"—":words(o.status)}</td><td>{name(o.by)}</td><td>—</td></tr>];})}</tbody></table></div>}
    </section>
    <section className={r.box} aria-label={t.imaging}><h2><ScanLine aria-hidden="true"/>{t.imaging}</h2>

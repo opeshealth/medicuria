@@ -36,7 +36,6 @@ type Receipt={receipt_id:string;provider:string;event_type:string;occurred_at:st
 // Exactly the notification_jobs.state CHECK in operations-core migration V014 (a test compares them); BOUNCED is a receipt event, not a state.
 const STATES=["QUEUED","SENT","DELIVERED","ACKNOWLEDGED","FAILED","RETRYING","ESCALATED","DEAD_LETTERED"] as const;
 const FAILURE_STATES=["FAILED","RETRYING","ESCALATED","DEAD_LETTERED"] as const;
-const SCHEDULE_MAX_DAYS=30;
 const CHANNELS=["internal","email","sms","push"] as const;
 const dict={
  en:{language:"Language",refresh:"Refresh",loading:"Loading",state:"State",all:"All states",channel:"Channel",template:"Template",attempts:"Attempts",created:"Created",select:"Select",
@@ -49,7 +48,7 @@ const dict={
   prefTitle:"Recipient channel consent",recipient:"Recipient reference",optedIn:"Recipient opted in",restricted:"Allow restricted content",scope:"Consent scope",savePref:"Save preference",
   sweepEsc:"Escalate overdue acknowledgements",sweepUnc:"Retry unconfirmed sends",dispatch:"Send due notifications",escalated:"Escalated",retried:"Retried",dead:"Stopped: needs a person",
   redrive:"Send this stopped notification again",reason:"Reason for sending again (8 to 200 characters, no patient data)",settingsTitle:"Hospital delivery channels and timing",chInternal:"Internal channel enabled",chEmail:"E-mail channel enabled",chSms:"SMS channel enabled",chPush:"Push channel enabled",ackWin:"Acknowledgement window (minutes)",rcptWin:"Receipt wait (minutes)",saveSettings:"Save settings",revision:"Times these settings were changed",settingsNote:"External channels stay off until a hospital enables them here AND a provider is configured.",
-  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and stopped",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time, within 30 days)",schedule:"Schedule this waiting notification",scheduleInvalid:"Choose a time in the future and within 30 days.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Send this stopped notification again? Consent, channel and template are checked again before anything is sent.",confirmDispatch:"Send all due notifications now?",confirmSweep:"Run this check now?",notCertified:"Not clinically certified; no live provider is connected unless configured.",
+  retrying:"Retrying",failuresTitle:"Failed, retrying, escalated and stopped",sent:"Sent",nextAttempt:"Next attempt",scheduleAt:"Send at (your local time)",schedule:"Schedule this waiting notification",scheduleInvalid:"Choose a time in the future.",scheduleConfirm:"Schedule this notification for ",confirmRedrive:"Send this stopped notification again? Consent, channel and template are checked again before anything is sent.",confirmDispatch:"Send all due notifications now?",confirmSweep:"Run this check now?",notCertified:"Not clinically certified; no live provider is connected unless configured.",
   selectAll:"Select all waiting",ackSelected:"Acknowledge selected",batchDone:"Acknowledged",batchPartial:"acknowledged, failed",open:"Open",noTemplate:"No template"},
  fr:{language:"Langue",refresh:"Actualiser",loading:"Chargement",state:"État",all:"Tous les états",channel:"Canal",template:"Modèle",attempts:"Tentatives",created:"Créé",select:"Sélectionner",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas cet accès.",unavailable:"Service de notifications indisponible.",empty:"Aucune notification dans cette vue.",
@@ -61,7 +60,7 @@ const dict={
   prefTitle:"Consentement canal du destinataire",recipient:"Référence du destinataire",optedIn:"Le destinataire a accepté",restricted:"Autoriser le contenu restreint",scope:"Portée du consentement",savePref:"Enregistrer la préférence",
   sweepEsc:"Escalader les accusés en retard",sweepUnc:"Relancer les envois non confirmés",dispatch:"Envoyer les notifications dues",escalated:"Escaladées",retried:"Relancées",dead:"Arrêtée : une personne doit agir",
   redrive:"Envoyer de nouveau cette notification arrêtée",reason:"Motif du nouvel envoi (8 à 200 caractères, sans donnée patient)",settingsTitle:"Canaux et délais de livraison de l'hôpital",chInternal:"Canal interne activé",chEmail:"Canal courriel activé",chSms:"Canal SMS activé",chPush:"Canal notification push activé",ackWin:"Délai d'accusé de réception (minutes)",rcptWin:"Attente d'accusé fournisseur (minutes)",saveSettings:"Enregistrer les paramètres",revision:"Nombre de modifications de ces paramètres",settingsNote:"Les canaux externes restent désactivés tant que l'hôpital ne les active pas ici ET qu'un fournisseur n'est pas configuré.",
-  retrying:"Nouvel essai",failuresTitle:"Échecs, nouveaux essais, escalades et arrêts",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale, dans les 30 jours)",schedule:"Planifier cette notification en attente",scheduleInvalid:"Choisissez une heure future, dans les 30 jours.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Envoyer de nouveau cette notification arrêtée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Envoyer maintenant toutes les notifications dues ?",confirmSweep:"Lancer cette vérification maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration.",
+  retrying:"Nouvel essai",failuresTitle:"Échecs, nouveaux essais, escalades et arrêts",sent:"Envoyé",nextAttempt:"Prochaine tentative",scheduleAt:"Envoyer le (heure locale)",schedule:"Planifier cette notification en attente",scheduleInvalid:"Choisissez une heure future.",scheduleConfirm:"Planifier cette notification pour le ",confirmRedrive:"Envoyer de nouveau cette notification arrêtée ? Le consentement, le canal et le modèle seront revérifiés avant tout envoi.",confirmDispatch:"Envoyer maintenant toutes les notifications dues ?",confirmSweep:"Lancer cette vérification maintenant ?",notCertified:"Non certifié cliniquement ; aucun fournisseur réel n'est connecté sauf configuration.",
   selectAll:"Tout sélectionner (en attente)",ackSelected:"Acquitter la sélection",batchDone:"Acquittées",batchPartial:"acquittées, échecs",open:"Ouvrir",noTemplate:"Sans modèle"}
 } as const;
 function csrf(){
@@ -148,10 +147,11 @@ export function NotificationWorkbench({screen}:{screen:Screen}){
    return true;
   }finally{setBusy(false);}
  };
+ // How far ahead is a hospital setting (message_plan_ahead_days): the service refuses a later date and says so.
  const scheduleIt=async()=>{
   if(!sel){setNotice(t.noSelection);return;}
   const d=new Date(facilityInputToIso(when));const now=Date.now();
-  if(!when||Number.isNaN(d.getTime())||d.getTime()<=now||d.getTime()>now+SCHEDULE_MAX_DAYS*86400000){setNotice(t.scheduleInvalid);return;}
+  if(!when||Number.isNaN(d.getTime())||d.getTime()<=now){setNotice(t.scheduleInvalid);return;}
   const ok=await ask({title:t.schedule,message:t.scheduleConfirm+showTime(d)+"?",confirmLabel:t.schedule,tone:"primary"});
   if(!ok)return;
   void run("POST","connectors/M37/"+sel.item_id+"/schedule",{at:d.toISOString()}).then(ok=>{if(ok)setWhen("");});

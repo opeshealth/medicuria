@@ -31,7 +31,6 @@ public class BackupDestinations {
  public record Choice(Boolean enabled,String reason){}
  public record CopyRequest(String destination){}
  static final Set<String> KINDS=Set.of("LOCAL_DISK","NETWORK_SHARE","OFFSITE");
- static final Duration AUTO_EVERY=Duration.ofHours(1);
  final Db db;final BackupConfig cfg;final List<Destination> destinations;
  final Map<UUID,Instant> lastAuto=new ConcurrentHashMap<>();
 
@@ -155,10 +154,15 @@ public class BackupDestinations {
   return db.command(a,cmd,"BACKUP_COPY|"+d.key(),r,()->new Reply(200,copy(a,cmd,d)));
  }
 
- /** Called by the automatic backup pass: copies to every destination this facility has turned on, at most once an hour. Never throws. */
+ /** Called by the automatic backup pass: copies to every destination this facility has turned on, at most once in the hospital's number of hours (backup_copy_every_hours, 1). Never throws. */
  void autoCopy(Actor copier){
   Instant now=db.clock.instant(),prev=lastAuto.get(copier.facility());
-  if(prev!=null&&now.isBefore(prev.plus(AUTO_EVERY)))return;
+  if(prev!=null){
+   long hours=1;
+   try{hours=db.scoped(copier,()->FacilitySettings.number(FacilitySettings.current(db),"backup_copy_every_hours"));}
+   catch(RuntimeException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("the hours between two copies were not read, one hour is used: {}",e.getMessage());}
+   if(now.isBefore(prev.plus(Duration.ofHours(hours))))return;
+  }
   lastAuto.put(copier.facility(),now);
   for(Destination d:destinations){
    try{

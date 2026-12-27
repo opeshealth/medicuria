@@ -44,7 +44,6 @@
 .watermark{font-weight:800;letter-spacing:.06em;color:var(--warning);margin:0 0 8px;overflow-wrap:anywhere}
 @media(max-width:900px){.columns{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.facts{grid-template-columns:minmax(0,1fr)}.controls{width:100%}.controls button{flex:1}.panel{padding:16px}}
-@media print{.controls,.list,.actionPanel,.notice,.quiet{display:none}.columns{display:block}.panel{border:0;padding:8px}.root{color:var(--text)}}
 @media(prefers-reduced-motion:reduce){.root *, .root *::before, .root *::after{transition:none!important;animation:none!important}}
 .root :is(button,input,select,textarea){font:inherit}
 .root :is(input,select,textarea){font-size:1rem;line-height:1.5;max-width:100%;min-width:0}

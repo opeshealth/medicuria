@@ -19,7 +19,7 @@ import {ActionAlert,Alert,Busy,Done,Fail,Section,StatProvider,an,fmtTime,styles,
 
 type Problem={code:"empty"|"too_large"|"not_json"|"shape";at?:string;message?:string;bytes?:number};
 type Chosen={name:string;layout:RmaTemplate;bytes:number};
-const TONES:Record<string,Tone|undefined>={ACTIVE:"good",SCHEDULED:"info",DRAFT:"warning"};
+const TONES:Record<string,Tone|undefined>={ACTIVE:"good",SCHEDULED:"info",DRAFT:undefined};
 
 /** "2026-10" as the month in words, in the language of the screen. */
 function monthWords(lang:string,month:string):string{

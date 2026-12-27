@@ -3,6 +3,7 @@ import {BookOpen,CalendarClock,ClipboardCheck,Layers,Pill,ShieldAlert,TrendingDo
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
 import {facilityToday} from "../../../lib/facility-profile";
+import {readExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 import type {MedicinePrice} from "../../../lib/pharmacy/medicine-list";
 import {batchesSheet,controlledSheet,countSheet,expirySheet,formularySheet,lowStockSheet,medicinesSheet,placesOf,suppliersSheet,type Row} from "../../../lib/print-lists/pharmacy";
 import {ListReadError,readAll,readExtra,readJson} from "../read";
@@ -26,11 +27,11 @@ export const PHARMACY:PrintGroup={id:"pharmacy",title:["Pharmacy","Pharmacie"],i
  {id:"pharmacy-medicines",title:["Medicines available in the pharmacy","Médicaments disponibles à la pharmacie"],say:["Name, strength, pack, quantity, nearest expiry and price","Nom, dosage, conditionnement, quantité, péremption et prix"],icon:Pill,ref:"MED",module:"M13",landscape:true,
   params:[{key:"which",label:["Which medicines","Quels médicaments"],kind:"choice",options:pick([["available","Available now"],["all","All medicines"]],[["available","Disponibles maintenant"],["all","Tous les médicaments"]])},
    {key:"group",label:["Grouped by","Regroupés par"],kind:"choice",options:pick([["form","Form"],["class","Medicine class"],["letter","First letter"]],[["form","Forme"],["class","Classe"],["letter","Première lettre"]])}],
-  load:async({lang,param,signal})=>{const [f,b,refs,p]=await Promise.all([formulary(signal),stock(signal),readExtra<{references?:Row[]}>(PHARMACY_API+"medicine-reference/active",signal),prices(signal)]);
-   return medicinesSheet({lang,today:facilityToday(),formulary:f,stock:b,references:refs?refs.references??[]:null,prices:p},param.which,param.group);}},
+  load:async({lang,param,signal})=>{const [f,b,refs,p,soonDays]=await Promise.all([formulary(signal),stock(signal),readExtra<{references?:Row[]}>(PHARMACY_API+"medicine-reference/active",signal),prices(signal),readExpiryWarningDays()]);
+   return medicinesSheet({lang,today:facilityToday(),soonDays,formulary:f,stock:b,references:refs?refs.references??[]:null,prices:p},param.which,param.group);}},
  {id:"pharmacy-batches",title:["Medicines by batch","Médicaments par lot"],say:["Batch, expiry, place, quantity and state","Lot, péremption, emplacement, quantité et état"],icon:Layers,ref:"LOT",module:"M13",landscape:true,
   params:[{key:"which",label:["Which batches","Quels lots"],kind:"choice",options:pick([["stock","With stock on the shelf"],["all","All batches"]],[["stock","Avec du stock en rayon"],["all","Tous les lots"]])}],
-  load:async({lang,param,signal})=>{const [f,b]=await Promise.all([formulary(signal),stock(signal)]);return batchesSheet({lang,today:facilityToday(),formulary:f,stock:b},param.which);}},
+  load:async({lang,param,signal})=>{const [f,b,soonDays]=await Promise.all([formulary(signal),stock(signal),readExpiryWarningDays()]);return batchesSheet({lang,today:facilityToday(),soonDays,formulary:f,stock:b},param.which);}},
  {id:"pharmacy-expiry",title:["Expired and expiring medicines","Médicaments périmés et bientôt périmés"],say:["What to remove and what to use first","Ce qu’il faut retirer et utiliser en premier"],icon:CalendarClock,ref:"EXP",module:"M13",landscape:true,
   params:[{key:"days",label:["Expiring within","Périmant dans les"],kind:"choice",options:pick(["30","60","90","180"].map(d=>[d,d+" days"]),["30","60","90","180"].map(d=>[d,d+" jours"]))}],
   load:async({lang,param,signal})=>{const [f,b]=await Promise.all([formulary(signal),stock(signal)]);return expirySheet({lang,today:facilityToday(),formulary:f,stock:b},Number(param.days));}},

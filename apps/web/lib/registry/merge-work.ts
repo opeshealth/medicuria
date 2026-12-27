@@ -9,9 +9,14 @@ const HELD:{url:string;part:{en:string;fr:string};kinds:Record<string,{en:string
  {url:"/api/billing-and-cashier/proxy/merge-check/",part:{en:"billing",fr:"facturation"},kinds:{OPEN_BILL:{en:"open bill",fr:"facture ouverte"},DEPOSIT:{en:"deposit not used",fr:"acompte non utilisé"}}},
  {url:"/api/scheduling/proxy/merge-check/",part:{en:"appointments",fr:"rendez-vous"},kinds:{APPOINTMENT:{en:"appointment",fr:"rendez-vous"},WAITING_PLACE:{en:"place on the waiting list",fr:"place en liste d’attente"}}},
  {url:"/api/insurance/proxy/merge-check/",part:{en:"insurance",fr:"assurance"},kinds:{COVER:{en:"insurance cover",fr:"couverture d’assurance"},CLAIM:{en:"insurance claim not finished",fr:"dossier d’assurance non terminé"}}},
- {url:"/api/pharmacy/proxy/merge-check/",part:{en:"pharmacy",fr:"pharmacie"},kinds:{MEDICINE_SUPPLY:{en:"medicine supply",fr:"délivrance de médicament"}}}];
+ {url:"/api/pharmacy/proxy/merge-check/",part:{en:"pharmacy",fr:"pharmacie"},kinds:{MEDICINE_SUPPLY:{en:"medicine supply",fr:"délivrance de médicament"}}},
+ {url:"/api/blood-bank/proxy/merge-check/",part:{en:"blood bank",fr:"banque de sang"},kinds:{BLOOD_GROUP:{en:"verified blood group",fr:"groupe sanguin vérifié"},BLOOD_REQUEST:{en:"open blood request",fr:"demande de sang ouverte"},BLOOD_RESERVATION:{en:"bag of blood kept or in use",fr:"poche de sang gardée ou en cours"}}},
+ {url:"/api/operations/proxy/M14/merge-check/",part:{en:"theatre",fr:"bloc opératoire"},kinds:{THEATRE_CASE:{en:"operation not finished",fr:"opération non terminée"}}},
+ {url:"/api/operations/proxy/M25/merge-check/",part:{en:"transport",fr:"transport"},kinds:{TRIP:{en:"transport not finished",fr:"transport non terminé"}}},
+ {url:"/api/referrals/proxy/merge-check/",part:{en:"referrals",fr:"références"},kinds:{REFERRAL:{en:"referral not finished",fr:"référence non terminée"}}}];
+
 export type Held={counts:Record<string,number>;unread:number[]};
-/** Reads the four parts. A part that refuses, is silent or gives no number is "not read", never "nothing". */
+/** Reads every part. A part that refuses, is silent or gives no number is "not read", never "nothing". */
 export async function readHeld(patientId:string):Promise<Held>{
  const held:Held={counts:{},unread:[]};
  await Promise.all(HELD.map(async(h,i)=>{

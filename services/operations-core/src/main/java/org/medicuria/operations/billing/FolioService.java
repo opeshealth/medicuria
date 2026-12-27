@@ -322,12 +322,15 @@ public class FolioService {
   return core.scoped(a,()->{
    Map<String,Object> s=core.jdbc.queryForMap("SELECT count(*) AS total,count(*) FILTER(WHERE st.ward_code IS NOT NULL) AS admitted,"+
     "count(*) FILTER(WHERE st.ward_code IS NOT NULL AND d.wip+d.due+d.drafted>0) AS unclear,count(DISTINCT a.currency) AS currencies,min(a.currency) AS currency,"+
-    "COALESCE(sum(d.wip),0) AS wip,COALESCE(sum(d.due),0) AS due,COALESCE(sum(d.held),0) AS held,COALESCE(sum(GREATEST(d.wip+d.due+d.drafted-d.held,0)),0) AS net "+where,a.cell(),a.facility());
+    "COALESCE(sum(d.wip),0) AS wip,COALESCE(sum(d.due),0) AS due,COALESCE(sum(d.held),0) AS held,COALESCE(sum(d.drafted),0) AS drafted,count(*) FILTER(WHERE d.wip+d.due+d.drafted>0) AS owing,COALESCE(sum(GREATEST(d.wip+d.due+d.drafted-d.held,0)),0) AS net "+where,a.cell(),a.facility());
    boolean one=n(s.get("currencies"))<=1;
    Map<String,Object> summary=new LinkedHashMap<>();
    summary.put("admittedCount",n(s.get("admitted")));summary.put("unclearInpatientCount",n(s.get("unclear")));summary.put("singleCurrency",one);
    summary.put("totalWipMinor",one?n(s.get("wip")):null);summary.put("totalBilledDueMinor",one?n(s.get("due")):null);
    summary.put("totalDepositsHeldMinor",one?n(s.get("held")):null);summary.put("totalNetOutstandingMinor",one?n(s.get("net")):null);
+   // Before deposits: the sum of outstandingDebtMinor over the whole list, the figure of the reports and of both finance homes.
+   summary.put("totalDraftedMinor",one?n(s.get("drafted")):null);summary.put("totalOutstandingMinor",one?n(s.get("wip"))+n(s.get("due"))+n(s.get("drafted")):null);
+   summary.put("owingCount",n(s.get("owing")));
    List<Map<String,Object>> items=core.jdbc.queryForList("SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,"+
     "a.created_at AS \"openedAt\",d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",d.drafted AS \"draftedMinor\",(d.wip+d.due+d.drafted) AS \"outstandingDebtMinor\",d.held AS \"depositsHeldMinor\","+
     "GREATEST(d.wip+d.due+d.drafted-d.held,0) AS \"netPayableMinor\",(d.wip+d.due+d.drafted=0) AS cleared,(st.ward_code IS NOT NULL) AS \"isAdmitted\",st.ward_code AS \"wardCode\",st.ward_name AS \"wardName\","+

@@ -19,6 +19,7 @@ import {facilityInstant,facilityToday,showTime,useFacilityProfile} from "../../l
 import {InFrontDialog,StateMessage,TabList,TabPanel} from "../dashboards/kit";
 import {PatientPicker,usePatientIdentities} from "../shared-pickers/pickers";
 import styles from "./activity-log.module.css";
+import {departmentName as departmentIn} from "../../lib/service-names";
 
 const SHOWN=25,/** Pages read for one press while looking for a kind or a word. */PAGES_PER_PRESS=5,DAYS=7;
 const ICON:Record<Result,LucideIcon>={done:CircleCheck,refused:Ban,failed:CircleAlert};
@@ -58,7 +59,7 @@ function Log(){
  useEffect(()=>{if(!zone)return;const today=facilityToday();setAsked(a=>a??{from:daysBefore(today,DAYS-1),to:today,staff:"",patient:"",department:"",kind:"",result:""});},[zone]);
  useEffect(()=>{const timer=setTimeout(()=>setWords(find.trim()),400);return()=>clearTimeout(timer);},[find]);
 
- const departmentName=useCallback((code:string|null)=>code?people?.departments.get(code)??code:"",[people]);
+ const departmentName=useCallback((code:string|null)=>code?departmentIn(people?.departments.get(code)??code,lang):"",[people,lang]);
  // The names of the people on the lines just read, for those the staff directory did not name (an account without a staff file, a reader without HR).
  useEffect(()=>{
   if(!people||!st.rows.length)return;
@@ -68,7 +69,7 @@ function Log(){
   return()=>c.abort();
  },[people,st.rows,lang]);
  const lineOf=useCallback((r:ActivityRow)=>{const p=people?.byRef.get(lower(r.actorRef));
-  return [specialActor(r.actorRef,lang)??shownName(people,r.actorRef,lang),p?.number??"",departmentName(r.departmentCode)||p?.department||"",whatOf(r.action,lang),sourceWords(r.source,lang),RESULTS[resultOf(r.outcome)][i],r.subjectRef?recordNumber(r.subjectRef):""].join(" ");},[people,lang,i,departmentName]);
+  return [specialActor(r.actorRef,lang)??shownName(people,r.actorRef,lang),p?.number??"",departmentName(r.departmentCode)||departmentIn(p?.department,lang)||"",whatOf(r.action,lang),sourceWords(r.source,lang),RESULTS[resultOf(r.outcome)][i],r.subjectRef?recordNumber(r.subjectRef):""].join(" ");},[people,lang,i,departmentName]);
  const lineRef=useRef(lineOf);lineRef.current=lineOf;
  const kind=asked?.kind??"",here=sortedHere(kind)||!!words;
  const query=useMemo(()=>asked&&asked.from<=asked.to?serviceQuery(asked,{from:facilityInstant(asked.from,"00:00"),to:facilityInstant(dayAfter(asked.to),"00:00")}):null,[asked]);
@@ -106,7 +107,7 @@ function Log(){
   return who?.loading?t("Loading name…","Chargement du nom…"):who?.name??t("Record no. ","Dossier n° ")+recordNumber(r.subjectRef);
  };
  const who=(r:ActivityRow)=>{const p=people?.byRef.get(lower(r.actorRef));
-  return {name:specialActor(r.actorRef,lang)??(!p&&(!people||namesBusy)?t("Loading name…","Chargement du nom…"):shownName(people,r.actorRef,lang)),number:p?.number??null,department:departmentName(r.departmentCode)||p?.department||null};};
+  return {name:specialActor(r.actorRef,lang)??(!p&&(!people||namesBusy)?t("Loading name…","Chargement du nom…"):shownName(people,r.actorRef,lang)),number:p?.number??null,department:departmentName(r.departmentCode)||departmentIn(p?.department,lang)||null};};
 
  const change=(part:Partial<Asked>,next?:View)=>{setAsked(a=>a&&{...a,...part});if(next)setView(next);};
  const start=(v:View)=>{setFind("");setWords("");
@@ -117,7 +118,7 @@ function Log(){
  const blind=!!own&&(!current||!own.length);
  const departments=useMemo(()=>{
   // A head chooses among the departments they head, the others among all departments of the hospital.
-  const list=own?own.map(c=>[c,departmentName(c)] as const):own===null?[...(people?.departments??[])]:[];
+  const list=own?own.map(c=>[c,departmentName(c)] as const):own===null?[...(people?.departments??[])].map(([c,n])=>[c,departmentIn(n,lang)] as const):[];
   return [...list].sort((a,b)=>a[1].localeCompare(b[1]));
  },[own,people,departmentName]);
  const staff=useMemo(()=>[...(people?.byRef.values()??[])].map(p=>({...p,name:shownName(people,p.ref,lang)})).sort((a,b)=>a.name.localeCompare(b.name)),[people,lang]);
@@ -138,7 +139,7 @@ function Log(){
    <label>{t("To","Au")}<DateInput type="date" value={asked.to} min={asked.from} max={facilityToday()} onChange={e=>{if(e.target.value)change({to:e.target.value});}}/></label>
    <label>{t("Person","Personne")}<select value={asked.staff} data-activity-person="" onChange={e=>change({staff:e.target.value})}><option value="">{view==="person"?t("Choose a person","Choisir une personne"):t("Everyone","Tout le monde")}</option>
     {asked.staff&&!staff.some(p=>p.ref===asked.staff)&&<option value={asked.staff}>{shownName(people,asked.staff,lang)}</option>}
-    {staff.map(p=><option key={p.ref} value={p.ref}>{p.name+(p.number?" · "+p.number:"")+(p.department?" · "+p.department:"")}</option>)}</select></label>
+    {staff.map(p=><option key={p.ref} value={p.ref}>{p.name+(p.number?" · "+p.number:"")+(p.department?" · "+departmentIn(p.department,lang):"")}</option>)}</select></label>
    {departments.length>1&&<label>{t("Department","Service")}<select value={asked.department} data-activity-department="" onChange={e=>change({department:e.target.value})}><option value="">{own?t("All my departments","Tous mes services"):t("All departments","Tous les services")}</option>{departments.map(([c,n])=><option key={c} value={c}>{n}</option>)}</select></label>}
    <label>{t("Kind","Type")}<select value={kind} data-activity-kind="" onChange={e=>{const k=e.target.value as ""|Kind;change({kind:k},k==="signin"||k==="emergency"?k:view==="signin"||view==="emergency"||view==="patient"&&k!=="record"?"all":view);}}><option value="">{t("Every kind","Tous les types")}</option>{Object.entries(KINDS).map(([k,l])=><option key={k} value={k}>{l[i]}</option>)}</select></label>
    <label>{t("Result","Résultat")}<select value={asked.result} data-activity-result="" onChange={e=>change({result:e.target.value as ""|Result})}><option value="">{t("Every result","Tous les résultats")}</option>{Object.entries(RESULTS).map(([k,l])=><option key={k} value={k}>{l[i]}</option>)}</select></label>

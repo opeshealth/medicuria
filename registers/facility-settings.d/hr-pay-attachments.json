@@ -10,6 +10,8 @@
   "default": 5242880,
   "min": 1024,
   "max": 52428800,
+  "allowed": "Up to 50 MB",
+  "allowedFr": "50 Mo au plus",
   "scope": "facility",
   "ownerService": "hr-payroll-core",
   "readApi": "GET /api/v1/hr/facility-settings",

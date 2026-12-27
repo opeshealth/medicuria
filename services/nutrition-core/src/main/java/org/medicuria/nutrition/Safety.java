@@ -24,8 +24,9 @@ public class Safety {
  private final Db db;
  public Safety(Db db){this.db=db;}
 
- static Instant nominalStart(LocalDate d,MealType t,java.time.ZoneId zone){
-  int hour=switch(t){case BREAKFAST->7;case LUNCH->12;case SNACK->15;case DINNER->18;};
+ /** The start of a meal on the hospital's clock, from its four settings (07:00, 12:00, 15:00 and 18:00 unless changed). */
+ static Instant nominalStart(Map<String,Object> settings,LocalDate d,MealType t,java.time.ZoneId zone){
+  int hour=(int)FacilitySettings.number(settings,switch(t){case BREAKFAST->"breakfast_start_hour";case LUNCH->"lunch_start_hour";case SNACK->"snack_start_hour";case DINNER->"dinner_start_hour";});
   return d.atTime(hour,0).atZone(zone).toInstant();
  }
 
@@ -53,7 +54,7 @@ public class Safety {
     @SuppressWarnings("unchecked") List<String> l=(List<String>)s.get("substituteAllergens");
     subst.addAll(l);
    }
-  Instant mealStart=nominalStart(date,meal,db.zone());
+  Instant mealStart=nominalStart(FacilitySettings.current(db),date,meal,db.zone());
   @SuppressWarnings("unchecked") List<String> excl=o==null?null:(List<String>)o.get("excludedAllergens");
   @SuppressWarnings("unchecked") List<String> restr=o==null?null:(List<String>)o.get("restrictions");
   @SuppressWarnings("unchecked") List<String> timing=o==null||skipMealTiming?null:(List<String>)o.get("mealTiming");

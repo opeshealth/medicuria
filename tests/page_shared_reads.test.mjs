@@ -186,9 +186,9 @@ test("a paper kept ready while closed reads nothing; opened papers share one rea
  try{assert.equal(p.count("/print-branding"),0);await p.React.act(async()=>{open();await tick(5);});assert.equal(p.count("/print-branding"),1);}finally{await p.close();}
 });
 test("closed papers of the screens that keep one ready pass whether they are open",()=>{
- for(const [file,flag] of [["nursing/NursePrintSheet.tsx","lang,open!==null"],["drawn-support/DualPreview.tsx","lang,!!content"],["pharmacy/drawn/PharmacyDrawnPages.tsx","lang,!!id"],["billing-and-cashier/PriceListPrint.tsx","docLang,!!openedAt"],
-  ["imaging-drawn/ImagingDrawnPrint.tsx","lang,preview||!!printedAt"],["lab/LabWorklistPrint.tsx","lang,!!(openedAt||printedAt)"],["lab/drawn/LabReagentsReports.tsx","lang,!!(printedAt||previewAt)"],["consultation/ConsultationDrawers.tsx",'locale,kind==="print"'],
-  ["clinical-documents/ClinicalDocuments.tsx","lang as Lang,opened!==null"],["hr/HrPrint.tsx","lang,false"],["print/PageLetterhead.tsx","l,false"]])
+ // The papers of the consultation and the clinical documents are made by the print engine when Print is pressed: closed, they have nothing to read.
+ for(const file of ["consultation/ConsultationDrawers.tsx","clinical-documents/ClinicalDocuments.tsx","hr/HrPrint.tsx"]){const s=read("apps/web/components/"+file);assert.ok(!s.includes("usePrintLetterhead(")&&s.includes("printDocument("),file);}
+ for(const [file,flag] of [["print/PageLetterhead.tsx","l,false"]])
   assert.ok(read("apps/web/components/"+file).includes("usePrintLetterhead("+flag+")"),file);
 });
 test("one timer for the cards of a page, none while it is hidden, a failing card stops no other, and nothing is left behind",async t=>{

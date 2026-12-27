@@ -101,7 +101,7 @@ export const refusalText=(lang:Lang,code:string)=>say(REFUSALS[code]??["The serv
 const STATES:Record<string,readonly [string,string,"ok"|"warn"|"urg"|"rou"]>={
  waiting_for_approval:["Waiting for approval","En attente d’approbation","warn"],refused:["Refused","Refusé","urg"],not_started:["Approved, starts later","Approuvé, commence plus tard","rou"],
  no_current_job:["No current job","Aucun poste en cours","warn"],ready_for_first_sign_in:["Approved, first sign-in to come","Approuvé, première connexion à venir","rou"],active:["Active","Actif","ok"],
- suspended:["Suspended","Suspendu","urg"],closed:["Closed","Fermé","rou"]};
+ suspended:["Suspended","Suspendu","warn"],closed:["Closed","Fermé","rou"]};
 export const accountState=(lang:Lang,s:string)=>{const x=STATES[s];return {text:x?say([x[0],x[1]],lang):s.replaceAll("_"," "),tone:x?.[2]??"rou" as const};};
 const JOB_STATES:Record<string,readonly [string,string,"ok"|"warn"|"urg"|"rou"]>={PENDING:["Waiting for approval","En attente d’approbation","warn"],ACTIVE:["Active","Actif","ok"],NOT_STARTED:["Starts later","Commence plus tard","rou"],
  EXPIRED:["Past its end date","Date de fin passée","rou"],REJECTED:["Refused","Refusé","urg"],ENDED:["Ended","Terminé","rou"]};

@@ -8,6 +8,7 @@ import type {ComponentType,ReactNode} from "react";
 import dynamic from "next/dynamic";
 import index from "../../lib/facility-configuration/settings-index.json";
 import {formInOwnTab} from "../../lib/facility-configuration/office-forms";
+import {panelArea} from "../../lib/facility-configuration/panel-areas";
 import {searchIndex,searchSettings} from "../../lib/facility-configuration/setting-search";
 import {useRegister} from "../../lib/facility-configuration/use-register";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -42,6 +43,12 @@ type Listed=Pick<Setting,"key"|"module"|"web">;
 const SETTINGS=(index as unknown as Listed[]).filter(kept);
 /** So many results of a search are shown, and read, at a time. */
 const SOME=20;
+/** The printing choices stand in an area of their own, apart from the other rules of the documents. */
+const PRINTING="areaPrinting",isPrinting=(s:Listed)=>s.key.startsWith("m31.print.");
+/** The colours of the papers are picked in their own group (control-panel/PaperColours.tsx); the search still finds each of them. */
+const isPaperColour=(s:{key:string})=>/^m31\.print\.colour[A-Z]/.test(s.key);
+/** The area a setting is listed in. */
+const areaOf=(s:Listed):string=>isPrinting(s)?PRINTING:s.module;
 const sectionOf=(s:Listed):SectionKey=>SECTION_OF[s.module]??"support";
 const ICONS:Record<SectionKey,ComponentType<{"aria-hidden"?:boolean|"true"}>>={overview:Gauge,modules:Blocks,server:ServerIcon,backups:DatabaseBackup,links:Link2,workflows:Workflow,history:HistoryIcon,profile:Building2,access:Lock,identity:IdCard,clinical:Stethoscope,billing:Banknote,documents:Printer,users:Users,support:Boxes,system:MonitorCog,approvals:ClipboardCheck};
 /** The sections that are pages of their own; the others are categories of settings. */
@@ -55,6 +62,7 @@ const Server=dynamic<PanelProps>(()=>import("./control-panel/Server").then(m=>m.
 const Backups=dynamic<PanelProps>(()=>import("./control-panel/Backups").then(m=>m.Backups),{loading:Opening});
 const Links=dynamic<PanelProps>(()=>import("./control-panel/Links").then(m=>m.Links),{loading:Opening});
 const Workflows=dynamic<PanelProps>(()=>import("./control-panel/Workflows").then(m=>m.Workflows),{loading:Opening});
+const Printing=dynamic<PanelProps>(()=>import("./control-panel/Printing").then(m=>m.Printing),{loading:Opening});
 const History=dynamic<PanelProps>(()=>import("./control-panel/History").then(m=>m.History),{loading:Opening});
 const PAGES:Partial<Record<SectionKey,ComponentType<PanelProps&{/** Read once here, shown on the overview too. */approvals?:ReturnType<typeof useApprovals>}>>>={overview:Overview,modules:Modules,server:Server,backups:Backups,links:Links,workflows:Workflows,history:History};
 const isSection=(v:string|null):v is SectionKey=>!!v&&([...MONITOR,...DECIDE] as string[]).includes(v);
@@ -76,7 +84,7 @@ function useModulesOff(reloadKey:number,section:SectionKey):string[]{
  return off;
 }
 /** Areas with a form of their own, by category; the work areas of the registered settings follow them. */
-const FORMS:Partial<Record<SectionKey,string[]>>={profile:["areaProfile","areaTree","areaPoints","areaQuestions","areaRooms"],billing:["areaCurrency"],documents:["areaPrints"],clinical:["areaGovernance"]};
+const FORMS:Partial<Record<SectionKey,string[]>>={profile:["areaProfile","areaTree","areaPoints","areaQuestions","areaRooms"],billing:["areaCurrency"],documents:["areaPrints",PRINTING],clinical:["areaGovernance"]};
 /** Where each drawn section of the sign-in settings belongs. */
 const DRAWN_IN:Record<string,SectionKey>={sign:"access",acc:"access",it:"system",loc:"profile"};
 type Area={id:string;label:string;count:number};
@@ -101,11 +109,11 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
  // The sign-in settings drawn for the administrators are a category like the others (HospitalSettings.tsx).
  const drawn=useContext(UnderSettings);
  useEffect(()=>{
-  // A link may name the section and the area (?section=approvals, ?section=clinical&area=M11).
+  // A link may name the section and the area (?section=approvals, ?section=clinical&area=pharmacy).
   const asked=new URLSearchParams(window.location.search),named=asked.get("section"),section=named&&MOVED[named]?MOVED[named]:named;
   setPlaced(true);
   if(!isSection(section))return;
-  setActive(section);setChosen(asked.get("area"));
+  setActive(section);setChosen(panelArea(asked.get("area")));
  },[]);
  const unsaved=SECTIONS.some(s=>profileDirty(store,s));
  useEffect(()=>{
@@ -130,10 +138,10 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
  const areasOf=useMemo(()=>{
   const out={} as Record<SectionKey,Area[]>;
   for(const section of SECTIONS){
-   const modules=[...new Set(listed.filter(s=>sectionOf(s)===section).map(s=>s.module))];
-   out[section]=[...(FORMS[section]??[]).map(id=>({id,label:t[id as keyof typeof t],count:0})),
+   const modules=[...new Set(listed.filter(s=>sectionOf(s)===section&&!isPrinting(s)).map(s=>s.module))];
+   out[section]=[...(FORMS[section]??[]).map(id=>({id,label:t[id as keyof typeof t],count:listed.filter(s=>areaOf(s)===id).length})),
     ...(drawn?.sections??[]).filter(x=>(DRAWN_IN[x.id]??"access")===section).map(x=>({id:x.id,label:x.name[locale==="fr"?1:0],count:0})),
-    ...modules.map(id=>({id,label:id==="PROGRAMMES"?t.programmes:id==="M29"?t.areaMore:id==="M33"&&drawn?t.areaCodes:areaName(id,locale),count:listed.filter(s=>s.module===id).length}))];
+    ...modules.map(id=>({id,label:id==="PROGRAMMES"?t.programmes:id==="M29"?t.areaMore:id==="M33"&&drawn?t.areaCodes:areaName(id,locale),count:listed.filter(s=>areaOf(s)===id).length}))];
   }
   return out;
  },[listed,drawn,t,locale]);
@@ -169,7 +177,7 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
  const found=useMemo(()=>matches.filter(kept),[matches]);
  const shown=useMemo(()=>found.slice(0,most),[found,most]);
  const seeking=!!q&&!register.failed&&(!register.list||typed!==q);
- const own=useMemo(()=>{const keys=new Set(area?listed.filter(s=>s.module===area.id&&sectionOf(s)===active).map(s=>s.key):[]);return (register.list??[]).filter(s=>keys.has(s.key));},[listed,area,active,register.list]);
+ const own=useMemo(()=>{const keys=new Set(area?listed.filter(s=>areaOf(s)===area.id&&sectionOf(s)===active&&!isPaperColour(s)).map(s=>s.key):[]);return (register.list??[]).filter(s=>keys.has(s.key));},[listed,area,active,register.list]);
  const noList=<StateMessage kind="error" message={t.listFailed} action={<button type="button" className="button-secondary" onClick={register.retry}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>;
  const departments=useMemo(()=>(tree?.nodes??[]).filter(n=>n.recordType.includes("DEPARTMENT")&&n.title).map(n=>n.title),[tree]);
  const forms:Record<string,ReactNode>={
@@ -177,6 +185,7 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
   areaProfile:<><ProfileSection key="profile" section="profile" locale={locale} store={store}/><ProfileProposals key={"p"+reloadKey} locale={locale} onChanged={()=>void store.load()}/></>,
   areaCurrency:<><ProfileSection key="billing" section="billing" locale={locale} store={store}/><LimitsAndFees key={"l"+reloadKey} locale={locale} go={(section,id)=>go(section,id)}/></>,
   areaPrints:<ProfileSection key="documents" section="documents" locale={locale} store={store}/>,
+  areaPrinting:<Printing locale={locale} go={(section,id)=>go(section,id)}/>,
   areaTree:tree?<HierarchySection tree={tree} locale={locale}/>:<StateMessage kind={treeDenied?"denied":"error"} message={treeDenied?t.areaDenied:t.areaFailed}/>,
   areaPoints:<ConsultationPoints locale={locale} departments={departments}/>,
   areaQuestions:<ArrivalQuestions locale={locale}/>,
@@ -189,7 +198,7 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
  const drawnArea=area?drawn?.sections.find(x=>x.id===area.id):undefined;
  const markOf=(section:SectionKey)=><>{profileDirty(store,section)&&<Badge tone="warning">{t.changed}</Badge>}
   {section==="approvals"&&approvals.rows.length>0&&<span className={styles.count} data-waiting>{approvals.rows.length}<span className="visually-hidden"> {t.waiting}</span></span>}</>;
- return <Unsaved.Provider value={dirty}><div className={styles.area}>
+ return <Unsaved.Provider value={dirty}><div className={styles.room}><div className={styles.area}>
   <div className={styles.side}>
    <div className={styles.search}><Search aria-hidden="true"/><input type="search" aria-label={t.find} placeholder={t.find} value={query} maxLength={80} autoComplete="off" onFocus={()=>setLooking(true)}
     onChange={e=>{const next=e.target.value;leave(()=>setQuery(next));}}/>
@@ -231,5 +240,5 @@ export function SettingsArea({tree,treeDenied=false,locale,reloadKey}:{tree:Hier
   </section>
   <ConfirmDialog open={asking!==null} lang={locale} tone="primary" title={t.leaveTitle} message={t.leaveBody} confirmLabel={t.leave} cancelLabel={t.stay}
    onConfirm={()=>{const go=asking?.go;setAsking(null);dirty.current.clear();go?.();}} onCancel={()=>setAsking(null)}/>
- </div></Unsaved.Provider>;
+ </div></div></Unsaved.Provider>;
 }

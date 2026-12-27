@@ -5,11 +5,13 @@ import {useEffect,useId,useMemo,useState} from "react";
 import qrcode from "qrcode-generator";
 import {AlertTriangle,BedDouble,Camera,ClipboardList,LayoutGrid,ListOrdered,ShieldAlert,ShieldCheck,User} from "lucide-react";
 import {failedPhase,parseCoverages,parseSummary,summaryUrl,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
-import {bloodGroupOf,sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type BloodGroup,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
+import {sinceText,initials,maskPhone,patientQrPayload,phoneOf,recordNumber,visitFromQueue,type QueueVisit} from "../../lib/consultation/patient-card.mjs";
 import {QUEUE_API} from "../../lib/consultation/queue-client";
-import {sexShort} from "../../lib/registry/patient-search";
+import {ageOf,sexShort} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import {api as insuranceApi} from "../../lib/insurance/client";
-import {api as bloodBankApi} from "../../lib/blood-bank/client";
+import {useBloodGroup} from "../../lib/blood-bank/use-blood-group";
+import {groupWords} from "../../lib/blood-bank/blood-group-words.mjs";
 import {showTime} from "../../lib/facility-profile";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -29,14 +31,14 @@ export type CardAllergy={label:string;high:boolean};
 
 const T={
  en:{card:"Patient summary",photo:"Photo",addPhoto:"Add photo",addPhotoShort:"Add photo",photoLater:"Patient photos cannot be stored yet. This will come with photo storage in the patient record.",
-  est:"est.",bloodGroup:"Blood group",notTyped:"Not typed",groupConflict:"Results disagree: ask the laboratory",
+  est:"est.",bloodGroup:"Blood group",
   healthId:"Health ID",phone:"Phone",payer:"Payer",thisVisit:"This visit",arrived:"Arrived",priority:"Triage priority",doctor:"Doctor",
   notLinked:"Not linked",linkWaits:"waiting for approval",notRecorded:"Not recorded",notRead:"Not read",loading:"Reading…",selfPay:"No insurance recorded",emergency:"Emergency",noPriority:"No priority yet",
   allergy:"Allergy",highRisk:"high risk",noKnownAllergy:"No known allergies",allergyUnread:"Allergies not read: check before prescribing",allergyNotAssessed:"Allergies not yet assessed",
   fullRecord:"Full record",stepView:"Step view",onePage:"One page",birth:"Date of birth",mrn:"MRN",age:"years",moreAllergies:"+{n} more",
   problem:"Problem",scan:"Scan to open",qrAlt:"QR code that opens this patient's record",nameUnread:"Name not read"},
  fr:{card:"Résumé du patient",photo:"Photo",addPhoto:"Ajouter une photo",addPhotoShort:"Ajouter",photoLater:"Les photos des patients ne peuvent pas encore être enregistrées. Elles viendront avec le stockage des photos du dossier.",
-  est:"estimé",bloodGroup:"Groupe sanguin",notTyped:"Non déterminé",groupConflict:"Résultats discordants : voir le laboratoire",
+  est:"estimé",bloodGroup:"Groupe sanguin",
   healthId:"Identifiant santé",phone:"Téléphone",payer:"Payeur",thisVisit:"Cette consultation",arrived:"Arrivée",priority:"Priorité de triage",doctor:"Médecin",
   notLinked:"Non lié",linkWaits:"en attente d’approbation",notRecorded:"Non renseigné",notRead:"Non lu",loading:"Lecture…",selfPay:"Aucune assurance enregistrée",emergency:"Urgence",noPriority:"Pas encore de priorité",
   allergy:"Allergie",highRisk:"risque élevé",noKnownAllergy:"Aucune allergie connue",allergyUnread:"Allergies non lues : vérifier avant de prescrire",allergyNotAssessed:"Allergies non encore évaluées",
@@ -82,7 +84,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const mayCover=useMayRead("patientCover"),mayInsurers=useMayRead("insurers"),mayHealthId=useMayRead("healthIds");
  const [summary,setSummary]=useState<Read<PatientSummary>>({phase:"loading"});
  const [cover,setCover]=useState<Read<Coverage[]>>({phase:"loading"});
- const [blood,setBlood]=useState<Read<BloodGroup>>({phase:"loading"});
+ const blood=useBloodGroup(patientId);
  const [visit,setVisit]=useState<Read<QueueVisit|null>>({phase:"loading"});
  const [photoNote,setPhotoNote]=useState(false);
  // The clock for "arrived … ago": moves on every minute while the page is open.
@@ -104,13 +106,6 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
   if(!rows.ok){setCover({phase:phaseOf(rows.status)});return;}
   const v=parseCoverages(rows.data,payers?.ok?payers.data:[]);setCover(v?{phase:"ready",value:v}:{phase:"unavailable"});
  })();return()=>{live=false;};},[patientId,mayCover,mayInsurers]);
-
- useEffect(()=>{let live=true;setBlood({phase:"loading"});(async()=>{
-  const r=await bloodBankApi<unknown>("GET","lab-results",{query:{limit:200}});
-  if(!live)return;
-  if(!r.ok){setBlood({phase:phaseOf(r.status)});return;}
-  const v=bloodGroupOf(r.data,patientId);setBlood(v?{phase:"ready",value:v}:{phase:"unavailable"});
- })();return()=>{live=false;};},[patientId]);
 
  useEffect(()=>{let live=true;setVisit({phase:"loading"});(async()=>{
   try{const r=await getJson(QUEUE_API);if(!live)return;
@@ -143,7 +138,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const facts=[
   // The drawn order: sex, age, record number, why the patient came. The date of birth and the visit's state are in the details.
   sexShort(d?.administrativeSex,lang)||null,
-  d?.ageYears!=null?`${d.ageYears} ${t.age}${d.ageEstimated?` (${t.est})`:""}`:null,
+  ageLine({ageYears:d?.ageYears,ageMonths:ageOf(d?.dateOfBirth).ageMonths,ageEstimated:d?.ageEstimated},lang)||null,
   recordNumber(patientId)?`${t.mrn} ${recordNumber(patientId)}`:null,
   complaint||null,
  ].filter(Boolean).join(" · ");
@@ -160,10 +155,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
  const priority=v?(v.emergency?t.emergency:(lang==="fr"?v.priorityFr??v.priorityEn:v.priorityEn??v.priorityFr)??t.noPriority):visit.phase==="loading"?t.loading:t.notRecorded;
  const doctor=v?.startedBy?staffName(staff,v.startedBy,lang):visit.phase==="loading"?t.loading:t.notRecorded;
 
- const groupCell=blood.phase!=="ready"?<span>{pending(blood)}</span>
-  :blood.value.kind==="typed"?<span>{blood.value.group}</span>
-  :blood.value.kind==="conflict"?<span className={styles.warn}><AlertTriangle aria-hidden="true"/>{t.groupConflict}</span>
-  :<span className={styles.warn}>{t.notTyped}</span>;
+ const group=groupWords(blood,lang),groupCell=<span className={group.warn?styles.warn:undefined}>{blood.phase==="ready"&&blood.value.kind==="conflict"&&<AlertTriangle aria-hidden="true"/>}{group.text}</span>;
 
  // FINAL-doctor.html (13 Dec): the patient band (avatar, name, the facts line, the allergy pill, Full record). Everything the card held before
  // opens under the band with Full record; the allergy state is always in the band.
@@ -198,7 +190,7 @@ export function PatientSummaryCard({patientId,encounterId,entryId,lang,place,all
    {photoNote&&<p className={styles.note} role="status">{t.photoLater}</p>}
    <dl className={styles.grid}>
     <div><dt>{t.birth}</dt><dd>{d?.dateOfBirth?birthDate(d.dateOfBirth):summary.phase==="ready"?t.notRecorded:pending(summary)}</dd></div>
-    <div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>
+    {blood.phase!=="denied"&&<div><dt>{t.bloodGroup}</dt><dd data-blood-group={blood.phase==="ready"?blood.value.kind:blood.phase}>{groupCell}</dd></div>}
     {mayHealthId&&<div><dt>{t.healthId}</dt><dd>{healthId}</dd></div>}
     <div><dt>{t.phone}</dt><dd>{phone}</dd></div>
     {mayCover&&<div><dt>{t.payer}</dt><dd>{payer}</dd></div>}

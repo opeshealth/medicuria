@@ -5,6 +5,7 @@
  * (a mistake is reversed), a bill is approved by someone other than the person who recorded it, and a closed reconciliation never changes.
  * A drawn step with no server part stays drawn and disabled, its reason readable by screen readers.
  */
+import {belowZero} from "../../../lib/status-colours";
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -14,7 +15,7 @@ import {call} from "../../../lib/billing-and-cashier/client";
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../../lib/facility-profile";
+import {facilityClock,facilityDayOf,facilityToday} from "../../../lib/facility-profile";
 import {journalItems,toJournalEntry,netOnAccount} from "../../../lib/billing-and-cashier/journal";
 import type {JournalEntry} from "../../../lib/billing-and-cashier/journal";
 import {useBilling,useBillingFlow} from "../ui";
@@ -24,6 +25,7 @@ import type {Act,Col} from "./Kit";
 import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useAccountMissing,useClosedToMe,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
+import {dayAt} from "../../../lib/billing-and-cashier/hospital-day";
 import {agesOf,owedByAge,ageLabels} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {refusal} from "./CashierDesk";
@@ -36,8 +38,8 @@ const day=(iso:unknown)=>str(iso).slice(0,10);
 const READ_ALL=2000;
 /** One M19 facility setting by key; undefined while it is not read, or while the billing service does not have it yet. */
 export function useSetting(){const g=useGet<{settings?:R[]}>("settings");return (key:string)=>(g.data?.settings??[]).find(x=>x.key===key)?.value;}
-/** The first instant of a hospital day; `plus` moves whole days, so the end of a day is the start of the next one. */
-const dayAt=(d:string,plus=0)=>{const [y,m,n]=d.split("-").map(Number);const x=new Date(Date.UTC(y,m-1,n+plus)).toISOString().slice(0,10);return facilityInstant(x,"00:00")??x+"T00:00:00Z";};
+/** What was taken off a patient's bills: paid, the insurer's part and credit notes. The service's own balance says it whole, so debit less credit is that balance. */
+const patientCredit=(r:R)=>r.balanceMinor!=null?numv(r.invoicedMinor)-numv(r.balanceMinor):numv(r.paidMinor)+numv(r.creditedMinor);
 /** What a journal is called: the service's own label, or the billing step in words while it gives none. */
 function useJournalWords(){const {t}=useBilling();
  return (e:{label?:unknown;kind?:unknown})=>{const l=str(e.label),k=str(e.kind);if(l&&l!==k)return l;const s=t("ledger.kind."+k);return s.startsWith("ledger.kind.")?stateWord(k):s;};}
@@ -71,7 +73,7 @@ export function Ledger(){
  const periods=useGet<{items?:R[]}>(tab==="Months"||tab==="Journals"?"ledger/periods":null,undefined,[tab,tick]);
  const transfers=useGet<{items?:R[]}>(tab==="Cash & transfers"?"ledger/transfers":null,undefined,[tab,tick]);
  const shiftsNow=useGet<R[]>(tab==="Cash & transfers"?"shifts":null,undefined,[tab,tick]);
- const m=(n:number)=>f.money(n,cur);const amt=(n:number)=>n?f.bare(n,cur):"";
+ const m=(n:number)=>f.money(n,cur);/* A balance below zero is red with its minus. */const signed=(n:number)=><span className={belowZero(n)}>{m(n)}</span>;const amt=(n:number)=>n?f.bare(n,cur):"";
  const inRange=(e:JournalEntry)=>(!from||day(e.postedAt)>=from)&&(!to||day(e.postedAt)<=to);
  const entries=useMemo(()=>journals.items.map(x=>toJournalEntry(x)),[journals.items]);
  // General ledger: the service gives the balance brought forward, each running balance and the closing one. A service without that read answers 404:
@@ -155,10 +157,10 @@ export function Ledger(){
   const failed=glOld.failure??(gl.failure&&gl.failure.status!==404?gl.failure:undefined);
   body=<Card><div className="cx-period"><label>{w("Account")}<select className="in" value={glAcc} onChange={e=>{setAcc(e.target.value);setGlAt(0);}}>{accOpts.map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select></label></div>{period}
    {failed?<Note tone="urg">{w("The billing service is not answering")}</Note>:!served&&(gl.loading||glOld.loading)?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>:<>
-   {grid(["Date","Entry","Journal","Label","Debit","Credit","Balance"],[["",<b key="b">{w("Brought forward")}</b>,"","","","",m(before)],
-    ...moves.map(x=>[x.at,<Btn key="e" label={x.no} icon={<Eye aria-hidden="true"/>} onClick={()=>openEntry(x.id,x.at)}/>,x.jr,x.label,amt(x.d),amt(x.c),m(x.run)])],w("General ledger"))}
+   {grid(["Date","Entry","Journal","Label","Debit","Credit","Balance"],[["",<b key="b">{w("Brought forward")}</b>,"","","","",signed(before)],
+    ...moves.map(x=>[x.at,<Btn key="e" label={x.no} icon={<Eye aria-hidden="true"/>} onClick={()=>openEntry(x.id,x.at)}/>,x.jr,x.label,amt(x.d),amt(x.c),signed(x.run)])],w("General ledger"))}
    {served&&(glAt>0||glAt+moves.length<total)&&<div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={glAt===0||gl.loading} reason={w("This is the first page")} onClick={()=>setGlAt(Math.max(0,glAt-size))}/><span>{moves.length?glAt+1:0}–{glAt+moves.length} {w("of")} {total}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={glAt+moves.length>=total||gl.loading} reason={w("This is the last page")} onClick={()=>setGlAt(glAt+moves.length)}/></div>}
-   <div className="cx-total"><span>{w("Closing balance")}</span><b>{m(served?numv(gl.data?.closingMinor):run)}</b></div></>}
+   <div className="cx-total"><span>{w("Closing balance")}</span><b>{signed(served?numv(gl.data?.closingMinor):run)}</b></div></>}
    <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void printSt("gl",w("General ledger"))}/></Row></Card>;}
  else if(tab==="Trial balance"){const rows=tb.filter(r=>cls==="All"||r.cls===cls);const S=(k:(r:typeof tb[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   const cd=S(r=>Math.max(0,r.x)),cc=S(r=>Math.max(0,-r.x));const kept=rows.some(r=>r.kept);
@@ -203,13 +205,13 @@ export function Ledger(){
   // The drawn five columns for the three kinds: debit = what was billed, credit = what was paid, settled or credited. A supplier's draft bills are not in the books.
   const rows=listOf(sub.data?.items).map(r=>subKind==="INSURERS"?{n:str(payers.find(p=>str(p.id)===str(r.payerRef))?.name)||"—",k:str(r.payerRef).length===36?str(r.payerRef).slice(0,8).toUpperCase():str(r.payerRef),d:numv(r.allocatedMinor),c:numv(r.settledMinor)}
    :subKind==="SUPPLIERS"?{n:str(r.vendorName),k:"—",d:numv(r.unpaidMinor)+numv(r.paidMinor),c:numv(r.paidMinor)}
-   :{n:str(r.patientName)||"—",k:shownPatientNumber(str(r.patientRef)),d:numv(r.invoicedMinor),c:numv(r.paidMinor)+numv(r.creditedMinor)});
+   :{n:str(r.patientName)||"—",k:shownPatientNumber(str(r.patientRef)),d:numv(r.invoicedMinor),c:patientCredit(r)});
   const sum=(k:(r:typeof rows[number])=>number)=>rows.reduce((s,r)=>s+k(r),0);
   body=<Card><div className="cx-chips bare" role="group" aria-label={w("Patients, insurers, suppliers")}>{[["PATIENTS","Patients"],["INSURERS","Insurers"],["SUPPLIERS","Suppliers"]].map(([k,l])=><button key={k} type="button" aria-pressed={subKind===k} onClick={()=>setSubKind(k)}>{w(l)}</button>)}</div>
    {sub.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
    :sub.loading&&sub.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
-   :grid([who,"Reference","Debit","Credit","Balance"],[...rows.map(r=>[r.n,r.k,m(r.d),m(r.c),<b key="b">{m(r.d-r.c)}</b>]),
-    [<b key="t">{w("Total")}</b>,"",m(sum(r=>r.d)),m(sum(r=>r.c)),m(sum(r=>r.d-r.c))]],w(who+"s"))}
+   :grid([who,"Reference","Debit","Credit","Balance"],[...rows.map(r=>[r.n,r.k,m(r.d),m(r.c),<b key="b">{signed(r.d-r.c)}</b>]),
+    [<b key="t">{w("Total")}</b>,"",m(sum(r=>r.d)),m(sum(r=>r.c)),signed(sum(r=>r.d-r.c))]],w(who+"s"))}
    <Row><Btn label={w("Aged balance")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/aged-balances",w("Aged balance"),{currency:cur||undefined}).then(e=>{if(e)toast.fail(refusal(w,e));})}/></Row></Card>;}
  else if(tab==="Cash & transfers"){const t=(stm.data?.treasury??{}) as R;
   const trs=listOf(transfers.data?.items);const shs=listOf(shiftsNow.data);
@@ -266,18 +268,18 @@ export function Ledger(){
    :<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}
   <Actions items={[lock]} open={open} setOpen={setOpen} onDone={done}/>
   <Note>{w("Year-end closing and the tax return file (DSF) are not available yet.")}</Note></Card>;}
- else{const is=(stm.data?.incomeStatement??{}) as R,bs=(stm.data?.balanceSheet??{}) as R;const lines=(l:unknown)=>listOf(l).map(r=><Line key={str(r.code)+str(r.name)} a={str(r.code)==="RESULT"?w("Result of the period"):str(r.code)+" "+str(r.name)} b={m(numv(r.amountMinor))}/>);
+ else{const is=(stm.data?.incomeStatement??{}) as R,bs=(stm.data?.balanceSheet??{}) as R;const lines=(l:unknown)=>listOf(l).map(r=><Line key={str(r.code)+str(r.name)} a={str(r.code)==="RESULT"?w("Result of the period"):str(r.code)+" "+str(r.name)} b={signed(numv(r.amountMinor))}/>);
   // The official SYSCOHADA lines and the VAT card (setting ledger_show_official_layout, default 1); without them the page is the drawn two cards and note.
   const official=setting("ledger_show_official_layout")==null||numv(setting("ledger_show_official_layout"))===1;
   body=<>{period}<Grid2><Card title={w("Bilan · Balance sheet")}><h3>{w("Assets")}</h3>{lines(bs.assets)}<Line a={w("Total assets")} b={m(numv(bs.totalActifMinor))} t/>
     <h3>{w("Equity and debts")}</h3>{lines(bs.liabilitiesAndEquity)}<Line a={w("Total equity and debts")} b={m(numv(bs.totalPassifMinor))} t/>
     <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void printSt("bilan",w("Bilan · Balance sheet"))}/></Row></Card>
    <Card title={w("Compte de résultat · Income statement")}><h3>{w("Income")}</h3>{lines(is.revenues)}<Line a={w("Total income")} b={m(numv(is.totalRevenueMinor))} t/>
-    <h3>{w("Expenses")}</h3>{lines(is.expenses)}<Line a={w("Total expenses")} b={m(numv(is.totalExpenseMinor))} t/><Line a={w("Result")} b={m(numv(is.netIncomeMinor))} t/>
+    <h3>{w("Expenses")}</h3>{lines(is.expenses)}<Line a={w("Total expenses")} b={m(numv(is.totalExpenseMinor))} t/><Line a={w("Result")} b={signed(numv(is.netIncomeMinor))} t/>
     <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void printSt("result",w("Compte de résultat · Income statement"))}/></Row></Card></Grid2>
    {!official&&<Note>{w("A simplified layout. The official SYSCOHADA line structure, cash-flow table and notes are not available yet.")}</Note>}
    {official&&(()=>{const sy=(stm.data?.syscohada??{}) as R,bl=(sy.bilan??{}) as R,cr=(sy.compteDeResultat??{}) as R;
-     const ol=(l:unknown)=>listOf(l).map(r=><Line key={str(r.ref)} a={str(r.ref)+" "+(lang==="fr"?str(r.labelFr):str(r.labelEn))} b={m(numv(r.amountMinor))}/>);
+     const ol=(l:unknown)=>listOf(l).map(r=><Line key={str(r.ref)} a={str(r.ref)+" "+(lang==="fr"?str(r.labelFr):str(r.labelEn))} b={signed(numv(r.amountMinor))}/>);
      const un=[...listOf(bl.unmappedAccounts as unknown),...listOf(cr.unmappedAccounts as unknown)].map(x=>String(x));
      return <><Grid2><Card title={w("Bilan SYSCOHADA")}><h3>{w("Assets")}</h3>{ol(bl.left)}<Line a={w("Total assets")} b={m(numv(bl.totalActifMinor))} t/>
       <h3>{w("Equity and debts")}</h3>{ol(bl.right)}<Line a={w("Total equity and debts")} b={m(numv(bl.totalPassifMinor))} t/>
@@ -287,7 +289,7 @@ export function Ledger(){
       <Row><Btn label={w("Preview and print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void printSt("result",w("Compte de résultat SYSCOHADA"))}/></Row></Card></Grid2>
      {un.length>0&&<Note tone="warn">{w("Accounts not mapped to a SYSCOHADA line (Billing setup):")} {un.join(", ")}</Note>}
      {(()=>{const v=(stm.data?.vatSummary??{}) as R;return <Card title={w("VAT position")}><Line a={w("VAT collected (4432)")} b={m(numv(v.tvaCollectedMinor))}/><Line a={w("VAT on purchases (445)")} b={m(numv(v.tvaDeductibleMinor))}/><Line a={w("VAT to pay")} b={m(numv(v.tvaNetPayableMinor))} t/></Card>;})()}</>;})()}</>;}
- const bal=tb.map(r=>[r.code+" "+r.name,Math.abs(r.x)] as [string,number]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
+ const largest=tb.map(r=>[r.code+" "+r.name,Math.abs(r.x)] as [string,number]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,8);
  // Money held stands in class 5 or, in another chart of accounts, in the accounts of the ways to pay: the same rule as Move money.
  const isMoney=new Set(moneyAccounts(accounts,ways.active).map(a=>str(a.code)));const held=tb.filter(r=>r.cls==="5"||isMoney.has(r.code)).map(r=>[r.name||r.code,r.x] as [string,number]).filter(x=>x[1]>0);
  return <Page>
@@ -295,7 +297,7 @@ export function Ledger(){
   <Tabs label={w("Ledger")} items={LEDGER_TABS.map(k=>({key:k,label:w(k)}))} value={tab} onChange={k=>{setTab(k);setOpen(null);setSel(null);setSeek(null);}}/>
   {(trial.failure||journals.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
   {body}
-  <Grid2 insight><Chart title={w("Balances by account")} sub={w("Debit or credit, whichever is larger")}><HBars rows={bal} fmt={m} none={w("Nothing yet")}/></Chart>
+  <Grid2 insight><Chart title={w("Balances by account")} sub={w("Debit or credit, whichever is larger")}><HBars rows={largest} fmt={m} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Money held")} sub={w("Cash, mobile money, bank")}><Donut rows={held} label={w("Money held")} fmt={m} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart></Grid2>
   {pr.node}{toast.node}
  </Page>;
@@ -422,7 +424,7 @@ export function BankReconciliation(){
     setAcct(o.a);setSel(str(r.data.reconciliationId)||null);done(w("Saved"));return "";}}};
  const st=(r:R)=>str(r.status)==="CLOSED"?"Closed":"Open";
  const cols:Col<R>[]=[{t:w("Account"),f:r=><><b>{str(r.accountCode)+" "+str(r.accountName)}</b><small>{str(r.periodLabel)}</small></>},{t:w("Period ends"),f:r=>f.day(r.periodEnd)||str(r.periodLabel)},
-  {t:w("Books"),num:true,f:r=>f.money(r.bookBalanceMinor,cur)},{t:w("Statement"),num:true,f:r=>r.statementEndingMinor==null?"—":f.money(r.statementEndingMinor,cur)},{t:w("State"),f:r=><Badge s={st(r)}/>}];
+  {t:w("Books"),num:true,f:r=><span className={belowZero(r.bookBalanceMinor)}>{f.money(r.bookBalanceMinor,cur)}</span>},{t:w("Statement"),num:true,f:r=>r.statementEndingMinor==null?"—":f.money(r.statementEndingMinor,cur)},{t:w("State"),f:r=><Badge s={st(r)}/>}];
  return <Page>
   <Head icon={<Landmark aria-hidden="true"/>} title={w("Bank reconciliation")} sub={w("Check the books against bank and mobile money statements")}><Actions items={[start]} open={open} setOpen={setOpen} onDone={done}/></Head>
   {rec.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
@@ -440,8 +442,8 @@ export function BankReconciliation(){
     const close:Act={id:"stmt",label:w("Enter statement"),icon:<FileCheck aria-hidden="true"/>,kind:"p",disabled:noStart,
      form:{title:w("Compare with the statement"),ok:w("Close reconciliation"),info:w("A difference needs a written explanation. Once closed it cannot change."),fields:[{k:"n",label:w("Explanation of any difference"),type:"area",optional:numv(r.differenceMinor)===0}],
       run:async o=>{const x=await call("POST","reconciliations/"+str(r.reconciliationId)+"/close",{body:o.n?.trim()?{note:o.n.trim()}:{}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
-    return <><h2>{str(r.accountCode)+" "+str(r.accountName)}</h2><KV rows={[[w("Period ends"),f.day(r.periodEnd)||str(r.periodLabel)],[w("Books"),f.money(r.bookBalanceMinor,cur)],[w("Statement"),r.statementEndingMinor==null?"—":f.money(r.statementEndingMinor,cur)],
-     [w("Difference"),r.differenceMinor==null?"—":f.money(r.differenceMinor,cur)],[w("State"),<Badge key="s" s={st(r)}/>],...(r.closeNote?[[w("Note"),str(r.closeNote)] as [string,string]]:[])]}/>
+    return <><h2>{str(r.accountCode)+" "+str(r.accountName)}</h2><KV rows={[[w("Period ends"),f.day(r.periodEnd)||str(r.periodLabel)],[w("Books"),<span key="b" className={belowZero(r.bookBalanceMinor)}>{f.money(r.bookBalanceMinor,cur)}</span>],[w("Statement"),r.statementEndingMinor==null?"—":f.money(r.statementEndingMinor,cur)],
+     [w("Difference"),<span key="d" className={belowZero(r.differenceMinor)}>{r.differenceMinor==null?"—":f.money(r.differenceMinor,cur)}</span>],[w("State"),<Badge key="s" s={st(r)}/>],...(r.closeNote?[[w("Note"),str(r.closeNote)] as [string,string]]:[])]}/>
      <Actions items={[st(r)==="Open"&&(r.statementEndingMinor==null?enter:close)]} open={open} setOpen={setOpen} onDone={done}/>
      {st(r)==="Closed"&&<Row><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/bank-reconciliation-statements/"+str(r.reconciliationId),w("Bank reconciliation statement")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Grid2 insight><Chart title={w("Book balance by account")} sub={w("Latest period")}><HBars rows={sumBy(rows,r=>str(r.accountName)||str(r.accountCode),r=>numv(r.bookBalanceMinor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>

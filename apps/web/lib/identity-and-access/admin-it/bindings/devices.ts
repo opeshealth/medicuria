@@ -51,7 +51,14 @@ const devGateway=new Map<string,string>();
 export const ENROLMENTS:Binding={forms:true,
  /* Renew credentials: a device speaks through its gateway, so its credential is the gateway's signing key. The new public key is proposed to
     the device service and becomes active only when a second person approves it there (Gateway keys). */
- acts:{cred:{noReason:true,add:[{k:"pub",en:"New gateway public key (Ed25519, base64) — becomes active after a second person approves it",
+ acts:{
+  /* Test and send: the device is marked as mapped, which the service takes only with an approved mapping. */
+  send:{noReason:true,about:["The device needs an approved mapping. Another person then puts it into use on Devices and gateways.","L’appareil doit avoir une correspondance approuvée. Une autre personne le met ensuite en service dans Appareils et passerelles."],
+   run:async row=>devPost("devices/"+row.key+"/actions",{action:"MARK_MAPPED",expectedVersion:devVer.get("d:"+row.key)??0,reasonCode:null,locationRef:null})},
+  /* Remove: the same step as Take out of use on Devices (status only, never deleted). */
+  end:{check:v=>codeOf(v.why).length>=3?null:"reason",
+   run:async (row,v)=>devPost("devices/"+row.key+"/actions",{action:"RETIRE",expectedVersion:devVer.get("d:"+row.key)??0,reasonCode:codeOf(v.why),locationRef:null})},
+  cred:{noReason:true,add:[{k:"pub",en:"New gateway public key (Ed25519, base64) — becomes active after a second person approves it",
      fr:"Nouvelle clé publique de la passerelle (Ed25519, base64) — active après approbation par une seconde personne",type:"area",opts:"",req:true}],
   check:v=>/^[A-Za-z0-9+/=]{40,200}$/.test(s(v.pub).trim())?null:"pub",
   run:async (row,v)=>{const g=devGateway.get(row.key);if(!g||!UUID.test(g))return {ok:false,code:"no_gateway"};
@@ -59,9 +66,10 @@ export const ENROLMENTS:Binding={forms:true,
  read:async()=>{const [d,m]=await Promise.all([dev("devices"),dev("models")]);if(!d.ok)return d;
   return {ok:true,items:d.items.map(x=>({...(x as R),_models:m.ok?m.items:[]}))};},
  map:(r,ctx)=>{const model=((r._models as R[])||[]).find(m=>s(m.model_ref)===s(r.model_ref)&&s(m.vendor_ref)===s(r.vendor_ref));
-  devGateway.set(s(r.device_id),s(r.gateway_id));
+  devGateway.set(s(r.device_id),s(r.gateway_id));devVer.set("d:"+s(r.device_id),Number(r.version));
   return row(s(r.device_id),r.state==="PROPOSED"||r.state==="PENDING"?"SUBMITTED":r.state==="ENROLLED"||r.state==="MAPPED"?"DRAFT":stateOf(r.state),
-   {serial:s(r.serial_ref),model:s(r.vendor_ref)+" / "+s(r.model_ref),proto:s(model?.protocol_ref),map:""},{title:s(r.serial_ref),at:s(r.last_seen_at)});},
+   {serial:s(r.serial_ref),model:s(r.vendor_ref)+" / "+s(r.model_ref),proto:s(model?.protocol_ref),map:""},{title:s(r.serial_ref),at:s(r.last_seen_at),
+    ...(r.state==="MAPPED"?{without:["send"]}:{})});},
  why:DEVICES_WHY
 };
 

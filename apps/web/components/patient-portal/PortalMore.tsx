@@ -103,7 +103,7 @@ export function SFamilyScreen({c,proxies,onAct}:{c:Ctx;proxies:{id:string;name:s
    onPrint={()=>c.print({title:screenName("family",lang),table:{columns:[x.person,x.relationship,x.evidence,x.state],rows:rows.map(plain)}})}
    columns={[{label:x.person,render:g=><b>{humanize(g.relationship)}</b>},{label:x.relationship,render:g=>g.scopes.map(humanize).join(", ")},
     {label:x.evidence,render:g=>g.evidenceOnFile?x.onFile:x.notChecked},
-    {label:x.state,render:g=><Pill tone={g.state==="ACTIVE"?"ok":g.state==="REVOKED"||g.state==="EXPIRED"?"urg":"warn"}>{st(g.state,lang)}</Pill>},
+    {label:x.state,render:g=><Pill tone={g.state==="ACTIVE"?"ok":g.state==="REVOKED"||g.state==="EXPIRED"?"rou":"warn"}>{st(g.state,lang)}</Pill>},
     {label:"",render:g=>g.state==="ACTIVE"?<Btn icon="x" label={lang==="fr"?"Retirer":"Remove access"} disabled={c.busy||c.offline} onClick={()=>setRemoving(g)}/>:null}]}/>}
   {own&&<InFrontDialog open={!!removing} onClose={()=>{setRemoving(null);setWhy("");}} lang={lang} busy={c.busy} dirty={!!why} icon={Users} initialFocus="close" title={lang==="fr"?"Retirer l’accès":"Remove access"}>
    <Dw20><DrawnForm okLabel={lang==="fr"?"Retirer":"Remove access"} okIcon="x" busy={c.busy} disabled={c.offline||!REASON.test(toCode(why))} intro={lang==="fr"?"L’accès prend fin immédiatement.":"Access ends at once."} onSubmit={async()=>{

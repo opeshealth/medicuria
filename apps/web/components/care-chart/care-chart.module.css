@@ -36,8 +36,3 @@
  .sourceName{min-width:0}
  .actions{width:100%}
 }
-@media print{
- .noPrint,.sourceLink,.controls select{display:none!important}
- .entry{break-inside:avoid}
- .day{break-inside:auto}
-}

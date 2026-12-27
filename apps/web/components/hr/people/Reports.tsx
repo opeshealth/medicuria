@@ -4,7 +4,7 @@ import {Download,Printer} from "lucide-react";
 import {useEffect,useMemo,useState} from "react";
 import {hireDateKnown,hireDateText} from "../../../lib/hr/hire-date";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
-import {loadStaffWithSex,type StaffRow} from "../../../lib/hr/people/source";
+import {idOf,loadStaffWithSex,type StaffRow} from "../../../lib/hr/people/source";
 import {call} from "../../../lib/hr/client";
 import {bySex,hourTotals,movedThisYear,staffCost,type PaySummary} from "../../../lib/hr/people/report-figures";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -15,6 +15,7 @@ import {icon} from "./icons";
 import {cellValue,exportCsv,fmtDate,useOrg,useRows,type RowsState} from "./lists";
 import {HrPeriod,type ListState} from "../../office-reports/HrPeriod";
 import type {HrLists} from "../../../lib/office-reports/hr";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 export function Reports(){
  const p=usePeople();const {t,lang}=p;
@@ -26,15 +27,15 @@ export function Reports(){
  // The cost is what the latest approved pay run says (GET payroll-reports/summary); a job that may not read pay is told so.
  const [pay,setPay]=useState<PaySummary|"denied"|"failed"|null>(null);
  useEffect(()=>{const c=new AbortController();void call<PaySummary>("GET","payroll-reports/summary",{signal:c.signal,query:{months:6}}).then(r=>{if(!c.signal.aborted)setPay(r.ok?r.data:r.kind==="forbidden"?"denied":"failed");});return()=>c.abort();},[]);
- const dept=(code:string)=>org?.departments.find(d=>d.code===code)?.name??code;
+ const dept=(code:string)=>departmentName(org?.departments.find(d=>d.code===code)?.name??code,lang);
  const count=(a:string[]):[string,number][]=>[...new Set(a)].map(k=>[k,a.filter(x=>x===k).length] as [string,number]).sort((x,y)=>y[1]-x[1]);
  const active=useMemo(()=>(staff?.rows??[]).filter(s=>s.status!=="TERMINATED"),[staff]);
- const byDept=count(active.map(s=>dept(s.departmentCode))),byJob=count(active.map(s=>s.positionTitle)).slice(0,10);
+ const byDept=count(active.map(s=>dept(s.departmentCode))),byJob=count(active.map(s=>jobTitle(s.positionTitle,lang))).slice(0,10);
  const lc=col("leave")!;
  const byLeave=count(leave.rows.map(r=>statusOf(lc,r.status).l[lang==="fr"?1:0]));
  const staffDoc=()=>p.openPreview({name:t("Staff register","Registre du personnel"),no:"REG-"+facilityToday().slice(0,4),title:t("STAFF REGISTER","REGISTRE DU PERSONNEL"),body:
   <table><thead><tr><th>{t("Staff ID","Matricule")}</th><th>{t("Name","Nom")}</th><th>{t("Job","Poste")}</th><th>{t("Department","Service")}</th><th>{t("Hired","Embauché le")}</th></tr></thead>
-   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{s.staffNumber}</td><td>{s.familyName} {s.givenName}</td><td>{s.positionTitle}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td></tr>)}</tbody></table>});
+   <tbody>{(staff?.rows??[]).map(s=><tr key={s.id}><td>{idOf(s)}</td><td>{s.familyName} {s.givenName}</td><td>{jobTitle(s.positionTitle,lang)}</td><td>{dept(s.departmentCode)}</td><td>{hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}</td></tr>)}</tbody></table>});
  const leaveDoc=()=>p.openPreview({name:t("Leave register","Registre des congés"),no:"LV-"+facilityToday().slice(0,4),title:t("LEAVE REGISTER","REGISTRE DES CONGÉS"),body:
   <table><thead><tr><th>{t("Employee","Employé")}</th><th>{t("First day","Premier jour")}</th><th>{t("Last day","Dernier jour")}</th><th>{t("Status","Statut")}</th></tr></thead>
    <tbody>{leave.rows.map(r=><tr key={r.id}><td>{r.staffName??"—"}</td><td>{cellValue(lc.fields.find(f=>f.k==="from")!,r.f.from,lang,org)}</td><td>{cellValue(lc.fields.find(f=>f.k==="to")!,r.f.to,lang,org)}</td><td>{statusOf(lc,r.status).l[lang==="fr"?1:0]}</td></tr>)}</tbody></table>});

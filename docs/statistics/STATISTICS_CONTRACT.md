@@ -66,3 +66,6 @@ Nothing here returns a patient name, phone, record number, patient id, encounter
 ## Indicator keys
 `<area>.<snake_case>`. Areas: `outpatient`, `triage`, `inpatient`, `mortality`, `maternity`, `laboratory`, `imaging`, `pharmacy`,
 `surgery`, `blood`, `referrals`, `programmes`, `finance`, `appointments`, `specialty`.
+
+Deaths (`mortality.deaths` and what follows from it) are the confirmed outcomes of a stay, the deaths signed by a doctor and the deaths confirmed in the
+emergency department, one per person. `mortality.brought_in_dead` counts the people brought in dead; they are in no figure of deaths.

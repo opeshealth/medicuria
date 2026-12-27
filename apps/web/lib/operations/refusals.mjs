@@ -73,7 +73,7 @@ const M={
  signed_adjustment_review_required:["A stock adjustment needs a signed review by a second person. Nothing was saved.","Un ajustement de stock exige une revue signée par une seconde personne. Rien n'a été enregistré."],
  warranty_before_installation:["The warranty cannot end before the installation date. Nothing was saved.","La garantie ne peut pas finir avant la date d'installation. Rien n'a été enregistré."],
  invalid_work_severity:["Choose a work order severity from the list. Nothing was saved.","Choisissez une gravité d'ordre de travail dans la liste. Rien n'a été enregistré."],
- invalid_schedule:["The schedule is not valid. Nothing was saved.","Le calendrier n'est pas valide. Rien n'a été enregistré."],
+ invalid_schedule:["The date or the schedule is not valid. A message can only be planned in the future, within the days the hospital allows. Nothing was saved.","La date ou le calendrier n'est pas valide. Un message ne se planifie que dans le futur, dans les jours autorisés par l'hôpital. Rien n'a été enregistré."],
  invalid_timezone:["The time zone is not valid. Nothing was saved.","Le fuseau horaire n'est pas valide. Rien n'a été enregistré."],
  unknown_module:["This work area is not available. Nothing was saved.","Ce domaine de travail n'est pas disponible. Rien n'a été enregistré."],
  database_role_denied:["The service is not set up correctly. Nothing was saved; tell the system administrator.","Le service n'est pas configuré correctement. Rien n'a été enregistré ; prévenez l'administrateur du système."],

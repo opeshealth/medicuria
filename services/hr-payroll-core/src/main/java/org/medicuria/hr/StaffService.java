@@ -26,7 +26,16 @@ public class StaffService {
  private final DepartmentService departments;
  public StaffService(Db db){this.db=db;this.departments=new DepartmentService(db);}
 
- public record DeptRequest(String code,String name){}
+ /** nameFr: the hospital's own French name; blank or missing: none. */
+ public record DeptRequest(String code,String name,String nameFr){
+  public DeptRequest(String code,String name){this(code,name,null);}
+ }
+ public record FrenchName(String nameFr){}
+ private static String frenchName(String v){
+  String t=v==null||v.isBlank()?null:v.strip();
+  if(t!=null&&(t.length()>120||t.chars().anyMatch(c->c<32)))throw new Violation("invalid_department");
+  return t;
+ }
  public record PositionRequest(String code,String title,UUID departmentId){}
  public record OnboardRequest(String staffNumber,String givenName,String familyName,UUID departmentId,UUID positionId,LocalDate hireDate,String classification,UUID userRef){}
  public record ChangeRequest(long expectedVersion,String kind,LocalDate effectiveDate,String reason,UUID toDepartmentId,UUID toPositionId){}
@@ -48,7 +57,7 @@ public class StaffService {
    if(r==null||!Domain.validCode(r.code())||r.name()==null||r.name().isBlank()||r.name().length()>120)throw new Violation("invalid_department");
    if(!db.rows("SELECT 1 FROM medicuria_hr.departments WHERE code=?",r.code()).isEmpty())throw new Violation("duplicate_record");
    UUID id=UUID.randomUUID();
-   db.jdbc.update("INSERT INTO medicuria_hr.departments(id,cell_id,facility_id,code,name) VALUES (?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.name().strip());
+   db.jdbc.update("INSERT INTO medicuria_hr.departments(id,cell_id,facility_id,code,name,name_fr) VALUES (?,?,?,?,?,?)",id,a.cell(),a.facility(),r.code(),r.name().strip(),frenchName(r.nameFr()));
    db.audit(a,cmd,"DEPARTMENT",id,"CREATE",null,"ACTIVE",1,m("code",r.code()));
    return new Reply(201,db.one("SELECT * FROM medicuria_hr.departments WHERE id=?",id));
   });
@@ -124,12 +133,22 @@ public class StaffService {
   });
  }
 
+ /** Gives a department its French name, or takes it away (blank). The name itself and the code do not change. Needs m24:staff_manage. */
+ public Reply nameInFrench(Actor a,UUID cmd,UUID id,FrenchName r){
+  a.require(Perm.STAFF_MANAGE);
+  String name=frenchName(r==null?null:r.nameFr());
+  return db.command(a,cmd,"DEPT_NAME_FR|"+id,r,()->{
+   if(db.jdbc.update("UPDATE medicuria_hr.departments SET name_fr=? WHERE id=? AND NOT closed",name,id)!=1)throw new Violation("not_found");
+   db.audit(a,cmd,"DEPARTMENT",id,"NAME_FR","ACTIVE","ACTIVE",1,m("nameFr",name==null?"":name));
+   return new Reply(200,db.one("SELECT * FROM medicuria_hr.departments WHERE id=?",id));
+  });
+ }
  /** Departments and positions, with the letters a new staff ID of each department starts with. */
  public Map<String,Object> organisation(Actor a){
   a.require(Perm.STAFF_READ);
   return db.scoped(a,()->{
    var settings=FacilitySettings.current(db);String map=FacilitySettings.text(settings,"staff_id_department_letters"),hospital=FacilitySettings.text(settings,"staff_id_prefix");
-   List<Map<String,Object>> departments=db.rows("SELECT id,code,name FROM medicuria_hr.departments ORDER BY code");
+   List<Map<String,Object>> departments=db.rows("SELECT id,code,name,name_fr FROM medicuria_hr.departments ORDER BY code");
    // The letters a new staff ID of this department starts with: sign-in uses them for a person whose file has no staff ID yet.
    for(Map<String,Object> d:departments)d.put("staffIdLetters",StaffIds.lettersFor((String)d.get("code"),map,hospital));
    return m("departments",departments,
@@ -497,7 +516,7 @@ public class StaffService {
     +" LEFT JOIN medicuria_hr.positions p ON p.id=coalesce(c.to_position_id,s.position_id)";
    long total=db.jdbc.queryForObject("SELECT count(*)"+from+w,Long.class,base.toArray());
    List<Object> args=new ArrayList<>(base);args.add(size);args.add((long)page*size);
-   List<Map<String,Object>> rows=db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason,(SELECT l.reason_kind FROM medicuria_hr.leaving_cases l WHERE l.change_id=c.id) AS leaving_reason":"NULL::text AS reason,NULL::text AS leaving_reason")+",c.requested_by,c.decided_by,c.single_person_allowed,c.version,s.version AS staff_version,"
+   List<Map<String,Object>> rows=db.rows("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,c.kind,c.effective_date,c.status,"+(a.readsPrivate()?"c.reason,(SELECT l.reason_kind FROM medicuria_hr.leaving_cases l WHERE l.change_id=c.id) AS leaving_reason":"NULL::text AS reason,NULL::text AS leaving_reason")+",c.requested_by,c.decided_by,c.single_person_allowed,c.version,s.version AS staff_version,"
     +"d.code AS department_code,p.title AS position_title,c.created_at"+from+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray());
    // The same three rules as decideChange, so that a page offers the buttons only to somebody whose answer is taken.
    for(var x:rows)x.put("canDecide","REQUESTED".equals(x.get("status"))&&a.has(Perm.STAFF_APPROVE)&&(!a.id().equals(x.get("requestedBy"))||HrLimits.askerMayDecide(x)&&HrLimits.mayBeAlone(db,x.get("staffId")))&&!DepartmentService.isSelf(db,x.get("staffId")));
@@ -626,7 +645,7 @@ public class StaffService {
    String f=" FROM medicuria_hr.payment_account_changes c JOIN medicuria_hr.staff s ON s.id=c.staff_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.family_name,c.account_mask,c.status,c.requested_by,c.decided_by,c.decided_at,c.decision_note,c.applied_at,c.version,c.created_at"+f+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.family_name,c.account_mask,c.status,c.requested_by,c.decided_by,c.decided_at,c.decision_note,c.applied_at,c.version,c.created_at"+f+w+" ORDER BY c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }
 
@@ -650,7 +669,7 @@ public class StaffService {
    String f=" FROM medicuria_hr.contracts c JOIN medicuria_hr.staff s ON s.id=c.staff_id";
    long total=db.jdbc.queryForObject("SELECT count(*)"+f+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);
-   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.given_name,s.family_name,c.contract_version,c.employer_code,c.pay_basis,"+(pay?"c.currency,c.base_amount,":"")+
+   return db.pageOf(db.rows("SELECT c.id,c.staff_id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,c.contract_version,c.employer_code,c.pay_basis,"+(pay?"c.currency,c.base_amount,":"")+
     "c.effective_from,c.effective_to,c.status,c.approved_at,c.version,c.created_at"+f+w+" ORDER BY c.effective_to NULLS LAST,c.created_at DESC,c.id LIMIT ? OFFSET ?",args.toArray()),page,size,total);
   });
  }

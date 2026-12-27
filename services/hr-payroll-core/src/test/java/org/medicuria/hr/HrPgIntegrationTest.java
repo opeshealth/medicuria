@@ -122,6 +122,7 @@ class HrPgIntegrationTest {
   assertEquals(station,entry.get("gate"));
   assertEquals("GATE01",entry.get("staffNumber"));
   assertEquals("GATE01",time.myWorkday(employee,null).get("staffNumber"));
+  assertTrue(time.myWorkday(employee,null).containsKey("signInId"));
   UUID repeat=k();
   String duplicate=org.medicuria.hr.gate.GateProof.sign(pair.getPrivate(),(String)time.gateIntent(employee,repeat,in).get("challenge"),station,clock.now);
   assertEquals("invalid_transition",code(()->time.gatePunch(employee,repeat,new GatePunch(poster,"IN",duplicate))));
@@ -592,6 +593,20 @@ class HrPgIntegrationTest {
   assertTrue(Set.of("ON_LEAVE","CLOCKED_IN","FINISHED","UPCOMING","DUE").contains(first.get("state")));
   assertEquals(2,((List<?>)time.unitShifts(self,day.toString(),"WARD1").get("items")).size());
   assertEquals(List.of(),time.unitShifts(self,day.plusDays(2).toString(),null).get("items"));
+  // Leave approved after the roster was published: the roster and the day list say the same, and neither tells the kind of leave.
+  UUID lt=id(body(ok(time.createLeaveType(manager,k(),new LeaveTypeRequest("UNPAID",false,"0","0")))));
+  Map<String,Object> leave=body(ok(time.requestLeave(rosterMgr,k(),new LeaveRequestIn(colleague,lt,day,day))));
+  leave=body(ok(time.decideLeave(manager,k(),id(leave),new TimeService.Decision(ver(leave),true,null))));
+  for(var x:(List<?>)time.getRoster(rosterMgr,roster).get("shifts")){
+   var shift=(Map<?,?>)x;
+   assertEquals(colleague.toString().equals(String.valueOf(shift.get("staffId"))),shift.get("onLeave"));
+   assertTrue(shift.containsKey("givenName")&&shift.containsKey("signInId")&&!shift.containsKey("leaveType"));
+  }
+  assertEquals(1L,((List<?>)time.unitShifts(self,day.toString(),null).get("items")).stream().filter(x->"ON_LEAVE".equals(((Map<?,?>)x).get("state"))).count());
+  // Leave of the next day does not touch a shift that started before it; a suspended person is not on the list.
+  admin.update("UPDATE medicuria_hr.staff SET status='SUSPENDED' WHERE id=?",colleague);
+  assertEquals(1,((List<?>)time.unitShifts(self,day.toString(),null).get("items")).size());
+  admin.update("UPDATE medicuria_hr.staff SET status='ACTIVE' WHERE id=?",colleague);
   // another unit: refused to plain staff, allowed with roster_read
   ok(staff.createDepartment(officer,k(),new DeptRequest("RECEPT","Reception")));
   assertEquals("permission_denied",code(()->time.unitShifts(self,day.toString(),"RECEPT")));
@@ -1161,6 +1176,9 @@ class HrPgIntegrationTest {
   assertEquals("CANCELLED",whole.get("status"));
   Map<?,?> row=(Map<?,?>)((List<?>)time.listLeave(manager,s,null,0,25).get("items")).getFirst();
   assertEquals("Never left",row.get("endReason"));assertEquals(false,row.get("canEnd"));
+  UUID cover=activeStaff("COVER1","1000");
+  ok(time.requestLeave(a(officerId,Perm.LEAVE_REQUEST),k(),new LeaveRequestIn(s,lt,LocalDate.parse("2026-12-07"),LocalDate.parse("2026-12-08"),null,cover)));
+  assertTrue(((List<?>)time.listLeave(manager,s,null,0,25).get("items")).stream().anyMatch(x->"GivenCOVER1 FamilyCOVER1".equals(((Map<?,?>)x).get("coverName"))));
   assertThrows(DataAccessException.class,()->db.scoped(manager,()->db.jdbc.update("DELETE FROM medicuria_hr.leave_endings")));
  }
  /** V1550: an advance that was paid out is taken back by the run as its own line, never more than is owed, and counted once. */
@@ -1970,6 +1988,19 @@ class HrPgIntegrationTest {
   assertThrows(IllegalStateException.class,()->new Db(admin,JsonMapper.builder().build(),new DataSourceTransactionManager(ads),clock,"postgres","UTC"));
   assertEquals(0L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_hr' AND column_name ~* '(iban|account_number|card_number|^pan$|password)'"),"no raw financial identifiers in the schema"); // identity_card / id_card (V536, V801) are identity papers, not payment cards
  }
+ /** V1568: the French name belongs to the department; the name and the code do not change, and a repeat adds nothing. */
+ @Test void aDepartmentHasItsOwnFrenchName(){
+  UUID d=id(body(ok(staff.createDepartment(officer,k(),new DeptRequest("XRAY","X-ray room")))));
+  UUID key=k();var french=new StaffService.FrenchName(" Salle de radio ");
+  assertEquals("Salle de radio",body(ok(staff.nameInFrench(officer,key,d,french))).get("nameFr"));
+  ok(staff.nameInFrench(officer,key,d,french));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_hr.audit_events WHERE aggregate_id=? AND action='NAME_FR'",d));
+  assertTrue(((List<?>)staff.organisation(officer).get("departments")).stream().anyMatch(x->"X-ray room".equals(((Map<?,?>)x).get("name"))&&"Salle de radio".equals(((Map<?,?>)x).get("nameFr"))));
+  assertEquals("permission_denied",code(()->staff.nameInFrench(a(k(),Perm.SELF_PROFILE),k(),d,french)));
+  assertEquals("not_found",code(()->staff.nameInFrench(officer,k(),k(),french)));
+  assertEquals("invalid_department",code(()->staff.nameInFrench(officer,k(),d,new StaffService.FrenchName("x".repeat(121)))));
+  assertNull(body(ok(staff.nameInFrench(officer,k(),d,new StaffService.FrenchName("  ")))).get("nameFr"),"blank takes the name away");
+ }
  @Test void idempotentReplayAndKeyReuseWithDifferentPayload(){
   UUID key=k();DeptRequest r=new DeptRequest("LAB","Laboratory");
   Reply first=staff.createDepartment(officer,key,r),replay=staff.createDepartment(officer,key,r);
@@ -2273,6 +2304,11 @@ class HrPgIntegrationTest {
   assertEquals(id(req),id(body(time.requestSwap(swapper(rosterMgr),key,new SwapRequest(s1,shift,s2,"synthetic reason")))),"retry after a lost reply");
   assertEquals("duplicate_record",code(()->time.requestSwap(swapper(rosterMgr),k(),new SwapRequest(s1,shift,s2,"synthetic reason"))),"one open request per shift");
   assertEquals(1,((List<?>)time.listSwaps(rosterRev,s2,"REQUESTED",0,25).get("items")).size(),"the colleague sees it too");
+  UUID colleagueId=UUID.randomUUID();admin.update("UPDATE medicuria_hr.staff SET user_ref=? WHERE id=?",colleagueId,s2);
+  Actor colleague=a(colleagueId,Perm.SELF_PROFILE);
+  assertEquals(1,((List<?>)time.listSwaps(colleague,s2,null,0,25).get("items")).size(),"without the roster right, the own ones");
+  assertEquals("permission_denied",code(()->time.listSwaps(colleague,s1,null,0,25)),"never those of somebody else");
+  assertEquals("permission_denied",code(()->time.listSwaps(colleague,null,null,0,25)));
   Actor both=a(rosterMgrId,Perm.ROSTER_REVIEW,Perm.ROSTER_READ);
   assertEquals("decider_must_be_independent",code(()->time.decideSwap(both,k(),id(req),new TimeService.Decision(ver(req),true,null))));
   assertEquals("stale_version",code(()->time.decideSwap(rosterRev,k(),id(req),new TimeService.Decision(ver(req)+5,true,null))));
@@ -2369,6 +2405,9 @@ class HrPgIntegrationTest {
   Map<String,Object> mine=payroll.myPayslips(self);
   assertEquals(true,mine.get("linked"));
   assertEquals("S1",((Map<?,?>)mine.get("staff")).get("staffNumber"));
+  String own=admin.queryForObject("SELECT staff_id FROM medicuria_hr.staff WHERE id=?",String.class,s1);
+  assertTrue(((Map<?,?>)mine.get("staff")).containsKey("signInId"));assertEquals(own,((Map<?,?>)mine.get("staff")).get("signInId"));
+  for(var x:(List<?>)payroll.listInstructions(prep,id(run)).get("items"))assertTrue(((Map<?,?>)x).containsKey("signInId"));
   @SuppressWarnings("unchecked") List<Map<String,Object>> items=(List<Map<String,Object>>)mine.get("items");
   assertEquals(1,items.size(),"only the caller's own line");
   assertEquals(id(run).toString(),String.valueOf(items.getFirst().get("runId")));

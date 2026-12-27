@@ -29,6 +29,8 @@ import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead,
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
+import type {Section} from "../../../print/print-doc";
+import {recordNumber} from "../../../../lib/registry/patient-search";
 import {FacilityDateTimeInput} from "../../kit";
 import {HospitalField,useHospitals} from "../../../referrals/ReceivingHospitals";
 import {letterSections} from "../../../../lib/referrals/letter";
@@ -161,7 +163,7 @@ function Choose({id,label,lang,options,value,onChange}:{id:string;label:string;l
 function Where({r,lang}:{r:Ref;lang:Lang}){
  const t=TEXT[lang],step=stepOf(r);
  if(PREPARED.includes(r.status))return <Pill tone="warning">{t.prepared}</Pill>;
- if([...DECLINED,...CLOSED].includes(r.status))return <Pill tone={r.status==="REJECTED"?"urgent":r.status==="CLOSED"?"good":"neutral"}>{stateLabel(r.status,lang)}</Pill>;
+ if([...DECLINED,...CLOSED].includes(r.status))return <Pill tone={r.status==="REJECTED"?"urgent":"neutral"}>{stateLabel(r.status,lang)}</Pill>;
  return <><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol>
   {r.status==="SENT"&&!r.answer&&r.askedAt&&<Pill tone="warning">{t.asked}</Pill>}
   {r.status==="SENT"&&!r.received&&r.answer&&<Pill tone={r.answer==="ACCEPTED"?"good":"urgent"}>{t.kinds[r.answer]??r.answer}</Pill>}</>;
@@ -225,8 +227,11 @@ const sentWords=(t:Words,place:Hospital|undefined)=>place?.onMedicuria?t.sentOk:
 /** The referral as a letter; `clinical` is its part from the patient's record. */
 function letterOf(r:Ref,name:string|null,lang:Lang,clinical:PreviewContent["sections"]=[]):PreviewContent{
  const t=TEXT[lang];
- return {title:t.letter,sections:[{heading:t.title,rows:[[t.patient,name],[r.received?t.from:t.to,r.to||null],
-  [t.reason,r.reason?reasonText(r,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]},...clinical]};
+ // The hospital that receives the patient reads the patient and the reason first, then the clinical part. One written answer is text under its heading.
+ const part=(s:NonNullable<PreviewContent["sections"]>[number]):Section=>s.rows.length===1?{type:"text",title:s.rows[0][0]===s.heading?s.heading:s.heading+" · "+s.rows[0][0],text:s.rows[0][1]||"—"}:{type:"facts",columns:1,title:s.heading,rows:s.rows};
+ return {title:t.letter,doc:{kind:"document",title:t.letter,date:r.at?showTime(r.at,{part:"date"}):null,signs:"standard",record:{kind:"REFERRAL_LETTER",ref:r.id},
+  subject:[[t.patient,name],...(r.patientId?[[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(r.patientId)] as [string,string]]:[]),[r.received?t.from:t.to,r.to||null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]],
+  sections:[{type:"text",title:t.reason,text:r.reason?reasonText(r,lang):"—"},...clinical.map(part)]}};
 }
 /** One command at a time, through the same intent ledger as the referral workbench: a retry after a lost reply reuses its key. True when recorded. */
 function useReferralCommand(scope:()=>string,t:Words,lang:Lang){

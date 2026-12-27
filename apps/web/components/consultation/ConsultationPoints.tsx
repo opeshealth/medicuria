@@ -18,6 +18,7 @@ import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
 import {PointDoor,usePointPlace} from "./PointDoor";
 import {PointPosters} from "./PointPosters";
+import {departmentName} from "../../lib/service-names";
 
 type Lang="en"|"fr";
 const TEXT={
@@ -238,7 +239,7 @@ function QrBlock({point:p,lang,origin,onRotate}:{point:Point;lang:Lang;origin:st
  return <InFrontDisclosure label={t.print} icon={QrCode} title={t.qr+" · "+(lang==="fr"?p.nameFr:p.nameEn)} size="wide" lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {open&&!url&&<p role="alert">{t.noOrigin}</p>}
   {image&&<>
-   {p.active?<PointPosters point={{...p,block:place?.block,floor:place?.floor}} door={door} qrImage={image} lang={lang}/>:<p role="status">{t.inactivePrint}</p>}
+   {p.active?<PointPosters point={{...p,departmentFr:departmentName(p.department,"fr")??undefined,block:place?.block,floor:place?.floor}} door={door} qrImage={image} lang={lang}/>:<p role="status">{t.inactivePrint}</p>}
    <div className={styles.actions}>
     <CloseFirst onClick={onRotate}><RotateCw aria-hidden="true"/>{t.rotate}</CloseFirst>
    </div>

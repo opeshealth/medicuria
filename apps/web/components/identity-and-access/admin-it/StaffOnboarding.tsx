@@ -7,7 +7,7 @@
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Dw15} from "../../drawn/Dw15";
-import {usePreview} from "../../drawn-support/DualPreview";
+import {printRegister} from "../../print/print-register";
 import {csvText} from "../../../lib/identity-and-access/admin-it/model";
 import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -46,7 +46,7 @@ function IdentityCheck({people,lang}:{people:readonly HrPerson[];lang:Lang}){
 export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const [shell]=useShellLanguage();const lang:Lang=shell==="fr"?"fr":"en";
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter(),st=useStaffAccounts(),preview=usePreview(lang);
+ const router=useRouter(),st=useStaffAccounts();
  const [hr,setHr]=useState<{phase:Failed|"ready";data:HrStaff|null}>({phase:"loading",data:null});
  const [q,setQ]=useState(staffId??""),[dept,setDept]=useState(""),[limit,setLimit]=useState(SHOWN);
  const [picked,setPicked]=useState<ReadonlySet<string>>(new Set()),[chosen,setChosen]=useState<Record<string,Choice[]>>({}),[from,setFrom]=useState(""),[to,setTo]=useState("");
@@ -124,7 +124,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
      {shown.length>page.length&&<div className="cx-row"><Btn label={t(`Show more (${shown.length-page.length})`,`Afficher plus (${shown.length-page.length})`)} icon="plus" onClick={()=>setLimit(n=>n+SHOWN)}/></div>}
     </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
     <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
-     <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:t("Staff without an account","Personnel sans compte"),table:table(),landscape:true})}/></div>
+     <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:t("Staff without an account","Personnel sans compte"),table:table()},lang)}/></div>
     <p className="fnote">{t("Somebody missing? Human Resources must create the staff file first.","Quelqu’un manque ? Les ressources humaines doivent d’abord créer le dossier.")}</p>
    </div>
    <IdentityCheck people={people} lang={lang}/>
@@ -135,6 +135,5 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
     <p role="alert">{error}</p>
     <Btn type="submit" primary icon="send" disabled={!people.length||busy!==null} label={busy!==null?t(`Sending ${busy} of ${people.length}…`,`Envoi ${busy} sur ${people.length}…`):t(`Prepare ${people.length} and send for approval`,`Préparer ${people.length} et envoyer pour approbation`)}/>
    </form></Card></>}
-  {preview.node}
  </Dw15>;
 }

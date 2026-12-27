@@ -22,7 +22,8 @@ export type ChildVaccines={items:ChildVaccine[];atBirth:{care:string;doneAt:stri
 export type ChildMeasurement={recordId:string;measuredOn:string;weightKg:number|null;heightCm:number|null;headCm:number|null;note:string|null;errorReason:string|null};
 export type PostnatalCheck={checkId:string;birthId:string|null;pregnancyId?:string|null;bloodLossMl?:number|null;bloodPressure?:string|null;pulse?:number|null;temperatureC?:number|null;alert?:boolean;mother:string;baby:string;checkedBy:string;checkedAt:string};
 export type NewbornCareItem="VITAMIN_K"|"EYE_CARE"|"BREASTFEEDING"|"BCG"|"POLIO_0"|"HEPATITIS_B";
-export type NewbornCare={careId:string;birthId:string;care:NewbornCareItem;doneBy:string;doneAt:string};
+/** care: a standard step or the code of one the hospital added (V1621). */
+export type NewbornCare={careId:string;birthId:string;care:string;doneBy:string;doneAt:string};
 export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:Record<string,unknown>;query?:Record<string,string>;commandId?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams(opts?.query??{});

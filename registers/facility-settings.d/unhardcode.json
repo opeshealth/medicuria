@@ -1163,5 +1163,35 @@
   "permission": "m40:policy_manage",
   "effect": "immediate",
   "basis": "Rate limit so a slow spell sends one M37 message, not one per request. 30 minutes matches common on-call alert repeat intervals."
+ },
+ {
+  "key": "expiry_report_days",
+  "module": "M22",
+  "labelEn": "Upper limits, in days before expiry, of the bands of the expiry report",
+  "labelFr": "Limites supérieures, en jours avant péremption, des tranches du rapport de péremption",
+  "helpEn": "One to six rising numbers. 30, 90 and 180 (default) show: expired, up to 30 days, 31 to 90 days, 91 to 180 days. Batches that expire later are not in the report.",
+  "helpFr": "Un à six nombres croissants. 30, 90 et 180 (défaut) montrent : périmé, jusqu’à 30 jours, 31 à 90 jours, 91 à 180 jours. Les lots qui périment plus tard ne sont pas dans le rapport.",
+  "findEn": "expiry report bands batches at risk days",
+  "findFr": "rapport péremption tranches lots à risque jours",
+  "type": "WHOLE_NUMBERS",
+  "default": [
+   30,
+   90,
+   180
+  ],
+  "min": 1,
+  "max": 3650,
+  "allowed": "1 to 6 rising whole numbers, 1 to 3650 days",
+  "allowedFr": "1 à 6 nombres entiers croissants, de 1 à 3650 jours",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The approved stock office drawing (Reports, Expiry) shows these three bands; they were fixed in the query. The list of expiring batches keeps its own number, expiry_warning_days."
  }
 ]

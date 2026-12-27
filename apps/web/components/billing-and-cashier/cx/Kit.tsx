@@ -5,6 +5,7 @@
  * the one form engine every workflow uses (fields, required check, Cancel / Save), note, kv, line, badge, who, tabs and the charts.
  * Data and every command come from the pages; nothing here invents a figure.
  */
+import {pillOfState} from "../../../lib/status-colours";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -69,12 +70,9 @@ const CRIT=["Emergency","Critical"];
 const URG=["Disputed","Rejected","Refused","Denied","Not eligible"];
 const OFF=["Draft","Cancelled","Closed","Ended","Retired","Reversed","Expired","Not checked","Voided"];
 const INFO=["Counted","Captured","Open","Submitted","Sent"];
-/** Stored status codes of the insurance service (its labels are plain sentences, so the tone comes from the code itself). */
-const CODE_TONE:Record<string,"crit"|"urg"|"ok"|"warn"|"info"|"off">={DRAFT:"off",SUBMITTED:"info",VALIDATED:"info",ADJUDICATED:"info",APPROVED:"ok",DENIED:"urg",EXPIRED:"off",CANCELLED:"off",APPEALED:"warn",
- SETTLED:"ok",ELIGIBLE:"ok",NOT_ELIGIBLE:"urg",INCONCLUSIVE:"warn",PAID:"ok",PARTIAL:"warn",OVERTURNED:"ok",UPHELD:"urg",RECORDED:"warn",CONFIRMED:"ok",ACTIVE:"ok",SUSPENDED:"off",
- AUTHORIZATION_REQUIRED:"warn",CODE_NOT_CONFIGURED:"urg",NOT_CHECKED:"off"};
+/** Stored status codes of the insurance service (its labels are plain sentences, so the tone comes from the code itself, by the one list of lib/status-colours.ts). */
 export function Badge({s,code}:{s:string;code?:unknown}){const w=useW();
- const tone=(code!=null?CODE_TONE[String(code).toUpperCase()]:undefined)??(CRIT.includes(s)?"crit":URG.includes(s)?"urg":OK.includes(s)?"ok":OFF.includes(s)?"off":INFO.includes(s)?"info":"warn");
+ const tone=(code!=null?pillOfState(String(code)):undefined)??(CRIT.includes(s)?"crit":URG.includes(s)?"urg":OK.includes(s)?"ok":OFF.includes(s)?"off":INFO.includes(s)?"info":"warn");
  return <span className={cx("pill",tone)}>{w(s)}</span>;}
 
 export function initials(n:string){return n.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();}
@@ -223,7 +221,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
 }
 
 /* ---------------- charts (drawn: columns, donut, horizontal bars) ---------------- */
-export const PALETTE=["#073656","#1D6FB8","#2E8B57","#C47F0E","#8B5CF6","#B42318","#0E7C86","#8A6D3B","#64748B"];
+export const PALETTE=["var(--navy)","var(--chart-blue)","var(--chart-green)","var(--chart-ochre)","var(--chart-violet)","var(--danger)","var(--chart-teal-deep)","var(--chart-brown)","var(--control-border)"];
 export function Chart({title,sub,children,wide}:{title:string;sub:string;children:ReactNode;wide?:boolean}){return <section className={cx("cx-card",wide&&"wide")}><h2>{title}</h2><small>{sub}</small>{children}</section>;}
 export function Grid2({children,insight}:{children:ReactNode;insight?:boolean}){return <div className={cx("cx-grid2",insight&&"cx-insight")}>{children}</div>;}
 export function HBars({rows,fmt,none}:{rows:[string,number][];fmt:(n:number)=>string;none:string}){

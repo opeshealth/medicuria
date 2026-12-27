@@ -43,3 +43,13 @@ test("a job is not offered a step the service refuses",()=>{
  assert.match(part("function GivenDetail","// ---------------- Patient Medications"),/closed\|\|technician\?null/);
  assert.match(batch,/records&&<Btn[^\n]*y\.startCount/);assert.match(batch,/!approve\?<p/);
 });
+
+test("every drawer a pharmacy page opens is also drawn",()=>{
+ const profile=read("components/pharmacy/drawn/Pharmacy360.tsx");assert.match(profile,/drawer\.open\(/);assert.match(profile,/\{drawer\.node\}\n <\/div>;/);
+});
+
+test("the prescription, medicine and batch pages know the technician and who records stock",()=>{
+ const bench=read("components/pharmacy/PharmacyWorkbench.tsx"),route=read("app/workforce/clinical/[screenId]/page.tsx");
+ assert.match(bench,/<StockRights\.Provider value=\{\{\.\.\.stockRights,record:records\}\}><PharmacyTechnician\.Provider value=\{technician\}><DrawnHost>[\s\S]*<PrescriptionDetailPage[\s\S]*<\/DrawnHost>/);
+ assert.match(route,/focus\?\.order[^\n]*<PharmacyWorkbench[^\n]*technician=\{pharmacyTechnician\}/);
+});

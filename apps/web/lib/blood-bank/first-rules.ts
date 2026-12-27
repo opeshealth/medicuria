@@ -20,6 +20,8 @@ export function placesFrom(text:string):string[]|null{
  const list=[...new Set(text.split(/[,;\n]/).map(x=>x.trim().replace(/\s+/g,"-").toUpperCase()).filter(Boolean))];
  return list.every(x=>PLACE.test(x))?list:null;
 }
+/** The tests to prepare rules for: every test the hospital requires (setting blood_screening_tests_required), then the ticked ones. Never fewer than the setting. */
+export const testsToPrepare=(required:readonly string[],ticked:readonly string[]):string[]=>[...new Set([...required,...ticked])];
 /** The label the service gives a rule in force (BloodStore.policies): the only way to recognise it. */
 export function ruleLabel(kind:string,x:Record<string,unknown>):string{
  return kind==="STORAGE"?String(x.storageCode):kind==="SCREENING"?`${x.productCode} · ${x.testCode} = ${x.acceptedResultCode}`

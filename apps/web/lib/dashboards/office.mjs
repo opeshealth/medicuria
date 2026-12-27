@@ -353,7 +353,7 @@ const MANAGEMENT={
   {id:"free",from:["census"],target:"M04-S04",label:L("Free beds","Lits libres"),value:(d,ctx)=>{const f=at(d,"census").facility;if(!f)return null;const o=n(f.bedsOutOfService)??0;return {value:n(f.free)??0,hint:o?L(o+" out of service",o+" hors service")[ctx.lang]:undefined};}},
   {id:"admissions",from:["flow"],target:"M04-S01",label:L("Admissions, last 24 hours","Admissions, dernières 24 heures"),value:d=>{const f=at(d,"flow").facility;return f?{value:n(f.admissions)??0}:null;}},
   {id:"discharges",from:["flow"],target:"M04-S06",label:L("Discharges, last 24 hours","Sorties, dernières 24 heures"),value:(d,ctx)=>{const f=at(d,"flow").facility;if(!f)return null;
-   return {value:n(f.discharged)??0,hint:L("Deaths: "+(n(f.deceased)??0)+" · transfers out: "+(n(f.transfersOut)??0),"Décès : "+(n(f.deceased)??0)+" · transferts sortants : "+(n(f.transfersOut)??0))[ctx.lang]};}},
+   return {value:n(f.discharged)??0,hint:L("Deaths: "+(n(f.deceased)??0)+" · moved to another bed or ward: "+(n(f.transfersOut)??0)+(n(f.sentElsewhere)===null?"":" · sent to another hospital: "+n(f.sentElsewhere)),"Décès : "+(n(f.deceased)??0)+" · changements de lit ou de service : "+(n(f.transfersOut)??0)+(n(f.sentElsewhere)===null?"":" · envoyés vers un autre hôpital : "+n(f.sentElsewhere)))[ctx.lang]};}},
   {id:"collected",from:["totals"],target:"M28-S03",label:L("Collected today","Encaissé aujourd’hui"),value:(d,ctx)=>{const t=receivedToday(d,ctx);
    return {value:t.money??"0",hint:[L(t.count+" receipts",t.count+" reçus")[ctx.lang],t.back].filter(Boolean).join(" · ")};}},
   {id:"receivable",from:["invoices"],target:"M28-S03",label:L("Outstanding on open invoices","Reste dû sur factures ouvertes"),value:(d,ctx)=>{const l=items(d,"invoices");return {value:moneyText(sumByCurrency(l,"patientDueMinor"),ctx)??"0",more:l.length>=100,hint:L(l.length+" open invoices",l.length+" factures ouvertes")[ctx.lang]};}},
@@ -367,7 +367,7 @@ const MANAGEMENT={
     {key:"rate",label:L("Occupancy","Occupation"),numeric:true,cell:(r,ctx)=>n(r.occupancyPercent)===null?"":new Intl.NumberFormat(ctx.lang,{maximumFractionDigits:1}).format(n(r.occupancyPercent))+" %"}]},
   {id:"flow",from:["flow"],span:6,target:"M04-S01",title:L("Admissions and discharges, last 24 hours","Admissions et sorties, dernières 24 heures"),empty:L("No admission or discharge in the last 24 hours.","Aucune admission ni sortie ces dernières 24 heures."),
    rows:d=>items(d,"flow","wards"),key:r=>r.ward,
-   columns:[{key:"ward",label:L("Ward","Service"),cell:r=>r.ward??""},{key:"in",label:L("Admitted","Admis"),numeric:true,cell:r=>String(r.admissions??0)},{key:"out",label:L("Discharged","Sortis"),numeric:true,cell:r=>String(r.discharged??0)},{key:"tr",label:L("Transferred out","Transférés"),numeric:true,cell:r=>String(r.transfersOut??0)}]},
+   columns:[{key:"ward",label:L("Ward","Service"),cell:r=>r.ward??""},{key:"in",label:L("Admitted","Admis"),numeric:true,cell:r=>String(r.admissions??0)},{key:"out",label:L("Discharged","Sortis"),numeric:true,cell:r=>String(r.discharged??0)},{key:"tr",label:L("Moved to another bed or ward","Changements de lit ou de service"),numeric:true,cell:r=>String(r.transfersOut??0)},{key:"else",label:L("Sent to another hospital","Envoyés vers un autre hôpital"),numeric:true,cell:r=>String(r.sentElsewhere??0)}]},
   {id:"indicators",from:["indicators"],span:6,target:"M28-S01",title:L("Key indicators","Indicateurs clés"),description:L("Latest computed period of each approved operations indicator.","Dernière période calculée de chaque indicateur opérationnel approuvé."),
    empty:L("No indicator has been computed yet.","Aucun indicateur n’a encore été calculé."),rows:d=>items(d,"indicators","tiles"),key:r=>r.metricKey,rowTone:r=>r.stale?"warning":undefined,
    columns:[{key:"name",label:L("Indicator","Indicateur"),cell:(r,ctx)=>(ctx.lang==="fr"?r.nameFr:r.nameEn)??r.metricKey??""},
@@ -445,7 +445,7 @@ MANAGEMENT.visuals=[
  {id:"flow",from:["flow"],kind:"distribution",span:8,title:L("Patient movements, last 24 hours","Mouvements de patients, dernières 24 heures"),empty:L("No admission, discharge or transfer in the last 24 hours.","Aucune admission, sortie ou transfert dans les dernières 24 heures."),
   build:(d,ctx)=>{const f=at(d,"flow").facility;if(!f)return null;
    return {segments:[{key:"in",label:L("Admitted","Admis")[ctx.lang],value:n(f.admissions)??0,tone:"info"},{key:"out",label:L("Discharged","Sortis")[ctx.lang],value:n(f.discharged)??0,tone:"good"},
-    {key:"tr",label:L("Transferred out","Transférés")[ctx.lang],value:n(f.transfersOut)??0,tone:"warning"},{key:"dc",label:L("Deaths","Décès")[ctx.lang],value:n(f.deceased)??0,tone:"urgent"}]};}},
+    {key:"tr",label:L("Moved to another bed or ward","Changements de lit ou de service")[ctx.lang],value:n(f.transfersOut)??0,tone:"warning"},...(n(f.sentElsewhere)?[{key:"else",label:L("Sent to another hospital","Envoyés vers un autre hôpital")[ctx.lang],value:n(f.sentElsewhere),tone:"neutral"}]:[]),{key:"dc",label:L("Deaths","Décès")[ctx.lang],value:n(f.deceased)??0,tone:"urgent"}]};}},
 ];
 FINANCE.visuals=[
  {id:"claims",from:["claims"],kind:"distribution",span:6,title:L("Claims by status","Demandes par statut"),empty:L("No claim has been prepared yet.","Aucune demande n’a encore été préparée."),

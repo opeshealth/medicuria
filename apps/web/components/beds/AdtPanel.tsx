@@ -36,7 +36,7 @@ type Consent={decision:string;basis:string;recordedAt:string};
 const OUTCOMES=["DISCHARGED","LEFT_AGAINST_ADVICE","ABSCONDED","TRANSFERRED_OUT","DECEASED","ADMISSION_CANCELLED"] as const;
 const dict={
  en:{census:"Patients in beds, admissions and discharges",readAt:"Figures as recorded at",window:"Period (days)",ward:"Ward",inService:"In service",occupied:"Occupied",free:"Free",rate:"Occupancy %",longest:"Longest stay (h)",average:"Average stay (h)",
-  facility:"Facility total",admissions:"Admissions",discharged:"Discharged",deceased:"Deceased",transfers:"Transfers out",absconded:"Left without telling anyone",sentElsewhere:"Sent to another hospital",inError:"Released in error",los:"Length of finished stays (hours)",
+  facility:"Facility total",admissions:"Admissions",discharged:"Discharged",deceased:"Deceased",transfers:"Moved to another bed or ward",absconded:"Left without telling anyone",sentElsewhere:"Sent to another hospital",inError:"Released in error",los:"Length of finished stays (hours)",
   encounters:"Stays",mean:"Average",median:"Middle value",min:"Shortest",max:"Longest",none:"No stay finished in this period.",
   note:"Counts cover the beds of your hospital only. No patient is named.",
   signin:"Hospital sign-in required.",forbidden:"Your role cannot access these figures.",unavailable:"The figures could not be loaded.",
@@ -47,7 +47,7 @@ const dict={
   denied:"Action refused: ",success:"Saved.",invalid:"Check the entered values.",current:"Current outcome",noOutcome:"No outcome recorded for this stay.",loading:"Loading…",confirmFor:"for",yes:"Confirm",
   openFolio:"Open patient folio",cleared:"Financially cleared",folioDue:"Outstanding balance",printDischarge:"Print discharge summary"},
  fr:{census:"Patients hospitalisés, admissions et sorties",readAt:"Chiffres enregistrés à",window:"Période (jours)",ward:"Service",inService:"En service",occupied:"Occupés",free:"Libres",rate:"Occupation %",longest:"Séjour le plus long (h)",average:"Séjour moyen (h)",
-  facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Transferts sortants",absconded:"Partis sans prévenir",sentElsewhere:"Transférés vers un autre hôpital",inError:"Libérés par erreur",los:"Durée des séjours terminés (heures)",
+  facility:"Total de l'établissement",admissions:"Admissions",discharged:"Sorties",deceased:"Décès",transfers:"Changements de lit ou de service",absconded:"Partis sans prévenir",sentElsewhere:"Envoyés vers un autre hôpital",inError:"Libérés par erreur",los:"Durée des séjours terminés (heures)",
   encounters:"Séjours",mean:"Moyenne",median:"Médiane",min:"Le plus court",max:"Le plus long",none:"Aucun séjour terminé dans cette période.",
   note:"Les chiffres portent uniquement sur les lits de votre hôpital. Aucun patient n'est nommé.",
   signin:"Connexion hospitalière requise.",forbidden:"Votre rôle ne permet pas de voir ces chiffres.",unavailable:"Les chiffres n'ont pas pu être chargés.",

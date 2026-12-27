@@ -66,7 +66,7 @@ const converted=[
  "components/referrals/ReferralWorkbench.tsx",
 ];
 test("converted screens open their forms and panels in front, not as a disclosure below the trigger",()=>{
- assert.match(read("components/drawn-support/DualPreview.tsx"),/<InFrontDialog\b/);
+ assert.match(read("components/drawn-support/DualPreview.tsx"),/<PrintPreview\b/);assert.match(read("components/print/PrintPreview.tsx"),/<InFrontDialog\b/);
  for(const file of converted){
   const src=read(file);
   assert.doesNotMatch(src,/<details\b/,file);

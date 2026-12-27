@@ -20,6 +20,7 @@ import {noticeRef,ownWords} from "../../../lib/app-shell/notice-words";
 import {HOME_TEXT} from "../../app-shell/RoleDashboard";
 import {FormDialog,type FormSpec} from "./FormDialog";
 import {icon} from "./icons";
+import {placeButtons} from "./buttons";
 import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
@@ -104,7 +105,7 @@ function show(f:FieldDef,v:string|undefined,lang:Lang):string{
  if(f.type==="select"){const o=f.opts.find(x=>x[0]===v);return o?pick(o,lang):v;}
  return v;
 }
-const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined,can:(right:string|undefined)=>boolean|null)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.stepsOf??row.state)&&can(conn?.rights?.[a.id])!==false&&
+const actsFor=(scr:ScreenDef,row:Row,conn:Conn|undefined,role:string|null|undefined,can:(right:string|undefined)=>boolean|null)=>[...scr.acts,...(conn?.moreActs??[])].filter(a=>a.from.includes(row.stepsOf??row.state)&&!row.without?.includes(a.id)&&can(conn?.rights?.[a.id])!==false&&
  // A page opened without the job in its address offers every step, and the service decides.
  (!conn?.jobs||!role||(conn.jobs[a.id]??a.by).includes(role)));
 function csv(name:string,rows:string[][]){
@@ -140,8 +141,8 @@ function ReadNote({read,w,reason,retry,name}:{read:Read;w:Words;reason:string;re
 }
 
 /** The further parts of a record's file: label and value, or a table that turns into cards on a phone. An empty part says so. */
-function Parts({parts,lang,w,href}:{parts:readonly Part[];lang:Lang;w:Words;href:(screen:string,record?:string)=>string}){
- return <>{parts.map(x=><Card key={x.id} title={pick(x.title,lang)}>
+function Parts({parts,lang,w,href,extra}:{parts:readonly Part[];lang:Lang;w:Words;href:(screen:string,record?:string)=>string;extra:(id:string)=>ReactNode}){
+ return <>{parts.map(x=><Card key={x.id} title={pick(x.title,lang)} extra={extra(x.id)}>
   {x.note&&<p className={css.state} role="status">{pick(x.note,lang)}</p>}
   {x.rows&&<dl className="cx-kv">{x.rows.map(([k,v])=><div key={k[0]} style={{display:"contents"}}><dt>{pick(k,lang)}</dt><dd>{lg(v,lang)||w.notRecorded}</dd></div>)}</dl>}
   {x.table&&x.table.rows.length>0&&<div className="cx-tb"><table className="list-rows"><thead><tr>{x.table.columns.map(c=><th key={c[0]} scope="col">{pick(c,lang)}</th>)}{x.table.go&&<th scope="col"><span className="visually-hidden">{w.open}</span></th>}</tr></thead>
@@ -233,12 +234,12 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   try{
    const r=await step(row,{},keyFor("act|"+id+"|"+row.id+"|"+a.id+"|{}"));
    if(r.ok){keys.current.clear();reload();notice.say(pick([a.en,a.fr],lang)+": "+w.saved);}
-   else{if(r.status===409)reload();notice.fail(refusal(r.error,lang,r.details));}
+   else{if(r.status===409)reload();const ask=conn?.askWhen?.[a.id];if(ask?.error===r.error)openAct(a,row,ask.check);else notice.fail(refusal(r.error,lang,r.details));}
   }finally{running.current=false;setBusy("");}
  };
- const openAct=(a:ActDef,row:Row)=>{
+ const openAct=(a:ActDef,row:Row,ask?:NonNullable<Conn["actCheck"]>[string])=>{
   const step=conn?.acts?.[a.id];
-  const check=step&&conn?.actCheck?.[a.id],fields=conn?.actFields?.[a.id]??[],mine=++formTurn.current;
+  const check=step&&(ask??conn?.actCheck?.[a.id]),fields=conn?.actFields?.[a.id]??[],mine=++formTurn.current;
   if(check){
    const told=(c:ActCheck)=>{if(mine===formTurn.current)setForm(f=>f&&{...f,notes:c.notes,fields:[...fields,...(c.fields??[])],stop:c.stop??null,warn:c.warn??null});};
    void check(row,lang,{}).then(told,()=>told({notes:[],stop:w.unread}));
@@ -300,20 +301,24 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   if(seek)return <p className={css.state} role="status">{w.loading}</p>;
   if(!selected)return <><Empty text={w.notWaiting}/><Btn ic="arrow-back-up" label={pick(scr.n,lang)} href={href(id)}/>{dialogs}</>;
   const acts=looks?[]:actsFor(scr,selected,conn,p.role,can);
+  const placed=placeButtons<{key:string;main?:boolean;part?:string;node:ReactNode}>([
+   ...acts.map((a,i)=>{const main=i===0&&!a.aside;return {key:a.id,main,part:a.part,node:<Btn key={a.id} kind={main?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} off={busy===selected.id?w.loading:null} href={elsewhere(a,selected)} onClick={()=>void take(a,selected)}/>};}),
+   ...goTo.filter(g=>can(g.right)!==false).map(g=>({key:g.label[0],part:g.part,node:<Btn key={g.label[0]} ic={g.icon} label={pick(g.label,lang)} href={goHref(g)}/>})),
+   // Only where the service keeps a correction: a form that can never be saved is not offered.
+   ...(scr.create&&!looks&&!!conn?.acts?.edit?[{key:"edit",node:<Btn key="edit" ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}]:[]),
+   {key:"print",node:<Btn key="print" ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/>},
+  ],conn?.parts&&parts===undefined?undefined:(parts??[]).map(x=>x.id));
+  const onCard=(l:readonly {node:ReactNode}[])=>l.length?<div className="cx-acts">{l.map(x=>x.node)}</div>:undefined;
   return <>
    <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected,lang)}</p>
    <Head title={titleOf(selected)} sub={refOf(selected,lang)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
     acts={<><Pill spec={spec} state={selected.state} lang={lang}/>
-     {acts.map((a,i)=><Btn key={a.id} kind={i===0&&!a.aside?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} off={busy===selected.id?w.loading:null} href={elsewhere(a,selected)} onClick={()=>void take(a,selected)}/>)}
-     {goTo.filter(g=>can(g.right)!==false).map(g=><Btn key={g.label[0]} ic={g.icon} label={pick(g.label,lang)} href={goHref(g)}/>)}
-     {/* Only where the service keeps a correction: a form that can never be saved is not offered. */}
-     {scr.create&&!looks&&!!conn?.acts?.edit&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
-     <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
+     {placed.head.map(x=>x.node)}</>}/>
    {acts.some(a=>!conn?.acts?.[a.id]&&!elsewhere(a,selected))&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
    {selected.waits&&<div className="cx-note" role="status"><span>{pick(selected.waits,lang)}</span></div>}
-   <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
+   <Card title={w.details} extra={onCard(placed.details)}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
    {conn?.parts&&(parts===undefined?<p className={css.state} role="status">{w.loading}</p>:parts===null?<p className={cx(css.state,css.bad)} role="status">{w.partsUnread} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
-    :<Parts parts={parts} lang={lang} w={w} href={href}/>)}
+    :<Parts parts={parts} lang={lang} w={w} href={href} extra={x=>onCard(placed.onCard(x))}/>)}
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
     :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
     :<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{history===null?(lang==="fr"?"Ce service ne fournit pas l'historique de cet enregistrement.":"This service does not give the history of this record."):w.nothingHere}</span></div>}</Card>

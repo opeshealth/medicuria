@@ -4,6 +4,7 @@
  * Every figure and step is the billing service's: accounts and their folios, charges captured then posted, invoices drafted by one person and
  * issued by another. Nothing is edited: a mistake is reversed, cancelled or credited.
  */
+import {belowZero} from "../../../lib/status-colours";
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {BedMark} from "../../ui/BedMark";
@@ -15,6 +16,8 @@ import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/pri
 import {api as insApi} from "../../../lib/insurance/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
+import {lastSecondOf} from "../../../lib/billing-and-cashier/hospital-day";
+import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {facilityToday} from "../../../lib/facility-profile";
@@ -88,7 +91,7 @@ export function PatientAccounts(){
   {t:w("Account"),f:a=><>{short(a.accountId)}<small>{str(byAcct.get(str(a.accountId))?.bedCode)?<BedMark/>:null}{[str(byAcct.get(str(a.accountId))?.wardCode),str(byAcct.get(str(a.accountId))?.bedCode)].filter(Boolean).join(" · ")||"—"}</small></>,sort:a=>str(a.accountId)},
   {t:w("Charges"),num:true,f:a=>f.money(a.chargedMinor,a.currency),sort:a=>numv(a.chargedMinor)},
   {t:w("Deposits"),num:true,f:a=>{const d=byAcct.get(str(a.accountId));return d?.depositsHeldMinor==null?"—":f.money(d.depositsHeldMinor,a.currency);},sort:a=>numv(byAcct.get(str(a.accountId))?.depositsHeldMinor)},
-  {t:w("Balance"),num:true,f:a=>{const b=balance(a);return <b>{b===null?"—":f.money(b,a.currency)}</b>;},sort:a=>balance(a)??0},
+  {t:w("Balance"),num:true,f:a=>{const b=balance(a);return <b className={belowZero(b)}>{b===null?"—":f.money(b,a.currency)}</b>;},sort:a=>balance(a)??0},
   {t:w("State"),f:a=><Badge s={stateWord(a.status)}/>,sort:a=>str(a.status)}];
  // Kinds of visit the hospital opens accounts for (setting account_visit_kinds). While the service has no such setting it keeps no kind and no triage
  // reference: both stay drawn and disabled.
@@ -214,7 +217,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
  const print=(path:string,title:string,body?:Record<string,unknown>)=>void pr.print(path,title,body).then(e=>{if(e)done(refusal(w,e));});
  return <>
   <Who n={name} sub={[shownPatientNumber(str(a.patientRef)),short(id),kind?w(kind):""].filter(Boolean).join(" · ")}/>
-  <Amount label={w("Balance")}>{bal===null?"—":f.money(bal,cur)}</Amount>
+  <Amount label={w("Balance")}><span className={belowZero(bal)}>{bal===null?"—":f.money(bal,cur)}</span></Amount>
   <div className="rsheet"><Brand title="RELEVÉ DE COMPTE · STATEMENT" no={short(id)} at={f.day(new Date().toISOString())}/>
    <Items rows={posted.map(x=>({key:str(x.chargeId),n:str(x.description)||str(x.chargeCode),q:str(x.quantity),p:f.bare(Math.round((numv(x.netMinor)+numv(x.discountMinor))/(numv(x.quantity)||1)),cur),amt:f.bare(numv(x.netMinor)+numv(x.discountMinor)+numv(x.taxMinor),cur)}))}/>
    <Line a={w("Charges")} b={f.money(numv(a.chargedMinor)+discount,cur)} t/>
@@ -424,7 +427,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
 
 /** EXTRA["Patient accounts"]: the folio figures, "Folios and clearance" with its chips, Credit or exemption and Verify funds. */
 function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:string|null;debt:R[];rowName:(a:R)=>string;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const [chip,setChip]=useState("All");const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");
+ const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const [chip,setChip]=useState("All");const [open,setOpen]=useState<string|null>(null);const [busy,setBusy]=useState("");
  const setting=useSetting();const keepsTriage=Array.isArray(setting("account_visit_kinds"));const tenders=useTenders();
  // Verify funds: the payments of the chosen account that nobody checked yet. An answer for an account chosen earlier is dropped.
  const [toCheck,setToCheck]=useState<{acct:string;rows:R[]}>({acct:"",rows:[]});const asked=useRef("");
@@ -435,7 +438,10 @@ function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:st
   const x=await call<R>("GET","accounts/"+acct+"/clearance");if(x.ok&&asked.current===acct)setToCheck({acct,rows:unverified(x.data)});};
  const cur=str(debt[0]?.currency);const one=debt.every(d=>str(d.currency)===cur);const sum=(k:string)=>one?f.money(debt.reduce((s,d)=>s+numv(d[k]),0),cur):"—";
  const out=(d:R)=>numv(d.outstandingDebtMinor??numv(d.unbilledWipMinor)+numv(d.billedDueMinor));
- const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&d.cleared!==true||chip==="Credit balance"&&out(d)<numv(d.depositsHeldMinor));
+ const open_=(d:R)=>numv(d.unbilledWipMinor)+numv(d.draftedMinor);// a draft bill is not issued yet: not billed, as at the cashier desk
+ /** May leave, or owes nothing: for a patient in a bed it is the answer the ward and the desk get. */
+ const stay=(d:R)=>dischargeStatus(d,lang),free=(d:R)=>stay(d)?.done??d.cleared===true;
+ const shown=debt.filter(d=>chip==="All"||chip==="Inpatients"&&d.isAdmitted===true||chip==="Not cleared"&&!free(d)||chip==="Credit balance"&&out(d)<numv(d.depositsHeldMinor));
  // The accounts of the list above, with what a search there found, so an account beyond the first 50 can be chosen too; the opened one is already filled in.
  const acctOpts=accounts.filter(a=>str(a.status)==="OPEN").map(a=>({v:str(a.accountId),l:rowName(a)+" · "+short(a.accountId)}));const openAcct=acctOpts.find(o=>o.v===chosen)?.v;
  const clear:Act={id:"clear",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,disabled:flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
@@ -445,7 +451,7 @@ function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:st
     {k:"lim",label:w("Limit"),type:"money",optional:true},{k:"basis",label:w("Basis"),type:"area"},{k:"to",label:w("Valid until"),type:"date"}],
    run:async o=>{const a=accounts.find(x=>str(x.accountId)===o.p);const dec=decimalsFor(digits,str(a?.currency));let lim:number|undefined;
     if(o.t==="CREDIT"){const m=toMinor(o.lim,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Limit");lim=m.minor;}
-    const r=await call("POST","accounts/"+o.p+"/coverages",{body:{kind:o.t,limitMinor:lim,basisRef:o.basis.trim(),validUntil:new Date(o.to+"T23:59:59").toISOString()}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+    const r=await call("POST","accounts/"+o.p+"/coverages",{body:{kind:o.t,limitMinor:lim,basisRef:o.basis.trim(),validUntil:lastSecondOf(o.to)}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
  const funds:Act={id:"funds",label:w("Verify funds"),icon:<ShieldCheck aria-hidden="true"/>,disabled:flow.can("m19:payment_verify")?undefined:w("Your job does not check payments."),
   form:{title:w("Verify receipt of funds"),ok:w("Confirm funds received"),
    onChange:(key,v)=>{if(key==="p")void readUnverified(v);},
@@ -464,14 +470,14 @@ function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:st
     setToCheck({acct:"",rows:[]});done(w("Saved"));return "";}}};
  const bedday=async(d:R)=>{setBusy(str(d.accountId));const r=await call("POST","folios/"+str(d.accountId)+"/bed-accrual",{body:{quantity:1}});setBusy("");done(r.ok?w("Saved"):refusal(w,r.code));};
  return <>
-  <Kpis items={[{t:w("Admitted"),v:String(debt.filter(d=>d.isAdmitted===true).length),icon:<Bed/>},{t:w("Not yet billed (4181)"),v:sum("unbilledWipMinor"),icon:<Hourglass/>},
+  <Kpis items={[{t:w("Admitted"),v:String(debt.filter(d=>d.isAdmitted===true).length),icon:<Bed/>},{t:w("Not yet billed (4181)"),v:one?f.money(debt.reduce((s,d)=>s+open_(d),0),cur):"—",icon:<Hourglass/>},
    {t:w("Billed, due (4111)"),v:sum("billedDueMinor"),icon:<FileText/>,tone:"warn"},{t:w("Deposits held (4191)"),v:sum("depositsHeldMinor"),icon:<PiggyBank/>,tone:"ok"},
    {t:w("Net to collect"),v:one?f.money(debt.reduce((s,d)=>s+netOwed(d),0),cur):"—",icon:<Coins/>,tone:"warn"}]}/>
   <Card title={w("Folios and clearance")}>
    <div className={"cx-chips bare"} role="group" aria-label={w("Folios and clearance")}>{["All","Inpatients","Not cleared","Credit balance"].map(x=><button key={x} type="button" aria-pressed={chip===x} onClick={()=>setChip(x)}>{w(x)}</button>)}</div>
    {shown.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Folios and clearance")}</caption><thead><tr>{["Patient","Not yet billed","Billed due","Deposits","Cleared",""].map(h=><th key={h} scope="col">{h?w(h):<span className="sr">{w("Action")}</span>}</th>)}</tr></thead>
-    <tbody>{shown.map(d=><tr key={str(d.accountId)}><td data-l={w("Patient")}><Who n={str(d.patientName)||"—"} sub={short(d.accountId)}/></td><td data-l={w("Not yet billed")}>{f.money(d.unbilledWipMinor,d.currency)}</td>
-     <td data-l={w("Billed due")}>{f.money(d.billedDueMinor,d.currency)}</td><td data-l={w("Deposits")}>{f.money(d.depositsHeldMinor,d.currency)}</td><td data-l={w("Cleared")}><Badge s={d.cleared===true?"Approved":"Waiting"}/></td>
+    <tbody>{shown.map(d=><tr key={str(d.accountId)}><td data-l={w("Patient")}><Who n={str(d.patientName)||"—"} sub={short(d.accountId)}/></td><td data-l={w("Not yet billed")}>{f.money(open_(d),d.currency)}</td>
+     <td data-l={w("Billed due")}>{f.money(d.billedDueMinor,d.currency)}</td><td data-l={w("Deposits")}>{f.money(d.depositsHeldMinor,d.currency)}</td><td data-l={w("Cleared")}>{stay(d)?<span className={"pill "+(free(d)?"ok":"warn")}>{stay(d)!.text}</span>:<Badge s={free(d)?"Approved":"Waiting"}/>}</td>
      <td>{d.isAdmitted===true&&<Btn label={w("Post +1 bed day")} icon={<Plus aria-hidden="true"/>} disabled={busy===str(d.accountId)} reason={w("Working…")} onClick={()=>void bedday(d)}/>}</td></tr>)}</tbody></table>
     :<p style={{color:"var(--muted)"}}>{w("No account matches")}</p>}
    <Actions items={[clear,funds]} open={open} setOpen={setOpen} onDone={done}/>

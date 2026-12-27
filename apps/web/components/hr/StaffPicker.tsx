@@ -4,8 +4,9 @@ import {useState} from "react";
 import {call} from "../../lib/hr/client";
 import type {Page} from "../../lib/hr/client";
 import {Empty,FailureView,Field,Loading,styles,useHr,useLoad} from "./ui";
+import {idOf} from "../../lib/hr/people/source";
 
-export type StaffHit={id:string;staffNumber:string;givenName:string;familyName:string};
+export type StaffHit={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string};
 
 /** Pick a staff member by name or number. A failed search says so; the chosen person stays named. */
 export function StaffPicker({id,label,value,onPick,onQuery,status,required,disabled}:{
@@ -22,7 +23,7 @@ export function StaffPicker({id,label,value,onPick,onQuery,status,required,disab
   {term.length>=2&&hits.phase==="failed"&&hits.failure&&<FailureView failure={hits.failure} onRetry={hits.reload}/>}
   {term.length>=2&&hits.phase==="ready"&&items.length===0&&<Empty message="common.noMatch"/>}
   {hits.phase!=="failed"&&items.length>0&&<ul className={styles.list}>{items.map(x=><li key={x.id}>
-   <button type="button" className={styles.row} disabled={disabled} aria-pressed={value===x.id} onClick={()=>{setChosen(x);onPick(x);}}>{x.familyName}, {x.givenName} <span className={styles.mono}>{x.staffNumber}</span></button></li>)}</ul>}
-  {chosen&&chosen.id===value&&<p className={styles.hint} role="status">{t("common.selected",{name:`${chosen.familyName}, ${chosen.givenName} (${chosen.staffNumber})`})}</p>}
+   <button type="button" className={styles.row} disabled={disabled} aria-pressed={value===x.id} onClick={()=>{setChosen(x);onPick(x);}}>{x.familyName}, {x.givenName} <span className={styles.mono}>{idOf(x)}</span></button></li>)}</ul>}
+  {chosen&&chosen.id===value&&<p className={styles.hint} role="status">{t("common.selected",{name:`${chosen.familyName}, ${chosen.givenName} (${idOf(chosen)})`})}</p>}
  </div>;
 }

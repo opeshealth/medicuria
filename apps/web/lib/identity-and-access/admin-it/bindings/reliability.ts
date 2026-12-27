@@ -110,7 +110,6 @@ export const BACKUPS:Binding={
  why:REL_WHY
 };
 const recVer=new Map<string,number>();
-const STEP_OPTS="Fence|Isolement;Restore db|Restaurer la base;Reconcile objects|Rapprocher les objets;Recover audit|Récupérer l’audit;Reconcile effects|Rapprocher les effets;Begin validation|Commencer la validation";
 const ITEM_OPTS="Smoke tests|Tests de base;Identity continuity|Continuité des identités;Clinical reconciliation|Rapprochement clinique;Financial reconciliation|Rapprochement financier;Audit continuity|Continuité de l’audit;Egress state|État des sorties";
 const RECOVERY_ACTS:Record<string,Wire>={
  /* Approve: the service's authorization of the recovery plan (a second person, checked by the service). */
@@ -118,16 +117,6 @@ const RECOVERY_ACTS:Record<string,Wire>={
  /* Refuse: the plan is aborted with the reason. */
  no:{check:v=>s(v.why).trim().length>=5?null:"reason",
   run:async (row,v)=>relPost("recoveries/"+row.key+"/abort",{expectedVersion:recVer.get(row.key)??0,reason:s(v.why).trim().slice(0,300)})},
- /* Run the recovery: one recorded step of the service's runbook, with its evidence reference. */
- run:{noReason:true,add:[{k:"step",en:"Runbook step",fr:"Étape du protocole",type:"select",opts:STEP_OPTS,req:true},
-   {k:"evidence",en:"Evidence reference",fr:"Référence de la preuve",type:"text",opts:"",req:true},
-   {k:"fenced",en:"Outside sending and writers are stopped (fence step)",fr:"Envois sortants et écritures arrêtés (étape d’isolement)",type:"check",opts:"",
-    req:false}],
-  check:v=>pick(v.step,STEP_OPTS)&&s(v.evidence).trim()?null:"step",
-  run:async (row,v)=>{const step=pick(v.step,STEP_OPTS);const f=step==="FENCE"&&v.fenced===true;
-   return relPost("recoveries/"+row.key+"/steps",{expectedVersion:recVer.get(row.key)??0,step,evidenceRef:s(v.evidence).trim().slice(0,160),
-     egressDisabled:f?true:null,writersStopped:f?true:null,
-    restoredLsn:null,objectsMissing:null,auditChainDigest:null,effectsPending:null,lastRecoveredTransactionAt:null});}},
  /* Validate: one validation item with its result; the drawn record and residual risk are the evidence and risk. */
  valid:{noReason:true,add:[{k:"item",en:"Validation item",fr:"Point de validation",type:"select",opts:ITEM_OPTS,req:true},
    {k:"result",en:"Result",fr:"Résultat",type:"select",opts:"Pass|Réussi;Fail|Échec",req:true}],
@@ -147,12 +136,15 @@ const RECOVERY_ACTS:Record<string,Wire>={
 const RECOVERY_STATE:Record<string,string>={PLANNED:"SUBMITTED",AUTHORIZED:"CHECKED",FENCED:"CHECKED",DB_RESTORED:"CHECKED",OBJECTS_RECONCILED:"CHECKED",AUDIT_RECOVERED:"CHECKED",
  EFFECTS_RECONCILED:"CHECKED",VALIDATING:"OPEN",REOPENED:"CLOSED",ABORTED:"REJECTED"};
 
-export const RECOVERY:Binding={working:["create"],
+/* Restore: each step of the runbook asks for its own proof (the point reached, the files missing, the audit digest), which only the working form carries. */
+export const RECOVERY:Binding={working:["create","run"],
  acts:RECOVERY_ACTS,
  read:()=>pageList(reliability("GET","recoveries",{query:{page:0,size:50}})),
  map:(r,ctx)=>(recVer.set(s(r.id),Number(r.version??0)),
   row(s(r.id),RECOVERY_STATE[s(r.state)]??stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):r.baseSnapshot?partWord(ctx.lang,r.baseSnapshot):"",
     why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},
-   {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt),...(r.state==="VALIDATING"?{also:["valid"]}:{})})),
+   {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt),...(r.state==="VALIDATING"?{also:["valid"]}:{}),
+    /* The service refuses the planner as approver, and the planner and the approver as the one who reopens. */
+    notBy:{ok:[s(r.plannedBy)],open:[s(r.plannedBy),s(r.authorizedBy)]}})),
  why:REL_WHY
 };

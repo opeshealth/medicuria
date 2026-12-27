@@ -8,8 +8,9 @@
 import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageCheck,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
-import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
+import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useForms,type PillTone,type SetSection} from "../../dw/dw";
 import {useMayChange,useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
+import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
 import {nextForTriage,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -18,12 +19,13 @@ import {failure,getRequest,listRequests,type Failure,type StockRequest,type Stoc
 import {DEPT_STATUS,DEPT_TONE} from "../../../../lib/stock-requests/labels";
 import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench";
 import {downloadCsv} from "./EmergencyViews";
+import {paperTable,printNurse} from "../../../nursing/NursePrintSheet";
 import {edForm,type FormCtx,type FormId} from "./ed-forms";
 import {useMass} from "./ed-m29";
 import {usePendingOutcomes,useProvisional} from "./useEdAdt";
 import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
-import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
+import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,ownOutcome,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
@@ -91,7 +93,9 @@ export function HomeView(){
  // 10-H1: emergency outcomes nobody confirmed yet, from the department board; the ward-stay outcomes stay listed below them for the director.
  const confirmable=role==="director"||role==="doctor"?[...states.values()].filter(toConfirm).sort((a,b)=>String(a.outcomeAt).localeCompare(String(b.outcomeAt))):[];
  const openOutcome=(c:{caseId:string;patientId:string})=>go("patients",{case:c.caseId,patient:c.patientId,tab:"outcome",key:null});
- const confirmTable=<Table cols={[t.patient,tr("Outcome","Issue"),tr("Decided","Décidée"),""]} rows={confirmable.slice(0,8).map(c=>({key:c.caseId,cells:[ed.nameOf(c.patientId),word(OUTCOME_WORDS,c.outcome,L==="fr"),c.outcomeAt?homeTime(c.outcomeAt):"—",<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} onClick={()=>openOutcome(c)}/>]}))}/>;
+ // The own outcome that waits for another person is only opened: the service refuses its author.
+ const me=useCurrentStaff(),outcomeRule=useEdSettings(confirmable.length>0).value;
+ const confirmTable=<Table cols={[t.patient,tr("Outcome","Issue"),tr("Decided","Décidée"),""]} rows={confirmable.slice(0,8).map(c=>({key:c.caseId,cells:[ed.nameOf(c.patientId),word(OUTCOME_WORDS,c.outcome,L==="fr"),c.outcomeAt?homeTime(c.outcomeAt):"—",ownOutcome(c,outcomeRule,me)?<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>openOutcome(c)}/>:<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} onClick={()=>openOutcome(c)}/>]}))}/>;
  // 10-H10: observation reviews past their time, for the people who do them. 10-H5: ambulances announced and not here yet, for everyone.
  const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
  const pre=usePreAlerts();
@@ -198,7 +202,7 @@ export function ArrivalView(){
 type ListKind="patients"|"resus"|"leaving";
 export function ListView({kind}:{kind:ListKind}){
  const mayArrive=useMayRead("emergencyIntake");
- const ed=useEd();const {t,L,queue,queueState,now,role,go}=ed;const tr=useTrEd();const {doc}=useDw();
+ const ed=useEd();const {t,L,queue,queueState,now,role,go}=ed;const tr=useTrEd();
  const [chip,setChip]=useState("all");
  const [query,setQuery]=useState(""),[sort,setSort]=useState<"urgent"|"wait"|"name">("urgent"),[arrival,setArrival]=useState("");
  // E28: the arrival filter lists the hospital's own arrival modes (emergency settings, V711), filtering on the mode recorded for the case
@@ -246,7 +250,7 @@ export function ListView({kind}:{kind:ListKind}){
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
  const listRows=shown.map(r=>[ed.nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const byOrder=useOrderNote(shown),orderNote=sort==="urgent"?byOrder:null;
- const printList=()=>doc(page[L],<>{orderNote&&<p>{orderNote}</p>}<table><thead><tr>{listHead.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{listRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table></>);
+ const printList=()=>printNurse({kind:"list",title:page[L],sections:[...(orderNote?[{type:"text" as const,text:orderNote}]:[]),paperTable(listHead,listRows)]},L);
  function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;
  const sub=kind==="patients"?tr("Most urgent first.","Les plus urgents d’abord."):kind==="resus"?tr("Now and earlier today.","En cours et plus tôt."):tr("Decided, to confirm, and gone today.","Décidées, à confirmer, parties.");
@@ -285,11 +289,11 @@ export function ObsView(){
  const inBed=new Map((board.value&&typeof board.value==="object"?board.value.cases:[]).filter(c=>!c.outcome&&c.stage==="OBSERVATION"&&c.observationBed).map(c=>[c.observationBed as string,c]));
  const why=settings.value===undefined||board.value===undefined?t.loading:!beds||!(board.value&&typeof board.value==="object")?t.unavailable:null;
  return <>
-  <Head icon={BedDouble} title={t.v_obs} sub={tr("Each bed, its patient and the next review.","Chaque lit, son patient et la prochaine revue.")}/>
+  <Head icon={BedDouble} title={t.v_obs} sub={tr("Each bed, its patient, the plan and the next review.","Chaque lit, son patient, le plan et la prochaine revue.")}/>
   <Tiles>{beds&&beds.length>0?beds.map(b=>{const c=inBed.get(b);const row=c?queue.find(r=>r.caseId===c.caseId):undefined;
     // The next review as stored; past its time the tile turns to the overdue tone and says so in words.
     const overdue=reviewOverdue(c,now);
-    return <Tile key={b} icon={BedDouble} title={b} tone={overdue?"od":undefined} lines={c?[nameOf(c.patientId),c.reviewDueAt?(overdue?tr("Review overdue since ","Revue en retard depuis "):tr("Next review ","Prochaine revue "))+showTime(c.reviewDueAt):tr("No review time set","Aucune revue prévue")]:[tr("Free","Libre")]}
+    return <Tile key={b} icon={BedDouble} title={b} tone={overdue?"od":undefined} lines={c?[nameOf(c.patientId),c.reviewDueAt?(overdue?tr("Review overdue since ","Revue en retard depuis "):tr("Next review ","Prochaine revue "))+showTime(c.reviewDueAt):tr("No review time set","Aucune revue prévue"),...(c.observationPlan?[tr("Plan: ","Plan : ")+c.observationPlan]:[])]:[tr("Free","Libre")]}
      onClick={row?()=>go("patients",{case:row.caseId,patient:row.patientId,tab:"obs"}):undefined}/>;})
    :<Tile icon={BedDouble} title={tr("No bed listed","Aucun lit listé")} lines={[why??tr("No observation bed is set for this hospital.","Aucun lit d’observation n’est paramétré.")]}/>}</Tiles>
   {why&&<NotConnected why={why}/>}
@@ -301,7 +305,7 @@ export function ObsView(){
 /** The service takes at most this many patients on one handover. */
 const HANDOVER_MAX=100;
 export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>void}){
- const ed=useEd();const {t,L,queue}=ed;const tr=useTrEd();const f=useEdForms();const {doc}=useDw();
+ const ed=useEd();const {t,L,queue}=ed;const tr=useTrEd();const f=useEdForms();
  const {list,reload}=useHandovers(true);const staff=useStaffNames();
  const unav=tr("The handover service could not be read. Nothing was changed.","Le service des relèves n’a pas pu être lu. Rien n’a été modifié.");
  const [err,setErr]=useState<string|null>(null);
@@ -319,7 +323,9 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
   <Head icon={MessagesSquare} title={t.v_handover+" "+(h?.reference??keyId)} sub={h?who(h.writtenBy)+" · "+showTime(h.writtenAt):"—"}>
-   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>doc(tr("Shift handover","Relève")+" "+h.reference,<><p>{who(h.writtenBy)} · {showTime(h.writtenAt)}</p><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p><table><thead><tr><th>{tr("Patient","Patient")}</th><th>{tr("Where","Situation")}</th></tr></thead><tbody>{patientRows.map(r=><tr key={r.key}><td>{r.cells[0]}</td><td>{r.cells[1]}</td></tr>)}</tbody></table></>):undefined} why={h?undefined:unav}/>
+   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>printNurse({title:tr("Shift handover","Relève"),number:h.reference,date:showTime(h.writtenAt),record:{kind:"NURSING_SHEET",ref:"handover:"+h.handoverId},
+    sections:[{type:"text",title:tr("Message","Message"),text:h.message},paperTable([tr("Patient","Patient"),tr("Where","Situation")],h.patients.map(p=>[ed.nameOf(p.patientId),where(p.caseId)]),tr("Patients","Patients"))],
+    signs:[{label:tr("Written by","Rédigée par"),name:who(h.writtenBy),at:showTime(h.writtenAt)}]},L):undefined} why={h?undefined:unav}/>
    <Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
     why={!h?unav:h.status!=="WAITING"?tr("Accepted by ","Acceptée par ")+who(h.acceptedBy)+(h.acceptedAt?" · "+showTime(h.acceptedAt):""):undefined}/></Head>
   {err&&<StateMessage kind="error" message={err}/>}
@@ -342,9 +348,9 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
 
 /* ====================================================== Stock requests ====================================================== */
 const PRIORITY_WORD:Record<string,[string,string]>={ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"]};
-const stockTone=(s:StockRequest["status"]):PillTone=>{const x=DEPT_TONE[s];return x==="good"?"ok":x==="urgent"?"urg":x==="warning"?"warn":x==="info"?"rou":"off";};
+const stockTone=(s:StockRequest["status"]):PillTone=>{const x=DEPT_TONE[s];return x==="critical"?"crit":x==="good"?"ok":x==="urgent"?"urg":x==="warning"?"warn":x==="info"?"rou":"off";};
 export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>void}){
- const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const {doc}=useDw(),stockOn=useModuleOn("M22");
+ const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const stockOn=useModuleOn("M22");
  const [rows,setRows]=useState<StockRequestSummary[]|null>(null);
  const [one,setOne]=useState<StockRequest|null>(null);
  const [fail,setFail]=useState<Failure|null>(null);
@@ -366,7 +372,8 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
     {r&&(r.status==="ISSUED"||r.status==="PART_ISSUED")&&r.lines.some(l=>l.quantityIssued>l.quantityReceived)?<Btn primary icon={PackageCheck} label={tr("Confirm received","Confirmer la réception")} href={stepHref(requestHref,"receive")}/>
      :r&&["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED"].includes(r.status)?<Btn icon={Eye} label={tr("Open or cancel the request","Ouvrir ou annuler la demande")} href={requestHref}/>
      :<Btn icon={Eye} label={tr("Open the request","Ouvrir la demande")} href={requestHref}/>}
-    <Btn icon={Printer} label={tr("Print requisition","Imprimer le bon")} disabled={!r} onClick={()=>r&&doc(tr("Stock requisition","Bon de demande"),<><p>{r.reason}</p><table><thead><tr><th>{tr("Item","Article")}</th><th>{tr("Asked","Demandé")}</th><th>{tr("Issued","Servi")}</th><th>{tr("Received","Reçu")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{l.title}</td><td>{l.quantityRequested}</td><td>{l.quantityIssued}</td><td>{l.quantityReceived}</td></tr>)}</tbody></table></>)}/>
+    <Btn icon={Printer} label={tr("Print requisition","Imprimer le bon")} disabled={!r} onClick={()=>r&&printNurse({title:tr("Stock requisition","Bon de demande"),number:r.requestNo,date:showTime(r.createdAt),record:{kind:"NURSING_SHEET",ref:r.requestNo},
+     sections:[{type:"text",title:tr("Reason","Motif"),text:r.reason??"—"},paperTable([tr("Item","Article"),tr("Unit","Unité"),tr("Asked","Demandé"),tr("Issued","Servi"),tr("Received","Reçu")],r.lines.map(l=>[l.title,l.unit,l.quantityRequested,l.quantityIssued,l.quantityReceived]))]},L)}/>
    </Head>
    {problem}
    {!r&&!fail&&<StateMessage kind="loading" message={t.loading} lang={L}/>}

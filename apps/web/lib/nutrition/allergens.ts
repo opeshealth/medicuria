@@ -30,12 +30,13 @@ export function recordedAllergies(data:unknown):Recorded{
 
 /** The usual food allergens by code. Another code is written out in plain letters. */
 const NAMES:Record<string,readonly [string,string]>={
- PEANUT:["Peanut","Arachide"],PEANUTS:["Peanut","Arachide"],TREE_NUT:["Tree nuts","Fruits à coque"],TREE_NUTS:["Tree nuts","Fruits à coque"],NUTS:["Nuts","Noix"],
+ PEANUT:["Peanut","Arachide"],PEANUTS:["Peanut","Arachide"],TREE_NUT:["Tree nuts","Fruits à coque"],TREE_NUTS:["Tree nuts","Fruits à coque"],NUTS:["Nuts","Fruits à coque"],
  MILK:["Milk","Lait"],LACTOSE:["Lactose","Lactose"],EGG:["Egg","Œuf"],EGGS:["Egg","Œuf"],FISH:["Fish","Poisson"],SHELLFISH:["Shellfish","Fruits de mer"],
  CRUSTACEAN:["Crustaceans","Crustacés"],CRUSTACEANS:["Crustaceans","Crustacés"],MOLLUSC:["Molluscs","Mollusques"],SOY:["Soya","Soja"],SOYA:["Soya","Soja"],
  WHEAT:["Wheat","Blé"],GLUTEN:["Gluten","Gluten"],SESAME:["Sesame","Sésame"],MUSTARD:["Mustard","Moutarde"],CELERY:["Celery","Céleri"],LUPIN:["Lupin","Lupin"],
  SULPHITE:["Sulphites","Sulfites"],SULPHITES:["Sulphites","Sulfites"],
 };
+export const allergenKnown=(code:string):boolean=>Object.hasOwn(NAMES,code);
 export function allergenName(code:string,lang:"en"|"fr"):string{
  const n=NAMES[code];
  return n?n[lang==="fr"?1:0]:code.replace(/_/g," ").toLowerCase().replace(/^./,c=>c.toUpperCase());
@@ -45,7 +46,7 @@ export const allergenNames=(codes:readonly string[],lang:"en"|"fr"):string=>[...
 /** Words a person typed, separated by commas or lines, as the codes the service keeps. A name in either language gives its code ("lait" is MILK). */
 export function codesOfWords(text:string):string[]{
  const plain=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/œ/gi,"oe").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
- return [...new Set(text.split(/[,;\n]+/).map(plain).filter(Boolean).map(p=>NAMES[p]?p:Object.keys(NAMES).find(k=>NAMES[k].some(n=>plain(n)===p))??p))];
+ return [...new Set(text.split(/[,;\n]+/).map(plain).filter(Boolean).map(p=>p==="NOIX"?"NUTS":NAMES[p]?p:Object.keys(NAMES).find(k=>NAMES[k].some(n=>plain(n)===p))??p))];
 }
 /** What the order leaves out: every recorded allergy, always, and what the dietitian added. */
 export const excludedOf=(r:Recorded,extra:readonly string[]):string[]=>[...new Set([...(r.state==="listed"?r.codes:[]),...extra])];

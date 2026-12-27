@@ -25,8 +25,13 @@ public final class ClinicalOutboxDispatcher {
   /** delay: when to try again, or null for the dispatcher's own backoff. */
   public Unavailable(String errorClass,Duration delay){super(errorClass);this.delay=delay;}
  }
+ /** {@code createdAt}: when the event was written, the same at every attempt; null when the caller did not read it from the outbox. */
  public record Event(UUID tenantId,UUID facilityId,UUID eventId,String aggregateType,UUID aggregateId,long aggregateRevision,String eventType,
-                     int schemaVersion,UUID correlationId,String payload,int attempt){}
+                     int schemaVersion,UUID correlationId,String payload,int attempt,Instant createdAt){
+  public Event(UUID tenantId,UUID facilityId,UUID eventId,String aggregateType,UUID aggregateId,long aggregateRevision,String eventType,int schemaVersion,UUID correlationId,String payload,int attempt){
+   this(tenantId,facilityId,eventId,aggregateType,aggregateId,aggregateRevision,eventType,schemaVersion,correlationId,payload,attempt,null);
+  }
+ }
  public record Claim(Event event,UUID worker,long fence,Instant leaseUntil){}
  public record RunResult(int delivered,int failed,int deadLettered){}
  private static final Pattern ERROR_CLASS=Pattern.compile("^[A-Z][A-Z0-9_]{2,63}$");
@@ -58,7 +63,7 @@ public final class ClinicalOutboxDispatcher {
   Instant until=now.plusSeconds(leaseSeconds);
   return tx(c->{
    List<Claim> out=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload::text,delivery_attempts,fence "+
+   try(PreparedStatement s=c.prepareStatement("SELECT tenant_id,facility_id,event_id,aggregate_type,aggregate_id,aggregate_revision,event_type,schema_version,correlation_id,payload::text,delivery_attempts,fence,created_at "+
      "FROM clinical_outbox o WHERE delivered_at IS NULL AND dead_lettered_at IS NULL AND (lease_until IS NULL OR lease_until<=?) AND (next_attempt_at IS NULL OR next_attempt_at<=?) "+(aggregateTypes==null?"":"AND aggregate_type=ANY(?) ")+(eventTypes==null?"":"AND event_type=ANY(?) ")+
      (orderKey==null?"":"AND NOT EXISTS(SELECT 1 FROM clinical_outbox e WHERE e.tenant_id=o.tenant_id AND e.facility_id=o.facility_id AND e.aggregate_type=o.aggregate_type AND e.payload->>?=o.payload->>? "+
       "AND e.aggregate_revision<o.aggregate_revision AND e.delivered_at IS NULL AND e.dead_lettered_at IS NULL) ")+
@@ -67,7 +72,7 @@ public final class ClinicalOutboxDispatcher {
     try(ResultSet r=s.executeQuery()){
      while(r.next()){
       int attempt=r.getInt(11)+1;long fence=r.getLong(12)+1;
-      out.add(new Claim(new Event(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getObject(5,UUID.class),r.getLong(6),r.getString(7),r.getInt(8),r.getObject(9,UUID.class),r.getString(10),attempt),worker,fence,until));
+      out.add(new Claim(new Event(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getString(4),r.getObject(5,UUID.class),r.getLong(6),r.getString(7),r.getInt(8),r.getObject(9,UUID.class),r.getString(10),attempt,r.getTimestamp(13).toInstant()),worker,fence,until));
      }
     }
    }

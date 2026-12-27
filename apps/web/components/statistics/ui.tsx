@@ -122,7 +122,7 @@ export function DueZoneNote({zone}:{zone:string|null|undefined}){
 }
 export function Done({children}:{children:ReactNode}){return <div role="status" className={`${an.banner} ${an.bannerOk}`}>{children}</div>;}
 
-const TONES:Record<string,Tone|undefined>={DRAFT:"info",READY:"warning",APPROVED:"good",SUBMITTED:"good",ACKNOWLEDGED:"good",RETURNED:"urgent",OPEN:"warning",ENTERED:"warning",
+const TONES:Record<string,Tone|undefined>={DRAFT:undefined,READY:"warning",APPROVED:"good",SUBMITTED:"good",ACKNOWLEDGED:"good",RETURNED:"warning",OPEN:"warning",ENTERED:"warning",
  REVIEWED:"good",RESOLVED:"good",REJECTED:"urgent"};
 /** The icon of each workflow status: with the word, it says the status without colour (greyscale print, colour blindness). */
 const ICONS:Record<string,LucideIcon|undefined>={NOT_STARTED:Circle,DRAFT:PencilLine,READY:Hourglass,APPROVED:BadgeCheck,SUBMITTED:Send,ACKNOWLEDGED:MailCheck,RETURNED:Undo2,

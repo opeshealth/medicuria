@@ -25,7 +25,7 @@ public final class TriageArea implements StatArea {
   * Two binds: period start and end. The link is the encounter itself; nothing is inferred from another encounter of the patient.
   */
  static final String EMERGENCY_DEATHS="SELECT count(DISTINCT o.patient_id) FROM "+MortalityArea.DEATHS+" o WHERE o.outcome='DECEASED' AND o.status='CONFIRMED' AND o.confirmed_at>=? AND o.confirmed_at<? AND NOT"
-  +MortalityArea.bed("o")+"AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.encounter_id=o.encounter_id AND q.emergency)";
+  +MortalityArea.bed("o")+"AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.encounter_id=o.encounter_id AND q.emergency UNION ALL SELECT 1 WHERE o.encounter_id IS NULL)";
 
  public String key(){return "triage";}
 

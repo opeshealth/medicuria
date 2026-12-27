@@ -17,7 +17,7 @@ globalThis.window=dom.window;for(const k of ["addEventListener","removeEventList
 const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
 let address="view=patients",lang="en";
 const went=[];
-const cache=new Map();
+const cache=new Map(),papers=[];
 /** The real files, translated; only the address and the language are given by the test. */
 function load(relative){
  const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
@@ -28,6 +28,8 @@ function load(relative){
   if(name==="react"||name.startsWith("react/")||name.startsWith("react-dom"))return app(name);
   if(name==="next/navigation")return {useRouter:()=>({push:u=>went.push(u),replace:u=>went.push(u)}),useSearchParams:()=>new URLSearchParams(address),usePathname:()=>"/workforce/emergency"};
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,...p})=>h("a",p,children)};
+  // The one print engine is proved in one_print_engine; here only what the paper says is read.
+  if(name.endsWith("print/PrintPreview"))return {printDocument:doc=>papers.push(doc),PrintPreview:()=>null};
   if(name.endsWith("lang-sync"))return {useShellLanguage:()=>[lang,()=>{}]};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.startsWith(".")){
@@ -103,12 +105,14 @@ globalThis.fetch=async url=>{
 // A page left open by a failed test would keep the run alive with its refresh timer.
 const pages=[];test.afterEach(async()=>{for(const close of pages.splice(0))await close();});
 const settle=async()=>{for(let i=0;i<12;i++)await act(async()=>{await new Promise(r=>setTimeout(r,25));});};
+/** Who is signed in, as the shell says it; null: not said. */
+let signedIn=null;
 async function open(view,language){
  refresh.length=later.length=0;
  address="view="+view;lang=language;load("apps/web/lib/registry/names-together.ts").forgetNames();
- const {EmergencyWorkspace}=load("apps/web/components/dashboards/triage/emergency/EmergencyWorkspace.tsx");
+ const {EmergencyWorkspace}=load("apps/web/components/dashboards/triage/emergency/EmergencyWorkspace.tsx"),{CurrentStaff}=load("apps/web/components/app-shell/CurrentStaff.tsx");
  const host=document.createElement("div");document.body.append(host);const page=createRoot(host);
- await act(async()=>page.render(h(EmergencyWorkspace,{profile:"JOB-CHARGENURSE"})));await settle();
+ await act(async()=>page.render(h(CurrentStaff.Provider,{value:signedIn},h(EmergencyWorkspace,{profile:"JOB-CHARGENURSE"}))));await settle();
  const rows=()=>[...host.querySelectorAll("tbody tr")].map(r=>r.textContent);
  pages.push(()=>act(async()=>{page.unmount();host.remove();}));
  return {host,rows,type:async v=>{const el=host.querySelector("input[type=search]");await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype,"value").set.call(el,v);el.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});}};
@@ -116,7 +120,7 @@ async function open(view,language){
 /** Presses "Print list" and gives the rows of the sheet. */
 async function printed(p){
  await act(async()=>[...p.host.querySelectorAll("button")].find(b=>/Print list|Imprimer la liste/.test(b.textContent)).click());await settle();
- return [...document.querySelectorAll("[data-nurse-sheet] tbody tr")].map(r=>r.textContent);
+ return papers.at(-1).sections.find(s=>s.type==="table").rows.map(r=>r.join(" ")+" ");
 }
 for(const [language,none] of [["en","Name not available"],["fr","Nom non disponible"]])test("the page: the most urgent first, a name for every row, and words where there is none ("+language+")",async()=>{
  asked.length=0;const p=await open("patients",language),rows=p.rows();
@@ -152,7 +156,7 @@ for(const [language,words] of [["en",/order of priorities is not available here/
   const home=await open("home",language);assert.match(home.host.querySelector("[data-order-unread]")?.textContent??"",words);
   const p=await open("patients",language);assert.match(p.rows()[0],/SYNTHETIC Patient 1\D/);
   await printed(p);
-  assert.match(document.querySelector("[data-nurse-sheet]").textContent,words);
+  assert.match(JSON.stringify(papers.at(-1)),words);
   labelsAnswer=200;await act(async()=>{for(const f of refresh)f?.();});await settle();
   assert.match(p.rows()[0],/SYNTHETIC Patient 98\D/);assert.ok(!p.host.querySelector("[data-order-unread]"));
  }finally{labelsAnswer=200;}
@@ -211,13 +215,14 @@ test("\"Nothing waiting\" is not said while somebody in care could not be read, 
 
 /** The buttons of one emergency file (owner request 27 December 2026): the drawn steps are there, and no button is left that the service refuses. */
 const outcomeRow=(o={})=>({caseId:id(1,"c"),patientId:id(1),arrivalMode:null,stage:null,observationBed:null,outcome:null,outcomeAt:null,lastAt:at(100),...o});
-async function file({role="charge",tab="",one={},step=null,events=[],alone,lang:l="en"}){
+async function file({role="charge",tab="",one={},step=null,events=[],alone,resus=null,lang:l="en"}){
  people=[row(1,one)];cases=step?[outcomeRow(step)]:[];
  const real=globalThis.fetch,sent=[];
  globalThis.fetch=async(url,init)=>{const p=new URL(String(url),"https://hospital.test").pathname,json=(b,s=200)=>new Response(JSON.stringify(b),{status:s,headers:{"content-type":"application/json"}});
   if(init?.method==="POST"){sent.push([p,JSON.parse(init.body)]);return json({ok:true},201);}
   if(p==="/api/clinical/triage/emergency/settings")return json({settings:{version:1,observationBeds:["OBS 1"],arrivalModes:[],commonConcerns:[],changedBy:null,changedAt:null,outcomeSecondPerson:!alone}});
   if(p.endsWith("/events"))return json({events,eventsNotShown:0});
+  if(resus&&p.endsWith("/resuscitation"))return json({record:resus});
   return real(url,init);};
  const p=await open("patients&case="+id(1,"c")+"&patient="+id(1)+"&role="+role+(tab?"&tab="+tab:""),l);
  const words=()=>[...p.host.querySelectorAll(".stack button,.stack a")].map(b=>b.textContent.trim());
@@ -248,11 +253,27 @@ test("the steps of the file follow the patient: treatment, observation, outcome"
  people=[row(1),row(2)];cases=[outcomeRow({outcome:"LEFT_UNSEEN",outcomeAt:at(90)})];
  const list=await open("patients","en");assert.match([...list.host.querySelectorAll("button")].map(b=>b.textContent).find(x=>/^Waiting for triage/.test(x)),/1\D*$/);
 }));
+test("the person whose own outcome waits for somebody else is told so, and is not offered to confirm it",()=>keep(async()=>{
+ const step={stage:"LEAVING",outcome:"DISCHARGED",outcomeAt:at(90),outcomeBy:id(8,"b")},one={priorityCode:"P1",stage:"HANDED_OVER"},confirm="Confirm outcome";
+ const look=async(who,o={})=>{signedIn=who;const p=await file({role:"doctor",one,step,tab:"outcome",...o});try{return [p.words().includes(confirm),/asks a second person to confirm/.test(p.host.textContent)];}finally{p.end();signedIn=null;}};
+ assert.deepEqual(await look(id(8,"b")),[false,true]);
+ assert.deepEqual(await look(id(8,"b"),{tab:""}),[false,false],"nor on the summary");
+ assert.deepEqual(await look(id(9,"b")),[true,false],"another doctor confirms");
+ assert.deepEqual(await look(id(8,"b"),{alone:true}),[true,false],"one person is enough where the hospital says so");
+ const home=async who=>{signedIn=who;const p=await file({role:"doctor",one,step});p.end();const real=globalThis.fetch;
+  globalThis.fetch=async(u,i)=>String(u).endsWith("/emergency/settings")?new Response(JSON.stringify({settings:{version:1,observationBeds:[],arrivalModes:[],commonConcerns:[],changedBy:null,changedAt:null,outcomeSecondPerson:true}}),{status:200,headers:{"content-type":"application/json"}}):real(u,i);
+  try{const o=await open("home&role=doctor","en");const b=o.host.querySelector("#em-confirm").closest(".cx-card").querySelector("tbody button");assert.ok(b,o.host.textContent);return b.textContent.trim();}finally{globalThis.fetch=real;signedIn=null;}};
+ assert.equal(await home(id(8,"b")),"Open");assert.equal(await home(id(9,"b")),"Confirm");
+}));
+test("a patient who is being resuscitated cannot be recorded as gone",()=>keep(async()=>{
+ const resus={caseId:id(1,"c"),patientId:id(1),episodeId:id(3,"d"),running:true,startedAt:at(90),startedBy:id(8,"b"),leaderStaffId:id(8,"b"),entries:[]};
+ for(const [r,offered] of [[null,true],[resus,false],[{...resus,running:false,endedAt:at(91)},true]]){const p=await file({resus:r});try{assert.equal(p.words().includes("Left without being seen"),offered);}finally{p.end();}}
+}));
 test("the paper of a confirmed outcome is on the file; an unsigned death paper is not",()=>keep(async()=>{
  const ev=(kind,code)=>({eventId:id(kind.length,"e"),caseId:id(1,"c"),patientId:id(1),kind,code,note:"SYNTHETIC summary",recordedBy:id(7,"b"),recordedAt:at(90)});
  for(const [code,l,title] of [["TRANSFERRED","en","Transfer letter"],["DISCHARGED","fr","Résumé de sortie"],["LEFT_AGAINST_ADVICE","en","Left against advice form"]]){
   const p=await file({role:"doctor",tab:"documents",lang:l,one:{stage:"HANDED_OVER"},step:{outcome:code,outcomeAt:at(90),outcomeConfirmedAt:at(91),outcomeConfirmedBy:id(8,"b")},events:[ev("OUTCOME",code)]});
-  try{assert.ok(p.words().includes(title),p.words().join());await p.press(title);assert.match(document.body.textContent,/SYNTHETIC summary/);}finally{p.end();}
+  try{assert.ok(p.words().includes(title),p.words().join());await p.press(title);const paper=papers.at(-1);assert.equal(paper.title,title);assert.match(JSON.stringify(paper),/SYNTHETIC summary/);assert.equal(paper.signs?.length??0,code==="LEFT_AGAINST_ADVICE"?1:0,"only the refusal is signed by the patient");}finally{p.end();}
  }
  const d=await file({role:"doctor",tab:"documents",step:{outcome:"DECEASED",outcomeAt:at(90),outcomeConfirmedAt:at(91),mortuarySentAt:at(92)},events:[ev("OUTCOME","DECEASED"),{...ev("MORTUARY_SENT",null),party:"SYNTHETIC receiver",sealNumber:"S 1"}]});
  try{assert.ok(d.words().includes("Belongings and custody form"),d.words().join());assert.ok(!d.words().some(x=>/Death|summary/.test(x)));}finally{d.end();}

@@ -195,7 +195,7 @@ const fr: Record<Key, string> = {
  "code.AMOUNT_MISMATCH": "Le montant confirmé diffère", "code.PAYMENT_FAILED": "Paiement échoué", "code.NO_INSTRUCTION": "Aucun paiement ordonné",
  "code.STAFF": "Agent", "code.BEFORE_LAST_CHANGE": "Avant le dernier changement", "code.BEFORE_HIRE": "Avant la date d’embauche", "code.REHIRE_NOT_AFTER_TERMINATION": "La réembauche doit suivre la fin du contrat",
  "code.TOO_FAR_AHEAD": "Trop lointain", "code.OUTSIDE_PERIOD": "Hors de la période du planning", "code.SHIFT_RETIRED": "Ce poste est retiré. Choisissez-en un autre ou remettez-le d’abord en usage", "code.ON_APPROVED_LEAVE": "En congé approuvé", "code.STAFF_NOT_ACTIVE": "L’agent n’est pas actif",
- "enum.staff.ONBOARDING": "Accueil", "enum.staff.ACTIVE": "Actif", "enum.staff.SUSPENDED": "Suspendu", "enum.staff.TERMINATED": "Terminé",
+ "enum.staff.ONBOARDING": "En intégration", "enum.staff.ACTIVE": "Actif", "enum.staff.SUSPENDED": "Suspendu", "enum.staff.TERMINATED": "Terminé",
  "enum.kind.ACTIVATE": "Activer", "enum.kind.SUSPEND": "Suspendre", "enum.kind.REINSTATE": "Réintégrer", "enum.kind.TRANSFER": "Muter", "enum.kind.TERMINATE": "Mettre fin", "enum.kind.REHIRE": "Réembaucher",
  "enum.change.REQUESTED": "En attente d’approbation", "enum.change.SCHEDULED": "Programmé", "enum.change.APPLIED": "Appliqué", "enum.change.REJECTED": "Refusé",
  "enum.contract.DRAFT": "Brouillon", "enum.contract.ACTIVE": "Actif", "enum.contract.SUPERSEDED": "Remplacé", "enum.contract.ENDED": "Terminé", "enum.contract.REJECTED": "Refusé",

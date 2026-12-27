@@ -4,6 +4,7 @@
  * its open escalations and its status history, as the referral service recorded them. Decisions and transfers stay on the
  * existing referral screens.
  */
+import {badgeTone} from "../../lib/status-colours";
 import {useCallback} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -21,7 +22,7 @@ const TEXT={
   noEscalations:"Aucune escalade.",opened:"Référence créée"},
 };
 const words=(v:unknown)=>{const text=s(v).replaceAll("_"," ").replaceAll(","," · ").toLowerCase();return text?text[0].toUpperCase()+text.slice(1):"";};
-const tone=(level:unknown)=>level==="EMERGENCY"||level==="CRITICAL"||level==="HIGH"?"urgent" as const:level==="URGENT"?"warning" as const:undefined;
+const tone=(level:unknown)=>level==="HIGH"?"urgent" as const:badgeTone(level);
 
 /** One referral with its history and escalations. Read only. */
 export function ReferralDetail({referralId}:{referralId:string}){

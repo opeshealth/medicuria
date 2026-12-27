@@ -17,7 +17,10 @@ import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import {DocumentQrCode} from "../print-marks/DocumentQrCode";
 import {blockerText} from "./blockers";
 import "../../app/documents/document-print.css";
-import {printWithRelease} from "../print/print-release";
+import {printDocument} from "../print/PrintPreview";
+import {PagePaper} from "../print/PagePaper";
+import {sectionsFrom} from "../print/print-page";
+import {proofPaper,proofSections} from "../../app/documents/proof-paper";
 type State={k:"loading"}|{k:"ready";records:Record<string,unknown>;readAt:string}|{k:"refused";reason:Reason};
 /**
  * One printed document filled from the real record it belongs to. The record is read again here; nothing on the paper comes from the page that opened
@@ -48,7 +51,7 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
   const next=await fetchState();
   const same=next.k==="ready"&&JSON.stringify(next.records)===JSON.stringify(state.records);
   flushSync(()=>{setState(next);setChanged(!same);});
-  if(same)void printWithRelease({documentKind:"BOUND_DOCUMENT",documentRef:""});
+  if(same&&next.k==="ready")printDocument(paper(next),lang);
  }
  const gate=checkPrintGate({kind:"clinical-document",context:"staff",status:"SAMPLE_ONLY"},NO_PRINT_EVIDENCE);
  const title=lang==="fr"?frenchText(tpl.title)??tpl.title:tpl.title;
@@ -56,7 +59,15 @@ export function BoundDocument({code,tpl,reference}:{code:BoundCode;tpl:DocumentT
  const head=letterheadModel(profile,brand,lang);
  /** A missing value is always stated in words; it never looks like an empty answer. */
  const show=(c:Cell|undefined)=>c&&"value" in c?<strong style={{whiteSpace:"pre-wrap"}}>{c.value}</strong>:<em>[{t[c?c.gap:"noSource"]}]</em>;
- return <div className="syn-doc-app" lang={lang}>
+ /** The same content on the hospital's paper, read again a moment before; a missing value is said in words there too. */
+ const paper=(ready:Extract<State,{k:"ready"}>)=>{
+  const now=present(code,ready.records,lang),own=(s:string)=>lang==="fr"?frenchText(s)??s:s,said=(c:Cell|undefined)=>c&&"value" in c?c.value:"["+t[c?c.gap:"noSource"]+"]";
+  return proofPaper({id:tpl.id,title,lang,media:"a4",kind:"preview",status:null,number:reference,warnings:[t.ribbon,t.note],record:{kind:"BOUND_DOCUMENT",ref:reference,title},
+   sections:[...proofSections([{title:t.source,fields:[...now.facts.map(([label,c])=>({label,value:said(c)})),{label:t.readAt,value:at(ready.readAt)}]},...tpl.sections.map(s=>({title:own(s.title),fields:s.fields.map(f=>({label:own(f.label),value:said(now.fields[f.id])}))}))]),
+    ...now.texts.map(x=>({type:"text" as const,title:x.heading,text:x.body})),{type:"notes" as const,title:t.gate,items:gate.blockers.map(b=>blockerText(b,lang))},
+    ...sectionsFrom(<DocumentQrCode templateId={code} title={title} reference={reference} mode="preview" locale={lang}/>).sections]});
+ };
+ return <div className="syn-doc-app" lang={lang}><PagePaper make={()=>state.k==="ready"?paper(state):null} lang={lang}/>
   <nav className="syn-doc-toolbar" aria-label={title}><div><strong>{title}</strong></div>
    <div><OutsideShell><button type="button" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{t.lang}</button>{" "}</OutsideShell>
     {state.k==="ready"&&<button type="button" onClick={()=>void print()}><Printer aria-hidden="true"/>{t.print}</button>}</div></nav>

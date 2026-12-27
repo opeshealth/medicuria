@@ -8,11 +8,13 @@ import {BedMark} from "../ui/BedMark";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {bff} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
+import {minutesToShiftEnd,type ShiftTemplate} from "../../lib/beds/shift-end";
+import {call as hrCall} from "../../lib/hr/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {uuidV4} from "../../lib/uuid";
 import {FacilityDateTimeInput,Field,FormActions,StateMessage,formatFacilityDateTime} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./nurse-assignments.module.css";
 
 type Lang="en"|"fr";
@@ -47,6 +49,18 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
  const [round,setRound]=useState(0);
  const [nurse,setNurse]=useState("");const [bed,setBed]=useState(initialBed);
  const [start,setStart]=useState(()=>iso(new Date()));const [end,setEnd]=useState(()=>iso(new Date(Date.now()+12*3600000)));
+ // The end proposed is that of the shift running now, from the hospital's list of shifts; 12 hours where the list cannot be read or no shift runs.
+ // An end somebody typed is never replaced.
+ const endTyped=useRef(false);
+ useEffect(()=>{
+  const ctl=new AbortController();
+  void hrCall<ShiftTemplate[]>("GET","shift-templates",{signal:ctl.signal}).then(r=>{
+   if(ctl.signal.aborted||endTyped.current||!r.ok||!Array.isArray(r.data))return;
+   const now=Date.now(),left=minutesToShiftEnd(r.data,facilityClock(now));
+   if(left!==null)setEnd(iso(new Date((Math.floor(now/60000)+left)*60000)));
+  });
+  return()=>ctl.abort();
+ },[profile.timeZone]);
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [ending,setEnding]=useState<string|null>(null);const [reason,setReason]=useState("");
  /** How many days ahead a shift may start: the hospital's setting m04.wards.shiftPlanDays; null while it is not read. */
@@ -138,7 +152,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
    <Field label={t.bed} lang={lang}><select id="na-bed" value={bed} onChange={e=>setBed(e.target.value)}>
     <option value="">{t.wholeWard}</option>{beds.map(b=><option key={b.bedId} value={b.bedId}>{(lang==="fr"?"Lit ":"Bed ")+b.bed}</option>)}</select></Field>
    <FacilityDateTimeInput id="na-start" label={t.start} mode="iso" value={start} onChange={setStart} required lang={lang}/>
-   <FacilityDateTimeInput id="na-end" label={t.end} mode="iso" value={end} onChange={setEnd} required lang={lang}/>
+   <FacilityDateTimeInput id="na-end" label={t.end} mode="iso" value={end} onChange={v=>{endTyped.current=true;setEnd(v);}} required lang={lang}/>
    <FormActions primary={t.assign} icon={<Users aria-hidden="true"/>} busy={busy} busyLabel={t.assigning} disabled={!nurse||!start||!end||staff.phase!=="ready"}/>
   </form>}
  </div>;

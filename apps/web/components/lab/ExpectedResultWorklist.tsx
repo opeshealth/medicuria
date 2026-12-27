@@ -130,11 +130,11 @@ export function ExpectedResultWorklist({lang}:{lang:Language}){
    <div aria-live="polite">{notice&&<p className={css.message} data-kind={notice==="saved"?"saved":"problem"} role="status">{t[notice]}</p>}</div>
    {stale&&<div role="alert"><StateMessage kind="unavailable" message={t.stale} action={<button type="button" className={css.secondary} onClick={()=>void load()}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
    <TabPanel idPrefix="lab-expected" tabKey={view} active>
-    {!items.length?<StateMessage kind="empty" message={t.empty}/>:<WorklistTable caption={t[view]} rows={items} rowKey={item=>item.itemId} rowTone={item=>item.timing==="OVERDUE"?"urgent":undefined} columns={[
+    {!items.length?<StateMessage kind="empty" message={t.empty}/>:<WorklistTable caption={t[view]} rows={items} rowKey={item=>item.itemId} rowTone={item=>item.timing==="OVERDUE"?"warning":undefined} columns={[
      {key:"patient",label:t.patient,render:item=>patientName(item.patientId)},
      {key:"test",label:t.test,render:item=>nameOf(item.testCode)},
      {key:"due",label:t.time,render:item=>item.dueAt?showTime(item.dueAt):t.notSet},
-     {key:"state",label:t.state,render:item=><Badge tone={item.timing==="OVERDUE"?"urgent":item.dueAt?"info":"warning"}>{item.timing==="OVERDUE"?t.late:item.dueAt?t.onTime:t.noDue}</Badge>},
+     {key:"state",label:t.state,render:item=><Badge tone={item.timing==="OVERDUE"?"warning":item.dueAt?"info":"warning"}>{item.timing==="OVERDUE"?t.late:item.dueAt?t.onTime:t.noDue}</Badge>},
      // Drawn: three buttons a row, each opening its own form. A due date is recorded once (V452), so its button goes when the date is set. An item
      // offered to the reader has one button, to accept or decline it.
      {key:"action",label:t.action,render:item=><span className={css.rowActions}>{item.relationship==="OFFERED"

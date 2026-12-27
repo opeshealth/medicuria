@@ -195,7 +195,7 @@ const ADDED_ROWS:Record<string,RegSpec["settings"][number]["rows"]>={
  mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}},
   {k:"esc",type:"toggle",label:{en:"A second person resolves an escalated delay",fr:"Une seconde personne résout un retard escaladé"}}]};
 /** The blood bank's part of the control panel, where every one of its settings stands. */
-const BLOOD_SETTINGS_PANEL=screenPath("M29-S01")+"?view=settings&section=clinical&area=M15";
+const BLOOD_SETTINGS_PANEL=screenPath("M29-S01")+"?view=settings&section=clinical&area=blood-bank";
 /** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
 const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required",consent:"blood_request_consent_required",alone:"blood_lab_one_person_allowed"};
 type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};

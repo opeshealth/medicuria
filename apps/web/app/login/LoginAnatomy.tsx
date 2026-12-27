@@ -3,6 +3,8 @@
    The figures are the drawing's own images, served from /login. Illustration only: the numbers are decoration, never patient data. */
 import {useEffect,useRef,useState} from "react";
 import {Clock} from "lucide-react";
+import {facilityClockIn} from "../../lib/facility-format";
+import {facilityZone} from "../../lib/facility-profile";
 
 type Figure={base:HTMLCanvasElement;floor:number;heart:[number,number]};
 const FIGURES:[string,string,string][]=[["adult","Man","Homme"],["woman","Woman","Femme"],["boy","Child (boy)","Enfant (garçon)"],["girl","Child (girl)","Enfant (fille)"]];
@@ -74,10 +76,10 @@ export function LoginAnatomy({locale,labels}:{locale:"en"|"fr";labels:{hr:string
  </div>;
 }
 
-/** The gate's top-right strip: server state and the device clock. */
+/** The gate's top-right strip: server state and the clock: the hospital's when its time zone is known, else this device's. */
 export function LoginStatus({online,onlineText,offlineText}:{online:boolean;onlineText:string;offlineText:string}){
  const [now,setNow]=useState("");
- useEffect(()=>{const f=()=>setNow(new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",hour12:false}));f();const t=setInterval(f,15000);return()=>clearInterval(t)},[]);
+ useEffect(()=>{const f=()=>setNow(facilityClockIn(Date.now(),facilityZone()));f();const t=setInterval(f,15000);return()=>clearInterval(t)},[]);
  return <div className="gtop">
   <span><i className="dot" data-off={online?undefined:""}/>{online?onlineText:offlineText}</span>
   <span><Clock aria-hidden="true"/><b suppressHydrationWarning>{now}</b></span>

@@ -298,6 +298,9 @@ class SpecialtyPgIntegrationTest{
   UUID fu=id(store.scheduleFollowup(clin,key(),ep,new FollowupRequest(LocalDate.now(),"REVIEW")));
   var due=store.worklist(clin,10,null,null,true);
   assertEquals(1,due.size());assertEquals(1L,((Number)due.get(0).get("followups_due")).longValue());
+  assertTrue(store.worklist(clin,10,null,null,true,null,LocalDate.now().minusDays(1)).isEmpty(),"not due on the day before");
+  store.zones(FacilityZones.fixed("Africa/Douala"));
+  assertEquals(LocalDate.parse("2026-12-15"),store.today(clin,java.time.Instant.parse("2026-12-14T23:30:00Z")));
   assertEquals("open_followups",err(()->store.close(clin,key(),ep,new CloseRequest(3,"COMPLETED_PATHWAY",null,Map.of("note","x")))));
   store.resolveFollowup(clin,key(),fu,new ResolveRequest("COMPLETED"));
   assertEquals("invalid_transition",err(()->store.resolveFollowup(clin,key(),fu,new ResolveRequest("MISSED"))));
@@ -319,6 +322,22 @@ class SpecialtyPgIntegrationTest{
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.episodes SET patient_ref=?  WHERE id=?",key(),ep));
  }
 
+ @Test void aClosingReasonIsTakenOffTheListAndPutBack(){
+  UUID path=configure("PEDIATRICS_NEONATOLOGY");
+  UUID ep=enrol(path,"PEDIATRICS_NEONATOLOGY");
+  reason("SWITCHED_REASON");
+  var maker=actor(MAKER,"m17:configure");var clin=actor(CLIN,"m17:cancel");
+  assertEquals("permission_denied",err(()->store.switchClosureReason(clin,key(),"SWITCHED_REASON",new ReasonSwitch(false))));
+  assertEquals("not_found",err(()->store.switchClosureReason(maker,key(),"NO_SUCH_REASON",new ReasonSwitch(false))));
+  assertEquals("invalid_transition",err(()->store.switchClosureReason(maker,key(),"SWITCHED_REASON",new ReasonSwitch(true))));
+  UUID again=key();
+  assertEquals(false,body(store.switchClosureReason(maker,again,"SWITCHED_REASON",new ReasonSwitch(false))).get("active"));
+  assertEquals(false,body(store.switchClosureReason(maker,again,"SWITCHED_REASON",new ReasonSwitch(false))).get("active"),"the same request again changes nothing");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.audit_events WHERE action='REASON_SWITCHED_OFF' AND command_id=?",Integer.class,again));
+  assertEquals("closure_reason_not_configured",err(()->store.cancel(clin,key(),ep,new CancelRequest(1,"SWITCHED_REASON"))));
+  store.switchClosureReason(maker,key(),"SWITCHED_REASON",new ReasonSwitch(true));
+  assertEquals("CANCELLED",body(store.cancel(clin,key(),ep,new CancelRequest(1,"SWITCHED_REASON"))).get("status"));
+ }
  @Test void cancelOnlyBeforeAssessmentAndNeedsConfiguredReason(){
   UUID path=configure("PEDIATRICS_NEONATOLOGY");
   UUID ep=enrol(path,"PEDIATRICS_NEONATOLOGY");

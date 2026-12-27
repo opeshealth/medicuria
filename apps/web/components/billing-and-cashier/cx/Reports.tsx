@@ -26,10 +26,13 @@ import type {Act,Field} from "./Kit";
 import {agesOf,owedByAge} from "../../../lib/billing-and-cashier/hospital-choices";
 import {hoursOf} from "../../../lib/billing-and-cashier/receipt-state";
 import {mainTotals,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
+import {debtOf,owedOf} from "../../../lib/billing-and-cashier/debt";
+import {refundFigures} from "../../../lib/billing-and-cashier/given-back";
 import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
-import {catOf,listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
+import {catOf,listOf,numv,stateWord,str,useEvery,useFmt,useGet,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview,usePrint} from "./Preview";
+import {InFrontDialog} from "../../dashboards/kit";
 import {useMoneyPeriod} from "../../office-reports/MoneyPeriod";
 import {SheetActions} from "../../office-reports/OfficeReports";
 import type {Row as R} from "./data";
@@ -84,21 +87,10 @@ export function Reports(){
   {paper&&<PaperPage {...paper} onClose={()=>setPaper(null)}/>}
  </Page>;
 }
-/** The drawn preview over the page for a paper of the hospital document catalogue: the catalogue's own page in the drawn frame (it carries its
- *  own language button). Focus moves in, Tab stays inside, Escape closes, and focus returns to the button that opened it. */
+/** A paper of the hospital document catalogue, in a window over the page: the catalogue's own page, with its own language and Print buttons. */
 function PaperPage({page,title,code,onClose}:{page:string;title:string;code:string;onClose:()=>void}){
- const w=useW();const box=useRef<HTMLDivElement>(null),frame=useRef<HTMLIFrameElement>(null),close=useRef(onClose);close.current=onClose;
- useEffect(()=>{const opener=document.activeElement as HTMLElement|null;box.current?.querySelector("button")?.focus();
-  const key=(e:KeyboardEvent)=>{if(e.key==="Escape"){close.current();return;}if(e.key!=="Tab"||!box.current)return;
-   const all=[...box.current.querySelectorAll<HTMLElement>("button,iframe")];const first=all[0],last=all[all.length-1];
-   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}};
-  window.addEventListener("keydown",key);return()=>{window.removeEventListener("keydown",key);if(opener&&document.contains(opener))opener.focus();};},[]);
- return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={w("Print preview")} ref={box}>
-  <div className="pv-bar"><b>{title}</b><span className="pv-tag">{code} · {w("in platform")}</span>
-   <button type="button" className="button-primary" onClick={()=>frame.current?.contentWindow?.print()}><Printer aria-hidden="true"/>{w("Print")}</button>
-   <button type="button" onClick={onClose}><X aria-hidden="true"/>{w("Close")}</button></div>
-  <div className="pv-stage"><article className="pv-paper pv-A4 cx-receipt"><iframe ref={frame} className="pv-frame" src={page} title={title}/></article></div>
- </div>;
+ const {lang}=useBilling();
+ return <InFrontDialog open onClose={onClose} title={title+" · "+code} icon={FileText} size="wide" lang={lang==="fr"?"fr":"en"} initialFocus="close"><iframe className="cx-paper-page" src={page} title={title}/></InFrontDialog>;
 }
 /** Money by drawn service category, as the service shares each payment over the categories of the bill it paid. */
 function byCategory(t:CurrencyTotals|undefined,w:(s:string)=>string):[string,number][]{
@@ -147,22 +139,26 @@ function ByWay(){
  </>;
 }
 function Owed(){
- const w=useW();const f=useFmt();const debt=useGet<{currency?:string;summary?:R;items?:R[];total?:number}>("worklists/patient-debt",{kind:"ALL",limit:200});
+ const w=useW();const f=useFmt();// Every account that owes something, read whole; the deposits held are those of all open accounts, also the ones that owe nothing.
+ const debt=useEvery("worklists/patient-debt",{kind:"UNCLEARED"},"accountId");const held=useGet<{currency?:string;summary?:R}>("worklists/patient-debt",{kind:"ALL",limit:1});
  const aging=useGet<{currency?:string;patientSummary?:R}>("ledger/aging");const {lang}=useBilling();const byAge=owedByAge(aging.data,"patientSummary")??[];
  const ageRows=agesOf(aging.data,lang==="fr").map((l,i)=>[l,byAge[i]??0] as [string,number]);
  if(debt.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
- const list=listOf(debt.data);const sum=debt.data?.summary??{};const cur=str(debt.data?.currency)||main(list);const still=numv(sum.totalWipMinor)+numv(sum.totalBilledDueMinor);
- const largest=list.filter(r=>str(r.currency||cur)===cur).map(r=>[str(r.patientName)||"—",numv(r.netPayableMinor??r.outstandingDebtMinor)] as [string,number]).filter(p=>p[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+ if(!debt.data)return <p role="status" style={{color:"var(--muted)"}}>{w("Working…")}</p>;
+ const owing=debtOf(debt.data);const list=owing.rows;const sum=held.data?.summary??{};const cur=main(list)||str(held.data?.currency)||str(aging.data?.currency);
+ const least=(s:string)=>owing.atLeast?w("at least")+" "+s:s;
+ const largest=list.filter(r=>str(r.currency||cur)===cur).map(r=>[str(r.patientName)||"—",owedOf(r)] as [string,number]).filter(p=>p[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
  // The kind of visit is the service's own; a patient in a bed is an inpatient. Anything else is said to be not recorded, never guessed.
- const inCur=list.filter(r=>str(r.currency||cur)===cur);const owes=(r:R)=>numv(r.netPayableMinor??r.outstandingDebtMinor);
+ const inCur=list.filter(r=>str(r.currency||cur)===cur);const owes=owedOf;
  const KIND:Record<string,string>={INPATIENT:"Inpatient",OUTPATIENT:"Outpatient",EMERGENCY:"Emergency"};
  const kindOf=(r:R)=>KIND[str(r.visitKind).toUpperCase()]??(r.isAdmitted===true?"Inpatient":"Not recorded");
  const byVisit=Object.entries(inCur.reduce<Record<string,number>>((m,r)=>{const k=w(kindOf(r));m[k]=(m[k]??0)+owes(r);return m;},{})).filter(x=>x[1]>0);
  const saysEmergency=list.some(r=>"visitKind" in r||"emergency" in r);
  const emergency=inCur.filter(r=>r.emergency===true||kindOf(r)==="Emergency").reduce((s,r)=>s+owes(r),0);
  return <>
-  <Kpis items={[{t:w("Still owed"),v:f.money(still,cur),icon:<Coins/>,tone:"warn"},{t:w("Patients owing"),v:str(debt.data?.total??list.length),icon:<Users/>},
-   {t:w("Emergency, not yet paid"),v:saysEmergency?f.money(emergency,cur):"—",icon:<Siren/>,tone:"urg"},{t:w("Deposits held"),v:sum.totalDepositsHeldMinor==null?"—":f.money(sum.totalDepositsHeldMinor,cur),icon:<PiggyBank/>,tone:"ok"}]}/>
+  <Kpis items={[{t:w("Still owed"),v:least(owing.owed.length?owing.owed.map(x=>f.money(x.owedMinor,x.currency)).join(" + "):f.money(0,cur)),sub:w("Not billed, drafts and bills, before deposits"),icon:<Coins/>,tone:"warn"},{t:w("Patients owing"),v:String(owing.patients),icon:<Users/>},
+   {t:w("Emergency, not yet paid"),v:saysEmergency?least(f.money(emergency,cur)):"—",icon:<Siren/>,tone:"urg"},{t:w("Deposits held"),v:sum.totalDepositsHeldMinor==null?"—":f.money(sum.totalDepositsHeldMinor,str(held.data?.currency)||cur),icon:<PiggyBank/>,tone:"ok"}]}/>
+  {debt.data.complete===false&&<Note tone="warn">{w("Not every account could be read: the charts show only part of the debt.")}</Note>}
   <Grid2><Chart title={w("How old the debt is")} sub={w("Debt by age in days")}>{aging.data?<Cols label={w("Debt by age in days")} rows={ageRows} fmt={n=>f.money(n,str(aging.data?.currency)||cur)} short={n=>f.short(n,str(aging.data?.currency)||cur)}/>
     :<p style={{color:"var(--muted)"}}>{aging.failure?w("The billing service is not answering"):w("Working…")}</p>}</Chart>
    <Chart title={w("Who owes")} sub={w("By kind of visit")}><Donut rows={byVisit} label={w("Debt by visit kind")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
@@ -179,20 +175,21 @@ function NotInvoiced(){
  </Grid2>;
 }
 function Refunds(){
- const w=useW();const f=useFmt();const dir=useStaffDirectory();const refunds=useGet<R[]>("refunds");const rows=listOf(refunds.data);const cur=main(rows);const inCur=rows.filter(r=>str(r.currency)===cur);
+ const w=useW();const f=useFmt();const dir=useStaffDirectory();const refunds=useGet<R[]>("refunds"),ofDeposits=useGet<R[]>("deposit-refunds");
+ const rows=listOf(refunds.data),back=listOf(ofDeposits.data);const cur=main([...rows,...back]);const got=refundFigures([...rows,...back],cur);
  // The refund names its payment, and the payment its patient.
  const pays=useGet<R[]>("payments");const patientOf=(r:R)=>str(r.patientRef)||str(listOf(pays.data).find(p=>str(p.paymentId)===str(r.paymentId))?.patientRef);
- const names=usePatientNames(rows.map(patientOf));
- if(refunds.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ const names=usePatientNames([...rows,...back].map(patientOf));
+ if(refunds.failure||ofDeposits.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
  // The service gives its newest 200 refunds: with more, the figures cover only those and the page says so.
- const cut=rows.length>=200;
- const byReason=Object.entries(inCur.reduce<Record<string,number>>((m,r)=>{const k=str(r.reason).split(":")[0].trim()||"—";m[k]=(m[k]??0)+numv(r.amountMinor);return m;},{})).sort((a,b)=>b[1]-a[1]);
+ const cut=rows.length>=200||back.length>=200;const all=[...rows.map(r=>({r,deposit:false})),...back.map(r=>({r,deposit:true}))].sort((a,b)=>str(b.r.requestedAt).localeCompare(str(a.r.requestedAt)));
+ const read=!!refunds.data&&!!ofDeposits.data,money=(n:number)=>read&&all.length?f.money(n,cur):"—";
  return <>
-  <Kpis items={[{t:w("Refunds and cancellations"),v:String(rows.length),icon:<Undo2/>},{t:w("Amount"),v:rows.length?f.money(inCur.reduce((s,r)=>s+numv(r.amountMinor),0),cur):"—",icon:<Coins/>,tone:"warn"},
-   {t:w("Waiting approval"),v:String(rows.filter(r=>str(r.status)==="REQUESTED").length),icon:<Clock/>}]}/>
+  <Kpis items={[{t:w("Refunds asked"),v:read?String(all.length):"—",sub:w("All dates"),icon:<Undo2/>},{t:w("Paid back"),v:money(got.paidBack),sub:w("All dates"),icon:<Coins/>,tone:"warn"},
+   {t:w("Waiting approval"),v:money(got.waiting),sub:w("All dates"),icon:<Clock/>},{t:w("Refunds refused"),v:money(got.refused),sub:w("All dates"),icon:<X/>}]}/>
   {cut&&<Note tone="warn">{w("Only the newest 200 refunds are counted here.")}</Note>}
-  <Grid2><Chart wide title={w("By reason")} sub={w("Amount")}><HBars rows={byReason} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart></Grid2>
-  <Card>{rows.length?rows.map(r=><Line key={str(r.refundId)} a={["RF-"+str(r.refundId).slice(0,8).toUpperCase(),names(patientOf(r)),w("Refund"),w("asked by")+" "+(dir.find(str(r.requestedBy))?.displayName?.trim()||"—")].join(" · ")}
+  <Grid2><Chart wide title={w("By reason")} sub={w("Paid back, all dates")}><HBars rows={got.byReason} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart></Grid2>
+  <Card title={w("Refunds, all dates")}>{all.length?all.map(({r,deposit})=><Line key={str(r.refundId)} a={["RF-"+str(r.refundId).slice(0,8).toUpperCase(),names(patientOf(r)),w(deposit?"Refund of a deposit":"Refund"),w("asked by")+" "+(dir.find(str(r.requestedBy))?.displayName?.trim()||"—")].join(" · ")}
     b={<>{f.money(r.amountMinor,r.currency)} <Badge s={stateWord(r.status)}/></>}/>):<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Card>
  </>;
 }

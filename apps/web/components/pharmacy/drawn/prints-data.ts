@@ -5,6 +5,7 @@
  */
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {withMedicineTotals} from "../../../lib/pharmacy/medicine-totals";
+import {isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
 import {rowName} from "../../../lib/pharmacy/patient-name.mjs";
 import {quantityWords} from "../../../lib/pharmacy/quantity-words.mjs";
 import {showDay} from "../../record-detail/medicine-links.mjs";
@@ -43,12 +44,12 @@ export type DocData={
  /** The controlled medicines register between two dates, with its balances. */
  register?:Row|null;
  drug?:{code:string;name:string;formulation:string;route:string;permittedUse:string;caution:string}|null;
- med:(code:unknown)=>string;person:(id:unknown)=>string;today:string;
+ med:(code:unknown)=>string;person:(id:unknown)=>string;today:string;/** The hospital's days of warning before an expiry; null: not read. */soonDays?:number|null;
  /** Filled in by the preview: a staff member's name from the directory, and a moment on the hospital's own clock. */
  staff?:(id:unknown)=>string;clock?:(at:unknown,part?:"date"|"time")=>string;
 };
 /** lead: the line above the table (the patient, the totals). banner: a warning across the paper (a label printed before the hand-over). */
-export type DocTable={head:string[];rows:string[][];note?:string;second?:DocTable;lead?:string;banner?:string};
+export type DocTable={head:string[];rows:string[][];note?:string;second?:DocTable;lead?:string;banner?:string;/** Heading of a second table. */title?:string;/** The days a report covers. */period?:string;/** The key figures of a report. */figures?:[string,string][];/** Who or what the paper is about. */subject?:[string,string][]};
 
 /** Papers are bilingual whatever the screen's language: the French and the English word of a stored code, never the code itself. */
 const WORDS:Record<string,[string,string]>={ACTIVE:["Actif","Active"],QUARANTINED:["En quarantaine","Quarantined"],RECALLED:["Rappelé","Recalled"],EXPIRED:["Périmé","Expired"],
@@ -88,8 +89,8 @@ const short=(v:unknown)=>s(v).slice(0,8).toUpperCase();
 const by=(d:DocData,id:unknown)=>s(id)?d.staff?.(id)||short(id):"—";
 /** A stored moment on the hospital's clock. Without the hospital profile the text is left as recorded, never cut to look like local time. */
 const at=(d:DocData,v:unknown,part?:"date"|"time")=>s(v)?d.clock?.(v,part)||s(v):"—";
-/** The state of a batch on paper: an active batch past its date is expired. */
-const batchState=(r:Row,today:string)=>{const days=daysUntil(r.expiryDate,today);return bilingual(s(r.status)==="ACTIVE"&&days!==null&&days<0?"EXPIRED":r.status);};
+/** The state of a batch on paper: an active batch is expired from its last day on, as in the pharmacy service. */
+const batchState=(r:Row,today:string)=>bilingual(s(r.status)==="ACTIVE"&&isExpired(r,today)?"EXPIRED":r.status);
 
 /** The reference printed on a paper: the batch number, or the reference of a count. A list or a report has none, and none is invented. */
 export function docReference(id:DocId,d:DocData):string{
@@ -118,7 +119,7 @@ export function docTable(id:DocId,d:DocData):DocTable{
   case "restock":{
    const stock=withMedicineTotals(d.stock??[],d.today);
    const hasLevel=stock.some(r=>s(r.reorderLevel)!==""&&Number.isFinite(Number(s(r.reorderLevel))));
-   const rows=stock.filter(r=>{const days=daysUntil(r.expiryDate,d.today);const expired=days!==null&&days<0;return expired||!hasLevel||r.medicineAvailable<=num(r.reorderLevel);});
+   const rows=stock.filter(r=>isExpired(r,d.today)||!hasLevel||r.medicineAvailable<=num(r.reorderLevel));
    return {head:["Produit · Product","Lot · Batch","Lieu · Location","Dispo. · Available","Réservé · Reserved","Exp.","Seuil · Level","État · State"],
     rows:rows.map(r=>[d.med(r.productCode),s(r.batchNo),place(r.locationCode),plain(r.available),plain(r.reserved),day(r.expiryDate),plain(r.reorderLevel)||"—",batchState(r,d.today)]),
     note:hasLevel?undefined:"Aucun seuil de réapprovisionnement défini · No reorder level is set. The list shows the stock read."};}
@@ -128,9 +129,10 @@ export function docTable(id:DocId,d:DocData):DocTable{
    // The service sends at most 500 rows of a period; a figure counted from them then says "or more".
    const patients=new Set(rows.map(x=>s(x.patientRef)).filter(Boolean)).size,more=fromSummary&&rows.length>=500?"+":"";
    const units=(d.summary?.byProduct as Row[]|undefined)??[...rows.reduce((m,x)=>{const k=s(x.productCode)+"|"+s(x.unit),y=m.get(k);m.set(k,{productCode:x.productCode,unit:x.unit,units:num(y?.units)+num(x.quantity)});return m;},new Map<string,Row>()).values()];
-   return {lead:`Médicaments remis · Medicines handed over: ${s(d.summary?.handedEvents??rows.length)} · Patients: ${patients}${more} · Ordonnances · Prescriptions: ${s(d.summary?.handedPrescriptions??"—")}`,
+   return {period:d.summary?.from?`${at(d,d.summary.from)} – ${d.summary.to?at(d,d.summary.to):day(d.today)}`:undefined,
+    figures:[["Médicaments remis · Medicines handed over",s(d.summary?.handedEvents??rows.length)],["Patients",patients+more],["Ordonnances · Prescriptions",s(d.summary?.handedPrescriptions??"—")]],
     head:["Médicament · Medicine","Unités · Units"],rows:units.map(x=>[d.med(x.productCode),amount(x.units,x.unit)]),
-    second:{head:["Heure · Time","Patient","Médicament · Medicine","Qté · Qty","Par · By"],
+    second:{title:"Remises · Handed over",head:["Heure · Time","Patient","Médicament · Medicine","Qté · Qty","Par · By"],
      rows:rows.map(x=>[at(d,x.occurredAt||x.handedOverAt,"time"),d.person(x.patientRef),d.med(x.productCode),amount(x.quantity,x.unit),by(d,x.handedOverBy)])}};}
   case "partial":{
    const rows=(d.summary?.partials as Row[]|undefined)??[];
@@ -152,8 +154,8 @@ export function docTable(id:DocId,d:DocData):DocTable{
        (num(x.change)>0?"+ ":"− ")+plain(String(Math.abs(num(x.change)))),
        // A stock movement was made by the person who proposed it; the ledger line itself is written by the one who approved, the witness.
        by(d,x.proposedBy||x.actorId),by(d,x.witnessId),plain(x.balance)])];});
-    return {lead:`Du · From ${day(d.register.from)} au · to ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
-     second:{head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),amount(m.closing,m.unit)])}};
+    return {period:`${day(d.register.from)} – ${day(d.register.to)}`,head:["Médicament, lot · Medicine, batch","Date","Patient ou mouvement · Patient or movement","Qté · Qty","Par · By","Témoin · Witness","Solde · Balance"],rows,
+     second:{title:"Soldes finaux · Closing balances",head:["Médicament · Medicine","Solde final · Closing balance"],rows:(d.register.medicines as Row[]).map(m=>[d.med(m.productCode),amount(m.closing,m.unit)])}};
    }
    const outs=(d.summary?.controlledOuts as Row[]|undefined)??[];
    const bals=(d.summary?.controlled as Row[]|undefined)??[];
@@ -161,15 +163,17 @@ export function docTable(id:DocId,d:DocData):DocTable{
     rows:[...outs.map(x=>[d.med(x.productCode),s(x.batchNo),d.person(x.patientRef),amount(x.quantity,x.unit),by(d,x.handedOverBy),by(d,x.witnessId)]),
      // Stock movements of controlled medicines (receipts, returns, adjustments) with the second person who approved them.
      ...((d.summary?.controlledMoves as Row[]|undefined)??[]).map(x=>[d.med(x.productCode),s(x.batchNo),bilingual(x.movementType)+" · "+(s(x.sourceRef)||bilingual(x.reasonCode)),(s(x.movementType)==="ADJUST_OUT"?"− ":"+ ")+amount(x.quantity,x.unit),by(d,x.proposedBy),by(d,x.witnessId)])],
-    second:{head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),amount(b.available,b.unit)])}};}
+    second:{title:"Soldes actuels · Balances now",head:["Médicament · Medicine","Solde actuel · Balance now"],rows:bals.map(b=>[d.med(b.productCode),amount(b.available,b.unit)])}};}
   case "moves":{
    return {head:["N°","Type","Médicament · Medicine","Qté · Qty","Motif · Reason","Par · By","État · State"],
     rows:(d.moves??[]).map(m=>[short(m.movementId),bilingual(m.movementType),d.med(m.productCode),plain(m.quantity),bilingual(m.reasonCode),s(m.proposedByName)||by(d,m.proposedBy),bilingual(m.status)])};}
   case "expiry":{
-   const rows=(d.stock??[]).filter(r=>num(r.onHand)>0).map(r=>({r,days:daysUntil(r.expiryDate,d.today)})).filter(x=>x.days!==null&&(x.days<=90||s(x.r.status)!=="ACTIVE")).sort((a,b)=>(a.days??0)-(b.days??0));
+   const rows=(d.stock??[]).filter(r=>num(r.onHand)>0).map(r=>({r,days:daysUntil(r.expiryDate,d.today)})).filter(x=>x.days!==null&&(x.days<=(d.soonDays??0)||s(x.r.status)!=="ACTIVE")).sort((a,b)=>(a.days??0)-(b.days??0));
    return {head:["Médicament · Medicine","Lot · Batch","Exp.","Jours · Days","Qté · Qty","État · State"],
     rows:rows.map(x=>[d.med(x.r.productCode),s(x.r.batchNo),day(x.r.expiryDate),x.days===null?"—":String(x.days),amount(x.r.onHand,x.r.unit),batchState(x.r,d.today)]),
-    note:"Les prix ne sont pas enregistrés pour la pharmacie · Prices are not stored for the pharmacy."};}
+    // The paper says how far ahead it looks: the hospital's own setting.
+    note:(typeof d.soonDays==="number"?`Lots périmés, bloqués ou qui périment dans les ${d.soonDays} jours · Batches expired, held or expiring within ${d.soonDays} days.`
+     :"Lots périmés ou bloqués seulement : le délai d’alerte de l’hôpital n’a pas pu être lu · Expired or held batches only: the hospital’s warning period could not be read.")+" Les prix ne sont pas enregistrés pour la pharmacie · Prices are not stored for the pharmacy."};}
   case "problems":{
    return {head:["N°","Type","Patient","Faits · What","État · State"],
     rows:(d.exceptions??[]).map(e=>[short(e.exceptionId),bilingual(e.kind),d.person(e.patientRef),s(e.evidence)||bilingual(e.kind),bilingual(e.status)])};}
@@ -177,12 +181,12 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const items=d.rx?.items??[];
    return {head:["Médicament · Medicine","Dose","Voie · Route","Fréquence · Frequency","Durée · Duration","Qté · Qty"],
     rows:items.map(i=>[i.medicine,i.dose||"—",i.route||"—",i.frequency||"—",i.duration||"—",i.quantity]),
-    note:d.rx?`${d.rx.patientLine} · Prescripteur · Prescriber: ${d.rx.prescriber||"—"} · Allergies: ${d.rx.allergy||"non lues, à vérifier avec le patient · not read, check with the patient"}`:undefined};}
+    subject:d.rx?[["Patient",d.rx.patientLine||"—"],["Prescripteur · Prescriber",d.rx.prescriber||"—"],["Allergies",d.rx.allergy||"non lues, à vérifier avec le patient · not read, check with the patient"]]:undefined};}
   case "drugsheet":{
    const code=s(d.drug?.name);
    const rows=(d.stock??[]).filter(b=>d.med(b.productCode)===code||s(b.productCode)===code).map(b=>[s(b.batchNo),day(b.expiryDate),amount(b.available,b.unit),batchState(b,d.today)]);
    return {head:["Lot · Batch","Exp.","Disponible · Available","État · State"],rows,
-    note:d.drug?`${d.drug.formulation} · ${d.drug.route} · ${d.drug.permittedUse} · ${d.drug.caution}`.replace(/ · $/,""):undefined};}
+    subject:d.drug?([["Médicament · Medicine",d.drug.name],["Forme · Form",d.drug.formulation],["Voie · Route",d.drug.route],["Usage · Use",d.drug.permittedUse],["Précaution · Caution",d.drug.caution]] as [string,string][]).filter(x=>x[1]):undefined};}
   case "countsheet":{
    const c=d.count;const lines=(c?.lines as Row[]|undefined)??[];
    return {head:["Médicament · Medicine","Lot · Batch","Lieu · Location","Exp.","Quantité comptée · Counted"],

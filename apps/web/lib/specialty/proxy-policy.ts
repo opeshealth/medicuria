@@ -6,13 +6,15 @@ export const PACKAGES=[...INSTALLED_SPECIALTY_CODES];
 const reads=new RegExp("^(detail|history|session)/"+uuid+"$");
 const idWrites=new RegExp("^(assess|start|followup|link|close|cancel|resolve|session|session-start|session-cancel)/"+uuid+"$");
 const cfgActions=new RegExp("^cfg-(package|pathway)/"+uuid+"/(approve|suspend|retire)$");
+/** Takes a closing reason off the list or puts it back: cfg-reason/<CODE>. */
+const reasonSwitch=/^cfg-reason\/([A-Z][A-Z0-9_]{1,63})$/;
 export function validSegments(parts:unknown):parts is string[]{
  return Array.isArray(parts)&&parts.length>=1&&parts.length<=3&&
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 export function policy(method:"GET"|"POST",route:string){
  if(method==="GET")return route==="list"||route==="config"||reads.test(route);
- if(["enrol","cfg-package","cfg-pathway","cfg-reason","cfg-one-person","cfg-confidential"].includes(route)||idWrites.test(route))return true;
+ if(["enrol","cfg-package","cfg-pathway","cfg-reason","cfg-one-person","cfg-confidential"].includes(route)||idWrites.test(route)||reasonSwitch.test(route))return true;
  const m=route.match(cfgActions);
  if(!m)return false;
  return m[1]==="package"?m[2]!=="retire":m[2]!=="suspend";
@@ -32,6 +34,8 @@ export function upstreamRoute(route:string){
  }
  m=route.match(new RegExp("^resolve/("+uuid+")$"));
  if(m)return base+"/followups/"+m[1]+"/resolve";
+ m=route.match(reasonSwitch);
+ if(m)return base+"/config/closure-reasons/"+m[1];
  m=route.match(new RegExp("^cfg-(package|pathway)/("+uuid+")/(approve|suspend|retire)$"));
  return m?base+"/config/"+(m[1]==="package"?"packages":"pathways")+"/"+m[2]+"/"+m[3]:null;
 }

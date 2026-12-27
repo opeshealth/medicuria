@@ -108,9 +108,10 @@ public final class ObservationAlertJdbc {
  }
  /** @param note the M05 note that holds the clinical detail, or null */
  public Alert act(TrustedAccessContext a,UUID alert,UUID command,long expected,String action,UUID note,Instant now){
-  if(action==null||!ACTIONS.contains(action))throw new Refused("invalid_action");
+  if(action==null||!HospitalWords.CODE.matcher(action).matches())throw new Refused("invalid_action");
   return change(a,ACT,"observation.alert.act",alert,command,expected,(c,x)->{
    if(x.actionBy()!=null)throw new Refused("action_already_recorded");
+   if(!ACTIONS.contains(action)&&!HospitalWords.known(c,a,"observationAnswers",action))throw new Refused("invalid_action");   // the hospital's own answers (V1621)
    SafetySql.exec(c,"UPDATE observation_alerts SET action_by=?,action_at=?,action_code=?,action_note_id=?,action_command=?,version=version+1 WHERE tenant_id=? AND facility_id=? AND alert_id=?",a.actorId(),now,action,note,command,a.tenantId(),a.facilityId(),alert);
    event(c,a,UUID.randomUUID(),alert,expected+1,"observation.alert.action_recorded",command,x.patient(),x.encounter(),x.observation(),x.recipient());
   });

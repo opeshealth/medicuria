@@ -126,36 +126,25 @@ const OPS = "operations_synthetic_test";
 // Reception pages with a print button (drawing 4-reception print previews). Matched by drawn href, so labels stay in role-nav.json.
 const PRINT_DESKS = ["arrivals", "appointments", "queue", "points", "documents", "handover", "reports", "stock"];
 const PAPER_DB = { A4: "A4", A5: "A5", "80mm": "THERMAL_80" };
-// The sheet as the test can see it: the frame address and its document language and headings, or the inline sheet's text.
+// The sheet as the test can see it: the pages of the print engine inside the frame of the preview.
 const sheetState = async (page) => {
-  const art = page.locator("[data-reception-print-preview] article.pv-paper").first();
-  const paper = await art.getAttribute("data-paper"), cls = (await art.getAttribute("class")) || "";
-  const frame = art.locator("iframe.pv-frame");
-  let src = null, lang = null, heads = "";
-  if (await frame.count()) {
-    src = await frame.getAttribute("src");
-    const fr = await (await frame.elementHandle()).contentFrame();
-    if (fr) { await fr.waitForLoadState("domcontentloaded").catch(() => {});
-      lang = await fr.evaluate(() => document.documentElement.lang || "").catch(() => null);
-      heads = await fr.evaluate(() => [...document.querySelectorAll("h1,h2,h3,th")].map(e => e.textContent.trim()).join("|")).catch(() => ""); }
-  } else { lang = await art.evaluate(e => e.closest("[lang]")?.getAttribute("lang") || ""); heads = await art.evaluate(e => [...e.querySelectorAll("h1,h2,h3,th")].map(x => x.textContent.trim()).join("|") || e.innerText.slice(0, 400)); }
-  return { paper, cls, src, lang, heads };
+  const sheet = page.frameLocator("[data-print-preview] iframe").locator(".mp-page").first();
+  await sheet.waitFor({ timeout: 15000 });
+  return sheet.evaluate(e => ({ wide: e.offsetWidth, lang: e.closest("[lang]")?.getAttribute("lang") || "", heads: [...e.querySelectorAll("h1,h2,h3,th")].map(x => x.textContent.trim()).join("|") || e.innerText.slice(0, 400) }));
 };
 async function printOptions(page, lang) {
   const btn = page.locator("main [data-reception-print], main button").filter({ has: page.locator("svg.lucide-printer") }).first();
   if (!(await btn.count())) throw new NotVerified("the page has nothing to print on this synthetic day (no Print button)");
   await btn.click();
-  const dlg = page.locator("[data-reception-print-preview]").first();
+  const dlg = page.locator("[data-print-preview]").first();
   await dlg.waitFor({ timeout: 10000 }).catch(() => { throw new Error("the print preview did not open"); });
-  const [paperSel, langSel] = [dlg.locator(".pv-bar select").nth(0), dlg.locator(".pv-bar select").nth(1)];
-  // Paper: switch to another offered size; the sheet's data-paper and pv-<size> class must follow.
-  const before = await sheetState(page);
-  const target = ["A5", "A4", "80mm"].find(p => p !== before.paper);
-  await paperSel.selectOption(target);
-  await waitUntil(page, t => document.querySelector("[data-reception-print-preview] article.pv-paper")?.getAttribute("data-paper") === t, target, 5000)
-    .catch(() => { throw new Error(`Paper ${target} chosen but the sheet stayed ${before.paper}`); });
-  const afterPaper = await sheetState(page);
-  if (!afterPaper.cls.includes("pv-" + target)) throw new Error(`sheet class "${afterPaper.cls}" lacks pv-${target}`);
+  const [paperSel, langSel] = [dlg.locator("select").nth(0), dlg.locator("select").nth(1)];
+  // Paper: switch to another offered size; the sheets must follow.
+  const before = await sheetState(page), first = await paperSel.inputValue();
+  const target = first.startsWith("A5") ? "A4" : "A5";
+  await paperSel.selectOption(target + " portrait");
+  await page.waitForTimeout(800);
+  if ((await sheetState(page)).wide === before.wide) throw new Error(`Paper ${target} chosen but the sheet stayed ${first}`);
   // Language: EN, FR and FR + EN offered; the sheet must change with each, and the record uses the chosen one.
   if (await langSel.isDisabled()) throw new NotVerified("the print language is fixed by the hospital print-language setting (select disabled); paper switch PASSED");
   const values = await langSel.locator("option").evaluateAll(o => o.map(x => x.value));
@@ -168,7 +157,7 @@ async function printOptions(page, lang) {
     await langSel.selectOption(v);
     await page.waitForTimeout(800);
     const cur = await sheetState(page);
-    if (cur.src === prev.src && cur.heads === prev.heads && cur.lang === prev.lang) throw new Error(`Language ${v} chosen but the sheet did not change`);
+    if (cur.heads === prev.heads && cur.lang === prev.lang) throw new Error(`Language ${v} chosen but the sheet did not change`);
     seen[v] = cur;
   }
   if (seen[chosen].lang && seen[chosen].lang !== chosen) throw new Error(`sheet language is "${seen[chosen].lang}", expected "${chosen}"`);
@@ -178,7 +167,7 @@ async function printOptions(page, lang) {
   for (const v of [chosen, "both"]) {
     await langSel.selectOption(v); await page.waitForTimeout(800); // the walk above ended on "both"
     const t0 = sql(OPS, "SELECT clock_timestamp()");
-    await dlg.locator("[data-reception-print-confirm]").click();
+    await dlg.locator("[data-print-now]").click();
     await dlg.locator("[role=status]").first().waitFor({ timeout: 15000 }).catch(() => {});
     let row = "";
     for (let i = 0; i < 20 && !row; i++) {
@@ -281,7 +270,7 @@ async function walk(browser, lang, vpName) {
       catch (e) { record(id, lang, "reception-menu-print-preview-options", statusOf(e), String(e.message).slice(0, 300)); }
       await shot(page, `${lang}-${vpName}-${entry.en}-print-options`);
       // A failed step can leave the modal preview open, which would block every later sidebar click: close it (Escape) and check.
-      const dlg = page.locator("[data-reception-print-preview]");
+      const dlg = page.locator("[data-print-preview]");
       if (await dlg.count()) { await page.keyboard.press("Escape").catch(() => {}); await dlg.first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {}); }
       if (await dlg.count()) await page.goto(new URL(entry.href, WEB).toString(), { waitUntil: "domcontentloaded" }).catch(() => {});
     }

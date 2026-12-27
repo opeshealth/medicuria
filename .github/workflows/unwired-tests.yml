@@ -47,8 +47,9 @@ jobs:
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/stock_recall_and_receiving.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/modules_say_the_same.test.mjs tests/staff_words_same_everywhere.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
+            tests/patient_facts_agree_between_modules.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
             tests/web_security_headers.test.mjs \
@@ -245,7 +246,7 @@ jobs:
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
             tests/registration_triage_workflow.test.mjs apps/web/lib/emergency-case-events.test.mjs \
-            tests/ui_audit_v2_css_guards.test.mjs
+            tests/ui_audit_v2_css_guards.test.mjs tests/one_colour_list.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
           node --test \
@@ -275,6 +276,7 @@ jobs:
             tests/m03_emergency_intake_language.test.mjs \
             tests/m09_day_summary_window.test.mjs \
             tests/m12_imaging_workflow_rules.test.mjs \
+            tests/hospital_words_and_numbers.test.mjs \
             tests/m18_portal_drawn.test.mjs \
             tests/my_capabilities_read.test.mjs \
             tests/director_workspace_acts_on_the_clicked_record.test.mjs \
@@ -377,19 +379,28 @@ jobs:
             tests/doctor_result_report.test.mjs \
             tests/equipment_whole_file.test.mjs \
             tests/office_reports.test.mjs \
+            tests/one_print_engine.test.mjs \
+            tests/print_papers_of_the_offices.test.mjs \
+            tests/print_page_reading.test.mjs \
+            tests/lab_imaging_blood_pharmacy_papers.test.mjs \
+            tests/billing_stored_copy_paper.test.mjs \
             tests/insurance_referral_steps_offered.test.mjs \
             tests/pharmacy_missing_buttons.test.mjs \
             tests/staff_own_pages_and_pay_file.test.mjs \
             tests/support_records_show_their_file.test.mjs \
             apps/web/components/stock-office/purchase-records.test.mjs \
             tests/report_pages_care.test.mjs \
-            tests/vehicle_insurer_document_files.test.mjs
+            tests/vehicle_insurer_document_files.test.mjs \
+            tests/pharmacy_one_stock_rule.test.mjs \
+            tests/stock_figures_one_meaning.test.mjs
       - name: Document previews in a real browser, English and French, desktop and phone
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/preview-browser" --no-save --package-lock=false --no-audit --no-fund playwright-core@1.48.2
           PLAYWRIGHT_CORE_PATH="$RUNNER_TEMP/preview-browser/node_modules/playwright-core" node tests/document_preview.browser.mjs
+          PLAYWRIGHT_CORE_PATH="$RUNNER_TEMP/preview-browser/node_modules/playwright-core" node tests/one_print_engine.browser.mjs
+          PLAYWRIGHT_CORE_PATH="$RUNNER_TEMP/preview-browser/node_modules/playwright-core" node tests/clinical_papers.browser.mjs
       - name: Unit tests that lie beside the web code (no workflow ran them before 2026-12-24)
         run: |
           node --test \
@@ -430,6 +441,7 @@ jobs:
             tests/diet_kitchen_equipment_words.test.mjs \
             tests/consultation_reads_when_needed.test.mjs \
             tests/day_round_money.test.mjs \
+            tests/money_same_figure_everywhere.test.mjs \
             tests/visit_payment_and_claims.test.mjs \
             tests/detailed_view_opens.test.mjs \
             tests/doctor_home_reads_each_minute.test.mjs \

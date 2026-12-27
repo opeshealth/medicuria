@@ -83,12 +83,12 @@
    "reason": "The limit of the billing service itself: GET payments/totals refuses more than 366 days (CashierService.totals). The page only avoids asking for what would be refused, and says so."
   },
   {
-   "file": "apps/web/lib/print-lists/pharmacy.ts",
+   "file": "apps/web/lib/pharmacy/expiry-warning.ts",
    "kind": "duration",
-   "text": "SOON_DAYS=90",
+   "text": "STANDARD_WARNING_DAYS=90",
    "count": 1,
    "category": "validation_bound",
-   "reason": "The same 90 days the pharmacy pages use for a batch that expires soon; the printed expiry list lets the person choose 30, 60, 90 or 180."
+   "reason": "The start value of the pharmacy's own setting MEDICINE_EXPIRY_WARNING_DAYS; it stands while no version is approved or the setting cannot be read, so the warning never vanishes."
   },
   {
    "file": "apps/web/lib/steady-reads.mjs",
@@ -441,14 +441,6 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
-  },
-  {
-   "file": "apps/web/components/notifications/NotificationWorkbench.tsx",
-   "kind": "duration",
-   "text": "SCHEDULE_MAX_DAYS=30",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Same upper bound as the server for scheduling one message."
   },
   {
    "file": "apps/web/components/scheduling/SchedulingWorkbench.tsx",
@@ -1129,14 +1121,6 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Connection network timeout."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
-   "kind": "duration",
-   "text": "minusSeconds(86400)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "How far back a scan without a report is still announced (V1535): the first start must not announce old work. The time a hospital chooses is m12.workflow.unreportedAlertMinutes."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
@@ -4504,14 +4488,6 @@
    "reason": "Start of the drawn 7-day reporting chart (today minus six days); other windows come from the summary {days} parameter."
   },
   {
-   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/ReportsService.java",
-   "kind": "duration",
-   "text": "plusDays(90)",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "90-day expiry lookahead of the drawn stock windows (30/60/90 days); a reporting horizon, not a hospital rule."
-  },
-  {
    "file": "apps/web/lib/billing-and-cashier/money-intent.ts",
    "kind": "duration",
    "text": "30*60*1000",
@@ -5426,6 +5402,14 @@
   {
    "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java",
    "kind": "duration",
+   "text": "DEFAULT_EXPIRY_WARNING_DAYS=90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Install default of the hospital setting MEDICINE_EXPIRY_WARNING_DAYS (registers/facility-settings.d/pharmacy-workflow.json), used only when no value is approved."
+  },
+  {
+   "file": "services/pharmacy-core/src/main/java/org/medicuria/pharmacy/DispenseService.java",
+   "kind": "duration",
    "text": "DEFAULT_PRESCRIPTION_GROUP_MINUTES=60",
    "count": 1,
    "category": "validation_bound",
@@ -6334,6 +6318,126 @@
    "count": 1,
    "category": "never_setting",
    "reason": "The second person of a setting change: who asks to loosen a rule never agrees to it alone (rule of the owner, 27 December 2026)."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/java/org/medicuria/content/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/clinical-content-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_CONTENT_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/java/org/medicuria/insurance/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/insurance-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_INSURANCE_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(3)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/FacilityZones.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(60)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/specialty-core/src/main/resources/application.yml",
+   "kind": "time_zone",
+   "text": "${MEDICURIA_SPECIALTY_FACILITY_ZONE:Africa/Douala}",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
   }
  ]
 }

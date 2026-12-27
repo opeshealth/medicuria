@@ -9,15 +9,17 @@
  *  - Pregnancy: the drawing has no range, so none is claimed. The hospital's own line ("SIGN:PREGNANT:low:high") is used when it entered one; otherwise a
  *    reading outside the adult range is still named, with the words that this range is not made for pregnancy, and the nurse decides.
  */
+import {hospitalDay} from "../facility-format.ts";
+
 const CHILD_FROM=24,ADULT_FROM=156;
 const ADULT={TEMP:[36,37.9],BPS:[100,139],BPD:[60,89],HR:[60,100],RR:[12,20],SPO2:[95,100]};
 const CHILD={TEMP:[36,37.9],BPS:[90,120],BPD:[55,80],HR:[70,120],RR:[18,30],SPO2:[95,100]};
 const SIGN={t:"TEMP",sys:"BPS",dia:"BPD",hr:"HR",rr:"RR",o2:"SPO2"};
-/** Age in whole months: from the birth date, else from the age in years; null when neither is recorded. */
+/** Age in whole months at the hospital's date: from the birth date, else from the age in years; null when neither is recorded. */
 export function ageInMonths(who,now=new Date()){
  const born=typeof who?.dob==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(who.dob)?who.dob.split("-").map(Number):null;
  if(born){
-  const m=(now.getUTCFullYear()-born[0])*12+now.getUTCMonth()+1-born[1]-(now.getUTCDate()<born[2]?1:0);
+  const day=hospitalDay(now).split("-").map(Number),m=(day[0]-born[0])*12+day[1]-born[1]-(day[2]<born[2]?1:0);
   return m>=0?m:null;
  }
  return Number.isInteger(who?.age)&&who.age>=0?who.age*12:null;

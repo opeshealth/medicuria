@@ -59,7 +59,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   for(var r:rows){
    var b=basics.get((UUID)r.get("patientId"));
    if(b==null)continue;
-   r.put("ageYears",b.ageYears());r.put("ageEstimated",b.ageEstimated());r.put("administrativeSex",b.administrativeSex());
+   r.put("ageYears",b.ageYears());r.put("ageEstimated",b.ageEstimated());if(b.ageMonths()!=null)r.put("ageMonths",b.ageMonths());r.put("administrativeSex",b.administrativeSex());
   }
  }
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}

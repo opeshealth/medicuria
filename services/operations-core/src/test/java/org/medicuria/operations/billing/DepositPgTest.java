@@ -216,6 +216,7 @@ final class DepositPgTest {
   t=day(f);
   assertEquals(10L,t.get("todayMinor"));assertEquals(3000L,t.get("todayDepositsMinor"));assertEquals(1004L,t.get("todayGivenBackMinor"));
   @SuppressWarnings("unchecked") var last=((List<Map<String,Object>>)t.get("byDay")).getLast();assertEquals(3000L,last.get("depositsMinor"));
+  assertEquals(1L,last.get("depositReceipts"));assertEquals(1L,last.get("receipts"),"the receipts of payments stay their own number");
   // The hours of today add up to the same deposits and the same money given back as the day.
   @SuppressWarnings("unchecked") var hours=(List<Map<String,Object>>)t.get("byHour");
   assertEquals(((Number)t.get("todayDepositsMinor")).longValue(),hours.stream().mapToLong(h->((Number)h.get("depositsMinor")).longValue()).sum());
@@ -269,5 +270,18 @@ final class DepositPgTest {
   var other=new OperationWorkflow.Actor(UUID.randomUUID(),f.cell,UUID.randomUUID(),Set.of("m19:cashier","m19:refund_request","m19:read"));
   code("not_found",()->d.deposits.requestRefund(new BillingCore.Cmd(other,UUID.randomUUID()),dep,f.m("amountMinor",100,"reason","Test")));
   assertTrue(d.deposits.refunds(other,null).isEmpty());
+ }
+
+ /** What billing tells the statistics: a payment and a deposit apart, a refund, and a transfer that never came nowhere. */
+ @Test void whatMovedInAPeriodIsTheMoneyOfTheTotals(){
+  ready();var d=new Desk();var f=d.f;f.openShift(f.cashierA,0);
+  d.refunded(d.deposit(f.account(),3000),1000);
+  f.pay(f.cashierA,f.issuedInvoice(),"CASH",10,"MV-1","receivedMinor",10);
+  UUID never=d.transferred(f.account(),700,"TRF-MV");
+  d.deposits.notReceived(f.c(f.actor("m19:payment_verify")),never,f.m("reason","Test: not on the statement"));
+  var money=new M19MoneyFigures(f.core);Instant from=Instant.now().minus(Duration.ofHours(1)),to=Instant.now().plus(Duration.ofHours(1));
+  assertEquals(List.of("BILL_PAYMENT XTS CASH 10 1","DEPOSIT XTS CASH 3000 1","PAID_BACK XTS null 1000 1"),
+   money.between(f.actor("ops:statistics_read"),from,to).stream().map(x->x.kind()+" "+x.currency()+" "+x.tender()+" "+x.amountMinor()+" "+x.receipts()).toList());
+  code("capability_denied",()->money.between(f.actor("m19:cashier"),from,to));
  }
 }

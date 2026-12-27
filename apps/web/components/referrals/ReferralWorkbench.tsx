@@ -4,6 +4,7 @@
  * the service has given a definite answer.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone} from "../../lib/status-colours";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
@@ -24,6 +25,10 @@ import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/Drawn
 import {ArrowRightLeft,Ban,CheckCheck,ChevronsDown,CircleAlert,CircleCheck,CircleX,Clock,FilePlus,FileText,FolderCheck,FolderOpen,Hourglass,Inbox,LayoutDashboard,Link2,ListChecks,MessageSquare,MousePointerClick,Printer,RefreshCw,RotateCcw,Send,ShieldCheck,TriangleAlert,Undo2,User,UserCheck,X,type LucideIcon} from "lucide-react";
 import {DrawnCard,DrawnHead,DrawnTabs,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
 import {referralLetterPrintPath} from "../../lib/print-bound/source-links";
+import {printDocument} from "../print/PrintPreview";
+import {paperAllergy} from "../consultation/prescription-doc";
+import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {api,uuid,code,type Row,type History,type Detail,type Escalation,type Page} from "../../lib/referrals/client";
 import {browserReferralIntents,type PendingIntent} from "../../lib/referrals/intents";
 import styles from "./referral-workspace.module.css";
@@ -158,7 +163,7 @@ const URGENCY_COLOUR:Record<string,string>={EMERGENCY:"var(--danger)",URGENT:"va
 const overdue=(row:Row)=>row.status==="SENT"&&!!row.response_deadline&&Date.parse(row.response_deadline)<Date.now();
 /** Most urgent first, then overdue replies, then the longest waiting. */
 const byUrgency=(a:Row,b:Row)=>(URGENCY[a.urgency??""]??3)-(URGENCY[b.urgency??""]??3)||Number(overdue(b))-Number(overdue(a))||Date.parse(a.created_at)-Date.parse(b.created_at);
-const urgencyTone=(u:string|null):Tone|undefined=>u==="EMERGENCY"?"urgent":u==="URGENT"?"warning":undefined;
+const urgencyTone=(u:string|null):Tone|undefined=>badgeTone(u);
 /** A referral opened on one referral screen is handed to the next one in memory, never in the address. */
 let carried:{id:string;expires:number}|null=null;
 const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
@@ -312,6 +317,14 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  };
  /** A clinical commit is confirmed in a dialog that names the patient and the action. */
  const reasonText=(c:string|null|undefined)=>c&&isReferralReason(c)?referralReasonLabel(c,lang):words(c);
+ /** The referral as it stands, before it is sent: said to be a draft while nobody has authorised it. */
+ const print=(r:Row)=>{const patient=identities[r.patient_ref];
+  printDocument({kind:"document",title:lang==="fr"?"Lettre de référence":"Referral letter",status:stateLabel(r.status,lang),warnings:r.status==="DRAFT"?[stateLabel(r.status,lang)]:undefined,record:{kind:"REFERRAL_LETTER",ref:r.id,version:r.version},
+   subject:[["Patient",who(r.patient_ref)],[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(r.patient_ref)],...(patient?.dob?[[lang==="fr"?"Date de naissance":"Date of birth",showTime(patient.dob,{part:"date"})] as [string,string]]:[]),["Allergies",paperAllergy(allergyWords(allergy,lang),allergy.status!=="none")]],
+   sections:[{type:"text",title:t.reasonCol,text:reasonText(r.reason_code)},{type:"facts",title:t.detail,rows:[[t.status,stateLabel(r.status,lang)],[t.urgency,r.urgency?stateLabel(r.urgency,lang):"—"],[t.deadline,r.response_deadline?{text:showTime(r.response_deadline),note:overdue(r)?t.overdue:null}:"—"],[t.owner,stateLabel(r.owner_side,lang)],
+    ...(detail?.lastTransitionReason?[[t.reasonCol,words(detail.lastTransitionReason)] as [string,string]]:[]),...(detail?[[t.linkTitle,detail.link?t.encounter+": "+(detail.link.encounter_ref?t.linked:t.none)+" · "+t.appointment+": "+(detail.link.appointment_ref?t.linked:t.none):t.noLink] as [string,string]]:[])]}],
+   signs:"standard"},lang);
+ };
  const confirmed=(action:string,danger=false)=>selected?ask({title:action,message:fill(t.confirmBody,{action,patient:who(selected.patient_ref),reason:reasonText(selected.reason_code)}),confirmLabel:action,tone:danger?"danger":"primary"}):Promise.resolve(false);
  const create=()=>{
   const deadline=new Date(facilityInputToIso(form.responseDeadline));
@@ -396,7 +409,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
  const tabLabels:Record<GroupKey,string>={toSend:t.tabToSend,waiting:t.tabWaiting,returned:t.tabReturned,accepted:t.tabAccepted,followup:t.tabFollowup,closed:t.tabClosed};
  const tabs=[{key:"all",label:t.all,icon:LayoutDashboard,count:found.length},...GROUPS.map(g=>({key:g[0] as string,label:tabLabels[g[0]],icon:TAB_ICON[g[0]],count:found.filter(r=>(g[1] as readonly string[]).includes(r.status)).length}))];
  const shown=tab==="all"?found:found.filter(r=>groupOf(r.status)?.[0]===tab);
- const statusBadge=(row:Row)=><Badge tone={row.status==="REJECTED"?"warning":["CLOSED","ATTENDED","ACCEPTED"].includes(row.status)?"good":["CANCELLED","WITHDRAWN"].includes(row.status)?undefined:"info"}>{stateLabel(row.status,lang)}</Badge>;
+ const statusBadge=(row:Row)=><Badge tone={row.status==="REJECTED"?"urgent":["ATTENDED","ACCEPTED"].includes(row.status)?"good":["CLOSED","CANCELLED","WITHDRAWN"].includes(row.status)?undefined:"info"}>{stateLabel(row.status,lang)}</Badge>;
  const columns:Column<Row>[]=[
   {key:"patient",label:t.subject,render:row=><span className={styles.person}><User className={styles.personIcon} aria-hidden="true"/><b>{who(row.patient_ref)}</b></span>},
   {key:"reason",label:t.reasonCol,render:row=>reasonText(row.reason_code)},
@@ -531,7 +544,7 @@ function ClassicReferralWorkbench({screen}:{screen:Screen}){
      {selected.status==="DRAFT"&&<button type="button" disabled={busy} onClick={()=>void action("authorize",t.authorize)}><ShieldCheck {...I}/>{t.authorize}</button>}
      {selected.status==="AUTHORIZED"&&<button type="button" disabled={busy} onClick={()=>void action("send",t.send)}><Send {...I}/>{t.send}</button>}
      <button className="button button-danger" type="button" disabled={busy} onClick={()=>void action("cancel",t.cancel,false,true)}><Ban {...I}/>{t.cancel}</button>
-     <button className={secondary} type="button" onClick={()=>window.print()}><Printer {...I}/>{t.print}</button>
+     <button className={secondary} type="button" aria-haspopup="dialog" onClick={()=>print(selected)}><Printer {...I}/>{t.print}</button>
     </div>}
     {selected.status==="REJECTED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();reopen();}}>
      <FormSection legend={t.reopen} note={t.returned}>{text("reopenReason",t.reopenReason,true)}</FormSection>

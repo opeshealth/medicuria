@@ -31,6 +31,13 @@ public class InsuranceRegisterStore{
    @Value("${medicuria.insurance.register.single-person-allowed:false}")boolean singlePersonAllowed){
   this.store=store;this.jdbc=jdbc;this.json=json;this.singlePersonAllowed=singlePersonAllowed;
  }
+ /** The hospital's time zone (M02, else the zone of the installation). */
+ private FacilityZones zones=FacilityZones.fixed("");
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@Value("${medicuria.insurance.facility-zone:}")String zone){zones(FacilityZones.from(System.getenv(),"MEDICURIA_INSURANCE_",zone,java.time.Clock.systemUTC()));}
+ void zones(FacilityZones z){zones=z;}
+ private java.time.LocalDate today(Actor a){return today(a,java.time.Instant.now());}
+ java.time.LocalDate today(Actor a,java.time.Instant now){return java.time.LocalDate.ofInstant(now,zones.read(a.cell(),a.facility()).orElse(java.time.ZoneId.of("UTC")));}
  private static String screen(String s){if(s==null||!s.matches("[a-z]{3,24}"))throw new Problem("not_found");return s;}
  private String encode(Object x){return json.writeValueAsString(x);}
  @SuppressWarnings("unchecked") private Map<String,Object> decode(String x){return x==null?Map.of():json.readValue(x,Map.class);}
@@ -126,7 +133,7 @@ public class InsuranceRegisterStore{
   */
  private void track(Actor a,UUID key,UUID id,Map<String,Object> c){
   UUID t=UUID.randomUUID(),k=derived(key,"tracking");String start=(String)def("tracking").get("start_status");
-  String due=jdbc.queryForObject("SELECT (current_date+?::int)::text",String.class,numberNow(a));
+  String due=today(a).plusDays(numberNow(a)).toString();
   jdbc.update("INSERT INTO "+S+"register_cases(id,cell_id,facility_id,screen,status,fields,patient_ref,payer_id,created_by,command_id,last_actor,source_case) VALUES(?,?,?,'tracking',?,?::jsonb,?,?,?,?,?,?)",
    t,a.cell(),a.facility(),start,encode(new TreeMap<>(Map.of("f0",id.toString().substring(0,8).toUpperCase(Locale.ROOT),"f1",due))),c.get("patient_ref"),c.get("payer_id"),a.id(),k,a.id(),id);
   event(a,k,t,"tracking","created",start,1,false);
@@ -225,6 +232,7 @@ public class InsuranceRegisterStore{
   * person must act. The single-person setting in force is stamped on the step row, so the database can check the same rule.
   */
  public Reply step(Actor a,UUID key,UUID id,StepRequest r){
+  today(a);   // the zone may come from another service: asked before the transaction, then kept for a minute
   if(r==null||r.step()==null||!r.step().matches("a[0-9]"))throw new Problem("invalid_transition");
   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
   if(note!=null&&(note.length()>500||note.chars().anyMatch(c->c<32&&c!='\n')))throw new Problem("invalid_reason");

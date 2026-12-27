@@ -163,6 +163,18 @@ test("the page of a bag shows its screening results, and the second person reads
  delete get["screening/"+UNIT];
  const lost=await BLOOD.units.detail(row(waiting));assert.ok(lost.extra.some(([,v])=>v.en==="Could not be read"),"a failed read is said");
 });
+test("a bag whose results do not stand on the release form says to read them first, in both languages",async()=>{
+ const waiting=bag({state:"RECEIVED",screeningResults:1});
+ begin({units:[waiting],donors:[],"policy-rows":rules});
+ const line=(await BLOOD.intake.read()).rows.find(x=>x.key===UNIT);
+ assert.equal(line.facts,undefined);assert.match(line.warning.text.en,/^Read the screening results/);assert.match(line.warning.text.fr,/^Lisez les résultats/);
+ const many=Array.from({length:41},(_,i)=>bag({unitId:"00000000-0000-4000-8000-"+String(i).padStart(12,"0"),unitRef:"BAG-"+i,state:"RECEIVED",screeningResults:1}));
+ begin({units:many,donors:[],"policy-rows":rules,...Object.fromEntries(many.map(u=>["screening/"+u.unitId,[{testCode:"HIV",resultCode:"NEGATIVE",recordedBy:NURSE,recordedAt:SOON}]]))});
+ const rows=(await BLOOD.intake.read()).rows;
+ assert.equal(rows.filter(x=>x.facts&&!x.warning).length,40);assert.equal(rows.filter(x=>!x.facts&&x.warning).length,1);
+ const form=readFileSync(new URL("../apps/web/components/drawn-support/register/RegisterApp.tsx",import.meta.url),"utf8");
+ assert.match(form,/step&&row&&<RowWarning row=\{row\}/);
+});
 test("the page of a request leads to the cross-match still to do and to its bags",async()=>{
  const file=async(o={})=>(await BLOOD.requests.detail({key:REQ,raw:ask(o),v:{}})).related;
  begin({units:[bag({state:"RESERVED",reservation:{patientRef:PATIENT,requestRef:REQ,status:"ACTIVE"}}),bag({unitId:id(7),unitRef:"BAG-8"})],"lab-results":[lab({recordedAt:"2026-12-24T09:00:00Z"})]});
@@ -172,6 +184,14 @@ test("the page of a request leads to the cross-match still to do and to its bags
  get["lab-results"]=[lab()];assert.deepEqual((await file())[0].rows.map(x=>x.ref),[id(6)]);
  get["lab-results"]=[];assert.deepEqual((await file({status:"REFUSED"}))[0].rows,[]);
  delete get["lab-results"];assert.equal((await file())[0].rows,null,"a list that was not read is not empty");
+});
+test("a request whose bag came back says that a unit is due again, also when it asked for one",async()=>{
+ const kept=(n,status,o={})=>bag({unitId:id(n),reservation:{patientRef:PATIENT,requestRef:REQ,status},...o}),mark=async(units,o)=>{begin({units,requests:[ask({status:"ISSUED",...o})]});return (await BLOOD.requests.read()).rows[0].mark?.en;};
+ assert.equal(await mark([kept(1,"RETURNED")]),"1 unit due again");
+ assert.equal(await mark([kept(1,"RETURNED"),kept(2,"ISSUED")]),undefined,"another bag took its place");
+ assert.equal(await mark([kept(1,"COMPLETED")]),undefined);
+ assert.equal(await mark([kept(1,"RETURNED"),kept(2,"ISSUED")],{units:3}),"2 units due again");
+ begin({requests:[ask({status:"ISSUED"})]});assert.equal((await BLOOD.requests.read()).phase,"ready","bags that could not be read never hide the requests");
 });
 test("the page of a donor says why he was refused and leads to the bag that was collected",async()=>{
  const donor=(o={})=>({key:id(8),raw:{donorId:id(8),status:"COLLECTED",bagRef:"DON-9",createdAt:"2026-12-25T08:00:00Z",registeredBy:NURSE,bagInUnits:false,...o},v:{}});

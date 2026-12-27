@@ -12,8 +12,7 @@ import {departmentSlugs} from "../../../lib/hr/people/department-slug";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {idOf,loadAllStaff} from "../../../lib/hr/people/source";
 import {mayRead} from "../../../lib/app-shell/viewer-access";
-import {departmentName,serviceKey,titleIn} from "../../../lib/service-names";
-import jobCards from "../../../lib/job-cards.json";
+import {departmentName,jobTitle,serviceKey} from "../../../lib/service-names";
 import {TabList,TabPanel} from "../../dashboards/kit/Controls";
 import {Btn,Card,Empty,ListTools,Pill,Table} from "../../dashboards/dw/dw";
 import {exportCsv} from "../../hr/people/lists";
@@ -22,11 +21,9 @@ import {PrintListLink} from "../../print-lists/PrintListLink";
 import {Busy} from "../../statistics/ui";
 import css from "./director.module.css";
 
-/** A job as HR typed it, in the reader's language: the two titles HR stored, else the French name of the job card with the same English name. */
-const jobTitle=(title:string,lang:"en"|"fr"):string=>{const own=titleIn(title,lang);return lang==="fr"&&own===title?jobCards.find(c=>c.en===title)?.fr??own:own;};
 type Dept={id:string;code:string;name:string};
 type Person={id:string;name:string;family:string;staffId:string;job:string;dept:string;status:string};
-type Member={id:string;staffNumber:string;givenName:string;familyName:string;jobTitle:string|null;status:string;onLeaveToday:boolean;role:string};
+type Member={id:string;staffNumber:string;signInId?:string|null;givenName:string;familyName:string;jobTitle:string|null;status:string;onLeaveToday:boolean;role:string};
 type Shift={staffId:string;state:string};
 /** One department today. null: that part was not read. */
 type Today={leave:Set<string>|null;posts:Map<string,string>;shifts:Map<string,string>|null};
@@ -37,7 +34,7 @@ const ICONS:[RegExp,LucideIcon][]=[[/EMERG|URGENC|TRIAGE/,Siren],[/LAB/,FlaskCon
 export const departmentIcon=(d:{code:string;name:string}):LucideIcon=>ICONS.find(([r])=>r.test(serviceKey(d.name))||r.test(serviceKey(d.code)))?.[1]??Building2;
 async function together<A>(items:readonly A[],run:(x:A)=>Promise<void>){for(let i=0;i<items.length;i+=TOGETHER)await Promise.all(items.slice(i,i+TOGETHER).map(run));}
 const members=(d:Dept,signal:AbortSignal)=>call<{items:Member[]}>("GET","departments/"+d.id+"/staff",{signal});
-const personOf=(x:Member,d:Dept):Person=>({id:x.id,name:x.givenName+" "+x.familyName,family:x.familyName+" "+x.givenName,staffId:x.staffNumber,job:x.jobTitle??"",dept:d.code,status:x.status});
+const personOf=(x:Member,d:Dept):Person=>({id:x.id,name:x.givenName+" "+x.familyName,family:x.familyName+" "+x.givenName,staffId:x.signInId??x.staffNumber,job:x.jobTitle??"",dept:d.code,status:x.status});
 
 export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The department's word in the address. */chosen:string|null;onChoose:(slug:string|null)=>void}){
  const tr=(en:string,fr:string)=>lang==="fr"?fr:en;

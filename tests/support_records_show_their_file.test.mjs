@@ -32,6 +32,12 @@ test("a patient's page shows his orders, fasting and meals, and leads to a diet 
  const [orders,fasting,meals]=await CONNS_18.patients.parts(row(P),{});
  assert.deepEqual(orders.table.go,[{screen:"orders",record:O}]);assert.equal(fasting.table.rows.length,0);
  assert.match(lg(meals.table.rows[0][0],"fr"),/Déjeuner/);
+ // An order that waits for approval: the service refuses a second one, so none is offered until that one is decided.
+ for(const [status,offered] of [["PRESCRIBED",0],["CANCELLED",1]]){
+  answers={["/worklist/"+P]:{orders:[{id:O,status,dietCategory:"DIABETIC",texture:"NORMAL",updatedAt:"2026-12-26T08:00:00Z"}]}};
+  await CONNS_18.patients.parts(row(P),{});
+  assert.equal(CONNS_18.patients.goTo(row(P)).length,offered,status);
+ }
  assert.doesNotMatch(meals.table.rows[0].map(v=>lg(v,"fr")).join(" "),/HELD|FASTING|_/,"no code is shown");
  answers={};assert.equal(await CONNS_18.patients.parts(row(P),{}),null,"not read is said, never shown as empty");
 });

@@ -29,18 +29,25 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
  static final Set<String> PORTAL_PERMISSIONS=Set.of("m18:death_mark");
  static final String PORTAL_PATH="/api/v1/portal/patient-deaths";
  static final String EVENT="patient.identity.proofs_revoked",PATH="/api/v1/scheduling/patient-proofs/revocations";
+ /** Theatre, the blood bank and transport (operations-core) hear of a death and of its correction. Optional, as the portal. */
+ public static final String OPERATIONS_PREFIX="MEDICURIA_M01_OPERATIONS_";
+ static final Set<String> OPERATIONS_PERMISSIONS=Set.of("m37:patient_facts");
+ static final String OPERATIONS_PATH="/api/v1/operations/patient-facts";
  private static final UUID SENDER=UUID.nameUUIDFromBytes("medicuria.system.m01-proof-revocation-relay".getBytes(StandardCharsets.UTF_8));
  private static final System.Logger LOG=System.getLogger(PatientProofRevocationRelay.class.getName());
  private final ServiceReader scheduling;
  /** Null when this hospital has no portal, or it is not connected yet. */
  private final ServiceReader portal;
- PatientProofRevocationRelay(ServiceReader scheduling,ServiceReader portal){this.scheduling=Objects.requireNonNull(scheduling);this.portal=portal;}
+ /** Null when the operations service is not connected yet. */
+ private final ServiceReader operations;
+ PatientProofRevocationRelay(ServiceReader scheduling,ServiceReader portal){this(scheduling,portal,null);}
+ PatientProofRevocationRelay(ServiceReader scheduling,ServiceReader portal,ServiceReader operations){this.scheduling=Objects.requireNonNull(scheduling);this.portal=portal;this.operations=operations;}
 
  /** Null, with a warning, when the settings are absent or invalid: the events then stay pending and nothing is claimed. */
  public static ClinicalOutboxRunner configured(Map<String,String> env,ClinicalOutboxDispatcher.Connections dispatcher,UUID cell,UUID tenant,Clock clock,List<String> warnings){
   try{
    if(env.keySet().stream().anyMatch(k->k.startsWith(PREFIX)))
-    return runner(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),portal(env,cell,tenant,clock,warnings),dispatcher,clock);
+    return runner(new ServiceReader.Https(env,PREFIX,PERMISSIONS,cell,tenant,clock),portal(env,cell,tenant,clock,warnings),operations(env,cell,tenant,clock,warnings),dispatcher,clock);
    warnings.add(PREFIX+"* is not configured: identity proof revocations stay pending and the scheduling service keeps its copies until it is.");
   }catch(IllegalArgumentException e){warnings.add(PREFIX+"* is invalid: identity proof revocations stay pending and the scheduling service keeps its copies until it is.");}
   return null;
@@ -53,10 +60,18 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
   }catch(IllegalArgumentException e){warnings.add(PORTAL_PREFIX+"* is invalid: a recorded death does not close the patient's portal account or the family's access.");}
   return null;
  }
- static ClinicalOutboxRunner runner(ServiceReader scheduling,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){return runner(scheduling,null,dispatcher,clock);}
- static ClinicalOutboxRunner runner(ServiceReader scheduling,ServiceReader portal,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
+ /** As for the portal: a wrong setting is named and never stops the rest. */
+ static ServiceReader operations(Map<String,String> env,UUID cell,UUID tenant,Clock clock,List<String> warnings){
+  try{
+   if(env.keySet().stream().anyMatch(k->k.startsWith(OPERATIONS_PREFIX)))return new ServiceReader.Https(env,OPERATIONS_PREFIX,OPERATIONS_PERMISSIONS,cell,tenant,clock);
+   warnings.add(OPERATIONS_PREFIX+"* is not configured: theatre, the blood bank and transport do not hear of deaths and merged records.");
+  }catch(IllegalArgumentException e){warnings.add(OPERATIONS_PREFIX+"* is invalid: theatre, the blood bank and transport do not hear of deaths and merged records.");}
+  return null;
+ }
+ static ClinicalOutboxRunner runner(ServiceReader scheduling,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){return runner(scheduling,null,null,dispatcher,clock);}
+ static ClinicalOutboxRunner runner(ServiceReader scheduling,ServiceReader portal,ServiceReader operations,ClinicalOutboxDispatcher.Connections dispatcher,Clock clock){
   return new ClinicalOutboxRunner(new ClinicalOutboxDispatcher(dispatcher,10,Duration.ofSeconds(5),Duration.ofMinutes(5)),Set.of("patient","patient_death"),null,
-   new PatientProofRevocationRelay(scheduling,portal),clock,null,()->{},Set.of(EVENT,DEATH,DEATH_CORRECTED));
+   new PatientProofRevocationRelay(scheduling,portal,operations),clock,null,()->{},Set.of(EVENT,DEATH,DEATH_CORRECTED));
  }
 
  /**
@@ -75,7 +90,23 @@ public final class PatientProofRevocationRelay implements ClinicalOutboxDispatch
    throw new ClinicalOutboxDispatcher.Unavailable("M02_UNAVAILABLE");
   }
   if(reply.status()!=200)throw new IllegalStateException("M02 refused the revocation");
+  // One service that does not answer never keeps the news from the other: the event waits and is sent again, and each knows a repeat by the event id.
+  Exception waits=null;
+  if((death||corrected)&&operations!=null)try{tellOperations(operations,e,death?"DECEASED":"DEATH_CORRECTED",null);}catch(Exception notYet){waits=notYet;}
   if((death||corrected)&&portal!=null)tellPortal(e,death);
+  if(waits!=null)throw waits;
+ }
+ /** One fact about a patient record for the operations service; the event id keeps a repeat from counting twice. Also used by {@link PatientOhnMergeRelay}. */
+ static void tellOperations(ServiceReader operations,ClinicalOutboxDispatcher.Event e,String kind,UUID kept) throws Exception {
+  Map<String,Object> body=new TreeMap<>(Map.of("patientRef",e.aggregateId().toString(),"kind",kind,"revision",e.aggregateRevision(),"sourceEventId",e.eventId().toString()));
+  if(kept!=null)body.put("keptRef",kept.toString());
+  ServiceReader.Reply reply;
+  try{reply=operations.command(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),OPERATIONS_PATH,e.eventId(),body);}
+  catch(SafetyRefused r){
+   LOG.log(System.Logger.Level.WARNING,"operations unavailable for a patient fact (event "+e.eventId()+", attempt "+e.attempt()+"); it is retried");
+   throw new ClinicalOutboxDispatcher.Unavailable("OPERATIONS_UNAVAILABLE");
+  }
+  if(reply.status()!=200)throw new IllegalStateException("operations refused the patient fact");
  }
  /** After an outage the whole event is sent again; scheduling recognises the repeat by the event id. */
  private void tellPortal(ClinicalOutboxDispatcher.Event e,boolean deceased) throws Exception {

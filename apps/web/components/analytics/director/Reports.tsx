@@ -47,7 +47,7 @@ function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has 
 }
 
 export function reportsPage(w:Director){
- const {sv,outReports,tr,rpOne,doc,today,todaySum,L,m,cur,notRead,inbox,incidents,lowStock,dayRows,key,go,mayDecide,form_,personName,tick,more,periodItem,periodBar,
+ const {sv,outReports,tr,rpOne,doc,today,todaySum,L,m,cur,notRead,inbox,incidents,lowStock,stockShort,dayRows,key,go,mayDecide,form_,personName,tick,more,periodItem,periodBar,
   belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep,choice,setChoice}=w;
  /** The last step of a report that was approved here: it has left the hospital. */
  const markSent=(x:DRow)=>openFor({title:tr("Mark sent","Marquer envoyé"),intro:String(x.title??"")+" · "+String(x.destination??""),submit:tr("Save","Enregistrer"),fields:[],
@@ -55,17 +55,20 @@ export function reportsPage(w:Director){
  const rpRows=sv("rp",Array.isArray(outReports)?outReports:[],x=>String(x.title??""));
  const rpWord=(x:DRow)=>x.state==="WAITING"?tr("Waiting","En attente")
   :x.state==="APPROVED"?tr("Approved","Approuvé"):x.state==="SENT"?tr("Sent","Envoyé"):tr("Refused","Refusé");
- const rpState=(x:DRow)=><Pill tone={x.state==="WAITING"?"warn":x.state==="REFUSED"?"crit":"ok"} icon={x.state==="WAITING"?Clock:x.state==="REFUSED"?X:Check}>
+ const rpState=(x:DRow)=><Pill tone={x.state==="WAITING"?"warn":x.state==="REFUSED"?"urg":"ok"} icon={x.state==="WAITING"?Clock:x.state==="REFUSED"?X:Check}>
   {rpWord(x)}</Pill>;
  const rp=rpOne();
  const rpPeriod=(x:DRow)=>dmy(x.periodFrom)+" – "+dmy(x.periodTo);
  const rpName=rp?String(rp.title??tr("Report","Rapport")):tr("Report","Rapport");
  /** The drawn daily report: the day's money, what waits, the open incidents and the items that are short; then the day's activity. What was not read says so. */
  const dailyReport=()=>doc(tr("Daily report","Rapport journalier")+" · "+dmy(today),<><DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]} rows={[
-  [tr("Money received today","Encaissements du jour"),summaryFigure(todaySum,"revenueMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
+  [tr("Money received today","Encaissements du jour"),summaryFigure(todaySum,"receivedMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
+  [tr("Paid back to patients today","Remboursé aux patients ce jour"),Array.isArray(todaySum)&&todaySum.some(x=>x.paidBackMinor==null)?tr("Not recorded","Non enregistré"):summaryFigure(todaySum,"paidBackMinor",L)??(Array.isArray(todaySum)?m(0,cur):notRead)],
   [tr("Requests waiting","Demandes en attente"),inbox&&typeof inbox==="object"?String(inbox.items.length):notRead],
   [tr("Incidents open","Incidents ouverts"),Array.isArray(incidents)?String(incidents.filter(i=>i.status!=="CLOSED").length):notRead],
-  [tr("Items below the agreed level","Articles sous le seuil"),lowStock===null?notRead:String(lowStock)]]}/>
+  [tr("Ward cupboards below their level","Armoires de service sous leur seuil"),lowStock===null?notRead:String(lowStock)],
+  [tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),typeof stockShort.stores==="number"?String(stockShort.stores):notRead],
+  [tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),typeof stockShort.medicines==="number"?String(stockShort.medicines):notRead]]}/>
   <DocTable head={[tr("Activity today","Activité du jour"),tr("Value","Valeur")]}
    rows={dayRows.filter(r=>r.breakdown===""&&r.status!=="NOT_CAPTURED").map(r=>[r.indicator,displayValue(r,L)])}/></>);
  return key?<>
@@ -114,7 +117,7 @@ export function reportsPage(w:Director){
    {periodBar||<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>}
    <Card title={tr("Documents","Documents")} id="rp-docs"><Row>
     <Btn icon={Printer} label={tr("Daily report","Rapport du jour")} onClick={dailyReport}
-     disabled={!dayRows.length||todaySum===null||inbox===null||incidents===null||belowPar===null}/>
+     disabled={!dayRows.length||todaySum===null||inbox===null||incidents===null||belowPar===null||stockShort.stores===null||stockShort.medicines===null}/>
     <Btn icon={Printer} label={tr("Activity report","Rapport d’activité")} onClick={()=>figureDoc(tr("Activity report","Rapport d’activité"),perRows)}
      disabled={!perRows.length}/>
     <Btn icon={Printer} label={tr("Finance summary","Synthèse financière")} onClick={financeDoc}

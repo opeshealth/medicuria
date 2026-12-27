@@ -13,6 +13,9 @@ public class FacilitySettings {
  static final List<SettingSpec> SPECS=List.of(
   SettingSpec.number("export_ttl_hours","Hours an approved export can be downloaded","Heures pendant lesquelles un export approuvé peut être téléchargé",24,1,168),
   SettingSpec.number("stat_rma_due_day","Day of the following month a monthly statistical report is due","Jour du mois suivant où un rapport statistique mensuel est dû",5,1,28),
+  // 0: the day of the monthly report. The month that follows the quarter, or January for the year.
+  SettingSpec.number("stat_quarterly_due_day","Day of the following month a quarterly report is due (0 = the day of the monthly report)","Jour du mois suivant où un rapport trimestriel est dû (0 = le jour du rapport mensuel)",0,0,28),
+  SettingSpec.number("stat_annual_due_day","Day of January the annual report is due (0 = the day of the monthly report)","Jour de janvier où le rapport annuel est dû (0 = le jour du rapport mensuel)",0,0,28),
   SettingSpec.number("stat_mape_due_weekday","Day on which the weekly statistical report is due, in the week that follows (1 = Monday, 2 = Tuesday, 3 = Wednesday, 4 = Thursday, 5 = Friday, 6 = Saturday, 7 = Sunday)","Jour où le rapport statistique hebdomadaire est dû, dans la semaine qui suit (1 = lundi, 2 = mardi, 3 = mercredi, 4 = jeudi, 5 = vendredi, 6 = samedi, 7 = dimanche)",1,1,7),
   SettingSpec.number("stat_daily_due_hour","Hour of the next day a daily statistical report is due","Heure du lendemain où un rapport statistique quotidien est dû",9,0,23),
   // Wards that keep their census on a paper register: their figures are the totals the statistician enters, and a ward without one is shown as not submitted.
@@ -25,6 +28,10 @@ public class FacilitySettings {
   SettingSpec.text("stat_region","Region","Région",120,SettingSpec.NAME_PATTERN),
   SettingSpec.text("stat_dhis2_org_unit","DHIS2 organisation unit identifier of the facility","Identifiant DHIS2 de l'unité d'organisation de la formation sanitaire",11,SettingSpec.DHIS2_UID),
   SettingSpec.text("stat_dhis2_dataset_rma","DHIS2 data set identifier of the monthly activity report","Identifiant DHIS2 de l'ensemble de données du rapport mensuel d'activités",11,SettingSpec.DHIS2_UID),
+  // The other reports a hospital may upload; an empty identifier means that this type is not sent.
+  SettingSpec.text("stat_dhis2_dataset_mape","DHIS2 data set identifier of the weekly report (MAPE)","Identifiant DHIS2 de l'ensemble de données du rapport hebdomadaire (MAPE)",11,SettingSpec.DHIS2_UID),
+  SettingSpec.text("stat_dhis2_dataset_quarterly","DHIS2 data set identifier of the quarterly report","Identifiant DHIS2 de l'ensemble de données du rapport trimestriel",11,SettingSpec.DHIS2_UID),
+  SettingSpec.text("stat_dhis2_dataset_annual","DHIS2 data set identifier of the annual report","Identifiant DHIS2 de l'ensemble de données du rapport annuel",11,SettingSpec.DHIS2_UID),
   SettingSpec.text("stat_preparer_title","Title of the person who prepares statistical reports","Titre de la personne qui établit les rapports statistiques",120,SettingSpec.NAME_PATTERN),
   SettingSpec.text("stat_approver_title","Title of the person who signs statistical reports","Titre de la personne qui signe les rapports statistiques",120,SettingSpec.NAME_PATTERN),
   SettingSpec.text("stat_submitter_title","Title of the person who submits statistical reports","Titre de la personne qui transmet les rapports statistiques",120,SettingSpec.NAME_PATTERN),

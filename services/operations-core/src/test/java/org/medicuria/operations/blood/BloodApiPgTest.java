@@ -846,4 +846,40 @@ final class BloodApiPgTest {
   assertEquals(6L,before);assertEquals(before,audits(bag.unit()));
   assertEquals(List.of(clinic),told);
  }
+ /** The group of one patient is found however many later results there are; another patient's and another facility's are not in the answer. */
+ @Test void theResultsOfOnePatientAreReadDirectly()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();var json=JsonMapper.builder().build();String L="/api/v1/operations/M15/lab-results";UUID pat=UUID.randomUUID();
+  as(intake,fac,"m15:read","m15:intake");
+  for(UUID p:List.of(pat,UUID.randomUUID(),UUID.randomUUID()))mvc.perform(post(L).contentType("application/json").content(json.writeValueAsString(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING",
+   "patientRef",p.toString(),"groupCode","GRP-R","sampleRef","S-"+p,"validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated());
+  mvc.perform(get(L).param("limit","1").param("patientRef",pat.toString())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+   .andExpect(jsonPath("$[0].patientRef").value(pat.toString())).andExpect(jsonPath("$[0].askedPatientRef").value(pat.toString()));
+  mvc.perform(get(L).param("patientRef",UUID.randomUUID().toString())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  as(clinic,fac,"m15:request");mvc.perform(get(L).param("patientRef",pat.toString())).andExpect(status().isForbidden());
+ }
+ /** What the registry tells about two records of one person (V1810), as its relay stores it. */
+ private void told(UUID closed,String kind,UUID kept,long revision){
+  admin().update("INSERT INTO medicuria_operations.patient_facts(event_id,cell_id,facility_id,patient_ref,kind,kept_ref,revision,received_by) VALUES(?,?,?,?,?,?,?,?)",UUID.randomUUID(),cell,fac,closed,kind,kept,revision,authority);
+ }
+ /** Two records of one person with two different verified groups: no bag is kept until the laboratory settles it, or until the merge is undone. */
+ @Test void aMergedRecordWithAnotherGroupStopsTheReservationUntilTheMergeIsUndone()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();UUID closed=UUID.randomUUID();String product="PROD-MG-"+UUID.randomUUID();
+  policyStorage("STORE-MG");policyScreening(product,"T_ALPHA","R-OK");policyCompat(product,"GRP-R","GRP-U",false,null);
+  grouping(patient,"GRP-R");grouping(closed,"GRP-OTHER");
+  String id=create(mvc,with(intakeBody("UNIT-MG-"+UUID.randomUUID(),product,"GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-MG"),200,null);
+  told(closed,"MERGED",patient,2);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-MG"),409,GRP_CONFLICT);
+  told(closed,"UNMERGED",patient,3);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-MG"),200,null);
+ }
+ /** A group known only under the closed record is not used by itself: the sample is grouped again under the record that was kept. */
+ @Test void aGroupKnownOnlyUnderTheClosedRecordIsNotUsed()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();UUID closed=UUID.randomUUID();String product="PROD-MC-"+UUID.randomUUID();
+  policyStorage("STORE-MC");policyScreening(product,"T_ALPHA","R-OK");policyCompat(product,"GRP-R","GRP-U",false,null);grouping(closed,"GRP-R");
+  String id=create(mvc,with(intakeBody("UNIT-MC-"+UUID.randomUUID(),product,"GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"))));
+  step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-MC"),200,null);
+  told(closed,"MERGED",patient,2);
+  step(mvc,id,clinic,CLIN,with(act("RESERVE",2),"patientRef",patient,"requestRef","REQ-MC"),409,"patient_grouping_evidence_required");
+ }
 }

@@ -12,11 +12,15 @@ import {localiseCurrency} from "../../../lib/facility-currency";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {flatRows} from "../../../lib/statistics/table.mjs";
 import type {FlatRow} from "../../../lib/statistics/types";
-import {useNurseSheet} from "../../nursing/NursePrintSheet";
+import {printDocument} from "../../print/PrintPreview";
+import {sectionsFrom} from "../../print/print-page";
+import {withTotals} from "../../print/print-adapters";
 import {chosenRange,type PeriodChoice} from "../../statistics/PeriodPicker";
 import {monthOf} from "../../statistics/periods";
 import {useAreaData} from "../../statistics/useAreaData";
 import {useStat} from "../../statistics/ui";
+import {isNavigableStatus} from "../../../lib/app-shell/navigation-contract.mjs";
+import {useStockShort} from "./stock-short";
 import {type View,isView,roleOf,AREAS,useIncidents,useGovList,useAuditLatest,useRead,type DRow,type SupplierDebts,MENUS,either,isUrgent,listOf,addDays,dayStart,nOf,
  useStaffCount} from "./shared";
 
@@ -58,10 +62,9 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const [chips,setChips]=useState<Record<string,string>>({});
  const chip=chips[view]??"all",setChip=(id:string)=>setChips(c=>({...c,[view]:id}));
  const [showPeriod,setShowPeriod]=useState(false);
- const sheet=useNurseSheet(L);
- const [docNode,setDocNode]=useState<ReactNode>(null);
- const [docTitle,setDocTitle]=useState("");
- const doc=(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);};
+ /** Opens a paper of the director in the one print preview: the tables and lines of `node`, for the dates in `covers`. */
+ const doc=(title:string,node:ReactNode,covers?:string)=>{const {sections,warnings}=sectionsFrom(node);
+  printDocument({kind:"report",title,period:covers,warnings,sections:sections.map(withTotals),record:{kind:"NURSING_SHEET",title}},L);};
  const day=useAreaData(AREAS,today?{from:today,to:today}:null,zone);
  const range=chosenRange(choice,today);
  const period=useAreaData(AREAS,range,zone);
@@ -110,6 +113,8 @@ export function useDirectorData(state:ShellState,profile:string|null){
   view==="home"||forMoney&&!!closeSpan,listOf,tick);
  const belowPar=useRead("/api/operations/proxy/M22/stores/office/par-levels?limit=200",view==="supplies"||view==="home"||view==="reports",
   b=>listOf(b)?.filter(r=>nOf(r.toTopUp)>0&&r.active!==false)??null,tick,200);
+ /* The store and the pharmacy beside the ward cupboards: each its own figure (stock-short.ts). */
+ const stockShort=useStockShort(view==="home"||view==="reports",{stores:isNavigableStatus(state.statuses.M22),medicines:isNavigableStatus(state.statuses.M13)},today,tick);
  const directory=useRead("/api/hr/proxy/staff-directory",
   view==="supplies"||view==="home"||view==="approvals"||view==="delegation"||view==="followup"||view==="account"||view==="reports"||view==="announce"
    ||view==="departments"||view==="quality"||view==="money",
@@ -211,9 +216,9 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /* A home left open stays true. Not while a form or a panel is open: nothing changes under what the person is reading or typing. */
  useAutoRefresh(reread,view==="home"&&!form&&!dlg,60_000);
  return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,
-  cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,sheet,docTitle,docNode,doc,day,range,period,month,dayRows,
+  cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,doc,day,range,period,month,dayRows,
   perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
-  belowPar,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
+  belowPar,stockShort,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
   alertLevel,waiting,rostersWaiting,
   inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig};
 }

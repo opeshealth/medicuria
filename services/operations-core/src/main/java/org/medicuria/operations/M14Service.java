@@ -138,6 +138,12 @@ public final class M14Service {
    "AND shift_from<=clock_timestamp() AND shift_until>clock_timestamp() AND valid_until>clock_timestamp()",UUID.class,a.cell(),a.facility(),right));
   return people;
  }
+ /** Those on shift with this right; when nobody is, everybody who holds it, so that a message to maintenance is never lost at night. */
+ List<UUID> onShiftOrAll(Actor a,String right){
+  List<UUID> now=onShift(a,right);
+  return !now.isEmpty()?now:jdbc.queryForList("SELECT actor_id FROM medicuria_operations.workforce_grants WHERE cell_id=? AND facility_id=? AND active AND ?=ANY(permissions) AND valid_until>clock_timestamp()",
+   UUID.class,a.cell(),a.facility(),right);
+ }
  /** The people of one case: its surgeon, the named team and who confirmed it ready. On shift or not, they must learn of a recall. */
  List<UUID> caseTeam(Actor a,UUID caseId){
   return jdbc.queryForList("SELECT surgeon_id FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND case_id=? "+
@@ -402,6 +408,7 @@ public final class M14Service {
   if(state!=null&&!Set.of("PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY","COMPLETED","CANCELLED").contains(state))throw new WorkflowViolation("invalid_state");
   return store.scoped(a,()->rows("SELECT c.case_id AS \"caseId\",c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,c.surgeon_id AS \"surgeonId\",c.priority,c.room_code AS \"roomCode\","+
    "c.scheduled_start AS \"scheduledStart\",c.scheduled_end AS \"scheduledEnd\",c.state,c.version,c.displaced_at AS \"displacedAt\","+
+   "medicuria_operations.patient_is_deceased(c.cell_id,c.facility_id,c.patient_ref) AS \"patientDeceased\","+
    "medicuria_operations.m14_phase_status(c.cell_id,c.facility_id,c.case_id,'SIGN_IN') AS \"signIn\","+
    "EXISTS(SELECT 1 FROM medicuria_operations.m14_readiness_reviews r WHERE r.cell_id=c.cell_id AND r.facility_id=c.facility_id AND r.case_id=c.case_id) AS \"readinessConfirmed\" "+
    "FROM medicuria_operations.m14_cases c WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.state=?) AND (?::timestamptz IS NULL OR c.scheduled_start>=?) AND (?::timestamptz IS NULL OR c.scheduled_start<?) "+

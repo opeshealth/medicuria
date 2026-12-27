@@ -14,7 +14,7 @@ import {useId,useMemo,useState,type ReactNode} from "react";
 import {BarChart3,CalendarDays,ChartColumn,ChevronDown,CircleCheck,Download,Equal,Printer,Table2,TrendingDown,TrendingUp,TriangleAlert} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {DateInput} from "../ui/DateInput";
-import {usePreview} from "../drawn-support/DualPreview";
+import {printDocument} from "../print/PrintPreview";
 import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {changeWords,periodBefore,rangeWords,reportColumns,reportCsv,reportPaper,reportRange,sumRows,type Breakdown,type Detail,type Figure,type Lang,type Range,type ReportChoice,type ReportDoc,type ReportPreset} from "./report-model";
 import css from "./reports.module.css";
@@ -52,12 +52,12 @@ export function saveCsv(name:string,text:string){
 }
 /** Print (letterhead preview first) and Export of one report. off: the report is still being read, or could not be. */
 export function ReportActions({lang,doc,off}:{lang:Lang;doc:ReportDoc|null;off?:boolean}){
- const w=W[lang],preview=usePreview(lang),[said,setSaid]=useState("");
+ const w=W[lang],[said,setSaid]=useState("");
  const save=()=>{if(!doc)return;saveCsv(doc.file,"\ufeff"+reportCsv(doc,lang));setSaid(w.exported);};
  return <div className={css.acts}>
-  <button type="button" className="button-primary" disabled={off||!doc} aria-haspopup="dialog" onClick={()=>{if(doc)preview.open(reportPaper(doc,lang));}}><Printer aria-hidden="true"/><span>{w.print}</span></button>
+  <button type="button" className="button-primary" disabled={off||!doc} aria-haspopup="dialog" onClick={()=>{if(doc)printDocument(reportPaper(doc,lang),lang);}}><Printer aria-hidden="true"/><span>{w.print}</span></button>
   <button type="button" className="button-secondary" disabled={off||!doc} onClick={save}><Download aria-hidden="true"/><span>{w.export}</span></button>
-  <span className="visually-hidden" role="status" aria-live="polite">{said}</span>{preview.node}
+  <span className="visually-hidden" role="status" aria-live="polite">{said}</span>
  </div>;
 }
 

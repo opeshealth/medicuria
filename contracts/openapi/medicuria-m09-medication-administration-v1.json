@@ -686,13 +686,8 @@
          },
          "scanUnavailableReason": {
           "type": "string",
-          "enum": [
-           "SCANNER_UNAVAILABLE",
-           "WRISTBAND_UNREADABLE",
-           "PRODUCT_CODE_UNREADABLE",
-           "VERIFICATION_SERVICE_UNAVAILABLE"
-          ],
-          "description": "Required with a manual identity method (else scan_reason_required) and refused with a scan. A manual check always needs a second person before the dose is recorded."
+          "pattern": "^[A-Z][A-Z0-9_]{2,39}$",
+          "description": "A standard code (SCANNER_UNAVAILABLE, WRISTBAND_UNREADABLE, PRODUCT_CODE_UNREADABLE, VERIFICATION_SERVICE_UNAVAILABLE) or the code of one the hospital added (setting m09.check.ownScanReasons, V1621); any other is refused with invalid_check. Required with a manual identity method (else scan_reason_required) and refused with a scan. A manual check always needs a second person before the dose is recorded."
          }
         }
        }

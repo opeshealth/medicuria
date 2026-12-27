@@ -180,8 +180,15 @@ public final class M14CssdService {
   a.require("m14:read");
   return store.scoped(a,()->{
    var m=new LinkedHashMap<String,Object>();
-   m.put("items",rows("SELECT sterilizer_id AS \"sterilizerId\",name,state,daily_test_on AS \"dailyTestOn\",daily_test_result AS \"dailyTestResult\",maintenance_due AS \"maintenanceDue\",version FROM "+S+
-    "m14_cssd_sterilisers WHERE cell_id=? AND facility_id=? ORDER BY name",a.cell(),a.facility()));
+   // What maintenance holds is read from M23 at that moment, never copied: a hold only shows on the machine, it refuses nothing here.
+   var held=org.medicuria.operations.api.AssetHolds.held(jdbc,a.cell(),a.facility());
+   var machines=rows("SELECT sterilizer_id AS \"sterilizerId\",name,state,daily_test_on AS \"dailyTestOn\",daily_test_result AS \"dailyTestResult\",maintenance_due AS \"maintenanceDue\",asset_ref AS \"assetRef\",version FROM "+S+
+    "m14_cssd_sterilisers WHERE cell_id=? AND facility_id=? ORDER BY name",a.cell(),a.facility());
+   for(var machine:machines){
+    String kind=machine.get("assetRef")==null?null:held.get(UUID.fromString((String)machine.get("assetRef")));
+    machine.put("heldByMaintenance",kind!=null);machine.put("heldKind",kind);
+   }
+   m.put("items",machines);
    m.put("history",rows("SELECT e.occurred_at AS \"at\",e.actor_id AS \"by\",e.kind,e.result,e.note,e.sterilizer_id AS \"sterilizerId\",m.name AS \"sterilizerName\" FROM "+S+"m14_cssd_steriliser_events e JOIN "+S+
     "m14_cssd_sterilisers m ON m.cell_id=e.cell_id AND m.facility_id=e.facility_id AND m.sterilizer_id=e.sterilizer_id WHERE e.cell_id=? AND e.facility_id=? ORDER BY e.occurred_at DESC LIMIT 200",a.cell(),a.facility()));
    m.put("dailyTestRequired",FacilitySettings.number(jdbc,a.cell(),a.facility(),MODULE,"cssd_daily_test_required")==1);
@@ -409,6 +416,29 @@ public final class M14CssdService {
    return Map.of("sterilizerId",id.toString(),"state","IN_SERVICE","version",1);
   });
  }
+ /** The equipment records a steriliser can be linked to, for the people who may set the link: name only. */
+ public Map<String,Object> equipmentRecords(Actor a){
+  requireRecorder(a);
+  return store.scoped(a,()->Map.of("items",org.medicuria.operations.api.AssetHolds.records(jdbc,a.cell(),a.facility())));
+ }
+ /** Links a steriliser to its equipment record, or takes the link away (assetRef null). The state of the machine is not touched. */
+ public Map<String,Object> linkAsset(Actor a,UUID machine,Map<String,Object> b){
+  requireRecorder(a);
+  if(!b.containsKey("assetRef"))throw new WorkflowViolation("invalid_asset_ref");
+  UUID asset=b.get("assetRef")==null?null:M14CssdRules.uuid(b.get("assetRef"),"invalid_asset_ref");
+  String to=asset==null?"none":asset.toString();
+  var req=new TreeMap<String,Object>(Map.of("machine",machine.toString(),"asset",to));
+  return theatre.cmd(a,b.get("commandId"),"CSSD_STERILISER_ASSET",req,()->{
+   var m=lockMachine(a,machine);
+   if(asset!=null&&!org.medicuria.operations.api.AssetHolds.exists(jdbc,a.cell(),a.facility(),asset))throw new WorkflowViolation("invalid_asset_ref");
+   try{jdbc.update("UPDATE "+S+"m14_cssd_sterilisers SET asset_ref=?::uuid,version=version+1 WHERE cell_id=? AND facility_id=? AND sterilizer_id=?",
+     asset==null?null:asset.toString(),a.cell(),a.facility(),machine);}
+   // The unique index of V1830: this record already describes another steriliser.
+   catch(org.springframework.dao.DuplicateKeyException e){throw new WorkflowViolation("asset_already_linked");}
+   theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,asset==null?"CSSD_STERILISER_ASSET_UNLINKED":"CSSD_STERILISER_ASSET_LINKED",null,null,ver(m)+1,req);
+   return Map.of("sterilizerId",machine.toString(),"linked",asset!=null,"version",ver(m)+1);
+  });
+ }
  public Map<String,Object> dailyTest(Actor a,UUID machine,Map<String,Object> b){
   requireRecorder(a);
   String result=M14CssdRules.oneOf(b.get("result"),M14CssdRules.PASS_FAIL,"invalid_result");
@@ -431,6 +461,9 @@ public final class M14CssdService {
    if(to.equals(m.get("state")))throw new WorkflowViolation("m14_cssd_steriliser_already_"+to.toLowerCase(Locale.ROOT));
    jdbc.update("UPDATE "+S+"m14_cssd_sterilisers SET state=?,version=version+1 WHERE cell_id=? AND facility_id=? AND sterilizer_id=?",to,a.cell(),a.facility(),machine);
    machineEvent(a,machine,to,null,note);
+   // The machine's name only; the note stays on the machine's own page.
+   if(!in)theatre.tell(a,theatre.onShiftOrAll(a,"m23:maintenance"),"Steriliser out of service / Stérilisateur hors service",
+    m.get("name")+": repair needed. / "+m.get("name")+" : réparation demandée.");
    theatre.audit(a,b.get("commandId"),null,"steriliser:"+machine,"CSSD_STERILISER_"+to,(String)m.get("state"),to,ver(m)+1,req);
    return Map.of("sterilizerId",machine.toString(),"state",to,"version",ver(m)+1);
   });

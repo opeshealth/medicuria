@@ -6,7 +6,8 @@ import {useCallback,useEffect,useState} from "react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {billingTabPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {call} from "../../../lib/billing-and-cashier/client";
+import {call,type Failure} from "../../../lib/billing-and-cashier/client";
+import {everyRow} from "../../../lib/billing-and-cashier/every-row";
 import {onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {formatMinor,currencyDisplayName} from "../../../lib/billing-and-cashier/format";
 import {decimalsFromCurrencyList,type DecimalsMap} from "../../../lib/billing-and-cashier/amount";
@@ -42,24 +43,26 @@ export function billingHref(statuses:Statuses,tab:string):string|undefined{
 
 // ------------------------------------------------------------------ reads
 export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"};
-type Source={id:string;billing?:string;insurance?:string;stock?:string;query?:Record<string,string|number>};
+type Source={id:string;billing?:string;insurance?:string;stock?:string;query?:Record<string,string|number>;/** The name of a row: the list is read whole, in parts, because the page adds it up. */every?:string};
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
+/** What patients owe: every account that owes, not the first hundred. */
+const DEBT:Source={id:"debt",billing:"worklists/patient-debt",query:{kind:"UNCLEARED"},every:"accountId"};
 const INS=(id:string,insurance:string):Source=>({id,insurance});
 /** The service gives at most this many rows a request. A list that full may be longer: its count is then shown as "200+". */
 export const MOST=200;
 export const atLeast=(n:number):string=>n>=MOST?MOST+"+":String(n);
 const SOURCES:Record<Job,Source[]>={
- cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:200}),B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),{id:"unpaid",billing:"worklists/unpaid",every:"rowId"},B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
   // Every refund, not only the ones waiting: a receipt given back must not still say "Paid" here, and an approved one has to be paid out.
   B("refunds","refunds"),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:MOST}),
-  B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100})],
+  B("disputes","disputes"),DEBT],
  insurance:[B("currencies","config/currencies"),B("settings","settings"),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
  finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("totals","payments/totals",{days:7}),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),B("coverages","worklists/coverage-requests",{status:"REQUESTED"}),
   // The other requests that wait on the Approvals page, and the transfers nobody has checked yet: counted here as they are counted there.
   B("depositRefunds","deposit-refunds",{status:"REQUESTED"}),B("cancellations","worklists/cancellation-requests",{status:"REQUESTED"}),B("corrections","worklists/correction-requests",{status:"REQUESTED"}),B("unchecked","payments",{unchecked:"true"}),
-  B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
+  DEBT,B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
   B("trial","ledger/trial-balance"),B("tenders","config/tender-types"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
   B("tariffs","config/tariff-prices/page",{status:"DRAFT",limit:1}),B("serviceTariffs","config/service-tariffs/page",{status:"DRAFT",limit:1}),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),
@@ -90,7 +93,7 @@ export function useFinanceHome(job:Job,statuses:Statuses){
   for(const s of list){
    if(!isOn(s))continue;
    const p:Promise<Src>=s.insurance?readInsurance(s.insurance,ctl.signal):s.stock?readProxy("/api/operations/proxy/M22/stores/office/"+s.stock,ctl.signal)
-    :call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal}).then(r=>r.ok?{phase:"ready",data:r.data} as Src:r.kind==="forbidden"||r.kind==="unauthorized"||r.kind==="notfound"?{phase:"denied"} as Src:{phase:"failed"} as Src);
+    :(s.every?everyRow<Failure>(part=>call<unknown>("GET",s.billing!,{query:{...s.query,...part},signal:ctl.signal}),s.every,1000):call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal})).then(r=>r.ok?{phase:"ready",data:r.data} as Src:r.kind==="forbidden"||r.kind==="unauthorized"||r.kind==="notfound"?{phase:"denied"} as Src:{phase:"failed"} as Src);
    void p.then(v=>{if(!ctl.signal.aborted){setSrc(prev=>({...prev,[s.id]:v}));setAt(new Date());}});
   }
   return()=>ctl.abort();
@@ -104,6 +107,8 @@ export const rows=(s:Src|undefined):Row[]|null=>{
   :d&&typeof d==="object"&&Array.isArray((d as {accounts?:unknown}).accounts)?(d as {accounts:unknown[]}).accounts:null;
  return l?l.filter((r):r is Row=>!!r&&typeof r==="object"):null;
 };
+/** A list that was not read to its end: a figure added up from it is "at least". */
+export const partRead=(s:Src|undefined):boolean=>s?.phase==="ready"&&(s.data as {complete?:unknown}|null)?.complete===false;
 export const num=(v:unknown):number=>{const n=typeof v==="number"?v:typeof v==="string"&&/^-?\d+$/.test(v)?Number(v):Number.NaN;return Number.isFinite(n)?n:0;};
 export const str=(v:unknown):string=>typeof v==="string"?v:"";
 /** Several reads at once: ready when all are, otherwise the first state that is not. */
@@ -173,7 +178,7 @@ export const TEXT={
   requestsWaiting:"{n} requests waiting",requestWaiting:"1 request waiting",refundsToPay:"{n} approved refunds to pay back",refundToPay:"1 approved refund to pay back",refundToPaySub:"Give the money and record it",withSupervisor:"With the supervisor",
   latestReceipts:"Latest receipts",receipt:"Receipt",how:"How",amount:"Amount",state:"State",
   byCategory:"To collect, by category",stillOwed:"Money still owed",noCategory:"The unpaid bills do not say which service they are for.",
-  chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",toIssue:"to issue",withInsurers:"With insurers",waitingAnswer:"waiting for answer",
+  chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",toIssue:"to issue",withInsurers:"Claims sent, whole amount",newest100:"newest 100",atLeast:"at least",waitingAnswer:"waiting for answer",
   deniedClaims:"Denied claims",reviseAppeal:"revise or appeal",claimsAction:"Claims needing action",claim:"Claim",toDo:"To do today",postCharges:"Post charges",nWaiting:"{n} waiting",
   issueInvoices:"Issue invoices",nDrafts:"{n} drafts",disputes:"Disputes",nOpen:"{n} open",permissions:"Permissions",claimsByState:"Claims by state",balanceOwed:"Balance owed",
   byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",
@@ -197,7 +202,7 @@ export const TEXT={
   requestsWaiting:"{n} demandes en attente",requestWaiting:"1 demande en attente",refundsToPay:"{n} remboursements approuvés à payer",refundToPay:"1 remboursement approuvé à payer",refundToPaySub:"Rendez l’argent et enregistrez-le",withSupervisor:"Chez le superviseur",
   latestReceipts:"Derniers reçus",receipt:"Reçu",how:"Mode",amount:"Montant",state:"État",
   byCategory:"À encaisser, par catégorie",stillOwed:"Argent encore dû",noCategory:"Les factures impayées n’indiquent pas le service concerné.",
-  chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"nécessite une seconde personne",toIssue:"à émettre",withInsurers:"Chez les assureurs",waitingAnswer:"en attente de réponse",
+  chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"nécessite une seconde personne",toIssue:"à émettre",withInsurers:"Demandes envoyées, montant total",newest100:"les 100 plus récentes",atLeast:"au moins",waitingAnswer:"en attente de réponse",
   deniedClaims:"Demandes refusées",reviseAppeal:"à corriger ou contester",claimsAction:"Demandes à traiter",claim:"Demande",toDo:"À faire aujourd’hui",postCharges:"Valider les actes",nWaiting:"{n} en attente",
   issueInvoices:"Émettre les factures",nDrafts:"{n} brouillons",disputes:"Contestations",nOpen:"{n} ouvertes",permissions:"Accords préalables",claimsByState:"Demandes par état",balanceOwed:"Soldes dus",
   byVisit:"Par type de visite",inpatient:"Patient hospitalisé",outpatient:"Patient externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",
@@ -212,15 +217,15 @@ export type T={[K in keyof (typeof TEXT)["en"]]:string};
 export const fill=(s:string,n:number|string)=>s.replace("{n}",String(n));
 
 /** Payment, refund and claim states in words. */
-const STATE:Record<string,[string,string,"ok"|"warn"|"urg"]>={CONFIRMED:["Paid","Payé","ok"],INITIATED:["Started","Commencé","warn"],UNKNOWN_PENDING_LOOKUP:["Not checked","Non vérifié","warn"],
- FAILED:["Failed","Échoué","urg"],REVERSED:["Reversed","Annulé","urg"],REQUESTED:["Waiting","En attente","warn"],DRAFT:["Draft","Brouillon","warn"],VALIDATED:["Validated","Validée","warn"],
- SUBMITTED:["Submitted","Envoyée","warn"],ADJUDICATED:["Adjudicated","Jugée","warn"],APPEALED:["Appealed","Contestée","warn"],SETTLED:["Settled","Réglée","ok"],CANCELLED:["Cancelled","Annulée","urg"]};
-export const stateOf=(code:unknown,lang:Lang):[string,"ok"|"warn"|"urg"]=>{const s=STATE[str(code)];return s?[lang==="fr"?s[1]:s[0],s[2]]:[words(code),"warn"];};
+const STATE:Record<string,[string,string,"ok"|"warn"|"urg"|"info"|"off"]>={CONFIRMED:["Paid","Payé","ok"],INITIATED:["Started","Commencé","warn"],UNKNOWN_PENDING_LOOKUP:["Not checked","Non vérifié","warn"],
+ FAILED:["Failed","Échoué","urg"],REVERSED:["Reversed","Annulé","off"],REQUESTED:["Waiting","En attente","warn"],DRAFT:["Draft","Brouillon","off"],VALIDATED:["Validated","Validée","info"],
+ SUBMITTED:["Submitted","Envoyée","warn"],ADJUDICATED:["Adjudicated","Jugée","info"],APPEALED:["Appealed","Contestée","warn"],SETTLED:["Settled","Réglée","ok"],CANCELLED:["Cancelled","Annulée","off"]};
+export const stateOf=(code:unknown,lang:Lang):[string,"ok"|"warn"|"urg"|"info"|"off"]=>{const s=STATE[str(code)];return s?[lang==="fr"?s[1]:s[0],s[2]]:[words(code),"warn"];};
 /** The state of a receipt, worked out by the same rule as the Receipts & refunds page, so that both pages always say the same. */
-const RECEIPT:Record<string,[string,string,"ok"|"warn"|"urg"]>={Paid:["Paid","Payé","ok"],Refunded:["Refunded","Remboursé","ok"],"Partly refunded":["Partly refunded","Remboursé en partie","warn"],
+const RECEIPT:Record<string,[string,string,"ok"|"warn"|"urg"|"info"|"off"]>={Paid:["Paid","Payé","ok"],Refunded:["Refunded","Remboursé","ok"],"Partly refunded":["Partly refunded","Remboursé en partie","warn"],
  "Refund requested":["Refund requested","Remboursement demandé","warn"],"Refund approved":["Refund approved","Remboursement approuvé","warn"],Waiting:["Waiting","En attente","warn"],
- "Not received":["Not received","Non reçu","urg"],Cancelled:["Cancelled","Annulé","urg"]};
-export const receiptStateOf=(payment:Row,refunds:Row[],lang:Lang):[string,"ok"|"warn"|"urg"]=>{const s=RECEIPT[receiptState(payment,refunds)];return [lang==="fr"?s[1]:s[0],s[2]];};
+ "Not received":["Not received","Non reçu","urg"],Cancelled:["Cancelled","Annulé","off"]};
+export const receiptStateOf=(payment:Row,refunds:Row[],lang:Lang):[string,"ok"|"warn"|"urg"|"info"|"off"]=>{const s=RECEIPT[receiptState(payment,refunds)];return [lang==="fr"?s[1]:s[0],s[2]];};
 /** Service category of a bill when the read gives it (orderCategory). */
 export const CATEGORY:Record<string,[string,string]>={CONSULTATION:["Consultation","Consultation"],LAB_TEST:["Laboratory","Laboratoire"],IMAGING:["Imaging","Imagerie"],
  MEDICATION:["Pharmacy","Pharmacie"],PROCEDURE:["Procedures","Actes"],WARD:["Ward","Hospitalisation"],THEATRE:["Theatre","Bloc opératoire"],MATERNITY:["Maternity","Maternité"],OTHER:["Other","Autre"],INVOICE:["Other","Autre"]};

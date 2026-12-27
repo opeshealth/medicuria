@@ -88,7 +88,9 @@ test("the clinical workspace is the owner's patient page: summary card, one acti
 
 test("the summary card reads each fact from its own service and never shows a failed read as none",()=>{
  const card=read("components/consultation/PatientSummaryCard.tsx");
- for(const src of ["summaryUrl(","\"coverages\"","\"lab-results\"","QUEUE_API"])assert.ok(card.includes(src),src);
+ for(const src of ["summaryUrl(","\"coverages\"","QUEUE_API"])assert.ok(card.includes(src),src);
+ assert.ok(card.includes("useBloodGroup(patientId)"),"the blood group is the shared read");
+ assert.match(read("lib/blood-bank/use-blood-group.ts"),/api<unknown>\("GET","lab-results",\{query:\{limit:LAB_ROWS,\.\.\.\(patientRef\?\{patientRef\}:\{\}\)\}\}\)/);
  assert.ok(card.includes('notRead:"Not read"')&&card.includes('notRead:"Non lu"'));
  assert.ok(!/NEWS2/.test(card),"no score the services do not send");
  assert.match(card,/alt=\{t\.qrAlt\}/);

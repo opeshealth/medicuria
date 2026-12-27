@@ -32,7 +32,7 @@ export function useDates(){
  };
 }
 
-const TONE_PILL:Record<Tone,PillTone>={neutral:"idle",info:"info",warning:"waiting",good:"done",urgent:"urgent"};
+const TONE_PILL:Record<Tone,PillTone>={neutral:"idle",info:"info",warning:"waiting",good:"done",urgent:"urgent",critical:"critical"};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 export {cx};
 

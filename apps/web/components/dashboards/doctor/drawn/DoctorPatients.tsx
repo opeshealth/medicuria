@@ -100,7 +100,7 @@ export function DoctorPatients({lang:asked,initialSub=0}:{lang?:Lang;initialSub?
     {(searching||phase==="ready")&&<Table lang={lang} caption={fill(t.list,{n:rows.length})} empty={rows.length===0} cols={[{icon:User,label:t.patient},{icon:Users,label:t.sexAge},{icon:CalendarDays,label:t.last},{icon:Activity,label:t.state},{icon:MousePointerClick,label:t.action}]}>
      {rows.map(r=><tr key={r.id}>
       <td><PatientWho who={who[r.id]} lang={lang} line={r.mrn?fill(t.mrn,{m:r.mrn}):null}/></td>
-      <td>{who[r.id]&&!who[r.id].loading?rowFacts({administrativeSex:who[r.id].sex??null,ageYears:who[r.id].age},lang)||"—":"—"}</td>
+      <td>{who[r.id]&&!who[r.id].loading?rowFacts({administrativeSex:who[r.id].sex??null,ageYears:who[r.id].age,ageMonths:who[r.id].ageMonths,ageEstimated:who[r.id].ageEstimated},lang)||"—":"—"}</td>
       <td>{r.at?showDate(r.at,lang):"—"}</td>
       <td><Pill tone="ok">{t.active}</Pill></td>
       <td><span data-row-actions=""><PatientTaskLink query={CONSULT_PRESS} screen="M05-S01" patient={r.id} className={cx.sm+" "+cx.consult}><Ic icon={Stethoscope}/>{t.consult}</PatientTaskLink>

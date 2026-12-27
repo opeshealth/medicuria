@@ -118,7 +118,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
     const phase=readPhase(status,whole?rows:null);
     if(!signal.aborted&&rows&&whole)answeredAt.current[source.id]=Date.now();
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
-    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
+    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="imagingCritical"||source.id==="labResults"))
      early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));
     return [source.id,rows] as const;
    }));
@@ -143,7 +143,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
     }));
    }
    if(namesConnected){
-    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
+    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.imagingCritical,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
     jobs.push(readNames(ids));
    }
    await Promise.all(jobs);

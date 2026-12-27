@@ -31,6 +31,8 @@ medicuria:
     issuer: ${MEDICURIA_INSURANCE_OIDC_ISSUER}
     audience: ${MEDICURIA_INSURANCE_OIDC_AUDIENCE}
     role: ${MEDICURIA_INSURANCE_DB_RUNTIME_ROLE:medicuria_insurance_runtime}
+    # Install setting: the hospital's time zone, used while the scheduling service (M02) gives none.
+    facility-zone: ${MEDICURIA_INSURANCE_FACILITY_ZONE:Africa/Douala}
     billing-ledger:
       base-url: ${MEDICURIA_INSURANCE_BILLING_LEDGER_BASE_URL:}
       token-endpoint: ${MEDICURIA_INSURANCE_BILLING_LEDGER_TOKEN_ENDPOINT:}

@@ -5,6 +5,7 @@
  * questions) runs again on the new order, and the clinical question is always written anew.
  * The order belongs to the patient's open visit. One open visit is taken by itself; with several the doctor chooses; with none nothing can be ordered.
  */
+import {identityAge} from "../../../../lib/consultation/queue-row-words.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {FlaskConical,Pill as PillIcon,Radiation,Stethoscope} from "lucide-react";
 import {bff} from "../../../../lib/clinical-bff";
@@ -69,7 +70,7 @@ async function readEarlier(kind:OrderKind,orderId:string,lang:Lang):Promise<Orde
 /** What the ordering form and the paper show of the patient. */
 function drawerPatient(patient:string,encounter:string,who:Parameters<typeof patientLabel>[0],facts:Facts,lang:Lang):DrawerPatient{
  const t=T[lang],place=facts.place;
- return {patientId:patient,encounterId:encounter,name:patientLabel(who,lang),dob:null,age:who?.age??null,sex:/^m/i.test(who?.sex??"")?(lang==="fr"?"Homme":"Male"):/^f/i.test(who?.sex??"")?(lang==="fr"?"Femme":"Female"):"—",
+ return {patientId:patient,encounterId:encounter,name:patientLabel(who,lang),dob:null,age:who?.age??null,ageText:identityAge(who,lang),sex:/^m/i.test(who?.sex??"")?(lang==="fr"?"Masculin":"Male"):/^f/i.test(who?.sex??"")?(lang==="fr"?"Féminin":"Female"):"—",
   inBed:typeof place==="object"&&!!place.bed,wardBed:typeof place==="object"?[place.ward,place.bed?t.bed+" "+place.bed:""].filter(Boolean).join(" · "):place==="none"?t.outpatient:"—",
   weight:facts.weight,weightUnread:facts.weightUnread,allergies:facts.allergies,allergyGap:facts.gap,activeDx:facts.dx};
 }

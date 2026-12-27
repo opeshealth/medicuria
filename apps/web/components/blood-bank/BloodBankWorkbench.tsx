@@ -5,6 +5,7 @@
  * locations, screening rules and compatibility rules are the hospital's own, and with no approved rule the service blocks the action.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {DeceasedNote} from "../registry/DeathMark";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
@@ -188,7 +189,7 @@ const IMPUTABILITY:Record<string,{en:string;fr:string}>={DEFINITE:{en:"Certain",
 const LAB_STATUS:Record<string,{en:string;fr:string}>={RECORDED:{en:"Waiting for verification",fr:"En attente de validation"},VERIFIED:{en:"Verified",fr:"Validé"},REJECTED:{en:"Rejected",fr:"Rejeté"},REVOKED:{en:"Withdrawn",fr:"Retiré"}};
 const WITHDRAW_REASONS:Record<string,{en:string;fr:string}>={WRONG_PATIENT:{en:"Wrong patient",fr:"Mauvais patient"},WRONG_SAMPLE:{en:"Wrong or mislabelled sample",fr:"Échantillon erroné ou mal étiqueté"},
  TRANSCRIPTION_ERROR:{en:"Result entered wrongly",fr:"Résultat mal saisi"},RESULT_SUPERSEDED:{en:"Replaced by a newer result",fr:"Remplacé par un résultat plus récent"},OTHER:{en:"Other",fr:"Autre"}};
-const labStatusTone=(s:string):Tone|undefined=>s==="VERIFIED"?"good":s==="RECORDED"?"warning":s==="REVOKED"?"urgent":undefined;
+const labStatusTone=(s:string):Tone|undefined=>s==="VERIFIED"?"good":s==="RECORDED"?"warning":undefined;
 type Form={unitRef:string;productCode:string;groupCode:string;origin:string;collected:string;expires:string;storage:string;reason:string;
  patient:string;request:string;receiver:string;transport:string;condition:string;disposition:string;scannedUnit:string;scannedPatient:string;obsCode:string;obsRef:string;
  grpPatient:string;grpCode:string;grpSample:string;grpUntil:string;xmResult:string;xmSample:string;xmUntil:string;labNote:string;labReason:string;wristband:string;
@@ -470,9 +471,9 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const submit=(label:string,icon:ReactNode,secondary?:ReactNode)=><><FormError message={formError}/><FormActions primary={label} icon={icon} primaryClassName={ui.primary} busy={busy} secondary={secondary}/></>;
  const expiry=(u:Unit)=>{
   const hours=(new Date(u.expiresAt).getTime()-Date.now())/3600000;
-  return <>{showTime(u.expiresAt)} {u.expired?<Badge tone="urgent">{t.expired}</Badge>:!Number.isFinite(hours)?null
-   :hours<=72?<Badge tone="urgent">{`${t.expiresIn} ${Math.max(1,Math.ceil(hours))} ${t.hours}`}</Badge>
-   :hours<=168?<Badge tone="warning">{`${t.expiresIn} ${Math.ceil(hours/24)} ${t.days}`}</Badge>:null}</>;
+  return <>{showTime(u.expiresAt)} {u.expired?<Badge tone="urgent">{t.expired}</Badge>:u.expiringSoon!==true||!Number.isFinite(hours)?null
+   // The hospital's own warning days decide that it is said; the time left is only written out.
+   :<Badge tone="warning">{hours<=72?`${t.expiresIn} ${Math.max(1,Math.ceil(hours))} ${t.hours}`:`${t.expiresIn} ${Math.ceil(hours/24)} ${t.days}`}</Badge>}</>;
  };
  const screeningLines=(legend:string,hint:boolean)=><FormSection legend={legend} note={hint?<>{t.screenHint}{screenRules.length>0&&<> {t.rulesInForce}{screenRules.join(" · ")}</>}</>:undefined}>
   {screenRows.map((row,idx)=><div key={idx} className={styles.line}>
@@ -599,6 +600,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
     {bridge}
     {stop&&<p className={styles.stop} role="alert"><ShieldAlert aria-hidden="true"/>{t.mismatch}</p>}
     <div className={ui.messages} aria-live="polite">{notice&&<p className={ui.message} data-kind={notice.kind} role="status">{notice.kind==="saved"?<CircleCheck aria-hidden="true"/>:<CircleAlert aria-hidden="true"/>}{notice.text}</p>}</div>
+    {res?.patientRef&&<DeceasedNote patient={res.patientRef} lang={lang}/>}
     {res?.patientRef&&<PatientBanner name={patientLabel(who[res.patientRef],lang)} identifier={first&&screen==="M15-S04"&&sel.state==="RESERVED"?undefined:recordNumber(res.patientRef)/* the number to compare is read from the request, not from this page */} demographics={unitWords(sel)} location={`${t.reservation}: ${stateLabel(res.status,lang)}`} allergy={allergyStatus} lang={lang}/>}
     <dl className={ui.facts}>
      <div><dt>{t.unit}</dt><dd className={ui.accession}>{sel.unitRef}</dd></div>
@@ -668,6 +670,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      {sel.state==="AVAILABLE"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!uuid.test(form.patient)||!ref.test(request)){invalid();return;}void act("RESERVE",{patientRef:form.patient,requestRef:request},{label:t.reserve,question:t.confirmReserve,patient:form.patient});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.reserve}>
+       {uuid.test(form.patient)&&<DeceasedNote patient={form.patient} lang={lang}/>}
        <p className="form-note">{t.patient}: {uuid.test(form.patient)?patientName(form.patient):t.choose}</p>
        {asked?.length&&!typedRef
         ?<>{field(t.openRequest,<select value={request} required onChange={e=>change("request")(e.target.value)}><option value="">{t.choose}</option>{asked.map(x=><option key={x.requestId} value={x.requestId}>{x.requestId.slice(0,8).toUpperCase()} · {stateLabel(x.product,lang)} · {x.units} · {stateLabel(x.urgency,lang)} · {showTime(x.createdAt)}</option>)}</select>)}

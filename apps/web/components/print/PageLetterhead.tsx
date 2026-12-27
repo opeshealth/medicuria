@@ -11,7 +11,7 @@ import {PAGE_PRINT_CSS} from "./page-print-css";
  * Hidden on screen. In print it puts the hospital letterhead above the page and the footer below it, unless the page already holds a
  * lettered document (.mc-lh-paper), so no document gets two letterheads. Identity comes from the hospital profile; nothing is invented.
  */
-const CSS="@media screen{.mc-auto-lh{display:none!important}}@media print{.mc-auto-lh{display:block}body:has(.mc-lh-paper) .mc-auto-lh,body:has([data-m28-print]) .mc-auto-lh{display:none!important}.mc-auto-lh-foot{margin-top:18px;break-inside:avoid}}";
+const CSS="@media screen{.mc-auto-lh{display:none!important}}@media print{.mc-auto-lh{display:block}body:has(.mc-lh-paper) .mc-auto-lh{display:none!important}.mc-auto-lh-foot{margin-top:18px;break-inside:avoid}}";
 
 /** part "head" goes before the page content, "foot" after it. */
 export function PageLetterhead({part}:{part:"head"|"foot"}){

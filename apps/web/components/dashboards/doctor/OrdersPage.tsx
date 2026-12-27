@@ -215,7 +215,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const kinds:Kind[]=tab==="all"?[...KINDS]:[tab];
  const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
  // Laboratory orders come one list per state; one full list is enough to say it.
- const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":"img"));
+ const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null,blood:bloodReqs.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":k==="blood"?"blood":"img"));
  const cut=kinds.filter(k=>full.has(k));
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
  const anyReady=kinds.some(ready);
@@ -276,7 +276,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
        <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ClipboardList}/>{t.order}</th><th scope="col"><ThIcon icon={Clock}/>{t.ordered}</th>
         <th scope="col"><ThIcon icon={ListTree}/>{t.progress}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
        <tbody>{shown.map(o=>{const w=who[o.patientId],p=step(o),K=KIND_ICON[o.kind],hasResult=p.reached===3&&(o.kind==="lab"||o.kind==="img"),word=hasResult?t.result:t.open;return <tr key={o.key}>
-        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(o.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span></td>
+        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(o.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)}</small>}</span></td>
         <td data-label={t.order}><span className={drawnMore.who}><span><K aria-hidden="true" width={18} height={18}/> {what(o)}</span><small>{t[o.kind]}</small></span></td>
         <td data-time="" data-label={t.ordered}>{o.at?showTime(o.at):"—"}</td>
         <td data-label={t.progress}>{p.stopped?<StatePill tone="urg">{stepWord(o)}</StatePill>:<Steps steps={STEP_WORDS[o.kind][lang].map((label,i)=>({icon:STEP_ICONS[o.kind][i],label}))} reached={p.reached} word={stepWord(o)}/>}</td>

@@ -397,7 +397,10 @@ services/clinical-core/db/migration/V160__m06_observation_alerts.sql
 services/clinical-core/db/migration/V1610__m09_unknown_dose_details_and_two_protected_rules.sql
 services/clinical-core/db/migration/V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql
 services/clinical-core/db/migration/V161__m09_controlled_manual_verification.sql
+services/clinical-core/db/migration/V1620__m12_days_a_scan_without_report_is_told.sql
+services/clinical-core/db/migration/V1621__hospital_own_words_beside_the_standard_lists.sql
 services/clinical-core/db/migration/V162__m06_m09_facility_safety_settings.sql
+services/clinical-core/db/migration/V1630__m04_ward_doctor_beside_the_doctor_of_the_visit.sql
 services/clinical-core/db/migration/V172__m01_identity_proof_and_controlled_reversal.sql
 services/clinical-core/db/migration/V177__m05_practitioner_registry_and_credentials.sql
 services/clinical-core/db/migration/V185__m11_lab_alert_first_start.sql
@@ -642,6 +645,8 @@ services/clinical-core/db/runtime-authority/R1535__m12_images_ready_not_reported
 services/clinical-core/db/runtime-authority/R1590__m01_m06_m12_the_last_second_person_checks_are_settings_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R160__m06_observation_alerts_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R1610__m09_unknown_dose_details_and_two_protected_rules_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1620__m12_machine_fault_runtime_scope.sql
+services/clinical-core/db/runtime-authority/R1621__hospital_own_words_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R162__m06_m09_facility_safety_settings_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R172__m01_identity_proof_and_reversal_runtime_scope.sql
 services/clinical-core/db/runtime-authority/R177__m05_practitioner_registry_runtime_scope.sql
@@ -775,6 +780,9 @@ services/clinical-core/db/undo/U1572__m09_dose_details_not_given.sql
 services/clinical-core/db/undo/U1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql
 services/clinical-core/db/undo/U1610__m09_unknown_dose_details_and_two_protected_rules.sql
 services/clinical-core/db/undo/U1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql
+services/clinical-core/db/undo/U1620__m12_days_a_scan_without_report_is_told.sql
+services/clinical-core/db/undo/U1621__hospital_own_words_beside_the_standard_lists.sql
+services/clinical-core/db/undo/U1630__m04_ward_doctor_beside_the_doctor_of_the_visit.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
@@ -823,6 +831,7 @@ services/hr-payroll-core/db/migration/V1564__m24_shift_and_roster_length_are_set
 services/hr-payroll-core/db/migration/V1565__m24_second_person_groups.sql
 services/hr-payroll-core/db/migration/V1566__m24_leaving_needs_linked_files.sql
 services/hr-payroll-core/db/migration/V1567__m24_switching_a_check_off_needs_two.sql
+services/hr-payroll-core/db/migration/V1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -867,6 +876,7 @@ services/hr-payroll-core/db/undo/U1564__m24_shift_and_roster_length_are_settings
 services/hr-payroll-core/db/undo/U1565__m24_second_person_groups.sql
 services/hr-payroll-core/db/undo/U1566__m24_leaving_needs_linked_files.sql
 services/hr-payroll-core/db/undo/U1567__m24_switching_a_check_off_needs_two.sql
+services/hr-payroll-core/db/undo/U1568__m24_french_name_of_a_department.sql
 services/identity/db/access_decisions_v1.sql
 services/identity/db/access_request_notice_v1.sql
 services/identity/db/access_review_viewer_v1.sql
@@ -962,6 +972,8 @@ services/integration-management-core/db/migration/V400__m35_facility_partner_typ
 services/integration-management-core/db/migration/V401__m35_policy_named_roles.sql
 services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql
 services/integration-management-core/db/migration/V403__m35_developer_app_credential_references.sql
+services/integration-management-core/db/migration/V404__m35_more_tries_and_a_partner_resumes.sql
+services/integration-management-core/db/undo/U404__m35_more_tries_and_a_partner_resumes.sql
 services/nutrition-core/db/migration/V001__m26_nutrition_core.sql
 services/nutrition-core/db/migration/V002__m26_outbox_dispatch_state.sql
 services/nutrition-core/db/migration/V003__m26_allergy_withdrawals.sql
@@ -1200,8 +1212,11 @@ services/operations-core/db/migration/V1760__m27_body_release_by_one_person_is_a
 services/operations-core/db/migration/V1780__m14_m15_blood_checks_and_recovery_handover_by_one_person_are_settings.sql
 services/operations-core/db/migration/V1790__m14_one_person_receives_from_recovery_with_the_right_to_hand_over.sql
 services/operations-core/db/migration/V1794__m21_the_drawn_match_opens_the_payment_and_the_match_follows_its_settings.sql
+services/operations-core/db/migration/V1810__m14_m15_m25_facts_about_a_patient_record.sql
+services/operations-core/db/migration/V1811__m15_lab_results_of_one_patient.sql
 services/operations-core/db/migration/V181__m31_native_signatures.sql
 services/operations-core/db/migration/V182__m14_operative_summary_versions.sql
+services/operations-core/db/migration/V1830__m14_steriliser_equipment_record.sql
 services/operations-core/db/migration/V183__m31_signing_settings.sql
 services/operations-core/db/migration/V191__m37_provider_account_quota.sql
 services/operations-core/db/migration/V192__m37_local_escalation.sql
@@ -1342,6 +1357,9 @@ services/operations-core/db/undo/U1760__m27_body_release_by_one_person_is_a_sett
 services/operations-core/db/undo/U1780__m14_m15_blood_checks_and_recovery_handover_by_one_person_are_settings.sql
 services/operations-core/db/undo/U1790__m14_one_person_receives_from_recovery_with_the_right_to_hand_over.sql
 services/operations-core/db/undo/U1794__m21_the_drawn_match_opens_the_payment_and_the_match_follows_its_settings.sql
+services/operations-core/db/undo/U1810__m14_m15_m25_facts_about_a_patient_record.sql
+services/operations-core/db/undo/U1811__m15_lab_results_of_one_patient.sql
+services/operations-core/db/undo/U1830__m14_steriliser_equipment_record.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql

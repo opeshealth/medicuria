@@ -18,12 +18,20 @@ public class OwnerViews {
  static final String S="medicuria_programmes.";
  static final String M13_STOCK="/api/v1/pharmacy/stock",M22_REORDER="/api/v1/operations/M22/stores/reports/reorder?limit=200";
  static final String M19_ISSUED="/api/v1/operations/M19/billing/invoices?status=ISSUED&limit=200",M19_ALLOCATIONS="/api/v1/operations/M19/billing/ledger/invoices/%s/allocations";
- /** The page size each owner answers with at most; an answer of that size may be cut, so it counts as incomplete. */
+ /** The page size M19, M20 and M22 answer with at most; an answer of that size may be cut, so it counts as incomplete. The pharmacy answers every batch or refuses. */
  static final String M19_SETTINGS="/api/v1/operations/M19/facility-settings";
- static final int M13_PAGE=500,M22_PAGE=200,M19_PAGE=200,M20_PAGE=100;
+ static final int M22_PAGE=200,M19_PAGE=200,M20_PAGE=100;
  static final String M20_AUTHORIZATIONS="/api/v1/insurance/authorizations?limit=100";
- private final Db db;private final OwnerReads reads;
- public OwnerViews(Db db,OwnerReads reads){this.db=db;this.reads=reads;}
+ private final Db db;private final OwnerReads reads;private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_PROGRAMMES_FACILITY_ZONE when set, as in {@link Coverage}. */
+ public OwnerViews(Db db,OwnerReads reads){this(db,reads,System.getenv().getOrDefault("MEDICURIA_PROGRAMMES_FACILITY_ZONE",""));}
+ @org.springframework.beans.factory.annotation.Autowired
+ public OwnerViews(Db db,OwnerReads reads,@org.springframework.beans.factory.annotation.Value("${medicuria.programmes.facility-zone:}") String facilityZone){
+  this.db=db;this.reads=reads;this.zones=FacilityZones.programmes(facilityZone);}
+ /** A batch of the pharmacy is found under the code it was saved with, or under any code the pharmacy says names the same medicine. */
+ private static boolean names(Map<String,Object> batch,String code){
+  return code.equals(str(batch.get("productCode")))||batch.get("medicineCodes") instanceof List<?> l&&l.contains(code);
+ }
 
  @SuppressWarnings("unchecked") private static List<Map<String,Object>> list(Object o){
   if(!(o instanceof List<?> l))return null;
@@ -40,7 +48,7 @@ public class OwnerViews {
 
  // ================================================================== MAL-F-P13
  /**
-  * Balances of each approved commodity. M13 gives batches with their unit and expiry: available stock counts only ACTIVE batches that have not expired,
+  * Balances of each approved commodity. M13 gives batches with their unit and expiry: available stock counts only ACTIVE batches whose last day is after today,
   * and a code held in two units shows no total. M22 gives usable stock and the reorder point of each store item with a reorder level, by its SKU. The two
   * owners are never added together because their units are not known to agree. A stock-out is a code with no usable stock in either owner.
   */
@@ -59,22 +67,22 @@ public class OwnerViews {
   Instant pharmacyAt=db.clock.instant();
   var stores=reads.read(a,"M22",M22_REORDER).map(OwnerViews::list).orElse(null);
   Instant storesAt=db.clock.instant();
-  String ps=pharmacy==null?"UNAVAILABLE":pharmacy.size()>=M13_PAGE?"INCOMPLETE":"READ",ss=stores==null?"UNAVAILABLE":stores.size()>=M22_PAGE?"INCOMPLETE":"READ";
+  String ps=pharmacy==null?"UNAVAILABLE":"READ",ss=stores==null?"UNAVAILABLE":stores.size()>=M22_PAGE?"INCOMPLETE":"READ";
   var owners=List.of(owner("M13",ps,"READ".equals(ps)?pharmacyAt:null,pharmacy==null?null:pharmacy.size()),owner("M22",ss,"READ".equals(ss)?storesAt:null,stores==null?null:stores.size()));
   var head=m("listRevision",list.get("revision"),"approvalRef",list.get("approvalRef"),"owners",owners,"askedAt",asked.toString(),"staleAfterMinutes",local.get("staleMinutes"));
   if(!"READ".equals(ps)||!"READ".equals(ss)){head.put("state",pharmacy==null||stores==null?"UNAVAILABLE":"INCOMPLETE");head.put("items",List.of());return head;}
-  LocalDate today=LocalDate.ofInstant(pharmacyAt,ZoneOffset.UTC);
+  LocalDate today=LocalDate.ofInstant(pharmacyAt,zones.readOrUtc(a.cell(),a.facility())); // the hospital's day
   List<Map<String,Object>> items=new ArrayList<>();
   for(String code:codes){
    long available=0,expired=0,held=0;int batches=0;Set<String> units=new TreeSet<>();LocalDate nearest=null;boolean bad=false;
    for(var r:pharmacy){
-    if(!code.equals(str(r.get("productCode"))))continue;
+    if(!names(r,code))continue;
     batches++;if(r.get("unit")!=null)units.add(str(r.get("unit")));
     Long onHand=num(r.get("onHand")),free=num(r.get("available"));
     if(r.get("onHand")==null){continue;} // a batch with no balance row holds nothing
     if(onHand==null||free==null){bad=true;continue;}
     LocalDate exp;try{exp=r.get("expiryDate")==null?null:LocalDate.parse(str(r.get("expiryDate")));}catch(java.time.format.DateTimeParseException e){bad=true;continue;}
-    if(exp!=null&&exp.isBefore(today)){expired+=onHand;continue;}
+    if(exp!=null&&!exp.isAfter(today)){expired+=onHand;continue;} // expired on its last day, as in the pharmacy
     if(!"ACTIVE".equals(r.get("status"))){held+=onHand;continue;}
     available+=Math.max(free,0);
     if(exp!=null&&onHand>0&&(nearest==null||exp.isBefore(nearest)))nearest=exp;
@@ -134,14 +142,14 @@ public class OwnerViews {
   var invoices=reads.read(a,"M19",M19_ISSUED).map(OwnerViews::list).orElse(null);
   if(invoices==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,null)),"payers",List.of()));return head;}
   if(invoices.size()>=M19_PAGE){head.putAll(m("state","INCOMPLETE","owners",List.of(owner("M19","INCOMPLETE",null,invoices.size())),"payers",List.of()));return head;}
-  LocalDate today=LocalDate.ofInstant(asked,ZoneOffset.UTC);
+  ZoneId zone=zones.readOrUtc(a.cell(),a.facility());LocalDate today=LocalDate.ofInstant(asked,zone);
   Map<String,Map<String,Object>> payers=new TreeMap<>();int read=0;
   for(var inv:invoices){
    Long allocated=num(inv.get("payerAllocatedMinor")),settled=num(inv.get("payerSettledMinor"));
    if(allocated==null||settled==null||str(inv.get("invoiceId"))==null)return failed(head,invoices.size());
    if(allocated<=0)continue;
    UUID invoice;try{invoice=UUID.fromString(str(inv.get("invoiceId")));}catch(IllegalArgumentException e){return failed(head,invoices.size());}
-   LocalDate issued;try{issued=LocalDate.ofInstant(Instant.parse(str(inv.get("issuedAt"))),ZoneOffset.UTC);}catch(RuntimeException e){return failed(head,invoices.size());}
+   LocalDate issued;try{issued=LocalDate.ofInstant(Instant.parse(str(inv.get("issuedAt"))),zone);}catch(RuntimeException e){return failed(head,invoices.size());}
    var allocations=reads.read(a,"M19",M19_ALLOCATIONS.formatted(invoice)).map(OwnerViews::list).orElse(null);
    if(allocations==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,invoices.size())),"payers",List.of()));return head;}
    read++;

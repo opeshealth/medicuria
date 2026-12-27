@@ -85,7 +85,7 @@ export function useWho(lang:Locale){
 }
 
 const TONES:Record<string,Tone>={ACTIVE:"good",APPROVED:"good",VERIFIED:"good",ACCEPTED:"good",PENDING:"warning",PENDING_VERIFICATION:"warning",
- REJECTED:"urgent",REVOKED:"urgent",EXPIRED:"urgent",ESCALATED:"urgent",SUSPENDED:"urgent"};
+ REJECTED:"urgent",ESCALATED:"urgent",SUSPENDED:"warning"};
 /** A status as a word with its colour. */
 export function StatusBadge({lang,code}:{lang:Locale;code:unknown}){
  const key=typeof code==="string"?code:"";

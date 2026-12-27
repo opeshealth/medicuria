@@ -3,6 +3,8 @@
  * chooses a period, and describes the report once as a ReportDoc; the screen, the printed sheet and the spreadsheet file all come from it, so
  * they can never show different numbers. Nothing is decided here: rows are counted, never judged. Days are the hospital's own, "YYYY-MM-DD".
  */
+import type {PrintDoc} from "../print/print-doc.ts";
+import {docFromReport} from "../print/print-adapters.ts";
 import {addDays,daysIn,isDay,monthOf,presetRange,rangeError,weekStart,type Range} from "../statistics/periods.ts";
 export type {Range};
 export type Lang="en"|"fr";
@@ -65,7 +67,7 @@ export type Figure={key:string;label:string;value:number|string|null;before?:num
 /** The counts of one chart; the table of the same numbers is made from it. days: columns in time order (never sorted again). */
 export type Breakdown={key:string;title:string;rows:[string,number][];days?:boolean;unit?:string;note?:string;/** Why the chart cannot be shown, in plain words. */unread?:string};
 export type Detail={title:string;head:string[];rows:string[][];total?:string[];/** Columns written to the right. */numeric?:number[];note?:string;unread?:string};
-export type ReportDoc={title:string;period:string;before?:string;file:string;figures:Figure[];charts:Breakdown[];detail?:Detail;notes?:string[]};
+export type ReportDoc={title:string;period:string;/** What the reader narrowed the report to, in words; printed under the title. */filters?:string[];before?:string;file:string;figures:Figure[];charts:Breakdown[];detail?:Detail;notes?:string[]};
 
 /** The change from the period before: "+3 (25 %)". The share is left out when the period before had none. */
 export function changeWords(value:Figure["value"],before:Figure["before"]):{n:number;words:string}|null{
@@ -94,12 +96,18 @@ export function reportCsv(doc:ReportDoc,lang:Lang):string{
  for(const n of doc.notes??[])lines.push([],[n]);
  return lines.map(r=>r.map(csvCell).join(";")).join("\r\n");
 }
-/** The printed sheet: sections of label and value (figures, each chart's numbers), then the detail table. */
-export function reportPaper(doc:ReportDoc,lang:Lang){
- const c=COLUMNS[lang],detail=doc.detail&&!doc.detail.unread?doc.detail:undefined;
- return {title:doc.title,landscape:(detail?.head.length??0)>6,
-  sections:[{heading:c.period,rows:[[c.period,doc.period],...(doc.before?[[c.before,doc.before] as [string,string]]:[])] as [string,string][]},
-   {heading:c.figure,rows:doc.figures.map(f=>[f.label,String(f.value??"—")+(typeof f.before==="number"?" ("+c.before.toLowerCase()+": "+f.before+")":"")] as [string,string])},
-   ...doc.charts.filter(b=>b.unread||b.rows.length).map(b=>({heading:b.title,rows:b.unread?[["—",b.unread] as [string,string]]:b.rows.map(([k,n])=>[k,String(n)+(b.unit?" "+b.unit:"")] as [string,string])}))],
-  table:detail&&detail.rows.length?{columns:detail.head,rows:detail.total?[...detail.rows,detail.total]:detail.rows}:undefined};
+/**
+ * The printed report: the period and what it was narrowed to, the key figures with the period before, each chart with the table of its own numbers, then the
+ * detail, which may run over many pages. A chart or a list that could not be read says so.
+ */
+export function reportPaper(doc:ReportDoc,lang:Lang):PrintDoc{
+ const c=COLUMNS[lang],d=doc.detail;
+ const {sections,...paper}=docFromReport({title:doc.title,period:doc.period,filters:doc.filters,
+  figures:doc.figures.map(f=>({label:f.label,value:f.value,note:[typeof f.before==="number"?c.before+": "+f.before:"",f.note??""].filter(Boolean).join(" · ")||null})),
+  charts:doc.charts.filter(b=>!b.unread&&b.rows.length).map(b=>({title:b.title,kind:b.days&&b.rows.length>10?"line" as const:"bars" as const,columns:[c.item,b.unit??c.number],points:b.rows.map(([label,value])=>({label,value}))})),
+  record:{kind:"REGISTER_PRINT",title:doc.title},more:{file:doc.file,...(doc.before?{meta:[[c.before,doc.before]]}:{})}});
+ for(const b of doc.charts)if(b.unread)sections.push({type:"text",title:b.title,text:b.unread});else if(b.note&&b.rows.length)sections.push({type:"text",text:b.title+": "+b.note});
+ if(d)sections.push(d.unread?{type:"text",title:d.title,text:d.unread}:{type:"table",title:d.title,columns:d.head.map((label,i)=>d.numeric?.includes(i)?{label,align:"right" as const}:label),rows:d.rows,totals:d.total&&d.rows.length?[d.total]:undefined,note:d.note});
+ if(doc.notes?.length)sections.push({type:"notes",items:doc.notes});
+ return {...paper,sections};
 }

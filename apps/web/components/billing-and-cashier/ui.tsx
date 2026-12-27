@@ -29,6 +29,10 @@ export {styles};
 type Ctx={lang:Lang;setLang:(l:string)=>void;t:(k:string,v?:Record<string,string|number>)=>string;online:boolean;digits:DecimalsMap;digitsState:DecimalsListState;reloadDigits:()=>void;currencyName:(code:string)=>string};
 const BillingContext=createContext<Ctx>({lang:"en",setLang:()=>{},t:(k,v)=>translate("en",k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{},currencyName:c=>c});
 export function useBilling(){return useContext(BillingContext);}
+/** The language of the page for a billing part that stands on another workspace (its print preview). */
+export function BillingLanguage({lang,children}:{lang:"en"|"fr";children:ReactNode}){
+ return <BillingContext.Provider value={{lang,setLang:()=>{},t:(k,v)=>translate(lang,k,v),online:true,digits:{},digitsState:"loading",reloadDigits:()=>{},currencyName:c=>c}}>{children}</BillingContext.Provider>;
+}
 /** What one billing step hands to the next: the invoice to pay, payment to print, or printed document to verify. Held in memory only. */
 export type Carry={invoiceId?:string;paymentId?:string;/** The payment has just been taken: its receipt opens ready to print. */print?:boolean;docNumber?:string;signature?:string};
 /** `can`: whether the person holds a billing permission (true while unknown); used to offer only the actions they can take. The service still checks. */

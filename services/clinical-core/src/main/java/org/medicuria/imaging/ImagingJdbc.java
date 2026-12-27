@@ -62,20 +62,25 @@ public final class ImagingJdbc {
    /** V1247: no scan is recorded before the safety questions were asked at arrival; off, the screens warn. */Boolean arrivalQuestionsRequired,
    /** V1350: a scan names the machine used. */Boolean machineRequired,
    /** V1350: one date format for the imaging screens, as a language tag (fr-FR); empty: the hospital's own format and the reader's language. */String dateLocale,
-   /** V1535: minutes a recorded scan may stand without a report before the doctor who asked is told; 0 tells nobody. */Integer unreportedAlertMinutes){
-  public static final WorkflowRules DEFAULT=new WorkflowRules(false,false,true,true,true,false,false,"",60);
+   /** V1535: minutes a recorded scan may stand without a report before the doctor who asked is told; 0 tells nobody. */Integer unreportedAlertMinutes,
+   /** V1620: days beyond that time a scan without a report is still told; an older one is left alone. */Integer unreportedLookBackDays){
+  public static final WorkflowRules DEFAULT=new WorkflowRules(false,false,true,true,true,false,false,"",60,1);
+  public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival,Boolean arrivalQuestionsRequired,Boolean machineRequired,String dateLocale,Integer unreportedAlertMinutes){
+   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,arrivalQuestionsRequired,machineRequired,dateLocale,unreportedAlertMinutes,null);
+  }
   public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival,Boolean arrivalQuestionsRequired,Boolean machineRequired,String dateLocale){
-   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,arrivalQuestionsRequired,machineRequired,dateLocale,null);
+   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,arrivalQuestionsRequired,machineRequired,dateLocale,null,null);
   }
   public WorkflowRules(boolean riskyScreeningSecondPerson,boolean onlyOrderingDoctorAcknowledges,boolean paymentBeforeScan,boolean sonographerPreliminaryReports,Boolean scanAfterArrival){
-   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,null,null,null,null);
+   this(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,scanAfterArrival,null,null,null,null,null);
   }
-  /** V1170, V1247, V1350, V1535: a value the caller did not send (an older client) is null; the value in force is then kept. */
+  /** V1170, V1247, V1350, V1535, V1620: a value the caller did not send (an older client) is null; the value in force is then kept. */
   WorkflowRules orInForce(WorkflowRules now){
    return new WorkflowRules(riskyScreeningSecondPerson,onlyOrderingDoctorAcknowledges,paymentBeforeScan,sonographerPreliminaryReports,
     scanAfterArrival!=null?scanAfterArrival:now.scanAfterArrival(),arrivalQuestionsRequired!=null?arrivalQuestionsRequired:now.arrivalQuestionsRequired(),
     machineRequired!=null?machineRequired:now.machineRequired(),dateLocale!=null?dateLocale:now.dateLocale(),
-    unreportedAlertMinutes!=null?unreportedAlertMinutes:now.unreportedAlertMinutes());
+    unreportedAlertMinutes!=null?unreportedAlertMinutes:now.unreportedAlertMinutes(),
+    unreportedLookBackDays!=null?unreportedLookBackDays:now.unreportedLookBackDays());
   }
  }
  static final Set<String> ATTEMPT_METHODS=Set.of("PHONE","PAGER","IN_PERSON","SECURE_MESSAGE");
@@ -788,7 +793,9 @@ public final class ImagingJdbc {
    if(exec(c,"UPDATE imaging_report_versions SET status='RETURNED',returned_by=?,returned_at=?,return_reason_code=?,row_version=? WHERE version_id=? AND status=? AND row_version=?",
       a.actorId(),now,reasonCode,rv,versionId,v.status(),v.rowVersion())!=1)throw new ImagingRefusal("report_already_decided");
    event(c,a,ref,v.requestId(),command,"REPORT_RETURNED",now,m("versionId",versionId.toString(),"reasonCode",reasonCode,"draftTakenOver",takenOver));
-   outbox(c,a,ref,versionId,rv,"imaging.report_returned",command,m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"reasonCode",reasonCode));
+   outbox(c,a,ref,versionId,rv,"imaging.report_returned",command,m("requestId",v.requestId().toString(),"reportVersionId",versionId.toString(),"accessionNumber",r.accession(),"reasonCode",reasonCode,
+    // A finding was told when the report was submitted; a draft never raised one.
+    "criticalFinding",v.critical()&&"SUBMITTED".equals(v.status()),"patientId",r.patientId().toString(),"requestingClinicianId",r.requesterId().toString()));
    return new Result(versionId,false);
   });
  }
@@ -947,7 +954,7 @@ public final class ImagingJdbc {
    throw new ImagingRefusal("invalid_settings");
  }
  private static ImagingSettings settingsCurrent(Connection c)throws SQLException{
-  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,imaging_payment_before_scan(tenant_id,facility_id) AS payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes FROM imaging_settings ORDER BY version DESC LIMIT 1");
+  var r=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,changed_by,changed_at,reason_code,risky_screening_second_person,only_ordering_doctor_acknowledges,imaging_payment_before_scan(tenant_id,facility_id) AS payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,unreported_look_back_days FROM imaging_settings ORDER BY version DESC LIMIT 1");
   if(r==null)return ImagingSettings.DEFAULT;
   return new ImagingSettings(((Number)r.get("version")).longValue(),((Number)r.get("ackMinutes")).intValue(),str(r.get("escalateToRoleCode")),
    Boolean.TRUE.equals(r.get("vettingRequired")),uid(r.get("changedBy")),r.get("changedAt")==null?null:Instant.parse(str(r.get("changedAt"))),str(r.get("reasonCode")),rulesOf(r));
@@ -956,7 +963,7 @@ public final class ImagingJdbc {
  private static WorkflowRules rulesOf(Map<String,Object> r){
   return new WorkflowRules(Boolean.TRUE.equals(r.get("riskyScreeningSecondPerson")),Boolean.TRUE.equals(r.get("onlyOrderingDoctorAcknowledges")),
    Boolean.TRUE.equals(r.get("paymentBeforeScan")),Boolean.TRUE.equals(r.get("sonographerPreliminaryReports")),Boolean.TRUE.equals(r.get("scanAfterArrival")),Boolean.TRUE.equals(r.get("arrivalQuestionsRequired")),
-   Boolean.TRUE.equals(r.get("machineRequired")),str(r.get("dateLocale")),((Number)r.get("unreportedAlertMinutes")).intValue());
+   Boolean.TRUE.equals(r.get("machineRequired")),str(r.get("dateLocale")),((Number)r.get("unreportedAlertMinutes")).intValue(),((Number)r.get("unreportedLookBackDays")).intValue());
  }
  public Map<String,Object> imagingSettingsView(TrustedAccessContext a){
   needAny(a,"imaging:read",SETTINGS_PROPOSE,SETTINGS_APPROVE);
@@ -970,7 +977,7 @@ public final class ImagingJdbc {
    WorkflowRules w=s.rules();
    out.put("riskyScreeningSecondPerson",w.riskyScreeningSecondPerson());out.put("onlyOrderingDoctorAcknowledges",w.onlyOrderingDoctorAcknowledges());
    out.put("paymentBeforeScan",w.paymentBeforeScan());out.put("sonographerPreliminaryReports",w.sonographerPreliminaryReports());out.put("scanAfterArrival",w.scanAfterArrival());out.put("arrivalQuestionsRequired",w.arrivalQuestionsRequired());
-   out.put("machineRequired",w.machineRequired());out.put("dateLocale",w.dateLocale());out.put("unreportedAlertMinutes",w.unreportedAlertMinutes());
+   out.put("machineRequired",w.machineRequired());out.put("dateLocale",w.dateLocale());out.put("unreportedAlertMinutes",w.unreportedAlertMinutes());out.put("unreportedLookBackDays",w.unreportedLookBackDays());
    // Can this server store the safety questions asked on arrival? Without the right of R1399 every one of them is refused, so the phone must not open the form.
    out.put("arrivalAnswersKept",one(c,"SELECT 1 AS ok FROM pg_policies WHERE tablename='clinical_outbox' AND policyname='m12_outbox_arrival_price_insert'")!=null);
    return out;
@@ -985,10 +992,11 @@ public final class ImagingJdbc {
   needAny(a,"imaging:config-approve",SETTINGS_APPROVE);validateSettingsInput(ackMinutes,escalateToRoleCode,reasonCode);
   if(rulesIn!=null&&rulesIn.dateLocale()!=null&&!DATE_LOCALE.matcher(rulesIn.dateLocale()).matches())throw new ImagingRefusal("invalid_settings");
   if(rulesIn!=null&&rulesIn.unreportedAlertMinutes()!=null&&(rulesIn.unreportedAlertMinutes()<0||rulesIn.unreportedAlertMinutes()>1440))throw new ImagingRefusal("invalid_settings");
+  if(rulesIn!=null&&rulesIn.unreportedLookBackDays()!=null&&(rulesIn.unreportedLookBackDays()<1||rulesIn.unreportedLookBackDays()>30))throw new ImagingRefusal("invalid_settings");
   return tx((c,ref)->{
    final ImagingSettings held=settingsCurrent(c);final WorkflowRules inForce=held.rules(),rules=rulesIn!=null?rulesIn.orInForce(inForce):inForce;
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){s.setQueryTimeout(5);s.setString(1,"imaging-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();}
-   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes FROM imaging_settings WHERE command_id=?",command);
+   var done=one(c,"SELECT version,ack_minutes,escalate_to_role_code,vetting_required,risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,unreported_look_back_days FROM imaging_settings WHERE command_id=?",command);
    if(done!=null){
     if(((Number)done.get("ackMinutes")).intValue()!=ackMinutes||!Objects.equals(str(done.get("escalateToRoleCode")),escalateToRoleCode)||!Boolean.valueOf(vettingRequired).equals(done.get("vettingRequired"))
      ||(rulesIn!=null&&!rulesIn.orInForce(rulesOf(done)).equals(rulesOf(done))))
@@ -1001,14 +1009,14 @@ public final class ImagingJdbc {
    if(inForce.riskyScreeningSecondPerson()&&!rules.riskyScreeningSecondPerson()
      &&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"m12.workflow.riskyScreeningSecondPerson",v-1,reasonCode,now)){
     // The rest of the change would be lost without a word, so it is sent on its own.
-    WorkflowRules only=new WorkflowRules(false,inForce.onlyOrderingDoctorAcknowledges(),inForce.paymentBeforeScan(),inForce.sonographerPreliminaryReports(),inForce.scanAfterArrival(),inForce.arrivalQuestionsRequired(),inForce.machineRequired(),inForce.dateLocale(),inForce.unreportedAlertMinutes());
+    WorkflowRules only=new WorkflowRules(false,inForce.onlyOrderingDoctorAcknowledges(),inForce.paymentBeforeScan(),inForce.sonographerPreliminaryReports(),inForce.scanAfterArrival(),inForce.arrivalQuestionsRequired(),inForce.machineRequired(),inForce.dateLocale(),inForce.unreportedAlertMinutes(),inForce.unreportedLookBackDays());
     if(!rules.equals(only)||held.ackMinutes()!=ackMinutes||!Objects.equals(held.escalateToRoleCode(),escalateToRoleCode)||held.vettingRequired()!=vettingRequired)throw new ImagingRefusal("send_change_alone");
     return m("version",v-1,"replayed",false,"waiting",true);
    }
    exec(c,"INSERT INTO imaging_settings (tenant_id,facility_id,version,command_id,ack_minutes,escalate_to_role_code,vetting_required,reason_code,changed_by,changed_at,"
-     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,payment_rule_saved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,true)",
+     +"risky_screening_second_person,only_ordering_doctor_acknowledges,payment_before_scan,sonographer_preliminary_reports,scan_after_arrival,arrival_questions_required,machine_required,date_locale,unreported_alert_minutes,unreported_look_back_days,payment_rule_saved) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,true)",
     a.tenantId(),a.facilityId(),v,command,ackMinutes,escalateToRoleCode,vettingRequired,reasonCode,a.actorId(),now,
-    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports(),rules.scanAfterArrival(),rules.arrivalQuestionsRequired(),rules.machineRequired(),rules.dateLocale(),rules.unreportedAlertMinutes());
+    rules.riskyScreeningSecondPerson(),rules.onlyOrderingDoctorAcknowledges(),rules.paymentBeforeScan(),rules.sonographerPreliminaryReports(),rules.scanAfterArrival(),rules.arrivalQuestionsRequired(),rules.machineRequired(),rules.dateLocale(),rules.unreportedAlertMinutes(),rules.unreportedLookBackDays());
    audit(c,a,null,"m12.settings.change",command,ref);
    return m("version",v,"replayed",false);
   });
@@ -1059,19 +1067,19 @@ public final class ImagingJdbc {
  /**
   * A scan that stands without a report for longer than the hospital's setting is told once to the doctor who asked (V1535). It writes the ledger
   * event and the outbox event in one transaction; the acquisition is the command id, so a scan is told once however often this runs. A scan older
-  * than a day beyond the setting is left alone, so the first start does not announce old work.
+  * than the hospital's number of days beyond that time (V1620, one day by default) is left alone, so the first start does not announce old work.
   */
  public void tellUnreported(TrustedAccessContext a,Instant now){
   need(a,ImagingEscalationWorker.CAPABILITY);
   tx((c,ref)->{
-   int minutes=settingsCurrent(c).rules().unreportedAlertMinutes();
+   var rules=settingsCurrent(c).rules();int minutes=rules.unreportedAlertMinutes(),days=rules.unreportedLookBackDays();
    if(minutes==0)return null;
    Instant due=now.minusSeconds(minutes*60L);
    for(var d:rows(c,"SELECT q.acquisition_id,r.request_id,r.patient_id,r.requester_id,r.version FROM imaging_acquisitions q"
      +" JOIN imaging_requests r ON r.tenant_id=q.tenant_id AND r.facility_id=q.facility_id AND r.request_id=q.request_id"
      +" WHERE r.lifecycle_state='ACQUIRED' AND r.cancelled_at IS NULL AND q.recorded_at<=? AND q.recorded_at>?"
      +" AND NOT EXISTS (SELECT 1 FROM imaging_events e WHERE e.request_id=r.request_id AND e.event_type='UNREPORTED_TOLD')"
-     +" ORDER BY q.recorded_at,q.acquisition_id LIMIT 100 FOR UPDATE OF r SKIP LOCKED",java.sql.Timestamp.from(due),java.sql.Timestamp.from(due.minusSeconds(86400)))){
+     +" ORDER BY q.recorded_at,q.acquisition_id LIMIT 100 FOR UPDATE OF r SKIP LOCKED",java.sql.Timestamp.from(due),java.sql.Timestamp.from(due.minusSeconds(days*24*3600L)))){
     UUID request=uid(d.get("requestId")),scan=uid(d.get("acquisitionId"));
     event(c,a,ref,request,scan,"UNREPORTED_TOLD",now,m("acquisitionId",scan.toString()));
     outbox(c,a,ref,request,((Number)d.get("version")).longValue(),"imaging.images_unreported",scan,
@@ -1109,9 +1117,14 @@ public final class ImagingJdbc {
   return alerts;
  }
  private static final String ALERT_COLS="a.alert_id,a.report_version_id,a.request_id,a.patient_id,a.recipient_id,a.status,a.version,a.raised_at,a.due_at,a.ack_minutes,a.escalate_to_role_code,a.escalated_at,a.acknowledged_by,a.acknowledged_at,"
-   +"r.accession_number,r.procedure_display,r.modality_code,v.status AS report_status";
+   +"r.accession_number,r.procedure_display,r.modality_code,v.status AS report_status,"
+   // Whether the finding still stands: its report may be sent back for correction, or replaced by a later one.
+   +"CASE WHEN later.critical_finding IS NOT NULL THEN 'REPLACED' WHEN v.status='RETURNED' THEN 'RETURNED' ELSE 'STANDS' END AS finding_state,later.critical_finding AS later_critical_finding";
  private static final String ALERT_JOIN=" FROM imaging_critical_alerts a JOIN imaging_requests r ON r.tenant_id=a.tenant_id AND r.facility_id=a.facility_id AND r.request_id=a.request_id"
-   +" JOIN imaging_report_versions v ON v.tenant_id=a.tenant_id AND v.facility_id=a.facility_id AND v.version_id=a.report_version_id";
+   +" JOIN imaging_report_versions v ON v.tenant_id=a.tenant_id AND v.facility_id=a.facility_id AND v.version_id=a.report_version_id"
+   // The newest later version that replaces this one: a verified one, or, once this one was sent back, the next one submitted.
+   +" LEFT JOIN LATERAL (SELECT n.critical_finding FROM imaging_report_versions n WHERE n.tenant_id=v.tenant_id AND n.facility_id=v.facility_id AND n.request_id=v.request_id AND n.version_no>v.version_no"
+   +" AND (n.status='VERIFIED' OR (v.status='RETURNED' AND n.status='SUBMITTED')) ORDER BY n.version_no DESC LIMIT 1) later ON true";
  /** Open (default) or all critical alerts visible to this actor: the recipient always, patients in scope, and after escalation the doctors and the radiologists. */
  public List<Map<String,Object>> listCriticalAlerts(TrustedAccessContext a,String state,Instant now){
   need(a,"imaging:read");
@@ -1404,14 +1417,19 @@ public final class ImagingJdbc {
   need(a,"imaging:config-approve");
   if(!Set.of("IN_SERVICE","RESTRICTED","OUT_OF_SERVICE").contains(state)||reasonCode==null||!REASON.matcher(reasonCode).matches())throw new ImagingRefusal("invalid_machine");
   return tx((c,ref)->{
-   var mc=one(c,"SELECT state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
+   var mc=one(c,"SELECT code,state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
    if(mc==null)throw new ImagingRefusal("not_found");
    if(state.equals(mc.get("stateCode")))return new Result(machineId,true);
    if(exec(c,"UPDATE imaging_machines SET state_code=?,version=? WHERE machine_id=? AND version=?",state,((Number)mc.get("version")).intValue()+1,machineId,((Number)mc.get("version")).intValue())!=1)
     throw new ImagingRefusal("stale_version");
+   if("OUT_OF_SERVICE".equals(state))machineFault(c,a,ref,command,machineId,String.valueOf(mc.get("code")),state);
    audit(c,a,null,"m12.machine.state",command,ref);
    return new Result(machineId,false);
   });
+ }
+ /** Hands a fault to maintenance in the caller's transaction (ImagingAlertRelay to M37): the machine's own code and its state, never the note. */
+ private void machineFault(Connection c,TrustedAccessContext a,String ref,UUID command,UUID machineId,String code,String state)throws SQLException{
+  outbox(c,a,ref,UUID.randomUUID(),1,"imaging.machine_fault",command,m("machineId",machineId.toString(),"machineCode",code,"stateCode",state));
  }
  /** Report a fault (work order OPEN) or open a quality check (DUE); machineStateCode withdraws/restricts/restores the machine in the same transaction. */
  public Result reportMaintenance(TrustedAccessContext a,UUID command,UUID machineId,String kind,String title,java.time.LocalDate dueDate,String resultValue,String note,String machineStateCode,Instant now){
@@ -1425,13 +1443,16 @@ public final class ImagingJdbc {
     if(!machineId.equals(uid(done.get("machineId"))))throw new ImagingRefusal("command_id_reused");
     return new Result(uid(done.get("recordId")),true);
    }
-   var mc=one(c,"SELECT machine_id,state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
+   var mc=one(c,"SELECT machine_id,code,state_code,version FROM imaging_machines WHERE machine_id=? FOR UPDATE",machineId);
    if(mc==null)throw new ImagingRefusal("not_found");
    UUID id=UUID.randomUUID();
    exec(c,"INSERT INTO imaging_maintenance_records (tenant_id,facility_id,record_id,command_id,machine_id,kind,title,state_code,due_date,result_value,note,reported_by,reported_at,version,authorization_ref) VALUES (?,?,?,?,?,?,?, ?,?,?,?,?,?,1,?)",
     a.tenantId(),a.facilityId(),id,command,machineId,kind,title.strip(),"WORK_ORDER".equals(kind)?"OPEN":"DUE",dueDate,resultValue,note,a.actorId(),java.sql.Timestamp.from(now),ref);
    if(machineStateCode!=null&&!machineStateCode.equals(mc.get("stateCode")))
     exec(c,"UPDATE imaging_machines SET state_code=?,version=? WHERE machine_id=? AND version=?",machineStateCode,((Number)mc.get("version")).intValue()+1,machineId,((Number)mc.get("version")).intValue());
+   // One message for one report, also when it takes the machine out of service at the same time.
+   String after=machineStateCode==null?String.valueOf(mc.get("stateCode")):machineStateCode;
+   if("WORK_ORDER".equals(kind)||("OUT_OF_SERVICE".equals(after)&&!after.equals(mc.get("stateCode"))))machineFault(c,a,ref,command,machineId,String.valueOf(mc.get("code")),after);
    audit(c,a,null,"m12.maintenance.report",command,ref);
    return new Result(id,false);
   });
@@ -1614,7 +1635,11 @@ public final class ImagingJdbc {
    case "patient-identifiers"->ownAllowed(c,a,mine(rows(c,"SELECT mapping_id,patient_id,issuer,external_id,status,proposed_by,proposed_at,approved_by,approved_at,retired_at FROM imaging_patient_identifiers ORDER BY (status='PROPOSED') DESC,proposed_at DESC,mapping_id LIMIT 200"),"proposedBy","proposedByMe",a));
    // 08-H6, 08-H7: each request also says where its latest report stands, so a returned report or an unfinished amendment is found by its author.
    // The caller's own requests come first, so a busy department never pushes a doctor's request out of the list. Then reports waiting for their author, then every request still to finish: an old one must not fall behind 200 newer finished ones.
-   case "requests"->mine(mine(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening,l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
+   case "requests"->mine(mine(rows(c,"SELECT "+REQ_COLS+",(SELECT s.outcome FROM imaging_arrival_screenings s WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.request_id=r.request_id ORDER BY s.recorded_at DESC,s.screening_id DESC LIMIT 1) AS arrival_screening"
+     // The booked time and the number of pictures, so a list says them for any day and not for today's bookings only.
+     +",(SELECT b.starts_at FROM imaging_bookings b WHERE b.tenant_id=r.tenant_id AND b.facility_id=r.facility_id AND b.request_id=r.request_id AND b.status='ACTIVE' ORDER BY b.starts_at LIMIT 1) AS booked_starts_at"
+     +",(SELECT q.number_of_instances FROM imaging_acquisitions q WHERE q.tenant_id=r.tenant_id AND q.facility_id=r.facility_id AND q.request_id=r.request_id) AS number_of_images"
+     +",l.report_version_id,l.report_kind,l.report_status,l.report_author_id,l.report_return_reason_code,l.report_returned_at FROM imaging_requests r"
      +" LEFT JOIN LATERAL (SELECT v.version_id AS report_version_id,v.kind AS report_kind,v.status AS report_status,v.author_id AS report_author_id,v.return_reason_code AS report_return_reason_code,v.returned_at AS report_returned_at"
      +" FROM imaging_report_versions v WHERE v.tenant_id=r.tenant_id AND v.facility_id=r.facility_id AND v.request_id=r.request_id ORDER BY v.version_no DESC LIMIT 1) l ON true"
      +" ORDER BY (r.requester_id=?) DESC,(l.report_status IS NOT NULL AND l.report_status IN ('DRAFT','RETURNED')) DESC,(r.cancelled_at IS NULL AND r.released_at IS NULL) DESC,r.created_at DESC,r.request_id LIMIT 200",a.actorId()),"reportAuthorId","reportByMe",a),"requesterId","requestedByMe",a);

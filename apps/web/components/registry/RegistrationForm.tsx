@@ -3,7 +3,7 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {facilityToday} from "../../lib/facility-profile";
+import {facilityToday,showDate} from "../../lib/facility-profile";
 import {CalendarPlus,FolderOpen,Link2,ScanSearch,UserCheck,UserPlus,X} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -15,7 +15,8 @@ import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentP
 import {useReceptionSettings} from "../dashboards/office/reception-kit";
 import {CareConsentNotice} from "../privacy/CareConsentNotice";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage} from "../dashboards/kit";
-import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
+import {ageOf,recordNumber,sexShort} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import ps from "./patient-search.module.css";
 import act from "../shared-pickers/actions.module.css";
 
@@ -214,8 +215,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
     {dup==="failed"&&<StateMessage kind="error" message={t.dupFailed}/>}
     {dup==="noName"&&<p className="form-note" role="note">{t.dupNoName}</p>}
     {Array.isArray(dup)&&(dup.length===0?<StateMessage kind="empty" message={t.dupNone}/>:<><p className="form-note" role="note">{t.dupFound}</p>
-     <ul className={ps.matches}>{dup.map(m=>{const age=ageYears(m.dob);return <li key={m.patientId}>
-      <span><strong>{m.name??t.unnamed}</strong><small>{[age===null?"":age+" "+t.years,sexShort(m.sex,lang),m.dob??"",recordNumber(m.patientId)].filter(Boolean).join(" · ")}</small></span>
+     <ul className={ps.matches}>{dup.map(m=>{const age=ageLine(ageOf(m.dob),lang);return <li key={m.patientId}>
+      <span><strong>{m.name??t.unnamed}</strong><small>{[age,sexShort(m.sex,lang),m.dob?showDate(m.dob,lang,"UTC"):"",recordNumber(m.patientId)].filter(Boolean).join(" · ")}</small></span>
       <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(m.patientId)}><FolderOpen size={20} aria-hidden="true"/>{t.openRecord}</Link></li>;})}</ul></>)}
    </div>
    {/* Only a check that read the register can be cleared: a failed check or a missing name never offers the box. */}

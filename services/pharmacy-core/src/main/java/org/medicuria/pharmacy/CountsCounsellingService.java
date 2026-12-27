@@ -39,7 +39,8 @@ public class CountsCounsellingService {
  private static final Map<String,String> COUNT_REASON_BY_TYPE=Map.of("ADJUST_IN","COUNT_GAIN","ADJUST_OUT","COUNT_LOSS");
  private final Db db;
  private final SecondPersonService people;
- public CountsCounsellingService(Db db,SecondPersonService people){this.db=db;this.people=people;}
+ private final MedicineList medicines;
+ public CountsCounsellingService(Db db,SecondPersonService people,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.people=people;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  private static BigDecimal countedQty(String v){
   if(v==null||!QTY_OR_ZERO.matcher(v).matches())throw new Violation("invalid_quantity");
@@ -69,13 +70,18 @@ public class CountsCounsellingService {
   String product=b.productCode()==null||b.productCode().isBlank()?null:Domain.code(b.productCode(),"invalid_code");
   String location=b.locationCode()==null||b.locationCode().isBlank()?null:Domain.code(b.locationCode(),"invalid_code");
   String group=b.medicineClass()==null||b.medicineClass().isBlank()?null:Domain.text(b.medicineClass().strip(),2,80,"invalid_text");
+  List<MedicineCodes.Entry> list=product==null&&group==null?null:medicines.entries(a); // read with no transaction open
   return db.command(a,key,"count.start",b,()->{
    // One query whatever the scope: each part of the scope that is given narrows it.
    StringBuilder sql=new StringBuilder("SELECT s.batch_id,s.location_code,b.product_code,b.batch_no,b.expiry_date,b.unit,s.on_hand FROM "+S+"stock_balances s JOIN "+S+"batches b ON b.cell_id=s.cell_id AND b.facility_id=s.facility_id AND b.batch_id=s.batch_id WHERE true");
    List<Object> args=new ArrayList<>();
    if(location!=null){sql.append(" AND s.location_code=?");args.add(location);}
-   if(product!=null){sql.append(" AND b.product_code=?");args.add(product);}
-   if(group!=null){sql.append(" AND EXISTS(SELECT 1 FROM "+S+"medicine_reference r WHERE r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' AND lower(r.medicine_class)=lower(?))");args.add(group);}
+   if(product!=null){sql.append(" AND b.product_code IN (SELECT jsonb_array_elements_text(?::jsonb))");args.add(db.encode(MedicineCodes.match(list,product).codes()));}
+   if(group!=null){
+    List<String> codes=new ArrayList<>();
+    MedicineReferenceService.inForceByCode(db,list).forEach((code,r)->{if(group.equalsIgnoreCase((String)r.get("medicineClass")))codes.add(code);});
+    sql.append(" AND b.product_code IN (SELECT jsonb_array_elements_text(?::jsonb))");args.add(db.encode(codes));
+   }
    List<Map<String,Object>> snap=db.rows(sql+" ORDER BY b.product_code,b.expiry_date,s.location_code LIMIT "+(MAX_COUNT_LINES+1),args.toArray());
    // A count is sent back whole, so a scope that is too large is refused; lines are never left out without a word.
    if(snap.size()>MAX_COUNT_LINES)throw new Violation("count_scope_too_large");

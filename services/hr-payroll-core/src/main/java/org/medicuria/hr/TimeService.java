@@ -162,9 +162,9 @@ public class TimeService {
    // One statement gives the identity binding, published roster and attendance the same database snapshot.
    var rows=db.rows("""
        WITH linked AS (
-         SELECT id,staff_number FROM medicuria_hr.gate_employee(NULL)
+         SELECT g.id,g.staff_number,self.staff_id AS sign_in_id FROM medicuria_hr.gate_employee(NULL) g LEFT JOIN medicuria_hr.self_staff() self ON self.id=g.id
        ), binding AS (
-         SELECT count(*) AS matches,min(staff_number) AS staff_number FROM linked
+         SELECT count(*) AS matches,min(staff_number) AS staff_number,min(sign_in_id) AS sign_in_id FROM linked
        ), entries AS (
          SELECT 'shift' AS kind, s.id, s.starts_at, s.ends_at, r.status
          FROM linked JOIN medicuria_hr.roster_shifts s ON s.staff_id=linked.id
@@ -182,7 +182,7 @@ public class TimeService {
          SELECT v.entered_at,v.exited_at FROM linked JOIN medicuria_hr.gate_visits v ON v.staff_id=linked.id
          ORDER BY v.entered_at DESC,v.id DESC LIMIT 1
        )
-       SELECT binding.matches,binding.staff_number,e.kind,e.starts_at,e.ends_at,e.status,g.entered_at,g.exited_at,
+       SELECT binding.matches,binding.staff_number,binding.sign_in_id,e.kind,e.starts_at,e.ends_at,e.status,g.entered_at,g.exited_at,
          (SELECT witness_origin FROM medicuria_hr.gate_authorities) AS witness_origin
        FROM binding LEFT JOIN entries e ON binding.matches=1 LEFT JOIN last_gate g ON binding.matches=1
        ORDER BY e.starts_at,e.id
@@ -204,7 +204,7 @@ public class TimeService {
          r.fields->>'dept',s.family_name,s.given_name,r.id
        """,day.toString());
    var summary=rows.getFirst();
-   return m("staffNumber",summary.get("staffNumber"),"date",day.toString(),"onCall",onCall,"timeZone",zone.getId(),"shifts",shifts,"attendance",attendance,
+   return m("staffNumber",summary.get("staffNumber"),"signInId",summary.get("signInId"),"date",day.toString(),"onCall",onCall,"timeZone",zone.getId(),"shifts",shifts,"attendance",attendance,
     "lastGate",summary.get("enteredAt")==null?null:m("enteredAt",summary.get("enteredAt"),"exitedAt",summary.get("exitedAt")),
     "witnessOrigin",summary.get("witnessOrigin"));
   });
@@ -559,12 +559,12 @@ public class TimeService {
    return new Reply(200,db.one("SELECT * FROM medicuria_hr.roster_swap_requests WHERE id=?",id));
   });
  }
- /** Swap requests, newest first. A staffId filter matches requests made by that person and requests asking them to cover. */
+ /** Swap requests, newest first. A staffId filter matches requests made by that person and requests asking them to cover. Everybody may read the ones of their own staff file. */
  public Map<String,Object> listSwaps(Actor a,UUID staff,String status,int page,int size){
   if(page<0||size<1||size>100)throw new Violation("invalid_pagination");
   return db.scoped(a,()->{
    List<Object> args=new ArrayList<>();StringBuilder w=new StringBuilder(" WHERE true");
-   ownDepartmentsOnly(a,w,args,"ro.department_id");
+   if(staff==null||!a.has(Perm.SELF_PROFILE)||!db.ownRecord(staff))ownDepartmentsOnly(a,w,args,"ro.department_id");
    if(staff!=null){w.append(" AND (w.staff_id=? OR w.colleague_staff_id=?)");args.add(staff);args.add(staff);}
    if(status!=null){w.append(" AND w.status=?");args.add(status);}
    String f=" FROM medicuria_hr.roster_swap_requests w JOIN medicuria_hr.staff s1 ON s1.id=w.staff_id JOIN medicuria_hr.staff s2 ON s2.id=w.colleague_staff_id JOIN medicuria_hr.roster_shifts sh ON sh.id=w.shift_id JOIN medicuria_hr.rosters ro ON ro.id=w.roster_id";
@@ -641,8 +641,10 @@ public class TimeService {
    r.put("createdByMe",a.id().equals(r.get("createdBy")));
    r.put("preparedByMe",DepartmentService.prepared(db,a,id));
    r.put("canApprove","SUBMITTED".equals(r.get("status"))&&DepartmentService.approves(db,a)&&(!Boolean.TRUE.equals(r.get("preparedByMe"))||HrLimits.oneIsEnough(r)));
-   r.put("shifts",db.rows("SELECT s.id,s.template_id,t.code AS template_code,s.staff_id,st.staff_number,st.family_name,s.starts_at,s.ends_at,s.overtime,s.overtime_authorized_by "+
-    "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.shift_templates t ON t.id=s.template_id LEFT JOIN medicuria_hr.staff st ON st.id=s.staff_id WHERE s.roster_id=? ORDER BY s.starts_at,st.family_name NULLS LAST",id));
+   r.put("shifts",db.rows("SELECT s.id,s.template_id,t.code AS template_code,s.staff_id,st.staff_number,st.staff_id AS sign_in_id,st.given_name,st.family_name,s.starts_at,s.ends_at,s.overtime,s.overtime_authorized_by,"+
+    // Leave approved after the roster was published. Only the fact: the kind of leave and its reason stay with the leave request.
+    "EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=s.staff_id AND l.status='APPROVED' AND l.from_date<=(s.starts_at AT TIME ZONE ?)::date AND l.to_date>=(s.starts_at AT TIME ZONE ?)::date) AS on_leave "+
+    "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.shift_templates t ON t.id=s.template_id LEFT JOIN medicuria_hr.staff st ON st.id=s.staff_id WHERE s.roster_id=? ORDER BY s.starts_at,st.family_name NULLS LAST",db.zone().getId(),db.zone().getId(),id));
    return r;
   });
  }
@@ -826,7 +828,7 @@ public class TimeService {
   * Permission: m24:roster_read may read any unit of the facility; any other linked staff member (staff:self_profile) may read
   * ONLY their own department, and may leave unit empty to mean "my unit". Facility isolation and CONFIDENTIAL staff are enforced
   * by row-level security (hr_confidential_staff), so a hidden person simply does not appear. Read only: no state change, no audit row.
-  * state, worked out at read time on the server clock: ON_LEAVE (approved leave covers the date), CLOCKED_IN (inside the gate, or an open, uncorrected
+  * state, worked out at read time on the server clock: ON_LEAVE (approved leave covers the hospital day on which the shift starts), CLOCKED_IN (inside the gate, or an open, uncorrected
   * clock-in overlapping the shift), FINISHED (shift ended), UPCOMING (not started), DUE (started, no clock-in yet).
   */
  public Map<String,Object> unitShifts(Actor a,String date,String unit){
@@ -849,17 +851,17 @@ public class TimeService {
    Timestamp lo=Timestamp.from(day.atStartOfDay(db.zone()).toInstant()),hi=Timestamp.from(day.plusDays(1).atStartOfDay(db.zone()).toInstant());
    Timestamp now=Timestamp.from(db.clock.instant());
    List<Map<String,Object>> rows=db.rows(
-    "SELECT st.id AS staff_id,st.staff_number,st.given_name||' '||st.family_name AS display_name,p.title AS role,s.id AS shift_id,t.code AS shift_code,s.starts_at,s.ends_at,"+
-    "CASE WHEN EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' AND l.from_date<=? AND l.to_date>=?) THEN 'ON_LEAVE' "+
+    "SELECT st.id AS staff_id,st.staff_number,st.staff_id AS sign_in_id,st.given_name||' '||st.family_name AS display_name,p.title AS role,s.id AS shift_id,t.code AS shift_code,s.starts_at,s.ends_at,"+
+    "CASE WHEN EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=st.id AND l.status='APPROVED' AND l.from_date<=(s.starts_at AT TIME ZONE ?)::date AND l.to_date>=(s.starts_at AT TIME ZONE ?)::date) THEN 'ON_LEAVE' "+
     " WHEN EXISTS(SELECT 1 FROM (SELECT ar.clock_in AS came FROM medicuria_hr.attendance_records ar WHERE ar.staff_id=st.id AND ar.clock_out IS NULL "+
     "  AND NOT EXISTS(SELECT 1 FROM medicuria_hr.attendance_records c WHERE c.corrects_id=ar.id) "+
     "  UNION ALL SELECT v.entered_at FROM medicuria_hr.gate_visits v WHERE v.staff_id=st.id AND v.exited_at IS NULL) i WHERE i.came<s.ends_at AND i.came>s.starts_at-make_interval(hours=>?)) THEN 'CLOCKED_IN' "+
     " WHEN s.ends_at<=? THEN 'FINISHED' WHEN s.starts_at>? THEN 'UPCOMING' ELSE 'DUE' END AS state "+
     "FROM medicuria_hr.roster_shifts s JOIN medicuria_hr.rosters r ON r.id=s.roster_id JOIN medicuria_hr.staff st ON st.id=s.staff_id "+
     "JOIN medicuria_hr.positions p ON p.id=st.position_id JOIN medicuria_hr.shift_templates t ON t.id=s.template_id "+
-    "WHERE r.status='PUBLISHED' AND r.department_id=? AND s.starts_at<? AND s.ends_at>? AND st.status<>'TERMINATED' "+
+    "WHERE r.status='PUBLISHED' AND r.department_id=? AND s.starts_at<? AND s.ends_at>? AND st.status='ACTIVE' "+
     "ORDER BY s.starts_at,st.family_name,st.id",
-    Date.valueOf(day),Date.valueOf(day),HrLimits.number(db,"shift_clock_in_window_hours"),now,now,deptId,hi,lo);
+    db.zone().getId(),db.zone().getId(),HrLimits.number(db,"shift_clock_in_window_hours"),now,now,deptId,hi,lo);
    return m("date",day.toString(),"timeZone",db.zone().getId(),"unit",m("code",dept.getFirst().get("code"),"name",dept.getFirst().get("name")),"items",rows);
   });
  }
@@ -1217,7 +1219,7 @@ public class TimeService {
    long notice=FacilitySettings.number(FacilitySettings.current(db),"leave_notice_days");
    args.addAll(0,List.of(db.zone().getId(),notice));
    List<Map<String,Object>> rows=db.rows("SELECT l.id,l.staff_id,s.staff_number,s.given_name,s.family_name,s.department_id,t.code AS leave_type,t.paid,l.from_date,l.to_date,l.days,l.status,l.requested_by,l.decided_by,l.decision_note,l.reason,l.cover_staff_id,"+
-    "(SELECT c.family_name||' '||c.given_name FROM medicuria_hr.staff c WHERE c.id=l.cover_staff_id) AS cover_name,"+END_REASON+",l.version,"+
+    "(SELECT c.given_name||' '||c.family_name FROM medicuria_hr.staff c WHERE c.id=l.cover_staff_id) AS cover_name,"+END_REASON+",l.version,"+
     "(l.from_date-(l.created_at AT TIME ZONE ?)::date)<? AS short_notice"+f+w+
     " ORDER BY l.from_date DESC,l.id LIMIT ? OFFSET ?",args.toArray());
    var right=DecisionRules.leaveRight(db,a);

@@ -7,7 +7,7 @@ import {ClipboardCheck,Clock,RefreshCw,UserCheck,UserMinus,type LucideIcon} from
 import {useContext,useEffect,useState,type ReactNode} from "react";
 import {mayRead,ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {decimalsFromCurrencyList} from "../../../lib/billing-and-cashier/amount";
-import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {currencyDisplayName,formatMinor} from "../../../lib/billing-and-cashier/format";
 import {totalsOf,type CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
 import {SOURCES,readPhase,type Reads} from "../../../lib/dashboards/diagnostics.mjs";
 import {facilityDayOf,facilityToday,facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
@@ -25,7 +25,7 @@ import {fmtDate} from "./lists";
 
 type Done={done:number;late:number};
 type Tasks={open:number;overdue:number;today:Done;week:Done;atLeast:boolean};
-type Money={currency:string;today:string;week:string};
+type Money={currency:string;/** Whole smallest units; the page writes them in its language with the hospital's name of the currency. */today:number;week:number;digits:number;names:{en:string;fr:string}};
 export type Results={days:DayResult[];now:ReturnType<typeof teamNow>|null;tasks:Tasks|null;hospital:Figure[];own:Figure[];waiting:Waiting[];money:Money[];
  /** A read that did not answer (not one that was refused): the page is not complete. */
  failed:boolean};
@@ -89,11 +89,11 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
  const money=async():Promise<Money[]>=>{
   if(kind!=="money"||!mayRead("billing"))return [];
   const get=async(path:string)=>{try{const r=await fetch("/api/billing-and-cashier/proxy/"+path,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});return r.ok?await r.json() as unknown:note(r.status);}catch{failed=true;return null;}};
-  const [totals,list]=await Promise.all([get("payments/totals?days=7"),get("config/currencies")]);
+  const [totals,list,setup]=await Promise.all([get("payments/totals?days=7"),get("config/currencies"),get("settings")]);
   const digits=decimalsFromCurrencyList(list);
   // An amount whose currency has no known number of decimals is left out rather than shown a hundred times too large.
   return totalsOf(totals).flatMap((c:CurrencyTotals)=>{const n=digits[c.currency];if(n===undefined)return [];
-   return [{currency:c.currency,today:formatMinor(c.receivedMinor,n,c.currency),week:formatMinor(c.byDay.reduce((s,x)=>s+x.amountMinor,0),n,c.currency)}];});
+   return [{currency:c.currency,today:c.receivedMinor,week:c.byDay.reduce((s,x)=>s+x.amountMinor,0),digits:n,names:{en:currencyDisplayName(setup,c.currency,"en"),fr:currencyDisplayName(setup,c.currency,"fr")}}];});
  };
  const [shifts,covered,done,h,o,w,m]=await Promise.all([Promise.all(days.map(duty)),cover(),tasks(),hospital(),own(),waiting(),money()]);
  const last=shifts[shifts.length-1];
@@ -145,7 +145,7 @@ export function ResultsView({r,again}:{r:Results;again:()=>void}){
   {!!r.own.length&&<DwCard title={t("Work of the department","Travail du service")}>{work(r.own,t("Work of the department","Travail du service"))}</DwCard>}
   {!!r.hospital.length&&<DwCard title={t("Work done","Travail effectué")}>{work(r.hospital,t("Work done","Travail effectué"))}
    <p className="fnote">{t("Counted over the whole hospital for this kind of work.","Compté sur tout l’hôpital pour ce type de travail.")}</p></DwCard>}
-  {!!r.money.length&&<DwCard title={t("Money received","Encaissements")}><DwTable label={t("Money received","Encaissements")} cols={[t("Currency","Devise"),day,week]} keys={r.money.map(x=>x.currency)} rows={r.money.map(x=>[x.currency,x.today,x.week])}/>
+  {!!r.money.length&&<DwCard title={t("Money received","Encaissements")}><DwTable label={t("Money received","Encaissements")} cols={[t("Currency","Devise"),day,week]} keys={r.money.map(x=>x.currency)} rows={r.money.map(x=>[x.names[lang==="fr"?"fr":"en"],...[x.today,x.week].map(n=>formatMinor(n,x.digits,x.names[lang==="fr"?"fr":"en"],lang==="fr"?"fr":"en"))])}/>
    <p className="fnote">{t("Payments and deposits of the whole hospital, before money given back.","Paiements et acomptes de tout l’hôpital, avant remboursements.")}</p></DwCard>}
   {!r.days.length&&!k&&!r.waiting.length&&!r.own.length&&!r.hospital.length&&!r.money.length&&!r.failed&&<DwEmpty>{t("There are no figures your job may read for this department.","Aucun chiffre de ce service n’est ouvert à votre poste.")}</DwEmpty>}
  </>;

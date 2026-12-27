@@ -4,7 +4,7 @@ import {useMemo,useState} from "react";
 import {Clock,LogOut,Palmtree,UserMinus,UserPlus,Users} from "lucide-react";
 import {hrReport,type HrLine,type HrLists} from "../../lib/office-reports/hr";
 import {DwSelect} from "../hr/dw/Dw";
-import {Figures,PeriodBar,SheetCard,periodWords,useOfficePeriod,type Sheet} from "./OfficeReports";
+import {Figures,PeriodBar,SheetCard,paperFigures,periodWords,useOfficePeriod,type Figure,type Sheet} from "./OfficeReports";
 import {OW,type Lang} from "./words";
 
 /** state of each list: read, still being read, refused or failed, or only its first part. */
@@ -23,14 +23,18 @@ export function HrPeriod({lists,states,lang}:{lists:HrLists;states:HrStates;lang
  const sheet:Sheet={title:fr?"Personnel par service":"Staff by department",cols:[fr?"Service":"Department",...cols.map(c=>c.label)],
   rows:(r?.lines??[]).map(l=>[l.dept,...cols.map(c=>value(states[c.of],l.line[c.k]))]),total:r?[w.total,...cols.map(c=>value(states[c.of],r.now[c.k]))]:undefined};
  const cut=cols.some(c=>states[c.of]==="cut"),none=[...new Set(cols.filter(c=>states[c.of]==="none").map(c=>c.label))];
+ const NOTE=fr?"Congés approuvés dont un jour au moins tombe dans la période ; départs clôturés ; heures supplémentaires demandées ou faites, sans celles refusées ou annulées.":"Approved leave with at least one day in the period; closed departures; overtime asked for or worked, without what was refused or cancelled.";
+ const notRead=(fr?"Non lu, donc non compté : ":"Not read, so not counted: ")+none.join(", ")+".";
+ const figures:Figure[]=!r?[]:cols.map(c=>{const st=states[c.of],plain=st==="ready"&&c.k!=="staff";return {icon:c.icon,label:c.label,value:value(st,r.now[c.k]),now:plain?r.now[c.k]:undefined,was:plain?r.was[c.k]:undefined,show,
+    sub:st==="none"?(fr?"Non lu":"Not read"):undefined};});
+ sheet.figures=paperFigures(figures,lang);sheet.notes=[...(cut?[w.cut]:[]),...(none.length?[notRead]:[]),NOTE];
  return <>
   <PeriodBar period={period} lang={lang}/>
   <div className="cx-card"><DwSelect label={fr?"Service":"Department"} value={dept} onChange={setDept}><option value="">{fr?"Tous les services":"All departments"}</option>{depts.map(d=><option key={d} value={d}>{d}</option>)}</DwSelect></div>
-  {r&&range&&<><Figures lang={lang} items={cols.map(c=>{const st=states[c.of],plain=st==="ready"&&c.k!=="staff";return {icon:c.icon,label:c.label,value:value(st,r.now[c.k]),now:plain?r.now[c.k]:undefined,was:plain?r.was[c.k]:undefined,show,
-    sub:st==="none"?(fr?"Non lu":"Not read"):undefined};})}/>
+  {r&&range&&<><Figures lang={lang} items={figures}/>
    <SheetCard sheet={sheet} period={(dept?dept+" · ":"")+periodWords(range,lang)} lang={lang} empty={states.people==="loading"?w.loading:undefined}>
     {cut&&<p className="fnote">{w.cut}</p>}
-    {none.length>0&&<p className="fnote">{(fr?"Non lu, donc non compté : ":"Not read, so not counted: ")+none.join(", ")+"."}</p>}
-    <p className="fnote">{fr?"Congés approuvés dont un jour au moins tombe dans la période ; départs clôturés ; heures supplémentaires demandées ou faites, sans celles refusées ou annulées.":"Approved leave with at least one day in the period; closed departures; overtime asked for or worked, without what was refused or cancelled."}</p></SheetCard></>}
+    {none.length>0&&<p className="fnote">{notRead}</p>}
+    <p className="fnote">{NOTE}</p></SheetCard></>}
  </>;
 }

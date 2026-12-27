@@ -1,5 +1,6 @@
 "use client";
 /** Shared parts of the offline screens (M38): frame, states, badges, pages and rights. Refused, failed and empty are three different messages. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -101,22 +102,15 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
-const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+type Tone=AreaTone;
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",critical:"critical",neutral:undefined};
 /** A state in words; the colour only supports the word. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
 /** Colour of a state. An unknown state gets the neutral colour and is never shown as good. */
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":case "APPLIED":case "RESOLVED":case "ACTIVE":case "COMPLETED":return "ok";
-  case "ACCEPTED_PENDING_DOMAIN":case "PENDING_DOMAIN":case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":case "PROPOSED":return "info";
-  case "INCOMPLETE":case "STALE":case "CONFLICT":case "OPEN":case "FROZEN":case "FENCED":case "RETRY":return "warn";
-  case "FAILED":case "REJECTED":case "EXPIRED":case "SUSPENDED":case "REVOKED":case "ABORTED":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /**
  * Loads a resource when the screen opens and keeps it fresh: it is read again every 30 seconds, when the page becomes visible and when the

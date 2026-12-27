@@ -67,7 +67,6 @@
 .root.root :global(.pill).idle{background:var(--neutral-bg);color:var(--neutral-fg);border-color:var(--neutral-border)}
 .root.root :global(.crit){border:1px solid var(--danger);color:var(--danger);background:var(--surface);font-weight:600}
 
-.paper{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:var(--space-4);margin-block-end:var(--space-3);min-inline-size:0}
 .input{display:block;inline-size:100%;min-block-size:var(--control-height);padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:400;box-sizing:border-box}
 .input:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .textarea{min-block-size:72px;resize:vertical}

@@ -1778,7 +1778,7 @@
   "/api/v1/imaging/critical-alerts": {
    "get": {
     "operationId": "listCriticalAlerts",
-    "summary": "Critical findings (V509 consumer of imaging.critical_finding): alerts for the requesting clinician, for patients in the caller's scope, and after escalation for holders of imaging:verify. state=open lists unacknowledged alerts (escalation is recorded when due); state=all lists acknowledged alerts too. Each alert carries its communication attempts and recipientName, the registered name of the person to call (null when not registered).",
+    "summary": "Critical findings (V509 consumer of imaging.critical_finding): alerts for the requesting clinician, for patients in the caller's scope, and after escalation for holders of imaging:verify. state=open lists unacknowledged alerts (escalation is recorded when due); state=all lists acknowledged alerts too. Each alert carries its communication attempts and recipientName, the registered name of the person to call (null when not registered). findingState says whether the finding still stands: STANDS, RETURNED (its report was sent back for correction) or REPLACED (a later report took its place); laterCriticalFinding says whether that later report is critical too (null when there is none). The alert stays open until it is acknowledged, whatever its findingState. The request detail gives the same two fields in criticalAlerts.",
     "security": [
      {
       "bearerAuth": []
@@ -1986,7 +1986,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509; imaging:read, imaging:settings_propose or imaging:settings_approve): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale. arrivalAnswersKept: this server can store the safety questions asked on arrival (POST requests/{id}/arrival-screening); absent from an earlier service, treat as false.",
+    "summary": "Imaging settings in force (V509; imaging:read, imaging:settings_propose or imaging:settings_approve): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale. V1535: also unreportedAlertMinutes. V1620: also unreportedLookBackDays. arrivalAnswersKept: this server can store the safety questions asked on arrival (POST requests/{id}/arrival-screening); absent from an earlier service, treat as false.",
     "security": [
      {
       "bearerAuth": []
@@ -2093,6 +2093,12 @@
           "minimum": 0,
           "maximum": 1440,
           "description": "V1535: minutes a recorded scan may stand without a report before the doctor who asked is told \"images ready, not reported\" (default 60; 0 tells nobody). Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "unreportedLookBackDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30,
+          "description": "V1620: days beyond unreportedAlertMinutes a scan without a report is still told; an older one is left alone (default 1). Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false
@@ -2755,7 +2761,7 @@
   "/api/v1/imaging/machines/{machineId}/state": {
    "post": {
     "operationId": "changeMachineState",
-    "summary": "Change a machine state (IN_SERVICE, RESTRICTED or OUT_OF_SERVICE) with a reason (V509, imaging:config-approve).",
+    "summary": "Change a machine state (IN_SERVICE, RESTRICTED or OUT_OF_SERVICE) with a reason (V509, imaging:config-approve). OUT_OF_SERVICE writes the event imaging.machine_fault (code and state, no note), told to the maintenance role.",
     "security": [
      {
       "bearerAuth": []
@@ -2830,7 +2836,7 @@
   "/api/v1/imaging/maintenance": {
    "post": {
     "operationId": "reportMaintenance",
-    "summary": "Report a fault (work order) or open a quality check; machineStateCode optionally restricts or withdraws the machine in the same transaction (V509).",
+    "summary": "Report a fault (work order) or open a quality check; machineStateCode optionally restricts or withdraws the machine in the same transaction (V509). A work order, or a machine taken out of service, writes the event imaging.machine_fault once (code and state, no note), told to the maintenance role.",
     "security": [
      {
       "bearerAuth": []

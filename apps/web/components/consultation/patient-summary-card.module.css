@@ -63,4 +63,3 @@
  .qr{justify-self:end}
  .photoButton{min-height:var(--control-height-touch)}
 }
-@media print{.photoButton,.bandButton{display:none}}

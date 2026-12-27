@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.medicuria.nursing.NursingDb.Refused;
+import org.medicuria.safety.HospitalWords;
 import org.medicuria.security.TrustedAccessContext;
 
 /**
@@ -678,10 +679,13 @@ public final class MaternityJdbc {
  /** Records one step of newborn care, once for each live birth. Needs maternity:write. */
  public Result recordNewbornCare(TrustedAccessContext a,UUID command,UUID birth,String care,Instant now){
   NursingDb.need(a,"maternity:write");
-  String item=MaternityRules.oneOf(care,MaternityRules.NEWBORN_CARE,"invalid_care");
+  // A code that is not one of the standard steps may be one the hospital added (V1621); that is asked inside the transaction.
+  boolean own=care!=null&&HospitalWords.CODE.matcher(care).matches()&&!MaternityRules.NEWBORN_CARE.contains(care);
+  String item=own?care:MaternityRules.oneOf(care,MaternityRules.NEWBORN_CARE,"invalid_care");
   return NursingDb.tx(connections.forActor(a),c->{
    UUID prior=existing(c,"maternity_newborn_care","care_id",command);
    if(prior!=null)return new Result(one(c,CARE+"WHERE care_id=?",prior),true);
+   if(own&&!HospitalWords.known(c,a,"newbornCare",item))throw new Refused("invalid_care");
    Map<String,Object> b=birth(c,birth);
    if(!"LIVE_BIRTH".equals(b.get("outcome")))throw new Refused("not_live_birth");
    if(!rows(c,CARE+"WHERE birth_id=? AND care=?",birth,item).isEmpty())throw new Refused("already_recorded");

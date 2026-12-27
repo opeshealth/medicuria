@@ -39,6 +39,8 @@ export const TRANSFERS:Binding={working:["create"],
   move:{noReason:true,run:async row=>svcPost(offline("POST","transfers/"+row.key+"/completion",{body:{expectedVersion:trVer.get(row.key)??0}}))}},
  read:()=>pageList(offline("GET","transfers",{query:{page:0,size:100}})),
  map:(r,ctx)=>(trVer.set(s(r.id),Number(r.version??0)),
-  row(s(r.id),TRANSFER_STATE[s(r.status)]??stateOf(r.status),{src:s(r.fromOwner),dst:s(r.toOwner),why:word(ctx.lang,r.reason)},{title:s(r.fromOwner)+" → "+s(r.toOwner)})),
+  row(s(r.id),TRANSFER_STATE[s(r.status)]??stateOf(r.status),{src:s(r.fromOwner),dst:s(r.toOwner),why:word(ctx.lang,r.reason)},{title:s(r.fromOwner)+" → "+s(r.toOwner),
+   /* The fencing evidence asks for this number, and the service refuses any other. */
+   ...(r.currentHeadVersion!=null?{extra:[[ctx.lang==="fr"?"Dernière version de la source":"Last source version",s(r.currentHeadVersion)]] as [string,string][]}:{})})),
  why:OFFLINE_WHY
 };

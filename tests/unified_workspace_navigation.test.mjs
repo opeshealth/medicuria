@@ -47,7 +47,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
   if(name.endsWith("/viewer-access"))return localTsx(path.join(root,"apps/web/lib/app-shell/viewer-access.ts"));
   if(name.endsWith("/service-names"))return localTsx(path.join(root,"apps/web/lib/service-names.ts"));
-  if(name.endsWith("/print-branding"))return {usePrintBranding:()=>({})};
+  if(name.endsWith("/hospital-name"))return {useHospitalName:()=>"Synthetic facility"};
   if(name==="../brand/Brand"){
    const brandFile=path.join(root,"apps/web/components/brand/Brand.tsx"),brand={exports:{}};
    const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;

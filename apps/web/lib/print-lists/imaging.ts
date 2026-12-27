@@ -151,7 +151,7 @@ export function bloodStockSheet(lang:Lang,f:Fmt,all:BloodUnit[]):Sheet{
  const group=(u:BloodUnit)=>{const i=BLOOD_GROUPS.indexOf(u.groupCode);return i<0?99:i;};
  const rows=[...units].sort((a,b)=>group(a)-group(b)||a.groupCode.localeCompare(b.groupCode)||a.expiresAt.localeCompare(b.expiresAt)||a.unitRef.localeCompare(b.unitRef));
  const state=(u:BloodUnit):Cell=>u.expired?{text:at(lang,["Expired: do not use","Périmée : ne pas utiliser"]),tone:"danger"}
-  :{text:at(lang,STATE[u.state]),tone:u.state==="AVAILABLE"?"normal":u.state==="RESERVED"?"low":u.state==="QUARANTINED"?"danger":"high"};
+  :{text:at(lang,STATE[u.state]),tone:u.state==="AVAILABLE"?"normal":u.state==="RESERVED"?"low":"high"};
  const expiry=(u:BloodUnit):Cell=>{const d=dayOf(u.expiresAt,f);return d&&!u.expired&&u.expiringSoon?{text:d+" ("+at(lang,["soon","bientôt"])+")",tone:"high"}:d;};
  return {cols:[{label:["Unit number","Numéro de poche"],width:"21%"},{label:["Group","Groupe"],width:"10%",nowrap:true},{label:["Collected","Prélevée le"],width:"13%",nowrap:true},{label:["Expiry","Péremption"],width:"18%",nowrap:true},{label:["Storage place","Lieu de conservation"]},{label:["State","État"],width:"22%"}],
   sections:grouped(lang,rows,u=>u.productCode,k=>productWord(lang,k),Object.keys(PRODUCT),u=>[u.unitRef,{text:u.groupCode,bold:true},dayOf(u.collectedAt,f),expiry(u),spaced(u.storageCode)??spaced(u.intakeStorageCode),state(u)]),

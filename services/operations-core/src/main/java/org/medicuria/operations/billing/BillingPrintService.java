@@ -135,16 +135,16 @@ public class BillingPrintService {
  public Map<String,Object> prepareTemplates(Cmd c){
   OperationWorkflow.Actor a=c.actor();a.require("m19:config");
   return core.command(c,BillingCore.fingerprint("print.template.prepare"),()->{
-   String hospital=FacilityBranding.read(core.jdbc,a.cell(),a.facility()).name();
+   var branding=FacilityBranding.read(core.jdbc,a.cell(),a.facility());String hospital=branding.name();
    if(hospital==null||hospital.isBlank())throw BillingException.conflict("hospital_name_not_set");
    Set<String> there=new HashSet<>(core.jdbc.queryForList("SELECT doc_code||' '||locale FROM medicuria_operations.m19_print_templates WHERE cell_id=? AND facility_id=? AND status IN('DRAFT','ACTIVE')",
     String.class,a.cell(),a.facility()));
    int made=0;
    for(String code:new TreeSet<>(DOC_CODES))for(String locale:List.of("en","fr")){
     if(there.contains(code+" "+locale))continue;
-    UUID id=UUID.randomUUID();
+    UUID id=UUID.randomUUID();String issuer=branding.nameIn(locale);
     core.jdbc.update("INSERT INTO medicuria_operations.m19_print_templates(cell_id,facility_id,template_id,doc_code,locale,issuer_name,legal_notice_text,created_by) VALUES(?,?,?,?,?,?,?,?)",
-     a.cell(),a.facility(),id,code,locale,hospital.length()>240?hospital.substring(0,240):hospital,"fr".equals(locale)?"Document non fiscal":"Not a fiscal document",a.actor());
+     a.cell(),a.facility(),id,code,locale,issuer.length()>240?issuer.substring(0,240):issuer,"fr".equals(locale)?"Document non fiscal":"Not a fiscal document",a.actor());
     core.event(c,"PRINT_TEMPLATE",id,"CREATED",null,"DRAFT",null,Map.of("docCode",code,"locale",locale));
     made++;
    }
@@ -1227,11 +1227,13 @@ public class BillingPrintService {
   * fallback only, so a facility with a template but no profile (and every existing template) prints exactly as before; a value
   * set nowhere is simply not printed. A failure to read the optional profile or settings never blocks an official copy.
   */
-private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,Object> t){
+private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,Object> t,String locale){
    var b=FacilityBranding.read(core.jdbc,a.cell(),a.facility());
    String tName=txt(t.get("issuer_name")),tTax=txt(t.get("issuer_tax_id")),tAddr=txt(t.get("issuer_address"));
-   String alt=b.name()!=null&&tName!=null&&!b.name().equals(tName)?tName:null;
-   return new PrintRender.Letterhead(b.name()!=null?b.name():tName,alt,b.address()!=null?b.address():tAddr,b.phone(),b.email(),b.taxNumber()!=null?b.taxNumber():tTax,b.authorisationNumber(),txt(t.get("series_label")),b.emblem());
+   String name=b.nameIn(locale);
+   // A copy in both languages has the French name under the first; another copy keeps the issuer of its template there when it is a different name.
+   String alt="bi".equals(locale)&&b.nameFr()!=null&&!b.nameFr().equals(name)?b.nameFr():name!=null&&tName!=null&&!tName.equals(name)&&!tName.equals(b.name())&&!tName.equals(b.nameFr())?tName:null;
+   return new PrintRender.Letterhead(name!=null?name:tName,alt,b.address()!=null?b.address():tAddr,b.phone(),b.email(),b.taxNumber()!=null?b.taxNumber():tTax,b.authorisationNumber(),txt(t.get("series_label")),b.emblem());
   }
  private static String txt(Object o){if(o==null)return null;String s=String.valueOf(o).strip();return s.isEmpty()?null:s;}
  /**
@@ -1255,7 +1257,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
   String vcode=printedCode(id,docCode,sourceType,sourceId,copy);
   ZoneId zone=zoneOf.getOrDefault(a.facility(),ZoneOffset.UTC);
   String paper=paperOf(a,docCode);
-  String html=PrintRender.html(docCode,locale,t,printed(a,snapshot,zone),copy,digits,currency,names,letterhead(a,t),new PrintRender.Verification(id.toString(),vcode),other,bi,new PrintRender.Options(paper,zone,webOrigin));
+  String html=PrintRender.html(docCode,locale,t,printed(a,snapshot,zone),copy,digits,currency,names,letterhead(a,t,locale),new PrintRender.Verification(id.toString(),vcode),other,bi,new PrintRender.Options(paper,zone,webOrigin));
   String digest=BillingCore.sha(html);
   core.jdbc.update("INSERT INTO medicuria_operations.m19_print_documents(cell_id,facility_id,document_id,doc_code,locale,source_type,source_id,copy_no,template_id,official,period_from,period_until,snapshot,body_html,content_digest,generated_by) "+
    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?::jsonb,?,?,?)",a.cell(),a.facility(),id,docCode,dbLocale,sourceType,sourceId,copy,t.get("template_id"),official,from,until,core.encode(snapshot),html,digest,a.actor());

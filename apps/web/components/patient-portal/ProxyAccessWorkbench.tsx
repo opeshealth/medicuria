@@ -84,7 +84,7 @@ type Account={id:string;subject_ref:string;status:string};
 type Config={kind:string;code:string;active:boolean};
 const TODO=["DRAFT","VERIFIED"];
 const tabOf=(status:string):Exclude<Tab,"ALL">=>TODO.includes(status)?"TODO":status==="ACTIVE"?"ACTIVE":"ENDED";
-const toneOf=(status:string):Tone|undefined=>status==="ACTIVE"?"good":status==="VERIFIED"?"info":status==="DRAFT"?"warning":undefined;
+const toneOf=(status:string):Tone|undefined=>status==="ACTIVE"?"good":status==="VERIFIED"?"good":undefined;
 /** People who act for a patient in the portal: grant, check the evidence, activate, revoke. The portal service decides every step. */
 export function ProxyAccessWorkbench(){
  useFacilityProfile();

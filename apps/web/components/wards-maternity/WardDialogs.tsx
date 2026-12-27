@@ -18,6 +18,7 @@ import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/dr
 import {readBoards} from "../../lib/beds/read-boards";
 import {admissionAgain,admissionNow} from "../../lib/beds/admission-again";
 import {readSavedWard} from "../../lib/beds/ward-memory";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
@@ -185,8 +186,9 @@ export const WARD_DIALOGS={
    const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null, // no doctor chosen: the one already responsible stays
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null,responsibleDoctorSeenId:d?.responsibleDoctorId??null, // no doctor chosen: the one already responsible stays
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
+    if(!w.ok&&w.error==="visit_doctor_not_changed")return serverMessage(w.error,l);
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);
    }
    return null;

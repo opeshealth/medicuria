@@ -1,0 +1,40 @@
+/* The window of every print preview. Flat, tokens only; the sheets inside have their own styles (print-engine.ts). */
+.window{position:fixed;inset:max(var(--space-4),env(safe-area-inset-top)) var(--space-4) var(--space-4);display:flex;flex-direction:column;min-inline-size:0;overflow:hidden;border:1px solid var(--border-strong);border-radius:var(--radius-dialog);background:var(--surface);color:var(--text);font-family:var(--font-ui)}
+:global(dialog[data-print-preview]):modal::backdrop{background:var(--overlay)}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);padding:var(--space-3) var(--space-4);border-block-end:1px solid var(--border)}
+.head.head h2{margin:0;flex:0 1 auto;min-inline-size:0;font-size:var(--type-section-title);line-height:var(--lh-section-title);font-weight:var(--weight-title);color:var(--navy);overflow-wrap:anywhere;text-wrap:balance}
+.count{color:var(--muted);font-size:var(--type-helper);font-variant-numeric:tabular-nums}
+.main{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-inline-start:auto}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-4);padding:var(--space-2) var(--space-4);border-block-end:1px solid var(--border)}
+.bar.bar label{display:flex;flex-direction:row;align-items:center;gap:var(--space-2);margin:0;inline-size:auto;font-size:var(--type-helper);font-weight:400}
+.bar.bar select{inline-size:auto;min-block-size:var(--control-height);padding:0 var(--space-2);border:1px solid var(--control-border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font:inherit}
+.views{display:flex}
+.views.views button{min-block-size:var(--control-height);margin:0;padding:0 var(--space-3);border:1px solid var(--control-border);background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+.views.views button:first-child{border-radius:var(--radius-control) 0 0 var(--radius-control)}
+.views.views button:last-child{border-inline-start:0;border-radius:0 var(--radius-control) var(--radius-control) 0}
+.views.views button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+.zoom{display:flex;align-items:center;gap:var(--space-2);margin-inline-start:auto;font-size:var(--type-helper);font-variant-numeric:tabular-nums}
+.zoom span{min-inline-size:48px;text-align:center}
+.window :is(.main,.zoom) button svg{inline-size:var(--icon-md);block-size:var(--icon-md);flex:none}
+.zoom.zoom button{inline-size:var(--control-height);padding:0}
+.zoom.zoom button[aria-pressed="true"]{border-color:var(--navy);background:var(--surface-subtle)}
+.note{margin:0;padding:var(--space-2) var(--space-4);border-block-end:1px solid var(--border);background:var(--surface-subtle);font-size:var(--type-helper)}
+.stage{position:relative;flex:1;min-block-size:0;background:var(--paper-desk)}
+.frame{display:block;inline-size:100%;block-size:100%;border:0;background:var(--paper-desk)}
+.frame:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.wait{position:absolute;inset:var(--space-6) 0 auto;margin:0;text-align:center;color:var(--paper-desk-text)}
+/* Printing without the window: the sheets still need their real width to be measured. */
+.away{position:fixed;inset-inline-start:-10000px;inset-block-start:0;inline-size:1200px;block-size:900px}
+@media (max-width:767px),(max-height:480px){
+ .window{inset:0;border:0;border-radius:0}
+ .head{padding:max(var(--space-2),env(safe-area-inset-top)) var(--space-3) var(--space-2)}
+ .bar{padding:var(--space-2) var(--space-3);gap:var(--space-2)}
+ .main{inline-size:100%;margin:0}
+ .main button{flex:1 1 auto;min-block-size:48px;padding-inline:var(--space-2)}
+ .main .close{flex:0 0 48px;padding:0}
+ .close span{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+ .bar.bar select,.views.views button,.zoom.zoom button{min-block-size:48px}
+ .views,.zoom{flex:1 1 100%;margin:0;justify-content:center}
+ .views.views button{flex:1}
+ .zoom{display:none}
+}

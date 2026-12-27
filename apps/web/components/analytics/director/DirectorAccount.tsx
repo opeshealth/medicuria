@@ -38,7 +38,7 @@ export function accountPage(w:Director){
  const entryWord=(x:DRow)=>x.state==="REFUSED"?tr("Refused","Refusée")
   :x.replaced===true?tr("Corrected","Corrigée"):x.state==="WAITING"?tr("Waiting for a second person","En attente d’une seconde personne")
   :alone(x)?tr("No second person was required","Aucune seconde personne requise"):tr("Confirmed","Confirmée");
- const entryState=(x:DRow)=><Pill tone={x.state==="REFUSED"?"crit":x.replaced===true?"off":x.state==="WAITING"?"warn":"ok"}
+ const entryState=(x:DRow)=><Pill tone={x.state==="REFUSED"?"urg":x.replaced===true?"off":x.state==="WAITING"?"warn":"ok"}
   icon={x.state==="WAITING"?Clock:x.state==="REFUSED"?X:Check}>
   {entryWord(x)}</Pill>;
  /** On the line itself, and never for an entry one recorded oneself: the service refuses it as well. */

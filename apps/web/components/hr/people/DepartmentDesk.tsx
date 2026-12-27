@@ -13,6 +13,7 @@ import {refusalWords} from "./DepartmentRoleFields";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
 import styles from "./people.module.css";
+import {departmentName} from "../../../lib/service-names";
 
 type Waiting={id:string;departmentName:string;periodStart:string;periodEnd:string;revision:number;submittedAt:string|null;submittedAs:string|null;submittedByName:string|null;shiftCount:number;vacancies:number;version:number};
 type Shift={id:string;templateCode:string;startsAt:string;endsAt:string;familyName:string|null;staffNumber:string|null};
@@ -45,20 +46,20 @@ export function RostersWaitingCard(){
   setError("");
   const r=await call<{shifts:Shift[]}>("GET",`rosters/${x.id}`);
   if(!r.ok){setError(refusalWords(lang,r));return;}
-  p.openPreview({name:`${t("Roster","Planning")} · ${x.departmentName}`,no:`${x.departmentName} · ${week(x)}`,title:t("ROSTER (NOT YET APPROVED)","PLANNING (PAS ENCORE APPROUVÉ)"),body:
+  p.openPreview({name:`${t("Roster","Planning")} · ${departmentName(x.departmentName,lang)}`,no:`${departmentName(x.departmentName,lang)} · ${week(x)}`,title:t("ROSTER (NOT YET APPROVED)","PLANNING (PAS ENCORE APPROUVÉ)"),body:
    <table><thead><tr><th>{t("Date","Date")}</th><th>{t("Shift","Vacation")}</th><th>{t("Hours","Horaires")}</th><th>{t("Employee","Employé")}</th></tr></thead>
     <tbody>{r.data.shifts.map(s=><tr key={s.id}><td>{fmtDate(facilityDayOf(s.startsAt)??"",lang)}</td><td>{s.templateCode}</td><td>{showTime(s.startsAt).split(" ").pop()} → {showTime(s.endsAt).split(" ").pop()}</td><td>{s.familyName?`${s.familyName} · ${s.staffNumber??""}`:t("Nobody yet","Personne encore")}</td></tr>)}</tbody></table>});
  };
  /** Approves a roster, or returns it with a reason to the head who sent it. */
  const decide=(x:Waiting,approve:boolean)=>p.openForm({title:approve?t("Approve the roster","Approuver le planning"):t("Return the roster","Renvoyer le planning"),ok:approve?t("Approve","Approuver"):t("Return","Renvoyer"),
-  intro:`${x.departmentName} · ${week(x)}. ${approve?t("The staff see it as soon as it is approved.","Le personnel le voit dès qu’il est approuvé."):t("The head reads your reason, corrects the roster and sends it again.","Le chef lit votre motif, corrige le planning et le renvoie.")}${approve&&x.vacancies?" "+t(`${x.vacancies} shift(s) have nobody yet.`,`${x.vacancies} vacation(s) sans personne.`):""}`,
+  intro:`${departmentName(x.departmentName,lang)} · ${week(x)}. ${approve?t("The staff see it as soon as it is approved.","Le personnel le voit dès qu’il est approuvé."):t("The head reads your reason, corrects the roster and sends it again.","Le chef lit votre motif, corrige le planning et le renvoie.")}${approve&&x.vacancies?" "+t(`${x.vacancies} shift(s) have nobody yet.`,`${x.vacancies} vacation(s) sans personne.`):""}`,
   fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],
   run:(v,key)=>call("POST",`rosters/${x.id}/review`,{key,body:{expectedVersion:x.version,approve,note:approve?undefined:v.note?.trim()}}),onDone:load});
  return <DwCard title={title}>
   {error&&<p className={styles.err} role="alert">{error}</p>}
   {st.failure?<Refused failure={st.failure} retry={load}/>:!st.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:st.data.items.length?
    <DwTable label={title} cols={[t("Department","Service"),t("Period","Période"),t("Sent by","Envoyé par"),t("Shifts","Vacations"),""]} keys={st.data.items.map(x=>x.id)}
-    rows={st.data.items.map(x=>[<b key="d">{x.departmentName}</b>,<span key="w">{week(x)}{x.revision>1&&<small>{t("Revision","Révision")} {x.revision}</small>}</span>,
+    rows={st.data.items.map(x=>[<b key="d">{departmentName(x.departmentName,lang)}</b>,<span key="w">{week(x)}{x.revision>1&&<small>{t("Revision","Révision")} {x.revision}</small>}</span>,
      <span key="s">{x.submittedByName??t("Name not shown","Nom non affiché")}<small>{[as(x.submittedAs),x.submittedAt?showTime(x.submittedAt):""].filter(Boolean).join(" · ")}</small></span>,
      <span key="n">{x.shiftCount} {x.vacancies>0&&<Pill tone="w">{x.vacancies} {t("with nobody","sans personne")}</Pill>}</span>,
      <span key="a" className="cx-row"><Btn label={t("Open","Ouvrir")} icon={Eye} onClick={()=>void open(x)}/><Btn kind="p" label={t("Approve","Approuver")} icon={Check} onClick={()=>decide(x,true)}/><Btn label={t("Return","Renvoyer")} icon={Undo2} onClick={()=>decide(x,false)}/></span>])}/>

@@ -39,7 +39,7 @@ import {NurseNewTask} from "./NurseNewTask"; // NURSE TOTAL REPLACEMENT
 // <total-nurse-3> begin: the drawn full Write handover page replaces the side panel for the nurse
 import {NurseWriteHandover} from "./NurseWriteHandover";
 // <total-nurse-3> end
-import {useNurseSheet} from "./NursePrintSheet";
+import {printNurse,printNurseList} from "./NursePrintSheet";
 import {ReceiverOptions} from "./ReceiverOptions";
 import {ReportIncident} from "../profile/ReportIncident";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
@@ -49,7 +49,7 @@ import {NurseHandoverRound,senderOf} from "./NurseHandoverRound";
 import {WardNotes} from "../wards-maternity/WardScreens";
 import d2 from "./nurse-drawn-2.module.css";
 import {DetailPanel} from "../ui/DetailPanel";
-import {HandoverCarryOver,HandoverCarryOverSummary,type CarryOverSelection} from "./HandoverCarryOver";
+import {HandoverCarryOver,HandoverCarryOverSummary,carryOverWords,type CarryOverSelection} from "./HandoverCarryOver";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {NURSING_REASONS,isNursingReason,type ReasonContext} from "../../lib/nursing/reason-codes";
 /**
@@ -232,8 +232,6 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The list of incidents is not a page of every job here (the ward manager): the report is then written on this page.
  const menu=useSidebarRoutes(),reportsHere=!drawnOnly&&menu.length>0&&!menu.includes(screenPath("M40-S02"));
- // The handover sheet prints on the universal letterhead, from the notes read for this page.
- const handoverSheet=useNurseSheet(lang);
  const enumLabels:Record<string,readonly [string,string]>={PLANNED:["Planned","Planifiée"],ASSIGNED:["Assigned","Assignée"],PERFORMED:["Performed","Réalisée"],REVIEWED:["Reviewed","Revue"],NOT_DONE:["Not performed","Non réalisée"],CANCELLED:["Cancelled","Annulée"],DRAFT:["Draft","Brouillon"],ACTIVE:["Active","Actif"],REVISED:["Revised","Révisé"],CLOSED:["Closed","Clôturé"],PROPOSED:["Proposed","Proposée"],APPROVED:["Approved","Approuvée"],REJECTED:["Rejected","Rejetée"],SUBMITTED:["Submitted","Soumise"],ACKNOWLEDGED:["Acknowledged","Accusée reçue"],ROUTINE:["Routine","Courante"],URGENT:["Urgent","Urgente"],ASAP:["As soon as possible","Dès que possible"],STAT:["Immediate","Immédiate"]};
  const display=(value:unknown)=>{const code=str(value);return enumLabels[code]?.[lang==="fr"?1:0]??stateLabel(code,lang);};
  const changeLang=(v:Locale)=>{setLang(v);};
@@ -466,6 +464,12 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const taskOptions=[...tasks,...(toVerify.rows??[]).filter(v=>!tasks.some(r=>r.taskId===v.taskId))];
  const taskLabel=(r:Json)=>(wardTask(r)?t.wholeWard:patientName(r.patientId))+" · "+str(r.categoryDisplay)+" · "+str(r.description)+" · "+when(r.dueAt);
  const planContent=(c:Json|undefined)=><><h3>{str(c?.title)}</h3><h4>{t.goals}</h4><ul>{arr(c?.goals).map((goal,index)=><li key={index}>{str(goal.description)}{str(goal.targetDate)?" · "+str(goal.targetDate):""}</li>)}</ul><h4>{t.activities}</h4><ul>{arr(c?.activities).map((activity,index)=><li key={index}>{str(activity.description)}{str(activity.frequencyText)?" · "+str(activity.frequencyText):""}</li>)}</ul>{str(c?.reviewDate)?<p>{t.reviewDate}: {str(c?.reviewDate)}</p>:null}</>;
+ /** One handover note on paper: who sent it, where it stands, the four parts, and what is carried over. */
+ const printNote=(h:Json)=>{const tasks=Array.isArray(h.outstandingTaskIds)?h.outstandingTaskIds.length:0,dosesDue=Array.isArray(h.dueDoseIds)?h.dueDoseIds.length:0;
+  printNurse({title:t.dHandover,subject:[[t.patient,patientName(h.patientId)]],record:{kind:"NURSING_SHEET",ref:"handover:"+str(h.handoverId)},
+   sections:[{type:"facts",rows:[[t.submittedAt,when(h.submittedAt)+unverified(h)],[t.hoFrom,staffName(senderOf(h))],[t.hoProgress,display(h.status)]]},
+    ...(["situation","background","assessment","recommendation"] as const).map(key=>({type:"text" as const,title:t[key],text:str(h[key])||"—"})),
+    ...(tasks||dosesDue?[{type:"notes" as const,items:[carryOverWords(lang,tasks,dosesDue)]}]:[])]},lang);};
  const sbar=(h:Json)=><dl className={styles.sbar}>{(["situation","background","assessment","recommendation"] as const).map(key=><div key={key}><dt>{t[key]}</dt><dd>{str(h[key])}</dd></div>)}</dl>;
  const planOption=(p:Json)=><option key={str(p.planId)} value={str(p.planId)}>{display(p.status)} · {t.created} {when(p.createdAt)}</option>;
  const pickStay=(patient:string,encounter:string)=>{set("patient")(patient);set("encounter")(encounter);set("plan")("");set("outstanding")("");set("taskPlan")("");};
@@ -528,9 +532,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
      <td data-label={t.hoAction} data-action=""><button type="button" className={"button-secondary "+d2.rowBtn} disabled={busy} onClick={()=>setSendBack({h,reason:"",error:"",withdraw:true})}><Undo2 aria-hidden="true"/>{t.withdraw}</button></td>
     </tr>)}</tbody></table></div>
   </section>:null}
-  <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} onClick={()=>handoverSheet.print(t.sheetTitle)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
-  {handoverSheet.sheet(t.sheetTitle,<table><thead><tr><th>{t.patient}</th><th>{t.colNote}</th><th>{t.colReceived}</th><th>{t.colState}</th></tr></thead>
-   <tbody>{(received.rows??[]).map(h=><tr key={str(h.handoverId)}><td>{patientName(h.patientId)}</td><td>{str(h.situation)||"—"}</td><td>{when(h.submittedAt)}{unverified(h)}</td><td>{t.waitingAccept}</td></tr>)}</tbody></table>)}
+  <PrintRow start><button type="button" className={printButton} disabled={!received.rows?.length} aria-haspopup="dialog" onClick={()=>printNurseList(t.sheetTitle,[t.patient,t.colNote,t.colReceived,t.colState],
+   (received.rows??[]).map(h=>[patientName(h.patientId),str(h.situation),when(h.submittedAt)+unverified(h),t.waitingAccept]),lang)}><Printer aria-hidden="true"/>{t.printSheet}</button></PrintRow>
   <NurseHandoverRound lang={lang} onSent={()=>setTick(n=>n+1)}/>
  </>;
  // <total-nurse-3> begin: Handover > Write handover is the drawn full page for the nurse (the side panel below stays for the other roles)
@@ -712,7 +715,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
       <button className={styles.primaryAction} type="button" disabled={busy} onClick={()=>void sure(t.acknowledge,hoOpen.patientId,()=>void act("ho-ack-"+str(hoOpen.handoverId),"handovers/"+str(hoOpen.handoverId)+"/acknowledge",{},async()=>setHoOpenId("")))}><Check aria-hidden="true"/>{t.accept}</button>
       <button type="button" disabled={busy} onClick={()=>setSendBack({h:hoOpen,reason:"",error:""})}><Undo2 aria-hidden="true"/>{t.sendBack}</button>
       {ok(str(hoOpen.patientId))&&<PatientTaskLink screen="M05-S01" patient={str(hoOpen.patientId)} encounter={ok(str(hoOpen.encounterId))?str(hoOpen.encounterId):null} className={styles.linkAction}><FileText aria-hidden="true"/>{t.chart}</PatientTaskLink>}
-      <button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>
+      <button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={()=>printNote(hoOpen)}><Printer aria-hidden="true"/>{t.print}</button>
      </div>
     </>}
    </DetailPanel>

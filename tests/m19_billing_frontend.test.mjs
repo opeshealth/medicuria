@@ -76,8 +76,8 @@ test("clearance and the P11 receipt register: routes, states and the official ma
  for (const k of ["APPROVE", "REJECT", "REVOKE", "VERIFY"]) assert.ok(i18n.dictionaries.fr["clr.do." + k]);
  const preview = cx("Preview.tsx");
  assert.match(cx("ReceiptsRefunds.tsx"), /\/receipt\/print"/);assert.doesNotMatch(cx("ReceiptsRefunds.tsx") + preview, /srcDoc/);
- // The stored copy is shown through the drawn preview, which frames the recorded HTML.
- assert.match(preview, /src=\{printDocumentSrc\(String\(doc\.documentId\)\)\}/);
+ // The stored copy is read and shown by the one print preview; it is never made a second time in the browser.
+ assert.match(preview, /fetch\(printDocumentSrc\(id\)/);assert.match(preview, /storedCopyDoc\(html,/);assert.match(preview, /<PrintPreview /);
  assert.ok(readFileSync(join(root, "services/operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java"), "utf8").includes("NOT OFFICIAL"), "the paper itself says when it is not official");
  assert.ok(!/sandbox="[^"]*allow-scripts/.test(preview), "the stored document never runs scripts");
 });

@@ -3,18 +3,18 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
-import {facilityToday} from "../../../lib/facility-profile";
+import {facilityToday,showDate} from "../../../lib/facility-profile";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
-import {Check,Printer,X,type LucideIcon} from "lucide-react";
+import {Check,X,type LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Dw9} from "../../drawn/Dw9";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCapabilities,type Capabilities} from "../../ui/ActionButton";
 import {containDialogFocus} from "../../../lib/ui/dialog";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
-import {printElement} from "../../consultation/print-document";
+import {printDocument} from "../../print/PrintPreview";
+import {sectionsFrom} from "../../print/print-page";
 import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
 import {newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
@@ -24,7 +24,6 @@ import {jobChoices,type Lang} from "../../../lib/hr/people/model";
 import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
-import "../../print/paper-preview.css";
 
 export type FormField={k:string;label:string;type:"text"|"area"|"date"|"time"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
@@ -40,6 +39,7 @@ export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;ic
  noteRead?:()=>Promise<string|null>;
  /** What to say once the service has answered, when "saved" is not the whole truth (for example a change that waits for a second person). */
  said?:(data:unknown)=>string};
+/** A paper: its content is written as plain elements, which the one print engine sets on the hospital's letterhead. */
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
 
 type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;caps:Capabilities;
@@ -55,23 +55,27 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
  const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage),exposureTreat:caps.can(M24.exposureTreat)}),[profile,caps]);
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
- const [preview,setPreview]=useState<PreviewSpec|null>(null);
  const notice=useSavedNotice(),{say,fail}=notice;
  useEffect(()=>{document.documentElement.lang=l;},[l]);
  useEffect(()=>{setOnline(navigator.onLine);const up=()=>setOnline(true),down=()=>setOnline(false);window.addEventListener("online",up);window.addEventListener("offline",down);return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};},[]);
  const t=useCallback((en:string,fr:string)=>l==="fr"?fr:en,[l]);
- const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say,fail}),[l,t,role,online,caps,say,fail]);
+ const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:s=>openPaper(s,l),say,fail}),[l,t,role,online,caps,say,fail]);
  return <Context.Provider value={value}>
   <section aria-label={t("Human resources","Ressources humaines")} lang={l} data-role={role}>
    <Dw9 className={styles.root}>
     {!online&&<div className={`${styles.banner} ${styles.warn}`} role="status"><b>{t("You are offline.","Vous êtes hors connexion.")}</b> {t("Lists show the last answer; changes cannot be sent.","Les listes montrent la dernière réponse ; les changements ne peuvent pas être envoyés.")}</div>}
     {children}
     {form&&<FormDialog spec={form} onClose={()=>setForm(null)}/>}
-    {preview&&<PreviewDialog spec={preview} onClose={()=>setPreview(null)}/>}
     <SavedNotice notice={notice} className={styles.toast}/>
    </Dw9>
   </section>
  </Context.Provider>;
+}
+
+function openPaper(s:PreviewSpec,lang:Lang){
+ const {sections,warnings}=sectionsFrom(s.body);
+ printDocument({kind:"document",title:s.title.toLowerCase()===s.name.toLowerCase()?s.name:s.title,number:s.no,date:showDate(facilityToday()+"T12:00:00Z",lang),paper:s.paper,warnings,sections,
+  record:{kind:"CONSULTATION_DOCUMENT",title:s.name}},lang);
 }
 
 function failureText(lang:Lang,f:Failure){
@@ -148,37 +152,5 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>
    {reason&&<p id={reasonId} className={styles.reason}>{reason}</p>}
   </form>
- </dialog>;
-}
-
-function PreviewDialog({spec,onClose}:{spec:PreviewSpec;onClose:()=>void}){
- const {lang,t}=usePeople();
- const ref=useRef<HTMLDialogElement>(null);
- const paperRef=useRef<HTMLElement>(null);
- const model=usePrintLetterhead(lang);
- const [view,setView]=useState<"paper"|"screen">("paper");
- const [size,setSize]=useState<"A4"|"A5"|"80mm">(spec.paper??"A4");
- useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("button")?.focus();},[]);
- const today=facilityToday();
- return <dialog ref={ref} className={`${styles.dialog} ${styles.wide}`} aria-labelledby="hrp-pv-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
-  <div className={styles.pvbar}>
-   <b id="hrp-pv-title">{spec.name}</b>
-   <label className="fsel">{t("Paper","Papier")}<select value={size} onChange={e=>setSize(e.target.value as typeof size)}><option>A4</option><option>A5</option><option>80mm</option></select></label>
-   <button type="button" className="button-primary b" onClick={()=>paperRef.current&&printElement(paperRef.current,spec.name,lang)}><Printer aria-hidden="true"/><span>{t("Print","Imprimer")}</span></button>
-   <Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/>
-  </div>
-  <div className={styles.viewbar} role="group" aria-label={t("View","Vue")}>
-   <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t("Print preview","Aperçu avant impression")}</button>
-   <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t("On screen","À l’écran")}</button>
-  </div>
-  {/* The paper stays mounted while the screen copy shows, so Print prints the paper either way. */}
-  <div className="paper-stage" hidden={view!=="paper"}><article ref={paperRef} data-paper={size==="A5"?"a5":size==="80mm"?"receipt-80mm":"a4"} className={`mc-lh-paper paper-sheet ${styles.paper} ${size==="A5"?styles.paperA5:size==="80mm"?styles.paper80:""}`}>
-   <PrintWatermark model={model}/>
-   <PrintLetterhead model={model} lang={lang}/>
-   <PrintTitle level="h1" lang={lang} title={spec.title} number={spec.no} date={today}/>
-   {spec.body}
-   <PrintFooter model={model} lang={lang} printedAt={today}/>
-  </article></div>
-  {view==="screen"&&<div className={styles.screenCopy}><h3>{spec.title}</h3><p className="fnote">{spec.no} · {today}</p>{spec.body}</div>}
  </dialog>;
 }

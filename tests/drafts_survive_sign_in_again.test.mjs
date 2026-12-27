@@ -154,6 +154,18 @@ test("imaging report: the typed report stays after a 401 and is saved with the s
  status=503;await press(save());assert.equal(ids[1],ids[0],"the same command");
  await reset();await settle();assert.ok(!boxes().some(b=>b.value));assert.doesNotMatch(document.body.innerHTML,/Clear lungs/);await p.close();
 });
+test("imaging: a request whose safety screening is not cleared opens from its page and can be cancelled, not booked",async()=>{
+ const row={requestId:A.stay,patientId:A.patient,accessionNumber:"A7",procedureDisplay:"Head CT",modalityCode:"CT",priority:"ROUTINE",screeningState:"PENDING_REVIEW",lifecycleState:"REQUESTED",version:4,cancelledAt:null};
+ const sent=[];
+ answer=(url,init)=>session(url)??(!url.includes("/imaging/")?null:init?.method==="POST"?(sent.push({url,body:JSON.parse(init.body)}),{body:{}}):url.includes("requests/"+A.stay)?{body:{...row,bookings:[],reports:[],events:[],acquisition:null}}:{body:{items:[]}});
+ const {ImagingWorkbench,carry}=load("apps/web/components/imaging/ImagingWorkbench.tsx");carry(A.stay);
+ const p=await mount(h(ImagingWorkbench,{screen:"M12-S03"}));await settle();
+ assert.match(document.body.textContent,/Head CT/);
+ assert.equal([...document.querySelectorAll("form button[type=submit]")].every(b=>b.disabled),true,"not cleared: no booking");
+ await typeIn(document.getElementById("im-rsn"),"PATIENT_DECLINED");await press(document.querySelector("form .button-danger"));
+ await press([...document.querySelectorAll("dialog button,[role=alertdialog] button")].filter(b=>/Cancel request|Cancel order|Cancel the/i.test(b.textContent)).at(-1));await settle();
+ assert.equal(sent.length,1,document.body.textContent.slice(-300));assert.match(sent[0].url,/cancel$/);assert.equal(sent[0].body.expectedVersion,4);await p.close();
+});
 test("nursing handover: a 401 leaves the typed handover on the page; the next person never sees it",async()=>{
  answer=(url)=>session(url)??(url.includes("my-handovers")?{hold:true,status:401,body:{error:"identity_denied"}}:url.includes("/nursing/")?{body:{tasks:[],handovers:[],carePlans:[],policies:[]}}:null);
  const {handOffActivePatient}=load("apps/web/lib/patient-context/active-patient.ts");handOffActivePatient({patient:A.patient,encounter:A.stay});

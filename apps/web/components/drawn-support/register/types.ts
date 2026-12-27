@@ -6,7 +6,7 @@ import type {ReadName} from "../../../lib/app-shell/viewer-access";
 export type Bi={en:string;fr:string};
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 export type FieldType="text"|"area"|"number"|"date"|"time"|"tel"|"select"|"check";
-export type Field={k:string;l:Bi;t:FieldType;o?:{v:string;l:Bi}[];r:boolean};
+export type Field={k:string;l:Bi;t:FieldType;o?:{v:string;l:Bi}[];/** The drawn choices, where the hospital's own list took their place: only to read older records in words. */drawn?:{v:string;l:Bi}[];r:boolean};
 export type Step={id:string;l:Bi;icon:string;from:string[];to:string;by:string[];second:boolean;reason:boolean;confirm:boolean};
 export type RegScreen={
  id:string;n:Bi;sub:Bi;icon:string;pre:string;start:string;
@@ -57,7 +57,7 @@ export type Extra=[Bi,string|Bi][];
  * An amount stays a text of the hospital currency; ref names the record a line opens on its own register. */
 export type RelatedList={id:string;title:Bi;columns:Bi[];rows:{cells:(string|Bi)[];ref?:string;/** The register that holds this line, when it is not `screen`. */screen?:string}[]|null;none:Bi;screen:string;cut?:boolean};
 /** Values offered for a field of the create form, others allowed. list null: they could not be read. other: what is said about a value outside the list. */
-export type Choices=Record<string,{list:{v:string;l:Bi}[]|null;other:Bi;unread:Bi}>;
+export type Choices=Record<string,{list:{v:string;l:Bi;/** Said under the field once this value is chosen. It stops nothing. */warn?:Bi}[]|null;other:Bi;unread:Bi}>;
 export type Input=Record<string,string|boolean>;
 export type ActFn=(row:RegRow,input:Input,ctx:unknown)=>Promise<ActResult>;
 export type CreateFn=(input:Input,ctx:unknown)=>Promise<ActResult>;

@@ -6,7 +6,7 @@
  * one-command-per-intent posts. Data comes only from the laboratory service; a drawn block with no read keeps its drawn place and says in
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
-import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {currencyDisplayName,formatMinor} from "../../lib/billing-and-cashier/format";
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -18,6 +18,7 @@ import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
 import {Flow,criticalState,valueWords,resultLine,Who} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
+import {NOT_RELEASED,labUnreleased} from "../../lib/dashboards/doctor.mjs";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {LAB_REQUIRED,LAB_SECTIONS,LOCAL_CODE_SYSTEM,labSettingBody,labSettingProblems} from "../../lib/lab/settings";
 import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
@@ -144,7 +145,7 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
   if(!live)return;
   if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency),lang==="fr"?p.currencyNameFr:p.currencyNameEn));}setV(out);return;}
   if(!mayRead("billing")){setV("refused");return;} // the full price setup is for whoever may open billing
-  const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
+  const [maps,prices,setup]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices"),billingCall<unknown>("GET","settings")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
   const now=Date.now();
@@ -155,7 +156,7 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
    if(Number.isFinite(from)&&from>now||Number.isFinite(until)&&until<=now)continue;
    const minor=Number(p.unit_price_minor);if(!Number.isFinite(minor))continue;
    // The currency's own minor unit (ISO 4217 through Intl: none for XAF, two for EUR); an unknown code shows the stored figure.
-   price.set(s(p.charge_code),fmt(minor,s(p.currency)));
+   price.set(s(p.charge_code),fmt(minor,s(p.currency),currencyDisplayName(setup.ok?setup.data:null,s(p.currency),lang)));
   }
   const out=new Map<string,Price>();
   for(const m of maps.data){if(s(m.status)==="ACTIVE"&&s(m.source_kind)==="LAB_TEST"){const x=price.get(s(m.charge_code));if(x)out.set(s(m.source_code),x);}}
@@ -513,7 +514,7 @@ function Results({t}:{t:LabPageText}){
     tab==="critical"?<><b>{finding(r)}</b><small>{criticalState(r,lang)} · {t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>
      {x.amendsResultId?<small>{lang==="fr"?"au lieu de":"instead of"} {valueWords({valueKind:x.valueKind,valueNumeric:x.replacedValueNumeric,valueText:x.replacedValueText,unit:x.replacedUnit},lang)}</small>
       :x.waitingFor==="ACCEPTANCE"?<small>{lang==="fr"?"Automate : à accepter d’abord":"Analyser: accept it first"}</small>:null}</div>)}</>
-     :r.mainResultStatus?<b className={s(r.mainResultInterpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(r.mainResultAnalyteCode),lang)} {valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang)}{r.mainResultStatus==="ENTERED"?<small>{lang==="fr"?"Pas encore validé":"Not validated yet"}</small>:null}</b>
+     :r.mainResultStatus?<b className={s(r.mainResultInterpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(r.mainResultAnalyteCode),lang)} {valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang)}{r.mainResultStatus==="ENTERED"?<small>{lang==="fr"?"Pas encore validé":"Not validated yet"}</small>:labUnreleased(r)?<small>{NOT_RELEASED[lang]}</small>:null}</b>
      :<span>—</span>;})(),
     <span className={css.pill+" "+tone}>{r.correction?"Correction":t.resultSteps[tab]}</span>,
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>

@@ -55,6 +55,13 @@ test("a finished trip is not counted under Delays and exceptions; an open delay 
   assert.deepEqual(items.map(i=>i.key),["form-e1111111"],id);
  }
 });
+test("a checked claim waits for a second person only while the hospital asks for one; a rule that was not read keeps that wording",()=>{
+ const area=home("M20").areas.find(a=>a.id==="claims"),words=claimRule=>area.pick({"form-claims":[{id:"f1",status:"PENDING",fields:{}}],claims:[{id:"c1",status:"VALIDATED"}],...(claimRule?{claimRule}:{})}).map(i=>i.state.en);
+ const rule=value=>[{key:"claim_second_person_required",value}];
+ assert.deepEqual(words(rule(false)),["Checked, to send","Checked, to send"]);
+ for(const r of [rule(true),undefined])assert.deepEqual(words(r),["Waiting for a second person","Waiting for a second person"]);
+ assert.equal(home("M20").sources.find(s=>s.id==="claimRule").quiet,true);
+});
 test("a claim whose answer was recorded before the two were joined is not offered for sending again",()=>{
  const area=home("M20").areas.find(a=>a.sources.includes("form-submissions"));
  const claim=id=>({id,status:"OK",fields:{f1:"Payer"}}),empty=Object.fromEntries(home("M20").sources.map(x=>[x.id,[]]));

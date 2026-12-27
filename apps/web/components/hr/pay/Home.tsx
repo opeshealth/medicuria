@@ -91,7 +91,7 @@ function StaffHome(){
  // Salary certificate from the person's own approved payslips (GET /me/payslips), printed on the letterhead.
  const prev=usePreview(lang);
  const slips=useApi<MyPayslips>("me/payslips");
- const cert=()=>{const d=slips.data;if(!d?.staff)return;prev.open(certDoc(lang,{name:`${d.staff.familyName} ${d.staff.givenName??""}`.trim(),number:d.staff.staffNumber},
+ const cert=()=>{const d=slips.data;if(!d?.staff)return;prev.open(certDoc(lang,{name:`${d.staff.givenName??""} ${d.staff.familyName}`.trim(),staffNumber:d.staff.staffNumber,signInId:d.staff.signInId},
   d.items.slice(0,3).map(p=>({period:String(p.periodStart).slice(0,7),gross:p.gross,net:p.net,currency:p.currency}))));};
  const sendMyAccount=async(v:Values)=>{
   const ref=(v.account??"").replace(/\s+/g,"");

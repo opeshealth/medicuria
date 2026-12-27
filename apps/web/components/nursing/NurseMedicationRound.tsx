@@ -58,6 +58,7 @@ import {WardStockUse} from "./WardStockUse";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listClass,listIn,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
+import {useHospitalWords} from "../../lib/triage/use-hospital-words";
 import {MED_ROUND_TEXT,type Lang,type MedKey} from "./nurse-medication-round-i18n";
 import css from "./nurse-medication-round.module.css";
 
@@ -112,6 +113,7 @@ const nearestDay=(hhmm:string,due:string|null|undefined)=>givenDay(hhmm,due,Date
 export function NurseMedicationRound(){
  useFacilityProfile();const messages=useModuleOn("M37");
  const [lang]=useShellLanguage();const t=useCallback((k:MedKey)=>MED_ROUND_TEXT[lang as Lang][k],[lang]);
+ const ownReasons=useHospitalWords("scanReasons");   // the hospital's own reasons after the standard ones
  const staff=useStaffDirectory();
  const staffName=(ref:unknown)=>typeof ref==="string"?staff.find(ref)?.displayName??t("unknown"):"—";
  // toast: what was refused or is still missing (stays until closed, or until the next message); saved: what was recorded.
@@ -549,7 +551,7 @@ export function NurseMedicationRound(){
     <div className={css.row}>{btn(t("idMatch"),()=>beginId("manual"),{primary:true,icon:<Check aria-hidden="true"/>})}{btn(t("idScan"),()=>beginId("scan"),{icon:<ScanLine aria-hidden="true"/>})}</div>
     {idForm&&<div className={css.row}>
      {(idForm.mode==="manual"?manual:scanning).length>1&&field("mr-idm",t("idMethod"),<select className={css.in} id="mr-idm" value={idForm.method} onChange={e=>setIdForm(f=>f&&{...f,method:e.target.value})}><option value="">{t("choose")}</option>{(idForm.mode==="manual"?manual:scanning).map(c=><option key={c} value={c}>{labelOf(c)}</option>)}</select>)}
-     {idForm.mode==="manual"?field("mr-idr",t("whyNoScan"),<select className={css.in} id="mr-idr" value={idForm.scanReason} onChange={e=>setIdForm(f=>f&&{...f,scanReason:e.target.value})}><option value="">{t("chooseReason")}</option>{SCAN_REASONS.map(c=><option key={c} value={c}>{t(("sr_"+c) as MedKey)}</option>)}</select>)
+     {idForm.mode==="manual"?field("mr-idr",t("whyNoScan"),<select className={css.in} id="mr-idr" value={idForm.scanReason} onChange={e=>setIdForm(f=>f&&{...f,scanReason:e.target.value})}><option value="">{t("chooseReason")}</option>{SCAN_REASONS.map(c=><option key={c} value={c}>{t(("sr_"+c) as MedKey)}</option>)}{ownReasons.map(o=><option key={o.code} value={o.code}>{lang==="fr"?o.fr:o.en}</option>)}</select>)
       :field("mr-ids",t("scanCode"),<input className={css.in} id="mr-ids" autoComplete="off" spellCheck={false} value={idForm.scanRef} onChange={e=>setIdForm(f=>f&&{...f,scanRef:e.target.value})}/>)}
      {btn(t("idOk"),confirmId,{primary:true,icon:<Check aria-hidden="true"/>})}
     </div>}
@@ -706,7 +708,7 @@ export function NurseMedicationRound(){
   .sort((a,b)=>a.at-b.at).map(c=>[c.label,c.n] as ChartRow);
  /** Drawn document "Controlled medicines register": every dose that needs a witness, marked when only the hospital asks for it, with the drawn columns and signature lines. The witness and batch are written by hand until the dose is given. */
  const registerSheet=(l:Lang)=>{const w=MED_ROUND_TEXT[l],stateWord=(d:Due)=>{const c=chipOf(d);return c==="done"?w.st_done:c==="soon"?w.chipTooSoon:c==="stop"?w.st_stop:c==="pharmacy"?w.chipPharmacy:c==="overdue"?w.st_overdue:w.st_due;};
-  return {title:w.registerTitle,file:"controlled-medicines-register",head:[w.colPatient,w.colMedicine,w.hour,w.colState,w.witnessBatch],signs:["Infirmier(ère) · Nurse","Témoin · Witness","Pharmacien · Pharmacist"],
+  return {title:w.registerTitle,file:"controlled-medicines-register",head:[w.colPatient,w.colMedicine,w.hour,w.colState,w.witnessBatch],signs:l==="fr"?["Infirmier(ère)","Témoin","Pharmacien"]:["Nurse","Witness","Pharmacist"],
    rows:items.filter(d=>d.witnessRequired===true).map(d=>[name(d.patientId),(d.medicationDisplay??"—")+(controlled(d)?"":" ("+w.witnessByHospital+")"),given[d.doseId]??(d.scheduledAt?showTime(d.scheduledAt,{part:"time"}):w.whenNeeded),stateWord(d),"……"])};};
  const retry=btn(t("retry"),()=>void loadWork(),{icon:<RefreshCw aria-hidden="true"/>});
  const loose=work?.withoutTimes??[];

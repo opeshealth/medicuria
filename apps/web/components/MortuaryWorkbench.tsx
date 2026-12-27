@@ -31,6 +31,9 @@ import {useStaffDirectory} from "../lib/hr/staff-directory";
 import {colleague,useStaffNames} from "./notes/use-staff-names";
 import actions from "./shared-pickers/actions.module.css";
 import {PrintMark} from "./print-marks/PrintMark";
+import {PagePaper} from "./print/PagePaper";
+import {printDocument} from "./print/PrintPreview";
+import type {PrintDoc} from "./print/print-doc";
 import {OpsLangSwitch,useOpsLang} from "./OpsLang";
 import {hasKey,lookup} from "../lib/ops-lang/i18n";
 import mortuaryCatalog from "../lib/mortuary-screen-catalog.json";
@@ -331,6 +334,19 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
  const available=selected?(applicable[screen][selected.state]||[]):[];
  const say=(en:string,fr:string)=>language==="fr"?fr:en;
  const codeText=(code:string)=>{const key="code."+code;return hasKey(key)?lookup(language,key).text:stateLabel(code,language);};
+ /** The custody and release record in words, on the page and on paper. */
+ const recordFacts=(r:ReleaseRecord):[string,string][]=>[[say("Document status","Statut du document"),codeText(r.documentStatus)],[say("Signatures","Signatures"),codeText(r.signatureStatus)],
+  [say("Case state","État du dossier"),codeText(r.state)+" · v"+r.version],[say("Custody events","Événements de garde"),String(r.custody.length)],[say("Release approvals","Approbations de remise"),String(r.approvals.length)],
+  [say("Active legal holds","Oppositions légales actives"),String(r.activeLegalHolds)],[say("Content digest (SHA-256)","Empreinte du contenu (SHA-256)"),r.contentSha256],[say("Prepared","Préparé le"),readableDate(r.generatedAt)]];
+ const notUntil=(r:ReleaseRecord)=>say("Cannot be issued until: ","Ne peut pas être émis tant que : ")+r.blockers.map(b=>codeText(b).toLowerCase()).join(", ")+".";
+ /** The same record for the one print preview, with the custody events and the approvals it holds. It stays a sample: nothing here is issued or signed. */
+ const custodyDoc=(r:ReleaseRecord):PrintDoc=>({kind:"document",title:say("Custody and release record","Registre de garde et de remise"),number:r.caseId+" v"+r.version,
+  warnings:[say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé"),notUntil(r)],mark:say("SAMPLE ONLY","EXEMPLE UNIQUEMENT"),
+  sections:[{type:"facts",rows:recordFacts(r)},
+   {type:"table",title:say("Custody events","Événements de garde"),columns:["N°",say("Event","Événement"),say("From","De"),say("To","Vers"),say("Seal / belongings","Scellé / effets"),say("Condition","État"),say("Recorded by","Enregistré par"),say("Receiver / witness","Destinataire / témoin"),say("Time","Heure")],
+    rows:r.custody.map(e=>[e.version,codeText(e.eventType),e.fromStorage,e.toStorage,e.sealRef||e.belongingsRef,e.conditionCode?codeText(e.conditionCode):null,person(e.actorId),e.receivingStaffId||e.witnessStaffId?person(e.receivingStaffId||e.witnessStaffId):null,readableDate(e.occurredAt)])},
+   {type:"table",title:say("Release approvals","Approbations de remise"),columns:[say("Step","Étape"),say("Approved by","Approuvé par"),"Version",say("Time","Heure")],rows:r.approvals.map(a=>[codeText(a.stage),person(a.actorId),"v"+a.caseVersion,readableDate(a.createdAt)])}],
+  record:{kind:"MORTUARY_CUSTODY_RECORD",ref:r.caseId,version:r.version,title:"Custody and release record"}});
  const load=useCallback(async()=>{
   const data=await request<CaseView[]>("cases?limit=100");
   setRecords(data);setState("authorized");
@@ -760,21 +776,12 @@ function ClassicMortuaryWorkbench({screenId,name,nameFr,primaryAction}:{
          v{x.version} · {codeText(x.action)} · {readableDate(x.occurredAt)}</li>)}</ul>}
        {!record&&recordFailure&&<><h3>{say("Custody and release record (preview)","Registre de garde et de remise (aperçu)")}</h3><UnreadList failure={recordFailure}/></>}
        {record&&<section className={styles.record+" print-marked"} aria-label={say("Custody and release record (sample)","Registre de garde et de remise (exemple)")}>
-        <PrintMark id="P17" title="Custody and release record" titleFr="Registre de garde et de remise" locale={language} reference={record.caseId+" v"+record.version}/>
+        <PrintMark id="P17" title="Custody and release record" titleFr="Registre de garde et de remise" locale={language} reference={record.caseId+" v"+record.version}/><PagePaper doc={custodyDoc(record)} lang={language}/>
         <p className={styles.watermark} role="note">{say("SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT - document ni émis ni signé")}</p>
         <h3>{say("Custody and release record (preview)","Registre de garde et de remise (aperçu)")}</h3>
-        <dl className={styles.facts}>
-         <div><dt>{say("Document status","Statut du document")}</dt><dd>{codeText(record.documentStatus)}</dd></div>
-         <div><dt>{say("Signatures","Signatures")}</dt><dd>{codeText(record.signatureStatus)}</dd></div>
-         <div><dt>{say("Case state","État du dossier")}</dt><dd>{codeText(record.state)} · v{record.version}</dd></div>
-         <div><dt>{say("Custody events","Événements de garde")}</dt><dd>{record.custody.length}</dd></div>
-         <div><dt>{say("Release approvals","Approbations de remise")}</dt><dd>{record.approvals.length}</dd></div>
-         <div><dt>{say("Active legal holds","Oppositions légales actives")}</dt><dd>{record.activeLegalHolds}</dd></div>
-         <div><dt>{say("Content digest (SHA-256)","Empreinte du contenu (SHA-256)")}</dt><dd>{record.contentSha256}</dd></div>
-         <div><dt>{say("Prepared","Préparé le")}</dt><dd>{readableDate(record.generatedAt)}</dd></div>
-        </dl>
-        <p className={styles.hint}>{say("Cannot be issued until: ","Ne peut pas être émis tant que : ")}{record.blockers.map(b=>codeText(b).toLowerCase()).join(", ")}.</p>
-        <button type="button" className={actions.secondary+" "+styles.quiet} onClick={()=>window.print()}><Printer size={18} aria-hidden="true"/>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
+        <dl className={styles.facts}>{recordFacts(record).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <p className={styles.hint}>{notUntil(record)}</p>
+        <button type="button" className={actions.secondary+" "+styles.quiet} aria-haspopup="dialog" onClick={()=>printDocument(custodyDoc(record),language)}><Printer size={18} aria-hidden="true"/>{say("Print sample preview","Imprimer l'aperçu (exemple)")}</button>
        </section>}
        {selected.state==="RELEASED"&&<p className={styles.legal}>
         {say("Release recorded with immutable custody and two independent approvals. A legally signed printable certificate remains subject to the approved hospital document/signature integration.",

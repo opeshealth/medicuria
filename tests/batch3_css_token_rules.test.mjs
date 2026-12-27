@@ -72,3 +72,23 @@ test('every token a module stylesheet reads without a fallback is defined in the
     '--neutral-bg', '--warning-border', '--surface-hover', '--subtle'];
   for (const token of colourTokens) assert.ok(defined.has(token), `${token} must be defined in globals.css or action-colors.css`);
 });
+
+test('one colour list: the drawn sheets read the navy and the colours of meaning from globals.css, the same in both themes', () => {
+  const globals = withoutComments(readFileSync(join(webRoot, 'app', 'globals.css'), 'utf8'));
+  const list = [...globals.matchAll(/(--light-[a-z-]+)\s*:\s*([^;}]+)/g)];
+  const names = list.map((match) => match[1]);
+  assert.equal(names.length, 14);
+  assert.equal(new Set(names).size, 14, 'each colour of the list is written once: a second value (dark theme) would turn the light drawn pages half dark');
+  const values = new Set(list.map((match) => match[2].toUpperCase()));
+  for (const value of values) assert.match(value, /^#[0-9A-F]{6}$/);
+  const dir = join(webRoot, 'styles', 'drawn');
+  for (const name of readdirSync(dir)) {
+    // Sheet 22 and the sign-in gate of sheet 2 are copied by the Java sign-in service (DrawnSheetTest), which has no globals.css.
+    if (name.startsWith('22-')) continue;
+    const lines = withoutComments(readFileSync(join(dir, name), 'utf8')).split('\n')
+      .filter((line) => !(name.startsWith('2-') && (line.includes('#gate') || line.startsWith('.dw-2 .sm.p{'))));
+    const byHand = lines.flatMap((line) => line.match(/#[0-9a-f]{6}\b/gi) ?? []).filter((hex) => values.has(hex.toUpperCase()));
+    assert.deepEqual(byHand, [], `${name}: run node tools/scope-drawing-css.mjs`);
+    for (const [, used] of lines.join('\n').matchAll(/var\((--light-[a-z-]+)/g)) assert.ok(names.includes(used), `${name}: ${used} is not on the list`);
+  }
+});

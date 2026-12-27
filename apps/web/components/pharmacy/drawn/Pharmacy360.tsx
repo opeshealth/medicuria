@@ -6,6 +6,7 @@
  * quantity) are shown; everything else (supplier directory, purchase orders, goods received notes, cost, selling price) shows the
  * "Not connected" panel with its reason. No sample value from the drawing is ever shown. Contracts: docs/drawings/contracts-needed/5-pharmacy.yaml.
  */
+import {belowZero} from "../../../lib/status-colours";
 import Link from "next/link";
 import {useEffect,useState,type ReactNode} from "react";
 import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,MessageSquareWarning,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
@@ -172,7 +173,7 @@ export function SupplierProfilePage({supplier,lang,accounts=false,records=false}
    (ok?.returns??[]).map(r=>r.ours===true?[s(r.batchNo)||"—",med(r.productCode),s(r.whatIsWrong)||s(r.reason)||"—",followUpWords(r,r.claim===true,lang)+", "+day(followUpDay(r))]
     :[s(r.returnRef)||"—",s(r.title)||"—",stateWord(r.reasonCode),say("Returned ","Retourné le ")+day(r.returnedAt)]))}
    {records&&ok&&<div className={css.bar}><button type="button" className={css.b} disabled={!Array.isArray(stock)} onClick={()=>drawer.open({title:say("Record a claim","Enregistrer une réclamation"),body:<ClaimForm batches={Array.isArray(stock)?stock:[]} supplier={s(sup?.title)||supplier} med={med} done={m=>{drawer.close();toast(m);setTick(n=>n+1);}}/>})}><MessageSquareWarning aria-hidden="true"/><span>{say("Record a claim","Enregistrer une réclamation")}</span></button></div>}</>,
-  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{ok&&ok.invoices.length?money([inv,paid,inv-paid][i],ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
+  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b className={belowZero([inv,paid,inv-paid][i])}>{ok&&ok.invoices.length?money([inv,paid,inv-paid][i],ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
    {tbl(["Payments","Paiements"],[["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],["No payment","Aucun paiement"],
     (ok?.payments??[]).map(v=>[s(v.paymentRef)||"—",s(v.invoiceRef)||"—",day(v.paidOn),money(v.amountMinor,v.currency,lang,cur)]))}</>,
   invoices:tbl(["Invoices","Factures"],[["Invoice","Facture"],["Order","Commande"],["Received note","Bon de réception"],["Amount","Montant"],["Paid","Payé"],["Due","Dû"],["State","État"]],["No invoice","Aucune facture"],
@@ -193,5 +194,6 @@ export function SupplierProfilePage({supplier,lang,accounts=false,records=false}
   {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
   {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
   {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}
+  {drawer.node}
  </div>;
 }

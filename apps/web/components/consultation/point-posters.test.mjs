@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {POSTER_TEXT,bilingual,placeCells,pointTeam,sheetColours,sheetCss} from "./point-posters.ts";
+import {POSTER_TEXT,bilingual,placeCells,pointTeam,sheetCss} from "./point-posters.ts";
 
 const point={nameEn:"General medicine",nameFr:"Médecine générale",department:"Outpatients",staff:[]};
 
@@ -29,15 +29,15 @@ test("every line is printed in both languages, the reader's first",()=>{
  for(const [k,v] of Object.entries(POSTER_TEXT))assert.ok(v.en&&v.fr&&v.en!==v.fr||k==="door"&&v.en!==v.fr,k);
 });
 
-test("the poster is A4, the door card A5, both white; colours come from the tokens, plain black when a token is unusable",()=>{
- const tokens={"--text":"#172B4D","--navy":"#073656","--muted":"#526174","--border-strong":"url(x)"};
- const c=sheetColours(n=>tokens[n]??"");
- assert.deepEqual(c,{ink:"#172B4D",brand:"#073656",muted:"#526174",rule:"gray"});
+test("the poster is A4 and the door card stands on A5; each rule stays on the sheet, with the colours of the paper",()=>{
  for(const kind of ["poster","card"]){
-  const css=sheetCss(kind,c);
-  assert.match(css,kind==="poster"?/@page\{size:A4/:/@page\{size:A5/);assert.match(css,/background:white/);assert.doesNotMatch(css,/shadow|gradient/);
+  const css=sheetCss(kind);
+  assert.doesNotMatch(css,/@page|@media|shadow|gradient|#[0-9a-fA-F]{3}/,"the page itself is the print engine's");assert.match(css,/var\(--navy\)/);
+  for(const rule of css.split("\n"))assert.match(rule,/^\.mp-point[ {]/,rule);
  }
- assert.match(sheetCss("card",c),/width:120mm/,"the door card keeps its smaller size");
+ assert.match(sheetCss("card"),/width:120mm/,"the door card keeps its smaller size");
+ const src=readFileSync(new URL("./PointPosters.tsx",import.meta.url),"utf8");
+ assert.match(src,/\{width:210,height:297\}:\{width:148,height:210\}/);assert.match(src,/bare:true/);
 });
 
 test("the poster tells people without a phone to go to reception; the old QR poster's facts stay printed",()=>{

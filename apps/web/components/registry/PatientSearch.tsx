@@ -1,4 +1,5 @@
 "use client";
+import {showDate} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
@@ -84,7 +85,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   {key:"name",label:t.name,render:p=><strong className={s.name}>{p.name??t.unknownName}</strong>},
   {key:"age",label:t.age,render:p=>p.age===null?"—":p.age+" "+t.years},
   {key:"sex",label:t.sex,render:p=>sexLabel(p.sex,lang)},
-  {key:"born",label:t.born,render:p=>p.dob??"—"},
+  {key:"born",label:t.born,render:p=>p.dob?showDate(p.dob,lang,"UTC"):"—"},
   {key:"record",label:t.record,render:p=><span className={s.mono}>{recordNumber(p.patientId)}</span>},
   {key:"identity",label:t.identity,render:p=><Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>},
   {key:"actions",label:t.actions,render:p=><span className={s.actions}>{onPick

@@ -10,6 +10,7 @@ import {scanType,witness,type ScanType} from "../../lib/hr/gate-witness";
 import type {Lang} from "../../lib/hr/i18n";
 import {QrCamera} from "./QrCamera";
 import styles from "./gate.module.css";
+import {numberName,shownNumber} from "../../lib/hr/staff-number";
 
 const labels={
  en:{self:"Scan at the gate",badge:"Scan a staff ID",gateHint:"Point the camera at the QR code posted at the hospital gate.",
@@ -61,7 +62,7 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded,embedded=false
    if(r.ok&&r.data?.commandId===action.key&&r.data.direction===action.direction&&UUID_RE.test(r.data.visitId)&&
     typeof r.data.gate==="string"&&r.data.gate.length>0&&typeof r.data.staffNumber==="string"&&r.data.staffNumber.length>0&&Number.isFinite(Date.parse(r.data.at))){
     pending.current=null;
-    setMessage([action.direction==="IN"?t.entered:t.exited,(lang==="fr"?"Matricule ":"Staff ID ")+r.data.staffNumber,showTime(r.data.at)].join(" · "));
+    setMessage([action.direction==="IN"?t.entered:t.exited,numberName(r.data,lang)+" "+shownNumber(r.data),showTime(r.data.at)].join(" · "));
     onRecorded?.();return;
    }
    if(!r.ok&&r.code==="gate_proof_denied"){delete action.proof;setMessage(t.verify);return;}

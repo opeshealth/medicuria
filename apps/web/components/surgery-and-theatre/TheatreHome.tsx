@@ -24,7 +24,7 @@ import {useCssdHome} from "./TheatreCssd";
 import {dash,screenForState,useTheatreCases,useTheatreSummary,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
 
 const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
-const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
+const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"||s==="BOOKED"?"info":s==="RECOVERY"?"waiting":"idle";
 
 /** An emergency booked without a room or a time yet: nobody sees it on a day's list, so the home names it first. */
 const noRoomYet=(c:CaseRow)=>c.state==="PROPOSED"&&c.priority==="EMERGENCY";

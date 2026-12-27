@@ -16,11 +16,12 @@ import {Btn} from "./blocks";
 import {usePeople} from "./Frame";
 import {useOrg} from "./lists";
 import styles from "./people.module.css";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 const SIZE=25;
 type Told={saved:number;refused:{name:string;why:string}[];stopped:boolean};
 export function HireDates({onClose}:{onClose:()=>void}){
- const {t}=usePeople(),org=useOrg();
+ const {t,lang}=usePeople(),org=useOrg();
  const ref=useRef<HTMLDialogElement>(null),alive=useRef(true),keys=useRef(new Map<string,string>());
  const [staff,setStaff]=useState<StaffRow[]|null>(null),[failed,setFailed]=useState(false),[dates,setDates]=useState<ReadonlyMap<string,string>>(new Map());
  const [q,setQ]=useState(""),[page,setPage]=useState(0),[who,setWho]=useState(""),[busy,setBusy]=useState(""),[told,setTold]=useState<Told|null>(null);
@@ -30,7 +31,7 @@ export function HireDates({onClose}:{onClose:()=>void}){
  const deptOf=(x:StaffRow)=>org?.departments.find(d=>d.code===x.departmentCode)?.name??x.departmentCode;
  const today=facilityToday();
  const open=(staff??[]).filter(x=>!hireDateKnown(x)),lc=q.trim().toLowerCase();
- const found=open.filter(x=>!lc||[nameOf(x),idOf(x),x.positionTitle,deptOf(x)].join(" ").toLowerCase().includes(lc));
+ const found=open.filter(x=>!lc||[nameOf(x),idOf(x),x.positionTitle,deptOf(x),jobTitle(x.positionTitle,lang),departmentName(deptOf(x),lang)].join(" ").toLowerCase().includes(lc));
  const at=Math.min(page,Math.max(0,Math.ceil(found.length/SIZE)-1)),shown=found.slice(at*SIZE,at*SIZE+SIZE),ready=datesToSend(open,dates,today);
  /** The people one after the other; the same key is kept until an answer, so sending again after a lost answer saves nothing twice. */
  const send=async(list:readonly StaffRow[],body:(x:StaffRow)=>{hireDate?:string;known:boolean})=>{
@@ -64,7 +65,7 @@ export function HireDates({onClose}:{onClose:()=>void}){
    {staff&&<>
     <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("Search this list","Chercher dans la liste")} count={`${found.length} / ${open.length}`}/>
     {shown.length?<DwTable label={t("Hire dates to confirm","Dates d’embauche à confirmer")} cols={[t("Employee","Employé"),t("Job","Poste"),t("Department","Service"),t("Hire date","Date d’embauche")]} keys={shown.map(x=>x.id)}
-     rows={shown.map(x=>[<span key="n"><b>{nameOf(x)}</b><small>{idOf(x)}</small></span>,x.positionTitle,deptOf(x),
+     rows={shown.map(x=>[<span key="n"><b>{nameOf(x)}</b><small>{idOf(x)}</small></span>,jobTitle(x.positionTitle,lang),departmentName(deptOf(x),lang),
       <DateInput key="d" type="date" max={today} disabled={!!busy} value={dates.get(x.id)??""} aria-label={t("Hire date of ","Date d’embauche de ")+nameOf(x)} onChange={e=>{const v=e.target.value;setDates(old=>new Map(old).set(x.id,v));}}/>])}/>
      :<p className="fnote">{t("Nothing here.","Rien ici.")}</p>}
     <DwPages page={at} size={SIZE} total={found.length} onPage={setPage} previous={t("Previous","Précédent")} next={t("Next","Suivant")}/>

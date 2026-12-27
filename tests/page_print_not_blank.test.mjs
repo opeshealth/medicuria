@@ -26,7 +26,6 @@ test("everything is taken off the paper only while a preview or a receipt sheet 
  assert.equal(hiding.length,2);
  assert.match(hiding[0],/^@media print\{?|:has\(#cx-preview \.pv-paper\)/);
  for(const h of hiding)assert.match(h,/body[^ ]*:has\((#cx-preview \.pv-paper|\.rsheet)\) \*/,"conditional: "+h);
- for(const own of ["billing","pharmacy","lab","imaging"])assert.ok(PAGE_PRINT_CSS.includes(":not([data-"+own+"-print])"),own+" prints its own root");
  assert.match(PAGE_PRINT_CSS,/th button\[type="button"\]\{display:inline!important/,"column headings stay on the paper");
 });
 
@@ -51,9 +50,9 @@ test("Ctrl+P with a preview open presses that preview's Print; without one it pr
  }finally{globalThis.window=keep.window;globalThis.document=keep.document;globalThis.requestAnimationFrame=keep.raf;globalThis.fetch=keep.fetch;}
 });
 
-test("reception and nursing sheets print from a frame, never from a pop-up a browser can block",()=>{
+test("reception and nursing sheets print through the one print preview, never from a pop-up a browser can block",()=>{
  for(const f of ["apps/web/components/dashboards/office/ReceptionOutputs.tsx","apps/web/components/nursing/NursePrintSheet.tsx"]){
-  const s=read(f);assert.doesNotMatch(s,/window\.open\(/,f);assert.match(s,/openPrintFrame\(/,f);
+  const s=read(f);assert.doesNotMatch(s,/window\.open\(/,f);assert.match(s,/from "\.\.\/(\.\.\/)?print\/PrintPreview"/,f);assert.doesNotMatch(s,/openPrintFrame|srcdoc|@page/,f);
  }
  assert.match(read("apps/web/components/print/print-frame.ts"),/setAttribute\("sandbox",PRINT_FRAME_SANDBOX\)/);
 });
@@ -68,7 +67,7 @@ test("after printing from a frame the keyboard goes back to the page, so Escape 
   printAndReturn(win);assert.deepEqual(log,["frame","print","frame blur","page","button"]);
   log.length=0;printAndReturn({...win,frameElement:null});assert.deepEqual(log,["frame","print"],"a window of its own keeps its focus");
  }finally{globalThis.window=keep.window;globalThis.document=keep.document;}
- for(const f of ["dashboards/office/ReceptionOutputs.tsx","print/print-release.ts"])assert.match(read("apps/web/components/"+f),/printAndReturn\(/,f);
+ for(const f of ["print/PrintPreview.tsx","print/print-release.ts"])assert.match(read("apps/web/components/"+f),/printAndReturn\(/,f);
 });
 
 test("the reception sheet footer follows the letterhead drawing: words beside the code, confidentiality line, page number, Medicuria",()=>{
@@ -79,4 +78,12 @@ test("the reception sheet footer follows the letterhead drawing: words beside th
  assert.ok(foot.includes("Confidential: protected medical information."));assert.match(foot,/Page 1 \/ 2<\/b><span>Medicuria<\/span>/);
  assert.doesNotMatch(L.renderHtml(L.deskFootNode(m,"receipt-80mm",words,{printedAt:"x"})),/mc-lh-qr|Page 1/,"the 80 mm ticket has neither, as drawn");
  assert.match(L.LETTERHEAD_CSS,/\.mc-lh-title-text\{[^}]*font-size:var\(--lh-f0\)!important/,"a page's own heading size never enlarges the title of a paper");
+});
+
+// Owner, 27 December 2026: "one universal print and print preview that works everywhere".
+test("reception, check-in, the portal, privacy and administration have no print window or paper of their own",()=>{
+ const area=["dashboards/office/ReceptionDesk.tsx","dashboards/office/ReceptionPages.tsx","dashboards/office/ReceptionWorkflows.tsx","dashboards/office/ReceptionOutputs.tsx","dashboards/office/OfficeDashboard.tsx","dashboards/office/reception-overrides.css","gate/GateHome.tsx","gate/visitor-pass.ts",
+  "check-in/CheckIn.tsx","check-in/SelfRegistration.tsx","consultation/PointPosters.tsx","consultation/point-posters.ts","patient-portal/PatientPortal.tsx","patient-portal/PortalAdminDrawn.tsx","patient-portal/PublicQueueRegister.tsx","patient-portal/forms/PrintButton.tsx",
+  "patient-portal/forms/form-frame.module.css","privacy/GovernancePanels.tsx","identity-and-access/Drawn15.tsx","identity-and-access/admin-it/OneTimeSlips.tsx","identity-and-access/admin-it/Register.tsx","former-records/FormerRecords.tsx"];
+ for(const f of area)assert.doesNotMatch(read("apps/web/components/"+f),/window\.print\(|printElement\(|openPrintFrame|srcdoc|@page|cx-preview|\.pv-paper/,f);
 });

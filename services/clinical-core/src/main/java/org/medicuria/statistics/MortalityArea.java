@@ -5,6 +5,7 @@ import java.sql.*;
 import java.time.*;
 import java.util.*;
 import org.medicuria.facility.api.DeathReads;
+import org.medicuria.triage.api.EmergencyDeathReads;
 
 /** Hospital statistician, area "mortality": morbidity and mortality aggregates from encounter_diagnoses (V025), encounter_outcomes (V041), bed_assignments (V024),
  *  consultation_queue_entries (V421) and patient_registration_demographics (V005, V211). Read-only; counts only, never an identifier, a name or free text.
@@ -18,8 +19,10 @@ public final class MortalityArea implements StatArea {
 
  /** The person's deaths as counted everywhere: confirmed DECEASED outcomes and deaths signed by a doctor (V518), one per person, the first of them.
   *  A death that was corrected afterwards (V1241) is not counted. The columns are those of encounter_outcomes that the figures read. */
- static final String DEATHS=DeathReads.DEATHS;
- private static final String EXITS=DeathReads.EXITS;
+ static final String DEATHS=DeathReads.deaths(EmergencyDeathReads.confirmed("DECEASED"));
+ /** Confirmed as brought in dead by the emergency department, and in no figure of deaths. */
+ static final String BROUGHT_IN_DEAD=DeathReads.broughtInDead(EmergencyDeathReads.confirmed("DEAD_ON_ARRIVAL"),DEATHS);
+ private static final String EXITS=DeathReads.exits(DEATHS);
  private static final String SIGNED=DeathReads.SIGNED;
 
  @Override public String key(){return "mortality";}
@@ -68,6 +71,8 @@ public final class MortalityArea implements StatArea {
   for(var e:system.entrySet())r.count("mortality.diagnoses_by_classification",StatDims.of("codeSystem",e.getKey()),e.getValue());
 
   r.count("mortality.deaths_on_emergency_visits",Map.of(),scalar(c,TriageArea.EMERGENCY_DEATHS,from,to));
+  r.indicator("mortality.brought_in_dead","People brought in dead (not counted as deaths of the hospital)","Personnes arrivées décédées (non comptées comme décès de l'hôpital)","COUNT","PEOPLE");
+  r.count("mortality.brought_in_dead",Map.of(),scalar(c,"SELECT count(*) FROM "+BROUGHT_IN_DEAD+" o WHERE o.confirmed_at>=? AND o.confirmed_at<?",from,to));
 
   try(PreparedStatement s=c.prepareStatement("SELECT count(*) FILTER (WHERE o.outcome='DECEASED'),count(*) FROM "+EXITS+" o WHERE o.status='CONFIRMED'"
     +" AND o.confirmed_at>=? AND o.confirmed_at<? AND"+bed("o"))){
@@ -76,7 +81,7 @@ public final class MortalityArea implements StatArea {
   }
 
   r.quality("mortality.deaths_without_primary_diagnosis","Deaths whose encounter has no primary diagnosis","Décès dont le séjour n'a pas de diagnostic principal",
-   scalar(c,"SELECT count(*) FROM "+DEATHS+" o WHERE"+CONFIRMED_DEATH+"AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")",from,to));
+   scalar(c,"SELECT count(*) FROM "+DEATHS+" o WHERE"+CONFIRMED_DEATH+"AND o.encounter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")",from,to));
 
   r.notCaptured("mortality.certified_underlying_cause_of_death","Certified underlying cause of death","Cause initiale de décès certifiée","NO_SOURCE_FIELD");
   // V1330: what was written down after the signature. Deaths signed by a doctor only; one closed without that form has no cause to code and nothing to declare from.
@@ -88,7 +93,6 @@ public final class MortalityArea implements StatArea {
   r.count("mortality.deaths_declared_to_civil_registry",StatDims.of("status","NOT_DECLARED"),signed-declared);
   r.indicator("mortality.deaths_pending_cause_coding","Deaths awaiting cause-of-death coding","Décès en attente de codage de la cause","COUNT","PEOPLE");
   r.count("mortality.deaths_pending_cause_coding",Map.of(),scalar(c,"SELECT count(*) FROM "+SIGNED+" o WHERE o.confirmed_at>=? AND o.confirmed_at<? AND o.code_underlying IS NULL AND o.code_due_to IS NULL AND o.code_direct IS NULL",from,to));
-  r.notCaptured("mortality.dead_on_arrival","Patients dead on arrival","Patients décédés à l'arrivée","NO_SOURCE_FIELD");
   // Deaths are given by ward. A ward or a consultation point is not tied to a clinical service anywhere, so the hospital must say which belongs to which.
   r.notCaptured("mortality.leading_causes_by_service","Leading causes of illness and death by clinical service","Principales causes de morbidité et de mortalité par service clinique","NEEDS_HOSPITAL_DEFINITION");
   r.notCaptured("mortality.classification_version","Version of the classification used for coding","Version de la classification utilisée pour le codage","NO_SOURCE_FIELD");

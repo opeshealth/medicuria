@@ -42,6 +42,8 @@ public class SpecialtyStore{
  /** The specialties kept apart (V113): the whole new list, with the version the screen showed. */
  public record ConfidentialRequest(String codes,Long expectedVersion,String reason){}
  public record ReasonRequest(String code,String labelEn,String labelFr){}
+ /** active: true puts a reason back on the list, false takes it off. */
+ public record ReasonSwitch(Boolean active){}
  public static final Set<String> PACKAGES=InstalledSpecialtyCodes.VALUES;
  public static final Set<String> STATUSES=Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED");
  private static final int MAX_CONTENT=16384;
@@ -53,6 +55,13 @@ public class SpecialtyStore{
   this.jdbc=jdbc;this.json=json;this.verifier=Objects.requireNonNull(verifier);
   this.expectedRole=role;this.transaction=new TransactionTemplate(manager);
  }
+ /** The hospital's time zone (M02, else the zone of the installation). */
+ private FacilityZones zones=FacilityZones.fixed("");
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@Value("${medicuria.specialty.facility-zone:}")String zone){zones(FacilityZones.from(System.getenv(),"MEDICURIA_SPECIALTY_",zone,java.time.Clock.systemUTC()));}
+ void zones(FacilityZones z){zones=z;}
+ private java.time.LocalDate today(Actor a){return today(a,java.time.Instant.now());}
+ java.time.LocalDate today(Actor a,java.time.Instant now){return java.time.LocalDate.ofInstant(now,zones.read(a.cell(),a.facility()).orElse(java.time.ZoneId.of("UTC")));}
  /** The specialties whose episodes need their own right, as installed: they apply until the hospital chooses on the settings page (V113). Package codes; an empty value restricts none. */
  private Set<String> restricted=Set.of("PSYCHIATRY");
  @org.springframework.beans.factory.annotation.Autowired
@@ -375,6 +384,24 @@ public class SpecialtyStore{
    return new Reply(201,Map.of("code",r.code()));
   });
  }
+ /**
+  * Takes a reason off the list, or puts it back. Needs m17:configure, as adding one. It is never deleted: closed episodes keep its words. A reason that
+  * is already in the wanted state is refused, so a page that shows an older list cannot undo what somebody else did.
+  */
+ public Reply switchClosureReason(Actor a,UUID key,String reason,ReasonSwitch r){
+  a.require("m17:configure");
+  if(r==null||r.active()==null)throw new Problem("invalid_request");
+  code(reason);
+  return command(a,key,"SWITCH_REASON",List.of(reason,r),()->{
+   var found=jdbc.queryForList("SELECT active FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? AND code=? FOR UPDATE",a.cell(),a.facility(),reason);
+   if(found.isEmpty())throw new Problem("not_found");
+   if(r.active().equals(found.getFirst().get("active")))throw new Problem("invalid_transition");
+   jdbc.update("UPDATE medicuria_specialty.closure_reasons SET active=? WHERE cell_id=? AND facility_id=? AND code=?",r.active(),a.cell(),a.facility(),reason);
+   UUID agg=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+reason).getBytes(StandardCharsets.UTF_8));
+   audit(a,key,agg,r.active()?"REASON_SWITCHED_ON":"REASON_SWITCHED_OFF",1,"m17.closure_reason.switched",Map.of("code",reason,"active",r.active()));
+   return new Reply(200,Map.of("code",reason,"active",r.active()));
+  });
+ }
  /** The specialties switched on, the pathways and the closing reasons of this hospital. Needs m17:read. */
  public Map<String,Object> configuration(Actor a){
   // The people who propose or approve the set-up read it without m17:read, which opens the patients of the services.
@@ -575,16 +602,21 @@ public class SpecialtyStore{
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   if(status!=null&&!STATUSES.contains(status))throw new Problem("invalid_status");
   if(packageCode!=null)pkg(packageCode);
+  return worklist(a,limit,status,packageCode,followupDue,patient,today(a));
+ }
+ /** {@code day}: today at the hospital, so a follow-up is due from midnight there. */
+ List<Map<String,Object>> worklist(Actor a,int limit,String status,String packageCode,Boolean followupDue,UUID patient,LocalDate day){
+  a.require("m17:read");
   return scoped(a,()->jdbc.query(
    "SELECT e.id,e.patient_ref,e.package_code,e.status,e.version,e.responsible_clinician,e.episode_start,e.created_at,"+
    "(SELECT min(f.due_on) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED') AS next_followup_due,"+
-   "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date) AS followups_due,"+
+   "(SELECT count(*) FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=?::date) AS followups_due,"+
    "l.recorded_at AS last_entry_at,l.kind_code AS last_entry_kind "+
    "FROM medicuria_specialty.episodes e LEFT JOIN LATERAL (SELECT s.recorded_at,s.kind_code FROM medicuria_specialty.assessments s WHERE s.cell_id=e.cell_id AND s.facility_id=e.facility_id AND s.episode_id=e.id "+
    "AND NOT EXISTS (SELECT 1 FROM medicuria_specialty.assessments n WHERE n.cell_id=s.cell_id AND n.facility_id=s.facility_id AND n.supersedes_id=s.id) ORDER BY s.recorded_at DESC,s.id LIMIT 1) l ON true "+
    "WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) AND (?::uuid IS NULL OR e.patient_ref=?) AND NOT (e.package_code=ANY(string_to_array(?,','))) "+
-   "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
-   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,a.permissions().contains(RESTRICTED)?"":String.join(",",confidential(a)),followupDue,limit));
+   "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=?::date)) "+
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,java.sql.Date.valueOf(day),a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,a.permissions().contains(RESTRICTED)?"":String.join(",",confidential(a)),followupDue,java.sql.Date.valueOf(day),limit));
  }
  /**
   * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,

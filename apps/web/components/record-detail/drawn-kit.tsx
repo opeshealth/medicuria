@@ -29,8 +29,8 @@ export function DrawnFrame({wrap:W,variant,children}:{wrap:DrawingWrap;variant:V
  return <VariantContext.Provider value={variant}><W className={styles.root}>{variant==="nt"?<div id="nt-root" className={styles.nt}>{children}</div>:children}</W></VariantContext.Provider>;
 }
 
-const PILL:Record<Tone,string>={good:"ok",warning:"warn",urgent:"urg",info:"info"};
-const NT_TAG:Record<Tone,string>={good:"ok",warning:"act",urgent:"urg",info:"act"};
+const PILL:Record<Tone,string>={good:"ok",warning:"warn",critical:"crit",urgent:"urg",info:"info"};
+const NT_TAG:Record<Tone,string>={good:"ok",warning:"act",critical:"crit",urgent:"urg",info:"act"};
 
 export function Badge({tone,icon:I,children}:{tone?:Tone;icon?:Icon;children:ReactNode}){
  const v=useVariant();

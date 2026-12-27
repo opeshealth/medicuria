@@ -10,6 +10,7 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");
 const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/workforce"});
+globalThis.ResizeObserver=class{observe(){}disconnect(){}};   // the print preview follows the width of its window
 for(const k of ["window","document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLDialogElement"])globalThis[k]=dom.window[k]??dom.window;
 globalThis.FormData=dom.window.FormData;globalThis.window=dom.window;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
@@ -260,8 +261,8 @@ test("before a merge is approved, what the closed record holds is said in number
  const {readHeld,heldWords}=load(web+"lib/registry/merge-work.ts");
  answer=url=>url.includes("billing-and-cashier")?{body:{OPEN_BILL:2,DEPOSIT:0}}:url.includes("scheduling")?{body:{APPOINTMENT:1,WAITING_PLACE:0}}:url.includes("insurance")?{status:403,body:{error:"permission_denied"}}:{body:{}};
  const held=await readHeld(B.patient);
- assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not read: insurance, pharmacy\./);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non lu : assurance, pharmacie\./);
- answer=()=>null;const none=heldWords(await readHeld(B.patient),"en");assert.match(none,/^Not read: billing, appointments, insurance, pharmacy\.$/,"silence is never called nothing");
+ assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not read: insurance, pharmacy, blood bank, theatre, transport, referrals\.$/);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non lu : assurance, pharmacie, banque de sang, bloc opératoire, transport, références\.$/);
+ answer=()=>null;const none=heldWords(await readHeld(B.patient),"en");assert.match(none,/^Not read: billing, appointments, insurance, pharmacy, blood bank, theatre, transport, referrals\.$/,"silence is never called nothing");
  answer=url=>who(url)??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:url.includes("billing-and-cashier")?{body:{OPEN_BILL:1,DEPOSIT:1}}:null);
  const p=await mount(h(load(web+"components/records/RecordsScreen.tsx").RecordsScreen,{screen:"merge-approval-and-history",role:"records"}));await settle();
  await press(button(p.host.querySelector("tbody"),/Approve/));await settle();
@@ -333,6 +334,38 @@ test("a slot is made on the hospital's clock and is not offered without the righ
  assert.deepEqual([sent[1].body.daysOfWeek,sent[1].body.durationMinutes],[[1],60]);
  assert.equal((await c.create({f0:"Dr"},id(9,7))).error,"choices_not_read");
 });
+test("a yes after the identity check ended asks for a new check, on the same page, and then books",async()=>{
+ const sent=[];let live=false;
+ const waiting={id:id(6,1),status:"OFFERED",version:2,patient_ref:A.patient,resource_id:id(3,1),priority:5,created_at:"2026-12-20T08:00:00Z"};
+ answer=(url,init)=>{const w=who(url);if(w)return w;
+  if(init?.method==="POST"){sent.push(url);
+   if(url.includes("identity-proof/"))return {body:{token:"t"}};
+   if(url.includes("patient-proofs")){live=true;return {body:{proofId:id(7,1),patientRef:A.patient}};}
+   return live?{body:{id:id(8,1),status:"BOOKED",version:3}}:{status:409,body:{error:"evidence_unavailable"}};}
+  if(url.includes("my-capabilities"))return {body:{capabilities:["patient:identity-proof"]}};
+  if(url.includes("identity-proof-settings"))return {body:{evidenceKinds:"GUARDIAN"}};
+  if(url.includes("waitlist/page"))return {body:{items:[waiting]}};
+  return {body:{items:[]}};};
+ const {RecordsScreen}=load(web+"components/records/RecordsScreen.tsx");
+ const p=await mount(h(RecordsScreen,{screen:"waitlist",recordId:waiting.id,role:"clerk"}));await settle();
+ await press(button(p.host,/Patient accepts/));await settle();
+ assert.equal(sent.length,1);
+ const pick=[...document.querySelectorAll("select")].find(s=>/Came with: Mother/.test(s.textContent));
+ assert.match(document.body.textContent,/no longer valid/);await change(pick,[...pick.options].find(o=>/Mother/.test(o.textContent)).value);
+ await press([...document.querySelectorAll("form button,dialog button,[role=dialog] button")].find(b=>/Patient accepts/.test(b.textContent)));await settle();
+ assert.deepEqual(sent.slice(1).map(u=>/identity-proof|patient-proofs|accept/.exec(u)[0]),["identity-proof","patient-proofs","accept"]);
+ await p.close();
+});
+test("the waiting list offers only the steps the service allows, and says why a repeat is refused",async()=>{
+ let rights={viewerMayOffer:false,viewerMayAccept:false,viewerMayWaitlist:false};
+ answer=url=>url.includes("reception-publish-settings")?{body:rights}:url.includes("my-capabilities")?{body:{capabilities:["patient:identity-proof"]}}
+  :url.includes("waitlist/page")?{body:{items:[{id:id(6,1),status:"OFFERED",version:2}]}}:{body:{items:[]}};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.waitlist,env={lang:"en",signal:new AbortController().signal};
+ let got=await c.list(env);assert.deepEqual([got.mayCreate,got.rows[0].without],[false,["a0","expire","accept","a2"]]);
+ rights={};got=await c.list(env);assert.deepEqual([got.mayCreate,got.rows[0].without],[true,undefined],"a service that does not say: it decides");
+ const {refusal}=load(web+"components/support-clinics/register/http.ts");
+ for(const code of ["invalid_recurrence","evidence_unavailable"])for(const lang of ["en","fr"])assert.doesNotMatch(refusal(code,lang),new RegExp(code));
+});
 test("the patient at the desk is shown with the appointments and visits",async()=>{
  answer=url=>{const w=who(url);if(w)return w;
   if(url.includes("appointments/page")&&url.includes(A.patient))return {body:{items:[{id:id(5,1),status:"CONFIRMED",version:1,starts_at:"2027-01-04T08:00:00Z",patient_ref:A.patient,resource_code:"GENERAL_MEDICINE"}]}};
@@ -358,7 +391,8 @@ test("the reception gives a visitor pass only with the right, and shows its code
   if(allowed){await press(open);const form=p.host.querySelector('[data-reception-form="visitor-pass"]');
    assert.equal(form.querySelector('input[type="number"]').value,"2","never longer than the hospital allows");
    await change(form.querySelector("input"),"A Visitor");await press(p.host.querySelector("[data-reception-give-pass]"));
-   assert.equal(sent.length,1);assert.equal(sent[0].visitorName,"A Visitor");assert.match(document.body.textContent,/ABCD-1234/);}
+   assert.equal(sent.length,1);assert.equal(sent[0].visitorName,"A Visitor");assert.ok(document.querySelector("[data-print-preview]"),"the pass opens in the print preview");
+   const rows=load(web+"components/gate/visitor-pass.ts").passSheet({id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",validFrom:"2027-01-04T08:00:00Z",validUntil:"2027-01-04T10:00:00Z"})("en").rows;assert.equal(rows[0][1],"ABCD-1234","the code is the first line of the paper");}
   await p.close();
  }
 });

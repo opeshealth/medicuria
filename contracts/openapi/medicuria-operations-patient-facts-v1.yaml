@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Medicuria operations - facts about a patient record
+  version: 1.0.0
+  description: >
+    The patient registry (M01) tells theatre, the blood bank and transport that a patient has died, that this was corrected, that a record was merged into
+    another, or that a merge was undone. The caller is the registry's relay with its own principal and m37:patient_facts only. The event id is the
+    Idempotency-Key: a repeat records nothing twice and sends no second message. Nothing is cancelled; the lists of M14, M15 and M25 carry patientDeceased.
+servers:
+  - url: /
+security:
+  - bearer: []
+paths:
+  /api/v1/operations/patient-facts:
+    post:
+      operationId: recordPatientFact
+      x-required-permission: m37:patient_facts
+      parameters:
+        - {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}, description: Equal to sourceEventId}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [patientRef, kind, revision, sourceEventId]
+              properties:
+                patientRef: {type: string, format: uuid, description: The patient who died, or the record that was closed}
+                kind: {type: string, enum: [DECEASED, DEATH_CORRECTED, MERGED, UNMERGED]}
+                keptRef: {type: [string, 'null'], format: uuid, description: The record that was kept; MERGED and UNMERGED only}
+                revision: {type: integer, minimum: 1}
+                sourceEventId: {type: string, format: uuid}
+      responses:
+        '200': {description: Recorded or already recorded, content: {application/json: {schema: {type: object, required: [status], properties: {status: {enum: [RECORDED, DUPLICATE]}}}}}}
+        '401': {description: Not signed in}
+        '403': {description: capability_denied}
+        '409': {description: 'idempotency_collision: this event id was received with other content'}
+        '400': {description: invalid_request}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}

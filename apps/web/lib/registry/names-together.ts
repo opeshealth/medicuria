@@ -2,7 +2,7 @@ import {cachedGetJson,clearRequestCache} from "../request-cache.mjs";
 import {mayRead} from "../app-shell/viewer-access.ts";
 import {forgetPatientNumbers,rememberPatientNumbers} from "./patient-number.mjs";
 /** Who a patient is, as the registry answers it: the same fields in the read of one patient and in the read of a whole list. */
-export type NameRecord={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown;/** The hospital patient number (SPH-0000123). */patientNumber?:unknown};
+export type NameRecord={patientId:string;legalName?:unknown;dateOfBirth?:unknown;estimatedAgeYears?:unknown;administrativeSex?:unknown;/** The hospital patient number (SPH-0000123). */patientNumber?:unknown;/** True while a death mark is in force (V1241). */deceased?:unknown};
 /** The most patients the registry answers in one read (its OpenAPI contract). */
 export const NAMES_PER_READ=50;
 const ONE_BY_ONE=6;

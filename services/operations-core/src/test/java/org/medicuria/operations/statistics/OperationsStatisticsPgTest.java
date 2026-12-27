@@ -28,6 +28,7 @@ import org.medicuria.operations.billing.BillingCore;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.billing.BillingService;
 import org.medicuria.operations.billing.CashierService;
+import org.medicuria.operations.billing.M19MoneyFigures;
 import org.medicuria.operations.billing.PaymentGateway;
 import org.medicuria.operations.domain.OperationWorkflow.Actor;
 import org.medicuria.operations.domain.WorkflowViolation;
@@ -54,7 +55,8 @@ final class OperationsStatisticsPgTest {
  private final UUID cell=UUID.randomUUID(),fac=UUID.randomUUID(),otherFac=UUID.randomUUID();
  private final String today=LocalDate.now(ZoneOffset.UTC).toString(),inThreeDays=LocalDate.now(ZoneOffset.UTC).plusDays(3).toString();
  private OperationsStatisticsService stats(boolean modulesOn){
-  return new OperationsStatisticsService(new JdbcTemplate(shared),new DataSourceTransactionManager(shared),ROLE,module->modulesOn);
+  return new OperationsStatisticsService(new JdbcTemplate(shared),new DataSourceTransactionManager(shared),ROLE,module->modulesOn,
+   new M19MoneyFigures(new BillingCore(new JdbcTemplate(shared),JSON,new DataSourceTransactionManager(shared),ROLE)));
  }
  private Actor actor(UUID facility,String...perms){return new Actor(UUID.randomUUID(),cell,facility,Set.of(perms));}
  private Actor statistician(UUID facility){return actor(facility,StatisticsAdmission.PERMISSION);}
@@ -377,7 +379,7 @@ final class OperationsStatisticsPgTest {
   assertEquals("1",value(res,"finance.service_volume",Map.of()));
   assertEquals("1",value(res,"finance.service_volume",Map.of("service","REGISTRATION")));
   assertTrue(list(res,"rows").stream().noneMatch(x->"finance.service_volume".equals(x.get("indicator"))&&"CONSULTATION".equals(((Map<?,?>)x.get("breakdown")).get("service"))));
-  assertEquals("0.00",value(res,"finance.refunded_amount",xts));
+  assertEquals("0.00",value(res,"finance.refunded_amount",xts));assertEquals("0.00",value(res,"finance.deposits_received_amount",xts));
   assertEquals("0.00",value(res,"finance.discount_amount",xts));
   assertEquals("0.00",value(res,"finance.payer_allocated_amount",xts));
   assertEquals("0",value(res,"finance.exemptions_approved",Map.of()));
@@ -407,7 +409,7 @@ final class OperationsStatisticsPgTest {
   assertEquals("0",value(other,"finance.payments_confirmed",Map.of()));
  }
 
- private static final String[] AMOUNTS={"finance.invoiced_amount","finance.charges_posted_amount","finance.collected_amount","finance.refunded_amount","finance.discount_amount",
+ private static final String[] AMOUNTS={"finance.invoiced_amount","finance.charges_posted_amount","finance.collected_amount","finance.deposits_received_amount","finance.refunded_amount","finance.discount_amount",
   "finance.payer_allocated_amount","finance.amount_by_payer_category","finance.exemption_amount","finance.outstanding_patient_amount","finance.outstanding_payer_amount"};
  private static final String PAYER="SYN-PAYER-A";
 
@@ -608,5 +610,27 @@ final class OperationsStatisticsPgTest {
   mvc.perform(get(base)).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("workforce_grant_not_current"));
   as(statistician,"ops:statistics_read","ops:anything_else");   // only the one service-wide grant is well formed
   mvc.perform(get(base)).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("grant_denied"));
+ }
+
+ @Test void aCreditNoteIsNeitherOwedNorPaid(){
+  ready();
+  Billing f=new Billing();
+  UUID invoice=invoiced(f)[1];
+  f.billing.creditNote(f.c(actor(fac,"m19:cancel_invoice","m19:read")),invoice,m("amountMinor",200,"reason","Test: counted twice"));
+  Map<String,Object> res=stats(true).report(statistician(fac),"finance",today,today,"UTC");
+  Map<String,String> xts=Map.of("currency","XTS");
+  assertEquals("3.00",value(res,"finance.outstanding_patient_amount",xts));
+  assertEquals("3.00",payer(res,"UNPAID"));assertEquals("2.00",payer(res,"CREDITED"));
+  assertEquals("5.00",value(res,"finance.amount_by_payer_category",xts),"the parts add up to the amount invoiced");
+ }
+
+ @Test void theAgeOfADebtIsCountedInDaysOfTheHospital(){
+  ready();
+  Billing f=new Billing();
+  UUID invoice=invoiced(f)[1];
+  admin().update("UPDATE medicuria_operations.m19_invoices SET issued_at=((clock_timestamp() AT TIME ZONE 'Africa/Douala')::date-31+time '23:59') AT TIME ZONE 'Africa/Douala',version=version+1 WHERE invoice_id=?",invoice);
+  Map<String,Object> res=stats(true).report(statistician(fac),"finance",today,today,"Africa/Douala");
+  assertEquals("5.00",value(res,"finance.outstanding_patient_amount",Map.of("currency","XTS","category","DAYS_31_60")));
+  assertEquals(1,quality(res,"finance.invoices_unsettled_over_30d"));
  }
 }

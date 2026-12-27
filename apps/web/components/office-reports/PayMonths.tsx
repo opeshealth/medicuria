@@ -5,7 +5,7 @@ import {showMoney} from "../../lib/hr/client";
 import {StateMessage} from "../dashboards/kit";
 import {refusal,usePay} from "../hr/pay/kit";
 import {PayBars,useReportSummary} from "../hr/pay/Catalogue";
-import {Figures,SheetCard,type Sheet} from "./OfficeReports";
+import {Figures,SheetCard,paperFigures,type Figure,type Sheet} from "./OfficeReports";
 import {OW,type Lang} from "./words";
 
 const MONTHS=6;
@@ -21,11 +21,17 @@ export function PayMonths(){
   plain:rows.map(r=>[String(r.month).slice(0,7),r.people,r.gross,r.net])};
  const run=s.data.latestRun,cur=run?.currency??"",depts:Sheet={title:fr?"Dernière paie approuvée, par service":"Latest approved pay, by department",cols:fr?["Service","Personnes","Salaire brut","Salaire net"]:["Department","People","Gross pay","Net pay"],
   rows:s.data.byDepartment.map(d=>[d.name,String(d.people),money(d.gross,cur),money(d.net,cur)]),plain:s.data.byDepartment.map(d=>[d.name,d.people,d.gross,d.net])};
- return <>{codes.map(c=>{const own=rows.filter(r=>r.currency===c),last=own[own.length-1],prev=own[own.length-2],show=(n:number)=>money(String(n),c);
-   return <Figures key={c} lang={lang} items={[{icon:CalendarDays,label:fr?"Dernier mois payé":"Latest pay month",value:month(last.month)},{icon:Users,label:fr?"Personnes payées":"People paid",value:String(last.people),now:last.people,was:prev?.people},
-    {icon:Banknote,label:fr?"Salaire brut":"Gross pay",value:money(last.gross,c),now:Number(last.gross),was:prev?Number(prev.gross):undefined,show},{icon:Wallet,label:fr?"Salaire net":"Net pay",value:money(last.net,c),now:Number(last.net),was:prev?Number(prev.net):undefined,show,tone:"ok"}]}/>;})}
+ const NOTE=fr?"Mois approuvés seulement. La période précédente est le mois payé juste avant.":"Approved months only. The period before is the month paid just before.";
+ const figuresOf=(c:string):Figure[]=>{const own=rows.filter(r=>r.currency===c),last=own[own.length-1],prev=own[own.length-2],show=(n:number)=>money(String(n),c);
+   return [{icon:CalendarDays,label:fr?"Dernier mois payé":"Latest pay month",value:month(last.month)},{icon:Users,label:fr?"Personnes payées":"People paid",value:String(last.people),now:last.people,was:prev?.people},
+    {icon:Banknote,label:fr?"Salaire brut":"Gross pay",value:money(last.gross,c),now:Number(last.gross),was:prev?Number(prev.gross):undefined,show},{icon:Wallet,label:fr?"Salaire net":"Net pay",value:money(last.net,c),now:Number(last.net),was:prev?Number(prev.net):undefined,show,tone:"ok"}];};
+ // The printed reports open with the same figures, and say what they count.
+ months.figures=codes.flatMap(c=>paperFigures(figuresOf(c),lang));months.notes=[NOTE];
+ if(codes.length===1&&rows.length>1)months.charts=[{title:(fr?"Salaire brut":"Gross pay")+" · "+codes[0],money:true,points:rows.map(r=>({label:month(r.month),value:Number(r.gross),said:money(r.gross,codes[0])}))}];
+ if(run)depts.figures=rows.filter(r=>String(r.month).slice(0,7)===String(run.periodStart).slice(0,7)&&r.currency===cur).slice(-1).flatMap(r=>[{label:fr?"Personnes payées":"People paid",value:String(r.people)},{label:fr?"Salaire brut":"Gross pay",value:money(r.gross,cur)},{label:fr?"Salaire net":"Net pay",value:money(r.net,cur)}]);
+ return <>{codes.map(c=><Figures key={c} lang={lang} items={figuresOf(c)}/>)}
   <SheetCard sheet={months} period={period} lang={lang} empty={fr?"Aucune paie n’est encore approuvée.":"No pay run is approved yet."}>
    {codes.length===1&&rows.length>1&&<PayBars rows={rows.map(r=>[month(r.month),Number(r.gross)])} fmt={v=>money(String(v),codes[0])}/>}
-   <p className="fnote">{fr?"Mois approuvés seulement. La période précédente est le mois payé juste avant.":"Approved months only. The period before is the month paid just before."}</p></SheetCard>
+   <p className="fnote">{NOTE}</p></SheetCard>
   <SheetCard sheet={depts} period={run?month(run.periodStart):""} lang={lang} empty={fr?"Aucune paie n’est encore approuvée.":"No pay run is approved yet."}/></>;
 }

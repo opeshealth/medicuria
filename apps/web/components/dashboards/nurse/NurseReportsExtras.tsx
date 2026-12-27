@@ -2,7 +2,7 @@
 /**
  * Reports extras (3-nurse.html, Reports): the "Priority given" chart from the signed triage cases and the
  * hospital's acuity labels, the Orders and Samples charts from the medication worklist and the laboratory
- * orders, and the shift report print/export. Printing uses the universal letterhead sheet (NurseSheetButton);
+ * orders, and the shift report print/export. The shift report prints through the one print engine;
  * export is a spreadsheet file of the same figures the dashboard already counted — nothing is fetched for the export
  * that is not already on the page, and a figure with no read behind it stays "—".
  */
@@ -18,12 +18,14 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {useSignedCases} from "../../triage/SignedPatients";
 import {Bars,Ring,type ChartRow} from "./NurseCharts";
 import {ChartCard} from "../../nursing/NurseKit";
-import {NurseSheetButton} from "../../nursing/NursePrintSheet";
-import {downloadCsv,type Sheet} from "../office/ReceptionOutputs";
+import {NursePaperButton,type NurseSheet} from "../../nursing/NursePrintSheet";
+import {docFromReport} from "../../print/print-adapters";
+import {downloadCsv} from "../office/ReceptionOutputs";
 import {workflowText} from "../office/ReceptionWorkflows";
 import {facilityToday} from "../../../lib/facility-profile";
 import {whyUnread,type Unread} from "../../../lib/dashboards/nurse.mjs";
 import {inDayCount,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
+import {dayWord} from "../../reports/report-model";
 import {addDays,isDay} from "../../statistics/periods";
 import {MORE_TEXT} from "./NurseMorePages";
 
@@ -87,22 +89,33 @@ export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty,failed,
 /** The figures of the drawn "Shift nursing report", in the drawn order, with their words in both languages. */
 const SHIFT_TEXT={
  en:{title:"Shift nursing report",figure:"Figure",value:"Value",nurse:"Nurse",head:"Head of department",
-  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent"},
+  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent",
+  byState:"Arrivals by state",state:"State",patients:"Patients",givenDays:"Doses given, last 7 days",day:"Day",unread:"Not every day could be read. This does not mean no dose was given."},
  fr:{title:"Rapport de service infirmier",figure:"Indicateur",value:"Valeur",nurse:"Infirmier(ère)",head:"Chef de service",
-  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés"},
+  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés",
+  byState:"Arrivées par état",state:"État",patients:"Patients",givenDays:"Doses données, 7 derniers jours",day:"Jour",unread:"Tous les jours n’ont pas pu être lus. Cela ne signifie pas qu’aucune dose n’a été donnée."},
 } as const;
 export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples";
 /** figure: one of the drawn figures, named here in the language of the paper. A row without one keeps the words the page gives it. */
 export type ShiftRow={figure?:ShiftFigure;label?:string;value:string|number};
-/** Print shift report (the letterhead sheet with its two signature lines) and Export to Excel (the same rows), from figures already counted. */
-export function ShiftReportActions({lang,rows}:{lang:Lang;rows:ShiftRow[]}){
+/** The report on paper: the period, its seven figures, then the two counts the page draws from the same reads, each with its table, and the two signatures. */
+export function shiftReport(l:Lang,x:{day:string;place:string|null;rows:ShiftRow[];arrivals:ChartRow[]|null;dosesByDay:{day:string;given:number|null}[]|null}){
+ const t=SHIFT_TEXT[l],days=x.dosesByDay??[];
+ return docFromReport({title:t.title,period:dayWord(x.day,l,{day:"numeric",month:"long",year:"numeric"}),filters:x.place?[x.place]:undefined,
+  tables:[{columns:[{label:t.figure,width:70},{label:t.value,align:"right"}],rows:x.rows.map(r=>[r.figure?t[r.figure]:r.label,r.value])}],
+  charts:[...(x.arrivals?.length?[{title:t.byState,columns:[t.state,t.patients] as [string,string],points:x.arrivals.map(([label,n])=>({label,value:Number(n)}))}]:[]),
+   ...(days.some(d=>d.given!==null)?[{title:t.givenDays,columns:[t.day,t.given] as [string,string],points:days.map(d=>({label:dayWord(d.day,l,{day:"numeric",month:"short"}),value:d.given}))}]:[])],
+  notes:days.some(d=>d.given===null)?[t.unread]:undefined,signs:[{label:t.nurse},{label:t.head}]});
+}
+/** Print shift report and Export to Excel (the same seven figures), from what the page already counted. */
+export function ShiftReportActions({lang,rows,day,place,arrivals,dosesByDay}:{lang:Lang;rows:ShiftRow[];/** The chosen day, YYYY-MM-DD. */day:string;place:string|null;arrivals:(l:Lang)=>ChartRow[]|null;dosesByDay:{day:string;given:number|null}[]|null}){
  const w=MORE_TEXT[lang];
  const [msg,setMsg]=useState("");
- const make=(l:Lang):Sheet=>{const x=SHIFT_TEXT[l];return {title:x.title,file:"shift-report-"+facilityToday(),head:[x.figure,x.value],signs:[x.nurse,x.head],
-  rows:rows.map(r=>[r.figure?x[r.figure]:r.label??"—",String(r.value)])};};
+ const save=()=>{const x=SHIFT_TEXT[lang],sheet:NurseSheet={title:x.title,file:"shift-report-"+day,head:[x.figure,x.value],rows:rows.map(r=>[r.figure?x[r.figure]:r.label??"—",String(r.value)])};
+  downloadCsv(sheet);setMsg(workflowText(lang).exported);};
  return <>
-  <NurseSheetButton label={w.printShift} make={make} lang={lang} doc="nurse-shift-report" documentRef={"nurse-shift-report-"+facilityToday()} primary/>
-  <button type="button" className="button-secondary" onClick={()=>{downloadCsv(make(lang));setMsg(workflowText(lang).exported);}} data-nurse-shift-export="">
+  <NursePaperButton label={w.printShift} make={l=>shiftReport(l,{day,place,rows,arrivals:arrivals(l),dosesByDay})} lang={lang} doc="nurse-shift-report" documentRef={"nurse-shift-report-"+facilityToday()} primary onExport={save}/>
+  <button type="button" className="button-secondary" onClick={save} data-nurse-shift-export="">
    <FileSpreadsheet aria-hidden="true"/>{w.exportExcel}</button>
   <span role="status" aria-live="polite" className="visually-hidden">{msg}</span>
  </>;

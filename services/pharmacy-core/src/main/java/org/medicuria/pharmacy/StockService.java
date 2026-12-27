@@ -281,7 +281,7 @@ public class StockService {
  public List<Map<String,Object>> stock(Actor a){
   a.require(Perm.READ);
   List<MedicineCodes.Entry> list=medicines.entries(a);
-  List<Map<String,Object>> rows=balances(a);
+  List<Map<String,Object>> rows=balances(a,list);
   Map<String,MedicineCodes.Match> known=new HashMap<>();
   for(Map<String,Object> r:rows){
    String code=(String)r.get("productCode");
@@ -292,9 +292,17 @@ public class StockService {
   }
   return rows;
  }
- private List<Map<String,Object>> balances(Actor a){
-  return db.scoped(a,()->db.whole("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available,r.reorder_level "+
-   "FROM "+S+"batches b LEFT JOIN "+S+"medicine_reference r ON r.cell_id=b.cell_id AND r.facility_id=b.facility_id AND r.product_code=b.product_code AND r.status='ACTIVE' LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id"));
+ private List<Map<String,Object>> balances(Actor a,List<MedicineCodes.Entry> list){
+  return db.scoped(a,()->{
+   List<Map<String,Object>> rows=db.whole("SELECT b.batch_id,b.product_code,b.batch_no,b.expiry_date,b.unit,b.status,b.use_first,b.use_first_reason,b.use_first_by,b.use_first_at,s.location_code,s.on_hand,s.reserved,(s.on_hand-s.reserved) AS available "+
+    "FROM "+S+"batches b LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id ORDER BY b.expiry_date,b.batch_id");
+   Map<String,Map<String,Object>> references=MedicineReferenceService.inForceByCode(db,list);
+   for(Map<String,Object> r:rows){
+    Map<String,Object> reference=references.get((String)r.get("productCode"));
+    r.put("reorderLevel",reference==null?null:reference.get("reorderLevel"));
+   }
+   return rows;
+  });
  }
  /**
   * The pharmacy's own low stock (drawn "Low stock"): medicines whose usable stock is at or below the reorder level of the approved hospital reference.
@@ -303,11 +311,33 @@ public class StockService {
   */
  public List<Map<String,Object>> lowStock(Actor a){
   a.require(Perm.READ);
-  return db.scoped(a,()->db.rows("SELECT r.product_code,r.medicine_class,u.unit,coalesce(u.available,0) AS available,r.reorder_level FROM "+S+"medicine_reference r LEFT JOIN ("+
-   "SELECT b.cell_id,b.facility_id,b.product_code,b.unit,sum(CASE WHEN b.status='ACTIVE' AND b.expiry_date>? THEN s.on_hand-s.reserved ELSE 0 END) AS available FROM "+S+"batches b "+
-   "LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id GROUP BY b.cell_id,b.facility_id,b.product_code,b.unit) u "+
-   "ON u.cell_id=r.cell_id AND u.facility_id=r.facility_id AND u.product_code=r.product_code "+
-   "WHERE r.status='ACTIVE' AND r.reorder_level IS NOT NULL AND coalesce(u.available,0)<=r.reorder_level ORDER BY coalesce(u.available,0),r.product_code",db.today()));
+  List<MedicineCodes.Entry> list=medicines.entries(a); // read with no transaction open
+  return db.scoped(a,()->{
+   Map<String,Map<String,Object>> references=MedicineReferenceService.inForceByCode(db,list);
+   // What can be used, by the reference it belongs to and by unit.
+   Map<String,Map<String,BigDecimal>> usable=new HashMap<>();
+   for(Map<String,Object> u:db.whole("SELECT b.product_code,b.unit,coalesce(sum(CASE WHEN b.status='ACTIVE' AND b.expiry_date>? THEN s.on_hand-s.reserved ELSE 0 END),0) AS available FROM "+S+"batches b "+
+     "LEFT JOIN "+S+"stock_balances s ON s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id GROUP BY b.product_code,b.unit",db.today())){
+    Map<String,Object> reference=references.get((String)u.get("productCode"));
+    if(reference!=null)usable.computeIfAbsent((String)reference.get("productCode"),k->new TreeMap<>()).merge((String)u.get("unit"),new BigDecimal(u.get("available").toString()),BigDecimal::add);
+   }
+   record Low(BigDecimal left,Map<String,Object> row){}
+   List<Low> low=new ArrayList<>();
+   Set<String> judged=new HashSet<>();
+   for(Map<String,Object> r:references.values()){
+    String code=(String)r.get("productCode");
+    if(r.get("reorderLevel")==null||!judged.add(code))continue;
+    BigDecimal level=new BigDecimal(r.get("reorderLevel").toString());
+    Map<String,BigDecimal> units=new HashMap<>(usable.getOrDefault(code,Map.of()));
+    if(units.isEmpty())units.put(null,BigDecimal.ZERO);
+    units.forEach((unit,left)->{if(left.compareTo(level)<=0){
+     Map<String,Object> row=new LinkedHashMap<>();
+     row.put("productCode",code);row.put("medicineClass",r.get("medicineClass"));row.put("unit",unit);row.put("available",left.toPlainString());row.put("reorderLevel",r.get("reorderLevel"));
+     low.add(new Low(left,row));}});
+   }
+   low.sort(Comparator.comparing(Low::left).thenComparing(x->(String)x.row().get("productCode")).thenComparing(x->String.valueOf(x.row().get("unit"))));
+   return low.stream().map(Low::row).toList();
+  });
  }
  /** One batch with its balances per location and its last 200 ledger entries. */
  public Map<String,Object> batch(Actor a,UUID id){

@@ -86,7 +86,7 @@ export const EM={
   mcHistory:"Historique",mcBoard:"Liste des victimes",mcRegister:"Enregistrer une victime",mcTag:"Étiquette de triage",mcSex:"Sexe",mcSexNone:"Non renseigné",mcAge:"Âge estimé (ans)",mcDescription:"Description",mcAdd:"Ajouter la victime",mcNoCasualty:"Aucune victime n’est enregistrée pour cet incident.",
   mcDisposition:"Où",mcSetTag:"Changer l’étiquette",mcByTag:"Par étiquette de triage",mcSavedCasualty:"La victime a été enregistrée.",
   mcUnavailable:"Le statut d’afflux massif n’a pas pu être lu ici. Le service du statut d’urgence n’est pas encore joignable depuis cette page.",
-  mcMale:"Homme",mcFemale:"Femme",save:"Enregistrer",
+  mcMale:"Masculin",mcFemale:"Féminin",save:"Enregistrer",
   kinds:{ROAD_TRAFFIC:"Accident de la route",FIRE:"Incendie",BUILDING_COLLAPSE:"Effondrement",VIOLENCE:"Violence",OUTBREAK:"Épidémie",CHEMICAL:"Chimique",FLOOD:"Inondation",OTHER:"Autre"} as Record<string,string>,
   tags:{IMMEDIATE:"Immédiat (rouge)",DELAYED:"Différé (jaune)",MINIMAL:"Léger (vert)",EXPECTANT:"Dépassé (bleu)",DEAD:"Décédé (noir)"} as Record<string,string>,
   dispositions:{IN_DEPARTMENT:"Aux urgences",THEATRE:"Bloc",WARD:"Service",INTENSIVE_CARE:"Réanimation",TRANSFERRED:"Transféré",DISCHARGED:"Sorti",DIED:"Décédé"} as Record<string,string>,

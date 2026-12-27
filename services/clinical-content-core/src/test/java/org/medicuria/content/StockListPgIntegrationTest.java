@@ -63,6 +63,13 @@ class StockListPgIntegrationTest {
  String code(Runnable r){try{r.run();return "NO_ERROR";}catch(Violation v){return v.code();}}
  Reply ok(Reply r){assertTrue(r.status()<300,r.status()+" "+r.body());return r;}
 
+ @Test void todayIsTheHospitalsDay(){
+  var at=new StockListService(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime.getDataSource()),
+   Clock.fixed(Instant.parse("2026-12-14T23:30:00Z"),ZoneOffset.UTC),"medicuria_content_runtime"));
+  assertEquals(LocalDate.parse("2026-12-14"),at.today(manager),"without a zone, UTC");
+  at.zones(FacilityZones.fixed("Africa/Douala"));
+  assertEquals(LocalDate.parse("2026-12-15"),at.today(manager));
+ }
  @Test void labSelectionIsOfferedToOrderersOfThisFacilityOnly(){
   ok(svc.selectLab(manager,k(),new StockListService.ImagingSelection(List.of("LAB-SYN1"),null)));
   assertEquals(List.of("LAB-SYN1"),svc.offeredLab(orderer).stream().map(x->x.get("refCode")).toList());

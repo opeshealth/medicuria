@@ -46,7 +46,7 @@ test("Workbench shows the S01 register fields, the S04 dual-check list and the S
  // S04: dual checks
  for(const needle of ["Release dual-check status","Reviewer and authorizer are different people","No active legal hold","Aucune opposition légale active"])assert.ok(ui.includes(needle),needle);
  // S05: SAMPLE_ONLY record, print preview only, blockers shown
- for(const needle of ["release-record","SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT","Print sample preview","record.blockers"])assert.ok(ui.includes(needle),needle);
+ for(const needle of ["release-record","SAMPLE ONLY - not an issued or signed document","EXEMPLE UNIQUEMENT","Print sample preview","r.blockers","printDocument(custodyDoc(record)"])assert.ok(ui.includes(needle),needle);
  assert.ok(!/issue (the )?(certificate|record)|Émettre/.test(ui),"no issuing control");
 });
 
@@ -65,5 +65,5 @@ test("styles for the sample record keep the no-glow, focus and print rules", () 
  assert.match(css,/\.record\{/);
  assert.match(css,/\.watermark\{/);
  assert.doesNotMatch(css,/box-shadow|text-shadow|filter:\s*drop-shadow/);
- assert.match(css,/@media print\{[^}]*\.quiet/);
+ assert.doesNotMatch(css,/@media print/,"the paper is laid out by the one print engine");
 });

@@ -312,3 +312,4 @@ components:
         handoverSentBy: {type: [string, "null"], format: uuid}
         handoverAcceptedAt: {type: [string, "null"], format: date-time}
         mortuarySentAt: {type: [string, "null"], format: date-time}
+        observationPlan: {type: [string, "null"], description: "The plan written with the observation bed, while in observation without an outcome"}

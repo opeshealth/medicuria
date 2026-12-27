@@ -113,6 +113,19 @@ final class M14CssdPgTest {
   assertEquals("m14_cssd_programme_not_configured",code(()->e.s.startCycle(e.A(),cmd("sterilizerId",m,"programmeCode","NOT_A_PROGRAMME","setIds",List.of(set)))));
   assertEquals("PACKED",e.set(set).get("state"),"a refused start changes nothing");
  }
+ /** Maintenance learns of a steriliser that is taken out of service; nobody is told when it comes back. */
+ @Test void maintenanceIsToldOnceThatASteriliserIsOutOfService(){
+  ready();var e=new Env();var told=new ArrayList<String>();var technician=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m23:maintenance'],true,now()-interval '1 hour',now()+interval '1 day',now()+interval '1 day',?,'test')",e.cell,e.fac,technician,UUID.randomUUID());
+  org.medicuria.operations.api.SystemMessages messages=(by,module,command,to,title,body,locale)->{told.add(to+"|"+title);return UUID.randomUUID();};
+  var cssd=new M14CssdService(e.store,e.jdbc,new M14Service(e.store,e.jdbc,e.json,messages),TEST_ZONE);
+  var machine=UUID.fromString(e.machine());
+  cssd.changeService(e.A(),machine,cmd("inService",false,"note","Door seal leaking"));
+  assertEquals(List.of(technician+"|Steriliser out of service / St\u00e9rilisateur hors service"),told);
+  cssd.changeService(e.A(),machine,cmd("inService",true,"note","Seal replaced"));
+  assertEquals(1,told.size());
+ }
  @Test void aSterileSetIsReservedForOneCaseAndARecallNamesThatCase(){
   ready();var e=new Env();String m=e.machine(),set=e.packedSet();String cycle=e.startedCycle(m,set);
   e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));
@@ -161,6 +174,37 @@ final class M14CssdPgTest {
   assertEquals("m14_implant_wrong_case_state",code(()->records.recordImplant(nurse,caseId,cmd("description","Synthetic plate","lotOrSerial","LOT-1"))));
   var other=new Actor(e.p1,e.cell,UUID.randomUUID(),Set.of("m14:read","m14:intraop"));
   assertEquals("not_found",code(()->records.caseIncidents(other,caseId)));
+ }
+ /** V1830: the link is chosen by a person, shows what maintenance holds now, and changes nothing about the machine. */
+ @Test @SuppressWarnings("unchecked") void aMaintenanceHoldShowsOnTheLinkedSteriliserAndRefusesNothing(){
+  ready();var e=new Env();String m=e.machine(),second=e.machine();UUID machine=UUID.fromString(m),asset=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) VALUES(?,?,?,'M23','ASSET','ACTIVE',1,?,?,?::jsonb)",
+   asset,e.cell,e.fac,e.p1,e.p1,"{\"title\":\"Synthetic autoclave record\"}");
+  java.util.function.Function<String,Map<String,Object>> row=id->((List<Map<String,Object>>)e.s.listSterilisers(e.A()).get("items")).stream().filter(x->id.equals(x.get("sterilizerId"))).findFirst().orElseThrow();
+  assertNull(row.apply(m).get("assetRef"));assertEquals(false,row.apply(m).get("heldByMaintenance"));
+  assertEquals(asset.toString(),((List<Map<String,Object>>)e.s.equipmentRecords(e.A()).get("items")).getFirst().get("assetRef"));
+  var link=cmd("assetRef",asset.toString());
+  assertEquals(e.s.linkAsset(e.A(),machine,link).get("version"),((Number)e.s.linkAsset(e.A(),machine,link).get("version")).longValue(),"a replay changes nothing");
+  assertEquals("asset_already_linked",code(()->e.s.linkAsset(e.A(),UUID.fromString(second),cmd("assetRef",asset.toString()))));
+  assertEquals("invalid_asset_ref",code(()->e.s.linkAsset(e.A(),machine,cmd("assetRef",UUID.randomUUID().toString()))));
+  assertThrows(WorkflowViolation.class,()->e.s.linkAsset(e.a(e.p2,Set.of("m14:read")),machine,cmd("assetRef",null)));
+  assertThrows(WorkflowViolation.class,()->e.s.equipmentRecords(e.a(e.p2,Set.of("m14:read"))));
+  // Two holds: one released leaves the machine held; both released ends it.
+  var holds=List.of(UUID.randomUUID(),UUID.randomUUID());
+  for(int i=0;i<2;i++)admin().update("INSERT INTO medicuria_operations.pm_safety_holds(hold_id,cell_id,facility_id,asset_ref,kind,reason_code,notice_ref,placed_by) VALUES(?,?,?,?,?,'SUSPECTED_FAULT',?,?)",
+   holds.get(i),e.cell,e.fac,asset,i==0?"SAFETY_RECALL":"OUT_OF_SERVICE_HOLD","N-"+i,e.p1);
+  assertEquals("SAFETY_RECALL",row.apply(m).get("heldKind"));
+  assertEquals("IN_SERVICE",row.apply(m).get("state"),"the hold shows; the state of the machine is its own");
+  assertEquals(false,row.apply(second).get("heldByMaintenance"));
+  assertNotNull(e.startedCycle(m,e.packedSet()));
+  for(int i=0;i<2;i++){
+   admin().update("UPDATE medicuria_operations.pm_safety_holds SET released_by=?,released_at=clock_timestamp(),release_ref='R-1' WHERE hold_id=?",e.p2,holds.get(i));
+   assertEquals(i==0,row.apply(m).get("heldByMaintenance"));
+  }
+  e.s.linkAsset(e.A(),machine,cmd("assetRef",null));
+  assertNull(row.apply(m).get("assetRef"));
+  var other=new Actor(e.p1,e.cell,UUID.randomUUID(),TECH);
+  assertEquals(0,((List<?>)e.s.equipmentRecords(other).get("items")).size());
  }
  @SuppressWarnings("unused") private static Instant later(){return Instant.now().plus(1,ChronoUnit.DAYS);}
 }

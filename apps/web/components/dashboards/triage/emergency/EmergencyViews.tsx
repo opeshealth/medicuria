@@ -12,7 +12,7 @@ import {Activity,Download,FileText,Info,Printer,Siren,Tag,UserPlus,ArrowRightLef
 import {useMemo,useState} from "react";
 import {useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {CriticalAlert} from "../../kit";
-import {Alerts,Bars,Btn,Card,Crumb,DocTable,Due,Empty,Fnote,Grid,Head,Kpis,Kv,ListTools,NotConnected,Pill,Row,Table,Timeline,useDw,useForms,type FormSpec} from "../../dw/dw";
+import {Alerts,Bars,Btn,Card,Crumb,Due,Empty,Fnote,Grid,Head,Kpis,Kv,ListTools,NotConnected,Pill,Row,Table,Timeline,useForms,type FormSpec} from "../../dw/dw";
 import {StateMessage} from "../../kit";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
@@ -27,6 +27,8 @@ import {KINDS,TAGS,TAG_TONE,DISPOSITIONS,useCasualtyHistory,useCommand,useMass,t
 import {edForm} from "./ed-forms";
 import {useAccessUsed,useThroughput} from "./useEdAdt";
 import {MENUS} from "./ed-config";
+import type {EmText} from "./emergency-text";
+import {paperTable,printNurse,printNurseList} from "../../../nursing/NursePrintSheet";
 import {arrivalsOf,boardArrivals} from "./ed-arrivals";
 import {useEd,useTrEd,waitingEmergency} from "./ed-context";
 import {ReportActions,ReportFigures} from "../../../reports/ReportParts";
@@ -43,13 +45,20 @@ export function downloadCsv(name:string,rows:string[][]){
  const a=document.createElement("a");a.href=url;a.download=name+".csv";a.click();URL.revokeObjectURL(url);
 }
 
-const sexWord=(s:string|null,tr:(a:string,b:string)=>string)=>s==="MALE"?tr("Male","Homme"):s==="FEMALE"?tr("Female","Femme"):tr("Not recorded","Non renseigné");
+const sexWord=(s:string|null,tr:(a:string,b:string)=>string)=>s==="MALE"?tr("Male","Masculin"):s==="FEMALE"?tr("Female","Féminin"):tr("Not recorded","Non renseigné");
+
+/** The casualty list on paper, most urgent first. A list that was not read says so, so an empty paper is never taken for "no casualty". */
+function printCasualties(board:ReturnType<typeof useMass>["board"],t:EmText,tr:(en:string,fr:string)=>string,L:"en"|"fr"){
+ const read=board&&board!=="denied"?board.casualties:null;
+ printNurseList(tr("Casualty list","Liste des victimes"),[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")],
+  [...(read??[])].sort((a,b)=>TAGS.indexOf(a.triageTag)-TAGS.indexOf(b.triageTag)).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description,t.dispositions[c.disposition]??c.disposition]),L,
+  read?{}:{warnings:[tr("The casualty list could not be read. This paper is not a list of nobody.","La liste des victimes n’a pas pu être lue. Ce papier ne signifie pas qu’il n’y a personne.")]});
+}
 
 export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|null)=>void}){
  const {t,L,queue,nameOf,labelOf,go,role}=useEd();
  const mayArrive=useMayRead("emergencyIntake")&&MENUS[role].includes("arrival");
  const tr=useTrEd();
- const {doc}=useDw();
  const mass=useMass();
  const {send}=useCommand();
  const forms=useForms();
@@ -103,12 +112,12 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
     const r2=await send("row|"+c.casualtyId+JSON.stringify(d),"casualties/"+c.casualtyId+"/commands",d);if(!r2.ok){mass.reload();return tr("The casualty is linked to the patient, but how it was checked was not saved. Close this form: do not identify again.","La victime est reliée au patient, mais la façon dont c’est vérifié n’a pas été enregistrée. Fermez ce formulaire : n’identifiez pas une seconde fois.");}}
    mass.reload();}});
 
- const listDoc=()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]}
-  rows={(board&&board!=="denied"?board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>);
- const incidentDoc=()=>doc(tr("Major incident report","Rapport d’incident majeur"),<>
-  <p>{ok?[ok.incident,ok.location].filter(Boolean).join(" · ")||"—":"—"}</p>
-  <DocTable head={[tr("Time","Heure"),tr("Event","Événement"),tr("Reason","Motif")]} rows={(history??[]).map(h=>[h.recordedAt?showTime(h.recordedAt):"—",h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass,h.reason])}/>
-  <DocTable head={[tr("Tag","Étiquette"),tr("Count","Nombre")]} rows={TAGS.map(k=>[t.tags[k],board&&board!=="denied"?String(board.byTriageTag?.[k]??0):"—"])}/></>);
+ const listDoc=()=>printCasualties(board,t,tr,L);
+ const incidentDoc=()=>printNurse({kind:"report",title:tr("Major incident report","Rapport d’incident majeur"),
+  sections:[...(ok&&(ok.incident||ok.location)?[{type:"facts" as const,rows:[[tr("Incident","Incident"),ok.incident],[tr("Place","Lieu"),ok.location]] as [string,string|null][]}]:[]),
+   paperTable([tr("Tag","Étiquette"),tr("Count","Nombre")],TAGS.map(k=>[t.tags[k],board&&board!=="denied"?board.byTriageTag?.[k]??0:null]),tr("Casualties by tag","Victimes par étiquette")),
+   paperTable([tr("Time","Heure"),tr("Event","Événement"),tr("Reason","Motif")],(history??[]).map(h=>[h.recordedAt?showTime(h.recordedAt):null,h.level==="NORMAL"?t.mcNormal:h.level==="ALERT"?t.mcAlert:t.mcMass,h.reason]),t.mcHistory)],
+  warnings:unread||!board||board==="denied"?[tr("A part of this report could not be read.","Une partie de ce rapport n’a pas pu être lue.")]:undefined},L);
 
 const bd=board&&board!=="denied"?board:null;
  const detail=keyId&&board&&board!=="denied"?board.casualties.find(c=>c.casualtyId===keyId)??null:null;
@@ -128,7 +137,8 @@ const bd=board&&board!=="denied"?board:null;
    <Card title={tr("Record","Fiche")} id="mc-rec"><Kv rows={[[tr("Where","Lieu"),t.dispositions[detail.disposition]??detail.disposition],[tr("Identity","Identité"),detail.description??tr("Not identified","Non identifié")],[tr("Registered","Enregistré"),showTime(detail.registeredAt)]]}/>
 </Card>
    <CasualtyHistory id={detail.casualtyId} version={detail.version}/>
-   <ListTools><Btn icon={Printer} label={tr("Print casualty card","Imprimer la fiche")} onClick={()=>doc(tr("Casualty card","Fiche de victime"),<DocTable head={[tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Description","Description"),tr("Where","Lieu")]} rows={[[t.tags[detail.triageTag]??detail.triageTag,sexWord(detail.sex,tr),detail.description??"—",t.dispositions[detail.disposition]??detail.disposition]]}/>)}/></ListTools>
+   <ListTools><Btn icon={Printer} label={tr("Print casualty card","Imprimer la fiche")} onClick={()=>printNurse({title:tr("Casualty card","Fiche de victime"),number:detail.tag,record:{kind:"NURSING_SHEET",ref:"casualty:"+detail.casualtyId},
+    sections:[{type:"facts",rows:[[tr("Tag","Étiquette"),{text:t.tags[detail.triageTag]??detail.triageTag,strong:true}],[tr("Sex","Sexe"),sexWord(detail.sex,tr)],[tr("Description","Description"),detail.description],[tr("Where","Lieu"),t.dispositions[detail.disposition]??detail.disposition]]}]},L)}/></ListTools>
    {forms.node}</>;
  }
 
@@ -166,7 +176,7 @@ const bd=board&&board!=="denied"?board:null;
 function ReportsBody(){
  const reviewOn=useModuleOn("M33"),statsOn=useModuleOn("M28");
  const ed=useEd();const {t,L,queue,labels,nameOf,labelOf,priorityName,now}=ed;
- const tr=useTrEd();const {doc}=useDw();
+ const tr=useTrEd();
  const {lang,today,zone,facility}=useStat();
  const mass=useMass();
  // Read only for management, the job that holds the right; the ward manager is told who reads it.
@@ -182,7 +192,7 @@ function ReportsBody(){
  const registerRows=queue.map(r=>[labelOf(r),showTime(r.arrivedAt),nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:priorityName(r.priorityCode)??t.notTriaged,t[("st"+r.stage) as keyof typeof t] as string]);
  const head=[tr("No.","N°"),tr("Arrived","Arrivée"),tr("Patient","Patient"),tr("Priority","Priorité"),tr("Stage","Étape")];
  const flow=useThroughput(true,1);
- const flowBars:[string,number][]=flow&&typeof flow==="object"?([[tr("Admitted","Admis"),flow.admissions],[tr("Discharged","Sortis"),flow.discharged],[tr("Transferred out","Transférés"),flow.transfersOut],[tr("Died","Décédés"),flow.deceased]] as [string,number|null][]).filter((x):x is [string,number]=>x[1]!==null):[];
+ const flowBars:[string,number][]=flow&&typeof flow==="object"?([[tr("Admitted","Admis"),flow.admissions],[tr("Discharged","Sortis"),flow.discharged],[tr("Moved to another bed or ward","Changements de lit ou de service"),flow.transfersOut],[tr("Sent to another hospital","Envoyés vers un autre hôpital"),flow.sentElsewhere],[tr("Died","Décédés"),flow.deceased]] as [string,number|null][]).filter((x):x is [string,number]=>x[1]!==null):[];
  // V710 board (today, since the hospital's midnight) ; the deaths register is the shared one, read by year.
  const board=useBoard();const [deaths,setDeaths]=useState(false);
  const bok=board.value&&typeof board.value==="object"?board.value:null;
@@ -210,9 +220,9 @@ function ReportsBody(){
   <Head icon={Activity} title={t.v_reports} sub={tr("Documents first, then charts. Figures of the live triage queue.","Les documents d’abord, puis les graphiques. Chiffres de la file de triage en direct.")}><ReportActions lang={L} doc={report} off={!queueRead&&!bok&&!arrivals}/></Head>
   <ReportFigures lang={L} figures={report.figures}/>
   <Card title={tr("Documents to preview and print","Documents à imprimer")} id="rp-docs"><Row>
-   <Btn icon={Printer} label={tr("Emergency register","Registre des urgences")} onClick={()=>doc(tr("Emergency register","Registre des urgences"),<DocTable head={head} rows={registerRows}/>)} why={queue.length?undefined:tr("The triage queue has no patient to list.","La file de triage n’a aucun patient à lister.")}/>
+   <Btn icon={Printer} label={tr("Emergency register","Registre des urgences")} onClick={()=>printNurseList(tr("Emergency register","Registre des urgences"),head,registerRows,L)} why={queue.length?undefined:tr("The triage queue has no patient to list.","La file de triage n’a aucun patient à lister.")}/>
    <Btn icon={Printer} label={tr("Deaths register","Registre des décès")} onClick={()=>setDeaths(true)}/><DeathRegister lang={fr?"fr":"en"} open={deaths} onClose={()=>setDeaths(false)}/>
-   <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={()=>doc(tr("Casualty list","Liste des victimes"),<DocTable head={[tr("No.","N°"),tr("Tag","Étiquette"),tr("Sex","Sexe"),tr("Identity","Identité"),tr("Where","Lieu")]} rows={(mass.board&&mass.board!=="denied"?mass.board.casualties:[]).map(c=>[c.tag,t.tags[c.triageTag]??c.triageTag,sexWord(c.sex,tr),c.description??"—",t.dispositions[c.disposition]??c.disposition])}/>)} why={mass.board===null||mass.board==="denied"?tr("The casualty list could not be read.","La liste des victimes n’a pas pu être lue."):undefined}/>
+   <Btn icon={Printer} label={tr("Casualty list","Liste des victimes")} onClick={()=>printCasualties(mass.board,t,tr,L)} why={mass.board===null||mass.board==="denied"?tr("The casualty list could not be read.","La liste des victimes n’a pas pu être lue."):undefined}/>
    <Btn icon={Download} label={tr("Export register","Exporter le registre")} onClick={()=>downloadCsv("emergency-register",[head,...registerRows])} why={queue.length?undefined:tr("The triage queue has no patient to export.","La file de triage n’a aucun patient à exporter.")}/></Row>
    <Fnote>{tr("The register lists the patients now in the triage queue. Outcomes are not in it.","Le registre liste les patients de la file de triage. Les issues n’y figurent pas.")}</Fnote></Card>
   <Grid n={3}>

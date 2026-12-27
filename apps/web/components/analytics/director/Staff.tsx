@@ -32,7 +32,8 @@ export function staffPage(w:Director){
   <Head icon={Users} title={PAGE.staff[L]}
    sub={tr("The numbers, and the workers of each department. HR keeps the files.","Les effectifs, et le personnel de chaque service. Les RH tiennent les dossiers.")}>
    <Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} disabled={!staffReady} onClick={staffSummary}/>{more("staff")}</Head>
-  <Kpis items={[staffTile(tr("Employed","Employés"),Users,employed),staffTile(tr("On duty now","En service"),Clock,onDuty,"ok"),
+  <Kpis items={[staffTile(tr("Employed","Employés"),Users,employed),// This counts who clocked in; the pages of the doctors, nurses and areas list who is on the roster now.
+   (tile=>typeof onDuty==="number"?{...tile,hint:tr("Clocked in now","Pointés présents")}:tile)(staffTile(tr("On duty now","En service"),Clock,onDuty,"ok")),
    staffTile(tr("On leave today","En congé"),TreePalm,onLeave),
    {...staffTile(tr("Posts vacant","Postes vacants"),UserPlus,vacant,typeof vacant==="number"&&vacant>0?"warn":undefined),
     ...(typeof vacant==="number"?{go:openPosts}:{})}]}/>

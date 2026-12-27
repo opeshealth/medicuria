@@ -83,7 +83,7 @@ export function ListCard<T>({rows,rowKey,text,chipOf,columns,t,plain,exportName,
   </div>
   <div className="listtools">
    <Btn label={t.export} icon="download" onClick={()=>downloadCsv(exportName,[columns.map(c=>c.label),...shown.map(plain)])} disabled={!shown.length}/>
-   <Btn label={t.printList} icon="printer" onClick={()=>onPrint(columns.map(c=>c.label),shown.map(plain))} disabled={!shown.length}/>
+   <Btn label={t.printList} icon="printer" onClick={()=>{const rows=shown.map(plain);/* a last column of buttons has no value to print */onPrint(columns.slice(0,rows[0].length).map(c=>c.label),rows);}} disabled={!shown.length}/>
   </div>
  </>;
 }

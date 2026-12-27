@@ -25,7 +25,8 @@ public class StatisticsService {
  public static final String AREA="pharmacy";
  private static final String P="pharmacy.",BATCH=" JOIN "+S+"batches b ON b.cell_id=l.cell_id AND b.facility_id=l.facility_id AND b.batch_id=l.batch_id ";
  private final Db db;
- public StatisticsService(Db db){this.db=db;}
+ private final MedicineList medicines;
+ public StatisticsService(Db db,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  /** One product in one unit. A product held in two units is two lines. */
  record Line(String product,String unit) implements Comparable<Line> {
@@ -128,11 +129,12 @@ public class StatisticsService {
   db.gate.require();
   if(!AREA.equals(area))throw new Refusal(404,"unknown_area");
   Period period=Period.parse(from,to,zone);
-  return db.scoped(a,()->pharmacy(period,db.now()));
+  List<MedicineCodes.Entry> list=medicines.entries(a); // read with no transaction open
+  return db.scoped(a,()->pharmacy(period,db.now(),list));
  }
 
  /** Builds the report. Tracer medicines and losses are counted only from the hospital's approved lists; without a list the report says so. */
- private Map<String,Object> pharmacy(Period p,Instant cutoff){
+ private Map<String,Object> pharmacy(Period p,Instant cutoff,List<MedicineCodes.Entry> list){
   StatisticsReport r=new StatisticsReport(AREA);
   declare(r);
   List<String> tracers=hospitalList(TRACER_MEDICINES),losses=hospitalList(LOSS_REASONS);
@@ -145,7 +147,7 @@ public class StatisticsService {
   dispensing(r,start,end);
   Map<Line,Stock> lines=stock(r,p,cutoff,end);
   atCutoff(r,today);
-  if(tracers!=null)tracers(r,tracers,lines,p.endedDays(cutoff),today);
+  if(tracers!=null)tracers(r,tracers,list,lines,p.endedDays(cutoff),today);
   if(losses!=null)losses(r,losses,lines);
   quality(r,cutoff,today);
   if(tracers==null)r.notCaptured(P+"tracer_medicines","Tracer medicines availability and stock-out days (the hospital has not yet approved its tracer medicines list in the pharmacy configuration; stock figures are given for every product)",
@@ -175,17 +177,19 @@ public class StatisticsService {
   * Tracer medicines are product codes; a product held in several units is in stock on a day when any of its units is. Stock-out days count from the first day of the period,
   * not from the product's first stock entry: a listed tracer medicine is expected to be held, so one never received is out of stock every day.
   */
- private void tracers(StatisticsReport r,List<String> tracers,Map<Line,Stock> lines,int ended,LocalDate today){
+ private void tracers(StatisticsReport r,List<String> tracers,List<MedicineCodes.Entry> list,Map<Line,Stock> lines,int ended,LocalDate today){
   Set<String> usable=new HashSet<>();
   for(var row:db.jdbc.queryForList("SELECT DISTINCT b.product_code FROM "+S+"stock_balances l"+BATCH+
-    "WHERE l.on_hand>0 AND b.status='ACTIVE' AND b.expiry_date>=?",today))
+    "WHERE l.on_hand>0 AND b.status='ACTIVE' AND b.expiry_date>?",today))
    usable.add((String)row.get("product_code"));
   long available=0,daysIn=0,daysOutTotal=0;
   Map<String,Long> out=new TreeMap<>();
   for(String product:tracers){
-   if(usable.contains(product))available++;
+   // The stock of a listed medicine may be kept under any of its codes.
+   List<String> codes=MedicineCodes.match(list,product).codes();
+   if(codes.stream().anyMatch(usable::contains))available++;
    List<BigDecimal> opening=new ArrayList<>();List<BigDecimal[]> daily=new ArrayList<>();
-   lines.forEach((l,s)->{if(l.product().equals(product)){opening.add(s.opening);daily.add(s.daily);}});
+   lines.forEach((l,s)->{if(codes.contains(l.product())){opening.add(s.opening);daily.add(s.daily);}});
    int in=daysInStock(opening,daily,ended);
    daysIn+=in;out.put(product,(long)(ended-in));daysOutTotal+=ended-in;
   }
@@ -328,12 +332,12 @@ public class StatisticsService {
  private void atCutoff(StatisticsReport r,LocalDate today){
   Map<Line,BigDecimal> expiring=new TreeMap<>();
   for(var row:db.jdbc.queryForList("SELECT b.product_code,b.unit,sum(l.on_hand) AS quantity FROM "+S+"stock_balances l"+BATCH+
-    "WHERE b.expiry_date>=? AND b.expiry_date<=? AND l.on_hand>0 GROUP BY b.product_code,b.unit",today,today.plusDays(90)))
+    "WHERE b.expiry_date>? AND b.expiry_date<=? AND l.on_hand>0 GROUP BY b.product_code,b.unit",today,today.plusDays(90)))
    expiring.put(line(row),(BigDecimal)row.get("quantity"));
   quantities(r,P+"stock_expiring_90_days",expiring);
   Map<Line,BigDecimal> expired=new TreeMap<>();
   for(var row:db.jdbc.queryForList("SELECT b.product_code,b.unit,sum(l.on_hand) AS quantity FROM "+S+"stock_balances l"+BATCH+
-    "WHERE b.expiry_date<? AND l.on_hand>0 GROUP BY b.product_code,b.unit",today))
+    "WHERE b.expiry_date<=? AND l.on_hand>0 GROUP BY b.product_code,b.unit",today))
    expired.put(line(row),(BigDecimal)row.get("quantity"));
   quantities(r,P+"stock_expired_on_hand",expired);
   Map<Line,Long> quarantined=new TreeMap<>(),recalled=new TreeMap<>();
@@ -351,8 +355,8 @@ public class StatisticsService {
     one("SELECT count(*) FROM "+S+"dispenses WHERE status IN ('CONSUME_PENDING','RELEASE_REQUESTED') AND status_changed_at<?",db.ts(cutoff.minusSeconds(waitHours*3600L))))
    .quality(P+"open_dispense_exceptions","Dispensing exceptions not yet resolved","Exceptions de délivrance non encore résolues",
     one("SELECT count(*) FROM "+S+"dispense_exceptions WHERE status<>'RESOLVED'"))
-   .quality(P+"expired_batches_with_stock","Batches past their expiry date with stock on hand","Lots périmés ayant encore du stock",
-    one("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date<? AND EXISTS(SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",today))
+   .quality(P+"expired_batches_with_stock","Batches expired (on their last day or later) with stock on hand","Lots périmés (dernier jour atteint ou dépassé) ayant encore du stock",
+    one("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date<=? AND EXISTS(SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",today))
    .quality(P+"movements_awaiting_decision","Stock movement requests awaiting a decision for more than "+movementHours+" hours","Demandes de mouvement de stock en attente de décision depuis plus de "+movementHours+" heures",
     one("SELECT count(*) FROM "+S+"movement_requests WHERE status='PROPOSED' AND proposed_at<?",db.ts(cutoff.minusSeconds(movementHours*3600L))))
    .quality(P+"negative_balances","Stock balances that are negative or reserved beyond the stock on hand","Soldes de stock négatifs ou réservés au-delà du stock disponible",

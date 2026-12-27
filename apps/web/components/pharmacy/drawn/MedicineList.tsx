@@ -17,6 +17,7 @@ import {dispensePrices,inPick,medicineRows,medicineTable,quantityText,searchText
 import {ShieldCheck} from "lucide-react";
 import {B,Drawer,List,Tag,css,rowsOf,useRead,useSay,type Modal,type Row,type Rows} from "./kit";
 import {stockState,word,type MedicineNames} from "./data";
+import {useExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 
 const T={
  en:{title:"Hospital medicines",ask:"Print or export the medicine list",which:"Which medicines",all:"All medicines",found:"Only the medicines found on this page",stock:"In stock",expiry:"Expired or expiring soon",expiredOnly:"Expired only",controlled:"Controlled",unclassified:"Not classified",not:"Not controlled",classify:"Classify",change:"Change",waiting:"waiting for approval",reorder:"At or below the reorder level",
@@ -54,10 +55,10 @@ export function MedicineList({med,open,dose,caution,classify,tick=0}:{med:Medici
  const rulesRead=useRead<Row[]>("config/PRODUCT_CONTROL",tick),rules=rowsOf(rulesRead);
  const stock=rowsOf(stockRead),priceMap=prices instanceof Map?prices:null;
  const references=useMemo(()=>refsRead&&refsRead!=="failed"&&Array.isArray(refsRead.references)?refsRead.references as Row[]:[],[refsRead]);
- const known=med.entries.length>0||med.state==="ready";
+ const soonDays=useExpiryWarningDays(),known=med.entries.length>0||med.state==="ready";
  // `med` is made anew at every draw; its entries and state are not.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- const rows=useMemo(()=>known?medicineRows({entries:med.entries.map(e=>({...e,form:med.detailOf(e.id)?.formulation??""})),batches:stock??[],references,prices:priceMap,today:facilityToday(),expiresSoon,nameOf:c=>med(c),rules}):null,[known,med.entries,med.state,stock,references,priceMap,lang,rules]);
+ const rows=useMemo(()=>known?medicineRows({entries:med.entries.map(e=>({...e,form:med.detailOf(e.id)?.formulation??""})),batches:stock??[],references,prices:priceMap,today:facilityToday(),expiresSoon,nameOf:c=>med(c),rules}):null,[known,med.entries,med.state,stock,references,priceMap,lang,rules,soonDays]);
  const listed:Rows<MedicineRow>=rows??(med.state==="reading"?null:"failed");
  const [found,setFound]=useState<{rows:MedicineRow[];said:string}>({rows:[],said:""});
  const onShown=useCallback((shown:MedicineRow[],q:string,chip:string)=>setFound({rows:shown,said:[q,chip==="All"?"":T[lang][chip as (typeof PICKS)[number]]].filter(Boolean).join(" · ")}),[lang]);

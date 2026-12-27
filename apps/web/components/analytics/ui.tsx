@@ -1,6 +1,7 @@
 "use client";
 /** Shared frame of the statistics screens of this folder: page head, language, loading, empty and refused states, buttons, pages and date formats.
  * Reads go through lib/analytics/client; a failed read is always shown as failed, never as an empty list. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -103,21 +104,14 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
-const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+type Tone=AreaTone;
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",critical:"critical",neutral:undefined};
 /** A state in words; the colour only supports the word. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":return "ok";
-  case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":return "info";
-  case "INCOMPLETE":case "STALE":return "warn";
-  case "FAILED":case "REJECTED":case "EXPIRED":case "SUSPENDED":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /**
  * Loads a resource when the screen opens and keeps it fresh: it is read again every 30 seconds, when the page becomes visible and when the

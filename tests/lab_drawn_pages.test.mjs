@@ -78,16 +78,13 @@ test("Patients: the patients of the laboratory's own orders, opened in the drawn
  assert.match(patients,/openPatient\(id\)/);assert.doesNotMatch(patients,/[?&]patientId=/,"no patient reference in an address");
 });
 
-test("the drawn toolbars: Register sample opens the request, Scan opens the real scan panel, Print worklist uses the universal letterhead",()=>{
+test("the drawn toolbars: Register sample opens the request, Scan opens the real scan panel, Print worklist opens the one print preview",()=>{
  const flow=read(web+"components/lab/drawn/LabFlow.tsx"),print=read(web+"components/lab/LabWorklistPrint.tsx"),text=read(web+"components/lab/lab-text.ts");
  assert.match(flow,/onClick=\{\(\)=>openRegister\(\)\}><Plus aria-hidden="true"\/>/);assert.match(flow,/onClick=\{openScan\}><QrCode/);
  assert.match(flow,/<PrintWorklist list=\{bench\} className=\{pages\.chip\}\/>/);
- for(const part of ["usePrintLetterhead(lang,!!(openedAt||printedAt))","<PrintLetterhead ","<PrintFooter ","<PrintWatermark ","createPortal(","<LabPaperPreview "])assert.ok(print.includes(part),part);
- // Record before print: the release is recorded (copy number, QR) and printWithRelease then opens the browser print; no bare window.print().
- assert.match(print,/printWithRelease\(\{documentKind:"LAB_WORKLIST"/);assert.doesNotMatch(print,/window\.print\(\)/);
- assert.match(read(web+"components/print/print-release.ts"),/export async function printWithRelease[\s\S]*?recordPrintRelease\([\s\S]*?publish\(rel\)[\s\S]*?\(nativePrint\?\?window\.print\)\.call\(window\)/);
+ // Updated 27 December 2026: one print engine for the platform (components/print); it records the release and gives the paper its letterhead.
+ assert.match(print,/printDocument\(docFromList\(/);assert.match(print,/record:\{kind:"LAB_WORKLIST"\}/);assert.doesNotMatch(print,/window\.print\(\)|createPortal/);
  assert.ok(text.includes('print:"Print worklist"')&&text.includes('print:"Imprimer la liste de travail"'));
- assert.doesNotMatch(read(web+"components/lab/lab-print.css").replace(/\/\*[\s\S]*?\*\//g,""),/shadow|gradient/);
 });
 
 test("the home ring and KPI use the drawn words only where the data matches them",()=>{
@@ -126,7 +123,7 @@ test("the laboratory uses the one bar, with its own search and scan box",()=>{
 });
 test("exact drawing: the home KPI words and the dashes where no read exists",()=>{
  const home=read(web+"components/dashboards/diagnostics/DiagnosticsDashboard.tsx");
- for(const w of ['title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception")','<small>{w("Samples","Échantillons")}</small>','w("Expiring within 30 days","Expire sous 30 jours")'])assert.ok(home.includes(w),w);
+ for(const w of ['title:w("Pending (time)","En attente (durée)"),sub:w("Since the request","Depuis la demande")','<small>{w("Samples","Échantillons")}</small>','w("Expiring soon","Bientôt périmé")'])assert.ok(home.includes(w),w);
  assert.equal((home.match(/sub:w\("Today","Aujourd’hui"\)/g)||[]).length,2);
  assert.doesNotMatch(home,/"Validated orders"|"Before receipt"|"On the bench"/);
 });
@@ -205,7 +202,7 @@ test("the test catalog: scientist proposes, manager approves, and the list print
  assert.ok(members("joblaboratorymanager").includes("labconfigchecker"));
  assert.match(pages,/r\.proposedByMe&&r\.ownProposalAllowed!==true\?[^:]+:!may\.review\?/,"no approve button on the own proposal, nor without the right");
  assert.match(pages,/"\/retirement",\{sourceRef:body\.sourceRef\}/,"a new unit removes the range in the old one");
- assert.match(read(web+"components/print/ListOutput.tsx"),/<PrintLetterhead model=\{model\}/);assert.match(out,/documentKind="LAB_TEST_LIST"/);
+ assert.match(read(web+"components/print/ListOutput.tsx"),/printDocument\(docFromList\(/);assert.match(out,/documentKind="LAB_TEST_LIST"/);
  assert.match(out,/\.\.\.\(prices\?\["prices" as const\]:\[\]\)/,"no price column without the billing right");
 });
 
@@ -218,6 +215,9 @@ test("the laboratory's buttons are complete and follow the rights the service as
  assert.match(flow,/!office&&mayRegister&&uuid\.test\(id\)&&/);assert.match(flow,/openRegister\(\{patient:id,encounter:null\}\)/);
  // The daily control plan: offered only when the service says so, and it sends the version that was read.
  assert.match(eq,/plan\?\.canChangePlan===true&&analyzers\.length/);assert.match(eq,/post\("qc-plan",\{analyzerCode:form\.code,controlLevel:form\.level,daily:form\.daily==="yes",expectedVersion:Number\(line\?\.version\?\?0\)/);
+ // The plan is read again when the form opens and after a save that failed; a line a colleague changed is shown before it is replaced.
+ assert.match(eq,/planAgain\(\);setPlanning\(true\)/);assert.match(eq,/setErr\(lt\.notSaved\);onFailed\(\);/);assert.match(eq,/onFailed=\{planAgain\}/);assert.match(eq,/\[get,runs,planSaved,planAsked\]/);
+ assert.match(eq,/before\.key===key&&before\.version!==version\)\{setForm\(formOf\(form\.code,form\.level\)\);setErr\(w\.changed\);\}/);
  const java=n=>read("services/clinical-core/src/main/java/org/medicuria/laboratory/"+n+".java");
  assert.match(java("LabQcPlanService"),/k\.guard\(a, "lab:config_propose"\)/);
  for(const right of ["lab:result_enter","lab:config_propose"])assert.ok(eq.includes('may("'+right+'")'),right);

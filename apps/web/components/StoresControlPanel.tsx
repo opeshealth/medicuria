@@ -1,7 +1,9 @@
 "use client";
 import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
-import {useState} from "react";
+import {useRef,useState} from "react";
+import {printDocument} from "./print/PrintPreview";
+import {sectionsOf} from "./print/print-page";
 import {ArrowLeftRight,Check,ClipboardCheck,FileText,ListChecks,PackagePlus,Printer,RotateCw,Save,Send,X} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {m22RefusalMessage} from "../lib/stores-stock-class";
@@ -66,7 +68,10 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const [error,setError]=useState("");
  const [busy,setBusy]=useState(false);
  const [classRows,setClassRows]=useState<Row[]|null>(null);
- const [note,setNote]=useState<Note|null>(null);
+ const [note,setNote]=useState<Note|null>(null),noteLines=useRef<HTMLDivElement>(null);
+ /** The issue note as it stands on the page, with a place to sign for the goods. */
+ const printNote=(n:Note)=>printDocument({kind:"document",title:t("stores.stockIssueNote"),number:n.referenceCode,business:true,meta:[[t("stores.total"),n.totalQuantity]],
+  sections:[...(noteLines.current?sectionsOf(noteLines.current):[]),{type:"text",text:n.provenance}],signs:[{label:t("stores.receivedBy")}],record:{kind:"STOCK_ISSUE_NOTE",ref:n.referenceCode}},lang==="fr"?"fr":"en");
  const [v,setV]=useState<Record<string,string>>({});
  const val=(k:string)=>v[k]||"";
  const set=(k:string)=>(e:{target:{value:string}})=>setV(o=>({...o,[k]:e.target.value}));
@@ -153,7 +158,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
    </form>
    {note&&<div aria-label={t("stores.lblIssueNote")}>
     <p><strong>{t("stores.reference")}</strong> {note.referenceCode} · <strong>{t("stores.total")}</strong> {note.totalQuantity}</p>
-    <Table rows={note.lines} hide={["movementId","itemId","issuedBy"]} label={t("stores.lblNoteLines")}/>
+    <div ref={noteLines}><Table rows={note.lines} hide={["movementId","itemId","issuedBy"]} label={t("stores.lblNoteLines")}/></div>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();run(async()=>{await call("M22/stores/movements/"+val("movementId")+"/custody",{method:"POST",
        body:{unitRef:val("unitRef").trim(),conditionCode:null,note:null,commandId:uuidV4()}});
        // Recorded once the service confirmed it; a failed re-read of the note is reported apart, so the step is not repeated.
@@ -165,8 +170,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
      <FormActions primary={t("stores.recordDest")} icon={icon(Save)} busy={busy} disabled={!val("movementId")||!val("unitRef").trim()}/>
     </form>
     <p className={styles.caption}>{note.provenance}</p>
-    <p>{t("stores.receivedBy")} ______________________</p>
-    <button type="button" className={actions.secondary} onClick={()=>window.print()}>{icon(Printer)} {t("stores.printNote")}</button>
+    <button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={()=>printNote(note)}>{icon(Printer)} {t("stores.printNote")}</button>
    </div>}
   </>}
 

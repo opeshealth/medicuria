@@ -64,6 +64,11 @@ test("a part that could not be read is said, never shown as nothing",async()=>{
  const reads=own();delete reads["pay-questions"];hr(reads);
  const {host}=await mount(requests("en"));assert.match(host.textContent,/Some of your requests could not be read/);
 });
+test("the own staff file is named to payroll, so a hundred newer questions of others never push out one's own",async()=>{
+ let asked=null;const answers=own();
+ serve(url=>{if(path(url)==="pay-questions")asked=new URL(url,"https://hospital.test").searchParams.get("staffId");return path(url) in answers?{body:answers[path(url)]}:null;});
+ await mount(requests("en"));assert.equal(asked,ME);
+});
 test("my documents: the words of a letter, not its code, and no list for an account without a staff file",async()=>{
  const {MyFiledDocuments}=load("apps/web/components/profile/MyFiledDocuments.tsx");
  hr({"me/documents":{linked:true,items:[{id:U(20),category:"PAY",source:"letters",title:"SAL",dated:"2026-12-01",status:"ISSUED"},{id:U(21),category:"CONTRACT",source:"contract",title:"PPH v1",dated:"2026-01-01",status:"ACTIVE"}]}});
@@ -94,9 +99,18 @@ test("Add allowance and Final settlement save for the person of the page; nobody
  await press(document.querySelector("#box form button[type=submit]"));
  assert.equal(sent[1].at,"final-settlements");assert.equal(sent[1].body.staffId,OTHER);assert.equal(visited.at(-1),"/workforce/hr/payroll/settlement");
 });
-test("the pay file declares the right the service asks for, and has one main button",()=>{
+test("the pay file declares the right the service asks for, and has one main button and one more in its head",()=>{
  const s=read("apps/web/components/hr/pay/Staff.tsx");
- assert.doesNotMatch(s,/need=\{M24\.contractManage\}/);assert.match(s,/kind=\{open\?"s":"p"\}/);
+ assert.doesNotMatch(s,/need=\{M24\.contractManage\}/);
+ const head=s.slice(s.indexOf("<PayHead title={name}"),s.indexOf('<div className="stack">'));
+ assert.equal(head.match(/<PayBtn/g).length,2);assert.equal(head.match(/kind="p"/g).length,1);
+});
+test("a proposed grade is decided in the card of the numbers; allowance and certificate stand on their own cards",async()=>{
+ const sent=hr({...PAY,[`staff/${OTHER}/grade-assignments`]:{proposed:{id:U(40),version:2,gradeCode:"G3",step:4}}});const {host}=await mount(file());
+ const card=name=>host.querySelector(`section[aria-label="${name}"]`);
+ assert.ok(button(card("Allowances"),/^Add allowance$/));assert.ok([...host.querySelectorAll("section.cx-card")].some(c=>/Salary certificate/.test(c.textContent)));
+ await press(button(host,/^Approve grade G3 · 4$/));
+ assert.equal(sent[0].at,`grade-assignments/${U(40)}/decision`);assert.equal(sent[0].body.approve,true);assert.equal(sent[0].body.expectedVersion,2);
 });
 test("the accounting entry of an approved run opens; the staff card is issued by whoever keeps the staff files",()=>{
  assert.match(read("apps/web/components/hr/pay/Runs.tsx"),/doc\.entry"\)\} icon=\{Notebook\} reason=\{paid\?null/);assert.ok(isAllowed("GET",`runs/${U(1)}/journal`));

@@ -22,7 +22,7 @@ const copy={
   caption:"Mes demandes de congé",type:"Type",from:"Du",to:"Au",days:"Jours ouvrés",state:"État",reason:"Note du décideur",none:"Vous n’avez aucune demande de congé.",
   loading:"Chargement de vos congés…",unlinked:"Votre compte n’est pas encore associé à un dossier du personnel.",unpaid:"Non payé"}
 };
-const TONE:Record<string,"good"|"urgent"|"info"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"info"};
+const TONE:Record<string,"good"|"urgent"|"warning"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"warning"};
 
 /** The person's leave balances and requests. Requesting uses the existing leave form (components/hr/MyLeave). */
 export function MyLeaveRecord({lang}:{lang:Lang}){

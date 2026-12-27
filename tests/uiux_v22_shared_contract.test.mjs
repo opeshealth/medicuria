@@ -8,7 +8,7 @@ import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const strip=s=>s.replace(/\/\*[\s\S]*?\*\//g,"");
-const globals=strip(read("apps/web/app/globals.css"));
+const sheet=strip(read("apps/web/app/globals.css")),globals=sheet.replace(/var\((--light-[a-z-]+)\)/g,(_,name)=>sheet.match(new RegExp(name+":(#[0-9A-F]{6})"))[1]); // The tokens read the colour list at the top of globals.css (--light-danger and the others).
 const shell=strip(read("apps/web/components/app-shell/app-shell.module.css"));
 const kit=strip(read("apps/web/components/dashboards/kit/kit.module.css"));
 const home=strip(read("apps/web/components/app-shell/workspace-home.module.css"));

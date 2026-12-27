@@ -6,9 +6,6 @@
  * billing service stores). What remains is the document's own title and body, restyled by the .mcv classes.
  * Nothing here re-renders business data: the only source is the stored copy's own HTML.
  */
-import { useEffect, useState } from "react";
-import { printDocumentSrc } from "./stored-print.mjs";
-
 const DROP = [
   ".wm,.lh-mark,.pv-mark,.mark", // watermark / duplicate marks
   "header.head,.lh-head,header", // letterhead
@@ -45,27 +42,4 @@ export function onScreenHtml(storedHtml: string): string {
   });
   for (const a of STRIP_ATTRS) clone.removeAttribute(a);
   return clone.innerHTML;
-}
-
-/** Reads the stored copy of one document (the same address the paper frame shows) once the On screen view is opened; `failed` when it cannot be read. */
-export function useOnScreenCopy(documentId: string | undefined, active: boolean): { html: string | null; failed: boolean } {
-  const [state, setState] = useState<{ id: string; html: string | null; failed: boolean }>({ id: "", html: null, failed: false });
-  useEffect(() => {
-    if (!active || !documentId) return;
-    let alive = true;
-    void (async () => {
-      try {
-        const r = await fetch(printDocumentSrc(documentId), { credentials: "same-origin" });
-        if (!r.ok) throw new Error("http");
-        const fragment = onScreenHtml(await r.text());
-        if (alive) setState({ id: documentId, html: fragment || null, failed: !fragment });
-      } catch {
-        if (alive) setState({ id: documentId, html: null, failed: true });
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [active, documentId]);
-  return state.id === documentId ? { html: state.html, failed: state.failed } : { html: null, failed: false };
 }

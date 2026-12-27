@@ -152,6 +152,6 @@ export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,
    {imaged&&pacsHref&&<div className="row"><Link className="button-secondary b" href={pacsHref} onClick={onViewer}><ExternalLink aria-hidden="true"/><span>{fr?"Ouvrir dans la visionneuse de l’hôpital":"Open in the hospital viewer"}</span></Link></div>}</section>
   <section className="card"><header><h2>{fr?"Documents":"Documents"}</h2></header><div className="row col">
    {docs.map(({k,name,lines})=>k==="report"?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener"><Printer aria-hidden="true"/>{name}</a>
-    :<ImagingPrintDoc key={k} lang={lang} buttonClass="b s" label={name} title={name} head={[fr?"Élément":"Item",fr?"Valeur":"Value"]} lines={lines}/>)}</div></section>
+    :<ImagingPrintDoc key={k} lang={lang} buttonClass="b s" label={name} title={name} head={[]} lines={lines} facts={k==="label"?"label":"document"}/>)}</div></section>
  </>;
 }

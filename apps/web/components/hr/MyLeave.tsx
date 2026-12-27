@@ -89,7 +89,7 @@ function Body({lang}:{lang:Lang}){
    <div className={styles.actions}><button type="submit" className="button-primary" disabled={busy}><Send aria-hidden="true"/>{t.send}</button></div>
   </form>
   {(data.requests??[]).length===0?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.requests!.map(x=><li key={x.id}>
-   <Badge tone={x.status==="APPROVED"?"good":x.status==="REJECTED"?"urgent":x.status==="SUBMITTED"?"info":undefined}>{enumLabel(lang,"leave",x.status)}</Badge> {x.leaveType} · {day(x.fromDate)} – {day(x.toDate)} · {String(x.days)}{x.decisionNote?` · ${x.decisionNote}`:""}
+   <Badge tone={x.status==="APPROVED"?"good":x.status==="REJECTED"?"urgent":x.status==="SUBMITTED"?"warning":undefined}>{enumLabel(lang,"leave",x.status)}</Badge> {x.leaveType} · {day(x.fromDate)} – {day(x.toDate)} · {String(x.days)}{x.decisionNote?` · ${x.decisionNote}`:""}
    {x.status==="SUBMITTED"&&cancelling?.id!==x.id&&<> <button type="button" className="button-secondary" onClick={()=>{cancelKey.current=newKey();setCancelling({id:x.id,why:""});}}><X aria-hidden="true"/>{t.cancel}</button></>}
    {cancelling?.id===x.id&&<form className={styles.inline} onSubmit={e=>{e.preventDefault();void cancel(x.id,x.version);}}>
     <Field label={t.why} lang={lang} required><input value={cancelling.why} maxLength={300} onChange={e=>{cancelKey.current=newKey();setCancelling({id:x.id,why:e.target.value});}}/></Field>

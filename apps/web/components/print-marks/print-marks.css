@@ -1,15 +1,6 @@
-/* Marks for documents that are not validly issued. A table header group is repeated on every page by the print engine, so it
-   follows overflow without per-template work. Black on white with a rule: it needs no colour and no background graphics. */
-.print-mark{display:none}
-@page print-sample{size:A4;margin:12mm 10mm 15mm;@bottom-right{content:"Page " counter(page) " / " counter(pages);font-family:system-ui,sans-serif;font-size:8pt;color:#000}}
-@media print{
- :where(.print-marked:not([data-media])){page:print-sample}
- .print-marked{display:table!important;table-layout:fixed;width:100%!important}
- .print-marked>.print-mark{display:table-header-group;break-inside:avoid;color:#000}
- .print-mark>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:1mm 4mm;border:1.5pt solid #000;padding:1.2mm 2mm;margin-bottom:4mm;font-size:8pt;line-height:1.3;background:#fff;color:#000}
- .print-mark strong{font-size:9pt;font-weight:800}
- .print-mark strong span{white-space:nowrap}
-}
+/* Mark of a document that is not validly issued. The print engine puts it on every sheet (components/print); on the screen the page says it in its own words.
+   Should the engine not answer, the mark still heads the page the browser prints. */
+@media screen{.print-mark{display:none}}
 /* Scannable document verification QR block shared across all templates, printables, and reports. */
 .syn-doc-qr-box{display:inline-flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border,#cbd5e1);border-radius:8px;background:var(--surface,#fff);color:var(--ink,#0f172a);break-inside:avoid;max-width:340px}
 .syn-doc-qr-box.is-compact{gap:8px;padding:6px 8px;max-width:260px}
@@ -19,10 +10,4 @@
 .syn-doc-qr-meta code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;word-break:break-all}
 .syn-doc-qr-meta small{color:var(--muted,#475569);font-size:10.5px}
 .syn-doc-footer-verify{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px}
-@media print{
- .syn-doc-qr-box{border:1pt solid #000;border-radius:0;background:#fff;color:#000;padding:2.5mm;gap:3mm}
- .syn-doc-qr-img{width:20mm;height:20mm;border:0.5pt solid #000;padding:0.5mm}
- .syn-doc-qr-box.is-compact .syn-doc-qr-img{width:15mm;height:15mm}
- .syn-doc-qr-meta strong,.syn-doc-qr-meta code,.syn-doc-qr-meta small{color:#000}
-}
 

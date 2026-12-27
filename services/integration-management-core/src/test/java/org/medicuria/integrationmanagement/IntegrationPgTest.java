@@ -50,7 +50,7 @@ class IntegrationPgTest{
    s.execute(Files.readString(Path.of("db","migration","V003__m35_replay_status_width.sql")));
    s.execute(Files.readString(Path.of("db","migration","V004__m35_source_event_type_integrity.sql")));
    s.execute(Files.readString(Path.of("db","migration","V005__m35_event_registry_delivery_dead_letters.sql")));
-   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V400__m35_facility_partner_types.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m35_delivery_retry_schedule.sql")));s.execute(Files.readString(Path.of("db","migration","V008__m35_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V400__m35_facility_partner_types.sql")));s.execute(Files.readString(Path.of("db","migration","V404__m35_more_tries_and_a_partner_resumes.sql")));
   }
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   store=storeWith(runtime,List.of());
@@ -129,6 +129,13 @@ class IntegrationPgTest{
    store.partnerAction(actor(CHECKER,"m35:partner_enable"),key(),id,"enable",
     new Version(2,null))).code);
   store.partnerAction(actor(APPROVER,"m35:partner_enable"),key(),id,"enable",new Version(2,null));
+  // A suspended partner is enabled again with the same right and by the same rule.
+  store.partnerAction(actor(CHECKER,"m35:partner_suspend"),key(),id,"suspend",new Version(3,null));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->
+   store.partnerAction(actor(CHECKER,"m35:partner_enable"),key(),id,"enable",new Version(4,null))).code);
+  assertEquals("permission_denied",assertThrows(Problem.class,()->
+   store.partnerAction(actor(APPROVER,"m35:partner_suspend"),key(),id,"enable",new Version(4,null))).code);
+  assertEquals("ENABLED",body(store.partnerAction(actor(APPROVER,"m35:partner_enable"),key(),id,"enable",new Version(4,null))).get("status"));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_integration.partners SET partner_code='IMPERSONATOR' WHERE id=?",id));
   assertThrows(DataAccessException.class,()->admin.update(
@@ -296,6 +303,22 @@ class IntegrationPgTest{
   assertThrows(DataAccessException.class,()->admin.update(
    "DELETE FROM medicuria_integration.dead_letters"));
  }
+ @Test void aMessageAlreadyAskedForIsNotAskedForTwice(){
+  UUID[] ids=approvedReplay("LAB_TWICE",null,null);
+  var asker=actor(CREATOR,"m35:replay_request");
+  assertEquals("replay_already_asked",refused(()->store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY"))));
+  // A second request made before this rule cannot be approved beside the first one.
+  UUID old=key();
+  admin.update("INSERT INTO medicuria_integration.replay_requests(id,cell_id,facility_id,message_id,reason_code,requested_by) VALUES(?,?,?,?,?,?)",
+   old,CELL,FAC,ids[0],"OPERATOR_RETRY",CREATOR);
+  assertEquals("replay_already_asked",refused(()->store.reviewReplay(actor(CHECKER,"m35:replay_review"),key(),old,new Decision(1,true))));
+  store.reviewReplay(actor(CHECKER,"m35:replay_review"),key(),old,new Decision(1,false));
+  // Three failed attempts and the advice to send again free the message.
+  for(int i=0;i<3;i++)store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]));
+  UUID letter=UUID.fromString(admin.queryForObject("SELECT id::text FROM medicuria_integration.dead_letters WHERE replay_id=?",String.class,ids[1]));
+  store.resolveDeadLetter(actor(APPROVER,"m35:dead_letter_resolve"),key(),letter,new DeadLetterDecision(1,"REPLAY_RECOMMENDED"));
+  assertEquals("REQUESTED",body(store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY"))).get("status"));
+ }
  @Test void contractAdapterDeliversOnlyWithAckAndIsIdempotent(){
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   var calls=new int[1];
@@ -439,6 +462,17 @@ class IntegrationPgTest{
   assertEquals(3,attempts(ids[1]));
   assertEquals("delivery_not_allowed",assertThrows(Problem.class,()->
    store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]))).code);
+ }
+ /** The hospital chose five tries: the message stops at the fifth, not at the third. */
+ @Test void theNumberOfTriesIsASetting(){
+  var cfg=new Actor(CHECKER,CELL,FAC,Set.of("m35:read","m35:configure"));
+  assertEquals("invalid_setting_value",refused(()->store.changeSetting(cfg,key(),"delivery_max_attempts",set(13,0))));
+  store.changeSetting(cfg,key(),"delivery_max_attempts",set(5,0));
+  try{
+   UUID[] ids=approvedReplay("LAB_FIVE",null,null);
+   for(int i=1;i<=5;i++)assertEquals(i==5,body(store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]))).get("deadLettered"));
+   assertEquals("delivery_not_allowed",refused(()->store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]))));
+  }finally{store.changeSetting(cfg,key(),"delivery_max_attempts",set(3,1));}
  }
  @Test void deadlineStopsRetriesAndDeadLettersWithDeadlineReason(){
   scheduled(List.of(adapter("DOWN2_ADAPTER",()->

@@ -10,6 +10,8 @@ import {DOC_STRINGS,configuredText,m18ReleaseGate,type Locale,type M18DocId} fro
 import {PrintMark,PrintText,frenchText} from "../print-marks/PrintMark";
 import {humanize} from "../../lib/patient-portal/words";
 import "../../app/documents/document-print.css";
+import {PagePaper} from "../print/PagePaper";
+import {proofPaper,proofSections} from "../../app/documents/proof-paper";
 
 /** Server component: read-only, no inputs, no actions. */
 export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
@@ -22,7 +24,12 @@ export function M18DocumentView({docId,locale}:{docId:M18DocId;locale:Locale}){
  const other:Locale=locale==="fr"?"en":"fr";
  // The catalogue French title comes first (audit I18N-04); the shared print wording is the fallback.
  const title=locale==="fr"&&typeof (raw as {titleFr?:unknown}).titleFr==="string"&&(raw as {titleFr:string}).titleFr.trim()?(raw as {titleFr:string}).titleFr:tpl.title;
- return <div className={"syn-doc-app "+styles.document} lang={locale}>
+ // The same page on the hospital's paper, for the browser's own print menu: a patient has no preview of the staff.
+ const own=(s:string)=>locale==="fr"?frenchText(s)??s:s;
+ const paper=proofPaper({id:docId,title:own(title),lang:locale,media:"a4",status:null,warnings:[t.sample,t.readonly],record:"none",
+  sections:[{type:"text",text:intro||t.notConfigured},{type:"notes",title:t.gate,items:gate.blockers.map(b=>humanize(b))},
+   ...proofSections(tpl.sections.map(s=>({title:own(s.title),fields:s.fields.map(f=>({label:own(f.label)}))}))),...(footer?[{type:"text" as const,text:footer}]:[])]});
+ return <div className={"syn-doc-app "+styles.document} lang={locale}><PagePaper doc={paper} lang={locale}/>
   <nav className="syn-doc-toolbar" aria-label={t.title}>
    <div><Link href={"/portal/documents?lang="+locale}><ArrowLeft className="icon-md" aria-hidden="true"/>{t.back}</Link> <span aria-hidden="true">/</span> <strong><PrintText text={title} locale={locale}/></strong></div>
    <div><Link href={portalDocumentPath(docId)+"?lang="+other} hrefLang={other}><Languages className="icon-md" aria-hidden="true"/>{t.lang}: {other.toUpperCase()}</Link>{" "}<Link href={"/portal/patient?lang="+locale}><Home className="icon-md" aria-hidden="true"/>{t.portal}</Link></div>

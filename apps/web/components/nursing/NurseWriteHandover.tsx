@@ -17,6 +17,7 @@
  * opened again, dropped on send or Cancel; nothing is stored or sent). One command id per patient and intent, kept until
  * answered: a retry after a lost answer is a replay, and a patient already sent is not sent again.
  */
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {startWard} from "../../lib/nursing/my-ward";
 import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
@@ -75,7 +76,7 @@ export const WRITE_HANDOVER_TEXT={
   levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",chooseLevel:"Choisir l’état",eLevel:"Choisissez l’état",levelNotKept:"La transmission est envoyée, mais l’état n’a pas été enregistré. Appuyez de nouveau sur Envoyer la transmission. ",
   sit:"Situation *",bg:"Contexte *",as:"Évaluation *",todo:"À faire *",list:"Tâches (une par ligne)",wait:"En attente de",
   note:"Les notes reprennent la dernière transmission que vous avez reçue. Mettez à jour ce qui a changé.",filled:"Rempli avec le dossier du patient. Vérifiez, ajoutez ce que la relève doit savoir et choisissez l’état.",unread:"Lecture impossible, donc non rempli : ",send:"Envoyer la transmission",cancel:"Annuler",sending:"Envoi…",
-  years:"ans",female:"Femme",male:"Homme",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",
+  years:"ans",female:"Féminin",male:"Masculin",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",wardsDown:"Les services n’ont pas pu être lus.",
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
@@ -241,7 +242,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
     <label className={c.hoArea} htmlFor="hogen"><NotebookText aria-hidden="true" className={s.thIcon}/>{t.general}<textarea id="hogen" rows={2} maxLength={500} value={general} onChange={e=>setGeneral(e.target.value)}/></label>
    </section>
    {wardWhy?<p className={c.quiet} role="status">{wardWhy}</p>:null}
-   {notes.map((n,i)=>{const pid=n.patientId,ident=who[pid];const sub=[ident?.sex?(/^f/i.test(ident.sex)?t.female:t.male):"",ident?.age!=null?ident.age+" "+t.years:""].filter(Boolean).join(" · ");
+   {notes.map((n,i)=>{const pid=n.patientId,ident=who[pid];const sub=[ident?.sex?(/^f/i.test(ident.sex)?t.female:t.male):"",identityAge(ident,L)].filter(Boolean).join(" · ");
     return <section key={pid} className={c.hoCard} aria-labelledby={"ho-p-"+pid} data-handover-patient={pid}>
      <h2 id={"ho-p-"+pid}><LayoutGrid aria-hidden="true"/>{name(pid)}</h2>
      <div className={c.hoTop}>

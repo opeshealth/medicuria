@@ -91,6 +91,7 @@ class StatSubmissionRulesTest {
  static SettingSpec spec(String key){return FacilitySettings.SPECS.stream().filter(s->s.key().equals(key)).findFirst().orElseThrow();}
  @Test void identitySettingsAreOptionalTextsWithSafeCharactersAndOneChoice(){
   for(String key:List.of("stat_facility_code","stat_facility_name_on_reports","stat_district","stat_region","stat_dhis2_org_unit","stat_dhis2_dataset_rma",
+    "stat_dhis2_dataset_mape","stat_dhis2_dataset_quarterly","stat_dhis2_dataset_annual",
     "stat_preparer_title","stat_approver_title","stat_submitter_title","stat_surveillance_focal_person")){
    SettingSpec s=spec(key);
    assertEquals(SettingSpec.Type.TEXT,s.type(),key);assertEquals("",s.fallback(),key+" ships empty");assertEquals("",s.check("  "),key+" may be emptied");

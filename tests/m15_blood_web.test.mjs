@@ -121,16 +121,13 @@ test("M15 transfusion reaction is a structured report with a physician worklist 
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
  assert.ok(java.includes("invalid_reaction_detail")&&java.includes("openReactions"));
 });
-test("M15 printables print only the sheet, escape every value and say when a value is missing (W5-08)",async()=>{
- const {slipHtml,escapeHtml,SLIP_TEMPLATE}=await import("../apps/web/lib/blood-bank/print-slip.ts");
- const {letterheadModel}=await import("../apps/web/components/print/letterhead-model.ts");
- assert.equal(escapeHtml("<b>&\"'"),"&lt;b&gt;&amp;&quot;&#39;");
- const html=slipHtml({kind:"CROSSMATCH",lang:"en",title:"Crossmatch verification worksheet",hospital:letterheadModel(null,{},"en"),printedAt:"now",
-  sections:[{heading:"Identity",rows:[["Patient","<script>x</script>"],["Sample reference",null]]}],warning:"NOT VERIFIED"});
- assert.ok(html.includes("&lt;script&gt;")&&!html.includes("<script>x"));
- assert.ok(html.includes("[Not recorded]")&&html.includes("WORKING COPY")&&html.includes(SLIP_TEMPLATE.CROSSMATCH)&&html.includes("NOT VERIFIED"));
- assert.ok(slipHtml({kind:"ISSUE",lang:"fr",title:"t",hospital:letterheadModel({values:{hospitalName:"H"}},{},"fr"),printedAt:"x",sections:[]}).includes("COPIE DE TRAVAIL"));
- assert.ok(html.includes("data-letterhead=\"universal\"")&&html.includes("data-letterfoot=\"universal\""),"the blood bank sheets carry the universal letterhead and footer");
+test("M15 printables are papers of the one print preview and say when a value is missing (W5-08)",async()=>{
+ const {slipDoc,SLIP_TEMPLATE}=await import("../apps/web/lib/blood-bank/print-slip.ts");
+ const doc=slipDoc({kind:"CROSSMATCH",lang:"en",title:"Crossmatch verification worksheet",sections:[{heading:"Identity",rows:[["Patient","Test"],["Sample reference",null]]}],warning:"NOT VERIFIED"});
+ assert.deepEqual(doc.sections[0].rows,[["Patient","Test"],["Sample reference","[Not recorded]"]]);
+ assert.match(doc.status,/WORKING COPY/);assert.deepEqual(doc.meta,[["Form",SLIP_TEMPLATE.CROSSMATCH]]);assert.deepEqual(doc.warnings,[{text:"NOT VERIFIED",tone:"critical"}],"a crossmatch that may not be used is critical on paper");
+ assert.match(slipDoc({kind:"ISSUE",lang:"fr",title:"t",sections:[]}).status,/COPIE DE TRAVAIL/);
+ assert.match(read(root+"components/blood-bank/BloodBankWorkbenchPrint.tsx"),/doc:slipDoc\(\{kind,lang,title:heading,sections,warning\}\)/);
  const ui=read(root+"components/blood-bank/BloodBankWorkbench.tsx");
  assert.ok(ui.includes('slip("ISSUE"')&&ui.includes('slip("REACTION"')&&ui.includes("printCrossmatch")&&ui.includes("transfusionRecordPrintPath(sel.unitId,sel.state)"));
  assert.ok(!ui.includes("window.print()"),"the workspace itself is never printed");

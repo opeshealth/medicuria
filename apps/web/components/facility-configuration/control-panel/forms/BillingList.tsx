@@ -3,6 +3,7 @@
  * Each new line waits until it is approved: by another person, or by the same one where the hospital allows it; the billing service holds that rule. */
 import {useMemo,useRef,useState} from "react";
 import {decimalsFromCurrencyList} from "../../../../lib/billing-and-cashier/amount";
+import {currencyNameNow,useCurrencyNames} from "../../../../lib/currency-names";
 import {billingBody,billingFields,billingKind,billingLine,secondPersonWords,type BillingContext,type Line,type Row} from "../../../../lib/facility-configuration/money-lists";
 import {facilityInstant,facilityToday,showTime} from "../../../../lib/facility-profile";
 import {words} from "../parts";
@@ -30,11 +31,12 @@ export function BillingList({s,locale,onSaved}:FormProps){
  const askBasis=rule("tariff_basis_reference_required")===true,closed=read?.closedToYou?.includes("finance_manager_may_propose_price")===true,may=proposes&&!closed;
  const list=usePages(BASE+(prices?"price-list":"config/"+kind+"/page")+"?"+new URLSearchParams({limit:"50",status:STATUS[show],...(q?{q}:{})}),(from,mark)=>from+"&after="+encodeURIComponent(mark),
   a=>{const p=a as Paged;return {rows:p.items,next:p.hasMore?p.nextCursor??"":"",byState:p.counts?.byState};});
+ const named=useCurrencyNames();// the lines are written again when the names of the currencies arrive
  const c=useMemo<BillingContext>(()=>{
   const active=(a:typeof money.answer)=>a?.ok?a.data.filter(r=>r.status==="ACTIVE"):[];
-  return {askBasis,digits:decimalsFromCurrencyList(money.answer?.ok?money.answer.data:[]),currencies:active(money.answer).map(r=>({value:String(r.code),label:String(r.code)})),accounts:active(accounts.answer).map(r=>({value:String(r.code),label:r.code+" · "+r.name})),
+  return {askBasis,names:code=>currencyNameNow(code,locale),digits:decimalsFromCurrencyList(money.answer?.ok?money.answer.data:[]),currencies:active(money.answer).map(r=>({value:String(r.code),label:String(r.code)})),accounts:active(accounts.answer).map(r=>({value:String(r.code),label:r.code+" · "+r.name})),
    taxes:active(taxes.answer).map(r=>({value:String(r.code),label:r.code+" · "+Number(r.rate_bp)/100+" %"})),day:iso=>showTime(iso,{part:"date"})};
- },[money.answer,accounts.answer,taxes.answer,askBasis]);
+ },[money.answer,accounts.answer,taxes.answer,askBasis,locale,named]);
  // The moment a price is sent stays the same when it is sent again after a lost answer, so that it is never made twice.
  const sentAt=useRef({what:"",at:""});
  const lists=[money,accounts,taxes],unread=lists.find(l=>!l.answer?.ok);

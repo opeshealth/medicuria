@@ -93,10 +93,12 @@ public final class LabAggregateService {
  }
  private static Map<String, Object> figures(Connection c, Instant from, Instant at) throws java.sql.SQLException {
   return one(c, "SELECT (SELECT count(*) FROM lab_specimens s WHERE s.received_at>=? AND s.received_at<?),"
-    + "(SELECT count(*) FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.status IN ('VERIFIED','AMENDED')),"
+    + "(SELECT count(*) FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.amends_result_id IS NULL AND r.status IN ('VERIFIED','AMENDED')),"
     + "(SELECT count(*) FROM lab_specimens s JOIN lab_orders o ON o.order_id=s.order_id WHERE s.received_at<? AND s.status='RECEIVED' AND o.status<>'CANCELLED' AND (o.status<>'VERIFIED' OR EXISTS (SELECT 1 FROM lab_results v WHERE v.order_id=s.order_id AND v.amends_result_id IS NULL AND v.verified_at>=?))),"
-    + "(SELECT count(*) FROM lab_orders o WHERE o.requested_at<? AND o.status<>'CANCELLED' AND NOT EXISTS (SELECT 1 FROM lab_results r WHERE r.order_id=o.order_id AND r.entered_at<?))",
-   LabRows.map("samplesReceived", "resultsVerified", "inProgress", "pending"), from, at, from, at, at, at, at, at);
+    + "(SELECT count(*) FROM lab_orders o WHERE o.requested_at<? AND o.status<>'CANCELLED' AND NOT EXISTS (SELECT 1 FROM lab_results r WHERE r.order_id=o.order_id AND r.entered_at<?)),"
+    // A correction of a verified result is a row of its own: counted apart, never as a second result (as in statistics.LaboratoryArea).
+    + "(SELECT count(*) FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.amends_result_id IS NOT NULL AND r.status IN ('VERIFIED','AMENDED'))",
+   LabRows.map("samplesReceived", "resultsVerified", "inProgress", "pending", "corrections"), from, at, from, at, at, at, at, at, from, at);
  }
 
  /**
@@ -172,16 +174,16 @@ public final class LabAggregateService {
    Map<String, Map<String, Object>> tests = new LinkedHashMap<>();
    var putTest = (java.util.function.Consumer<Map<String, Object>>) row -> tests.computeIfAbsent(String.valueOf(row.get("testCode")), x -> {
     Map<String, Object> m = new LinkedHashMap<>(); m.put("testCode", x);
-    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L); m.put("notDone", 0L);
+    m.put("ordered", 0L); m.put("entered", 0L); m.put("verified", 0L); m.put("abnormal", 0L); m.put("critical", 0L); m.put("cancelled", 0L); m.put("notDone", 0L); m.put("corrections", 0L);
     return m; });
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.requested_at>=? AND o.requested_at<?" + s.test("i") + " GROUP BY i.test_code",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("ordered", row.get("n")); }
    for (var row : query(c, "SELECT r.test_code AS test_code, count(*) FILTER (WHERE r.status<>'SUPERSEDED') AS n FROM lab_results r WHERE r.entered_at>=? AND r.entered_at<?" + s.test("r") + " GROUP BY r.test_code",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("entered", row.get("n")); }
-   for (var row : query(c, "SELECT r.test_code AS test_code, count(*) AS verified, count(*) FILTER (WHERE r.interpretation IN ('OUTSIDE_REFERENCE','CRITICAL_LOW','CRITICAL_HIGH')) AS abnormal, count(*) FILTER (WHERE r.interpretation IN ('CRITICAL_LOW','CRITICAL_HIGH')) AS critical FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.status IN ('VERIFIED','AMENDED')" + s.test("r") + " GROUP BY r.test_code",
-    LabRows.map("testCode", "verified", "abnormal", "critical"), from, to)) {
+   for (var row : query(c, "SELECT r.test_code AS test_code, count(*) FILTER (WHERE r.amends_result_id IS NULL) AS verified, count(*) FILTER (WHERE r.amends_result_id IS NULL AND r.interpretation IN ('OUTSIDE_REFERENCE','CRITICAL_LOW','CRITICAL_HIGH')) AS abnormal, count(*) FILTER (WHERE r.amends_result_id IS NULL AND r.interpretation IN ('CRITICAL_LOW','CRITICAL_HIGH')) AS critical, count(*) FILTER (WHERE r.amends_result_id IS NOT NULL) AS corrections FROM lab_results r WHERE r.verified_at>=? AND r.verified_at<? AND r.status IN ('VERIFIED','AMENDED')" + s.test("r") + " GROUP BY r.test_code",
+    LabRows.map("testCode", "verified", "abnormal", "critical", "corrections"), from, to)) {
     putTest.accept(row); var m = tests.get(String.valueOf(row.get("testCode")));
-    m.put("verified", row.get("verified")); m.put("abnormal", row.get("abnormal")); m.put("critical", row.get("critical")); }
+    m.put("verified", row.get("verified")); m.put("abnormal", row.get("abnormal")); m.put("critical", row.get("critical")); m.put("corrections", row.get("corrections")); }
    for (var row : query(c, "SELECT i.test_code AS test_code, count(*) AS n FROM lab_order_items i JOIN lab_orders o ON o.order_id=i.order_id WHERE o.status='CANCELLED' AND o.requested_at>=? AND o.requested_at<?" + s.test("i") + " GROUP BY i.test_code",
     LabRows.map("testCode", "n"), from, to)) { putTest.accept(row); tests.get(String.valueOf(row.get("testCode"))).put("cancelled", row.get("n")); }
    // Not done (drawn Tests done report): items of orders in the window that were cancelled, or whose specimen was rejected
@@ -249,7 +251,8 @@ public final class LabAggregateService {
    Map<String, Map<String, Object>> staff = new LinkedHashMap<>();
    String[][] staffQueries = {
     {"entered", "SELECT entered_by AS actor, count(*) AS n FROM lab_results r WHERE entered_at>=? AND entered_at<? AND status<>'SUPERSEDED'" + s.test("r") + " GROUP BY entered_by"},
-    {"verified", "SELECT verified_by AS actor, count(*) AS n FROM lab_results r WHERE verified_at>=? AND verified_at<? AND verified_by IS NOT NULL AND status IN ('VERIFIED','AMENDED')" + s.test("r") + " GROUP BY verified_by"},
+    {"verified", "SELECT verified_by AS actor, count(*) AS n FROM lab_results r WHERE verified_at>=? AND verified_at<? AND verified_by IS NOT NULL AND amends_result_id IS NULL AND status IN ('VERIFIED','AMENDED')" + s.test("r") + " GROUP BY verified_by"},
+    {"corrections", "SELECT verified_by AS actor, count(*) AS n FROM lab_results r WHERE verified_at>=? AND verified_at<? AND verified_by IS NOT NULL AND amends_result_id IS NOT NULL AND status IN ('VERIFIED','AMENDED')" + s.test("r") + " GROUP BY verified_by"},
     {"collected", "SELECT collected_by AS actor, count(*) AS n FROM lab_specimens s WHERE collected_at>=? AND collected_at<? AND collected_by IS NOT NULL" + s.order("s") + " GROUP BY collected_by"},
     {"received", "SELECT received_by AS actor, count(*) AS n FROM lab_specimens s WHERE received_at>=? AND received_at<? AND received_by IS NOT NULL" + s.order("s") + " GROUP BY received_by"},
     {"rejected", "SELECT rejected_by AS actor, count(*) AS n FROM lab_specimens s WHERE rejected_at>=? AND rejected_at<? AND rejected_by IS NOT NULL" + s.order("s") + " GROUP BY rejected_by"},
@@ -258,14 +261,14 @@ public final class LabAggregateService {
     for (var row : query(c, sq[1], LabRows.map("actorId", "n"), from, to)) {
      String actor = String.valueOf(row.get("actorId"));
      var m = staff.computeIfAbsent(actor, x -> { Map<String, Object> mm = new LinkedHashMap<>();
-      mm.put("actorId", x); for (String key : List.of("entered", "verified", "collected", "received", "rejected", "criticalCalls")) mm.put(key, 0L); return mm; });
+      mm.put("actorId", x); for (String key : List.of("entered", "verified", "corrections", "collected", "received", "rejected", "criticalCalls")) mm.put(key, 0L); return mm; });
      m.put(sq[0], row.get("n"));
     }
    }
    var staffRows = new ArrayList<>(staff.values());
    staffRows.sort((x, y) -> {
     long tx = 0, ty = 0;
-    for (var k2 : List.of("entered", "verified", "collected", "received", "rejected", "criticalCalls")) {
+    for (var k2 : List.of("entered", "verified", "corrections", "collected", "received", "rejected", "criticalCalls")) {
      tx += ((Number) x.get(k2)).longValue(); ty += ((Number) y.get(k2)).longValue(); }
     return tx != ty ? Long.compare(ty, tx) : String.valueOf(x.get("actorId")).compareTo(String.valueOf(y.get("actorId"))); });
    LabOrderService.putStaffNames(c, staffRows, "actorId", "actorName");

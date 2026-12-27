@@ -7,7 +7,8 @@ import {ArrowRight,ChevronRight,TriangleAlert,CircleAlert,CircleCheck,CloudOff,L
 import styles from "./kit.module.css";
 
 type Icon=ComponentType<{"aria-hidden"?:boolean|"true";size?:number}>;
-export type Tone="urgent"|"warning"|"good"|"info";
+/** critical is solid red, urgent outlined red (docs/drawings/COLOURS.md). */
+export type Tone="critical"|"urgent"|"warning"|"good"|"info";
 export type Span=3|4|6|8|12;
 
 /** Responsive 12-column page grid: one column on a phone, two on a tablet, the given span from 1200px. */

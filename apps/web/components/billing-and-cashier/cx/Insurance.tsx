@@ -325,7 +325,7 @@ export function Claims(){
   <Gate failure={claims.failure}/><NotConnected/>
   {(claims.rows.length>=100||forms.rows.length>=100)&&<Note>{w("Only the newest 100 claims are shown.")}</Note>}
   {(forms.failure||answered.failure)&&<Note tone="warn">{w("The claims of the insurance officer could not be read.")}</Note>}
-  <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("With insurers"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),icon:<Send/>,tone:"warn"},
+  <Kpis items={[{t:w("Drafts"),v:String(rows.filter(x=>x.status==="DRAFT").length),icon:<Pencil/>},{t:w("Claims sent, whole amount"),v:sum(rows.filter(x=>x.status==="SUBMITTED"||x.status==="APPEALED")),sub:claims.rows.length>=100||forms.rows.length>=100?w("newest 100"):undefined,icon:<Send/>,tone:"warn"},
    {t:w("Denied"),v:claims.failure?"—":String(rows.filter(isDenied).length),icon:<X/>,tone:"urg"},{t:w("Settled"),v:sum(rows.filter(x=>x.status==="SETTLED")),icon:<CheckCheck/>,tone:"ok"}]}/>
   <List label={w("Claims")} rows={rows} cols={cols} rowKey={x=>str(x.id)} search={x=>short(x.id)+" "+names(x.patient_ref)+" "+str(x.patient_word)+" "+insurerOf(x)}
    chips={["DRAFT","VALIDATED","SUBMITTED","ADJUDICATED","APPEALED","SETTLED","CANCELLED"].map(k=>({key:k,label:lbl(k,lang)}))} chipOf={x=>[str(x.status)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={x=>x.source==="REGISTER"?officerPanel(x):panel(x)} empty={w("Nothing to show.")}/>

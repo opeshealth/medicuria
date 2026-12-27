@@ -83,6 +83,8 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
   end_after_start:["The end must be after the start.","La fin doit être après le début."],
   repeat_until_required:["Write the day the repeat ends, not before the first day.","Écrivez le dernier jour de la répétition, pas avant le premier."],
   slot_overlaps:["It overlaps a slot that already exists.","Elle chevauche une plage existante."],
+  invalid_recurrence:["A repeat lasts at most 92 days, and a slot at least 5 minutes.","Une répétition dure au plus 92 jours, et une plage au moins 5 minutes."],
+  evidence_unavailable:["The identity check of this patient is no longer valid. Check the identity again.","Le contrôle d'identité de ce patient n'est plus valable. Contrôlez de nouveau son identité."],
   invalid_slot:["Check the day and the hours: a slot starts in the future.","Vérifiez le jour et les heures : une plage commence dans le futur."],
   choices_not_read:["The choices could not be read. Close this form and try again.","Les choix n'ont pas pu être lus. Fermez ce formulaire et réessayez."],
   no_slot_made:["No slot was made: they already exist, or none of the days falls in the period.","Aucune plage n'a été créée : elles existent déjà, ou aucun jour ne tombe dans la période."],

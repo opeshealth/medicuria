@@ -5,7 +5,7 @@
 import type {Bi} from "../spec-types.ts";
 import {api as integrations} from "../../../integrations/client";
 import {stateWord as word} from "../../../../components/reliability/state-words";
-import {listOf,row,s,stateOf,refusal,type ReadResult,type Plain,type Binding,type ActResult} from "./shared";
+import {listOf,row,s,stateOf,refusal,type ReadResult,type Plain,type Binding,type ActResult,type R} from "./shared";
 
 const INTEG_WHY:Bi=["Partner steps are made on the integration screens with the service's own codes; the drawn forms are not sent from here yet.",
  "Les étapes partenaires se font sur les écrans d’interopérabilité avec les codes du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
@@ -34,13 +34,26 @@ const integPost=async(route:string,body:object):Promise<ActResult>=>{
  const r=await integrations<unknown>("POST",route,{body});return r.ok?{ok:true}:refusal(r as {ok:false;status:number;code?:string;error?:string});};
 const integVer=new Map<string,number>();
 
+/** Why a held message is not offered for sending again, on its record. */
+const SENT_AGAIN=(code:string,fr:boolean):[string,string]=>[fr?"Renvoi":"Sending again",
+ code==="REQUESTED"?fr?"Déjà demandé : une seconde personne l’approuve dans Rejeu des messages":"Already asked for: a second person approves it in Held messages and replay"
+ :code==="UNREAD"?fr?"Les demandes de renvoi n’ont pas pu être lues ; rechargez la page avant de renvoyer":"The requests to send again could not be read; reload the page before sending again"
+ :fr?"Déjà approuvé : la remise est sous Autres formulaires":"Already approved: its delivery is under Other forms"];
 export const MESSAGES:Binding={
  /* Send again (no duplicate): a replay request in the integration service; a second person approves it on Message replay, and the service
     replays the quarantined message once (its own duplicate check). */
  acts:{retry:{noReason:true,run:async row=>integPost("replay_requests",{messageId:row.key,reasonCode:"OPERATOR_RETRY"})}},
- read:()=>integ("messages"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),
+ /* A held message stays held after it was asked for, so the open requests are read too: two approved ones would deliver it twice. */
+ read:async()=>{
+  const r=await integ("messages");if(!r.ok||!r.items.some(m=>s((m as R).status)==="QUARANTINED"))return r;
+  const [asked,dead]=await Promise.all([integ("replay_requests"),integ("dead_letters")]);
+  // An attempt that failed for good frees the message only once a person advised sending it again.
+  const freed=new Set(dead.ok?dead.items.filter(d=>s((d as R).resolution)==="REPLAY_RECOMMENDED").map(d=>s((d as R).replay_id)):[]);
+  const open=new Map(asked.ok?asked.items.filter(q=>["REQUESTED","APPROVED_PENDING_DELIVERY"].includes(s((q as R).status))&&!freed.has(s((q as R).id))).map(q=>[s((q as R).message_id),s((q as R).status)]):[]);
+  return {...r,items:r.items.map(m=>({...(m as R),_asked:asked.ok?open.get(s((m as R).id))??"":"UNREAD"}))};
+ },map:(r,ctx)=>row(s(r.id),stateOf(r.status),
   {corr:s(r.external_event_id),src:s(r.source_system),dst:s(r.target_system),contract:s(r.event_type),err:word(ctx.lang,r.reason_code)},
-  {title:s(r.event_type),at:s(r.created_at),/* The service holds a message back before it can be sent again. */...(r.status==="QUARANTINED"?{also:["retry"]}:{})}),why:INTEG_WHY};
+  {title:s(r.event_type),at:s(r.created_at),/* The service holds a message back before it can be sent again. */...(r.status!=="QUARANTINED"?{}:!r._asked?{also:["retry"]}:{extra:[SENT_AGAIN(s(r._asked),ctx.lang==="fr")]})}),why:INTEG_WHY};
 
 export const MAPPINGS:Binding={working:["create","test","pub","new"],read:()=>integ("mapping_versions"),map:r=>row(s(r.id),MAPPING_STATE[s(r.status)]??stateOf(r.status),{name:s(r.map_code),fields:"",codes:"",ver:s(r.map_version)},
   {title:s(r.map_code),at:s(r.created_at)}),why:INTEG_WHY};

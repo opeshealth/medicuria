@@ -34,6 +34,8 @@ function load(file){
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name==="next/navigation")return {useSearchParams:()=>null,usePathname:()=>"/workforce",useRouter:()=>({push(){},replace(){},refresh(){},prefetch(){}})};
   if(name==="next/link")return {__esModule:true,default:({children,prefetch,...p})=>React.createElement("a",p,children)};
+  // The paper is laid out in a real browser only (one_print_engine.browser.mjs); here its words are read.
+  if(name.endsWith("print/PrintPage"))return {PrintPage:({doc})=>React.createElement("p",{"data-paper":""},JSON.stringify(doc))};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   const t=path.resolve(path.dirname(file),name);if(mjs.has(t))return mjs.get(t);
   if(name.startsWith(".")&&!name.endsWith(".json")){const f=found(file,name);if(f)return load(f);}
@@ -143,13 +145,13 @@ test("the main button of each list stands in the page head, once",async()=>{
 test("a delivery names its goods, and the statement on paper gives the balance of the service",async()=>{
  let d=await draw(file,"GrnDetail",{itemId:id(9),receiptRef:"GRN-1"},h=>h.querySelector("tbody tr"));
  assert.match(d.host.querySelector("tbody tr").textContent,/Gloves/);assert.ok(links(d.host).includes("/workforce/procurement/purchase-orders/"+id(9)));d.close();
- d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>h.querySelector(".so-t tbody tr"));const said=plain(d.host);
+ d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>h.querySelector("[data-paper]"));const said=plain(d.host);
  for(const x of ["SUPPLIER STATEMENT","Depot SYNTHETIC","2 500 XAF","INV-1","CN-1","CHQ-7"])assert.ok(said.includes(x),x+" is not in: "+said);d.close();
  // Goods the supplier replaced may carry a reference as well: that is no credit note.
  const back=rows["office/supplier-returns-credit"];rows["office/supplier-returns-credit"]=[...back,{...back[0],creditNoteRef:"CN-REPLACED",creditState:"REPLACED"}];
- d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>h.querySelector(".so-t tbody tr"));assert.match(d.host.textContent,/CN-1/);assert.doesNotMatch(d.host.textContent,/CN-REPLACED/);d.close();rows["office/supplier-returns-credit"]=back;
+ d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>h.querySelector("[data-paper]"));assert.match(d.host.textContent,/CN-1/);assert.doesNotMatch(d.host.textContent,/CN-REPLACED/);d.close();rows["office/supplier-returns-credit"]=back;
  // A statement with a part missing would be wrong: it is not drawn at all.
- lost.add("office/supplier-balance");d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>/could not be read/.test(h.textContent));assert.ok(!d.host.querySelector(".so-t"));d.close();lost.clear();
+ lost.add("office/supplier-balance");d=await draw(file,"SupplierStatementPrint",{supplierId:id(1)},h=>/could not be read/.test(h.textContent));assert.ok(!d.host.querySelector("[data-paper]"));d.close();lost.clear();
 });
 test("paid, part paid and not paid come from the two figures of the service; a missing figure claims nothing",()=>{
  const w=load(path.join(web,"components/stock-office/purchase-words.ts"));

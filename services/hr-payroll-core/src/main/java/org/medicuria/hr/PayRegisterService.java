@@ -521,7 +521,7 @@ public class PayRegisterService {
   });
  }
  /** Payroll sees every question; anyone else only the questions about their own linked staff record. */
- public Map<String,Object> listQuestions(Actor a,String status,int page,int size){
+ public Map<String,Object> listQuestions(Actor a,UUID staff,String status,int page,int size){
   a.require(Perm.SELF_PROFILE);
   page(page,size);
   return db.scoped(a,()->{
@@ -530,6 +530,7 @@ public class PayRegisterService {
     UUID own=self().orElseThrow(()->new Violation("staff_record_not_linked"));
     w.append(" AND q.staff_id=?");args.add(own);
    }
+   if(staff!=null){w.append(" AND q.staff_id=?");args.add(staff);}   // narrows only: the own-file condition above stays
    if(status!=null){w.append(" AND q.status=?");args.add(status);}
    long total=db.jdbc.queryForObject("SELECT count(*)"+Q_FROM+w,Long.class,args.toArray());
    args.add(size);args.add((long)page*size);

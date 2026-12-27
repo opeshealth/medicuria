@@ -19,7 +19,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {bi} from "../support-clinics/register/text";
 import {mayRead,moduleOn} from "../../lib/app-shell/viewer-access";
-import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
+import {phaseOf,codeWords,day,http,refusal,type Http} from "../support-clinics/register/http";
 import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle,Values} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
 import {printSrc,type ArchiveDetail} from "../../lib/forms-and-documents/document-print";
@@ -162,7 +162,7 @@ const availability:Conn={
   const who=await serviceField("f0","Doctor or room","Médecin ou salle",true);
   return who&&[who,{k:"day",en:"Date",fr:"Date",type:"date",req:true,opts:[],init:dayFrom(0)},{k:"f2",en:"From",fr:"De",type:"time",req:true,opts:[]},{k:"f3",en:"To",fr:"À",type:"time",req:true,opts:[]},
    {k:"repeat",en:"Repeats",fr:"Répétitions",type:"select",req:true,opts:[["Once","Une fois"],["Every week","Chaque semaine"],["Every weekday","Chaque jour ouvré"]],vals:["ONCE","WEEK","WEEKDAYS"],init:"ONCE"},
-   {k:"until",en:"Repeat until (if it repeats)",fr:"Répéter jusqu’au (si répété)",type:"date",req:false,opts:[]}];
+   {k:"until",en:"Repeat until (if it repeats, 92 days at most)",fr:"Répéter jusqu’au (si répété, 92 jours au plus)",type:"date",req:false,opts:[]}];
  },
  create:async(v,key)=>{
   // The choices could not be read, so the drawn text boxes were shown: free text names no doctor or room.
@@ -180,6 +180,11 @@ const availability:Conn={
   a1:async(row,v,key)=>act(await scheduling("POST","slots/"+row.id+"/unblock",{body:{expectedVersion:row.version},idempotencyKey:key})),
  },
 };
+/** May this person give a time, take the patient's answer and keep the waiting list? A service that does not say so yet: the buttons stay and it decides. */
+async function waitRights(signal?:AbortSignal):Promise<{offer?:boolean;accept?:boolean;waitlist?:boolean}>{
+ const r=await scheduling<{viewerMayOffer?:boolean;viewerMayAccept?:boolean;viewerMayWaitlist?:boolean}>("GET","reception-publish-settings",{signal});
+ return r.ok?{offer:r.data?.viewerMayOffer,accept:r.data?.viewerMayAccept,waitlist:r.data?.viewerMayWaitlist}:{};
+}
 /** Adding a patient needs the right to check who they are. undefined when the rights could not be read: the service then decides. */
 async function mayCheckIdentity():Promise<boolean|undefined>{
  const r=await http<{capabilities?:string[]}>("GET","/api/clinical/my-capabilities");
@@ -235,11 +240,12 @@ const waitlist:Conn={
  moreActs:[{id:"accept",en:"Patient accepts",fr:"Le patient accepte",icon:"check",from:["SENT"],to:"OK",by:["clerk"],second:false,reason:false,confirm:false},
   {id:"expire",en:"Offer expired",fr:"Proposition expirée",icon:"hourglass",from:["SENT"],to:"CLOSED",by:["clerk"],second:false,reason:false,confirm:false}],
  list:async env=>{
-  const [w,res,mayCreate]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal}),mayCheckIdentity()]);
+  const [w,res,mayCheck,may]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal}),mayCheckIdentity(),waitRights(env.signal)]);
   if(!w.ok)return w.res;
+  const mayCreate=may.waitlist===false?false:mayCheck,without=[...(may.offer===false?["a0","expire"]:[]),...(may.accept===false?["accept"]:[]),...(may.waitlist===false?["a2"]:[])];
   const named=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x]));
   return {ok:true,cut:w.cut,mayCreate,rows:w.rows.map(x=>{wanted.set(x.id,{service:x.resource_id,from:x.preferred_from,until:x.preferred_until});
-   return {id:x.id,ref:x.created_at?showTime(x.created_at):"",patientRef:x.patient_ref,version:x.version,at:x.created_at,state:WAIT_STATE[x.status]??"NEW",
+   return {id:x.id,ref:x.created_at?showTime(x.created_at):"",patientRef:x.patient_ref,version:x.version,at:x.created_at,state:WAIT_STATE[x.status]??"NEW",...(without.length?{without}:{}),
     values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:nameOfService(x.resource_code?x:named.get(x.resource_id??"")??x),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}};})};
  },
  createFields:async()=>{
@@ -269,10 +275,21 @@ const waitlist:Conn={
   return {notes:[],fields:[{k:"slot",en:"Free time",fr:"Heure libre",type:"select",req:true,opts:r.data.slots.map(s=>[showTime(s.startsAt),showTime(s.startsAt)] as const),vals:r.data.slots.map(s=>s.slotId)},
    {k:"answer",en:"Patient must answer before",fr:"Le patient doit répondre avant le",type:"date",req:true,opts:[],init:dayFrom(2)}]};
  }},
+ // The check of who the patient is lives some days only. When it ended before the yes, the same form takes a new one; most answers never ask.
+ askWhen:{accept:{error:"evidence_unavailable",check:async(_row,lang)=>{
+  const note=refusal("evidence_unavailable",lang);
+  if(await mayCheckIdentity()===false)return {notes:[],stop:note+(lang==="fr"?" Votre fonction ne comprend pas ce contrôle : demandez à la réception d’enregistrer la réponse.":" Your job does not include that check: ask reception to record the answer.")};
+  return {notes:[note],fields:await identityFields()};
+ }}},
  acts:{
   a0:async(row,v,key)=>taken(await scheduling("POST","waitlist/"+row.id+"/offer",{body:{expectedVersion:row.version,slotId:v.slot,expiresAt:instantOf(v.answer,"23:59")},idempotencyKey:key}),"slot_not_open"),
   a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version,reasonCode:v.reasonCode},idempotencyKey:key})),
-  accept:async(row,_v,key)=>taken(await scheduling("POST","waitlist/"+row.id+"/accept",{body:{expectedVersion:row.version},idempotencyKey:key}),"slot_not_open"),
+  accept:async(row,v,key)=>{
+   if(v.identity){const who=await identityCheck({...v,patient:row.patientRef??""},key);if(!who.ok)return who.res;}
+   const r=await scheduling("POST","waitlist/"+row.id+"/accept",{body:{expectedVersion:row.version},idempotencyKey:key});
+   if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))checked.delete(key);
+   return taken(r,"slot_not_open");
+  },
   expire:async(row,_v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/expire",{body:{expectedVersion:row.version},idempotencyKey:key})),
  },
 };
@@ -524,7 +541,7 @@ type Pair={firstPatientId:string;secondPatientId:string;candidateRevision:number
 const duplicates:Conn={
  ...proposePair,
  why:b("The registry did not give the possible duplicate patients.","Le registre n'a pas donné les doublons possibles."),link:detailed("M01-S06"),
- actWhy:b("A pair is reported from the registry workbench, which shows both records side by side; judging two records as different people is recorded there too.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; juger qu'il s'agit de deux personnes différentes s'y enregistre aussi."),
+ actWhy:b("A pair is reported from the registry workbench, which shows both records side by side. Two different people: do nothing, the pair stays in this list; that decision cannot be recorded yet.","Une paire se signale depuis le poste du registre, qui montre les deux dossiers côte à côte ; S'il s'agit de deux personnes différentes, ne faites rien : la paire reste dans cette liste ; cette décision ne peut pas encore être enregistrée."),
  actFields:{a0:evidenceFields},noReason:["a0"],also:undoLink,
  actCheck:{a0:async(row,lang)=>{
   const [first,second]=row.id.split(":"),r=await bothPeople(first,second,lang);

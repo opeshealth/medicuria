@@ -20,7 +20,7 @@ import org.medicuria.pharmacy.MedicineCodes.Entry;
  * A batch registered by hand is found for the prescription of the same medicine, also one saved long ago with its product code; a code of two medicines is
  * refused. PostgreSQL as the restricted runtime role. SYNTHETIC data only; the medicines list and the M08 release authority are TEST DOUBLES.
  */
-@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,MedicineCodesPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,MedicineReferenceService.class,ReportsService.class,CountsCounsellingService.class,MedicineCodesPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class MedicineCodesPgIntegrationTest {
  static final class FakeList implements MedicineList {
@@ -41,6 +41,7 @@ class MedicineCodesPgIntegrationTest {
   @Bean FakeList medicineList(){return new FakeList();}
  }
  @Autowired ConfigService config;@Autowired StockService stock;@Autowired DispenseService dispense;@Autowired FakeList medicines;
+ @Autowired MedicineReferenceService reference;@Autowired ReportsService reports;
 
  static final String UNIT="SYN-UNIT",LOC="SYN-LOC",PRODUCT="SYN_MED_A";
  UUID cell,fac;Actor maker,checker,pharm,second,feed;String entry,other;
@@ -156,6 +157,45 @@ class MedicineCodesPgIntegrationTest {
   medicines.list=null;
   assertEquals("medicines_list_unavailable",refused(()->dispense.reserve(pharm,k(),ask(order,entry,"2"))));
   assertEquals("substitution_same_product",refusedWithList(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason","1","TABLET","2"))));
+ }
+ /** An approved level and group belong to the medicine: they count its batches under each of its codes. */
+ @Test void theApprovedLevelAndGroupApplyToEveryCodeOfTheMedicine(){
+  configure(entry);
+  UUID ref=id(reference.proposeReference(maker,k(),PRODUCT,new MedicineReferenceService.ProposeReference(List.of(),null,null,null,"10","synthetic test citation","SYN_GROUP")),"referenceId");
+  reference.decideReference(checker,k(),ref,new MedicineReferenceService.Decide(true,null));
+  UUID batch=id(stock.createBatch(pharm,k(),lot(PRODUCT,"L1")),"batchId");receive(batch,"5","SYN-SOURCE");
+  assertEquals(entry,savedCode(batch));
+  var row=stock.stock(pharm).stream().filter(r->batch.equals(r.get("batchId"))).findFirst().orElseThrow();
+  assertEquals(0,new java.math.BigDecimal("10").compareTo(new java.math.BigDecimal(row.get("reorderLevel").toString())));
+  var low=stock.lowStock(pharm);
+  assertEquals(1,low.size());assertEquals(PRODUCT,low.getFirst().get("productCode"));
+  assertEquals(0,new java.math.BigDecimal("5").compareTo(new java.math.BigDecimal(low.getFirst().get("available").toString())));
+  oldBatch(PRODUCT,"L-OLD","20");
+  assertTrue(stock.lowStock(pharm).isEmpty(),"25 can be used: the two codes are one medicine");
+  give(prescribe(entry,"1"),entry,"1");
+  assertTrue(String.valueOf(reports.summary(pharm,1).get("byClass")).contains("SYN_GROUP"),"the group of the medicine is found from the prescribed code");
+  // Two medicines with this code: the level is not guessed for the other one.
+  medicines.list=List.of(new Entry(entry,"SYN-A",PRODUCT,"Tablet","ORAL",true,true),new Entry(other,"SYN-B",PRODUCT,"Syrup","ORAL",true,true));
+  assertNull(stock.stock(pharm).stream().filter(r->batch.equals(r.get("batchId"))).findFirst().orElseThrow().get("reorderLevel"));
+  // The list cannot be read: only the exact code is joined, and nothing fails.
+  medicines.list=null;
+  assertFalse(stock.stock(pharm).isEmpty());
+ }
+ /** The hospital's days before a batch is called expiring: 90 as shipped, one whole number of days from 1 to 730, counted by the report. */
+ @Test void theExpiryWarningFollowsTheHospitalSetting(){
+  configure(entry);
+  for(var bad:List.of(Map.<String,Object>of("days",0),Map.<String,Object>of("days",731),Map.<String,Object>of("minutes",30)))
+   assertEquals("invalid_configuration",refused(()->config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("MEDICINE_EXPIRY_WARNING_DAYS",bad,"synthetic test citation"))));
+  int[] lasts={20,40};
+  for(int days:lasts){
+   UUID b=id(stock.createBatch(pharm,k(),new StockService.NewBatch(PRODUCT,"EXP-"+days,LocalDate.now(ZoneOffset.UTC).plusDays(days).toString(),UNIT)),"batchId");
+   receive(b,"5","SYN-SOURCE");
+  }
+  var shipped=reports.summary(pharm,1);
+  assertEquals(90,((Number)shipped.get("expiryWarningDays")).intValue());assertEquals(2,((Number)shipped.get("batchesExpiringSoon")).intValue());
+  active("DISPENSING","MEDICINE_EXPIRY_WARNING_DAYS",Map.of("days",30));
+  var set=reports.summary(pharm,1);
+  assertEquals(30,((Number)set.get("expiryWarningDays")).intValue());assertEquals(1,((Number)set.get("batchesExpiringSoon")).intValue());
  }
  String refusedWithList(Runnable r){medicines.list=List.of(new Entry(entry,"SYN-A",PRODUCT,"Tablet","ORAL",true,true));return refused(r);}
 }

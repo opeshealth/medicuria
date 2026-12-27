@@ -52,9 +52,9 @@ type Locale="en"|"fr";
 /** Badge tone for a slot, appointment or waiting-list status. The badge always shows the status word; colour only supports it. */
 function statusTone(status:string|null|undefined):"good"|"info"|"warning"|"urgent"|undefined{
  const s=(status??"").toUpperCase();
- if(["ARRIVED","FULFILLED","COMPLETED","OPEN"].includes(s))return "good";
- if(["CONFIRMED","BOOKED","OFFERED"].includes(s))return "info";
- if(["NO_SHOW","BLOCKED","CANCELLED"].includes(s))return "warning";
+ if(["ARRIVED","FULFILLED","COMPLETED","CONFIRMED","OPEN"].includes(s))return "good";
+ if(["BOOKED","OFFERED"].includes(s))return "info";
+ if(["NO_SHOW","BLOCKED"].includes(s))return "warning";
  return undefined;
 }
 const SCREEN_ICONS={"M02-S01":CalendarDays,"M02-S02":CalendarPlus,"M02-S03":FileText,"M02-S04":Hourglass,"M02-S05":Boxes};

@@ -102,6 +102,18 @@ final class BillingPrintPgTest {
   assertEquals(all-1,s.approveTemplates(f.c(f.approver),f.m("templateIds",waiting)).get("approved"));
   assertEquals((long)all,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
  }
+ /** The French name of the print settings heads a French copy; an English copy keeps the name of the profile. */
+ @Test void aFrenchCopyCarriesTheFrenchNameOfTheHospital(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  host.admin().update("INSERT INTO medicuria_operations.facility_profile_versions(cell_id,facility_id,version,hospital_name,default_currency,default_language,date_format,time_format,change_reason,command_id,request_digest,changed_fields,changed_by) "+
+   "VALUES(?,?,1,'Test Hospital','XTS','en','DD/MM/YYYY','24H','Test',?,repeat('a',64),ARRAY['hospital_name'],?)",f.cell,f.fac,UUID.randomUUID(),UUID.randomUUID());
+  host.admin().update("INSERT INTO medicuria_operations.m31_print_settings(cell_id,facility_id,settings_version,branding,reopen_minutes,changed_by) VALUES(?,?,1,?::jsonb,15,?)",f.cell,f.fac,"{\"nameFr\":\"Centre de test\"}",UUID.randomUUID());
+  template(f,s,"P10","en","Test Hospital");template(f,s,"P10","fr","Test Hospital");
+  UUID inv=f.issuedInvoice();
+  String fr=(String)s.printInvoice(f.c(p),inv,"fr").get("html"),en=(String)s.printInvoice(f.c(p),inv,"en").get("html");
+  assertTrue(fr.contains("Centre de test"));assertFalse(fr.contains("Test Hospital"));
+  assertTrue(en.contains("Test Hospital"));assertFalse(en.contains("Centre de test"));
+ }
  /** The closing paper names the cashier, the person who closed and the shift number; without the staff register the short reference stays. */
  @Test void aPaperNamesTheStaffAndTheShiftNumber(){
   ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");

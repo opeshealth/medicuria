@@ -7,7 +7,7 @@ import {departmentName} from "../../../lib/service-names";
 import {costCentreName} from "../../../lib/billing-and-cashier/charge-kind";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import type {FlatRow} from "../../../lib/statistics/types";
-import {type DRow,type SupplierDebts,cashBankFigure,closingsByDay,dmy,expiringTitle,nOf,perCurrency} from "./shared";
+import {type DRow,type SupplierDebts,cashBankFigure,closingsByDay,dmy,expiringTitle,nOf,perCurrency,receivedOf} from "./shared";
 import type {DirectorData} from "./data";
 import type {DirectorPieces} from "./pieces";
 
@@ -15,15 +15,15 @@ import type {DirectorPieces} from "./pieces";
 export function directorDocuments(w:DirectorData&DirectorPieces){
  const {doc,tr,L,staffFig,staffCount,onDuty,onLeave,vacant,range,zone,perRows,periodSum,cashBank,debts,closings,budgets,amt,orUnrecorded}=w;
  const notRead=tr("Not read","Non lu");
- /** The dates a paper covers, for its title. */
- const periodWords=range?" · "+dmy(range.from)+" – "+dmy(range.to):"";
+ /** The dates a paper covers, under its title. */
+ const covers=range?dmy(range.from)+" – "+dmy(range.to):undefined;
 /** The totals of the period and, for the whole hospital, the same figures by ward and by clinic. The title says which dates it covers. */
  const figureDoc=(title:string,rows:FlatRow[])=>{
   const split=rows.filter(r=>r.status==="OBSERVED"&&Object.keys(r.dims).length===1&&(!!r.dims.ward||!!r.dims.clinic));
-  doc(title+periodWords,<><DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]}
+  doc(title,<><DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]}
    rows={rows.filter(r=>r.breakdown===""&&r.status!=="NOT_CAPTURED").map(r=>[r.indicator,displayValue(r,L)])}/>
    {split.length>0&&<DocTable head={[tr("Ward or clinic","Unité ou consultation"),tr("Item","Élément"),tr("Value","Valeur")]}
-    rows={split.map(r=>[departmentName(r.dims.ward??r.dims.clinic,L)??"",r.indicator,displayValue(r,L)])}/>}</>);};
+    rows={split.map(r=>[departmentName(r.dims.ward??r.dims.clinic,L)??"",r.indicator,displayValue(r,L)])}/>}</>,covers);};
  /** Budgets with the part used: what was ordered less what was given back, against the limit. */
  const budgetUse=Array.isArray(budgets)?budgets.filter(b=>nOf(b.limitMinor)>0).map(b=>({row:b,name:costCentreName(b.costCentre,L),
   used:nOf(b.committedMinor)-nOf(b.releasedMinor)})):[];
@@ -36,12 +36,13 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
   const days=Array.isArray(closings)?closingsByDay(closings,zone):[],codes=[...new Set(days.map(d=>d.currency))];
   const sum=(code:string,f:"received"|"paidOut"|"moved")=>days.filter(d=>d.currency===code).reduce<number|null>((n,d)=>n===null||d[f]===null?null:n+d[f],0);
   const missing=(what:string)=><p className="note">{what+tr(": "," : ")+notRead+"."}</p>;
-  doc(tr("Finance summary","Synthèse financière")+periodWords,<>
+  doc(tr("Finance summary","Synthèse financière"),<>
    {Array.isArray(periodSum)?<DocTable head={[tr("Money of the period","Argent de la période"),...periodSum.map(x=>String(x.currency))]}
-    rows={([["revenueMinor",tr("Received from patients","Reçu des patients")],["depositsMinor",tr("Deposits received","Acomptes reçus")],
+    rows={([["revenueMinor",tr("Payments of bills","Paiements de factures")],["depositsMinor",tr("Deposits received","Acomptes reçus")],
+     ["receivedMinor",tr("Total received","Total reçu")],
      ["insurersPaidMinor",tr("Paid by insurers","Payé par les assureurs")],["paidBackMinor",tr("Paid back to patients","Remboursé aux patients")],
      ["invoicedMinor",tr("Invoiced","Facturé")],["owedByInsurersMinor",tr("Owed by insurers today","Dû par les assureurs aujourd’hui")]] as const)
-     .map(([f,label])=>[label,...periodSum.map(x=>orUnrecorded(x[f] as number|undefined,x.currency))])}/>:missing(tr("Money of the period","Argent de la période"))}
+     .map(([f,label])=>[label,...periodSum.map(x=>orUnrecorded(f==="receivedMinor"?receivedOf(x):x[f] as number|undefined,x.currency))])}/>:missing(tr("Money of the period","Argent de la période"))}
    {Array.isArray(cashBank)?<DocTable head={[tr("Cash and bank today","Caisse et banque aujourd’hui"),tr("Balance","Solde")]}
     rows={[...cashBank.map(x=>[String(x.name??x.accountCode??""),amt(x.balanceMinor,x.currency)]),[tr("Total","Total"),cashBankFigure(cashBank,L)??"—"]]}/>
     :missing(tr("Cash and bank","Caisse et banque"))}
@@ -59,7 +60,7 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
     rows={budgetUse.map(b=>[b.name,amt(b.used,b.row.currency),amt(b.row.limitMinor,b.row.currency)])}/>:missing(tr("Budgets","Budgets"))}
    <DocTable head={[tr("Number of documents","Nombre de documents"),tr("Value","Valeur")]}
     rows={perRows.filter(r=>r.breakdown===""&&r.area==="finance"&&r.status!=="NOT_CAPTURED").map(r=>[r.indicator,displayValue(r,L)])}/>
-  </>);};
+  </>,covers);};
  const financeReady=[periodSum,cashBank,debts,closings,budgets].every(v=>v!==null);
  /* Staff summary (drawn print): the HR figures read for this screen (M24 through the HR api); a figure not read prints "Not read", never zero. */
  /* Lateness and unjustified absence this month (M24 staff-figures); absent while the running HR service is older. A figure without clock records is said so, never zero. */
@@ -74,7 +75,7 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
   const abs=(f?.absenceThisMonth??null) as DRow|null;
   doc(tr("Staff summary","Synthèse du personnel"),<>
    <DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]}
-    rows={[[tr("Employed","Employés"),n(staffCount)],[tr("On duty now","En service"),n(onDuty)],[tr("On leave today","En congé"),n(onLeave)],
+    rows={[[tr("Employed","Employés"),n(staffCount)],[tr("On duty now (clocked in)","En service (pointés présents)"),n(onDuty)],[tr("On leave today","En congé"),n(onLeave)],
      [tr("Posts vacant","Postes vacants"),n(vacant)],
      [tr("Staff on leave this month","Personnes en congé ce mois"),abs?String(abs.staff??0):notRead],
      [tr("Days of leave this month","Jours de congé ce mois"),abs?String(abs.days??0):notRead],...(att?attRows(att):[])]}/>
@@ -86,6 +87,6 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
     rows={(f.expiring as DRow[]).map(x=>[whatOf(String(x.kind),L),String(x.count??0),dmy(x.firstOn)])}/>}
   </>);};
  const staffReady=[staffCount,onDuty,onLeave,vacant,staffFig].every(v=>v!==null);
- return {financeDoc,financeReady,budgetUse,periodWords,figureDoc,notRead,att,attRows,staffSummary,staffReady};
+ return {financeDoc,financeReady,budgetUse,figureDoc,notRead,att,attRows,staffSummary,staffReady};
 }
 export type DirectorDocuments=ReturnType<typeof directorDocuments>;

@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {certificateSections,civilBody} from "../apps/web/lib/beds/death-register.ts";
 import {createRequire} from "node:module";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const J="services/clinical-core/src/main/java/org/medicuria/";
@@ -43,7 +44,6 @@ test("an emergency access without a review shift is due after the hospital's hou
  assert.ok(read("services/identity/db/restore-order.txt").includes("break_glass_review_delay_v1.sql"));
 });
 test("the deaths register is read by year and holds the civil registration and the codes",()=>{
- const {civilBody,certificateSections}=load("lib/beds/death-register.ts");
  const empty={declaredOn:"",actNumber:"",registryOffice:"",codeDirect:"",codeDueTo:"",codeUnderlying:""};
  assert.equal(civilBody(empty,0).why,"empty");assert.equal(civilBody({...empty,actNumber:"12"},0).why,"actDay");assert.equal(civilBody({...empty,codeDirect:"??"},0).why,"code");
  assert.deepEqual(civilBody({...empty,declaredOn:"2026-12-20",codeUnderlying:" j18.9 "},1).body,{expectedRevision:1,declaredOn:"2026-12-20",codeUnderlying:"J18.9"});

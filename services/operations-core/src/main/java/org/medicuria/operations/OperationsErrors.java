@@ -28,7 +28,7 @@ public class OperationsErrors {
   String code=ex.getMessage();
   HttpStatus status=switch(code){
    case "stale_version","idempotency_collision","idempotency_result_superseded",
-        "planner_lease_held","planner_lease_lost","asset_already_under_service","plan_exists_use_new_version",
+        "planner_lease_held","planner_lease_lost","asset_already_under_service","asset_already_linked","plan_exists_use_new_version",
         "policy_decision_pending","plan_decision_pending","decision_already_made","evidence_already_used",
         "reference_already_recorded","cost_already_recorded","evidence_request_already_decided",
         "evidence_request_already_pending","facility_profile_unchanged","evidence_item_version_changed",
@@ -40,7 +40,7 @@ public class OperationsErrors {
         "document_signing_review_required","document_countersignature_missing","signature_provider_disabled","document_not_reviewed","document_content_changed",
         "document_signature_digest_mismatch","document_amendment_not_stored","document_print_kind_invalid","document_content_frozen","document_template_definition_missing",
         "invalid_transition","item_stock_remains","open_work_confirm_required","already_retired","not_retired","item_retired","bin_retired","supplier_documents_expired","item_code_exists","item_name_exists","change_waiting_confirmation","second_person_required","no_active_incident","incident_closed","signer_credential_exists","signer_credential_missing","signer_credential_decided","signature_already_recorded","signature_already_revoked","document_integrity_failed","payment_required","payment_price_missing","vehicle_out_of_service","vehicle_fault_open","vehicle_check_required","vehicle_out_of_service_reason","vehicle_fault_open_reason","vehicle_check_required_reason","delegation_overlaps","audience_has_nobody","mortuary_body_not_matched","mortuary_identity_required","mortuary_head_doctor_authorises"->HttpStatus.CONFLICT;
-   case "invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
+   case "invalid_request","invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
         "invalid_interval","invalid_setting_value","setting_order_invalid","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",

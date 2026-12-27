@@ -53,7 +53,6 @@
  .host:global(.dw-5) table.tbl:global(.list-rows) th{text-align:left;background:var(--surface-subtle);padding:10px;font-size:12.5px;font-weight:700;color:var(--text);border:0;vertical-align:middle;line-height:normal}
  .host:global(.dw-5) table.tbl:global(.list-rows) :is(td,td:first-child,td:last-child){padding:11px 10px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:none;font-weight:400;overflow-wrap:normal;line-height:normal}
  .host:global(.dw-5) table.tbl:global(.list-rows) tbody tr:hover td{background:none}
- .host:global(.dw-5) :global(.ph-paper) table.tbl:global(.list-rows) :is(th,td){border:1px solid var(--drawn-print-rule);padding:4px 6px;background:none;font-size:11px}
 }
 
 /* The drawing's #veil and #box: a side panel over the page */
@@ -63,28 +62,6 @@
 .box h2{font-size:22px;margin-bottom:10px}
 .err{color:var(--danger);font-weight:600;margin-top:8px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:10px 18px;border-radius:8px;font-size:14px;z-index:var(--layer-toast)}
-
-/* The drawing's #cx-preview and the two views of a document (mc-inapp): On screen is a plain reading copy; the paper stays mounted, hidden on screen only, so Print prints it */
-.preview{background:var(--surface-subtle);padding:12px;border-radius:8px;margin-top:10px}
-.viewBar{display:flex;gap:8px;justify-content:center;margin:8px auto 12px}
-.viewBar :global(.b){min-width:140px;justify-content:center;color:var(--navy);border-color:var(--navy)}
-.viewBar :global(.b.p){background:var(--navy);color:var(--surface)}
-.screenView{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px;line-height:1.45;overflow:auto}
-.screenView h3{font-size:18px;color:var(--navy);margin-bottom:6px}
-.screenView p{margin:6px 0}
-.screenView .tbl{margin:10px 0}
-.screenView .tbl th{background:var(--surface-subtle);color:var(--navy);font-size:14px}
-.screenView .tbl td{font-size:14px}
-.paperOff{display:none}
-@media print{
- .host:global(.dw-5) :global(.page){position:static}
- .host .veil{position:static}
- .host .box{position:static;overflow:visible;width:auto!important}
- .host .preview,.host .preview *{visibility:visible}
- .host .preview{position:absolute;left:0;top:0;width:100%;background:none;padding:0;margin:0}
- .host .screenView,.host .viewBar{display:none}
- .host .paperOff{display:block}
-}
 
 /* Stock requests: the drawing's #ds-root, which the drawing places over the content area; here it is the content area itself */
 .host:global(.dw-5) :global(#ds-root){position:static;z-index:auto;min-height:100%;background:var(--drawn-canvas)}

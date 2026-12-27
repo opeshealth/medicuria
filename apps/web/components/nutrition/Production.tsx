@@ -3,6 +3,7 @@
    shown with that reason. */
 import {facilityToday} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
+import {printDocument} from "../print/PrintPreview";
 import {BedMark} from "../ui/BedMark";
 import {ModuleSettingsPanel} from "../settings/ModuleSettingsPanel";
 import {SettingProposals} from "../operations/SettingProposals";
@@ -46,6 +47,19 @@ function Inner(){
  const createReason=!/^[A-Z0-9_-]{1,32}$/.test(formWard)?t("err.malformed_request"):!form.date||!cutoff?t("err.malformed_request"):null;
  const editForm=(patch:Partial<typeof form>)=>{setForm(f=>({...f,...patch}));createKey.current=newKey();setFailure(null);};
 
+ /** The sheet of the kitchen: how many of each diet, each patient's meal, who is excluded and what is replaced. */
+ function printKitchenSheet(x:Batch){
+  const fr=lang==="fr",portions=Object.entries(x.portions??{}).filter(([k])=>k!=="TOTAL"),who=(ref:string)=>x.lines?.find(l=>l.patientRef===ref)?.patientLabel??patients.label(ref);
+  printDocument({kind:"list",title:fr?"Fiche cuisine":"Kitchen sheet",number:x.wardCode+" · "+enumLabel(lang,"meal",x.mealType),date:x.mealDate,
+   meta:[[t("pr.cutoff"),fmtTime(lang,x.cutoffAt)],[t("common.version"),x.version]],status:enumLabel(lang,"batch",x.status),
+   sections:[{type:"table",title:t("pr.portions"),columns:[fr?"Régime":"Diet",fr?"Nombre":"Number"],rows:portions.map(([k,v])=>[k.replace("DIET:",fr?"Régime ":"Diet "),v]),totals:[[t("pr.total"),x.portions?.TOTAL??0]]},
+    {type:"table",title:t("pr.lines"),columns:[fr?"Lit":"Bed","Patient",fr?"Régime":"Diet","Texture",fr?"État":"Status"],empty:"—",
+     rows:(x.lines??[]).map(l=>[l.bedCode,{text:l.patientLabel,strong:true},enumLabel(lang,"diet",l.dietCategory),enumLabel(lang,"texture",l.texture),{text:enumLabel(lang,"mealStatus",l.status),note:l.holdReason?safetyLabel(lang,l.holdReason):null}])},
+    x.exceptions?.length?{type:"table",title:t("pr.exceptions"),columns:["Patient",fr?"Motif":"Reason"],rows:x.exceptions.map(e=>[who(e.patientRef),e.codes.map(c=>safetyLabel(lang,c)).join(", ")])}:{type:"text",title:t("pr.exceptions"),text:t("pr.noExceptions")},
+    x.substitutions?.length?{type:"table",title:t("pr.substitutions"),columns:[fr?"Prévu":"Planned",fr?"Remplacé par":"Replaced by",fr?"Allergènes":"Allergens",fr?"État":"Status"],
+     rows:x.substitutions.map(s=>[s.originalItemCode,s.substituteItemCode,{text:s.substituteAllergens.join(", ")||"—",alert:s.substituteAllergens.length>0},enumLabel(lang,"subst",s.status)])}:{type:"text",title:t("pr.substitutions"),text:t("pr.noSubstitutions")}],
+   record:{kind:"KITCHEN_SHEET",ref:x.id}},fr?"fr":"en");
+ }
  async function create(){
   if(createReason||busy)return;
   setBusy(true);setFailure(null);setDone(null);
@@ -133,7 +147,7 @@ function Inner(){
      <ActionButton icon={CookingPot} label={t("pr.prepared")} tone="secondary" need={M26.prepRecord} onClick={()=>void step("prepared")} reason={need(["RELEASED"])} busy={busy}/>
      <ActionButton icon={ShieldCheck} label={t("pr.dispatch")} tone="secondary" need={M26.dispatchApprove} onClick={()=>void step("dispatch-approval")} reason={need(["PREPARED"])} busy={busy}/>
      <ActionButton icon={X} label={t("pr.cancel")} tone="danger" need={M26.planManage} onClick={()=>void step("cancel")} reason={need(["DRAFT","RELEASED","PREPARED"])} busy={busy}/>
-     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} onClick={()=>window.print()}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
+     <button type="button" className={`${styles.btn} ${styles.btnSecondary}`} aria-haspopup="dialog" onClick={()=>printKitchenSheet(b)}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer la fiche cuisine":"Print kitchen sheet"}</button>
     </div>
     {b.status==="PREPARED"&&<p className={styles.actionNote}>{t("pr.independent")}</p>}
     <ActionError failure={failure} onReload={()=>{detail.reload();setFailure(null);}}/>

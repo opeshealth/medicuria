@@ -397,7 +397,8 @@ public class StatReportService {
  /**
   * What is due: one entry per report type with a single fixed frequency and per period ending in [from,to]. Periods are local dates of the facility and the
   * due instant is taken in the facility zone. A daily report is due at the configured hour of the next day. A weekly one is due by the end of the configured
-  * weekday after its ISO week; a monthly, quarterly or annual one by the end of the configured day of the following month.
+  * weekday after its ISO week; a monthly, quarterly or annual one by the end of its configured day of the following month (0 for the last two: the day
+  * of the monthly report).
   */
  public Map<String,Object> calendar(Actor a,LocalDate from,LocalDate to){
   a.require(Perm.STAT_READ);
@@ -406,6 +407,7 @@ public class StatReportService {
    ZoneId zone=db.zone();Instant now=db.clock.instant();
    Map<String,Object> settings=FacilitySettings.current(db);
    int day=(int)FacilitySettings.number(settings,"stat_rma_due_day"),weekday=(int)FacilitySettings.number(settings,"stat_mape_due_weekday"),hour=(int)FacilitySettings.number(settings,"stat_daily_due_hour");
+   int quarterly=(int)FacilitySettings.number(settings,"stat_quarterly_due_day"),annual=(int)FacilitySettings.number(settings,"stat_annual_due_day");
    Map<String,List<Map<String,Object>>> chains=new HashMap<>();
    for(Map<String,Object> r:db.rows("SELECT id,report_type,period_start,period_end,revision_no,status,approved_at,submitted_at FROM "+T+"stat_reports WHERE period_end BETWEEN ? AND ? ORDER BY revision_no",Date.valueOf(from),Date.valueOf(to)))
     chains.computeIfAbsent(r.get("reportType")+"|"+r.get("periodStart")+"|"+r.get("periodEnd"),k->new ArrayList<>()).add(r);
@@ -417,7 +419,7 @@ public class StatReportService {
      LocalDateTime due=switch(f){
       case DAILY->p[1].plusDays(1).atTime(hour,0);
       case WEEKLY->p[1].plusDays(weekday+1L).atStartOfDay();
-      default->p[1].plusDays(1).withDayOfMonth(day).plusDays(1).atStartOfDay();
+      default->p[1].plusDays(1).withDayOfMonth(f==Freq.QUARTERLY&&quarterly>0?quarterly:f==Freq.ANNUAL&&annual>0?annual:day).plusDays(1).atStartOfDay();
      };
      Instant dueAt=due.atZone(zone).toInstant();
      List<Map<String,Object>> chain=chains.getOrDefault(t.key()+"|"+p[0]+"|"+p[1],List.of());
@@ -874,6 +876,9 @@ public class StatReportService {
   return out;
  }
  private record Payload(Map<String,Object> view,String sha,int sent){}
+ /** The setting that names the DHIS2 data set of each type of report. A type that is not here is never sent. */
+ private static final Map<String,String> DATA_SETS=Map.of("RMA_MONTHLY","stat_dhis2_dataset_rma","MAPE_WEEKLY","stat_dhis2_dataset_mape",
+  "QUARTERLY","stat_dhis2_dataset_quarterly","ANNUAL","stat_dhis2_dataset_annual");
  /** Builds the data value set from the saved figures and the cell mappings of the report's own template. Nothing missing is ever sent as zero. */
  private Payload payload(Map<String,Object> x){
   String status=(String)x.get("status"),type=(String)x.get("reportType");
@@ -883,7 +888,7 @@ public class StatReportService {
   Map<String,Object> settings=FacilitySettings.current(db);
   String orgUnit=FacilitySettings.text(settings,"stat_dhis2_org_unit");
   if(orgUnit==null)throw new Violation("dhis2_org_unit_missing",List.of("The DHIS2 organisation unit of the facility is not set in the hospital settings."));
-  String dataSet="RMA_MONTHLY".equals(type)?FacilitySettings.text(settings,"stat_dhis2_dataset_rma"):null;
+  String setKey=DATA_SETS.get(type),dataSet=setKey==null?null:FacilitySettings.text(settings,setKey);
   if(dataSet==null)throw new Violation("dhis2_data_set_missing",List.of("RMA_MONTHLY".equals(type)?"The DHIS2 data set of the monthly activity report is not set in the hospital settings."
    :"No DHIS2 data set is set for this type of report."));
   String period=dhis2Period(LocalDate.parse((String)x.get("periodStart")),LocalDate.parse((String)x.get("periodEnd")));

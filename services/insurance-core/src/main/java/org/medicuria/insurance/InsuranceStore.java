@@ -212,11 +212,19 @@ public class InsuranceStore{
    return m;
   });
  }
- /** Claims, newest first. share_waiting: the insurer's part could not be put on the bill yet and is tried again. */
+ /** Claims, newest first. share_waiting: the insurer's part could not be put on the bill yet and is tried again. insurer_part_minor: that part of the claimed
+  * amount; null when the hospital recorded no percentage for the insurer. */
  public List<Map<String,Object>> claims(Actor a,String status,int lim){
   var out=list(a,"claims","status",status,lim,"created_at DESC");
   Set<String> waiting=scoped(a,()->new HashSet<>(jdbc.queryForList("SELECT claim_id::text FROM medicuria_insurance.claim_shares WHERE cell_id=? AND facility_id=? AND state='WAITING'",String.class,a.cell(),a.facility())));
-  for(var c:out)c.put("share_waiting",waiting.contains(String.valueOf(c.get("id"))));
+  Map<String,java.math.BigDecimal> percents=new HashMap<>();
+  scoped(a,()->jdbc.queryForList("SELECT id::text AS id,patient_share_percent AS percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND patient_share_percent IS NOT NULL",a.cell(),a.facility()))
+   .forEach(p->percents.put((String)p.get("id"),(java.math.BigDecimal)p.get("percent")));
+  for(var c:out){
+   c.put("share_waiting",waiting.contains(String.valueOf(c.get("id"))));
+   var percent=percents.get(String.valueOf(c.get("payer_id")));
+   c.put("insurer_part_minor",percent==null?null:insurerPart(((Number)c.get("total_minor")).longValue(),percent));
+  }
   return out;
  }
  /** One claim with every version, check, insurer's answer, appeal and its payment. Needs m20:read. */
@@ -787,7 +795,7 @@ public class InsuranceStore{
  private void shareWithBilling(Actor a,Map<String,Object> c,UUID claimId){
   var percent=jdbc.queryForObject("SELECT patient_share_percent FROM medicuria_insurance.payers WHERE cell_id=? AND facility_id=? AND id=?",java.math.BigDecimal.class,a.cell(),a.facility(),c.get("payer_id"));
   if(percent==null)return;
-  long insurer=java.math.BigDecimal.valueOf(((Number)c.get("total_minor")).longValue()).multiply(java.math.BigDecimal.valueOf(100).subtract(percent)).divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.DOWN).longValueExact();
+  long insurer=insurerPart(((Number)c.get("total_minor")).longValue(),percent);
   if(insurer<=0)return;
   try{share(a,c,claimId,insurer);}
   catch(Problem e){
@@ -795,6 +803,10 @@ public class InsuranceStore{
    jdbc.update("INSERT INTO medicuria_insurance.claim_shares(claim_id,cell_id,facility_id,amount_minor,currency,last_error,next_attempt_at) VALUES(?,?,?,?,?,?,?)",
     claimId,a.cell(),a.facility(),insurer,((String)c.get("currency")).trim(),cut(e.code),Timestamp.from(clock.instant()));
   }
+ }
+ /** The insurer's part of a claim, rounded down to a whole smallest unit: the patient bears the rest. One rule for the bill and for the list of claims. */
+ static long insurerPart(long totalMinor,java.math.BigDecimal patientPercent){
+  return java.math.BigDecimal.valueOf(totalMinor).multiply(java.math.BigDecimal.valueOf(100).subtract(patientPercent)).divide(java.math.BigDecimal.valueOf(100),0,java.math.RoundingMode.DOWN).longValueExact();
  }
  private static String cut(String code){return code.length()>120?code.substring(0,120):code;}
  /** The same command id every time, so billing puts the share on the bill once however often it is asked. */

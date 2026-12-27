@@ -142,6 +142,9 @@ test("the page of one examination offers the next step and never two main button
  assert.match(detail,/step\?\.screen!=="M12-S03"/,"booking is not offered twice");
 });
 
+test("the time of a rejected image is not called the time of the order",()=>{
+ assert.match(detail,/label:x\.recordedAt,render:v=>when\(v\.recordedAt\)/);assert.match(detail,/recordedAt:"Recorded"/);assert.match(detail,/recordedAt:"Noté le"/);
+});
 test("the page shows what the service knows of the examination",()=>{
  for(const field of ["requesterId","vettingProtocol","arrivedAt","releasedAt","arrivalScreenings","screeningReview","criticalAlerts","repeatRejects","measurements","performedBy","contrastGiven","ctdiVolMgy"])assert.ok(detail.includes(field),field);
 });

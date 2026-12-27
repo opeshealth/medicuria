@@ -21,6 +21,7 @@ import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad} from "./ui";
+import {departmentName,jobTitle} from "../../lib/service-names";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
@@ -267,7 +268,7 @@ function Inner(){
     {s&&<section className={styles.panel} aria-label={t("nav.employment")} aria-live="polite">
      <h2>{s.familyName}, {s.givenName} <Badge tone={toneFor(s.status)}>{enumLabel(lang,"staff",s.status)}</Badge>{s.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",s.classification)}</Badge></>}</h2>
      <dl className={styles.kv}>
-      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffId??s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{(org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode} · {s.positionTitle}</dd>
+      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffId??s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{departmentName((org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode,lang)} · {jobTitle(s.positionTitle,lang)}</dd>
       <dt>{t("emp.hire")}</dt><dd>{hireDateText(s,lang==="fr",fmtDay)}</dd><dt>{t("emp.last")}</dt><dd>{fmtDay(s.lastEffectiveDate)}</dd>
       {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{fmtDay(s.terminationDate)}</dd></>}
      </dl>

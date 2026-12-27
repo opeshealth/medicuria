@@ -16,7 +16,9 @@ export type Reservation={reservationId:string;patientRef:string;requestRef:strin
  holdUntil?:string|null};
 /** A finished bag for which a reaction can still be reported: many reactions start hours or days after the last drop. */
 export const lateReactionPossible=(r:Reservation|null|undefined,now=Date.now()):boolean=>r?.status==="COMPLETED"&&!r.reactionOpen&&!!r.reactionReportUntil&&Date.parse(r.reactionReportUntil)>now;
-export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;reservation:Reservation|null;
+export type Unit={unitId:string;unitRef:string;productCode:string;groupCode:string;state:string;version:number;storageCode:string|null;receivedAt:string;expiresAt:string;expired:boolean;
+ /** Its last day falls within the hospital's own warning days (setting blood_expiry_warning_days): the service says it, no page counts days. */
+ expiringSoon?:boolean;reservation:Reservation|null;
  /** V1260: where the unit came from (NOT_RECORDED when added without one) and the place intended at intake. */
  originRef?:string|null;intakeStorageCode?:string|null;
  /** When the blood was collected, and how many screening results are recorded. */

@@ -224,4 +224,13 @@ final class LedgerReportPgTest {
   assertEquals("CLOSED",closed.get("status"));assertEquals(700L,n(closed.get("bookBalanceMinor")));assertEquals(0L,n(closed.get("differenceMinor")));
   assertEquals(List.of(entry),closed.get("clearedEntryIds"));assertEquals(500L,n(closed.get("clearedMinor")));
  }
+
+ @Test void aPatientsLineAddsUpWithAnInsurerPartAndACreditNote(){
+  ready();var b=new Books();var f=b.f;UUID inv=f.issuedInvoice();
+  f.billing.allocatePayerShare(f.c(f.payer),inv,"SYN-PAYER",null,300,"bk-"+UUID.randomUUID());
+  f.billing.creditNote(f.c(f.issuer),inv,f.m("amountMinor",700,"reason","Test: counted twice"));
+  @SuppressWarnings("unchecked") var row=((List<Map<String,Object>>)b.ledger.statements(b.reader,null).get("accounts")).stream().filter(x->n(x.get("invoicedMinor"))>0).findFirst().orElseThrow();
+  assertEquals(1000L,n(row.get("creditedMinor")));assertEquals(300L,n(row.get("payerAllocatedMinor")));assertEquals(700L,n(row.get("creditNotesMinor")));
+  assertEquals(n(row.get("invoicedMinor"))-n(row.get("paidMinor"))-n(row.get("creditedMinor")),n(row.get("balanceMinor")));
+ }
 }

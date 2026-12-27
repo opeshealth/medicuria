@@ -18,7 +18,7 @@ import {type View,type DRow,PAGE,MENUS,TITLE,rowOf,num,bucketsOf,dmy,summaryFigu
 import type {Director} from "./context";
 
 export function homePage(w:Director){
- const {inbox,tr,rostersWaiting,inboxRows,unreadSources,day,monRows,L,areaState,month,actions,complaints,lowStock,role,state,belowPar,go,myDelegation,askedRole,today,
+ const {inbox,tr,rostersWaiting,inboxRows,unreadSources,day,monRows,L,areaState,month,actions,complaints,lowStock,stockShort,role,state,belowPar,go,myDelegation,askedRole,today,
   noFigure,yesterdaySum,shown,kpi,dayRows,incidents,emergency,closings,zone,waiting,alertLevel,entries,orUnrecorded}=w;
  const inboxBody=(cols:string[],most?:number)=>inbox===null?<Busy/>
   :inbox==="denied"||inbox==="unavailable"?<NcTable cols={cols} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>:<>
@@ -33,7 +33,7 @@ export function homePage(w:Director){
  const monthState=areaState(month,"outpatient");
  /* Drawn: "Next approval" opens the first request waiting; with none waiting, or while the inbox is not read, it opens the Approvals page. */
  const nextApproval=waiting[0]?.id!=null?String(waiting[0].id):null;
- /* Needs attention (drawn): statistics records to check, stock below the agreed level (M22 par levels), overdue actions and open complaints
+ /* Needs attention (drawn): statistics records to check, ward cupboards below their level (M22 par levels), short items of the store and medicines, overdue actions and open complaints
     (governance). Each source the server refuses or cannot send is named as not read, never counted as zero. */
  const lateActions=Array.isArray(actions)?actions.filter(x=>x.state==="OPEN"&&x.late===true).length:null;
  const waitingComplaints=Array.isArray(complaints)?complaints.filter(c=>c.state==="OPEN"||c.state==="ASSIGNED"):[];
@@ -43,7 +43,9 @@ export function homePage(w:Director){
  /* Entries of the director's account that wait for another person: whoever recorded one cannot confirm it, so it is not theirs to do. */
  const confirmable=Array.isArray(entries)?entries.filter(x=>x.state==="WAITING"&&x.replaced!==true&&String(x.recordedBy)!==state.staffId):[],toConfirm=confirmable.length;
  const attnItems:{id:string;title:string;n:number;href?:string;view?:View;/** The one record, when there is only one. */key?:string|null;part?:string}[]=[
-  ...(lowStock?[{id:"attn-stock",title:tr("Stock below level","Stock sous le seuil"),n:lowStock,view:"supplies" as View}]:[]),
+  ...(lowStock?[{id:"attn-stock",title:tr("Ward cupboards below their level","Armoires de service sous leur seuil"),n:lowStock,view:"supplies" as View}]:[]),
+  ...(typeof stockShort.stores==="number"&&stockShort.stores>0?[{id:"attn-stores",title:tr("Store items at or below their reorder level","Articles du magasin au seuil ou en dessous"),n:stockShort.stores,href:"/workforce/procurement/reorder"}]:[]),
+  ...(typeof stockShort.medicines==="number"&&stockShort.medicines>0?[{id:"attn-medicines",title:tr("Medicines at or below their reorder level","Médicaments au seuil ou en dessous"),n:stockShort.medicines,href:screenPath("M13-S06")}]:[]),
   ...(lateActions?[{id:"attn-actions",title:tr("Overdue actions","Actions en retard"),n:lateActions,view:"followup" as View}]:[]),
   ...(openComplaints?[{id:"attn-complaints",title:tr("Complaints open","Réclamations ouvertes"),n:openComplaints,view:"quality" as View,key:onlyOne(waitingComplaints,"complaintId"),part:"complaint"}]:[]),
   ...(toConfirm?[{id:"attn-account",title:tr("Account entries to confirm","Écritures du compte à confirmer"),n:toConfirm,view:"account" as View,key:onlyOne(confirmable,"entryId")}]:[]),
@@ -52,7 +54,8 @@ export function homePage(w:Director){
     href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]
    :[]),
  ].filter(a=>!a.view||MENUS[role].includes(a.view)); // as drawn: a job is not shown a matter whose page is not on its menu
- const attnUnread=[lowStock===null&&belowPar!==null?tr("stock below the agreed level","le stock sous le seuil"):"",
+ const attnUnread=[lowStock===null&&belowPar!==null?tr("ward cupboards below their level","les armoires de service sous leur seuil"):"",
+  stockShort.stores==="unread"?tr("the store’s low stock","le stock bas du magasin"):"",stockShort.medicines==="unread"?tr("the pharmacy’s low stock","le stock bas de la pharmacie"):"",
   lateActions===null&&actions!==null?tr("overdue actions","les actions en retard"):"",
   openComplaints===null&&complaints!==null?tr("open complaints","les réclamations ouvertes"):"",
   alertLevel==="unavailable"?tr("the emergency level","le niveau d’urgence de l’hôpital"):""].filter(Boolean);
@@ -61,8 +64,10 @@ export function homePage(w:Director){
   {attnItems.map(a=><Due key={a.id}
    action={a.view?<Btn icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go(a.view!,a.key??null,a.key?a.part??null:null)}/>:a.href?<Btn icon={Eye} label={tr("Open","Ouvrir")} href={a.href}/>:undefined}>
    <b>{a.title}</b><small className="tnum">{a.n}</small></Due>)}
-  {day.loading||belowPar===null||actions===null||complaints===null?<Busy/>:attnItems.length===0&&attnUnread.length===0&&<Empty>{tr("Nothing.","Rien.")}</Empty>}
+  {day.loading||belowPar===null||stockShort.stores===null||stockShort.medicines===null||actions===null||complaints===null?<Busy/>:attnItems.length===0&&attnUnread.length===0&&<Empty>{tr("Nothing.","Rien.")}</Empty>}
   {attnUnread.length>0&&<NotConnected why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;
+ /** Money given back is said beside the money received, never taken off it. */
+ const backOf=(rows:unknown)=>Array.isArray(rows)&&rows.some(x=>Number((x as DRow).paidBackMinor)>0)?" · "+tr("paid back: ","remboursé : ")+summaryFigure(rows,"paidBackMinor",L==="fr"?"fr":"en"):"";
  /** A tile opens its page only when that page is on this job's menu. */
  const goTo=(v:View)=>MENUS[role].includes(v)?()=>go(v):undefined;
  /* Drawn as bars, oldest day first. Days in more than one currency cannot share a scale: they stay a table. */
@@ -98,9 +103,9 @@ export function homePage(w:Director){
     ?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length+rostersWaiting),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}
     :{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")},
    (f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money"),
-     hint:tr("All ways of payment","Tous modes de paiement")}
+     hint:tr("Bills and deposits, all ways of payment","Factures et acomptes, tous modes de paiement")+backOf(yesterdaySum)}
     :{label:tr("Cash received yesterday","Encaissements d’hier"),icon:Banknote,...noFigure(yesterdaySum),go:goTo("money")})(summaryFigure(yesterdaySum,
-     "revenueMinor",L==="fr"?"fr":"en")) as Kpi,
+     "receivedMinor",L==="fr"?"fr":"en")) as Kpi,
    ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:goTo("activity")})]).map(k=>{
     const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
    (Array.isArray(incidents)

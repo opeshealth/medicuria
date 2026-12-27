@@ -26,6 +26,7 @@ import {medicationCall} from "../../lib/medication/client";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {useSecondPerson} from "./use-second-person";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
+import {useExpiryWarningDays} from "../../lib/pharmacy/expiry-warning";
 import {bff} from "../../lib/clinical-bff";
 import {isBatchOf,medicineKey} from "../../lib/pharmacy/medicine-codes.mjs";
 import {getCatalogue,type CatalogueEntry} from "../../lib/stock-requests/api";
@@ -240,6 +241,7 @@ type MedicineWords=((code:unknown)=>string)&{packs:(code:unknown,quantity:unknow
 export function BatchExpiryPage({batchId,lang,get,medicine,stateWord,records=true}:{/** May record movements; the service decides again. */records?:boolean;batchId:string;lang:Lang;get:PharmacyGet;medicine:MedicineWords;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
+ const soonDays=useExpiryWarningDays();
  const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
  const [doc,setDoc]=useState<DocId|null>(null),[ask,setAsk]=useState<DrawerAsk|null>(null);
  const [tab,setTab]=useState<BatchTab>("over"),[panel,setPanel]=useState<""|"manage"|"return">(""),[manWhy,setManWhy]=useState(""),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
@@ -280,7 +282,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord,records=tru
   <div className={css.bar}>{medTo?<Back href={medTo} label={lang==="fr"?"Retour au médicament":"Back to the medicine"}/>:back}<b className="name360">{y.batchLabel} {s(batch.batchNo)||"—"}</b>
    <span><Tag tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag>{batch.useFirst===true&&<> <Tag tone="Normal">{y.useFirstTag}</Tag></>}</span></div>
   {moves===false&&<Retry x={x} lang={lang} onRetry={retry}/>}
-  {n!==null&&n<0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&n<=90?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
+  {n!==null&&n<=0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&soonDays!==null&&n<=soonDays?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
   <div className={css.bar}>
    <Btn x={x} primary icon={Settings} label={y.manageBatch} onClick={show("manage")}/>
    {records&&<Btn x={x} icon={SlidersHorizontal} label={y.adjustStock} onClick={adjust}/>}

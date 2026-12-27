@@ -4,9 +4,8 @@
  * requisition, purchase order (with its goods receipts and invoice), goods-received note, count
  * sheet, batch record, loan record and quality complaint. Every figure comes from the recorded
  * M21/M22 rows (items, procurement summary/documents, office reads); transitions and evidence
- * stay on the canonical screens that already enforce them, linked from each record. Prints are
- * previewed on the universal hospital letterhead and printed through the app's hidden print
- * frame (printElement), never a bare window.print.
+ * stay on the canonical screens that already enforce them, linked from each record. Prints open
+ * in the one print preview of the platform (components/print).
  */
 import {Stock360} from "./Stock360";
 import Link from "next/link";
@@ -18,15 +17,15 @@ import {commandOnce} from "../../lib/operations/command-once";
 import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure} from "../../lib/stock-requests/api";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
-import {printElement} from "../consultation/print-document";
-import {Empty,Head,Kpis,Line,Table,cx,drawnCss as css,paperClass,pillClass,type Lang} from "../drawn-work/DrawnWork";
+import {PrintPage} from "../print/PrintPage";
+import type {Cell} from "../print/print-doc";
+import {Empty,Head,Kpis,Line,Table,cx,drawnCss as css,pillClass,type Lang} from "../drawn-work/DrawnWork";
 import {StockShell} from "./StockShell";
 import {stockRecordName} from "./stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
 import {codeWord,dueDay,matchStateOf,stockDay} from "./stock-words";
-import {facilityDayOf,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityDayOf,useFacilityProfile} from "../../lib/facility-profile";
 import {useStockDisplay,useStockRuleOff,useStockUnitNames} from "./StockOfficeShared";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
 import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";
@@ -347,23 +346,15 @@ export function ComplaintDetail({complaintId}: {complaintId: string}) {
  </StockShell>;
 }
 
-// ---------------------------------------------------------------- prints (preview on the letterhead, then the print frame)
-const SHEET_CSS = `.so-doc{font:11pt/1.45 Inter,system-ui,Arial,sans-serif;color:#17202A}.so-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 16px;margin:10px 0}.so-facts small{display:block;color:#52606D;font-size:9pt}.so-t{width:100%;border-collapse:collapse;font-size:10pt;margin:8px 0}.so-t th,.so-t td{padding:5px 6px;border-bottom:1px solid #CBD5E1;text-align:left}.so-t .n{text-align:right}.so-signs{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:48px}.so-signs span{border-top:1px solid #17202A;padding-top:4px;font-size:9.5pt}@media(max-width:600px){.so-facts,.so-signs{grid-template-columns:minmax(0,1fr)}}`;
-/** Common paper of the stock documents: letterhead, number, facts, table and signatures. */
-function PrintShell({lang, title, number, date, facts, cols, rows, signs, backHref, numeric}: {lang: Lang; title: string; number: string; date?: string; facts: [string, string][]; cols: string[]; rows: ReactNode[][]; signs: string[]; backHref: string; /** The columns that hold numbers: only these are written to the right. */ numeric: readonly number[]}) {
- const w = W[lang]; const model = usePrintLetterhead(lang); const paper = useRef<HTMLElement>(null);
- const bar = <div className={css.actions}><Link className={cx("button-secondary", css.btn)} href={backHref}><ArrowLeft aria-hidden="true"/>{w.back}</Link>
-  <button type="button" className={cx("button-primary", css.btn)} onClick={() => { if (paper.current) printElement(paper.current, title + " " + number, lang); }}><Printer aria-hidden="true"/>{w.print}</button></div>;
- return <><StockShell>{bar}</StockShell>
-<article className={cx(paperClass, "mc-lh-paper", "so-doc")} ref={paper}>
-   <style>{SHEET_CSS}</style><PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/>
-   <PrintTitle level="h1" lang={lang} title={title} number={number} date={date}/>
-   <div className="so-facts">{facts.map(([k, v]) => <span key={k}><small>{k}</small>{v || "—"}</span>)}</div>
-   <table className="so-t"><thead><tr>{cols.map((c, i) => <th key={i} className={numeric.includes(i) ? "n" : undefined}>{c}</th>)}</tr></thead>
-    <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={numeric.includes(j) ? "n" : undefined}>{c}</td>)}</tr>)}</tbody></table>
-   <div className="so-signs">{signs.map(s => <span key={s}>{s}</span>)}</div>
-   {/* Stock papers name no patient, and an order goes to a supplier. */}<PrintFooter model={model} lang={lang} business printedAt={showTime(new Date(), {zone: true})}/>
-  </article></>;
+// ---------------------------------------------------------------- prints
+/** Common paper of the stock documents: number, facts, one table and the signatures. */
+function PrintShell({lang, title, number, date, facts, cols, rows, totals, byHand, signs, backHref, numeric}: {lang: Lang; title: string; number: string; date?: string; facts: [string, string][]; cols: string[]; rows: Cell[][]; totals?: Cell[][]; /** A sheet filled in by hand. */ byHand?: boolean; signs: string[]; backHref: string; /** The columns that hold numbers: only these are written to the right. */ numeric: readonly number[]}) {
+ // "BON DE COMMANDE · PURCHASE ORDER": both languages are given, the paper is printed in one of them.
+ const w = W[lang], [french, english = french] = title.split(" · "), name = lang === "fr" ? french : english;
+ // Stock papers name no patient, and an order goes to a supplier.
+ return <StockShell><PrintPage lang={lang} className={css.actions} back={w.back} print={w.print} backHref={backHref} doc={{kind: "document", title: name, number: number || null, date, business: true,
+  sections: [{type: "facts", rows: facts}, {type: "table", columns: cols.map((label, i) => ({label, align: numeric.includes(i) ? "right" as const : "left" as const})), rows, totals, byHand}],
+  signs: signs.map(label => ({label})), record: {kind: "CONSULTATION_DOCUMENT", title: (title + " " + number).trim()}}}/></StockShell>;
 }
 /** What the hospital and one supplier owe each other, on paper: every invoice, credit note and payment, and the balance the stores service gives. */
 export function SupplierStatementPrint({supplierId}: {supplierId: string}) {
@@ -405,7 +396,7 @@ export function PoPrint({itemId}: {itemId: string}) {
  const d = read.state.value;
  const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
  return <PrintShell lang={lang} title={"BON DE COMMANDE · PURCHASE ORDER"} number={str(d.purchaseRef)} date={dayOf(d.orderedAt, lang)}
-  facts={[[lang === "fr" ? "Fournisseur" : "Supplier", supplierName(d.supplierRef)], [lang === "fr" ? "Centre de coût" : "Cost centre", unitName(str(d.costCentre))], [lang === "fr" ? "Total" : "Total", money(d.totalMinor, d.currency, lang)]]}
+  facts={[[lang === "fr" ? "Fournisseur" : "Supplier", supplierName(d.supplierRef)], [lang === "fr" ? "Centre de coût" : "Cost centre", unitName(str(d.costCentre))]]} totals={[["Total", "", "", "", money(d.totalMinor, d.currency, lang)]]}
   cols={["#", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Qté" : "Qty", lang === "fr" ? "Prix" : "Price", "Total"]} numeric={[2, 3, 4]}
   // S369: the drawn line total (quantity x unit price, in minor units, shown only; the stored order total stays the service's figure).
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity), money(l.unitPriceMinor, d.currency, lang),
@@ -437,7 +428,7 @@ export function IssueNotePrint({referenceCode}: {referenceCode: string}) {
  return <PrintShell lang={lang} title={"BON DE SORTIE · ISSUE NOTE"} number={referenceCode} date={dayOf(lines[0]?.issuedAt, lang)}
   facts={[[lang === "fr" ? "Total" : "Total", str(d.totalQuantity)], [lang === "fr" ? "Service destinataire" : "Destination unit", unitName(str(lines.find(l => l.destinationUnit)?.destinationUnit))]]}
   cols={[lang === "fr" ? "Article" : "Item", "Lot", lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Quantité" : "Quantity"]} numeric={[3]}
-  rows={lines.map(l => [<span key="t">{str(l.title)}<small> {str(l.sku)}</small></span>, str(l.lot), str(l.bin), str(l.quantity)])}
+  rows={lines.map(l => [{text: str(l.title), note: str(l.sku)}, str(l.lot), str(l.bin), str(l.quantity)])}
   signs={[lang === "fr" ? "Délivré par" : "Issued by", lang === "fr" ? "Reçu par" : "Received by"]}
   backHref={"/workforce/stores/issue-notes"}/>;
 }
@@ -449,10 +440,10 @@ export function CountPrint({countId}: {countId: string}) {
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const r = read.state.value;
  if (!r) return <Empty>{w.noRead}</Empty>;
- return <PrintShell lang={lang} title={"FEUILLE DE COMPTAGE · COUNT SHEET"} number={stockRecordName(r, dayOf(r.requestedAt, lang), nameOf(r.requestedBy))} date={dayOf(r.requestedAt, lang)}
-  facts={[[lang === "fr" ? "Casier" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", codeWord(r.state, lang)]]}
+ return <PrintShell lang={lang} title={"FEUILLE DE COMPTAGE · COUNT SHEET"} number={str(r.recordNo)} date={dayOf(r.requestedAt, lang)}
+  facts={[[lang === "fr" ? "Demandé par" : "Requested by", nameOf(r.requestedBy) || "—"], [lang === "fr" ? "Casier" : "Bin", str(r.bin)], [lang === "fr" ? "État" : "State", codeWord(r.state, lang)]]}
   cols={[lang === "fr" ? "Casier" : "Bin", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Lot" : "Batch", lang === "fr" ? "Compté" : "Counted", "Observation"]} numeric={[3]}
-  rows={[[str(r.bin), <span key="t">{str(r.title)}<small> {str(r.sku)}</small></span>, str(r.lot), "", ""]]}
+  rows={[[str(r.bin), {text: str(r.title), note: str(r.sku)}, str(r.lot), {blank: true}, {blank: true}]]} byHand
   signs={[lang === "fr" ? "Compté par" : "Counted by", lang === "fr" ? "Approuvé par" : "Approved by"]}
   backHref={"/workforce/stores/stock-counts/" + countId}/>;
 }
@@ -473,7 +464,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const title = OFFICE_TITLES[kind][fr ? 1 : 0];
  const rowsOf = (v: unknown) => (Array.isArray(v) && v.length && typeof v[0] === "object" ? v as Row[] : []);
- let facts: [string, string][] = []; let cols: string[] = []; let rows: ReactNode[][] = []; let signs: string[] = []; let numeric: number[] = [];
+ let facts: [string, string][] = []; let cols: string[] = []; let rows: Cell[][] = []; let signs: string[] = []; let numeric: number[] = [];
  if (kind === "STOCK_CARD") {
   const card = (d.card ?? {}) as Row; const mvs = rowsOf(card.movements);
   facts = [[fr ? "Article" : "Item", `${str(card.title)} · ${str(card.sku)}`], [fr ? "Unité" : "Unit", str(card.unit)]];
@@ -512,7 +503,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   signs = [fr ? "Retourné par" : "Returned by", fr ? "Décidé par" : "Decided by"];
  } else if (kind === "ADJUSTMENT") {
   const adj = rowsOf(d.adjustment)[0] ?? {};
-  facts = [[fr ? "Article" : "Item", `${str(adj.title)} · ${str(adj.sku)}`], ["Lot", str(adj.lot)], [fr ? "Motif" : "Reason", codeWord(adj.reasonCode, lang)], [fr ? "État" : "State", codeWord(adj.state, lang)]];
+  facts = [[fr ? "Article" : "Item", `${str(adj.title)} · ${str(adj.sku)}`], [fr ? "Demandé le" : "Requested on", [dayOf(adj.requestedAt, lang), nameOf(adj.requestedBy)].filter(x => x && x !== "—").join(" · ") || "—"], ["Lot", str(adj.lot)], [fr ? "Motif" : "Reason", codeWord(adj.reasonCode, lang)], [fr ? "État" : "State", codeWord(adj.state, lang)]];
   cols = [fr ? "Variation" : "Change", fr ? "Quantité" : "Quantity"];
   rows = [[codeWord(adj.direction, lang), str(adj.quantity)]];
   numeric = [1];
@@ -525,7 +516,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   numeric = [3];
   signs = [fr ? "Approuvé par" : "Approved by", fr ? "Témoin" : "Witness"];
  }
- return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? stockRecordName(rowsOf(d.adjustment)[0] ?? {}, dayOf(rowsOf(d.adjustment)[0]?.requestedAt, lang), nameOf(rowsOf(d.adjustment)[0]?.requestedBy)) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : docRef} facts={facts} cols={cols} numeric={numeric} rows={rows} signs={signs} backHref={backHref}/>;
+ return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? str(rowsOf(d.adjustment)[0]?.recordNo) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : docRef} facts={facts} cols={cols} numeric={numeric} rows={rows} signs={signs} backHref={backHref}/>;
 }
 /** Purchase request on paper. */
 export function RequisitionPrint({itemId}: {itemId: string}) {
@@ -535,7 +526,7 @@ export function RequisitionPrint({itemId}: {itemId: string}) {
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : [];
- return <PrintShell lang={lang} title={"DEMANDE D’ACHAT · PURCHASE REQUISITION"} number={str(d.purchaseRef) || str(d.title) || str(lines[0]?.description)}
+ return <PrintShell lang={lang} title={"DEMANDE D’ACHAT · PURCHASE REQUISITION"} number={str(d.purchaseRef)}
   facts={[[lang === "fr" ? "Centre de coût" : "Cost centre", unitName(str(d.costCentre))], [lang === "fr" ? "Département" : "Department", unitName(str(d.departmentCode))], [lang === "fr" ? "Urgence" : "Urgency", codeWord(d.urgencyCode, lang)]]}
   cols={["#", lang === "fr" ? "Article" : "Item", lang === "fr" ? "Qté" : "Qty", lang === "fr" ? "Prix" : "Price", "Total"]} numeric={[2, 3, 4]}
   // S369: the drawn line total (quantity x unit price, in minor units, shown only; the stored order total stays the service's figure).
@@ -551,7 +542,7 @@ export function RfqPrint({itemId}: {itemId: string}) {
  if (read.state.state === "loading") return <StateMessage kind="loading" lang={lang} message={w.loading}/>;
  if (read.state.state === "failed") return <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>;
  const d = read.state.value; const lines = Array.isArray(d.lines) ? d.lines as Row[] : []; const quotes = Array.isArray(d.quotations) ? d.quotations as Row[] : [];
- return <PrintShell lang={lang} title={"DEMANDE DE DEVIS · REQUEST FOR QUOTATION"} number={str(d.purchaseRef) || str(d.title) || str(lines[0]?.description)}
+ return <PrintShell lang={lang} title={"DEMANDE DE DEVIS · REQUEST FOR QUOTATION"} number={str(d.purchaseRef)}
   facts={[[lang === "fr" ? "Devis reçus" : "Quotations received", String(quotes.length)], [lang === "fr" ? "Département" : "Department", unitName(str(d.departmentCode))]]}
   cols={["#", lang === "fr" ? "Description" : "Description", lang === "fr" ? "Quantité" : "Quantity"]} numeric={[2]}
   rows={lines.map(l => [str(l.lineNo), str(l.description), str(l.quantity)])}

@@ -1,6 +1,7 @@
 "use client";
 /** Shared frame of the hospital sites screens (module M39): page head, language, loading, empty and refused states, buttons. Reads go through
  * lib/fleet/client; a failed read is never shown as an empty list. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -102,21 +103,14 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
-const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+type Tone=AreaTone;
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",critical:"critical",neutral:undefined};
 /** A state in words; the colour only supports the word. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":case "ACTIVE":case "QUALIFIED":case "PASSED":case "PASS":case "HEALTHY":case "COMPLETED":case "DEPLOYED":case "APPLIED":case "RETIRED":return "ok";
-  case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":case "PROVISIONING":case "OPEN":case "CANARY":case "PROGRESSING":case "PREPARED":return "info";
-  case "INCOMPLETE":case "STALE":case "DRAINING":case "FENCED":case "MIGRATING":case "DEGRADED":case "SWITCHED":case "OBSERVING":case "COPYING":case "CAUGHT_UP":case "FROZEN":return "warn";
-  case "FAILED":case "REJECTED":case "EXPIRED":case "SUSPENDED":case "UNHEALTHY":case "FAIL":case "STOPPED":case "ROLLED_BACK":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /**
  * Loads a resource when the screen opens and keeps it fresh: it is read again every 30 seconds, when the page becomes visible and when the

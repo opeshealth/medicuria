@@ -7,6 +7,7 @@
  * Before a patient is chosen the doctor sees the documents they wrote over all patients (MyDocuments). Notes carry the document number the
  * hospital's database gave them (DOC-n, V1177); the other kinds keep the number of their own form.
  */
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {inChart} from "../../lib/patients/chart-of.mjs";
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
@@ -42,12 +43,13 @@ import {Dw2Page} from "../dashboards/doctor/Dw2Page";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {Ring} from "../dashboards/nurse/NurseCharts";
 import nursingTemplates from "../../app/ui/printables/catalog-nur.json";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {printDocument} from "../print/PrintPreview";
+import {sectionsOf} from "../print/print-page";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {afterStep,draftFor,type Draft} from "./draft-steps";
 import {NurseDocumentCreate,type NurseDocumentKind} from "./NurseDocumentCreate";
 import {NurseCarePlanRoute} from "../nursing/NurseCarePlanForm";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
-import {printFrameWithRelease} from "../print/print-release";
 
 type Lang="en"|"fr";
 type DocType="note"|"lab"|"imaging"|"referral"|"discharge"|"prescription";
@@ -115,7 +117,7 @@ const TEXT={
   ofN:"{a} sur {b}",nurseIntro:"Certificats, résumés et lettres. Un document signé ne se modifie pas, il s’amende.",number:"Numéro",patient:"Patient",state:"État",action:"Action",
   oneDraft:"Brouillon",oneSigned:"Signé",stateTabs:"État du document",stateChips:"Afficher",noNumber:"Ce type de document porte le numéro de son propre formulaire",
   jobPrints:"Documents imprimés par ce poste",documents:"documents",platformTemplate:"Modèle de la plateforme",toBeBuilt:"À construire",notCounted:"pas encore compté",
-  male:"Homme",female:"Femme",years:"{n} ans"}
+  male:"Masculin",female:"Féminin",years:"{n} ans"}
 } as const;
 /** Which stored states the "Signed and draft" chart counts as signed or as draft; every other state is counted as other. */
 const SIGNED_STATES=new Set(["SIGNED","AMENDED","VERIFIED"]),DRAFT_STATES=new Set(["DRAFT","REVIEW","READY"]);
@@ -214,20 +216,6 @@ async function readPrescriptions(patient:string,signal:AbortSignal):Promise<Sour
  return docs?{type:"prescription",state:"ready",docs}:failedSource("prescription",502);
 }
 
-/** Prints only the opened document, in a window of its own, so the page and the shell never print with it. */
-function printDocument(node:HTMLElement|null,title:string){
- if(!node)return;
- const w=window.open("","_blank","width=820,height=900");
- if(!w)return;
- const d=w.document;
- d.title=title;
- const style=d.createElement("style");
- style.textContent="body{font-family:system-ui,sans-serif;font-size:11pt;line-height:1.5;color:#000;margin:2cm}h2,h3{margin:1em 0 .4em}dl{display:grid;grid-template-columns:max-content 1fr;gap:.2em 1em}dd{margin:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:.2em .4em;text-align:left}svg,button,a{display:none}p{white-space:pre-wrap}";
- d.head.appendChild(style);
- d.body.appendChild(d.importNode(node,true));
- void printFrameWithRelease(w,{documentKind:"CLINICAL_DOCUMENT",documentRef:"",documentTitle:title});
-}
-
 /** role "nurse": the nurse drawing (3-nurse.html, Clinical documents) has its own four "New" buttons; every other role keeps the doctor set. */
 /** `pageMore`: the page's own More button (the doctor's page); with it, the patient chooser stands behind More or a New button, as the drawing has none. */
 export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMore?:(byPatient:MoreItem)=>ReactNode}={}){
@@ -240,8 +228,6 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const [sources,setSources]=useState<Source[]|null>(null),[capped,setCapped]=useState(false);
  const [filter,setFilter]=useState<Filter>("all"),[reload,setReload]=useState(0),[query,setQuery]=useState("");
  const [opened,setOpened]=useState<Opened|null>(null);
- // The letterhead is read when a document is opened, not for the list.
- const head=usePrintLetterhead(lang as Lang,opened!==null);
  const [sending,setSending]=useState(false),[sendOk,setSendOk]=useState(false);
  const [createKind,setCreateKind]=useState<NurseDocumentKind|null>(null);
  const [doctorKind,setDoctorKind]=useState<"sick"|"report"|null>(null);
@@ -320,6 +306,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
 
  // The patient of the open document: its own when it was opened from the list over all patients.
  const openPatient=opened?.doc.patientId??patient;
+ const printed=usePatientIdentities(opened&&uuid.test(openPatient)?[openPatient]:[]);
  // A note of a merged record is read and printed here; it is not taken further from the chart of the record in use.
  const ofMerged=uuid.test(patient)&&openPatient.toLowerCase()!==patient.toLowerCase();
  const openNumber=opened?.doc.type==="note"?documentNo(numbers[opened.doc.id.toLowerCase()]??openedNo):"—";
@@ -327,6 +314,14 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const fact=(label:string,value:ReactNode,show=true)=>show?<div key={label}><dt>{label}</dt><dd>{value}</dd></div>:null;
  const results=Array.isArray(data.results)?data.results as LabResult[]:[];
  // 18 Dec: inside drawing 2's wrapper (Dw2Page), so the head, tabs, cards and list tools take the drawing's own classes.
+ // The opened document on the hospital's paper, with its patient; what is not signed or is confidential is said first.
+ const print=(d:Doc)=>{
+  if(!printable.current)return;
+  const warnings:string[]=[...(note?.confidential?[t.confidential]:[]),...(d.type==="note"&&!["SIGNED","AMENDED"].includes(note?.status??d.status)?[word(note?.status??d.status)]:[])],sections=sectionsOf(printable.current,warnings),owner=printed[openPatient];
+  printDocument({kind:"document",title:titleOf(d,note),number:openNumber==="—"?null:openNumber,date:note?.signedAt?when(note.signedAt):null,warnings,sections,record:{kind:"CLINICAL_DOCUMENT",ref:d.id},
+   subject:[["Patient",owner?.name??"—"],[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(openPatient)],...(owner?.dob?[[lang==="fr"?"Date de naissance":"Date of birth",showDate(owner.dob,lang as Lang,"UTC")] as [string,string]]:[])],
+   signs:note?.signer?[{label:t.signer,name:who(note.signer),at:when(note.signedAt)}]:undefined},lang as Lang);
+ };
  return <Dw2Page data-documents-drawn=""><section className={styles.root} lang={lang} data-clinical-documents="">
   <DrawnHead icon={FileText} title={screenLabel("M31-S04",lang)} line={nurse?t.nurseIntro:t.intro} actions={pageMore?.({key:"one-patient",icon:UserSearch,label:t.onePatient,onClick:()=>setByPatient(true)})}/>
   {role==="nurse"?<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="nurse">
@@ -377,7 +372,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
       <td data-label={t.number} className="tabular">{numberOf(r)==="—"?<span title={t.noNumber}>—</span>:numberOf(r)}</td>
       <td data-primary="" data-label={t.title}><span className={styles.docTitle}><I className="icon-md" aria-label={r.confidential?t.confidential:undefined} aria-hidden={r.confidential?undefined:true}/>
        <span className={styles.docText}><span>{titleOf(r)}</span><span className="text-helper">{kind(r.type)}</span></span>{r.parent&&<span className={drawn.pill} data-tone="info">{t.amendment}</span>}</span></td>
-      <td data-label={t.patient}><span className={styles.docText}><b>{p?.loading?"…":p?.name??"—"}</b><span className="text-helper">{[p?.sex==="male"?t.male:p?.sex==="female"?t.female:"",typeof p?.age==="number"?t.years.replace("{n}",String(p.age)):""].filter(Boolean).join(" · ")||"—"}</span></span></td>
+      <td data-label={t.patient}><span className={styles.docText}><b>{p?.loading?"…":p?.name??"—"}</b><span className="text-helper">{[p?.sex==="male"?t.male:p?.sex==="female"?t.female:"",identityAge(p,lang)].filter(Boolean).join(" · ")||"—"}</span></span></td>
       <td data-time="" data-label={t.date}>{r.at?when(r.at):t.notStarted}</td>
       <td data-label={t.state}><span className={drawn.pill} data-tone={TONE[r.status]??"neutral"}>{word(r.status)}</span></td>
       <td data-action=""><button type="button" className={"button-open "+styles.rowOpen} aria-haspopup="dialog" aria-label={t.open+": "+titleOf(r)} onClick={()=>void openDoc(r)}><FileText aria-hidden="true"/>{t.open}</button></td>
@@ -420,7 +415,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
   <DetailPanel open={opened!==null} onClose={()=>setOpened(null)} closeLabel={t.close} wide
    title={d?titleOf(d,note):""}
    actions={d&&opened?.phase==="ready"&&<>
-    <button type="button" className="button-primary" onClick={()=>printDocument(printable.current,titleOf(d,note))}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
+    <button type="button" className="button-primary" onClick={()=>print(d)}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
     {d.type==="note"&&d.encounterId&&!ofMerged&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
     {d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
@@ -430,9 +425,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
    {opened?.phase==="loading"&&<StateMessage kind="loading" message={t.readLoading} lang={lang as Lang}/>}
    {opened?.phase==="denied"&&<StateMessage kind="denied" message={t.readDenied} lang={lang as Lang}/>}
    {opened?.phase==="failed"&&d&&<StateMessage kind="unavailable" message={t.readFailed} lang={lang as Lang} action={<button type="button" className="button-secondary" onClick={()=>void openDoc(d)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>}/>}
-   {d&&opened?.phase==="ready"&&<div ref={printable} className={styles.doc+" mc-lh-paper"} data-clinical-document={d.type}>
-    {/* Universal letterhead (owner's drawing), shown only in the print window. */}
-    <div className={styles.printOnlyTitle}><PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang as Lang}/><PrintTitle title={titleOf(d,note)} lang={lang as Lang} number={openNumber==="—"?null:openNumber}/></div>
+   {d&&opened?.phase==="ready"&&<div ref={printable} className={styles.doc} data-clinical-document={d.type}>
     {d.type==="note"&&note&&<>
      <dl className={styles.facts}>
       {fact(t.number,openNumber,openNumber!=="—")}
@@ -447,7 +440,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
      {(note.body.trim()||!Object.values(note.sections).some(v=>v.trim()))&&<><h3 className={styles.h3}>{t.body}</h3>
       <p className={styles.text}>{note.body.trim()||t.noBody}</p></>}
      {Object.keys(note.sections).length>0&&<><h3 className={styles.h3}>{t.sections}</h3>
-      <dl className={styles.sections}>{Object.entries(note.sections).map(([k,v])=><div key={k}><dt>{sectionLabel(k,lang)}</dt><dd className={styles.text}>{v}</dd></div>)}</dl></>}
+      <dl className={styles.sections} data-as-written="">{Object.entries(note.sections).map(([k,v])=><div key={k}><dt>{sectionLabel(k,lang)}</dt><dd className={styles.text}>{v}</dd></div>)}</dl></>}
     </>}
     {d.type==="discharge"&&<dl className={styles.facts}>
      {fact(t.outcome,<Badge tone={TONE[d.status]}>{word(data.outcome)}</Badge>)}
@@ -499,7 +492,6 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
      {fact(t.review,t.yes,data.reviewRequired===true)}
      {fact(t.stop,t.yes,data.openStop===true)}
     </dl>}
-    <div className={styles.printOnlyTitle}><PrintFooter model={head} lang={lang as Lang} printedAt={showTime(new Date(),{zone:true})}/></div>
    </div>}
    {sending&&d&&<section className={styles.doc} aria-label={t.sendPt} data-send-to-patient="">
     <h3>{t.sendPt}</h3>

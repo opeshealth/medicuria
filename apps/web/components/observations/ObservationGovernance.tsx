@@ -5,6 +5,8 @@ import {stateLabel,observationStep} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {useHospitalWords} from "../../lib/triage/use-hospital-words";
+import {hospitalLabel} from "../../lib/triage/hospital-words";
 import {useCallback,useEffect,useState} from "react";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -284,6 +286,7 @@ const REFUSED=["acknowledger_is_recorder","already_acknowledged","action_already
 /** Open critical values: take over, record what was done, escalate. Without a clear answer the screen says "not confirmed", never "done". */
 export function AlertWorklist(){
  const [lang,setLang]=useShellLanguage(),x=t[lang],y=at[lang];
+ const own=useHospitalWords("observationAnswers");   // the hospital's own answers after the standard ones
  const [items,setItems]=useState<Alert[]>([]),[cursor,setCursor]=useState<string|null>(null),[phase,setPhase]=useState<Phase>("idle"),[msg,setMsg]=useState("");
  const [act,setAct]=useState<Record<string,string>>({}),[note,setNote]=useState<Record<string,string>>({});
  const whoA=usePatientIdentities(items.map(i=>i.patientId));
@@ -334,8 +337,8 @@ export function AlertWorklist(){
    <h3>{a.kind==="CRITICAL"?y.CRITICAL+(a.direction==="LOW"?" ("+y.LOW+")":a.direction==="HIGH"?" ("+y.HIGH+")":""):y.INTERPRETATION_UNAVAILABLE}</h3>
    <dl><dt>{y.patient}</dt><dd>{patientLabel(whoA[a.patientId],lang)}</dd><dt>{y.raised}</dt><dd><time dateTime={a.raisedAt}>{when(a.raisedAt)}</time></dd>
     {a.reason&&<><dt>{x.reason}</dt><dd>{a.reason}</dd></>}<dt>{y.route}</dt><dd>{a.route==="ON_DUTY_TEAM"?y.ON_DUTY_TEAM:y.RESPONSIBLE_CLINICIAN}{a.recipientId&&!uuid.test(a.recipientId)?" "+a.recipientId:""}</dd><dt>{y.told}</dt><dd>{handoffText(a.handoff,lang)}</dd>
-    <dt>{y.acked}</dt><dd>{a.acknowledgedBy?human(a.acknowledgedBy)+" "+when(a.acknowledgedAt):y.notAcked}</dd><dt>{y.acted}</dt><dd>{a.actionBy?(y[a.actionCode as (typeof ACTIONS)[number]]??a.actionCode)+", "+human(a.actionBy)+" "+when(a.actionAt):y.notActed}</dd></dl>
-   {!a.actionBy&&<><label>{y.action}<select value={act[a.alertId]??""} disabled={busy} onChange={e=>setAct(p=>({...p,[a.alertId]:e.target.value}))}><option value="">{y.choose}</option>{ACTIONS.map(c=><option key={c} value={c}>{y[c]}</option>)}</select></label>
+    <dt>{y.acked}</dt><dd>{a.acknowledgedBy?human(a.acknowledgedBy)+" "+when(a.acknowledgedAt):y.notAcked}</dd><dt>{y.acted}</dt><dd>{a.actionBy?(y[a.actionCode as (typeof ACTIONS)[number]]??hospitalLabel(own,a.actionCode,lang==="fr")??a.actionCode)+", "+human(a.actionBy)+" "+when(a.actionAt):y.notActed}</dd></dl>
+   {!a.actionBy&&<><label>{y.action}<select value={act[a.alertId]??""} disabled={busy} onChange={e=>setAct(p=>({...p,[a.alertId]:e.target.value}))}><option value="">{y.choose}</option>{ACTIONS.map(c=><option key={c} value={c}>{y[c]}</option>)}{own.map(o=><option key={o.code} value={o.code}>{lang==="fr"?o.fr:o.en}</option>)}</select></label>
     <label>{y.note} {lang==="fr"?"(facultatif)":"(optional)"}<input value={note[a.alertId]??""} maxLength={36} autoComplete="off" disabled={busy} onChange={e=>setNote(p=>({...p,[a.alertId]:e.target.value}))}/></label></>}
    <div className="syn-m06-actions">
     {!a.acknowledgedBy&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>{void change(a,"acknowledge");}}><Check aria-hidden="true"/>{y.ack}</button>}

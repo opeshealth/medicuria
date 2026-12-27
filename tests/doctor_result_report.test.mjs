@@ -20,8 +20,9 @@ test("the imaging report has question, measurements, writer, verifier, version a
  for(const f of ["r.indication","measurements","x.authorId","x.verifiedBy","x.versionNo","data.older.map","data.newer&&","contrastGiven","dlpMgyCm"])assert.ok(report.includes(f),f);
 });
 test("the inbox drawer and the patient record show the same report, on the hospital's paper",()=>{
- for(const s of [drawer,report]){assert.match(s,/<ResultPaper /);assert.match(s,/<LabReport /);assert.match(s,/<ImagingReport /);}
- assert.match(report,/<PrintLetterhead /);assert.match(report,/<PrintFooter /);
+ for(const s of [drawer,report]){assert.match(s,/printDocument\(resultPaper\(/);assert.match(s,/<LabReport /);assert.match(s,/<ImagingReport /);}
+ // The hospital's head, foot, copy number and check code are the print engine's; the paper is counted for its own record.
+ assert.match(report,/kind:"LAB_RESULT"\|"IMAGING_REPORT"\|"RESULT"/);assert.doesNotMatch(report+drawer,/window\.print|@media print|printElement/);
  assert.match(record,/<ResultPreview /);assert.match(record,/result:\{kind:"lab",id:o\.orderId\}/);assert.match(record,/result:\{kind:"imaging",id:i\.requestId\}/);
 });
 test("a stored measurement is shown in words with its unit in both languages",()=>{

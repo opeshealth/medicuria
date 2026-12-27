@@ -11,7 +11,11 @@ import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Banknote,Check,Phone,Save,Send,UserX} from "lucide-react";
 import {imaging,reason as reasonRe,type Result} from "../../lib/imaging/client";
 import {uuidV4} from "../../lib/uuid";
+import {allergyCall} from "../../lib/allergies/client";
+import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
+import {saveToldAllergies,toldAllergies} from "../../lib/imaging/arrival-allergy.mjs";
 import {mayRead} from "../../lib/app-shell/viewer-access";
+import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
 import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
 import {facilityZone,showTime} from "../../lib/facility-profile";
@@ -20,6 +24,8 @@ import {PAYMENT_REFUSALS,isPaymentWait,paymentKind,type PaymentFacts} from "../.
 import {call} from "../../lib/billing-and-cashier/client";
 import {everyPage} from "../../lib/billing-and-cashier/price-list";
 import type {PriceItem} from "../../lib/billing-and-cashier/price-list";
+import {formatMinor as amountWords} from "../../lib/billing-and-cashier/format";
+import {currencyNameNow,takeBillingSettings} from "../../lib/currency-words";
 import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/billing-and-cashier/amount";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
@@ -146,7 +152,9 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
  </form>;
 }
 /** The safety questions, asked again when the patient is here. "Ask the radiologist" holds the patient: nobody scans before the answer. */
-export function SafetyQuestionsForm({requestId,expectedVersion,lang,t,onDone}:{requestId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void}){
+export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,onDone,onAllergyMissing}:{requestId:string;patientId:string;expectedVersion:number;lang:Lang;t:ImagingText;onDone:()=>void;
+ /** The allergies told here that are NOT on the patient's allergy record: the page says so, because this form closes with the answer. */onAllergyMissing:(patientId:string,what:string[])=>void}){
+ const known=usePatientAllergyStatus(patientId,lang),[medicines,setMedicines]=useState("");
  const post=useImagingPost(),[a,setA]=useState<SafetyAnswers>(NO_ANSWERS),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const fr=lang==="fr",no=["No",fr?"Non":"No"],yes=["Yes",fr?"Oui":"Yes"];
  const questions:[Exclude<keyof SafetyAnswers,"note">,string,string[][]][]=[
@@ -165,12 +173,17 @@ export function SafetyQuestionsForm({requestId,expectedVersion,lang,t,onDone}:{r
   const r=await post("requests/"+requestId+"/arrival-screening",body);
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
-  setNotice({kind:"ok",text:t.saved});onDone();
+  setNotice({kind:"ok",text:t.saved});
+  // PATIENT SAFETY: the doctor and the medicine checks read the allergy record, not these answers.
+  const told=toldAllergies(a,medicines,known.status==="present"?known.summary:"",lang);
+  void saveToldAllergies({patientId,substances:told.save,newId:uuidV4,call:allergyCall}).then(missing=>{const left=[...missing,...told.ask];if(left.length)onAllergyMissing(patientId,left);});
+  onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{fr?"Questions de sécurité":"Safety questions"}</h3>
   {questions.map(([k,label,options])=><Field key={k} label={label}><select className={fcss.input} value={a[k]} onChange={e=>setA({...a,[k]:e.target.value})} required>
    <option value="">{fr?"Choisir":"Choose"}</option>{options.map(([v,w])=><option key={v} value={v}>{w}</option>)}</select></Field>)}
+  {a.drugs==="Yes"&&<Field label={fr?"À quel médicament ?":"Which medicine?"} hint={fr?"Séparez plusieurs noms par une virgule. Ils vont dans le dossier d’allergies.":"Separate several names with a comma. They go to the allergy record."}><input className={fcss.input} value={medicines} maxLength={300} onChange={e=>setMedicines(e.target.value)}/></Field>}
   <Field label={fr?"Note (en cas d’allergie, pourquoi c’est sans danger)":"Note (with an allergy, why it is safe)"}><input className={fcss.input} value={a.note} maxLength={500} onChange={e=>setA({...a,note:e.target.value})}/></Field>
   <NoticeBox notice={notice}/>
   <button type="submit" className={cx("button-primary",css.btn)} disabled={busy}><Check aria-hidden="true"/>{fr?"Enregistrer les réponses":"Save the answers"}</button>
@@ -225,7 +238,7 @@ export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId
 
 /** One critical-finding communication attempt and the read-back acknowledgement, as the old imaging screens do them. */
 export type CriticalAlertLike={alertId:string;recipientId?:string|null;recipientName?:string|null;version:number;canAcknowledge?:boolean;dueAt?:string|null;escalatedAt?:string|null;
- attempts:{attemptId?:string;methodCode:string;outcomeCode:string;attemptedAt?:string;attemptedBy?:string|null}[]};
+ attempts:{attemptId?:string;methodCode:string;outcomeCode:string;attemptedAt?:string;attemptedBy?:string|null}[]}&FindingLike;
 const METHOD_W:Record<Lang,Record<string,string>>={en:{PHONE:"Telephone",PAGER:"Pager",IN_PERSON:"In person",SECURE_MESSAGE:"Secure message"},
  fr:{PHONE:"Téléphone",PAGER:"Bip",IN_PERSON:"En personne",SECURE_MESSAGE:"Message sécurisé"}};
 const OUTCOME_W:Record<Lang,Record<string,string>>={en:{REACHED:"Reached",NO_ANSWER:"No answer",LEFT_MESSAGE:"Message left",WRONG_CONTACT:"Wrong contact"},
@@ -258,6 +271,7 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <div className={fcss.form}>
+  {findingWords(alert,lang)&&<p className={fcss.hint} role="status" data-finding-state=""><b>{findingWords(alert,lang)}</b></p>}
   <h3>{t.recordAttempt}</h3>
   {(alert.dueAt||alert.escalatedAt)&&<p className={fcss.hint}>{t.dueBy}: {alert.dueAt?showTime(alert.dueAt):"—"}{alert.escalatedAt?" · "+t.escalated:""}</p>}
   {alert.attempts.length?<ul className={fcss.attempts}>{alert.attempts.map((a,i)=><li key={a.attemptId??i}>{METHOD_W[lang][a.methodCode]??a.methodCode} — {OUTCOME_W[lang][a.outcomeCode]??a.outcomeCode}{a.attemptedAt?" · "+showTime(a.attemptedAt):""}</li>)}</ul>
@@ -535,7 +549,7 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
 }
 
 /** Imaging workflow settings in force (V509), changed with a reason. */
-export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null;/** The department's date format (V1350); empty follows the hospital and the reader's language. */dateLocale?:string;/** V1535: minutes before the doctor is told that images have no report; 0 never. */unreportedAlertMinutes?:number}&Partial<WorkflowRuleValues>;
+export type ImagingSettingsLike={ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;reasonCode?:string|null;/** The department's date format (V1350); empty follows the hospital and the reader's language. */dateLocale?:string;/** V1535: minutes before the doctor is told that images have no report; 0 never. */unreportedAlertMinutes?:number;/** V1620: days back an older scan is still told. */unreportedLookBackDays?:number}&Partial<WorkflowRuleValues>;
 /** The four drawn workflow rules (V870), stored on the same settings version. */
 export type WorkflowRuleValues={riskyScreeningSecondPerson:boolean;onlyOrderingDoctorAcknowledges:boolean;paymentBeforeScan:boolean;sonographerPreliminaryReports:boolean;scanAfterArrival:boolean;arrivalQuestionsRequired:boolean;machineRequired:boolean};
 export const WORKFLOW_RULE_KEYS=["riskyScreeningSecondPerson","onlyOrderingDoctorAcknowledges","paymentBeforeScan","sonographerPreliminaryReports","scanAfterArrival","arrivalQuestionsRequired","machineRequired"] as const;
@@ -557,14 +571,14 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
  const shown=WORKFLOW_RULE_KEYS.filter(k=>typeof initial[k]==="boolean"),hasRules=shown.length>=4;
  const [rules,setRules]=useState<WorkflowRuleValues>({riskyScreeningSecondPerson:initial.riskyScreeningSecondPerson??false,onlyOrderingDoctorAcknowledges:initial.onlyOrderingDoctorAcknowledges??false,
   paymentBeforeScan:initial.paymentBeforeScan??true,sonographerPreliminaryReports:initial.sonographerPreliminaryReports??true,scanAfterArrival:initial.scanAfterArrival??true,arrivalQuestionsRequired:initial.arrivalQuestionsRequired??false,machineRequired:initial.machineRequired??false}),
-  [dateLocale,setDateLocale]=useState(initial.dateLocale??""),[unreported,setUnreported]=useState(String(initial.unreportedAlertMinutes??60));
+  [dateLocale,setDateLocale]=useState(initial.dateLocale??""),[unreported,setUnreported]=useState(String(initial.unreportedAlertMinutes??60)),[back,setBack]=useState(String(initial.unreportedLookBackDays??1));
  const code=reasonCode(words);
  const submit=async(e:FormEvent)=>{
   e.preventDefault();if(busy)return;
-  const minutes=Number(ack),roleTrim=role.trim().toUpperCase(),wait=Number(unreported);
-  if(!unreported.trim()||!Number.isInteger(wait)||wait<0||wait>1440||!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
+  const minutes=Number(ack),roleTrim=role.trim().toUpperCase(),wait=Number(unreported),days=Number(back);
+  if(!Number.isInteger(days)||days<1||days>30||!unreported.trim()||!Number.isInteger(wait)||wait<0||wait>1440||!Number.isInteger(minutes)||minutes<1||minutes>1440||(roleTrim&&!/^[A-Z][A-Z0-9_]{1,63}$/.test(roleTrim))||!reasonRe.test(code)){setNotice({kind:"err",text:t.invalidForm});return;}
   setBusy(true);setNotice(null);
-  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?Object.fromEntries(shown.map(k=>[k,rules[k]])):{}),...(hasRules&&initial.dateLocale!==undefined?{dateLocale}:{}),...(hasRules&&initial.unreportedAlertMinutes!==undefined?{unreportedAlertMinutes:wait}:{})});
+  const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?Object.fromEntries(shown.map(k=>[k,rules[k]])):{}),...(hasRules&&initial.dateLocale!==undefined?{dateLocale}:{}),...(hasRules&&initial.unreportedAlertMinutes!==undefined?{unreportedAlertMinutes:wait}:{}),...(hasRules&&initial.unreportedLookBackDays!==undefined?{unreportedLookBackDays:days}:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");onDone();
@@ -576,6 +590,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
    <Field label={t.escalateRole}><input className={fcss.input} value={role} maxLength={64} onChange={e=>setRole(e.target.value)}/></Field>
   </div>
   {hasRules&&initial.unreportedAlertMinutes!==undefined&&<Field label={lang==="fr"?"Minutes avant de signaler au médecin des images sans compte rendu (0 : jamais)":"Minutes before the doctor is told that images have no report (0: never)"}><input className={fcss.input} type="number" min={0} max={1440} value={unreported} onChange={e=>setUnreported(e.target.value)} required/></Field>}
+  {hasRules&&initial.unreportedLookBackDays!==undefined&&<Field label={lang==="fr"?"Jours en arrière où un examen sans compte rendu est encore signalé":"Days back a scan without a report is still told"}><input className={fcss.input} type="number" min={1} max={30} value={back} onChange={e=>setBack(e.target.value)} required/></Field>}
   <CheckField label={t.vettingRequired} checked={vetting} onChange={setVetting}/>
   {hasRules&&shown.map(k=><CheckField key={k} label={lang==="fr"?WORKFLOW_RULE_WORDS[k][1]:WORKFLOW_RULE_WORDS[k][0]} checked={rules[k]} onChange={v=>setRules(r=>({...r,[k]:v}))}/>)}
   {hasRules&&initial.dateLocale!==undefined&&<Field label={lang==="fr"?"Format des dates des écrans d’imagerie":"Date format of imaging screens"}><select className={fcss.input} value={dateLocale} onChange={e=>setDateLocale(e.target.value)}>
@@ -642,9 +657,10 @@ export type TariffRead={lines:TariffLine[]|null;decimals:DecimalsMap;failure:str
  * The billing service gives only the imaging part of its price list (about 1,800 lines in all), a page at a time, and every page is read. */
 export async function readImagingTariffs():Promise<TariffRead>{
  if(!mayRead("billing"))return {lines:null,decimals:{},failure:MONEY_NOT_FOR_JOB};
- const [maps,prices,currencies]=await Promise.all([
+ const [maps,prices,currencies,setup]=await Promise.all([
   everyPage<Record<string,unknown>>("config/service-tariffs/page",{q:"imaging"}),everyPage<PriceItem>("price-list",{sourceKind:"IMAGING",status:"ACTIVE"}),
-  call<unknown>("GET","config/currencies")]);
+  call<unknown>("GET","config/currencies"),call<unknown>("GET","settings")]);
+ if(setup.ok)takeBillingSettings(setup.data);// the hospital's own names of its currencies
  if(!maps.ok||!prices.ok)return {lines:null,decimals:{},failure:!maps.ok?maps.code:!prices.ok?prices.code:""};
  const priceByCode=new Map<string,PriceItem>();
  for(const p of prices.items)if(p.chargeCode&&!priceByCode.has(p.chargeCode))priceByCode.set(p.chargeCode,p);
@@ -659,15 +675,12 @@ export async function readImagingTariffs():Promise<TariffRead>{
  lines.sort((a,b)=>a.name.localeCompare(b.name)||a.sourceCode.localeCompare(b.sourceCode));
  return {lines,decimals:currencies.ok?decimalsFromCurrencyList(rowsOf(currencies.data)): {},failure:null};
 }
-/** A smallest-unit amount in its currency's approved decimals, digit strings only; unknown decimals are never assumed. */
-export function formatMinor(minor:number|null|undefined,currency:string|undefined,decimals:DecimalsMap):string{
+/** A smallest-unit amount in its currency's approved decimals, written as at the cashier ("13 000 FCFA"); unknown decimals are never assumed. */
+export function formatMinor(minor:number|null|undefined,currency:string|undefined,decimals:DecimalsMap,lang:"en"|"fr"="en"):string{
  if(minor===null||minor===undefined||!Number.isFinite(minor))return "—";
- const d=decimalsFor(decimals,currency??"");
- const cur=currency?currency+" ":"";
- if(d===null)return cur+String(minor);
- const neg=minor<0,digits=String(Math.abs(Math.trunc(minor))).padStart(d+1,"0");
- const whole=d?digits.slice(0,-d):digits,frac=d?digits.slice(-d):"";
- return cur+(neg?"-":"")+whole+(frac?"."+frac:"");
+ const d=decimalsFor(decimals,currency??""),name=currency?currencyNameNow(currency,lang):"";
+ if(d===null)return String(minor)+(name?" "+name+(lang==="fr"?" (unités mineures)":" (minor units)"):"");
+ return amountWords(Math.trunc(minor),d,name,lang);
 }
 export type BillingAccount={accountId:string;patientRef:string;encounterRef:string;currency:string;status:string;chargedMinor:number|null};
 export async function readBillingAccounts():Promise<{accounts:BillingAccount[]|null;failure:string|null}>{

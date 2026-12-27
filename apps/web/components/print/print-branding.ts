@@ -1,5 +1,6 @@
 "use client";
 import {createContext,useContext,useEffect,useSyncExternalStore} from "react";
+import {printSettingsKnown,takePrintSettings} from "./print-settings.ts";
 
 /**
  * The hospital's print branding (M31: French name, footer lines), read once for the whole page: every letterhead and, in French, the top bar use the same
@@ -24,13 +25,16 @@ function take(body:unknown){
  branding=b&&typeof b==="object"&&!Array.isArray(b)?b as PrintBranding:NONE;
  listeners.forEach(f=>f());
 }
+/** An answer of the service: the branding, and beside it how the hospital prints (print-settings.ts). */
+function takeAnswer(body:unknown){take(body);takePrintSettings((body as {printing?:unknown}|null)?.printing);}
 /** Never rejects. Papers that ask together share one read. A failed read is tried again by the next paper. */
-export function readPrintBranding():Promise<void>{
- if(isFresh())return Promise.resolve();
+/** `settings`: the hospital's printing choices are needed too; the branding the server put in a French page (adoptPrintBranding) came without them. */
+export function readPrintBranding(settings=false):Promise<void>{
+ if(isFresh()&&(!settings||printSettingsKnown()))return Promise.resolve();
  return reading??=(async()=>{
   try{
    const r=await fetch(ADDRESS,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(WAIT_MS)});
-   if(r.ok){take(await r.json());triedAt=Date.now();}
+   if(r.ok){takeAnswer(await r.json());triedAt=Date.now();}
   }catch{/* the paper prints without the French name and footers */}
   finally{reading=null;}
  })();
@@ -44,7 +48,7 @@ export function readPrintBrandingNow():void{
  try{
   const x=new XMLHttpRequest();
   x.open("GET",ADDRESS,false);x.setRequestHeader("Accept","application/json");x.send();
-  if(x.status===200){take(JSON.parse(x.responseText));triedAt=Date.now();}
+  if(x.status===200){takeAnswer(JSON.parse(x.responseText));triedAt=Date.now();}
  }catch{/* as above */}
 }
 /** The branding for a letterhead or the top bar. `wanted` false: nothing is read for it yet; it still shows what another reader got. */

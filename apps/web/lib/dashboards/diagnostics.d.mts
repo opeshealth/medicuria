@@ -1,5 +1,6 @@
 // Home pages of the pharmacy, the laboratory, imaging and the blood bank.
 // Types only: the code and the reasons are in diagnostics.mjs; a change there is made here too.
+import type {MedicineRow} from "../pharmacy/medicine-list";
 export type DiagnosticsRole="pharmacy"|"laboratory"|"imaging"|"bloodbank";
 export type Row=Record<string,any>;
 export type Source={id:string;module:string;api:string;list?:string;cap?:number};
@@ -22,12 +23,12 @@ export function byPriority<T extends Row>(rows:T[],key?:string):T[];
 export function localDay(now:number|Date):string;
 export function dispenseStage(latest:unknown):"verify"|"release"|"handover"|"denied"|"other";
 type Count={value:string;count:number};
-export function pharmacyView(reads:Reads,now?:number):{queue:Row[];stat:Row[];toVerify:Row[];inRelease:Row[];toHandOver:Row[];denied:Row[];exceptions:Row[];stops:Row[];registerChecks:Row[];expired:Row[];blocked:Row[];outOfStock:Row[];lowStock:Row[];nearExpiry:Row[];dispenses:Row[];givenToday:Row[];givenYesterday:Row[];servedToday:number;servedYesterday:number;common:Count[]};
+export function pharmacyView(reads:Reads,now?:number,at?:{/** The hospital's day, YYYY-MM-DD. */today?:string;/** The hospital's medicines in force. */entries?:{id:string;code:string;name:string}[];/** The hospital's time zone. */zone?:string|null;/** The hospital's days of warning before an expiry; null: not read. */soonDays?:number|null}):{queue:Row[];stat:Row[];toVerify:Row[];inRelease:Row[];toHandOver:Row[];denied:Row[];exceptions:Row[];stops:Row[];registerChecks:Row[];expired:Row[];blocked:Row[];outOfStock:Row[];lowStock:MedicineRow[];nearExpiry:MedicineRow[];/** Supplies of the stores (M22), never medicines of the pharmacy. */storeLow:Row[];storeNear:Row[];dispenses:Row[];givenToday:Row[];givenYesterday:Row[];servedToday:number;servedYesterday:number;common:Count[]};
 export function labView(reads:Reads,now?:number):{open:Row[];critical:Row[];overdue:Row[];escalated:Row[];bench:Row[];statBench:Row[];statuses:{status:string;phase:string;count:number|null;capped:boolean;stat:number|null}[];recollect:Row[];toCollect:Row[]};
 export function imagingView(reads:Reads):{open:Row[];byModality:Count[];byPriority:Count[];statOpen:Row[];toReport:Row[];verification:Row[];critical:Row[];acquisition:Row[];requestsCapped:boolean};
 export function bloodView(reads:Reads):{counts:{state:string;phase:string;count:number|null;capped:boolean}[];expiredHeld:Row[];available:Row[];byGroup:Count[];reserved:Row[];quarantine:Row[];reactions:Row[];issued:Row[]};
 export function combinedPhase(reads:Reads,ids:string[]):ReadPhase|"loading";
 export function failedReads(role:DiagnosticsRole,reads:Reads):number;
-export function urgentItems(role:DiagnosticsRole,reads:Reads,now?:number):UrgentItem[];
+export function urgentItems(role:DiagnosticsRole,reads:Reads,now?:number,today?:string):UrgentItem[];
 export const DIAGNOSTICS_TEXT:{en:any;fr:any};
 export const ROW_LIMIT:number;

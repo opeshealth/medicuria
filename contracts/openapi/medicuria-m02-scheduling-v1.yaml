@@ -186,6 +186,9 @@ components:
         reasonCode: {type: string}
         viewerMayPublish: {type: boolean, description: 'True when the caller holds m02:slot_publish, or the setting is ON and the caller works the front desk (m02:book and m02:arrive).'}
         viewerMayBlock: {type: boolean, description: 'True when the caller holds m02:slot_block, or the setting is ON and the caller works the front desk (m02:book and m02:arrive).'}
+        viewerMayOffer: {type: boolean, description: 'True when the caller may offer a free time to a person on the waiting list.'}
+        viewerMayAccept: {type: boolean, description: 'True when the caller may write down that an offered time was accepted.'}
+        viewerMayWaitlist: {type: boolean, description: 'True when the caller may add a person to the waiting list.'}
     Recurrence:
       type: object
       required: [resourceId, localStart, durationMinutes, daysOfWeek, validFrom, validUntil]

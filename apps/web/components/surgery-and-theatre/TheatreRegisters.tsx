@@ -17,7 +17,7 @@ import {ReportBar,ReportBody,ReportFilter,useReportPeriod} from "../reports/Repo
 import {columnWord,countDays,countRows,inPeriod,type ReportDoc} from "../reports/report-model";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {useNurseSheet} from "../nursing/NursePrintSheet";
+import {printNurseList} from "../nursing/NursePrintSheet";
 import {Card,Head} from "../drawn-work/DrawnWork";
 import {pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
@@ -31,9 +31,7 @@ export function TheatreRegisters(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
  const {phase,open,cases,config}=useTheatreCases();
  const period=useReportPeriod({start:"month",all:true}),{range,before}=period;const [roomIs,setRoomIs]=useState("");
- const sheet=useNurseSheet(l);
  const cycles=useCssdPaged<{items:CssdCycle[]}>("cssd/cycles");
- const [paper,setPaper]=useState<"list"|"cycles"|"implants"|"incidents"|"operations">("list");
  const implants=useCssdPaged<{items:Implant[]}>("registers/implants");
  const incidents=useCssdPaged<{items:Incident[];kinds:Programme[]}>("registers/incidents");
  const [operated,setOperated]=useState<CaseRow[]|null>(null),[opsRead,setOpsRead]=useState("loading");
@@ -56,15 +54,15 @@ export function TheatreRegisters(){
  const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):why("Waiting for release","En attente de libération");
  const cyclesIn=(cycles.data?.items??[]).filter(c=>inPeriod(dayOf(c.startedAt),range)),implantsIn=(implants.data?.items??[]).filter(i=>inPeriod(dayOf(i.recordedAt),range)),incidentsIn=(incidents.data?.items??[]).filter(i=>inPeriod(dayOf(i.reportedAt),range));
  const cycleRows=cyclesIn.map(c=>[c.code,c.sterilizerName,c.programme,showTime(c.startedAt),String(c.setIds.length),c.indicator==="PASS"?w("Pass"):c.indicator==="FAIL"?w("Fail"):"—",cycleWord(c.state)]);
- const table=(head:string[],body:string[][])=><table><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{body.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
  const ref=(v?:string)=>v?patientLabel(identities[v],l):"—";
- const sheetNode=paper==="operations"?sheet.sheet(w("Operation register")+" · "+period.words,table([w("Time"),w("Patient"),w("Procedure"),why("Side","Côté"),why("Priority","Priorité"),w("Room"),w("State")],opRows()))
-  :paper==="implants"?sheet.sheet(w("Implant register")+" · "+period.words,table([w("Time"),w("Patient"),w("Procedure"),w("Implant"),w("Lot or serial number")],
-   implantsIn.map(i=>[showTime(i.recordedAt),ref(i.patientRef),proc(i.procedureCode??""),i.description+(i.corrected?" ("+why("corrected","corrigé")+")":""),i.lotOrSerial])))
-  :paper==="incidents"?sheet.sheet(w("Incident register")+" · "+period.words,table([w("Time"),w("Patient"),w("Procedure"),w("Kind"),w("What happened and what was done")],
-   incidentsIn.map(i=>[showTime(i.reportedAt),ref(i.patientRef),proc(i.procedureCode??""),kindWord(incidents.data?.kinds,i.kind,l),i.narrative])))
-  :paper==="cycles"?sheet.sheet(w("Sterilisation register")+" · "+period.words,<table><thead><tr>{[w("Cycle"),w("Steriliser"),w("Programme"),w("Time"),w("Sets"),w("Chemical indicator"),w("State")].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{cycleRows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>)
-  :sheet.sheet(w("Theatre list"),<table><thead><tr>{[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State")].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>);
+ /** The registers print the chosen period; the theatre list prints the open cases as they are now. */
+ const printPaper=(paper:"list"|"cycles"|"implants"|"incidents"|"operations")=>paper==="operations"?printNurseList(w("Operation register"),[w("Time"),w("Patient"),w("Procedure"),why("Side","Côté"),why("Priority","Priorité"),w("Room"),w("State")],opRows(),l,{period:period.words})
+  :paper==="implants"?printNurseList(w("Implant register"),[w("Time"),w("Patient"),w("Procedure"),w("Implant"),w("Lot or serial number")],
+   implantsIn.map(i=>[showTime(i.recordedAt),ref(i.patientRef),proc(i.procedureCode??""),i.description+(i.corrected?" ("+why("corrected","corrigé")+")":""),i.lotOrSerial]),l,{period:period.words})
+  :paper==="incidents"?printNurseList(w("Incident register"),[w("Time"),w("Patient"),w("Procedure"),w("Kind"),w("What happened and what was done")],
+   incidentsIn.map(i=>[showTime(i.reportedAt),ref(i.patientRef),proc(i.procedureCode??""),kindWord(incidents.data?.kinds,i.kind,l),i.narrative]),l,{period:period.words})
+  :paper==="cycles"?printNurseList(w("Sterilisation register"),[w("Cycle"),w("Steriliser"),w("Programme"),w("Time"),w("Sets"),w("Chemical indicator"),w("State")],cycleRows,l,{period:period.words})
+  :printNurseList(w("Theatre list"),[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State")],rows,l);
  // Every case once: the open ones, every operated one, every cancelled one.
  const all=useMemo(()=>[...new Map([...cases,...(cancelled??[]),...(operated??[])].map(c=>[c.caseId,c])).values()],[cases,cancelled,operated]);
  const rooms=[...new Set(all.map(c=>c.roomCode).filter((r):r is string=>!!r))].map(r=>[r,room(r)] as [string,string]).sort((a,b)=>a[1].localeCompare(b[1])),here=roomIs?all.filter(c=>c.roomCode===roomIs):all;
@@ -98,22 +96,22 @@ export function TheatreRegisters(){
   :<>
    <Card id="tr-docs" title={w("Documents")}>
     <div className="cx-row">
-     <button type="button" className="button-secondary b" onClick={()=>{setPaper("list");sheet.print(w("Theatre list"));}}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
-     <button type="button" className="button-secondary b" onClick={()=>{setPaper("operations");sheet.print(w("Operation register"));}}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
-     <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>{setPaper("cycles");sheet.print(w("Sterilisation register"));}}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
+     <button type="button" className="button-secondary b" onClick={()=>printPaper("list")}><Printer aria-hidden="true"/><span>{w("Theatre list")}</span></button>
+     <button type="button" className="button-secondary b" onClick={()=>printPaper("operations")}><Printer aria-hidden="true"/><span>{w("Operation register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={cycles.phase!=="ready"} onClick={()=>printPaper("cycles")}><Printer aria-hidden="true"/><span>{w("Sterilisation register")}</span></button>
     </div>
    </Card>
    <ReportBar lang={l} period={period} doc={report}><ReportFilter label={w("Room")} value={roomIs} onChange={setRoomIs} options={[["",why("All rooms","Toutes les salles")],...rooms]}/></ReportBar>
    <ReportBody lang={l} doc={report}/>
    <Card id="tr-more" title={w("More registers")}>
     <div className="cx-row">
-     <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>{setPaper("implants");sheet.print(w("Implant register"));}}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
-     <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>{setPaper("incidents");sheet.print(w("Incident register"));}}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>printPaper("implants")}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
+     <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>printPaper("incidents")}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>
     </div>
    </Card>
   </>;
  return <div lang={l} data-theatre-registers=""><TheatreShell>
   <Head variant="stock" icon={ChartBar} title={w("Registers and reports")} sub={w("Documents first, then figures.")}/>
   {body}
- </TheatreShell>{sheetNode}</div>;
+ </TheatreShell></div>;
 }

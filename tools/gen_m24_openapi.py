@@ -291,8 +291,10 @@ READ_NOTES = {
     "domainSteps": "Each item carries `canDecide`, true when the reader can decide it now.",
     "staffRecordStep": _RECRUITS + " This covers approve and reject of `vacancies` and `workforce-plan`, approve, freeze and thaw of `establishment`, and approve of `offers`. The finance check (`fin`) of a plan is also open to `m24:payroll_prepare`; every other step needs `m24:staff_approve`. The asker of these four kinds gets a message when it is approved or rejected.",
     "onDutyNow": "Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last hours (setting `on_duty_window_hours`, 24 by default).",
-    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
-    "rosters": _LEAD_READ, "swaps": _LEAD_READ,
+    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`. Each shift also carries `givenName`, `signInId` (the staff ID, or null) and `onLeave` (approved leave covers the hospital day on which the shift starts; the kind of leave is not told).",
+    "rosters": _LEAD_READ, "swaps": _LEAD_READ + " With `staff:self_profile`, everybody may read the swaps of their own staff file by naming it in staffId.",
+    "unitShifts": "Active staff only. State ON_LEAVE follows the hospital day on which the shift starts. `signInId` is the staff ID (or null), `staffNumber` the payroll number.",
+    "deptNameFr": "Blank or null takes the name away. A closed or unknown department answers 404.",
     "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave. Each item carries `post` (HEAD, ASSISTANT or null) and `canDecide`, true when the reader can decide it now.", "templates": "The head and the assistant of any department may read it too.",
     "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
     "attDecision": "Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor hours they entered (`403 reviewer_must_be_independent`).",
@@ -327,6 +329,11 @@ for _name in ("adjustments", "runs", "run", "paymentList", "payments", "reconcil
     READ_NOTES[_name] = _PAY
 for _name in ("advances", "advanceGet", "partMonthList", "partMonthGet", "settlements", "settlementGet"):
     READ_NOTES[_name] = _OWN_PAY
+for _name in ("myWorkday", "myPayslips"):
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "`signInId` is the caller's staff ID (or null), `staffNumber` the payroll number.").strip()
+for _name in ("run", "paymentList", "payments", "adjustments", "changes", "accountChanges", "contracts"):
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.").strip()
+paths["/departments/{id}/french-name"]["post"]["summary"] = "French name of a department"
 for _path, _item in paths.items():
     for _op in _item.values():
         if _op["operationId"] in READ_NOTES:

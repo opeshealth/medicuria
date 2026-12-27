@@ -24,8 +24,15 @@
  --drawn-ink:#17212B;--drawn-canvas:#F5F7F9;--drawn-new-bg:#FFFBEB;--drawn-print-black:#000000;--drawn-print-rule:#777777;
  /* Paper: the white behind a printed-page preview or a scan code. The same in light and dark, so a QR code always scans. */
  --paper:#FFFFFF;
+ /* THE COLOUR LIST: the one place where the navy and the colours of meaning (docs/drawings/COLOURS.md) are written. Change a colour here and it changes
+    in every screen. The --light-* names are the same in both themes: the drawn pages (styles/drawn) are light on purpose and read them directly. */
+ --light-navy:#073656;
+ --light-danger:#B42318;--light-danger-bg:#FDECEC;--light-danger-border:#C47B7B;--light-danger-hover:#912018;
+ --light-warning:#854D0E;--light-warning-bg:#FFF4D6;--light-warning-border:#B28A48;
+ --light-info:#174EA6;--light-info-bg:#EAF2FF;--light-info-border:#759BC6;
+ --light-success:#166534;--light-success-bg:#E8F5EC;--light-success-border:#72A483;
  /* Text: body, supporting, headings and outlined-button labels, links. */
- --text:#172B4D;--muted:#526174;--navy:#073656;--link:#0B4AA2;
+ --text:#172B4D;--muted:#526174;--navy:var(--light-navy);--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
  --border:#D9E0E7;--border-strong:#CBD2D5;--control-border:#64748B;--focus:#1664D4;
  /* total-doctor-pages: the doctor drawing's staff record rule and staff ID card colours (2-doctor.html). */
@@ -33,15 +40,15 @@
  /* Selected row, option or toggle inside the page. */
  --selected-bg:#E8F0FE;--selected-fg:#0B4AA2;
  /* Sidebar and other navy panels. Text is --sidebar-fg on all three backgrounds; the selected item uses --nav-selected-fg. */
- --sidebar-bg:#073656;--sidebar-fg:#FFFFFF;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--nav-selected:#1F6F94;--nav-selected-fg:#FFFFFF;
+ --sidebar-bg:var(--light-navy);--sidebar-fg:#FFFFFF;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--nav-selected:#1F6F94;--nav-selected-fg:#FFFFFF;
  /* Status: the plain name is the text and fill colour, -bg the tinted background, -border a quiet edge. Always with a word or icon. */
- --danger:#B42318;--danger-bg:#FDECEC;--danger-border:#C47B7B;--danger-hover:#912018;--on-danger:#FFFFFF;
- --warning:#854D0E;--warning-bg:#FFF4D6;--warning-border:#B28A48;
- --info:#174EA6;--info-bg:#EAF2FF;--info-border:#759BC6;
- --success:#166534;--success-bg:#E8F5EC;--success-border:#72A483;
+ --danger:var(--light-danger);--danger-bg:var(--light-danger-bg);--danger-border:var(--light-danger-border);--danger-hover:var(--light-danger-hover);--on-danger:#FFFFFF;
+ --warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
+ --info:var(--light-info);--info-bg:var(--light-info-bg);--info-border:var(--light-info-border);
+ --success:var(--light-success);--success-bg:var(--light-success-bg);--success-border:var(--light-success-border);
  --neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8;
  /* <total-nurse-2> department stock requests page as drawn (3-nurse.html #ds-root): canvas, text, row rule, neutral pill text, warning pill text, alert text, danger outline */
- --ds-canvas:#F5F7F9;--ds-text:#17212B;--ds-rule:#E5EAEF;--ds-pill-fg:#3D4B5C;--ds-warn-fg:#7A5200;--ds-alert-fg:#8A1C13;--ds-danger-line:#E3B4AF;
+ --ds-canvas:#F5F7F9;--ds-text:#17212B;--ds-rule:#E5EAEF;--ds-pill-fg:#3D4B5C;--ds-warn-fg:var(--light-warning);--ds-alert-fg:var(--light-danger);--ds-danger-line:var(--light-danger-border);
  /* Type scale: page title, section title, card title, body, helper. Nothing is smaller than helper. */
  --type-page-title:1.75rem;--lh-page-title:2.25rem;--type-page-title-mobile:1.5rem;--lh-page-title-mobile:2rem;
  --type-section-title:1.25rem;--lh-section-title:1.75rem;
@@ -102,7 +109,7 @@
 /* total-cashier (13 Dec 2026): colours of the owner's drawings (D:\Medicuria-drawings) that had no token. One token per colour; the drawn pages
    (components/billing-and-cashier/cx) use only these and the tokens above. --border-drawn is the drawings' border (#D9E0E7). The paper colours
    (--paper-*) are the printed receipt's ink, the same in light and dark like --paper. */
-:root{--border-drawn:#D9E0E7;--overlay-drawn:rgba(15,23,42,.55);--paper-ink:#111111;--paper-ink-soft:#333333;--paper-edge:#9AA7B4;--paper-watermark:rgba(180,35,24,.16)}
+:root{--border-drawn:#D9E0E7;--overlay-drawn:rgba(15,23,42,.55);--paper-desk:#E9EEF3;--paper-desk-text:#17202A;--paper-ink:#111111;--paper-ink-soft:#333333;--paper-edge:#9AA7B4;--paper-watermark:rgba(180,35,24,.16)}
 html[data-medicuria-theme="dark"]{--border-drawn:#253650;--overlay-drawn:rgba(2,6,14,.66)}
 /* end total-cashier */
 :root{--font-ui:Inter,system-ui,-apple-system,Arial,sans-serif}
@@ -416,10 +423,6 @@ html body dialog:modal :is(h2,h3){font-size:var(--type-section-title);line-heigh
 .data-skeleton-card{height:120px;width:100%;border-radius:var(--radius-card)}
 
 /* Print: strip navigation chrome and interactive controls when printing clinical screens. */
-/* Statistics preview: while it is open, printing shows its in-flow print copy alone (a direct child of body). */
-@media print{
-  body:has(>[data-m28-print])>*:not([data-m28-print]){display:none!important}
-}
 @media print{
   [data-shell-header],[data-shell-sidebar],.sidebar,.topbar,.mobile-bottom,.mobile-more-panel,.skip-link,
   [data-workspace-peer-navigation],.form-actions,button[type="button"],button[type="submit"]{display:none!important}
@@ -451,12 +454,18 @@ html[data-medicuria-theme="dark"]{
  --shadow-floating:0 4px 12px rgba(0,0,0,.5);
 }
 @media print{
- html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:#073656;--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
-  --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
+ html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:var(--light-navy);--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
+  --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:var(--light-danger);--danger-bg:#FFFFFF;--warning:var(--light-warning);--warning-bg:#FFFFFF;--info:var(--light-info);--info-bg:#FFFFFF;--success:var(--light-success);--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
 
 /* A document shown on the screen is a sheet of paper: white with dark ink in the dark theme as well (components/print). */
-@media screen{html[data-medicuria-theme="dark"] .mc-lh-paper{color-scheme:light;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--text:#17202A;--muted:#475569;--navy:#073656;--link:#073656;--border:#D9E0E7;--border-strong:#CBD2D5}}
+@media screen{html[data-medicuria-theme="dark"] .mc-lh-paper{color-scheme:light;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--text:#17202A;--muted:#475569;--navy:var(--light-navy);--link:#073656;--border:#D9E0E7;--border-strong:#CBD2D5}
+ /* The older sheets (app/documents, app/ui/printables) are paper too, and a meaning keeps its printed colour on every sheet. */
+ html[data-medicuria-theme="dark"] :is(.syn-doc-paper,.syn-doc-sheet){color-scheme:light;--text:#172B4D;--navy:var(--light-navy);--canvas:#F7F5F0;--border:#D9E0E7;--focus:#1664D4}
+ html[data-medicuria-theme="dark"] :is(.mc-lh-paper,.syn-doc-paper,.syn-doc-sheet){--danger:var(--light-danger);--danger-bg:var(--light-danger-bg);--danger-border:var(--light-danger-border);--on-danger:#FFFFFF;--warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
+  --info:var(--light-info);--info-bg:var(--light-info-bg);--info-border:var(--light-info-border);--success:var(--light-success);--success-bg:var(--light-success-bg);--success-border:var(--light-success-border);--neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8}}
+/* An account or an amount below zero is red, with its minus, on every screen (lib/status-colours.ts belowZero). */
+.amount-below-zero.amount-below-zero{color:var(--danger)}
 
 /* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
    outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */

@@ -1,7 +1,7 @@
 "use client";
 /** What a scanned consultation point shows to signed-in staff: the point, its queue and adding a patient to it. */
 import {useCallback,useEffect,useState,type FormEvent} from "react";
-import {CircleCheck,Hourglass,LogIn,QrCode,RefreshCw,UserPlus} from "lucide-react";
+import {CircleCheck,Hourglass,LogIn,Printer,QrCode,RefreshCw,UserPlus} from "lucide-react";
 import {FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import actions from "../shared-pickers/actions.module.css";
@@ -9,6 +9,7 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {SelfRegistration} from "./SelfRegistration";
 import styles from "./check-in.module.css";
+import {printDocument} from "../print/PrintPreview";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 
 type Lang="en"|"fr";
@@ -152,13 +153,18 @@ function Confirmation({lang,pointId,patientId,entryId,created,onNext}:{lang:Lang
  const index=data?data.entries.findIndex(e=>e.entryId===entryId):-1;
  const entry=data&&index>=0?data.entries[index]:null;
  const complete=data!==null&&data.hidden===0&&!data.truncated;
+ const position=data&&entry?.state==="WAITING"&&complete?data.entries.slice(0,index+1).filter(e=>e.state==="WAITING").length:null;
+ // The ticket says what the card above says; what is not known is left out.
+ const print=()=>printDocument({kind:"receipt",title:lang==="fr"?"Ticket de file d’attente":"Queue ticket",subject:[[t.patientLabel,patientLabel(who,lang)]],record:{kind:"QUEUE_TICKET",ref:"queue-entry:"+entryId},markCopies:true,
+  sections:[{type:"facts",rows:[...(entry?[[t.status,t[entry.state]] as [string,string]]:[]),...(position?[[t.position,position] as [string,number]]:[]),...(entry?.paymentState==="EMERGENCY_BYPASS"?[[t.payment,t.bypass] as [string,string]]:[])]},
+   ...(entry&&!complete?[{type:"text" as const,text:t.partial}]:[]),...(data&&!entry?[{type:"text" as const,text:data.truncated||data.hidden?t.partial:t.gone}]:[])]},lang);
  return <>
   <section className={styles.card} role="status">
    <h2><CircleCheck className="icon-md" aria-hidden="true"/>{created?t.done:t.already}</h2>
    <dl>
     <dt>{t.patientLabel}</dt><dd>{patientLabel(who,lang)}</dd>
     {entry&&<><dt>{t.status}</dt><dd>{t[entry.state]}</dd></>}
-    {entry&&entry.state==="WAITING"&&complete&&<><dt>{t.position}</dt><dd>{data.entries.slice(0,index+1).filter(e=>e.state==="WAITING").length}</dd></>}
+    {position&&<><dt>{t.position}</dt><dd>{position}</dd></>}
     {entry?.paymentState==="EMERGENCY_BYPASS"&&<><dt>{t.payment}</dt><dd>{t.bypass}</dd></>}
    </dl>
    {entry&&!complete&&<p>{t.partial}</p>}
@@ -166,7 +172,7 @@ function Confirmation({lang,pointId,patientId,entryId,created,onNext}:{lang:Lang
   </section>
   {queue==="failed"&&<FormError message={t.noStatus}/>}
   <button type="button" className={actions.secondary} onClick={()=>void read()}><RefreshCw className="icon-sm" aria-hidden="true"/>{t.refresh}</button>
-  <button type="button" className={actions.secondary} onClick={()=>window.print()}>{lang==="fr"?"Imprimer le ticket":"Print queue ticket"}</button>
+  <button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={print}><Printer className="icon-sm" aria-hidden="true"/>{lang==="fr"?"Imprimer le ticket":"Print queue ticket"}</button>
   <button type="button" onClick={onNext}><UserPlus className="icon-sm" aria-hidden="true"/>{t.another}</button>
  </>;
 }

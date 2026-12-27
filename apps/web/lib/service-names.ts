@@ -1,6 +1,7 @@
 /**
- * The known hospital services and departments in English and French, by code. No other import, so the shell can use it on every page.
+ * The known hospital services and departments in English and French, by code, and the job titles. No other import than the job words, so the shell can use it on every page.
  */
+import {frenchRoleTitle} from "./app-shell/role-titles-fr.mjs";
 export const WORDS:Record<string,[string,string]>={
  GENERAL_CLINIC:["General clinic","Consultation générale"],GENERAL_MEDICINE:["General medicine","Médecine générale"],GENERAL_CONSULTATION:["General consultation","Consultation générale"],
  OPD:["Outpatients","Consultations externes"],OUTPATIENT:["Outpatients","Consultations externes"],OUTPATIENTS:["Outpatients","Consultations externes"],OUTPATIENT_CLINIC:["Outpatient clinic","Consultations externes"],
@@ -27,8 +28,10 @@ export const WORDS:Record<string,[string,string]>={
 export const serviceKey=(code:string)=>code.trim().toUpperCase().replace(/[\s-]+/g,"_").replace(/^(?:SYNTHETIC|SYN|DEMO)_(?=.)/,"");
 export const knownService=(code:unknown):boolean=>typeof code==="string"&&Object.hasOwn(WORDS,serviceKey(code));
 /** A department as the staff record names it, in the reader's language when it is a known one ("General Medicine", "Laboratory department"); else as typed. */
-export function departmentName(name:string|null,lang:"en"|"fr"):string|null{
- if(!name||lang==="en")return name;
+export function departmentName(name:string,lang:"en"|"fr"):string;
+export function departmentName(name:string|null|undefined,lang:"en"|"fr"):string|null;
+export function departmentName(name:string|null|undefined,lang:"en"|"fr"):string|null{
+ if(!name||lang==="en")return name??null;
  const known=[name,name.replace(/\s+(?:department|service|unit)$/i,"")].find(knownService);
  return known?WORDS[serviceKey(known)][1]:name;
 }
@@ -36,4 +39,12 @@ export function departmentName(name:string|null,lang:"en"|"fr"):string|null{
 export function titleIn(title:string,lang:"en"|"fr"):string{
  const both=title.split("|").map(x=>x.trim());
  return both.length===2&&both[0]&&both[1]?both[lang==="fr"?1:0]:title;
+}
+/** A job title in the reader's language: the two titles that were stored, else the French name of the job when it is known; else as typed. Display only. */
+export function jobTitle(title:string,lang:"en"|"fr"):string;
+export function jobTitle(title:string|null|undefined,lang:"en"|"fr"):string|null;
+export function jobTitle(title:string|null|undefined,lang:"en"|"fr"):string|null{
+ if(!title)return title??null;
+ const own=titleIn(title,lang);
+ return lang==="fr"&&own===title?frenchRoleTitle(title)??own:own;
 }

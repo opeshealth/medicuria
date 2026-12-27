@@ -50,7 +50,7 @@ public class HrPendingDecisions {
   return read("/api/v1/hr/me/departments",hrToken).map(items->{
    List<StockRequestService.Department> out=new ArrayList<>();
    for(JsonNode i:items)if(i.hasNonNull("name"))
-    out.add(new StockRequestService.Department(i.path("code").asString(""),i.path("name").asString(),"HEAD".equals(i.path("role").asString(""))));
+    out.add(new StockRequestService.Department(i.path("code").asString(""),i.path("name").asString(),i.hasNonNull("nameFr")?i.path("nameFr").asString():null,"HEAD".equals(i.path("role").asString(""))));
    return out;
   });
  }

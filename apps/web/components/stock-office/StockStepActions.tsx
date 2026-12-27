@@ -38,7 +38,8 @@ const MSG:Record<string,[string,string]>={
  invalid_stock_request:["Check the unit, date, priority and reason.","Vérifiez le service, la date, la priorité et le motif."]};
 const say=(c:string,fr:boolean)=>{const m=MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};
 const SKIP:Record<string,[string,string]>={no_preferred_supplier:["no preferred supplier","pas de fournisseur préféré"],no_cost_centre:["no cost centre","pas de centre de coût"],
- no_price:["no price","pas de prix"],nothing_to_order:["nothing to order","rien à commander"]};
+ no_price:["no price","pas de prix"],nothing_to_order:["nothing to order","rien à commander"],
+ already_being_bought:["already being bought","déjà en cours d’achat"]};
 
 /** Codes of a pick-list setting of M22 (GET M22/facility-settings), for the reason lists. */
 function useReasonCodes(key:string,fr:boolean):[string,string][]{

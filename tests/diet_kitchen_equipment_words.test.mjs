@@ -111,7 +111,7 @@ test("the refusals of a repair have their own words, and the person who starts t
 /** Round 3: forms that can never be saved are not offered, and a list that billing did not give says so. */
 test("Correct details only where the service keeps a correction; no Attach a file; commissioning asks what the service needs",()=>{
  const web=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8"),page=web("components/support-clinics/register/Workspace.tsx"),prog=web("components/programmes/drawn/Register.tsx"),conn=web("components/support-clinics/connections-18.ts");
- assert.match(page,/scr\.create&&!looks&&!!conn\?\.acts\?\.edit&&<Btn ic="pencil"/);
+ assert.match(page,/scr\.create&&!looks&&!!conn\?\.acts\?\.edit\?\[\{key:"edit",node:<Btn key="edit" ic="pencil"/);
  for(const s of [page,prog])assert.doesNotMatch(s,/w\.attach|attachFile/);
  assert.doesNotMatch(prog,/w\.correct\b/);
  const c=conn.slice(conn.indexOf("const commissioning:Conn"));

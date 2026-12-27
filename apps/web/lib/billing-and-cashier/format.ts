@@ -38,7 +38,7 @@ export function minorToMajorInput(minor: number | string | bigint | null | undef
    grey ("off") = not live (draft, cancelled, closed, retired). */
 export const STATUS_TONE: Record<string, "ok" | "warn" | "bad" | "info" | "off"> = {
  DRAFT: "off", CALCULATED: "info", OPEN: "info", ACTIVE: "ok", POSTED: "ok", INVOICED: "ok", ISSUED: "ok", SETTLED: "ok", CONFIRMED: "ok", APPROVED: "ok",
- INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", OVERDUE: "warn", REVERSED: "bad", FAILED: "bad", REJECTED: "bad", DENIED: "bad", DISPUTED: "bad", REFUSED: "bad",
+ INITIATED: "warn", UNKNOWN_PENDING_LOOKUP: "warn", REQUESTED: "warn", OVERDUE: "warn", REVERSED: "off", FAILED: "bad", REJECTED: "bad", DENIED: "bad", DISPUTED: "bad", REFUSED: "bad",
  CANCELLED: "off", RETIRED: "off", REVOKED: "off", CLOSED: "off", EXPIRED: "off"
 };
 /**

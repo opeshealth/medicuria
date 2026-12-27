@@ -1,0 +1,1037 @@
+[
+ {
+  "key": "m31.print.paperDocuments",
+  "module": "M31",
+  "labelEn": "Paper for letters, results and other documents",
+  "labelFr": "Papier des lettres, résultats et autres documents",
+  "helpEn": "The sheet size of every document that has none of its own. The reader can still choose another size in the preview.",
+  "helpFr": "Le format de feuille de chaque document qui n’a pas le sien. Le lecteur peut encore choisir un autre format dans l’aperçu.",
+  "findEn": "paper size sheet letter",
+  "findFr": "format papier feuille lettre",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_documents",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4."
+ },
+ {
+  "key": "m31.print.paperReports",
+  "module": "M31",
+  "labelEn": "Paper for reports",
+  "labelFr": "Papier des rapports",
+  "helpEn": "The sheet size of the reports, such as activity, money and statistics.",
+  "helpFr": "Le format de feuille des rapports, par exemple activité, finances et statistiques.",
+  "findEn": "paper size report",
+  "findFr": "format papier rapport",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_reports",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4."
+ },
+ {
+  "key": "m31.print.paperLists",
+  "module": "M31",
+  "labelEn": "Paper for lists",
+  "labelFr": "Papier des listes",
+  "helpEn": "The sheet size of printed lists, such as patients, appointments or stock.",
+  "helpFr": "Le format de feuille des listes imprimées, par exemple patients, rendez-vous ou stock.",
+  "findEn": "paper size list register",
+  "findFr": "format papier liste registre",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_lists",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4."
+ },
+ {
+  "key": "m31.print.receiptRoll",
+  "module": "M31",
+  "labelEn": "Width of the receipt roll",
+  "labelFr": "Largeur du rouleau de reçus",
+  "helpEn": "The width of the paper roll in the till printers. Choose the one that is written on the box of the rolls.",
+  "helpFr": "La largeur du rouleau dans les imprimantes de caisse. Choisissez celle qui est écrite sur la boîte des rouleaux.",
+  "findEn": "receipt till thermal roll printer",
+  "findFr": "reçu caisse thermique rouleau imprimante",
+  "type": "CHOICE",
+  "default": "MM80",
+  "allowed": "80 mm or 58 mm",
+  "allowedFr": "80 mm ou 58 mm",
+  "optionLabels": {
+   "MM80": [
+    "80 mm",
+    "80 mm"
+   ],
+   "MM58": [
+    "58 mm",
+    "58 mm"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_receipt_roll",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) draws an 80 mm receipt."
+ },
+ {
+  "key": "m31.print.orientationReports",
+  "module": "M31",
+  "labelEn": "Direction of the page for reports",
+  "labelFr": "Sens de la page pour les rapports",
+  "helpEn": "Automatic keeps the page upright and turns it only when a table is too wide to be read.",
+  "helpFr": "Automatique garde la page verticale et la tourne seulement quand un tableau est trop large pour être lu.",
+  "findEn": "landscape portrait orientation wide",
+  "findFr": "paysage portrait orientation large",
+  "type": "CHOICE",
+  "default": "AUTO",
+  "allowed": "Automatic, by the width of the tables, Always upright, Always turned",
+  "allowedFr": "Automatique, selon la largeur des tableaux, Toujours vertical, Toujours horizontal",
+  "optionLabels": {
+   "AUTO": [
+    "Automatic, by the width of the tables",
+    "Automatique, selon la largeur des tableaux"
+   ],
+   "PORTRAIT": [
+    "Always upright",
+    "Toujours vertical"
+   ],
+   "LANDSCAPE": [
+    "Always turned",
+    "Toujours horizontal"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_orientation_reports",
+  "basis": "A wide table printed on an upright page was cut or folded into narrow columns (owner, 27 December 2026)."
+ },
+ {
+  "key": "m31.print.margins",
+  "module": "M31",
+  "labelEn": "Margins of the page",
+  "labelFr": "Marges de la page",
+  "helpEn": "The white space around the text. Narrow margins fit more rows on a sheet, but some printers cut them.",
+  "helpFr": "L’espace blanc autour du texte. Des marges étroites laissent plus de lignes par feuille, mais certaines imprimantes les coupent.",
+  "findEn": "margin white space border",
+  "findFr": "marge espace blanc bord",
+  "type": "CHOICE",
+  "default": "NORMAL",
+  "allowed": "Narrow, Normal, Wide",
+  "allowedFr": "Étroites, Normales, Larges",
+  "optionLabels": {
+   "NARROW": [
+    "Narrow",
+    "Étroites"
+   ],
+   "NORMAL": [
+    "Normal",
+    "Normales"
+   ],
+   "WIDE": [
+    "Wide",
+    "Larges"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_margins",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has about 11 mm above and 13 mm beside the text."
+ },
+ {
+  "key": "m31.print.letterheadPages",
+  "module": "M31",
+  "labelEn": "Pages that carry the full letterhead",
+  "labelFr": "Pages qui portent l’en-tête complet",
+  "helpEn": "The following pages always name the hospital, the document and the patient in one line, even without the full letterhead.",
+  "helpFr": "Les pages suivantes nomment toujours l’hôpital, le document et le patient en une ligne, même sans l’en-tête complet.",
+  "findEn": "header every page first page",
+  "findFr": "en-tête chaque page première page",
+  "type": "CHOICE",
+  "default": "FIRST",
+  "allowed": "The first page only, Every page",
+  "allowedFr": "La première page seulement, Chaque page",
+  "optionLabels": {
+   "FIRST": [
+    "The first page only",
+    "La première page seulement"
+   ],
+   "EVERY": [
+    "Every page",
+    "Chaque page"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_letterhead_pages",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) shows one page with the letterhead on it; until now a paper of several pages carried it on the first."
+ },
+ {
+  "key": "m31.print.logo",
+  "module": "M31",
+  "labelEn": "The logo or seal is printed beside the hospital’s name (1 = yes, 0 = no)",
+  "labelFr": "Le logo ou le sceau est imprimé à côté du nom de l’hôpital (1 = oui, 0 = non)",
+  "helpEn": "On: the logo of the hospital profile stands at the top, or the seal when there is no logo. Off: the letterhead shows the name and address only.",
+  "helpFr": "Activé : le logo du profil de l’hôpital est en haut, ou le sceau s’il n’y a pas de logo. Désactivé : l’en-tête montre seulement le nom et l’adresse.",
+  "findEn": "logo seal emblem",
+  "findFr": "logo sceau emblème",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_logo",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the emblem beside the name."
+ },
+ {
+  "key": "m31.print.languages",
+  "module": "M31",
+  "labelEn": "Language of papers that exist in both languages",
+  "labelFr": "Langue des papiers qui existent dans les deux langues",
+  "helpEn": "It counts for papers whose words are kept in French and in English. Any other paper is printed in the language of the person who prints it.",
+  "helpFr": "Il compte pour les papiers dont les mots existent en français et en anglais. Tout autre papier est imprimé dans la langue de la personne qui l’imprime.",
+  "findEn": "language bilingual french english",
+  "findFr": "langue bilingue français anglais",
+  "type": "CHOICE",
+  "default": "BOTH",
+  "allowed": "French and English on one sheet, The language of the person who prints",
+  "allowedFr": "Français et anglais sur une feuille, La langue de la personne qui imprime",
+  "optionLabels": {
+   "BOTH": [
+    "French and English on one sheet",
+    "Français et anglais sur une feuille"
+   ],
+   "READER": [
+    "The language of the person who prints",
+    "La langue de la personne qui imprime"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_languages",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on French and English."
+ },
+ {
+  "key": "m31.print.textSize",
+  "module": "M31",
+  "labelEn": "Size of the text on paper",
+  "labelFr": "Taille du texte sur le papier",
+  "helpEn": "Large is easier to read for older patients and uses more paper. Small fits more rows on a sheet.",
+  "helpFr": "Grand est plus facile à lire pour les patients âgés et utilise plus de papier. Petit laisse plus de lignes par feuille.",
+  "findEn": "font letters small big",
+  "findFr": "police lettres petit grand",
+  "type": "CHOICE",
+  "default": "NORMAL",
+  "allowed": "Small, Normal, Large",
+  "allowedFr": "Petite, Normale, Grande",
+  "optionLabels": {
+   "SMALL": [
+    "Small",
+    "Petite"
+   ],
+   "NORMAL": [
+    "Normal",
+    "Normale"
+   ],
+   "LARGE": [
+    "Large",
+    "Grande"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_text_size",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) uses the normal size."
+ },
+ {
+  "key": "m31.print.tableLines",
+  "module": "M31",
+  "labelEn": "Lines of the tables on paper",
+  "labelFr": "Lignes des tableaux sur le papier",
+  "helpEn": "Lines between the rows keep a long table easy to follow. A full grid helps when people write in the table by hand.",
+  "helpFr": "Des lignes entre les rangées gardent un long tableau facile à suivre. Une grille complète aide quand on écrit à la main dans le tableau.",
+  "findEn": "table grid border",
+  "findFr": "tableau grille bordure",
+  "type": "CHOICE",
+  "default": "ROWS",
+  "allowed": "Between the rows, Full grid, None",
+  "allowedFr": "Entre les rangées, Grille complète, Aucune",
+  "optionLabels": {
+   "ROWS": [
+    "Between the rows",
+    "Entre les rangées"
+   ],
+   "GRID": [
+    "Full grid",
+    "Grille complète"
+   ],
+   "NONE": [
+    "None",
+    "Aucune"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_table_lines",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) uses thin lines between the rows."
+ },
+ {
+  "key": "m31.print.colour",
+  "module": "M31",
+  "labelEn": "Colour of the printed papers",
+  "labelFr": "Couleur des papiers imprimés",
+  "helpEn": "Black only gives sharp letters on a laser printer and saves colour ink. Nothing on a paper is told by colour alone.",
+  "helpFr": "Le noir seul donne des lettres nettes sur une imprimante laser et économise l’encre de couleur. Rien n’est dit par la couleur seule.",
+  "findEn": "black white ink laser",
+  "findFr": "noir blanc encre laser",
+  "type": "CHOICE",
+  "default": "COLOUR",
+  "allowed": "Colour, Black only",
+  "allowedFr": "Couleur, Noir seulement",
+  "optionLabels": {
+   "COLOUR": [
+    "Colour",
+    "Couleur"
+   ],
+   "BLACK": [
+    "Black only",
+    "Noir seulement"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) is drawn in dark blue."
+ },
+ {
+  "key": "m31.print.colourMain",
+  "module": "M31",
+  "labelEn": "Main colour of the papers",
+  "labelFr": "Couleur principale des papiers",
+  "helpEn": "The colour of the letterhead, the titles and the headings of tables. It carries no meaning of its own.",
+  "helpFr": "La couleur de l’en-tête, des titres et des en-têtes de tableaux. Elle n’a pas de signification propre.",
+  "findEn": "colour title letterhead brand navy",
+  "findFr": "couleur titre en-tête marque bleu marine",
+  "type": "CHOICE",
+  "default": "NAVY",
+  "allowed": "Navy blue, Blue, Indigo, Teal, Dark green, Plum, Brown, Graphite",
+  "allowedFr": "Bleu marine, Bleu, Indigo, Bleu-vert, Vert foncé, Prune, Brun, Graphite",
+  "optionLabels": {
+   "NAVY": [
+    "Navy blue",
+    "Bleu marine"
+   ],
+   "BLUE": [
+    "Blue",
+    "Bleu"
+   ],
+   "INDIGO": [
+    "Indigo",
+    "Indigo"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "DARK_GREEN": [
+    "Dark green",
+    "Vert foncé"
+   ],
+   "PLUM": [
+    "Plum",
+    "Prune"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ],
+   "GRAPHITE": [
+    "Graphite",
+    "Graphite"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_main",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) and docs/drawings/COLOURS.md: navy blue."
+ },
+ {
+  "key": "m31.print.colourCritical",
+  "module": "M31",
+  "labelEn": "Colour of critical on paper",
+  "labelFr": "Couleur de ce qui est critique sur le papier",
+  "helpEn": "The solid box round a critical result or warning, with white letters and a mark. Only shades of red are offered, because critical is always red.",
+  "helpFr": "Le cadre plein autour d’un résultat ou d’un avertissement critique, avec des lettres blanches et une marque. Seuls des rouges sont proposés, car ce qui est critique est toujours rouge.",
+  "findEn": "colour critical red danger result",
+  "findFr": "couleur critique rouge danger résultat",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_critical",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourUrgent",
+  "module": "M31",
+  "labelEn": "Colour of urgent on paper",
+  "labelFr": "Couleur de ce qui est urgent sur le papier",
+  "helpEn": "The outlined box round what comes before anything routine, such as an urgent request or an overdue bill.",
+  "helpFr": "Le cadre autour de ce qui passe avant tout le reste, comme une demande urgente ou une facture en retard.",
+  "findEn": "colour urgent overdue red",
+  "findFr": "couleur urgent retard rouge",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy, Magenta",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux, Magenta",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ],
+   "MAGENTA": [
+    "Magenta",
+    "Magenta"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_urgent",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourAttention",
+  "module": "M31",
+  "labelEn": "Colour of waiting or attention on paper",
+  "labelFr": "Couleur de l’attente ou de l’attention sur le papier",
+  "helpEn": "The box round what is waited for, late or outside the usual values without being critical, and round ordinary warnings.",
+  "helpFr": "Le cadre autour de ce qui est attendu, tardif ou hors des valeurs usuelles sans être critique, et des avertissements ordinaires.",
+  "findEn": "colour waiting pending abnormal warning amber",
+  "findFr": "couleur attente anormal avertissement ambre",
+  "type": "CHOICE",
+  "default": "AMBER",
+  "allowed": "Amber, Orange, Ochre, Brown, Olive",
+  "allowedFr": "Ambre, Orange, Ocre, Brun, Olive",
+  "optionLabels": {
+   "AMBER": [
+    "Amber",
+    "Ambre"
+   ],
+   "ORANGE": [
+    "Orange",
+    "Orange"
+   ],
+   "OCHRE": [
+    "Ochre",
+    "Ocre"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ],
+   "OLIVE": [
+    "Olive",
+    "Olive"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_attention",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourDone",
+  "module": "M31",
+  "labelEn": "Colour of done or in order on paper",
+  "labelFr": "Couleur de ce qui est fait ou en ordre sur le papier",
+  "helpEn": "The box round what is finished, paid, normal or approved.",
+  "helpFr": "Le cadre autour de ce qui est terminé, payé, normal ou approuvé.",
+  "findEn": "colour done paid normal approved green",
+  "findFr": "couleur terminé payé normal approuvé vert",
+  "type": "CHOICE",
+  "default": "GREEN",
+  "allowed": "Green, Dark green, Olive, Teal, Sky blue",
+  "allowedFr": "Vert, Vert foncé, Olive, Bleu-vert, Bleu ciel",
+  "optionLabels": {
+   "GREEN": [
+    "Green",
+    "Vert"
+   ],
+   "DARK_GREEN": [
+    "Dark green",
+    "Vert foncé"
+   ],
+   "OLIVE": [
+    "Olive",
+    "Olive"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "SKY": [
+    "Sky blue",
+    "Bleu ciel"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_done",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourInfo",
+  "module": "M31",
+  "labelEn": "Colour of information on paper",
+  "labelFr": "Couleur de l’information sur le papier",
+  "helpEn": "The box round what is routine, planned or under way.",
+  "helpFr": "Le cadre autour de ce qui est courant, prévu ou en cours.",
+  "findEn": "colour information routine progress blue",
+  "findFr": "couleur information courant cours bleu",
+  "type": "CHOICE",
+  "default": "BLUE",
+  "allowed": "Blue, Sky blue, Indigo, Teal, Violet",
+  "allowedFr": "Bleu, Bleu ciel, Indigo, Bleu-vert, Violet",
+  "optionLabels": {
+   "BLUE": [
+    "Blue",
+    "Bleu"
+   ],
+   "SKY": [
+    "Sky blue",
+    "Bleu ciel"
+   ],
+   "INDIGO": [
+    "Indigo",
+    "Indigo"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "VIOLET": [
+    "Violet",
+    "Violet"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_info",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourOff",
+  "module": "M31",
+  "labelEn": "Colour of what is not live on paper",
+  "labelFr": "Couleur de ce qui est sans effet sur le papier",
+  "helpEn": "The box round a draft or a cancelled or closed entry, and the large pale word across such a paper.",
+  "helpFr": "Le cadre autour d’un brouillon ou d’une ligne annulée ou fermée, et le grand mot pâle en travers d’un tel papier.",
+  "findEn": "colour draft cancelled closed grey",
+  "findFr": "couleur brouillon annulé fermé gris",
+  "type": "CHOICE",
+  "default": "GREY",
+  "allowed": "Grey, Dark grey, Warm grey, Graphite, Brown",
+  "allowedFr": "Gris, Gris foncé, Gris chaud, Graphite, Brun",
+  "optionLabels": {
+   "GREY": [
+    "Grey",
+    "Gris"
+   ],
+   "SLATE": [
+    "Dark grey",
+    "Gris foncé"
+   ],
+   "STONE": [
+    "Warm grey",
+    "Gris chaud"
+   ],
+   "GRAPHITE": [
+    "Graphite",
+    "Graphite"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_off",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.colourNegative",
+  "module": "M31",
+  "labelEn": "Colour of an amount below zero on paper",
+  "labelFr": "Couleur d’un montant négatif sur le papier",
+  "helpEn": "The figure of a negative amount or account balance, printed bold with its minus sign. Only shades of red are offered, because it is always red.",
+  "helpFr": "Le chiffre d’un montant ou d’un solde négatif, imprimé en gras avec son signe moins. Seuls des rouges sont proposés, car il est toujours rouge.",
+  "findEn": "colour negative balance debt minus red",
+  "findFr": "couleur solde négatif dette moins rouge",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_negative",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red."
+ },
+ {
+  "key": "m31.print.pageNumbers",
+  "module": "M31",
+  "labelEn": "Each page shows its number (1 = yes, 0 = no)",
+  "labelFr": "Chaque page montre son numéro (1 = oui, 0 = non)",
+  "helpEn": "On: each sheet says, for example, Page 2 / 3, so a missing sheet is noticed. Off: no page number is printed.",
+  "helpFr": "Activé : chaque feuille dit par exemple Page 2 / 3, et une feuille manquante se remarque. Désactivé : aucun numéro de page n’est imprimé.",
+  "findEn": "page number count",
+  "findFr": "numéro de page",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_page_numbers",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has Page 1 / 1 in the footer."
+ },
+ {
+  "key": "m31.print.printedBy",
+  "module": "M31",
+  "labelEn": "Each page says who printed it and when (1 = yes, 0 = no)",
+  "labelFr": "Chaque page dit qui l’a imprimée et quand (1 = oui, 0 = non)",
+  "helpEn": "On: the name of the person and the hospital’s time stand at the foot of each sheet. Off: they are left off the paper; the platform still records each print.",
+  "helpFr": "Activé : le nom de la personne et l’heure de l’hôpital sont au bas de chaque feuille. Désactivé : ils ne sont pas sur le papier ; la plateforme enregistre toujours chaque impression.",
+  "findEn": "who printed name time",
+  "findFr": "qui a imprimé nom heure",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_printed_by",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the name and the time in the footer."
+ },
+ {
+  "key": "m31.print.signatureLines",
+  "module": "M31",
+  "labelEn": "Empty places to sign are printed (1 = yes, 0 = no)",
+  "labelFr": "Les emplacements de signature vides sont imprimés (1 = oui, 0 = non)",
+  "helpEn": "On: a document that is signed by hand has its places to sign. Off: they are left out. A signature that was already given is always printed.",
+  "helpFr": "Activé : un document signé à la main a ses emplacements de signature. Désactivé : ils ne sont pas imprimés. Une signature déjà donnée est toujours imprimée.",
+  "findEn": "signature stamp sign line",
+  "findFr": "signature cachet signer ligne",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_signature_lines",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has two signature boxes."
+ },
+ {
+  "key": "m31.print.checkCode",
+  "module": "M31",
+  "labelEn": "The check code is printed at the foot of the page (1 = yes, 0 = no)",
+  "labelFr": "Le code de vérification est imprimé au bas de la page (1 = oui, 0 = non)",
+  "helpEn": "On: anyone can scan the code to see that the paper is genuine. Off: the paper has no code to scan; the platform still records each print and its code.",
+  "helpFr": "Activé : chacun peut scanner le code pour voir que le papier est authentique. Désactivé : le papier n’a pas de code à scanner ; la plateforme enregistre toujours chaque impression et son code.",
+  "findEn": "qr code verify genuine",
+  "findFr": "code qr vérifier authentique",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_check_code",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the code in the footer."
+ },
+ {
+  "key": "m31.print.previewFirst",
+  "module": "M31",
+  "labelEn": "The preview opens before printing (1 = yes, 0 = no)",
+  "labelFr": "L’aperçu s’ouvre avant l’impression (1 = oui, 0 = non)",
+  "helpEn": "On: the paper is shown first, and the print starts from the preview. Off: the browser’s print window opens at once.",
+  "helpFr": "Activé : le papier est d’abord montré, et l’impression part de l’aperçu. Désactivé : la fenêtre d’impression du navigateur s’ouvre tout de suite.",
+  "findEn": "preview before print",
+  "findFr": "aperçu avant impression",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_preview_first",
+  "basis": "The drawings open a preview from every print button."
+ },
+ {
+  "key": "m31.print.copies",
+  "module": "M31",
+  "labelEn": "Copies printed at once of a document or receipt",
+  "labelFr": "Exemplaires imprimés en une fois d’un document ou d’un reçu",
+  "helpEn": "With 2, for example, one is for the patient and one for the file. Reports and lists are always printed once.",
+  "helpFr": "Avec 2, par exemple, un est pour le patient et un pour le dossier. Les rapports et les listes sont toujours imprimés une fois.",
+  "findEn": "copies duplicate number",
+  "findFr": "exemplaires copies nombre",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 5,
+  "allowed": "1 to 5",
+  "allowedFr": "1 à 5",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_copies",
+  "basis": "One sheet, as every print button gives today.",
+  "unitEn": "copies",
+  "unitFr": "exemplaires"
+ },
+ {
+  "key": "m31.print.purposes",
+  "module": "M31",
+  "labelEn": "Usual reasons for printing a signed document",
+  "labelFr": "Motifs habituels d’impression d’un document signé",
+  "helpEn": "Offered when a signed document is printed. Another reason can still be typed; the reason stays with each print.",
+  "helpFr": "Proposés à l’impression d’un document signé. Un autre motif peut toujours être écrit ; le motif reste avec chaque impression.",
+  "findEn": "print reason purpose copy patient insurer",
+  "findFr": "impression motif copie patient assureur",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "PATIENT_COPY",
+    "en": "Copy for the patient",
+    "fr": "Copie pour le patient"
+   },
+   {
+    "code": "PAPER_FILE",
+    "en": "Paper medical file",
+    "fr": "Dossier médical papier"
+   },
+   {
+    "code": "OTHER_HOSPITAL",
+    "en": "For another hospital or doctor",
+    "fr": "Pour un autre hôpital ou médecin"
+   },
+   {
+    "code": "INSURER",
+    "en": "For the insurer",
+    "fr": "Pour l’assureur"
+   },
+   {
+    "code": "PRINT_FAILED",
+    "en": "The first print failed",
+    "fr": "La première impression a échoué"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "allowed": "1 to 40 entries, each with a name in English and French",
+  "allowedFr": "1 à 40 entrées, chacune avec un nom en anglais et en français",
+  "serviceKey": "document_print_purposes",
+  "basis": "The reason was free text only, so the same reason was written in many ways. The list only helps to write it: nothing is refused."
+ }
+]

@@ -140,6 +140,7 @@ class InsurancePgIntegrationTest{
   assertEquals(0,store.retryShares(who(CLERK),wait),"not due yet");
   admin.update("UPDATE medicuria_insurance.claim_shares SET next_attempt_at=clock_timestamp()-interval '1 second'");
   assertEquals(1,store.retryShares(who(CLERK),wait));assertEquals(0,store.retryShares(who(CLERK),wait));
+  assertEquals(16000L,store.claims(who(CLERK),null,10).getFirst().get("insurer_part_minor"),"the list says the part that billing got");
   assertEquals(List.of(16000L),shares);assertEquals(Boolean.FALSE,store.claims(who(CLERK),null,10).getFirst().get("share_waiting"));
   assertEquals(3,claimVersion(claim),"the claim itself did not change");
  }

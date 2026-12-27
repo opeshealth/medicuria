@@ -2,11 +2,10 @@
  * Server component: paper only, no inputs, no actions, no patient data. */
 import documentCatalog from "../../../../../registers/hospital-document-template-catalog-v1.json";
 import type {M18DocId} from "../../../lib/patient-portal/documents";
-import {FormFrame,FormSection,FieldGrid,WriteLine,TickBoxes,SignatureLine,BlankTable,type FormLocale} from "./FormFrame";
+import {FormFrame,FormSection,FieldGrid,WriteLine,TickBoxes,SignatureLine,BlankTable} from "./FormFrame";
+import {SIGN,type FormLocale} from "./form-words";
 import {BLANK_FORMS,type Block} from "./blank-forms";
 import styles from "./blank-form.module.css";
-
-const SIGN={en:{signature:"Signature",date:"Date",name:"Full name"},fr:{signature:"Signature",date:"Date",name:"Nom et prénoms"}};
 
 function BlockView({b,l}:{b:Block;l:FormLocale}){
  switch(b.kind){

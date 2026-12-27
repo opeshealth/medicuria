@@ -5,6 +5,7 @@
  * (V700) read their services; the fluid and care-plan forms save. Cards and forms without a service keep "Not connected: <reason>".
  * Nothing here invents a patient, a reading or a dose.
  */
+import {DeceasedNote} from "../registry/DeathMark";
 import {stayReason} from "../../lib/beds/stay-reason";
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {BedMark} from "../ui/BedMark";
@@ -55,6 +56,7 @@ import {NursingTaskRules} from "../nursing/NursingTaskRules";
 import {useWardNames} from "./use-ward-names";
 import {TrendChart} from "../dashboards/kit/Visuals";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
+import {REGISTER_PRINT} from "../nursing/NursePrintSheet";
 import {DualPreview,type PreviewContent} from "../drawn-support/DualPreview";
 
 const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";};
@@ -239,9 +241,9 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(sd==="unavailable"||sd===null)return tr(l,["The stay details could not be read; try again.","Les détails du séjour n’ont pas pu être lus ; réessayez."]);
    const cur=sd.details;
    // V820: diet, allergies and resuscitation status as a new revision (only a prescriber changes the status; the server refuses others).
-   const d=await bff("beds","POST","stay-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,expectedRevision:sd.revision,admissionReason:cur?.admissionReason??"",responsibleDoctorId:cur?.responsibleDoctorId??null,
+   const d=await bff("beds","POST","stay-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,expectedRevision:sd.revision,admissionReason:cur?.admissionReason??"",responsibleDoctorId:cur?.responsibleDoctorId??null,responsibleDoctorSeenId:cur?.responsibleDoctorId??null,
     diet:(v.diet??"").trim().slice(0,200),allergies:(v.allergy??"").trim().slice(0,300),resuscitationStatus:code}});
-   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change ce statut."]):refused(d.status);
+   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change ce statut."]):d.error==="visit_doctor_not_changed"?serverMessage(d.error,l==="fr"?"fr":"en"):refused(d.status);
    if((stay.bed.meta?.iso??"NONE")!==iso){
     const r=await bff("beds","POST","bed-meta/"+stay.bed.bedId.toLowerCase(),{body:{expectedRevision:stay.bed.metaRevision??0,...m,iso}});
     if(!r.ok)return refused(r.status);}
@@ -398,7 +400,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  /** Allergies named in the hospital's list or told on the ward; "" when neither names one. */
  const allergyTold=(sd&&sd!=="unavailable"?sd.details?.allergies??"":"").trim();
  const allergyNamed=[...new Set([allergy.status==="present"?allergy.summary:"",savedAllergy,NONE_WORDS.test(allergyTold)?"":allergyTold].filter(Boolean))].join(" · ");
- /** Printed documents of the Documents tab, on the hospital letterhead (DualPreview), built only from the record's own reads. A part that
+ /** Printed documents of the Documents tab, in the one print preview, built only from the record's own reads. A part that
   *  cannot be read says so on the paper; nothing is invented. */
  const [preview,setPreview]=useState<PreviewContent|null>(null);
  const printDoc=async(key:string,title:string)=>{
@@ -410,7 +412,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   const sec=(heading:string,rows:[string,string][])=>({heading,rows});
   const failed=(r:TabRead)=>r.connected?null:tr(l,["Part of this document could not be read: ","Une partie de ce document n’a pas pu être lue : "])+tr(l,r.why??["not available.","non disponible."]);
   const summary=Array.from({length:8},(_,j)=>summaryLine(j,stay,bed,l,sd,staff));
-  if(key==="band"){setPreview({title,sections:[sec(title,[...who,[tr(l,["Allergies","Allergies"]),allergyNamed||(sd==="unavailable"&&allergy.status==="none"?allergyGapWords("unread",l):allergyWords(allergy,l))],[tr(l,["Resuscitation status","Statut de réanimation"]),summary[7]]])]});return;}
+  if(key==="band"){setPreview({title,doc:{kind:"receipt",paper:"80mm",title,record:REGISTER_PRINT,subject:who.map(([k,v])=>[k,{text:v,strong:true}]),sections:[{type:"facts",rows:[[tr(l,["Allergies","Allergies"]),allergyNamed||(sd==="unavailable"&&allergy.status==="none"?allergyGapWords("unread",l):allergyWords(allergy,l))],[tr(l,["Resuscitation status","Statut de réanimation"]),summary[7]]]}]}});return;}
   if(key==="admit"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),sec(tr(l,["Admission","Admission"]),kvOf("summary",1,summary))]});return;}
   const tabFor:Record<string,string>={chart:"vitals",mar:"meds",careplan:"plan",transfer:"move",dc:"dc",ama:"dc",death:"dc"};
   const r=await fetchTab(tabFor[key]??"",p,e,l);
@@ -446,6 +448,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={beds.href}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={bed?<><BedMark/>{tr(l,["Bed","Lit"])+" "+bed}</>:"—"}/>
+  {patientId&&uuid.test(patientId)&&<DeceasedNote patient={patientId} lang={l}/>}
   {/* Drawn: an allergy stays in red at the top of the record. The hospital's list first, then what was told on the ward. */}
   {ids&&(allergy.status==="present"||allergyNamed?<CriticalAlerts label={tr(l,["Allergies","Allergies"])}><CriticalAlert id="ward-allergy" title={tr(l,["Allergies","Allergies"])} detail={allergyNamed||tr(l,["Documented allergies","Allergies documentées"])}/></CriticalAlerts>:null)}
   {ids&&allergy.status==="unknown"&&<div><Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(allergy.why,l)}</Pill></div>}

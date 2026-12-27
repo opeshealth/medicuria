@@ -25,7 +25,7 @@ const NO_CREATE:Bi=b("the service creates this record from a registered patient,
  "le service crée ce dossier à partir d’un patient enregistré, d’un payeur enregistré et de services codés ; des noms et numéros saisis ne suffisent pas.");
 type Ctx={payers:Record<string,string>;/** The names of the insurers in use, to choose from. */active?:string[]};
 const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
-const money=(minor:unknown,cur:unknown)=>{const n=Number(minor);return Number.isFinite(n)&&str(minor)!==""?n.toLocaleString("fr-FR").replace(/\u202f/g," ")+(str(cur)?" "+str(cur):""):"";};
+const money=(minor:unknown,cur:unknown)=>str(minor)!==""&&Number.isFinite(Number(minor))?moneyText(minor,str(cur)):"";
 
 /** A read as long as its limit may leave older records out: the rows kept from it are then not all of them. */
 const full=(list:unknown)=>Array.isArray(list)&&list.length>=100;

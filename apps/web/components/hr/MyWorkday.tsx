@@ -12,6 +12,7 @@ import {MyLeave} from "./MyLeave";
 import {Field,InFrontDisclosure,StateMessage} from "../dashboards/kit";
 import {CalendarDays} from "lucide-react";
 import styles from "./gate.module.css";
+import {numberName,shownNumber} from "../../lib/hr/staff-number";
 
 type Entry = {startsAt:string; endsAt:string|null; status:string};
 type Workday = {date:string; timeZone:string; staffNumber?:string; shifts:Entry[]; attendance:Entry[];
@@ -83,7 +84,7 @@ function Day({lang,date,selectDate,selfScan}:{lang:Lang;date:string;selectDate:(
   {!result&&<StateMessage kind="loading" message={t.loading}/>}
   {result&&!result.ok&&(["unauthorized","forbidden"].includes(result.kind)?<StateMessage kind="denied" message={t.denied}/>
    :<StateMessage kind="error" lang={lang} message={t.error} onRetry={()=>{setResult(null);setAttempt(n=>n+1);}} retryLabel={t.retry}/>)}
-  {day&&<>{day.staffNumber&&<p>{lang==="fr"?"Matricule":"Staff ID"} · {day.staffNumber}</p>}
+  {day&&<>{day.staffNumber&&<p>{numberName(day,lang)} · {shownNumber(day)}</p>}
    <p>{t.zone} · {day.timeZone}</p><NetworkState key={day.witnessOrigin} origin={day.witnessOrigin} lang={lang}/>
    {selfScan&&<GateAttendance embedded kind="GATE" lang={lang} next={day.lastGate&&!day.lastGate.exitedAt?"OUT":"IN"} onRecorded={()=>setAttempt(n=>n+1)}/>}
    {day.lastGate&&<p>{day.lastGate.exitedAt?presence[lang].exit:presence[lang].entry} · {

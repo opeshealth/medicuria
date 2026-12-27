@@ -88,4 +88,22 @@ final class PatientProofRevocationRelayPgIntegrationTest {
   new PatientProofRevocationRelay(m02,null).publish(corrected);
   assertEquals("DEATH_CORRECTED",sent.getLast().get("reason"),"reception books again also where there is no portal");assertEquals(back,keys.getLast());assertEquals(2,marks.size());
  }
+ /** Theatre, the blood bank and transport hear of a death; without an answer the event waits and the repeat carries the same id. */
+ @Test void theDeathReachesTheOperationsService()throws Exception{
+  List<Map<String,Object>> facts=new ArrayList<>();List<UUID> ids=new ArrayList<>();boolean[] away={true};
+  ServiceReader operations=new ServiceReader(){
+   @Override public Optional<Object> get(TrustedAccessContext a,String path){throw new AssertionError("the relay never reads");}
+   @Override public Reply command(TrustedAccessContext a,String path,UUID key,Map<String,Object> body){
+    assertEquals("/api/v1/operations/patient-facts",path);ids.add(key);
+    if(away[0])throw new SafetyRefused("unavailable");
+    facts.add(body);return new Reply(200,Map.of("status","RECORDED"));
+   }
+  };
+  var relay=new PatientProofRevocationRelay(m02,null,operations);UUID dead=UUID.randomUUID(),back=UUID.randomUUID();
+  var death=new org.medicuria.events.ClinicalOutboxDispatcher.Event(tenant,fac,dead,"patient_death",patient,1,PatientProofRevocationRelay.DEATH,1,dead,"{}",1);
+  assertThrows(org.medicuria.events.ClinicalOutboxDispatcher.Unavailable.class,()->relay.publish(death));
+  away[0]=false;relay.publish(death);
+  relay.publish(new org.medicuria.events.ClinicalOutboxDispatcher.Event(tenant,fac,back,"patient_death",patient,2,PatientProofRevocationRelay.DEATH_CORRECTED,1,back,"{}",1));
+  assertEquals(List.of("DECEASED","DEATH_CORRECTED"),facts.stream().map(x->x.get("kind")).toList());assertEquals(List.of(dead,dead,back),ids);
+ }
 }

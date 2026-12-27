@@ -25,6 +25,13 @@ export function takeCurrencyNames(answer:unknown):void{
 export function currencyDigits(code:string):number{
  try{return new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??0;}catch{return 0;}
 }
+/** The hospital's name of one currency, for a page that writes its amounts itself; the code while the names are not read. */
+export const currencyNameNow=(code:string,lang:"en"|"fr"):string=>names.find(x=>x.code===code.trim())?.[lang]??code;
+/** The answer of the billing settings (M19), for a job that reads those and not the stores. */
+export function takeBillingSettings(answer:unknown):void{
+ const list=(answer as {settings?:{key?:string;value?:unknown}[]}|null)?.settings;
+ takeCurrencyNames({items:Array.isArray(list)?list.find(x=>x?.key==="currency_display_names")?.value:null});
+}
 /** A stored amount (smallest unit) in words; without a currency only the figure, never a guessed code. "—" when there is no amount. */
 export function amountText(minor:unknown,currency:unknown,lang:"en"|"fr"):string{
  const n=typeof minor==="number"?minor:typeof minor==="string"&&minor.trim()!==""?Number(minor):NaN;

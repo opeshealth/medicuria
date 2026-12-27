@@ -175,7 +175,9 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  // Where the service says whether the reader may change the value, a reader who may not sees who can, and no form that would end in a refusal.
  // Elsewhere the right named in the register is compared with the rights of this sign-in (module-status.mjs, "set.").
  const holdsRight=useMayChange(settingRight(s.permission));
- const mayChange=changeable(s,read,holdsRight),mayWrite=mayChange&&!!s.web.write,mayEdit=mayChange&&!!s.web.module;
+ // A value that no service uses yet is shown, never changed: a change would look as if it had an effect.
+ const unused=/\(not in use yet\)/i.test(s.labelEn);
+ const mayChange=!unused&&changeable(s,read,holdsRight),mayWrite=mayChange&&!!s.web.write,mayEdit=mayChange&&!!s.web.module;
  const view=moduleView(s,read),own=view?.settings?.find(x=>x.key===s.web.module!.key);
  const installed=s.state==="installation";
  // A clinical value waits for a second person unless its form says how it is saved: a workflow rule, for one, applies at once, and the page must not say it was only sent.
@@ -205,9 +207,9 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  const brief=!s.web.read||read?.state==="denied"||unread?"":current===null?"":current.length>60?current.slice(0,57)+"…":word(current);
  const unit=/^\d+$/.test(brief)?unitFor(s,full,locale):"";
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
- const lock=!s.web.write&&!s.web.module?null:!mayChange&&read?.state==="ready"?(s.web.write?.mayPath?(locale==="fr"?s.web.write.whoFr:s.web.write.whoEn):whoChanges(s.permission,locale)??t.noRight)??t.noRight:null;
+ const lock=unused||!s.web.write&&!s.web.module?null:!mayChange&&read?.state==="ready"?(s.web.write?.mayPath?(locale==="fr"?s.web.write.whoFr:s.web.write.whoEn):whoChanges(s.permission,locale)??t.noRight)??t.noRight:null;
  // This page itself is not offered as "the page where it is changed".
- const elsewhere=owner&&!installed&&s.screenId!=="M29-S01"?owner:null;
+ const elsewhere=owner&&!installed&&!unused&&s.screenId!=="M29-S01"?owner:null;
  const seen=pageOfEffect(s,isScreen),seenOn=seen?ownerOf({screenId:seen},locale):null,since=sinceWhen(s.effect,locale);
  const parts=split(help??""),on=inForce===true||inForce===1||inForce==="1"||inForce==="ON"?true:inForce===false||inForce===0||inForce==="0"||inForce==="OFF"?false:null;
  // Whether another person approves is said only where it is known.

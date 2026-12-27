@@ -46,7 +46,8 @@ public final class EmergencyCaseEvents {
  /** The current values of one case: the latest event of each kind. */
  public record CaseState(UUID caseId,UUID patientId,String arrivalMode,String stage,String observationBed,String outcome,Instant outcomeAt,Instant lastAt,
    UUID outcomeBy,Instant outcomeConfirmedAt,UUID outcomeConfirmedBy,String secondOpinion,Instant secondOpinionAt,UUID secondOpinionBy,Instant reviewDueAt,
-   String handoverTo,Instant handoverSentAt,UUID handoverSentBy,Instant handoverAcceptedAt,Instant mortuarySentAt){}
+   String handoverTo,Instant handoverSentAt,UUID handoverSentBy,Instant handoverAcceptedAt,Instant mortuarySentAt,
+   /** The plan written with the observation bed, while the patient is in observation without an outcome. */String observationPlan){}
  public record Board(List<CaseState> cases,Map<String,Integer> arrivalsByMode,Map<String,Map<String,Integer>> outcomesBySex,int observationBedsInUse,List<Event> deaths){}
 
  private final org.medicuria.persistence.TenantScopedPatientJdbc.Connections connections;
@@ -295,7 +296,8 @@ public final class EmergencyCaseEvents {
    l.put(e.kind(),e);
    // The latest observation step decides the next review; leaving observation ends it.
    if("OBS_REVIEW".equals(e.kind())||e.dueAt()!=null)l.put("due",e);
-   if("STAGE".equals(e.kind())&&!"OBSERVATION".equals(e.code()))l.remove("due");
+   if("OBS_BED".equals(e.kind())&&e.note()!=null&&!e.note().isBlank())l.put("plan",e);   // a later change of bed without a plan keeps the plan
+   if("STAGE".equals(e.kind())&&!"OBSERVATION".equals(e.code())){l.remove("due");l.remove("plan");}
    switch(e.kind()){
     case "ARRIVAL_MODE"->{if(s[0]==null&&today)arrivals.merge(e.code(),1,Integer::sum);s[0]=e.code();}
     case "STAGE"->s[1]=e.code();
@@ -316,12 +318,13 @@ public final class EmergencyCaseEvents {
   for(var en:cur.entrySet()){
    var s=en.getValue();var t=times.get(en.getKey());
    var l=last.get(en.getKey());
-   Event out=l.get("OUTCOME"),conf=l.get("OUTCOME_CONFIRMED"),second=l.get("SECOND_OPINION"),due=l.get("due"),sent=l.get("HANDOVER_SENT"),acc=l.get("HANDOVER_ACCEPTED"),mort=l.get("MORTUARY_SENT");
+   Event out=l.get("OUTCOME"),conf=l.get("OUTCOME_CONFIRMED"),second=l.get("SECOND_OPINION"),due=l.get("due"),sent=l.get("HANDOVER_SENT"),acc=l.get("HANDOVER_ACCEPTED"),mort=l.get("MORTUARY_SENT"),plan=l.get("plan");
    cases.add(new CaseState(en.getKey(),patient.get(en.getKey()),s[0],s[1],s[2],s[3],t[0],t[1],
     out==null?null:out.recordedBy(),conf==null?null:conf.recordedAt(),conf==null?null:conf.recordedBy(),
     second==null?null:second.code(),second==null?null:second.recordedAt(),second==null?null:second.recordedBy(),
     s[3]==null&&"OBSERVATION".equals(s[1])&&due!=null?due.dueAt():null,
-    sent==null?null:sent.party(),sent==null?null:sent.recordedAt(),sent==null?null:sent.recordedBy(),acc==null?null:acc.recordedAt(),mort==null?null:mort.recordedAt()));
+    sent==null?null:sent.party(),sent==null?null:sent.recordedAt(),sent==null?null:sent.recordedBy(),acc==null?null:acc.recordedAt(),mort==null?null:mort.recordedAt(),
+    s[3]==null&&"OBSERVATION".equals(s[1])&&plan!=null?plan.note():null));
    if(s[3]==null&&"OBSERVATION".equals(s[1])&&s[2]!=null)beds++;
   }
   return new Board(cases,arrivals,bySex,beds,deaths);

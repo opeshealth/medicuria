@@ -18,7 +18,9 @@ export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL
 export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;stage:"TREATMENT"|"OBSERVATION"|"LEAVING"|null;observationBed:string|null;outcome:string|null;outcomeAt:string|null;lastAt:string;
  /** V1169 follow-up; absent from an older service. */
  outcomeBy?:string|null;outcomeConfirmedAt?:string|null;outcomeConfirmedBy?:string|null;secondOpinion?:string|null;secondOpinionAt?:string|null;secondOpinionBy?:string|null;reviewDueAt?:string|null;
- handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null};
+ handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null;
+ /** What was planned with the observation bed, while the observation lasts. */
+ observationPlan?:string|null};
 export type EventExtra={party?:string;sealNumber?:string;dueMinutes?:number};
 export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number;
  /** E30: counts per stage over every visible case, taken by the service (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM). */
@@ -96,6 +98,8 @@ export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
 
 /** Decided and not yet confirmed (by a second person only where the hospital asks for one): the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
 export const toConfirm=(c:EdCaseState|undefined):boolean=>!!c?.outcome&&!c.outcomeConfirmedAt;
+/** The reader decided this outcome and the hospital asks another person to confirm it: the service refuses the reader (own_outcome). Settings not read: the service decides. */
+export const ownOutcome=(c:EdCaseState|undefined,settings:Loaded<EdSettings>,me:string|null):boolean=>typeof settings==="object"&&settings.outcomeSecondPerson===true&&!!me&&c?.outcomeBy?.toLowerCase()===me.toLowerCase();
 /** The patient has left: the outcome is confirmed and nothing is left to hand over. */
 /** Died here, or brought in already dead: the same death form and mortuary steps. */
 export const isDeath=(outcome:string|null|undefined):boolean=>outcome==="DECEASED"||outcome==="DEAD_ON_ARRIVAL";
@@ -141,7 +145,7 @@ export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","Sans rendez-vous"
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
  OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};
-export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
+export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Masculin"]],["FEMALE",["Female","Féminin"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
 /** What was planned for this observation: the last plan written with a bed since the observation began; a later change of bed without a plan keeps it. */
 export function observationPlan(events:readonly {kind:string;code?:string|null;note?:string|null}[]):string|null{

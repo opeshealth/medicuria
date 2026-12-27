@@ -23,7 +23,8 @@ export function nameAndWords(label:string):{name:string;words:Record<string,stri
   if(parts.length<2||Object.keys(words).length)return whole;
   for(const [,n,text] of parts)words[n]=text.trim();
   return "";
- }).replace(/\s{2,}/g," ").trim();
+ // A file size is shown and typed in megabytes (megabytes, bytesOf), so its name does not say bytes.
+ }).replace(/,\s*(?:in bytes|en octets)\b,?/i,"").replace(/\s{2,}/g," ").trim();
  return {name,words};
 }
 const upper=(v:string)=>v.charAt(0).toUpperCase()+v.slice(1);
@@ -95,6 +96,20 @@ export function sizeWords(label:string,value:string,locale:Locale):string{
  if(!/\b(bytes|octets)\b/i.test(label))return "";
  const n=Number(value),mb=n>=1048576,size=Math.round(n/(mb?1048576:1024)*10)/10;
  return String(size).replace(".",locale==="fr"?",":".")+(mb?locale==="fr"?" Mo":" MB":locale==="fr"?" Ko":" KB");
+}
+/** A size a service keeps in bytes, told by the name of the setting. */
+export const inBytes=(label:string)=>/\b(bytes|octets)\b/i.test(label);
+const MB=1048576;
+/** Bytes as the number of megabytes a person types, "5" or "1.5"; anything that is not a whole number of bytes is left as it is. */
+export function megabytes(bytes:string,locale:Locale):string{
+ if(!/^\d+$/.test(bytes))return bytes;
+ const n=String(Math.round(Number(bytes)/MB*1000)/1000);
+ return locale==="fr"?n.replace(".",","):n;
+}
+/** Typed megabytes, with a point or a comma, as the whole bytes the service keeps; "" when it is not a number. */
+export function bytesOf(typed:string):string{
+ const v=typed.trim().replace(",",".");
+ return /^\d{1,7}(\.\d+)?$/.test(v)?String(Math.round(Number(v)*MB)):"";
 }
 /** Is the value in force something else than the standard one? null when it cannot be said (not read, a list, a secret). */
 export function differs(s:Setting,value:unknown):boolean|null{

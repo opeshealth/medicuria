@@ -40,4 +40,6 @@ medicuria:
   content:
     issuer: ${MEDICURIA_CONTENT_OIDC_ISSUER}
     audience: ${MEDICURIA_CONTENT_OIDC_AUDIENCE}
+    # Install setting: the hospital's time zone, used while the scheduling service (M02) gives none.
+    facility-zone: ${MEDICURIA_CONTENT_FACILITY_ZONE:Africa/Douala}
     db-runtime-role: ${MEDICURIA_CONTENT_DB_RUNTIME_ROLE:medicuria_content_runtime}

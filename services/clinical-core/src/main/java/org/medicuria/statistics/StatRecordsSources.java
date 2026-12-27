@@ -232,7 +232,7 @@ final class StatRecordsSources {
   add("mortality.diagnoses_by_certainty","diagnosis","status",String.format(DIAGNOSIS,"d.recorded_at")
    +"WHERE d.status='ACTIVE' AND d.certainty IN ('SUSPECTED','PROVISIONAL','CONFIRMED') AND d.recorded_at>=p.s AND d.recorded_at<p.e");
   add("mortality.deaths_without_primary_diagnosis","encounter_outcome","",String.format(OUTCOME,"o.confirmed_at").replace("FROM encounter_outcomes o","FROM "+MortalityArea.DEATHS+" o")+CONFIRMED_DEATH
-   +"AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")");
+   +"AND o.encounter_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id"+PRIMARY+")");
 
   // ---- maternity
   add("maternity.newborns_registered","patient","sex",

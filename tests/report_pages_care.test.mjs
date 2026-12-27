@@ -3,13 +3,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {changeWords,countDays,countRows,inPeriod,periodBefore,rangeWords,reportCsv,reportPaper,reportRange,totalRow} from "../apps/web/components/reports/report-model.ts";
-import {stripTypeScriptTypes} from "node:module";
 
 const web="../apps/web/components/";
 const read=p=>readFileSync(new URL(web+p,import.meta.url),"utf8").replaceAll("\r\n","\n");
-// print-html.ts imports without file endings, which only the web build resolves: its one pure function is read on its own.
-const source=read("drawn-support/print-html.ts"),from=source.indexOf("export function screenSections"),
- screenSections=new Function(stripTypeScriptTypes(source.slice(from,source.indexOf("\n}",from)+2).replace("export ",""))+";return screenSections;")();
 const c=(preset,from="",to="")=>({preset,from,to});
 
 test("a period and the one before it cover the same number of hospital days",()=>{
@@ -52,9 +48,14 @@ test("the paper, the file and the screen say the same, and an unread part is sai
  const csv=reportCsv(doc,"en");
  for(const x of ['"Planned";"—";"2"','"\'=Room 1";"3"','"Could not be read."','"Total";"3"'])assert.ok(csv.includes(x),x);
  const paper=reportPaper(doc,"en");
- assert.deepEqual(paper.table.rows.at(-1),["Total","3"]);
- // the on-screen view of the preview shows the sections and the rows of the table, not only the sections
- assert.equal(screenSections(paper).length,paper.sections.length+2);
+ assert.equal(paper.kind,"report");assert.equal(paper.period,doc.period);
+ const detail=paper.sections.find(s=>s.title==="List");
+ assert.deepEqual(detail.totals,[["Total","3"]]);assert.deepEqual(detail.rows,[["Room 1","3"]]);
+ // A figure not read stays empty beside its earlier value, a chart comes with the table of its own numbers, and what was not read says so.
+ assert.deepEqual(paper.sections[0].items[0],{label:"Planned",value:null,note:"Period before: 2"});
+ const chart=paper.sections.findIndex(s=>s.type==="chart");
+ assert.deepEqual(paper.sections[chart+1].rows,[["=Room 1",3]]);
+ assert.ok(paper.sections.some(s=>s.title==="Cycles"&&s.text==="Could not be read."));
 });
 
 test("every care report page uses the one shared set of report parts",()=>{

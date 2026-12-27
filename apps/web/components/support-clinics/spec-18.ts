@@ -928,8 +928,8 @@ export const SPEC_18:DrawnSpec={
     "Registre des équipements"
    ],
    "sub": [
-    "Where it is and when it is next serviced.",
-    "Lieu et prochain entretien."
+    "Where it is and when it is next serviced. The machines of the laboratory, imaging and sterilisation are followed in their own registers.",
+    "Lieu et prochain entretien. Les appareils du laboratoire, de l’imagerie et de la stérilisation sont suivis dans leurs propres registres."
    ],
    "pre": "AST",
    "start": "OK",

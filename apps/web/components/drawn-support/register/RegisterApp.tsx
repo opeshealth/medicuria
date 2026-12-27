@@ -5,6 +5,7 @@
  * paper of a list or a record (Print preview first, then On screen). Nothing is invented: a screen whose service does not give the
  * register shows the drawn layout with a "Not connected" line and its steps disabled; a step with no service says why and never changes a row.
  */
+import {DeceasedNote} from "../../registry/DeathMark";
 import {DateInput} from "../../ui/DateInput";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
@@ -40,6 +41,7 @@ import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
 import {R,UNFIT_WHY,mayStillLeave,refusedWords} from "./text";
 import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
+import {withOffered} from "./offered";
 import type {ActResult,Bi,Choices,Connector,Extra,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,RelatedList,Step} from "./types";
 
 export const SPECS:Record<16|17,RegSpec>={16:SPEC16,17:SPEC17};
@@ -97,10 +99,11 @@ export function RegisterScreen({id,recordKey}:{id:string;recordKey?:string|null}
 }
 
 const LOOKS={blood:"M15",mortuary:"M27",insurance:"M20",referrals:"M16",transport:"M25"} as const;
-function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;recordKey:string|null}){
+function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:RegScreen;recordKey:string|null}){
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
- const conn=CONNECTORS[screen.id];
+ const conn=CONNECTORS[drawnScreen.id];
  const {state,reload,refresh}=useRegisterRows(conn);
+ const screen=useMemo(()=>withOffered(drawnScreen,state.ctx),[drawnScreen,state.ctx]);
  const {can,phase:rights}=useCapabilities("operations",[conn?.office?.right,conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
  /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
  /** A person with reading rights only (the hospital director) sees the register without its steps. */
@@ -253,6 +256,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {classic}
    </>)}
    {notice&&<p className={cx(css.state,!notice.ok&&css.bad)} role="status">{notice.text}</p>}
+   {row.patientRef&&<DeceasedNote patient={row.patientRef} lang={lang}/>}
    <RowWarning row={row} lang={lang}/>
    <div className="cx-card"><div className="ch"><h2>{r.details}</h2></div>
     <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...more(row)].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
@@ -341,7 +345,7 @@ const patientField=(s:RegScreen)=>s.f.find(f=>f.l.en==="Patient record"||f.l.en=
 const show=(v:string|undefined,f:Field,lang:Lang)=>{
  if(v===undefined||v==="")return "";
  if(f.t==="check")return v==="true"?R[lang].yes:R[lang].no;
- if(f.t==="select"){const o=f.o?.find(x=>x.v===v);return o?o.l[lang]:v;}
+ if(f.t==="select"){const o=f.o?.find(x=>x.v===v)??f.drawn?.find(x=>x.v===v);return o?o.l[lang]:v;}
  if(f.t==="date"&&/^\d{4}-\d{2}-\d{2}/.test(v))return v.slice(8,10)+"/"+v.slice(5,7)+"/"+v.slice(0,4);
  return v;
 };
@@ -471,7 +475,7 @@ function Files({screenId,rowKey,turn,lang}:{screenId:string;rowKey:string;turn:n
 /** A text field with a list to choose from; another value is allowed and the reader is told what that means. */
 function ChoiceInput({f,lang,value,choices}:{f:Field;lang:Lang;value?:string;choices:Choices[string]}){
  const [v,setV]=useState(value??""),id="choices-"+f.k,same=(x:string)=>x.trim().toUpperCase().replace(/\s+/g," ");
- const said=!choices.list?choices.unread:v.trim()&&!choices.list.some(c=>same(c.v)===same(v))?choices.other:null;
+ const said=!choices.list?choices.unread:v.trim()&&!choices.list.some(c=>same(c.v)===same(v))?choices.other:choices.list.find(c=>same(c.v)===same(v))?.warn??null;
  return <><label><span>{f.l[lang]}{f.r?" *":""}</span><input name={f.k} type="text" list={id} autoComplete="off" value={v} onChange={e=>setV(e.target.value)} aria-describedby={id+"-note"}/></label>
   <datalist id={id}>{(choices.list??[]).map(c=><option key={c.v} value={c.v}>{c.l[lang]}</option>)}</datalist>
   <p id={id+"-note"} className="fnote" role="status">{said?said[lang]:""}</p></>;

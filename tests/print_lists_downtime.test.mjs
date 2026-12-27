@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {listPaper} from "../apps/web/components/print-lists/paper.ts";
 import {DOWNTIME_SHEETS,downtimeSheet} from "../apps/web/lib/print-lists/downtime.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
@@ -22,8 +23,10 @@ test("each line holds the real time first and the entry into the system last, bl
 });
 test("the sheets are in the list of printable lists and their lines are tall enough to write on",()=>{
  assert.match(read("apps/web/components/print-lists/registry.ts"),/GROUPS:PrintGroup\[\]=\[[^\]]*DOWNTIME[^\]]*\]/);
- assert.match(read("apps/web/components/print-lists/PrintSheet.tsx"),/sheet\.blank\?" pl-blank"/);
- assert.match(read("apps/web/components/print-lists/print-lists.css"),/\.pl-blank tbody td\{height:/);
+ // The paper is a sheet to fill in by hand: the print engine makes its lines higher and draws a box round every cell.
+ const sheet=downtimeSheet(DOWNTIME_SHEETS[0],"fr"),paper=listPaper({sheet,title:"T",id:DOWNTIME_SHEETS[0].id,reference:"PAP-20261227-0800-01",date:"27/12/2026",lang:"fr"});
+ const table=paper.sections.find(s=>s.type==="table");
+ assert.equal(table.byHand,true);assert.equal(table.rows.length,sheet.sections[0].rows.length);assert.equal(table.rows[0][0],1);assert.equal(paper.record.ref,"PAP-20261227-0800-01");
 });
 test("vital signs copied from paper on the ward keep their real time and the number of the sheet",()=>{
  const t=read("apps/web/components/wards-maternity/InpatientRecord.tsx");

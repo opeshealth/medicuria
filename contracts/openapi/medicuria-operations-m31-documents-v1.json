@@ -348,6 +348,24 @@
      "prints"
     ],
     "properties": {
+     "printPurposes": {
+      "type": "array",
+      "description": "The usual reasons for a print this hospital offers (setting M31 document_print_purposes). Another reason may be typed.",
+      "items": {
+       "type": "object",
+       "properties": {
+        "code": {
+         "type": "string"
+        },
+        "en": {
+         "type": "string"
+        },
+        "fr": {
+         "type": "string"
+        }
+       }
+      }
+     },
      "itemId": {
       "type": "string",
       "format": "uuid"

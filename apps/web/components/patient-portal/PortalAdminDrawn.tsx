@@ -11,6 +11,7 @@ import {Btn,Card,DrawnForm,FormField,Head,ListCard,NotConnected,Pill} from "./po
 import {useIntentKey,useStaffList,type AccountRow} from "./PortalStaffDesk";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {call} from "../../lib/patient-portal/client";
+import {printRegister} from "../print/print-register";
 import {serverMessage} from "../../lib/clinical/server-message";
 
 type Lang="en"|"fr";
@@ -96,7 +97,7 @@ export function InstallerScreen({lang}:{lang:Lang}){
    {act.mode==="DONE"&&<label className="chk"><input type="checkbox" checked={checked} onChange={e=>setChecked(e.target.checked)}/> {w.iChecked}</label>}
   </DrawnForm></Card>}
   <ListCard<StepRow> rows={rows} rowKey={r=>r.stepCode} text={r=>w[r.stepCode]} tableLabel={w.installer} exportName="installer"
-   plain={r=>[w[r.stepCode],r.value??"",w[r.state]]} onPrint={()=>window.print()}
+   plain={r=>[w[r.stepCode],r.value??"",w[r.state]]} onPrint={(columns,rows)=>printRegister({title:w.installer,table:{columns,rows}},lang)}
    t={{all:w.all,search:w.search,sort:w.sort,asListed:w.asListed,byName:w.byName,nothing:w.nothing,export:w.export,printList:w.printList}}
    columns={[{label:w.step,render:r=>w[r.stepCode]},{label:w.value,render:r=>r.value??""},
     {label:w.state,render:r=><Pill tone={r.state==="DONE"?"ok":r.state==="FAILED"?"urg":"rou"}>{w[r.state]}</Pill>},
@@ -202,7 +203,7 @@ export function PortalInvitationsScreen({lang,onWorkflow}:{lang:Lang;onWorkflow:
   <Head icon="mail-forward" title={w.title} sub={w.sub} actions={<Btn primary icon="plus" label={w.invite} onClick={onWorkflow}/>}/>
   {list.phase==="loading"&&<p role="status">{w.loading}</p>}
   {list.phase!=="loading"&&list.phase!=="ready"&&<p role="alert">{w.fail}</p>}
-  <ListCard rows={rows} rowKey={r=>r.id} text={r=>r.label} tableLabel={w.title} exportName="portal-invitations" emptyText={w.nothing} onPrint={()=>window.print()}
+  <ListCard rows={rows} rowKey={r=>r.id} text={r=>r.label} tableLabel={w.title} exportName="portal-invitations" emptyText={w.nothing} onPrint={(columns,rows)=>printRegister({title:w.title,table:{columns,rows}},lang)}
    chipOf={r=>({key:r.st,label:w[r.st]})}
    plain={r=>[r.label,r.phone??w.notRecorded,r.identity_evidence??w.notRecorded,w[r.st]]}
    t={{all:l.all,search:l.search,sort:l.sort,asListed:l.asListed,byName:l.byName,nothing:w.nothing,export:l.export,printList:l.printList}}

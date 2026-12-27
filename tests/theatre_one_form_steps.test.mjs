@@ -15,7 +15,7 @@ Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configu
 dom.window.matchMedia??=()=>({matches:false,addEventListener(){},removeEventListener(){}});
 const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
 const say=console.error;console.error=(...a)=>{if(!/not wrapped in act/.test(String(a[0])))say(...a);};
-const pushed=[],cache=new Map();
+const pushed=[],papers=[],cache=new Map();
 const router={push(to){pushed.push(String(to));},replace(){},refresh(){}};
 function load(relative){
  const file=path.join(root,relative);if(cache.has(file))return cache.get(file).exports;
@@ -27,6 +27,8 @@ function load(relative){
   if(name==="react"||name.startsWith("react/")||name==="react-dom")return app(name);
   if(name==="next/navigation")return {useRouter:()=>router,useSearchParams:()=>new URLSearchParams(),usePathname:()=>"/workforce"};
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>h("a",p,children)};
+  // The one print engine is proved in one_print_engine; here only what the paper says is read.
+  if(name.endsWith("print/PrintPreview"))return {printDocument:doc=>papers.push(doc),PrintPreview:()=>null};
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.startsWith(".")){
@@ -54,6 +56,7 @@ globalThis.fetch=async(url,init)=>{
  const p=String(url).replace(/^.*\/M14\//,""),reply=(v,status=200)=>({ok:status<400,status,headers:new Headers({"content-type":"application/json"}),json:async()=>v,text:async()=>JSON.stringify(v)});
  if(init?.method==="POST"&&String(url).includes("/M14/")){sent.push([p,JSON.parse(init.body)]);if(service.refuseBody?.(sent.at(-1)[1]))return reply({error:"stale_version"},409);const no=service.refuse?.[p];return no?reply({error:no},409):reply(p==="cases"?{caseId:CASE,state:"PROPOSED",version:1}:{});}
  if(p.startsWith("cssd/")&&service.cssd)return reply(service.cssd(p));
+ if(service.blood&&/blood-bank\/proxy\/requests\?/.test(p))return reply(service.blood);
  if(p==="config")return reply(CONFIG);
  if(p==="config/status")return reply(Object.fromEntries(["ROOM","PROCEDURE","CHECKLIST_SIGN_IN","CHECKLIST_TIME_OUT","CHECKLIST_SIGN_OUT","MONITORING_FIELD","COUNT_ITEM","RECOVERY_CRITERION","DESTINATION"].map(k=>[k,1])));
  if(p.startsWith("cases?"))return reply(service.detail?[service.detail.case]:[row("BOOKED")]);
@@ -190,7 +193,8 @@ test("the papers of the case can be printed and name the patient's operation",as
  const p=await page("M14-S05",{detail:detail("IN_PROCEDURE",{intraop:[{eventKind:"SPECIMEN",value:"Hernia sac",specimenNo:"SP-000009",recordedAt:"2030-01-02T08:20:00Z"}]})},{viewerRole:"surgeon"});
  await press(p.host,"Documents");
  for(const n of ["Consent form","Anaesthesia assessment","Specimen labels"])assert.equal(button(p.host,n)?.disabled,false,n);
- await press(p.host,"Specimen labels");assert.match(document.body.textContent,/SP-000009/);assert.match(document.querySelector("[data-nurse-sheet]").textContent,/Hernia repair/);await p.end();
+ await press(p.host,"Specimen labels");assert.match(JSON.stringify(papers.at(-1)),/SP-000009.*Hernia repair/);
+ await press(p.host,"Consent form");const consent=papers.at(-1);assert.equal(consent.signs.length,3);assert.match(JSON.stringify(consent.sections[0]),/Hernia repair/);await p.end();
 });
 
 /** The people of the hospital: the HR record and the account are two different numbers; one person has no account. */
@@ -236,12 +240,12 @@ test("the printed anaesthesia record holds the medicines given and the times; me
  const given=(entryId,more)=>({entryId,kind:"MEDICINE",name:"Test medicine",dose:"10 mg",route:"IV",givenAt:"2030-01-02T08:10:00Z",givenBy:STAFF,correctsId:null,correctionReason:null,recordedAt:"2030-01-02T08:11:00Z",...more});
  const read=detail("IN_PROCEDURE",{anaesthesia:[{entryKind:"RECORD",fieldCode:"PULSE",value:"82",observedAt:"2030-01-02T08:05:00Z",clinicianId:STAFF}]});
  const paper=async medicines=>{const p=await page("M14-S05",{detail:read,medicines,times:{timesId:"t1",anaesthesiaStart:"2030-01-02T08:00:00Z",incision:"2030-01-02T08:20:00Z",closure:null,anaesthesiaEnd:null}},{viewerRole:"anaes"});
-  await press(p.host,"Documents");await press(p.host,"Anaesthesia record");await settle();const e=document.querySelector("[data-nurse-sheet]").cloneNode(true);await p.end();return e;};
+  await press(p.host,"Documents");await press(p.host,"Anaesthesia record");await settle();const said=JSON.stringify(papers.at(-1));await p.end();return said;};
  const whole=await paper([given("m1"),given("m2",{dose:"20 mg",correctsId:"m1",correctionReason:"Wrong dose written"})]);
- assert.match(whole.textContent,/82/);assert.match(whole.textContent,/20 mg · Into a vein/);assert.match(whole.textContent,/Marie Test/);assert.match(whole.textContent,/Wrong dose written/);
- assert.ok([...whole.querySelectorAll("s")].some(x=>/10 mg/.test(x.textContent)),"the corrected dose is struck through");
- assert.match(whole.textContent,/Anaesthesia start/);assert.match(whole.textContent,/Incision/);
- assert.match((await paper("down")).textContent,/could not be read\. This paper is not complete/);
+ assert.match(whole,/82/);assert.match(whole,/20 mg · Into a vein/);assert.match(whole,/Marie Test/);assert.match(whole,/Wrong dose written/);
+ assert.match(whole,/"text":"10 mg[^"]*","note":"corrected","old":true/,"the corrected dose is struck through");
+ assert.match(whole,/Anaesthesia start/);assert.match(whole,/Incision/);
+ assert.match(await paper("down"),/could not be read\. This paper is not complete/);
 });
 test("a job account is known as the theatre job it is drawn as, and the surgeon's own name is filled in",async()=>{
  const {dashboardProfile}=await import(new URL("../apps/web/lib/app-shell/role-nav.mjs",import.meta.url)),{theatreViewerRole}=load("apps/web/components/surgery-and-theatre/viewer-role.ts");
@@ -286,6 +290,23 @@ test("sterilisation pages: the test is on its machine, a used set opens its oper
  p=await show({view:"sterilisers"},{"read.theatreSettingsPropose":"role"});assert.equal(button(p.host,"Add a steriliser"),undefined);await p.end();
  p=await show({view:"set",id:STAFF});const open=[...p.host.querySelectorAll("a")].find(a=>a.textContent==="Open");
  assert.match(open?.getAttribute("href")??"",new RegExp("\\?case="+CASE));
- assert.match(p.host.textContent,/Hernia repair/);assert.doesNotMatch(p.host.textContent,/HERNIA|IN_PROCEDURE/);await p.end();
+ assert.match(p.host.textContent,/Hernia repair/);assert.doesNotMatch(p.host.textContent,/HERNIA|IN_PROCEDURE/);
+ await press(p.host,"Print set label");const label=papers.at(-1);assert.deepEqual([label.kind,label.number,label.label],["label","SET-1",{width:70,height:40}],"a label of its own size, never the page");await p.end();
  for(const link of [true,false]){p=await show({view:"cycles",machinesLink:link});assert.equal([...p.host.querySelectorAll("a")].some(a=>a.textContent==="Sterilisers"),link);await p.end();}
+});
+
+test("urgent blood: the theatre nurse is told to call a doctor, and only a doctor is offered the emergency signature",async()=>{
+ const {TransfusionRequestDrawer}=load("apps/web/components/dashboards/doctor/drawn/TransfusionRequestForm.tsx"),{ViewerAccess}=load("apps/web/lib/app-shell/viewer-access.ts");
+ const {featureStatuses}=await import("../apps/web/lib/app-shell/module-status.mjs");
+ const rights=permissions=>featureStatuses({operations:{ok:true,permissions}});
+ service={blood:[{requestId:CASE,patientRef:PATIENT,product:"RBC",units:1,urgency:"EMERGENCY",status:"REQUESTED",version:1,createdAt:"2030-01-02T08:00:00Z",emergencySignedAt:null}]};
+ for(const [held,signs,lang,words] of [[["m15:request"],false,"en",/only a doctor signs/],[["m15:request"],false,"fr",/seul un médecin signe/],[["m15:request","m15:reaction_review"],true,"en",/only a doctor signs/]]){
+  const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
+  await act(async()=>r.render(h(ViewerAccess.Provider,{value:rights(held)},h(TransfusionRequestDrawer,{lang,patients:[{id:PATIENT,label:"Synthetic One"}],onClose(){}}))));await settle();
+  await act(async()=>setValue(document.querySelector("#txr-g"),"EMERGENCY"));await settle();
+  assert.equal(!!document.querySelector("[aria-describedby='txr-now-help']"),signs,held.join());
+  assert.equal(!!button(document,"Sign the emergency release")||!!button(document,"Signer la délivrance en urgence vitale"),signs);
+  assert.equal(words.test(document.body.textContent),!signs);
+  assert.ok(button(document,lang==="fr"?"Envoyer la demande":"Send request"),"the request itself can always be sent");
+  await act(async()=>r.unmount());host.remove();}
 });

@@ -14,6 +14,7 @@ export const WORK_RIGHTS=Object.freeze({
  "reviews.keep":["operations",["m31:amend","m33:access_review"]],
  "services.ok":["operations",["m29:review"]],"publications.ok":["operations",["m29:publish"]],
  "templates.send":["operations",["m31:approve","m31:settings_approve"]],"templates.ok":["operations",["m31:publish","m31:settings_approve"]],"templates.no":["operations",["m31:publish","m31:settings_approve"]],
+ "enrolments.send":["operations",["m36:lifecycle"]],"enrolments.end":["operations",["m36:lifecycle"]],
  "devices.off":["operations",["m36:lifecycle"]],"devices.fix":RECORD,"devices.diag":RECORD,
  "associations.check":["operations",["m36:verify"]],"quarantine.drop":["operations",["m36:review"]],
  "integration.retry":["integrations",["m35:replay_request"]],"replay.ok":REPLAY,"replay.no":REPLAY,
@@ -36,7 +37,7 @@ export const WORK_RIGHTS=Object.freeze({
  "form.mappings.test":["integrations",["m35:mapping_validate"]],"form.mappings.pub":["integrations",["m35:mapping_approve"]],
  "form.associations.create":["operations",["m36:associate"]],"form.quarantine.fix":["operations",["m36:review"]],
  "form.conflicts.solve":["offline",["m38:conflict_resolve"]],"form.transfers.create":["offline",["m38:transfer_propose"]],
- "form.recovery.create":RECOVERY("recovery_plan"),"form.provisioning.create":["fleet",["m39:tenant_request"]],"form.rollout.create":ROLLOUT,
+ "form.recovery.create":RECOVERY("recovery_plan"),"form.recovery.run":RECOVERY("recovery_operate"),"form.provisioning.create":["fleet",["m39:tenant_request"]],"form.rollout.create":ROLLOUT,
  "form.templates.create":["operations",["m31:create"]],
  "pharmacy.close":["pharmacy",["pharmacy.admin_request.handle"]],
 });

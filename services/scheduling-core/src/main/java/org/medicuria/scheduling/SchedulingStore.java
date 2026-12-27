@@ -1215,6 +1215,10 @@ public class SchedulingStore {
    boolean reception="ON".equals(mode)&&frontDesk(a);
    out.put("viewerMayPublish",a.grants().contains("m02:slot_publish")||reception);
    out.put("viewerMayBlock",a.grants().contains("m02:slot_block")||reception);
+   // The waiting list page offers only the steps this viewer's own permissions allow; every command checks again.
+   out.put("viewerMayOffer",a.grants().contains("m02:offer"));
+   out.put("viewerMayAccept",a.grants().contains("m02:waitlist_accept"));
+   out.put("viewerMayWaitlist",a.grants().contains("m02:waitlist"));
    return out;
   });
  }

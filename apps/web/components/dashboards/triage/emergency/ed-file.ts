@@ -6,6 +6,7 @@
  * "denied", any other failure "unavailable", never an empty list.
  */
 import {useEffect,useState} from "react";
+import {allergyGapWords,allergyWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import {mayRead} from "../../../../lib/app-shell/viewer-access";
 import {allergyUrl,parseAllergies,type AllergySummary} from "../../../../lib/consultation/patient-summary.mjs";
 
@@ -70,14 +71,15 @@ export function useEdAllergies(patientId:string|null):FileRead<AllergySummary>{
  return v;
 }
 
-/** The words for the allergy line of the file, the wristband and the record. */
+/** The words for the allergy line of the file, the wristband and the record: those of every other page, with "(severe)" beside a high-risk substance. */
 export function allergyText(a:FileRead<AllergySummary>,fr:boolean):string{
  // Printed on the wristband: every gap is said in full, never as a dash or dots.
- if(a===undefined)return fr?"Pas encore lues":"Not read yet";
- if(a==="denied")return fr?"Votre poste ne lit pas les allergies : interroger le patient":"Your job does not read allergies: ask the patient";
- if(a==="unavailable")return fr?"Non lisibles":"Could not be read";
- if(a.state==="NO_KNOWN_ALLERGIES")return fr?"Aucune allergie connue":"No known allergies";
- if(a.state==="UNKNOWN")return fr?"Évaluation incomplète":"Assessment not complete";
- if(a.state==="NOT_ASSESSED")return fr?"Aucune information sur les allergies : interroger le patient":"No allergy information recorded: ask the patient";
- return a.items.map(i=>i.substance+(i.criticality==="high"?(fr?" (grave)":" (severe)"):"")).join(", ")||(fr?"Allergies enregistrées":"Allergies recorded");
+ const lang=fr?"fr":"en";
+ if(a===undefined)return allergyGapWords("reading",lang);
+ if(a==="denied")return allergyGapWords("denied",lang)+(fr?" : interroger le patient":": ask the patient");
+ if(a==="unavailable")return allergyGapWords("unread",lang);
+ if(a.state==="NO_KNOWN_ALLERGIES")return allergyWords({status:"none"},lang);
+ if(a.state==="UNKNOWN")return allergyGapWords("incomplete",lang);
+ if(a.state==="NOT_ASSESSED")return allergyGapWords("not-assessed",lang);
+ return allergyWords({status:"present",summary:a.items.map(i=>i.substance+(i.criticality==="high"?(fr?" (grave)":" (severe)"):"")).join(", ")},lang);
 }

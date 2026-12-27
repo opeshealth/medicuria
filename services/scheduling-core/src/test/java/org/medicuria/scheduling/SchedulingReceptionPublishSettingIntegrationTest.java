@@ -104,6 +104,15 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   assertEquals(false,admin.queryForObject("SELECT published_by_reception FROM medicuria_schedule.slots WHERE id=?",Boolean.class,sched));
  }
 
+ /** The waiting list page offers a step only to who holds its permission. */
+ @Test void theWaitingListStepsFollowTheViewersPermissions(){
+  var supervisor=store.receptionPublish(new Actor(ADMIN,CELL,FAC,Set.of("m02:read","m02:slot_block")));
+  var coordinator=store.receptionPublish(new Actor(ADMIN,CELL,FAC,Set.of("m02:read","m02:offer","m02:waitlist","m02:waitlist_accept")));
+  for(String step:new String[]{"viewerMayOffer","viewerMayAccept","viewerMayWaitlist"}){
+   assertEquals(false,supervisor.get(step),step);assertEquals(true,coordinator.get(step),step);
+  }
+ }
+
  /** V567: block and reopen follow the same setting as publishing, in Java and in the database. */
  @Test void receptionBlocksAndReopensOnlyWhileTheSettingIsOn(){
   UUID res=resource(FAC);Actor supervisor=new Actor(ADMIN,CELL,FAC,Set.of("m02:slot_block"));

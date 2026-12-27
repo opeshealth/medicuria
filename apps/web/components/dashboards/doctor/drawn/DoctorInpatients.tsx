@@ -15,7 +15,7 @@ import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {DateInput} from "../../../ui/DateInput";
 import {BedMark} from "../../../ui/BedMark";
 import {useEffect,useMemo,useRef,useState} from "react";
-import {ArrowRight,ArrowRightLeft,Ban,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Printer,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
+import {ArrowRight,ArrowRightLeft,Ban,Bed,BedDouble,Bookmark,Building2,Check,ClipboardCheck,ClipboardList,Clock,DoorOpen,FileBadge,HeartPulse,IdCard,ListChecks,LogOut,MousePointerClick,Eye,Pill as PillIcon,Scissors,Send,SprayCan,User,Users,UserRound,X} from "lucide-react";
 import {cachedGetJson,invalidateRequests} from "../../../../lib/request-cache.mjs";
 import {bff} from "../../../../lib/clinical-bff";
 import {dischargeSummaryPrintPath} from "../../../../lib/print-bound/source-links";
@@ -34,8 +34,10 @@ import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
 import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {confirmAccessible,facilityInputToIso,SameNameNote} from "../../kit";
+import {recordNumber} from "../../../../lib/registry/patient-search";
 import {sameNames} from "../../../../lib/registry/same-name";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
+import {printDocument} from "../../../print/PrintPreview";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {pool} from "../../../../lib/dashboards/doctor.mjs";
 import {heldForAnother,placeInBed} from "../../../../lib/beds/place-in-bed.mjs";
@@ -127,7 +129,7 @@ const TEXT={
   bedAssigned:"Patient admitted to this bed.",bedReserved:"Bed reserved for this admission.",heldOther:"This bed is reserved for another patient. Choose another free bed, or release the reservation first.",placeReleased:"The reservation made for this patient was released again.",placeKept:"The bed stays reserved for this patient. Check the bed on the board, then press again or release it.",bedReleased:"Bed released.",bedCleanMarked:"Bed marked: needs cleaning.",cleaningFinished:"Cleaning finished",bedCleanDone:"Cleaning finished: the bed is ready for a patient.",transferPatient:"Transfer a patient",needPatientStay:"Choose the patient and the visit first.",releaseReason:"Release reason",
   relDischarge:"Discharged",relError:"Assigned in error",relDeceased:"Deceased",
   reservationEnded:"Reservation ended. The bed is free.",letter:"Discharge letter",previewLetter:"Preview letter",openLetter:"Open letter",close:"Close",
-  deathTitle:"Death record",deathPatient:"Patient",deathVisit:"Visit",tickId:"Identity checked against the wristband or identity card",tickExamined:"I examined the body myself",tickNoLife:"No signs of life",idWitness:"Identity and witness",confirmation:"Confirmation",signHeart:"No heart sounds or pulse",signBreath:"No breathing",signPupils:"Pupils fixed",signObserved:"Observed for 5 minutes",toMortuary:"Body transferred to mortuary",belongings:"Belongings listed and handed over",previewDeath:"Preview death confirmation",paperCopy:"Paper copy",closePreview:"Close preview",
+  deathTitle:"Death record",deathPatient:"Patient",deathVisit:"Visit",tickId:"Identity checked against the wristband or identity card",tickExamined:"I examined the body myself",tickNoLife:"No signs of life",idWitness:"Identity and witness",confirmation:"Confirmation",signHeart:"No heart sounds or pulse",signBreath:"No breathing",signPupils:"Pupils fixed",signObserved:"Observed for 5 minutes",toMortuary:"Body transferred to mortuary",belongings:"Belongings listed and handed over",previewDeath:"Preview death confirmation",deathDraft:"Not signed. This is what is typed so far, not the death record.",
   causeDirect:"Direct cause",causeDue:"Due to",causeUnder:"Underlying cause",manner:"Manner",manNatural:"Natural",manAccident:"Accident",manViolence:"Violence",manUnknown:"Unknown",
   signedInBed:"Discharge signed, still in bed",familyTold:"Family told",nextSteps:"Next steps explained to the family",witness:"Witness name",signDeath:"Sign death record",deathSaved:"Death recorded. The bed is freed.",mortuaryTold:"The mortuary sees the body in its intake list.",deathTicksNeeded:"Tick every sign of death and both identity checks, and give the direct cause and the witness name.",
   witnessNote:"The witness confirms in person: their name is recorded with this confirmation.",
@@ -153,7 +155,7 @@ const TEXT={
   bedAssigned:"Patient admis dans ce lit.",bedReserved:"Lit réservé pour cette admission.",heldOther:"Ce lit est réservé pour un autre patient. Choisissez un autre lit libre, ou libérez d’abord la réservation.",placeReleased:"La réservation faite pour ce patient a été libérée.",placeKept:"Le lit reste réservé pour ce patient. Vérifiez le lit sur le tableau, puis appuyez de nouveau ou libérez-le.",bedReleased:"Lit libéré.",bedCleanMarked:"Lit marqué : à nettoyer.",cleaningFinished:"Nettoyage terminé",bedCleanDone:"Nettoyage terminé : le lit est prêt pour un patient.",transferPatient:"Transférer un patient",needPatientStay:"Choisissez d’abord le patient et la consultation.",releaseReason:"Motif de sortie du lit",
   relDischarge:"Sortie",relError:"Attribué par erreur",relDeceased:"Décès",
   reservationEnded:"Réservation levée. Le lit est libre.",letter:"Lettre de sortie",previewLetter:"Aperçu de la lettre",openLetter:"Ouvrir la lettre",close:"Fermer",
-  deathTitle:"Constat de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité vérifiée avec le bracelet ou la carte d’identité",tickExamined:"J’ai examiné moi-même le corps",tickNoLife:"Aucun signe de vie",idWitness:"Identité et témoin",confirmation:"Constat",signHeart:"Pas de bruits du cœur ni de pouls",signBreath:"Pas de respiration",signPupils:"Pupilles fixes",signObserved:"Observé pendant 5 minutes",toMortuary:"Corps transféré à la morgue",belongings:"Effets personnels listés et remis",previewDeath:"Aperçu du constat de décès",paperCopy:"Copie papier",closePreview:"Fermer l’aperçu",
+  deathTitle:"Constat de décès",deathPatient:"Patient",deathVisit:"Consultation",tickId:"Identité vérifiée avec le bracelet ou la carte d’identité",tickExamined:"J’ai examiné moi-même le corps",tickNoLife:"Aucun signe de vie",idWitness:"Identité et témoin",confirmation:"Constat",signHeart:"Pas de bruits du cœur ni de pouls",signBreath:"Pas de respiration",signPupils:"Pupilles fixes",signObserved:"Observé pendant 5 minutes",toMortuary:"Corps transféré à la morgue",belongings:"Effets personnels listés et remis",previewDeath:"Aperçu du constat de décès",deathDraft:"Non signé. Ceci est la saisie en cours, pas le constat de décès.",
   causeDirect:"Cause directe",causeDue:"Due à",causeUnder:"Cause sous-jacente",manner:"Circonstances",manNatural:"Naturelle",manAccident:"Accident",manViolence:"Violence",manUnknown:"Inconnu",
   signedInBed:"Sortie signée, encore au lit",familyTold:"Famille prévenue",nextSteps:"Suite expliquée à la famille",witness:"Nom du témoin",signDeath:"Signer le constat de décès",deathSaved:"Décès enregistré. Le lit est libéré.",mortuaryTold:"La morgue voit le corps dans sa liste d’admission.",deathTicksNeeded:"Cochez chaque signe de décès et les deux vérifications d’identité, et indiquez la cause directe et le nom du témoin.",
   witnessNote:"Le témoin confirme en personne : son nom est consigné avec ce constat.",
@@ -597,7 +599,7 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const [t1,setT1]=useState(false),[t2,setT2]=useState(false);
  // The four drawn signs of death; "no signs of life" is sent only when all four are ticked (the existing rule, stricter).
  const [signs,setSigns]=useState({heart:false,breath:false,pupils:false,observed:false}),t3=signs.heart&&signs.breath&&signs.pupils&&signs.observed;
- const [mortuary,setMortuary]=useState(false),[belong,setBelong]=useState(false),[preview,setPreview]=useState(false);
+ const [mortuary,setMortuary]=useState(false),[belong,setBelong]=useState(false);
  const [direct,setDirect]=useState(""),[due,setDue]=useState(""),[under,setUnder]=useState(""),[manner,setManner]=useState("NATURAL");
  const [family,setFamily]=useState(""),[nextSteps,setNextSteps]=useState(""),[witness,setWitness]=useState("");
  const [err,setErr]=useState("");
@@ -614,6 +616,13 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
    if(!r.ok){setErr(serverMessage(r.error,lang));return;}
    intent.current=null;setSaved(t.deathSaved+(mortuary?" "+t.mortuaryTold:""));
   }finally{setBusy(false);} };
+ // The confirmation as typed so far; nothing is saved until "Sign death record", and the paper says so.
+ const dead=usePatientIdentities(patient?[patient]:[])[patient];
+ const print=()=>printDocument({kind:"document",title:t.deathTitle,warnings:saved?undefined:[t.deathDraft],record:{kind:"DEATH_CONFIRMATION",ref:encounter||null},signs:[{label:lang==="fr"?"Médecin":"Doctor"},{label:t.witness}],
+  subject:[[t.deathPatient,dead?.name??"—"],[lang==="fr"?"N° de dossier":"Hospital number",patient?recordNumber(patient):"—"]],
+  sections:[{type:"facts",columns:1,rows:[[t.causeDirect,direct||"—"],[t.causeDue,due||"—"],[t.causeUnder,under||"—"],[t.manner,manner==="NATURAL"?t.manNatural:manner==="ACCIDENT"?t.manAccident:manner==="VIOLENCE"?t.manViolence:t.manUnknown],
+   [t.confirmation,[signs.heart&&t.signHeart,signs.breath&&t.signBreath,signs.pupils&&t.signPupils,signs.observed&&t.signObserved].filter(Boolean).join(" · ")||"—"],
+   [t.witness,witness||"—"],[t.nextSteps,[nextSteps.trim(),family?t.familyTold:"",mortuary?t.toMortuary:"",belong?t.belongings:""].filter(Boolean).join(" · ")||"—"]]}]},lang);
  return <Drawer title={t.deathTitle} onClose={onClose} lang={lang}>
   <PatientPicker id="dr-patient" lang={lang} label={t.deathPatient} value={patient} onChange={v=>{setPatient(v);setEncounter("");}}/>
   {patient&&<EncounterPicker id="dr-encounter" lang={lang} patient={patient} value={encounter} onChange={setEncounter}/>}
@@ -635,18 +644,10 @@ function DeathRecordDrawn({lang,onClose}:{lang:Lang;onClose:()=>void}){
    <label><input type="checkbox" checked={t2} onChange={e=>setT2(e.target.checked)}/> {t.tickExamined}</label><div className={cx.gap10}/>
    <Field id="dr-witness" label={t.witness+" *"}><input id="dr-witness" className={cx.in} maxLength={160} autoComplete="off" value={witness} onChange={e=>setWitness(e.target.value)}/></Field>
    <Field id="dr-next" label={t.nextSteps}><textarea id="dr-next" className={cx.in} maxLength={1000} value={nextSteps} onChange={e=>setNextSteps(e.target.value)}/></Field>
-   <Btn icon={Eye} onClick={()=>setPreview(true)}>{t.previewDeath}</Btn>
+   <Btn icon={Eye} onClick={print}>{t.previewDeath}</Btn>
   </fieldset>
   <div className={cx.gap10}/>
   <p className={cx.why}>{t.witnessNote}</p>
-  {/* Preview of the confirmation as typed so far (nothing is saved until "Sign death record"). */}
-  {preview&&<section aria-label={t.previewDeath} data-death-preview="">
-   <h3>{t.deathTitle}</h3>
-   <dl><dt>{t.causeDirect}</dt><dd>{direct||"—"}</dd><dt>{t.causeDue}</dt><dd>{due||"—"}</dd><dt>{t.causeUnder}</dt><dd>{under||"—"}</dd>
-    <dt>{t.confirmation}</dt><dd>{[signs.heart&&t.signHeart,signs.breath&&t.signBreath,signs.pupils&&t.signPupils,signs.observed&&t.signObserved].filter(Boolean).join(" · ")||"—"}</dd>
-    <dt>{t.witness}</dt><dd>{witness||"—"}</dd><dt>{t.nextSteps}</dt><dd>{[nextSteps.trim(),mortuary?t.toMortuary:"",belong?t.belongings:""].filter(Boolean).join(" · ")||"—"}</dd></dl>
-   <Acts><Btn icon={X} onClick={()=>setPreview(false)}>{t.closePreview}</Btn><Btn icon={Printer} onClick={()=>window.print()}>{t.paperCopy}</Btn></Acts>
-  </section>}
   {/* Beside the button: above an open preview the answer was out of sight. */}
   {saved&&<p role="status">{saved}</p>}{err&&<p role="alert">{err}</p>}
   <Acts><Btn icon={X} onClick={onClose}>{t.close}</Btn><Btn primary icon={FileBadge} busy={busy} onClick={sign}>{t.signDeath}</Btn></Acts>

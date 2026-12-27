@@ -18,16 +18,19 @@ export function validSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[a-zA-Z0-9_-]+$/.test(x));
 }
 /** Drawn registers of drawing 17 (V500): one screen's list, one case's steps, a new case, a drawn step. */
+/** What a record holds before a merge closes it (m16:merge_check). */
+const mergeCheck=new RegExp("^merge-check/"+uuid+"$");
 const registerRead=new RegExp("^(hospitals|register-settings|registers/(rworklist|rprep|raccept|rhandover|rfollow)|register-steps/"+uuid+")$");
 const registerWrite=new RegExp("^(hospital-add|hospital-change/"+uuid+"|register-create|register-setting-propose|register-step/"+uuid+"|register-setting-decision/"+uuid+")$");
 export function policy(method:"GET"|"POST",route:string){
  if(method==="GET"?registerRead.test(route):registerWrite.test(route))return true;
- return method==="GET"?route==="list"||route==="page"||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
+ return method==="GET"?route==="list"||route==="page"||mergeCheck.test(route)||route==="my-totals"||route==="received"||route===evidenceList||route===evidenceSettings||reads.test(route):
    route==="create"||reconciliation.test(route)||route===evidenceList||evidenceAction.test(route)||evidenceSettingWrite.test(route)||action.test(route)||writes.test(route);
 }
 const suffixes:Record<string,string>={detail:"",history:"/history",links:"/links",escalations:"/escalations",link:"/links",escalate:"/escalations",notices:"/notices",notice:"/notices"};
 /** The address of a referral route in the referral service, or null for a route it does not know. */
 export function upstreamRoute(route:string){
+ if(mergeCheck.test(route))return "/api/v1/referrals/"+route;
  const base="/api/v1/referrals";
  if(route==="list"||route==="create")return base;
  // The hospitals patients are referred to (V568): read and add by who refers, corrected by the administrator (the service checks).

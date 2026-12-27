@@ -193,7 +193,7 @@ paths:
                         removalReasonCode:
                           type: [string, 'null']
                           description: V1157. Why the arrival left the queue, as a code the screen words in both languages - PATIENT_LEFT, REGISTERED_TWICE,
-                            SENT_TO_EMERGENCY or OTHER (the desk's Remove), MOVED (the queue closed the ticket because staff sent the patient to another
+                            SENT_TO_EMERGENCY or OTHER, or a code of the setting QUEUE_REMOVE_REASONS (the desk's Remove), MOVED (the queue closed the ticket because staff sent the patient to another
                             point). null while the arrival is live and when removalReason holds the words instead.
                         removalReason:
                           type: [string, 'null']
@@ -356,8 +356,8 @@ paths:
               properties:
                 commandId: {type: string, format: uuid}
                 expectedVersion: {type: integer, minimum: 0, description: The version the administrator saw; 0 for the install defaults}
-                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_PAYS_LATER_HOURS, EMERGENCY_ENDS_AFTER_FINISH_HOURS, CALL_SHOWN_MINUTES, VISIT_REUSE_HOURS, OUTCOME_LATE_HOURS, ORDER_OVERDUE_DAYS, OLD_TICKET_HOURS, REASON_LOOKBACK_DAYS, FOLLOW_UP_LOOKBACK_DAYS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
-                value: {description: 'V1237. For every setting but the first two: hours or minutes (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
+                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_PAYS_LATER_HOURS, EMERGENCY_ENDS_AFTER_FINISH_HOURS, CALL_SHOWN_MINUTES, VISIT_REUSE_HOURS, OUTCOME_LATE_HOURS, ORDER_OVERDUE_DAYS, OLD_TICKET_HOURS, REASON_LOOKBACK_DAYS, FOLLOW_UP_LOOKBACK_DAYS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES, SELF_CHECKINS_PER_MINUTE, DIRECTOR_NOTE_VISITS, TRIAGE_WAIT_ATTENTION_MINUTES, TRIAGE_WAIT_LATE_MINUTES, OBSERVATION_ANSWERS, SCAN_REASONS, NEWBORN_CARE, QUEUE_REMOVE_REASONS]}
+                value: {description: 'V1237. For every setting but the first two: hours or minutes (whole number), true or false, MMOL_L, G_L or MG_DL, lines "SIGN:fromMonths:toMonths:low:high", or for the four lists of own words up to 20 of {code, en, fr} (HospitalWords)'}
                 appointmentPoints:
                   type: array
                   maxItems: 100
@@ -488,6 +488,18 @@ components:
         state: {type: string, enum: [AWAITING_IDENTITY, REGISTERED]}
         revision: {type: integer, minimum: 1}
         pointId: {type: string, format: uuid}
+    HospitalWords:
+      type: array
+      maxItems: 20
+      description: The hospital's own words beside a standard list (V1621). A code of the standard list is refused; an empty text or no value empties the list.
+      items:
+        type: object
+        additionalProperties: false
+        required: [code, en, fr]
+        properties:
+          code: {type: string, pattern: '^[A-Z][A-Z0-9_]{2,39}$'}
+          en: {type: string, minLength: 1, maxLength: 60}
+          fr: {type: string, minLength: 1, maxLength: 60}
     ArrivalSettings:
       type: object
       required: [appointmentPoints, staffOnDutyOnly, version, changedAt, changedBy, reasonCode]
@@ -513,6 +525,14 @@ components:
         vitalRanges:
           type: array
           items: {type: string, pattern: '^(BPS|BPD|HR|TEMP|RR|SPO2):(PREGNANT|[0-9]{1,4}:[0-9]{1,4}):[0-9.]+:[0-9.]+$'}
+        selfCheckinsPerMinute: {type: integer, minimum: 5, maximum: 60, default: 20, description: "Self check-ins one check-in point takes in a minute"}
+        directorNoteVisits: {type: integer, minimum: 5, maximum: 100, default: 20, description: "Latest visits whose signed notes a director may read, where the hospital allows that at all"}
+        triageWaitAttentionMinutes: {type: integer, minimum: 1, maximum: 1440, default: 30, description: "Minutes after which the triage page marks a waiting time; nothing is decided by it"}
+        triageWaitLateMinutes: {type: integer, minimum: 1, maximum: 1440, default: 60, description: "Minutes after which the triage page shows a waiting time as late; nothing is decided by it"}
+        observationAnswers: {$ref: '#/components/schemas/HospitalWords'}
+        scanReasons: {$ref: '#/components/schemas/HospitalWords'}
+        newbornCare: {$ref: '#/components/schemas/HospitalWords'}
+        queueRemoveReasons: {$ref: '#/components/schemas/HospitalWords'}
         version: {type: integer, minimum: 0}
         changedAt: {type: [string, 'null'], format: date-time}
         changedBy: {type: [string, 'null'], format: uuid}

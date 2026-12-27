@@ -1,5 +1,6 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone} from "../../lib/status-colours";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {serviceWords} from "../../lib/service-words";
 import {DateInput} from "../ui/DateInput";
@@ -204,7 +205,7 @@ const decimalOk=(v:string)=>!v.trim()||DECIMAL.test(v.trim().replace(",","."));
 const decimal=(v:string)=>v.trim().replace(",",".");
 const screeningDone=(r:Row)=>r.screeningState==="CLEARED"||r.screeningState==="REVIEW_APPROVED";
 const URGENCY:Record<string,number>={STAT:0,ASAP:1,URGENT:2,ROUTINE:3};
-const priorityTone=(p:string):Tone|undefined=>p==="STAT"?"urgent":p==="ASAP"||p==="URGENT"?"warning":undefined;
+const priorityTone=(p:string):Tone|undefined=>badgeTone(p);
 /** Most urgent first; the service order (longest waiting first) is kept inside one priority. */
 const urgentFirst=<T extends {priority:string}>(rows:T[])=>rows.map((r,i)=>[r,i] as const).sort((a,b)=>(URGENCY[a[0].priority]??9)-(URGENCY[b[0].priority]??9)||a[1]-b[1]).map(x=>x[0]);
 /** Staff write a reason in their own words; the service stores it as a code. */
@@ -344,7 +345,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  },[screen]);
  // A link to one alert (?alert=<id>, from the doctor's home or a message) opens its acknowledgement once the list is read.
  useEffect(()=>{const id=focusAlert.current.toLowerCase();if(!alerts||!uuid.test(id))return;focusAlert.current="";if(alerts.some(a=>a.alertId===id&&a.canAcknowledge)){setAckFor(id);setReadBack(false);setAckNote("");}},[alerts]);
- const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
+ // The booking list holds only cleared requests. One opened from its own page to be cancelled is read by itself: it can be cancelled, not booked.
+ const [single,setSingle]=useState<Row|null>(null);
+ const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[]),...(single?[single]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
  const who=(id:string|undefined)=>patientLabel(id?identities[id]:undefined,lang);
  const staff=(id:string|null)=>id?colleague(staffList,id)?.displayName??t.staffUnknown:"—";
  const studyName=(r:{procedureDisplay?:string;accessionNumber:string})=>r.procedureDisplay?r.procedureDisplay+" ("+r.accessionNumber+")":r.accessionNumber;
@@ -367,7 +370,21 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const invalid=(form:string)=>{setTried(form);setNotice(t.invalid);};
  const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:"",unpaidWhy:""}));};
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
- const chosen=rows?.find(r=>r.requestId===target?.id)??null;
+ const listedRow=rows?.find(r=>r.requestId===target?.id)??null,chosen=listedRow??(target?.mode==="book"&&single?.requestId===target.id?single:null);
+ const alone=screen==="M12-S03"&&target?.mode==="book"&&rows&&!listedRow?target.id.toLowerCase():"";
+ useEffect(()=>{
+  if(!alone){setSingle(null);return;}
+  let on=true;const generation=scopeEpoch.current;
+  void imaging<Detail>("GET","requests/"+alone).then(r=>{
+   if(!on||!live.current||generation!==scopeEpoch.current)return;
+   if(r.ok&&r.data?.requestId===alone&&!r.data.cancelledAt&&["REQUESTED","SCHEDULED"].includes(r.data.lifecycleState)){setSingle(r.data);return;}
+   if(!r.ok&&r.status!==401&&r.status!==403&&single?.requestId===alone)return; // a failed refresh keeps the open form
+   setSingle(null);
+   if(r.ok){setTarget(null);setNotice(locale.current==="fr"?"Cet examen est déjà annulé ou réalisé : il ne peut plus être programmé ni annulé.":"This examination is already cancelled or performed: it can no longer be booked or cancelled.");}
+   else if(!gate(r.status,r.error))setNotice(words.current.denied+serverMessage(r.error,locale.current));
+  });
+  return()=>{on=false;};
+ },[alone,rows]); // eslint-disable-line react-hooks/exhaustive-deps -- read again with each refresh of the list, so its version is the current one
  const acquiredModality=chosen?.modalityCode||"";
  /** The machines that can have made this examination: in use, and of its kind. An X-ray room is registered as CR, DX or DR; each makes the X-rays asked under the others. */
  const kindOf=(code:string)=>["CR","DX","DR","XR"].includes(code)?"XR":code;
@@ -554,7 +571,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   return {kind:isOutage(failure)?"unavailable":"error",message:t.notRead,action:again};
  };
  const priorityBadge=(p:string)=><Badge tone={priorityTone(p)}>{stateLabel(p,lang)}</Badge>;
- const criticalBadge=<Badge tone="urgent">{t.criticalShort}</Badge>;
+ const criticalBadge=<Badge tone="critical">{t.criticalShort}</Badge>;
  /** Hands the request to the next imaging step, so that it opens there with its patient. */
  const stepLink=(target:Screen,id:string,label:string,icon:ReactNode)=><Link href={screenPath(target)} onClick={event=>{if(plainClick(event))carry(id);}}>{icon}{label}</Link>;
  const requestTable=(caption:string,actionsFor:(r:Row)=>ReactNode)=>{

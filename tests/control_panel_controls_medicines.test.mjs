@@ -25,6 +25,7 @@ const pharmacyAccepts=({key,body,sourceCitation})=>{
  const choice={SECOND_CHECK_SCOPE:["CONTROLLED","ALL"],SUBSTITUTION_SECOND_PERSON:["NOT_APPROVED_SUBSTITUTE","ALWAYS","NEVER"],RECIPIENT_NAME_REQUIRED:["CONTROLLED","ALWAYS","NEVER"],RETURN_DEFAULT:["DESTROY","BACK_TO_STOCK"]}[key];
  if(sourceCitation.length<3||sourceCitation.length>400)return false;
  if(["COUNSELLING_BLOCKS_HANDOVER","PARTIAL_REASON_REQUIRED","MEDICINES_WAIT_FOR_PAYMENT","TECHNICIAN_MAY_DISPENSE"].includes(key))return only("required")&&typeof body.required==="boolean";
+ if(key==="MEDICINE_EXPIRY_WARNING_DAYS")return only("days")&&Number.isInteger(body.days)&&body.days>=1&&body.days<=730;
  if(key==="PRESCRIPTION_GROUP_MINUTES")return only("minutes")&&Number.isInteger(body.minutes)&&body.minutes>=0&&body.minutes<=1440;
  if(!only("codes")||codes.length<1||codes.length>64||!codes.every(c=>/^[A-Z0-9_.-]{1,40}$/.test(c)))return false;
  if(choice)return codes.length===1&&choice.includes(codes[0]);

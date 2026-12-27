@@ -22,7 +22,7 @@ test("the search text is not cut to make room for the key hint, and typing shows
  assert.match(css,/\.searchType:placeholder-shown~\.enterHint/);
 });
 test("the hospital's and department's French names are used in French",()=>{
- assert.match(shell,/usePrintBranding\(state\.signedIn&&lang==="fr"\)/);
+ assert.match(shell,/useHospitalName\(lang,state\.signedIn\)/);
  assert.match(shell,/departmentName\(me\?\.department\?\?null,lang\)/);
 });
 test("French menu words are the drawing's",()=>{

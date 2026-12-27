@@ -243,8 +243,8 @@ test("a stock paper and list give the day of the hospital's clock, not of world 
  assert.equal(stockDay("2026-12-25T23:26:39Z","en",at),"26 Dec 2026");assert.equal(stockDay("2026-12-25 23:26:39+00","fr",at),"26 déc. 2026");
  assert.equal(stockDay("2026-12-25","en",at),"25 Dec 2026","a plain day is never moved");assert.equal(stockDay("","en",at),"—");
  for(const f of ["StockDetailPages.tsx","StockDrawnPages.tsx"])assert.match(readFileSync(path.join(web,"components/stock-office",f),"utf8"),/dayOf = \(v: unknown, lang: Lang\) => stockDay\(v, lang, facilityDayOf\)/);
- const paper=readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8");
- assert.ok(paper.includes("printedAt={showTime(new Date(), {zone: true})}"));assert.doesNotMatch(paper,/printedAt=\{new Date\(\)\.toISOString\(\)\}/);
+ // The moment of printing is the engine's, in hospital time: no stock paper writes its own.
+ assert.doesNotMatch(readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8"),/printedAt/);
 });
 /** Draws a stock component for one person: held = the rights the service names, post = how it answers a command. */
 async function forPerson(held,post,run){
@@ -319,5 +319,5 @@ test("a stock paper goes to a supplier: nothing about medical information or a m
  const file=path.join(web,"components/print/letterhead-model.ts");await ready(file);const {footNode,letterheadModel}=load(file);
  const m=letterheadModel({},{},"en"),plain=JSON.stringify(footNode(m,"a4","en",{business:true})),patient=JSON.stringify(footNode(m,"a4","en"));
  for(const x of ["protected medical information","Not available yet","Scan to verify"]){assert.ok(!plain.includes(x),x);assert.ok(patient.includes(x),x);}
- assert.match(readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8"),/<PrintFooter model=\{model\} lang=\{lang\} business /);
+ assert.match(readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8"),/<PrintPage [^\n]* business: true,/);
 });

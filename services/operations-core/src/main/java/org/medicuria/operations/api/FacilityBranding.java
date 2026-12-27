@@ -15,7 +15,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class FacilityBranding {
  private FacilityBranding(){}
 
- public record Values(String name,String address,String phone,String email,String emblem,String taxNumber,String authorisationNumber){}
+ /** nameFr: the French name of the print settings; null when the hospital has given none. */
+ public record Values(String name,String nameFr,String address,String phone,String email,String emblem,String taxNumber,String authorisationNumber){
+  /** The name on a copy in this language ("en", "fr"; "bi" has the first name in English). */
+  public String nameIn(String locale){return "fr".equals(locale)&&nameFr!=null?nameFr:name;}
+ }
 
  /**
   * The name, address, contacts, seal or logo and official numbers of this hospital for a printed document. The newest profile first, then the
@@ -40,7 +44,12 @@ public final class FacilityBranding {
     if(val!=null&&!val.isBlank()){if("taxNumber".equals(k)||"issuer_tax_id".equals(k)){if(tax==null)tax=val;}else if(auth==null)auth=val;}
    }
   }catch(RuntimeException ignored){ /* settings are optional: the template tax identifier still prints */ }
-  return new Values(name,address,phone,email,emblem,tax,auth);
+  String nameFr=null;
+  try{
+   var rows=jdbc.queryForList("SELECT branding->>'nameFr' AS name_fr FROM medicuria_operations.m31_print_settings WHERE cell_id=? AND facility_id=? ORDER BY settings_version DESC LIMIT 1",cell,facility);
+   if(!rows.isEmpty())nameFr=txt(rows.getFirst().get("name_fr"));
+  }catch(RuntimeException ignored){ /* print settings are optional: the name of the profile prints */ }
+  return new Values(name,nameFr,address,phone,email,emblem,tax,auth);
  }
 
  private static String txt(Object o){if(o==null)return null;String s=String.valueOf(o).strip();return s.isEmpty()?null:s;}

@@ -31,6 +31,8 @@ import {readNamesTogether} from "../../../lib/registry/names-together";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {RECEPTION_QUEUE_API,REMOVE_CODES,postDeskAction,type DeskAction,type DeskBody,type DeskEntry} from "../../../lib/consultation/reception-queue-client";
+import {useHospitalWords} from "../../../lib/triage/use-hospital-words";
+import {hospitalLabel,type HospitalWord} from "../../../lib/triage/hospital-words";
 import {sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {PatientPicker,WardPicker} from "../../shared-pickers/pickers";
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
@@ -58,10 +60,12 @@ import {call as hrCall} from "../../../lib/hr/client";
 import {useCapabilities} from "../../ui/ActionButton";
 import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,SlotForm,VerifyForm,WaitForm,useDetail,useResources,useSlotBlock,useToast,conflictText,historyReason,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {historyLabel} from "../../scheduling/appointment-detail.mjs";
+import {ticketSections} from "../../check-in/ticket-paper";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
 import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import type {RECEPTION_PAGES} from "./reception-views";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 /**
  * The reception drawing's own pages (4-reception.html, 13 December 2026), opened from the drawn menu as /workforce?desk=<page>.
@@ -357,11 +361,13 @@ function useQueueDesk(ctx:DeskCtx,t:T){
  const entries=state.phase==="ready"?state.data.entries:null;
  const [busy,setBusy]=useState(""),[error,setError]=useState("");
  const kept=useRef<DeskCommand|null>(null);
- /** `why` is one of the drawn reasons (t.reasons); REMOVE sends its code. */
+ const ownReasons=useHospitalWords("queueRemoveReasons");
+ /** `why` is one of the drawn reasons (t.reasons) or one the hospital added; REMOVE sends its code. */
  async function act(a:Arrival,action:DeskAction,why?:string){
   const e=entryOf(a,entries);
   if(!e){setError(state.phase==="ready"?t.queueNotFound:t.noQueue);return false;}
-  const code=action==="REMOVE"?REMOVE_CODES[Math.max(0,t.reasons.indexOf(why??""))]:undefined;
+  const at=t.reasons.indexOf(why??"");
+  const code=action!=="REMOVE"?undefined:at>=0?REMOVE_CODES[at]:ownReasons.find(o=>o.en===why||o.fr===why)?.code??REMOVE_CODES[0];
   const command:DeskCommand=samePress(kept.current,e,action,code)&&kept.current?kept.current
    :{entryId:e.entryId,body:{commandId:newIntentKey().toLowerCase(),action,expectedRevision:e.revision,...(code?{reasonCode:code}:{})}};
   kept.current=command;setBusy(a.arrivalId+action);setError("");
@@ -391,7 +397,7 @@ const slug=(s:string)=>s+"-"+facilityToday();
 let SHEET_WORDING:"CORRECTED"|"DRAWING"="CORRECTED";
 const PL=(l:Lang)=>withFrenchWording(P[l] as T,l,SHEET_WORDING);
 /** A sheet with the drawn parts below or instead of its table: a total line, signature lines, or a body of its own (the ticket). */
-type DeskSheet=Sheet&{total?:string;signs?:string[];body?:ReactNode};
+type DeskSheet=Sheet;
 /** The drawn queue ticket: a very large number, the service in both languages, where to go, when the person arrived. Never the patient's name. */
 function ticketSheet(a:Arrival,place:{block:string|null;floor:string|null;door:string|null}|undefined,floors:{code:string;en:string;fr:string}[]){
  return (l:Lang):DeskSheet=>{
@@ -400,10 +406,7 @@ function ticketSheet(a:Arrival,place:{block:string|null;floor:string|null;door:s
   const facts:[string,string][]=[[fr?"Bloc":"Block",place?.block||"—"],[fr?"Étage":"Floor",floor],[fr?"Porte":"Door",place?.door||"—"],[fr?"Arrivée":"Arrived",time(a.recordedAt)]];
   const yours=fr?"Votre numéro":"Your number";
   return {title:fr?"Ticket de file d’attente":"Queue ticket",file:slug("ticket-"+n),number:n,head:[yours,n],rows:[["Service",service],...facts],
-   // Inline sizes: the sheet is copied into a print window that does not have the page's styles.
-   body:<><div style={{textAlign:"center"}}><div>{yours}</div><div style={{fontSize:54,fontWeight:800,lineHeight:1.2,color:"var(--navy)"}}>{n}</div><b>{service}</b></div>
-    <div className="cx-meta" style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"4px 12px",margin:"12px 0"}}>{facts.flatMap(([k,v])=>[<span key={k}>{k}</span>,<b key={k+"-v"}>{v}</b>])}</div>
-    <p style={{textAlign:"center"}}>{fr?"Gardez ce ticket. Vous serez appelé par ce numéro.":"Keep this ticket. You will be called by this number."}</p></>};};
+   sections:ticketSections(yours,n,service,facts,fr?"Gardez ce ticket. Vous serez appelé par ce numéro.":"Keep this ticket. You will be called by this number.")};};
 }
 /** The button that opens the ticket: the place is the one kept for the check-in point. */
 function TicketButton({a,label,lang}:{a:Arrival;label:string;lang:Lang}){
@@ -411,12 +414,12 @@ function TicketButton({a,label,lang}:{a:Arrival;label:string;lang:Lang}){
  return <SheetButton doc="ticket" label={label} make={ticketSheet(a,place,floors)} lang={lang} paper="80mm"/>;
 }
 /** The drawn daily arrivals register. */
-const registerSheet=(list:Arrival[],entries:DeskEntry[]|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),number:dmy(facilityToday()),
+const registerSheet=(list:Arrival[],entries:DeskEntry[]|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),period:dmy(facilityToday()),
  head:fr?["N°","Heure","Nom","Mode","Étape"]:["No.","Time","Name","Came by","Step"],
  rows:[...list].sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),time(a.recordedAt),a.declaredName||"—",t[a.channel]??a.channel,t[shownStep(a,entries)]]),
  total:"Total : "+list.length,signs:["Réception · Reception"]};};
 /** The drawn paper back-up of the queue: only the people still waiting or called, each with the door to go to. */
-const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{door:string|null}>|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Liste d’attente (secours)":"Queue list (paper back-up)",file:slug("queue"),number:dmy(facilityToday()),
+const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{door:string|null}>|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Liste d’attente (secours)":"Queue list (paper back-up)",file:slug("queue"),period:dmy(facilityToday()),
  head:fr?["N°","Nom","Service","Porte","Étape"]:["No.","Name","Service","Door","Step"],
  rows:list.filter(a=>["waiting","called"].includes(shownStep(a,entries))).sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),a.declaredName||"—",pointOf(a,l),places?.get(a.pointId)?.door||"—",t[shownStep(a,entries)]]),
  signs:["Réception · Reception"]};};
@@ -483,24 +486,24 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
  </div>;
 }
 /** Why a removed arrival left, in the viewer's language: the desk's reasons (by code, or as an older cancel stored them), else as it was written. */
-function removalWords(a:Arrival,t:T):string{
+function removalWords(a:Arrival,t:T,own:readonly HospitalWord[],fr:boolean):string{
  const code=a.removalReasonCode,at=code?(REMOVE_CODES as readonly string[]).indexOf(code):-1;
  if(at>=0)return t.reasons[at];
- if(code)return code==="MOVED"?t.movedPoint:"";
+ if(code)return code==="MOVED"?t.movedPoint:hospitalLabel(own,code,fr)??"";
  const text=a.removalReason??"",known=Math.max(P.en.reasons.indexOf(text),P.fr.reasons.indexOf(text));
  return known>=0?t.reasons[known]:text===P.en.patientLeft||text===P.fr.patientLeft?t.patientLeft:text;
 }
 /** The chosen arrival's panel (arrPanel). */
 function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onRemove:(a:Arrival)=>void}){
  const {panelVisitType}=useReceptionSettings();   // m01.reception.panelVisitType: the drawn panel has eight lines, without the visit type
- const lang=ctx.lang,s=shownStep(a,q.entries),e=entryOf(a,q.entries);
+ const lang=ctx.lang,s=shownStep(a,q.entries),e=entryOf(a,q.entries),left=removalWords(a,t,useHospitalWords("queueRemoveReasons"),lang==="fr");
  return <>
   <h2>{ticketNo(a.queueNumber)+" · "+(a.declaredName||"—")}</h2><Pill tone={toneOf(s)}>{t[s]}</Pill>
   <Kv rows={[[t.record,a.patientId?recordNumber(a.patientId):t.notLinked],[t.cameBy,t[a.channel]??a.channel],[t.arrived,time(a.recordedAt)],[t.reason,reason(a,lang)||"—"],
    [t.service,(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"],[t.where,<PlaceText key="w" pointId={a.pointId} points={ctx.points} lang={lang}/>],[t.payment,panelPay(a,e,t,lang)],
     ...(panelVisitType&&a.visitType?[[t.visitType,t.visitTypes[VISIT_CODES.indexOf(a.visitType)]??payWords(a.visitType)] as [string,string]]:[]),
    [t.phone,a.declaredPhone||t.none]]}/>
-  {(a.payLaterReason||(s==="removed"&&removalWords(a,t)))&&<Note>{a.payLaterReason||removalWords(a,t)}</Note>}
+  {(a.payLaterReason||(s==="removed"&&left))&&<Note>{a.payLaterReason||left}</Note>}
   <ArrivalActions a={a} ctx={ctx} t={t} q={q} onRemove={onRemove}/>
   <Row><TicketButton a={a} label={t.printTicket} lang={lang}/>
    {a.patientId&&<Go href={deskHref("patients","patient="+encodeURIComponent(a.patientId))} icon={Folder}>{t.openRecord}</Go>}
@@ -510,6 +513,7 @@ function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDes
 /** The drawn "Remove G-012 from the queue" card: a reason, then the queue's REMOVE (a ticket in the queue) or the arrival's cancel (before the queue). */
 function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onDone:()=>void}){
  const [why,setWhy]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const ownReasons=useHospitalWords("queueRemoveReasons");
  async function run(){
   if(!why){setError(t.chooseReason);return;}
   const s=stepOf(a);
@@ -523,7 +527,7 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
  return <Card data="remove"><FormCard title={fill(t.removeTitle,{n:ticketNo(a.queueNumber)})} data="remove"
   actions={<><button type="button" className="button-secondary" onClick={onDone}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void run()}><X aria-hidden="true"/><span>{t.remove}</span></button></>}>
-  <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}</select></Field>
+  <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}{ownReasons.map(o=><option key={o.code}>{ctx.lang==="fr"?o.fr:o.en}</option>)}</select></Field>
  </FormCard>{(error||q.error)&&<p className="cx-note urg" role="alert">{error||q.error}</p>}</Card>;
 }
 
@@ -741,7 +745,7 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
     <SheetButton label={t.printRegister} make={registerSheet(list,q.entries)} lang={ctx.lang} doc="register"/>
     {mayPass&&<button type="button" className="button-secondary" aria-expanded={visitor} onClick={()=>{setVisitor(x=>!x);setWalk(false);setRemoving(null);}} data-reception-visitor-pass><TicketCheck aria-hidden="true"/><span>{PASS_WORD[lang].title}</span></button>}</>}/>
   {visitor&&<VisitorPassForm t={t} lang={lang} onClose={()=>setVisitor(false)} onGiven={p=>{setVisitor(false);setPass(p);}}/>}
-  {pass&&<div className="rc-sheet-host"><SheetDialog make={passSheet(pass)} lang={lang} paper="80mm" onClose={()=>setPass(null)}/></div>}
+  {pass&&<SheetDialog make={passSheet(pass)} lang={lang} paper="80mm" onClose={()=>setPass(null)}/>}
   {/* A known patient ("Check in today", or a record just saved): one card, one press. */}
   {walk&&canSendVisit(ctx)&&ctx.params.get("patient")?<VisitToday ctx={ctx} t={t} patient={ctx.params.get("patient")!} onClose={()=>ctx.go(deskHref("arrivals"))} onDone={text=>{saidNext=text;ctx.go(deskHref("arrivals"));}}/>
   :walk&&canRegister&&<WalkInForm ctx={ctx} t={t} onDone={(id,note)=>{setWalk(false);if(note)say(note);const known=ctx.params.get("patient");if(id)ctx.go(deskHref("identify","arrival="+encodeURIComponent(id)+(known?"&patient="+encodeURIComponent(known):"")));
@@ -1267,7 +1271,7 @@ const daysAround=(now:Date,timeZone:string|null|undefined,back:number,span:numbe
 const apptWords=(x:T):Record<string,string>=>({REQUESTED:x.requested,CONFIRMED:x.confirmed,ARRIVED:x.arrivedS,FULFILLED:x.completed,CANCELLED:x.cancelled,NO_SHOW:x.missed});
 /** The drawn list of the day: the day stands as its number, each language with its own state words, and the reception signature line. */
 const apptListSheet=(rows:SRow[],nameOf:(r:SRow)=>string,today:string)=>(l:Lang):Sheet=>{const x=PL(l),state=apptWords(x);
- return {title:x.apptList,file:slug("appointments"),number:dmy(today||null),head:[x.time,x.patient,x.service,x.reason,x.state],
+ return {title:x.apptList,file:slug("appointments"),period:dmy(today||null),head:[x.time,x.patient,x.service,x.reason,x.state],
   rows:[...rows].sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??"")).map(r=>[time(r.starts_at),nameOf(r),svcOf(r,l),r.reason||"—",state[r.status]??r.status]),
   signs:["Réception · Reception"]};};
 /** The drawn appointment slip: seven facts, what to do before coming, the reception signature. Its copies are counted per appointment. */
@@ -1399,7 +1403,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   WAITING:x.waiting,OFFERED:x.offered,BOOKED:x.booked,EXPIRED:x.expired,OPEN:x.openS,BLOCKED:x.blocked});
  const W=words(t);
  // The drawing's colours: Blocked red, Booked blue, Cancelled grey, Confirmed green like Arrived; Expired amber with the waiting states.
- const tone=(s:string):"ok"|"warn"|"urg"|"info"|"off"=>s==="BLOCKED"?"urg":s==="BOOKED"?"info":["ARRIVED","FULFILLED","OPEN","CONFIRMED"].includes(s)?"ok":s==="CANCELLED"?"off":"warn";
+ const tone=(s:string):"ok"|"warn"|"urg"|"info"|"off"=>s==="BOOKED"?"info":["ARRIVED","FULFILLED","OPEN","CONFIRMED"].includes(s)?"ok":s==="CANCELLED"?"off":"warn";
  const badge=(s:string)=><Pill tone={tone(s)}>{W[s]??s}</Pill>;
  const live=(r:SRow)=>r.status==="REQUESTED"||r.status==="CONFIRMED",isToday=(r:SRow)=>!!r.starts_at&&facilityDay(new Date(r.starts_at),ctx.timeZone)===today;
  const btn=(route:string,label:string,icon:LucideIcon,primary?:boolean,body:object={},hook?:string,confirm?:SRow)=>{const I=icon;   // hook: optional data-reception-* test attribute; confirm: see run()
@@ -1805,7 +1809,7 @@ const docTitle=(id:string,l:Lang)=>DOCS[id][l].replace(/'/g,"’");
    arrival, the first confirmed appointment, the first check-in point. Each part reads only what its own document needs, once it is open. */
 type DocPick={id:string;patient?:Match;appt?:SRow};
 /** What is said instead of a sheet: loading, or why there is none (it stays until it is closed). */
-function DocWait({text,onClose}:{text:string;onClose?:()=>void}){
+export function DocWait({text,onClose}:{text:string;onClose?:()=>void}){
  if(onClose)return <NoticeBox notice={{text,error:true,clear:onClose}} className="toast" data={{"data-reception-doc-wait":""}}/>;
  return <div role="status" data-reception-doc-wait><div className="toast">{text}</div></div>;
 }
@@ -2402,7 +2406,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Head icon={ArrowRightLeft} title={t.handover} sub={t.handoverSub} acts={<>
    <button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-handover-add><Plus aria-hidden="true"/><span>{t.addNote}</span></button>
    <SheetButton label={t.printHandover} lang={ctx.lang} disabled={!read} make={(l):DeskSheet=>{const x=PL(l),head=[x.time,x.noteSheet,x.byCol,x.state],lines=rows.map(n=>[time(n.createdAt),n.body,nameOf(n.senderId),wordOf(n,x)]);
-    return {title:x.handoverSheet,file:slug("handover"),number:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
+    return {title:x.handoverSheet,file:slug("handover"),period:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
      // The drawn sheet prints the table and, under it, the two figures of the desk.
      facts:[[x.waitingDesk,nowAt("toConfirm","atCashier")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
   <Said text={said}/>
@@ -2540,9 +2544,9 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const mine=useRead<{staffNumber?:string|null}>(today?"/api/hr/proxy/me/workday?date="+today:null,0,(v):v is {staffNumber?:string|null}=>!!v&&typeof v==="object");
  const me=mine.state.phase==="ready"?mine.state.data.staffNumber??null:null;
  const unit=state.phase==="ready"?state.data.unit:null;
- const cols:Col<TeamShift>[]=[{t:t.name,f:s=><Who name={s.displayName||"—"} sub={s.role||""}/>,sort:s=>s.displayName??""},
+ const cols:Col<TeamShift>[]=[{t:t.name,f:s=><Who name={s.displayName||"—"} sub={jobTitle(s.role,ctx.lang)||""}/>,sort:s=>s.displayName??""},
   // Place is where the person works: the unit this list was read for. The shift code stays as a hint and in the search.
-  {t:t.place,f:s=><span title={s.shiftCode??undefined}>{unit?.name||unit?.code||"—"}</span>,sort:()=>unit?.name??""},
+  {t:t.place,f:s=><span title={s.shiftCode??undefined}>{departmentName(unit?.name,ctx.lang)||unit?.code||"—"}</span>,sort:()=>unit?.name??""},
   {t:t.hours,f:s=>`${time(s.startsAt)} – ${time(s.endsAt)}`,sort:s=>s.startsAt},{t:t.state,f:s=><Pill tone={onDutyNow(s.state)?"ok":"warn"}><span title={word(s.state)}>{onDutyNow(s.state)?t.onDutyS:t.offDuty}</span></Pill>},
   {t:t.action,f:s=>{if(me&&s.staffNumber===me)return t.you;
    const ref=staff.find(s.staffId)?.userRef??null;
@@ -2554,13 +2558,13 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Head icon={UsersRound} title={t.team} sub={t.teamSub}/>
   {teamExtended&&<Row><Field label={t.date}><DateInput className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
   {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void read()}/>
-   :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,s.shiftCode,word(s.state)].join(" ")}
+   :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,jobTitle(s.role,ctx.lang),s.shiftCode,word(s.state)].join(" ")}
      chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>onDutyNow(s.state)?"on":"off"}/>}
   {teamExtended&&vacant&&vacant.length>0&&<Card data="team-vacant"><table className="list-rows"><caption className="visually-hidden">{t.vacant}</caption>
    <thead><tr><th scope="col">{t.name}</th><th scope="col">{t.place}</th><th scope="col">{t.hours}</th></tr></thead>
    <tbody>{vacant.map(v=><tr key={v.id}><td data-label={t.name}><Pill tone="warn">{t.vacant}</Pill></td><td data-label={t.place}>{v.dept}</td><td data-label={t.hours}>{time(v.startsAt)} – {time(v.endsAt)}</td></tr>)}</tbody></table></Card>}
   {grid(<Chart key="j" title={t.teamToday} sub={t.byJob}>{state.phase!=="ready"?<Problem text={why(t,state.phase)} t={t}/>
-   :<Donut rows={countBy(rows,s=>s.role||"—")} label={t.teamToday} t={t}/>}</Chart>)}
+   :<Donut rows={countBy(rows,s=>jobTitle(s.role,ctx.lang)||"—")} label={t.teamToday} t={t}/>}</Chart>)}
  </>;
 }
 
@@ -2591,10 +2595,14 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  /** Export: today's arrivals as a spreadsheet file, as drawn. The daily figures are exported from the daily report's own preview. */
  const arrivalsFile=():Sheet=>({title:t.arrivals,file:"reception-"+facilityToday(),head:[t.number,t.name,t.cameBy,t.arrived,lang==="fr"?"Étape":"Step"],
   rows:[...list].sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),a.declaredName||"—",t[a.channel]??a.channel,time(a.recordedAt),t[stepOf(a)]])});
- const daily=(l:Lang):Sheet=>{const x=PL(l),fr=l==="fr";return {title:docTitle("daily",l),file:slug("daily-report"),number:dmy(facilityToday()),head:fr?["Mesure","Nombre"]:["Measure","Number"],
+ const daily=(l:Lang):Sheet=>{const x=PL(l),fr=l==="fr",sheet:Sheet={title:docTitle("daily",l),file:slug("daily-report"),period:dmy(facilityToday()),report:true,head:fr?["Mesure","Nombre"]:["Measure","Number"],
   signs:["Réception · Reception","Chef de service · Head of department"],
   rows:[[x.kArrivals,String(fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length)??"—")],...(["toConfirm","atCashier","waiting","called","seen","removed"] as const).map(k=>[x[k],String(fig(dc?.byStage[STAGE_KEY[k]],list.filter(a=>stepOf(a)===k).length)??"—")]),
-   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)]]};};
+   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)]]};
+  // On paper: the four figures of the day first, then where each arrival stands, as a table and as bars. The file keeps every row.
+  const figures=[0,7,8,9].map(i=>({label:sheet.rows[i][0],value:sheet.rows[i][1]})),stages=sheet.rows.slice(1,7);
+  return {...sheet,sections:[{type:"figures",items:figures},{type:"table",title:x.byStateTitle,columns:sheet.head,rows:stages},
+   {type:"chart",title:x.byStateTitle,points:stages.map(([label,n])=>({label,value:n==="—"?null:Number(n)}))}]};};
  // The desk service answers today and the arrivals of the last seven days, nothing older: that is said, and no other period is offered.
  const week=ctx.day.kind==="ready"?ctx.day.day.lastSevenDays??null:null,arrived=dc?.total??null,yesterday=week&&week.length>1?week[week.length-2].arrivals:null;
  const say2=(en:string,fr:string)=>lang==="fr"?fr:en;

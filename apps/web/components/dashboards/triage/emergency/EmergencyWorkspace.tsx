@@ -18,7 +18,6 @@ import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
 import {byUrgency,priorityWords} from "../../../../lib/triage/next-patient.mjs";
 import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
-import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
@@ -73,9 +72,6 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  useEffect(()=>{setInBrowser(true);},[]);
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{setNow(new Date());},[loaded]);
- const [docNode,setDocNode]=useState<ReactNode>(null);
- const sheet=useNurseSheet(L);
- const [docTitle,setDocTitle]=useState("");
 
  const go=(v:View,p:Record<string,string|null>={})=>navigate({view:v==="home"?null:v,role:askedRole,...p});
  const value=useMemo(()=>({
@@ -107,7 +103,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   case "notices":body=<NotificationsView/>;break;
   default:body=<HelpView/>;
  }
- const ctx=useMemo(()=>({L,doc:(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);}}),[L,sheet]);
+ const ctx=useMemo(()=>({L,doc:()=>{}}),[L]);
  return <div className={ems.ws}>
   {/* The drawn home has no visible page title: the one h1 names it "My work", as on the other drawn homes. Every other view has its own head. */}
   {allowed&&view==="home"&&!caseId&&<h1 id="my-work" className="visually-hidden">{L==="fr"?"Mon travail":"My work"}</h1>}
@@ -123,6 +119,5 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
     {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",homeTime(reads.lastOk)):t.never}</p>}
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}
    </EdProvider></DwCtx.Provider>
-  </Dw>
-  {sheet.sheet(docTitle,docNode)}</div>;
+  </Dw></div>;
 }

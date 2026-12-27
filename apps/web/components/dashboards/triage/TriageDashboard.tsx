@@ -10,6 +10,7 @@ import {Activity,ArrowRight,BedDouble,CheckCircle2,ClipboardCheck,Clock,FileText
 import {CriticalAlert,CriticalAlerts,Badge,DistributionBar,Panel,PanelAction,StatTile,StateMessage,TabList,TileList,WorklistTable,type StateProps,type TabItem} from "../kit/index";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
+import {useTriageOptions,type TriageOptions} from "../../../lib/triage/use-triage-options";
 import {setPatientHandoff} from "../../encounters/patient-handoff";
 import {isEncounterNavigation} from "../../encounters/encounter-context";
 import {homeTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -151,9 +152,11 @@ function primaryTarget(r:{caseId:string;patientId:string;stage:string;emergency?
  return {href:caseRoute(r.caseId,r.patientId),label:lang==="fr"?"Évaluer":"Assess",urgent:Boolean(r.emergency)};
 }
 
-function WaitCell({arrivedAt,now,lang}:{arrivedAt:string;now:Date;lang:Lang}){
+type WaitLimits=Pick<TriageOptions,"waitAttention"|"waitLate">;
+/** The waiting time, coloured by the limits of the hospital (30 and 60 minutes as installed). */
+function WaitCell({arrivedAt,now,lang,limits}:{arrivedAt:string;now:Date;lang:Lang;limits:WaitLimits}){
  const mins=waitMinutes(arrivedAt,now);
- const tone=mins!==null&&mins>=60?"urgent":mins!==null&&mins>=30?"warning":undefined;
+ const tone=mins!==null&&mins>=limits.waitLate?"urgent":mins!==null&&mins>=limits.waitAttention?"warning":undefined;
  return <span className={styles.waitValue} data-tone={tone}>{durationText(mins,lang)}</span>;
 }
 
@@ -175,6 +178,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
  const t=TRIAGE_TEXT[lang] as T;
  const home=useTriageHome(state,state.signedIn&&state.identityReady);
  const {loaded}=home;
+ const limits=useTriageOptions();
  const now=new Date();
  const figures=urgentFigures(loaded);
  const view=urgentView(figures);
@@ -372,7 +376,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
         {key:"pos",label:t.patient,render:r=><span className={styles.cellStack}><strong>{patientDisplay(r.patientId)}</strong><span className={styles.ref}>{queueLabel(queue.indexOf(r),lang)}</span></span>},
         {key:"priority",label:t.edPriorityCol,render:r=>{const pName=priorityNameOf(r.priorityCode);return <span className={styles.pill}><Badge tone={r.emergency?"urgent":pName?"info":"warning"}>{pName??t.edUnranked}</Badge></span>;}},
         {key:"arrival",label:t.arrival,render:r=><time dateTime={r.arrivedAt}>{clockOnly(r.arrivedAt)}</time>},
-        {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang}/>},
+        {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang} limits={limits}/>},
         {key:"stage",label:t.stage,render:r=>t["stage_"+r.stage]??r.stage},
         {key:"status",label:t.status,render:r=><span className={styles.pillWrap}><StatusPill r={r} t={t}/></span>},
         {key:"go",label:fr?"Orientation":"Handoff",render:r=>renderRowActions(r)},
@@ -393,10 +397,10 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
    <div className={styles.side}>
     {!side.has("reassess")&&!side.has("handovers")&&!allLocked&&<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.panelsLocked}</p>}
     {side.has("reassess")&&<Panel id="triage-reassess" title={t.dueReassess} icon={RotateCcw} span={4} tone={reassessRows.length?"urgent":undefined} action={<OpenAll screen={SCREENS.reassess} t={t}/>}>
-     <SmallList read={loaded.reassess} caption={t.dueCaption} screen={SCREENS.reassess} primaryLabel={fr?"Réévaluer":"Reassess"} t={t} lang={lang} now={now} pos={pos} patientDisplay={patientDisplay} canConsult={canConsult} canBeds={canBeds}/>
+     <SmallList read={loaded.reassess} caption={t.dueCaption} screen={SCREENS.reassess} primaryLabel={fr?"Réévaluer":"Reassess"} t={t} lang={lang} now={now} limits={limits} pos={pos} patientDisplay={patientDisplay} canConsult={canConsult} canBeds={canBeds}/>
     </Panel>}
     {side.has("handovers")&&<Panel id="triage-handovers" title={t.handovers} icon={MessagesSquare} span={4} action={<OpenAll screen={SCREENS.handover} t={t}/>}>
-     <SmallList read={loaded.handovers} caption={t.handoverCaption} screen={SCREENS.handover} primaryLabel={fr?"Transmettre":"Handover"} t={t} lang={lang} now={now} pos={pos} patientDisplay={patientDisplay} canConsult={canConsult} canBeds={canBeds}/>
+     <SmallList read={loaded.handovers} caption={t.handoverCaption} screen={SCREENS.handover} primaryLabel={fr?"Transmettre":"Handover"} t={t} lang={lang} now={now} limits={limits} pos={pos} patientDisplay={patientDisplay} canConsult={canConsult} canBeds={canBeds}/>
     </Panel>}
    </div>
   </div>
@@ -421,8 +425,8 @@ function StatusPill({r,t}:{r:QueueRow;t:T}){
  return <Badge tone={tone}><span className={styles.pillInner}><Icon aria-hidden="true"/>{t[k]??k}</span></Badge>;
 }
 
-function SmallList({read,caption,screen,primaryLabel,t,lang,now,pos,patientDisplay,canConsult,canBeds}:{
- read:Read|undefined;caption:string;screen:string;primaryLabel:string;t:T;lang:Lang;now:Date;pos:Map<string,number>;
+function SmallList({read,caption,screen,primaryLabel,t,lang,now,limits,pos,patientDisplay,canConsult,canBeds}:{
+ read:Read|undefined;caption:string;screen:string;primaryLabel:string;t:T;lang:Lang;now:Date;limits:WaitLimits;pos:Map<string,number>;
  patientDisplay:(id:string)=>string;canConsult:boolean;canBeds:boolean;
 }){
  const rows=rowsOf(read);
@@ -439,7 +443,7 @@ function SmallList({read,caption,screen,primaryLabel,t,lang,now,pos,patientDispl
       {t["stage_"+r.stage]??r.stage}
      </span>
     </span>},
-    {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang}/>},
+    {key:"wait",label:t.wait,numeric:true,render:r=><WaitCell arrivedAt={r.arrivedAt} now={now} lang={lang} limits={limits}/>},
     {key:"go",label:t.open,render:r=><div className={styles.rowActions}>
      <ActionChip href={caseQuery(screen,r.caseId,r.patientId)} patientId={r.patientId} primary>{primaryLabel}<ArrowRight aria-hidden="true"/></ActionChip>
      {canConsult&&<ActionChip href={patientQuery("M05-S01",r.patientId)} patientId={r.patientId}><FileText aria-hidden="true"/>{fr?"Dossier":"Chart"}</ActionChip>}

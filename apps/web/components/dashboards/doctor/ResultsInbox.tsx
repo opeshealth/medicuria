@@ -23,7 +23,7 @@ import {bff} from "../../../lib/clinical-bff";
 import {intentIds} from "../../../lib/uuid";
 import {serverMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
-import {SOURCES,camelKeys,fullLists,imagingState,labUnreleased,labVersion,markCritical,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
+import {SOURCES,camelKeys,fullLists,imagingState,labUnreleased,labVersion,markCritical,openImagingAlerts,reportNote,resultsToReview,type Result} from "../../../lib/dashboards/doctor.mjs";
 import {rowFacts} from "../../../lib/consultation/queue-row-words.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
@@ -46,7 +46,7 @@ const TEXT={
   deptLab:"Laboratory",deptImaging:"Radiology",deptHeart:"Cardiology",toReview:"to review",
   list:"Results to review",criticalList:"Critical results",num:"#",patient:"Patient",mrn:"MRN",result:"Result",time:"Time",flag:"Flag",action:"Action",open:"Open",
   flagCritical:"Critical",flagNew:"New",notReleased:"Not released yet",labResult:"Laboratory result",imagingResult:"Imaging report",search:"Search this list",showing:"Showing {a}–{b} of {n}",
-  none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, the patient may no longer be in your care, or the list may be full. Look in the patient’s record.",listFull:"These lists are full: {which}. More may be waiting than is shown here. Look in the patient’s record.",fullOf:{labResults:"laboratory results",labCritical:"critical laboratory values",imagingResults:"imaging reports",imagingRequests:"imaging requests",medication:"prescriptions"},
+  none:"No result is waiting for your review.",reading:"Reading results…",notListed:"The result of this message is not in your lists. It may have been withdrawn, the patient may no longer be in your care, or the list may be full. Look in the patient’s record.",listFull:"These lists are full: {which}. More may be waiting than is shown here. Look in the patient’s record.",fullOf:{labResults:"laboratory results",labCritical:"critical laboratory values",imagingResults:"imaging reports",imagingCritical:"critical imaging findings",imagingRequests:"imaging requests",medication:"prescriptions",blood:"blood requests"},
   failed:"Some results could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
   srcLab:"laboratory",srcImaging:"imaging",
   waitingNotYet:"The results you are waiting for could not be read. This does not mean there are none.",waitingNone:"No laboratory result is awaited.",test:"Test",due:"Due",overdue:"Overdue",waitTitle:"Requested, not back yet",entered:"Entered, waiting for validation",request:"Request",sent:"Sent",department:"Department",remind:"Remind",reminded:"Reminder sent to the department.",remindFailed:"The reminder was not sent: ",remindTitle:"Result still awaited",chaseFailed:"The reminder was sent, but it could not be noted on the laboratory’s list.",waitPart:"Only the first {n} awaited laboratory results are shown.",
@@ -58,7 +58,7 @@ const TEXT={
   deptLab:"Laboratoire",deptImaging:"Radiologie",deptHeart:"Cardiologie",toReview:"à examiner",
   list:"Résultats à lire",criticalList:"Résultats critiques",num:"N°",patient:"Patient",mrn:"N° de dossier",result:"Résultat",time:"Heure",flag:"Alerte",action:"Action",open:"Ouvrir",
   flagCritical:"Critique",flagNew:"Nouveau",notReleased:"Pas encore libéré",labResult:"Résultat de laboratoire",imagingResult:"Compte rendu d’imagerie",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",
-  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, vous ne suivez peut-être plus ce patient, ou la liste est pleine. Regardez dans le dossier du patient.",listFull:"Ces listes sont pleines : {which}. Il peut y en avoir plus que ce qui est affiché ici. Regardez dans le dossier du patient.",fullOf:{labResults:"résultats de laboratoire",labCritical:"valeurs critiques de laboratoire",imagingResults:"comptes rendus d’imagerie",imagingRequests:"demandes d’imagerie",medication:"ordonnances"},
+  none:"Aucun résultat n’attend votre examen.",reading:"Lecture des résultats…",notListed:"Le résultat de ce message n’est pas dans vos listes. Il a peut-être été retiré, vous ne suivez peut-être plus ce patient, ou la liste est pleine. Regardez dans le dossier du patient.",listFull:"Ces listes sont pleines : {which}. Il peut y en avoir plus que ce qui est affiché ici. Regardez dans le dossier du patient.",fullOf:{labResults:"résultats de laboratoire",labCritical:"valeurs critiques de laboratoire",imagingResults:"comptes rendus d’imagerie",imagingCritical:"résultats d’imagerie critiques",imagingRequests:"demandes d’imagerie",medication:"ordonnances",blood:"demandes de sang"},
   failed:"Certains résultats n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a aucun : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
   srcLab:"laboratoire",srcImaging:"imagerie",
   waitingNotYet:"Les résultats attendus n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a aucun.",waitingNone:"Aucun résultat de laboratoire attendu.",test:"Examen",due:"Prévu",overdue:"En retard",waitTitle:"Demandés, pas encore rendus",entered:"Saisi, en attente de validation",request:"Demande",sent:"Envoyée",department:"Service",remind:"Relancer",reminded:"Rappel envoyé au service.",remindFailed:"Le rappel n’a pas été envoyé : ",remindTitle:"Résultat toujours attendu",chaseFailed:"Le rappel est envoyé, mais il n’a pas pu être noté sur la liste du laboratoire.",waitPart:"Seuls les {n} premiers résultats de laboratoire attendus sont affichés.",
@@ -67,10 +67,10 @@ const TEXT={
   labReports:"Comptes rendus de laboratoire",imgRequests:"Demandes d’imagerie",imgRequestsLine:"Ce qui a été demandé à la radiologie : les demandes que le service vous laisse lire, les plus récentes d’abord",requested:"Demandé",noImgRequests:"Aucune demande d’imagerie.",openRequest:"Ouvrir la demande",imgReports:"Comptes rendus d’imagerie",labReportsLine:"Comptes rendus validés et modifications",imgReportsLine:"Comptes rendus de radiologie et modifications",study:"Examen",released:"Publié",reported:"Rédigé",state:"État",verified:"Validé",openReport:"Ouvrir le compte rendu",noLabReports:"Aucun compte rendu de laboratoire validé.",noImgReports:"Aucun compte rendu d’imagerie validé.",charts:"Graphiques des résultats",byKind:"À examiner, par nature",critVsOther:"Critiques contre autres",other:"Autres",imaging:"Imagerie"},
 } as const;
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
-const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults");
+const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults"),IMAGING_CRITICAL=source("imagingCritical");
 type Raw=Record<string,unknown>;
 /** A row of the shared parsers with what the drawer and the reviews need besides. */
-type Row=Result&{item:Pick<ResultItem,"source"|"ownId"|"sourceId"|"versionRef"|"value"|"mayAcknowledge"|"state"|"unreleased">;names:string|null;/** false: the service did not say which report version is the latest. */versionKnown:boolean};
+type Row=Result&{item:Pick<ResultItem,"source"|"ownId"|"sourceId"|"versionRef"|"value"|"mayAcknowledge"|"state"|"unreleased"|"notVerified"|"finding">;names:string|null;/** false: the service did not say which report version is the latest. */versionKnown:boolean};
 type Added=Pick<Row,"item"|"names"|"versionKnown">;
 const list=(b:unknown,k:string):Raw[]=>{const l=(b as Raw|null)?.[k];return Array.isArray(l)?l as Raw[]:[];};
 const low=(v:unknown)=>text(v)?.toLowerCase()??null;
@@ -90,6 +90,9 @@ const parseLabResults=withRaw(LAB_RESULTS.parse,"orders",r=>r.orderId,(r,o)=>({n
  item:{source:"LAB",ownId:o.id.toLowerCase(),sourceId:o.id.toLowerCase(),versionRef:labVersion(r),value:null,mayAcknowledge:true,unreleased:labUnreleased(r)}}));
 const parseImaging=withRaw(IMAGING.parse,"items",r=>r.versionId??r.requestId,(r,o)=>({names:null,versionKnown:true,
  item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:low(r.requestId)??o.id.toLowerCase(),versionRef:low(r.versionId),value:null,mayAcknowledge:true}}));
+/** An open critical finding: its own row under the alert's number, so the verified report still comes to the list after the alert was acknowledged. */
+const parseImagingCritical=withRaw(IMAGING_CRITICAL.parse,"items",r=>r.alertId,(r,o)=>({names:null,versionKnown:true,
+ item:{source:"IMAGING",ownId:o.id.toLowerCase(),sourceId:o.sourceId??"",versionRef:o.versionRef??null,value:null,mayAcknowledge:r.canAcknowledge!==false,notVerified:o.notVerified===true,finding:o.finding}}));
 /** Critical laboratory values already acknowledged, and by whom: what Reviewed shows for the days before the reviews were kept. */
 type Acked={id:string;orderId:string;patientId:string;name:string|null;at:string;by:string|null;/** The value was corrected or withdrawn after the alert. */replaced:boolean};
 const parseAcked=(b:unknown):Acked[]|null=>Array.isArray((b as Raw|null)?.notifications)?list(b,"notifications").filter(r=>r&&text(r.acknowledgedAt)&&text(r.notificationId)&&text(r.patientId)&&text(r.orderId))
@@ -168,12 +171,12 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const [again,setAgain]=useState(0),desk=useDesk(),[toast,say,sayFailed]=useToast(),me=useCurrentStaff()?.toLowerCase()??null;
  const critical=useJsonRead<Row[]>(LAB_CRITICAL.url(now),parseLabCritical,again);
  const lab=useJsonRead<Row[]>(LAB_RESULTS.url(now),parseLabResults,again);
- const imaging=useJsonRead<Row[]>(IMAGING.url(now),parseImaging,again);
+ const imaging=useJsonRead<Row[]>(IMAGING.url(now),parseImaging,again),imagingCritical=useJsonRead<Row[]>(IMAGING_CRITICAL.url(now),parseImagingCritical,again);
  const facts=useJsonRead<Record<string,OrderFact>>("/api/lab/proxy/orders",parseOrderFacts,again);
  // Reviewed: what this doctor reviewed, and the critical laboratory values they acknowledged before the reviews were kept.
  const reviews=useJsonRead<Reviews>(REVIEWS_URL,parseReviews,again),acked=useJsonRead<Acked[]>("/api/lab/proxy/critical",parseAcked,again);
  // A list that reads itself again keeps its rows on screen.
- const labPhase=shownPhase(lab),imagingPhase=shownPhase(imaging),reads:[string,ReadPhase][]=[[t.srcLab,shownPhase(critical)],[t.srcLab,labPhase],[t.srcImaging,imagingPhase]];
+ const labPhase=shownPhase(lab),imagingPhase=shownPhase(imaging),reads:[string,ReadPhase][]=[[t.srcLab,shownPhase(critical)],[t.srcLab,labPhase],[t.srcImaging,imagingPhase],[t.srcImaging,shownPhase(imagingCritical)]];
  // Blood bank (M15) results of the patients this doctor asked blood for; refused when the viewer lacks m15:read, and then nothing is shown.
  const blood=useJsonRead<Blood[]>("/api/blood-bank/proxy/lab-results?limit=200",parseBlood,again),askedBlood=useJsonRead<Asked[]>("/api/blood-bank/proxy/requests?limit=200",parseAsked,again);
  const myBlood=useMemo(()=>{const mine=new Set((askedBlood.data??[]).filter(x=>!!me&&x.by===me).map(x=>x.patientId));return (blood.data??[]).filter(b=>mine.has(b.patientId));},[blood.data,askedBlood.data,me]);
@@ -184,8 +187,9 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const all=useMemo(()=>{
   const left=(rows:Row[]|null)=>(rows??[]).filter(r=>!gone.has(r.item.source+r.item.ownId+(r.item.versionRef??""))&&!(r.versionKnown&&reviewed.has(r.item.source+r.item.sourceId+(r.item.versionRef??""))));
   const bloods=myBlood.map((b):Row=>({id:b.id,patientId:b.patientId,at:b.at||null,critical:false,source:"lab",names:null,versionKnown:true,item:{source:"BLOOD",ownId:b.id,sourceId:b.id,versionRef:null,value:b.value,mayAcknowledge:true}}));
-  return markCritical(resultsToReview({labCritical:left(critical.data),labResults:[...left(lab.data),...left(bloods)],imagingResults:left(imaging.data)}) as Row[],acked.data);
- },[critical.data,lab.data,imaging.data,acked.data,myBlood,gone,reviewed]);
+  return markCritical(resultsToReview({labCritical:left(critical.data),labResults:[...left(lab.data),...left(bloods)],imagingResults:left(imaging.data),
+   imagingCritical:left(openImagingAlerts(imagingCritical.data,imaging.data) as Row[])}) as Row[],acked.data);
+ },[critical.data,lab.data,imaging.data,imagingCritical.data,acked.data,myBlood,gone,reviewed]);
  // Acknowledged critical values of this doctor that are not among the kept reviews, in the same shape.
  const done=useMemo<Review[]>(()=>{
   const kept=reviews.data?.rows??[],have=new Set(kept.filter(v=>v.source==="LAB_CRITICAL").map(v=>v.versionRef));
@@ -199,7 +203,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  const waits:Wait[]=[...expected.rows.map((w):Wait=>({key:w.itemId,patientId:w.patientId,request:facts.data?.[w.orderId]?.test[w.testCode]??plainCode(w.testCode,lang),sent:facts.data?.[w.orderId]?.at??null,dept:t.deptLab,late:w.timing==="OVERDUE",lab:w})),
   ...(imgReq.data??[]).filter(x=>!!me&&x.by===me&&!x.cancelled&&["REQUESTED","SCHEDULED","ACQUIRED","REPORTED"].includes(x.state)).map((x):Wait=>({key:x.id,patientId:x.patientId,request:x.study,sent:x.at||null,dept:t.deptImaging,late:false,lab:null}))]
   .sort((a,b)=>Number(b.late)-Number(a.late)||(Date.parse(a.sent??"")||0)-(Date.parse(b.sent??"")||0));
- const full=fullLists({labCritical:critical.data?.length??null,labResults:lab.data?.length??null,imagingResults:imaging.data?.length??null,imagingRequests:imgReq.data?.length??null});
+ const full=fullLists({labCritical:critical.data?.length??null,labResults:lab.data?.length??null,imagingResults:imaging.data?.length??null,imagingCritical:imagingCritical.data?.length??null,imagingRequests:imgReq.data?.length??null});
  useAutoRefresh(()=>setAgain(n=>n+1),!opened);
  const [sending,setSending]=useState("");
  /** Remind: an internal message to the department's role; for a laboratory result it is then noted on the laboratory's own list (chase). */
@@ -256,7 +260,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  useEffect(()=>{
   if(!wanted)return;
   // Answered from lists read after the press, never from those of half a minute ago: the message may be newer than they are.
-  const reads=[critical,lab,imaging,reviews];
+  const reads=[critical,lab,imaging,imagingCritical,reviews];
   if(reads.some(r=>r.phase==="reading")){readSince.current=true;return;}
   if(!readSince.current)return;
   // What is still to review first (critical before the rest); then what this doctor reviewed; then a report a colleague has already read.
@@ -267,7 +271,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
   else setMissing(true);
   setWanted(null);
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[wanted,all,done,critical.phase,lab.phase,imaging.phase,reviews.phase]);
+ },[wanted,all,done,critical.phase,lab.phase,imaging.phase,imagingCritical.phase,reviews.phase]);
  const doneShown=done.filter(v=>!q||[name(v.patientId),testName(v)].some(x=>x.toLocaleLowerCase().includes(q)));
  // The three extra lists: from More in the page head, or beside the four tabs when the hospital sets it (doctorDesk.resultLists). One that is open keeps its tab.
  const extraLists=[{key:"labReports" as const,label:t.labReports,icon:FlaskConical,count:labPhase==="ready"?(lab.data??[]).length:undefined},
@@ -310,11 +314,11 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
         <th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
        <tbody>{shown.map((r,i)=>{const w=who[r.patientId];return <tr key={keyOf(r)}>
         <td data-label={t.num}>{i+1}</td>
-        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(r.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span></td>
+        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(r.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)}</small>}</span></td>
         <td data-label={t.mrn}>{recordNumber(r.patientId)}</td>
         <td data-label={t.result}><span className={drawnMore.who}><span>{what(r)}</span><small>{kindWord(r)}</small></span></td>
         <td data-time="" data-label={t.time}>{r.at?showTime(r.at):"—"}</td>
-        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.marked?"urgent":"info"}>{r.marked?t.flagCritical:t.flagNew}</span>{unreleased(r)&&<>{" "}<span className={drawn.pill} data-tone="warning">{t.notReleased}</span></>}</td>
+        <td data-label={t.flag}><span className={drawn.pill} data-tone={r.marked?"urgent":"info"}>{r.marked?t.flagCritical:t.flagNew}</span>{unreleased(r)&&<>{" "}<span className={drawn.pill} data-tone="warning">{t.notReleased}</span></>}{reportNote(r,lang)&&<>{" "}<span className={drawn.pill} data-tone="warning">{reportNote(r,lang)}</span></>}</td>
         <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} aria-label={t.open+": "+what(r)+", "+name(r.patientId)} onClick={()=>setOpened({item:toItem(r),done:null})}><Eye aria-hidden="true"/>{t.open}</button></td>
        </tr>;})}</tbody>
       </table></div>
@@ -379,7 +383,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
         <th scope="col"><ThIcon icon={Clock}/>{img?t.reported:t.released}</th><th scope="col"><ThIcon icon={Dot}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
        <tbody>{rows.map(r=><tr key={r.id}><td data-primary="" data-label={t.patient}>{name(r.patientId)}</td><td data-label={img?t.study:t.test}>{what(r)}</td>
         <td data-time="" data-label={img?t.reported:t.released}>{r.at?showTime(r.at):"—"}</td>
-        <td data-label={t.state}><span className={drawn.pill} data-tone={r.critical?"urgent":"good"}>{r.critical?t.flagCritical:t.verified}</span></td>
+        <td data-label={t.state}><span className={drawn.pill} data-tone={r.critical?"critical":"good"}>{r.critical?t.flagCritical:t.verified}</span></td>
         <td data-action=""><PatientTaskLink screen={screenOf(r)} patient={r.patientId} order={!img&&!r.critical?r.id:undefined} className={"button-primary "+drawn.rowAction} aria-label={t.openReport+": "+what(r)+", "+name(r.patientId)}><ScanLine aria-hidden="true"/>{t.openReport}</PatientTaskLink></td></tr>)}</tbody>
       </table></div></>}
     </DrawnCard>;})()}

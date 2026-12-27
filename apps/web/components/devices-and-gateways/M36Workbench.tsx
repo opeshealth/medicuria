@@ -288,7 +288,8 @@ function Enrolment({t,lang}:Shared){
     <Field lang={lang} label={t.modelRef} value={modelRef} onChange={setModelRef} required/>
     <Field lang={lang} label={t.protocol} value={proto} onChange={setProto} required/></FormSection>
    <FormActions primary={t.proposeModel} icon={<Send aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>
-  {models.state==="ready"&&(!approved.length?<Panel title={t.enrol}><StateMessage kind="empty" message={t.noModels}/></Panel>:
+  {/* "Enrol a device" of the drawn page opens here, not on the form above that proposes a model. */}
+  <div className={styles.own} data-older-form="create">{models.state==="ready"&&(!approved.length?<Panel title={t.enrol}><StateMessage kind="empty" message={t.noModels}/></Panel>:
   <Steps of="M36"><form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();
    if(!uuid.test(modelId)||!ref.test(serial)||(loc&&!ref.test(loc))||(fw&&!ref.test(fw))||(cred&&!ref.test(cred))){r.setNotice(t.invalid);return;}
    void r.run("devices",{modelId,serialRef:serial,locationRef:loc||null,firmwareRef:fw||null,credentialRef:cred||null,gatewayId:null});}}>
@@ -299,7 +300,7 @@ function Enrolment({t,lang}:Shared){
     <Field lang={lang} label={t.location} value={loc} onChange={setLoc}/>
     <Field lang={lang} label={t.firmware} value={fw} onChange={setFw}/>
     <Field lang={lang} label={t.credentialRef} value={cred} onChange={setCred}/></FormSection>
-   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>)}
+   <FormActions primary={t.enrol} icon={<PlusCircle aria-hidden="true"/>} busy={r.busy} busyLabel={t.busy}/></form></Steps>)}</div>
   <Panel title={t.mappings} description={t.mapNote}>
    <Gate list={devs} t={t} lang={lang}><div className={styles.stack}>
     <KitField lang={lang} label={t.device}><select value={devId} onChange={e=>setDevId(e.target.value)}>

@@ -26,16 +26,29 @@ export function criticalOpenFor(read,patient){
  return rows?rows.filter(n=>low(n.patientId)===pat&&!CLOSED.has(String(n.status??"").toUpperCase()))
   .map(n=>({resultId:low(n.resultId)??"",words:[said(n.analyteCode)||said(n.testCode),said(n.value),said(n.unit)].filter(Boolean).join(" ")})):null;
 }
+/**
+ * Open critical findings of the imaging department for one patient. The id carries a prefix: only laboratory ids may be sent with the finish, and
+ * seenResults leaves anything else out. null when the list could not be read. Two hundred rows are all the service sends: more may exist, so a full
+ * list without this patient counts as not read.
+ */
+export function imagingCriticalFor(read,patient){
+ if(notInUse(read))return [];
+ const rows=rowsOf(read,["items"]),pat=low(patient);
+ if(!rows)return null;
+ const mine=rows.filter(a=>low(a.patientId)===pat&&!CLOSED.has(String(a.status??"").toUpperCase()))
+  .map(a=>({resultId:"imaging:"+(low(a.alertId)??""),words:said(a.procedureDisplay)||said(a.modalityCode)}));
+ return mine.length===0&&rows.length>=200?null:mine;
+}
 /** The result ids sent with the finish once the doctor said "I have seen it": the service writes each one to the audit. At most 50, its own limit. */
 export function seenResults(critical){return [...new Set((critical??[]).map(r=>r.resultId).filter(id=>UUID.test(id)))].slice(0,50);}
-export function finishGate({lab,imaging,critical},patient,encounter){
+export function finishGate({lab,imaging,critical,imagingCritical},patient,encounter){
  const pat=low(patient),enc=low(encounter);
- const l=rowsOf(lab,["orders","items"]),i=notInUse(imaging)?[]:rowsOf(imaging,["items"]),c=criticalOpenFor(critical,patient);
- const unread=[...(l?[]:["lab"]),...(i?[]:["imaging"]),...(c!==null?[]:["critical"])];
+ const l=rowsOf(lab,["orders","items"]),i=notInUse(imaging)?[]:rowsOf(imaging,["items"]),c=criticalOpenFor(critical,patient),x=imagingCriticalFor(imagingCritical,patient);
+ const unread=[...(l?[]:["lab"]),...(i?[]:["imaging"]),...(c!==null?[]:["critical"]),...(x!==null?[]:["imagingCritical"])];
  // An order that names no visit is counted, for the laboratory and for imaging alike.
  const here=o=>{const e=low(o.encounterId)??low(o.encounter);return e===null||e===enc;};
  // What was read is still told when another part failed.
  return {phase:unread.length?"failed":"ready",unread,
   tests:(l??[]).filter(here).length+(i??[]).filter(o=>low(o.patientId)===pat&&here(o)).length,
-  critical:c??[]};
+  critical:[...(c??[]),...(x??[])]};
 }

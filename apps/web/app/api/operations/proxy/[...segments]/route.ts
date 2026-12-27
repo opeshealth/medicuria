@@ -514,13 +514,15 @@ extraLimited.push(/^M14\/cases$/);
 extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
 // A stay ends with an operation still booked: the list, and asking theatre to cancel (M14StayEndApi).
 extraGet.push(new RegExp("^M14/patients/"+uuid+"/still-booked$"));
+// What a record holds before a merge closes it (contract medicuria-merge-check-v1): numbers only.
+extraGet.push(new RegExp("^M(?:14|25)/merge-check/"+uuid+"$"));
 extraPost.push(new RegExp("^M14/cases/"+uuid+"/stay-ended$"));
 extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
-const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
-const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
+const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests|equipment-records)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
+const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service|asset)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
 extraGet.push(m14CssdReads);
 extraPost.push(m14CssdWrites);
 // M14 settings second person (V1070): decide a proposed change; the service refuses the proposer (second_person_required).

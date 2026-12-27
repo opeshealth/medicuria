@@ -45,13 +45,16 @@ export function maskPhone(phone){
 /**
  * The patient's blood group from the blood bank's laboratory results: only a VERIFIED grouping counts (checked by a second person).
  * "typed" with the group when every verified grouping agrees; "conflict" when they disagree; "none" when no verified grouping exists.
+ * "beyond" when the answer is full (LAB_ROWS rows) and this patient is not in it: an older grouping may exist, so it is never called "not typed".
  * null when the answer is unreadable.
  */
+/** The rows asked for at once. askedPatientRef: set by a service that answers for one patient, also for results kept under a record merged into it. */
+export const LAB_ROWS=200;
 export function bloodGroupOf(rows,patientId){
  const list=Array.isArray(rows)?rows:isObj(rows)&&Array.isArray(rows.data)?rows.data:null;
  if(!list||typeof patientId!=="string")return null;
- const groups=new Set(list.filter(r=>isObj(r)&&r.kind==="GROUPING"&&r.status==="VERIFIED"&&same(r.patientRef,patientId)).map(r=>str(r.groupCode)).filter(Boolean));
- if(groups.size===0)return {kind:"none"};
+ const groups=new Set(list.filter(r=>isObj(r)&&r.kind==="GROUPING"&&r.status==="VERIFIED"&&same(r.askedPatientRef??r.patientRef,patientId)).map(r=>str(r.groupCode)).filter(Boolean));
+ if(groups.size===0)return {kind:list.length>=LAB_ROWS?"beyond":"none"};
  if(groups.size>1)return {kind:"conflict"};
  return {kind:"typed",group:[...groups][0]};
 }

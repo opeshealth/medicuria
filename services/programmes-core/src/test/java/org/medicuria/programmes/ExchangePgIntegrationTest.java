@@ -91,6 +91,14 @@ class ExchangePgIntegrationTest {
  UUID enqueue(String record,int version,UUID supersedes){UUID id=k();x.submit(maker,k(),event(id,record,version,supersedes));return id;}
 
  // ---- connection
+ /** 23:30 UTC on the 14th is 00:30 on the 15th in Douala. */
+ @Test void daysAreTheHospitalsAfterMidnight(){
+  clock.now=Instant.parse("2026-12-14T23:30:00Z");
+  assertEquals(LocalDate.parse("2026-12-14"),db.today(maker),"without a zone, UTC");
+  db.zones(FacilityZones.fixed("Africa/Douala"));
+  assertEquals(LocalDate.parse("2026-12-15"),db.today(maker));
+  assertEquals(LocalDate.parse("2026-12-15"),db.scoped(maker,()->db.today(maker)));
+ }
  @Test void nothingIsConfiguredAndLocalWorkContinues(){
   assertEquals("NOT_CONFIGURED",g.connections(maker).get("state"));
   UUID e=enqueue("a",1,null);
@@ -676,9 +684,15 @@ class ExchangePgIntegrationTest {
   assertEquals(today.plusDays(10).toString(),rdt.get("nearestExpiry"));assertEquals(300L,((Number)rdt.get("storesUsable")).longValue());assertEquals("AVAILABLE",rdt.get("status"));
   assertEquals("UNIT_CONFLICT",item(v,"ACT-AL").get("status"));assertNull(item(v,"ACT-AL").get("pharmacyAvailable"),"two units are never added");
   assertEquals("STOCK_OUT",item(v,"LLIN").get("status"));assertEquals("NOT_STOCKED",item(v,"SP-IPT").get("status"));
-  var full=new ArrayList<Object>();for(int i=0;i<OwnerViews.M13_PAGE;i++)full.add(batch("RDT-PF","test","ACTIVE",today.plusDays(40).toString(),1,1));
+  var full=new ArrayList<Object>();for(int i=0;i<600;i++)full.add(batch("RDT-PF","test","ACTIVE",today.plusDays(40).toString(),1,1));
   ownerAnswers.put("M13 "+OwnerViews.M13_STOCK,full);
-  assertEquals("INCOMPLETE",views.commodities(maker).get("state"),"a full owner page may be cut");
+  assertEquals("READ",views.commodities(maker).get("state"),"the pharmacy answers every batch or refuses: a long list is not a cut one");
+  assertEquals(600L,((Number)item(views.commodities(maker),"RDT-PF").get("pharmacyAvailable")).longValue());
+  // A batch saved under the entry id of the medicine is found through the codes the pharmacy gives with it; its last day is an expired day.
+  var other=batch(k().toString().toUpperCase(Locale.ROOT),"test","ACTIVE",today.plusDays(40).toString(),20,20);other.put("medicineCodes",List.of(other.get("productCode"),"RDT-PF"));
+  full.add(other);full.add(batch("RDT-PF","test","ACTIVE",today.toString(),3,3));
+  var matched=item(views.commodities(maker),"RDT-PF");
+  assertEquals(620L,((Number)matched.get("pharmacyAvailable")).longValue());assertEquals(3L,((Number)matched.get("expiredOnHand")).longValue(),"on its last day a batch is expired");
   ownerAnswers.put("M13 "+OwnerViews.M13_STOCK,Map.of("not","a list"));
   assertEquals("UNAVAILABLE",views.commodities(maker).get("state"));
   var stale=b(settings.change(maker,k(),"commodity_stale_minutes",new FacilitySettings.Change(5L,0L,"Synthetic setting")));assertNotNull(stale);

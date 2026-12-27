@@ -31,6 +31,7 @@ import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,use
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {useCurrencyNames} from "../../lib/currency-names";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+import {isOpenOrder,stillToServe} from "../../lib/print-lists/stores";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -208,7 +209,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    vitalOut:Array.isArray(k.vitalOut)?(k.vitalOut as R[]).map(x=>({itemId:String(x.itemId??""),title:String(x.title??"")})):null,
    stockValue:k.stockValueMinor==null?null:String(k.stockValueMinor),stockValueCurrency:String(k.stockValueCurrency??""),
    byClass:Array.isArray(k.stockValueByCategory)?(k.stockValueByCategory as R[]).map(x=>[stockClassName(String(x.category??""),lang),Number(x.valueMinor??0)] as [string,number]):[]}),"stock");
-  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(x=>x.state==="ORDERED");return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};},"orders");
+  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(isOpenOrder);return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};},"orders");
   if(store){
    put(listRows("M22/stores/reports/expiry?limit=100"),e=>({expiring:e.length}),"expiring");
    put(listRows("M22/stores/adjustments?state=PENDING&limit=100"),x=>({adjPending:x.length}));
@@ -237,7 +238,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
  const toPick=urgentFirst(rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null),toIssue=urgentFirst(rows?rows.filter(r=>r.status==="PICKED"):null);
- const open=urgentFirst(rows?rows.filter(r=>r.status==="SUBMITTED"||r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):null);
+ const open=urgentFirst(rows?rows.filter(stillToServe):null);
  const waitingText=(iso:string)=>{const ms=Date.now()-new Date(iso).getTime();if(!Number.isFinite(ms)||ms<0)return "—";
   const mins=Math.floor(ms/60000),h=Math.floor(mins/60),d=Math.floor(h/24);
   if(d>0)return lang==="fr"?`${d} j ${h%24} h`:`${d}d ${h%24}h`;

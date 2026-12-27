@@ -78,6 +78,7 @@ table.table tbody tr.emergencyRow td,table.table tbody tr.emergencyRow:hover td{
 /* Drawn .pill: 32px, 0 10px, radius 6, 13.5px bold, icon 19px. Routine is #0B3A7E on #E8F0FE. */
 .pill{display:inline-flex;align-items:center;gap:8px;min-height:32px;max-width:100%;padding:0 10px;border-radius:6px;font-size:13.5px;font-weight:700;line-height:1.2;white-space:normal}
 .pill svg{width:19px;height:19px;flex:none}
+.pill[data-tone="critical"]{background:var(--danger);color:var(--on-danger)}
 .pill[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
 .pill[data-tone="routine"]{background:var(--selected-bg);color:var(--link-strong)}
 .pill[data-tone="warning"]{background:var(--warning-bg);color:var(--warning)}

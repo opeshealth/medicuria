@@ -19,7 +19,7 @@ import {ResultPreview,valueLine} from "../dashboards/doctor/drawn/ResultReport";
 import {TransfusionRequestDrawer} from "../dashboards/doctor/drawn/TransfusionRequestForm";
 import {patientQrPayload,recordNumber} from "../../lib/consultation/patient-card.mjs";
 import {activeProblems} from "../../lib/consultation/active-problems.mjs";
-import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
+import {NOT_RELEASED,queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {plainCode} from "../../lib/dashboards/plain-code";
 import {criticalGap} from "../../lib/lab/critical-check.mjs";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
@@ -27,7 +27,8 @@ import {allergyCall} from "../../lib/allergies/client";
 import {allergyGapWords,allergyName,readAllergySummary,type AllergyReadingResult} from "../../lib/allergies/allergy-reading.mjs";
 import {showDate,showTime} from "../../lib/facility-profile";
 import {rowFacts} from "../../lib/consultation/queue-row-words.mjs";
-import {printElement} from "../consultation/print-document";
+import {printDocument} from "../print/PrintPreview";
+import {sectionsOf} from "../print/print-page";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {PatientTaskLink} from "./PatientTaskLink";
 import {ConsultationRecord} from "./ConsultationRecord";
@@ -65,7 +66,7 @@ const T={
   summaryFacts:"Allergies, active problems and the latest visit are shown here; the other tabs hold the rest.",allergies:"Allergies",noKnown:"No known allergy recorded.",activeDx:"Active problems",
   latest:"Latest visit",noVisit:"This patient has no visit on record.",triageWhy:"your role cannot read this visit's triage record",
   billsWhy:"no read lists a patient's bills and payments for the doctor's role",number:"Number",docsTitle:"Written documents",referralsTitle:"Referrals",docsHidden:"{n} more not shown: confidential, or not read.",
-  notAdmitted:"Not admitted: this visit has no bed.",checkCode:"Check code",checkWhy:"no service issues a patient-record check code yet",
+  notAdmitted:"Not admitted: this visit has no bed.",
   actions:"Record actions",vitalsAct:"Record vitals",lab:"Order lab",img:"Order imaging",rx:"Prescribe",refer:"Refer",follow:"Follow-up",admit:"Admit",
   more:"More for this patient",completeRecord:"Patient record",sheetScope:"Vital signs and notes are those of the visit of {d}. The other sections cover every visit.",oneVisit:"this visit",knownSince:"Known since",lastVisitOf:"Last recorded",consultationsTitle:"Consultations",visitsOf:"Visit",noPlacement:"The bed service could not be read.",
   triageAnswers:"Triage answers",qReason:"Why did you come today?",qAssessment:"Triage assessment",qAddendum:"Added later",question:"Question asked at triage",answer:"Answer",addDx:"Add diagnosis",addAllergy:"Add allergy",signSend:"Sign and send to pharmacy",addAmend:"Add amendment",
@@ -82,7 +83,7 @@ const T={
   summaryFacts:"Les allergies, les problèmes actifs et la dernière visite sont ici ; les autres onglets contiennent le reste.",allergies:"Allergies",noKnown:"Aucune allergie connue enregistrée.",activeDx:"Problèmes actifs",
   latest:"Dernière visite",noVisit:"Ce patient n’a aucune visite enregistrée.",triageWhy:"votre rôle ne peut pas lire le dossier de triage de cette visite",
   billsWhy:"aucune lecture ne liste les factures et paiements d’un patient pour le rôle du médecin",number:"Numéro",docsTitle:"Documents rédigés",referralsTitle:"Orientations",docsHidden:"{n} de plus non affichés : confidentiels, ou non lus.",
-  notAdmitted:"Non hospitalisé : cette visite n’a pas de lit.",checkCode:"Code de vérification",checkWhy:"aucun service ne délivre encore de code de contrôle du dossier patient",
+  notAdmitted:"Non hospitalisé : cette visite n’a pas de lit.",
   actions:"Actions du dossier",vitalsAct:"Enregistrer les constantes",lab:"Demander une analyse",img:"Demander une imagerie",rx:"Prescrire",refer:"Orienter",follow:"Suivi",admit:"Admettre",
   more:"Plus pour ce patient",completeRecord:"Dossier du patient",sheetScope:"Les constantes et les notes sont celles de la visite du {d}. Les autres sections couvrent toutes les visites.",oneVisit:"cette visite",knownSince:"Connu depuis",lastVisitOf:"Dernière mention",consultationsTitle:"Consultations",visitsOf:"Visite",noPlacement:"Le service des lits n’a pas pu être lu.",
   triageAnswers:"Réponses du triage",qReason:"Pourquoi venez-vous aujourd’hui ?",qAssessment:"Évaluation de triage",qAddendum:"Ajout ultérieur",question:"Question posée au triage",answer:"Réponse",addDx:"Ajouter un diagnostic",addAllergy:"Ajouter une allergie",signSend:"Signer et envoyer à la pharmacie",addAmend:"Ajouter un amendement",
@@ -181,7 +182,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const table=(head:string[],body:ReactNode,empty:boolean)=>empty?<p className={r.state}>{t.none}</p>:<div className={r.tw}><table className="tb list-rows"><thead><tr>{head.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{body}</tbody></table></div>;
  const guard=(phase:string,ok:()=>ReactNode)=>phase==="ready"?ok():phase==="off"?<p className={r.state}>{t.noVisit}</p>:<p className={r.state}>{ph(phase)}</p>;
  const when=(at:string|null)=>at?showTime(at):"—";
- const name=patientLabel(identity,lang),facts=identity&&!identity.loading?rowFacts({administrativeSex:identity.sex??null,ageYears:identity.age},lang):"";
+ const name=patientLabel(identity,lang),facts=identity&&!identity.loading?rowFacts({administrativeSex:identity.sex??null,ageYears:identity.age,ageMonths:identity.ageMonths,ageEstimated:identity.ageEstimated},lang):"";
  // The problems of the patient over every visit, one line per illness with its dates; a ruled-out diagnosis is not a problem.
  const activeDx=activeProblems(dx.data??[]);
  const visitsList=visits.data??[];
@@ -243,14 +244,14 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
      const v=LAB_WITH_VALUES.has(o.status.toUpperCase())?labValues(o.orderId):[],state=o.status?words(o.status):"—";
      const open={screen:"M11-S09",order:o.orderId,label:t.openResult};
      if(Array.isArray(v)&&v.length)return v.map((x,i)=>{const flag=/^CRITICAL/.test(x.interpretation),gap=criticalGap(x.raw,lang),said=x.raw.analyteCode?valueLine(x.raw,lang):{test:x.test,value:x.value,note:""};
-      return <tr key={o.orderId+i} data-state={flag?"critical":undefined}><td>{said.test}</td><td>{flag?<Tag tone="urg" icon={AlertTriangle}>{said.value}</Tag>:said.value}{said.note&&<small><br/>{said.note}</small>}{gap&&<small><br/>{gap.words}</small>}</td><td>{when(x.at??o.at)}</td><td>{x.status?words(x.status):state}</td>
+      return <tr key={o.orderId+i} data-state={flag?"critical":undefined}><td>{said.test}</td><td>{flag?<Tag tone="crit" icon={AlertTriangle}>{said.value}</Tag>:said.value}{said.note&&<small><br/>{said.note}</small>}{gap&&<small><br/>{gap.words}</small>}</td><td>{when(x.at??o.at)}</td><td>{x.status?words(x.status):state}{o.unreleased&&<small data-not-released=""><br/>{NOT_RELEASED[lang]}</small>}</td>
        <td>{preview({title:o.tests,result:{kind:"lab",id:o.orderId},open},said.test+" "+said.value)}</td></tr>;});
      const said=v===null?(values[`/api/lab/proxy/orders/${o.orderId}/results`]?t.reading:t.valueUnread):v==="failed"?t.valueUnread:t.noResult;
      return [<tr key={o.orderId}><td>{o.tests}</td><td>{said}</td><td>{when(o.at)}</td><td>{state}</td>
       <td>{preview(LAB_WITH_VALUES.has(o.status.toUpperCase())?{title:o.tests,result:{kind:"lab",id:o.orderId},open}:{title:o.tests,rows:[[t.patient,name],[t.test,o.tests],[t.result,said],[t.status,state],[t.requested,when(o.at)],[t.orderedBy,o.by?staffName(staff,o.by,lang):"—"]],open},o.tests)}</td></tr>];}),!labRows.length)}
      {readMore(labValued.length-labUpTo,()=>setLabUpTo(n=>n+READ_STEP))}</>)}
    {base1[IR]&&base1[IS]&&(imaging?table([t.study,t.result,t.date,t.status,""],imaging.map(i=>{const state=i.state?words(i.state):"—",res=i.critical?t.critical:i.at?t.reportReady:t.noResult;
-     return <tr key={i.requestId} data-state={i.critical?"critical":undefined}><td>{i.study}</td><td>{i.critical?<Tag tone="urg" icon={AlertTriangle}>{res}</Tag>:res}</td><td>{when(i.at??i.requestedAt)}</td><td>{state}</td>
+     return <tr key={i.requestId} data-state={i.critical?"critical":undefined}><td>{i.study}</td><td>{i.critical?<Tag tone="crit" icon={AlertTriangle}>{res}</Tag>:res}</td><td>{when(i.at??i.requestedAt)}</td><td>{state}</td>
       <td>{preview(i.at?{title:i.study,result:{kind:"imaging",id:i.requestId},open:{screen:"M12-S01",label:t.openReport}}:{title:i.study,rows:[[t.patient,name],[t.study,i.study],[t.result,res],[t.status,state],[t.requested,when(i.requestedAt)],[t.orderedBy,i.requestedBy?staffName(staff,i.requestedBy,lang):"—"],[t.verifiedAt,when(i.at)]],open:{screen:"M12-S01",label:t.openReport}},i.study)}</td></tr>;}),!imaging.length):<p className={r.state}>{ph(base1[IR].phase==="reading"?"reading":"failed")}</p>)}</>,
   orders:()=><>{guard(meds.phase,()=><>{table([t.medicine,t.dose,t.status,t.prescribedAt,""],medRows.map(o=>{const d=dosage(o.orderId),state=o.status?words(o.status):"—";
      const said=d===null?(values[`/api/medication/proxy/detail/${o.orderId}`]?t.reading:t.valueUnread):d==="failed"?t.valueUnread:[d.dose,d.frequency].filter(Boolean).join(" · ")||"—";
@@ -311,6 +312,9 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
   :allergies.status==="none"?<Tag tone="ok" icon={ShieldCheck}>{allergySaid}</Tag>:<Tag tone={allergies.status==="present"?"urg":"warn"} icon={AlertTriangle}>{allergySaid}</Tag>;
 
  if(detail)return <ConsultationRecord patientId={ownerOf(detail)} encounterId={detail} lang={lang} onBack={()=>setDetail(null)}/>;
+ const print=()=>{if(!sheet.current)return;const warnings:string[]=[],sections=sectionsOf(sheet.current,warnings);
+  printDocument({kind:"document",title:t.completeRecord,date:showDate(Date.now(),lang),sections,warnings,record:{kind:"PATIENT_RECORD",ref:p},
+   subject:[[t.patient,name],[t.mrn.replace("{m}","").replace(/[\s:]+$/,""),recordNumber(patientId)??"—"],...(facts?[[lang==="fr"?"Sexe, âge":"Sex, age",facts] as [string,string]]:[]),[t.allergies,{text:allergyRows.length?allergyRows.map(a=>a.substance+(a.reaction?" — "+a.reaction:"")).join("; "):allergySaid,alert:allergies.status!=="none"}]]},lang);};
  return <Dw2 className={cx.root}><div className={r.mv} data-patient-record="">
   <div className={r.box+" "+r.top}>
    <div><h1>{name}</h1><div className="g">{[facts,t.mrn.replace("{m}",recordNumber(patientId)??"—"),t.record].filter(Boolean).join(" · ")}</div></div>
@@ -323,9 +327,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
     <PatientTaskLink {...go("M31-S04")} className="sm"><FileBadge size={16} aria-hidden="true"/>{t.issueDoc}</PatientTaskLink>
     <PatientTaskLink {...go("M16-S02")} className="sm"><ArrowRightLeft size={16} aria-hidden="true"/>{t.refer}</PatientTaskLink>
     <PatientTaskLink {...go("M04-S03")} className="sm"><BedDouble size={16} aria-hidden="true"/>{t.admit}</PatientTaskLink>
-    <button type="button" className="sm" onClick={()=>{if(!sheet.current)return;
-     // Buttons and links are for the screen: they are left out of the paper.
-     const paper=sheet.current.cloneNode(true) as HTMLElement;paper.querySelectorAll("button,a").forEach(n=>n.remove());printElement(paper,t.completeRecord+" · "+name,lang);}}><Printer size={16} aria-hidden="true"/>{t.print}</button></div>
+    <button type="button" className="sm" onClick={print}><Printer size={16} aria-hidden="true"/>{t.print}</button></div>
   </div>
   <div role="tablist" aria-label={t.tablist} className={r.tabs}>{TABS.map(({key,icon:I},i)=><button key={key} id={"pr-tab-"+key} type="button" role="tab" aria-selected={tab===key} aria-controls="pr-panel"
    tabIndex={tab===key?0:-1} className={r.tab} onClick={()=>setTab(key)} onKeyDown={ev=>{if(ev.key==="ArrowRight"){ev.preventDefault();move(i+1);}else if(ev.key==="ArrowLeft"){ev.preventDefault();move(i-1);}}}><I aria-hidden="true"/>{t.tabs[key]}</button>)}</div>
@@ -333,11 +335,10 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    {/* Vaccines and growth of a child, with the right of the maternity records; on the screen only, it has its own printout. */}
    {tab==="vitals"&&mayChild&&<details className={m.more}><summary>{lang==="fr"?"Vaccins et croissance de l’enfant":"Child vaccines and growth"}</summary><ChildHealth patientId={p} lang={lang}/></details>}</section>
   <div ref={sheet} className={r.sheet+" "+r.off} aria-hidden="true">
-   <h2>{t.completeRecord}</h2><p>{name}{facts?" · "+facts:""} · {showDate(Date.now(),lang)}</p>
+   <h2 data-no-print="">{t.completeRecord}</h2><p data-no-print="">{name}{facts?" · "+facts:""} · {showDate(Date.now(),lang)}</p>
    {/* Problems, orders, results, visits and referrals are the patient's; vital signs and notes are those of one visit, and the paper says which. */}
    <p>{!e?t.noVisit:t.sheetScope.replace("{d}",(()=>{const v=visitsList.find(x=>x.encounterId===e);return v?.startedAt?showDate(v.startedAt,lang):"—";})())}</p>
    {(["problems","vitals","orders","results","notes","visits","documents","bills"] as TabKey[]).map(k=><Fragment key={k}><h3>{t.tabs[k]}{e&&(k==="vitals"||k==="notes")?" ("+t.oneVisit+")":""}</h3>{content[k]()}</Fragment>)}
-   <h3>{t.checkCode}</h3>{nc(t.checkWhy)}
   </div>
  </div>
  {shown&&"result" in shown&&<ResultPreview key={shown.result.id} lang={lang} kind={shown.result.kind} id={shown.result.id} name={shown.title} who={identity} patientId={patientId} onClose={()=>setShown(null)}
@@ -353,17 +354,20 @@ function PreviewDrawer({shown,base,readOnly,name,lang,t,staff,go,onClose}:{shown
  go:(screen:string)=>{screen:string;patient:string;encounter:string|null};onClose:()=>void}){
  const url="note" in shown&&base?`${base}notes/${shown.note.id}`:null;
  const reads=useReads([url]),note=useParsed(reads,url,parseNote);
- const sheet=useRef<HTMLDivElement>(null);
  const body=note.phase==="ready"?note.data:null;
+ // What was written stands under its own heading on the paper.
+ const written:[string,ReactNode][]=body?Object.keys(body.sections).length?Object.entries(body.sections).map(([k,v])=>[k.replace(/[_-]+/g," ").replace(/^./,c=>c.toUpperCase()),v] as [string,ReactNode]):[[t.text,body.body||"—"] as [string,ReactNode]]:[];
  const rows:[string,ReactNode][]="note" in shown?[[t.patient,name],[t.note,shown.note.title||"—"],[t.author,shown.note.author??body?.author?staffName(staff,shown.note.author??body?.author,lang):"—"],
-   ...(body?.signer?[[t.signedBy,staffName(staff,body.signer,lang)] as [string,ReactNode]]:[]),[t.date,(body?.signedAt??shown.note.signedAt)?showTime((body?.signedAt??shown.note.signedAt)!):"—"],[t.status,codeWords(shown.note.status,lang)],
-   ...(body?Object.keys(body.sections).length?Object.entries(body.sections).map(([k,v])=>[k.replace(/[_-]+/g," ").replace(/^./,c=>c.toUpperCase()),v] as [string,ReactNode]):[[t.text,body.body||"—"] as [string,ReactNode]]:[])]:shown.rows;
+   ...(body?.signer?[[t.signedBy,staffName(staff,body.signer,lang)] as [string,ReactNode]]:[]),[t.date,(body?.signedAt??shown.note.signedAt)?showTime((body?.signedAt??shown.note.signedAt)!):"—"],[t.status,codeWords(shown.note.status,lang)],...written]:shown.rows;
  const ready=!("note" in shown)||note.phase==="ready",open="note" in shown?readOnly?undefined:{screen:"M05-S05",order:undefined,label:t.view}:shown.open;
+ const print=()=>{const n="note" in shown?shown.note:null,said=(v:ReactNode)=>typeof v==="string"||typeof v==="number"?String(v):"—",plain=rows.filter(x=>!written.includes(x)&&x[0]!==t.patient);
+  printDocument({kind:"document",title:shown.title,subject:[[t.patient,name]],record:{kind:n?"CLINICAL_DOCUMENT":"RECORD_PREVIEW",ref:n?.id??null,title:shown.title},warnings:n?.confidential?[lang==="fr"?"Confidentiel":"Confidential"]:undefined,
+   sections:[{type:"facts",rows:plain.map(([k,v]):[string,string]=>[k,said(v)])},...written.map(([title,v])=>({type:"text" as const,title,text:said(v)}))]},lang);};
  return <Drawer title={t.preview+" · "+shown.title} onClose={onClose} width={560} lang={lang}>
-  <div ref={sheet}><h3>{shown.title}</h3><Detail rows={rows} lang={lang}/></div>
+  <h3>{shown.title}</h3><Detail rows={rows} lang={lang}/>
   {!ready&&<p role="status" className={r.state}>{note.phase==="reading"?t.reading:t.noteHidden}</p>}
   <Acts>
-   <Btn primary icon={Printer} busy={!ready} onClick={()=>{if(sheet.current)printElement(sheet.current,shown.title+" · "+name,lang);}}>{t.printOne}</Btn>
+   <Btn primary icon={Printer} busy={!ready} onClick={print}>{t.printOne}</Btn>
    {open&&<PatientTaskLink {...go(open.screen)} order={open.order} note={"note" in shown?shown.note.id:undefined} className="sm"><Eye size={16} aria-hidden="true"/>{open.label}</PatientTaskLink>}
   </Acts>
  </Drawer>;

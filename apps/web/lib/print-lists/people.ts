@@ -335,7 +335,7 @@ export function phoneSheet(e:Env,d:{directory:Directory;staff:Staff[]|null}):She
    ...(d.directory.items.length>=DIRECTORY_MOST?[say(e,"The directory gives at most ","L’annuaire donne au plus ")+DIRECTORY_MOST+say(e," people: some may be missing."," personnes : certaines peuvent manquer.")]:[])]};
 }
 const TRAINING:Record<string,Bi>={SUBMITTED:["Requested","Demandée"],PLANNED:["Planned","Planifiée"],DONE:["Done","Effectuée"],MISSED:["Not attended","Non suivie"],REJECTED:["Refused","Refusée"],DUE:["Due","À faire"],EXPIRED:["Expired","Expirée"]};
-const TRAINING_TONE:Record<string,Tone>={SUBMITTED:"high",PLANNED:"low",DONE:"normal",MISSED:"danger",REJECTED:"muted",DUE:"high",EXPIRED:"danger"};
+const TRAINING_TONE:Record<string,Tone>={SUBMITTED:"high",PLANNED:"low",DONE:"normal",MISSED:"high",REJECTED:"danger",DUE:"high",EXPIRED:"high"};
 const COURSE:Record<string,Bi>={FIRE:["Fire safety","Sécurité incendie"],IPC:["Infection control","Prévention des infections"],CPR:["Resuscitation","Réanimation"]};
 const course=(e:Env,x:Training)=>x.kind==="mandatory"?word(e,COURSE,x.fields.course):x.fields.course??null;
 export function trainingSheet(e:Env,d:{training:Training[];staff:Staff[]|null;departments:Department[]}):Sheet{

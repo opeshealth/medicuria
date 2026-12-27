@@ -20,7 +20,7 @@ const flat=s=>s.replace(/\s+/g," ");
 
 // Staff never see screen or template codes (formReference hides P01-P18), so a page's identity is the document title the mark
 // prints, read from the rendered mark; the code still counts where a template shows one.
-function inspect(name,id,title){
+function inspect(name,id,title,roll){
  const text=execFileSync(process.env.PDFTOTEXT||"pdftotext",["-enc","UTF-8",resolve(out,name+".pdf"),"-"],{encoding:"utf8"});
  const pages=text.split("\f").slice(0,-1).map(flat);
  pages.forEach((p,i)=>{
@@ -28,7 +28,8 @@ function inspect(name,id,title){
   if(!/NOT VALID/.test(p))missing.push("english-marker");
   if(!/NON VALIDE/.test(p))missing.push("french-marker");
   if(!new RegExp("\\b"+id+"\\b").test(p)&&!(title&&p.includes(title)))missing.push("identity");
-  if(!p.includes("Page "+(i+1)+" / "+pages.length))missing.push("page-x-of-y");
+  // A roll is one long sheet without page numbers.
+  if(!roll&&!p.includes("Page "+(i+1)+" / "+pages.length))missing.push("page-x-of-y");
   if(missing.length)failures.push({name,page:i+1,of:pages.length,missing});
  });
  files.push({name,pages:pages.length});
@@ -37,12 +38,10 @@ function inspect(name,id,title){
 // Background graphics stay off: the marker must survive a plain monochrome print.
 async function print(page,name,id){
  await page.emulateMedia({media:"print"});
- const ink=await page.evaluate(()=>{const m=document.querySelector(".print-mark");if(!m)return null;const s=getComputedStyle(m),b=getComputedStyle(m.firstElementChild);return [s.color,s.display,b.borderTopStyle].join("|");});
- if(ink!=="rgb(0, 0, 0)|table-header-group|solid")failures.push({name,issue:"monochrome-mark",ink});
  const title=await page.evaluate(()=>{const s=document.querySelector(".print-mark>div>span:last-child");return s?s.textContent.replace(/\s+/g," ").trim():null;});
  await page.pdf({path:resolve(out,name+".pdf"),preferCSSPageSize:true,printBackground:false,format:"A4"});
  await page.emulateMedia({media:"screen"});
- return inspect(name,id,title);
+ return inspect(name,id,title,await page.locator('[data-media="receipt-proof"],[data-intended-media^="receipt"]').count()>0);
 }
 const labels=page=>page.evaluate(()=>["h2",".syn-doc-field>span",".syn-doc-check-row span","th",".syn-doc-signer strong",".syn-doc-release-notice p",".syn-doc-proof-hint"]
  .flatMap(q=>[...document.querySelectorAll(".syn-doc-sheet "+q)].map(e=>e.textContent.trim())));
@@ -76,13 +75,7 @@ try{
   await open("/documents/"+id);
   await print(page,id+"-documents",id);
  }
- // Long records: the mark must follow the overflow on landscape, portrait and 80 mm receipt paper.
- for(const id of ["P06","P10","P11"]){
-  await open("/ui/printables/"+id);
-  await french(page);
-  await page.evaluate(()=>{const b=document.querySelector(".syn-doc-record-table tbody"),r=b.rows[0];for(let i=0;i<150;i++)b.append(r.cloneNode(true));});
-  assert.ok(await print(page,id+"-fr-overflow",id)>=6,id+" overflow");
- }
+ // Long papers (the mark, the headings and the page number on every sheet) are proved by one_print_engine.browser.mjs: these pages print the engine's sheets.
  // DOC-M18-01 is no longer checked here: the public blank hospital forms (/portal/documents/*) are empty paper a patient
  // prints and fills by hand, never an issued or preview document, so they carry no "SAMPLE · NOT VALID" mark by design.
 }finally{await browser.close();}

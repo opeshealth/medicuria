@@ -75,7 +75,7 @@ const KINDS = {
     async printed(page, r) {
       await goTo(page, this.list);
       await (await this.choose(page, r)).getByRole("button", { name: "Print invoice" }).click();
-      const paper = page.frameLocator("#cx-preview iframe").locator("body");
+      const paper = page.frameLocator("[data-print-preview] iframe").locator("body");
       await paper.waitFor({ timeout: 30000 });
       for (let i = 0; i < 50 && !(await paper.innerText()).trim(); i++) await pause(200);
       return paper.innerText();

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {FIRST_PRODUCTS,FIRST_TESTS,GROUPS,placesFrom,ruleLabel,rulesToPropose} from "../apps/web/lib/blood-bank/first-rules.ts";
+import {FIRST_PRODUCTS,FIRST_TESTS,GROUPS,placesFrom,ruleLabel,rulesToPropose,testsToPrepare} from "../apps/web/lib/blood-bank/first-rules.ts";
 const all={places:["FR-1"],products:FIRST_PRODUCTS,tests:FIRST_TESTS,ownGroup:true};
 test("one press prepares places, the four screening tests and own-group rules with a cross-match",()=>{
  const r=rulesToPropose(all,[],[]),of=k=>r.filter(x=>x.kind===k).map(x=>x.body);
@@ -27,4 +27,9 @@ test("places are the hospital's words; one that cannot be a code is refused, and
  assert.deepEqual(placesFrom("fr 1, FR-2\nfr-2"),["FR-1","FR-2"]);assert.deepEqual(placesFrom("  "),[]);assert.equal(placesFrom("Réfrigérateur"),null);
  const ui=readFileSync("apps/web/components/blood-bank/BloodFirstSetup.tsx","utf8");
  assert.ok(ui.includes('[places,setPlaces]=useState("")')&&ui.includes('[source,setSource]=useState("")')&&ui.includes('[until,setUntil]=useState("")'));
+});
+test("every test the hospital requires is prepared, whatever is ticked; the four usual ones stand while the list is not read",()=>{
+ assert.deepEqual(testsToPrepare(["HIV","MALARIA"],[]),["HIV","MALARIA"]);assert.deepEqual(testsToPrepare(["HIV","MALARIA"],["HCV","HIV"]),["HIV","MALARIA","HCV"]);
+ assert.deepEqual(testsToPrepare([],FIRST_TESTS),[...FIRST_TESTS]);
+ assert.match(readFileSync("apps/web/components/blood-bank/BloodFirstSetup.tsx","utf8"),/blood_screening_tests_required\?\?\[\]/);
 });

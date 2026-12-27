@@ -12,6 +12,8 @@ import {LoginAnatomy,LoginStatus} from "../../app/login/LoginAnatomy";
 import {LOGIN_TEXT} from "../../app/login/login-text";
 import "../../styles/gate.css";
 import styles from "./app-shell.module.css";
+import {facilityClockIn} from "../../lib/facility-format";
+import {facilityZone} from "../../lib/facility-profile";
 
 const T={
  en:{title:"Screen locked",kept:"Your work is kept. Patient details are hidden.",pin:"Your PIN",unlock:"Unlock",checking:"Checking.",notMe:"Not me: sign out",
@@ -139,8 +141,8 @@ export function ScreenLock({lang,personName,personJob,idleMinutes,hospital,sessi
     <div className="gform">
      <WhiteSeal className="gx-white-seal" sealMediaType={hospital?.sealMediaType} sealBase64={hospital?.sealBase64}/>
      {now&&<>
-      <p className="gclock" aria-hidden="true">{String(now.getHours()).padStart(2,"0")}:{String(now.getMinutes()).padStart(2,"0")}</p>
-      <p className="gsub" aria-hidden="true">{now.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</p>
+      <p className="gclock" aria-hidden="true">{facilityClockIn(now,facilityZone())}</p>
+      <p className="gsub" aria-hidden="true">{now.toLocaleDateString(locale,{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</p>
      </>}
      <h2 id="screen-lock-title">{t.title}</h2>
      <p className="gsub">{t.kept}</p>

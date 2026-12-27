@@ -350,9 +350,15 @@
             "type": "integer",
             "description": "Deposits received that day. Not part of amountMinor."
            },
+           "depositReceipts": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Receipts of deposits that day. Not part of receipts."
+           },
            "receipts": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Receipts of payments on bills that day."
            }
           }
          }
@@ -8234,7 +8240,7 @@
       "description": "Workflow rule or missing facility configuration."
      }
     },
-    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency. The row of an admitted patient also carries dischargeState and dischargeCleared (the answer the ward gets from clearance/encounters), dischargeSignedAt (when the ward signed a discharge that is not finished) and stayEncounterRef."
+    "description": "Open folios with what each owes (unbilled charges, patient share due on issued invoices), deposits held, net payable and the bed of an admitted patient. kind: ALL, UNCLEARED or INPATIENTS. The summary covers the whole list; money totals only when every folio is in one currency: totalDraftedMinor (draft bills), totalOutstandingMinor (unbilled charges, issued bills and draft bills, before deposits: the sum of outstandingDebtMinor) and totalNetOutstandingMinor (after deposits). owingCount is the number of folios that owe something. The row of an admitted patient also carries dischargeState and dischargeCleared (the answer the ward gets from clearance/encounters), dischargeSignedAt (when the ward signed a discharge that is not finished) and stayEncounterRef."
    }
   },
   "/api/v1/operations/M19/billing/worklists/uninvoiced": {
@@ -9652,7 +9658,7 @@
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
     "x-java-service-method": "ledger.statements",
-    "description": "Income statement and VAT of the period; balance sheet and treasury as they stood on the to day. Without from and to: everything posted.",
+    "description": "Income statement and VAT of the period; balance sheet and treasury as they stood on the to day. Without from and to: everything posted. accounts: per patient account invoicedMinor, paidMinor, creditedMinor (payerAllocatedMinor, the insurers' part, plus creditNotesMinor) and balanceMinor; invoiced less paid less credited is the balance.",
     "parameters": [
      {
       "name": "currency",
@@ -14186,12 +14192,12 @@
           "paymentState": {
            "enum": [
             "PAID",
-            "NOTHING_DUE",
+            "INSURED",
+            "EXEMPT",
             "PART_PAID",
             "UNPAID",
             "UNPRICED",
-            "NOT_CAPTURED",
-            "REVERSED"
+            "NOT_CAPTURED"
            ]
           }
          }
@@ -14219,7 +14225,7 @@
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods, permissions and request body field names; response bodies are JSON documented by the Java service",
     "x-browser-reachable": true,
-    "x-java-service-method": "config.labPayment",
+    "x-java-service-method": "servicePayments.labTest",
     "x-required-permission-any": [
      "m19:lab_price_read",
      "m19:read"

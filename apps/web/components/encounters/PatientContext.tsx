@@ -7,8 +7,9 @@ import {CalendarSearch,UserRoundPen} from "lucide-react";
 import {Panel,PatientBanner} from "../dashboards/kit";
 import {EncounterPicker,PatientPicker,type EncounterRow} from "../shared-pickers/pickers";
 import {usePatientAllergyStatus as usePatientSafetyFlag} from "../../lib/allergies/use-patient-allergy";
-import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
+import {ageOf,recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {uuid} from "../../lib/clinical-bff";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import {DeceasedNote} from "../registry/DeathMark";
 import {takeActivePatient} from "../../lib/patient-context/active-patient";
 
@@ -19,7 +20,7 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
  */
 type Lang="en"|"fr";
 export type PatientVisit={patient:string;encounter:string};
-type Who={patient:string;name:string|null;age:number|null;sex:string|null;deceased:boolean};
+type Who={patient:string;name:string|null;age:ReturnType<typeof ageOf>;sex:string|null;deceased:boolean};
 const text={
  en:{choose:"Choose a patient",chooseHint:"Search by name, then pick the patient and the visit.",change:"Change patient",changeVisit:"Change visit",unnamed:"Name not shown",nameUnread:"Name could not be read",years:"yrs",visit:"Visit ref.",pickVisit:"Choose the visit"},
  fr:{choose:"Choisir un patient",chooseHint:"Recherchez par nom, puis choisissez le patient et la consultation.",change:"Changer de patient",changeVisit:"Changer de consultation",unnamed:"Nom non affiché",nameUnread:"Le nom n’a pas pu être lu",years:"ans",visit:"Consultation réf.",pickVisit:"Choisir la consultation"}
@@ -49,7 +50,7 @@ function usePatientIdentity(patient:string):Who|"unread"|null{
     if(String(v.patientId).toLowerCase()!==patient.toLowerCase()){setUnread(patient);return;}
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
     setWho({patient,name:typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null,
-     age:ageYears(dob)??(Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null),sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,deceased:v.deceased===true});
+     age:ageOf(dob,v.estimatedAgeYears),sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,deceased:v.deceased===true});
    }catch{if(!controller.signal.aborted)setUnread(patient);/* the banner keeps the record number */}
   })();
   return()=>controller.abort();
@@ -83,7 +84,7 @@ export function PatientContextBar({idPrefix,lang,patient,encounter,onChange,disa
   </fieldset>
  </Panel>;
  const sex=sexShort(who?.sex,lang);
- const demographics=[who?.age!=null?who.age+" "+t.years:"",sex].filter(Boolean).join(" · ");
+ const demographics=[ageLine(who?.age,lang),sex].filter(Boolean).join(" · ");
  const changeVisit=!lockVisit&&visitRequired&&uuid.test(encounter)&&<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient,encounter:""})}><CalendarSearch className="icon-md" aria-hidden="true"/>{t.changeVisit}</button>;
  const change=<button type="button" className="button-secondary" disabled={disabled} onClick={()=>onChange({patient:"",encounter:""})}><UserRoundPen className="icon-md" aria-hidden="true"/>{t.change}</button>;
  // The page's own card names the patient, so the compact row adds no second banner (owner design 2026-12-12: no duplicates).

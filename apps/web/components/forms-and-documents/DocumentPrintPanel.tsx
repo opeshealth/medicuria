@@ -107,7 +107,8 @@ export function DocumentPrintPanel({call,itemId,locale,onChanged,attempts}:Props
      <select value={kind} disabled={busy||confirming||kinds.length===1} onChange={e=>setChosen(e.target.value as PrintKind)}>
       {kinds.map(k=><option key={k} value={k}>{t[k]}</option>)}</select></Field>
     <Field lang={locale} label={t.purpose}>
-     <input name="printPurpose" type="text" required aria-required="true" maxLength={2048} autoComplete="off" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></Field>
+     <input name="printPurpose" type="text" required aria-required="true" maxLength={2048} autoComplete="off" list="print-purposes" value={purpose} onChange={e=>setPurpose(e.target.value)} disabled={busy||confirming}/></Field>
+    <datalist id="print-purposes">{(detail.printPurposes??[]).map(p=><option key={p.code} value={locale==="fr"?p.fr:p.en}/>)}</datalist>
    </FormSection>
    {!confirming&&<button type="submit" className={styles.opsPrimary} disabled={busy||!validPurpose(purpose)}><Printer aria-hidden="true"/>{t.action}</button>}
    <InFrontDialog open={confirming} onClose={()=>setConfirming(false)} title={t.confirmTitle} icon={Printer} size="simple" lang={locale==="fr"?"fr":"en"} busy={busy} initialFocus={confirmRef}

@@ -5,21 +5,18 @@ import Link from "next/link";
 import {ArrowLeft} from "lucide-react";
 import {FormLetterhead} from "./FormLetterhead";
 import {PrintButton} from "./PrintButton";
+import type {M18DocId} from "../../../lib/patient-portal/documents";
+import {FRAME_TEXT,type FormLocale} from "./form-words";
 import styles from "./form-frame.module.css";
 
-export type FormLocale="en"|"fr";
-export const FRAME_TEXT:Record<FormLocale,{back:string;print:string;blank:string;version:string;page:string}>={
- en:{back:"All hospital forms",print:"Print",blank:"Blank form, no personal information",version:"version",page:"Form"},
- fr:{back:"Tous les formulaires de l'hôpital",print:"Imprimer",blank:"Formulaire vierge, sans information personnelle",version:"version",page:"Formulaire"}
-};
 
-/** Frame of a printable portal form: tool bar on screen, letterhead, code and version on paper. */
-export function FormFrame({locale,code,version,title,subtitle,children}:{locale:FormLocale;code:string;version:string;title:string;subtitle?:string;children:ReactNode}){
+/** Frame of a portal form on the screen: tool bar, letterhead, code and version. Its paper is made by form-paper.ts. */
+export function FormFrame({locale,code,version,title,subtitle,children}:{locale:FormLocale;code:M18DocId;version:string;title:string;subtitle?:string;children:ReactNode}){
  const t=FRAME_TEXT[locale];
  return <main lang={locale} className={styles.frame}>
   <nav className={styles.toolbar} aria-label={t.page}>
    <Link href={"/portal/documents?lang="+locale}><ArrowLeft aria-hidden="true" strokeWidth={2}/>{t.back}</Link>
-   <PrintButton label={t.print}/>
+   <PrintButton label={t.print} form={{docId:code,locale,title,version}}/>
   </nav>
   <article className={styles.paper+" mc-lh-paper"} aria-labelledby="form-title">
    <header className={styles.head}>

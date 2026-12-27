@@ -51910,7 +51910,7 @@
    "en": "General practitioner",
    "fr": "Médecin généraliste",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": true,
@@ -51921,7 +51921,7 @@
    "en": "Specialist physician",
    "fr": "Médecin spécialiste",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": true,
@@ -51932,7 +51932,7 @@
    "en": "Triage officer",
    "fr": "Agent de triage",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -51943,7 +51943,7 @@
    "en": "Ward nurse",
    "fr": "Infirmier de service",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -51954,7 +51954,7 @@
    "en": "Nursing supervisor",
    "fr": "Superviseur des soins infirmiers",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -51965,7 +51965,7 @@
    "en": "Receptionist",
    "fr": "Réceptionniste",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -51976,7 +51976,7 @@
    "en": "Appointment officer",
    "fr": "Agent des rendez-vous",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -51985,9 +51985,9 @@
   {
    "key": "role.title.pharmacist",
    "en": "Pharmacist",
-   "fr": "Pharmacien",
+   "fr": "Pharmacien ou pharmacienne",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": true,
@@ -51998,7 +51998,7 @@
    "en": "Laboratory technician",
    "fr": "Technicien de laboratoire",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52007,9 +52007,9 @@
   {
    "key": "role.title.radiographer",
    "en": "Radiographer",
-   "fr": "Technicien en radiologie",
+   "fr": "Manipulateur en radiologie",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52020,7 +52020,7 @@
    "en": "Surgeon",
    "fr": "Chirurgien",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": true,
@@ -52031,7 +52031,7 @@
    "en": "Blood bank officer",
    "fr": "Agent de la banque de sang",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52042,7 +52042,7 @@
    "en": "Referral coordinator",
    "fr": "Coordonnateur des références",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52053,7 +52053,7 @@
    "en": "Accountant",
    "fr": "Comptable",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52064,7 +52064,7 @@
    "en": "Insurance officer",
    "fr": "Agent d’assurance",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52075,7 +52075,7 @@
    "en": "Procurement officer",
    "fr": "Agent des achats",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52086,7 +52086,7 @@
    "en": "Storekeeper",
    "fr": "Magasinier",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52097,7 +52097,7 @@
    "en": "Biomedical engineer",
    "fr": "Ingénieur biomédical",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52108,7 +52108,7 @@
    "en": "HR officer",
    "fr": "Agent des ressources humaines",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52119,7 +52119,7 @@
    "en": "Ambulance dispatcher",
    "fr": "Régulateur d’ambulances",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52128,9 +52128,9 @@
   {
    "key": "role.title.dietitian",
    "en": "Dietitian",
-   "fr": "Diététicien",
+   "fr": "Diététicien ou diététicienne",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52141,7 +52141,7 @@
    "en": "Mortuary officer",
    "fr": "Agent de la morgue",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52152,7 +52152,7 @@
    "en": "Medical records officer",
    "fr": "Agent des dossiers médicaux",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52163,7 +52163,7 @@
    "en": "Hospital director",
    "fr": "Directeur de l’hôpital",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/job-cards.json"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52174,7 +52174,7 @@
    "en": "Hospital administrator",
    "fr": "Administrateur de l’hôpital",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52185,7 +52185,7 @@
    "en": "Clinical content administrator",
    "fr": "Administrateur du contenu clinique",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52196,7 +52196,7 @@
    "en": "Privacy officer",
    "fr": "Responsable de la protection des données",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52207,7 +52207,7 @@
    "en": "Auditor",
    "fr": "Auditeur",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52218,7 +52218,7 @@
    "en": "Security administrator",
    "fr": "Administrateur de la sécurité",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52229,7 +52229,7 @@
    "en": "IT/integration officer",
    "fr": "Agent informatique et intégration",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52240,7 +52240,7 @@
    "en": "Infrastructure administrator",
    "fr": "Administrateur de l’infrastructure",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52251,7 +52251,7 @@
    "en": "Platform administrator",
    "fr": "Administrateur de la plateforme",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52262,7 +52262,7 @@
    "en": "UHC officer",
    "fr": "Agent de la couverture santé universelle",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52273,7 +52273,7 @@
    "en": "Communications officer",
    "fr": "Agent de communication",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52284,7 +52284,7 @@
    "en": "Medical device data verifier",
    "fr": "Vérificateur des données des dispositifs médicaux",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,
@@ -52295,7 +52295,7 @@
    "en": "Staff member",
    "fr": "Membre du personnel",
    "source": [
-    "apps/web/components/app-shell/AppShell.tsx"
+    "apps/web/lib/app-shell/role-titles-fr.mjs"
    ],
    "origin": "new-draft",
    "needsClinicalTerminologyReview": false,

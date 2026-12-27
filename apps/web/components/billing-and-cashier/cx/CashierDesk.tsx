@@ -6,6 +6,7 @@
  * Discount, Credit or exemption and Check a payment. A posted charge is here at once, as drawn: a row the service calls TO_ISSUE has no invoice yet,
  * and it becomes one when the money is taken. Every amount is the service's; every command is the service's own route.
  */
+import {belowZero} from "../../../lib/status-colours";
 import {coverageKinds} from "../../../lib/billing-and-cashier/clearance-now";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {Fragment,useEffect,useMemo,useRef,useState} from "react";
@@ -99,7 +100,7 @@ export function CashierDesk(){
   {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||(str(r.invoiceNumber)?w("Invoice")+" "+str(r.invoiceNumber):"")}/>,sort:r=>nameOf(r)},
   {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.when(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
   {t:w("Bill by category"),f:r=><>{catsOf(r).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,r.currency)}</b></span>)}</>},
-  {t:w("Balance"),num:true,f:r=><b>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
+  {t:w("Balance"),num:true,f:r=><b className={belowZero(r.patientDueMinor)}>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=sel?rows.find(r=>namedBy(r,sel))??(issuedAs?.row===sel?rows.find(r=>namedBy(r,issuedAs.invoice)):undefined):undefined;
  return <Page>
@@ -295,7 +296,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   <Who n={name} sub={[str(r.mrn)||str(r.invoiceNumber),visitOf(r)?w(visitOf(r)):""].filter(Boolean).join(" · ")}/>
   {r.emergency===true&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
   {r.insuranceChecked===true&&<Note tone="ok" icon={<ShieldCheck aria-hidden="true"/>}>{w("Insurance card checked at reception.")}</Note>}
-  <Amount label={w("Balance to pay")}>{f.money(due,cur)}</Amount>
+  <Amount label={w("Balance to pay")}><span className={belowZero(due)}>{f.money(due,cur)}</span></Amount>
   {groups.map(([k,v])=><div key={k} className="cx-group"><span>{CAT_ICON[k]} {w(k)}</span><b>{f.money(groups.length>1?v:lines.length?lineSum("netMinor")+discount:d.totalMinor??due,cur)}</b></div>)}
   {lines.map(l=><div key={str(l.lineNo)||str(l.chargeId)} className="cx-line"><span>{str(l.description)}{numv(l.quantity)>1?" × "+numv(l.quantity):""}</span><b>{f.money(numv(l.netMinor)+numv(l.discountMinor),cur)}</b></div>)}
   {tax>0&&<div className="cx-line"><span>{w("Tax")}</span><b>{f.money(tax,cur)}</b></div>}

@@ -3,6 +3,7 @@
  * Each form saves through the maternity service (V524 and V900) from MaternityDrawn.tsx.
  */
 import {pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
+import {TOLD_LABEL} from "../../lib/blood-bank/blood-group-words.mjs";
 import {w14} from "../drawn-work/words14";
 
 export type MaternityFormKey="pregnancy"|"background"|"visit"|"reading"|"birth"|"caesarean"|"newbornRegister"|"tag"|"labstart"|"pncheck"|"notify"|"closure"|"pregend"|"withdraw"|"correct";
@@ -17,10 +18,10 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
   case "pregnancy":return {title:w("Register a pregnancy"),ok:w("Save"),fields:[
    {name:"record",label:w("Record number"),required:true},{name:"age",label:w("Age"),type:"number",required:true,min:10,max:60},
    {name:"g",label:w("Pregnancies (gravida)"),type:"number",required:true,min:1},{name:"p",label:w("Births (para)"),type:"number",required:true,min:0},
-   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group"),type:"select",options:BLOOD,hint:notKnown}]};
+   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
   case "background":return {title:w("Background"),ok:w("Save"),fields:[
    {name:"hiv",label:w("HIV"),type:"select",options:opt(l,["Negative","Positive","Not tested"])},{name:"risk",label:w("Risk"),type:"textarea"},
-   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group"),type:"select",options:BLOOD,hint:notKnown}]};
+   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
   case "visit":return {title:w("Antenatal visit"),ok:w("Save"),fields:[
    {name:"bp",label:w("Blood pressure"),required:true},{name:"weight",label:w("Weight (kg)"),type:"number",required:true},
    {name:"fundal",label:w("Fundal height (cm)"),type:"number",hint:early},{name:"fhr",label:w("Fetal heart rate"),type:"number",hint:early},

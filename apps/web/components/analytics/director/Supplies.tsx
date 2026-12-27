@@ -29,11 +29,11 @@ export function suppliesPage(w:Director){
  const waitRows=sv("su",waiting,x=>buyTitle(x.title));
  const suRows=sv("su",Array.isArray(orders)?orders:[],x=>String(x.purchaseRef??x.supplierTitle??""));
  const suOne=key&&Array.isArray(orders)?orders.find(x=>String(x.itemId)===key)??null:null;
- const ORDER_WORDS:Record<string,[string,string,"ok"|"warn"|"crit"]>={ORDERED:["Ordered","Commandé","warn"],APPROVED:["Approved","Approuvé","ok"],
+ const ORDER_WORDS:Record<string,[string,string,"ok"|"warn"|"urg"|"off"]>={ORDERED:["Ordered","Commandé","warn"],APPROVED:["Approved","Approuvé","ok"],
   RECEIVED:["Received","Reçu","ok"],PARTIALLY_RECEIVED:["Partly received","Reçu en partie","warn"],INVOICED:["Invoiced","Facturé","ok"],
-  MATCHED:["Invoice checked","Facture vérifiée","ok"],PAID:["Paid","Payé","ok"],CLOSED:["Closed","Clos","ok"],CANCELLED:["Cancelled","Annulé","crit"],
-  REJECTED:["Refused","Refusé","crit"],
-  ORDER_APPROVAL:["Approved","Approuvé","ok"],ORDER_REJECTION:["Refused","Refusé","crit"],ORDER_CANCEL:["Cancelled","Annulé","crit"]};
+  MATCHED:["Invoice checked","Facture vérifiée","ok"],PAID:["Paid","Payé","ok"],CLOSED:["Closed","Clos","off"],CANCELLED:["Cancelled","Annulé","off"],
+  REJECTED:["Refused","Refusé","urg"],
+  ORDER_APPROVAL:["Approved","Approuvé","ok"],ORDER_REJECTION:["Refused","Refusé","urg"],ORDER_CANCEL:["Cancelled","Annulé","off"]};
  /** The state of a purchase in words: a refusal or a cancellation outweighs the step it stood at. */
  const orderCode=(x:DRow)=>x.decision==="ORDER_REJECTION"||x.decision==="ORDER_CANCEL"?String(x.decision):String(x.orderState??x.state??"");
  const orderWord=(x:DRow)=>{const w=ORDER_WORDS[orderCode(x)];return w?tr(w[0],w[1]):whatOf(orderCode(x),L);};
