@@ -778,7 +778,7 @@ public final class DoseAdministrationJdbc {
    List<Object> incomplete=new ArrayList<>();
    if(facilityWide||!a.permittedPatientIds().isEmpty())
     for(Object[] r:SafetySql.query(c,"SELECT patient_id,dose_id,medication_display,occurred_at,actor_id,entered_on,array_to_string(missing_details,','),details_reason FROM medication_dose_records WHERE tenant_id=? AND facility_id=? AND recorded_at>=? AND recorded_at<? AND missing_details IS NOT NULL ORDER BY recorded_at DESC LIMIT ?",
-      r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getTimestamp(4).toInstant().toString(),r.getString(5),r.getString(6),r.getString(7)},a.tenantId(),a.facilityId(),from,to,WITNESS_CAP)){
+      r->new Object[]{r.getObject(1,UUID.class),r.getString(2),r.getString(3),r.getTimestamp(4).toInstant().toString(),r.getString(5),r.getString(6),r.getString(7),r.getString(8)},a.tenantId(),a.facilityId(),from,to,WITNESS_CAP)){
      if(!MedicationModel.inScope(a,(UUID)r[0]))continue;
      Map<String,Object> m=new LinkedHashMap<>();m.put("patientId",r[0].toString());m.put("doseId",r[1]);m.put("medicationDisplay",r[2]);m.put("occurredAt",r[3]);m.put("actorId",r[4]);m.put("enteredOn",r[5]);m.put("missingDetails",missing((String)r[6]));m.put("missingReason",r[7]);
      incomplete.add(m);

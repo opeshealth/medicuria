@@ -10,7 +10,7 @@ import {allUnits,api,type LabResult,type Result,type Trace,type TxEvent,type Ope
 import {pastValidity,readBloodOptions,reasonMissing,type BloodProduct} from "../../../lib/blood-bank/options";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
 import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
-import {nameOf,staffNames} from "./staff-names";
+import {nameOf,personOf,staffNames} from "./staff-names";
 import {PATIENT_KEY} from "./patient-lookup";
 import {requestLog,unitLog} from "../../../lib/blood-bank/unit-history.mjs";
 import {coded} from "../../blood-bank/unit-handoff";
@@ -52,7 +52,7 @@ const TX_WHAT:Record<string,Bi>={START:b("Transfusion started","Transfusion dém
 const timeline=async(row:RegRow)=>{
  const [r,names]=await Promise.all([api<TxEvent[]>("GET","transfusion/"+row.key),staffNames()]);
  if(!r.ok)return null;
- return {log:r.data.map(e=>({at:e.recordedAt,by:nameOf(names,e.actorId),what:e.observationCode==="ESCALATED_TO_DOCTOR"?b("Doctor told","Médecin prévenu"):TX_WHAT[e.kind]??b(words(e.kind),words(e.kind)),
+ return {log:r.data.map(e=>({at:e.recordedAt,by:personOf(names,e.actorId),what:e.observationCode==="ESCALATED_TO_DOCTOR"?b("Doctor told","Médecin prévenu"):TX_WHAT[e.kind]??b(words(e.kind),words(e.kind)),
   note:[e.note??"",e.volumeMl!=null?e.volumeMl+" mL":""].filter(Boolean).join(" · ")||undefined}))};
 };
 
@@ -65,7 +65,7 @@ const unitHistory=async(row:RegRow)=>{
  const u=row.raw as Partial<Unit>|undefined;if(!u?.unitId)return {};
  const [r,names]=await Promise.all([api<Trace[]>("GET","trace/"+u.unitId),staffNames()]);
  if(!r.ok)return r.status===403?{unread:b("The history of a bag is shown only to the people who may read the blood bank's trace.","L’historique d’une poche n’est montré qu’aux personnes autorisées à lire la traçabilité de la banque de sang.")}:null;
- return {log:unitLog(r.data,id=>nameOf(names,id??undefined))};
+ return {log:unitLog(r.data,id=>personOf(names,id))};
 };
 /** What the person wrote, or null when it is longer than the service keeps (500): then it is refused with a sentence, never cut. */
 const words500=(v:unknown):string|null=>{const x=str(v).trim();return x.length>500?null:x;};
@@ -308,10 +308,10 @@ const MATCH:Record<string,string>={COMPATIBLE:"Compatible",INCOMPATIBLE:"Not com
 const labRow=(x:LabResult,all:LabResult[],names:Map<string,string>):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
  st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
  v:{f0:"",f1:x.sampleRef,f2:patientGroupOf(x,all),f3:str(x.unitRef),f4:MATCH[str(x.resultCode)]??str(x.resultCode),f5:day(x.validUntil)},
- log:[{at:x.recordedAt,by:nameOf(names,x.recordedBy),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
-  ...(x.pastValidity===true?[{at:x.recordedAt,by:nameOf(names,x.recordedBy),what:b("Sample used longer than the hospital's days. Reason: "+(x.pastValidityReason||"not given"),"Échantillon utilisé au-delà des jours prévus. Motif : "+(x.pastValidityReason||"non indiqué"))}]:[]),
-  ...(x.decidedAt?[{at:x.decidedAt,by:nameOf(names,x.decidedBy),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
-  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:nameOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
+ log:[{at:x.recordedAt,by:personOf(names,x.recordedBy),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
+  ...(x.pastValidity===true?[{at:x.recordedAt,by:personOf(names,x.recordedBy),what:b("Sample used longer than the hospital's days. Reason: "+(x.pastValidityReason||"not given"),"Échantillon utilisé au-delà des jours prévus. Motif : "+(x.pastValidityReason||"non indiqué"))}]:[]),
+  ...(x.decidedAt?[{at:x.decidedAt,by:personOf(names,x.decidedBy),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
+  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:personOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
 /** Verifies or refuses a laboratory result at the version read; the service decides who may. */
 const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
  if(input.answer==="WRONG"&&str(input.note).trim().length>300)return fail("text_over_300");
@@ -410,7 +410,7 @@ const issue:Connector={
   const r=fromClient(open,list=>list.filter(u=>["RESERVED","ISSUED","RETURNED"].includes(upper(u.state))).map(u=>{
    const s=upper(u.state),x=u.reservation;
    const row=unitRow(u,s==="RESERVED"?"NEW":s==="ISSUED"?(x?.wardReceivedAt?"DONE":"SENT"):"HELD",{f0:u.unitRef,f1:"",f2:nameOf(names,x?.issueReceiver),f3:x?.issuedAt?showTime(x.issuedAt,{part:"time"}):"",f4:""});
-   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:nameOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
+   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:personOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
   }));
   // The colleagues on shift who may take the bag are offered by name; one alone is written already.
   const choices:Choices={f2:{list:carriers?.map(x=>({v:x.n,l:b(x.n,x.n)}))??null,other:b("Nobody on shift who may take blood has this name.","Personne de service habilité à prendre le sang ne porte ce nom."),
@@ -512,7 +512,7 @@ const reactions:Connector={
  read:async()=>{const [list,names]=await Promise.all([api<OpenReaction[]>("GET","open-reactions"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
   // Reported means under investigation: the doctors were told at once, so there is no separate step to start it. What is left is the doctor's conclusion.
   st:"PROGRESS",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
-  log:x.reportedAt?[{at:x.reportedAt,by:nameOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
+  log:x.reportedAt?[{at:x.reportedAt,by:personOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
  detail:timeline,
  // Conclude: the review by a doctor who is not the one who reported it (service rule). The reason written is the conclusion.
  act:{a1:async(row,input)=>{const x=row.raw as OpenReaction,note=words500(input.why);if(note===null)return fail("text_over_500");return done(await sendOnce("action/"+x.unitId,{action:"REVIEW_REACTION",expectedVersion:x.version,
@@ -594,8 +594,8 @@ type BloodReq={requestId:string;patientRef:string;product:string;units:number;ur
  emergencyReason?:string|null;emergencySignedBy?:string|null;emergencySignedAt?:string|null;emergencyReviewedBy?:string|null;emergencyReviewedAt?:string|null;emergencyReviewOutcome?:string|null};
 /** The emergency release of a request, as lines of its history. */
 const releaseLog=(x:BloodReq,names:Map<string,string>)=>[
- ...(x.emergencySignedAt?[{at:x.emergencySignedAt,by:nameOf(names,x.emergencySignedBy),what:b("Emergency release signed","Délivrance en urgence vitale signée"),note:x.emergencyReason??undefined}]:[]),
- ...(x.emergencyReviewedAt?[{at:x.emergencyReviewedAt,by:nameOf(names,x.emergencyReviewedBy),what:x.emergencyReviewOutcome==="JUSTIFIED"?b("Emergency release reviewed: justified","Délivrance en urgence revue : justifiée"):b("Emergency release reviewed: not justified","Délivrance en urgence revue : non justifiée")}]:[])];
+ ...(x.emergencySignedAt?[{at:x.emergencySignedAt,by:personOf(names,x.emergencySignedBy),what:b("Emergency release signed","Délivrance en urgence vitale signée"),note:x.emergencyReason??undefined}]:[]),
+ ...(x.emergencyReviewedAt?[{at:x.emergencyReviewedAt,by:personOf(names,x.emergencyReviewedBy),what:x.emergencyReviewOutcome==="JUSTIFIED"?b("Emergency release reviewed: justified","Délivrance en urgence revue : justifiée"):b("Emergency release reviewed: not justified","Délivrance en urgence revue : non justifiée")}]:[])];
 /** "Ward: ..." and "Prescriber: ..." as the drawn request form writes them under the indication (create below). */
 const lineOf=(text:string,label:string)=>text.split("\n").find(l=>l.startsWith(label+": "))?.slice(label.length+2).trim()??"";
 const indicationOf=(text:string)=>text.split("\n").filter(l=>!/^(Ward|Prescriber): /.test(l)).join("\n").trim();
@@ -608,7 +608,7 @@ const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|bo
 };
 const requests:Connector={
  read:async()=>{const [list,names]=await Promise.all([allPages<BloodReq>("requests"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
-  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:requestLog(x,id=>nameOf(names,id??undefined),releaseLog(x,names)),
+  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:requestLog(x,id=>personOf(names,id),releaseLog(x,names)),
   v:{f0:"",f1:lineOf(x.indication,"Ward"),f2:productWord(x.product),f3:String(x.units),f4:Object.keys(URGENCY).find(k=>URGENCY[k]===x.urgency)??words(x.urgency),f5:indicationOf(x.indication),
    f6:lineOf(x.indication,"Prescriber")||nameOf(names,x.requestedBy),f7:String(x.consentRecorded===true)}})));},
  // What the doctor's form also sends and the drawn columns do not carry: the technician reads it on the opened request.

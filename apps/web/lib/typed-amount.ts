@@ -8,6 +8,11 @@ import {joinThousands,toMinor,type AmountResult} from "./billing-and-cashier/amo
 export const AMOUNT_WORDS={en:"Check the amount: write 25000 or 25 000, without a point or a comma for thousands.",
  fr:"Vérifiez le montant : écrivez 25000 ou 25 000, sans point ni virgule pour les milliers."} as const;
 
+/** Names the number that cannot be read and says how to write it. whole: the box takes no decimals. The value is never guessed. */
+export const numberUnread=(lang:string,label:string,whole=false):string=>lang==="fr"
+ ?`${label} : ce nombre n’a pas pu être lu. Écrivez ${whole?"un nombre entier, sans point ni virgule":"des chiffres, sans point ni virgule pour les milliers"} : 5000 ou 5 000.`
+ :`${label}: this number cannot be read. Write ${whole?"a whole number, without a point or a comma":"figures, without a point or a comma for thousands"}: 5000 or 5 000.`;
+
 /** Decimal places of a currency (ISO 4217); null when the code is not one. */
 export function amountDigits(currency:string|null|undefined):number|null{
  const c=(currency??"").trim().toUpperCase();

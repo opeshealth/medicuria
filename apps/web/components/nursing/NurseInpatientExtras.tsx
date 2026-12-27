@@ -12,6 +12,8 @@ import {BedMark} from "../ui/BedMark";
 import {ClipboardList,FolderOpen} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {nursingCall} from "../../lib/nursing/client";
+import {bff} from "../../lib/clinical-bff";
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {showDate} from "../../lib/facility-profile";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {readWardChecks,readWardChecksTogether,type NursingCall,type Plan} from "./ward-round.mjs";
@@ -39,6 +41,20 @@ export function useStayPlans(encounterIds:readonly string[]):Record<string,Plan>
   return()=>{live=false;};
  },[key]);
  return plans;
+}
+
+/** The reason for admission the ward or the doctor wrote on the stay, for stays whose ward-check list gives none (it only knows a coded main
+ *  diagnosis). The read the ward manager's list and the handover form use. "" when nobody wrote one; a stay not read yet is missing from the map. */
+export function useStayReasons(encounterIds:readonly string[]):Record<string,string>{
+ const key=[...new Set(encounterIds)].slice(0,MAX_STAYS).join(",");
+ const [reasons,setReasons]=useState<Record<string,string>>({});
+ useEffect(()=>{
+  if(!key)return;
+  let live=true;
+  void pool(key.split(","),async id=>{if(!live)return;const r=await bff<StayReasonRead>("beds","GET","stay-details/"+id);if(live)setReasons(m=>({...m,[id]:r.ok?stayReason(r.data)??"":""}));});
+  return()=>{live=false;};
+ },[key]);
+ return reasons;
 }
 
 export const INPATIENT_TEXT={

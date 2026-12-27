@@ -115,7 +115,7 @@ public final class TriageEscalationRelay implements ClinicalOutboxDispatcher.Sin
  /** An urgent alert says which case it is about and opens that case; the page checks the reader's rights. */
  private static Map<String,Object> urgent(UUID event,UUID caseId,String page,String en,String fr,String bodyEn,String bodyFr){
   String no=shortCase(caseId);
-  return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty","title",en+" / "+fr+" ("+no+")",
+  return Map.of("commandId",event.toString(),"recipientRef","alert:doctor-on-duty","title",en+" ("+no+") / "+fr+" ("+no+")",
    "body","Case "+no+". "+bodyEn+" / Dossier "+no+". "+bodyFr,"severity","CRITICAL","locale","en","link",page+"?case="+caseId);
  }
  /** The M37 message of one event. An unknown event fails, so it is never marked delivered. */

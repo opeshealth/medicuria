@@ -47,7 +47,10 @@ class TriageEscalationRelayTest {
   new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.CRITICAL_SIGNED));
   new TriageEscalationRelay(m37(seen,accepted())).publish(event(TriageEscalationRelay.ARRIVED));
   assertEquals(2,seen.size());assertNotEquals(seen.get(0).get("title"),seen.get(1).get("title"));
-  for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));assertTrue(m.toString().contains(TriageEscalationRelay.shortCase(CASE)));}
+  for(var m:seen){assertEquals("alert:doctor-on-duty",m.get("recipientRef"));assertEquals("CRITICAL",m.get("severity"));assertFalse(m.toString().contains(P.toString()));assertTrue(m.toString().contains(TriageEscalationRelay.shortCase(CASE)));
+   // Both languages of the title name the case, within the 200 characters M37 takes.
+   String title=String.valueOf(m.get("title"));assertTrue(title.length()<=200);
+   for(String half:title.split(" / "))assertTrue(half.endsWith("("+TriageEscalationRelay.shortCase(CASE)+")"),half);}
  }
  @Test void aDueReassessmentTellsTheTriageNursesWithoutPatientData()throws Exception{
   var seen=new ArrayList<Map<String,Object>>();

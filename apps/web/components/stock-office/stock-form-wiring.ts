@@ -25,6 +25,10 @@ export type Wire={
 const OFFICE="M22/stores/office/";
 const t=(v:string|undefined)=>(v??"").trim();
 const join=(...p:(string|undefined)[])=>p.map(t).filter(Boolean).join(" — ");
+/** Refusal that names the field whose number cannot be read ("unread:price"): the form shows its label and how to write it. */
+export const UNREAD="unread:";
+/** The first of these fields that holds something other than a whole number; null when all can be read or are empty. */
+const unread=(v:Record<string,string>,...keys:string[]):string|null=>{const k=keys.find(x=>t(v[x])&&!/^\d+$/.test(t(v[x]).replace(/\s/g,"")));return k?UNREAD+k:null;};
 const checked=(v:string|undefined)=>v==="true"||v==="on"||v==="1";
 
 /** Keyed by "<page>/<form id>". */
@@ -113,6 +117,8 @@ Object.assign(STOCK_WIRES,{
  /** New item (POST items): item, profile and reorder levels in one step; no stock. An item of the same name must be confirmed by the person. */
  "items/newitem":{key:null,path:()=>OFFICE+"items",body:(v:Record<string,string>)=>{
   if(!t(v.code)||!t(v.n)||!t(v.unit)||!t(v.cs))return "fields_required";
+  // "5.000" units in a pack may be five or five thousand: it is asked again, not guessed. A real part, 2.5, is kept.
+  const bad=unread(v,"min","rop","max","ss","lead","cost")??(/[.,]\d{3}$/.test(t(v.factor))||!Number.isFinite(Number(t(v.factor).replace(",",".")))?UNREAD+"factor":null);if(bad)return bad;
   const n=(x:string|undefined)=>{const s=t(x).replace(/\s/g,"");return s===""?null:/^\d{1,10}$/.test(s)?Number(s):NaN;};
   const min=n(v.min),rop=n(v.rop),max=n(v.max),ss=n(v.ss),lead=n(v.lead),cost=n(v.cost),pack=t(v.factor)?Number(t(v.factor).replace(",",".")):null;
   if([min,rop,max,ss,lead,cost,pack].some(x=>x!==null&&!Number.isFinite(x)))return "fields_required";
@@ -185,7 +191,7 @@ Object.assign(STOCK_WIRES,{
  */
 const FORMS21="M21/procurement/forms/";
 const UUID_RE=/^[0-9a-f-]{36}$/i;
-const whole=(v:string|undefined):number|null=>{const x=t(v);return /^\d{1,13}$/.test(x)?Number(x):null;};
+const whole=(v:string|undefined):number|null=>{const x=t(v).replace(/\s/g,"");return /^\d{1,13}$/.test(x)?Number(x):null;};
 const uuidOr=(v:string|undefined)=>{const x=t(v);return UUID_RE.test(x)?x:null;};
 const cur=(v:Record<string,string>)=>{const c=t(v["$currency"]).toUpperCase();return /^[A-Z]{3}$/.test(c)?c:"";};
 const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,categoryId:uuidOr(v.scat),contact:t(v.contact)||null,phone:t(v.tel)||null,
@@ -240,6 +246,7 @@ Object.assign(STOCK_WIRES,{
    ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
   after:a=>a.status==="DRAFT"?["Saved as a draft. Send it for approval from Purchase requisitions.","Enregistrée comme brouillon. Envoyez-la pour approbation depuis Demandes d’achat."]:null,
   body:v=>{
+  const bad=unread(v,"packs","price","packs2","price2");if(bad)return bad;
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
   const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);

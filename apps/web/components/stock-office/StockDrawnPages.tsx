@@ -53,7 +53,7 @@ import {useStockFilters} from "./StockFilterBar";
 import {showForm,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {NO_BUDGET} from "./order-sent";
-import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
+import {batchKey,batchValues,codeWord,dueDay,invoiceChips,matchStateOf,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
 import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
 import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
 import {titleIn} from "../../lib/service-names";
@@ -297,11 +297,11 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
    money(r.lowestMinor, r.currency, lang)],
   detailHref: r => "/workforce/procurement/quotations/" + str(r.itemId)},
  "invoice-matching": {path: BUY + "invoices?limit=100",
-  chipOf: r => [str(r.matchState ?? r.matchstate) !== "MATCHED" ? 1 : 2, str(r.matchState ?? r.matchstate) === "MATCHED" && (num(r.invoiceMinor) ?? 0) !== (num(r.acceptedMinor) ?? 0) ? 3 : -1],
+  chipOf: invoiceChips,
   knownChips: [0, 1, 2, 3],
   cells: (r, w, lang) => [<span key="v"><b>{str(r.invoiceRef)}</b><small className={css.sub}>{str(r.supplierTitle) || str(r.supplierRef)}</small></span>,
    money(r.orderedMinor, r.currency, lang), money(r.acceptedMinor, r.currency, lang), money(r.amountMinor, r.currency, lang),
-   codePill(str(r.matchState ?? r.matchstate), str(r.matchState ?? r.matchstate) === "MATCHED" ? true : null, lang)],
+   codePill(matchStateOf(r), matchStateOf(r) === "MATCHED" ? true : null, lang)],
   detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
  "three-way-match": {path: BUY + "three-way?limit=100",
   kpis: rows => [rows.length, rows.filter(r => str(r.state) === "BALANCED").length,
@@ -659,6 +659,8 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   if (page === "issued-vs-received") return [(num(r.issued) ?? 0) !== (num(r.received) ?? 0) && (num(r.issued) ?? 0) > 0 ? 1 : 3, (num(r.received) ?? 0) > 0 && (num(r.issued) ?? 0) === (num(r.received) ?? 0) ? 3 : -1, str(r.status) === "RECEIVED" ? 3 : 4];
   return cfg?.chipOf ? cfg.chipOf(r) : [];
  };
+ // A matched invoice is not matched again. The list is read again after a save, so its row says it before the open panel does.
+ const matched = page === "invoice-matching" && !!sel && matchStateOf(rows.find(r => str(r.itemId) === str(sel.itemId) && str(r.invoiceRef) === str(sel.invoiceRef)) ?? sel) === "MATCHED";
  const n = q.trim().toLowerCase();
  const shown = useMemo(() => known ? flt.shown.filter(r => (chip === 0 || chipOfRow(r).includes(chip)) && (!n || Object.values(r).map(str).join(" ").toLowerCase().includes(n))) : [], [flt.shown, chip, q, known, page]); // eslint-disable-line react-hooks/exhaustive-deps
  // S295: rows per page follow the drawing: 10 on batch trace, ledger and reconciliation; 12 on items,
@@ -729,7 +731,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   </section>}
   <StockFormBar page={page} lang={lang} omit={page === "issue-notes" ? ["urgissue"] : undefined} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
-   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar key={rk(sel, 0)} page={page} lang={lang} record start={startForm} omit={page === "issue-notes" && !sel.formId ? ["regular"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
+   {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar key={rk(sel, 0)} page={page} lang={lang} record start={startForm} omit={page === "issue-notes" && !sel.formId ? ["regular"] : matched ? ["match"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
    {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
    {page === "items" && str(sel.itemId) && <div className={css.actions}><LifecycleButton kind="items" refId={str(sel.itemId)} name={str(sel.title)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}
    {page === "stores-and-bins" && str(sel.bin) && <div className={css.actions}><LifecycleButton kind="bins" refId={str(sel.bin)} name={str(sel.bin)} retired={sel.retired === true} lang={lang} onDone={() => { setSel(null); setTick(t => t + 1); }}/></div>}

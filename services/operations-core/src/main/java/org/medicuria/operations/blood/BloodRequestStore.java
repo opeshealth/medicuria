@@ -152,7 +152,7 @@ public final class BloodRequestStore {
    event(a,id,1,"REQUESTED",r.commandId(),hash,urgency);
    if(emergency!=null)sign(a,id,r.patientRef(),emergency,r.commandId());
    else if(!"ROUTINE".equals(urgency))tellBank(a,r.commandId(),id,"EMERGENCY".equals(urgency)?"Emergency blood request / Demande de sang en extrême urgence":"Urgent blood request / Demande de sang urgente",
-    "Blood request {ref}: open Blood bank > Blood requests now.\nDemande de sang {ref} : ouvrir Banque de sang > Demandes de sang maintenant.");
+    "Blood request {ref}: open Blood bank > Blood requests now. / Demande de sang {ref} : ouvrir Banque de sang > Demandes de sang maintenant.");
    return emergency==null?now:one(a,"request_id=?",id);
   });
  }
@@ -175,7 +175,7 @@ public final class BloodRequestStore {
    release,a.cell(),a.facility(),request,patient,reason,a.actor(),cmd);
   releaseEvent(a,release,"SIGNED",cmd,reason);
   tellBank(a,cmd,request,"Emergency release of blood: act now / Délivrance de sang en urgence vitale : agir maintenant",
-   "A doctor has signed the emergency release for blood request {ref}. Reserve one of the units the hospital allows when the group is not known, then do the group and cross-match.\n"+
+   "A doctor has signed the emergency release for blood request {ref}. Reserve one of the units the hospital allows when the group is not known, then do the group and cross-match. / "+
    "Un médecin a signé la délivrance en urgence vitale pour la demande {ref}. Réservez une poche autorisée par l’hôpital quand le groupe est inconnu, puis faites le groupage et l’épreuve de compatibilité.");
  }
  private void releaseEvent(OperationWorkflow.Actor a,UUID release,String action,UUID cmd,String detail){
@@ -251,10 +251,11 @@ public final class BloodRequestStore {
    to=jdbc.queryForList(holders,UUID.class,a.cell(),a.facility());
    LOG.log(System.Logger.Level.WARNING,"blood_request_nobody_on_shift command="+cmd);
    send(a,cmd,a.actor(),request,"Nobody of the blood bank is on shift: call them / Personne de la banque du sang n’est de service : appelez",
-    "Blood request {ref} is saved, but nobody who prepares blood is on shift in Medicuria. Call the blood bank now.\nLa demande de sang {ref} est enregistrée, mais personne qui prépare le sang n’est de service dans Medicuria. Appelez la banque du sang maintenant.");
+    "Blood request {ref} is saved, but nobody who prepares blood is on shift in Medicuria. Call the blood bank now. / La demande de sang {ref} est enregistrée, mais personne qui prépare le sang n’est de service dans Medicuria. Appelez la banque du sang maintenant.");
   }
   tell(a,cmd,to,request,title,body);
  }
+ /** body is "English / Français" on one line: a message keeps no line break, and the inbox shows the reader's half. */
  private void tell(OperationWorkflow.Actor a,UUID cmd,List<UUID> to,UUID request,String title,String body){
   if(messages!=null)for(UUID who:to)if(!who.equals(a.actor()))send(a,cmd,who,request,title,body);
  }
@@ -369,11 +370,11 @@ public final class BloodRequestStore {
    event(a,id,v,to,d.commandId(),id.toString(),r.urgency());
    // The doctor who asked learns at once that the blood will not come, with the reason.
    if("REFUSED".equals(to))tell(a,d.commandId(),List.of(r.requestedBy()),id,"The blood bank cannot supply / La banque de sang ne peut pas fournir",
-    "Blood request {ref} was refused. Reason: "+why+"\nLa demande de sang {ref} a été refusée. Motif : "+why);
+    "Blood request {ref} was refused. Reason: "+why+" / La demande de sang {ref} a été refusée. Motif : "+why);
    // A request the blood bank has already taken up: they stop preparing it and know that the bag is free again.
    if("CANCELLED".equals(to)&&!"REQUESTED".equals(r.status()))tellBank(a,d.commandId(),id,"Blood request cancelled / Demande de sang annulée",
     "The doctor cancelled blood request {ref}. "+(freed>0?"Bags put back in stock: "+freed+".":"No bag was reserved for it.")+
-    "\nLe médecin a annulé la demande de sang {ref}. "+(freed>0?"Poches remises en stock : "+freed+".":"Aucune poche n’était réservée."));
+    " / Le médecin a annulé la demande de sang {ref}. "+(freed>0?"Poches remises en stock : "+freed+".":"Aucune poche n’était réservée."));
    return one(a,"request_id=?",id);
   });
  }

@@ -45,13 +45,15 @@ export function directorPieces(w:DirectorData){
  const kindWord=(x:DRow)=>{const w=KINDS[String(x.kind??"")];return w?tr(w[0],w[1]):x.kind?whatOf(String(x.kind),L):"";};
  /** The services put an English word before the subject; the kind of request is the same word in both languages. */
  const PREFIX=/^(?:Discount|Deposit refund|Payment refund|Invoice cancellation|Correction|Supplier bill|Credit|Fee exemption|Price|Start of work|Suspension|Return from suspension|Transfer|End of employment|Rehire): (.*)$/s;
+ /** A purchase is stored as "Requisition: <item>": the first word is the service's and is said in the reader's language, the item stays as written. */
+ const buyTitle=(v:unknown)=>String(v??"").replace(/^Requisition: /,()=>tr("Requisition: ","Demande d’achat : "));
  const apTitle=(x:DRow)=>{
   const text=String(x.title??x.summary??""),stock=/^Stock request (\S+) \((.+)\)$/.exec(text),pay=/^Payroll run (\S+)$/.exec(text),held=/^Held pay (\S+)$/.exec(text);
   const named=PREFIX.exec(text),leave=/^([A-Z_]+) (\d{4}-\d\d-\d\d) – (\d{4}-\d\d-\d\d)$/.exec(text);
   if(named)return kindWord(x)+tr(": "," : ")+(String(x.kind).startsWith("STAFF_")?named[1].replace(/\d{4}-\d\d-\d\d$/,d=>dmy(d)):named[1]);
   if(leave)return (knownLeave(leave[1])?"":tr("Leave ","Congé "))+leaveWords(leave[1],L)+" · "+dmy(leave[2])+" – "+dmy(leave[3]);
   return stock?tr("Stock request ","Demande de stock ")+stock[1]+" · "+(departmentName(stock[2],L)??stock[2])
-   :pay?tr("Payroll ","Paie ")+pay[1]:held?tr("Pay of an approver, payroll ","Paie d’un approbateur, paie ")+held[1]:text||kindWord(x);};
+   :pay?tr("Payroll ","Paie ")+pay[1]:held?tr("Pay of an approver, payroll ","Paie d’un approbateur, paie ")+held[1]:buyTitle(text)||kindWord(x);};
  /** The amount of a request: whole minor units from the operations services, a plain amount from HR. A request without one shows a dash, never zero. */
  const moneyText=(x:DRow)=>x.amountMinor!=null?amt(x.amountMinor,x.currency)
   :x.amount!=null&&x.amount!==""?showMoney(String(x.amount),L)+" "+String(x.currency??cur).trim():"—";
@@ -144,7 +146,7 @@ export function directorPieces(w:DirectorData){
    <span key="s">{incidentPill(i)}</span>,<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go("quality",i.incidentId)}/>]});
  const one=key&&Array.isArray(incidents)?incidents.find(i=>i.incidentId===key):null;
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
- return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,
+ return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,buyTitle,
   askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
   waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }

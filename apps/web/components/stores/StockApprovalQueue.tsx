@@ -22,7 +22,9 @@ import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useDates,useStockText} from "../stock-requests/shared";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {StockShell} from "../stock-office/StockShell";
-import {stockMoney,useStockRuleOff} from "../stock-office/StockOfficeShared";
+import {stockMoney,useStockRuleOff,useStockSettings,useStockUnitNames} from "../stock-office/StockOfficeShared";
+import {ownReasons} from "../stock-office/stock-settings";
+import {codeWord} from "../stock-office/stock-words";
 import {useCurrencyNames} from "../../lib/currency-names";
 import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
@@ -74,11 +76,14 @@ export function StockApprovalQueue(){
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const name=useCallback((id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName??w.someone;},[staff,w]);
+ const unitName=useStockUnitNames(true,lang),settings=useStockSettings();
+ /** The reason in words: the hospital's own words first, then the shipped ones. The reason of a disposal is a sentence somebody wrote: it stays as written. */
+ const reasonOf=useCallback((k:ReadKind,v:string)=>!v||k==="DISPOSAL"?v:(k==="ADJUSTMENT"?ownReasons(settings,lang==="fr")?.find(o=>o[0]===v)?.[1]:undefined)??codeWord(v,lang),[settings,lang]);
  const all=useMemo(()=>rows.state==="ok"?rows.value:[],[rows]);
  const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=!NAMED_BY_PLACE.has(k)&&s(r.reference)||stockRecordName(r,s(r.since)?when(s(r.since)):"");
-  const what=[s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",s(r.reason)].filter(Boolean).join(" · ");
+  const what=[k==="REQUEST"?unitName(s(r.what)):s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",reasonOf(k,s(r.reason))].filter(Boolean).join(" · ");
   return {key:k+id+i,kind:k,id,no:ref,what:what||"—",byId:s(r.askedBy),at:s(r.since),href:hrefOf(k,id,ref),urgent:r.urgent===true,
-   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang,when]);
+   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang,when,unitName,reasonOf]);
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();return items.filter(i=>(kind==="ALL"||i.kind===kind)&&(!n||[i.no,i.what,name(i.byId)].join(" ").toLowerCase().includes(n)));},[items,kind,q,name]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const chips=KINDS.map(k=>({key:k,label:w.kinds[k],count:rows.state==="ok"?(k==="ALL"?items.length:items.filter(i=>i.kind===k).length):undefined}));

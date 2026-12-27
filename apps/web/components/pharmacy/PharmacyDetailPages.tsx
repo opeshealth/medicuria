@@ -465,7 +465,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
   {(medTab==="sup"||medTab==="buy"||medTab==="price")&&<MedicineSupplyPanel lang={lang} tab={medTab} batchIds={[...batchIds]} moves={moves||[]} batchNos={[...new Set(held.batches.map(b=>s(b.batchNo)).filter(Boolean))]} productCode={s(e?.productCode)||(UUID.test(ref)?"":ref)} onHand={addDecimals(held.batches.map(b=>b.onHand))||""}/>}
   {medTab==="moves"&&<>
   <Card title={x.movements}><Table caption={x.movements} head={x.moveCols} none={moves===null?x.loading:x.none} rows={mv.map(m=>[at(m.proposedAt,"date"),
-   <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||s(m.reasonCode)||"—"])}/></Card>
+   <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||stateLabel(m.reasonCode,lang)])}/></Card>
   </>}
   {medTab==="disp"&&<>
   <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),quantityWords(d.quantity,d.unit,lang),notYet("b"),

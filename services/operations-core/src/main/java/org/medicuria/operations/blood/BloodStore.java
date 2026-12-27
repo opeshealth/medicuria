@@ -401,7 +401,7 @@ public final class BloodStore {
    to=jdbc.queryForList("SELECT DISTINCT g.actor_id FROM medicuria_operations.workforce_grants g WHERE g.cell_id=? AND g.facility_id=? AND g.active "+
     "AND g.valid_until>clock_timestamp() AND 'm15:reaction_review'=ANY(g.permissions)",UUID.class,a.cell(),a.facility());
    alert(a,cmd,a.actor(),"No doctor is on shift: call one now / Aucun médecin n’est de service : appelez-en un",
-    "The alert for bag "+unitRef+" is saved, but no doctor is on shift in Medicuria. Call a doctor now.\nL’alerte pour la poche "+unitRef+" est enregistrée, mais aucun médecin n’est de service dans Medicuria. Appelez un médecin maintenant.");
+    "The alert for bag "+unitRef+" is saved, but no doctor is on shift in Medicuria. Call a doctor now. / L’alerte pour la poche "+unitRef+" est enregistrée, mais aucun médecin n’est de service dans Medicuria. Appelez un médecin maintenant.");
   }
   for(UUID who:to)if(!who.equals(a.actor()))alert(a,cmd,who,title,body.replace("{unit}",unitRef));
  }
@@ -832,10 +832,10 @@ public final class BloodStore {
    event(a,req.commandId(),unitId,u.version()+1,auditAction,u.state().name(),next.name(),patient,reservation,commandHash,outboxType);
    finish(a,req.commandId(),unitId,u.version()+1);
    if(mismatch)tellDoctors(a,req.commandId(),u.unitRef(),reservation,"Blood bag does not match the patient / Poche de sang : discordance",
-    "Bedside check of bag {unit}: the patient or the bag did not match. The bag is stopped and must go back to the blood bank.\n"+
+    "Bedside check of bag {unit}: the patient or the bag did not match. The bag is stopped and must go back to the blood bank. / "+
     "Contrôle au chevet de la poche {unit} : le patient ou la poche ne correspond pas. La poche est arrêtée et doit retourner à la banque de sang.");
    else if("REACTION_ESCALATION".equals(outboxType))tellDoctors(a,req.commandId(),u.unitRef(),reservation,"Transfusion reaction: see the patient now / Réaction transfusionnelle : voir le patient",
-    "Suspected transfusion reaction with bag {unit}. See the patient now, then review it in Blood bank > Transfusion reactions.\n"+
+    "Suspected transfusion reaction with bag {unit}. See the patient now, then review it in Blood bank > Transfusion reactions. / "+
     "Réaction transfusionnelle suspectée avec la poche {unit}. Voir le patient maintenant, puis faire la revue dans Banque de sang > Réactions transfusionnelles.");
    return new Done(unitView(a,unitId),mismatch);
   });

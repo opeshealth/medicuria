@@ -45,7 +45,7 @@ import {allergyNotRead,deliveryReason,openProblemOf,readyNow,stoppedByChange,fac
 import {DocPreview} from "./prints";
 import {NotReceived} from "./NotReceived";
 import {MedicineList} from "./MedicineList";
-import {type DocData,type DocId} from "./prints-data";
+import {countScope,type DocData,type DocId} from "./prints-data";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePrintLetterhead} from "../../print/Letterhead";
 import {medicationCall} from "../../../lib/medication/client";
@@ -1126,7 +1126,7 @@ function PickRecordForm({id,dispenses,stock,med,onLabel,onPick}:{id:DocId;dispen
  const rows=id==="label"?dispenses?.filter(d=>["HANDED_OVER","RECONCILED"].includes(s(d.status)))??null:id==="shelf"?stock:rowsOf(asked);
  const names=usePatientNames((rows??[]).map(x=>s(x.patientRef)).filter(Boolean));
  const key=(x:Row)=>id==="label"?s(x.dispenseId):id==="shelf"?s(x.batchId)+"|"+s(x.locationCode):id==="slip"?s(x.orderRef):s(x.countId);
- const text=(x:Row)=>id==="shelf"?`${med(x.productCode)} · ${s(x.batchNo)} · ${monthYear(x.expiryDate)} · ${s(x.locationCode)}`:isCount?`${date(x.startedAt)} · ${s(x.scopeLabel)||med(x.productCode)}`:`${nameOf(x,names)} · ${med(x.productCode)} × ${qty(x.quantity)}`;
+ const text=(x:Row)=>id==="shelf"?`${med(x.productCode)} · ${s(x.batchNo)} · ${monthYear(x.expiryDate)} · ${s(x.locationCode)}`:isCount?`${date(x.startedAt)} · ${countScope(x,med,lang)}`:`${nameOf(x,names)} · ${med(x.productCode)} × ${qty(x.quantity)}`;
  const go=async()=>{
   const x=rows?.find(o=>key(o)===v);if(!x)return setErr(say("Choose the record first.","Choisissez d’abord l’enregistrement."));
   if(id==="label")return onLabel(s(x.dispenseId));

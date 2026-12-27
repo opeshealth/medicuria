@@ -257,6 +257,8 @@ const STATES:Record<string,Pair>={
  SUPPLIER_DELIVERY:p("Delivery from the supplier","Livraison du fournisseur"),TRANSFER_IN:p("Received from another store","Reçu d’un autre magasin"),TRANSFER_OUT:p("Sent to another store","Envoyé à un autre magasin"),
  WARD_RETURN:p("Returned unused by a ward","Retourné non utilisé par un service"),RETURN_TO_SUPPLIER:p("Returned to the supplier","Retourné au fournisseur"),
  DAMAGED:p("Damaged or broken","Abîmé ou cassé"),LOST:p("Lost","Perdu"),STOCK_CORRECTION:p("Correction of an error","Correction d’une erreur"),
+ // The reasons a stock count gives for a difference; approving the count makes movements with them.
+ COUNT_VARIANCE:p("Count variance","Écart de comptage"),EXPIRED_WRITE_OFF:p("Expired write-off","Sortie pour péremption"),FOUND:p("Found","Retrouvé"),DATA_CORRECTION:p("Data correction","Correction de données"),
  // Storage places of the pharmacy (5-pharmacy.html).
  MAIN_SHELVES:p("Main shelves","Rayons principaux"),FRIDGE:p("Fridge","Réfrigérateur"),
  PRODUCT_CHECKED:p("Product checked","Produit vérifié"),LABEL_CHECKED:p("Label checked","Étiquette vérifiée"),

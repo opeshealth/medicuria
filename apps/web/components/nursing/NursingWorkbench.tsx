@@ -413,7 +413,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const received=useList(view==="M10-S04"?"my-handovers":null,"handovers",tick,fail);
  opened.current||=[toVerify,planList,reviewQueue,policies,stayTasks,stayHandovers,received].some(list=>list.rows!==null);
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
- const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
+ const who=usePatientIdentities([f.patient,...[...tasks,...(toVerify.rows??[]),...(reviewQueue.rows??[]),...(received.rows??[]),...(sentByMe.rows??[])].map(r=>str(r.patientId))].filter(id=>UUID.test(id)));
  const patientName=(id:unknown)=>patientLabel(who[str(id)],lang);
  const urgency=(r:Json)=>(r.overdue===true?0:2)+(r.critical===true?0:1);
  const filteredTasks=tasks.filter(r=>{

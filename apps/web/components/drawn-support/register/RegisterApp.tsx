@@ -156,6 +156,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const more=(x:RegRow):[string,string][]=>[...(x.patientRef&&!patientField(screen)?[[r.patient,names(x.patientRef)] as [string,string]]:[]),
   ...(x.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]),
   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]):[])];
+ /** Who did a step of the history, after its time. */
+ const byWords=(by?:string|Bi)=>by?" · "+(typeof by==="string"?by:by[lang]):"";
  const text=(x:RegRow)=>[x.id,who(x,screen.f[0]),...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
  const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
  const list=useMemo(()=>{
@@ -219,7 +221,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
   {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string]),
    ...more(x)]},
-  {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+(l.by?" · "+l.by:""),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string]).concat(extra?.key===x.key&&extra.unread?[["",extra.unread[lang]] as [string,string]]:[])}]});
+  {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+byWords(l.by),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string]).concat(extra?.key===x.key&&extra.unread?[["",extra.unread[lang]] as [string,string]]:[])}]});
 
  const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
  const phaseLine=state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
@@ -253,7 +255,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {!looks&&attachable(screen.id)&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button>}</div>
     <Files screenId={screen.id} rowKey={row.key} turn={docTurn} lang={lang}/></div>
    <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
-    {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
+    {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{byWords(l.by)}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
      :extra?.key===row.key&&extra.unread||conn?.detail&&extra?.key!==row.key?null:<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.none}</b></div>}
     {extra?.key===row.key&&extra.unread?<p className="note" role="status">{extra.unread[lang]}</p>:conn?.detail&&extra?.key!==row.key&&<p className="note" role="status">…</p>}</div>
   </>;

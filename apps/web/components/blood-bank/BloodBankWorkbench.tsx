@@ -13,7 +13,7 @@ import type {ReactElement,ReactNode} from "react";
 import {Activity,Check,CheckCheck,CircleAlert,CircleCheck,CircleX,ClipboardCheck,Eye,FlaskConical,PackagePlus,Play,Plus,Printer,RotateCw,ScanLine,Send,ShieldAlert,Stethoscope,TestTube,Trash2,Undo2,Unlock,UserSearch} from "lucide-react";
 import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,PatientBanner,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,facilityInputToIso,isoToFacilityInput,InFrontDialog,useInFrontAwareConfirm,type Column,type Tone} from "../dashboards/kit";
 import {PatientPicker,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {refusedMessage,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,UNPAID_WHY,paymentKind,paymentWords} from "../../lib/payment-state";
@@ -249,6 +249,8 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const [storage,setStorage]=useState<string[]|null|undefined>(undefined),[screenRules,setScreenRules]=useState<string[]>([]);
  const [receivers,setReceivers]=useState<{receiverId:string;shiftUntil:string}[]|null|undefined>(undefined);
  const staffList=useStaffNames();
+ /** Who did a recorded step: the name, or plain words when it cannot be read; never a code. */
+ const doneBy=(id:string|null|undefined)=>!id?"-":colleague(staffList,id)?.displayName??(lang==="fr"?"Nom non affiché":"Name not shown");
  /** The chosen patient's live blood requests, so the unit is joined to the request it answers instead of a typed number. null = not read. */
  const [asked,setAsked]=useState<{requestId:string;product:string;units:number;urgency:string;status:string;createdAt:string}[]|null|undefined>(undefined);
  const [typedRef,setTypedRef]=useState(false);
@@ -517,7 +519,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
    {hasRules&&!first&&<TabList tabs={[{key:"work" as const,label:t.work},...(screen==="M15-S03"?[{key:"lab" as const,label:t.labTab,count:(lab??[]).filter(x=>x.status==="RECORDED").length}]:[]),{key:"rules" as const,label:t.rules}]} active={section} onChange={setSection} label={TITLES[screen][lang]} idPrefix="m15-section"/>}
    {section==="lab"&&screen==="M15-S03"&&<TabPanel idPrefix="m15-section" tabKey="lab" active><div className={ui.stack}>
     <p className="form-note">{t.labIntro}</p>
-    <EmergencyReleases lang={lang} patientName={patientName} staff={id=>staffName(staffList,id,lang)}/>
+    <EmergencyReleases lang={lang} patientName={patientName} staff={doneBy}/>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();recordGrouping();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.groupingSection} columns={2}>
@@ -541,7 +543,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        {key:"sample",label:t.sampleRef,render:x=>x.sampleRef},
        {key:"until",label:t.validUntil,render:x=>showTime(x.validUntil)},
        {key:"status",label:t.state,render:x=><><Badge tone={labStatusTone(x.status)}>{word(LAB_STATUS,x.status)}</Badge>{x.singlePerson&&x.status==="VERIFIED"&&!x.secondCheckedAt&&<Badge tone="warning">{t.alone}</Badge>}</>},
-       {key:"by",label:t.recordedBy,render:x=><>{staffName(staffList,x.recordedBy,lang)}<br/>{showTime(x.recordedAt)}</>},
+       {key:"by",label:t.recordedBy,render:x=><>{doneBy(x.recordedBy)}<br/>{showTime(x.recordedAt)}</>},
        {key:"action",label:t.action,render:x=><div className={ui.rowActions}>
         {x.status==="RECORDED"&&<><button type="button" className={ui.primary} onClick={()=>void decideLab(x,"VERIFY")}><CheckCheck aria-hidden="true"/>{t.verify}</button>
          <button type="button" className={ui.secondary} onClick={()=>void decideLab(x,"REJECT")}><CircleX aria-hidden="true"/>{t.rejectResult}</button></>}
@@ -562,7 +564,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
        {key:"category",label:t.category,render:x=>word(REACTION_CATEGORIES,x.category)||"—"},
        {key:"severity",label:t.severity,render:x=>x.severity?<Badge tone={x.severity==="NON_SEVERE"?"warning":"urgent"}>{word(REACTION_SEVERITIES,x.severity)}</Badge>:"—"},
        {key:"stopped",label:t.stopped,render:x=>x.transfusionStopped==null?"—":x.transfusionStopped?t.yes:t.no},
-       {key:"reported",label:t.reportedAt,render:x=>x.reportedAt?<>{showTime(x.reportedAt)}<br/>{staffName(staffList,x.reportedBy,lang)}</>:"—"},
+       {key:"reported",label:t.reportedAt,render:x=>x.reportedAt?<>{showTime(x.reportedAt)}<br/>{doneBy(x.reportedBy)}</>:"—"},
        {key:"action",label:t.action,render:x=><button type="button" className={ui.primary} onClick={()=>void openUnit(x.unitId)}><Stethoscope aria-hidden="true"/>{t.reviewOpen}</button>}]}/>}
     </Panel>}
     {screen==="M15-S03"&&ended.length>0&&<Panel title={t.holdEndedTitle} tone="urgent">
@@ -699,7 +701,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      {res?.issuedAt&&<div className={ui.rowActions}><button type="button" className={ui.secondary} onClick={()=>slip("ISSUE",issueSections(lang,sel,slipNames))}><Printer aria-hidden="true"/>{t.printIssue}</button></div>}
     </>}
     {(screen==="M15-S04"||screen==="M15-S05")&&sel.state==="ISSUED"&&(res?.wardReceivedAt
-     ?<p className="form-note">{t.wardReceived}: {showTime(res.wardReceivedAt)} · {staffName(staffList,res.wardReceivedBy,lang)}</p>
+     ?<p className="form-note">{t.wardReceived}: {showTime(res.wardReceivedAt)} · {doneBy(res.wardReceivedBy)}</p>
      :<div className={ui.rowActions}><button className={ui.secondary} type="button" disabled={busy} onClick={()=>void act("RECEIVE_ON_WARD",{},{label:t.wardReceive,question:t.wardReceiveNote})}><PackagePlus aria-hidden="true"/>{t.wardReceive}</button></div>)}
     {screen==="M15-S05"&&sel.state==="ISSUED"&&<>
      <Panel title={t.checkSection} description={t.checkIntro}>
@@ -767,7 +769,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
         :x.kind==="REACTION_REVIEW"?[t.imputability+": "+word(IMPUTABILITY,x.imputability),word(REACTION_CATEGORIES,x.reactionCategory),word(REACTION_SEVERITIES,x.reactionSeverity),x.note].filter(Boolean).join(" · ")
         :x.kind==="COMPLETE"&&x.volumeMl!=null?t.volume+": "+x.volumeMl
         :x.observationCode??"—"},
-       {key:"by",label:t.by,render:x=>staffName(staffList,x.actorId,lang)},
+       {key:"by",label:t.by,render:x=>doneBy(x.actorId)},
        {key:"time",label:t.time,render:x=>showTime(x.recordedAt,{seconds:true})}]}/>}
     </Panel>}
    </div>}

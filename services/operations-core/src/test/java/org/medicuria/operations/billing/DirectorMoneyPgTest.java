@@ -318,7 +318,7 @@ final class DirectorMoneyPgTest {
   assertEquals(o.clerk.actor(),sent.getFirst().to());assertEquals("Supplier bill: refused / Facture fournisseur : demande refusée",sent.getFirst().title());
   assertTrue(sent.getFirst().body().contains("Test Vendor, 11.93 "),sent.getFirst().body());assertTrue(sent.getFirst().body().contains("Note: Test: not delivered"));
   UUID credit=o.coverage(f.account(),"EXEMPTION",null);f.billing.clearance.decideCoverage(f.c(o.director),credit,f.m("decision","APPROVE"));
-  assertEquals("Your request was approved: Fee exemption.\nVotre demande a été acceptée : Exonération.",sent.getLast().body());
+  assertEquals("Your request was approved: Fee exemption. / Votre demande a été acceptée : Exonération.",sent.getLast().body());
  }
  /** The real message service in the same transaction: the notice stands in the asker's own inbox. */
  @Test void theNoticeReachesTheAskersInbox(){

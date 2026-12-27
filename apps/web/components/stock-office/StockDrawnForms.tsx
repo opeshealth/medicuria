@@ -17,7 +17,7 @@ import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useCapabilities} from "../ui/ActionButton";
-import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,UNREAD,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,SETTING_SOURCES,settingOptions,toOptions,type Opt} from "./stock-form-options";
 import {askOnce,listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
@@ -30,6 +30,7 @@ import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
 import {useStockRuleOff,useStockSettings} from "./StockOfficeShared";
 import {coldLimits,reasonChoices,storageWords} from "./stock-settings";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
+import {numberUnread} from "../../lib/typed-amount";
 
 type Lang="en"|"fr";
 /** Page forms the page already records through its connected register form (StockDrawnPages FORMS): kept there, not repeated. */
@@ -142,6 +143,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
     /** Picked list labels travel too ("$label:<field>"), for forms that keep the name of what was picked (supplier category coverage). */
     const labels=Object.fromEntries(fields.filter(f=>f.options).map(f=>["$label:"+f.name,f.options!.find(o=>o[0]===v[f.name])?.[1]??""]));
     const req=wireRequest(wire,wid,{...v,...labels,"$currency":currency||""},row??{},commandId,version);
+    // A number that cannot be read is named, with the way to write it.
+    if(typeof req==="string"&&req.startsWith(UNREAD))return numberUnread(lang,fields.find(f=>UNREAD+f.name===req)?.label??"",true);
     if(typeof req==="string")return wireSay(req,fr);
     // Sent on its own line: inside "wire.after?.( … )" the save was skipped for every form without an "after", and the window closed as if it had worked.
     sent=true;const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});unanswered.current=undefined;const left=wire.after?.(answer);
@@ -166,6 +169,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],
  capability_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
  permission_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
+ already_matched:["This invoice is already matched. There is nothing more to do here.","Cette facture est déjà rapprochée. Il n’y a plus rien à faire ici."],
  second_person_required:["Another person must approve this.","Une autre personne doit approuver."],
  level_order:["Keep the minimum, the reorder point and the maximum in that order.","Respectez l’ordre minimum, seuil de commande, maximum."],
  item_code_exists:["This code already belongs to an item.","Ce code appartient déjà à un article."],
@@ -199,7 +203,8 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
  const list=stockForms(page,record).filter(f=>may.can(FORM_RIGHT[page+"/"+f.id])!==false&&!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
  const quotes=record&&page==="quotations"&&typeof row?.itemId==="string"?<QuoteRows itemId={row.itemId} lang={lang} row={row}/>:null;
  const steps=record||omit?.includes("steps")?[]:PAGE_STEPS[page]??[];
- if(!list.length&&!steps.length&&!quotes)return null;
+ // A form still open stays, for what it has to say after the save, even when its button is no longer offered.
+ if(!list.length&&!steps.length&&!quotes&&!open)return null;
  const fr=lang==="fr";const ref=refText??"";
  return <Dw7><div className="cx-acts" role="group" aria-label={fr?"Formulaires":"Forms"}>
   {list.map(f=>{const I=iconOf(f.en);const t=(fr?f.fr:f.en).replace(/\{ref\}/g,ref).replace(/\{currency\}/g,"").trim();

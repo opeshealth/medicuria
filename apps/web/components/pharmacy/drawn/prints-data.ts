@@ -71,6 +71,14 @@ const plain=(v:unknown)=>{const t=s(v);return /^-?\d+\.\d+$/.test(t)?t.replace(/
 const amount=(q:unknown,unit:unknown)=>{const fr=quantityWords(q,unit,"fr"),en=quantityWords(q,unit,"en").replace(/^\S+ ?/,"");return !fr||!en||fr.endsWith(" "+en)?fr:fr+" · "+en;};
 /** A date and a place as they are read: 28/02/2027 and Main shelves, never the stored text. */
 const day=(v:unknown)=>s(v)?showDay(s(v)):"—",place=(v:unknown)=>bilingual(v);
+/** What a stock count covers, in words: the service keeps "All stock", "Shelf: MAIN_SHELVES", "Group: …" and the code of a medicine. No language: both, for a paper. */
+export function countScope(c:Row,med:(code:unknown)=>string,lang?:"en"|"fr"):string{
+ const say=(fr:string,en:string)=>lang?(lang==="fr"?fr:en):fr+" · "+en,colon=lang==="fr"?" : ":": ",where=(code:string)=>lang?stateLabel(code,lang):place(code);
+ const code=s(c.productCode),label=s(c.scopeLabel).trim();
+ if(!label)return code?med(code):"—";
+ return label.split(" · ").map(part=>part==="All stock"?say("Tout le stock","All stock"):part===code?med(code)
+  :part.startsWith("Shelf: ")?say("Rayon","Shelf")+colon+where(part.slice(7)):part.startsWith("Group: ")?say("Groupe","Group")+colon+part.slice(7):part).join(" · ");
+}
 const dayMs=(d:string)=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(d);return m?Date.UTC(+m[1],+m[2]-1,+m[3]):NaN;};
 export const daysUntil=(expiry:unknown,today:string):number|null=>{const a=dayMs(s(expiry)),b=dayMs(today);return Number.isNaN(a)||Number.isNaN(b)?null:Math.round((a-b)/86400000);};
 const handed=(d:DocData)=>(d.dispenses??[]).filter(x=>["HANDED_OVER","RECONCILED"].includes(s(x.status)));
@@ -179,13 +187,13 @@ export function docTable(id:DocId,d:DocData):DocTable{
    const c=d.count;const lines=(c?.lines as Row[]|undefined)??[];
    return {head:["Médicament · Medicine","Lot · Batch","Lieu · Location","Exp.","Quantité comptée · Counted"],
     rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),place(l.locationCode),day(l.expiryDate),""]),
-    note:c?`${short(c.countId)} · ${s(c.scopeLabel)}`:undefined};}
+    note:c?`${short(c.countId)} · ${countScope(c,d.med)}`:undefined};}
   case "variance":{
    const c=d.count;const lines=(c?.lines as Row[]|undefined)??[];
    if(!c||s(c.status)==="COUNTING")return {head:["Médicament · Medicine","Lot · Batch","Attendu · Expected","Compté · Counted","Écart · Variance","Motif · Reason"],rows:[],note:"Comptage en cours · Count in progress: quantities hidden."};
    return {head:["Médicament · Medicine","Lot · Batch","Attendu · Expected","Compté · Counted","Écart · Variance","Motif · Reason"],
     rows:lines.map(l=>[d.med(l.productCode),s(l.batchNo),plain(l.expectedOnHand),plain(l.countedOnHand),plain(l.variance),s(l.reasonCode)?bilingual(l.reasonCode):"—"]),
-    note:`${short(c.countId)} · ${s(c.scopeLabel)} · ${bilingual(c.status)}`};}
+    note:`${short(c.countId)} · ${countScope(c,d.med)} · ${bilingual(c.status)}`};}
   // Everybody who received this batch, to be warned after a recall: the caller writes the time and the answer by hand.
   case "calllist":{
    const rows=(d.dispenses??[]).filter(r=>s(r.handedOverAt)&&!s(r.givenInErrorAt));

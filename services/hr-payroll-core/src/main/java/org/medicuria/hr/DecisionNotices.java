@@ -44,10 +44,12 @@ final class DecisionNotices {
   return new Matter("Leave from "+a+" to "+b,"Congé du "+a+" au "+b,false);
  }
 
+ /** The two languages of a text stand side by side with " / ": the notification service keeps a text on one line, so a line break would be lost. */
+ static final String OR=" / ";
  /** One notice for each person, never for the one who decided. A person without a sign-in (null) is left out. */
  static void tell(Db db,Actor a,UUID cmd,Matter what,boolean approved,String link,Object... people){
   String title=what.en()+(approved?": approved":": refused")+" / "+what.fr()+(approved?" : approuvé":" : refusé")+(what.feminine()?"e":"");
-  String body=(approved?"Your request was approved.":"Your request was refused. Open the page to read the reason.")+"\n"+
+  String body=(approved?"Your request was approved.":"Your request was refused. Open the page to read the reason.")+OR+
    (approved?"Votre demande a été approuvée.":"Votre demande a été refusée. Ouvrez la page pour lire le motif.");
   for(Object p:new LinkedHashSet<>(Arrays.asList(people)))if(p!=null&&!p.equals(a.id()))write(db,a,cmd,(UUID)p,null,title,body,link);
  }
@@ -67,18 +69,18 @@ final class DecisionNotices {
  /** The check of a 3-step run. It opens the run itself: the approvals list holds a run only after its check. The words say what the check costs. */
  static void askCheck(Db db,Actor a,UUID cmd,UUID run){
   for(Job j:List.of(Job.HR,Job.DIRECTOR))write(db,a,cmd,null,j,ASK_EN+RUN_CHECK.en()+" / "+ASK_FR+RUN_CHECK.fr(),
-   "Whoever checks it cannot approve it afterwards: another person does.\nLa personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
+   "Whoever checks it cannot approve it afterwards: another person does."+OR+"La personne qui la contrôle ne peut pas l’approuver ensuite : une autre personne le fait.","/workforce/hr/payroll/runs/"+run);
  }
  /** The same for one person: the head of the department, whose post is a relationship and not a job. */
  static void askPerson(Db db,Actor a,UUID cmd,Matter what,UUID person,String link){
   write(db,a,cmd,person,null,ASK_EN+what.en()+" / "+ASK_FR+what.fr(),ASK_BODY,link);
  }
  private static final String ASK_EN="Waits for your decision: ",ASK_FR="Attend votre décision : ",
-  ASK_BODY="Somebody asked for this. Open the page to read it and decide.\nQuelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.";
+  ASK_BODY="Somebody asked for this. Open the page to read it and decide."+OR+"Quelqu’un a fait cette demande. Ouvrez la page pour la lire et décider.";
  /** After a transfer: what the person may open is decided in Administration, never by HR, so the administrators are asked to look at it. */
  static void checkJob(Db db,Actor a,UUID cmd,Object staffNumber){
   write(db,a,cmd,null,Job.ADMINISTRATOR,"Check this person’s job: "+staffNumber+" / Vérifiez la fonction de cette personne : "+staffNumber,
-   "This person moved to another department or post. Their sign-in still has the rights of the earlier job. Check the job on Staff accounts.\n"
+   "This person moved to another department or post. Their sign-in still has the rights of the earlier job. Check the job on Staff accounts."+OR
    +"Cette personne a changé de service ou de poste. Sa connexion garde les droits de l’ancienne fonction. Vérifiez la fonction dans Comptes du personnel.","/workforce/access/workforce-accounts");
  }
  /** Tells the person that their approved leave was ended early; lastDay is null when the whole leave was cancelled. */
@@ -86,7 +88,7 @@ final class DecisionNotices {
   if(person==null||person.equals(a.id()))return;
   Matter leave=leave(from,to);
   write(db,a,cmd,(UUID)person,null,leave.en()+(lastDay==null?": cancelled":": ends on "+DAY.format(lastDay))+" / "+leave.fr()+(lastDay==null?" : annulé":" : se termine le "+DAY.format(lastDay)),
-   "The days you did not take are yours again. Open the page to read the reason.\nLes jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
+   "The days you did not take are yours again. Open the page to read the reason."+OR+"Les jours non pris vous sont rendus. Ouvrez la page pour lire le motif.","/workforce/my-profile");
  }
  private static void write(Db db,Actor a,UUID cmd,UUID person,Job job,String title,String body,String link){
   // the same command, receiver and matter always give the same id, which is also the command id at the notification service

@@ -158,3 +158,30 @@ test("the controlled register names who received a delivery and who approved it,
  const rows=docTable("controlled",d).rows;
  assert.deepEqual(rows[1].slice(4,6),["Technician","Pharmacist"]);assert.deepEqual(rows[2].slice(4,6),["Pharmacist","Technician"]);
 });
+test("a count of one medicine is named by the medicine, a shelf by its name, in the language of the reader",()=>{
+ const P="apps/web/components/pharmacy/",{countScope}=loader()(P+"drawn/prints-data.ts"),code="90C362D8-C6C0-4145-8EC6-701A99553E88",med=c=>c===code?"DOLIPRANE":String(c);
+ assert.equal(countScope({productCode:code,scopeLabel:code},med,"en"),"DOLIPRANE");
+ assert.equal(countScope({productCode:code,scopeLabel:"Shelf: MAIN_SHELVES · "+code},med,"fr"),"Rayon : Rayons principaux · DOLIPRANE");
+ assert.equal(countScope({productCode:null,scopeLabel:"All stock"},med,"fr"),"Tout le stock");
+ assert.equal(countScope({productCode:null,scopeLabel:"Group: Antibiotics"},med,"fr"),"Groupe : Antibiotics");
+ assert.equal(countScope({productCode:null,scopeLabel:"All stock"},med),"Tout le stock · All stock","a paper is in both languages");
+ for(const f of ["PharmacyStockPages.tsx","drawn/PharmacyDrawnPages.tsx"])assert.doesNotMatch(read(P+f),/scopeLabel/,f);
+});
+test("the approval queue says the reason and the department in words, and keeps what the hospital wrote",async()=>{
+ const item=(kind,n,more)=>({kind,id:uid(n),reference:"R-"+n,askedBy:uid(90),since:"2026-12-26T08:00:00Z",...more});
+ const items=[item("ADJUSTMENT",1,{what:"Gants",reason:"DAMAGED"}),item("ADJUSTMENT",2,{what:"Gants",reason:"LOST"}),item("ADJUSTMENT",3,{what:"Gants",reason:"LEAK"}),
+  item("DISPOSAL",4,{what:"Gants",reason:"Carton MOUILLE par la pluie"}),item("REQUEST",5,{what:"SYNDEMO",lines:2}),item("COUNT",6,{what:"Gants",reason:"PENDING"})];
+ const own=[{code:"LEAK",en:"Leak",fr:"Fuite"},{code:"LOST",en:"Lost",fr:"Perdu"}];
+ const p=await draw("apps/web/components/stores/StockApprovalQueue.tsx","StockApprovalQueue",{},async u=>{u=String(u);
+  return u.includes("office/approvals")?json({items}):u.includes("M22/facility-settings")?json({settings:[{key:"adjustment_reasons",version:2,value:own}]}):json({},404);},
+  {...link,"app-shell/lang-sync":{useShellLanguage:()=>["fr"]},"stock-requests/shared":{useDates:()=>({when:String}),useStockText:()=>({lang:"fr",t:{of:(a,b)=>a+"/"+b}})},"stock-office/StockShell":{StockShell:({children})=>children},
+   "lib/stock-requests/api":{getUnitDirectory:async()=>[{unitCode:"SYNDEMO",en:"Clinical services",fr:"Services cliniques"}],getRequestUnits:async()=>[]}});
+ try{const t=p.text();for(const w of ["Endommagé","Perdu","Fuite","Carton MOUILLE par la pluie","Services cliniques","En attente"])assert.ok(t.includes(w),w+" in "+t);
+  assert.doesNotMatch(t,/DAMAGED|LOST|LEAK|SYNDEMO|PENDING/);
+ }finally{await p.close();}
+});
+test("the reasons of a stock count are words on the pharmacy's movements, in both languages",()=>{
+ const {stateLabel}=loader()("apps/web/lib/clinical/server-message.ts"),{COUNT_REASON_FALLBACK}=loader()("apps/web/lib/pharmacy/settings.ts");
+ for(const [code,en,fr] of COUNT_REASON_FALLBACK.filter(r=>r[0]!=="DAMAGED"))assert.deepEqual([stateLabel(code,"en"),stateLabel(code,"fr")],[en,fr],code);
+ for(const f of ["PharmacyStockPages.tsx","PharmacyDetailPages.tsx"])assert.doesNotMatch(read("apps/web/components/pharmacy/"+f),/s\(m\.reasonCode\)\|\|/,f);
+});

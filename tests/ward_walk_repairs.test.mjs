@@ -107,3 +107,15 @@ test("8: the vital signs of a long list are read a few at a time",async()=>{
  assert.equal(most,3);assert.equal(out[19],19);assert.equal(out[5],-1,"a failed read gives its place back");
  assert.match(read(web+"components/dashboards/doctor/drawn/DoctorInpatients.tsx"),/fewAtOnce\(/);
 });
+
+test("9: second walk: names, the pay-later mark, the phone list and the reason of admission",async()=>{
+ assert.match(read(web+"components/nursing/NursingWorkbench.tsx"),/usePatientIdentities\(.*sentByMe\.rows/,"the names of the handovers sent are asked too");
+ const java=read(clinical+"triage/ConsultationEligibility.java");
+ assert.equal(java.match(/return withDeferral\(a,e,c,decide\(/g)?.length,2,"both ways an emergency is decided");
+ assert.match(java,/arrival\.deferred\(\)\?new Decision\(d\.waiting\(\),d\.emergency\(\),DEFERRED\.state\(\)\):d;\s*\}catch\(RuntimeException unreadable\)\{return d;\}/,"a label only: it never holds the patient");
+ const phone=read(web+"components/nursing/nurse-dw3.module.css").split("@media(max-width:767px){").find(p=>p.includes("(.cx-pages)>span"))??"";
+ assert.match(phone,/td :is\(button,a\):not\(:global\(\.cx-q\)\),\.root\.root :global\(\.cx-pages\) button\{min-height:var\(--control-height-bedside\)\}/);
+ assert.match(phone,/td b\{min-width:0;white-space:normal;overflow-wrap:anywhere\}/);
+ assert.match(read(web+"components/dashboards/nurse/NurseDashboard.tsx"),/useStayReasons\(page==="ward"/);
+ assert.doesNotMatch(read(web+"components/drawn-support/register/connect-blood.ts"),/by:nameOf\(/);
+});

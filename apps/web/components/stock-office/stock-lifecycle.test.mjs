@@ -38,5 +38,8 @@ test("a new item is sent whole, with its amounts in minor units and no stock",()
 });
 test("a new item is refused before sending when it is incomplete or its levels are in the wrong order",()=>{
  assert.equal(wire.body({...item,code:""}),"fields_required");assert.equal(wire.body({...item,min:"20",rop:"10"}),"level_order");
- assert.equal(wire.body({...item,rop:"ten"}),"fields_required");assert.equal(wire.body(priced("5","")),"currency_missing");
+ assert.equal(wire.body({...item,rop:"ten"}),"unread:rop","the number that cannot be read is named");assert.equal(wire.body(priced("5","")),"currency_missing");
+ for(const x of ["5.000","5,000"])assert.equal(wire.body(priced(x)),"unread:cost",x);
+ assert.equal(wire.body(priced("5 000")).standardCostMinor,5000);
+ assert.equal(wire.body({...item,factor:"5.000"}),"unread:factor");assert.equal(wire.body({...item,factor:"2.5"}).profile.packFactor,2.5);
 });

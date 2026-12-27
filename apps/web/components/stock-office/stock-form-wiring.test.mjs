@@ -181,6 +181,10 @@ test("M21: money forms carry the hospital currency and whole amounts, and refuse
   {supplierId:SUP,totalMinor:100,currency:CUR,deliveryDays:Number(DAYS),noInterest:true,commandId:CMD});
  const pr=wireFor("purchase-requisitions","newpr");
  assert.equal(wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR,packs2:"3"},{},CMD),"fields_required");
+ const ask=more=>wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR,...more},{},CMD);
+ for(const x of ["5.000","5,000"])assert.equal(ask({price:x}),"unread:price",x);
+ assert.equal(ask({item2:SUP,packs2:"1",price2:"5.000"}),"unread:price2");assert.equal(ask({price:""}),"fields_required");
+ assert.equal(ask({price:"5 000"}).body.pricePerPackMinor,5000);
  assert.deepEqual(wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR},{},CMD).body,
   {stockItemId:ID,packs:2,pricePerPackMinor:Number(PRICE),stockItemId2:null,packs2:null,pricePerPack2Minor:null,reason:"low",currency:CUR,commandId:CMD});
 });

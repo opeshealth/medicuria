@@ -33,7 +33,7 @@ import {readBatchCost,showMoney,type BatchCost} from "../../lib/pharmacy/batch-c
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
 import {NotConnected} from "./drawn/NotConnected";
-import type {DocId} from "./drawn/prints-data";
+import {countScope,type DocId} from "./drawn/prints-data";
 import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
 import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
@@ -296,7 +296,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    b={<Card title={y.cameFrom}><Kv items={[[y.supplier,cost&&cost.received&&s(cost.supplierRef)?s(cost.supplierRef):notYet("s")],[y.received,receipt?at(receipt.decidedAt??receipt.proposedAt,"date"):cost&&cost.received&&s(cost.receivedAt)?at(cost.receivedAt,"date"):notYet("r")],
     ...(delivered!==null?[[y.deliveredBySupplier,delivered+(boughtUnit?" "+boughtUnit:"")] as [string,ReactNode],[y.takenInByPharmacy,takenIn+(unit?" "+unit:"")] as [string,ReactNode]]:[]),
     [y.status,batchWord(y,status,usable)],...(s(batch.statusReason)?[[y.reason,s(batch.statusReason)] as [string,ReactNode]]:[])]}/>
-    {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {quantityWords(m.quantity,unit,lang)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
+    {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {quantityWords(m.quantity,unit,lang)} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   </>}
   {tab==="where"&&<Card title={y.batchTabs.where}><Table caption={y.batchTabs.where} head={y.whereCols} none={x.none} rows={balances.map(b=>[s(b.locationCode)?place(b.locationCode):"—",s(batch.batchNo)||"—",quantityWords(s(b.onHand)||"0",unit,lang),quantityWords(s(b.reserved)||"0",unit,lang),<Tag key="t" tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag>])}/></Card>}
@@ -428,7 +428,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const products=[...new Set(list(stock||[]).map(r=>s(r.productCode)).filter(Boolean))];
  const shelves=[...new Set(list(stock||[]).flatMap(r=>[s(r.locationCode),...list(r.balances).map(b=>s(b.locationCode))]).filter(Boolean))].sort();
  const rows=list(counts||[]).filter(r=>chip===0||s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][chip-1])
-  .filter(r=>!q||(s(r.scopeLabel)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
+  .filter(r=>!q||(countScope(r,medicine,lang)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
  const statusWord=(st:string)=>lang==="fr"?({"Counting":"En cours","Needs reasons":"Motifs à donner","Waiting approval":"En attente d’approbation","Approved":"Approuvé","Rejected":"Refusé"} as Record<string,string>)[COUNT_STATUS[st]??st]??COUNT_STATUS[st]??st:COUNT_STATUS[st]??st;
  const reasonWord=(c:unknown)=>s(c)?reasonCodes.find(r=>r.code===s(c))?.label??stateLabel(s(c),lang):"—";
  const lineKey=(l:Row)=>s(l.batchId)+"|"+s(l.locationCode);
@@ -477,12 +477,12 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
   <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} value={q} onChange={e=>setQ(e.target.value)}/></div>
   <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
-  <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),s(r.scopeLabel),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
+  <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),countScope(r,medicine,lang),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
    <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Counselling":"Pending"}>{statusWord(s(r.status))}</Tag>,
    <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setErr("");setNotice("");setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});setNarrative("");}}/>])}/>
   </>:<>
   <div className={css.bar}><button type="button" className={css.b} onClick={()=>{setOpenId("");setErr("");setNotice("");}}><ArrowLeft aria-hidden="true"/><span>{y.allCounts}</span></button>
-   {detailRow&&<span><b>{openId.slice(0,8).toUpperCase()}</b> · {s(detailRow.scopeLabel)||"—"} · {y.countedBy} {who(detailRow.submittedBy??detailRow.startedBy)} · {at(detailRow.startedAt)} <Tag tone={dstatus==="APPROVED"?"Given":dstatus==="REJECTED"?"Counselling":"Pending"}>{statusWord(dstatus)}</Tag></span>}</div>
+   {detailRow&&<span><b>{openId.slice(0,8).toUpperCase()}</b> · {countScope(detailRow,medicine,lang)} · {y.countedBy} {who(detailRow.submittedBy??detailRow.startedBy)} · {at(detailRow.startedAt)} <Tag tone={dstatus==="APPROVED"?"Given":dstatus==="REJECTED"?"Counselling":"Pending"}>{statusWord(dstatus)}</Tag></span>}</div>
   {detail===null&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
   {detail===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
   {detailRow&&<>

@@ -32,7 +32,7 @@ export type RegRow={
  /** Who recorded it, and when. */
  by?:string;at?:string|null;
  version?:number;
- log?:{at:string|null;by?:string;what:Bi;note?:string}[];
+ log?:{at:string|null;by?:string|Bi;what:Bi;note?:string}[];
  raw?:unknown;
  /** The patient the row is about, when the server gives one: the engine shows the name, never the id. */
  patientRef?:string;

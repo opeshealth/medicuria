@@ -8,7 +8,7 @@ registerHooks({resolve(spec,ctx,next){
  if(spec.startsWith(".")&&ctx.parentURL)for(const e of [".ts",".tsx"]){const u=new URL(spec+e,ctx.parentURL);if(existsSync(fileURLToPath(u)))return next(u.href,ctx);}
  return next(spec,ctx);
 }});
-const {typedMinor,typedMajor,amountDigits}=await import("../apps/web/lib/typed-amount.ts");
+const {typedMinor,typedMajor,amountDigits,numberUnread}=await import("../apps/web/lib/typed-amount.ts");
 const {ratesDocument}=await import("../apps/web/components/hr/pay/ratesDoc.ts");
 const SPACED=["25000","25 000","25\u00a0000","25\u202f000"," 25000 "];
 const WRONG=["25.000","25,000","1.250.000","25.5","2 5","-5","1e3","abc",""];
@@ -38,4 +38,9 @@ test("the forms that take money use the one reader",()=>{
   "components/hr/pay/kit.tsx","components/hr/pay/ratesDoc.ts","components/hr/Employment.tsx","components/hr/people/forms.ts","components/hr/people/Decisions.tsx","components/lab/drawn/LabAnalyserSendout.tsx","lib/programmes/drawn/connectors.ts"])assert.match(src(f),/typed-amount/,f);
  assert.doesNotMatch(src("components/drawn-support/register/connect-transport.ts"),/Number\(str\(input\.f2\)/);
  assert.doesNotMatch(src("components/imaging-drawn/ImagingDrawnPages.tsx"),/Math\.round\(n\*10\*\*d\)/);
+});
+test("a number that cannot be read is named, with how to write it, in both languages",()=>{
+ assert.equal(numberUnread("en","Price",true),"Price: this number cannot be read. Write a whole number, without a point or a comma: 5000 or 5 000.");
+ assert.match(numberUnread("fr","Prix",true),/^Prix : .*nombre entier, sans point ni virgule : 5000 ou 5 000\.$/);
+ assert.match(readFileSync(new URL("../apps/web/components/drawn-work/DrawnKit.tsx",import.meta.url),"utf8"),/badInput\)\{setErr\(numberUnread/);
 });

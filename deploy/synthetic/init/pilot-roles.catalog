@@ -43,6 +43,11 @@ clinician|pharmacy||pharmacy.question.reply
 wardnurse|pharmacy||pharmacy.order_care.read
 midwife|pharmacy||pharmacy.order_care.read
 wardmanager|pharmacy||pharmacy.order_care.read
+# The same three read the medicines list (read only, no patient data): the pharmacy looks the medicine up in it with their own right before a dose may leave
+# the ward stock, because a controlled medicine goes through the pharmacy with its witness. Without it every use of ward stock was refused.
+wardnurse|content||m30:formulary_read
+midwife|content||m30:formulary_read
+wardmanager|content||m30:formulary_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue; the medication service still decides which prescriptions.
 # Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
 # keeps the stock list. This is the maker half only: approving an entry and putting it in force stay with the medical director, and the
