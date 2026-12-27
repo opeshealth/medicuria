@@ -915,6 +915,10 @@ migrate pharmacy_synthetic_test
 capture_grants pharmacy
 swap "${G_PHARMACY[@]}"
 signin_check
+# Both stay when the others go back: an earlier pharmacy does not know the new quantity of a changed medicine (V1580) and would give the old number of
+# tablets of the new strength; an earlier feed reads a stop that was lifted as another stop.
+echo "KEEP_SERVICE=pharmacy-core" >> "$PREV_STATE"
+echo "KEEP_SERVICE=m13-feed-relay" >> "$PREV_STATE"
 
 step "5/8 the other services"
 for db in "${rest[@]}"; do case "$db" in portal_synthetic_test|scheduling_synthetic_test|nutrition_synthetic_test) ;; *) migrate "$db" ;; esac; done

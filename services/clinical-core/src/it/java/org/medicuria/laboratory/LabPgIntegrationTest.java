@@ -656,6 +656,15 @@ final class LabPgIntegrationTest {
  private UUID specimenOfType(UUID order, String specimenType) throws SQLException {
   return UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='" + specimenType + "'", order));
  }
+ /** What the order has on the waiting list, with the next step of each value. */
+ private List<String> waiting(UUID order) throws SQLException {
+  return results(verifier).pending(fx.ctx(verifier)).stream().filter(m -> order.toString().equals(String.valueOf(m.get("orderId")))).map(m -> m.get("resultId") + " " + m.get("waitingFor")).toList();
+ }
+ /** The newer report of an order than the one a doctor read, by order id; empty while the reading is still about the latest one. */
+ private Map<UUID, UUID> laterReport(UUID order, UUID version, Instant at) throws SQLException {
+  var a = fx.ctx(clinician);
+  try (Connection c = fx.direct(a)) { return org.medicuria.laboratory.api.LabOrderReads.laterReports(c, a.tenantId(), a.facilityId(), List.of(order), List.of(order), java.util.Collections.singletonList(version), List.of(at)); }
+ }
  /** V1510: a test may follow later only while its sample is missing. Once the sample is in the laboratory, the first report waits for its verified line. */
  @Test void onlyATestWhoseSampleIsMissingMayFollowLater() throws Exception {
   ready();
@@ -676,10 +685,24 @@ final class LabPgIntegrationTest {
    }
    UUID report = reports(verifier).release(va, UUID.randomUUID(), order, null, Instant.now()).id();
    assertEquals(List.of(Map.of("testCode", "SYN-T2", "analyteCode", "SYN-A1", "state", "TO_FOLLOW")), reports(clinician).forOrder(fx.ctx(clinician), order).get(0).get("notReported"), "the report says what is missing");
+   Instant read = Instant.now();
+   assertEquals(Map.of(), laterReport(order, report, read), "the doctor read the latest report");
+   assertEquals(List.of(), waiting(order), "everything validated is in the report");
    collectAndReceive(order, "SYN-SPECIMEN-2");
-   verify(verifier, results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN-2"), quantity("SYN-T2", "SYN-A1", "2", "SYN-U"), Instant.now()).id());
-   UUID second = reports(verifier).amend(va, UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now()).id();
+   UUID late = results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN-2"), quantity("SYN-T2", "SYN-A1", "2", "SYN-U"), Instant.now()).id();
+   assertEquals(List.of(late + " VALIDATION"), waiting(order));
+   verify(verifier, late);
+   assertEquals(List.of(late + " CORRECTED_REPORT"), waiting(order), "validated after the report: the new version waits to be released");
+   assertEquals(1L, count("SELECT count(*) FROM lab_reports WHERE order_id=?", order), "nothing is released by itself");
+   assertEquals(Map.of(), laterReport(order, report, read), "still the latest released report");
+   Instant readLate = Instant.now();
+   UUID second = reports(verifier).amend(va, UUID.randomUUID(), report, "SYN_CORRECTION", null, null, readLate.plusSeconds(1)).id();
    assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", second));
+   assertEquals(List.of(), waiting(order));
+   assertEquals(second, laterReport(order, report, read).get(order), "the first sample's reading is not about the new report");
+   assertEquals(second, laterReport(order, report, readLate.plusSeconds(5)).get(order), "an earlier report read after the new one came out");
+   assertEquals(second, laterReport(order, null, read).get(order));
+   assertEquals(Map.of(), laterReport(order, second, readLate.plusSeconds(5)));
   }
  }
 

@@ -11,7 +11,7 @@ import styles from "./app-shell.module.css";
 
 const T={
  en:{title:(name:string)=>`${name}: switched off`,why:"This module is switched off at this hospital, so its page cannot be opened. A hospital administrator can switch it on in the control panel, under Modules.",back:"Stay on this page"},
- fr:{title:(name:string)=>`${name} : désactivé`,why:"Ce module est désactivé dans cet hôpital : sa page ne peut pas être ouverte. Un administrateur de l’hôpital peut l’activer dans le panneau de configuration, sous Modules.",back:"Rester sur cette page"},
+ fr:{title:(name:string)=>`${name} : désactivé`,why:"Ce module est désactivé dans cet hôpital : sa page ne peut pas être ouverte. Un administrateur de l’hôpital peut l’activer dans le panneau de contrôle, sous Modules.",back:"Rester sur cette page"},
 } as const;
 
 export function OffModuleLinks({lang,statuses}:{lang:"en"|"fr";statuses:Readonly<Record<string,string>>}){

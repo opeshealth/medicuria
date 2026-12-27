@@ -547,9 +547,10 @@
        "LAB",
        "LAB_CRITICAL",
        "IMAGING",
-       "BLOOD"
+       "BLOOD",
+       "LAB_EARLIER"
       ],
-      "description": "LAB and LAB_CRITICAL: sourceId is the laboratory order. IMAGING: the imaging request. BLOOD: the blood bank result, which this service cannot check because it belongs to operations-core."
+      "description": "LAB_EARLIER (this answer only): a LAB review whose order has a newer released report than the one that was read; the order is to be read again, the review is kept unchanged. LAB, LAB_EARLIER and LAB_CRITICAL: sourceId is the laboratory order. IMAGING: the imaging request. BLOOD: the blood bank result, which this service cannot check because it belongs to operations-core."
      },
      "sourceId": {
       "type": "string",

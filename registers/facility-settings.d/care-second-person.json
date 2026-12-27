@@ -337,7 +337,7 @@
   "screenId": "M29-S01",
   "permission": "clinical:workflow_rules",
   "effect": "immediate",
-  "basis": "Default yes, as the service always asked. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
+  "basis": "Default yes. New: before, one administrator switched such a rule off alone. The database stamps the rule in force on the decision and checks it (V1590). A decision by one person writes its own line in the audit log. Switched off by two people.",
   "table": "clinical_workflow_rules; clinical_workflow_rule_off_requests",
   "state": "form_here",
   "clinical": true,

@@ -9,7 +9,7 @@ import styles from "./app-shell.module.css";
 
 const TEXT:Record<RefusalKind,{en:[string,string];fr:[string,string]}>={
  off:{en:["This module is switched off","The hospital has switched it off, so its pages and its work are closed. A hospital administrator can switch it on in the control panel, under Modules. Nothing recorded is lost."],
-  fr:["Ce module est désactivé","L’hôpital l’a désactivé : ses pages et son travail sont fermés. Un administrateur de l’hôpital peut l’activer dans le panneau de configuration, sous Modules. Rien de ce qui est enregistré n’est perdu."]},
+  fr:["Ce module est désactivé","L’hôpital l’a désactivé : ses pages et son travail sont fermés. Un administrateur de l’hôpital peut l’activer dans le panneau de contrôle, sous Modules. Rien de ce qui est enregistré n’est perdu."]},
  role:{en:["Your role does not have access","You are signed in, but your role has no permission for this screen. Ask your administrator to grant it, or sign in with an account that has it."],
   fr:["Votre rôle n’a pas accès","Vous êtes connecté, mais votre rôle n’a pas la permission pour cet écran. Demandez-la à votre administrateur ou connectez-vous avec un compte autorisé."]},
  shift:{en:["No active shift for this workspace","Check your shift with the person who manages your roster, then refresh this page."],

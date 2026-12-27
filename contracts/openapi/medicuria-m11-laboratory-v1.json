@@ -1317,7 +1317,7 @@
   "/api/v1/clinical/lab/results/pending": {
    "get": {
     "operationId": "listPendingLabResults",
-    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results and corrections whose corrected report is not released yet. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT; a correction gives amendsResultId, amendmentReasonCode and the replaced value. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
+    "summary": "What waits for a second person, with values (oldest first, at most 500): entered results, and verified results the latest released report does not carry yet (a correction, or a sample that came after that report, once a new version may be released). Nothing is released by itself. waitingFor is ACCEPTANCE, VALIDATION or CORRECTED_REPORT (release a new version of the report); a correction gives amendsResultId, amendmentReasonCode and the replaced value. criticalCheck says whether a critical limit was compared with the value (MARKED when a person marked it critical, CHECKED, NOT_EVALUATED, NOT_APPLICABLE for a test not done); when NOT_EVALUATED no critical alert follows by itself (staff can mark it: results/{id}/critical) and criticalCheckReason is WORD_RESULT, OTHER_UNIT or NO_LIMIT",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [

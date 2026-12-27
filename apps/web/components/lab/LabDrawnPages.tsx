@@ -435,13 +435,15 @@ function Results({t}:{t:LabPageText}){
  const released=useReleased(verified.rows);
  // Values that wait for a second person, and corrections of released reports (GET results/pending): the order of a correction stays VERIFIED,
  // so the lists by status cannot show it. One line per order; a correction still to validate comes before one to release.
+ // A sample validated after the report went out waits for a new version too: it corrects nothing, so it is not called a correction.
  const pending=useLabList("results/pending","results");
  const corrections=(release:boolean):Row[]=>{
   const byOrder=new Map<string,Row>();
-  for(const r of (pending.rows??[]).filter(x=>x.amendsResultId&&(x.waitingFor==="CORRECTED_REPORT")===release)){
+  for(const r of (pending.rows??[]).filter(x=>release?x.waitingFor==="CORRECTED_REPORT":x.amendsResultId&&x.waitingFor!=="CORRECTED_REPORT")){
    const id=s(r.orderId),seen=byOrder.get(id);
+   if(seen&&r.amendsResultId)seen.correction=true;
    if(seen){const codes=seen.testCodes as string[];if(!codes.includes(s(r.testCode)))codes.push(s(r.testCode));}
-   else byOrder.set(id,{orderId:id,patientId:r.patientId,testCodes:[s(r.testCode)],requestedAt:r.enteredAt,correction:true});
+   else byOrder.set(id,{orderId:id,patientId:r.patientId,testCodes:[s(r.testCode)],requestedAt:r.enteredAt,correction:!!r.amendsResultId});
   }
   return [...byOrder.values()];
  };

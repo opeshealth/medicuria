@@ -350,26 +350,31 @@ public final class LabResultService {
  }
 
  /**
-  * What waits for a second person, with the values: every ENTERED result, and every verified correction that the latest released report does not carry
-  * yet. waitingFor is ACCEPTANCE (analyser value nobody accepted), VALIDATION or CORRECTED_REPORT. A correction (amendsResultId) also gives the value
+  * What waits for a second person, with the values: every ENTERED result, and every verified result that the latest released report does not carry
+  * yet: a correction, or the result of a sample that came after that report (listed once a new version may be released). Nothing is released here. waitingFor is ACCEPTANCE (analyser value nobody accepted), VALIDATION or CORRECTED_REPORT. A correction (amendsResultId) also gives the value
   * it replaces: its order stays VERIFIED, so the lists by order status cannot show it. Oldest first, at most 500, patients in the caller's scope only.
   */
  public List<Map<String, Object>> pending(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> { var rows = query(c, "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
+  return k.tx(c -> { var patients = c.createArrayOf("uuid", a.permittedPatientIds().toArray());
+   // The late results are found first, so the release rule of the database is asked for those few only.
+   var rows = query(c, "WITH late AS MATERIALIZED (SELECT v.tenant_id,v.facility_id,v.result_id,v.order_id,v.amends_result_id FROM lab_reports rp "
+    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR v.patient_id = ANY(?)) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=v.result_id)), "
+    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR e.patient_id = ANY(?)) "
+    + "UNION ALL SELECT l.tenant_id,l.facility_id,l.result_id FROM late l WHERE l.amends_result_id IS NOT NULL OR lab_order_reportable(l.tenant_id,l.facility_id,l.order_id,true)) "
+    + "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
     + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
     + "CASE WHEN r.status = 'VERIFIED' THEN 'CORRECTED_REPORT' WHEN r.source = 'INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ? THEN 'ACCEPTANCE' ELSE 'VALIDATION' END," + CRITICAL_COLUMNS + " "
-    + "FROM lab_results r JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
+    + "FROM waiting w JOIN lab_results r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.result_id=w.result_id "
+    + "JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
     + "LEFT JOIN lab_results old ON old.tenant_id=r.tenant_id AND old.facility_id=r.facility_id AND old.result_id=r.amends_result_id "
     + "LEFT JOIN lab_result_acceptances ac ON ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id "
-    + "WHERE (? OR r.patient_id = ANY(?)) AND o.status <> 'CANCELLED' AND (r.status = 'ENTERED' OR (r.status = 'VERIFIED' AND r.amends_result_id IS NOT NULL AND EXISTS ("
-    + "SELECT 1 FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id "
-    + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
-    + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=r.result_id)))) "
-    + "ORDER BY r.entered_at, r.result_id LIMIT 500",
+    + "WHERE o.status <> 'CANCELLED' ORDER BY r.entered_at, r.result_id LIMIT 500",
    LabRows.map("resultId", "orderId", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "interpretation", "status", "source", "enteredBy", "enteredAt",
     "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor", "criticalCompared", "criticalOtherUnit", "criticalMarked"),
-   LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   facilityWide(a), patients, facilityWide(a), patients, LabSettingsService.current(c).analyserSecondPerson());
    LabOrderService.putRecordNumbers(c, rows);
    for (var m : rows) putCriticalCheck(m);
    return rows; });

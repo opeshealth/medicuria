@@ -92,6 +92,18 @@ public record SettingSpec(String key,Type type,String labelEn,String labelFr,Obj
   if(!out.keySet().containsAll(locked))throw new IllegalArgumentException("locked");
   return List.copyOf(out.values());
  }
+ /**
+  * A value read back from the database. A list saved before one of its codes became compulsory still counts: the missing code is added from the shipped
+  * list, so an update never stops the work that reads the list. Saving a list without it stays refused (check).
+  */
+ Object read(Object raw){
+  if(type!=Type.CODES||!(raw instanceof List<?> l))return check(raw);
+  Set<Object> held=new HashSet<>();
+  for(Object o:l)if(o instanceof Map<?,?> m)held.add(m.get("code"));
+  List<Object> all=new ArrayList<>(l);
+  for(Object o:(List<?>)fallback)if(o instanceof Map<?,?> m&&locked.contains(m.get("code"))&&!held.contains(m.get("code")))all.add(m);
+  return check(all);
+ }
  private static final int MAX_NUMBERS=6;
  /** A list of whole numbers within the bounds, each greater than the one before. */
  private List<Long> checkWholeNumbers(Object raw){

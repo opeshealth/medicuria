@@ -41,7 +41,7 @@ export type Reviews={rows:Review[];truncated:boolean};
 export function parseReviews(body:unknown):Reviews|null{
  const b=body as {items?:unknown;truncated?:unknown}|null;
  if(!b||typeof b!=="object"||!Array.isArray(b.items))return null;
- return {truncated:b.truncated===true,rows:(b.items as Record<string,unknown>[]).flatMap(r=>text(r?.reviewId)&&text(r?.sourceId)&&text(r?.patientId)?[{id:String(r.reviewId),source:String(r.source) as Source,
+ return {truncated:b.truncated===true,rows:(b.items as Record<string,unknown>[]).flatMap(r=>text(r?.reviewId)&&text(r?.sourceId)&&text(r?.patientId)?[{id:String(r.reviewId),/* LAB_EARLIER: a LAB review of an earlier report, renamed for installed phones only. */source:(r.source==="LAB_EARLIER"?"LAB":String(r.source)) as Source,
   sourceId:String(r.sourceId).toLowerCase(),versionRef:text(r.versionRef)?.toLowerCase()??null,unchangedReportRef:text(r.unchangedReportRef)?.toLowerCase()??null,patientId:String(r.patientId).toLowerCase(),name:text(r.resultName)??"—",critical:r.critical===true,action:text(r.actionCode),at:String(r.reviewedAt??"")}]:[])};
 }
 

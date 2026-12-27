@@ -67,6 +67,27 @@ public final class LabOrderReads {
    return out;
   }
  }
+ /**
+  * The readings that are no longer about the latest released report of their order, each with that report: it was released after the reading, or the reading
+  * names an earlier report of the order. A reading of a value that no report held yet stays until a report is released. The four arrays go together; a
+  * version may be null.
+  */
+ public static Map<UUID,UUID> laterReports(Connection c,UUID tenant,UUID facility,List<UUID> readings,List<UUID> orders,List<UUID> versions,List<Instant> readAt)throws SQLException{
+  if(readings.isEmpty())return Map.of();
+  String sql="SELECT q.reading,r.report_id FROM unnest(?::uuid[],?::uuid[],?::uuid[],?::timestamptz[]) AS q(reading,order_id,version_ref,read_at)"
+   +" JOIN LATERAL (SELECT x.report_id,x.released_at FROM lab_reports x WHERE x.tenant_id=? AND x.facility_id=? AND x.order_id=q.order_id ORDER BY x.report_version DESC LIMIT 1) r ON true"
+   +" WHERE r.report_id IS DISTINCT FROM q.version_ref AND (r.released_at>q.read_at"
+   +" OR EXISTS (SELECT 1 FROM lab_reports o WHERE o.tenant_id=? AND o.facility_id=? AND o.report_id=q.version_ref AND o.order_id=q.order_id))";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);
+   p.setArray(1,c.createArrayOf("uuid",readings.toArray()));p.setArray(2,c.createArrayOf("uuid",orders.toArray()));p.setArray(3,c.createArrayOf("uuid",versions.toArray()));
+   p.setArray(4,c.createArrayOf("timestamptz",readAt.stream().map(Timestamp::from).toArray()));
+   p.setObject(5,tenant);p.setObject(6,facility);p.setObject(7,tenant);p.setObject(8,facility);
+   Map<UUID,UUID> out=new HashMap<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.put(r.getObject(1,UUID.class),r.getObject(2,UUID.class));}
+   return out;
+  }
+ }
  /** One order still open for a patient at discharge. version is the released report a doctor may have marked as read, null when none is out. */
  public record OpenOrder(UUID orderId,UUID encounterId,String state,String display,Instant orderedAt,UUID version){}
 

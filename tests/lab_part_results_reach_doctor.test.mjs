@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {SOURCES,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
+import {SOURCES,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
 import * as flow from "../apps/web/components/lab/lab-workflow.ts";
 import {policy} from "../apps/web/lib/lab/proxy-policy.ts";
 const allowed=(method,parts)=>policy(method,parts.join("/"));
@@ -25,6 +25,18 @@ test("a result that came after the read report makes the order new again",()=>{
  const [y]=src.parse({orders:[row({latestReportId:R,newestUnreported:null,reportAcknowledged:true,orderedByMe:false})]});
  assert.equal(y.versionRef,R);assert.equal(y.readByColleague,true);
  assert.equal(resultsToReview({labResults:[x]}).length,1);
+});
+test("a review of an earlier report no longer counts as read, and stays in the answer",()=>{
+ const java=read("services/clinical-core/src/main/java/org/medicuria/longitudinal/DoctorResultReviews.java"),doc=JSON.parse(read("contracts/openapi/medicuria-m05-doctor-desk-v1.json")).components.schemas;
+ assert.match(java,/if\(latest!=null&&!latest\.equals\(report\)\)m\.put\("source",LAB_EARLIER\)/);
+ assert.ok(doc.Review.properties.source.enum.includes("LAB_EARLIER"));assert.ok(!doc.NewReview.properties.source.enum.includes("LAB_EARLIER"),"never sent");
+ const [x]=src.parse({orders:[row({latestReportId:R})]}),kept=source=>({items:[{source,sourceId:A,versionRef:N}]});
+ assert.equal(notReviewed([x],kept("LAB_EARLIER")).length,1);
+});
+test("a sample validated after the report went out is on the list to release",()=>{
+ const page=read(WEB+"components/lab/LabDrawnPages.tsx");
+ assert.match(page,/release\?x\.waitingFor==="CORRECTED_REPORT":x\.amendsResultId/);assert.match(page,/correction:!!r\.amendsResultId/);
+ assert.match(read(JAVA+"LabResultService.java"),/l\.amends_result_id IS NOT NULL OR lab_order_reportable\(/);
 });
 test("only the missing sample is asked for, and it can be closed while another remains",()=>{
  const order={status:"RECOLLECT_REQUIRED",tests:["HB","MALARIA"],reportable:true,specimens:[{specimenId:A,status:"RECEIVED"},{specimenId:B,status:"AWAITING_COLLECTION"}],closedTests:[]};

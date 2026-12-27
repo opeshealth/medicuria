@@ -732,7 +732,7 @@ public final class FacilitySettings {
   SettingSpec s=spec(module,key);
   var rows=jdbc.queryForList("SELECT value::text FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id=? AND setting_key=?",
    String.class,cell,facility,module,key);
-  return rows.isEmpty()?null:s.check(READER.readValue(rows.getFirst(),Object.class));
+  return rows.isEmpty()?null:s.read(READER.readValue(rows.getFirst(),Object.class));
  }
  /** The stored whole number, or the shipped default. Call inside the scoped transaction that uses it. */
  public static long number(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
