@@ -161,7 +161,7 @@ components:
         giverRelationship: {type: [string, 'null'], maxLength: 80}
         language: {type: [string, 'null'], maxLength: 8}
         noticeVersion: {type: [string, 'null'], maxLength: 40, description: Privacy notice shown to the person.}
-        subjectAgeYears: {type: [integer, 'null'], minimum: 0, maximum: 150, description: 'Age of the patient when known. Below the setting guardianUnderAge a consent is given by a RELATIVE with giverName and giverRelationship; otherwise 422 guardian_required.'}
+        subjectAgeYears: {type: [integer, 'null'], minimum: 0, maximum: 150, description: 'Age of the patient when known. Below the setting guardianUnderAge a consent is given by a RELATIVE with giverName and giverRelationship; otherwise 422 guardian_required. Left out, the consent is accepted and its activity record ends in _AGE_NOT_KNOWN while guardianUnderAge is above 0.'}
     CareConsent:
       type: object
       required: [subjectRef, state, allowed, required]

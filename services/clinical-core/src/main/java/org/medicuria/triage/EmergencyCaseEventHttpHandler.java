@@ -180,7 +180,7 @@ public final class EmergencyCaseEventHttpHandler {
       var o=st.decide(a,uuid(b.get("commandId")),UUID.fromString(proposalText),opt(b,"decision"),now);
       send(x,200,outcome(o),rid);return;
      }
-     if(!write){needSettings(a);send(x,200,Map.of("settings",view(st.read())),rid);return;}
+     if(!write){needSettings(a);var shown=view(st.read());shown.put("outcomeSecondPerson",st.outcomeSecondPerson(a));send(x,200,Map.of("settings",shown),rid);return;}
      need(a,EmergencySettings.CHANGE);
      var keys=new HashSet<>(b.keySet());keys.remove("preAlertMaxMinutes");keys.remove("twoPerson");keys.remove("observationReviewMinutes");
      if(!keys.equals(Set.of("commandId","expectedVersion","observationBeds","arrivalModes","commonConcerns","reason")))throw new IllegalArgumentException("fields");

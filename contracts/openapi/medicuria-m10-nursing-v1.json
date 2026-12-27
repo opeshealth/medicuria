@@ -7914,7 +7914,7 @@
   "/api/v1/clinical/nursing/task-reopen-settings": {
    "get": {
     "operationId": "getTaskReopenSettings",
-    "summary": "Facility setting m10.taskReopen.allowedBy: who may reopen a PERFORMED task (install default OUTCOME_AUTHOR_OR_SUPERVISOR). Needs nursing_task:read, nursing_task:perform, nursing_task:cancel or clinical:workflow_rules.",
+    "summary": "Facility setting m10.taskReopen.allowedBy: who may reopen a PERFORMED task (install default OUTCOME_AUTHOR_OR_SUPERVISOR). Needs nursing_task:read, nursing_task:perform, nursing_task:cancel, nursing_task:desk_perform or clinical:workflow_rules.",
     "x-kind": "reopen.settings",
     "security": [
      {
@@ -7929,6 +7929,10 @@
         "schema": {
          "type": "object",
          "properties": {
+          "mayReopenOwn": {
+           "type": "boolean",
+           "description": "Whether the caller may reopen a task they marked done themselves, under the value in force"
+          },
           "allowedBy": {
            "type": "string",
            "enum": [

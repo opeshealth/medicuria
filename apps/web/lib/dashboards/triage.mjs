@@ -141,7 +141,7 @@ export function parseAcuityLabels(b){
  for(const l of b.active.labels){
   const code=short(l?.code,64);
   if(!isObj(l)||!code||!Number.isSafeInteger(l.rank))return null;
-  out.push({code,rank:l.rank,en:short(l.labelEn,120)??code,fr:short(l.labelFr,120)??short(l.labelEn,120)??code});
+  out.push({code,rank:l.rank,en:short(l.labelEn,120)??code,fr:short(l.labelFr,120)??short(l.labelEn,120)??code,reassessMinutes:Number.isSafeInteger(l.reassessAfterSeconds)&&l.reassessAfterSeconds>0?Math.round(l.reassessAfterSeconds/60):null});
  }
  return out.sort((a,b)=>a.rank-b.rank);
 }

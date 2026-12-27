@@ -117,14 +117,15 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const judged=judgeVitals(measuredForm(),months,options.vitalRanges,patient.pregnant);
  const vitalName=(id:string)=>t[VITALS.find(v=>v.id===id)!.label].replace(/ \(.*/,"");
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{const v=VITALS.find(x=>x.code===code||(x.id==="o2"&&code.startsWith("SPO2")));return v?t[v.label].replace(/ \(.*/,"")+" "+form[v.id]:code;}):newsApplies(patient)?[]:judged.outside.map(id=>vitalName(id)+" "+form[id]);
- const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
+ const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef(""),askedArrival=useRef("");
  const priorities=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
  // The same levels as the first triage: a list without the word "Emergency" still signs.
  const emergencyLevels=emergencyCodes(labels),routineLevels=routineCodes(labels);
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setForm(f=>({...f,[k]:e.target.value}));};
  /** The drawing's checks, in its order (the same as the first triage). */
  function check():string{
-  if(!form.arr)return "arr:"+t.eArrived;
+  // Asked once, never a stop: a second press signs, and the note then does not say how the patient arrived.
+  if(!form.arr&&askedArrival.current!==caseId){askedArrival.current=caseId;return "arr:"+t.eArrived;}
   if(!form.cc.trim())return "cc:"+t.eComplaint;
   if(!form.ds)return "ds:"+t.eDanger;
   if(!form.al)return "al:"+t.eAllergy;

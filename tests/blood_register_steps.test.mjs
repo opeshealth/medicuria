@@ -55,6 +55,19 @@ test("the screening form asks each test of the hospital's rule for that product,
  assert.deepEqual(sent[0].body.results,[{testCode:"HIV",resultCode:"NEGATIVE"},{testCode:"HCV",resultCode:"REACTIVE"}]);
  begin();assert.equal((await BLOOD.intake.act.a0(row(bag()),{},{rules:[]})).error,"screening_policy_not_configured");assert.equal(sent.length,0);
 });
+test("a test the hospital added is asked too, and the page says when no screening rule names it",async()=>{
+ const required=[{code:"HIV",en:"HIV",fr:"VIH"},{code:"MALARIA",en:"Malaria",fr:"Paludisme"},{code:"HTLV",en:"HTLV test",fr:"Test HTLV"}],bagIn=row(bag({state:"RECEIVED"}));
+ const f=BLOOD.intake.actFields(bagIn,"a0",{rules,required});
+ assert.deepEqual(f.map(x=>x.k),["test:HIV","test:HCV","test:MALARIA","test:HTLV"]);
+ assert.deepEqual(f[2].o.map(x=>x.v),["NEGATIVE","POSITIVE"]);assert.equal(f[3].l.fr,"Test HTLV");
+ begin();await BLOOD.intake.act.a0(bagIn,{"test:HIV":"NEGATIVE","test:HCV":"NON_REACTIVE","test:MALARIA":"POSITIVE","test:HTLV":"NEGATIVE"},{rules,required});
+ assert.deepEqual(sent[0].body.results.at(-2),{testCode:"MALARIA",resultCode:"POSITIVE"});assert.equal(sent[0].body.results.length,4);
+ // A product without any rule still needs its rules first.
+ assert.deepEqual(BLOOD.intake.actFields(row(bag({productCode:"PLATELETS"})),"a0",{rules,required}),[]);
+ const all=[...rules,{kind:"COMPATIBILITY",label:"x"}],answer={products:[],maxUnits:20,sampleValidityDays:3,sampleAfterValidity:"WARN",screeningTests:required};
+ begin({units:[],donors:[],"policy-rows":all,"request-options":answer});const r=await BLOOD.intake.read();
+ assert.equal(r.phase,"ready");assert.match(r.warn.en,/Malaria \(Red cells, Plasma\); HTLV test/);assert.match(r.warn.fr,/Paludisme \(globules rouges, plasma\)/);
+});
 test("the approved places are offered; the only one is written already, also for a donor's bag",async()=>{
  begin({units:[],donors:[{donorId:id(7),bagRef:"D-1",updatedAt:"2026-12-25T08:00:00Z"}],"policy-rows":rules});
  const r=await BLOOD.intake.read();

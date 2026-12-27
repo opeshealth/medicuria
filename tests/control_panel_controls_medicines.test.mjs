@@ -179,3 +179,23 @@ test("a list that cannot be read back is refused, and a list in force that canno
  assert.deepEqual(await sendToPharmacy(call,"o","c"),{sent:false,reason:"interaction_content_unavailable"});
  assert.ok(!asked.some(r=>r.startsWith("authorize/")),"nothing is signed");
 });
+test("the author of the rules for giving medicines approves them where the service says so",async()=>{
+ const {versionsOf}=await import("../apps/web/lib/clinical/first-day-setup.mjs"),row={policyVersion:2,status:"DRAFT",proposedByMe:true,payload:{}};
+ assert.equal(versionsOf({service:"policy"},{items:[row]})[0].mine,true);
+ assert.equal(versionsOf({service:"policy"},{items:[{...row,ownProposalAllowed:true}]})[0].mine,false);
+ assert.match(read(forms+"DoseRules.tsx"),/mine:x\.proposedByMe&&x\.ownProposalAllowed!==true/);
+ assert.match(read(JAVA+"doseadministration/DoseAdministrationJdbc.java"),/o\.put\("ownProposalAllowed",r\.getBoolean\(7\)\)/);
+});
+test("the form offers no rule that never applies, and an earlier one is not sent again",()=>{
+ assert.deepEqual(m.doseForm({...POLICY,escalationRequiredOutcomes:["OMITTED","REFUSED"]}).report,["REFUSED"]);
+ assert.doesNotMatch(read(forms+"DoseRules.tsx"),/REPORT[^\n]*OMITTED/);
+});
+test("the limit for late recording is named after what the service compares: the time given, not the time due",()=>{
+ assert.match(read(JAVA+"doseadministration/DoseAdministrationJdbc.java"),/Duration\.between\(in\.occurredAt\(\),now\)\.getSeconds\(\)>p\.lateEntryAfterSeconds\(\)/);
+ for(const f of [forms+"DoseRules.tsx","apps/web/lib/clinical/first-day-setup.mjs"]){assert.match(read(f),/Minutes after the dose was given when a reason for recording late is asked/);assert.doesNotMatch(read(f),/after the due time/);}
+});
+test("a correction its reader may not countersign has no button and says who can do it",()=>{
+ const src=read("apps/web/components/records/connections-21.ts");
+ assert.match(src,/k\.mayCountersign===false\?\{stepsOf:"OTHER_PERSON",waits:b\("[^"]+","[^"]+"\)\}/);
+ assert.match(read("apps/web/components/support-clinics/register/Workspace.tsx"),/a\.from\.includes\(row\.stepsOf\?\?row\.state\)/);
+});

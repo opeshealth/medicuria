@@ -72,11 +72,16 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   var fixed=newStore(Clock.fixed(Instant.parse("2027-03-01T00:00:00Z"),ZoneOffset.UTC),SchedulingPorts.DENY_OVERRIDE,SchedulingPorts.NO_REMINDER_CHANNEL,SchedulingPorts.DENY_PROXY);
   UUID res=id(fixed.resource(actor("m02:resource_write"),key(),new Resource("CLINIC_A","CLINIC")));
   var rule=new Recurrence(res,"09:00",30,List.of(1,2,3,4,5,6,7),java.time.LocalDate.parse("2027-03-12"),java.time.LocalDate.parse("2027-03-16"));
-  code("facility_time_zone_required",()->fixed.recurrence(actor("m02:slot_publish"),key(),rule));
   code("permission_denied",()->fixed.setFacility(actor("m02:read"),key(),new FacilitySettings("America/Toronto",null)));
   code("invalid_time_zone",()->fixed.setFacility(actor("m02:facility_settings"),key(),new FacilitySettings("Mars/Olympus",null)));
   code("invalid_time_zone",()->fixed.setFacility(actor("m02:facility_settings"),key(),new FacilitySettings("+02:00",null)));
   assertEquals(false,fixed.facility(actor("m02:read")).get("configured"));
+  // A hospital that has saved no zone works in the zone given at installation; a series is published, 09:00 in Douala (UTC+1).
+  assertEquals("Africa/Douala",fixed.facility(actor("m02:read")).get("defaultTimeZone"));
+  UUID early=id(fixed.resource(actor("m02:resource_write"),key(),new Resource("CLINIC_B","CLINIC")));
+  var oneDay=new Recurrence(early,"09:00",30,List.of(1,2,3,4,5,6,7),rule.validFrom(),rule.validFrom());
+  assertEquals("Africa/Douala",body(fixed.recurrence(actor("m02:slot_publish"),key(),oneDay)).get("timeZone"));
+  assertEquals("2027-03-12T08:00",admin.queryForObject("SELECT to_char(starts_at AT TIME ZONE 'UTC','YYYY-MM-DD\"T\"HH24:MI') FROM medicuria_schedule.slots WHERE resource_id=?",String.class,early));
   assertEquals(201,fixed.setFacility(actor("m02:facility_settings"),key(),new FacilitySettings("America/Toronto",null)).status());
   code("stale_version",()->fixed.setFacility(actor("m02:facility_settings"),key(),new FacilitySettings("America/Toronto",null)));
   assertEquals("America/Toronto",fixed.facility(actor("m02:read")).get("timeZone"));
@@ -97,7 +102,7 @@ private static void code(String expected,org.junit.jupiter.api.function.Executab
   code("invalid_recurrence",()->fixed.recurrence(actor("m02:slot_publish"),key(),new Recurrence(res,"25:00",30,List.of(1),rule.validFrom(),rule.validUntil())));
   code("invalid_recurrence",()->fixed.recurrence(actor("m02:slot_publish"),key(),new Recurrence(res,"09:00",30,List.of(1,1),rule.validFrom(),rule.validUntil())));
   code("invalid_recurrence",()->fixed.recurrence(actor("m02:slot_publish"),key(),new Recurrence(res,"09:00",30,List.of(1),rule.validFrom(),rule.validFrom().plusDays(200))));
-  code("facility_time_zone_required",()->fixed.recurrence(new Actor(UUID.randomUUID(),CELL,OTHER_FAC,Set.of("m02:slot_publish")),key(),rule));
+  code("not_found",()->fixed.recurrence(new Actor(UUID.randomUUID(),CELL,OTHER_FAC,Set.of("m02:slot_publish")),key(),rule));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_schedule.recurrence_rules SET duration_minutes=60"));
   assertEquals(0L,count("SELECT count(*) FROM medicuria_schedule.facility_settings WHERE facility_id=?",OTHER_FAC));
  }

@@ -71,7 +71,8 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   const bytes=new Uint8Array(size);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
   const parsedBody=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!parsedBody||typeof parsedBody!=="object"||Array.isArray(parsedBody))return {status:503};
-  return {status:200,body:parsedBody};
+  // 202: saved as a wish that waits for a second person; the caller hands that on.
+  return {status:200,...(r.status===202?{waits:true}:{}),body:parsedBody};
  }catch{return {status:503};}
  finally{clearTimeout(timeout);}
 }

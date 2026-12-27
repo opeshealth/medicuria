@@ -46,18 +46,25 @@ export function verifyStepUpProof(secret,proof,{userRef,purpose,requestHash,nowS
 }
 
 /**
+ * Does this hospital ask for the PIN again before an emergency access (emergency_access_pin_recheck, absent = on)? Null when the sign-in service
+ * cannot say: the page then shows the PIN field, and the request itself is refused until the service answers.
+ */
+export async function breakGlassPinRequired(channel,fetchImpl=fetch){
+ if(!channel)return null;
+ try{
+  const r=await fetchImpl(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error",signal:AbortSignal.timeout(5000)});
+  return r.ok?(await r.json()).emergencyAccessPinRecheck!==false:null;
+ }catch{return null;}
+}
+
+/**
  * Runs the step-up for a break-glass POST. Returns {ok:true} to go on, or {ok:false,status,error} to answer at once.
  * fetchImpl is injectable for tests.
  */
 export async function requireBreakGlassStepUp({body,userRef,channel,fetchImpl=fetch,nowSeconds=Math.floor(Date.now()/1000)}){
  if(!channel)return {ok:false,status:503,error:"pin_check_unavailable"};
- let required;
- try{
-  const r=await fetchImpl(channel.url+"/internal/screen-lock-settings",{headers:{Authorization:"Bearer "+channel.secret},cache:"no-store",redirect:"error"});
-  if(!r.ok)return {ok:false,status:503,error:"pin_check_unavailable"};
-  const s=await r.json();
-  required=s.emergencyAccessPinRecheck!==false; // absent = default on
- }catch{return {ok:false,status:503,error:"pin_check_unavailable"};}
+ const required=await breakGlassPinRequired(channel,fetchImpl);
+ if(required===null)return {ok:false,status:503,error:"pin_check_unavailable"};
  if(!required)return {ok:true};
  const pin=body&&typeof body==="object"?body.pin:undefined;
  if(typeof pin!=="string"||!pin||pin.length>256)return {ok:false,status:422,error:"pin_required"};

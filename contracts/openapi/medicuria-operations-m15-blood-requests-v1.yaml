@@ -48,7 +48,7 @@ paths:
       operationId: getBloodRequestOptions
       summary: What a request form of this hospital offers (m15:request or m15:read). No patient data.
       responses:
-        '200': {description: "The hospital's settings blood_request_products, blood_request_max_units , blood_sample_validity_days and blood_sample_after_validity", content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequestOptions'}}}}
+        '200': {description: "The hospital's settings blood_request_products, blood_request_max_units , blood_sample_validity_days, blood_sample_after_validity, blood_screening_tests_required, blood_bedside_needs_second_person and blood_review_needs_second_person", content: {application/json: {schema: {$ref: '#/components/schemas/BloodRequestOptions'}}}}
         '403': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M15/requests/{id}/decision:
     post:
@@ -150,7 +150,7 @@ components:
     BloodRequestOptions:
       type: object
       additionalProperties: false
-      required: [products, maxUnits, sampleValidityDays, sampleAfterValidity]
+      required: [products, maxUnits, sampleValidityDays, sampleAfterValidity, screeningTests, bedsideNeedsSecondPerson, reviewNeedsSecondPerson]
       properties:
         products:
           type: array
@@ -165,6 +165,19 @@ components:
         maxUnits: {type: integer, minimum: 1, maximum: 100}
         sampleValidityDays: {type: integer, minimum: 1, maximum: 90}
         sampleAfterValidity: {type: string, enum: [WARN, REFUSE], description: 'WARN - a later end is accepted, marked and kept with its reason. REFUSE - it is refused with blood_sample_validity_too_long (400), never for a patient with an open emergency request'}
+        screeningTests:
+          type: array
+          description: Every bag needs a result of each of these tests before release. A test without a screening rule holds the bag when its result says positive
+          items:
+            type: object
+            additionalProperties: false
+            required: [code, en, fr]
+            properties:
+              code: {type: string}
+              en: {type: string}
+              fr: {type: string}
+        bedsideNeedsSecondPerson: {type: boolean, description: 'The second bedside check is done by another person than the first'}
+        reviewNeedsSecondPerson: {type: boolean, description: 'Emergency blood and a transfusion reaction are reviewed by another person'}
     NewBloodRequest:
       type: object
       additionalProperties: false

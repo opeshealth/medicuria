@@ -2720,7 +2720,8 @@
           "version",
           "approvedBy",
           "approvedAt",
-          "pending"
+          "pending",
+          "secondPerson"
          ],
          "properties": {
           "values": {
@@ -2858,6 +2859,10 @@
            ],
            "format": "date-time"
           },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "A change waits for another person (rule ward.limits_second_person, default on). False: it applies as soon as it is saved."
+          },
           "pending": {
            "type": [
             "object",
@@ -2960,7 +2965,7 @@
    },
    "post": {
     "operationId": "proposeWardObservationSettings",
-    "summary": "Propose a new version (clinical:workflow_rules); another person approves it. One open proposal at a time. Outbox ward.settings_proposed.",
+    "summary": "Propose a new version (clinical:workflow_rules); another person approves it, or it applies at once while the rule ward.limits_second_person is off. One open proposal at a time. Outbox ward.settings_proposed.",
     "requestBody": {
      "required": true,
      "content": {

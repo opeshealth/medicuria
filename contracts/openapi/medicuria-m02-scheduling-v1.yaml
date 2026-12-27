@@ -891,7 +891,7 @@ paths:
     get:
       operationId: getFacilitySettings
       responses:
-        '200': {description: 'configured flag, IANA timeZone and version'}
+        '200': {description: 'configured flag, IANA timeZone and version. While no zone is saved: configured false and defaultTimeZone, the zone given at installation, which is then in use'}
         '401': {description: Authentication required}
         '403': {description: Access denied}
     post:
@@ -978,7 +978,7 @@ paths:
         '201': {description: 'Rule stored; slotsCreated and slotsSkipped returned'}
         '403': {description: Access denied}
         '404': {description: Resource not found in this facility}
-        '422': {description: 'Invalid rule or facility_time_zone_required'}
+        '422': {description: Invalid rule}
   /api/v1/scheduling/roster/shifts:
     get:
       operationId: listRosterShifts

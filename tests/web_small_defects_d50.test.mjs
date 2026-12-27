@@ -55,7 +55,7 @@ test("billing controls are named in the reader's language",()=>{
 test("the sign-in page is titled in the reader's language",()=>{
  const page=read("app/login/page.tsx");
  assert.ok(!/export const metadata/.test(page));
- assert.match(page,/export const generateMetadata=bilingualTitle\("Sign in · Medicuria","Connexion · Medicuria",\{robots:\{index:false,follow:false\}\}\);/);
+ assert.match(page,/export const generateMetadata=bilingualTitle\("Sign in · Medicuria","Connexion · Medicuria",\{robots:\{index:false,follow:false\}\},signInLanguage\);/);
 });
 
 test("search engines are told to stay out of the whole site",()=>{

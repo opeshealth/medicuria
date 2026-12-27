@@ -4,6 +4,7 @@ import type {LucideIcon} from "lucide-react";
 import {partWord} from "./state-words";
 import {Badge,Empty,FailureView,Loading,fmtTime,styles,toneFor,useLoad,useRl,humanize} from "./ui";
 import {call} from "../../lib/reliability/client";
+import {useFacilityNumber} from "../../lib/settings/use-facility-codes";
 import {enumLabel} from "../../lib/reliability/i18n";
 import type {Key} from "../../lib/reliability/i18n";
 
@@ -29,6 +30,8 @@ function pct(part:number|null|undefined,whole:number|null|undefined){return part
 export function ServerPanel(){
  const {t,lang}=useRl();
  const v=useLoad<View>(s=>call<View>("GET","server-health",{signal:s}),[]);
+ // The limit of the disk warning the administrator receives (ServerWatch); until it is read, the shipped one.
+ const diskWarn=useFacilityNumber("/api/reliability/proxy/facility-settings","disk_warn_free_pct")??20;
  // Someone without the IT permission sees nothing rather than an error: the board below still serves them.
  if(v.phase==="failed"&&v.failure?.status===403)return null;
  if(v.phase==="loading"&&!v.data)return <Loading/>;
@@ -42,12 +45,14 @@ export function ServerPanel(){
  const memUsed=h.memoryTotalBytes!=null&&h.memoryAvailableBytes!=null?h.memoryTotalBytes-h.memoryAvailableBytes:null;
  const memPct=pct(memUsed,h.memoryTotalBytes);
  const disk=h.disks[0];const diskFreePct=pct(disk?.freeBytes,disk?.totalBytes);
+ // Compared unrounded, as the server does, so the panel and the warning agree. Nearly full (5 % or less) stays the worst state whatever the limit is.
+ const diskLow=!!disk?.totalBytes&&disk.freeBytes!=null&&100*disk.freeBytes/disk.totalBytes<diskWarn;
  const loadPct=h.load1==null?null:Math.round(100*h.load1/h.processors);
  const level=(p:number|null,warn:number,bad:number)=>p==null?"UNKNOWN":p>=bad?"DOWN":p>=warn?"DEGRADED":"HEALTHY";
  const tiles:{icon:LucideIcon;label:Key;value:string;sub?:string;state:string}[]=[
   {icon:Cpu,label:"sh.cpu",value:h.load1==null?"—":h.load1.toFixed(2),sub:t("sh.cpuOf",{n:h.processors}),state:level(loadPct,80,100)},
   {icon:MemoryStick,label:"sh.memory",value:memPct==null?"—":`${memPct} %`,sub:`${bytes(memUsed)} / ${bytes(h.memoryTotalBytes)}`,state:level(memPct,85,95)},
-  {icon:HardDrive,label:"sh.disk",value:diskFreePct==null?"—":`${diskFreePct} %`,sub:disk?`${bytes(disk.freeBytes)} / ${bytes(disk.totalBytes)}`:undefined,state:diskFreePct==null?"UNKNOWN":diskFreePct<=5?"DOWN":diskFreePct<=15?"DEGRADED":"HEALTHY"},
+  {icon:HardDrive,label:"sh.disk",value:diskFreePct==null?"—":`${diskFreePct} %`,sub:disk?`${bytes(disk.freeBytes)} / ${bytes(disk.totalBytes)}`:undefined,state:diskFreePct==null?"UNKNOWN":diskFreePct<=5?"DOWN":diskLow?"DEGRADED":"HEALTHY"},
   {icon:Clock,label:"sh.uptime",value:dur(h.uptimeSeconds),sub:`${t("sh.svcUptime")}: ${dur(h.serviceUptimeSeconds)}`,state:"HEALTHY"},
   {icon:Server,label:"sh.services",value:`${d.servicesUp} / ${d.servicesTotal}`,state:d.servicesTotal===0?"UNKNOWN":d.servicesUp===d.servicesTotal?"HEALTHY":"DOWN"},
   {icon:Database,label:"sh.db",value:d.database.reachable?t("sh.dbUp"):lang==="fr"?"Pas de réponse":"No answer",sub:d.database.reachable?`${t("sh.dbConn")}: ${d.database.connections} / ${d.database.maxConnections}`:undefined,state:d.database.reachable?"HEALTHY":"DOWN"},

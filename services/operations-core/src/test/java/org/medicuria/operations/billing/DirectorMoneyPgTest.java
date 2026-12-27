@@ -224,7 +224,10 @@ final class DirectorMoneyPgTest {
   assertNull(o.waiting(same,"PRICE_CHANGE",id));
   code("maker_checker_violation",()->f.config.approve(f.c(same),"tariff-prices",id.toString(),f.m("replacesCurrent",true)));
   // The database refuses it too while the setting is 1, whatever stamp the writer sends.
-  refusedByDatabase("m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations.m19_tariff_prices SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE price_id=?",id));
+  // A service without a price: with one in force the overlap would be refused first.
+  f.cfg("charge-codes",f.m("code","CC_DB","description","Test database rule","currency","XTS","revenueAccountCode","A_REV"));
+  UUID first=UUID.fromString((String)f.config.create(f.c(f.maker),"tariff-prices",f.m("chargeCode","CC_DB","currency","XTS","unitPriceMinor",900,"effectiveFrom",Instant.now().minusSeconds(60).toString(),"basisRef","Test first price")).get("key"));
+  refusedByDatabase("m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations.m19_tariff_prices SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE price_id=?",first));
   anotherFacilityAllows(f,"price_needs_second_person");
   code("maker_checker_violation",()->f.config.approve(f.c(same),"tariff-prices",id.toString(),f.m("replacesCurrent",true)));
   f.setting("price_needs_second_person",0);
@@ -249,7 +252,7 @@ final class DirectorMoneyPgTest {
   f.config.create(f.c(f.maker),"service-tariffs",f.m("sourceKind","LAB_TEST","sourceCode","TEST-ONE","chargeCode","CC1"));
   // The database refuses each list too while the setting is 1, whatever stamp the writer sends.
   for(String table:List.of("m19_charge_codes","m19_tender_types","m19_service_tariffs"))
-   refusedByDatabase("m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations."+table+" SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE cell_id=? AND facility_id=? AND status='DRAFT'",f.cell,f.fac));
+   refusedByDatabase("m19_service_tariffs".equals(table)?"m19_st_mc":"m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations."+table+" SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE cell_id=? AND facility_id=? AND status='DRAFT'",f.cell,f.fac));
   anotherFacilityAllows(f,"billing_setup_needs_second_person");
   code("maker_checker_violation",()->f.config.approve(f.c(same),"charge-codes","CC_ONE"));
   f.setting("billing_setup_needs_second_person",0);

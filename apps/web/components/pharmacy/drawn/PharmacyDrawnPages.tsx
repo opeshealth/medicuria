@@ -9,7 +9,7 @@
 import {DateInput} from "../../ui/DateInput";
 import {SupplierProfilePage} from "./Pharmacy360";
 import {useModuleOn} from "../../../lib/app-shell/viewer-access";
-import {PharmacyMedicineRequests} from "../../stores/PharmacyMedicineRequests";
+import {PharmacyMedicineRequests,useAskingUnit} from "../../stores/PharmacyMedicineRequests";
 import Link from "next/link";
 import {FirstDayLink} from "../../facility-configuration/FirstDayLink";
 import {createContext,useContext,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -49,7 +49,7 @@ import {type DocData,type DocId} from "./prints-data";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePrintLetterhead} from "../../print/Letterhead";
 import {medicationCall} from "../../../lib/medication/client";
-import {PHARMACY_UNIT,createMedicineRequest,failure,getCatalogue,listRequests,newCommandId,retryable,type CatalogueEntry,type StockRequestSummary} from "../../../lib/stock-requests/api";
+import {createMedicineRequest,failure,getCatalogue,listRequests,newCommandId,retryable,type CatalogueEntry,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import {refusalText} from "../../../lib/stock-requests/labels";
 import {facilityToday} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -782,17 +782,17 @@ function OutTable({rows,stockRead,med,queueFailed,drawer,done}:{rows:OutRows|nul
 }
 /** Drawn "Request from stores" for one medicine: the pharmacy's own medicine request, listed under Procurement. The general stock office never holds medicines. */
 export function StoresRequestForm({code,med,done}:{code:string;med:ReturnType<typeof useMedicineNames>;done:(m:string)=>void}){
- const {lang,say}=useSay();const [n,setN]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);const id=useRef("");
+ const {lang,say}=useSay();const [n,setN]=useState(""),[err,setErr]=useState(""),[busy,setBusy]=useState(false);const id=useRef(""),asking=useAskingUnit();
  const send=async()=>{
   const unclear=askClearNumber(n,lang==="fr");if(unclear)return setErr(unclear);
   const quantity=Number(n);if(!Number.isSafeInteger(quantity)||quantity<1)return setErr(say("Choose the medicine and a quantity above 0.","Choisissez le médicament et une quantité supérieure à 0."));
   // The same command id is kept while no answer came, so a retry never makes a second request.
   if(!id.current)id.current=newCommandId();setBusy(true);setErr("");
-  try{await createMedicineRequest({unitCode:PHARMACY_UNIT,medicineCode:/^[A-Z0-9_.-]{1,80}$/.test(code)&&!isId(code)?code:null,medicineName:med(code),quantity,unit:null,commandId:id.current});id.current="";done(say("Request sent to stores","Demande envoyée au magasin"));}
+  try{await createMedicineRequest({unitCode:asking.unitCode,medicineCode:/^[A-Z0-9_.-]{1,80}$/.test(code)&&!isId(code)?code:null,medicineName:med(code),quantity,unit:null,commandId:id.current});id.current="";done(say("Request sent to stores","Demande envoyée au magasin"));}
   catch(e){const f=failure(e);if(!retryable(f))id.current="";setErr(f.kind==="denied"?say("Your job cannot request medicines from the stores.","Votre poste ne permet pas de demander des médicaments au magasin."):refusalText(lang,f.code));}
   finally{setBusy(false);}
  };
- return <><p><b>{med(code)}</b></p><Field label={say("Quantity","Quantité")}><input type="number" min={1} value={n} onChange={e=>{setN(e.target.value);id.current="";setErr("");}}/></Field><Packs text={med.packs(code,n)}/>
+ return <><p><b>{med(code)}</b></p>{asking.field}<Field label={say("Quantity","Quantité")}><input type="number" min={1} value={n} onChange={e=>{setN(e.target.value);id.current="";setErr("");}}/></Field><Packs text={med.packs(code,n)}/>
   <Note icon={Info}>{say("The stores approve and deliver. The pharmacy records the delivery under Inventory.","Le magasin approuve et livre. La pharmacie enregistre la livraison dans l’inventaire.")}</Note>
   <Ok err={err} icon={Send} off={busy&&say("Working…","En cours…")} onClick={()=>void send()}>{say("Send request","Envoyer la demande")}</Ok></>;
 }

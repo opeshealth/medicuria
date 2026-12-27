@@ -162,7 +162,8 @@ final class ProcurementFormsPgTest {
  }
 
  /** An order of 1000 XAF (one line, 10 x 100), goods accepted by {@code maker}, invoice recorded by {@code maker}, ordered by {@code maker}. */
- UUID order(long invoiced){
+ UUID order(long invoiced){return order(invoiced,maker);}
+ UUID order(long invoiced,UUID recorder){
   UUID sup=item("M21","SUPPLIER","SUPPLIER_QUALIFIED",maker,"{\"title\":\"synthetic supplier\"}");
   UUID req=item("M21","REQUISITION","RECEIVED",maker,"{\"title\":\"synthetic requisition\"}");
   var j=admin();String n=req.toString().substring(0,8);
@@ -178,7 +179,7 @@ final class ProcurementFormsPgTest {
   j.update("INSERT INTO medicuria_operations.procurement_receipt_lines(receipt_id,cell_id,facility_id,item_id,line_no,quantity_received,quantity_accepted,condition_code) VALUES(?,?,?,?,1,10,10,'GOOD')",
    rc,cell,facility,req);
   j.update("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) VALUES(?,?,?,?,?,?,'XAF',?)",
-   UUID.randomUUID(),cell,facility,req,"INV-"+n,invoiced,maker);
+   UUID.randomUUID(),cell,facility,req,"INV-"+n,invoiced,recorder);
   return req;
  }
 
@@ -189,9 +190,22 @@ final class ProcurementFormsPgTest {
   assertTrue(self.getMessage().contains("match_segregation_denied")||self.getMessage().contains("second_person_required"),self.getMessage());
   var m=s.match(actor(checker,"m21:match"),ok,new ProcurementFormsService.MatchRequest("ok",UUID.randomUUID()));
   assertTrue(String.valueOf(m.get("fields")).contains("\"MATCHED\""),String.valueOf(m.get("fields")));
+  assertEquals(true,m.get("paymentMayFollow"));
+  assertTrue(stands(ok),"the match of the invoice page opens the payment (V1794)");
   assertThrows(WorkflowViolation.class,()->s.match(actor(checker,"m21:match"),ok,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID())));
   var d=s.match(actor(checker,"m21:match"),off,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID()));
   assertTrue(String.valueOf(d.get("fields")).contains("\"DIFFERENCE\""),String.valueOf(d.get("fields")));
+  assertFalse(d.containsKey("paymentMayFollow"));assertFalse(stands(off));
+ }
+ boolean stands(UUID order){return admin().queryForObject("SELECT medicuria_operations.m21_invoice_match_stands(?,?,?)",Boolean.class,cell,facility,order);}
+
+ /** supplier_invoice_needs_second_person: with 0 the person who recorded the invoice may match it, and the audit record says so. */
+ @Test void theInvoiceRecorderMatchesOnlyWhenTheHospitalSaysSo(){
+  ready();var s=svc();UUID recorder=UUID.randomUUID(),order=order(1000,recorder);
+  assertEquals("second_person_required",assertThrows(WorkflowViolation.class,()->s.match(actor(recorder,"m21:match"),order,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_invoice_needs_second_person','0'::jsonb,?)",cell,facility,checker);
+  assertEquals(true,s.match(actor(recorder,"m21:match"),order,new ProcurementFormsService.MatchRequest(null,UUID.randomUUID())).get("paymentMayFollow"));
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE facility_id=? AND action='INVOICE_MATCHED_WITHOUT_SECOND_PERSON'",facility));
  }
 
  @Test void orderIsApprovedOnceBySomeoneElseAndCannotBeCancelledAfterReceipt(){

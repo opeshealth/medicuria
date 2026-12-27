@@ -21,7 +21,8 @@ export type RefusalCode="back_order_exists"|"batch_recalled"|"cancel_after_picki
  |"stale_version"|"stock_not_released";
 
 export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[];
- /** This hospital has switched off new requests from this department (m22.laboratory.mayRequestStock); the service refuses them. */requestsOff?:boolean};
+ /** This hospital has switched off new requests from this department (m22.laboratory.mayRequestStock); the service refuses them. */requestsOff?:boolean;
+ /** The hospital lets this department ask for medicines (M22 medicine_request_units); an older service omits it. */mayRequestMedicines?:boolean};
 /** The departments a new request can be made for. */
 export const askingUnits=(units:RequestUnit[])=>units.filter(u=>u.requestsOff!==true);
 export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:string|null;stockClass:string;available:number};
@@ -126,6 +127,8 @@ export const closeShortDelivery=(enquiryId:string,b:{finding:string;commandId:st
 // ---------- medicines the pharmacy asks the stores for (its own register, never a stock office item) ----------
 /** Units allowed to ask are the setting M22 medicine_request_units; the pharmacy is the shipped one. */
 export const PHARMACY_UNIT="PHARMACY";
+/** The person's units that may ask for medicines, as the service says. An older service says nothing: then only the pharmacy may. */
+export const medicineUnits=(units:RequestUnit[])=>units.filter(u=>u.mayRequestMedicines??u.unitCode===PHARMACY_UNIT);
 /**
  * The server enters a person in the unit of their HR department when they read their own units (setting M22 request_unit_from_department). Without that
  * read, a pharmacist who opens the pharmacy pages first is refused with not_unit_member. A read that fails stops nothing: the server decides on the request.

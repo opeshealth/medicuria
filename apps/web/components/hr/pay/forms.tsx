@@ -3,8 +3,8 @@
  * The forms of 11-payroll.html that no service receives yet. Each is drawn in full, field for field, in English and French; Save stays off with the
  * reason written in the dialog, and nothing is sent anywhere. A form that a service does receive lives next to its screen.
  */
-import {monthFromToday} from "./data";
-import {useStaffOptions} from "./hooks";
+import {monthFromToday,overtimeBandWords,payWays} from "./data";
+import {usePaySettings,useStaffOptions} from "./hooks";
 import {PayForm,usePay,type FieldSpec,type Values} from "./kit";
 import {localiseCurrency} from "../../../lib/facility-currency";
 import {useFacilityProfile} from "../../../lib/facility-profile";
@@ -14,12 +14,15 @@ export type NcKind="gradeNew"|"gradeChange"|"stepChange"|"typeNew"|"allowanceGiv
 
 /** `onSend`: when a service receives this form, the caller passes the call; Save is then on and nothing else about the form changes. */
 export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,initial}:{kind:NcKind;onClose:()=>void;code?:string;staffId?:string;onSend?:(v:Values)=>Promise<string|null>;
- /** approved salary grades (value = grade id), for "Change grade or step" (V737) */
- gradeOptions?:[string,string][];
+ /** approved salary grades (value = grade id), with the highest step of each, for "Change grade or step" (V737) */
+ gradeOptions?:[string,string,number?][];
  /** fields the service needs before the drawn ones, and the values the form opens with */
  first?:FieldSpec[];initial?:Values}){
  const {t,l}=usePay();
  const staff=useStaffOptions();
+ // Hours of the overtime bands and the ways of paying are hospital settings. Somebody's own account form is not read for them: that person may not read settings.
+ const settings=usePaySettings(kind==="rates"||kind==="overtime"||kind==="accountNew"&&!staffId);
+ const bands=overtimeBandWords(settings),ways=payWays(settings);
  // 11-payroll draws money fields with the currency, e.g. "Monthly salary (XAF)": the facility currency setting, never a fixed XAF.
  const hospital=useFacilityProfile();const cur=(text:string)=>localiseCurrency(text+" ({currency})",hospital.values.defaultCurrency);
  const who:FieldSpec={name:"staff",label:l("Employee","Employé"),type:"select",required:true,value:staffId,
@@ -35,25 +38,28 @@ export function NcForm({kind,onClose,code,staffId,onSend,gradeOptions,first,init
   gradeNew:{title:l("Propose a grade","Proposer un grade"),submit:send,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
    n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"),{money:true})],reason:t("nc.grades")},
   gradeChange:{title:`${l("Change grade ","Modifier le grade ")}${code??""}`,submit:send,fields:[n("base",l("Base salary","Base")),n("step",l("Amount per step","Par échelon"),{money:true})],reason:t("nc.grades")},
-  stepChange:{title:l("Change grade or step","Changer grade ou échelon"),submit:send,fields:[sel("grade","Grade",gradeOptions??[]),n("step",l("Step (0 to 12)","Échelon (0 à 12)"),{max:12})],reason:t("nc.grades")},
+  stepChange:{title:l("Change grade or step","Changer grade ou échelon"),submit:send,fields:[sel("grade","Grade",(gradeOptions??[]).map(g=>[g[0],g[1]])),
+   // Each grade keeps the highest step it was approved with (setting pay_grade_max_step).
+   n("step",l("Step","Échelon"),{from:v=>{const top=gradeOptions?.find(g=>g[0]===v.grade)?.[2];return top===undefined?{}:{max:top,label:l(`Step (0 to ${top})`,`Échelon (0 à ${top})`)};}})],reason:t("nc.grades")},
   typeNew:{title:l("New allowance type","Nouveau type"),submit:save,fields:[txt("code","Code"),txt("en",l("English name","Nom anglais")),txt("fr",l("French name","Nom français")),
    n("amount",l("Usual amount","Montant usuel")),{name:"taxable",label:l("Taxable","Imposable"),type:"check"}],reason:t("nc.allowances")},
   allowanceGive:{title:l("Give an allowance","Attribuer une prime"),submit:send,fields:[who,sel("code",l("Allowance","Prime"),[]),n("amount",l("Monthly amount","Montant mensuel"))],reason:t("nc.allowances")},
   overtime:{title:l("Overtime","Heures supplémentaires"),submit:send,fields:[who,{name:"date",label:l("Date","Date"),type:"date",required:true},n("hours",l("Hours","Heures"),{min:0.5,max:24}),
-   sel("rate",l("Rate","Taux"),[["ot1",l("Weekday, first 8 hours","Semaine, 8 premières h")],["ot2",l("Weekday, next 8 hours","Semaine, 8 h suivantes")],["ot3",l("Weekday, beyond","Semaine, au-delà")],
+   sel("rate",l("Rate","Taux"),[["ot1",l(...bands.first)],["ot2",l(...bands.next)],["ot3",l("Weekday, beyond","Semaine, au-delà")],
     ["otNight",l("Night","Nuit")],["otSun",l("Sunday or holiday","Dimanche ou férié")]]),why],reason:t("nc.overtime")},
   loan:{title:l("Advance or deduction","Avance ou saisie"),submit:send,fields:[who,sel("kind",l("Kind","Type"),[["advance",l("Salary advance","Avance sur salaire")],["court",l("Court attachment","Saisie sur salaire")],
     ["union",l("Union dues","Cotisation syndicale")],["loan",l("Loan","Prêt")]]),n("amount",l("Total amount","Montant total")),n("monthly",l("Taken each month","Retenu par mois")),
    {name:"ref",label:l("Court order or reference","Référence du tribunal ou autre")}],reason:t("nc.advances")},
   advanceAsk:{title:l("Advance or deduction","Avance ou saisie"),submit:send,fields:[sel("kind",l("Kind","Type"),[["advance",l("Salary advance","Avance sur salaire")]]),n("amount",l("Total amount","Montant total")),
    n("monthly",l("Taken each month","Retenu par mois")),sel("first",l("First month","Premier mois"),Array.from({length:6},(_,i)=>monthFromToday(i)).map(m=>[m,m] as [string,string])),why]},
-  rates:{title:l("Propose new rates","Proposer des taux"),submit:send,intro:t("forms.ratesIntro"),reason:t("nc.rates"),fields:[
+  rates:{title:l("Propose new rates","Proposer des taux"),submit:send,intro:t("forms.ratesIntro")+(initial?.cnpsEmp?" "+l("The CNPS figures come from the payroll settings. Change them here if needed.","Les chiffres CNPS viennent des réglages de la paie. Modifiez-les ici si nécessaire."):""),reason:t("nc.rates"),fields:[
    n("cnpsEmp",`CNPS ${l("employee %","salarié %")}`),n("cnpsEr",`CNPS ${l("employer %","employeur %")}`),n("family",l("Family %","Famille %")),n("accident",l("Accident %","Accidents %")),
    n("cfcEmp",`CFC ${l("employee %","salarié %")}`),n("cfcEr",`CFC ${l("employer %","employeur %")}`),n("fne","FNE %"),n("cac","CAC %"),n("cnpsCap",l("CNPS ceiling","Plafond CNPS")),
-   n("ot1",`${l("Weekday, first 8 hours","Semaine, 8 premières h")} %`),n("ot2",`${l("Weekday, next 8 hours","Semaine, 8 h suivantes")} %`),n("ot3",`${l("Weekday, beyond","Semaine, au-delà")} %`),
+   n("ot1",`${l(...bands.first)} %`),n("ot2",`${l(...bands.next)} %`),n("ot3",`${l("Weekday, beyond","Semaine, au-delà")} %`),
    n("otNight",`${l("Night","Nuit")} %`),n("otSun",`${l("Sunday or holiday","Dimanche ou férié")} %`),
    ...["IRPP","RAV","TDL"].map(b=>({name:b.toLowerCase(),label:`${b} · ${l("one band per line: limit ; value (last line has no limit)","une tranche par ligne : plafond ; valeur")}`,type:"area" as const,required:true}))]},
-  accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),[["BANK",l("Bank","Banque")],["MOMO",l("Mobile money","Mobile money")],["CASH",l("Cash","Espèces")]]),
+  accountNew:{title:l("Payment account change","Changement de compte"),submit:send,fields:[who,sel("method",l("Method","Mode"),([["BANK",l("Bank","Banque")],["MOMO",l("Mobile money","Mobile money")],["CASH",l("Cash","Espèces")]] as [string,string][]).filter(([way])=>ways.some(x=>x===way)),
+    {hint:ways.length?undefined:l("Every way of paying is switched off in the payroll settings.","Tous les modes de paiement sont désactivés dans les réglages de la paie.")}),
    txt("account",l("Account or number","Compte ou numéro"))],reason:t("nc.accountNew")},
   partAdd:{title:l("Add","Ajouter"),submit:save,fields:[txt("staff",l("Staff member","Employé")),n("salary",cur(l("Monthly salary","Salaire mensuel"))),n("days",l("Working days in the month","Jours ouvrables du mois")),
    n("worked",l("Days worked","Jours travaillés")),sel("why",l("Why","Motif"),[["starter",l("New starter","Nouvel employé")],["leaver",l("Leaver","Départ")]])],reason:t("nc.partMonth")},

@@ -281,6 +281,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
      {scr.create&&!looks&&!!conn?.acts?.edit&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
      <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
    {acts.some(a=>!conn?.acts?.[a.id]&&!elsewhere(a,selected))&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
+   {selected.waits&&<div className="cx-note" role="status"><span>{pick(selected.waits,lang)}</span></div>}
    <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
     :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>

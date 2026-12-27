@@ -48,4 +48,28 @@ final class MedicineRequestPgTest {
   assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND actor_id=? "
     + "AND action='STOCK_MEDICINE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON'", Long.class, cell, facility, pharmacist));
  }
+
+ /** Setting medicine_request_units: the person's units say which of them may ask, and a unit the hospital adds may ask at once. */
+ @Test void theUnitsTheHospitalNamesMayAsk() {
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
+  DataSource ds = new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_JDBC_URL"), System.getenv("MEDICURIA_OPS_TEST_DB_USER"), System.getenv("MEDICURIA_OPS_TEST_DB_PASSWORD"));
+  var jdbc = new JdbcTemplate(ds);
+  var store = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var requests = new StockRequestService(store, jdbc); var s = new MedicineRequestService(store, jdbc, requests);
+  for (String unit : List.of("PHARMACY", "NURSING_WARD"))
+   requests.assignMember(actor(officer, "m22:configure"), unit, new StockRequestService.MemberRequest(pharmacist, "REQUESTER", UUID.randomUUID()));
+  var me = actor(pharmacist, "m22:request");
+  var ward = new MedicineRequestService.NewMedicineRequest("NURSING_WARD", null, "Synthetic medicine", 2, null, UUID.randomUUID());
+  assertEquals(Map.of("PHARMACY", true, "NURSING_WARD", false), mayAsk(requests, me));
+  assertEquals("m22_medication_item_refused", assertThrows(WorkflowViolation.class, () -> s.create(me, ward)).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','medicine_request_units',?::jsonb,?)", cell, facility,
+    "[{\"code\":\"NURSING_WARD\",\"en\":\"Nursing ward\",\"fr\":\"Service infirmier\"}]", officer);
+  assertEquals(Map.of("PHARMACY", false, "NURSING_WARD", true), mayAsk(requests, me));
+  assertEquals("WAITING", s.create(me, ward).get("status"));
+ }
+ private static Map<Object, Object> mayAsk(StockRequestService requests, OperationWorkflow.Actor a) {
+  var out = new HashMap<Object, Object>();
+  for (var u : requests.requestUnits(a)) out.put(u.get("unitCode"), u.get("mayRequestMedicines"));
+  return out;
+ }
 }

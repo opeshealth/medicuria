@@ -91,3 +91,10 @@ test("Issue #338: supplier, installation, warranty (S02) and work-order severity
  for (const k of ["supplierName","installedOn","warrantyExpiresOn"]) assert.ok(new RegExp('key:"'+k+'"[^}]*optional:true').test(src),"optional "+k);
  assert.ok(src.includes("s.optional||val(s.key).trim()"));
 });
+
+test("the equipment register and the workbench choose from the hospital's own M23 lists",()=>{
+ const text=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+ const reg=text("apps/web/components/support-clinics/connections-18.ts"),bench=text("apps/web/components/OperationsWorkbench.tsx");
+ assert.match(reg,/hospitalChoice\("hold_reasons"/);assert.match(reg,/hospitalChoice\("disposal_methods"/);assert.doesNotMatch(reg,/words\((HOLD_REASONS|DISPOSAL)/);
+ assert.match(bench,/"M23\.requestCategory":"facility_categories"/);
+});

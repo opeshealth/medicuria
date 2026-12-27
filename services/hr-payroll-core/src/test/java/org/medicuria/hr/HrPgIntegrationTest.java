@@ -2245,6 +2245,8 @@ class HrPgIntegrationTest {
   UUID longer=id(body(ok(visitors.issuePass(desk,k(),hours.apply(25)))));
   assertEquals("invalid_visitor",code(()->visitors.issuePass(desk,k(),hours.apply(49))));
   assertEquals(48,((Number)visitors.openPasses(desk).get("maxHours")).intValue());
+  assertEquals(24,((Number)visitors.openPasses(desk).get("maxHoursBack")).intValue());
+  set("visitor_pass_max_hours_back",2);assertEquals(2,((Number)visitors.openPasses(desk).get("maxHoursBack")).intValue());
   assertEquals(24,((Number)visitors.openPasses(new Actor(k(),cell,k(),desk.grants())).get("maxHours")).intValue(),"another facility keeps its own hours");
   set("visitor_pass_max_hours",12);
   assertEquals("invalid_visitor",code(()->visitors.issuePass(desk,k(),hours.apply(13))));

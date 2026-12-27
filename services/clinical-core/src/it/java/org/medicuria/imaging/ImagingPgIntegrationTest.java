@@ -212,6 +212,19 @@ final class ImagingPgIntegrationTest {
   assertEquals(0L,s.count("SELECT count(*) FROM clinical_outbox WHERE event_type='imaging.critical_finding' AND payload->>'requestId'=?",req2.toString()));
  }
 
+ @Test void theSonographerIsToldWhenOnlyTheRadiologistWritesUltrasoundReports()throws Exception{
+  ready();s.fixtures();s.seedConfiguration("US");UUID p=s.patient(),req=s.acquiredRequest("US",p);
+  var echo=s.who(s.radiographer,Set.of("imaging:report","imaging:read"));var k=s.who(s.checker,CONFIG_CHECKER);
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_US_REPORTS",new ImagingJdbc.WorkflowRules(false,false,false,false,true),s.now);
+  refused("sonographer_reports_off",()->s.svc(echo).draftReport(echo,UUID.randomUUID(),req,report(false),null,null,s.now));
+  s.svc(rl()).draftReport(rl(),UUID.randomUUID(),req,report(false),null,null,s.now);
+ }
+ @Test void questionsAndReportTemplatesAreNamedByTheModalityCode()throws Exception{
+  ready();s.fixtures();var m=s.who(s.maker,CONFIG_MAKER);
+  for(String kind:List.of("SCREENING_PROTOCOL","REPORT_TEMPLATE"))
+   refused("modality_code_required",()->s.svc(m).draftConfig(m,UUID.randomUUID(),kind,"chest-xray",new LinkedHashMap<>(Map.of("synthetic","fixture")),s.now));
+ }
+
  @Test void screeningReferralRoutesToAReviewerWhoIsNotTheRequester()throws Exception{
   ready();s.fixtures();s.seedConfiguration("US");UUID p=s.patient();
   UUID req=create(p,"US","REFERRED_TO_REVIEWER");

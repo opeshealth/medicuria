@@ -32,7 +32,7 @@ public class FacilitySettings {
   // 1: an allergy the kitchen's list has no code for is shown in words, and the person who approves the diet confirms it. 0: such a patient gets no diet order.
   SettingSpec.number("allergies_in_words_accepted","A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code)","Une personne peut confirmer un régime d’après des allergies écrites en mots (1 : oui, 0 : seulement les allergies codées)",1,0,1),
   SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720),
-  // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. Codes use capital letters and underscores only.
+  // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. A meal the system stops goes to the first one. Codes use capital letters and underscores only.
   SettingSpec.codes("incident_escalation_roles","Roles a delivery incident can be escalated to","Rôles vers lesquels un incident de distribution peut être escaladé",40,Set.of("NURSE_IN_CHARGE"),
    "DIETITIAN","Dietitian","Diététicien","NUTRITION_MANAGER","Nutrition service manager","Responsable du service de nutrition",
    "KITCHEN_SUPERVISOR","Kitchen supervisor","Chef de cuisine","WARD_MANAGER","Ward manager","Cadre de santé du service",
@@ -49,6 +49,8 @@ public class FacilitySettings {
   if(v instanceof List<?> list)for(Object o:list)if(o instanceof Map<?,?> m&&m.get("code") instanceof String c)out.add(c);
   return out;
  }
+ /** The first code of a pick list in force, in the order the hospital wrote it. A list is never empty (SettingSpec.check). */
+ static String firstCode(Db db,String key){return SettingSpec.codesOf(current(db).get(key)).iterator().next();}
  public record Change(Object value,Long expectedVersion,String reason){}
  public record Decision(UUID proposalId,String decision,String note){}
  private final Db db;

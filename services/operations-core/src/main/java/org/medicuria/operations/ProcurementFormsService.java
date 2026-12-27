@@ -123,7 +123,8 @@ public final class ProcurementFormsService {
   */
  private Map<String, Object> insert(OperationWorkflow.Actor a, String kind, UUID subject, UUID counterpart, Map<String, Object> fields,
    Long amount, String cur, boolean needsSign, UUID command) {
-  boolean one = single(a);
+  // The match of an invoice also follows supplier_invoice_needs_second_person: with 0, who recorded the invoice may match it.
+  boolean one = single(a) || "INVOICE_MATCH".equals(kind) && a.actor().equals(counterpart) && SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE);
   if (counterpart != null && counterpart.equals(a.actor()) && !one) throw new WorkflowViolation("second_person_required");
   UUID id = UUID.randomUUID();
   try {
@@ -243,7 +244,7 @@ public final class ProcurementFormsService {
  /** Keeps the date of the registration document, when one was given, in the V021 document register. */
  private void registrationDocument(OperationWorkflow.Actor a, UUID supplierId, java.time.LocalDate until, UUID command) {
   if (until == null) return;
-  FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
+  // REGISTRATION is the word of this form, not a choice of the person: the list keeps it (locked), and a hospital that removed it before is not refused.
   jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
     + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), supplierId,
     "REG-" + command.toString().substring(0, 8), java.sql.Date.valueOf(until), a.actor());
@@ -499,7 +500,7 @@ public final class ProcurementFormsService {
   String note = opt(r.note, 2000);
   return store.scoped(a, () -> {
    var prior = replay(a, r.commandId(), "INVOICE_MATCH", itemId);
-   if (prior != null) return prior;
+   if (prior != null) return payable(a, itemId, prior);
    var order = jdbc.queryForList("SELECT amount_minor,currency FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=?"
      + " AND item_id=?", a.cell(), a.facility(), itemId);
    if (order.isEmpty()) throw new WorkflowViolation("order_not_found");
@@ -528,8 +529,23 @@ public final class ProcurementFormsService {
    f.put("differenceMinor", diff); f.put("tolerancePercent", tol);
    if (note != null) f.put("note", note);
    // The counterpart is the person who recorded the invoice: insert() refuses them, unless the hospital allows one person.
-   return insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
+   var saved = insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
+   if (within && SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE)
+     && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items WHERE id=? AND created_by=?) OR ?",
+      Boolean.class, itemId, a.actor(), a.actor().equals(v.get("recorded_by")))))
+    SecondPerson.audit(jdbc, a, "M21", itemId, "INVOICE_MATCHED_WITHOUT_SECOND_PERSON", r.commandId(), "match|" + saved.get("formId"));
+   return payable(a, itemId, saved);
   });
+ }
+ /**
+  * Says with the match whether the payment may follow. The person who asked for the goods could always decide a match here, but that match does not
+  * open the payment while the hospital wants a second person: they are told, instead of the cashier being refused later.
+  */
+ private Map<String, Object> payable(OperationWorkflow.Actor a, UUID itemId, Map<String, Object> form) {
+  if (!String.valueOf(form.get("fields")).contains("\"outcome\": \"MATCHED\"")) return form;
+  form.put("paymentMayFollow", FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 0
+    || ProcurementGuards.matchStands(jdbc, a.cell(), a.facility(), itemId));
+  return form;
  }
 
  // ---------------------------------------------------------------- quotations

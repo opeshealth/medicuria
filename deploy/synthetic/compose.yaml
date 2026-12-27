@@ -513,6 +513,7 @@ services:
       MEDICURIA_SCHEDULING_DB_USERNAME: medicuria_schedule_runtime
       MEDICURIA_SCHEDULING_OIDC_ISSUER: *issuer
       MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_SCHEDULING_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: scheduling-core } }
 

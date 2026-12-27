@@ -130,7 +130,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m28-analytics-v1.yaml`](../../contracts/openapi/medicuria-m28-analytics-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-casualty-history-v1.yaml`](../../contracts/openapi/medicuria-m29-casualty-history-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-emergency-status-v1.yaml`](../../contracts/openapi/medicuria-m29-emergency-status-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m30-content-v1.yaml`](../../contracts/openapi/medicuria-m30-content-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m31-portal-documents-v1.yaml`](../../contracts/openapi/medicuria-m31-portal-documents-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m32-privacy-v1.yaml`](../../contracts/openapi/medicuria-m32-privacy-v1.yaml) | 3.1.0 | 1.0.0 |

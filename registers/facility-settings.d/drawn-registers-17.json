@@ -152,8 +152,8 @@
   "module": "M25",
   "labelEn": "A second person resolves an escalated delay (1 = yes, 0 = no)",
   "labelFr": "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",
-  "helpEn": "On: somebody other than the person who reported the delay closes it, on the register and on the trip page. Off (default): the same person may close it.",
-  "helpFr": "Activé : une autre personne que celle qui a signalé le retard le clôt, dans le registre et sur la page du trajet. Désactivé (défaut) : la même personne peut le clore.",
+  "helpEn": "On: somebody other than the person who reported or escalated the delay closes it, on the register and on the trip page. Off (default): the same person may close it. A delay that was not escalated follows the setting “One person may do both steps of the transport registers”.",
+  "helpFr": "Activé : une autre personne que celle qui a signalé ou escaladé le retard le clôt, dans le registre et sur la page du trajet. Désactivé (défaut) : la même personne peut le clore. Un retard qui n’a pas été escaladé suit le réglage « Une seule personne peut faire les deux étapes des registres du transport ».",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -167,7 +167,7 @@
   "effect": "immediate",
   "approval": "two-person",
   "clinical": false,
-  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. Ships 0: with one dispatcher, a delay that person escalated could never be closed. Covers Resolve on an escalated delay of the register (exceptions, step a1 from ALERT) and a delay or an escalation of a trip on the working screen and the phone (V1701), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there."
+  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. Ships 0: with one dispatcher, a delay that person escalated could never be closed. Covers Resolve on an escalated delay of the register (exceptions, step a1 from ALERT) and an escalation of a trip on the working screen and the phone (V1701), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there."
  },
  {
   "key": "vehicle_check_before_dispatch",

@@ -72,7 +72,9 @@ test("a setting saved at once is never announced as waiting for a second person"
  assert.ok(rules.length>20);for(const s of rules){assert.equal(s.web.write.secondPerson,false,s.key);
   // A rule that asks for a second person is switched off by two people (V1590): the service says for each one whether the change would wait.
   const key=s.web.write.fixed.key;assert.equal(s.web.write.secondPersonFrom,/(second_person|second_check|second_reader|second_review_required)$/.test(key)?key.replaceAll(".","_")+"_waits":undefined,s.key);}
- for(const s of all.filter(s=>s.web.write?.path==="/api/beds/proxy/ward-observation-settings"))assert.equal(s.web.write.secondPerson,true,s.key+" really waits");
+ // The ward settings wait for another person while the rule ward.limits_second_person is on: the bed service says so in its answer.
+ const forms=readFileSync(new URL("../registers/facility-settings-forms.json",import.meta.url),"utf8").replace(/\r\n/g,"\n");
+ assert.match(forms,/"path": "\/api\/beds\/proxy\/ward-observation-settings",\n    "command": true,\n    "secondPersonFrom": "secondPerson",/);
  const page=read("components/facility-configuration/SettingsRegister.tsx");
  assert.match(page,/stated\?how\?\.secondPerson===true/);assert.match(page,/s\.clinical&&secondPerson&&<Badge/);
 });

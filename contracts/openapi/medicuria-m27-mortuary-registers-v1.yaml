@@ -9,6 +9,7 @@ info:
     for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
     daily_storage_fee. A release names one body held here (its MIN reference, or the name of exactly one body) and that body is identified; a body nobody could
     identify leaves only with unidentifiedReason (V1425, database-enforced). Who may authorise is told when the documents are checked. Every write takes a commandId; a retry returns the same record.
+    The settings custody_move_second_person, body_release_needs_second_person and cold_places cover these registers only; a mortuary case (mortuary_cases) always asks for different people.
 servers:
   - url: /api/v1/operations/M27
 paths:

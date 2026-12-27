@@ -48,7 +48,7 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Counts for recovery codes only: an account is never paused or locked by wrong tries (V439). Industry default five. It must stay below the limit for administrators, else the change is refused.",
+  "basis": "Counts for recovery codes only: an account is never paused or locked by wrong tries (V439). Industry default five.",
   "table": "medicuria_signin.settings.lock_after",
   "state": "working",
   "clinical": false

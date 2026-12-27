@@ -1,7 +1,7 @@
 // The laboratory, imaging and blood bank pages say what the hospital's settings say (27 December 2026).
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {readFileSync,readdirSync} from "node:fs";
 import ts from "typescript";
 
 const read=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -57,11 +57,13 @@ test("phone: a colleague may do the second check and hidden laboratory settings 
 });
 
 test("blood: one list of products, one largest number and one sample validity, in the service, on the web and with the starting values of today",async()=>{
- const {optionsOf,DEFAULT_OPTIONS,pastValidity,validityWarning}=await load("apps/web/lib/blood-bank/options.ts",['import {useEffect,useSyncExternalStore} from "react";',""],['import {api} from "./client";',""]);
+ const {optionsOf,byRule,DEFAULT_OPTIONS,pastValidity,validityWarning}=await load("apps/web/lib/blood-bank/options.ts",['import {useEffect,useSyncExternalStore} from "react";',""],['import {api} from "./client";',""]);
  assert.deepEqual(DEFAULT_OPTIONS.products.map(x=>x.code),["PACKED_RED_CELLS","WHOLE_BLOOD","PLATELETS","PLASMA"]);
  assert.deepEqual([DEFAULT_OPTIONS.maxUnits,DEFAULT_OPTIONS.sampleValidityDays],[20,3]);
  const own={products:[{code:"CRYO",en:"Cryo",fr:"Cryo"}],maxUnits:4,sampleValidityDays:7,sampleAfterValidity:"REFUSE"};
  assert.deepEqual(optionsOf(own),own);
+ const said={...own,screeningTests:[{code:"MALARIA",en:"Malaria",fr:"Paludisme"}],bedsideNeedsSecondPerson:false,reviewNeedsSecondPerson:true};assert.deepEqual(optionsOf(said),said);
+ assert.deepEqual([undefined,true,false].map(x=>byRule(x,"two","one","either")),["either","two","one"]);
  for(const bad of [null,{},{products:[],maxUnits:0,sampleValidityDays:"3"}])assert.deepEqual(optionsOf(bad),DEFAULT_OPTIONS);
  const reg=Object.fromEntries(JSON.parse(read("registers/facility-settings.d/blood-bank-rules.json")).map(x=>[x.key,x]));
  assert.equal(reg.blood_request_max_units.default,20);assert.equal(reg.blood_sample_validity_days.default,3);assert.ok(reg.blood_request_products);
@@ -82,6 +84,14 @@ test("the database refuses what the settings refuse, and every migration can be 
  const store=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
  assert.match(store,/past&&"REFUSE"\.equals\([^\n]*&&!emergencyOpen\(a,patient\)/);
  assert.match(read(c),/lab_outside_laboratories_two_people/);
+});
+
+test("the help of the blood settings promises only what happens",()=>{
+ const all=["blood-bank-rules","blood-bank-emergency"].flatMap(f=>JSON.parse(read("registers/facility-settings.d/"+f+".json"))),by=Object.fromEntries(all.map(x=>[x.key,x]));
+ assert.doesNotMatch(by.blood_reservation_hold_hours.helpEn,/goes back/);assert.match(by.blood_reservation_hold_hours.helpFr,/jusqu’à ce qu’une personne/);
+ assert.match(by.blood_screening_tests_required.helpEn,/screening rule/);assert.match(by.blood_screening_tests_required.helpFr,/règle de dépistage/);
+ // One person alone: the setting decides, not the head's own right.
+ assert.doesNotMatch(read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java"),/if\(alone&&!a\.permissions\(\)\.contains\(REVIEWER\)\)/);
 });
 
 test("a reservation that has ended is said and freed by a person, never by itself",()=>{
@@ -111,6 +121,13 @@ test("one critical timer: the laboratory page saves the panel's own setting and 
  assert.match(page,/more:\{criticalEscalationMinutes:n\}/);assert.match(page,/criticalEscalationSource==="TIMER"/);assert.doesNotMatch(page,/post\("config\/ESCALATION_TIMER"/);
 });
 
+test("the escalation timer says that its minutes stop counting once the hospital saved its own",()=>{
+ const reg=JSON.parse(read("registers/facility-settings.json")),list=Array.isArray(reg)?reg:reg.settings,s=list.find(x=>x.key==="m11.config.ESCALATION_TIMER");
+ assert.match(s.helpEn,/counts only until the hospital saves its own/);assert.match(s.helpFr,/ne compte que jusqu’à/);
+ assert.match(s.web.write.fields.find(f=>f.name==="timerSeconds").labelEn,/not used once/);
+ assert.equal(read("apps/web/components/lab/LabDrawnPages.tsx").match(/w\.timerNote/g).length,2);
+});
+
 test("the last second-person rules of the blood bank are settings: on as shipped, stamped by the database, with the risk said",()=>{
  const reg=Object.fromEntries(JSON.parse(read("registers/facility-settings.d/blood-bank-rules.json")).map(x=>[x.key,x]));
  const sql=read("services/operations-core/db/migration/V1691__m15_last_second_person_rules_are_settings.sql"),java=read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java");
@@ -122,4 +139,12 @@ test("the last second-person rules of the blood bank are settings: on as shipped
  }
  for(const c of ["blood_requests_accepted_by_other","blood_requests_refused_by_other","blood_issue_second_person","blood_ward_receipt_second_person","blood_policy_second_person"])assert.match(sql,new RegExp("CONSTRAINT "+c+" CHECK\\([^\\n]*single_person_allowed"));
  assert.ok(read("services/operations-core/db/undo/U1691__m15_last_second_person_rules_are_settings.sql").includes("keep V1691"));
+});
+
+test("every proxy hands on 202: a change that waits for a second person is not shown as \"not saved\"",()=>{
+ const root=new URL("../apps/web/app/api/",import.meta.url);
+ const files=readdirSync(root,{recursive:true}).map(String).filter(f=>f.endsWith("route.ts"));
+ const lists=files.flatMap(f=>[...readFileSync(new URL(f.replaceAll("\\","/").split("/").map(encodeURIComponent).join("/"),root),"utf8").matchAll(/\[200, ?201,[\d, ]+\]/g)].map(m=>[f,m[0]]));
+ assert.ok(lists.length>=30,"the proxies were found: "+lists.length);
+ assert.deepEqual(lists.filter(([,l])=>!/\b202\b/.test(l)),[]);
 });

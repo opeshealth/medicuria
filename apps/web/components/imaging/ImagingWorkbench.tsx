@@ -242,7 +242,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [protocols,setProtocols]=useState<ConfigRow[]|null>(null),[definitions,setDefinitions]=useState<ConfigRow[]|null>(null),[templates,setTemplates]=useState<ConfigRow[]|null>(null);
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
- const mayBook=useMayRead("imagingBook");
+ const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify");
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
  const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
@@ -484,6 +484,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const reportBody=()=>({findings:f.findings,impression:f.impression,comparison:f.comparison,criticalFinding:f.critical,...(f.criticalDef.trim()?{criticalDefinitionId:f.criticalDef.trim().toLowerCase()}:{})});
  const reportValid=()=>{const d=f.criticalDef.trim();return d===""||(f.critical&&uuid.test(d));};
  const open1=detail?.reports.find(x=>x.status==="DRAFT");
+ const reportNotOffered=screen==="M12-S06"&&detail?.modalityCode==="US"&&!open1&&!rules.sonographerPreliminaryReports&&!mayVerify;
  const othersDraft=!!open1&&rows?.find(r=>r.requestId===detail?.requestId)?.reportByMe===false;
  const unsaved=reportKey(f)!==baseline.current;
  const amendCode=reasonCode(f.amendReason);
@@ -789,7 +790,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     <dl className="kv">{Object.entries(viewer.study).filter(([k])=>k in viewerLabels).map(([k,v])=><div key={k}><dt>{viewerLabels[k]}</dt><dd>{k==="outcome"?stateLabel(v,lang):String(v)}</dd></div>)}</dl></div>}
   </Panel>{nextSteps}</>,closeDetail,detail)}
 
-  {sheet(screen==="M12-S06"&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
+  {/* Where only the radiologist writes ultrasound reports, nobody else is offered a new one; a draft already started is still finished. */}
+  {sheet(reportNotOffered&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} action={closeButton}>{requestFacts}
+   <StateMessage kind="empty" message={serverMessage("sonographer_reports_off",lang)}/></Panel>{reportsList}{nextSteps}</>,closeDetail,detail)}
+  {sheet(screen==="M12-S06"&&!reportNotOffered&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
    <Panel title={studyName(detail)} description={open1?t.draftOpen+" "+open1.versionNo+" · "+t.author+": "+staff(open1.authorId):undefined} action={closeButton}>{requestFacts}</Panel>
    {othersDraft&&open1&&<DrawnSection legend={lang==="fr"?"Brouillon d’un collègue":"A colleague's draft"}><p className="full note">{lang==="fr"?"Seul l’auteur peut finir ce brouillon. S’il est absent, reprenez-le : son texte est gardé à son nom et recopié dans votre compte rendu.":"Only the author can finish this draft. If they are away, take it over: their text is kept under their name and copied into your report."}</p>
     {reasonField("im-to",lang==="fr"?"Motif de la reprise":"Reason for taking over","takeover",true)}

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync,readFileSync} from "node:fs";
 import {presentInput,proposal,valueAt} from "../apps/web/lib/facility-configuration/facility-settings.ts";
-import {formInOwnTab,backupGoalsBody,deviceLimitsBody,mayEnter,mayHold,messageGroups,messageTextBody,rightName,roleProfileBody,shiftTemplateBody,WIDEST_SHIFT} from "../apps/web/lib/facility-configuration/office-forms.ts";
+import {formInOwnTab,backupGoalsBody,deviceLimitsBody,mayEnter,mayHold,mayPutInUse,messageGroups,messageTextBody,rightName,roleProfileBody,shiftTemplateBody,WIDEST_SHIFT} from "../apps/web/lib/facility-configuration/office-forms.ts";
 import {choicesFrom,codeFromWords} from "../apps/web/lib/signing/codes.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const all=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
@@ -111,6 +111,12 @@ test("message texts are listed by name and language with the newest version firs
  const g=messageGroups([row("late","en",1,"EARLIER"),row("late","fr",1,"ACTIVE"),row("late","en",3,"WAITING"),row("late","en",2,"ACTIVE")]);
  assert.deepEqual(g.map(x=>[x.name,x.locale,x.rows.map(r=>r.version)]),[["late","en",[3,2,1]],["late","fr",[1]]]);
  assert.ok(read("apps/web/app/api/operations/proxy/[...segments]/route.ts").includes("extraGet.push(/^connectors\\/M37\\/templates$/);"));
+});
+test("the author puts a message text in use only where the hospital lets one person do both",()=>{
+ assert.equal(mayPutInUse({mine:true,mayActivate:true}),true);assert.equal(mayPutInUse({mine:true,mayActivate:false}),false);assert.equal(mayPutInUse({mine:false,mayActivate:true}),true);
+ assert.equal(mayPutInUse({mine:true}),false,"a service that does not say it keeps the author out");
+ const page=read("apps/web/components/facility-configuration/control-panel/forms/MessageTemplates.tsx");
+ assert.match(page,/!mayPutInUse\(r\)\?<p/);assert.doesNotMatch(page,/Saved as a new version\. Another person/);
 });
 // V046: privilege_code ~ '^[A-Z][A-Z0-9_]{2,63}$'; SigningSettings.reasons: [A-Z][A-Z0-9_]{2,39}.
 test("a privilege or a reason written in words becomes a code the services accept",()=>{

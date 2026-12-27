@@ -7,7 +7,7 @@
 import {isPatientNumber,patientNumberSearch,samePatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
 import {allUnits,api,type LabResult,type Result,type Trace,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
-import {pastValidity,readBloodOptions,reasonMissing} from "../../../lib/blood-bank/options";
+import {pastValidity,readBloodOptions,reasonMissing,type BloodProduct} from "../../../lib/blood-bank/options";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
 import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
 import {nameOf,staffNames} from "./staff-names";
@@ -149,15 +149,30 @@ const testsOf=(rules:Rule[]|null|undefined,product:string)=>{
  for(const x of rules??[]){const m=x.kind==="SCREENING"?/^(.+) · (.+) = (.+)$/.exec(x.label):null;if(m&&m[1]===product&&!out.has(m[2]))out.set(m[2],m[3]);}
  return out;
 };
+/** The tests asked for a bag: those of its screening rules and those the hospital requires (blood_screening_tests_required), because the service holds
+ * the bag for either. A required test without a rule is asked as negative or positive. A product without any rule asks nothing: it needs its rules first. */
+const testsAsked=(rules:Rule[]|null|undefined,required:readonly BloodProduct[]|undefined,product:string)=>{
+ const out=testsOf(rules,product);
+ if(out.size)for(const x of required??[])if(!out.has(x.code))out.set(x.code,"NEGATIVE");
+ return out;
+};
+/** Said above the list: a required test that no screening rule names. Not a stop. */
+const unruledTests=(rules:Rule[]|null,required:readonly BloodProduct[]|undefined):{warn?:Bi}=>{
+ const products=[...new Set((rules??[]).flatMap(x=>{const m=x.kind==="SCREENING"?/^(.+) · .+ = .+$/.exec(x.label):null;return m?[m[1]]:[];}))];
+ const left=(required??[]).flatMap(x=>{const on=products.filter(p=>!testsOf(rules,p).has(x.code));return on.length?[{x,on}]:[];});
+ return left.length?{warn:b("No screening rule says which result is good for: "+left.map(({x,on})=>x.en+" ("+on.map(productWord).join(", ")+")").join("; ")+". A positive result holds the bag. Add the rule in the working screen, tab Blood bank rules.",
+  "Aucune règle de dépistage ne dit quel résultat est bon pour : "+left.map(({x,on})=>x.fr+" ("+on.map(p=>PRODUCT_FR[p]??p).join(", ")+")").join(" ; ")+". Un résultat positif retient la poche. Ajoutez la règle dans l’écran de travail, onglet Règles de la banque de sang.")}:{};
+};
 /** The other answer of a test: anything the hospital does not accept sends the bag to quarantine at the second check (service rule). */
 const OPPOSITE:Record<string,string>={NEGATIVE:"POSITIVE",NEG:"POS",NON_REACTIVE:"REACTIVE","NON-REACTIVE":"REACTIVE",NOT_DETECTED:"DETECTED",ABSENT:"PRESENT"};
 const RESULT:Record<string,Bi>={NEGATIVE:b("Negative","Négatif"),NEG:b("Negative","Négatif"),POSITIVE:b("Positive","Positif"),POS:b("Positive","Positif"),NON_REACTIVE:b("Non-reactive","Non réactif"),
  "NON-REACTIVE":b("Non-reactive","Non réactif"),REACTIVE:b("Reactive","Réactif"),NOT_DETECTED:b("Not detected","Non détecté"),DETECTED:b("Detected","Détecté"),ABSENT:b("Absent","Absent"),PRESENT:b("Present","Présent"),
  NOT_ACCEPTED:b("Any other result","Tout autre résultat")};
 const TEST:Record<string,Bi>={HIV:b("HIV","VIH"),HBSAG:b("Hepatitis B (HBsAg)","Hépatite B (AgHBs)"),HCV:b("Hepatitis C","Hépatite C"),SYPHILIS:b("Syphilis","Syphilis"),MALARIA:b("Malaria","Paludisme")};
-const testField=([test,accepted]:[string,string]):Field=>{
+const testField=([test,accepted]:[string,string],required?:readonly BloodProduct[]):Field=>{
+ const own=required?.find(x=>x.code===test);
  const other=OPPOSITE[upper(accepted)]??"NOT_ACCEPTED";
- return {k:"test:"+test,l:TEST[upper(test)]??b(words(test),words(test)),t:"select",r:true,o:[accepted,other].map(v=>({v,l:RESULT[upper(v)]??b(words(v),words(v))}))};
+ return {k:"test:"+test,l:TEST[upper(test)]??(own?b(own.en,own.fr):b(words(test),words(test))),t:"select",r:true,o:[accepted,other].map(v=>({v,l:RESULT[upper(v)]??b(words(v),words(v))}))};
 };
 
 /* ---------- Keeping a bag for its patient. ---------- */
@@ -247,7 +262,7 @@ const units:Connector={
 const intakeState=(u:Unit)=>upper(u.state)==="QUARANTINED"?"REJECTED":(u.screeningResults??0)>0?"PENDING":"HELD";
 const intake:Connector={
  read:async()=>{
-  const [open,bags,rules]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce()]);
+  const [open,bags,rules,options]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce(),readBloodOptions()]);
   const r=fromClient(open,list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
    unitRow(u,intakeState(u),{f0:str(u.originRef)&&u.originRef!=="NOT_RECORDED"?str(u.originRef):u.unitRef,f1:day(u.collectedAt),f2:productWord(u.productCode),f3:u.groupCode,f4:str(u.storageCode)||str(u.intakeStorageCode)})));
   if(r.phase!=="ready")return r;
@@ -255,14 +270,14 @@ const intake:Connector={
   // the bag number and the collection day are not typed again; the blood group and the place are never guessed.
   const fromDonors:RegRow[]=(bags.ok?bags.data:[]).map(x=>({id:str(x.bagRef),key:x.donorId,st:"NEW",raw:x,at:x.updatedAt??null,log:[],
    v:{f0:str(x.bagRef),f1:x.updatedAt?facilityDayOf(x.updatedAt)??day(x.updatedAt):"",f2:"Whole blood",f3:"",f4:""}}));
-  return {phase:"ready",...missingRules(rules),rows:[...fromDonors,...r.rows],ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
+  return {phase:"ready",...unruledTests(rules,options.screeningTests),...missingRules(rules),rows:[...fromDonors,...r.rows],ctx:{rules,required:options.screeningTests,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
  },
  // Release to stock (second person): goes to the place written at intake. The service checks the results against the hospital's rules, the
  // place, the expiry and that this is another person; a unit with an unaccepted result is quarantined instead and then reads Refused.
  act:{
-  // Record screening results: one answer for each test the hospital's rules ask for this product. The person who writes them cannot release the bag (service rule).
+  // Record screening results: one answer for each test the hospital's rules or its list of required tests ask for this product. The person who writes them cannot release the bag (service rule).
   a0:async(row,input,ctx)=>{
-   const u=row.raw as Unit,tests=testsOf((ctx as {rules?:Rule[]|null}|null|undefined)?.rules,u.productCode);
+   const u=row.raw as Unit,c=ctx as {rules?:Rule[]|null;required?:readonly BloodProduct[]}|null|undefined,tests=testsAsked(c?.rules,c?.required,u.productCode);
    if(!tests.size)return fail("screening_policy_not_configured",409);
    return done(await unitStep(u,"RECORD_SCREENING",{results:[...tests.keys()].map(testCode=>({testCode,resultCode:str(input["test:"+testCode])}))}));
   },
@@ -275,8 +290,8 @@ const intake:Connector={
   a2:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"QUARANTINE",{reasonCode})),
  },
  actFields:(row,step,ctx)=>{
-  const u=row.raw as Unit,rules=(ctx as {rules?:Rule[]|null}|null|undefined)?.rules;
-  return step==="a0"?[...testsOf(rules,u.productCode)].map(testField):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
+  const u=row.raw as Unit,c=ctx as {rules?:Rule[]|null;required?:readonly BloodProduct[]}|null|undefined,rules=c?.rules;
+  return step==="a0"?[...testsAsked(rules,c?.required,u.productCode)].map(x=>testField(x,c?.required)):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
  },
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
  // Release: the service takes the second-check right or the screening-review right (BloodStore.requireChecker); a reject needs the review right.

@@ -346,6 +346,10 @@ jobs:
             tests/connect_02_wards_nursing.test.mjs \
             tests/connect_statistics_documents_settings.test.mjs \
             tests/lab_imaging_blood_follow_settings.test.mjs \
+            tests/billing_follows_settings.test.mjs \
+            tests/hr_forms_follow_settings.test.mjs \
+            tests/records_emergency_follow_settings.test.mjs \
+            tests/ward_changes_waiting.test.mjs \
             tests/notice_words_for_records.test.mjs \
             tests/session_not_read.test.mjs \
             tests/setting_search.test.mjs \

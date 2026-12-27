@@ -615,7 +615,7 @@
   "permission": "m16:evidence_configure",
   "effect": "immediate",
   "approval": "two-person",
-  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
+  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567), and in the same way on the signing and the sending of a referral form (V571). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
   "table": "register_setting_changes",
   "state": "working",
   "clinical": true

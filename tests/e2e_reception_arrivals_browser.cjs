@@ -564,7 +564,8 @@ async function withM19Setting(browser, key, value) {
   const read = async () => {
     const r = await bff(page, "GET", BILL + "settings");
     const row = (r.json?.settings || []).find(x => x.key === key);
-    return { status: r.status, row, twoPerson: !!r.json?.twoPerson };
+    // Only a setting that itself waits for a second person carries "proposal"; other settings of the module may still be changed by one person.
+    return { status: r.status, row, twoPerson: !!row && "proposal" in row };
   };
   const put = async v => {
     const cur = await read();
@@ -575,7 +576,7 @@ async function withM19Setting(browser, key, value) {
   try {
     const before = await read();
     if (before.status !== 200 || !before.row) throw new Blocked(`${persona} cannot read M19 setting ${key} (${before.status})`);
-    if (before.twoPerson) throw new Blocked(`M19 settings need a second person here; ${key} not changed by the test`);
+    if (before.twoPerson) throw new Blocked(`M19 setting ${key} needs a second person here; not changed by the test`);
     const original = before.row.value ?? "TRIAGE";
     const r = await put(value);
     if (![200, 201].includes(r.status)) throw new Blocked(`${persona} could not set ${key}=${value}: ${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);

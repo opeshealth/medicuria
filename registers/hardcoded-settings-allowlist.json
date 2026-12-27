@@ -5216,6 +5216,14 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Install default of the facility time zone (AGENTS.md section 4), overridden by MEDICURIA_SCHEDULING_FACILITY_ZONE and by the hospital's own setting m02.facilityTimeZone."
+  },
+  {
    "file": "services/programmes-core/src/main/resources/application.yml",
    "kind": "time_zone",
    "text": "${MEDICURIA_PROGRAMMES_FACILITY_ZONE:Africa/Douala}",
@@ -6238,14 +6246,6 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "First dates shown when the change log is opened; the reader changes both dates on the page. No record is kept, hidden or deleted by it."
-  },
-  {
-   "file": "apps/web/components/facility-configuration/control-panel/forms/ShiftTemplates.tsx",
-   "kind": "duration",
-   "text": "hours:\"8",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Length the form of a new shift opens with; the person sees it and can change it, and the hospital keeps each shift's own length in its list."
   },
   {
    "file": "apps/web/components/app-shell/FacilitySeedProvider.tsx",

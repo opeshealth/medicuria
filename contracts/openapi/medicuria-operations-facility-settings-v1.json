@@ -231,7 +231,33 @@
         ],
         "responses": {
           "200": {
-            "description": "Settings in force with shipped default, bounds and version."
+            "description": "Settings in force with shipped default, bounds and version. canEdit: whether the caller may change them. M19 also answers closedToYou.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canEdit": {
+                      "type": "boolean",
+                      "description": "False for a finance manager while M19 finance_manager_may_change_settings is 0."
+                    },
+                    "closedToYou": {
+                      "type": "array",
+                      "description": "M19 only: the finance_manager_may_* settings that are 0 while the caller is the finance manager; empty for every other job. A page closes the matching button.",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "finance_manager_may_create_bill",
+                          "finance_manager_may_reconcile",
+                          "finance_manager_may_propose_price",
+                          "finance_manager_may_change_settings"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "400": {
             "description": "invalid_setting_value or malformed request."
@@ -302,7 +328,7 @@
             "description": "Settings in force with shipped default, bounds and version."
           },
           "400": {
-            "description": "invalid_setting_value or malformed request."
+            "description": "invalid_setting_value or malformed request. setting_order_invalid: the lowest cold room temperature must stay below the highest."
           },
           "401": {
             "description": "Unauthenticated."

@@ -268,6 +268,7 @@ test("device readings must be verified: a reasoned, versioned setting, default o
  assert.equal((await run(["observation:settings_manage"],json({status:409,code:"stale_version"},409))).status,409);
  assert.equal((await run(["observation:settings_manage"],json({...saved,required:"on"}))).status,503);
  const def={version:0,required:false,reason:null,changedBy:null,changedAt:null,secondPerson:false,modeVersion:0,pending:null};
+ assert.equal((await run(["observation:settings_manage"],json(def),mk(web+"/api/clinical/observation-governance/device-verification",{method:"GET",caps:["observation:settings_manage"]}))).status,200,"who may change it may read it");
  const read=await run(["observation.read"],json(def),mk(web+"/api/clinical/observation-governance/device-verification",{method:"GET",caps:["observation.read"]}));
  assert.equal(read.status,200);assert.equal((await read.json()).setting.required,false);
 });
@@ -280,6 +281,9 @@ test("the device-reading rule: second-person mode (default off) and approve/reje
  let calls=[];
  let r=await deviceVerification(mk(web+"/api/clinical/observation-governance/device-verification/mode",{body:{commandId:cmdId,version:0,secondPerson:true,reason:"Hospital policy"},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream(calls,async()=>json(state))},"mode");
  assert.equal(r.status,200);assert.ok(calls.some(c=>String(c.url).endsWith("/observation-device-verification/mode")));
+ // A wish that waits for a second person must not read as "saved", nor as "not saved".
+ r=await deviceVerification(mk(web+"/x",{body:{commandId:cmdId,version:1,secondPerson:false,reason:"Hospital policy"},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream([],async()=>json(state,202))},"mode");
+ assert.equal(r.status,202);
  calls=[];
  r=await deviceVerification(mk(web+"/x",{body:{},caps:["observation:settings_manage"]}),{env,now:stamp,fetcher:upstream(calls,async()=>json({status:409,code:"maker_checker"},409))},{proposalId:prop,decision:"approve"});
  assert.equal(r.status,409);assert.ok(calls.some(c=>String(c.url).endsWith("/proposals/"+prop+"/approve")));

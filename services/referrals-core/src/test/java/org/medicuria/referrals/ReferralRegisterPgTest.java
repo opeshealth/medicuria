@@ -156,6 +156,22 @@ class ReferralRegisterPgTest{
   assertEquals("form_consent_missing",refused(form(patient,"A hospital nobody listed","Patient consent"),1,"a0"));
   UUID urgent=form(patient,"A hospital nobody listed","Emergency");take(urgent,1,"a0");take(urgent,2,"a1");
  }
+ /** V571: where the hospital asks for a second person, the author does not sign their own form and whoever signed it does not send it. */
+ @Test void theDrawnFormNeedsTwoPeopleWhenTheHospitalAsksForThem(){
+  UUID before=form(null,"Regional hospital","Emergency");take(before,1,"a0");
+  inForce("referral_second_person",true);
+  UUID c=form(null,"Regional hospital","Emergency");
+  assertEquals("independent_checker_required",refused(c,1,"a0"));
+  assertEquals("independent_checker_required",refused(before,2,"a1"),"signed by the same person before the change");
+  Actor other=who(RECEIVER,FAC);
+  reg.step(other,UUID.randomUUID(),c,new ReferralRegisterStore.StepRequest(1,"a0",null));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(other,UUID.randomUUID(),c,new ReferralRegisterStore.StepRequest(2,"a1",null))).code);
+  // The database refuses it by itself, whatever stamp is sent.
+  assertThrows(Exception.class,()->admin.update("INSERT INTO medicuria_referral.register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,version,form_second_person) "+
+   "VALUES(?,?,?,?,'rprep','a1','PENDING','SENT',?,?,?,false,false,3,false)",UUID.randomUUID(),CELL,FAC,c,RECEIVER,NURSE,RECEIVER));
+  take(c,2,"a1");
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_referral.register_steps WHERE case_id=? AND form_second_person",Integer.class,c));
+ }
  /** V570: only what is urgent is reminded, on the drawn register and among the ordinary referrals. */
  @Test void onlyUrgentReferralsAreRemindedOnce(){
   UUID calm=form(null,"Regional hospital","Patient consent"),urgent=form(null,"Regional hospital","Emergency");
@@ -176,8 +192,8 @@ class ReferralRegisterPgTest{
   assertEquals(3,desk.told.size(),"one reminder each");
  }
  private void sentAgo(UUID id,UUID from,UUID to,String urgency){
-  admin.update("INSERT INTO medicuria_referral.referrals(id,cell_id,facility_id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,creator_id,authorized_by,sent_by,urgency,updated_at,authorize_second_person,send_second_person) "+
-   "VALUES(?,?,?,?,?,'SURGERY',?,'SENT',3,?,?,?,?,now()-interval '3 hours',false,false)",id,CELL,from,UUID.randomUUID(),to,"b".repeat(64),NURSE,RECEIVER,NURSE,urgency);
+  admin.update("INSERT INTO medicuria_referral.referrals(id,cell_id,facility_id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,creator_id,authorized_by,sent_by,urgency,updated_at,authorize_second_person,send_second_person,consent_required) "+
+   "VALUES(?,?,?,?,?,'SURGERY',?,'SENT',3,?,?,?,?,now()-interval '3 hours',false,false,false)",id,CELL,from,UUID.randomUUID(),to,"b".repeat(64),NURSE,RECEIVER,NURSE,urgency);
  }
  /** V570: two people change the referral settings until the hospital, with two people, decides that one is enough. */
  @Test void oneOrTwoPeopleChangeTheReferralSettings(){

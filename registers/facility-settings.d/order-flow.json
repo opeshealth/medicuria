@@ -81,8 +81,8 @@
   "table": "clinical_order_flow_settings",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "On: a patient who passed the safety questions can be scanned without an appointment. Off: the scan must be booked first.",
-  "helpFr": "Activé : un patient dont les questions de sécurité sont validées peut passer sans rendez-vous. Désactivé : l’examen doit d’abord être réservé.",
+  "helpEn": "On: a patient who passed the safety questions can be scanned without an appointment. Off: the examination must be booked before the patient is checked in or scanned.",
+  "helpFr": "Activé : un patient dont les questions de sécurité sont validées peut passer sans rendez-vous. Désactivé : l’examen doit être réservé avant l’enregistrement de l’arrivée et l’examen.",
   "web": {
    "read": "/api/lab/proxy/order-flow-settings",
    "valuePath": "imagingWalkIn",

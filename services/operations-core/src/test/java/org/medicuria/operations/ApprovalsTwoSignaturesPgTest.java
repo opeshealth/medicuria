@@ -38,8 +38,12 @@ final class ApprovalsTwoSignaturesPgTest {
  }
  /** Switches two signatures on for this facility, as an administrator would in the settings panel. */
  private void limit(long minor){
-  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','two_signatures_above_minor',?::jsonb,?)",
+  // Written as the installation does, with no hospital named: in the service this limit is changed by two people (V1666).
+  var a=admin();
+  a.queryForObject("SELECT set_config('medicuria.cell','',false)",String.class);
+  a.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','two_signatures_above_minor',?::jsonb,?)",
    cell,fac,String.valueOf(minor),UUID.randomUUID());
+  a.queryForObject("SELECT set_config('medicuria.cell',?,false)",String.class,cell.toString());
  }
  private UUID requisition(long amount){
   UUID id=UUID.randomUUID();

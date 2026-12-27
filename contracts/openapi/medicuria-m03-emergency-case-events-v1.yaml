@@ -157,6 +157,38 @@ paths:
         "403": {$ref: "#/components/responses/Problem"}
         "404": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}
+  /triage/emergency/settings:
+    get:
+      operationId: readEmergencySettings
+      tags: [Emergency case events]
+      summary: The emergency settings in force. outcomeSecondPerson is the workflow rule emergency.outcome_second_person, shown here and changed with the workflow rules.
+      x-module: M03
+      x-permission: triage:read or clinical:workflow_rules
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [settings]
+                properties:
+                  settings:
+                    type: object
+                    required: [version, observationBeds, arrivalModes, commonConcerns, preAlertMaxMinutes, twoPerson, observationReviewMinutes, outcomeSecondPerson]
+                    properties:
+                      version: {type: integer, minimum: 0}
+                      observationBeds: {type: array, items: {type: string}}
+                      arrivalModes: {type: array, items: {type: string}}
+                      commonConcerns: {type: array, items: {type: string}, description: "Empty: the arrival form offers its usual list."}
+                      changedBy: {type: [string, "null"], format: uuid}
+                      changedAt: {type: [string, "null"], format: date-time}
+                      preAlertMaxMinutes: {type: integer}
+                      twoPerson: {type: boolean}
+                      approvedBy: {type: [string, "null"], format: uuid}
+                      observationReviewMinutes: {type: integer}
+                      outcomeSecondPerson: {type: boolean}
+        "403": {description: Permission denied}
   /triage/emergency/settings/proposals:
     get:
       operationId: listEmergencySettingsProposals

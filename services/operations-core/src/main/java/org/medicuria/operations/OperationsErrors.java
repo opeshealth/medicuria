@@ -43,7 +43,7 @@ public class OperationsErrors {
    case "invalid_facility_profile","invalid_document_content","required_document_field_missing","invalid_print_request","invalid_signing_settings","signer_key_validity_too_long","invalid_signing_request",
         "invalid_template_definition","invalid_mortuary_action","invalid_mortuary_reference",
         "missing_required_identifier","invalid_mortuary_intake","invalid_limit","invalid_range","invalid_horizon",
-        "invalid_interval","invalid_setting_value","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
+        "invalid_interval","invalid_setting_value","setting_order_invalid","invalid_calibration_interval","invalid_schedule","invalid_timezone","invalid_service_type",
         "invalid_calendar_rule","invalid_calibration_time","invalid_amount","invalid_currency","invalid_reference_kind",
         "invalid_issuer","invalid_threshold","invalid_grace","invalid_escalation","idempotency_key_required",
         "invalid_acknowledgement_note","acknowledgement_note_required","invalid_read_request","invalid_admin_record","attachment_too_large","invalid_document","document_too_large","document_type_refused","content_digest_mismatch","reason_required","invalid_evidence_request","evidence_reject_reason_required","evidence_reason_required","invalid_casualty","invalid_payment_reason","invalid_vehicle_reason","due_in_past","period_in_past","date_in_future","answer_required","invalid_decision_note"->HttpStatus.BAD_REQUEST;

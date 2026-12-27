@@ -208,7 +208,10 @@ public class ReferralRegisterStore{
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
    boolean single=singlePersonNow(a);
-   if(second&&!single&&(a.id().equals(creator)||a.id().equals(previous)))throw new Problem("independent_checker_required");
+   // referral_second_person, as on an ordinary referral: the author does not sign, and whoever signed does not send. The database stamps and checks the same (V571).
+   boolean signs="rprep".equals(sc)&&"a0".equals(r.step()),sends="rprep".equals(sc)&&"a1".equals(r.step());
+   boolean own=second&&!single&&(a.id().equals(creator)||a.id().equals(previous));
+   if(own||(signs&&a.id().equals(creator)||sends&&a.id().equals(previous))&&store.secondPersonNow(a))throw new Problem("independent_checker_required");
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
    UUID consent="rprep".equals(sc)&&Set.of("PENDING","SENT").contains(to)?consentOf(a,c):null;
    jdbc.update("UPDATE "+S+"register_cases SET status=?,version=?,last_actor=?,consent_proof_id=?::uuid,updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",

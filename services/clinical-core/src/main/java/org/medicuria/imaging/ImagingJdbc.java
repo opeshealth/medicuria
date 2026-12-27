@@ -317,6 +317,8 @@ public final class ImagingJdbc {
   needAny(a,"imaging:config-draft",SETTINGS_PROPOSE);
   if(!CONFIG_KINDS.contains(kind)||key==null||!KEY.matcher(key).matches()||content==null||content.isEmpty()||("SCHEDULING_RESOURCE".equals(kind)&&!validResource(content))
     ||("PACS_CONNECTION".equals(kind)&&!("default".equals(key)&&ImagingFacilityConnections.valid(content))))throw new ImagingRefusal("invalid_configuration");
+  // Questions and report templates are looked up by the modality code of the examination (createRequest, draftReport): under any other name they would never be used.
+  if(Set.of("SCREENING_PROTOCOL","REPORT_TEMPLATE").contains(kind)&&!MODALITY.matcher(key).matches())throw new ImagingRefusal("modality_code_required");
   String json=ImagingJson.render(content);
   if(json.length()>60000)throw new ImagingRefusal("invalid_configuration");
   return tx((c,ref)->{
@@ -657,7 +659,7 @@ public final class ImagingJdbc {
    // V870 setting "Sonographer writes preliminary echography reports" (default on): when off, an ultrasound report is drafted only by a
    // reporting radiologist (imaging:verify). A capability rule, so Java only; verification by a second person is unchanged.
    if("US".equals(r.modality())&&!a.capabilities().contains("imaging:verify")&&!settingsCurrent(c).rules().sonographerPreliminaryReports())
-    throw new ImagingRefusal("permission_denied");
+    throw new ImagingRefusal("sonographer_reports_off");
    var tpl=one(c,"SELECT config_id FROM imaging_config_items WHERE config_kind='REPORT_TEMPLATE' AND config_key=? AND status='ACTIVE'",r.modality());
    if(tpl==null)throw new ImagingRefusal("report_template_not_configured");
    var next=one(c,"SELECT COALESCE(max(version_no),0)+1 AS n FROM imaging_report_versions WHERE request_id=?",requestId);
@@ -1236,6 +1238,11 @@ public final class ImagingJdbc {
    liveRequest(r);versionMatches(r,expectedVersion);
    if(r.arrived())throw new ImagingRefusal("already_arrived");
     if(r.noShow())throw new ImagingRefusal("illegal_state");
+   // Without a booking: the same two settings as the scan itself (acquire), so nobody is checked in, or pays, for a scan that is then refused.
+   if("REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())){
+    if(!org.medicuria.orderflow.OrderFlowSettings.current(c).imagingWalkIn())throw new ImagingRefusal("walk_in_not_allowed");
+    if(settingsCurrent(c).vettingRequired()&&!"VETTED".equals(r.vettingState()))throw new ImagingRefusal("vetting_required");
+   }
    if(!"SCHEDULED".equals(r.lifecycle())&&!("REQUESTED".equals(r.lifecycle())&&Set.of("CLEARED","REVIEW_APPROVED").contains(r.screening())))throw new ImagingRefusal("illegal_state");
    // Never for an emergency, an urgent order or an admitted patient. Inside the command, so a retry of a check-in already done is answered as done; V1249 checks it again.
    if(ground.refusal()!=null)throw new ImagingRefusal(ground.refusal());

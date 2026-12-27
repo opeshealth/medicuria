@@ -8,7 +8,7 @@ import {createScreensService} from "../../../../../lib/identity-and-access/scree
 import {recoveryChannel} from "../../../../../lib/identity-and-access/recovery-channel.mjs";
 import {syntheticInProcessEnabled} from "../../../../../lib/synthetic-preview/oidc.mjs";
 import {syntheticScreensService} from "../../../../../lib/synthetic-preview/identity-and-access.mjs";
-import {requireBreakGlassStepUp,signinBackChannel} from "../../../../../lib/identity-and-access/pin-step-up.mjs";
+import {breakGlassPinRequired,requireBreakGlassStepUp,signinBackChannel} from "../../../../../lib/identity-and-access/pin-step-up.mjs";
 import {fetchIssuerJwks} from "../../../../../lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "../../../../../lib/app-shell/verified-claims.mjs";
 
@@ -82,6 +82,9 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
  const result=await handleScreens({method,segments,body,
   idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticScreensService():createScreensService({pool:p!}),
   recovery:recoveryChannel()});
+ // The form of the emergency access asks for the PIN only where the hospital does (null: not known now, the form then asks).
+ if(method==="GET"&&result.status===200&&segments.join("/")==="break-glass-eligible")
+  return out(200,{...result.body,pinRequired:await breakGlassPinRequired(signinBackChannel())});
  return out(result.status,result.body);
 }
 export const GET=(r:NextRequest,c:Context)=>handle(r,c,"GET");

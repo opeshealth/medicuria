@@ -383,6 +383,7 @@ final class ProcurementPgTest {
   var exact=p.recordInvoice(clerk(),rec2.id(),new ProcurementService.InvoiceRequest(inv2,8000,"XAF",UUID.randomUUID()));
   assertEquals(true,exact.get("threeWayAgrees"));
   evidence(rec2.id(),"MATCH",5,"invoice_matched",inv2);
+  // (V1794: the clerk may when supplier_invoice_needs_second_person is 0, see SupplierPaymentsDocumentsPgTest)
   // invoice clerk may not also be the matcher; the receiving officer may not match either; wrong invoice ref denied
   denied("match_segregation_denied",()->next(s,rec2,"MATCH",clerk(),Map.of("invoiceRef",inv2)));
   denied("maker_checker_denied",()->next(s,rec2,"MATCH",actor(officer,"m21:match"),Map.of("invoiceRef",inv2)));

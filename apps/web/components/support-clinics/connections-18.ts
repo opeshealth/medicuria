@@ -14,7 +14,7 @@ import {loadArea} from "../../lib/statistics/client";
 import {displayValue} from "../../lib/statistics/table.mjs";
 import {dictionaries as statWords} from "../statistics/i18n";
 import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../lib/facility-profile";
-import {readSettings} from "../../lib/settings/client";
+import {codesFrom,readSettings} from "../../lib/settings/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {equipmentState,faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
 import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
@@ -545,6 +545,12 @@ async function opsChoices(filter:(i:Item)=>boolean,label:(i:Item)=>string,signal
 const HOLD_KINDS=["OUT_OF_SERVICE_HOLD","SAFETY_RECALL"] as const;
 const HOLD_REASONS=["SUSPECTED_FAULT","FAILED_SAFETY_TEST","INTERNAL_SAFETY_CONCERN","MANUFACTURER_RECALL","REGULATOR_NOTICE"] as const;
 const DISPOSAL=["SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER"] as const;
+/** A choice from the hospital's own list (M23 hold_reasons, disposal_methods), with the hospital's words; the usual list when it cannot be read.
+ *  The form sends the code itself. */
+async function hospitalChoice(key:string,usualCodes:readonly string[],f:FieldDef):Promise<FieldDef>{
+ const r=await readSettings("/api/operations/proxy/M23/facility-settings"),list=codesFrom(r.ok?r.view:null,key,usualCodes);
+ return {...f,opts:list.map(x=>[x.en??codeWords(x.code),x.fr??pairOf("equipment",x.code)[1]] as const),vals:list.map(x=>x.code)};
+}
 const WORK_SEVERITY:Record<string,string>={Low:"LOW",High:"HIGH",Unsafe:"CRITICAL"};
 const REF=b("Inspection or test reference","Référence d'inspection ou d'essai");
 const opsList=(pick:(all:Item[],signal?:AbortSignal)=>Row[])=>async({signal}:{signal?:AbortSignal}):Promise<ListResult>=>{
@@ -568,10 +574,11 @@ const assets:Conn={
  list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
    values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))),
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:v.f1,serial:v.f2,locationRef:v.f3}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
- actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment")),fd("reasonCode","Why it is unsafe","Motif","select",true,words(HOLD_REASONS,"equipment"))]},
+ actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment"))]},
+ actCheck:{a0:async()=>({notes:[],fields:[await hospitalChoice("hold_reasons",HOLD_REASONS,fd("reasonCode","Why it is unsafe","Motif","select"))]})},
  acts:{
   /** An unsafe asset gets a safety hold (the service blocks its use until the hold is released); the reason written is the hold's notice. */
-  a0:async(row,v,key)=>opsPost("maintenance/assets/"+row.id+"/holds",{kind:back(v.kind,HOLD_KINDS),reasonCode:back(v.reasonCode,HOLD_REASONS),noticeRef:trim(v.why).slice(0,160)},key),
+  a0:async(row,v,key)=>opsPost("maintenance/assets/"+row.id+"/holds",{kind:back(v.kind,HOLD_KINDS),reasonCode:trim(v.reasonCode),noticeRef:trim(v.why).slice(0,160)},key),
   /** Made safe releases every active hold on the asset, each with its own derived key. */
   a1:async(row,v,key)=>{
    const r=await http<Record<string,unknown>[]>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100");
@@ -700,7 +707,8 @@ const execution:Conn={
 const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(-1);
 const returns:Conn={
  /** The inspection written on the verified repair is shown ready; the person who returns the machine reads it, and may change it. */
- actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};}},
+ actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};},
+  a1:async()=>({notes:[],fields:[await hospitalChoice("disposal_methods",DISPOSAL,fd("method","Disposal","Élimination","select")),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)]})},
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S05"),
  list:opsList(all=>all.filter(i=>i.recordType==="ASSET"&&["MAINTENANCE","OUT_OF_SERVICE_HOLD","RETIRED"].includes(i.status)).map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:i.status==="RETIRED"?"CLOSED":"PENDING",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"inspectionRef"),f2:codeWords(F(i,"conditionCode"))||F(i,"description"),f3:F(i,"disposalRef")}}))),
@@ -721,9 +729,6 @@ const returns:Conn={
   const text=[trim(v.f1),v.f2?"Restrictions: "+trim(v.f2):""].filter(Boolean).join(" | ").slice(0,2000);
   return move({id:a.id,state:"",values:{},version:a.version},"TAKE_OFFLINE",clean({description:text,disposalRef:v.f3}),key);
  },
- actFields:{
-  a1:[fd("method","Disposal","Élimination","select",true,words(DISPOSAL,"equipment")),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)],
- },
  acts:{
   /** Return to service names the verified work order of this asset (the latest one) and the inspection; a second person approves. */
   a0:async(row,v,key)=>{
@@ -731,7 +736,7 @@ const returns:Conn={
    if(!w)return bad("maintenance_clearance_not_verified");
    return move(row,"RETURN_TO_SERVICE",{workOrderRef:w.id,inspectionRef:trim(v.ref)},key);
   },
-  a1:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"RETIRE",clean({disposalMethod:back(v.method,DISPOSAL),disposalRef:v.disposal||(i?F(i,"disposalRef"):"")}),key);},
+  a1:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"RETIRE",clean({disposalMethod:v.method,disposalRef:v.disposal||(i?F(i,"disposalRef"):"")}),key);},
  },
 };
 

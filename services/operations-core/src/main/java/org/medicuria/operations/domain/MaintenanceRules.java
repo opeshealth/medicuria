@@ -113,9 +113,10 @@ public final class MaintenanceRules {
    return new UUID(b.getLong(),b.getLong());
   }catch(NoSuchAlgorithmException e){throw new IllegalStateException("sha256_unavailable",e);}
  }
- /** Sequence numbers to materialise for [now-interval, now+horizon]; bounded so a stale anchor never creates an unbounded backlog. */
+ /** Sequence numbers to materialise for [now-interval, now+horizon]; bounded so a stale anchor never creates an unbounded backlog. The
+  *  horizon goes as far as the hospital's setting may (M23 planner_horizon_days, 1 to 365). */
  public static List<Integer> sequencesToGenerate(LocalDate anchor,LocalTime t,String tz,String rule,int intervalDays,Instant now,int horizonDays,int cap){
-  if(horizonDays<1||horizonDays>120||cap<1||cap>64)throw new WorkflowViolation("invalid_horizon");
+  if(horizonDays<1||horizonDays>365||cap<1||cap>64)throw new WorkflowViolation("invalid_horizon");
   Instant from=now.minus(Duration.ofDays(intervalDays)),to=now.plus(Duration.ofDays(horizonDays));
   List<Integer> out=new ArrayList<>();
   long guess=Math.max(0,Duration.between(anchor.atStartOfDay(ZoneOffset.UTC).toInstant(),from).toDays()/intervalDays-1);

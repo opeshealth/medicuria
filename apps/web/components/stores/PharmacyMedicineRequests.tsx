@@ -8,7 +8,7 @@
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {AlertTriangle,FilePlus,Info,PackageCheck,Send,ShoppingCart,Truck} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {PHARMACY_UNIT,createMedicineRequest,failure,listMedicineRequests,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest} from "../../lib/stock-requests/api";
+import {PHARMACY_UNIT,createMedicineRequest,failure,getRequestUnits,listMedicineRequests,medicineUnits,newCommandId,receiveMedicineRequest,retryable,type MedicineRequest,type RequestUnit} from "../../lib/stock-requests/api";
 import {refusalText} from "../../lib/stock-requests/labels";
 import {registeredFor,type Move} from "../../lib/stock-requests/registered";
 import {B,Bar,Field,List,Note,Ok,Tag,useDrawer,useIo,useRead,useSay,type Lang} from "../pharmacy/drawn/kit";
@@ -34,18 +34,29 @@ function useSend(done:()=>void){
  return {send,busy,err,setErr};
 }
 
+/**
+ * The department the medicine is asked for: the person's own units that the hospital allows (M22 medicine_request_units). One unit is used
+ * without asking; with several the person chooses. When none is known the pharmacy's is sent and the service decides.
+ */
+export function useAskingUnit():{unitCode:string;field:ReactNode}{
+ const {lang,say}=useSay();const [units,setUnits]=useState<RequestUnit[]>([]),[picked,setPicked]=useState("");
+ useEffect(()=>{let live=true;getRequestUnits().then(u=>{if(live)setUnits(medicineUnits(u));},()=>{/* the service decides on the request */});return()=>{live=false;};},[]);
+ const unitCode=picked||(units.find(u=>u.unitCode===PHARMACY_UNIT)??units[0])?.unitCode||PHARMACY_UNIT;
+ return {unitCode,field:units.length>1?<Field label={say("Department","Service")}><select value={unitCode} onChange={e=>setPicked(e.target.value)}>{units.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}</select></Field>:null};
+}
+
 /** The pharmacy asks for a medicine, also one that is not yet in the list. */
 function RequestForm({done}:{done:()=>void}){
  const {lang,say}=useSay();const med=useMedicineNames(lang);const {send,busy,err,setErr}=useSend(done);
- const [name,setName]=useState(""),[quantity,setQuantity]=useState("");
+ const [name,setName]=useState(""),[quantity,setQuantity]=useState("");const asking=useAskingUnit();
  const submit=()=>{
   const text=name.trim(),n=Number(quantity);
   if(text.length<2||!Number.isSafeInteger(n)||n<1)return setErr(say("Give the medicine and a whole quantity above 0.","Indiquez le médicament et une quantité entière supérieure à 0."));
   // The code goes along when the name is one of the hospital's medicines; a name typed by hand is sent as it is.
   const known=med.list.find(m=>m.name.toLowerCase()===text.toLowerCase());
-  void send(commandId=>createMedicineRequest({unitCode:PHARMACY_UNIT,medicineCode:known?known.code.toUpperCase():null,medicineName:known?.name??text,quantity:n,unit:null,commandId}));
+  void send(commandId=>createMedicineRequest({unitCode:asking.unitCode,medicineCode:known?known.code.toUpperCase():null,medicineName:known?.name??text,quantity:n,unit:null,commandId}));
  };
- return <><Field label={say("Medicine","Médicament")}><input value={name} list="ph-request-medicines" maxLength={240} onChange={e=>setName(e.target.value)}/></Field>
+ return <>{asking.field}<Field label={say("Medicine","Médicament")}><input value={name} list="ph-request-medicines" maxLength={240} onChange={e=>setName(e.target.value)}/></Field>
   <datalist id="ph-request-medicines">{[...new Set(med.list.map(m=>m.name))].map(n=><option key={n} value={n}/>)}</datalist>
   <Field label={say("Quantity","Quantité")}><input type="number" min={1} value={quantity} onChange={e=>setQuantity(e.target.value)}/></Field>
   <Note icon={Info}>{say("The stores approve and deliver. The pharmacy records the delivery under Inventory.","Le magasin approuve et livre. La pharmacie enregistre la livraison dans l’inventaire.")}</Note>

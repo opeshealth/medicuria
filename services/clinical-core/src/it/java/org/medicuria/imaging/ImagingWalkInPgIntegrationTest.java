@@ -57,5 +57,19 @@ final class ImagingWalkInPgIntegrationTest {
   setting(3,false);
   assertFalse(listed(booked));
   refused("illegal_state",()->s.svc(rg()).acquire(rg(),UUID.randomUUID(),booked,acquisition("CT","1.2.3.5",s.now),1,s.now));
+  // Nor is that patient checked in: they could not be scanned afterwards. A booked one is.
+  var here=new ImagingJdbc.CheckInInput(true,true,true,"NOT_NEEDED");
+  refused("walk_in_not_allowed",()->s.svc(rg()).checkIn(rg(),UUID.randomUUID(),booked,1,here,s.now));
+  s.svc(rg()).book(rg(),UUID.randomUUID(),booked,s.scheduling.add(p,true),1,s.now);
+  s.svc(rg()).checkIn(rg(),UUID.randomUUID(),booked,2,here,s.now);
+
+  // Walk-ins on and vetting required: the radiologist comes before the check-in, as before the scan.
+  setting(4,true);
+  UUID unvetted=create(p,"CLEARED");
+  var k=s.who(s.checker,CONFIG_CHECKER);
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,true,"SYN_VETTING",s.now);
+  refused("vetting_required",()->s.svc(rg()).checkIn(rg(),UUID.randomUUID(),unvetted,1,here,s.now));
+  s.svc(k).changeImagingSettings(k,UUID.randomUUID(),30,null,false,"SYN_VETTING",s.now);
+  s.svc(rg()).checkIn(rg(),UUID.randomUUID(),unvetted,1,here,s.now);
  }
 }

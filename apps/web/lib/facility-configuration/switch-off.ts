@@ -1,6 +1,6 @@
 /** Rules that ask for a second person and are being switched off: one person asked, another decides. Each service that keeps such rules has one reader
  * here; the list "Waiting for approval" (AwaitingApproval.tsx) shows them all. A new service adds its reader here and its address there. */
-export type SwitchOff={id:string;name:[string,string];reason:string;by:string;at:string;/** On, off, or a plain value. */now:unknown;asked:unknown;/** Asked by the reader: another person decides. */mine:boolean|null;/** The service reads the identity of the command from the header only. */headerOnly?:boolean;
+export type SwitchOff={id:string;name:[string,string];reason:string;by:string;at:string;/** On, off, or a plain value. */now:unknown;asked:unknown;/** Several values changed together, each with its own name; shown in place of `now` and `asked`. */changes?:{name:[string,string];now:unknown;asked:unknown}[];/** Asked by the reader: another person decides. */mine:boolean|null;/** The service reads the identity of the command from the header only. */headerOnly?:boolean;
  /** Absent where the second person makes the same change on the page of the setting; the list then says so. */approve?:{path:string;body:Record<string,unknown>};/** Absent where the service has no refusal: the rule then simply stays on. */refuse?:{path:string;body:Record<string,unknown>}};
 type Row=Record<string,unknown>;
 const list=(data:unknown,name:string):Row[]=>{const x=data&&typeof data==="object"?(data as Row)[name]:null;return Array.isArray(x)?x.filter((r):r is Row=>!!r&&typeof r==="object"):[];};
@@ -28,6 +28,37 @@ export function governedWaiting(base:string,data:unknown):SwitchOff[]{
   return [{id,name:[word(s.labelEn)||key,word(s.labelFr)||key] as [string,string],reason:word(q.reason),by:word(q.proposedBy),at:word(q.proposedAt),now:s.value,asked:q.value,mine:q.canDecide!==true,headerOnly:true,
    approve:{path,body:{proposalId:id,decision:"APPROVE"}},refuse:{path,body:{proposalId:id,decision:"REJECT",note:"Refused in the list of changes waiting for approval"}}}];
  });
+}
+/** The ward settings that one form changes together, in the words of the register (registers/facility-settings.d/ward-observation.json). */
+export const WARD_VALUES:Record<string,[string,string]>={
+ roundHours:["Hours between nursing rounds","Heures entre les tournées"],
+ taskLateMinutes:["A nursing task is late after (minutes)","Une tâche est en retard après (minutes)"],
+ feverTenthsC:["Fever from (tenths of °C, 380 = 38.0 °C)","Fièvre à partir de (dixièmes de °C)"],
+ lowSpo2:["Low oxygen below (%)","Oxygène bas sous (%)"],
+ slowPulse:["Slow pulse below (/min)","Pouls lent sous (/min)"],
+ fastPulse:["Fast pulse above (/min)","Pouls rapide au-dessus de (/min)"],
+ fastBreathing:["Fast breathing above (/min)","Respiration rapide au-dessus de (/min)"],
+ cleanBeforeReuse:["A bed is cleaned before it is used again","Un lit est nettoyé avant d’être réutilisé"],
+ isolationWarning:["Warn when an infectious patient gets an ordinary bed","Alerter quand un patient contagieux reçoit un lit ordinaire"]};
+/** GET /api/v1/clinical/adt/ward-observation-settings (V821): the one open proposal, with the values that would change. The person who asked decides
+ * too only where the service says that the hospital allows it (secondPerson false). */
+export function wardWaiting(data:unknown):SwitchOff[]{
+ const view=data&&typeof data==="object"?data as Row:{},q=view.pending as Row|null|undefined;
+ const version=q&&typeof q==="object"?Number(q.version):0;
+ if(!q||!Number.isInteger(version)||version<1)return [];
+ const now=(view.values??{}) as Row,asked=(q.values??{}) as Row,path="/api/beds/proxy/ward-observation-settings/"+version+"/decision";
+ return [{id:"m04.wards:"+version,name:["Ward settings","Paramètres des services"],reason:"",by:word(q.proposedBy),at:word(q.proposedAt),now:null,asked:null,
+  changes:Object.entries(WARD_VALUES).filter(([k])=>asked[k]!==undefined&&asked[k]!==now[k]).map(([k,name])=>({name,now:now[k],asked:asked[k]})),
+  mine:view.secondPerson===false?false:null,
+  approve:{path,body:{decision:"APPROVE",reasonCode:"SECOND_PERSON_APPROVED"}},refuse:{path,body:{decision:"DECLINE",reasonCode:"SECOND_PERSON_DECLINED"}}}];
+}
+/** GET /api/v1/clinical/observation-device-verification (V1062): the open change of "Device readings must be verified". Its proposer never decides. */
+export function deviceWaiting(base:string,data:unknown):SwitchOff[]{
+ const s=(data&&typeof data==="object"?(data as Row).setting:null) as Row|null|undefined,q=s?.pending as Row|null|undefined,id=word(q?.proposalId);
+ if(!s||!q||!UUID.test(id))return [];
+ const path=base+"/proposals/"+id.toLowerCase();
+ return [{id,name:["Device readings must be verified","Vérifier les mesures des appareils"],reason:word(q.reason),by:word(q.proposedBy),at:word(q.proposedAt),now:s.required,asked:q.required,mine:null,headerOnly:true,
+  approve:{path:path+"/approve",body:{}},refuse:{path:path+"/reject",body:{}}}];
 }
 /** GET /api/v1/programmes/facility-settings/proposals (V110): the money check of the health programmes. The refusal names its reason, as that service asks. */
 export function programmesWaiting(data:unknown):SwitchOff[]{

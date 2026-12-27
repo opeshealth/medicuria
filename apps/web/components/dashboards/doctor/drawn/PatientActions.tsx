@@ -260,17 +260,19 @@ export function EmergencyDrawer({lang,onClose,onDone}:{lang:Lang;patients:readon
  const t:W=T[lang];
  const [perms,setPerms]=useState<string[]|null|"failed">(null);
  const [picked,setPicked]=useState<string[]>([]),[reason,setReason]=useState(""),[patient,setPatient]=useState(""),[ack,setAck]=useState(false),[pin,setPin]=useState("");
+ // The PIN is asked again unless the hospital switched that off (pinRequired false).
+ const [askPin,setAskPin]=useState(true);
  const [confirming,setConfirming]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState("");
  type Mine={grant_id:string;reason:string;granted_at:string;review_status:string|null;review_deadline:string|null;review_note:string|null};
  const [mine,setMine]=useState<Mine[]|null|"failed">(null);
  // Own emergency accesses only: without REVIEW the server returns the caller's rows (actor_id = me).
  useEffect(()=>{let live=true;void accessCall<{items:Mine[]}>("GET","break-glass",{base:SCREENS}).then(r=>{if(live)setMine(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
- useEffect(()=>{let live=true;void accessCall<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(live)setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});return()=>{live=false;};},[]);
-  const ok=picked.length>0&&patient!==""&&reason.trim().length>=10&&ack&&pin.length>=4;
+ useEffect(()=>{let live=true;void accessCall<{items:string[];pinRequired?:boolean|null}>("GET","break-glass-eligible",{base:SCREENS}).then(r=>{if(!live)return;setPerms(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");if(r.ok)setAskPin(r.data?.pinRequired!==false);});return()=>{live=false;};},[]);
+  const ok=picked.length>0&&patient!==""&&reason.trim().length>=10&&ack&&(!askPin||pin.length>=4);
  const activate=async()=>{setBusy(true);setError("");
-  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:"patient:"+patient.toLowerCase(),acknowledged:true,pin}});
+  const r=await accessCall("POST","break-glass",{base:SCREENS,body:{permissions:picked,reason:reason.trim(),resourceRef:"patient:"+patient.toLowerCase(),acknowledged:true,...(askPin?{pin}:{})}});
   setBusy(false);setConfirming(false);setPin("");
-  if(!r.ok){setError(r.code==="pin_refused"||r.code==="pin_required"?t.pinWrong:r.code==="pin_locked"?t.pinLocked:r.code==="pin_check_unavailable"?t.pinDown:refusal(lang,r.code));return;}
+  if(!r.ok){if(r.code==="pin_required")setAskPin(true);setError(r.code==="pin_refused"||r.code==="pin_required"?t.pinWrong:r.code==="pin_locked"?t.pinLocked:r.code==="pin_check_unavailable"?t.pinDown:refusal(lang,r.code));return;}
   onDone(t.activated);onClose();};
  return <Drawer title={t.emergencyTitle} onClose={onClose} lang={lang}>
   <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();if(ok)setConfirming(true);else setError(T[lang].invalid);}}>
@@ -281,8 +283,8 @@ export function EmergencyDrawer({lang,onClose,onDone}:{lang:Lang;patients:readon
    </fieldset>
    <div className={cx.full}><PatientPicker id="pa-e-patient" label={t.concerned+" *"} value={patient} onChange={setPatient} lang={lang}/></div>
    <div className={cx.full}><Field label={t.reason+" *"} id="pa-e-reason"><textarea id="pa-e-reason" className={cx.in} minLength={10} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></Field></div>
-   <div className={cx.full}><Field label={t.pinAgain+" *"} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
-    <p id="pa-e-pin-nc">{t.pinNc}</p></div>
+   {askPin&&<div className={cx.full}><Field label={t.pinAgain+" *"} id="pa-e-pin"><input id="pa-e-pin" className={cx.in} type="password" inputMode="numeric" autoComplete="off" required minLength={4} maxLength={12} aria-describedby="pa-e-pin-nc" value={pin} onChange={e=>setPin(e.target.value.replace(/\D/g,""))}/></Field>
+    <p id="pa-e-pin-nc">{t.pinNc}</p></div>}
    <label className={cx.full}><input type="checkbox" checked={ack} onChange={e=>setAck(e.target.checked)}/> {t.ack}</label>
    <div className={cx.full}><Err text={error}/>
     {confirming?<><p role="alert">{t.confirm}</p><Acts><Btn icon={X} onClick={()=>setConfirming(false)}>{t.cancel}</Btn><Btn red icon={Check} busy={busy} onClick={()=>void activate()}>{t.confirmYes}</Btn></Acts></>

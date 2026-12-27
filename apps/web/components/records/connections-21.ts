@@ -453,9 +453,11 @@ const medreassess:Conn={
 
 /* ---------- M09 administration corrections waiting for a countersignature (V1060) ---------- */
 type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean;
+ /** false: the reader corrected this dose and the hospital, or the dose itself, asks for another person. */mayCountersign?:boolean;
  medicationDisplay?:string|null;originalDoseValue?:string|null;originalDoseUnitCode?:string|null;originalRouteCode?:string|null;originalOccurredAt?:string|null};
 const DOSE="/api/dose-administration/proxy/";
 const medfix:Conn={
+ secondBySetting:["a0"],
  why:b("The administration service did not give the corrections waiting for a countersignature.","Le service d'administration n'a pas donné les corrections en attente de contreseing."),
  actWhy:b("A correction is recorded from the medication round of the patient. Dose records are only added to: a correction that is wrong is corrected again there, never refused or erased. Another person countersigns, unless the hospital’s settings let one person do it.","Une correction s'enregistre depuis la tournée des médicaments du patient. Les enregistrements de dose ne font que s'ajouter : une correction erronée se corrige à nouveau, jamais refusée ni effacée. Une autre personne contresigne, sauf si les paramètres de l’hôpital permettent à une seule personne de le faire."),
  list:async({signal})=>{
@@ -467,7 +469,9 @@ const medfix:Conn={
     // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
    const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
    const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
-   return {id:k.correctionId,ref:whenOf(k.recordedAt,k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+   return {id:k.correctionId,ref:whenOf(k.recordedAt,k.correctionId),patientRef:k.patientId,state:"PENDING",
+    // The service would refuse this reader: no step is offered, and the record says who can take it.
+    ...(k.mayCountersign===false?{stepsOf:"OTHER_PERSON",waits:b("You recorded this correction. Another person must countersign it.","Vous avez saisi cette correction. Une autre personne doit la contresigner.")}:{}),by:k.correctedBy,at:k.recordedAt,
     values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||shortCode(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
@@ -491,7 +495,8 @@ const DEVICE_SETTING="/api/clinical/observation-governance/device-verification";
 const MERGE_RULE="registration.merge_second_person";
 const TOGGLES_21:Record<string,SettingToggle>={
  two:{
-  note:b("Changed in the control panel. Undoing a merge always needs another person.","Se modifie dans le panneau de contrôle. Annuler une fusion exige toujours une autre personne."),
+  // Undoing follows a rule of its own (registration.unmerge_second_person), so its sentence is true whatever that rule says.
+  note:b("Changed in the control panel. Undoing a merge needs another person, unless your hospital lets one person do both.","Se modifie dans le panneau de contrôle. Annuler une fusion exige une autre personne, sauf si votre hôpital permet à une seule personne de faire les deux."),
   readOnly:true,
   read:async(signal)=>{const r=await http<{rules?:{key:string;enabled:boolean;version:number}[]}>("GET","/api/hospital-settings/proxy/workflow-rules",{signal});
    if(!r.ok)return {ok:false,status:r.status,error:r.error};

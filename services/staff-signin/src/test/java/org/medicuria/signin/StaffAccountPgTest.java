@@ -678,6 +678,17 @@ class StaffAccountPgTest {
       assertTrue(now.contains(part), part + " in " + now);
   }
 
+  /** Every number of tries the page offers is taken: the old limit for administrators, which acts on nothing, moves along. */
+  @Test void theTriesOfARecoveryCodeGoUpToTwenty() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, "try", "21")));
+    ok(settings.propose("Bearer web", proposal(maker, "try", "20")));
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"try\":\"20\""));
+  }
+
   /** The drawing-15 settings: reached through the running service (AdminSettingsController is imported), read, proposed and approved. */
   @Test void theStaffAccountSettingsAreChangedByTwoPeople() throws Exception {
     owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);

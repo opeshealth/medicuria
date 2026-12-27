@@ -28,10 +28,10 @@ test("2: how the patient arrived is never assumed",async()=>{
  for(const c of ["WALK_IN","REFERRAL","OTHER","",null,undefined])assert.equal(arrivalAnswer(c),"",String(c));
  for(const f of ["NurseTriage","NurseTriageAgain"]){
   const s=read(web+"components/nursing/"+f+".tsx");
-  assert.doesNotMatch(s,/arr:"0"/,f);assert.match(s,/if\(!form\.arr\)return "arr:"\+t\.eArrived/,f);
+  assert.doesNotMatch(s,/arr:"0"/,f);assert.match(s,/if\(!form\.arr&&askedArrival\.current!==/,f+": asked once, never a stop");
  }
  const s=read(web+"components/nursing/NurseTriage.tsx");
- assert.match(s,/eArrived:"Choose how the patient arrived"/);assert.match(s,/eArrived:"Choisissez comment le patient est arrivé"/);
+ assert.match(s,/eArrived:"Choose how the patient arrived, or sign again/);assert.match(s,/eArrived:"Choisissez comment le patient est arrivé, ou signez/);
  assert.match(read(web+"components/dashboards/triage/emergency/ed-events.ts"),/WALK_IN:\["Walk-in","Sans rendez-vous"\]/);
  assert.doesNotMatch(read(web+"components/dashboards/triage/emergency/EdCase.tsx"),/"Mode d’arrivée"\),"—"\]/);
 });

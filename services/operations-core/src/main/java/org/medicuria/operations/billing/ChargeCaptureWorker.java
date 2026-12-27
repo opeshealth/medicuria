@@ -239,7 +239,9 @@ public class ChargeCaptureWorker implements SmartLifecycle {
 
  /** Moves one source's cursor to now without reading it (the consultation fee source that is not in force). */
  // Stored as now plus the overlap: the next read starts exactly at the last skip (mark less overlap), never re-reading earlier events.
- private void skipTo(Settings s,String cursor){
+ private void skipTo(Settings s,String cursor){skipTo(core,s,cursor);}
+ /** The same for the sources of {@link FolioCaptureWorker}: what is recorded while a charge is switched off is not charged when it is switched on later. */
+ static void skipTo(BillingCore core,Settings s,String cursor){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   int overlap=(int)(long)core.scoped(actor,()->org.medicuria.operations.FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",OVERLAP_SETTING));
   core.scoped(ChargeCaptureService.principal(s.cell(),s.facility()),()->core.jdbc.update("INSERT INTO medicuria_operations.m19_capture_cursors AS k(cell_id,facility_id,source_kind,captured_until) VALUES(?,?,?,clock_timestamp()+make_interval(mins=>?)) "+

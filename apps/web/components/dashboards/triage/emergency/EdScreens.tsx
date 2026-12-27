@@ -389,13 +389,13 @@ export function SettingsView(){
  // service without clinical:workflow_rules. Target times are the priority policy's; the second person for an outcome is the rule emergency.outcome_second_person in the hospital settings.
  const set=useEdSettings();const save=useSaveSettings();const forms=useForms();
  const cur=set.value&&typeof set.value==="object"?set.value:null;
- const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Target times are set in the priority policy. A second person for an outcome is set in the hospital settings.","Les délais cibles se règlent dans la politique de priorité. La seconde personne pour l’issue se règle dans les paramètres de l’hôpital.")
+ const off=cur?tr("Version ","Version ")+cur.version+(cur.changedAt?" · "+showTime(cur.changedAt):tr(" · install defaults"," · valeurs d’installation"))+". "+tr("Reassessment times are set in the priority policy. A second person for an outcome is set in the hospital settings.","Les délais de réévaluation se règlent dans la politique de priorité. La seconde personne pour l’issue se règle dans les paramètres de l’hôpital.")
   :set.value===undefined?t.loading:t.unavailable;
  const lines=(v:string)=>v.split("\n").map(x=>x.trim()).filter(Boolean);
  const edit=()=>cur&&forms.open({title:tr("Change emergency settings","Modifier les paramètres des urgences"),submit:tr("Save","Enregistrer"),
   fields:[{k:"beds",label:tr("Observation beds (one per line)","Lits d’observation (un par ligne)"),type:"textarea",value:cur.observationBeds.join("\n")},
    {k:"modes",label:tr("Arrival modes (one code per line)","Modes d’arrivée (un code par ligne)"),type:"textarea",req:true,value:cur.arrivalModes.join("\n")},
-   {k:"concerns",label:tr("Common concerns (one per line)","Motifs courants (un par ligne)"),type:"textarea",value:cur.commonConcerns.join("\n")},
+   {k:"concerns",label:tr("Common concerns (one per line; empty: the usual list)","Motifs courants (un par ligne ; vide : la liste habituelle)"),type:"textarea",value:cur.commonConcerns.join("\n")},
    {k:"preMax",label:tr("Longest ambulance pre-alert (minutes)","Pré-alerte ambulance maximale (minutes)"),type:"number",req:true,min:1,max:1440,value:String(cur.preAlertMaxMinutes??600)},
    {k:"review",label:tr("Next observation review after (minutes)","Prochaine revue d’observation après (minutes)"),type:"number",req:true,min:5,max:1440,value:String(cur.observationReviewMinutes??60)},
    {k:"two",label:tr("Changes need a second person","Les modifications exigent une seconde personne"),type:"select",req:true,options:[["yes",tr("Yes","Oui")],["no",tr("No","Non")]],value:cur.twoPerson===false?"no":"yes"}],
@@ -405,15 +405,18 @@ export function SettingsView(){
  const answer=async(id:string,decision:"APPROVED"|"REJECTED")=>{const e=await decide(id,decision);setRefused(e?refusalText(e,L==="fr"):"");set.reload();props.reload();};
  const pending=Array.isArray(props.value)?props.value:[];
  const sections:SetSection[]=[
-  {id:"levels",name:tr("Priority levels","Niveaux de priorité"),icon:Siren,desc:tr("Longest wait before a patient must be seen.","Délai maximal avant prise en charge."),
-   rows:(labels??[]).length?(labels??[]).map(l=>({k:l.code,label:l.code+" · "+(L==="fr"?l.fr:l.en),type:"info" as const,info:<span>{tr("Target time: not connected","Délai cible : non relié")}</span>}))
+  {id:"levels",name:tr("Priority levels","Niveaux de priorité"),icon:Siren,desc:tr("When a waiting patient is assessed again.","Quand un patient en attente est réévalué."),
+   rows:(labels??[]).length?(labels??[]).map(l=>({k:l.code,label:l.code+" · "+(L==="fr"?l.fr:l.en),type:"info" as const,info:<span>{l.reassessMinutes?tr("Assess again after ","Réévaluer après ")+l.reassessMinutes+" min":tr("No time set","Aucun délai fixé")}</span>}))
     :[{k:"none",label:tr("No active priority policy","Aucune politique de priorité active"),type:"info",info:<span>—</span>}]},
   {id:"beds",name:tr("Observation beds","Lits d’observation"),icon:BedDouble,rows:[{k:"beds",label:tr("Beds","Lits"),type:"chips",value:cur?.observationBeds??[]},{k:"review",label:tr("Next review after","Prochaine revue après"),type:"info",info:<span>{(cur?.observationReviewMinutes??60)+" min"}</span>}]},
-  {id:"arr",name:tr("Arrival and outcome","Arrivée et issue"),icon:UserPlus,rows:[{k:"modes",label:tr("Arrival modes","Modes d’arrivée"),type:"chips",value:(cur?.arrivalModes??[]).map(m=>word(MODE_WORDS,m,L==="fr"))},{k:"concerns",label:tr("Common concerns","Motifs courants"),type:"chips",value:cur?.commonConcerns??[]},{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"toggle",value:false}]},
+  {id:"arr",name:tr("Arrival and outcome","Arrivée et issue"),icon:UserPlus,rows:[{k:"modes",label:tr("Arrival modes","Modes d’arrivée"),type:"chips",value:(cur?.arrivalModes??[]).map(m=>word(MODE_WORDS,m,L==="fr"))},{k:"concerns",label:tr("Common concerns","Motifs courants"),type:"chips",value:cur&&!cur.commonConcerns.length?[tr("Usual list","Liste habituelle")]:cur?.commonConcerns??[]},typeof cur?.outcomeSecondPerson==="boolean"?{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"toggle",value:cur.outcomeSecondPerson}
+    :{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"info",info:<span>{tr("Unless your hospital lets one person do both.","Sauf si votre hôpital permet à une seule personne de faire les deux.")}</span>}]},
   {id:"safety",name:tr("Safety rules","Règles de sécurité"),icon:ShieldCheck,desc:tr("These cannot be switched off.","Non désactivables."),rows:[{k:"a",label:tr("Care is never delayed for payment or paperwork","Les soins ne sont jamais retardés"),type:"lock"},{k:"b",label:tr("Emergency access to a record is reviewed afterwards","Accès d’urgence revu après coup"),type:"lock"}]},
  ];
  return <>
-  <SetupPage icon={Settings} title={t.v_settings} sub={tr("Samples, to be set and approved by the hospital’s clinicians. A change needs a second person.","À définir par les cliniciens. Un changement exige une seconde personne.")} sections={sections} at={at} onAt={setAt} off={off}/>
+  <SetupPage icon={Settings} title={t.v_settings} sub={tr("Samples, to be set and approved by the hospital’s clinicians.","À définir par les cliniciens.")+" "+(cur?.twoPerson===false?tr("A change applies at once.","Un changement s’applique aussitôt.")
+   :cur?.twoPerson?tr("A change needs a second person.","Un changement exige une seconde personne.")
+   :tr("A change needs a second person, unless your hospital lets one person do both.","Un changement exige une seconde personne, sauf si votre hôpital permet à une seule personne de faire les deux."))} sections={sections} at={at} onAt={setAt} off={off}/>
   {boss&&cur&&<ListTools><Btn icon={Pencil} label={tr("Change settings","Modifier les paramètres")} onClick={edit}/></ListTools>}
   {boss&&pending.length>0&&<Card title={tr("Changes waiting for a second person","Modifications en attente d’une seconde personne")} id="em-set-props">
    {refused&&<StateMessage kind="error" message={refused}/>}

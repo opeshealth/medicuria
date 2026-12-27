@@ -79,6 +79,10 @@ test("the register reads the service's own names and asks no codes",()=>{
  assert.ok(src.includes('settled:["OK"]'),"equipment in service is not waiting work");
  assert.ok(file("register/Workspace.tsx").includes("settled?.includes(r.state)"));
 });
+test("a meal the system stops goes to the first role of the hospital's own list",()=>{
+ const java=p=>readFileSync(new URL("../services/nutrition-core/src/main/java/org/medicuria/nutrition/"+p,import.meta.url),"utf8");
+ assert.ok(!java("DeliveryService.java").includes("CLINICAL_DIETITIAN"));assert.match(java("DeliveryService.java"),/firstCode\(db,"incident_escalation_roles"\)/);
+});
 test("a programme line names the person of its case, not the reference",()=>{
  const list=[{id:"c1",value:"c1",patient:"p1",what:"",at:"2026-12-20",state:""},{id:"c2",value:"MAL-7",patient:"",what:"Cluster",at:"",state:""}];
  const name=p=>p==="p1"?"Ada T":"",day=d=>d.split("-").reverse().join("/");

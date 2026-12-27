@@ -1124,13 +1124,25 @@ public class SchedulingStore {
   * The settings of this service: whoever reads appointments, or whoever may only change the settings. That second right opens no appointment and no follow-up.
   */
  private static void settingsReader(Actor a){if(!a.grants().contains("m02:facility_settings"))a.require("m02:read");}
- /** The hospital's time zone. Other services read it here; "configured" is false while none is set. */
+ /** The zone in use until the hospital saves its own: the one given at installation, else the shipped default. */
+ private ZoneId installZone=ZoneId.of("Africa/Douala");
+ /** Reads the zone given at installation. A name that is not a time zone stops the start, so no day is ever counted in a wrong zone unseen. */
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@Value("${medicuria.scheduling.facility-zone:}")String given){if(!given.isBlank())installZone=ZoneId.of(zone(given.strip()));}
+ /** The zone of this service while no hospital has saved one. */
+ ZoneId installZone(){return installZone;}
+ /** The hospital's time zone, read in the caller's own transaction. */
+ ZoneId zoneOf(Actor a){
+  var saved=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
+  return saved.isEmpty()||saved.get(0)==null?installZone:ZoneId.of(saved.get(0));
+ }
+ /** The hospital's time zone. Other services read it here; "configured" is false while none is saved, and "defaultTimeZone" is then the one in use. */
  public Map<String,Object> facility(Actor a){
   settingsReader(a);
   return scoped(a,()->{
    var rows=jdbc.queryForList("SELECT time_zone,version FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    Map<String,Object> out=new LinkedHashMap<>();
-   if(rows.isEmpty()){out.put("configured",false);return out;}
+   if(rows.isEmpty()){out.put("configured",false);out.put("defaultTimeZone",installZone.getId());return out;}
    out.put("configured",true);out.put("timeZone",str(rows.get(0).get("time_zone")));
    out.put("version",((Number)rows.get(0).get("version")).longValue());
    return out;
@@ -1297,9 +1309,7 @@ public class SchedulingStore {
    for(Integer d:req.daysOfWeek()){if(d==null||d<1||d>7)throw new Denied("invalid_recurrence");days.add(d);}
    if(span<0||span>92||req.durationMinutes()<5||req.durationMinutes()>1440||days.isEmpty()||days.size()!=req.daysOfWeek().size())
     throw new Denied("invalid_recurrence");
-   var settings=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
-   if(settings.isEmpty())throw new Denied("facility_time_zone_required");
-   ZoneId zoneId=ZoneId.of(str(settings.get(0).get("time_zone")));
+   ZoneId zoneId=zoneOf(a);
    if(!"ACTIVE".equals(row(a,"resources",req.resourceId()).get("status")))throw new Denied("resource_not_active");
    List<Instant[]> windows=new ArrayList<>();
    for(java.time.LocalDate d=req.validFrom();!d.isAfter(req.validUntil());d=d.plusDays(1)){
@@ -1409,8 +1419,7 @@ public class SchedulingStore {
   * correction asks for nothing twice. The words do not mention the death: the list is read at an open desk.
   */
  private int askToRebook(Actor a,UUID key,UUID patient){
-  var zones=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
-  ZoneId zone=zones.isEmpty()||zones.get(0)==null?ZoneOffset.UTC:ZoneId.of(zones.get(0));
+  ZoneId zone=zoneOf(a);
   LocalDate today=LocalDate.now(clock.withZone(zone));int n=0;
   for(var p:jdbc.queryForList("SELECT p.id,s.starts_at,"+RESOURCE_NAMES+" FROM medicuria_schedule.appointments p JOIN medicuria_schedule.appointment_closure_reasons c ON c.cell_id=p.cell_id AND c.facility_id=p.facility_id "+
     "AND c.appointment_id=p.id AND c.status='CANCELLED' AND c.reason_code=? JOIN medicuria_schedule.slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id "+
@@ -1597,9 +1606,8 @@ public class SchedulingStore {
     return result(200,id,status,version);
    }
    var slot=row(a,"slots",(UUID)appt.get("slot_id"));
-   var tz=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",a.cell(),a.facility());
    reminders.request(a,new SchedulingPorts.ReminderRequest(id,((Timestamp)slot.get("starts_at")).toInstant(),
-    tz.isEmpty()?null:str(tz.get(0).get("time_zone")),a.cell(),a.facility()));
+    zoneOf(a).getId(),a.cell(),a.facility()));
    audit(a,key,"appointment",id,"REMINDER_REQUESTED",version);
    return result(200,id,status,version);
   });

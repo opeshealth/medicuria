@@ -127,6 +127,24 @@ test('imaging requests: the row, acceptance and return', async () => {
   await refused({ [path]: [409, { code: 'illegal_state' }] }, a['Return request'], { values: { 0: 'Wrong side' }, row: rows[0], key: KEY, ctx: rad }, 409, /state/);
 });
 
+test('imaging: check-in and echo reports follow the hospital settings', async () => {
+  const x = (o) => ({ requestId: O1, patientId: P1, modalityCode: 'US', lifecycleState: 'REQUESTED', screeningState: 'CLEARED', vettingState: 'NEW', version: 1, ...o });
+  const offered = async (settings, o) => {
+    hospital({ ...names, 'GET clinical/imaging/worklists/requests': { items: [x(o)] }, 'GET clinical/imaging/worklists/acquisition': { items: [] }, 'GET clinical/imaging/settings': settings });
+    const [r] = await SCREENS['w-arrival-queue'].list.load(echo);
+    return SCREENS['w-arrival-queue'].rowActions['Record arrival'].when(r);
+  };
+  assert.equal(await offered({}, {}), true);
+  assert.equal(await offered({ imagingWalkIn: false }, {}), false);
+  assert.equal(await offered({ imagingWalkIn: false }, { lifecycleState: 'SCHEDULED' }), true);
+  assert.equal(await offered({ vettingRequired: true }, {}), false);
+  assert.equal(await offered({ vettingRequired: true }, { vettingState: 'VETTED' }), true);
+  const form = Object.values(SCREENS).flatMap((s) => Object.entries(s.actions ?? {})).find(([k]) => k === 'General scan report')[1];
+  hospital({ 'GET clinical/imaging/settings': { sonographerPreliminaryReports: false } });
+  assert.match(await form.blocked(echo), /only the radiologist/); assert.equal(await form.blocked(rad), null);
+  hospital({ 'GET clinical/imaging/settings': {} }); assert.equal(await form.blocked(echo), null);
+});
+
 test('echography lists hold ultrasound only', async () => {
   hospital({ ...names, 'GET clinical/imaging/worklists/requests': { items: [IMG, { ...IMG, requestId: 'ct', modalityCode: 'CT' }] } });
   assert.deepEqual((await SCREENS['w-arrival-queue'].list.load(echo)).map((r) => r.id), [O1]);

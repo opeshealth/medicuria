@@ -302,9 +302,9 @@ public final class FacilitySettings {
     "La facture d'un fournisseur est rapprochée et payée par d'autres personnes que celles qui ont demandé les marchandises ou saisi la facture (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("supplier_payment_separate_people","The person who asked for or received the goods does not record the payment",
     "La personne qui a demandé ou reçu les marchandises n'enregistre pas le paiement",1,0,1),
-   SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of(),
+   SettingSpec.codes("return_reasons","Reasons for a return to supplier","Motifs de retour au fournisseur",16,Set.of("OTHER"),
     "DAMAGED","Damaged","Endommagé","WRONG_ITEM","Wrong item","Article erroné","EXCESS","Excess","Excédent","QUALITY","Quality","Qualité","OTHER","Other","Autre"),
-   SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of(),
+   SettingSpec.codes("supplier_document_kinds","Supplier document types","Types de documents fournisseur",24,Set.of("REGISTRATION"),
     "REGISTRATION","Registration","Immatriculation","TAX","Tax","Fiscalité","QUALIFICATION","Qualification","Qualification",
     "INSURANCE","Insurance","Assurance","CONTACT","Contact","Contact","OTHER","Other","Autre"),
    // Three-way match tolerance (drawn stock office: order, goods received and invoice must agree within this percent).
@@ -361,7 +361,7 @@ public final class FacilitySettings {
    SettingSpec.number("count_frequency_a_days","Count A-class items at least every this many days","Compter les articles de classe A au moins tous les 30 jours par défaut",30,1,366),
    SettingSpec.number("count_frequency_b_days","Count B-class items at least every this many days","Compter les articles de classe B au moins tous les 90 jours par défaut",90,1,366),
    SettingSpec.number("count_frequency_c_days","Count C-class items at least every this many days","Compter les articles de classe C au moins tous les 180 jours par défaut",180,1,730),
-   SettingSpec.number("recount_variance_percent","Count variance (percent) above which a recount is ordered","Écart de comptage (pour cent) au-delà duquel un recomptage est ordonné",2,0,100),
+   SettingSpec.number("recount_variance_percent","Count variance (percent) above which a recount is suggested","Écart de comptage (pour cent) au-delà duquel un recomptage est conseillé",2,0,100),
     // Department stock requests (drawn stock office rules): whether the head of department approves a
     // request before the stock office sees it, whether the stock office approves it at all, and whether
     // the person who issued the stock may also confirm its receipt. Stamped on each request at submit.
@@ -739,12 +739,23 @@ public final class FacilitySettings {
  }
  /** Marker permission held only by the finance manager job (pilot-roles.catalog, owner decision 21 December 2026). */
  public static final String FINANCE_MANAGER="m19:finance_manager";
+ /** What a hospital may switch off for the finance manager. The settings list names those that are off for the reader, so a page closes the button first. */
+ static final List<String> FINANCE_MANAGER_RIGHTS=List.of("finance_manager_may_create_bill","finance_manager_may_reconcile","finance_manager_may_propose_price","finance_manager_may_change_settings");
  /**
   * True when the caller is the finance manager and the hospital switched that finance manager right off (setting = 0).
   * Other jobs holding the same permission (cashier, billing officer) are not affected. Call inside the scoped transaction.
   */
  public static boolean financeManagerRightOff(JdbcTemplate jdbc,OperationWorkflow.Actor a,String key){
   return a.permissions().contains(FINANCE_MANAGER)&&number(jdbc,a.cell(),a.facility(),"M19",key)==0;
+ }
+ /** The shipped whole number, whatever the hospital stored. */
+ static long shipped(String module,String key){return ((Number)spec(module,key).fallback()).longValue();}
+ /** The two cold room limits: the lowest must stay below the highest, otherwise every reading would be an alarm. */
+ private void requireColdLimits(OperationWorkflow.Actor a,String module,String key,Object value){
+  boolean min="cold_chain_min_celsius".equals(key);
+  if(!"M22".equals(module)||!(min||"cold_chain_max_celsius".equals(key)))return;
+  long v=((Number)value).longValue(),other=number(jdbc,a.cell(),a.facility(),"M22",min?"cold_chain_max_celsius":"cold_chain_min_celsius");
+  if(min?v>=other:v<=other)throw new WorkflowViolation("setting_order_invalid");
  }
  /** The stored value or the shipped default, in its stored form. Call inside the scoped transaction that uses it. */
  public static Object valueOrDefault(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
@@ -794,6 +805,11 @@ public final class FacilitySettings {
   }
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("module",module);m.put("settings",out);m.put("canEdit",mayEdit(a.permissions(),module));
+  if("M19".equals(module)){
+   List<String> closed=FINANCE_MANAGER_RIGHTS.stream().filter(k->financeManagerRightOff(jdbc,a,k)).toList();
+   m.put("closedToYou",closed);
+   if(closed.contains("finance_manager_may_change_settings"))m.put("canEdit",false);
+  }
   boolean guarded=switchOffGuarded(a)&&SPECS.get(module).stream().anyMatch(s->safeValue(s.key())!=null);
   if(hasTwoPerson(module)||guarded||secondPersonOn(a,module)||hasOpenProposal(a,module)){
    m.put("twoPerson",secondPersonOn(a,module)||hasTwoPerson(module));
@@ -986,6 +1002,7 @@ public final class FacilitySettings {
     a.cell(),a.facility(),module,key);
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new WorkflowViolation("stale_version");
+   requireColdLimits(a,module,key,value);
    if(now.isEmpty())jdbc.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,?::jsonb,?)",
      a.cell(),a.facility(),module,key,encoded,a.actor());
    else jdbc.update("UPDATE medicuria_operations.facility_settings SET value=?::jsonb,version=version+1,updated_by=?,updated_at=clock_timestamp() "+

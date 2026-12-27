@@ -127,7 +127,9 @@ export function doseForm(payload:Row|null):DoseForm{
  return {sites,bedsidePin:p.bedsideWitnessPin!==false,identity:strings(p.identityMethods).map(c=>({...named(c),manual:manual.includes(c)})),
   reasons:Object.fromEntries(REASON_GROUPS.map(g=>[g,strings(reasons[g]).map(named)])) as Record<ReasonGroup,Named[]>,
   minutes:Object.fromEntries(POLICY_TIMES.map(k=>[k,typeof p[k]==="number"?String(p[k]/60):""])),witnessFor:strings(p.witnessRequiredFlags),correctionWitness:payload?p.correctionWitnessRequired===true:true,
-  inputs:payload?strings(p.requiredSafetyInputIds):["m07.allergy_status"],privileges:strings(p.requiredPrivilegeCodes),report:strings(p.escalationRequiredOutcomes),
+  inputs:payload?strings(p.requiredSafetyInputIds):["m07.allergy_status"],privileges:strings(p.requiredPrivilegeCodes),
+  // OMITTED in an earlier policy has no effect (DoseAdministrationModel.typedReferenceOutcomes): it is neither shown nor sent again.
+  report:strings(p.escalationRequiredOutcomes).filter(x=>x!=="OMITTED"),
   downtime:typeof p.downtimeProcedureRef==="string"?p.downtimeProcedureRef:"",units:strings(p.doseUnitSystems),routes:strings(p.routeSystems),siteLists:strings(p.siteSystems)};
 }
 const wordsFit=(w:string)=>w.trim().length>0&&w.length<=120&&!/[<>\u0000-\u001f\u007f]/.test(w);

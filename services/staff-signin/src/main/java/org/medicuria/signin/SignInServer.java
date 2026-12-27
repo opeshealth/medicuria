@@ -749,8 +749,11 @@ public final class SignInServer {
     };
   }
 
-  private static String lang(String asked, String accept) {
+  /** The language the person asked for, else the hospital's own (its profile), else the browser's. */
+  private static String lang(String asked, String accept) { return lang(asked, HospitalIdentity.current().language(), accept); }
+  static String lang(String asked, String hospital, String accept) {
     if ("fr".equals(asked) || "en".equals(asked)) return asked;
+    if (hospital != null) return hospital;
     return accept != null && accept.toLowerCase().startsWith("fr") ? "fr" : "en";
   }
 

@@ -56,6 +56,15 @@ test("from Arrived to signed and in the doctor's queue: one form, one press",asy
  assert.equal(s.done.filter(a=>a.startsWith("OBSERVATION")).length,1,"all vital signs go in one command");assert.equal(s.vitals.length,6);
  assert.match(p.host.textContent,/Patient is in the doctor's queue/);
 });
+test("how the patient arrived is asked once; the second press signs without it",async()=>{
+ // The stand-in browser of this test has no animation frames; the page uses one to move to the question.
+ globalThis.requestAnimationFrame??=f=>setTimeout(f,0);
+ const s=triageService(),p=await open(s),sign=()=>p.host.querySelector('[data-nurse-triage-card] button[type="submit"]');
+ await fill(p);await change(p.host.querySelector("#nt-arr"),"");
+ await press(sign());await settle();assert.notEqual(s.doctor,POINT,"the first press asks");
+ await press(sign());await settle();assert.equal(s.doctor,POINT,p.host.textContent);
+ assert.doesNotMatch(s.note,/Arrived/,"the note does not say what nobody chose");await p.close();
+});
 test("a workstation whose clock is days behind or ahead still signs: the readings carry the service's time",async()=>{
  const real=Date.now;
  for(const days of [-3,3]){

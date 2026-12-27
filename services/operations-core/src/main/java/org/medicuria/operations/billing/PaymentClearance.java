@@ -134,7 +134,9 @@ public class PaymentClearance {
  /** Whether a transfer, a mobile payment or an advance on this bill still waits for its check. Used when services wait for that check. Call inside the scoped transaction. */
  boolean uncheckedMoney(OperationWorkflow.Actor a,UUID invoice){
   return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
-   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+") "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+" "+
+   // A payment taken off the bill (not received, or given back) no longer waits for a check.
+   "AND p.amount_minor>COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status='SETTLED'),0)) "+
    "OR EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
    "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
    "FROM "+T+"m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));

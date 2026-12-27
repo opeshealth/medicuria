@@ -53,7 +53,7 @@ async function proxy(request:NextRequest,method:"GET"|"POST"){
  }
  try{
   const res=await fetch(new URL(path,source),{method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)});
-  if(![200,201,400,401,403,404,409,415,422,503].includes(res.status))return fail("hand_offs_unavailable",503);
+  if(![200,201,202,400,401,403,404,409,415,422,503].includes(res.status))return fail("hand_offs_unavailable",503);
   const raw=await res.text();
   if(raw.length>262144)return fail("response_too_large",503);
   let value;

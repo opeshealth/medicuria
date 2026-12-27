@@ -11,7 +11,7 @@ import {OPS_COOKIE,opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {readReviewerProof} from "../../lib/app-shell/reviewer-proof.mjs";
 import {claimsWithKeptKeys} from "../../lib/issuer-keys.mjs";
 import {sessionId} from "../../lib/session-renewal.mjs";
-import {requestLanguage} from "../../lib/app-shell/request-language";
+import {signInLanguage} from "../../lib/app-shell/sign-in-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {ArrowRight,ChevronDown,CircleHelp,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
 import {LoginAnatomy,LoginStatus} from "./LoginAnatomy";
@@ -26,7 +26,7 @@ import {LoginRolePicker} from "./LoginRolePicker";
 import {LOGIN_TEXT as TEXT} from "./login-text";
 
 export const dynamic="force-dynamic";
-export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}});
+export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}},signInLanguage);
 
 /** Reviewers only (MEDICURIA_DEMO_LOGIN_FOR): the job list is shown to the browser that the start address would accept, and to nobody else. */
 async function reviewerHere(){
@@ -45,7 +45,7 @@ async function reviewerHere(){
  * The two fields are on this page when the sign-in service answers under this same web address; otherwise the button opens the service's page.
  */
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[];ended?:string|string[]}>}){
- const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
+ const params=await searchParams,locale=await signInLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env)&&(!demoReviewersOnly(process.env)||await reviewerHere());
  const operations=params.workspace==="operations";
  const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);

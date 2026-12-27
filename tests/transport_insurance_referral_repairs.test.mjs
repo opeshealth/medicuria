@@ -339,3 +339,21 @@ test("the dispatcher who escalates a delay can resolve it; a second person is a 
  assert.match(at("apps/web/components/drawn-support/register/settings-17.ts"),/esc:opsIO\("M25","escalated_delay_second_person"\)/);
  assert.match(page,/k:"esc",type:"toggle"/);assert.match(page,/SETTINGS_TOGGLE=new Set\(\[[^\]]*"esc"/);
 });
+
+test("the write-off of an appeal and the approval of a trip cost ask for another person only while the hospital does",async()=>{
+ const S="/api/insurance/proxy/register-settings",O="/api/operations/proxy/M25/facility-settings",claim={...request,id:CLM,screen:"appeals",status:"PENDING"};
+ const appeal=async()=>(await INSURANCE.appeals.read()).rows.find(x=>x.key===CLM).onePerson,cost=async()=>(await TRANSPORT.tripcost.read()).rows[0].onePerson;
+ answers={"/api/insurance/proxy/registers/appeals":[claim],costs:[{costId:TRP,tripId:TRP,decision:"PENDING"}]};
+ assert.ok(!await appeal(),"not read: the words stay");assert.ok(!await cost(),"not read: the words stay");
+ answers[S]={settings:[{key:"register_single_person_allowed",value:true}]};answers[O]={settings:[{key:"trip_cost_needs_second_person",value:0}]};
+ assert.equal(await appeal(),true);assert.equal(await cost(),true);
+ answers[S]={settings:[{key:"register_single_person_allowed",value:false}]};answers[O]={settings:[{key:"trip_cost_needs_second_person",value:1}]};
+ assert.ok(!await appeal());assert.ok(!await cost());
+});
+
+test("the claim page names a second person for the insurer's answer and the write-off only when the hospital asks for one, in both languages",()=>{
+ const at=p=>readFileSync(new URL("../apps/web/components/billing-and-cashier/cx/"+p,import.meta.url),"utf8"),page=at("Insurance.tsx"),words=at("words.ts");
+ for(const key of ["claim_payment_answer_second_person","claim_write_off_second_person"])assert.ok(page.includes('second("'+key+'")'),key);
+ assert.match(page,/asked\?\.own_decision_allowed===true\?/);
+ for(const x of [...page.matchAll(/two(?:Answer|WriteOff)===(?:true|false)\?("[^"]+")/g),...page.matchAll(/:("[^"]+unless your hospital lets one person do both\.")/g)])assert.ok(words.includes(x[1]+":"),x[1]);
+});

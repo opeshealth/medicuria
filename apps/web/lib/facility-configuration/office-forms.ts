@@ -90,7 +90,9 @@ export function mayHold(category:RoleProfile["category"],held:readonly string[],
 /** Work areas a profile of this kind may name: a platform administrator signs in to no area of care. */
 export const mayEnter=(category:RoleProfile["category"],area:string):boolean=>category!=="ADMINISTRATION"||!["clinical","pharmacy","nutrition"].includes(area);
 /** The words under one name of a message: its versions by language, newest first. */
-export type MessageRow={templateRef:string;locale:"en"|"fr";version:number;body:string;state:"ACTIVE"|"WAITING"|"EARLIER";createdBy:string;mine:boolean;createdAt:string};
+/** mayActivate: the hospital's second-person rule lets the reader put the text in use. A service that does not say it yet keeps the author out. */
+export type MessageRow={templateRef:string;locale:"en"|"fr";version:number;body:string;state:"ACTIVE"|"WAITING"|"EARLIER";createdBy:string;mine:boolean;mayActivate?:boolean;createdAt:string};
+export const mayPutInUse=(r:Pick<MessageRow,"mine"|"mayActivate">):boolean=>r.mayActivate??!r.mine;
 export function messageGroups(rows:readonly MessageRow[]):{name:string;locale:"en"|"fr";rows:MessageRow[]}[]{
  const out=new Map<string,MessageRow[]>();
  for(const r of rows){const k=r.templateRef+"\n"+r.locale;out.set(k,[...(out.get(k)??[]),r]);}

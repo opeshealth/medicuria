@@ -815,7 +815,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
     "Content-Disposition":upstream.headers.get("content-disposition")??"attachment"}});
   }
   if(upstream.status===204)return new NextResponse(null,{status:204,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
-  if(![200,201,400,401,403,404,409,412,413,422,503].includes(upstream.status))
+  if(![200,201,202,400,401,403,404,409,412,413,422,503].includes(upstream.status))
    return send("operations_upstream_unavailable",503);
   const raw=await upstream.text();
   if(raw.length>1048576)return send("response_too_large",503);

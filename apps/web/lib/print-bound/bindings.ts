@@ -5,6 +5,7 @@ import {loadP03,presentP03} from "../lab/specimen-collection-label.ts";
 import {loadP04,presentP04} from "../lab/laboratory-result-report.ts";
 import {loadP05,presentP05} from "../imaging/radiology-report.ts";
 import {bloodCode,loadBlood,presentBlood} from "../blood-bank/print-blood.ts";
+import {summaryNotes} from "./summary-titles.ts";
 export type Locale="en"|"fr";
 export type Json=Record<string,unknown>;
 export const BOUND_CODES=["P01","P02","P03","P04","P05","P08","P09","P13","P14","HT-BLO-005","HT-BLO-006","HT-BLO-008"] as const;
@@ -34,12 +35,6 @@ function failure(r:Reply):Reason{
 }
 
 const CLOSED_APPOINTMENT=["CANCELLED","NO_SHOW","FULFILLED"];
-/** Shipped default; a facility sets its own titles in the M31 signing settings. They are read with the letterhead, which every member of staff may read. */
-const SUMMARY_TITLES=["discharge summary","résumé de sortie"];
-const summaryTitles=(settings:Optional):string[]=>{
- const v="body" in settings?obj(settings.body).dischargeSummaryTitles:null;
- return Array.isArray(v)&&v.length>0&&v.every(x=>typeof x==="string")?v.map(x=>x.trim().toLowerCase()):SUMMARY_TITLES;
-};
 const PATIENT="/api/registry/proxy/read/";
 
 /** Reads every source of one document for one reference. Any failure of the main record refuses the document; a failed secondary source is named in its fields. */
@@ -92,9 +87,9 @@ export async function load(code:BoundCode,reference:string|null,read:Read):Promi
     after=index.nextId;
    }
    const final=notes.filter(n=>n.status==="SIGNED"||n.status==="AMENDED");
-   const titles=summaryTitles(await maybe("/api/operations/proxy/M31/print-branding"));
-   const isSummary=(n:Json)=>titles.includes(s(n.title).trim().toLowerCase());
-   const roots=final.filter(n=>isSummary(n)&&!final.some(p=>p.id===n.parent));
+   // The titles are read with the letterhead, which every member of staff may read.
+   const letterhead=await maybe("/api/operations/proxy/M31/print-branding");
+   const roots=summaryNotes(final.filter(n=>!final.some(p=>p.id===n.parent)),"body" in letterhead?letterhead.body:null);
    if(roots.length===0)throw new Refusal("noSummary");
    if(roots.length>1)throw new Refusal("manySummaries");
    // The summary and every signed amendment of it, whatever title the amendment carries.

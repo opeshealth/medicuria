@@ -17,8 +17,8 @@
   "table": "observation_device_verification_settings",
   "state": "working",
   "clinical": true,
-  "helpEn": "On: a reading sent by a device counts after a second person checked it. Off: it counts at once.",
-  "helpFr": "Activé : une mesure envoyée par un appareil compte après le contrôle d’une seconde personne. Désactivé : elle compte aussitôt."
+  "helpEn": "On: a reading sent with the device it came from counts after a second person checked it. Off: it counts at once. The bedside screens do not send the device yet, so today no reading is held.",
+  "helpFr": "Activé : une mesure envoyée avec son appareil d’origine compte après le contrôle d’une seconde personne. Désactivé : elle compte aussitôt. Les écrans de chevet n’envoient pas encore l’appareil : aucune mesure n’est donc retenue aujourd’hui."
  },
  {
   "key": "observation.device_verification.second_person",

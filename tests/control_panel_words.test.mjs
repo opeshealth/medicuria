@@ -26,7 +26,7 @@ test("no help only tells how versions are kept",()=>{
  for(const s of mine)assert.doesNotMatch((s.helpEn??"")+(s.helpFr??""),/new version with|nouvelle version avec|outbox|boîte d’envoi|The form sets/,s.key);
 });
 test("every choice has its words in both languages, and no name shows a code",()=>{
- for(const [s,f] of fields)if(f.type==="select")for(const o of f.options??[])for(const l of ["en","fr"])if(!["en","fr"].includes(o))assert.doesNotMatch(optionWord(f,o,l),/^[A-Z][A-Z0-9_]+$/,s.key+" "+f.name+" "+o);
+ for(const [s,f] of fields)if(f.type==="select")for(const o of f.options??[])for(const l of ["en","fr"])if(!["en","fr"].includes(o)&&!["MRI","IRM","PET","TEP"].includes(optionWord(f,o,l)))assert.doesNotMatch(optionWord(f,o,l),/^[A-Z][A-Z0-9_]+$/,s.key+" "+f.name+" "+o);
  for(const s of mine)for(const label of [s.labelEn,s.labelFr])assert.doesNotMatch(label,CODE,s.key);
  for(const [s,f] of fields)for(const label of [f.labelEn,f.labelFr])if(f.rows||f.tick||f.type==="select")assert.doesNotMatch(label,CODE,s.key+" "+f.name);
 });

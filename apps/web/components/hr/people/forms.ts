@@ -264,17 +264,19 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
  },
  visitors:env=>async(v,key)=>{
   if(!v.name||!v.date)return local(env.t("Give the visitor and the date.","Indiquez le visiteur et la date."));
-  let from=at(v.date,"00:00"),until=at(v.date,"23:59");
+  let from:string|null=at(v.date,"00:00"),until=at(v.date,"23:59");
   // A hospital may allow less than a whole day: the pass then starts now, and only on the day itself.
-  const limit=await call<{maxHours?:number}>("GET","visitors/passes");if(!limit.ok)return limit;
-  const hours=limit.data?.maxHours??24;
+  // Where the wished start is further back than the hospital allows (five minutes spare for the clocks), none is sent: the service starts the pass at its own present time.
+  const limit=await call<{maxHours?:number;maxHoursBack?:number}>("GET","visitors/passes");if(!limit.ok)return limit;
+  const hours=limit.data?.maxHours??24,back=limit.data?.maxHoursBack??24;
   if(hours<24){
    if(v.date!==facilityToday())return local(env.t(`A pass lasts at most ${hours} h in this hospital. Issue it on the day of the visit.`,`Un laissez-passer dure au plus ${hours} h dans cet hôpital. Délivrez-le le jour de la visite.`));
    // The start is kept with the key: sending the same form again after a lost answer is the same pass.
    if(passStart?.key!==key)passStart={key,at:Date.now()};
    from=new Date(passStart.at).toISOString();const end=new Date(passStart.at+hours*3_600_000).toISOString();
    if(!until||end<until)until=end;
-  }
+   if(back===0)from=null;
+  }else if(v.date===facilityToday()&&from&&Date.parse(from)<Date.now()-back*3_600_000+300_000)from=null;
   return call("POST","visitors/passes",{key,body:{visitorName:v.name.trim(),phone:null,patientRef:null,wardLabel:(v.why??"").trim()||null,validFrom:from,validUntil:until}});
  },
  advances:(env,fixed)=>async(v,key)=>{

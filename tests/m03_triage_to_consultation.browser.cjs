@@ -105,6 +105,7 @@ const SELECTORS = {
   triageQueue: { owner: F.nurseTriage, css: '[data-real-screen-id="M03-S01"]' },
   triageStart: { owner: F.nurseTriage, role: "button", name: /^(Triage|Trier)$/ },
   triageCard: { owner: F.nurseTriage, css: "form[data-nurse-triage-card]" },
+  cardArrived: { owner: F.nurseTriage, css: "#nt-arr" },
   cardComplaint: { owner: F.nurseTriage, css: "#nt-cc" },
   cardDanger: { owner: F.nurseTriage, css: "#nt-ds" },
   cardAllergy: { owner: F.nurseTriage, css: "#nt-al" },
@@ -792,6 +793,7 @@ async function ensureDirective(patientId) {
     // ---- Step 3 ------------------------------------------------------------------------------------------------------------------------
     await step("03-sign-and-send", "Nurse fills the drawn card and presses Sign triage: complaint, vital signs and the signature with the point; QUEUED, and the screen says so", () => nurse?.page, async () => {
       const page = nurse.page;
+      await el(page, "cardArrived").selectOption("0");
       await el(page, "cardComplaint").fill("Fever and headache for two days (SYNTHETIC)");
       await el(page, "cardDanger").selectOption("none");
       await el(page, "cardAllergy").selectOption("none");

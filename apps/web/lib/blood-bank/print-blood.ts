@@ -55,7 +55,7 @@ export async function loadBlood(code:BloodCode,reference:string|null,read:Read):
   if(trace.status!==200)return fail(trace.status,trace.body);
   const steps=list(trace.body);
   if(code==="HT-BLO-006"){
-   const issues=steps.filter(t=>["ISSUE","ISSUE_WITHOUT_PAYMENT","ISSUE_ONE_PERSON"].includes(s(t.action)));
+   const issues=steps.filter(t=>["ISSUE","ISSUE_WITHOUT_PAYMENT","ISSUE_ONE_PERSON","ISSUE_UNPAID_ONE_PERSON"].includes(s(t.action)));
    if(!issues.length)return {reason:"noIssue"};
    const last=issues[issues.length-1];
    return {records:{unit:u,trace:steps,issue:last,patient:await patient(last.patientRef)}};

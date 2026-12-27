@@ -6,7 +6,7 @@
  *
  * Wired to the existing M15 blood service through its BFF (/api/blood-bank/proxy, lib/blood-bank),
  * the same calls BloodBankWorkbench M15-S05 (bedside verification) and M15-S06 (monitoring) make:
- * units list, BEDSIDE_CHECK (twice, by two different signed-in staff), ADMINISTER,
+ * units list, BEDSIDE_CHECK (twice, by two different signed-in staff unless the hospital lets one person do both), ADMINISTER,
  * RECORD_OBSERVATION, COMPLETE_TRANSFUSION and REPORT_REACTION, each with its expected version and
  * one command number per step, kept until a clear answer has come (unansweredSteps). M15 stays gated: when the service refuses (module not authorised, no
  * privilege), the refusal is shown in words and nothing is recorded here.
@@ -27,6 +27,7 @@ import {showTime} from "../../lib/facility-profile";
 import {refusedMessage,serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {allUnits,api,lateReactionPossible,ref,uuid,type Unit} from "../../lib/blood-bank/client";
+import {byRule,useBloodOptions} from "../../lib/blood-bank/options";
 import {bagAsRead,compareIdentity,productWords,readWristband,shortRecord,transfusionTyped,unansweredSteps} from "../../lib/blood-bank/bedside";
 import {facilityInputToIso} from "../dashboards/kit/index";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -62,6 +63,8 @@ export const TRANSFUSION_TEXT={
   receive:"Receive on the ward",received:"Received on the ward",
   check:"Record bedside check",checks:"Bedside checks passed",checker:"Check",passed:"Passed",waiting:"Waiting",
   secondNote:"A second staff member must pass the second check signed in as themselves. No PIN is typed here: the service records who checked.",
+  secondNoteOne:"Two checks are needed; the same person may do both. For the second one, scan the patient and the bag again. The service records who checked.",
+  secondNoteAny:"The second check is done by a second staff member signed in as themselves, unless your hospital lets one person do both. No PIN is typed here: the service records who checked.",
   start:"Start transfusion",confirmStart:"Start the transfusion of this bag for this patient?",
   check15:"15-minute check",obsCode:"What you measured and saw (pressure, pulse, temperature)",recordObs:"Record check",
   finished:"Finished",volume:"Volume transfused (mL)",complete:"Finished well",
@@ -71,6 +74,8 @@ export const TRANSFUSION_TEXT={
   saved:"Saved.",refused:"Not saved: ",choose:"Choose…",unanswered:"The answer did not arrive, so this step may already be saved. If its button is still here, press it again without changing anything: it is recorded only once.",already:"This step was already recorded. Read what is shown now before you go on.",
   mismatch:"STOP. The patient or the bag does not match. Do not transfuse.",
   over:"Transfusion finished",lateReaction:"A reaction that starts later can be reported here until",reactionOpenOver:"A reaction to this finished transfusion is reported. A second person reviews it in the blood bank screens.",
+  reactionOpenOverOne:"A reaction to this finished transfusion is reported. It is reviewed in the blood bank screens.",reactionOpenOverAny:"A reaction to this finished transfusion is reported. It is reviewed in the blood bank screens, by a second person unless your hospital lets one person do both.",
+  reactionOpenOne:"A reaction is open. The transfusion cannot be finished until it has been reviewed in the blood bank screens.",reactionOpenAny:"A reaction is open. The transfusion cannot be finished until it has been reviewed in the blood bank screens, by a second person unless your hospital lets one person do both.",
   reactionOpen:"A reaction is open. The transfusion cannot be finished until a second person has reviewed it in the blood bank screens.",close:"Close"},
  fr:{title:"Transfusion",bag:"Poche",bagId:"N° de poche",group:"Groupe",product:"Produit",expires:"Péremption",expired:"Cette poche est périmée. Ne la transfusez pas.",
   scanBag:"N° de poche scanné sur la poche",scanWristband:"Code du bracelet du patient",cannotScan:"Pas de scan : utiliser ce patient",useScan:"Scanner le bracelet à la place",
@@ -80,6 +85,8 @@ export const TRANSFUSION_TEXT={
   receive:"Réceptionner dans le service",received:"Réceptionnée dans le service",
   check:"Enregistrer le contrôle au chevet",checks:"Contrôles au chevet réussis",checker:"Contrôle",passed:"Réussi",waiting:"En attente",
   secondNote:"Un second membre du personnel doit réussir le second contrôle, connecté en son propre nom. Aucun PIN n’est saisi ici : le service consigne qui a contrôlé.",
+  secondNoteOne:"Deux contrôles sont exigés ; la même personne peut faire les deux. Pour le second, scannez de nouveau le patient et la poche. Le service consigne qui a contrôlé.",
+  secondNoteAny:"Le second contrôle est fait par un second membre du personnel, connecté en son propre nom, sauf si votre hôpital laisse une seule personne faire les deux. Aucun PIN n’est saisi ici : le service consigne qui a contrôlé.",
   start:"Démarrer la transfusion",confirmStart:"Démarrer la transfusion de cette poche pour ce patient ?",
   check15:"Contrôle à 15 minutes",obsCode:"Ce que vous avez mesuré et vu (tension, pouls, température)",recordObs:"Saisir le contrôle",
   finished:"Terminée",volume:"Volume transfusé (mL)",complete:"Terminée sans incident",
@@ -89,6 +96,8 @@ export const TRANSFUSION_TEXT={
   saved:"Enregistré.",refused:"Non enregistré : ",choose:"Choisir…",unanswered:"La réponse n’est pas arrivée : cette étape est peut-être déjà enregistrée. Si son bouton est encore là, appuyez de nouveau sans rien changer : elle n’est enregistrée qu’une fois.",already:"Cette étape était déjà enregistrée. Lisez ce qui est affiché maintenant avant de continuer.",
   mismatch:"STOP. Le patient ou la poche ne correspond pas. Ne pas transfuser.",
   over:"Transfusion terminée",lateReaction:"Une réaction qui débute plus tard peut être signalée ici jusqu’au",reactionOpenOver:"Une réaction à cette transfusion terminée est signalée. Une deuxième personne la revoit dans les écrans de la banque de sang.",
+  reactionOpenOverOne:"Une réaction à cette transfusion terminée est signalée. Sa revue se fait dans les écrans de la banque de sang.",reactionOpenOverAny:"Une réaction à cette transfusion terminée est signalée. Sa revue se fait dans les écrans de la banque de sang, par une deuxième personne sauf si votre hôpital laisse une seule personne faire les deux.",
+  reactionOpenOne:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue dans les écrans de la banque de sang.",reactionOpenAny:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue dans les écrans de la banque de sang, par une deuxième personne sauf si votre hôpital laisse une seule personne faire les deux.",
   reactionOpen:"Une réaction est ouverte. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne dans les écrans de la banque de sang.",close:"Fermer"},
 } as const;
 
@@ -98,6 +107,8 @@ export const TRANSFUSION_TEXT={
 /** typed: tells the ward round which field holds text that is not sent, so the round does not go on and lose it; "" when there is none. */
 export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string;encounterId:string;typed?:RefObject<string>}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TRANSFUSION_TEXT[L];
+ // Who does the second check and the review is the hospital's choice (blood_bedside_needs_second_person, blood_review_needs_second_person).
+ const {bedsideNeedsSecondPerson:twoCheck,reviewNeedsSecondPerson:twoReview}=useBloodOptions();
  const pid=patientId.toLowerCase();
  // The person is named, so that the nurse compares a name with the wristband and never a technical number.
  const who=usePatientIdentities([pid]);
@@ -179,10 +190,10 @@ export function NurseTransfusion({patientId,encounterId,typed}:{patientId:string
       <button type="button" className={"button-primary "+s.btn} disabled={busy||!tickBag||!tickId||!tickConsent} onClick={()=>void bedsideCheck()} data-nurse-tx-check=""><CheckCheck aria-hidden="true"/>{t.check}</button>
       <button type="button" className={"button-primary "+s.btn} disabled={busy||checks<2} onClick={()=>void start()} data-nurse-tx-start=""><Play aria-hidden="true"/>{t.start}</button>
      </div>
-     <p className={s.g} role="note">{t.secondNote}</p>
+     <p className={s.g} role="note">{byRule(twoCheck,t.secondNote,t.secondNoteOne,t.secondNoteAny)}</p>
     </>}
     {unit.state==="ADMINISTERED"&&<>
-     {unit.reservation?.reactionOpen&&<p className={s.g} role="alert">{over?t.reactionOpenOver:t.reactionOpen}</p>}
+     {unit.reservation?.reactionOpen&&<p className={s.g} role="alert">{over?byRule(twoReview,t.reactionOpenOver,t.reactionOpenOverOne,t.reactionOpenOverAny):byRule(twoReview,t.reactionOpen,t.reactionOpenOne,t.reactionOpenAny)}</p>}
      {over&&<p className={s.g} role="status">{t.over}. {unit.reservation?.reactionReportUntil&&!unit.reservation.reactionOpen?t.lateReaction+" "+showTime(unit.reservation.reactionReportUntil)+".":""}</p>}
      {!over&&<><h3 className={s.h2}>{t.check15}</h3>
      <div className={s.row}>

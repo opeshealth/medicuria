@@ -44,7 +44,8 @@ export function serviceLines(loaded:Partial<Record<SourceKey,Read>>|undefined):{
 export function caseRoute(caseId:string,patientId:string):string;
 export function failedReads(loaded:Partial<Record<SourceKey,Read>>|undefined):SourceKey[];
 export const TRIAGE_TEXT:{en:Record<string,string>;fr:Record<string,string>};
-export type AcuityLabel={code:string;rank:number;en:string;fr:string};
+/** reassessMinutes: when the policy asks to assess the patient again; null when it gives no time. */
+export type AcuityLabel={code:string;rank:number;en:string;fr:string;reassessMinutes?:number|null};
 export type EdSegment={key:string;label:string;value:number;tone:"info"|"warning"};
 export type EdRow=QueueRow&{priorityName:string|null};
 export type EdBoard={total:number;more:boolean;segments:EdSegment[];longestWaitMinutes:number|null;unnamed:boolean;next:EdRow[]};

@@ -19,7 +19,7 @@ portal-core: {prefix: PORTAL, port: 8118, db: portal, role: medicuria_portal_run
 privacy-core: {prefix: PRIVACY, port: 8132, db: privacy, role: medicuria_privacy_runtime}
 referrals-core: {prefix: REFERRAL, port: 8116, db: referrals, role: medicuria_referral_runtime}
 reliability-core: {prefix: RELIABILITY, port: 8101, db: reliability, role: medicuria_reliability_runtime}
-scheduling-core: {prefix: SCHEDULING, port: 8102, db: scheduling, role: medicuria_schedule_runtime}
+scheduling-core: {prefix: SCHEDULING, port: 8102, db: scheduling, role: medicuria_schedule_runtime, zone: true}
 specialty-core: {prefix: SPECIALTY, port: 8117, db: specialty, role: medicuria_specialty_runtime, gates: [M17]}
 {{- end -}}
 

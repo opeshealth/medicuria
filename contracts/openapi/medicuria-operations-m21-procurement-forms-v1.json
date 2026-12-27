@@ -522,6 +522,10 @@
        "string",
        "null"
       ]
+     },
+     "paymentMayFollow": {
+      "type": "boolean",
+      "description": "Only in the answer of the match, when the outcome is MATCHED: false when another person must also match the invoice before it is paid"
      }
     }
    },
@@ -1906,7 +1910,7 @@
   "/api/v1/operations/M21/procurement/forms/orders/{itemId}/match": {
    "post": {
     "operationId": "ProcurementFormsApi_match",
-    "summary": "Three-way match decision: order, goods accepted, invoice within match_tolerance_percent (drawn match)",
+    "summary": "Three-way match decision: order, goods accepted, invoice within match_tolerance_percent (drawn match). A match opens the payment of the invoice (supplier_payment_needs_match) when the person neither asked for the goods nor recorded the invoice, or when supplier_invoice_needs_second_person is 0",
     "tags": [
      "ProcurementFormsApi"
     ],

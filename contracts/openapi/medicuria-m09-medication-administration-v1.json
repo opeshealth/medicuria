@@ -1532,6 +1532,7 @@
              "evidenceRef",
              "proposedBy",
              "proposedByMe",
+             "ownProposalAllowed",
              "approvedBy"
             ],
             "properties": {
@@ -1560,6 +1561,10 @@
              },
              "proposedByMe": {
               "type": "boolean"
+             },
+             "ownProposalAllowed": {
+              "type": "boolean",
+              "description": "true for a DRAFT that its author may approve: the rule medication.policy_second_person is off and the draft asks for no fewer witnesses or identity checks than the rules before it. Always false for the first rules and for a version that is not a draft."
              },
              "approvedBy": {
               "type": [

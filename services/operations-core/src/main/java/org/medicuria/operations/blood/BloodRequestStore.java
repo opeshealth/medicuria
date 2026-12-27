@@ -28,14 +28,17 @@ public final class BloodRequestStore {
  static final Set<String> URGENCY=Set.of("ROUTINE","URGENT","EMERGENCY");
  private static final java.util.regex.Pattern PRODUCT=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,23}");
  /** What a request form of this hospital offers (V1690): the products with their names, the largest number of units, and how long a sample serves. */
- public record Options(Object products,long maxUnits,long sampleValidityDays,/** After those days: WARN or REFUSE. */Object sampleAfterValidity){}
+ public record Options(Object products,long maxUnits,long sampleValidityDays,/** After those days: WARN or REFUSE. */Object sampleAfterValidity,
+  /** The tests a bag needs before release. */Object screeningTests,/** The pages say what the setting says. */boolean bedsideNeedsSecondPerson,boolean reviewNeedsSecondPerson){}
  private long setting(OperationWorkflow.Actor a,String key){return org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15",key);}
  /** The hospital's own list for the forms; no patient data. For whoever asks for blood (m15:request) or works in the blood bank (m15:read). */
  public Options options(OperationWorkflow.Actor a){
   if(!a.permissions().contains("m15:request"))a.require("m15:read");
   return scoped(a,()->new Options(org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_request_products"),
    setting(a,"blood_request_max_units"),setting(a,"blood_sample_validity_days"),
-   org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_sample_after_validity")));
+   org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_sample_after_validity"),
+   org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_screening_tests_required"),
+   setting(a,BloodStore.BEDSIDE_RULE)!=0,setting(a,BloodStore.REVIEW_RULE)!=0));
  }
  /** emergencyReason (V1334): the doctor signs an emergency release with the request itself; null = an ordinary request. */
  public record NewRequest(UUID commandId,UUID patientRef,String product,int units,String urgency,BigDecimal haemoglobin,String indication,boolean consentRecorded,Instant requiredBy,String emergencyReason){}

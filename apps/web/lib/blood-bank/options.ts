@@ -9,16 +9,23 @@ import {api} from "./client";
 export type BloodProduct={code:string;en:string;fr:string};
 export type BloodOptions={products:readonly BloodProduct[];maxUnits:number;sampleValidityDays:number;
  /** After those days: warn and go on with a reason, or refuse. */
- sampleAfterValidity:"WARN"|"REFUSE"};
+ sampleAfterValidity:"WARN"|"REFUSE";
+ /** Left out until the service has answered: the pages then speak of the rule in neutral words (byRule) and of no test they do not know. */
+ screeningTests?:readonly BloodProduct[];bedsideNeedsSecondPerson?:boolean;reviewNeedsSecondPerson?:boolean};
+/** The sentence that fits the hospital's rule: two people, one person, or the neutral words while the rule is not known. */
+export const byRule=(second:boolean|undefined,two:string,one:string,neutral:string)=>second===undefined?neutral:second?two:one;
 /** The registered starting values: used until the answer comes, and with an earlier service that has no such answer. */
 export const DEFAULT_OPTIONS:BloodOptions={products:[{code:"PACKED_RED_CELLS",en:"Packed red cells",fr:"Culot globulaire"},{code:"WHOLE_BLOOD",en:"Whole blood",fr:"Sang total"},
  {code:"PLATELETS",en:"Platelets",fr:"Plaquettes"},{code:"PLASMA",en:"Plasma",fr:"Plasma"}],maxUnits:20,sampleValidityDays:3,sampleAfterValidity:"WARN"};
 const whole=(v:unknown,fallback:number)=>typeof v==="number"&&Number.isInteger(v)&&v>=1?v:fallback;
 /** Reads the service's answer; a part that is missing or cannot be read keeps its starting value. */
 export function optionsOf(answer:unknown):BloodOptions{
- const a=(answer??{}) as {products?:unknown;maxUnits?:unknown;sampleValidityDays?:unknown;sampleAfterValidity?:unknown};
- const products=(Array.isArray(a.products)?a.products:[]).filter((x):x is BloodProduct=>!!x&&typeof x.code==="string"&&typeof x.en==="string"&&typeof x.fr==="string").map(x=>({code:x.code,en:x.en,fr:x.fr}));
- return {products:products.length?products:DEFAULT_OPTIONS.products,maxUnits:whole(a.maxUnits,DEFAULT_OPTIONS.maxUnits),sampleValidityDays:whole(a.sampleValidityDays,DEFAULT_OPTIONS.sampleValidityDays),sampleAfterValidity:a.sampleAfterValidity==="REFUSE"?"REFUSE":"WARN"};
+ const a=(answer??{}) as {products?:unknown;maxUnits?:unknown;sampleValidityDays?:unknown;sampleAfterValidity?:unknown;screeningTests?:unknown;bedsideNeedsSecondPerson?:unknown;reviewNeedsSecondPerson?:unknown};
+ const named=(v:unknown)=>(Array.isArray(v)?v:[]).filter((x):x is BloodProduct=>!!x&&typeof x.code==="string"&&typeof x.en==="string"&&typeof x.fr==="string").map(x=>({code:x.code,en:x.en,fr:x.fr}));
+ const products=named(a.products);
+ return {products:products.length?products:DEFAULT_OPTIONS.products,maxUnits:whole(a.maxUnits,DEFAULT_OPTIONS.maxUnits),sampleValidityDays:whole(a.sampleValidityDays,DEFAULT_OPTIONS.sampleValidityDays),sampleAfterValidity:a.sampleAfterValidity==="REFUSE"?"REFUSE":"WARN",
+  ...(Array.isArray(a.screeningTests)?{screeningTests:named(a.screeningTests)}:{}),...(typeof a.bedsideNeedsSecondPerson==="boolean"?{bedsideNeedsSecondPerson:a.bedsideNeedsSecondPerson}:{}),
+  ...(typeof a.reviewNeedsSecondPerson==="boolean"?{reviewNeedsSecondPerson:a.reviewNeedsSecondPerson}:{})};
 }
 /** Is this end later than the hospital's days for a sample? The last day counts to its end, as in the service. */
 export const pastValidity=(until:string,days:number,now=Date.now())=>Date.parse(until)>now+(days+1)*86_400_000;

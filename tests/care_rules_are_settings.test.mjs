@@ -48,6 +48,22 @@ test("portal: one person decides a result or a correction only when the hospital
  for(const c of ["released_by<>requested_by","resolved_by<>opened_by"])assert.ok(sql.includes(c+" OR single_person_allowed"),c);
  assert.equal(store.split("alone&&!oneAnswers(actor)").length-1,2);assert.match(admin,/TWO_PEOPLE=Set\.of\([^)]*RESULTS_SECOND_PERSON/);
 });
+test("recovery: with the setting off, the person who hands over receives with that right alone, in the service, the database and the list",()=>{
+ const n="1790__m14_one_person_receives_from_recovery_with_the_right_to_hand_over.sql",sql=read("services/operations-core/db/migration/V"+n),undo=read("services/operations-core/db/undo/U"+n),java=read(OJ+"M14Service.java");
+ assert.match(sql,/SET LOCAL lock_timeout/);assert.match(sql,/'m14:handover'=ANY\(g\.permissions\)/);
+ assert.match(sql,/NEW\.single_person_allowed AND NEW\.receiver_id=NEW\.submitted_by AND medicuria_operations\.m14_sender_on_shift/);assert.match(sql,/r\.single_person_allowed AND r\.receiver_id=r\.submitted_by AND/);
+ assert.match(undo,/DROP FUNCTION medicuria_operations\.m14_sender_on_shift/);
+ assert.equal(java.split("m14_sender_on_shift").length-1,2);assert.match(java,/if\(!receives&&!\(/);
+ assert.match(read("apps/web/components/surgery-and-theatre/M14Workbench.tsx"),/mayRead\("theatreIncoming"\)\|\|mayRead\("theatreReceivers"\)\?optional\("handovers\/incoming"\)/);
+});
+test("the pages say who does the second step as the setting says, and both cases while it is not read",()=>{
+ const nurse=read("apps/web/components/nursing/NurseTransfusion.tsx"),bench=read("apps/web/components/blood-bank/BloodBankWorkbench.tsx"),cssd=read("apps/web/components/surgery-and-theatre/TheatreCssd.tsx");
+ assert.match(nurse,/byRule\(twoCheck,t\.secondNote,t\.secondNoteOne,t\.secondNoteAny\)/);assert.match(nurse,/byRule\(twoReview,t\.reactionOpen,/);assert.match(nurse,/byRule\(twoReview,t\.reactionOpenOver,/);
+ assert.match(bench,/byRule\(bloodOptions\.reviewNeedsSecondPerson,/);assert.match(cssd,/sub=\{cyclesSub\}/);
+ for(const f of [nurse,bench,cssd]){assert.match(f,/unless your hospital lets one person do both/);assert.match(f,/sauf si votre hôpital laisse une seule personne faire les deux/);}
+ const store=read(OJ+"blood/BloodRequestStore.java"),contract=read("contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml");
+ for(const k of ["screeningTests","bedsideNeedsSecondPerson","reviewNeedsSecondPerson"]){assert.ok(store.includes(k),k);assert.ok(contract.includes("        "+k+":"),k);}
+});
 test("what never becomes a setting is still refused",()=>{
  const sql=read("services/clinical-core/db/migration/"+V1590+".sql"),guard=sql.slice(sql.indexOf("FUNCTION practitioner_credentials_guard()"));
  assert.match(guard,/practitioner|actor/);assert.ok(!/DISABLE ROW|NO FORCE|DISABLE TRIGGER/.test(sql));

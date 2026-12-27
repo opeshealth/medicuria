@@ -59,7 +59,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
  }
  try{
   const upstream=await fetch(url,{method,headers,body,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)});
-  if(![200,201,400,401,403,404,409,422,503].includes(upstream.status))return send("nutrition_unavailable",503);
+  if(![200,201,202,400,401,403,404,409,422,503].includes(upstream.status))return send("nutrition_unavailable",503);
   const raw=await upstream.text();
   if(raw.length>2097152)return send("nutrition_unavailable",503);
   let data;

@@ -120,6 +120,27 @@ final class ProcurementSodDbPgTest {
   run(ins,UUID.randomUUID(),cell,facility,r,matcher); // independent matcher passes
  }
 
+ /** V1794: supplier_invoice_needs_second_person at 0 lets the invoice recorder match, never the receiver; match_tolerance_percent bounds the difference. */
+ @Test void theMatchFollowsTheSettingsOfTheHospital() throws Exception{
+  ready();
+  UUID recorder=UUID.randomUUID(),receiver=UUID.randomUUID();
+  UUID r=item("REQUISITION","RECEIVED",maker),receipt=UUID.randomUUID();
+  run("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) "+
+   "VALUES(?,?,?,?,?,repeat('a',64),?)",receipt,cell,facility,r,"GRN-"+receipt,receiver);
+  run("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) "+
+   "VALUES(?,?,?,?,?,102,'XAF',?)",UUID.randomUUID(),cell,facility,r,"INV-"+receipt,recorder);
+  String ins="INSERT INTO medicuria_operations.procurement_matches(match_id,cell_id,facility_id,item_id,ordered_minor,accepted_minor,invoice_minor,currency,matched_by,tolerance_percent) "+
+   "VALUES(?,?,?,?,100,100,?,'XAF',?,50)";
+  denied("m21_match_segregation",ins,UUID.randomUUID(),cell,facility,r,102L,recorder);
+  try(Connection c=DriverManager.getConnection(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD"));
+    PreparedStatement p=c.prepareStatement("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_invoice_needs_second_person','0'::jsonb,?)")){
+   p.setObject(1,cell);p.setObject(2,facility);p.setObject(3,checker);p.executeUpdate();}
+  denied("m21_match_segregation",ins,UUID.randomUUID(),cell,facility,r,102L,receiver);
+  // The writer's own 50 percent is not believed: the shipped 2 percent is stamped.
+  denied("procurement_matches_within_tolerance",ins,UUID.randomUUID(),cell,facility,r,103L,recorder);
+  run(ins,UUID.randomUUID(),cell,facility,r,102L,recorder);
+ }
+
  @Test void onlyTheRequesterMayRecordLines() throws Exception{
   ready();
   UUID a=item("REQUISITION","DRAFT",maker);

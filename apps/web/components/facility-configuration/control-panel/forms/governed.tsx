@@ -107,7 +107,7 @@ export function NamedLines<T extends Named>({legend,note,rows,onChange,blank,ext
  </fieldset>;
 }
 
-export type Version={id:string;state:"waiting"|"inForce";by?:string|null;/** Known to be the reader's own proposal. */mine?:boolean;source?:string;lines:string[];/** Its content is not on the page, so no decision is offered. */unread?:boolean};
+export type Version={id:string;state:"waiting"|"inForce";by?:string|null;/** Known to be the reader's own proposal. */mine?:boolean;/** The hospital lets its author approve this one. */onePerson?:boolean;source?:string;lines:string[];/** Its content is not on the page, so no decision is offered. */unread?:boolean};
 /** What is in force and what waits. The person who decides reads the content first; nobody decides on their own proposal, and the service refuses it too. */
 export function Versions({versions,locale,busy,standard,approve,refuse,retire,retireWarning}:{versions:Version[];locale:Locale;busy:boolean;/** What applies while no version is in force. */standard:string;
  approve?:(id:string)=>Promise<unknown>;refuse?:(id:string,why:string)=>Promise<unknown>;/** Takes the version in force out of use. */retire?:(id:string)=>Promise<unknown>;retireWarning?:string}){
@@ -119,7 +119,7 @@ export function Versions({versions,locale,busy,standard,approve,refuse,retire,re
   <h3 className={styles.title}>{tr("In force now","En vigueur")}</h3>
   {inForce.length?inForce.map(v=><div key={v.id} className={styles.version}>{said(v)}{retire&&<div className={styles.buttons}><button type="button" className="button-secondary" disabled={busy}
     onClick={()=>void sure({title:tr("Take this out of use?","Retirer de l’usage ?"),message:retireWarning??standard,confirmLabel:tr("Take out of use","Retirer"),cancelLabel:tr("Cancel","Annuler"),tone:"danger"}).then(ok=>{if(ok)void retire(v.id);})}><Archive aria-hidden="true"/>{tr("Take out of use","Retirer de l’usage")}</button></div>}</div>):<p className={styles.note}>{standard}</p>}
-  {waiting.length>0&&<><h3 className={styles.title}>{tr("Waiting for a second person","En attente d’une seconde personne")}</h3>
+  {waiting.length>0&&<><h3 className={styles.title}>{waiting.every(v=>v.onePerson)?tr("Waiting for approval","En attente d’approbation"):tr("Waiting for a second person","En attente d’une seconde personne")}</h3>
    {waiting.map(v=><div key={v.id} className={styles.version}>{said(v)}
     {v.mine?<p className={styles.note}>{tr("You proposed this. Another person decides.","Vous l’avez proposé. Une autre personne décide.")}</p>:approve&&!v.unread&&<>
      {refuse&&<Field lang={locale} label={tr("Reason, if you refuse","Motif, si vous refusez")}><input value={why[v.id]??""} maxLength={300} autoComplete="off" onChange={e=>setWhy({...why,[v.id]:e.target.value})}/></Field>}

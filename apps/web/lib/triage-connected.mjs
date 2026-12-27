@@ -199,7 +199,8 @@ export async function readActiveAcuityLabels(request,options={}){
  const labels=[];
  for(const l of a.labels){
   if(!l||typeof l.code!=="string"||l.code.length>64||typeof l.labelEn!=="string"||typeof l.labelFr!=="string"||!Number.isSafeInteger(l.rank))return reject(503,"invalid_source_record");
-  labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr});
+  // How long after an assessment the patient is seen again; null when the hospital's policy gives none.
+  labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr,reassessAfterSeconds:Number.isSafeInteger(l.reassessAfterSeconds)&&l.reassessAfterSeconds>0?l.reassessAfterSeconds:null});
  }
  return ok({active:{policyId:a.policyId,version:a.version,labels}});
 }

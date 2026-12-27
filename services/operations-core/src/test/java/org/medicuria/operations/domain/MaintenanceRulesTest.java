@@ -54,7 +54,9 @@ final class MaintenanceRulesTest {
   for(int s:seqs){Instant d=MaintenanceRules.dueAt(LocalDate.of(2020,1,1),LocalTime.of(8,0),"UTC","EXACT_DAY",30,s);
    assertFalse(d.isBefore(now.minus(Duration.ofDays(30))));assertFalse(d.isAfter(now.plus(Duration.ofDays(60))));}
   assertEquals(2,MaintenanceRules.sequencesToGenerate(LocalDate.of(2026,11,1),LocalTime.NOON,"UTC","EXACT_DAY",1,now,2,2).size(),"cap applies");
-  denied("invalid_horizon",()->MaintenanceRules.sequencesToGenerate(LocalDate.of(2026,1,1),LocalTime.NOON,"UTC","EXACT_DAY",30,now,121,24));
+  denied("invalid_horizon",()->MaintenanceRules.sequencesToGenerate(LocalDate.of(2026,1,1),LocalTime.NOON,"UTC","EXACT_DAY",30,now,366,24));
+  // As far ahead as the hospital's setting may say (planner_horizon_days, 1 to 365).
+  assertFalse(MaintenanceRules.sequencesToGenerate(LocalDate.of(2026,1,1),LocalTime.NOON,"UTC","EXACT_DAY",30,now,365,24).isEmpty());
   denied("invalid_horizon",()->MaintenanceRules.sequencesToGenerate(LocalDate.of(2026,1,1),LocalTime.NOON,"UTC","EXACT_DAY",30,now,30,65));
  }
  @Test void escalationLevelsRiseWithLatenessAndStartOnlyAfterTheGracePeriod(){

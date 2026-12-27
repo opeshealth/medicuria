@@ -112,15 +112,15 @@ final class AdminSettingsStore {
   /** The values in force, by drawing key, as strings. Missing admin_settings row: the install defaults (the V434 column defaults). */
   Map<String, String> values(Connection c, UUID cell, boolean lock) throws SQLException {
     Map<String, String> m = new LinkedHashMap<>();
-    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours,"
+    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours,"
         + "screen_unlock_tries,recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues,emergency_access_pin_recheck "
         + "FROM medicuria_signin.settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3)); m.put("_adminLockAfter", r.getString(4));
-          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); m.put("hrs", r.getString(8));
-          m.put("unl", r.getString(9)); m.put("rcm", r.getString(10)); m.put("rcs", String.valueOf(r.getBoolean(11)));
-          m.put("rci", String.valueOf(r.getBoolean(12))); m.put("epr", String.valueOf(r.getBoolean(13))); }
+        if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3));
+          m.put("otp", r.getString(4)); m.put("pfx", r.getString(5)); m.put("appr", r.getString(6)); m.put("hrs", r.getString(7));
+          m.put("unl", r.getString(8)); m.put("rcm", r.getString(9)); m.put("rcs", String.valueOf(r.getBoolean(10)));
+          m.put("rci", String.valueOf(r.getBoolean(11))); m.put("epr", String.valueOf(r.getBoolean(12))); }
       }
     }
     // The admin row is made with its defaults the first time it is read inside a write, so the lock below always has a row to hold.
@@ -295,8 +295,6 @@ final class AdminSettingsStore {
               .append(",\"to\":").append(EmergencyAccessOverviewController.json(v)).append('}');
         }
         if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
-        // V001 CHECK admin_lock_after > lock_after; wrong tries pause nobody (V439).
-        if (changed.containsKey("try") && Integer.parseInt(changed.get("try")) >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
         requireRecoveryIssuer(changed, now);
         boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
         UUID id = UUID.randomUUID();
@@ -364,18 +362,18 @@ final class AdminSettingsStore {
           len = Integer.parseInt(to.getOrDefault("len", now.get("len"))), hours = Integer.parseInt(to.getOrDefault("otp", now.get("otp"))),
           shift = Integer.parseInt(to.getOrDefault("hrs", now.get("hrs")));
       String prefix = to.getOrDefault("pfx", now.get("pfx")), approver = to.getOrDefault("appr", now.get("appr"));
-      if (tries >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
       requireRecoveryIssuer(to, now);
       int unlock = Integer.parseInt(to.getOrDefault("unl", now.get("unl"))), codeMinutes = Integer.parseInt(to.getOrDefault("rcm", now.get("rcm")));
       boolean supervisor = Boolean.parseBoolean(to.getOrDefault("rcs", now.get("rcs"))), itDesk = Boolean.parseBoolean(to.getOrDefault("rci", now.get("rci"))),
           pinAgain = Boolean.parseBoolean(to.getOrDefault("epr", now.get("epr")));
       long version;
-      try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,pin_length=?,one_time_password_hours=?,"
+      // admin_lock_after acts on nothing since V439 (wrong tries pause nobody), but the V001 CHECK keeps it above lock_after: it moves along.
+      try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,admin_lock_after=GREATEST(admin_lock_after,?+1),pin_length=?,one_time_password_hours=?,"
           + "staff_account_id_prefix=?,staff_account_approver=?,session_max_hours=?,"
           + "screen_unlock_tries=?,recovery_code_minutes=?,recovery_supervisor_issues=?,recovery_it_desk_issues=?,emergency_access_pin_recheck=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
-        q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, len); q.setInt(4, hours); q.setString(5, prefix); q.setString(6, approver);
-        q.setInt(7, shift); q.setInt(8, unlock); q.setInt(9, codeMinutes); q.setBoolean(10, supervisor); q.setBoolean(11, itDesk); q.setBoolean(12, pinAgain);
-        q.setObject(13, actor); q.setObject(14, cell);
+        q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, tries); q.setInt(4, len); q.setInt(5, hours); q.setString(6, prefix); q.setString(7, approver);
+        q.setInt(8, shift); q.setInt(9, unlock); q.setInt(10, codeMinutes); q.setBoolean(11, supervisor); q.setBoolean(12, itDesk); q.setBoolean(13, pinAgain);
+        q.setObject(14, actor); q.setObject(15, cell);
         try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("signin_settings_missing", 409); version = r.getLong(1); }
       }
       exec(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",

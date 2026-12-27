@@ -489,8 +489,8 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
-  "helpEn": "On (default): two people. Off: with one nurse on duty, the same person hands over and receives. Risk: the ward does not hear about bleeding, pain or the orders after the operation.",
-  "helpFr": "Activé (défaut) : deux personnes. Désactivé : avec un seul infirmier de service, la même personne transmet et reçoit. Risque : le service n’apprend pas un saignement, une douleur ou les consignes après l’opération.",
+  "helpEn": "On (default): two people. Off: with one nurse on duty, the same person hands over and receives, with the right to hand over alone. Risk: the ward does not hear about bleeding, pain or the orders after the operation.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : avec un seul infirmier de service, la même personne transmet et reçoit, avec le seul droit de transmettre. Risque : le service n’apprend pas un saignement, une douleur ou les consignes après l’opération.",
   "table": "medicuria_operations.m14_handover_requests",
   "web": {
    "read": "/api/operations/proxy/M14/facility-settings",

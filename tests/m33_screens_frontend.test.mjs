@@ -38,6 +38,14 @@ test("S07 audit panel: EN/FR states, verified/broken chain, redacted, read-only"
  assert.ok(!ui.includes('"POST","break-glass-audit"'));
 });
 
+test("both emergency access forms ask for the PIN where the hospital does, and send none where it does not",()=>{
+ assert.match(route,/"break-glass-eligible"\)\s*return out\(200,\{\.\.\.result\.body,pinRequired:await breakGlassPinRequired\(signinBackChannel\(\)\)\}\)/);
+ for(const text of [ui,read("apps/web/components/dashboards/doctor/drawn/PatientActions.tsx")]){
+  assert.match(text,/setAskPin\([^;]*pinRequired!==false\)/);assert.match(text,/\{askPin&&</);assert.match(text,/acknowledged:true,\.\.\.\(askPin\?\{pin/);
+ }
+ for(const code of ["pin_required","pin_refused","pin_locked","pin_check_unavailable"])assert.ok(read("apps/web/components/identity-and-access/AccessFrame.tsx").includes(" "+code+":["),code);
+});
+
 test("an empty session list never reads as nobody signed in",()=>{
  const drawn=read("apps/web/lib/identity-and-access/admin-it/bindings/sessions.ts");
  for(const text of [ui,drawn]){assert.ok(text.includes("so people may be signed in now."));assert.ok(text.includes("des personnes peuvent donc être connectées en ce moment."));}

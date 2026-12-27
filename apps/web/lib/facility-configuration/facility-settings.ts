@@ -170,7 +170,12 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
    put(f,n);
   }else if(f.type==="json"){
    try{const v=JSON.parse(text);if(!v||typeof v!=="object"||Array.isArray(v)!==(f.array===true))return {bad:f.name};put(f,v);}catch{return {bad:f.name};}
-  }else if(f.type==="list")put(f,text.split(",").map(x=>x.trim()).filter(Boolean));
+  }else if(f.type==="list"){
+   // min and max of a list: how many entries the service takes.
+   const all=text.split(",").map(x=>x.trim()).filter(Boolean);
+   if((f.min!==undefined&&all.length<f.min)||(f.max!==undefined&&all.length>f.max))return {bad:f.name};
+   put(f,all);
+  }
   else if(f.type==="lines")put(f,text.split("\n").map(x=>x.trim()).filter(Boolean).join("\n"));
   else if(f.type==="codes"){
    // One entry per line, code|English|French, sent as [{code,en,fr}] (the CODES settings of the operations modules).

@@ -2127,6 +2127,11 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
    for(const r of all){if(r.ok&&Array.isArray(r.data.tasks))for(const x of r.data.tasks as DeskTask[])byId.set(tkStr(x.taskId).toLowerCase(),x);else failed=true;}
    setState({rows:[...byId.values()],failed});});
   return()=>{live=false;};},[own,tick,again]);
+ // The hospital chooses who may reopen a done task (m10.taskReopen.allowedBy); the service says whether this person may. Not read: the button stays and the service answers.
+ const [mayReopen,setMayReopen]=useState(true);
+ useEffect(()=>{if(!own)return;let live=true;
+  void nursingCall("GET","task-reopen-settings").then(r=>{if(live&&r.ok)setMayReopen(r.data.mayReopenOwn!==false);});
+  return()=>{live=false;};},[own,tick]);
  /** Sends one task command; a refusal is shown with the nursing service's own words. */
  async function act(r:Record<string,unknown>,cmd:"accept"|"perform"|"reopen",extra:Record<string,unknown>={}){
   const id=tkStr(r.taskId).toLowerCase(),version=Number(r.version);
@@ -2146,7 +2151,7 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
  // "Your tasks for today": open tasks, and those finished today (hospital day).
  const rows=state.rows.filter(r=>!TASK_CLOSED.includes(status(r))&&(stateOf(r)!=="done"||daysTo(r.outcomeAt,ctx)===0));
  const action=(r:DeskTask)=>{const id=tkStr(r.taskId).toLowerCase(),st=stateOf(r);
-  return st==="todo"?btn(r,"accept",t.start,Play):st==="doing"?btn(r,"perform",t.done,Check)
+  return st==="todo"?btn(r,"accept",t.start,Play):st==="doing"?btn(r,"perform",t.done,Check):!mayReopen?"—"
       :why?.id===id
        ?<span className="cx-row"><input className="in" aria-label={t.reopenWhy} placeholder={t.reopenWhy} value={why.text} onChange={e=>setWhy({id,text:e.target.value})} autoComplete="off" data-reception-task-reopen-why/>
         <button type="button" className="button-primary" disabled={busy!==""||why.text.trim().length<5} onClick={()=>void act(r,"reopen",{reason:why.text.trim().slice(0,500)})} data-reception-task-cmd="reopen"><RotateCcw aria-hidden="true"/><span>{busy===id+"reopen"?t.taskSaving:t.reopen}</span></button>

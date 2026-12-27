@@ -23,7 +23,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {lateReactionPossible,allUnits,api,uuid,ref,type Unit,type Screening,type TxEvent,type Trace,type PolicyStatus,type LabResult,type OpenReaction} from "../../lib/blood-bank/client";
-import {pastValidity,reasonMissing,useBloodOptions,validityWarning} from "../../lib/blood-bank/options";
+import {byRule,pastValidity,reasonMissing,useBloodOptions,validityWarning} from "../../lib/blood-bank/options";
 import {productWords,readWristband,compareIdentity,shortRecord} from "../../lib/blood-bank/bedside";
 import {createCommandIntents} from "../../lib/allergies/command-intent";
 import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
@@ -74,6 +74,7 @@ const d={
   mismatch:"STOP. The patient or the unit does not match. Do not transfuse. The mismatch has been recorded and escalated.",
   observeSection:"Record an observation",obsCode:"Observation",obsRef:"Observation record reference (optional)",observe:"Record observation",reaction:"Report a reaction",
   reviewReaction:"Record the reaction review",complete:"Complete transfusion",reactionOpen:"A reaction is open and escalated. The transfusion cannot be completed until a second person has reviewed it.",
+  reactionOpenOne:"A reaction is open and escalated. The transfusion cannot be completed until it has been reviewed.",reactionOpenAny:"A reaction is open and escalated. The transfusion cannot be completed until it has been reviewed, by a second person unless your hospital lets one person do both.",
   timeline:"Transfusion timeline",trace:"Unit history",noEvents:"Nothing recorded yet.",step:"Step",from:"From",to:"To",time:"Time",what:"Event",
   invalid:"Check the values. References use letters, digits and . _ : / - only.",incompleteRows:"Fill in both the test and the result on each line, or remove the line.",
   confirmDiscard:"Discard this unit? This cannot be undone.",confirmQuarantine:"Quarantine this unit?",confirmReserve:"Reserve this unit for this patient?",confirmRelease:"Release this reservation?",whyLonger:"Why the sample can still be used",holdEnded:"Reservation ended",holdEndedTitle:"Reservations that have ended",holdEndedHelp:"These units were kept longer than the hospital allows. They stay with the patient until you free them.",keptUntil:"Kept until",freeUnit:"Free the unit",
@@ -121,6 +122,7 @@ const d={
   mismatch:"STOP. Le patient ou l’unité ne correspond pas. Ne pas transfuser. L’écart a été enregistré et escaladé.",
   observeSection:"Enregistrer une observation",obsCode:"Observation",obsRef:"Référence de l’observation (facultatif)",observe:"Enregistrer l’observation",reaction:"Signaler une réaction",
   reviewReaction:"Enregistrer la revue de la réaction",complete:"Terminer la transfusion",reactionOpen:"Une réaction est ouverte et escaladée. La transfusion ne peut pas être terminée avant sa revue par une deuxième personne.",
+  reactionOpenOne:"Une réaction est ouverte et escaladée. La transfusion ne peut pas être terminée avant sa revue.",reactionOpenAny:"Une réaction est ouverte et escaladée. La transfusion ne peut pas être terminée avant sa revue, par une deuxième personne sauf si votre hôpital laisse une seule personne faire les deux.",
   timeline:"Chronologie de la transfusion",trace:"Historique de l’unité",noEvents:"Rien d’enregistré pour l’instant.",step:"Étape",from:"De",to:"Vers",time:"Heure",what:"Événement",
   invalid:"Vérifiez les valeurs. Les références utilisent uniquement des lettres, des chiffres et . _ : / -.",incompleteRows:"Renseignez le test et le résultat sur chaque ligne, ou retirez la ligne.",
   confirmDiscard:"Éliminer cette unité ? Cette action est irréversible.",confirmQuarantine:"Mettre cette unité en quarantaine ?",confirmReserve:"Réserver cette unité pour ce patient ?",confirmRelease:"Libérer cette réservation ?",whyLonger:"Pourquoi l’échantillon peut encore servir",holdEnded:"Réservation terminée",holdEndedTitle:"Réservations terminées",holdEndedHelp:"Ces poches sont gardées plus longtemps que l’hôpital ne le prévoit. Elles restent réservées au patient jusqu’à ce que vous les libériez.",keptUntil:"Gardée jusqu’au",freeUnit:"Libérer la poche",
@@ -721,7 +723,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      <div className={ui.rowActions}><button className={(res?.bedsideChecksPassed??0)>=2?ui.primary:ui.secondary} type="button" disabled={busy||(res?.bedsideChecksPassed??0)<2} onClick={()=>void act("ADMINISTER",{},{label:t.administer,question:t.confirmAdminister})}><Play aria-hidden="true"/>{t.administer}</button></div>
     </>}
     {screen==="M15-S06"&&sel.state==="ADMINISTERED"&&<>
-     {res?.reactionOpen&&<div role="alert"><StateMessage kind="error" message={t.reactionOpen}/></div>}
+     {res?.reactionOpen&&<div role="alert"><StateMessage kind="error" message={byRule(bloodOptions.reviewNeedsSecondPerson,t.reactionOpen,t.reactionOpenOne,t.reactionOpenAny)}/></div>}
      {res?.status!=="COMPLETED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(obsCode)||(obsRef&&!ref.test(obsRef))){invalid();return;}void act("RECORD_OBSERVATION",{observationCode:obsCode,observationRef:obsRef||null});}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.observeSection} columns={2}>{text(t.obsCode,"obsCode")}{text(t.obsRef,"obsRef",false)}</FormSection>

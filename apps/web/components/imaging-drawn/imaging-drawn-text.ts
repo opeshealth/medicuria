@@ -82,7 +82,9 @@ export const STATUS_TONE:Record<Drawn,"warn"|"info"|"urg"|"ok"|"rou">={New:"warn
 export type Pri="Emergency"|"Urgent"|"Routine";
 export const PRIORITY:Record<Lang,Record<Pri,string>>={en:{Emergency:"Emergency",Urgent:"Urgent",Routine:"Routine"},fr:{Emergency:"Urgence",Urgent:"Urgent",Routine:"Routine"}};
 export const PRIORITY_TONE:Record<Pri,"crit"|"urg"|"info">={Emergency:"crit",Urgent:"urg",Routine:"info"};
-const SCANNER_WORDS:Record<string,[string,string]>={CR:["X-ray","Radio"],DX:["X-ray","Radio"],DR:["X-ray","Radio"],XR:["X-ray","Radio"],CT:["CT scanner","Scanner"],US:["Ultrasound","Échographie"],MR:["MRI","IRM"],MG:["Mammography","Mammographie"],RF:["Fluoroscopy","Radioscopie"],NM:["Nuclear medicine","Médecine nucléaire"]};
+const SCANNER_WORDS:Record<string,[string,string]>={CR:["X-ray","Radio"],DX:["X-ray","Radio"],DR:["X-ray","Radio"],XR:["X-ray","Radio"],CT:["CT scanner","Scanner"],US:["Ultrasound","Échographie"],MR:["MRI","IRM"],MG:["Mammography","Mammographie"],RF:["Fluoroscopy","Radioscopie"],NM:["Nuclear medicine","Médecine nucléaire"],XA:["Angiography","Angiographie"],PT:["PET scan","TEP"]};
+/** The types of examination a hospital sets questions and report templates for: the list of the control panel (registers/facility-settings.json, m12.config). */
+export const EXAM_TYPES=["DX","CR","US","CT","MR","MG","RF","XA","NM","PT"] as const;
 /** A scanner code in plain words; a code without a word stays as it is. */
 export const modalityWord=(code:string,lang:Lang)=>SCANNER_WORDS[code]?.[lang==="fr"?1:0]??code;
 /** The drawn group of a scanner code (CR, DX… are X-ray). */

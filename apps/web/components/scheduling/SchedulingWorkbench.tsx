@@ -83,7 +83,7 @@ const dict={
   
   loadMore:"Load more records",extraSlots:"Room, ward or equipment slot to co-book (optional, up to 4)",
   facilityZone:"Facility time zone",facilityZoneHelp:SHARED_ROWS.tz.note[0],
-  zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
+  zoneNotSet:"Not read yet",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
   alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days.",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
   windowFrom:"Window start",windowTo:"Window end (at most 31 days)",bookSlot:"Use this slot for booking",
@@ -136,7 +136,7 @@ const dict={
   
   loadMore:"Charger plus d'enregistrements",extraSlots:"Créneau de salle, unité ou équipement à co-réserver (facultatif, 4 au plus)",
   facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:SHARED_ROWS.tz.note[1],
-  zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
+  zoneNotSet:"Pas encore lu",setZone:"Enregistrer le fuseau horaire",
   zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
   alternatives:"Ce créneau n'est plus disponible. Créneaux ouverts de la même ressource dans les 7 prochains jours :",noAlternatives:"Ce créneau n'est plus disponible et la ressource n'a aucun créneau ouvert dans les 7 prochains jours.",altUnknown:"Ce créneau n'est plus disponible. Sélectionnez un créneau d'une ressource pour voir les alternatives.",useSlot:"Utiliser ce créneau",availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
   windowFrom:"Début de la période",windowTo:"Fin de la période (31 jours au plus)",bookSlot:"Utiliser ce créneau pour la réservation",
@@ -188,7 +188,8 @@ const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
  priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:"",closureReason:"",
  nameEn:"",nameFr:"",renameEn:"",renameFr:""};
 type Page={items:Row[];nextCursor?:string};
-type Facility={configured:boolean;timeZone?:string;version?:number};
+/** defaultTimeZone: the zone given at installation, in use until the hospital saves its own. */
+type Facility={configured:boolean;timeZone?:string;version?:number;defaultTimeZone?:string};
 type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
 type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
@@ -329,7 +330,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const href=e.currentTarget?.getAttribute?.("href");
   void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
  };
- const zone=facility.configured?facility.timeZone:undefined;
+ const zone=facility.configured?facility.timeZone:facility.defaultTimeZone;
  /** In the date and time format of the hospital profile, on the clock of the diary. */
  const when=(iso:string)=>showDateTime(iso,hospital.values,{noZone:true},zone??hospital.timeZone);
  const hourOf=(iso:string)=>{

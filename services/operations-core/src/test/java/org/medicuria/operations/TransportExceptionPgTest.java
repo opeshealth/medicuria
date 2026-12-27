@@ -87,12 +87,15 @@ final class TransportExceptionPgTest {
   assertEquals(2L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=? AND event_type IN('M25_EXCEPTION_RESOLVED','M25_EXCEPTION_DISMISSED')",Long.class,trip.id()));
  }
 
- /** As shipped one dispatcher raises and answers a delay, as on the drawn register; another kind of problem still needs another person. */
- @Test void oneDispatcherAnswersADelayAsShippedAndTheHistorySaysSo(){
+ /** As shipped one dispatcher raises and answers an escalation, as on the drawn register; a delay nobody escalated and every other kind still need another person. */
+ @Test void oneDispatcherAnswersAnEscalationAsShippedAndTheHistorySaysSo(){
   ready();var s=store();var t=svc(s);var trip=dispatched(s);
   UUID delay=raise(t,dispatch(),trip.id(),"DELAY"),issue=raise(t,dispatch(),trip.id(),"VEHICLE_ISSUE");
-  t.resolveException(dispatch(),delay,"RESOLVED","The road is open again");
-  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.transport_exception_resolutions WHERE exception_id=?",Boolean.class,delay));
+  next(s,trip,"ESCALATE");
+  UUID escalation=raise(t,dispatch(),trip.id(),"ESCALATION");
+  t.resolveException(dispatch(),escalation,"RESOLVED","The road is open again");
+  assertEquals("maker_checker_denied",code(()->t.resolveException(dispatch(),delay,"RESOLVED","Closed by the same person")));
+  assertEquals(Boolean.TRUE,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.transport_exception_resolutions WHERE exception_id=?",Boolean.class,escalation));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='EXCEPTION_WITHOUT_SECOND_PERSON'",Long.class,cell));
   assertEquals("maker_checker_denied",code(()->t.resolveException(dispatch(),issue,"RESOLVED","Closed by the same person")));
  }

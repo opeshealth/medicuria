@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync,readdirSync} from "node:fs";
 import {SPEC_21} from "../apps/web/components/records/spec-21.ts";
 import {load} from "../apps/web/lib/print-bound/bindings.ts";
+import {summaryNotes,summaryTemplateTitle} from "../apps/web/lib/print-bound/summary-titles.ts";
 import {censusMethod,DEFAULT_CENSUS_METHOD} from "../apps/web/lib/statistics/census-method.mjs";
 import {paperWardCodes} from "../apps/web/lib/statistics/paper.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -32,6 +33,31 @@ test("discharge summary titles come with the letterhead, which every member of s
  assert.equal(shipped.reason,"noSummary");
  assert.match(java("operations-core","operations/NativeSigningService.java"),/"branding",store\.printSettings\(a,null\)\.branding\(\),"dischargeSummaryTitles",store\.signingSettings\(a\)\.summaryTitles\(\)/);
 });
+test("the discharge template writes a title the print finds, and notes signed under its former titles stay printable",()=>{
+ for(const answer of [null,{},{dischargeSummaryTitles:["Lettre de sortie"]},{dischargeSummaryTitles:["Going home","Retour à domicile"]}])
+  for(const lang of ["en","fr"])assert.equal(summaryNotes([{title:summaryTemplateTitle(answer,lang)}],answer).length,1);
+ assert.equal(summaryTemplateTitle(null,"fr"),"Résumé de sortie");
+ assert.equal(summaryTemplateTitle({dischargeSummaryTitles:["Going home","Retour à domicile"]},"fr"),"Retour à domicile");
+ const former={title:"Compte-rendu d’hospitalisation / Sortie"},own={title:"Résumé de sortie"};
+ assert.deepEqual(summaryNotes([former],null),[former]);
+ assert.deepEqual(summaryNotes([former,own],null),[own]);// never two summaries where one was printed before
+ assert.match(read("apps/web/components/notes/NoteWorkbench.tsx"),/summaryTemplateTitle\(answer,lang\)/);
+});
+test("pages name the second person only as far as the hospital asks for one",()=>{
+ const stat=read("apps/web/components/statistics/i18n.ts"),links=read("apps/web/components/devices-and-gateways/M36Workbench.tsx"),rl=read("apps/web/lib/reliability/i18n.ts");
+ for(const key of ["paper.enterConfirm","paper.independent"]){const lines=stat.split("\n").filter(l=>l.includes('"'+key+'":'));assert.equal(lines.length,2);assert.match(lines[0],/unless the hospital settings/);assert.match(lines[1],/sauf si les paramètres de l'hôpital/);}
+ const lead=links.split("\n").find(l=>l.includes('"M36-S03":['));assert.match(lead,/unless the hospital settings/);assert.match(lead,/sauf si les paramètres de l’hôpital/);
+ const hints=[...rl.matchAll(/"po\.createHint": "([^"]*)"/g)].map(m=>m[1]);assert.equal(hints.length,2);assert.match(hints[0],/unless the hospital settings/);assert.match(hints[1],/sauf si les paramètres de l’hôpital/);
+});
+test("the disk state of the server panel and the words of a decided conflict follow the settings",()=>{
+ const panel=read("apps/web/components/reliability/ServerPanel.tsx");
+ assert.match(panel,/useFacilityNumber\("\/api\/reliability\/proxy\/facility-settings","disk_warn_free_pct"\)\?\?20/);assert.match(panel,/diskLow\?"DEGRADED"/);
+ assert.match(read("apps/web/components/offline/Conflicts.tsx"),/\{reasonWord\(c\.reasonCode\)\}/);
+});
+test("the consent form reads the age itself when the page does not give it",()=>{
+ const s=read("apps/web/components/privacy/CareConsentNotice.tsx");
+ assert.match(s,/"registry","GET","read\/"\+patientId/);assert.match(s,/who=\{ageYears:age,/);assert.match(s,/t\.ageUnknown/);
+});
 test("the signing key form offers the hospital's own longest validity",()=>{
  assert.match(java("operations-core","operations/NativeSigningService.java"),/"keyDaysMax",store\.signingSettings\(a\)\.keyDaysMax\(\)/);
  const s=read("apps/web/components/signing/Signatures.tsx");
@@ -55,7 +81,7 @@ test("the records office does not promise a second person the hospital switched 
  const rows=SPEC_21.settings.flatMap(s=>s.rows);
  assert.equal(rows.find(r=>r.k==="two").type,"toggle");
  const c=read("apps/web/components/records/connections-21.ts");
- assert.match(c,/two:\{[\s\S]{0,400}readOnly:true,\n\s*read:async\(signal\)=>\{const r=await http<[^\n]*"\/api\/hospital-settings\/proxy\/workflow-rules"/);
+ assert.match(c,/two:\{[\s\S]{0,600}readOnly:true,\n\s*read:async\(signal\)=>\{const r=await http<[^\n]*"\/api\/hospital-settings\/proxy\/workflow-rules"/);
  for(const k of ["merges","allergyfix","obsfix"])assert.match(c,new RegExp("const "+k+":Conn=\\{\\n secondBySetting:\\[\"a0\"\\]"),k);
  assert.ok(!/A second person decides in|waiting for a second person\."/.test(c));
  const words=read("apps/web/components/support-clinics/register/words.ts");

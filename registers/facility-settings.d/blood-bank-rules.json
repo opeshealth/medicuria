@@ -24,8 +24,8 @@
   "module": "M15",
   "labelEn": "Hours a crossmatched reservation is kept",
   "labelFr": "Heures de conservation d'une réservation",
-  "helpEn": "Blood kept for a patient goes back to the stock after this time when it was not used.",
-  "helpFr": "Le sang réservé à un patient retourne au stock après ce délai s’il n’a pas été utilisé.",
+  "helpEn": "After this time the unit is shown as Reservation ended. It stays kept for the patient until a person of the blood bank frees it.",
+  "helpFr": "Après ce délai, la poche est signalée « Réservation terminée ». Elle reste réservée au patient jusqu’à ce qu’une personne de la banque de sang la libère.",
   "type": "INTEGER",
   "default": 24,
   "min": 1,
@@ -37,15 +37,15 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "Common blood bank practice: a crossmatched unit is held about 24 hours before it returns to stock. Shown as holdUntil on the reservation."
+  "basis": "Common blood bank practice: a crossmatched unit is held about 24 hours. Shown as holdUntil and holdEnded on the reservation; nothing frees the unit by itself."
  },
  {
   "key": "blood_screening_tests_required",
   "module": "M15",
   "labelEn": "Screening tests every unit needs before release",
   "labelFr": "Tests de dépistage requis avant libération",
-  "helpEn": "A blood unit cannot be released until every test on this list is done. Removing a test can let an infection through.",
-  "helpFr": "Une poche de sang ne peut pas être libérée avant que tous les tests de cette liste soient faits. Retirer un test peut laisser passer une infection.",
+  "helpEn": "A blood unit cannot be released until every test on this list is done. For each test, also write its screening rule for each product: it says which result is good. Without one, only a positive result holds the unit. A test that still has a rule stays required. Removing a test can let an infection through.",
+  "helpFr": "Une poche de sang ne peut pas être libérée avant que tous les tests de cette liste soient faits. Pour chaque test, écrivez aussi sa règle de dépistage pour chaque produit : elle dit quel résultat est bon. Sans règle, seul un résultat positif retient la poche. Un test qui a encore une règle reste exigé. Retirer un test peut laisser passer une infection.",
   "type": "CODES",
   "default": [
    "HIV",

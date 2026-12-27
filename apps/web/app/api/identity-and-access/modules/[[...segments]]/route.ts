@@ -37,7 +37,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(!exchanged.ok)return out(exchanged.status,{error:exchanged.error});
   identity=await resolveAdminIdentity(exchanged.token,{issuer:config.issuer,audience} as never) as typeof identity;
   own=exchanged.token;
- }catch{return out(401,{error:"identity_denied"});}
+ }catch(e){return (e as {status?:number}).status===401?out(401,{error:"identity_denied"}):out(503,{error:"identity_unavailable"});}
  try{
   let res:Response;
   if(method==="GET"){

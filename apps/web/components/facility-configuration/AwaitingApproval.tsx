@@ -10,7 +10,7 @@ import {screenPath,screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import decided from "../../lib/facility-configuration/settings-decided.json";
 import ruleNames from "../../lib/facility-configuration/rule-names.json";
-import {clinicalWaiting,governedWaiting,labWaiting,operationsWaiting,programmesWaiting,type SwitchOff} from "../../lib/facility-configuration/switch-off";
+import {clinicalWaiting,deviceWaiting,governedWaiting,labWaiting,operationsWaiting,programmesWaiting,wardWaiting,type SwitchOff} from "../../lib/facility-configuration/switch-off";
 import {changedAt,changedBy,rowsOf} from "../../lib/facility-configuration/facility-settings";
 import type {Setting} from "../../lib/facility-configuration/facility-settings";
 import {STRINGS,actionBlocked,actionsFor,transitionBody} from "../../lib/facility-configuration/hierarchy";
@@ -45,6 +45,8 @@ const SPECIALTIES="/api/specialty/proxy/config";
 const OPERATIONS_WAITING="/api/operations/proxy/facility-settings/proposals",CLINICAL_RULES="/api/hospital-settings/proxy/workflow-rules",LAB_SETTINGS="/api/lab/proxy/lab-settings";
 /** Settings of Human Resources, of the kitchen, of the statistics and of the privacy office that two people change. */
 const HR_SETTINGS="/api/hr/proxy/facility-settings",KITCHEN_SETTINGS="/api/nutrition/proxy/facility-settings",STATISTICS_SETTINGS="/api/analytics/proxy/facility-settings",PRIVACY_SETTINGS="/api/privacy/proxy/facility-settings",GOVERNED=[HR_SETTINGS,KITCHEN_SETTINGS,STATISTICS_SETTINGS,PRIVACY_SETTINGS];
+/** The ward settings (V821), and the rule about readings sent by a device (V1062): each keeps one open proposal. */
+const WARD_SETTINGS="/api/beds/proxy/ward-observation-settings",DEVICE_READINGS="/api/clinical/observation-governance/device-verification";
 /** The money check of the health programmes that waits to be switched off (V110). */
 const PROGRAMME_MONEY="/api/programmes/proxy/facility-settings/proposals";
 const RULE_NAMES=ruleNames as unknown as Record<string,[string,string]>;
@@ -63,8 +65,8 @@ export function useApprovals(locale:Locale,now=true,detail=true){
  const t=AREA[locale];
  const may=useMayWork(),me=useCurrentStaff();
  const pharmacy=useMayChange("pharmacy.config.review");
- const clinicalRules=useMayChange("clinical:workflow_rules"),specialties=useMayChange("m17:approve_config"),hr=useMayChange("m24:rules_manage"),kitchen=useMayChange("m26:settings_manage"),statistics=useMayChange("m28:source_manage"),privacyCases=useMayChange("m32:case_review"),privacyRules=useMayChange("m32:settings_manage"),programmes=useMayChange("programmes:settings:manage"),laboratory=useMayChange("lab:config_propose");
- const {reads,reload:reloadReads}=useReads(now?[...DECIDED.map(s=>s.web.read),OPERATIONS_WAITING,...(clinicalRules?[CLINICAL_RULES]:NONE),...(laboratory?[LAB_SETTINGS]:NONE),...(hr?[HR_SETTINGS]:NONE),...(kitchen?[KITCHEN_SETTINGS]:NONE),...(statistics?[STATISTICS_SETTINGS]:NONE),...(privacyCases||privacyRules?[PRIVACY_SETTINGS]:NONE),...(programmes?[PROGRAMME_MONEY]:NONE),...(pharmacy?[PHARMACY_RULES]:NONE),...(specialties?[SPECIALTIES]:NONE)]:NONE);
+ const clinicalRules=useMayChange("clinical:workflow_rules"),specialties=useMayChange("m17:approve_config"),hr=useMayChange("m24:rules_manage"),kitchen=useMayChange("m26:settings_manage"),statistics=useMayChange("m28:source_manage"),privacyCases=useMayChange("m32:case_review"),privacyRules=useMayChange("m32:settings_manage"),programmes=useMayChange("programmes:settings:manage"),laboratory=useMayChange("lab:config_propose"),deviceRule=useMayChange("observation:settings_manage");
+ const {reads,reload:reloadReads}=useReads(now?[...DECIDED.map(s=>s.web.read),OPERATIONS_WAITING,...(clinicalRules?[CLINICAL_RULES,WARD_SETTINGS]:NONE),...(deviceRule?[DEVICE_READINGS]:NONE),...(laboratory?[LAB_SETTINGS]:NONE),...(hr?[HR_SETTINGS]:NONE),...(kitchen?[KITCHEN_SETTINGS]:NONE),...(statistics?[STATISTICS_SETTINGS]:NONE),...(privacyCases||privacyRules?[PRIVACY_SETTINGS]:NONE),...(programmes?[PROGRAMME_MONEY]:NONE),...(pharmacy?[PHARMACY_RULES]:NONE),...(specialties?[SPECIALTIES]:NONE)]:NONE);
  const [items,setItems]=useState<Item[]|null>(null);
  const [impacts,setImpacts]=useState<Record<string,Impact>>({});
  const [itemsFailed,setItemsFailed]=useState(false);
@@ -156,6 +158,8 @@ export function useApprovals(locale:Locale,now=true,detail=true){
    ...(reads[PROGRAMME_MONEY]?.state==="ready"?programmesWaiting(reads[PROGRAMME_MONEY].data):[]),
    ...(reads[CLINICAL_RULES]?.state==="ready"?clinicalWaiting(reads[CLINICAL_RULES].data,key=>RULE_NAMES[key]??[t.notSaid,t.notSaid]):[]),
    ...(reads[LAB_SETTINGS]?.state==="ready"?labWaiting(reads[LAB_SETTINGS].data,key=>RULE_NAMES[key]??[t.notSaid,t.notSaid]):[]),
+   ...(reads[WARD_SETTINGS]?.state==="ready"?wardWaiting(reads[WARD_SETTINGS].data):[]),
+   ...(reads[DEVICE_READINGS]?.state==="ready"?deviceWaiting(DEVICE_READINGS,reads[DEVICE_READINGS].data):[]),
    ...GOVERNED.flatMap(url=>reads[url]?.state==="ready"?governedWaiting(url,reads[url].data):[])];
   for(const q of asked){
    const name=q.name[locale==="fr"?1:0].replace(/ \(1 = [^)]*\)$/,""),mine=q.mine??(!!me&&q.by.toLowerCase()===me.toLowerCase());
@@ -163,7 +167,7 @@ export function useApprovals(locale:Locale,now=true,detail=true){
    const decide=async(step:{path:string;body:Record<string,unknown>})=>{const intent=requestIntent("POST",step.path,step.body),id=clientIntents.id(intent);
     const status=await post(step.path,q.headerOnly?step.body:{...step.body,commandId:id},id).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
    out.push({key:"setting:"+q.id,what:name+(q.reason?" ("+q.reason+")":""),says:fill(t.waitsSecond,{name}),who:person(q.by,t)||t.notSaid,when:when(q.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
-    changes:[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
+    changes:q.changes?q.changes.map(c=>({field:c.name[locale==="fr"?1:0],old:c.now===null||c.now===undefined?t.nothingBefore:value(c.now),next:value(c.asked)})):[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
   }
   for(const i of items??[]){
    const impact=impacts[i.id],draft=i.status.endsWith("DRAFT"),action=actionsFor(i.status)[0];
@@ -202,7 +206,7 @@ export function useApprovals(locale:Locale,now=true,detail=true){
   return out;
  },[reads,items,impacts,signIn,templates,ownTemplates,may,me,locale,t]);
  const pendingReads=DECIDED.some(s=>!reads[s.web.read]||reads[s.web.read].state==="loading");
- const failed=itemsFailed||othersFailed||reads[OPERATIONS_WAITING]?.state==="failed"||reads[CLINICAL_RULES]?.state==="failed"||reads[LAB_SETTINGS]?.state==="failed"||reads[PROGRAMME_MONEY]?.state==="failed"||GOVERNED.some(url=>reads[url]?.state==="failed")||DECIDED.some(s=>reads[s.web.read]?.state==="failed");
+ const failed=itemsFailed||othersFailed||reads[OPERATIONS_WAITING]?.state==="failed"||reads[CLINICAL_RULES]?.state==="failed"||reads[LAB_SETTINGS]?.state==="failed"||reads[WARD_SETTINGS]?.state==="failed"||reads[DEVICE_READINGS]?.state==="failed"||reads[PHARMACY_RULES]?.state==="failed"||reads[SPECIALTIES]?.state==="failed"||reads[PROGRAMME_MONEY]?.state==="failed"||GOVERNED.some(url=>reads[url]?.state==="failed")||DECIDED.some(s=>reads[s.web.read]?.state==="failed");
  return {rows,loading:(items===null&&!itemsFailed)||pendingReads,failed,reload};
 }
 export type Approvals=ReturnType<typeof useApprovals>;

@@ -52,7 +52,7 @@ export async function POST(request:NextRequest,ctx:Ctx){
  try{
   const up=await fetch(new URL(`/api/v1/hr/pay-attachments/${s.p.register}/${encodeURIComponent(s.p.ref)}`,s.origin),{method:"POST",cache:"no-store",redirect:"error",
    headers:{Authorization:"Bearer "+s.token,Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key},body:read.text,signal:AbortSignal.timeout(30000)});
-  if(![200,201,400,401,403,404,409,422,503].includes(up.status))return send("hr_unavailable",503);
+  if(![200,201,202,400,401,403,404,409,422,503].includes(up.status))return send("hr_unavailable",503);
   let data;try{data=JSON.parse(await up.text());}catch{return send("hr_unavailable",503);}
   return NextResponse.json(data,{status:up.status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return send("hr_unavailable",503);}

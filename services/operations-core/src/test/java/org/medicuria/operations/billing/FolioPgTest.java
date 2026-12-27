@@ -176,4 +176,15 @@ final class FolioPgTest {
   assertNull(b.debtRow("ALL",patient));
   assertEquals(0L,((Number)b.folios.patientDebt(b.reader,"INPATIENTS",0,50).get("total")).longValue());
  }
+
+ /** What is recorded while a charge is switched off is not charged when the hospital switches it on later: the mark of that source moves on. */
+ @Test void dosesAndRoundsRecordedWhileTheyAreFreeAreNeverChargedLater()throws Exception{
+  ready();var w=new Ward();var f=w.f;
+  var s=new ChargeCaptureWorker.Settings(f.cell,UUID.randomUUID(),f.fac,Instant.now().minus(Duration.ofDays(20)),"","","","");
+  var worker=new FolioCaptureWorker(f.core,w.capture,w.folios,null,null,null,null);
+  assertEquals(s.from(),worker.since(s,FolioCaptureWorker.DOSES),"never read yet: from the day billing began");
+  Instant before=Instant.now().minusSeconds(60);
+  worker.doses(s,false);worker.clinical(s,FolioCaptureWorker.ROUNDS,FolioCaptureWorker.ROUND_SQL,new String[0]);
+  assertTrue(worker.since(s,FolioCaptureWorker.DOSES).isAfter(before));assertTrue(worker.since(s,FolioCaptureWorker.ROUNDS).isAfter(before));
+ }
 }

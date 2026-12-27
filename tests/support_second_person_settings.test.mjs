@@ -22,6 +22,9 @@ test("each rule ships two people, says its risk in both languages, and is loosen
   const s=entry(key);assert.deepEqual([s?.module,s?.default,s?.approval],["M26",2,"two-person"],key);
   assert.ok(kitchen.includes('SettingSpec.guarded("'+key+'"'),key);
  }
+ // One rule in both doors: only an escalation follows it; a delay nobody escalated follows the general rule of the registers.
+ assert.match(read(J+"TransportService.java"),/own&&!\("ESCALATION"\.equals\(/);assert.match(sql("V1701__m25_trip_delay_by_one_person_is_a_setting"),/CASE WHEN k='ESCALATION'\s+THEN/);
+ assert.match(entry("escalated_delay_second_person").helpEn,/not escalated follows/);assert.match(entry("escalated_delay_second_person").helpFr,/pas été escaladé suit/);
  assert.match(kitchen,/s\.twoPerson\(\)&&s\.fallback\(\)==null\?db\.settingSeed/,"a guarded setting keeps its shipped value until somebody changes it");
 });
 

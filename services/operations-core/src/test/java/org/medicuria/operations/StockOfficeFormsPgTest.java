@@ -263,7 +263,7 @@ final class StockOfficeFormsPgTest {
   a.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
     + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, orderer, orderer);
   a.update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'gauze',2,100,?)",
-    UUID.randomUUID(), cell, facility, order, signer);
+    UUID.randomUUID(), cell, facility, order, orderer);
   a.execute("ALTER TABLE medicuria_operations.procurement_receipts DISABLE TRIGGER m21_receipt_order_guard");
   try {
    a.update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('a',64),?)",
@@ -275,7 +275,7 @@ final class StockOfficeFormsPgTest {
   a.update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code,direction)"
     + " VALUES(?,?,?,?,'OL1','B1','RECEIVE',20,?,?,?,'INCREASE')", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), note);
   var buyer = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:adjust", "m21:read", "m21:receive"));
-  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "10", "why", "torn");
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "10", "why", "torn", "reasonCode", "DAMAGED");
   // Without the buying right the batch is held, and the answer says that no purchase return exists.
   assertEquals(false, f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "OL1", null, null, fields, UUID.randomUUID()))
     .get("purchaseReturnRecorded"));
@@ -284,6 +284,7 @@ final class StockOfficeFormsPgTest {
   f.record(buyer, req);
   var saved = a.queryForMap("SELECT count(*) AS n,sum(quantity)::bigint AS q,max(credit_state) AS credit FROM medicuria_operations.procurement_returns WHERE cell_id=?", cell);
   assertEquals(1L, saved.get("n")); assertEquals(1L, saved.get("q"), "one pack"); assertEquals("EXPECTED", saved.get("credit"));
+  assertEquals("DAMAGED", a.queryForObject("SELECT reason_code FROM medicuria_operations.procurement_returns WHERE cell_id=?", String.class, cell), "the reason chosen by the person");
   assertEquals("20/20", balance(item));
  }
 

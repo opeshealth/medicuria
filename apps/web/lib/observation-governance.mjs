@@ -293,11 +293,14 @@ export async function deviceVerification(request,options={},sub){
   body=sub===undefined?parseDeviceVerification(raw):sub==="mode"?parseDeviceApprovalMode(raw):(exactKeys(raw,[],[])?{}:null);
   if(!body)return reject(400,"invalid_request");
  }
- const scope=await scoped(request,options,write?"observation:settings_manage":"observation.read");
+ // Who may change the rule may read it too, as the service allows.
+ const scope=await scoped(request,options,write?"observation:settings_manage":["observation.read","observation:settings_manage"]);
  if(scope.error)return scope.error;
- const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,write?{method:"POST",body,maxBytes:4096,passthroughStatuses:[404,409,422],refusalCodes:["stale_version","command_id_reused","invalid_settings","proposal_pending","maker_checker","not_found"]}:{maxBytes:4096});
+ const r=await safeFetch(scope.origin,path,scope.staff.bearer,scope.fetcher,write?{method:"POST",body,maxBytes:4096,acceptStatuses:[200,202],passthroughStatuses:[404,409,422],refusalCodes:["stale_version","command_id_reused","invalid_settings","proposal_pending","maker_checker","not_found"]}:{maxBytes:4096});
  if(r.status!==200)return mapRefusal(r.status,r.code);
  const b=r.body;
  if(!deviceShape(b))return reject(503,"invalid_source_record");
- return ok({facilityId:scope.staff.facilityId,setting:b});
+ const answer=ok({facilityId:scope.staff.facilityId,setting:b});
+ // Waiting for a second person: the page must say "sent for approval", never "saved".
+ return r.waits?new Response(answer.body,{status:202,headers:answer.headers}):answer;
 }

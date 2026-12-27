@@ -4840,8 +4840,8 @@
   },
   {
    "key": "wbf.M23.requestCategory",
-   "en": "Facility category (code of the hospital list, see Hospital settings)",
-   "fr": "Catégorie d'installation (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
+   "en": "Kind of problem",
+   "fr": "Type de problème",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -4862,8 +4862,8 @@
   },
   {
    "key": "wbf.M23.disposalMethod",
-   "en": "Disposal method (code of the hospital list, see Hospital settings)",
-   "fr": "Mode d'élimination (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
+   "en": "Disposal method",
+   "fr": "Mode d'élimination",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

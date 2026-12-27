@@ -72,6 +72,52 @@ final class StockSecondPersonPgTest {
   assertEquals(8L, admin().queryForObject("SELECT on_hand FROM medicuria_operations.stock_balances WHERE item_id=?", Long.class, item));
  }
 
+ /** The hospital's own list decides the reason of an approved count once it is saved; before that the drawn reasons pass. A large difference only suggests a recount. */
+ @Test void anApprovedCountFollowsTheHospitalsReasonsAndSuggestsARecount() {
+  ready(); UUID item = stocked("CNT-3", 10), second = stocked("CNT-4", 100); var counts = new OperationsIntegrationService(store, jdbc);
+  var checker = new OperationWorkflow.Actor(other, cell, facility, Set.of("m22:adjust"));
+  var big = counts.captureCount(keeper(), item, new OperationsIntegrationService.CountRequest("CNT-3", "B1", 8, UUID.randomUUID()));
+  var small = counts.captureCount(keeper(), second, new OperationsIntegrationService.CountRequest("CNT-4", "B1", 99, UUID.randomUUID()));
+  for (var row : office.allCounts(keeper(), 50)) assertEquals(row.get("countId").equals(big.countId().toString()), row.get("recountSuggested"), "over 2 percent, as shipped");
+  office.signCount(checker, small.countId(), "COUNTING_ERROR", "one box behind the shelf", UUID.randomUUID());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','adjustment_reasons',?::jsonb,?)", cell, facility,
+    "[{\"code\":\"LEAK\",\"en\":\"Leak\",\"fr\":\"Fuite\"},{\"code\":\"COUNT_VARIANCE\",\"en\":\"Count variance\",\"fr\":\"Écart\"}]", other);
+  assertEquals("adjustment_reason_required", denied(() -> office.signCount(checker, big.countId(), "COUNTING_ERROR", "two short", UUID.randomUUID())));
+  assertNotNull(office.signCount(checker, big.countId(), "LEAK", "two short", UUID.randomUUID()).get("signedBy"));
+ }
+
+ /** Settings count_frequency_a/b/c_days: what is due stands first. */
+ @Test void theCountPlanPutsWhatIsDueFirst() {
+  ready(); UUID recent = stocked("PLN-1", 5), old = stocked("PLN-2", 5), never = stocked("PLN-3", 5);
+  for (UUID item : List.of(recent, old))
+   admin().update("INSERT INTO medicuria_operations.stock_item_profiles(cell_id,facility_id,item_id,abc_class,updated_by) VALUES(?,?,?,'A',?)", cell, facility, item, keeper);
+  var counts = new OperationsIntegrationService(store, jdbc);
+  counts.captureCount(keeper(), recent, new OperationsIntegrationService.CountRequest("PLN-1", "B1", 5, UUID.randomUUID()));
+  admin().update("INSERT INTO medicuria_operations.stock_counts(count_id,cell_id,facility_id,item_id,lot_code,bin_code,expected_on_hand,expected_reserved,counted_on_hand,stock_version,state,requested_by,requested_at,command_id)"
+    + " VALUES(?,?,?,?,'PLN-2','B1',5,0,5,1,'PENDING',?,now()-interval '40 days',?)", UUID.randomUUID(), cell, facility, old, keeper, UUID.randomUUID());
+  var plan = office.countPlan(keeper(), 10);
+  assertEquals(List.of(never.toString(), old.toString(), recent.toString()), plan.stream().map(r -> r.get("itemId")).toList());
+  assertEquals(List.of(true, true, false), plan.stream().map(r -> r.get("due")).toList());
+  set(facility, "M22", "count_frequency_a_days", 60);
+  assertEquals(false, office.countPlan(keeper(), 10).get(1).get("due"));
+  assertEquals(60L, office.countPlan(keeper(), 10).get(1).get("frequencyDays"));
+ }
+
+ /** Settings cold_chain_min/max_celsius: a reading keeps the limits of its day, and the lowest stays below the highest. */
+ @Test void aReadingKeepsTheColdLimitsOfItsDay() {
+  ready(); var settings = new FacilitySettings(store, jdbc, JsonMapper.builder().build(), 15); var admin = me("m22:configure");
+  var warm = new StockOfficeService.TemperatureRequest("Fridge 1", new java.math.BigDecimal("9"), false, UUID.randomUUID());
+  assertEquals("ALARM", office.recordTemperature(keeper(), warm).get("result"));
+  settings.change(admin, "M22", "cold_chain_max_celsius", new FacilitySettings.Change(10, 0L, "Synthetic change of the limit", UUID.randomUUID()));
+  office.recordTemperature(keeper(), new StockOfficeService.TemperatureRequest("Fridge 1", new java.math.BigDecimal("9"), false, UUID.randomUUID()));
+  var log = office.temperatures(keeper(), 10);
+  assertEquals(List.of("OK", "ALARM"), log.stream().map(r -> r.get("result")).toList());
+  assertEquals(List.of("2..10", "2..8"), log.stream().map(r -> r.get("limits")).toList());
+  assertFalse(log.getFirst().containsKey("taken"));
+  assertEquals("setting_order_invalid", denied(() -> settings.change(admin, "M22", "cold_chain_min_celsius", new FacilitySettings.Change(10, 0L, "Synthetic wrong order", UUID.randomUUID()))));
+  assertEquals("setting_order_invalid", denied(() -> settings.change(admin, "M22", "cold_chain_max_celsius", new FacilitySettings.Change(2, 1L, "Synthetic wrong order", UUID.randomUUID()))));
+ }
+
  @Test void aRecountCanBeAskedForAfterTheStockMoved() {
   ready(); UUID item = stocked("CNT-2", 10); var counts = new OperationsIntegrationService(store, jdbc);
   var count = counts.captureCount(keeper(), item, new OperationsIntegrationService.CountRequest("CNT-2", "B1", 8, UUID.randomUUID()));

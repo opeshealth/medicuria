@@ -63,6 +63,7 @@ final class PublicHospitalIdentityAccessTest {
    .andExpect(jsonPath("$.city").value("Synthetic-City")).andExpect(jsonPath("$.address").value("Synthetic Road 1"))
    .andExpect(jsonPath("$.phone").value("+000 111 222")).andExpect(jsonPath("$.email").value("desk@example.invalid"))
    .andExpect(jsonPath("$.sealMediaType").value("image/png")).andExpect(jsonPath("$.sealBase64").value("c2VhbA=="))
+   .andExpect(jsonPath("$.defaultLanguage").value("fr"))
    // nothing else of the profile is public
    .andExpect(jsonPath("$.values").doesNotExist()).andExpect(jsonPath("$.taxNumber").doesNotExist()).andExpect(jsonPath("$.logoBase64").doesNotExist())
    .andExpect(jsonPath("$.defaultCurrency").doesNotExist()).andExpect(jsonPath("$.version").doesNotExist()).andExpect(jsonPath("$.changedBy").doesNotExist());

@@ -65,7 +65,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -266,12 +266,14 @@
      },
      {
       "name": "immediateAlertSeverities",
-      "labelEn": "Incidents told to the head of department at once",
-      "labelFr": "Incidents signalés aussitôt au chef de service",
+      "labelEn": "Incidents told to the head of department at once (tick one to four)",
+      "labelFr": "Incidents signalés aussitôt au chef de service (cochez-en un à quatre)",
       "tick": ["NO_HARM", "MINOR", "MODERATE", "SEVERE", "DEATH"],
       "optionLabels": {"NO_HARM": ["No harm", "Aucun dommage"], "MINOR": ["Small injury, simple care", "Petite blessure, soins simples"], "MODERATE": ["Needed treatment or a longer stay", "Traitement ou séjour prolongé nécessaire"], "SEVERE": ["Lasting or serious injury", "Blessure durable ou grave"], "DEATH": ["The person died", "La personne est décédée"]},
       "type": "list",
-      "sendEmpty": true
+      "required": true,
+      "min": 1,
+      "max": 4
      },
      {
       "name": "reasonCode",
@@ -779,7 +781,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -2638,7 +2641,7 @@
       "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
       "type": "integer",
       "min": 20,
-      "max": 1000,
+      "max": 300,
       "currentPath": "values.tpm",
       "required": true,
       "asText": true

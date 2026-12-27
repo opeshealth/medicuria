@@ -841,8 +841,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
     return new Prepared(null,"restricted_content_external_denied");
   }
   List<String> bodies=jdbc.queryForList("SELECT body FROM medicuria_operations.notification_templates "+
-   "WHERE cell_id=? AND facility_id=? AND template_ref=? AND locale=? AND active",String.class,
-   a.cell(),a.facility(),j.template(),j.locale());
+   "WHERE cell_id=? AND facility_id=? AND template_ref=? AND active ORDER BY (locale=?) DESC LIMIT 1",String.class,
+   a.cell(),a.facility(),j.template(),j.locale()); // a text that exists in the other language only is still sent, never held back
   if(bodies.isEmpty())return new Prepared(null,"template_missing");
   List<Map<String,Object>> f=jdbc.queryForList("SELECT fields->>'severity' AS severity,fields->>'dueAt' AS due "+
    "FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),j.item());
@@ -1673,12 +1673,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
   if(body==null||body.isBlank()||body.length()>2000)throw new WorkflowViolation("invalid_body");
   String sev=(severity==null||severity.isBlank())?"MEDIUM":severity.trim().toUpperCase(Locale.ROOT);
   if(!Set.of("LOW","MEDIUM","HIGH","CRITICAL").contains(sev))throw new WorkflowViolation("invalid_severity");
-  String loc="fr".equals(locale)?"fr":"en";
   Map<String,Object> fields=new LinkedHashMap<>();
   fields.put("title",title.trim());fields.put("recipientRef",recipient);fields.put("templateRef","staff-message");
   fields.put("channel","internal");fields.put("description",body.trim());fields.put("severity",sev);
   if(routing!=null)fields.put("routingRef",routing);
   return store.scoped(a,()->{
+   // The language the sender names; without one, the hospital's language of messages.
+   String loc="fr".equals(locale)||"en".equals(locale)?locale:settings(a).locale();
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtext(?))::text",a.cell()+"|"+a.facility()+"|staff-message|"+loc);
    Integer active=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.notification_templates "+
     "WHERE cell_id=? AND facility_id=? AND template_ref='staff-message' AND locale=? AND active",Integer.class,
@@ -1693,7 +1694,11 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
      "VALUES(?,?,?,?,?,?,true,?)",a.cell(),a.facility(),"staff-message",v,loc,neutral,a.actor());
    }
    var req=new OperationsApi.NewItem("MESSAGE",fields,commandId);
-   return fromModule?store.createForModule(a,"M37",req):store.create(a,"M37",req);
+   var item=fromModule?store.createForModule(a,"M37",req):store.create(a,"M37",req);
+   // The delivery was made in the hospital's language: it follows the language of this message. A message that has left keeps its own.
+   jdbc.update("UPDATE medicuria_operations.notification_jobs SET locale=? WHERE cell_id=? AND facility_id=? AND item_id=? AND locale<>? AND sent_at IS NULL",
+    loc,a.cell(),a.facility(),item.id(),loc);
+   return item;
   });
  }
 
@@ -1772,17 +1777,22 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    return v;
   });
  }
- /** One version of a message text. state: ACTIVE is sent now; WAITING is newer than it, or nothing is active; EARLIER is older. mine: the reader wrote it. */
- public record TemplateRow(String templateRef,String locale,int version,String body,String state,UUID createdBy,boolean mine,String createdAt){}
+ /** One version of a message text. state: ACTIVE is sent now; WAITING is newer than it, or nothing is active; EARLIER is older. mine: the reader wrote it.
+  * mayActivate: the second-person rule lets the reader put it in use (not their own, or the hospital lets the author do it). */
+ public record TemplateRow(String templateRef,String locale,int version,String body,String state,UUID createdBy,boolean mine,boolean mayActivate,String createdAt){}
  /** The message texts of the facility, newest first. For who writes them (m37:approve) or puts them in use (m37:activate). */
  public List<TemplateRow> listTemplates(OperationWorkflow.Actor a){
   if(!a.permissions().contains("m37:activate"))a.requireAny("m37:approve",SETTINGS);
-  return store.scoped(a,()->jdbc.query("SELECT t.template_ref,t.locale,t.version,t.body,CASE WHEN t.active THEN 'ACTIVE' WHEN t.version>COALESCE((SELECT x.version "+
+  return store.scoped(a,()->{
+   boolean alone=oneMay(a,"message_texts_need_second_person");
+   return jdbc.query("SELECT t.template_ref,t.locale,t.version,t.body,CASE WHEN t.active THEN 'ACTIVE' WHEN t.version>COALESCE((SELECT x.version "+
    "FROM medicuria_operations.notification_templates x WHERE x.cell_id=t.cell_id AND x.facility_id=t.facility_id AND x.template_ref=t.template_ref AND x.locale=t.locale AND x.active),0) "+
    "THEN 'WAITING' ELSE 'EARLIER' END,t.created_by,t.created_at FROM medicuria_operations.notification_templates t WHERE t.cell_id=? AND t.facility_id=? "+
    "ORDER BY t.created_at DESC,t.template_ref,t.locale,t.version DESC LIMIT 500",
-   (rs,i)->new TemplateRow(rs.getString(1),rs.getString(2),rs.getInt(3),rs.getString(4),rs.getString(5),rs.getObject(6,UUID.class),a.actor().equals(rs.getObject(6,UUID.class)),
-    rs.getTimestamp(7).toInstant().toString()),a.cell(),a.facility()));
+   (rs,i)->{UUID author=rs.getObject(6,UUID.class);boolean mine=a.actor().equals(author);
+    return new TemplateRow(rs.getString(1),rs.getString(2),rs.getInt(3),rs.getString(4),rs.getString(5),author,mine,alone||!mine,rs.getTimestamp(7).toInstant().toString());},
+   a.cell(),a.facility());
+  });
  }
  /** Puts a text in use: another person than its author, unless the hospital lets the author do it. PostgreSQL asks the same of the name written here (V1670, V1674). */
  public void activateTemplate(OperationWorkflow.Actor a,String ref,String locale,int version){

@@ -288,8 +288,8 @@
   "module": "M26",
   "labelEn": "Roles a delivery incident can be escalated to",
   "labelFr": "Rôles vers lesquels un incident de distribution peut être escaladé",
-  "helpEn": "A problem with a meal can be passed on to the people who hold one of these roles.",
-  "helpFr": "Un problème avec un repas peut être transmis aux personnes qui ont l’un de ces rôles.",
+  "helpEn": "A problem with a meal can be passed on to the people who hold one of these roles. When the system itself stops a meal, the alert goes to the first role on the list.",
+  "helpFr": "Un problème avec un repas peut être transmis aux personnes qui ont l’un de ces rôles. Quand le système arrête lui-même un repas, l’alerte va au premier rôle de la liste.",
   "type": "CODES",
   "default": [
    "DIETITIAN",
@@ -305,6 +305,6 @@
   "screenId": "M26-S03",
   "permission": "m26:settings_manage",
   "effect": "immediate",
-  "basis": "The jobs that usually answer for a meal incident; the nurse in charge always stays in the list."
+  "basis": "The jobs that usually answer for a meal incident; the nurse in charge always stays in the list. The first role receives the automatic safety blocks (the dietitian as shipped)."
  }
 ]

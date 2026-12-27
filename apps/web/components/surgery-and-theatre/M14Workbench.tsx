@@ -199,7 +199,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);
    }
    if(screen==="M14-S06"){
-    const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
+    // Who hands over may also be the receiver, where the hospital lets one person do both: their own list is read too.
+    const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")||mayRead("theatreReceivers")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
     mine=inbox;setIncoming(inbox??[]);setReceivers(staff);
    }
    if(!record){setReceiverOnly(!!mine);setPhase(mine?"ready":"forbidden");return;}

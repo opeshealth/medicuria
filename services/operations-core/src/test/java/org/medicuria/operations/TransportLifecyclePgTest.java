@@ -73,7 +73,7 @@ final class TransportLifecyclePgTest {
   assertThrows(RuntimeException.class,()->admin().update("UPDATE medicuria_operations.transport_assignments SET state='DISPATCHED' WHERE item_id=?",t.id()),"the database refuses it too");
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M25','emergency_leaves_with_reason','0'::jsonb,?)",cell,facility,dispatcher);
   assertEquals("vehicle_out_of_service",code(()->next(s,t,"DISPATCH")));
-  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb WHERE cell_id=? AND setting_key='emergency_leaves_with_reason'",cell);
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND setting_key='emergency_leaves_with_reason'",cell);
   assertEquals("DISPATCHED",s.transition(dispatch(),"M25",t.id(),new OperationsApi.TransitionItem("DISPATCH",t.version(),Map.of("vehicleOverrideReason","No other vehicle, patient bleeding"),UUID.randomUUID())).status());
   var kept=admin().queryForMap("SELECT vehicle_refusal,vehicle_override_reason,vehicle_override_by FROM medicuria_operations.transport_assignments WHERE item_id=?",t.id());
   assertEquals("vehicle_out_of_service",kept.get("vehicle_refusal"));assertEquals("No other vehicle, patient bleeding",kept.get("vehicle_override_reason"));assertEquals(dispatcher,kept.get("vehicle_override_by"));

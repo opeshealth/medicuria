@@ -119,6 +119,8 @@ const READS=Object.freeze({
  // Rights to record: adding a machine or a stock item, and changing a machine's state or entering a badge. Others see the lists without these forms.
  "read.imagingDraft":["clinical",["imaging:config-draft"]],
  "read.imagingApprove":["clinical",["imaging:config-approve"]],
+ // Verifying a report: the radiologist. Where the hospital keeps ultrasound reports to them, nobody else is offered a new one.
+ "read.imagingVerify":["clinical",["imaging:verify"]],
  // Booking a room time from the imaging schedule: without it the form links an appointment made at the reception.
  "read.imagingBook":["scheduling",["m02:book"]],
  "read.specialty":["specialty",["m17:read"]],

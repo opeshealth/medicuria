@@ -4,8 +4,8 @@
   "module": "M21",
   "labelEn": "Reasons for a return to supplier",
   "labelFr": "Motifs de retour au fournisseur",
-  "helpEn": "Staff choose one of these reasons when goods go back to the supplier.",
-  "helpFr": "Le personnel choisit l’un de ces motifs quand des marchandises retournent au fournisseur.",
+  "helpEn": "Staff choose one of these reasons when goods go back to the supplier. The entry OTHER always stays in the list.",
+  "helpFr": "Le personnel choisit l’un de ces motifs quand des marchandises retournent au fournisseur. L’entrée OTHER reste toujours dans la liste.",
   "type": "CODES",
   "default": [
    {
@@ -50,8 +50,8 @@
   "module": "M21",
   "labelEn": "Supplier document types",
   "labelFr": "Types de documents fournisseur",
-  "helpEn": "Each paper kept in a supplier’s file has one of these types, for example a licence or a tax paper.",
-  "helpFr": "Chaque pièce gardée au dossier d’un fournisseur a l’un de ces types, par exemple une licence ou une pièce fiscale.",
+  "helpEn": "Each paper kept in a supplier’s file has one of these types, for example a licence or a tax paper. The entry REGISTRATION always stays in the list.",
+  "helpFr": "Chaque pièce gardée au dossier d’un fournisseur a l’un de ces types, par exemple une licence ou une pièce fiscale. L’entrée REGISTRATION reste toujours dans la liste.",
   "type": "CODES",
   "default": [
    {
@@ -123,8 +123,8 @@
   "module": "M22",
   "labelEn": "Stock adjustment reasons",
   "labelFr": "Motifs d'ajustement de stock",
-  "helpEn": "Staff choose one of these reasons when they correct the quantity of an item, for example damage or loss.",
-  "helpFr": "Le personnel choisit l’un de ces motifs quand il corrige la quantité d’un article, par exemple une casse ou une perte.",
+  "helpEn": "Staff choose one of these reasons when they correct the quantity of an item, for example damage or loss. Once you change this list, it is also the list for approving a count.",
+  "helpFr": "Le personnel choisit l’un de ces motifs quand il corrige la quantité d’un article, par exemple une casse ou une perte. Dès que vous modifiez cette liste, elle sert aussi à approuver un comptage.",
   "type": "CODES",
   "default": [
    {

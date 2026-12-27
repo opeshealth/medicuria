@@ -9,16 +9,18 @@ import {words} from "../parts";
 import {Outcome,Unread,formStyles as styles,useRead,useSend,useSure,type FormProps} from "./governed";
 
 type Shift={id:string;code:string;startTime:string;durationMinutes:number;retired?:boolean};
-const SETTINGS="/api/hr/proxy/facility-settings",PATH="/api/hr/proxy/shift-templates",EMPTY={name:"",start:"",hours:"8",minutes:"0"};
+const SETTINGS="/api/hr/proxy/facility-settings",PATH="/api/hr/proxy/shift-templates",EMPTY={name:"",start:"",hours:null as string|null,minutes:null as string|null};
 
 export function ShiftTemplates({locale,onSaved}:FormProps){
  const tr=words(locale),{answer,load}=useRead<Shift[]>(PATH);
- const [v,setV]=useState(EMPTY),[tried,setTried]=useState(false);
+ const [typed,setV]=useState(EMPTY),[tried,setTried]=useState(false);
  const shortest=useFacilityNumber(SETTINGS,"shift_min_minutes"),longest=useFacilityNumber(SETTINGS,"shift_max_minutes"),limits={min:shortest??WIDEST_SHIFT.min,max:longest??WIDEST_SHIFT.max};
+ // The length starts from the hospital's setting (8 hours while it is not read), until somebody types another.
+ const usual=useFacilityNumber(SETTINGS,"shift_template_minutes"),v={...typed,hours:typed.hours??(usual===null?"8":String(Math.floor(usual/60))),minutes:typed.minutes??(usual===null?"0":String(usual%60))};
  const {busy,done,error,run}=useSend(locale,()=>{void load();onSaved();});
  const {sure,dialog}=useSure(locale);
  if(!answer?.ok)return <Unread answer={answer} locale={locale} retry={()=>void load()}/>;
- const set=(x:Partial<typeof v>)=>setV({...v,...x}),body=shiftTemplateBody(v,limits);
+ const set=(x:Partial<typeof typed>)=>setV({...typed,...x}),body=shiftTemplateBody(v,limits);
  const long=(m:number)=>m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+m%60+" min":"");
  const nameBad=tried&&!/^[A-Za-z0-9_-]{1,32}$/.test(v.name.trim()),startBad=tried&&!v.start;
  const save=async()=>{setTried(true);if(body&&await run(tr("The shift is added. Rosters can use it now.","Le poste est ajouté. Les plannings peuvent l’utiliser."),PATH,body)){setV(EMPTY);setTried(false);}};

@@ -1,6 +1,6 @@
 "use client";
 /** The rules for giving medicines: the body sites, the witness's PIN at the bedside, or the whole policy. The service keeps one policy with versions, so a
- * single value is changed on the policy in force and everything else is sent back as it was read. A second person approves every version. */
+ * single value is changed on the policy in force and everything else is sent back as it was read. A second person approves a version, unless the hospital lets one person do both (medication.policy_second_person). */
 import {Send} from "lucide-react";
 import Link from "next/link";
 import {useState} from "react";
@@ -12,11 +12,11 @@ import type {Locale} from "../../text";
 import {Entries,NamedLines,Outcome,SourceField,Ticks,Unread,Versions,Warn,formStyles,useRead,useSend,useSure,type FormProps} from "./governed";
 
 const API="/api/dose-administration/config/policies";
-type Stored={policyVersion:number;status:string;payload?:Row;evidenceRef:string;proposedBy:string;proposedByMe:boolean};
+type Stored={policyVersion:number;status:string;payload?:Row;evidenceRef:string;proposedBy:string;proposedByMe:boolean;ownProposalAllowed?:boolean};
 const TIMES:Record<string,[string,string]>={checkValidSeconds:["Minutes a bedside check stays valid","Minutes de validité d’un contrôle au chevet"],earlyToleranceSeconds:["Minutes a dose may be given early","Minutes d’avance permises pour une dose"],
- lateToleranceSeconds:["Minutes a dose may be given late","Minutes de retard permises pour une dose"],lateEntryAfterSeconds:["Minutes after the due time when a reason is asked","Minutes après l’heure prévue où un motif est demandé"]};
+ lateToleranceSeconds:["Minutes a dose may be given late","Minutes de retard permises pour une dose"],lateEntryAfterSeconds:["Minutes after the dose was given when a reason for recording late is asked","Minutes après l’administration où un motif de saisie tardive est demandé"]};
 const GROUPS:Record<ReasonGroup,[string,string]>={OMITTED:["Reasons: dose not given","Motifs : dose non donnée"],REFUSED:["Reasons: dose refused","Motifs : dose refusée"],HELD:["Reasons: dose held","Motifs : dose suspendue"],LATE:["Reasons: dose given late","Motifs : dose donnée en retard"],CORRECTION:["Reasons: record corrected","Motifs : saisie corrigée"]};
-const REPORT:Record<string,[string,string]>={REFUSED:["Dose refused","Dose refusée"],HELD:["Dose held","Dose suspendue"],OMITTED:["Dose not given","Dose non donnée"]};
+const REPORT:Record<string,[string,string]>={REFUSED:["Dose refused","Dose refusée"],HELD:["Dose held","Dose suspendue"]};
 const FLAGS:Record<string,[string,string]>={HIGH_ALERT:["High-alert medicines","Médicaments à haut risque"]};
 const WRONG:Record<string,[string,string]>={identity:["identity checks","contrôles d’identité"],sites:["body sites (a name in both languages and at least one use)","sites d’administration (un nom dans les deux langues et au moins un usage)"],witnessFor:["medicines that need a witness","médicaments qui exigent un témoin"],
  inputs:["safety checks before a dose","contrôles de sécurité avant une dose"],privileges:["privileges","privilèges"],units:["list of units","liste des unités"],routes:["list of routes","liste des voies"],siteLists:["list of sites","liste des sites"],downtime:["procedure when the system is down (at least 6 characters)","procédure en cas de panne (au moins 6 caractères)"]};
@@ -48,7 +48,7 @@ export function DoseRules({s,locale,onSaved}:FormProps){
 function Decisions({items,locale,changed}:{items:Stored[];locale:Locale;changed:()=>void}){
  const tr=words(locale),{busy,done,error,run}=useSend(locale,changed);
  return <><Outcome done={done} error={error}/><Versions locale={locale} busy={busy} standard={tr("No rules are in force: no dose can be checked or recorded.","Aucune règle en vigueur : aucune dose ne peut être contrôlée ni enregistrée.")}
-  versions={items.filter(x=>x.status!=="RETIRED").map(x=>({id:String(x.policyVersion),state:x.status==="ACTIVE"?"inForce" as const:"waiting" as const,by:x.proposedBy,mine:x.proposedByMe,source:x.evidenceRef,lines:policyLines(x.payload,locale)}))}
+  versions={items.filter(x=>x.status!=="RETIRED").map(x=>({id:String(x.policyVersion),state:x.status==="ACTIVE"?"inForce" as const:"waiting" as const,by:x.proposedBy,mine:x.proposedByMe&&x.ownProposalAllowed!==true,onePerson:x.ownProposalAllowed===true,source:x.evidenceRef,lines:policyLines(x.payload,locale)}))}
   approve={items.some(x=>x.status==="DRAFT"&&x.payload)?id=>run(tr("Approved. It is in force.","Approuvé. C’est en vigueur."),`${API}/${id}/approve`,{},true):undefined}/></>;
 }
 function SiteLines({sites,onChange,locale}:{sites:Site[];onChange:(v:Site[])=>void;locale:Locale}){
@@ -76,7 +76,7 @@ function PolicyForm({part,active,waiting,locale,changed}:{part:"sites"|"pin"|"al
   setBad("");setError("");
   const less=weakerPolicy(active,payload);
   if(less.length&&!await sure({title:tr("Are you sure?","Êtes-vous sûr ?"),message:less.map(w=>tr(...w)).join(" "),confirmLabel:tr("Send for approval","Envoyer pour approbation"),cancelLabel:tr("Cancel","Annuler"),tone:"danger"}))return;
-  await run(tr("Sent. It applies once a second person has approved it.","Envoyé. La règle s’applique après l’approbation d’une seconde personne."),API,made.body,true);
+  await run(tr("Sent. It applies once a second person has approved it, unless your hospital lets one person do both.","Envoyé. La règle s’applique après l’approbation d’une seconde personne, sauf si votre hôpital permet à une seule personne de faire les deux."),API,made.body,true);
  };
  const plain=(c:string)=>c;
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void submit();}}>
@@ -93,6 +93,7 @@ function PolicyForm({part,active,waiting,locale,changed}:{part:"sites"|"pin"|"al
     extra={(r,set)=><label className={formStyles.tick}><input type="checkbox" checked={r.manual} onChange={e=>set({manual:e.target.checked})}/>{tr("Done without a scanner","Fait sans scanner")}</label>}/>
    {REASON_GROUPS.map(g=><NamedLines key={g} legend={tr(...GROUPS[g])} locale={locale} rows={f.reasons[g]} onChange={rows=>put({reasons:{...f.reasons,[g]:rows}})} blank={{code:"",en:"",fr:""}}/>)}
    <Ticks legend={tr("The nurse writes who was told, and when","L’infirmier écrit qui a été prévenu, et quand")} options={REPORT} value={f.report} onChange={report=>put({report})} locale={locale}/>
+   <p className={formStyles.note}>{tr("A dose not given is not asked here: the doctor gets a report by the setting “Doses not given that are told to the doctor”.","Une dose non donnée n’est pas demandée ici : le médecin reçoit un signalement selon le paramètre « Doses non administrées signalées au médecin ».")}</p>
    <Entries legend={tr("Privileges that allow a person to give medicines","Privilèges qui autorisent à donner les médicaments")} note={tr("As written in the register of practitioners.","Tels qu’inscrits au registre des praticiens.")} value={f.privileges} onChange={privileges=>put({privileges})} say={plain} locale={locale} max={64}/>
    <FormSection legend={tr("Published lists and procedure","Listes publiées et procédure")} columns={1} note={tr("The lists of units, routes and sites published in clinical content, one per line.","Les listes des unités, des voies et des sites publiées dans le contenu clinique, une par ligne.")}>
     {(["units","routes","siteLists"] as const).map(k=><Field key={k} lang={locale} label={tr(...({units:["Units","Unités"],routes:["Routes","Voies"],siteLists:["Sites","Sites"]} as const)[k] as [string,string])} required={k!=="siteLists"} error={bad===k?tr("Check this list.","Vérifiez cette liste."):null}>

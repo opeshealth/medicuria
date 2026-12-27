@@ -25,7 +25,8 @@ import {uuidV4} from "../../lib/uuid";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {failure,listRequests,createRequest,newCommandId} from "../../lib/stock-requests/api";
 import {listRows,readList} from "./stock-lists";
-import {StockPager,stockActionWords,stockClassName,useStockRuleOff,useStockUnitNames} from "./StockOfficeShared";
+import {StockPager,stockActionWords,stockClassName,useStockRuleOff,useStockSettings,useStockUnitNames} from "./StockOfficeShared";
+import {coldHeading,coldLimits,storageWords} from "./stock-settings";
 import {StockItemsOutput} from "./StockItemsOutput";
 import {StockReportTabs} from "./StockReportTabs";
 import {PrepareForSignOff,RECONCILIATION_PAGES,StockListPreview} from "./StockHeadActions";
@@ -596,6 +597,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [chip, setChip] = useState(0), [q, setQ] = useState(""), [pg, setPg] = useState(1);
  const [sel, setSel] = useState<Row | null>(null);
  /** The hospital keeps no intake quarantine (receipt_quarantine_on_receipt = 0): the heading must not promise an inspection. */
+ const cold = coldLimits(useStockSettings());
  const straightToStock = useStockRuleOff("receipt_quarantine_on_receipt"), ownCheck = useStockRuleOff("stock_check_needs_second_person");
  const [tick, setTick] = useState(0);
  const [formOpen, setFormOpen] = useState(false); const [saved, setSaved] = useState(false);
@@ -690,7 +692,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
   : FORM_BUTTON[page] ? <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
   {saved && !formOpen && <p className={css.line} role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {page === "cold-chain" && data.state === "ok" && <ColdChainChart rows={rows} lang={lang}/>}
@@ -1486,6 +1488,7 @@ function ExcursionPanel({lang, onDone}: {lang: Lang; onDone: () => void}) {
 function RestrictedAreasPanel({lang}: {lang: Lang}) {
  const fr = lang === "fr";
  const L = fr ? {title: "Zones restreintes déclarées sur les fiches articles", area: "Zone / condition", items: "Articles"} : {title: "Restricted areas declared on item profiles", area: "Zone / condition", items: "Items"};
+ const cold = coldLimits(useStockSettings());
  const [areas, setAreas] = useState<[string, number][] | null>(null);
  useEffect(() => { let live = true; void (async () => {
   const r = await readRows(OFFICE + "items-overview?limit=100");
@@ -1501,7 +1504,7 @@ function RestrictedAreasPanel({lang}: {lang: Lang}) {
   <div className={css.bar}><h2 className={css.cardTitle}>{L.title}</h2></div>
   {areas === null ? <StateMessage kind="loading" lang={lang} message={fr ? "Chargement…" : "Loading…"}/>
    : areas.length === 0 ? <Empty>{fr ? "Aucune zone restreinte déclarée." : "No restricted area declared."}</Empty>
-   : <Table caption={L.title} cols={[L.area, L.items]} rows={areas.map(([z, n]) => ({key: z, cells: [z, n]}))}/>}
+   : <Table caption={L.title} cols={[L.area, L.items]} rows={areas.map(([z, n]) => ({key: z, cells: [storageWords(z, cold, fr), n]}))}/>}
  </section>;
 }
 /** Supplier performance from recorded receipts. */

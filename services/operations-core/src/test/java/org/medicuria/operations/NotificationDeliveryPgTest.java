@@ -508,7 +508,8 @@ final class NotificationDeliveryPgTest {
   int v3=rig.svc.registerTemplate(actor(maker,cell,facility),ref,"fr","Alerte v3 réf {{reference}}");
   var rows=rig.svc.listTemplates(actor(maker,cell,facility)).stream().filter(r->ref.equals(r.templateRef())).toList();
   assertEquals(Map.of(v1,"EARLIER",v2,"ACTIVE",v3,"WAITING"),rows.stream().collect(java.util.stream.Collectors.toMap(NotificationDeliveryService.TemplateRow::version,NotificationDeliveryService.TemplateRow::state)));
-  assertTrue(rows.stream().allMatch(NotificationDeliveryService.TemplateRow::mine));
+  assertTrue(rows.stream().allMatch(r->r.mine()&&!r.mayActivate()),"the author waits for another person");
+  assertTrue(rig.svc.listTemplates(actor(checker,cell,facility)).stream().filter(r->ref.equals(r.templateRef())).allMatch(NotificationDeliveryService.TemplateRow::mayActivate));
   assertTrue(rig.svc.listTemplates(actor(checker,cell,facility)).stream().filter(r->ref.equals(r.templateRef())).noneMatch(NotificationDeliveryService.TemplateRow::mine));
   assertTrue(rig.svc.listTemplates(actor(maker,cell,UUID.randomUUID())).stream().noneMatch(r->ref.equals(r.templateRef())));
   assertEquals("capability_denied",assertThrows(WorkflowViolation.class,()->rig.svc.listTemplates(new OperationWorkflow.Actor(maker,cell,facility,Set.of("m37:inbox")))).getMessage());
@@ -518,9 +519,24 @@ final class NotificationDeliveryPgTest {
   ready();var rig=new Rig(null);String ref="tpl-"+UUID.randomUUID();UUID own=UUID.randomUUID();
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29','message_texts_need_second_person','0'::jsonb,?)",cell,own,checker);
   int v=rig.svc.registerTemplate(actor(maker,cell,own),ref,"fr","Alerte réf {{reference}}");
+  assertTrue(rig.svc.listTemplates(actor(maker,cell,own)).stream().filter(r->ref.equals(r.templateRef())).allMatch(r->r.mine()&&r.mayActivate()),"the page offers it");
   rig.svc.activateTemplate(actor(maker,cell,own),ref,"fr",v);
   assertEquals(true,admin().queryForObject("SELECT active AND single_person_allowed AND activated_by=created_by FROM medicuria_operations.notification_templates WHERE template_ref=?",Boolean.class,ref));
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.notification_settings_audit WHERE facility_id=? AND event='M37_DECIDED_WITHOUT_SECOND_PERSON' AND actor_id=?",Integer.class,own,maker));
+ }
+ /** The hospital's language of messages applies when the sender names none; a text that exists in the other language only is still sent. */
+ @Test void aMessageWithoutALanguageFollowsTheHospital(){
+  ready();var rig=new Rig(null);UUID own=UUID.randomUUID();var a=new OperationWorkflow.Actor(maker,cell,own,Set.of("m37:create","m37:deliver","m37:approve"));
+  java.util.function.Function<String,UUID> send=l->rig.svc.compose(a,UUID.randomUUID(),checker.toString(),"Title","Body","MEDIUM",l).id();
+  java.util.function.Function<UUID,String> language=id->admin().queryForObject("SELECT locale FROM medicuria_operations.notification_jobs WHERE item_id=?",String.class,id);
+  assertEquals("en",language.apply(send.apply(null)),"no choice: as before");
+  admin().update("INSERT INTO medicuria_operations.notification_settings(cell_id,facility_id,internal_enabled,email_enabled,sms_enabled,push_enabled,default_locale,ack_window_minutes,receipt_wait_minutes,revision,updated_by) "+
+   "VALUES(?,?,true,false,false,false,'fr',30,15,1,?)",cell,own,maker);
+  assertEquals("fr",language.apply(send.apply(null)));assertEquals("en",language.apply(send.apply("en")));
+  int v=rig.svc.registerTemplate(actor(maker,cell,own),"tpl-ops","en","Ops alert ref {{reference}}");rig.svc.activateTemplate(actor(checker,cell,own),"tpl-ops","en",v);
+  UUID id=job(cell,own,"internal",checker.toString(),"tpl-ops");admin().update("UPDATE medicuria_operations.notification_jobs SET locale='fr' WHERE item_id=?",id);
+  rig.svc.dispatchBatch(actor(maker,cell,own),25);
+  assertNotEquals("template_missing",errCode(id));
  }
  @Test void rlsHidesOtherFacilitiesAndRuntimeRoleCannotRewriteEvidence(){
   ready();var rig=new Rig(null);

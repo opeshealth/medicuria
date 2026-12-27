@@ -77,7 +77,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
    return new NextResponse(bytes,{status:200,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Type":"application/octet-stream",
     "Content-Disposition":response.headers.get("content-disposition")??"attachment"}});
   }
-  if(![200,201,400,401,403,404,409,415,422,503].includes(response.status))
+  if(![200,201,202,400,401,403,404,409,415,422,503].includes(response.status))
    return send("portal_upstream_unavailable",503);
   const raw=await response.text();
   if(raw.length>1048576)return send("response_too_large",503);

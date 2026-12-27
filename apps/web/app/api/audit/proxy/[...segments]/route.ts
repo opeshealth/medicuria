@@ -72,7 +72,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",
    redirect:"error",signal:AbortSignal.timeout(limits.ms)});
-  if(![200,201,400,401,403,404,409,415,422,503].includes(res.status))
+  if(![200,201,202,400,401,403,404,409,415,422,503].includes(res.status))
    return fail("audit_upstream_unavailable",503);
   const raw=await res.text();
   if(raw.length>limits.bytes)return fail("response_too_large",503);

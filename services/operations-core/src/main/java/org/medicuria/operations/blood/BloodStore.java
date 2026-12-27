@@ -440,6 +440,7 @@ public final class BloodStore {
    "WHERE cell_id=? AND facility_id=? AND unit_id=? AND version=?",next.name(),storage,a.actor(),a.cell(),a.facility(),u.id(),u.version())!=1)
    throw new WorkflowViolation("stale_version");
  }
+ static final Set<String> SAYS_POSITIVE=Set.of("POSITIVE","POS","REACTIVE","DETECTED","PRESENT");
  private void insertResults(OperationWorkflow.Actor a,UUID unit,List<Result> results){
   if(results==null||results.isEmpty()||results.size()>64)throw new WorkflowViolation("invalid_blood_reference");
   for(Result r:results){
@@ -653,10 +654,14 @@ public final class BloodStore {
      Map<String,String> got=new HashMap<>();
      jdbc.query("SELECT test_code,result_code FROM medicuria_operations.blood_screening_results WHERE cell_id=? AND facility_id=? AND unit_id=?",
       rs->{got.put(rs.getString(1),rs.getString(2));},a.cell(),a.facility(),unitId);
-     // The hospital's required screening tests (setting blood_screening_tests_required): each needs a recorded result before review.
-     for(String need:org.medicuria.operations.api.FacilitySettingValues.codes(jdbc,a.cell(),a.facility(),"M15","blood_screening_tests_required"))
-      if(!got.containsKey(need))throw new WorkflowViolation("screening_incomplete");
      boolean allOk=true;
+     // The hospital's required screening tests (setting blood_screening_tests_required): each needs a recorded result before review.
+     for(String need:org.medicuria.operations.api.FacilitySettingValues.codes(jdbc,a.cell(),a.facility(),"M15","blood_screening_tests_required")){
+      String found=got.get(need);
+      if(found==null)throw new WorkflowViolation("screening_incomplete");
+      // No screening rule says which result of this test is good: a result that says positive still holds the bag.
+      if(!accepted.containsKey(need)&&SAYS_POSITIVE.contains(found.toUpperCase(Locale.ROOT)))allOk=false;
+     }
      for(var e:accepted.entrySet()){
       String g=got.get(e.getKey());
       if(g==null)throw new WorkflowViolation("screening_incomplete");
@@ -710,7 +715,8 @@ public final class BloodStore {
      Boolean urgent=jdbc.queryForObject("SELECT r.emergency_release_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.blood_requests q WHERE q.cell_id=r.cell_id AND q.facility_id=r.facility_id "+
       "AND q.request_id::text=r.request_ref AND q.urgency<>'ROUTINE') FROM medicuria_operations.blood_reservations r WHERE r.reservation_id=?",Boolean.class,reservation);
      var paid=payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.TRANSFUSION,reservation,patient,Boolean.TRUE.equals(urgent),unpaid);
-     if("OVERRIDE".equals(paid.basis()))auditAction="ISSUE_WITHOUT_PAYMENT";
+     // Both facts stay readable when one person issued and carried a bag that was not paid.
+     if("OVERRIDE".equals(paid.basis()))auditAction=receiver.equals(a.actor())?"ISSUE_UNPAID_ONE_PERSON":"ISSUE_WITHOUT_PAYMENT";
      jdbc.update("UPDATE medicuria_operations.blood_reservations SET status='ISSUED',issued_by=?,issue_receiver=?,transport_ref=?,payment_basis=?,payment_state=?,payment_reason=?,issued_at=clock_timestamp(),updated_at=clock_timestamp() "+
       "WHERE reservation_id=?",a.actor(),receiver,transport,paid.basis(),paid.state(),paid.reason(),reservation);
      next=State.ISSUED;storage=null;
@@ -1043,11 +1049,9 @@ public final class BloodStore {
     return labView(a,id);
    }
    if(!"RECORDED".equals(status))throw new WorkflowViolation("lab_result_already_decided");
-   // Two people by default; the hospital may let one person do both (a night with one technician). The database reads the same setting,
-   // the row says so for good, and another person confirms it afterwards.
+   // Two people by default; the hospital may let one person do both (a night with one technician, who holds only the second check: checkerAllowed
+   // above says whether a colleague may check at all). The database reads the same setting, the row says so for good, and another person confirms it afterwards.
    boolean alone=a.actor().equals(p.get("recorded_by"));
-   // A colleague who holds only the second check never checks their own result, whatever that setting says.
-   if(alone&&!a.permissions().contains(REVIEWER))throw new WorkflowViolation("second_person_required");
    if(alone&&org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15","blood_lab_one_person_allowed")==0)throw new WorkflowViolation("second_person_required");
    UUID evidence=null;
    if("VERIFY".equals(decision)){

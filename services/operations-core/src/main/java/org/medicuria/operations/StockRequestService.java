@@ -482,6 +482,7 @@ public final class StockRequestService {
    for (var m : jdbc.queryForList("SELECT unit_code,role FROM medicuria_operations.stock_request_unit_members "
      + "WHERE cell_id=? AND facility_id=? AND actor_id=?", a.cell(), a.facility(), a.actor()))
     roles.put((String) m.get("unit_code"), (String) m.get("role"));
+   Set<String> medicines = FacilitySettings.codes(jdbc, a.cell(), a.facility(), "M22", MedicineRequestService.SETTING_UNITS);
    List<Map<String, Object>> out = new ArrayList<>();
    for (var u : jdbc.queryForList("SELECT unit_code AS \"unitCode\",name_en AS en,name_fr AS fr "
      + "FROM medicuria_operations.stock_request_units WHERE cell_id=? AND facility_id=? AND active ORDER BY unit_code",
@@ -493,6 +494,8 @@ public final class StockRequestService {
     m.put("roles", List.of(role));
     // Setting laboratory_may_request_stock = 0: the unit is still shown, so its earlier requests can be read, but the forms offer no new request.
     m.put("requestsOff", LAB_UNIT.equals(u.get("unitCode")) && !settingOn(a, SETTING_LAB_MAY_REQUEST));
+    // Setting medicine_request_units: the pages offer the medicine request to the units it names.
+    m.put("mayRequestMedicines", medicines.contains((String) u.get("unitCode")));
     out.add(m);
    }
    return out;

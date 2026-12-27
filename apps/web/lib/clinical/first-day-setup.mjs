@@ -33,7 +33,7 @@ const ASK_HOSPITAL=w("The hospital decides this number; none is suggested.","L�
 const min=(name,en,fr,least)=>({name,label:w(en,fr),hint:ASK_HOSPITAL,least});
 const POLICY_FIELDS=[
  min("early","Minutes a dose may be given early","Minutes d’avance permises pour une dose",0),min("late","Minutes a dose may be given late","Minutes de retard permises pour une dose",0),
- min("lateReason","Minutes after the due time when a reason is asked","Minutes après l’heure prévue où un motif est demandé",1),min("checkValid","Minutes a bedside check stays valid","Minutes de validité d’un contrôle au chevet",1),
+ min("lateReason","Minutes after the dose was given when a reason for recording late is asked","Minutes après l’administration où un motif de saisie tardive est demandé",1),min("checkValid","Minutes a bedside check stays valid","Minutes de validité d’un contrôle au chevet",1),
  {name:"privilege",label:w("Code of the privilege that allows a person to give medicines","Code du privilège qui autorise une personne à donner les médicaments"),hint:w("The code your hospital writes in the register of practitioners, in capital letters, for example the one already granted to the nurses.","Le code que votre hôpital inscrit au registre des praticiens, en majuscules, par exemple celui déjà accordé aux infirmiers."),code:true}];
 /** The dose policy, or the names of the fields still to fill in. Two-person checks are on. */
 function dosePolicy(form,ctx){

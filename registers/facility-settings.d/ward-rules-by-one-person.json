@@ -71,8 +71,8 @@
   "table": "clinical_workflow_rules; adt_ward_observation_settings",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
-  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "helpEn": "On (default): a change of the ward settings waits until another administrator approves it. Off: it applies as soon as one administrator saves it.",
+  "helpFr": "Activé (défaut) : une modification des paramètres des services attend l’accord d’un autre administrateur. Désactivé : elle s’applique dès qu’un administrateur l’enregistre.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "ward_limits_second_person",
@@ -179,8 +179,8 @@
   "table": "clinical_workflow_rules; medication_admin_policy",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): the person who wrote the rules cannot approve them. Off: the same person may. Fewer witnesses for controlled medicines always needs another person. Switching off takes a reason and a second administrator.",
-  "helpFr": "Activé (défaut) : la personne qui a écrit les règles ne peut pas les approuver. Désactivé : elle le peut. Moins de témoins pour les médicaments contrôlés demande toujours une autre personne. Désactiver demande un motif et un second administrateur.",
+  "helpEn": "On (default): the person who wrote the rules cannot approve them. Off: the same person may. The first rules, and rules with fewer witnesses or identity checks, always need another person. Switching off takes a reason and a second administrator.",
+  "helpFr": "Activé (défaut) : la personne qui a écrit les règles ne peut pas les approuver. Désactivé : elle le peut. Les premières règles, et celles avec moins de témoins ou de contrôles d’identité, demandent toujours une autre personne. Désactiver demande un motif et un second administrateur.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "medication_policy_second_person",

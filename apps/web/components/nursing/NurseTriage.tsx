@@ -87,7 +87,7 @@ export const NURSE_TRIAGE_TEXT={
   oxygen:"SpO₂ taken on",air:"Room air",onOxygen:"Oxygen",notes:"Notes",routine:"Routine",urgent:"Urgent",
   cancel:"Cancel",sign:"Sign triage",signing:"Signing…",measureAgain:"Measure again",allergyTodo:"{p}: the allergy answer given at triage ({a}) is only in the triage note. Add it to the allergy record: the medicine checks read that record.",allergyAdd:"Add to the allergy record",allergyLater:"Later",outside:"Outside normal range: {l}",
   noPoint:"No consultation point is open",listsUnread:"Could not be read: {l}. What is shown may be incomplete.",listNames:{priorities:"priority names",points:"consultation points",stations:"triage stations"},
-  eArrived:"Choose how the patient arrived",eComplaint:"Enter the main complaint",eDanger:"Record the danger signs, or None",eAllergy:"Ask about allergies",ePregnant:"Ask about pregnancy",eChild:"Weigh the child: doses depend on it",
+  eArrived:"Choose how the patient arrived, or sign again to leave it out",eComplaint:"Enter the main complaint",eDanger:"Record the danger signs, or None",eAllergy:"Ask about allergies",ePregnant:"Ask about pregnancy",eChild:"Weigh the child: doses depend on it",
   eVital:"Enter {l}",eWrong:"{l} looks wrong. Check and retype.",eBp:"BP bottom must be lower than BP top",ePain:"Pain is 0 to 10",eOxygen:"Say whether SpO₂ was taken on room air or oxygen",ePriority:"Choose the priority",
   eDangerEm:"A danger sign means this priority: {p}",eAbnormal:"Readings are abnormal. Choose a higher priority.",
   okQueued:"Triage signed. Patient is in the doctor's queue.",okHeldPayment:"Triage signed. The patient joins the doctor's queue when payment is confirmed at the cashier.",
@@ -118,7 +118,7 @@ export const NURSE_TRIAGE_TEXT={
   measureAgain:"À remesurer",allergyTodo:"{p} : l’allergie dite au triage ({a}) figure seulement dans la note de triage. Ajoutez-la au dossier d’allergies : les contrôles des médicaments lisent ce dossier.",allergyAdd:"Ajouter au dossier d’allergies",allergyLater:"Plus tard",
   listsUnread:"Lecture impossible : {l}. L’affichage peut être incomplet.",listNames:{priorities:"noms des priorités",points:"points de consultation",stations:"postes de triage"},
   noPoint:"Aucun point de consultation n’est ouvert",
-  eArrived:"Choisissez comment le patient est arrivé",eComplaint:"Saisissez le motif principal",eDanger:"Notez les signes de danger, ou Aucun",eAllergy:"Demandez les allergies",ePregnant:"Demandez si la patiente est enceinte",eChild:"Pesez l’enfant : les doses en dépendent",
+  eArrived:"Choisissez comment le patient est arrivé, ou signez de nouveau pour ne pas le noter",eComplaint:"Saisissez le motif principal",eDanger:"Notez les signes de danger, ou Aucun",eAllergy:"Demandez les allergies",ePregnant:"Demandez si la patiente est enceinte",eChild:"Pesez l’enfant : les doses en dépendent",
   eVital:"Saisissez {l}",eWrong:"{l} semble faux. Vérifiez et ressaisissez.",eBp:"La TA diastolique doit être plus basse que la TA systolique",ePain:"La douleur va de 0 à 10",eOxygen:"Indiquez si la SpO₂ a été prise à l’air ambiant ou sous oxygène",ePriority:"Choisissez la priorité",
   eDangerEm:"Un signe de danger impose cette priorité : {p}",eAbnormal:"Les mesures sont anormales. Choisissez une priorité plus haute.",
   okQueued:"Triage signé. Le patient est dans la file du médecin.",okHeldPayment:"Triage signé. Le patient rejoint la file du médecin dès que le paiement est confirmé à la caisse.",
@@ -410,7 +410,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const vitalName=(id:string)=>t[VIT.find(v=>v.id===id)!.label].replace(/ \(.*/,"");
  const abnormal=judged.outside.map(id=>vitalName(id)+" "+form[id]);
  // In pregnancy a reading compared with the adult range warns and is confirmed once; it does not forbid a routine priority.
- const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
+ const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef(""),askedArrival=useRef("");
  // Which levels of the hospital's own list are an emergency, and which are too low for abnormal readings: a list without the word "Emergency" still signs.
  const emergencyLevels=emergencyCodes(labels),routineLevels=routineCodes(labels);
  const priorities:{value:string;label:string}[]=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
@@ -420,7 +420,8 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>setForm(f=>({...f,[k]:e.target.value}));
 
  function check():string{
-  if(!form.arr)return "arr:"+t.eArrived;
+  // Asked once, never a stop: a second press signs, and the note then does not say how the patient arrived.
+  if(!form.arr&&askedArrival.current!==sel){askedArrival.current=sel;return "arr:"+t.eArrived;}
   if(!form.cc.trim())return "cc:"+t.eComplaint;
   if(!form.ds)return "ds:"+t.eDanger;
   if(!form.al)return "al:"+t.eAllergy;

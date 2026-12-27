@@ -21,7 +21,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {buildConfigBody} from "../../../lib/billing-and-cashier/i18n";
 import {Actions,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
+import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,str,useAccountMissing,useClosedToMe,useFmt,useGet,usePaged,useStartView,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {expenseState as st,oneList,sameBill,stillOwed} from "../../../lib/billing-and-cashier/receipt-state";
 import {agesOf,owedByAge,ageLabels} from "../../../lib/billing-and-cashier/hospital-choices";
@@ -49,6 +49,7 @@ const LEDGER_TABS=["General ledger","Trial balance","Journals","Chart of account
 type LTab=typeof LEDGER_TABS[number];
 const JOURNALS=["OD","AC","BQ","CA","PA","VT","AN"];
 export function Ledger(){
+ const closed=useClosedToMe();
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const pr=usePrint();const setting=useSetting();const dir=useStaffDirectory();const wordOf=useJournalWords();
  const [tab,setTab]=useState<LTab>("General ledger");const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);
  const [subKind,setSubKind]=useState("PATIENTS");
@@ -187,7 +188,7 @@ export function Ledger(){
      {(()=>{const why=noReversal(e,!!back);return <><Actions items={[!why&&rev]} open={open} setOpen={setOpen} onDone={done}/>{why&&<Note>{w(why)}</Note>}</>;})()}
      {lockedDay(day(e.postedAt))&&<Note icon={<Lock aria-hidden="true"/>}>{w("This month is locked.")}</Note>}</>;}}/></>;}
  else if(tab==="Chart of accounts"){
-  const newAcc:Act={id:"newacc",label:w("New account"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+  const newAcc:Act={id:"newacc",label:w("New account"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined,
    // The drawn form: number (SYSCOHADA class first), name and kind; the normal side follows the kind. Sent for approval as a ledger-account proposal.
    form:{title:w("New account"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,fields:[{k:"c",label:w("Number (SYSCOHADA class first)"),type:"text"},{k:"n",label:w("Name"),type:"text"},
     {k:"t",label:w("Kind"),type:"select",options:[["ASSET","Asset"],["LIABILITY","Liability"],["EQUITY","Equity"],["REVENUE","Income"],["EXPENSE","Expense"]].map(([v,l])=>({v,l:w(l)}))}],
@@ -299,6 +300,7 @@ const CLAIMS_PAGE="/workforce/insurance/claim-submission-and-adjudication";
 /** Which age of the hospital's list (setting supplier_ageing_days) an unpaid bill has reached: 0 not due yet, then one number per age, the last one open. */
 const bandOf=(e:R,limits:number[])=>{const d=str(e.dueDate);if(!d||str(e.status)==="PAID")return 0;const days=Math.floor((Date.now()-new Date(d).getTime())/86400000);if(days<=0)return 0;const i=limits.findIndex(x=>days<=x);return i<0?limits.length+1:i+1;};
 export function Expenses(){
+ const closed=useClosedToMe();
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const toast=useToast();const tenders=useTenders();const pr=usePrint();const setting=useSetting();const claimsOn=useModuleOn("M20");
  const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);
@@ -319,7 +321,7 @@ export function Expenses(){
  const vatBp=numv(setting("expense_vat_rate_bp"));const customVat=setting("expense_allow_custom_vat")==null||numv(setting("expense_allow_custom_vat"))===1;
  const vatOf=(net:number)=>Math.round(net*vatBp/10000);
  const aging=useGet<R>("ledger/aging",{currency:cur||undefined},[tick]);
- const newBill:Act={id:"newex",label:w("New bill"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:post")?undefined:w("Your job does not record supplier bills."),
+ const newBill:Act={id:"newex",label:w("New bill"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:post")?w("Your job does not record supplier bills."):closed("finance_manager_may_create_bill")?w("The hospital has switched off New bill for the finance manager"):undefined,
   form:{title:w("Record a supplier bill"),ok:w("Save"),fields:[{k:"v",label:w("Supplier"),type:"text"},{k:"w",label:w("What for"),type:"text"},{k:"amt",label:w("Amount"),type:"money"},{k:"due",label:w("Due date"),type:"date"},
    {k:"sinv",label:w("Supplier invoice number"),type:"text",optional:true},{k:"acc",label:w("Expense account"),type:"select",options:catOpts},{k:"bd",label:w("Bill date"),type:"date",def:facilityToday()},
    {k:"vat",label:w("VAT"),type:"select",options:[...(vatBp>0?[{v:"rate",l:lang==="fr"?String(vatBp/100).replace(".",",")+" %":vatBp/100+"%"}]:[]),{v:"none",l:w("Exempt")},...(customVat?[{v:"custom",l:w("Custom")}]:[])],def:vatBp>0?"rate":"none"},
@@ -374,6 +376,7 @@ export function Expenses(){
 
 /* ------------------------------------------------------------------ Bank reconciliation */
 export function BankReconciliation(){
+ const closed=useClosedToMe();
  const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const toast=useToast();const setting=useSetting();const wordOf=useJournalWords();
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [acct,setAcct]=useState("");
  const rec=useGet<{items?:R[];ledgerAccounts?:R[]}>("reconciliations",undefined,[tick]);
@@ -392,7 +395,7 @@ export function BankReconciliation(){
  const lineFields=shown.map((x,i)=>({k:"l"+i,label:w("Cleared:")+" "+f.day(x.e.postedAt)+" · "+wordOf(x.e)+" · "+f.money(x.net,cur),type:"check" as const,optional:true}));
  const accField={k:"a",label:w("Account"),type:"select" as const,options:accts.map(a=>({v:str(a.code),l:str(a.code)+" "+str(a.name)}))};
  const isOpen=(code:string)=>rows.some(r=>str(r.accountCode)===code&&str(r.status)==="OPEN");
- const noStart=can?undefined:w("Your job does not reconcile the bank.");
+ const noStart=!can?w("Your job does not reconcile the bank."):closed("finance_manager_may_reconcile")?w("The hospital has switched off reconciliation for the finance manager"):undefined;
  const start:Act=atStart?{id:"newrec",label:w("New"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:noStart,
   form:{title:w("Start a reconciliation"),ok:w("Close reconciliation"),info:w("A difference needs a written explanation. Once closed it cannot change."),
    onChange:(k,v)=>{if(k==="a")setAcct(v);},live,

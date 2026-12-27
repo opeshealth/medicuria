@@ -76,8 +76,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.lowSpo2",
@@ -104,8 +104,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.slowPulse",
@@ -130,8 +130,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.fastPulse",
@@ -156,8 +156,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.fastBreathing",
@@ -182,8 +182,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.cleanBeforeReuse",

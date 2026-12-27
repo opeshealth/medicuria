@@ -60,9 +60,10 @@ final class SecondPerson {
     +" VALUES (?,?,?,?,'STOCK_REGISTER','REGISTERED',1,?,?,'{\"title\":\"Stock office registers (audit subject)\"}'::jsonb) ON CONFLICT DO NOTHING",
     subject,a.cell(),a.facility(),module,a.actor(),a.actor());
   }
-  Long version=jdbc.queryForObject("SELECT version FROM medicuria_operations.items WHERE id=?",Long.class,subject);
+  // The step does not move the item: its own state stands before and after (the action has 64 characters, a state only 40).
+  var now=jdbc.queryForMap("SELECT status,version FROM medicuria_operations.items WHERE id=?",subject);
   jdbc.update("INSERT INTO medicuria_operations.audit_events (event_id,cell_id,facility_id,item_id,module_id,action,from_status,to_status,item_version,"
-   +"actor_id,command_id,field_digest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),subject,module,action,action,action,
-   version==null?1:version,a.actor(),command==null?UUID.randomUUID():command,StockOfficeService.sha(a.cell()+"|"+action+"|"+digest));
+   +"actor_id,command_id,field_digest) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),subject,module,action,now.get("status"),now.get("status"),
+   now.get("version"),a.actor(),command==null?UUID.randomUUID():command,StockOfficeService.sha(a.cell()+"|"+action+"|"+digest));
  }
 }

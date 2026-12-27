@@ -33,6 +33,19 @@ test("the server uses the hospital's language before the browser's, after the pe
  assert.ok(at("LANGUAGE_PREFERENCE)")<at("HOSPITAL_LANGUAGE)")&&at("HOSPITAL_LANGUAGE)")<at("browserLanguage("));
  assert.match(read("apps/web/lib/app-shell/lang-sync.ts"),/document\.cookie = HOSPITAL_LANGUAGE/);
 });
+test("the sign-in page opens in the hospital's language when the person chose none",()=>{
+ const own=read("apps/web/lib/app-shell/sign-in-language.ts"),at=w=>own.lastIndexOf(w);
+ assert.ok(at("LANGUAGE_PREFERENCE)")<at("identity.defaultLanguage")&&at("identity.defaultLanguage")<at("requestLanguage()"));
+ assert.match(read("apps/web/app/login/page.tsx"),/locale=await signInLanguage\(params\.lang\)/);
+ assert.match(read("services/staff-signin/src/main/java/org/medicuria/signin/SignInServer.java"),/lang\(asked, HospitalIdentity\.current\(\)\.language\(\), accept\)/);
+});
+test("the form of the sign-in settings offers no value the service or the database refuses",()=>{
+ const forms=JSON.parse(read("registers/facility-settings-forms.json")).forms,field=n=>forms.flatMap(f=>f.write.fields).find(x=>x.name==="values."+n);
+ const store=read("services/staff-signin/src/main/java/org/medicuria/signin/AdminSettingsStore.java");
+ assert.deepEqual([field("tpm").min,field("tpm").max],[20,300]);
+ assert.deepEqual([field("try").min,field("try").max],[1,20]);
+ assert.doesNotMatch(store,/_adminLockAfter/);assert.match(store,/admin_lock_after=GREATEST\(admin_lock_after,\?\+1\)/);
+});
 test("a page that stays open reads the lock time and the hospital profile again",()=>{
  assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/\.finally\(retry\)/);
  assert.match(read("apps/web/components/app-shell/FacilitySeedProvider.tsx"),/refreshFacilityProfile\(\)/);

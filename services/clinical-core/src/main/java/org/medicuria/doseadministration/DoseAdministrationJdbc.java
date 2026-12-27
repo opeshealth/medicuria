@@ -146,15 +146,20 @@ public final class DoseAdministrationJdbc {
    return draft;
   });
  }
- /** Which versions of the policy exist and in what state (set-up page). The content is given only to the people who propose or approve it. */
+ /**
+  * Which versions of the policy exist and in what state (set-up page). The content is given only to the people who propose or approve it. ownProposalAllowed says of a
+  * draft whether its author may approve it, by the same rule as approvePolicy: the hospital switched the second person off, and the draft loosens no witness or identity rule.
+  */
  public Map<String,Object> policyVersions(TrustedAccessContext a){
   gate.authorizationRef();need(a,"facility:view");
   boolean content=a.capabilities().contains(DoseAdministrationModel.CAP_PROPOSE)||a.capabilities().contains(DoseAdministrationModel.CAP_APPROVE);
-  return Map.of("items",tx(c->SafetySql.query(c,"SELECT policy_version,status,payload::text,evidence_ref,proposed_by,approved_by FROM medication_admin_policy WHERE tenant_id=? ORDER BY policy_version DESC",r->{
+  return Map.of("items",tx(c->SafetySql.query(c,"SELECT d.policy_version,d.status,d.payload::text,d.evidence_ref,d.proposed_by,d.approved_by,"
+   +(WorkflowRules.on(c,a,WorkflowRule.MEDICATION_POLICY_SECOND_PERSON)?"false":"d.status='DRAFT' AND NOT medication_admin_policy_loosens((SELECT p.payload FROM medication_admin_policy p WHERE p.tenant_id=d.tenant_id AND p.approved_at IS NOT NULL ORDER BY p.approved_at DESC,p.policy_version DESC LIMIT 1),d.payload)")
+   +" FROM medication_admin_policy d WHERE d.tenant_id=? ORDER BY d.policy_version DESC",r->{
    Map<String,Object> o=new java.util.LinkedHashMap<>();UUID by=r.getObject(5,UUID.class),ok=r.getObject(6,UUID.class);
    o.put("policyVersion",(long)r.getInt(1));o.put("status",r.getString(2));
    if(content&&!"RETIRED".equals(r.getString(2)))o.put("payload",SafetyJson.parseObject(r.getString(3)));
-   o.put("evidenceRef",r.getString(4));o.put("proposedBy",by.toString());o.put("proposedByMe",by.equals(a.actorId()));o.put("approvedBy",ok==null?null:ok.toString());return o;},a.tenantId())));
+   o.put("evidenceRef",r.getString(4));o.put("proposedBy",by.toString());o.put("proposedByMe",by.equals(a.actorId()));o.put("ownProposalAllowed",r.getBoolean(7));o.put("approvedBy",ok==null?null:ok.toString());return o;},a.tenantId())));
  }
  private static Policy policy(Connection c,TrustedAccessContext a) throws SQLException {
   var row=SafetySql.one(c,"SELECT policy_version,payload::text FROM medication_admin_policy WHERE tenant_id=? AND status='ACTIVE'",r->new Object[]{r.getInt(1),r.getString(2)},a.tenantId()).orElseThrow(()->new SafetyRefused("policy_unconfigured"));

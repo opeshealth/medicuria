@@ -313,6 +313,18 @@ final class BloodApiPgTest {
   assertThrows(Exception.class,()->admin().update("DELETE FROM medicuria_operations.blood_audit_events WHERE unit_id=?",UUID.fromString(id)));
  }
 
+ /** A test the hospital added without a screening rule: it is asked, a negative one lets the bag go on and a positive one holds it. */
+ @Test void aRequiredTestWithoutARuleStillHoldsAPositiveBag()throws Exception{
+  pgOnly();rosterAll();var mvc=mvc();policyStorage("STORE-M");
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_screening_tests_required','[{\"code\":\"MALARIA\",\"en\":\"Malaria\",\"fr\":\"Paludisme\"}]'::jsonb,?)",cell,fac,authority);
+  policyScreening("PROD-M","T_ALPHA","R-OK");   // a rule for this test only; the hospital's own list above stays as it is
+  for(String found:List.of("NEGATIVE","POSITIVE")){
+   String id=create(mvc,with(intakeBody("UNIT-MAL-"+UUID.randomUUID(),"PROD-M","GRP-U",false),"results",List.of(Map.of("testCode","T_ALPHA","resultCode","R-OK"),Map.of("testCode","MALARIA","resultCode",found))));
+   step(mvc,id,reviewer,REV,with(act("SCREEN_REVIEW",1),"storageCode","STORE-M"),200,null);
+   assertTrue(view(mvc,reviewer,REV,id).contains("\"state\":\""+(found.equals("NEGATIVE")?"AVAILABLE":"QUARANTINED")+"\""));
+  }
+ }
+
  @Test void bedsideMismatchIsAHardStopForLaterChecksAndAdministration()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();
   policyStorage("STORE-H");policyScreening("PROD-H","T_ALPHA","R-OK");policyCompat("PROD-H","GRP-R","GRP-U",false,null);grouping(patient,"GRP-R");
@@ -788,7 +800,7 @@ final class BloodApiPgTest {
   step(mvc,id,colleague,tech,with(act("SCREEN_REVIEW",1),"storageCode","STORE-C"),200,null);
   assertTrue(view(mvc,colleague,tech,id).contains("\"state\":\"AVAILABLE\""));
  }
- /** A colleague of the blood bank who holds the second check checks another person's result, never their own; the hospital can switch it off. */
+ /** A colleague of the blood bank who holds the second check checks another person's result; their own only where the hospital lets one person do both. */
  @Test void aColleagueDoesTheSecondCheckNeverTheirOwn()throws Exception{
   pgOnly();rosterAll();var mvc=mvc();String L="/api/v1/operations/M15/lab-results";
   String[] tech={"m15:read","m15:intake","m15:second_check"};UUID technician=UUID.randomUUID(),colleague=UUID.randomUUID();
@@ -797,7 +809,6 @@ final class BloodApiPgTest {
   String made=mvc.perform(post(L).contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",UUID.randomUUID().toString(),
    "groupCode","GRP-R","sampleRef","SAMPLE-TWO","validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
   String D=L+"/"+field(made,"resultId")+"/decision",verify="{\"expectedVersion\":1,\"decision\":\"VERIFY\"}";
-  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_lab_one_person_allowed','1'::jsonb,?)",cell,fac,authority);
   mvc.perform(post(D).contentType("application/json").content(verify)).andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("second_person_required"));
   as(colleague,fac,tech);
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_second_check_by_colleague','0'::jsonb,?)",cell,fac,authority);
@@ -805,6 +816,12 @@ final class BloodApiPgTest {
   admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND facility_id=? AND setting_key='blood_second_check_by_colleague'",cell,fac);
   mvc.perform(post(D).contentType("application/json").content(verify)).andExpect(status().isOk()).andExpect(jsonPath("$.decidedBy").value(colleague.toString())).andExpect(jsonPath("$.singlePerson").value(false));
   mvc.perform(post(D).contentType("application/json").content("{\"expectedVersion\":2,\"decision\":\"REVOKE\",\"reasonCode\":\"WRONG_SAMPLE\"}")).andExpect(status().isForbidden());
+  // One technician at night: with the hospital's choice, the second check is enough to validate one's own result; the row says so.
+  as(technician,fac,tech);
+  String own=mvc.perform(post(L).contentType("application/json").content(json(Map.of("commandId",UUID.randomUUID().toString(),"kind","GROUPING","patientRef",UUID.randomUUID().toString(),
+   "groupCode","GRP-R","sampleRef","SAMPLE-NIGHT","validUntil",Instant.now().plusSeconds(7200).toString())))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M15','blood_lab_one_person_allowed','1'::jsonb,?)",cell,fac,authority);
+  mvc.perform(post(L+"/"+field(own,"resultId")+"/decision").contentType("application/json").content(verify)).andExpect(status().isOk()).andExpect(jsonPath("$.singlePerson").value(true));
  }
 
  /** The doctor cancels after a bag was kept: the bag is free for another patient at once, the blood bank is told, a retry changes nothing. */

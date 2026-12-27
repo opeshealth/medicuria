@@ -740,7 +740,7 @@ public final class M14Service {
  private Optional<Map<String,Object>> latestHandover(Actor a,UUID caseId){
   return rows("SELECT request_id AS \"requestId\",revision,destination_code AS \"destinationCode\",receiver_id AS \"receiverId\","+
    "receiver_name AS \"receiverName\",submitted_by AS \"submittedBy\",submitted_at AS \"submittedAt\",situation,background,assessment,recommendation,"+
-   "medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,receiver_id) AS \"receiverOnShift\",receiver_id=? AS \"isReceiver\" FROM medicuria_operations.m14_handover_requests "+
+   "(medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,receiver_id) OR (single_person_allowed AND receiver_id=submitted_by AND medicuria_operations.m14_sender_on_shift(cell_id,facility_id,receiver_id))) AS \"receiverOnShift\",receiver_id=? AS \"isReceiver\" FROM medicuria_operations.m14_handover_requests "+
    "WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY revision DESC LIMIT 1",a.actor(),a.cell(),a.facility(),caseId).stream().findFirst();
  }
  private void bindHandoverActor(Actor a){
@@ -748,15 +748,19 @@ public final class M14Service {
  }
  /** The hospital chooses whether the person who hands over may also receive (setting recovery_handover_needs_second_person, ships 1). Inside the scoped transaction. */
  private boolean oneReceives(Actor a){return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M14","recovery_handover_needs_second_person")==0;}
- /** Staff the roster shows as current, active, on shift here and able to receive. Identifiers only: this service holds no staff names. */
+ /**
+  * Staff the roster shows as current, active, on shift here and able to receive. Identifiers only: this service holds no staff names.
+  * Where one person may do both, the person who asks is on the list by their own m14:handover right (V1790): no standard job holds both rights.
+  */
  public List<Map<String,Object>> handoverReceivers(Actor a){
   a.require("m14:handover");
   return store.scoped(a,()->rows("SELECT actor_id AS \"receiverId\",shift_until AS \"shiftUntil\" FROM medicuria_operations.workforce_grants "+
-   "WHERE cell_id=? AND facility_id=? AND (actor_id<>? OR ?) AND medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,actor_id) ORDER BY actor_id LIMIT 500",a.cell(),a.facility(),a.actor(),oneReceives(a)));
+   "WHERE cell_id=? AND facility_id=? AND (actor_id<>? OR ?) AND (medicuria_operations.m14_receiver_on_shift(cell_id,facility_id,actor_id) "+
+   "OR (actor_id=? AND medicuria_operations.m14_sender_on_shift(cell_id,facility_id,actor_id))) ORDER BY actor_id LIMIT 500",a.cell(),a.facility(),a.actor(),oneReceives(a),a.actor()));
  }
- /** Handovers currently awaiting the signed-in receiver. Needs only m14:receive, so ward staff do not need the theatre record. */
+ /** Handovers currently awaiting the signed-in receiver. Needs only m14:receive, so ward staff do not need the theatre record; m14:handover also, for a person who hands over and receives alone. */
  public List<Map<String,Object>> incomingHandovers(Actor a){
-  a.require("m14:receive");
+  if(!a.permissions().contains("m14:handover"))a.require("m14:receive");
   // Each handover carries what was given in theatre and the orders after the operation, so the receiver reads them before accepting.
   return store.scoped(a,()->rows("SELECT r.request_id AS \"requestId\",r.case_id AS \"caseId\",c.version,c.patient_ref AS \"patientRef\",c.procedure_code AS \"procedureCode\",c.laterality,"+
    "r.destination_code AS \"destinationCode\",r.receiver_name AS \"receiverName\",r.submitted_by AS \"submittedBy\",r.submitted_at AS \"submittedAt\","+
@@ -826,7 +830,8 @@ public final class M14Service {
   });
  }
  public Map<String,Object> acknowledgeHandover(Actor a,UUID caseId,Map<String,Object> b){
-  a.require("m14:receive");
+  final boolean receives=a.permissions().contains("m14:receive");
+  if(!receives)a.require("m14:handover");
   UUID requestId=uuid(b.get("requestId"),"invalid_request");
   if(!Boolean.TRUE.equals(b.get("identityConfirmed")))throw new WorkflowViolation("identity_confirmation_required");
   String readBack=text(b.get("readBack"),"invalid_read_back",1000,true);
@@ -834,6 +839,8 @@ public final class M14Service {
   return cmd(a,b.get("commandId"),"ACK_HANDOVER",req,()->{
    var c=lockCase(a,caseId,true);expect(c,b.get("expectedVersion"),"RECOVERY");
    var pending=latestHandover(a,caseId).orElseThrow(()->new WorkflowViolation("stale_handover_request"));
+   // m14:handover alone accepts only the person's own hand-over, which the database lets them send to themselves where the hospital allows one person.
+   if(!receives&&!(Boolean.TRUE.equals(pending.get("isReceiver"))&&a.actor().toString().equals(String.valueOf(pending.get("submittedBy")))))throw new WorkflowViolation("capability_denied");
    if(!requestId.toString().equals(pending.get("requestId")))throw new WorkflowViolation("stale_handover_request");
    if(!Boolean.TRUE.equals(pending.get("isReceiver")))throw new WorkflowViolation("assigned_receiver_required");
    bindHandoverActor(a);

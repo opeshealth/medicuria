@@ -9,7 +9,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ClipboardList,Plus,Search} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {StateMessage} from "../dashboards/kit";
-import {askingUnits,failure,getRequestUnits,listRequests,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
+import {PHARMACY_UNIT,askingUnits,failure,getRequestUnits,listRequests,medicineUnits,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TABS,PRIORITY,refusalText} from "../../lib/stock-requests/labels";
 import {LoadProblem,NoUnit,PageHead,PriorityPill,StatusPill,css,cx,useDates,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
@@ -18,6 +18,8 @@ import {useModuleOn} from "../../lib/app-shell/viewer-access";
 
 /** Requests the front desk made before the stores request service: loaded for the front desk's unit only. */
 const EarlierRequests=dynamic(()=>import("../dashboards/office/ReceptionStock").then(m=>m.EarlierRequests));
+/** Loaded only for a department the hospital lets ask for medicines (M22 medicine_request_units). */
+const DepartmentMedicineRequests=dynamic(()=>import("../stores/MedicineRequests").then(m=>m.DepartmentMedicineRequests));
 const PER_PAGE=10;
 export const DEPT_BASE="/workforce/stock-requests";
 
@@ -55,6 +57,9 @@ export function StockRequestList(){
  // The service sends no names: the person comes from the staff directory; a dash when it cannot tell.
  const staff=useStaffDirectory();
  const by=(r:StockRequestSummary)=>r.requestedByName??staff.find(r.requestedBy)?.displayName??t.unknownPerson;
+
+ // The pharmacy asks on its own Procurement page; as shipped no other department may, and nothing is added here.
+ const forMedicines=units.state==="ok"?medicineUnits(units.value).filter(u=>u.unitCode!==PHARMACY_UNIT):[];
 
  const refused=[units,rows].some(x=>x.state==="failed"&&x.f.kind==="denied");
  const all=rows.state==="ok"?rows.value:[];
@@ -108,6 +113,7 @@ export function StockRequestList(){
     {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" className={cx("button-secondary",css.btn)} aria-current={at===i+1?"page":undefined} aria-label={t.page(i+1,pages)} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
    </>}
   </>}
+  {forMedicines.length>0&&!refused&&stockOn&&<DepartmentMedicineRequests units={forMedicines}/>}
   {frontDesk&&<EarlierRequests lang={lang} on/>}
  </StockShell>;
 }

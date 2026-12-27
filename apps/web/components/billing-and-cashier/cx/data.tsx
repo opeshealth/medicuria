@@ -78,6 +78,9 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
+/** What the hospital switched off for this reader (M19 finance_manager_may_*; the service names it in closedToYou). Nothing is closed while it is not read. */
+export const isClosed=(answer:{closedToYou?:string[]}|undefined,key:string)=>answer?.closedToYou?.includes(key)===true;
+export function useClosedToMe(){const {data}=useGet<{closedToYou?:string[]}>("settings");return (key:string)=>isClosed(data,key);}
 type PartOf={items?:Row[];total?:number}|Row[];
 /** How one part of a list is asked for: in the address, or, for typed words, in the body (useSeek). */
 type AskPart=(path:string,query:Record<string,string|number|undefined>,part:{offset:number;limit:number},signal:AbortSignal)=>Promise<Result<PartOf>>;

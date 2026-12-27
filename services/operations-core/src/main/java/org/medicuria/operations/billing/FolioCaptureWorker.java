@@ -71,6 +71,10 @@ public class FolioCaptureWorker implements SmartLifecycle {
  private final CaptureFaults faults;
  /** Something of the current run failed. Only the folio thread touches it. */
  private boolean failed;
+ /** The current run stored or changed something, so the next one comes at the normal pace. Only the folio thread touches it. */
+ private boolean work;
+ /** Current wait between runs, in seconds. */
+ private long delay=-1;
  private void fail(String text,Object... values){failed=true;LOG.error(text,values);}
  // M39: the clinical source connection declares the cell placement like every other connection of this service.
  private final org.medicuria.operations.CellPlacements placements;
@@ -81,15 +85,30 @@ public class FolioCaptureWorker implements SmartLifecycle {
   ChargeCaptureWorker.Settings s=ChargeCaptureWorker.Settings.of(System.getenv());
   if(s==null){LOG.warn("m19 inpatient folio capture is not configured: no bed day, ward round, eMAR dose or procedure is captured automatically");return;}
   exec=Executors.newSingleThreadScheduledExecutor(r->{Thread t=new Thread(r,"m19-folios");t.setDaemon(true);return t;});
-  exec.scheduleWithFixedDelay(()->round(s),15,30,TimeUnit.SECONDS);
   running=true;
+  exec.schedule(()->cycle(s),15,TimeUnit.SECONDS);
  }
  @Override public synchronized void stop(){running=false;if(exec!=null)exec.shutdown();}
  @Override public boolean isRunning(){return running;}
 
+ /** One run, then the next one is planned with the hospital's own pace (the settings {@link ChargeCaptureWorker} follows). */
+ private void cycle(ChargeCaptureWorker.Settings s){
+  round(s);
+  long next=30;
+  try{
+   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
+   long interval=core.scoped(actor,()->FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ChargeCaptureWorker.INTERVAL_SETTING));
+   long idleMax=core.scoped(actor,()->FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ChargeCaptureWorker.IDLE_MAX_SETTING));
+   next=delay=pause(delay,work||failed,interval,idleMax);
+  }catch(RuntimeException e){LOG.error("m19 folio pacing settings unreadable: {}",e.getClass().getSimpleName());}
+  if(running)exec.schedule(()->cycle(s),next,TimeUnit.SECONDS);
+ }
+ /** This worker copies every open stay in each run, so it never runs more often than every 30 seconds, as before; a longer interval or idle limit is followed. */
+ static long pause(long last,boolean work,long interval,long idleMax){return ChargeCaptureWorker.pace(last,work,Math.max(30,interval),idleMax);}
+
  /** One run, and whether it failed. A failure outside the steps is caught here: thrown to the scheduler it would end the capture for good. */
  private void round(ChargeCaptureWorker.Settings s){
-  failed=false;
+  failed=false;work=false;
   try{runOnce(s);}catch(RuntimeException e){fail("m19 folio run failed: {}",e.getClass().getSimpleName());}
   faults.round(s.cell(),s.facility(),CaptureFaults.Link.STAYS,failed);
  }
@@ -106,14 +125,14 @@ public class FolioCaptureWorker implements SmartLifecycle {
   try{signed(s);}catch(SQLException|RuntimeException e){fail("m19 signed discharges copy failed: {}",e.getClass().getSimpleName());}
   try{nights(s);}catch(SQLException|RuntimeException e){fail("m19 night releases copy failed: {}",e.getClass().getSimpleName());}
   try{clinical(s,ROUNDS,ROUND_SQL,rules.rounds().toArray(String[]::new));}catch(SQLException|RuntimeException e){fail("m19 folio ward round capture failed: {}",e.getClass().getSimpleName());}
-  if(rules.doses())try{clinical(s,DOSES,DOSE_SQL,null);}catch(SQLException|RuntimeException e){fail("m19 folio eMAR capture failed: {}",e.getClass().getSimpleName());}
+  try{doses(s,rules.doses());}catch(SQLException|RuntimeException e){fail("m19 folio eMAR capture failed: {}",e.getClass().getSimpleName());}
   try{procedures(s);}catch(RuntimeException e){fail("m19 folio procedure capture failed: {}",e.getClass().getSimpleName());}
   for(Local x:LOCAL)try{local(s,x);}catch(RuntimeException e){fail("m19 folio capture of {} failed: {}",x.cursor(),e.getClass().getSimpleName());}
   for(Local x:NOT_GIVEN)try{notGiven(s,x);}catch(RuntimeException e){fail("m19 cancelled services of {} not applied: {}",x.kind(),e.getClass().getSimpleName());}
   try{
    Optional<ZoneId> zone=zones.read(s.cell(),s.facility());
    if(zone.isEmpty())LOG.warn("m19 bed-day census skipped: the facility time zone is not configured");
-   else{int n=folios.censusScheduled(s.cell(),s.facility(),zone.get(),s.from());if(n>0)LOG.info("m19 bed days accrued={}",n);}
+   else{int n=folios.censusScheduled(s.cell(),s.facility(),zone.get(),s.from());if(n>0){work=true;LOG.info("m19 bed days accrued={}",n);}}
   }catch(RuntimeException e){fail("m19 bed-day census failed: {}",e.getClass().getSimpleName());}
  }
 
@@ -132,7 +151,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   * Where a source is read from: its stored mark less the overlap, never before the day billing starts. The overlap finds rows committed late;
   * a row read twice is stored once.
   */
- private Instant since(ChargeCaptureWorker.Settings s,String kind){
+ Instant since(ChargeCaptureWorker.Settings s,String kind){
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   List<Timestamp> mark=core.scoped(actor,()->core.jdbc.queryForList("SELECT captured_until FROM medicuria_operations.m19_capture_cursors WHERE cell_id=? AND facility_id=? AND source_kind=?",Timestamp.class,s.cell(),s.facility(),kind));
   long overlap=core.scoped(actor,()->FacilitySettings.number(core.jdbc,s.cell(),s.facility(),"M19",ChargeCaptureWorker.OVERLAP_SETTING));
@@ -191,9 +210,15 @@ public class FolioCaptureWorker implements SmartLifecycle {
   if(high!=null)mark(s,NIGHTS,high);
  }
 
- /** Keyset read of one clinical source (ward rounds or eMAR doses), stored once each. */
+ /** Doses are read only where they are charged. Otherwise the mark moves on, so that switching emar_dose_billing on charges the doses from then on and none before. */
+ void doses(ChargeCaptureWorker.Settings s,boolean charged)throws SQLException{
+  if(charged)clinical(s,DOSES,DOSE_SQL,null);else ChargeCaptureWorker.skipTo(core,s,DOSES);
+ }
+ /** Stores one service; one that is already stored stays as it is. */
+ private void store(ChargeCaptureWorker.Settings s,ChargeCaptureService.Item item){if(capture.record(s.cell(),s.facility(),item))work=true;}
+ /** Keyset read of one clinical source (ward rounds or eMAR doses), stored once each. While no round type is charged, the mark of the rounds moves on in the same way. */
  void clinical(ChargeCaptureWorker.Settings s,String kind,String sql,String[] roundTypes)throws SQLException{
-  if(roundTypes!=null&&roundTypes.length==0)return;
+  if(roundTypes!=null&&roundTypes.length==0){ChargeCaptureWorker.skipTo(core,s,kind);return;}
   Instant after=since(s,kind),high=null;UUID afterRef=new UUID(0,0);
   try(Connection c=clinicalSource(s);PreparedStatement p=c.prepareStatement(sql)){
    while(true){
@@ -209,7 +234,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
       String code=r.getString(2);
       if(encounter==null)encounter=folios.encounterAt(s.cell(),s.facility(),patient,given);
       String label=ROUNDS.equals(kind)?"Ward round "+code:r.getString(7);
-      capture.record(s.cell(),s.facility(),new ChargeCaptureService.Item(kind,ref,code,label,patient,encounter,java.math.BigDecimal.ONE,given));
+      store(s,new ChargeCaptureService.Item(kind,ref,code,label,patient,encounter,java.math.BigDecimal.ONE,given));
      }
     }
     if(rows==0)break;
@@ -243,7 +268,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
   var actor=ChargeCaptureService.principal(s.cell(),s.facility());
   Instant after=since(s,x.cursor()),high=null;
   for(BillableEvents.Event r:core.scoped(actor,()->x.source().after(core.jdbc,s.cell(),s.facility(),Timestamp.from(after),PAGE))){
-   cancelled.apply(s.cell(),s.facility(),x.kind(),new CancelledServices.Cancelled(r.ref(),r.at().toInstant()));
+   if(cancelled.apply(s.cell(),s.facility(),x.kind(),new CancelledServices.Cancelled(r.ref(),r.at().toInstant())))work=true;
    high=r.at().toInstant();
   }
   if(high!=null)mark(s,x.cursor(),high);
@@ -261,7 +286,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
    high=r.at().toInstant();UUID patient=r.patient();
    // Charged by an earlier release under its old reference.
    if(r.was()!=null&&before.contains(r.was()))continue;
-   capture.record(s.cell(),s.facility(),new ChargeCaptureService.Item(x.kind(),r.ref(),r.code(),r.label(),patient,
+   store(s,new ChargeCaptureService.Item(x.kind(),r.ref(),r.code(),r.label(),patient,
     folios.encounterAt(s.cell(),s.facility(),patient,high),java.math.BigDecimal.ONE,high));
   }
   if(high!=null)mark(s,x.cursor(),high);
@@ -281,7 +306,7 @@ public class FolioCaptureWorker implements SmartLifecycle {
    String ref=String.valueOf(r.get("patient_ref")).strip();
    if(!UUID_TEXT.matcher(ref).matches()){unusable++;continue;}
    UUID patient=UUID.fromString(ref);
-   capture.record(s.cell(),s.facility(),new ChargeCaptureService.Item("PROCEDURE",(UUID)r.get("case_id"),(String)r.get("procedure_code"),"Procedure "+r.get("procedure_code"),patient,
+   store(s,new ChargeCaptureService.Item("PROCEDURE",(UUID)r.get("case_id"),(String)r.get("procedure_code"),"Procedure "+r.get("procedure_code"),patient,
     folios.encounterAt(s.cell(),s.facility(),patient,at),java.math.BigDecimal.ONE,at));
   }
   if(unusable>0)LOG.warn("m19 procedure capture: {} theatre case(s) carry a patient reference that is not a patient id and were not billed automatically",unusable);

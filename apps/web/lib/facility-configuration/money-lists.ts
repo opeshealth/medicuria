@@ -52,8 +52,9 @@ const REFUSED:Record<string,[string,string]>={
 export const refusedWords=(code:string,locale:Locale)=>REFUSED[code]?said(locale,REFUSED[code],code):serverMessage(code,locale).replace(/\s*\([^()]*\)\s*$/,"");
 
 /* ---------------------------------------------------------------- billing */
-/** What the billing forms and lines need to know: the approved currencies, accounts and tax rates, the decimals of each currency, and how a day is written. */
-export type BillingContext={digits?:DecimalsMap;currencies?:Option[];accounts?:Option[];taxes?:Option[];day?:(iso:string)=>string};
+/** What the billing forms and lines need to know: the approved currencies, accounts and tax rates, the decimals of each currency, and how a day is written.
+ * askBasis: the hospital asks for the decision behind a price (M19 tariff_basis_reference_required). */
+export type BillingContext={askBasis?:boolean;digits?:DecimalsMap;currencies?:Option[];accounts?:Option[];taxes?:Option[];day?:(iso:string)=>string};
 /** The billing list behind a setting's key. */
 export const billingKind=(key:string)=>key.startsWith("m19.clearancePolicy.")?"clearance-policies":key.slice("m19.".length);
 const ROLES=["PATIENT_RECEIVABLE","PAYER_RECEIVABLE","PAYER_SETTLEMENT_CLEARING","TAX_PAYABLE","PATIENT_DEPOSITS","SUPPLIER_PAYABLE"];
@@ -73,7 +74,7 @@ export function billingFields(kind:string,locale:Locale,c:BillingContext):FormFi
    {name:"category",label:tr("Category","Catégorie"),type:"select",options:choices(locale,["CONSULTATION","LABORATORY","IMAGING","PHARMACY","PROCEDURES","WARD","THEATRE","MATERNITY","OTHER"]),optional:true},
    {name:"unit",label:tr("Charged","Facturé"),type:"select",options:choices(locale,["EACH","PER_DAY","PER_UNIT"]),optional:true},
    currency("currency",tr("Currency","Devise")),{name:"taxCode",label:tr("Tax","Taxe"),type:"select",options:c.taxes??[],optional:true},account("revenueAccountCode",tr("Income account","Compte de produits"))];
-  case "tariff-prices":return [{name:"item",label:tr("Service or item","Prestation ou article"),type:"find",names:true},{name:"price",label:tr("New price","Nouveau prix"),type:"text",max:20},{name:"from",label:tr("Starts on","À partir du"),type:"date"},basis];
+  case "tariff-prices":return [{name:"item",label:tr("Service or item","Prestation ou article"),type:"find",names:true},{name:"price",label:tr("New price","Nouveau prix"),type:"text",max:20},{name:"from",label:tr("Starts on","À partir du"),type:"date"},{...basis,optional:c.askBasis!==true}];
   case "tender-types":return [code(tr("Code","Code")),{name:"kind",label:tr("Way to pay","Mode de paiement"),type:"select",options:choices(locale,["CASH","CARD","MOBILE_MONEY","BANK_TRANSFER","OTHER"])},account("ledgerAccountCode",tr("Account that receives the money","Compte qui reçoit l’argent")),
    {name:"requiresGateway",label:tr("Needs a payment provider","Nécessite un prestataire de paiement"),type:"tick"}];
   default:return [{name:"routineCheck",label:tr("Check the payment before a routine call","Vérifier le règlement avant un appel de routine"),type:"tick"},{name:"acceptInsurance",label:tr("Insurance counts as paid","L’assurance vaut paiement"),type:"tick"},
@@ -83,7 +84,7 @@ export function billingFields(kind:string,locale:Locale,c:BillingContext):FormFi
  }
 }
 /** What the billing service is sent, or the name of the first field to correct. at: the moment the form was sent, kept for a second try. */
-export function billingBody(kind:string,v:Values,c:{digits:DecimalsMap;at:string;today:string;start:(day:string)=>string}):Made{
+export function billingBody(kind:string,v:Values,c:{digits:DecimalsMap;askBasis?:boolean;at:string;today:string;start:(day:string)=>string}):Made{
  const body:Record<string,unknown>={},get=(k:string)=>(v[k]??"").trim();
  const need=(k:string,max:number,shape?:RegExp)=>{const s=get(k);if(!s||s.length>max||(shape&&!shape.test(s)))return k;body[k]=s;return "";};
  const may=(k:string,max:number,shape?:RegExp)=>get(k)?need(k,max,shape):"";
@@ -105,7 +106,7 @@ export function billingBody(kind:string,v:Values,c:{digits:DecimalsMap;at:string
    const [chargeCode,currency]=get("item").split("|");if(!chargeCode||!currency)return {bad:"item"};
    const price=amount("price",currency);if(price===null)return {bad:"price"};
    const from=get("from");if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||from<c.today)return {bad:"from"};
-   Object.assign(body,{chargeCode,currency,unitPriceMinor:price,effectiveFrom:from===c.today?c.at:c.start(from)});return done(need("basisRef",160));}
+   Object.assign(body,{chargeCode,currency,unitPriceMinor:price,effectiveFrom:from===c.today?c.at:c.start(from)});return done(c.askBasis?need("basisRef",160):may("basisRef",160));}
   case "tender-types":{const r=done(need("code",40,CODE),need("kind",16),need("ledgerAccountCode",40,CODE));body.requiresGateway=v.requiresGateway==="1";return r;}
   case "clearance-policies":{
    for(const k of ["routineCheck","acceptInsurance","acceptCredit","acceptExemption"])body[k]=v[k]==="1";
@@ -118,6 +119,14 @@ export function billingBody(kind:string,v:Values,c:{digits:DecimalsMap;at:string
    return done(need("basisRef",160));}
   default:return {bad:"code"};
  }
+}
+/** Who approves a new line, in words. two: another person must; undefined while the setting is not read. decides: the reader may approve. */
+export function secondPersonWords(two:boolean|undefined,decides:boolean,locale:Locale):{note:string;sent:string}{
+ const tr=(en:string,fr:string)=>locale==="fr"?fr:en;
+ if(two)return {note:tr("Every new line waits until another person approves it.","Chaque nouvelle ligne attend l’approbation d’une autre personne."),sent:tr("Sent. Another person approves it before it is used.","Envoyé. Une autre personne l’approuve avant son application.")};
+ const later=tr("Sent. It is used once it is approved.","Envoyé. Elle s’applique une fois approuvée.");
+ if(two===undefined)return {note:tr("Every new line waits until another person approves it, unless your hospital lets one person do both.","Chaque nouvelle ligne attend l’approbation d’une autre personne, sauf si votre hôpital permet à une seule personne de faire les deux."),sent:later};
+ return {note:tr("A new line is used once it is approved. In this hospital the person who proposed it may approve it.","Une nouvelle ligne s’applique une fois approuvée. Dans cet hôpital, la personne qui l’a proposée peut l’approuver."),sent:decides?tr("Sent. Approve it to use it.","Envoyé. Approuvez-la pour l’appliquer."):later};
 }
 const stateOf=(status:unknown):LineState=>status==="ACTIVE"?"on":status==="DRAFT"?"wait":"off";
 /** One line of a billing list, in words. */

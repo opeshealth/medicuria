@@ -81,6 +81,28 @@ test("V1350: the machine rule and the date format are read by the service, the d
  assert.match(store,/departmentDateTime\(value,current\.dateLocale,facilityZone\(\)\)\?\?showTime\(value,style\)/);
  for(const f of ["imaging/ImagingWorkbench","imaging-drawn/ImagingDrawnPages","imaging-drawn/ImagingDrawnPrint","imaging-drawn/ReportKit"])assert.match(read("apps/web/components/"+f+".tsx"),/imagingTime as showTime/,f);
 });
+test("check-in follows the walk-in and vetting settings, and each refusal has its own words",()=>{
+ const from=jdbc.indexOf("public Result checkIn("),checkIn=jdbc.slice(from,jdbc.indexOf("public Result noShow(",from));
+ assert.match(checkIn,/imagingWalkIn\(\)\)throw new ImagingRefusal\("walk_in_not_allowed"\)/);
+ assert.match(checkIn,/vettingRequired\(\)&&!"VETTED"\.equals\(r\.vettingState\(\)\)\)throw new ImagingRefusal\("vetting_required"\)/);
+ assert.match(jdbc,/throw new ImagingRefusal\("sonographer_reports_off"\)/);
+ assert.match(jdbc,/Set\.of\("SCREENING_PROTOCOL","REPORT_TEMPLATE"\)\.contains\(kind\)&&!MODALITY\.matcher\(key\)\.matches\(\)\)throw new ImagingRefusal\("modality_code_required"\)/);
+ const words=read("apps/web/lib/imaging/messages.ts"),told=JSON.stringify(contract);
+ for(const code of ["walk_in_not_allowed","sonographer_reports_off","modality_code_required"]){assert.ok(words.includes(" "+code+":p("),code);assert.ok(http.includes('"'+code+'"'),code);assert.ok(told.includes(code),code);}
+});
+
+test("questions and report templates are named by the type of examination, and the date format can be emptied",()=>{
+ const reg=JSON.parse(read("registers/facility-settings.json")),list=Array.isArray(reg)?reg:reg.settings;
+ const types=read("apps/web/components/imaging-drawn/imaging-drawn-text.ts").match(/EXAM_TYPES=(\[[^\]]+\])/)[1];
+ for(const k of ["m12.config.SCREENING_PROTOCOL","m12.config.REPORT_TEMPLATE"]){
+  const f=list.find(x=>x.key===k).web.write.fields.find(x=>x.name==="key");
+  assert.equal(f.type,"select",k);assert.deepEqual(f.options,JSON.parse(types),k);
+  for(const o of f.options){assert.match(o,/^[A-Z]{1,4}$/);assert.equal(f.optionLabels[o].length,2,o);}
+ }
+ const dated=JSON.parse(read("registers/facility-settings-forms.json")).forms.find(x=>x.settings["m12.display.dateLocale"]);
+ assert.equal(dated.write.fields.find(x=>x.name==="dateLocale").sendEmpty,true);
+});
+
 test("the arrival queue checks in a patient without a booking, names the doctor and shows no time zone",()=>{
  assert.match(pages,/const walkIn=\(o:Ord\)=>page==="arrival-queue"&&\(o\.st==="To schedule"\|\|o\.st==="New"&&!vettingRequired\)/);
  assert.match(pages,/if\(walkIn\(o\)\)return <CheckInForm requestId=\{o\.id\} payment=\{o\}/);

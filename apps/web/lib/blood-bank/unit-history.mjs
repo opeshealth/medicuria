@@ -5,7 +5,9 @@
 const b=(en,fr)=>({en,fr});
 export const UNIT_STEP={RECEIVE:b("Received","Reçue"),RECORD_SCREENING:b("Screening results written","Résultats du dépistage notés"),SCREEN_REVIEW:b("Screening checked","Dépistage vérifié"),
  QUARANTINE:b("Put on hold","Mise en attente"),DISCARD:b("Destroyed","Détruite"),RESERVE:b("Kept for a patient","Réservée pour un patient"),RELEASE_RESERVATION:b("Reservation ended","Réservation terminée"),
- ISSUE:b("Issued","Délivrée"),RETURN:b("Returned to the blood bank","Rendue à la banque de sang"),RECEIVE_ON_WARD:b("Received on the ward","Reçue dans le service"),RETURN_REVIEW:b("Return checked","Retour vérifié"),
+ ISSUE:b("Issued","Délivrée"),ISSUE_WITHOUT_PAYMENT:b("Issued without payment","Délivrée sans paiement"),ISSUE_ONE_PERSON:b("Issued and carried by one person","Délivrée et transportée par la même personne"),
+ ISSUE_UNPAID_ONE_PERSON:b("Issued without payment and carried by one person","Délivrée sans paiement et transportée par la même personne"),
+ RETURN:b("Returned to the blood bank","Rendue à la banque de sang"),RECEIVE_ON_WARD:b("Received on the ward","Reçue dans le service"),RETURN_REVIEW:b("Return checked","Retour vérifié"),
  SCREEN_REVIEW_ONE_PERSON:b("Screening checked by one person","Dépistage vérifié par une seule personne"),RETURN_REVIEW_ONE_PERSON:b("Return checked by one person","Retour vérifié par une seule personne"),
  BEDSIDE_CHECK_ONE_PERSON:b("Second bedside check by the same person","Second contrôle au lit par la même personne"),REVIEW_REACTION_ONE_PERSON:b("Reaction reviewed by the person who reported it","Réaction revue par la personne qui l’a signalée"),
  BEDSIDE_CHECK:b("Checked at the bedside","Vérifiée au lit du patient"),ADMINISTER:b("Transfusion started","Transfusion démarrée"),RECORD_OBSERVATION:b("Observations recorded","Constantes notées"),

@@ -205,7 +205,7 @@ public class VisitorService {
  public Map<String,Object> openPasses(Actor a){
   requireAny(a,Perm.GATE_RECORD,Perm.VISITOR_READ);
   return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status IN ('ISSUED','CHECKED_IN') AND valid_until>? ORDER BY valid_from,id LIMIT 500",java.sql.Timestamp.from(db.clock.instant())),
-   "maxHours",FacilitySettings.number(FacilitySettings.current(db),"visitor_pass_max_hours")));
+   "maxHours",FacilitySettings.number(FacilitySettings.current(db),"visitor_pass_max_hours"),"maxHoursBack",HrLimits.number(db,"visitor_pass_max_hours_back")));
  }
  // ---------------------------------------------------------------- blocklist
  public Map<String,Object> listBlocked(Actor a){

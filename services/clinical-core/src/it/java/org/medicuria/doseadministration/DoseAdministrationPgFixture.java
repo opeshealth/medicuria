@@ -61,8 +61,9 @@ final class DoseAdministrationPgFixture {
   fx.inTx(a,c->{var l=PatientSafetyState.lock(c,a,p);PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange("M07",INPUT,"allergy_list",p,1,"NO_KNOWN_ALLERGIES",fx.now,"SYNTHETIC",UUID.randomUUID(),AUTH),null,fx.now);return null;});
  }
  /** Switches the second person for a dose without a scan off the way a hospital does (V1590): one administrator asks with a reason, another one agrees. */
- void manualDoseByOnePerson()throws Exception{
-  String rule="medication.manual_dose_second_person",inForce="SELECT count(*) FROM clinical_workflow_rules WHERE tenant_id=? AND facility_id=? AND rule_key=?";
+ void manualDoseByOnePerson()throws Exception{byOnePerson("medication.manual_dose_second_person");}
+ void byOnePerson(String rule)throws Exception{
+  String inForce="SELECT count(*) FROM clinical_workflow_rules WHERE tenant_id=? AND facility_id=? AND rule_key=?";
   var asks=fx.who(Set.of(WorkflowRules.CHANGE));var agrees=fx.who(Set.of(WorkflowRules.CHANGE));
   assertTrue(fx.inTx(asks,c->WorkflowRules.change(c,asks,UUID.randomUUID(),rule,0L,false,"HOSPITAL_POLICY",fx.now)).waiting());
   assertTrue(fx.inTx(asks,c->WorkflowRules.change(c,asks,UUID.randomUUID(),rule,0L,false,"HOSPITAL_POLICY",fx.now)).waiting(),"nobody agrees with their own wish");

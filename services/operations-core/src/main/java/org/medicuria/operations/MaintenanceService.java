@@ -625,9 +625,10 @@ public final class MaintenanceService {
  }
 
  // ---------------------------------------------------------------- bounded read models
+ /** The planned services of a period: at most the longest planning horizon of the hospital (365 days) and the month before today that the page also shows. */
  public List<Map<String,Object>> calendar(OperationWorkflow.Actor a,Instant from,Instant to,int limit){
   a.require("m23:read");limit(limit,200);
-  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>366)throw new WorkflowViolation("invalid_range");
+  if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>396)throw new WorkflowViolation("invalid_range");
   Instant now=clock.instant();
   return store.scoped(a,()->jdbc.queryForList("SELECT o.occurrence_id,o.plan_id,o.plan_version,o.kind,o.due_at,o.state,o.asset_ref,o.work_order_ref,a.status AS asset_status,"+
    "a.fields->>'title' AS asset_title,a.fields->>'safetyClass' AS safety_class,a.fields->>'locationRef' AS location_ref,v.grace_hours,v.escalate_after_hours,"+

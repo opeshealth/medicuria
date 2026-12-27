@@ -2889,7 +2889,7 @@
   "findEn": "clock hour Cameroon Douala",
   "findFr": "heure horloge Cameroun Douala",
   "type": "text",
-  "default": null,
+  "default": "Africa/Douala",
   "scope": "facility",
   "ownerService": "scheduling-core",
   "readApi": "GET /api/v1/scheduling/facility/settings",
@@ -2897,7 +2897,7 @@
   "screenId": "M02-S05",
   "permission": "m02:facility_settings",
   "effect": "immediate",
-  "basis": "IANA time zone database. Owned by M02 and only shown here.",
+  "basis": "IANA time zone database. Owned by M02 and only shown here. Until a hospital saves its own, the zone given at installation (MEDICURIA_SCHEDULING_FACILITY_ZONE) is used; without one, Africa/Douala.",
   "table": "medicuria_schedule.facility_settings",
   "state": "working",
   "clinical": false,
@@ -4171,10 +4171,10 @@
   "clinical": false,
   "labelEn": "Common presenting concerns offered at arrival",
   "labelFr": "Motifs courants proposés à l’arrivée",
-  "helpEn": "These reasons for coming are offered at arrival, so that staff can pick instead of type. With an empty list the reason is written by hand.",
-  "helpFr": "Ces motifs de venue sont proposés à l’arrivée, pour choisir au lieu d’écrire. Si la liste est vide, le motif est écrit à la main.",
+  "helpEn": "These reasons for coming are offered at arrival, so that staff can pick instead of type. With an empty list the form offers its usual list: chest pain, shortness of breath, injury, fever, altered mental status, severe abdominal pain. Any other reason can always be written by hand.",
+  "helpFr": "Ces motifs de venue sont proposés à l’arrivée, pour choisir au lieu d’écrire. Si la liste est vide, le formulaire propose sa liste habituelle : douleur thoracique, détresse respiratoire, blessure, fièvre, altération de la conscience, douleur abdominale aiguë. Tout autre motif peut toujours être écrit à la main.",
   "default": [],
-  "basis": "No preset list: presenting concerns are the hospital's own; empty until its clinicians set them.",
+  "basis": "Presenting concerns are the hospital's own. Empty until its clinicians set them; the arrival form then offers its six usual concerns, in the language of the reader.",
   "web": {
    "read": "/api/clinical/triage/emergency/settings",
    "write": {
@@ -6607,7 +6607,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -6764,7 +6764,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -6923,7 +6923,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7047,8 +7047,8 @@
    "valuePath": "values.feverTenthsC",
    "screen": "form"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif.",
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif.",
   "topic": [
    "Warning limits of the observations",
    "Seuils d’alerte des constantes",
@@ -7082,7 +7082,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7206,8 +7206,8 @@
    "valuePath": "values.lowSpo2",
    "screen": "form"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif.",
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif.",
   "topic": [
    "Warning limits of the observations",
    "Seuils d’alerte des constantes",
@@ -7239,7 +7239,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7363,8 +7363,8 @@
    "valuePath": "values.slowPulse",
    "screen": "form"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif.",
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif.",
   "topic": [
    "Warning limits of the observations",
    "Seuils d’alerte des constantes",
@@ -7396,7 +7396,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7520,8 +7520,8 @@
    "valuePath": "values.fastPulse",
    "screen": "form"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif.",
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif.",
   "topic": [
    "Warning limits of the observations",
    "Seuils d’alerte des constantes",
@@ -7553,7 +7553,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7677,8 +7677,8 @@
    "valuePath": "values.fastBreathing",
    "screen": "form"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif.",
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif.",
   "topic": [
    "Warning limits of the observations",
    "Seuils d’alerte des constantes",
@@ -7708,7 +7708,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -7864,7 +7864,7 @@
    "write": {
     "path": "/api/beds/proxy/ward-observation-settings",
     "command": true,
-    "secondPerson": true,
+    "secondPersonFrom": "secondPerson",
     "fields": [
      {
       "name": "values.roundHours",
@@ -8135,8 +8135,8 @@
   "table": "clinical_workflow_rules; adt_ward_observation_settings",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
-  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "helpEn": "On (default): a change of the ward settings waits until another administrator approves it. Off: it applies as soon as one administrator saves it.",
+  "helpFr": "Activé (défaut) : une modification des paramètres des services attend l’accord d’un autre administrateur. Désactivé : elle s’applique dès qu’un administrateur l’enregistre.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "ward_limits_second_person",
@@ -9667,8 +9667,8 @@
   "table": "observation_device_verification_settings",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On: a reading sent by a device counts after a second person checked it. Off: it counts at once.",
-  "helpFr": "Activé : une mesure envoyée par un appareil compte après le contrôle d’une seconde personne. Désactivé : elle compte aussitôt.",
+  "helpEn": "On: a reading sent with the device it came from counts after a second person checked it. Off: it counts at once. The bedside screens do not send the device yet, so today no reading is held.",
+  "helpFr": "Activé : une mesure envoyée avec son appareil d’origine compte après le contrôle d’une seconde personne. Désactivé : elle compte aussitôt. Les écrans de chevet n’envoient pas encore l’appareil : aucune mesure n’est donc retenue aujourd’hui.",
   "safety": true,
   "web": {
    "read": "/api/clinical/observation-governance/device-verification",
@@ -11219,8 +11219,8 @@
   "table": "clinical_workflow_rules; medication_admin_policy",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "On (default): the person who wrote the rules cannot approve them. Off: the same person may. Fewer witnesses for controlled medicines always needs another person. Switching off takes a reason and a second administrator.",
-  "helpFr": "Activé (défaut) : la personne qui a écrit les règles ne peut pas les approuver. Désactivé : elle le peut. Moins de témoins pour les médicaments contrôlés demande toujours une autre personne. Désactiver demande un motif et un second administrateur.",
+  "helpEn": "On (default): the person who wrote the rules cannot approve them. Off: the same person may. The first rules, and rules with fewer witnesses or identity checks, always need another person. Switching off takes a reason and a second administrator.",
+  "helpFr": "Activé (défaut) : la personne qui a écrit les règles ne peut pas les approuver. Désactivé : elle le peut. Les premières règles, et celles avec moins de témoins ou de contrôles d’identité, demandent toujours une autre personne. Désactiver demande un motif et un second administrateur.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "medication_policy_second_person",
@@ -12447,8 +12447,8 @@
      },
      {
       "name": "immediateAlertSeverities",
-      "labelEn": "Incidents told to the head of department at once",
-      "labelFr": "Incidents signalés aussitôt au chef de service",
+      "labelEn": "Incidents told to the head of department at once (tick one to four)",
+      "labelFr": "Incidents signalés aussitôt au chef de service (cochez-en un à quatre)",
       "tick": [
        "NO_HARM",
        "MINOR",
@@ -12479,7 +12479,9 @@
        ]
       },
       "type": "list",
-      "sendEmpty": true
+      "required": true,
+      "min": 1,
+      "max": 4
      },
      {
       "name": "reasonCode",
@@ -14855,8 +14857,8 @@
   "module": "M11",
   "labelEn": "Critical result escalation time",
   "labelFr": "Délai d'escalade des résultats critiques",
-  "helpEn": "When nobody confirms a critical result within this time, the next person is told. A shorter time protects the patient sooner.",
-  "helpFr": "Quand personne ne confirme un résultat critique dans ce délai, la personne suivante est prévenue. Un délai plus court protège le patient plus tôt.",
+  "helpEn": "Says who is told when nobody confirms a critical result. The time given here counts only until the hospital saves its own in “Minutes before an unacknowledged critical result goes to the doctors on duty”; after that, change the time there.",
+  "helpFr": "Indique qui est prévenu quand personne ne confirme un résultat critique. Le délai donné ici ne compte que jusqu’à ce que l’hôpital enregistre le sien dans « Minutes avant qu'un résultat critique sans accusé de réception soit envoyé aux médecins de garde » ; ensuite, changez le délai à cet endroit.",
   "type": "versions",
   "default": null,
   "scope": "facility",
@@ -14877,8 +14879,8 @@
     "fields": [
      {
       "name": "timerSeconds",
-      "labelEn": "Escalate after (seconds)",
-      "labelFr": "Escalade après (secondes)",
+      "labelEn": "Escalate after (seconds); not used once the hospital has set its minutes",
+      "labelFr": "Escalade après (secondes) ; ignoré dès que l’hôpital a fixé ses minutes",
       "type": "integer",
       "required": true,
       "min": 1,
@@ -17183,8 +17185,8 @@
   "module": "M12",
   "labelEn": "Imaging screening questions",
   "labelFr": "Questions de dépistage en imagerie",
-  "helpEn": "These safety questions, for example on pregnancy or metal in the body, are asked before a scan.",
-  "helpFr": "Ces questions de sécurité, par exemple sur la grossesse ou un métal dans le corps, sont posées avant un examen d’imagerie.",
+  "helpEn": "These safety questions, for example on pregnancy or metal in the body, are asked before a scan. There is one list for each type of examination.",
+  "helpFr": "Ces questions de sécurité, par exemple sur la grossesse ou un métal dans le corps, sont posées avant un examen d’imagerie. Il y a une liste par type d’examen.",
   "type": "versions",
   "default": null,
   "scope": "facility",
@@ -17208,9 +17210,63 @@
     "fields": [
      {
       "name": "key",
-      "labelEn": "Short name",
-      "labelFr": "Nom court",
-      "type": "text",
+      "labelEn": "Type of examination",
+      "labelFr": "Type d’examen",
+      "type": "select",
+      "options": [
+       "DX",
+       "CR",
+       "US",
+       "CT",
+       "MR",
+       "MG",
+       "RF",
+       "XA",
+       "NM",
+       "PT"
+      ],
+      "optionLabels": {
+       "DX": [
+        "X-ray",
+        "Radiographie"
+       ],
+       "CR": [
+        "X-ray (plates)",
+        "Radiographie (plaques)"
+       ],
+       "US": [
+        "Ultrasound",
+        "Échographie"
+       ],
+       "CT": [
+        "CT scan",
+        "Scanner"
+       ],
+       "MR": [
+        "MRI",
+        "IRM"
+       ],
+       "MG": [
+        "Mammography",
+        "Mammographie"
+       ],
+       "RF": [
+        "Fluoroscopy",
+        "Radioscopie"
+       ],
+       "XA": [
+        "Angiography",
+        "Angiographie"
+       ],
+       "NM": [
+        "Nuclear medicine",
+        "Médecine nucléaire"
+       ],
+       "PT": [
+        "PET scan",
+        "TEP"
+       ]
+      },
       "required": true
      },
      {
@@ -17237,8 +17293,8 @@
   "module": "M12",
   "labelEn": "Radiology report templates",
   "labelFr": "Modèles de compte rendu de radiologie",
-  "helpEn": "A radiologist starts a report from one of these ready texts and completes it.",
-  "helpFr": "Le radiologue commence son compte rendu à partir de l’un de ces textes préparés, puis le complète.",
+  "helpEn": "A radiologist starts a report from one of these ready texts and completes it. There is one for each type of examination, and none can be written without it.",
+  "helpFr": "Le radiologue commence son compte rendu à partir de l’un de ces textes préparés, puis le complète. Il y en a un par type d’examen ; sans lui, aucun compte rendu ne peut être rédigé.",
   "findEn": "xray ultrasound report",
   "findFr": "compte rendu radio échographie",
   "type": "versions",
@@ -17264,9 +17320,63 @@
     "fields": [
      {
       "name": "key",
-      "labelEn": "Short name",
-      "labelFr": "Nom court",
-      "type": "text",
+      "labelEn": "Type of examination",
+      "labelFr": "Type d’examen",
+      "type": "select",
+      "options": [
+       "DX",
+       "CR",
+       "US",
+       "CT",
+       "MR",
+       "MG",
+       "RF",
+       "XA",
+       "NM",
+       "PT"
+      ],
+      "optionLabels": {
+       "DX": [
+        "X-ray",
+        "Radiographie"
+       ],
+       "CR": [
+        "X-ray (plates)",
+        "Radiographie (plaques)"
+       ],
+       "US": [
+        "Ultrasound",
+        "Échographie"
+       ],
+       "CT": [
+        "CT scan",
+        "Scanner"
+       ],
+       "MR": [
+        "MRI",
+        "IRM"
+       ],
+       "MG": [
+        "Mammography",
+        "Mammographie"
+       ],
+       "RF": [
+        "Fluoroscopy",
+        "Radioscopie"
+       ],
+       "XA": [
+        "Angiography",
+        "Angiographie"
+       ],
+       "NM": [
+        "Nuclear medicine",
+        "Médecine nucléaire"
+       ],
+       "PT": [
+        "PET scan",
+        "TEP"
+       ]
+      },
       "required": true
      },
      {
@@ -17566,7 +17676,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -17714,7 +17825,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -17864,7 +17976,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -17943,8 +18056,8 @@
   "key": "m12.workflow.sonographerPreliminaryReports",
   "labelEn": "Sonographer writes preliminary echography reports",
   "labelFr": "Le sonographe rédige les comptes rendus échographiques préliminaires",
-  "helpEn": "On: the sonographer writes a first ultrasound report, which a radiologist then verifies. Off: only the radiologist writes ultrasound reports.",
-  "helpFr": "Activé : l’échographiste rédige un premier compte rendu, que le radiologue vérifie ensuite. Désactivé : seul le radiologue rédige les comptes rendus d’échographie.",
+  "helpEn": "On: the sonographer writes a first ultrasound report, which a radiologist then verifies. Off: only the radiologist writes ultrasound reports; a draft the sonographer already started can still be finished.",
+  "helpFr": "Activé : l’échographiste rédige un premier compte rendu, que le radiologue vérifie ensuite. Désactivé : seul le radiologue rédige les comptes rendus d’échographie ; un brouillon déjà commencé par l’échographiste peut encore être terminé.",
   "default": true,
   "basis": "SCoR/BMUS guidance: sonographers report within their scope, verified by a radiologist",
   "module": "M12",
@@ -18012,7 +18125,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18160,7 +18274,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18309,7 +18424,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18457,7 +18573,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18605,7 +18722,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18753,7 +18871,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -18832,8 +18951,8 @@
   "key": "m12.workflow.vettingRequired",
   "labelEn": "A radiologist approves each request first",
   "labelFr": "Un radiologue valide d’abord chaque demande",
-  "helpEn": "On: a scan is booked or made only after a radiologist accepted the request. Off: the request goes straight to the imaging department.",
-  "helpFr": "Activé : un examen n’est programmé ou réalisé qu’après l’accord d’un radiologue. Désactivé : la demande va directement au service d’imagerie.",
+  "helpEn": "On: a scan is booked, checked in or made only after a radiologist accepted the request. Off: the request goes straight to the imaging department.",
+  "helpFr": "Activé : la programmation, l’arrivée et l’examen attendent l’accord d’un radiologue. Désactivé : la demande va directement au service d’imagerie.",
   "default": false,
   "basis": "Off by default: the shortest real path. The value already existed in the imaging service and is now listed with the other settings.",
   "module": "M12",
@@ -18902,7 +19021,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -19050,7 +19170,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -19198,7 +19319,8 @@
       "labelEn": "Date format of imaging screens (empty follows the user's language)",
       "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
       "type": "text",
-      "max": 20
+      "max": 20,
+      "sendEmpty": true
      },
      {
       "name": "unreportedAlertMinutes",
@@ -19491,8 +19613,8 @@
   "table": "clinical_order_flow_settings",
   "state": "form_here",
   "clinical": false,
-  "helpEn": "On: a patient who passed the safety questions can be scanned without an appointment. Off: the scan must be booked first.",
-  "helpFr": "Activé : un patient dont les questions de sécurité sont validées peut passer sans rendez-vous. Désactivé : l’examen doit d’abord être réservé.",
+  "helpEn": "On: a patient who passed the safety questions can be scanned without an appointment. Off: the examination must be booked before the patient is checked in or scanned.",
+  "helpFr": "Activé : un patient dont les questions de sécurité sont validées peut passer sans rendez-vous. Désactivé : l’examen doit être réservé avant l’enregistrement de l’arrivée et l’examen.",
   "web": {
    "read": "/api/lab/proxy/order-flow-settings",
    "valuePath": "imagingWalkIn",
@@ -20617,8 +20739,8 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "Ships 1, as the service always asked. The rule in force is read and stamped by PostgreSQL (V1780). A step by one person has its own action in the audit log. Switched off by two people, with a reason.",
-  "helpEn": "On (default): two people. Off: with one nurse on duty, the same person hands over and receives. Risk: the ward does not hear about bleeding, pain or the orders after the operation.",
-  "helpFr": "Activé (défaut) : deux personnes. Désactivé : avec un seul infirmier de service, la même personne transmet et reçoit. Risque : le service n’apprend pas un saignement, une douleur ou les consignes après l’opération.",
+  "helpEn": "On (default): two people. Off: with one nurse on duty, the same person hands over and receives, with the right to hand over alone. Risk: the ward does not hear about bleeding, pain or the orders after the operation.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : avec un seul infirmier de service, la même personne transmet et reçoit, avec le seul droit de transmettre. Risque : le service n’apprend pas un saignement, une douleur ou les consignes après l’opération.",
   "table": "medicuria_operations.m14_handover_requests",
   "web": {
    "read": "/api/operations/proxy/M14/facility-settings",
@@ -21440,8 +21562,8 @@
   "module": "M15",
   "labelEn": "One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)",
   "labelFr": "Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",
-  "helpEn": "On: one technician may record and validate alone; another person confirms it afterwards. Off: a second person must validate before the blood is used.",
-  "helpFr": "Activé : un technicien seul peut enregistrer et valider ; une autre personne confirme ensuite. Désactivé : une seconde personne doit valider avant l’utilisation du sang.",
+  "helpEn": "On: one technician may record and validate alone; another person confirms it afterwards. If only the head may do the second check (next setting), only the head may do it alone. Off: a second person must validate before the blood is used.",
+  "helpFr": "Activé : un technicien seul peut enregistrer et valider ; une autre personne confirme ensuite. Si seul le responsable peut faire le second contrôle (paramètre suivant), lui seul peut le faire. Désactivé : une seconde personne doit valider avant l’utilisation du sang.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -21476,8 +21598,8 @@
   "module": "M15",
   "labelEn": "A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)",
   "labelFr": "Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",
-  "helpEn": "On: a qualified colleague may do the second check; nobody checks their own work. Off: only the head of the blood bank does it.",
-  "helpFr": "Activé : un collègue qualifié peut faire le second contrôle ; personne ne contrôle son propre travail. Désactivé : seul le responsable de la banque de sang le fait.",
+  "helpEn": "On: a qualified colleague may do the second check. Nobody checks their own work, unless another setting lets one person do both. Off: only the head of the blood bank does it.",
+  "helpFr": "Activé : un collègue qualifié peut faire le second contrôle. Personne ne contrôle son propre travail, sauf si un autre paramètre laisse une seule personne faire les deux. Désactivé : seul le responsable de la banque de sang le fait.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -21489,7 +21611,7 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right. Taking back a verified result stays with the head.",
+  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right, unless blood_lab_one_person_allowed or blood_release_needs_second_person lets one person do both. Taking back a verified result stays with the head.",
   "state": "working",
   "web": {
    "module": {
@@ -21524,7 +21646,7 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "ISBT and CDC haemovigilance definitions: a delayed haemolytic reaction appears from 24 hours to 28 days after the transfusion, so the default is 28 days. 0 allows a report only while the transfusion runs. A reaction that is open is always reviewed by a second person, however old it is.",
+  "basis": "ISBT and CDC haemovigilance definitions: a delayed haemolytic reaction appears from 24 hours to 28 days after the transfusion, so the default is 28 days. 0 allows a report only while the transfusion runs. A reaction that is open is always reviewed, however old it is, by a second person unless blood_review_needs_second_person is 0.",
   "state": "working",
   "web": {
    "module": {
@@ -21581,8 +21703,8 @@
   "module": "M15",
   "labelEn": "Hours a crossmatched reservation is kept",
   "labelFr": "Heures de conservation d'une réservation",
-  "helpEn": "Blood kept for a patient goes back to the stock after this time when it was not used.",
-  "helpFr": "Le sang réservé à un patient retourne au stock après ce délai s’il n’a pas été utilisé.",
+  "helpEn": "After this time the unit is shown as Reservation ended. It stays kept for the patient until a person of the blood bank frees it.",
+  "helpFr": "Après ce délai, la poche est signalée « Réservation terminée ». Elle reste réservée au patient jusqu’à ce qu’une personne de la banque de sang la libère.",
   "type": "INTEGER",
   "default": 24,
   "min": 1,
@@ -21594,7 +21716,7 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "Common blood bank practice: a crossmatched unit is held about 24 hours before it returns to stock. Shown as holdUntil on the reservation.",
+  "basis": "Common blood bank practice: a crossmatched unit is held about 24 hours. Shown as holdUntil and holdEnded on the reservation; nothing frees the unit by itself.",
   "state": "working",
   "web": {
    "module": {
@@ -21616,8 +21738,8 @@
   "module": "M15",
   "labelEn": "Screening tests every unit needs before release",
   "labelFr": "Tests de dépistage requis avant libération",
-  "helpEn": "A blood unit cannot be released until every test on this list is done. Removing a test can let an infection through.",
-  "helpFr": "Une poche de sang ne peut pas être libérée avant que tous les tests de cette liste soient faits. Retirer un test peut laisser passer une infection.",
+  "helpEn": "A blood unit cannot be released until every test on this list is done. For each test, also write its screening rule for each product: it says which result is good. Without one, only a positive result holds the unit. A test that still has a rule stays required. Removing a test can let an infection through.",
+  "helpFr": "Une poche de sang ne peut pas être libérée avant que tous les tests de cette liste soient faits. Pour chaque test, écrivez aussi sa règle de dépistage pour chaque produit : elle dit quel résultat est bon. Sans règle, seul un résultat positif retient la poche. Un test qui a encore une règle reste exigé. Retirer un test peut laisser passer une infection.",
   "type": "CODES",
   "default": [
    "HIV",
@@ -22679,8 +22801,8 @@
   "module": "M16",
   "labelEn": "Another person confirms that an urgent referral alert was seen",
   "labelFr": "Une autre personne confirme que l’alerte d’une orientation urgente a été vue",
-  "helpEn": "On (default): the person who made the referral urgent cannot confirm the alert. Off: that person may confirm it too, if their job allows it.",
-  "helpFr": "Activé (défaut) : la personne qui a rendu l’orientation urgente ne peut pas confirmer l’alerte. Désactivé : elle peut aussi la confirmer, si son poste le permet.",
+  "helpEn": "On (default): the person who made the referral urgent cannot confirm the alert. Off: that person may confirm it too, if their job allows it. An alert on the Follow-up and closure list is outside this rule: anyone whose job allows it may answer it.",
+  "helpFr": "Activé (défaut) : la personne qui a rendu l’orientation urgente ne peut pas confirmer l’alerte. Désactivé : elle peut aussi la confirmer, si son poste le permet. Une alerte de la liste Suivi et clôture n’est pas concernée : toute personne dont le poste le permet peut y répondre.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -22787,7 +22909,7 @@
   "permission": "m16:evidence_configure",
   "effect": "immediate",
   "approval": "two-person",
-  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
+  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567), and in the same way on the signing and the sending of a referral form (V571). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
   "table": "register_setting_changes",
   "state": "form_here",
   "clinical": true
@@ -25888,8 +26010,8 @@
   "module": "M19",
   "labelEn": "Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense)",
   "labelFr": "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",
-  "helpEn": "On: each dose given on the ward is charged. Off: medicines are charged when the pharmacy hands them out.",
-  "helpFr": "Activé : chaque dose donnée dans le service est facturée. Désactivé : les médicaments sont facturés à leur délivrance par la pharmacie.",
+  "helpEn": "On: each dose given on the ward is charged from then on. Medicines from the pharmacy are still charged too: give a price to only one of the two, or a medicine is charged twice. Off: only the pharmacy’s medicines are charged.",
+  "helpFr": "Activé : chaque dose donnée dans le service est facturée à partir de ce moment. Les médicaments de la pharmacie restent aussi facturés : ne donnez un prix qu’à l’un des deux, sinon un médicament est facturé deux fois. Désactivé : seuls les médicaments de la pharmacie sont facturés.",
   "type": "INTEGER",
   "default": 0,
   "scope": "facility",
@@ -25926,8 +26048,8 @@
   "module": "M19",
   "labelEn": "Ward round types that are charged as a visit",
   "labelFr": "Types de visites de service facturées",
-  "helpEn": "A round of one of these types is put on the patient’s bill. The others are free.",
-  "helpFr": "Un tour de l’un de ces types est porté sur la facture du patient. Les autres sont gratuits.",
+  "helpEn": "A round of one of these types is put on the patient’s bill. The others are free. With no type chosen, rounds done in the meantime are never charged later.",
+  "helpFr": "Un tour de l’un de ces types est porté sur la facture du patient. Les autres sont gratuits. Si aucun type n’est choisi, les visites faites entre-temps ne sont jamais facturées plus tard.",
   "tick": [
    "PHYSICIAN_ROUND",
    "MULTIDISCIPLINARY",
@@ -26023,8 +26145,8 @@
   "module": "M19",
   "labelEn": "Seconds between charge capture runs while new services are being recorded",
   "labelFr": "Secondes entre deux captures des prestations tant que de nouvelles prestations sont enregistrées",
-  "helpEn": "New services are collected for the bill this often. A smaller number puts them at the cashier sooner and asks more of the server.",
-  "helpFr": "Les nouvelles prestations sont relevées pour la facture à ce rythme. Un nombre plus petit les amène plus tôt à la caisse et sollicite plus le serveur.",
+  "helpEn": "New services are collected for the bill this often. A smaller number puts them at the cashier sooner and asks more of the server. Operations, blood, ambulance trips, mortuary admissions, ward rounds, doses and bed days are collected every 30 seconds at most, or less often if you set a longer time.",
+  "helpFr": "Les nouvelles prestations sont relevées pour la facture à ce rythme. Un nombre plus petit les amène plus tôt à la caisse et sollicite plus le serveur. Les opérations, le sang, les trajets en ambulance, les admissions à la morgue, les visites de service, les doses et les journées sont relevés au plus toutes les 30 secondes, ou moins souvent si vous fixez une durée plus longue.",
   "type": "INTEGER",
   "default": 10,
   "scope": "facility",
@@ -26061,8 +26183,8 @@
   "module": "M19",
   "labelEn": "Longest wait, in seconds, between charge capture runs when nothing new was recorded",
   "labelFr": "Attente la plus longue, en secondes, entre deux captures des prestations quand rien de nouveau n'a été enregistré",
-  "helpEn": "In quiet hours the wait between two collections grows up to this limit, to spare the server.",
-  "helpFr": "Aux heures calmes, l’attente entre deux relevés augmente jusqu’à cette limite, pour ménager le serveur.",
+  "helpEn": "In quiet hours the wait between two collections grows up to this limit, to spare the server. For operations, blood, ambulance trips, mortuary admissions, ward rounds, doses and bed days it is never under 30 seconds.",
+  "helpFr": "Aux heures calmes, l’attente entre deux relevés augmente jusqu’à cette limite, pour ménager le serveur. Pour les opérations, le sang, les trajets en ambulance, les admissions à la morgue, les visites de service, les doses et les journées, elle n’est jamais inférieure à 30 secondes.",
   "type": "INTEGER",
   "default": 20,
   "scope": "facility",
@@ -26457,8 +26579,8 @@
   "module": "M19",
   "labelEn": "A new price list item asks for the approved tariff reference (1 = yes, 0 = no)",
   "labelFr": "Un nouvel article du tarif demande la référence du tarif approuvé (1 = oui, 0 = non)",
-  "helpEn": "On: a new price cannot be saved without the reference of the approved price decision. Off: it is saved without one.",
-  "helpFr": "Activé : un nouveau prix ne peut pas être enregistré sans la référence de la décision tarifaire. Désactivé : il est enregistré sans référence.",
+  "helpEn": "On: the price forms ask for the reference of the approved price decision. A price that arrives without one still waits for approval, with a warning. Off: the reference is not asked for.",
+  "helpFr": "Activé : les formulaires de prix demandent la référence de la décision tarifaire approuvée. Un prix reçu sans référence attend quand même son approbation, avec un avertissement. Désactivé : la référence n’est pas demandée.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -29572,7 +29694,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Three-way match (order, goods received, invoice) before a supplier is paid, the usual accounting rule; stamped on each payment and checked by PostgreSQL (V1327).",
+  "basis": "Three-way match (order, goods received, invoice) before a supplier is paid, the usual accounting rule; stamped on each payment and checked by PostgreSQL (V1327). The match of the invoice page counts too (V1794).",
   "web": {
    "module": {
     "base": "/api/operations/proxy/M21/facility-settings",
@@ -29660,8 +29782,8 @@
   "module": "M21",
   "labelEn": "The invoice of a purchase is matched and paid by a second person (1 = yes, 0 = no: the same person may)",
   "labelFr": "La facture d’un achat est rapprochée et payée par une seconde personne (1 = oui, 0 = non : la même personne peut le faire)",
-  "helpEn": "On (default): two people. The person who asked for the purchase does not match its invoice, and the person who recorded the invoice does not record its payment. Off: the same person may. Risk when off: nobody else looks before the money leaves or the debt disappears, so a mistake or a fraud can stay unseen. Changing this choice needs a reason and a second person.",
-  "helpFr": "Activé (défaut) : deux personnes. La personne qui a demandé l’achat ne rapproche pas sa facture, et celle qui a saisi la facture n’enregistre pas son paiement. Désactivé : la même personne peut le faire. Risque si désactivé : personne d’autre ne regarde avant que l’argent sorte ou que la dette disparaisse ; une erreur ou une fraude peut passer inaperçue. Changer ce choix demande un motif et une seconde personne.",
+  "helpEn": "On (default): two people. The person who asked for the purchase or recorded its invoice does not match it, and the person who recorded the invoice does not record its payment. Off: the same person may. Whoever received the goods never matches the invoice on the purchase record. Risk when off: nobody else looks before the money leaves or the debt disappears, so a mistake or a fraud can stay unseen. Changing this choice needs a reason and a second person.",
+  "helpFr": "Activé (défaut) : deux personnes. La personne qui a demandé l’achat ou saisi sa facture ne la rapproche pas, et celle qui a saisi la facture n’enregistre pas son paiement. Désactivé : la même personne peut le faire. La personne qui a reçu les marchandises ne rapproche jamais la facture sur la fiche de l’achat. Risque si désactivé : personne d’autre ne regarde avant que l’argent sorte ou que la dette disparaisse ; une erreur ou une fraude peut passer inaperçue. Changer ce choix demande un motif et une seconde personne.",
   "findEn": "purchase invoice match payment supplier",
   "findFr": "achat facture rapprochement paiement fournisseur",
   "type": "INTEGER",
@@ -29680,7 +29802,7 @@
   "approval": "two-person",
   "state": "working",
   "clinical": false,
-  "basis": "Four eyes on money is the usual accounting rule; ships 1, as the service always asked. Who asked for or received the goods has its own setting for the payment (supplier_payment_separate_people); the match and the balance still owed are always checked. The rule in force is stamped on the row at the decision and PostgreSQL checks it (V1741). A decision by one person writes its own line in the audit log. Amounts, journals and recorded payments never change.",
+  "basis": "Four eyes on money is the usual accounting rule; ships 1, as the service always asked. Who asked for or received the goods has its own setting for the payment (supplier_payment_separate_people); the match and the balance still owed are always checked. The rule in force is stamped on the row at the decision and PostgreSQL checks it (V1741, V1794). A decision by one person writes its own line in the audit log. Amounts, journals and recorded payments never change.",
   "web": {
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_invoice_needs_second_person.value",
@@ -30144,8 +30266,8 @@
   "module": "M21",
   "labelEn": "Reasons for a return to supplier",
   "labelFr": "Motifs de retour au fournisseur",
-  "helpEn": "Staff choose one of these reasons when goods go back to the supplier.",
-  "helpFr": "Le personnel choisit l’un de ces motifs quand des marchandises retournent au fournisseur.",
+  "helpEn": "Staff choose one of these reasons when goods go back to the supplier. The entry OTHER always stays in the list.",
+  "helpFr": "Le personnel choisit l’un de ces motifs quand des marchandises retournent au fournisseur. L’entrée OTHER reste toujours dans la liste.",
   "type": "CODES",
   "default": [
    {
@@ -30200,8 +30322,8 @@
   "module": "M21",
   "labelEn": "Supplier document types",
   "labelFr": "Types de documents fournisseur",
-  "helpEn": "Each paper kept in a supplier’s file has one of these types, for example a licence or a tax paper.",
-  "helpFr": "Chaque pièce gardée au dossier d’un fournisseur a l’un de ces types, par exemple une licence ou une pièce fiscale.",
+  "helpEn": "Each paper kept in a supplier’s file has one of these types, for example a licence or a tax paper. The entry REGISTRATION always stays in the list.",
+  "helpFr": "Chaque pièce gardée au dossier d’un fournisseur a l’un de ces types, par exemple une licence ou une pièce fiscale. L’entrée REGISTRATION reste toujours dans la liste.",
   "type": "CODES",
   "default": [
    {
@@ -30362,8 +30484,8 @@
   "module": "M22",
   "labelEn": "Departments that may request medicines from the stores",
   "labelFr": "Services pouvant demander des médicaments au magasin",
-  "helpEn": "Only these departments can ask the stores for medicines.",
-  "helpFr": "Seuls ces services peuvent demander des médicaments au magasin.",
+  "helpEn": "Only these departments can ask the stores for medicines. The pharmacy asks on its Procurement page, the others on their Stock requests page.",
+  "helpFr": "Seuls ces services peuvent demander des médicaments au magasin. La pharmacie demande sur sa page Achats, les autres sur leur page Demandes de stock.",
   "columnsEn": [
    "Department code",
    "In English",
@@ -30709,8 +30831,8 @@
   "module": "M22",
   "labelEn": "Cold room lowest permitted temperature (°C)",
   "labelFr": "Température la plus basse admise en chambre froide (°C)",
-  "helpEn": "A cold room reading below this temperature raises a warning: vaccines and some medicines spoil when they freeze.",
-  "helpFr": "Une mesure de la chambre froide sous cette température déclenche une alerte : les vaccins et certains médicaments s’abîment en gelant.",
+  "helpEn": "A cold room reading below this temperature raises a warning: vaccines and some medicines spoil when they freeze. It must stay below the highest one. Earlier readings keep the limits of their day.",
+  "helpFr": "Une mesure de la chambre froide sous cette température déclenche une alerte : les vaccins et certains médicaments s’abîment en gelant. Elle doit rester sous la plus haute. Les mesures déjà notées gardent les limites de leur jour.",
   "type": "INTEGER",
   "default": 2,
   "min": -10,
@@ -30744,8 +30866,8 @@
   "module": "M22",
   "labelEn": "Cold room highest permitted temperature (°C)",
   "labelFr": "Température la plus haute admise en chambre froide (°C)",
-  "helpEn": "A cold room reading above this temperature raises a warning: vaccines and some medicines spoil in the heat.",
-  "helpFr": "Une mesure de la chambre froide au-dessus de cette température déclenche une alerte : les vaccins et certains médicaments s’abîment à la chaleur.",
+  "helpEn": "A cold room reading above this temperature raises a warning: vaccines and some medicines spoil in the heat. It must stay above the lowest one. Earlier readings keep the limits of their day.",
+  "helpFr": "Une mesure de la chambre froide au-dessus de cette température déclenche une alerte : les vaccins et certains médicaments s’abîment à la chaleur. Elle doit rester au-dessus de la plus basse. Les mesures déjà notées gardent les limites de leur jour.",
   "type": "INTEGER",
   "default": 8,
   "min": 0,
@@ -30958,8 +31080,8 @@
   "module": "M22",
   "labelEn": "Count A-class items at least every this many days",
   "labelFr": "Nombre de jours au plus entre deux comptages des articles de classe A",
-  "helpEn": "The most valuable items are due for a count this often. A smaller number finds losses sooner and means more work.",
-  "helpFr": "Les articles les plus importants sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail.",
+  "helpEn": "The most valuable items are due for a count this often. A smaller number finds losses sooner and means more work. The count plan on the Stock counts page shows what is due, when your hospital shows that plan.",
+  "helpFr": "Les articles les plus importants sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail. Le plan de comptage de la page Inventaires montre ce qui est à compter, si votre hôpital affiche ce plan.",
   "unitEn": "days",
   "unitFr": "jours",
   "type": "INTEGER",
@@ -30995,8 +31117,8 @@
   "module": "M22",
   "labelEn": "Count B-class items at least every this many days",
   "labelFr": "Nombre de jours au plus entre deux comptages des articles de classe B",
-  "helpEn": "Items of medium value are due for a count this often. A smaller number finds losses sooner and means more work.",
-  "helpFr": "Les articles d’importance moyenne sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail.",
+  "helpEn": "Items of medium value are due for a count this often. A smaller number finds losses sooner and means more work. The count plan on the Stock counts page shows what is due, when your hospital shows that plan.",
+  "helpFr": "Les articles d’importance moyenne sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail. Le plan de comptage de la page Inventaires montre ce qui est à compter, si votre hôpital affiche ce plan.",
   "unitEn": "days",
   "unitFr": "jours",
   "type": "INTEGER",
@@ -31032,8 +31154,8 @@
   "module": "M22",
   "labelEn": "Count C-class items at least every this many days",
   "labelFr": "Nombre de jours au plus entre deux comptages des articles de classe C",
-  "helpEn": "Items of low value are due for a count this often. A smaller number finds losses sooner and means more work.",
-  "helpFr": "Les articles de faible importance sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail.",
+  "helpEn": "Items of low value are due for a count this often. A smaller number finds losses sooner and means more work. The count plan on the Stock counts page shows what is due, when your hospital shows that plan.",
+  "helpFr": "Les articles de faible importance sont à compter à ce rythme. Un nombre plus petit révèle les pertes plus tôt et demande plus de travail. Le plan de comptage de la page Inventaires montre ce qui est à compter, si votre hôpital affiche ce plan.",
   "unitEn": "days",
   "unitFr": "jours",
   "type": "INTEGER",
@@ -31067,10 +31189,10 @@
  {
   "key": "recount_variance_percent",
   "module": "M22",
-  "labelEn": "Count variance (percent) above which a recount is ordered",
-  "labelFr": "Écart de comptage (pour cent) au-delà duquel un recomptage est ordonné",
-  "helpEn": "When a count differs from the books by more than this share, the item is counted again.",
-  "helpFr": "Quand un comptage s’écarte du stock théorique de plus que cette part, l’article est recompté.",
+  "labelEn": "Count variance (percent) above which a recount is suggested",
+  "labelFr": "Écart de comptage (pour cent) au-delà duquel un recomptage est conseillé",
+  "helpEn": "When a count differs from the books by more than this share, the page suggests a recount. The count can still be approved.",
+  "helpFr": "Quand un comptage s’écarte du stock théorique de plus que cette part, la page conseille de recompter. Le comptage peut quand même être approuvé.",
   "type": "INTEGER",
   "default": 2,
   "min": 0,
@@ -32010,8 +32132,8 @@
   "module": "M22",
   "labelEn": "Stock adjustment reasons",
   "labelFr": "Motifs d'ajustement de stock",
-  "helpEn": "Staff choose one of these reasons when they correct the quantity of an item, for example damage or loss.",
-  "helpFr": "Le personnel choisit l’un de ces motifs quand il corrige la quantité d’un article, par exemple une casse ou une perte.",
+  "helpEn": "Staff choose one of these reasons when they correct the quantity of an item, for example damage or loss. Once you change this list, it is also the list for approving a count.",
+  "helpFr": "Le personnel choisit l’un de ces motifs quand il corrige la quantité d’un article, par exemple une casse ou une perte. Dès que vous modifiez cette liste, elle sert aussi à approuver un comptage.",
   "type": "CODES",
   "default": [
    {
@@ -32964,8 +33086,8 @@
   "module": "M24",
   "labelEn": "Days earned a year",
   "labelFr": "Jours acquis par an",
-  "helpEn": "A member of staff earns this many days of leave for a full year of work.",
-  "helpFr": "Un membre du personnel acquiert ce nombre de jours de congé pour une année complète de travail.",
+  "helpEn": "Days of leave earned for a full year of work. Used when a new paid leave type is added without its own rate. Leave types that exist, and the balances of staff, do not change.",
+  "helpFr": "Jours de congé acquis pour une année complète de travail. Sert quand un nouveau type de congé payé est ajouté sans taux propre. Les types de congé existants et les soldes du personnel ne changent pas.",
   "findEn": "annual leave holiday vacation",
   "findFr": "congé annuel vacances",
   "type": "INTEGER",
@@ -34810,8 +34932,8 @@
   "module": "M24",
   "labelEn": "CNPS pension, employee share, in hundredths of a percent (confirm with your accountant)",
   "labelFr": "Pension CNPS, part salariale, en centièmes de pour cent (à confirmer avec votre comptable)",
-  "helpEn": "This share of the salary is held back for the pension of the member of staff. The law sets it.",
-  "helpFr": "Cette part du salaire est retenue pour la pension du membre du personnel. La loi la fixe.",
+  "helpEn": "This share of the salary is held back for the pension of the member of staff. The law sets it. Used to fill in the form for new pay rates. Pay changes only when those rates are approved.",
+  "helpFr": "Cette part du salaire est retenue pour la pension du membre du personnel. La loi la fixe. Sert à remplir le formulaire des nouveaux taux de paie. La paie ne change que lorsque ces taux sont approuvés.",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -34846,8 +34968,8 @@
   "module": "M24",
   "labelEn": "CNPS pension, employer share, in hundredths of a percent (confirm with your accountant)",
   "labelFr": "Pension CNPS, part patronale, en centièmes de pour cent (à confirmer avec votre comptable)",
-  "helpEn": "The hospital pays this share of the salary for the pension of the member of staff. The law sets it.",
-  "helpFr": "L’hôpital verse cette part du salaire pour la pension du membre du personnel. La loi la fixe.",
+  "helpEn": "The hospital pays this share of the salary for the pension of the member of staff. The law sets it. Used to fill in the form for new pay rates. Pay changes only when those rates are approved.",
+  "helpFr": "L’hôpital verse cette part du salaire pour la pension du membre du personnel. La loi la fixe. Sert à remplir le formulaire des nouveaux taux de paie. La paie ne change que lorsque ces taux sont approuvés.",
   "type": "INTEGER",
   "default": 420,
   "min": 0,
@@ -34882,8 +35004,8 @@
   "module": "M24",
   "labelEn": "CNPS family allowances, employer, in hundredths of a percent (confirm with your accountant)",
   "labelFr": "Prestations familiales CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
-  "helpEn": "The hospital pays this share of the salary for family allowances. The law sets it.",
-  "helpFr": "L’hôpital verse cette part du salaire pour les allocations familiales. La loi la fixe.",
+  "helpEn": "The hospital pays this share of the salary for family allowances. The law sets it. Used to fill in the form for new pay rates. Pay changes only when those rates are approved.",
+  "helpFr": "L’hôpital verse cette part du salaire pour les allocations familiales. La loi la fixe. Sert à remplir le formulaire des nouveaux taux de paie. La paie ne change que lorsque ces taux sont approuvés.",
   "type": "INTEGER",
   "default": 700,
   "min": 0,
@@ -34918,8 +35040,8 @@
   "module": "M24",
   "labelEn": "CNPS work accident risk, employer, in hundredths of a percent (confirm with your accountant)",
   "labelFr": "Risques professionnels CNPS, employeur, en centièmes de pour cent (à confirmer avec votre comptable)",
-  "helpEn": "The hospital pays this share of the salary to insure accidents at work. The rate depends on the risk group of the hospital.",
-  "helpFr": "L’hôpital verse cette part du salaire pour assurer les accidents du travail. Le taux dépend du groupe de risque de l’hôpital.",
+  "helpEn": "The hospital pays this share of the salary to insure accidents at work. The rate depends on the risk group of the hospital. Used to fill in the form for new pay rates. Pay changes only when those rates are approved.",
+  "helpFr": "L’hôpital verse cette part du salaire pour assurer les accidents du travail. Le taux dépend du groupe de risque de l’hôpital. Sert à remplir le formulaire des nouveaux taux de paie. La paie ne change que lorsque ces taux sont approuvés.",
   "type": "INTEGER",
   "default": 175,
   "min": 0,
@@ -34954,8 +35076,8 @@
   "module": "M24",
   "labelEn": "Monthly salary ceiling for CNPS pension contributions",
   "labelFr": "Plafond mensuel de salaire pour la pension CNPS",
-  "helpEn": "Pension contributions are worked out on the salary up to this amount. What is above it does not count.",
-  "helpFr": "Les cotisations de pension sont calculées sur le salaire jusqu’à ce montant. Ce qui dépasse ne compte pas.",
+  "helpEn": "Pension contributions are worked out on the salary up to this amount. What is above it does not count. Used to fill in the form for new pay rates. Pay changes only when those rates are approved.",
+  "helpFr": "Les cotisations de pension sont calculées sur le salaire jusqu’à ce montant. Ce qui dépasse ne compte pas. Sert à remplir le formulaire des nouveaux taux de paie. La paie ne change que lorsque ces taux sont approuvés.",
   "unitEn": "a month (hospital currency)",
   "unitFr": "par mois (monnaie de l’hôpital)",
   "type": "INTEGER",
@@ -35584,8 +35706,8 @@
   "module": "M24",
   "labelEn": "Highest step in a salary grade",
   "labelFr": "Échelon le plus élevé d’un grade",
-  "helpEn": "A salary grade can have steps up to this number. A higher step is refused.",
-  "helpFr": "Une catégorie de salaire peut avoir des échelons jusqu’à ce nombre. Un échelon plus haut est refusé.",
+  "helpEn": "A salary grade can have steps up to this number. A higher step is refused. A grade that exists keeps its own highest step until it is changed.",
+  "helpFr": "Un grade de salaire peut avoir des échelons jusqu’à ce nombre. Un échelon plus haut est refusé. Un grade existant garde son propre échelon maximal jusqu’à sa modification.",
   "type": "INTEGER",
   "default": 12,
   "min": 0,
@@ -35908,8 +36030,8 @@
   "module": "M25",
   "labelEn": "A second person resolves an escalated delay (1 = yes, 0 = no)",
   "labelFr": "Une seconde personne résout un retard escaladé (1 = oui, 0 = non)",
-  "helpEn": "On: somebody other than the person who reported the delay closes it, on the register and on the trip page. Off (default): the same person may close it.",
-  "helpFr": "Activé : une autre personne que celle qui a signalé le retard le clôt, dans le registre et sur la page du trajet. Désactivé (défaut) : la même personne peut le clore.",
+  "helpEn": "On: somebody other than the person who reported or escalated the delay closes it, on the register and on the trip page. Off (default): the same person may close it. A delay that was not escalated follows the setting “One person may do both steps of the transport registers”.",
+  "helpFr": "Activé : une autre personne que celle qui a signalé ou escaladé le retard le clôt, dans le registre et sur la page du trajet. Désactivé (défaut) : la même personne peut le clore. Un retard qui n’a pas été escaladé suit le réglage « Une seule personne peut faire les deux étapes des registres du transport ».",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -35923,7 +36045,7 @@
   "effect": "immediate",
   "approval": "two-person",
   "clinical": false,
-  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. Ships 0: with one dispatcher, a delay that person escalated could never be closed. Covers Resolve on an escalated delay of the register (exceptions, step a1 from ALERT) and a delay or an escalation of a trip on the working screen and the phone (V1701), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there.",
+  "basis": "Owner rule: a check that blocks work is a setting whose default lets staff work. Ships 0: with one dispatcher, a delay that person escalated could never be closed. Covers Resolve on an escalated delay of the register (exceptions, step a1 from ALERT) and an escalation of a trip on the working screen and the phone (V1701), whatever register_single_person_allowed says; a report that was not escalated keeps the general rule. The value in force is stamped on the step row (single_person_allowed), which the database check of V920 reads; the history says when no second person was there.",
   "state": "working",
   "web": {
    "module": {
@@ -36258,8 +36380,8 @@
   "module": "M26",
   "labelEn": "A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code)",
   "labelFr": "Une personne peut confirmer un régime d’après des allergies écrites en mots (1 : oui, 0 : seulement les allergies codées)",
-  "helpEn": "On: the person who approves the diet reads the allergy as it is written and confirms it. Off: only an allergy chosen from the list can be confirmed.",
-  "helpFr": "Activé : la personne qui approuve le régime lit l’allergie telle qu’elle est écrite et la confirme. Désactivé : seule une allergie choisie dans la liste peut être confirmée.",
+  "helpEn": "On: the person who approves the diet reads the allergy as it is written and confirms it. Off: only an allergy chosen from the list can be confirmed. In both cases, a replacement food is refused while an allergy is only written in words.",
+  "helpFr": "Activé : la personne qui approuve le régime lit l’allergie telle qu’elle est écrite et la confirme. Désactivé : seule une allergie choisie dans la liste peut être confirmée. Dans les deux cas, un aliment de remplacement est refusé tant qu’une allergie est seulement écrite en mots.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -36289,8 +36411,8 @@
   "module": "M26",
   "labelEn": "Roles a delivery incident can be escalated to",
   "labelFr": "Rôles vers lesquels un incident de distribution peut être escaladé",
-  "helpEn": "A problem with a meal can be passed on to the people who hold one of these roles.",
-  "helpFr": "Un problème avec un repas peut être transmis aux personnes qui ont l’un de ces rôles.",
+  "helpEn": "A problem with a meal can be passed on to the people who hold one of these roles. When the system itself stops a meal, the alert goes to the first role on the list.",
+  "helpFr": "Un problème avec un repas peut être transmis aux personnes qui ont l’un de ces rôles. Quand le système arrête lui-même un repas, l’alerte va au premier rôle de la liste.",
   "type": "CODES",
   "default": [
    "DIETITIAN",
@@ -36306,7 +36428,7 @@
   "screenId": "M26-S03",
   "permission": "m26:settings_manage",
   "effect": "immediate",
-  "basis": "The jobs that usually answer for a meal incident; the nurse in charge always stays in the list.",
+  "basis": "The jobs that usually answer for a meal incident; the nurse in charge always stays in the list. The first role receives the automatic safety blocks (the dietitian as shipped).",
   "state": "working",
   "web": {
    "module": {
@@ -36735,8 +36857,8 @@
   "module": "M27",
   "labelEn": "Cold places in the mortuary (an intake is refused when all are taken)",
   "labelFr": "Cases froides de la morgue (admission refusée quand toutes sont occupées)",
-  "helpEn": "This is how many bodies the mortuary can keep cold. When all places are taken, a new one is refused.",
-  "helpFr": "C’est le nombre de corps que la morgue peut garder au froid. Quand toutes les places sont prises, une nouvelle admission est refusée.",
+  "helpEn": "This is how many bodies the mortuary can keep cold. When all places are taken, a new one is refused. Only bodies in the mortuary registers are counted, not those kept through a mortuary case on the working screen.",
+  "helpFr": "C’est le nombre de corps que la morgue peut garder au froid. Quand toutes les places sont prises, une nouvelle admission est refusée. Seuls les corps des registres de la morgue sont comptés, pas ceux gardés par un dossier de morgue sur l’écran de travail.",
   "unitEn": "places",
   "unitFr": "cases",
   "type": "INTEGER",
@@ -36799,8 +36921,8 @@
   "module": "M27",
   "labelEn": "A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it)",
   "labelFr": "Un déplacement de corps est confirmé par une autre personne (1 = oui, 0 = non : l’agent qui a noté le déplacement peut le confirmer)",
-  "helpEn": "On: another person confirms each move of a body. Off: the attendant who recorded it may confirm it. The release of a body has its own setting.",
-  "helpFr": "Activé : une autre personne confirme chaque déplacement d’un corps. Désactivé : l’agent qui l’a enregistré peut le confirmer. La sortie d’un corps a son propre réglage.",
+  "helpEn": "On: another person confirms each move of a body. Off: the attendant who recorded it may confirm it. The release of a body has its own setting. A mortuary case on the working screen always needs another person to receive the body.",
+  "helpFr": "Activé : une autre personne confirme chaque déplacement d’un corps. Désactivé : l’agent qui l’a enregistré peut le confirmer. La sortie d’un corps a son propre réglage. Un dossier de morgue sur l’écran de travail demande toujours une autre personne pour recevoir le corps.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -36831,8 +36953,8 @@
   "labelFr": "La sortie d’un corps est autorisée par une autre personne que celle qui l’a demandée ou qui a contrôlé les documents (1 = oui, 0 = non : la même personne peut le faire)",
   "findEn": "mortuary body release second person authorise family wrong body",
   "findFr": "morgue sortie corps deuxième personne autoriser famille erreur de corps",
-  "helpEn": "On (default): two people agree before a body leaves. Off: one person may ask, check the documents and authorise alone. The risk: a mistake or a false claim is seen by nobody else, and a body can be given to the wrong family. This cannot be undone.",
-  "helpFr": "Activé (défaut) : deux personnes sont d’accord avant la sortie d’un corps. Désactivé : une seule personne peut demander, contrôler les documents et autoriser. Le risque : personne d’autre ne voit une erreur ou une fausse demande, et un corps peut être remis à la mauvaise famille. Cela ne se répare pas.",
+  "helpEn": "On (default): two people agree before a body leaves. Off: one person may ask, check the documents and authorise alone in the mortuary registers. A mortuary case on the working screen always needs different people. The risk: a mistake or a false claim is seen by nobody else, and a body can be given to the wrong family. This cannot be undone.",
+  "helpFr": "Activé (défaut) : deux personnes sont d’accord avant la sortie d’un corps. Désactivé : une seule personne peut demander, contrôler les documents et autoriser dans les registres de la morgue. Un dossier de morgue sur l’écran de travail demande toujours des personnes différentes. Le risque : personne d’autre ne voit une erreur ou une fausse demande, et un corps peut être remis à la mauvaise famille. Cela ne se répare pas.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -38336,8 +38458,8 @@
   "module": "M29",
   "labelEn": "Default language",
   "labelFr": "Langue par défaut",
-  "helpEn": "The platform opens in this language. Everyone can still choose the other one for themselves.",
-  "helpFr": "La plateforme s’ouvre dans cette langue. Chacun peut toujours choisir l’autre pour lui-même.",
+  "helpEn": "The sign-in page and the platform open in this language. Everyone can still choose the other one for themselves.",
+  "helpFr": "La page de connexion et la plateforme s’ouvrent dans cette langue. Chacun peut toujours choisir l’autre pour lui-même.",
   "type": "select",
   "default": "en",
   "scope": "facility",
@@ -39798,8 +39920,8 @@
   "module": "M31",
   "labelEn": "Discharge summary titles",
   "labelFr": "Titres du résumé de sortie",
-  "helpEn": "These titles are printed at the top of the summary a patient takes home, in English and in French.",
-  "helpFr": "Ces titres sont imprimés en haut du résumé remis au patient à sa sortie, en anglais et en français.",
+  "helpEn": "A signed note with one of these titles is the discharge summary that is printed for the patient. The discharge note template writes the first title in English and the second in French.",
+  "helpFr": "Une note signée portant l’un de ces titres est le résumé de sortie imprimé pour le patient. Le modèle de note de sortie écrit le premier titre en anglais et le deuxième en français.",
   "type": "string[]",
   "default": [
    "Discharge summary",
@@ -41978,8 +42100,8 @@
   "module": "M33",
   "labelEn": "Default language",
   "labelFr": "Langue par défaut",
-  "helpEn": "The sign-in page and the platform open in this language. Everyone can choose the other one.",
-  "helpFr": "La page de connexion et la plateforme s’ouvrent dans cette langue. Chacun peut choisir l’autre.",
+  "helpEn": "The sign-in page and the platform open in the language of the hospital profile. Change it there. The value kept here is only for staff messages while the profile cannot be read.",
+  "helpFr": "La page de connexion et la plateforme s’ouvrent dans la langue du profil de l’hôpital. Modifiez-la dans ce profil. La valeur gardée ici ne sert qu’aux messages au personnel quand le profil ne peut pas être lu.",
   "type": "enum",
   "default": "fr",
   "options": [
@@ -42044,8 +42166,8 @@
   "module": "M33",
   "labelEn": "Hospital time zone",
   "labelFr": "Fuseau horaire de l'hôpital",
-  "helpEn": "All hours on screens, prints and records follow this time zone. A wrong one makes every hour wrong.",
-  "helpFr": "Toutes les heures des écrans, impressions et dossiers suivent ce fuseau horaire. S’il est faux, toutes les heures sont fausses.",
+  "helpEn": "The hospital's time zone is chosen in the appointments settings. Change it there. The value kept here is only for the hours in staff messages while those settings cannot be read.",
+  "helpFr": "Le fuseau horaire de l’hôpital se choisit dans les réglages des rendez-vous. Modifiez-le là. La valeur gardée ici ne sert qu’aux heures des messages au personnel quand ces réglages ne peuvent pas être lus.",
   "type": "string",
   "default": "Africa/Douala",
   "scope": "facility",
@@ -42803,7 +42925,7 @@
   "screenId": "M33-S06",
   "permission": "m33:read",
   "effect": "immediate",
-  "basis": "Counts for recovery codes only: an account is never paused or locked by wrong tries (V439). Industry default five. It must stay below the limit for administrators, else the change is refused.",
+  "basis": "Counts for recovery codes only: an account is never paused or locked by wrong tries (V439). Industry default five.",
   "table": "medicuria_signin.settings.lock_after",
   "state": "form_here",
   "clinical": false,
@@ -42882,7 +43004,7 @@
       "labelFr": "Tentatives de connexion par minute depuis une même adresse réseau",
       "type": "integer",
       "min": 20,
-      "max": 1000,
+      "max": 300,
       "currentPath": "values.tpm",
       "required": true,
       "asText": true
@@ -43461,8 +43583,8 @@
   "module": "M37",
   "labelEn": "Message channels and waiting times",
   "labelFr": "Canaux de message et délais d'attente",
-  "helpEn": "They say by which way staff are reached and how long the platform waits for an answer before it goes further.",
-  "helpFr": "Ils indiquent par quel moyen le personnel est joint et combien de temps la plateforme attend une réponse avant d’aller plus loin.",
+  "helpEn": "They say by which way staff are reached, in which language a message goes when its sender names none, and how long the platform waits for an answer before it goes further.",
+  "helpFr": "Ils indiquent par quel moyen le personnel est joint, dans quelle langue part un message dont l’auteur n’en indique aucune, et combien de temps la plateforme attend une réponse avant d’aller plus loin.",
   "findEn": "SMS email WhatsApp",
   "findFr": "SMS courriel e-mail WhatsApp",
   "type": "object",

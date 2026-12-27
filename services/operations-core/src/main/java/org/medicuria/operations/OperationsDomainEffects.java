@@ -53,9 +53,11 @@ final class OperationsDomainEffects {
   facilityLists(jdbc,null,item);
   if(item.module().equals("M37")&&item.recordType().equals("MESSAGE")){
    update(jdbc,"INSERT INTO medicuria_operations.notification_jobs "+
-    "(cell_id,facility_id,item_id,recipient_ref,template_ref,channel) VALUES (?,?,?,?,?,?)",
+    // The hospital's language of messages (m37.settings); English while it never chose one.
+    "(cell_id,facility_id,item_id,recipient_ref,template_ref,channel,locale) VALUES (?,?,?,?,?,?,"+
+    "COALESCE((SELECT s.default_locale FROM medicuria_operations.notification_settings s WHERE s.cell_id=? AND s.facility_id=?),'en'))",
     item.cell(),item.facility(),item.id(),str(item,"recipientRef"),str(item,"templateRef"),
-    str(item,"channel"));
+    str(item,"channel"),item.cell(),item.facility());
   }
  }
  /**

@@ -21,7 +21,7 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "basis": "Three-way match (order, goods received, invoice) before a supplier is paid, the usual accounting rule; stamped on each payment and checked by PostgreSQL (V1327)."
+  "basis": "Three-way match (order, goods received, invoice) before a supplier is paid, the usual accounting rule; stamped on each payment and checked by PostgreSQL (V1327). The match of the invoice page counts too (V1794)."
  },
  {
   "key": "supplier_payment_separate_people",

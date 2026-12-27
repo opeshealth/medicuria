@@ -584,7 +584,7 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
  *  always on. The wards chip row lists the wards the bed service lets this user read. */
 const OBS_KEY:Record<string,string>={round:"roundHours",late:"taskLateMinutes",temp:"feverTenthsC",spo2:"lowSpo2",hrlo:"slowPulse",hrhi:"fastPulse",rr:"fastBreathing",clean:"cleanBeforeReuse",iso:"isolationWarning"};
 type ObsVals=Record<string,number|boolean|null>;
-type ObsView={values:ObsVals;defaults:ObsVals;bounds:{name:string;min:number;max:number}[];version:number;approvedAt:string|null;pending:{version:number;values:ObsVals;reasonCode:string;proposedBy:string;proposedAt:string}|null};
+type ObsView={values:ObsVals;defaults:ObsVals;bounds:{name:string;min:number;max:number}[];version:number;approvedAt:string|null;pending:{version:number;values:ObsVals;reasonCode:string;proposedBy:string;proposedAt:string}|null;/** False: the hospital lets one person do both, so a change applies as soon as it is saved. */secondPerson?:boolean};
 const showObs=(k:string,v:number|boolean|null|undefined,l:L)=>v===undefined?"—":v===null?tr(l,["Not in force until a version is approved","Pas en vigueur tant qu’aucune version n’est approuvée"]):typeof v==="boolean"?tr(l,v?["On","Activé"]:["Off","Désactivé"]):k==="temp"?(v/10).toFixed(1):String(v);
 /** Why a ward setting changes: chosen in words, kept by the service as a code. Nobody types a code. */
 const CHANGE_REASONS=(l:L):[string,string][]=>[["LOCAL_POLICY",tr(l,["Hospital policy","Politique de l’hôpital"])],["CLINICAL_DECISION",tr(l,["Decision of the clinicians","Décision des cliniciens"])],["CORRECTION",tr(l,["Correction of a wrong value","Correction d’une valeur erronée"])]];
@@ -631,7 +631,7 @@ export function WardSettings(){
    {sec.desc&&<p className="fnote">{tr(l,sec.desc)}</p>}
    <Kv rows={rowsOf(sec)}/>
   </Card>)}</Stack>
-  {open&&cur&&<FormDialog title={tr(l,["Ward settings","Paramètres des services"])} intro={tr(l,["The change applies once it is approved, by another person unless your hospital lets one person do both.","La modification s’applique une fois approuvée, par une autre personne sauf si votre hôpital laisse une seule personne faire les deux."])} ok={tr(l,["Propose","Proposer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
+  {open&&cur&&<FormDialog title={tr(l,["Ward settings","Paramètres des services"])} intro={tr(l,cur.secondPerson===false?["The change applies as soon as it is saved.","La modification s’applique dès l’enregistrement."]:["The change applies once it is approved, by another person unless your hospital lets one person do both.","La modification s’applique une fois approuvée, par une autre personne sauf si votre hôpital laisse une seule personne faire les deux."])} ok={tr(l,cur.secondPerson===false?["Save","Enregistrer"]:["Propose","Proposer"])} close={tr(l,["Close","Fermer"])} lang={l} onClose={()=>setOpen(false)}
    fields={[...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="number").map(r=>numField(r.k,tr(l,r.label)))),
     ...WARD_SETTINGS.flatMap(sec=>sec.rows.filter(r=>r.type==="toggle").map(r=>({name:r.k,label:tr(l,r.label),type:"select" as const,required:true,value:cur.values[OBS_KEY[r.k]]===false?"off":"on",options:[["on",tr(l,["On","Activé"])],["off",tr(l,["Off","Désactivé"])]] as [string,string][]}))),
     {name:"reason",label:tr(l,["Reason","Motif"]),type:"select" as const,required:true,value:"LOCAL_POLICY",options:CHANGE_REASONS(l)}]}

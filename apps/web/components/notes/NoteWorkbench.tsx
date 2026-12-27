@@ -27,6 +27,7 @@ import {Ban,ClipboardCheck,FilePlus2,FileText,Languages,PenLine,Printer,RefreshC
 import {NoteAttachments} from "../attachments/NoteAttachments";
 import {leftWords} from "../../lib/clinical/kept-text.mjs";
 import {everyPage} from "../../lib/clinical/vitals-line.mjs";
+import {summaryTemplateTitle} from "../../lib/print-bound/summary-titles";
 
 export type NoteScreen="M05-S02"|"M05-S04"|"M05-S05";
 type Note={id:string;status:string;author:string;title:string;body:string;confidential:boolean;sections:Record<string,string>;/** false: this author signs alone (hospital rule at the time the note was started). */secondReviewRequired?:boolean};
@@ -265,14 +266,19 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     plan:lang==="fr"?"Plan d’admission, surveillance, bilan et traitements initiaux : ":"Admission orders, monitoring, diagnostics, and initial therapy: "
    },
    discharge:{
-    title:lang==="fr"?"Compte-rendu d’hospitalisation / Sortie":"Discharge Summary",
+    title:"",
     history:lang==="fr"?"Motif d’hospitalisation et évolution clinique : ":"Reason for admission and hospital course summary: ",
     examination:lang==="fr"?"État clinique à la sortie : ":"Clinical condition and exam at discharge: ",
     assessment:lang==="fr"?"Diagnostics de sortie confirmés : ":"Final discharge diagnoses: ",
     plan:lang==="fr"?"Ordonnance de sortie, signes d’alerte et rendez-vous de suivi : ":"Discharge medications, red-flag precautions, and follow-up appointments: "
    }
   }[tpl];
-  if(!title.trim())setTitle(templates.title);
+  if(!title.trim()){
+   if(tpl!=="discharge")setTitle(templates.title);
+   // The hospital's own title for a discharge summary: the print finds the signed note by it. Unread, the shipped title.
+   else void fetch("/api/operations/proxy/M31/print-branding",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(5000)})
+    .then(r=>r.ok?r.json():null).catch(()=>null).then(answer=>{if(activeScope.current.note===noteId)setTitle(now=>now.trim()?now:summaryTemplateTitle(answer,lang));});
+  }
   setEdits(prev=>({
    ...prev,
    history:prev.history?.trim()?prev.history:templates.history,

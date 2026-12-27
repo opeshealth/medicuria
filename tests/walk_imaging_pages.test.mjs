@@ -14,7 +14,7 @@ const step=(()=>{
  const icons=["Phone","ShieldHalf","ClipboardCheck","CalendarPlus","DoorOpen","ScanLine","FilePen","Signature","Send"];
  const t=new Proxy({},{get:(_,k)=>k});
  const f=new Function("isHeld","imagingHref",...icons,js+";return nextStep;")(o=>o.arrival==="REVIEW"||o.arrival==="DECLINED",p=>"/"+p,...icons);
- return (o,role,vetting)=>f({mod:"XR",...o},role,t,"",vetting)?.label??null;
+ return (o,role,vetting,...rules)=>f({mod:"XR",...o},role,t,"",vetting,...rules)?.label??null;
 })();
 
 test("a walk-in patient is the next one of the radiographer: check in, unless a radiologist or the cashier comes first",()=>{
@@ -29,6 +29,25 @@ test("a walk-in patient is the next one of the radiographer: check in, unless a 
  assert.equal(step({st:"Arrived"},"radiographer",false),"recordScan");
  assert.equal(step({st:"To schedule"},"reception",false),"schedule");
  assert.equal(step({st:"New"},"radiologist",false),"vetOrder");
+});
+
+test("walk-ins off: the scan room books first, nobody is offered a check-in without a booking",()=>{
+ assert.equal(step({st:"To schedule"},"radiographer",false,false),"schedule");
+ assert.equal(step({st:"New"},"radiographer",false,false),"schedule");
+ assert.equal(step({st:"New"},"radiographer",true,false),null,"the radiologist comes first");
+ assert.equal(step({st:"To schedule",mod:"US"},"sonographer",false,false),"schedule");
+ assert.equal(step({st:"Scheduled"},"radiographer",false,false),"checkIn");
+ assert.match(pages,/o\.st==="New"&&!vettingRequired\)&&imagingWalkIn;/);
+});
+
+test("sonographer reports off: no new report is offered to the sonographer, a draft of their own is still finished",()=>{
+ const us=(o,on)=>step({mod:"US",...o},"sonographer",false,true,on);
+ assert.equal(us({st:"To report"},true),"measureDraft");assert.equal(us({st:"To report"},false),null);
+ assert.equal(us({st:"Draft",reportOpen:true,reportByMe:true},false),"finishReport");
+ assert.equal(us({st:"Draft",reportOpen:true,reportByMe:false},false),null);
+ assert.equal(us({st:"Draft",reportOpen:true,reportByMe:true,returnReason:"INCOMPLETE"},false),null);
+ assert.equal(step({mod:"US",st:"To report"},"radiologist",false,true,false),"writeReport");
+ assert.match(read("imaging/ImagingWorkbench.tsx"),/!open1&&!rules\.sonographerPreliminaryReports&&!mayVerify/);
 });
 
 test("the lot and its expiry date are one cell, never text joined to an element",()=>{

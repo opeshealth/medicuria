@@ -122,6 +122,10 @@
      "requestsOff": {
       "type": "boolean",
       "description": "True on the laboratory's unit while the setting laboratory_may_request_stock is 0: a new request is refused (laboratory_stock_requests_off), so the forms do not offer one. Absent from an earlier service: treat as false."
+     },
+     "mayRequestMedicines": {
+      "type": "boolean",
+      "description": "True while the setting medicine_request_units names this unit: its members may ask the stores for medicines (POST medicine-requests). Absent from an earlier service: only the unit PHARMACY may."
      }
     }
    },

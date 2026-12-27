@@ -278,6 +278,22 @@ final class M14SurgeryPgTest {
   assertEquals(false,((Map<?,?>)e.s.details(e.A(),id).get("handoverRequest")).get("receiverOnShift"));assertEquals("RECOVERY",e.state(id));
  }
 
+ /** V1790: with the second person switched off, the theatre nurse alone hands over and receives with m14:handover; nobody else gains the right to receive. */
+ @Test void onePersonHandsOverAndReceivesWithTheirOwnRightOnlyWhenTheHospitalAllowsIt(){
+  ready();var e=new Env();UUID id=e.readyForHandover();var nurse=e.a(e.p1,"m14:read","m14:handover");
+  e.roster(e.p1,-1,1,"m14:read","m14:handover");e.roster(e.p3,-1,1,"m14:read","m14:handover");
+  assertEquals("independent_receiver_required",code(()->e.s.requestHandover(nurse,id,e.offer(e.p1))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','recovery_handover_needs_second_person','0'::jsonb,?)",e.cell,e.fac,e.p2);
+  assertEquals(Set.of(e.p1.toString(),e.p2.toString(),e.p4.toString()),new HashSet<>(e.s.handoverReceivers(nurse).stream().map(r->r.get("receiverId")).toList()));
+  assertEquals("m14_receiver_not_on_shift",code(()->e.s.requestHandover(nurse,id,e.offer(e.p3))));
+  var sent=e.s.requestHandover(nurse,id,e.offer(e.p1));
+  assertEquals(true,((Map<?,?>)e.s.details(e.A(),id).get("handoverRequest")).get("receiverOnShift"));
+  assertEquals(1,e.s.incomingHandovers(nurse).size());
+  assertEquals("capability_denied",code(()->e.s.acknowledgeHandover(e.a(e.p3,"m14:read","m14:handover"),id,e.ack(sent.get("requestId")))));
+  assertEquals("COMPLETED",e.s.acknowledgeHandover(nurse,id,e.ack(sent.get("requestId"))).get("state"));
+  assertEquals(1,e.count("m14_audit_events","action='HANDOVER_ONE_PERSON' AND actor_id=?",e.p1));
+ }
+
  @Test void namedReceiverIsNotifiedOnceAndReassignmentIsReasonedAndAudited(){
   ready();var e=new Env();UUID id=e.readyForHandover();e.roster(e.p3,-1,1,"m14:receive","m14:handover");
   var offer=e.offer(e.p2);var first=e.s.requestHandover(e.A(),id,offer);

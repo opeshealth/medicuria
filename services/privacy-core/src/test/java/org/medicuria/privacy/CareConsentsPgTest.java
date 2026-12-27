@@ -91,8 +91,16 @@ class CareConsentsPgTest {
   // An adult, or a hospital that does not ask, needs nobody else.
   UUID adult=UUID.randomUUID(),other=UUID.randomUUID();
   consents.record(DESK,key(),new CareConsents.Statement(adult,"GIVEN","PATIENT",null,null,null,null,18));opens(adult);
+  assertEquals("RECORD_AT_DESK",action(adult));
+  // An age nobody sent is not taken for an adult's: the consent is kept and the activity record says that the rule was not checked.
+  UUID unknown=UUID.randomUUID();
+  consents.record(DESK,key(),given(unknown));opens(unknown);assertEquals("RECORD_AT_DESK_AGE_NOT_KNOWN",action(unknown));
   assertEquals(0,body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,null,null,0))).get("guardianUnderAge"));
   consents.record(DESK,key(),new CareConsents.Statement(other,"GIVEN","PATIENT",null,null,null,null,3));opens(other);
+  UUID notAsked=UUID.randomUUID();consents.record(DESK,key(),given(notAsked));assertEquals("RECORD_AT_DESK",action(notAsked));
+ }
+ private String action(UUID subject){
+  return admin.queryForObject("SELECT a.action FROM medicuria_privacy.audit_events a JOIN medicuria_privacy.directives d ON d.id=a.aggregate_id WHERE a.aggregate_type='directive' AND d.subject_ref=?",String.class,subject);
  }
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){

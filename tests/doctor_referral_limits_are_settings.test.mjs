@@ -41,6 +41,13 @@ test("the database stamps the consent and the second person, reminds only urgent
  assert.ok(store.indexOf("CHANGE_KEY=")<store.indexOf("YES_NO_KEYS="),"declared before it is used");
  const words=web("lib/clinical/server-message.ts");assert.match(words,/form_consent_missing:p\("[^"]+",/);
 });
+test("the referral form follows the second-person setting, in the service and in the database",()=>{
+ const up=file("services/referrals-core/db/migration/V571__m16_form_second_person.sql"),undo=file("services/referrals-core/db/undo/U571__m16_form_second_person.sql");
+ assert.match(up,/referral_setting_on\(NEW\.cell_id,NEW\.facility_id,'referral_second_person'\)/);assert.match(up,/lock_timeout/);
+ for(const x of ["register_step_second_stamp","register_steps_form_independent","form_second_person"]){assert.ok(up.includes(x),x);assert.ok(undo.includes(x),"undo "+x);}
+ assert.match(file("services/referrals-core/src/main/java/org/medicuria/referrals/ReferralRegisterStore.java"),/signs&&a\.id\(\)\.equals\(creator\)\|\|sends&&a\.id\(\)\.equals\(previous\)\)&&store\.secondPersonNow\(a\)/);
+ const help=entry("referral_escalation_second_person");assert.match(help.helpEn,/Follow-up and closure/);assert.match(help.helpFr,/Suivi et cl\u00f4ture/);
+});
 test("the doctor's desk says when its settings were not read, and the phone keeps answering with the server of today",()=>{
  assert.match(web("components/dashboards/doctor/desk.ts"),/unread:true/);
  for(const p of ["OrdersPage.tsx","ResultsInbox.tsx"])assert.match(web("components/dashboards/doctor/"+p),/deskUnreadWords\(lang\)/,p);

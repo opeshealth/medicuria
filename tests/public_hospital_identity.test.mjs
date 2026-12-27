@@ -10,8 +10,9 @@ const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 
 test("only the public letterhead fields pass; anything else of the profile is dropped",()=>{
  const out=publicIdentity({configured:true,hospitalName:" Synthetic Hospital ",city:"Synthetic-City",address:"Road 1",phone:"+000",email:"a@example.invalid",
-  sealMediaType:"image/png",sealBase64:"c2VhbA==",taxNumber:"T",logoBase64:"x",values:{hospitalName:"other"},changedBy:"someone"});
- assert.deepEqual(out,{configured:true,hospitalName:"Synthetic Hospital",city:"Synthetic-City",address:"Road 1",phone:"+000",email:"a@example.invalid",sealMediaType:"image/png",sealBase64:"c2VhbA=="});
+  sealMediaType:"image/png",sealBase64:"c2VhbA==",defaultLanguage:"fr",taxNumber:"T",logoBase64:"x",values:{hospitalName:"other"},changedBy:"someone"});
+ assert.deepEqual(out,{configured:true,hospitalName:"Synthetic Hospital",city:"Synthetic-City",address:"Road 1",phone:"+000",email:"a@example.invalid",sealMediaType:"image/png",sealBase64:"c2VhbA==",defaultLanguage:"fr"});
+ assert.equal(publicIdentity({configured:true,defaultLanguage:"de"}).defaultLanguage,null);
 });
 test("not configured, malformed or unsafe answers give nothing",()=>{
  for(const bad of [null,"x",{},{configured:false,hospitalName:"X"},{configured:"true",hospitalName:"X"}])assert.deepEqual(publicIdentity(bad),NONE);

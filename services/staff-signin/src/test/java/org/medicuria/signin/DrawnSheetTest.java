@@ -61,7 +61,17 @@ class DrawnSheetTest {
     assertEquals("Example Hospital", v.name());
     assertNull(v.address());
     assertNull(v.seal(), "a seal that is not plain base64 is not shown");
+    assertNull(v.language());
+    assertEquals("fr", HospitalIdentity.parse("{\"configured\":true,\"defaultLanguage\":\"fr\"}").language());
+    assertNull(HospitalIdentity.parse("{\"configured\":true,\"defaultLanguage\":\"de\"}").language());
     assertEquals(HospitalIdentity.View.NONE, HospitalIdentity.parse("{\"configured\":false,\"hospitalName\":\"X\"}"));
+  }
+
+  @Test void theSignInPageOpensInTheHospitalsLanguageUnlessThePersonChose() {
+    assertEquals("fr", SignInServer.lang(null, "fr", "en-GB"));
+    assertEquals("en", SignInServer.lang("en", "fr", "fr-FR"));
+    assertEquals("fr", SignInServer.lang(null, null, "fr-FR"));
+    assertEquals("en", SignInServer.lang(null, null, null));
   }
 
   @Test void theRecoveryPagesWearTheDrawingsWrapperAndOwnMarkup() {

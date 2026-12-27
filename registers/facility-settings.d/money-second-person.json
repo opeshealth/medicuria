@@ -190,8 +190,8 @@
   "module": "M21",
   "labelEn": "The invoice of a purchase is matched and paid by a second person (1 = yes, 0 = no: the same person may)",
   "labelFr": "La facture d’un achat est rapprochée et payée par une seconde personne (1 = oui, 0 = non : la même personne peut le faire)",
-  "helpEn": "On (default): two people. The person who asked for the purchase does not match its invoice, and the person who recorded the invoice does not record its payment. Off: the same person may. Risk when off: nobody else looks before the money leaves or the debt disappears, so a mistake or a fraud can stay unseen. Changing this choice needs a reason and a second person.",
-  "helpFr": "Activé (défaut) : deux personnes. La personne qui a demandé l’achat ne rapproche pas sa facture, et celle qui a saisi la facture n’enregistre pas son paiement. Désactivé : la même personne peut le faire. Risque si désactivé : personne d’autre ne regarde avant que l’argent sorte ou que la dette disparaisse ; une erreur ou une fraude peut passer inaperçue. Changer ce choix demande un motif et une seconde personne.",
+  "helpEn": "On (default): two people. The person who asked for the purchase or recorded its invoice does not match it, and the person who recorded the invoice does not record its payment. Off: the same person may. Whoever received the goods never matches the invoice on the purchase record. Risk when off: nobody else looks before the money leaves or the debt disappears, so a mistake or a fraud can stay unseen. Changing this choice needs a reason and a second person.",
+  "helpFr": "Activé (défaut) : deux personnes. La personne qui a demandé l’achat ou saisi sa facture ne la rapproche pas, et celle qui a saisi la facture n’enregistre pas son paiement. Désactivé : la même personne peut le faire. La personne qui a reçu les marchandises ne rapproche jamais la facture sur la fiche de l’achat. Risque si désactivé : personne d’autre ne regarde avant que l’argent sorte ou que la dette disparaisse ; une erreur ou une fraude peut passer inaperçue. Changer ce choix demande un motif et une seconde personne.",
   "findEn": "purchase invoice match payment supplier",
   "findFr": "achat facture rapprochement paiement fournisseur",
   "type": "INTEGER",
@@ -210,7 +210,7 @@
   "approval": "two-person",
   "state": "working",
   "clinical": false,
-  "basis": "Four eyes on money is the usual accounting rule; ships 1, as the service always asked. Who asked for or received the goods has its own setting for the payment (supplier_payment_separate_people); the match and the balance still owed are always checked. The rule in force is stamped on the row at the decision and PostgreSQL checks it (V1741). A decision by one person writes its own line in the audit log. Amounts, journals and recorded payments never change.",
+  "basis": "Four eyes on money is the usual accounting rule; ships 1, as the service always asked. Who asked for or received the goods has its own setting for the payment (supplier_payment_separate_people); the match and the balance still owed are always checked. The rule in force is stamped on the row at the decision and PostgreSQL checks it (V1741, V1794). A decision by one person writes its own line in the audit log. Amounts, journals and recorded payments never change.",
   "web": {
    "read": "/api/operations/proxy/M21/facility-settings",
    "valuePath": "settings.key=supplier_invoice_needs_second_person.value"

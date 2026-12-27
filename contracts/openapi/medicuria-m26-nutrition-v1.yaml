@@ -434,7 +434,7 @@ paths:
       tags: [Production]
       operationId: decideSubstitution
       summary: Clinical decision on a substitution (m26:subst_decide; the proposer only where the hospital setting `substitution_people` is 1)
-      description: Approval fails with 422 `substitution_allergen_conflict` when a substitute allergen matches the patient's allergies.
+      description: Approval fails with 422 `substitution_allergen_conflict` when a substitute allergen matches the patient's allergies, and with `details` ALLERGY_UNKNOWN when these are not known by code (allergies only in words count as unknown here, whatever `allergies_in_words_accepted` says).
       parameters:
         - {name: substitutionId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}

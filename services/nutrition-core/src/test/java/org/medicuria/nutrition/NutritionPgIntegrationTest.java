@@ -219,7 +219,11 @@ class NutritionPgIntegrationTest {
   Actor manager=actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ);
   ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(0,0L,"Only coded allergies")));
   assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
-  ok(new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(1,1L,"Words are confirmed by a person")));
+  // Accepting words again is the weaker check: it waits for a second person (V018).
+  assertEquals(202,new FacilitySettings(db).change(manager,k(),"allergies_in_words_accepted",new FacilitySettings.Change(1,1L,"Words are confirmed by a person")).status());
+  assertEquals("allergy_reconciliation_required",code(()->orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
+  UUID wish=admin.queryForObject("SELECT proposal_id FROM medicuria_nutrition.facility_setting_proposals WHERE facility_id=? AND setting_key='allergies_in_words_accepted' AND status='PROPOSED'",UUID.class,facility);
+  ok(new FacilitySettings(db).decide(actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),k(),"allergies_in_words_accepted",new FacilitySettings.Decision(wish,"APPROVE",null)));
   // the database takes no words that are not on record
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_nutrition.dietary_orders SET status='APPROVED',approver_id=gen_random_uuid(),approved_at=now(),reconciled_allergy_version=2,allergy_words_confirmed='{other}' WHERE id=?",id(o)));
   Map<String,Object> done=body(ok(orders.approve(approver,k(),id(o),new OrderService.TransitionRequest(1,"x",2L))));
@@ -496,6 +500,13 @@ class NutritionPgIntegrationTest {
   admin.update("UPDATE medicuria_nutrition.meal_services SET status='DISPATCHED',hold_reason=NULL WHERE id=?",meal);
   Reply r=delivery.load(porter,k(),new DeliveryService.LoadRequest(meal,"TRAY-0001"));
   assertEquals(409,r.status());assertTrue(body(r).get("details").toString().contains("FASTING_ACTIVE"));
+  assertEquals("DIETITIAN",admin.queryForObject("SELECT escalated_to_role FROM medicuria_nutrition.delivery_incidents WHERE meal_service_id=? AND status='ESCALATED'",String.class,meal),"the first role of the shipped list");
+  // A hospital without a dietitian writes its own list, and the next automatic block goes to its first role.
+  ok(new FacilitySettings(db).change(actor(k(),cell,facility,Perm.SETTINGS_MANAGE,Perm.WORKLIST_READ),k(),"incident_escalation_roles",new FacilitySettings.Change(
+   List.of(Map.of("code","WARD_MANAGER","en","Ward manager","fr","Cadre du service"),Map.of("code","NURSE_IN_CHARGE","en","Nurse in charge","fr","Infirmier responsable")),0L,"No dietitian here")));
+  admin.update("UPDATE medicuria_nutrition.meal_services SET status='DISPATCHED',hold_reason=NULL WHERE id=?",meal);
+  assertEquals(409,delivery.load(porter,k(),new DeliveryService.LoadRequest(meal,"TRAY-0002")).status());
+  assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_nutrition.delivery_incidents WHERE meal_service_id=? AND escalated_to_role='WARD_MANAGER'",Long.class,meal));
  }
 
  @Test void mistakenPatientIdentityIsRejectedAndEscalated(){

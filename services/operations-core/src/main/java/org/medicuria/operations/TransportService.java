@@ -176,9 +176,9 @@ public final class TransportService {
   return store.scoped(a,()->{
    List<Map<String,Object>> ex=jdbc.queryForList("SELECT trip_ref,raised_by,kind FROM medicuria_operations.transport_exceptions WHERE cell_id=? AND facility_id=? AND exception_id=?",a.cell(),a.facility(),exceptionId);
    if(ex.size()!=1)throw new WorkflowViolation("not_found");
-   // The same settings as the drawn register: a delay or an escalation asks escalated_delay_second_person, the other kinds register_single_person_allowed (V1701).
+   // The same settings as the drawn register: an escalation asks escalated_delay_second_person, every other kind (a delay nobody escalated too) register_single_person_allowed (V1701).
    boolean own=a.actor().equals(ex.getFirst().get("raised_by"));
-   if(own&&!(java.util.Set.of("DELAY","ESCALATION").contains(String.valueOf(ex.getFirst().get("kind")))
+   if(own&&!("ESCALATION".equals(ex.getFirst().get("kind"))
      ?FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","escalated_delay_second_person")!=1
      :FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1))throw new WorkflowViolation("maker_checker_denied");
    Trip t=trip(a,(UUID)ex.getFirst().get("trip_ref"));

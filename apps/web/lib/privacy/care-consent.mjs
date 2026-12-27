@@ -16,7 +16,8 @@ const TEXT={
   collected:"Consent is recorded.",
   limited:"The patient asked that this record is used for care only. Do not share it for any other purpose.",
   guardianName:"Name of the relative or guardian",guardianLink:"Relationship to the patient",
-  guardianNeeded:"This patient is a child. Consent is given by a parent or guardian: choose “Given by a relative”, then give the name and relationship."},
+  guardianNeeded:"This patient is a child. Consent is given by a parent or guardian: choose “Given by a relative”, then give the name and relationship.",
+  ageUnknown:"The age of this patient could not be read. If this is a child, choose “Given by a relative”, then give the name and relationship."},
  fr:{
   NOT_RECORDED:"Le consentement aux soins n’est pas enregistré. La réception peut l’enregistrer.",
   REFUSED:"Le patient a refusé ou retiré son consentement aux soins. Le dossier reste fermé jusqu’à un nouveau consentement.",
@@ -33,7 +34,8 @@ const TEXT={
   collected:"Le consentement est enregistré.",
   limited:"Le patient a demandé que ce dossier serve uniquement à ses soins. Ne le communiquez pas pour un autre motif.",
   guardianName:"Nom du proche ou du tuteur",guardianLink:"Lien avec le patient",
-  guardianNeeded:"Ce patient est un enfant. Le consentement est donné par un parent ou un tuteur : choisissez « Donné par un proche », puis indiquez le nom et le lien."}
+  guardianNeeded:"Ce patient est un enfant. Le consentement est donné par un parent ou un tuteur : choisissez « Donné par un proche », puis indiquez le nom et le lien.",
+  ageUnknown:"L’âge de ce patient n’a pas pu être lu. S’il s’agit d’un enfant, choisissez « Donné par un proche », puis indiquez le nom et le lien."}
 };
 export const CHOICES=Object.freeze(["given","relative","notpossible","refused"]);
 export const careConsentText=lang=>TEXT[lang==="fr"?"fr":"en"];

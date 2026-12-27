@@ -147,7 +147,7 @@ paths:
     get:
       tags: [Calendar and history]
       operationId: maintenanceCalendar
-      summary: Bounded servicing calendar (range at most 366 days, at most 200 rows) with projection and escalation level
+      summary: Bounded servicing calendar (range at most 396 days, at most 200 rows) with projection and escalation level
       x-medicuria-permission: m23:read
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date-time}}
@@ -373,7 +373,7 @@ components:
       type: object
       required: [commandId]
       properties:
-        horizonDays: {type: integer, minimum: 1, maximum: 120, default: 30}
+        horizonDays: {type: integer, minimum: 1, maximum: 365, default: 30}
         commandId: {$ref: '#/components/schemas/CommandId'}
     PolicyRequest:
       type: object

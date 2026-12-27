@@ -9,16 +9,16 @@ import org.medicuria.operations.domain.OperationWorkflow;
 
 /**
  * M29 public hospital identity (contract: contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml). No sign-in: the letterhead of
- * the public blank forms. Only name, city, address, telephone, e-mail and the hospital's own seal of the DEPLOYMENT's facility, which comes
+ * the public blank forms. Only name, city, address, telephone, e-mail, default language and the hospital's own seal of the DEPLOYMENT's facility, which comes
  * from server configuration, never from the request. Everything else in the profile stays behind sign-in (FacilityDisplayApi).
  * With them come the values that public pages follow: page size, address of the staff app and the hospital's own privacy notice.
  */
 @RestController
 public final class PublicHospitalIdentityApi {
- public record Identity(boolean configured,String hospitalName,String city,String address,String phone,String email,String sealMediaType,String sealBase64,
+ public record Identity(boolean configured,String hospitalName,String city,String address,String phone,String email,String sealMediaType,String sealBase64,String defaultLanguage,
   FacilitySettings.HospitalDisplay display){
   /** No saved profile: no name and no address, but the display values are still told. */
-  static Identity none(FacilitySettings.HospitalDisplay display){return new Identity(false,null,null,null,null,null,null,null,display);}
+  static Identity none(FacilitySettings.HospitalDisplay display){return new Identity(false,null,null,null,null,null,null,null,null,display);}
  }
  /** Placeholder actor for the RLS scope of an anonymous read: never written anywhere, the profile read checks no permission. */
  static final UUID PUBLIC_READER=new UUID(0L,0L);
@@ -51,6 +51,6 @@ public final class PublicHospitalIdentityApi {
   var v=p.values();
   boolean seal="image/png".equals(v.sealMediaType())&&v.sealBase64()!=null;
   return ResponseEntity.ok().cacheControl(cache).body(new Identity(true,v.hospitalName(),v.city(),v.address(),v.phone(),v.email(),
-   seal?v.sealMediaType():null,seal?v.sealBase64():null,display));
+   seal?v.sealMediaType():null,seal?v.sealBase64():null,v.defaultLanguage(),display));
  }
 }

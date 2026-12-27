@@ -421,6 +421,22 @@ final class DoseAdministrationPgIntegrationTest {
   assertTrue(loosens(full,"{"+String.join(",",flags,ids,manual)+"}"),"no word on corrections");
   assertTrue(loosens(full,"{}"),"nothing at all");
  }
+ /** The set-up page offers the author the approval exactly where the service accepts it (rule medication.policy_second_person). */
+ @Test void theListSaysWhetherTheAuthorMayApproveTheDraft()throws Exception{
+  ready();m.setup(false);var a=fx.who(Set.of("facility:view","medication:policy:propose","medication:policy:approve"));
+  int same=fx.inTx(a,c->m.svc(a).proposePolicy(c,a,SafetyJson.parseObject(DoseAdministrationPgFixture.policyJson(true,DOWNTIME)),"SYNTHETIC-EVIDENCE-0002",fx.now));
+  int fewer=fx.inTx(a,c->m.svc(a).proposePolicy(c,a,SafetyJson.parseObject(DoseAdministrationPgFixture.policyJson(false,DOWNTIME)),"SYNTHETIC-EVIDENCE-0003",fx.now));
+  assertFalse(ownAllowed(a,same),"on by default: another person");
+  m.byOnePerson("medication.policy_second_person");
+  assertTrue(ownAllowed(a,same));assertFalse(ownAllowed(a,fewer),"fewer witnesses always need another person");
+  refused("witness_rules_need_second_person",()->m.svc(a).approvePolicy(a,UUID.randomUUID(),fewer,fx.now));
+  m.svc(a).approvePolicy(a,UUID.randomUUID(),same,fx.now);
+  assertFalse(ownAllowed(a,same),"no longer a draft");
+ }
+ private boolean ownAllowed(TrustedAccessContext a,int version){
+  for(Object o:(List<?>)m.svc(a).policyVersions(a).get("items")){var x=(java.util.Map<?,?>)o;if(((Long)x.get("policyVersion"))==version)return (Boolean)x.get("ownProposalAllowed");}
+  throw new AssertionError("version "+version);
+ }
  private static boolean loosens(String before,String after)throws Exception{
   try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT medication_admin_policy_loosens(?::jsonb,?::jsonb)")){
    s.setString(1,before);s.setString(2,after);

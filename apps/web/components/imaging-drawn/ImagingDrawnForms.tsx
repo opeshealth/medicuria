@@ -24,7 +24,7 @@ import {decimalsFromCurrencyList,decimalsFor,type DecimalsMap} from "../../lib/b
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {NO_ANSWERS,arrivalAnswers,type SafetyAnswers} from "../../lib/imaging/arrival-safety";
 import {cx,imagingCss as css,imagingFormCss as fcss,type Lang} from "../drawn-work/DrawnWork";
-import type {ImagingText} from "./imaging-drawn-text";
+import {EXAM_TYPES,modalityWord,type ImagingText} from "./imaging-drawn-text";
 import {MoreDetails} from "../lab/MoreDetails";
 
 /** Staff write a reason in their own words; the service stores it as a code (the old imaging screens' conversion). */
@@ -614,9 +614,12 @@ export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:
   <h3>{t.draftNew}</h3>
   <p className={fcss.hint}>{t.approvalsNote}</p>
   <div className={fcss.row2}>
-   <Field label={t.kindLabel}><select className={fcss.input} value={kind} onChange={e=>setKind(e.target.value)}>
+   <Field label={t.kindLabel}><select className={fcss.input} value={kind} onChange={e=>{setKind(e.target.value);setKey("");}}>
     {CONFIG_KINDS.map(k=><option key={k.kind} value={k.kind}>{configKindWord(k.kind,lang)}</option>)}</select></Field>
-   <Field label={t.codeLabel}><input className={fcss.input} value={key} onChange={e=>setKey(e.target.value)} required/></Field>
+   {/* The service finds these two by the type of examination, so another name would never be used. */}
+   {kind==="SCREENING_PROTOCOL"||kind==="REPORT_TEMPLATE"
+    ?<Field label={lang==="fr"?"Type d’examen":"Type of examination"}><select className={fcss.input} value={key} onChange={e=>setKey(e.target.value)} required><option value="">-</option>{EXAM_TYPES.map(c=><option key={c} value={c}>{modalityWord(c,lang)} ({c})</option>)}</select></Field>
+    :<Field label={t.codeLabel}><input className={fcss.input} value={key} onChange={e=>setKey(e.target.value)} required/></Field>}
   </div>
   <Field label={t.configContent}><textarea className={fcss.input} value={content} onChange={e=>setContent(e.target.value)} rows={4} spellCheck={false} required/></Field>
   <NoticeBox notice={notice}/>

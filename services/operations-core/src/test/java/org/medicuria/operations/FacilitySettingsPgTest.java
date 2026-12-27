@@ -138,4 +138,14 @@ final class FacilitySettingsPgTest {
  private static OperationsApi.NewItem request(String category){
   return new OperationsApi.NewItem("FACILITY_REQUEST",Map.of("title","Synthetic request","requestCategory",category,"locationRef","ward-3"),UUID.randomUUID());
  }
+
+ /** What the hospital switched off for the finance manager is said with the settings, so that no form opens for nothing. Other jobs are not affected. */
+ @Test void theFinanceManagerIsToldWhatIsSwitchedOff(){
+  ready();var s=settings();var manager=act(facility,"m19:read","m19:config",FacilitySettings.FINANCE_MANAGER);var officer=act(facility,"m19:read","m19:config");
+  assertEquals(List.of(),s.view(manager,"M19").get("closedToYou"));assertEquals(true,s.view(manager,"M19").get("canEdit"));
+  s.change(officer,"M19","finance_manager_may_create_bill",ch(0,0));s.change(officer,"M19","finance_manager_may_change_settings",ch(0,0));
+  assertEquals(List.of("finance_manager_may_create_bill","finance_manager_may_change_settings"),s.view(manager,"M19").get("closedToYou"));
+  assertEquals(false,s.view(manager,"M19").get("canEdit"));
+  assertEquals(List.of(),s.view(officer,"M19").get("closedToYou"));assertEquals(true,s.view(officer,"M19").get("canEdit"));
+ }
 }

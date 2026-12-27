@@ -13,7 +13,7 @@ import {ModuleSettingsPanel} from "../../settings/ModuleSettingsPanel";
 import {Actions,Badge,Btn,Card,Head,KV,List,Note,Page,Pager,Row,Tabs,useToast} from "./Kit";
 import type {Act,Col,Field,FormDef} from "./Kit";
 import {RetireAsk} from "./RetireAsk";
-import {listOf,str,useCursorList,useGet,useStartView} from "./data";
+import {isClosed,listOf,str,useCursorList,useGet,useStartView} from "./data";
 import {WithoutPrice} from "./BillingGaps";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import type {Row as R} from "./data";
@@ -62,7 +62,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   const autoRows=[...autoWaiting.rows,...auto.rows.filter(r=>str(r.status)!=="DRAFT")];const tpl=useGet<R[]>("print/templates",undefined,[tick]);
  const done=(m:string)=>{setTick(x=>x+1);if(kind==="currencies")reloadDigits();toast.show(m);};
  // The current cashier settings, read on load so "Change settings" opens with today's values filled in (the drawn form shows them).
- const cfgNow=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings",undefined,[tick]);
+ const cfgNow=useGet<{settings?:{key?:string;value?:unknown}[];closedToYou?:string[]}>("settings",undefined,[tick]);const closed=(key:string)=>isClosed(cfgNow.data,key);
  const nowOf=(k:string)=>cfgNow.data?.settings?.find(x=>x?.key===k)?.value;
  const denNow=Array.isArray(nowOf("cash_denominations"))?(nowOf("cash_denominations") as unknown[]).map(x=>String(x)).join(", "):"";
  const curCode=facilityCurrencyCode();
@@ -71,10 +71,10 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  const accounts=listOf(chart.data).filter(r=>str(r.status)==="ACTIVE").map(r=>({v:str(r.code),l:str(r.code)+" "+str(r.name)}));
  const rolesLeft=kind==="system-accounts"?(CONFIG_FIELDS["system-accounts"]?.find(x=>x.name==="role")?.options??[]).filter(o=>!rows.some(r=>str(r.role)===o&&str(r.status)==="ACTIVE")):[];
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
- const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):kind==="clearance-policies"&&(!own||failure)?w("The billing service is not answering"):undefined,// A payment rule is not proposed without the one in force: its other choices would be lost.
+ const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):kind==="clearance-policies"&&(!own||failure)?w("The billing service is not answering"):undefined,// A payment rule is not proposed without the one in force: its other choices would be lost.
   form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase(),accounts,kind==="clearance-policies"?clearanceStart(rows):{})};
  // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form, saved to the M19 facility settings; the other settings stay in the panel below.
- const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+ const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_change_settings")?w("The hospital has switched off Change settings for the finance manager"):undefined,
   form:{title:w("Cashier settings"),ok:w("Save settings"),fields:[{k:"den",label:w("Cash notes and coins counted"),type:"text",def:denNow},{k:"cur",label:w("Currency shown as"),type:"text",def:curNow},{k:"why",label:w("Reason for the change"),type:"text"}],
    // M19 settings "cash_denominations" and "currency_display_names" (operations-core FacilitySettings), each saved with its version and the reason.
    run:async v=>{
@@ -96,7 +96,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
     }
     done(w("Saved"));return "";}}};
  // Services charged automatically have the same steps as the lists above: one person proposes, another approves, and an active one is retired.
- const addAuto:Act={id:"aadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+ const addAuto:Act={id:"aadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined,
   form:proposeForm("service-tariffs",lang,w,opt,done,w("Propose:")+" "+w("Services charged automatically").toLowerCase())};
  /** The own proposal: whether this hospital lets the same person approve it (the service says so per list), or another person must. */
  const alone=(r:R)=>r.proposedByMe===true&&r.ownDecisionAllowed===true,barred=(r:R)=>r.proposedByMe===true&&!alone(r);

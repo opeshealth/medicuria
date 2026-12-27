@@ -251,3 +251,12 @@ test("Issue notes opens the issue that moves the stock, and lists the urgent iss
  assert.match(page,/<UrgentIssue lang=\{lang\} onDone=/);assert.match(page,/omit=\{page === "issue-notes" \? \["urgissue"\]/);
  assert.match(page,/forms\?kind=URGENT_ISSUE&state=PENDING/);assert.match(page,/formId: r\.formId/);
 });
+
+test("a return sends the chosen reason, a paper the hospital's kind, and a match says when it does not open the payment",()=>{
+ const back=wireRequest(wireFor("supplier-returns","newsret"),"",{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken",reasonCode:"DAMAGED"},{},CMD).body;
+ assert.equal(back.fields.reasonCode,"DAMAGED");assert.equal(FORM_FIELDS["supplier-returns/newsret"].last[0].source,"return-reasons");
+ const paper=wireRequest(wireFor("suppliers","supdoc"),SUP,{d:"HYGIENE","$label:d":"Hygiene paper",x:"2027-01-01"},{supplierId:SUP},CMD).body;
+ assert.equal(paper.kind,"HYGIENE");assert.equal(paper.title,"Hygiene paper");
+ const m=wireFor("invoice-matching","match");
+ assert.equal(m.after({}),null);assert.equal(m.after({paymentMayFollow:true}),null);assert.match(m.after({paymentMayFollow:false})[0],/another person/);
+});

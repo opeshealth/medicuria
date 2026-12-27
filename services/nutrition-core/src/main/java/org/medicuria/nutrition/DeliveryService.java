@@ -79,7 +79,8 @@ public class DeliveryService {
   holdMeal(a,cmd,meal,block.getFirst());
   toException(a,cmd,tray,block.getFirst());
   incident(a,cmd,(UUID)meal.get("id"),tray==null?null:(UUID)tray.get("id"),incidentTypeFor(block),
-   block.contains("ALLERGEN_CONFLICT")?"CRITICAL":"HIGH","ESCALATED","Automatic safety block: "+String.join(",",block),"CLINICAL_DIETITIAN");
+   block.contains("ALLERGEN_CONFLICT")?"CRITICAL":"HIGH","ESCALATED","Automatic safety block: "+String.join(",",block),
+   FacilitySettings.firstCode(db,"incident_escalation_roles")); // the hospital's own list: its first role, DIETITIAN as shipped
   throw new CommittedRejection("diet_safety_block",block);
  }
 

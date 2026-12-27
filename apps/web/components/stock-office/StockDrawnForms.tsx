@@ -18,8 +18,8 @@ import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useCapabilities} from "../ui/ActionButton";
 import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
-import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
-import {listRows} from "./stock-lists";
+import {OPTION_SOURCES,SETTING_SOURCES,settingOptions,toOptions,type Opt} from "./stock-form-options";
+import {askOnce,listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
 import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
 import {officeRefusal} from "../../lib/stock-requests/labels";
@@ -27,7 +27,8 @@ import {getRequestUnits} from "../../lib/stock-requests/api";
 import {STOCK_CLASSES,supplierNeedsRegistration,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
-import {useStockRuleOff} from "./StockOfficeShared";
+import {useStockRuleOff,useStockSettings} from "./StockOfficeShared";
+import {coldLimits,reasonChoices,storageWords} from "./stock-settings";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
 
 type Lang="en"|"fr";
@@ -40,7 +41,8 @@ const CONNECTED:Record<string,readonly string[]>={"cold-chain":["temp"],donation
  "period-close":["pclose","psign"],"ward-par-levels":["wcount"],returns:["inspret"]};
 const SOURCE:Record<string,[string,string]>={items:["items","articles"],batches:["batches","lots"],orders:["purchase orders","bons de commande"],staff:["staff","personnel"],
  departments:["departments","services"],stores:["stores","magasins"],bins:["bins","casiers"],categories:["categories","catégories"],suppliers:["suppliers","fournisseurs"],
- "supplier-categories":["supplier categories","catégories de fournisseurs"],kits:["kits","kits"]};
+ "supplier-categories":["supplier categories","catégories de fournisseurs"],kits:["kits","kits"],
+ "return-reasons":["reasons","motifs"],"document-kinds":["document types","types de documents"]};
 /** The drawing's own icons first (7-stock-office.html: truck-return, lock, alert-octagon, list-check, arrows-move, arrow-back-up, x, bolt), then by the first word. */
 const iconOf=(en:string):LucideIcon=>/^Return to supplier/.test(en)?Truck:/^Return stock/.test(en)?Undo2:/^Quarantine/.test(en)?Lock:/^Recall/.test(en)?OctagonAlert:/balance check/.test(en)?ListChecks
  :/^Move/.test(en)?Move:/^Inspection failed/.test(en)?X:/^Urgent/.test(en)?Zap:/^Plan/.test(en)?Plus:/^Reason/.test(en)?SquarePen:/^(Approve|Accept|Confirm)/.test(en)?Check:/^(Reject|Refuse|Cancel|Suspend|End)/.test(en)?Ban:/^Edit/.test(en)?Pencil
@@ -53,12 +55,14 @@ export function stockForms(page:string,record:boolean):DrawnForm[]{
 
 /** Options hook for the drawn selects read from the service: each source is read once per opened dialog (facility-scoped by the service). */
 export function useSourceOptions(sources:string[],withRetired=false,fr=false):Record<string,Opt[]>{
- const key=[...new Set(sources)].filter(s=>OPTION_SOURCES[s]).sort().join(",");
+ const key=[...new Set(sources)].filter(s=>OPTION_SOURCES[s]||SETTING_SOURCES[s]).sort().join(",");
  const [opts,setOpts]=useState<Record<string,Opt[]>>({});
  useEffect(()=>{
   let live=true;
   for(const src of key?key.split(","):[])
-   void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
+   // A list of the control panel that cannot be read leaves the drawn choices as they are.
+   if(SETTING_SOURCES[src])void askOnce<{settings:unknown}>("M21/facility-settings").then(d=>{const o=settingOptions(src,d.settings,fr);if(live&&o)setOpts(x=>({...x,[src]:o}));},()=>undefined);
+   else void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
   return ()=>{live=false;};
  },[key,withRetired,fr]);
  return opts;
@@ -66,7 +70,7 @@ export function useSourceOptions(sources:string[],withRetired=false,fr=false):Re
 /** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
 function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
  const extra=FORM_FIELDS[page+"/"+drawnForm.id];
- const form=extra?{...drawnForm,fields:(extra.replace??[...(extra.first??[]),...drawnForm.fields]) as DrawnForm["fields"]}:drawnForm;
+ const form=extra?{...drawnForm,fields:(extra.replace??[...(extra.first??[]),...drawnForm.fields.map(f=>extra.lists?.[f.k]?{...f,source:extra.lists[f.k]}:f),...(extra.last??[])]) as DrawnForm["fields"]}:drawnForm;
  const currency=useCurrencyCode();
  /** One command id per opened dialog: a retry after a lost reply is recognised by the service, never recorded twice. */
  const [commandId]=useState(uuidV4);
@@ -77,6 +81,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const wire=wireForPerson(page,form.id,mayReturn.can(isSupplierReturn(page,form.id)?RETURN_RIGHT:null));const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
+ /** The reasons and the cold limits of the hospital: the drawn choices stand while it kept the shipped ones. */
+ const hospital=useStockSettings(),reasons=reasonChoices(page+"/"+form.id,hospital,fr),cold=coldLimits(hospital),reasonKey=form.id==="countok"?"code":"why";
  const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
@@ -102,15 +108,18 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   value:prefill[f.k],
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),
-  options:f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
+  options:reasons&&f.k===reasonKey?reasons:page==="items"&&f.k==="cond"?f.opts?.map(([en,frw])=>[en,/°C/.test(en)?storageWords(en,cold,fr):fr?frw:en] as [string,string]):f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
   hint:f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined}));
  if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
+ // The service cannot tell from a reason of the hospital whether the stock goes up or down: the person says it.
+ if(reasons&&form.id==="newadj")fields.push({name:"dir",label:fr?"Le stock":"The stock",type:"select",required:true,options:[["DECREASE",fr?"Diminue":"Goes down"],["INCREASE",fr?"Augmente":"Goes up"]]});
  if(payers?.length)fields.push({name:"centre",label:fr?"Service qui paie":"Department that pays",type:"select",required:true,options:payers});
  const sources=[...new Set(form.fields.map(f=>f.source).filter(Boolean))] as string[];
  const why=fr?"ce formulaire ne peut pas encore être enregistré"+(sources.length?" ; listes non lues : "+sources.map(s=>SOURCE[s][1]).join(", "):"")+"."
   :"this form cannot be saved yet"+(sources.length?"; lists not read: "+sources.map(s=>SOURCE[s][0]).join(", "):"")+".";
  /** The drawn line under the pop-up's title, then any note among the fields. */
- const notes=[fr?form.introFr??form.intro:form.intro,extra?.note?.[fr?1:0],...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter(Boolean);
+ const notes=[fr?form.introFr??form.intro:form.intro,extra?.note?.[fr?1:0],
+  form.id==="countok"&&row?.recountSuggested===true&&(fr?"Écart important : un nouveau comptage est conseillé avant d’approuver.":"Large difference: a recount is suggested before you approve."),...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter((x):x is string=>!!x);
  const okWord=form.ok?(fr?form.ok[1]:form.ok[0]):(fr?"Enregistrer":"Save");
  if(rules){
   /** Change rules writes the hospital's facility settings (M22/M21), only the values changed, each with its current version; the service audits each. */

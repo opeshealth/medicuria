@@ -1,6 +1,6 @@
 {
  "about": "Rules \"another person decides\" that were written before the guard of tools/check_hardcoded_settings.py and read no setting. This list only shrinks: run python tools/check_hardcoded_settings.py --shrink after a rule became a setting. Never add a line or raise \"most\": a new rule reads a setting, or goes in hardcoded-settings-allowlist.json with its reason. A line of a merged migration stays, because a merged migration is never edited; a later one may already have replaced it.",
- "most": 507,
+ "most": 506,
  "entries": [
   {
    "file": "services/analytics-core/db/migration/V001__m28_analytics.sql",
@@ -1620,7 +1620,7 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java",
    "text": "throw new WorkflowViolation(\"second_person_required\"",
-   "count": 2
+   "count": 1
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/devices/M36Service.java",

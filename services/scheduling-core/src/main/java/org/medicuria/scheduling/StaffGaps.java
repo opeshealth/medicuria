@@ -21,24 +21,28 @@ public class StaffGaps {
  private static final String T="medicuria_schedule.",
   OF_THE_SLOT="rs.cell_id=s.cell_id AND rs.facility_id=s.facility_id AND rs.resource_id=s.resource_id AND rs.starts_at<=s.starts_at AND rs.ends_at>=s.ends_at",
   MAPPED=T+"staff_resource_map m WHERE m.cell_id=s.cell_id AND m.facility_id=s.facility_id AND m.resource_id=s.resource_id AND m.active",
+  // Stands for the zone in use until the hospital saves its own; missing() fills it in.
+  INSTALL_ZONE="@installZone@",
   // The day of the slot at the hospital, because leave is given in whole hospital days.
-  SLOT_DAY="(s.starts_at AT TIME ZONE COALESCE((SELECT z.time_zone FROM "+T+"facility_settings z WHERE z.cell_id=s.cell_id AND z.facility_id=s.facility_id),'UTC'))::date",
+  SLOT_DAY="(s.starts_at AT TIME ZONE COALESCE((SELECT z.time_zone FROM "+T+"facility_settings z WHERE z.cell_id=s.cell_id AND z.facility_id=s.facility_id),'"+INSTALL_ZONE+"'))::date",
   AWAY="EXISTS(SELECT 1 FROM "+T+"staff_absences x WHERE x.cell_id=m.cell_id AND x.facility_id=m.facility_id AND x.staff_ref=m.staff_ref AND x.ended_at IS NULL "+
    "AND x.from_day<="+SLOT_DAY+" AND (x.to_day IS NULL OR x.to_day>="+SLOT_DAY+"))";
  /**
   * Still to come and still booked, no shift covers it, and either its shift was taken back or everybody linked to the service is away that day.
   * A service nobody was ever linked to is not in the list: nobody is missing there.
   */
- static final String MISSING=" WHERE p.cell_id=? AND p.facility_id=? AND p.status IN('REQUESTED','CONFIRMED') AND s.starts_at>clock_timestamp() "+
+ private static final String MISSING=" WHERE p.cell_id=? AND p.facility_id=? AND p.status IN('REQUESTED','CONFIRMED') AND s.starts_at>clock_timestamp() "+
   "AND NOT EXISTS(SELECT 1 FROM "+T+"roster_shifts rs WHERE "+OF_THE_SLOT+" AND rs.revoked_at IS NULL) "+
   "AND (EXISTS(SELECT 1 FROM "+T+"roster_shifts rs WHERE "+OF_THE_SLOT+" AND rs.revoked_at IS NOT NULL) "+
   "OR (EXISTS(SELECT 1 FROM "+MAPPED+") AND NOT EXISTS(SELECT 1 FROM "+MAPPED+" AND NOT "+AWAY+")))";
+ /** The rule above with the zone given at installation: a name from the time zone list, checked when the service starts. */
+ private String missing(){return MISSING.replace(INSTALL_ZONE,store.installZone().getId());}
 
  /** The list for reception, earliest first, with the columns of the appointments page. Needs m02:read; the patient only with m02:read_patient. */
  public Map<String,Object> list(Actor a){
   a.require("m02:read");
   return store.scoped(a,()->{
-   var rows=jdbc.queryForList("SELECT "+SchedulingStore.APPOINTMENT_PAGE_FROM+MISSING+" ORDER BY s.starts_at,p.id LIMIT "+(SHOWN+1),a.cell(),a.facility());
+   var rows=jdbc.queryForList("SELECT "+SchedulingStore.APPOINTMENT_PAGE_FROM+missing()+" ORDER BY s.starts_at,p.id LIMIT "+(SHOWN+1),a.cell(),a.facility());
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("items",rows.stream().limit(SHOWN).map(r->SchedulingStore.project(a,r)).toList());out.put("hasMore",rows.size()>SHOWN);
    return out;
@@ -87,11 +91,11 @@ public class StaffGaps {
    a.cell(),a.facility(),kind,known);
  }
  private LocalDate today(Actor a){
-  return jdbc.queryForObject("SELECT (clock_timestamp() AT TIME ZONE COALESCE((SELECT time_zone FROM "+T+"facility_settings WHERE cell_id=? AND facility_id=?),'UTC'))::date",LocalDate.class,a.cell(),a.facility());
+  return jdbc.queryForObject("SELECT (clock_timestamp() AT TIME ZONE ?)::date",LocalDate.class,store.zoneOf(a).getId());
  }
  private int tell(Actor a){
   UUID notice=UUID.randomUUID();int n=0;
-  for(var r:jdbc.queryForList("SELECT p.id,p.slot_id,p.version FROM "+T+"appointments p JOIN "+T+"slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id"+MISSING+" ORDER BY s.starts_at,p.id",a.cell(),a.facility())){
+  for(var r:jdbc.queryForList("SELECT p.id,p.slot_id,p.version FROM "+T+"appointments p JOIN "+T+"slots s ON s.cell_id=p.cell_id AND s.facility_id=p.facility_id AND s.id=p.slot_id"+missing()+" ORDER BY s.starts_at,p.id",a.cell(),a.facility())){
    if(jdbc.update("INSERT INTO "+T+"appointment_staff_gaps(cell_id,facility_id,appointment_id,slot_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING",a.cell(),a.facility(),r.get("id"),r.get("slot_id"))==0)continue;
    store.audit(a,notice,"appointment",(UUID)r.get("id"),"STAFF_MISSING",((Number)r.get("version")).longValue());n++;
   }

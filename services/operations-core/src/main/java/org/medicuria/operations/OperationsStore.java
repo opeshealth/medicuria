@@ -236,7 +236,7 @@ public final class OperationsStore {
    jdbc.queryForObject("SELECT set_config('medicuria.command',?,true)",String.class,String.valueOf(req.commandId()));
    OperationWorkflow.Item before=getLocked(module,id,true);
    ModuleCatalog.Step required=ModuleCatalog.require(module).transition(before.status(),req.action());
-   // The match of a supplier's invoice (V1741): may the person who asked for the purchase take it?
+   // The match of a supplier's invoice (V1741, V1794): may the person who asked for the purchase or recorded the invoice take it?
    boolean ownMatch="M21".equals(module)&&"MATCH".equals(req.action())&&SecondPerson.oneMay(jdbc,actor,"M21",SecondPerson.INVOICE);
    // A purchase request (V1730): may the person who asked decide it too?
    boolean ownRequest=ProcurementDecisions.decides(module,req.action())&&"REQUISITION".equals(before.recordType())&&SecondPerson.oneMay(jdbc,actor,"M21",SecondPerson.APPROVAL);
@@ -266,7 +266,7 @@ public final class OperationsStore {
    if(own&&"M31".equals(module)&&required.makerChecker()&&actor.actor().equals(before.createdBy()))SecondPerson.audit(jdbc,actor,module,id,
     ("TEMPLATE".equals(before.recordType())?"DOCUMENT_TEMPLATE":"KEEPING_PERIOD")+"_DECIDED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
    if(ownRequest&&actor.actor().equals(before.createdBy()))SecondPerson.audit(jdbc,actor,"M21",id,"PURCHASE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
-   if(ownMatch&&actor.actor().equals(before.createdBy()))SecondPerson.audit(jdbc,actor,"M21",id,"INVOICE_MATCHED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
+   if(ownMatch&&(actor.actor().equals(before.createdBy())||ProcurementGuards.ownInvoice(jdbc,next)))SecondPerson.audit(jdbc,actor,"M21",id,"INVOICE_MATCHED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
    completeCommand(actor,req.commandId(),next);
    return next;
   });

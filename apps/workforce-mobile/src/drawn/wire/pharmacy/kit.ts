@@ -57,6 +57,23 @@ export function medicines(): Promise<Book> {
   read.catch(() => { book = null; });
   return read;
 }
+/** Whether one person may ask for a stock change and decide it (setting m13.secondPerson.stock); null when it could not be read. */
+export async function onePersonForStock(): Promise<boolean | null> {
+  const rule = (await readOne('second-person').catch((): Rec => ({}))).stock as Rec | undefined;
+  return rule?.required === false ? true : rule?.required === true ? false : null;
+}
+/**
+ * Of which medicines the reader may decide their own stock change: none while a second person is needed or the rules cannot be read, and never one that is or was
+ * controlled here. The service decides, and also refuses the medicines of the fixed controlled list.
+ */
+export async function ownChanges(): Promise<(code: unknown) => boolean> {
+  if ((await onePersonForStock()) !== true) return () => false;
+  try {
+    const [rules, book] = await Promise.all([read('config/PRODUCT_CONTROL'), medicines()]), idOf = (code: unknown) => (book.by.get(s(code).toUpperCase())?.id ?? s(code)).toUpperCase();
+    const controlled = new Set(rules.filter((r) => (r.body as Rec | undefined)?.controlled === true).map((r) => idOf(r.configKey)));
+    return (code) => !controlled.has(idOf(code));
+  } catch { return () => false; }
+}
 export const nameOfMedicine = (m: Medicine, ctx: Ctx) => join(ctx.lang === 'fr' ? m.fr : m.en, formWord(m.form, ctx.lang));
 /** The service keeps four decimals (94.0000): people read 94, or 0.5 and 0,5. */
 export const qty = (q: unknown, ctx: Ctx) => { const t = s(q).trim(); if (!/^-?\d+(\.\d+)?$/.test(t)) return t; const v = String(Number(t)); return ctx.lang === 'fr' ? v.replace('.', ',') : v; };

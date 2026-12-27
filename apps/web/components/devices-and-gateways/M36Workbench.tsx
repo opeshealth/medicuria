@@ -30,7 +30,7 @@ type Load="loading"|"ready"|"signin"|"forbidden"|"error";
 const LEADS:Record<Screen,[string,string]>={
  "M36-S01":["Devices and gateways registered at this hospital, with their state and connection.","Appareils et passerelles enregistrés dans cet hôpital, avec leur état et leur connexion."],
  "M36-S02":["Approve device models, enrol devices and match their fields to observations. A second person approves each proposal, unless the hospital settings allow the same one.","Approuver les modèles, enrôler les appareils et faire correspondre leurs champs aux observations. Une seconde personne approuve chaque proposition, sauf si les paramètres de l’hôpital permettent la même."],
- "M36-S03":["Link a device to a patient at the bedside. The link counts once a second person has checked identity and bed.","Associer un appareil à un patient au chevet. L’association compte dès qu’une seconde personne a vérifié l’identité et le lit."],
+ "M36-S03":["Link a device to a patient at the bedside. The link counts once a second person has checked identity and bed, unless the hospital settings allow the same one.","Associer un appareil à un patient au chevet. L’association compte dès qu’une seconde personne a vérifié l’identité et le lit, sauf si les paramètres de l’hôpital permettent la même."],
  "M36-S04":["Readings held back before they reach the chart. Release a reading to the linked patient or reject it.","Mesures retenues avant d’atteindre le dossier. Transmettez une mesure au patient associé ou refusez-la."],
  "M36-S05":["Gateway health, signing keys and the clock rules that decide when a reading is held back.","État des passerelles, clés de signature et règles d’horloge qui décident quand une mesure est retenue."]
 };

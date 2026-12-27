@@ -195,21 +195,23 @@ public final class StockOfficeFormsService {
   if (leaving == null || leaving == 0) office.openDisposal(a, new StockOfficeService.DisposalRequest(item, lot, bin, quantity, why, "RETURN_TO_SUPPLIER", stepCommand(command, "removal")));
   // The purchase return keeps its own right. Without it, or without an order to put it on, the form alone keeps the return and says so.
   if (purchases == null || !a.permissions().contains("m21:receive")) return;
+  // The reason chosen from the hospital's list (return_reasons); a page or phone that sends none books OTHER, which the list keeps.
+  String code = String.valueOf(fields.getOrDefault("reasonCode", "OTHER"));
+  try { FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "return_reasons", code, "invalid_return"); }
+  catch (WorkflowViolation e) { if (fields.containsKey("reasonCode")) throw e; return; }
   var line = orderLine(a, item, lot, quantity);
   if (line == null) return;
   purchases.recordReturn(a, (UUID) line.get("order_item"), new ProcurementExtService.ReturnRequest(returnRef(form), ((Number) line.get("line_no")).intValue(),
-    ((Number) line.get("units")).longValue(), String.valueOf(line.get("reason")), stepCommand(command, "purchase-return")));
+    ((Number) line.get("units")).longValue(), code, stepCommand(command, "purchase-return")));
  }
  private static String returnRef(UUID form) { return "SR-" + form; }
  /**
   * The latest received order line of this batch that can still take the quantity, in the units of the order (a delivery may be counted in packs
   * and the stock in pieces), or null. A delivery with the batch on several lines is left out: its stock cannot be told apart by line.
-  * The person's own words stay on the form; the purchase return carries the hospital's code OTHER, and is left out where that code was removed.
+  * The person's own words stay on the form; the purchase return carries the reason chosen from the hospital's list.
   */
  private Map<String, Object> orderLine(OperationWorkflow.Actor a, UUID item, String lot, long quantity) {
-  try { FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "return_reasons", "OTHER", "invalid_return"); }
-  catch (WorkflowViolation e) { return null; }
-  var rows = jdbc.queryForList("SELECT l.item_id AS order_item,l.line_no,?::bigint*l.quantity_accepted/m.pieces AS units,'OTHER' AS reason"
+  var rows = jdbc.queryForList("SELECT l.item_id AS order_item,l.line_no,?::bigint*l.quantity_accepted/m.pieces AS units"
     + " FROM medicuria_operations.procurement_receipt_lines l"
     + " JOIN medicuria_operations.procurement_receipts p ON p.cell_id=l.cell_id AND p.facility_id=l.facility_id AND p.receipt_id=l.receipt_id"
     + " JOIN medicuria_operations.items o ON o.cell_id=l.cell_id AND o.facility_id=l.facility_id AND o.id=l.item_id AND o.status IN('RECEIVED','MATCHED','CLOSED')"

@@ -9,7 +9,7 @@
       "post": {
         "operationId": "requestM14Handover",
         "summary": "Request or reassign a recovery handover",
-        "description": "The sender must hold m14:handover. The receiver must be a different, active member of staff who is on shift at this facility and holds m14:receive, and must not have sent this handover before. The SBAR text is required. To reassign, send the last outstanding request as previousRequestId with a reassignReason. The receiver is notified in the same transaction. The case stays in recovery.",
+        "description": "The sender must hold m14:handover. The receiver must be a different, active member of staff who is on shift at this facility and holds m14:receive, and must not have sent this handover before. Where the hospital set recovery_handover_needs_second_person to 0, the sender may name themselves with m14:handover alone. The SBAR text is required. To reassign, send the last outstanding request as previousRequestId with a reassignReason. The receiver is notified in the same transaction. The case stays in recovery.",
         "security": [
           {
             "staffBearer": []
@@ -167,7 +167,7 @@
       "post": {
         "operationId": "acknowledgeM14Handover",
         "summary": "Acknowledge receipt and complete the case",
-        "description": "Only the current designated recipient with a fresh m14:receive grant may accept. The recipient confirms patient identity and gives a read-back. The case, audit event, and receipt commit together after the roster, recovery criteria and destination are checked again.",
+        "description": "Only the current designated recipient with a fresh m14:receive grant may accept; a sender who named themselves (recovery_handover_needs_second_person is 0) accepts with a fresh m14:handover grant. The recipient confirms patient identity and gives a read-back. The case, audit event, and receipt commit together after the roster, recovery criteria and destination are checked again.",
         "security": [
           {
             "staffBearer": []
@@ -284,7 +284,7 @@
       "get": {
         "operationId": "listM14IncomingHandovers",
         "summary": "Handovers awaiting the signed-in receiver",
-        "description": "Needs m14:receive only. Returns the current request of each case in recovery that names the caller.",
+        "description": "Needs m14:receive or m14:handover only. Returns the current request of each case in recovery that names the caller.",
         "security": [
           {
             "staffBearer": []
@@ -385,7 +385,7 @@
       "get": {
         "operationId": "listM14HandoverReceivers",
         "summary": "Staff who can receive a handover now",
-        "description": "Needs m14:handover. Roster identifiers only, excluding the caller.",
+        "description": "Needs m14:handover. Roster identifiers only, excluding the caller unless the hospital set recovery_handover_needs_second_person to 0.",
         "security": [
           {
             "staffBearer": []

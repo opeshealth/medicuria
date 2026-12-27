@@ -72,8 +72,8 @@
     "module": "M31",
     "labelEn": "Discharge summary titles",
     "labelFr": "Titres du résumé de sortie",
-    "helpEn": "These titles are printed at the top of the summary a patient takes home, in English and in French.",
-    "helpFr": "Ces titres sont imprimés en haut du résumé remis au patient à sa sortie, en anglais et en français.",
+    "helpEn": "A signed note with one of these titles is the discharge summary that is printed for the patient. The discharge note template writes the first title in English and the second in French.",
+    "helpFr": "Une note signée portant l’un de ces titres est le résumé de sortie imprimé pour le patient. Le modèle de note de sortie écrit le premier titre en anglais et le deuxième en français.",
     "type": "string[]",
     "default": [
       "Discharge summary",

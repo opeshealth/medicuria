@@ -518,8 +518,7 @@ public final class ProcurementOfficeService {
    boolean alone = a.actor().equals(v.get("recorded_by"));
    if (alone && !SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE)) throw new WorkflowViolation("supplier_payment_same_person");
    if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 1
-     && jdbc.queryForList("SELECT 1 FROM medicuria_operations.procurement_matches WHERE cell_id=? AND facility_id=? AND item_id=?",
-      a.cell(), a.facility(), v.get("item_id")).isEmpty()) throw new WorkflowViolation("supplier_payment_needs_match");
+     && !ProcurementGuards.matchStands(jdbc, a.cell(), a.facility(), (UUID) v.get("item_id"))) throw new WorkflowViolation("supplier_payment_needs_match");
    if (!reversal && FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_separate_people") == 1
      && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items i WHERE i.id=? AND i.created_by=?)"
        + " OR EXISTS(SELECT 1 FROM medicuria_operations.procurement_receipts r WHERE r.cell_id=? AND r.facility_id=? AND r.item_id=? AND r.received_by=?)",
@@ -563,16 +562,24 @@ public final class ProcurementOfficeService {
   try { return UUID.fromString(ref(v, 80, "invalid_supplier_document")); }
   catch (IllegalArgumentException e) { throw new WorkflowViolation("supplier_not_found"); }
  }
- /** Maps the office kinds onto the V021 register kinds; register kinds pass through. */
+ /**
+  * Maps the office kinds onto the V021 register kinds. Any other word is a kind of the hospital: the hospital's list (supplier_document_kinds) decides
+  * on it, in recordSupplierDocument.
+  */
  private static String registerKind(String kind) {
   String k = kind == null ? "" : kind.strip().toUpperCase(Locale.ROOT);
   return switch (k) {
    case "LICENCE", "QUALITY_CERTIFICATE" -> "QUALIFICATION";
    case "TAX_CERTIFICATE" -> "TAX";
    case "CONTRACT" -> "OTHER";
-   case "REGISTRATION", "TAX", "QUALIFICATION", "INSURANCE", "CONTACT", "OTHER" -> k;
-   default -> throw new WorkflowViolation("invalid_supplier_document");
+   default -> k;
   };
+ }
+ /** A word of the hospital's own list stays as it is, also when an office kind has the same name (LICENCE); else the office kind is mapped. */
+ private String documentKind(OperationWorkflow.Actor a, String kind) {
+  String k = kind == null ? "" : kind.strip().toUpperCase(Locale.ROOT);
+  try { FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", k, "invalid_supplier_document"); return k; }
+  catch (WorkflowViolation e) { return registerKind(k); }
  }
  /**
   * Records a supplier document in the existing M21 register (V021 procurement_supplier_documents, shared with
@@ -582,12 +589,12 @@ public final class ProcurementOfficeService {
   a.require("m21:qualify");
   if (r == null || r.commandId() == null) throw new WorkflowViolation("invalid_supplier_document");
   final UUID sup = supplierId(r.supplierRef());
-  String kind = registerKind(r.kind());
   String dref = ref(r.documentRef(), 160, "invalid_supplier_document");
   if (!dref.matches("[A-Za-z0-9_.:/-]{1,160}")) throw new WorkflowViolation("invalid_supplier_document");
   var until = date(r.validUntil(), true, "invalid_supplier_document");
   try {
    return store.scoped(a, () -> {
+    String kind = documentKind(a, r.kind());
     var items = jdbc.queryForList("SELECT status,version FROM medicuria_operations.items WHERE cell_id=? AND facility_id=?"
       + " AND module_id='M21' AND record_type='SUPPLIER' AND id=?", a.cell(), a.facility(), sup);
     if (items.isEmpty()) throw new WorkflowViolation("supplier_not_found");

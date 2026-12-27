@@ -1419,6 +1419,7 @@
           "state",
           "createdBy",
           "mine",
+          "mayActivate",
           "createdAt"
         ],
         "properties": {
@@ -1456,7 +1457,11 @@
           },
           "mine": {
             "type": "boolean",
-            "description": "The reader wrote this version, so somebody else puts it in use."
+            "description": "The reader wrote this version."
+          },
+          "mayActivate": {
+            "type": "boolean",
+            "description": "The hospital's second-person rule (setting message_texts_need_second_person) lets the reader put this version in use: somebody else wrote it, or the hospital lets the author do it. The right m37:activate or m37:settings_manage is still needed."
           },
           "createdAt": {
             "type": "string",

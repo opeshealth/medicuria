@@ -6,6 +6,8 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.medicuria.safety.SafetySql;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * Emergency settings (V711 + R711, V844 + R844; facility settings emergency.observation_beds, emergency.arrival_modes,
@@ -56,6 +58,8 @@ public final class EmergencySettings {
    r->new Values(0,list(r.getArray(1)),list(r.getArray(2)),list(r.getArray(3)),null,null,r.getInt(4),r.getBoolean(5),null,DEFAULT_REVIEW_MINUTES)).orElseThrow();
  }
  public Values read(){return tx(EmergencySettings::current);}
+ /** Whether another person confirms an outcome (rule emergency.outcome_second_person): kept with the workflow rules, shown with these settings. */
+ public boolean outcomeSecondPerson(TrustedAccessContext a){return tx(c->WorkflowRules.on(c,a,WorkflowRule.EMERGENCY_OUTCOME_SECOND_PERSON));}
 
  static List<String> codes(List<String> raw,int min,int max){
   if(raw==null||raw.size()<min||raw.size()>max)throw new IllegalArgumentException("size");

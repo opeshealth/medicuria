@@ -243,6 +243,9 @@ export function Claims(){
  const rules=useIns(picked?"rules/"+str(picked.payer_id):null,undefined,[tick]);
  // The write-offs asked for: what still waits first, then the newest, so the first one of a claim is the one that counts.
  const writeoffs=useIns("claim-writeoffs",{limit:100},[tick]);
+ /** Whether the hospital asks a second person for a step: true, false, or undefined while it cannot be read (the neutral words are then shown). */
+ const rulesOf=useIns("register-settings");const second=(key:string)=>{const v=((rulesOf.data?.settings as R[]|undefined)??[]).find(x=>x.key===key)?.value;return typeof v==="boolean"?v:undefined;};
+ const twoAnswer=second("claim_payment_answer_second_person"),twoWriteOff=second("claim_write_off_second_person");
  const done=(m:string)=>{setTick(x=>x+1);setSha("");toast.show(m);};
  const [pick,setPick]=useState("");const visits=useVisits(str(older.rows.find(cv=>str(cv.id)===pick)?.patient_ref));
  const doc=(o:Record<string,string>)=>o.dref?.trim()&&sha?[{ref:o.dref.trim(),sha256:sha}]:null;
@@ -274,13 +277,13 @@ export function Claims(){
   const revise:Act={id:"revise",label:w("Revise"),icon:<Copy aria-hidden="true"/>,form:{title:w("Revise as a new version"),ok:w("Create version"),onChange:k=>{if(k==="doc")setSha("");},
    fields:[{k:"why",label:w("What changes"),type:"area",optional:true,disabled:w(NOT_KEPT)},{k:"dref",label:w("Supporting document"),type:"text"},fileField("doc",w("Supporting document")+" ("+w("file")+")",setSha)],
    run:async o=>{const ev=doc(o);if(!ev)return insuranceRefusal("evidence_required",lang);if(!d)return w("The claim is still being read. Try again.");const r=await post("claim-revise/"+id,{...v,authorizationIds:(((d?.versions as R[]|undefined)??[]).at(-1)?.authorization_ids as string[]|undefined)??[],evidence:ev});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const adjAct:Act={id:"adj",label:w("Record adjudication"),icon:<Mail aria-hidden="true"/>,kind:"p",form:{title:w("Insurer's adjudication"),ok:w("Save"),info:w("Confirmed by a second person."),onChange:k=>{if(k==="f")setSha("");},
+  const adjAct:Act={id:"adj",label:w("Record adjudication"),icon:<Mail aria-hidden="true"/>,kind:"p",form:{title:w("Insurer's adjudication"),ok:w("Save"),info:w(twoAnswer===true?"Confirmed by a second person.":twoAnswer===false?"To be confirmed afterwards. The person who recorded it may do it.":"Confirmed by a second person, unless your hospital lets one person do both."),onChange:k=>{if(k==="f")setSha("");},
    fields:[{k:"d",label:w("Decision"),type:"select",options:["PAID","PARTIAL","DENIED"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount approved"),type:"money"},{k:"rm",label:w("Remittance reference"),type:"text"},
     fileField("f",w("Insurer's answer file"),setSha),{k:"codes",label:w("Denied line codes"),type:"text",optional:true}],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok||m.minor<0)return w("Fill in:")+" "+w("Amount approved");if(!sha)return w("Fill in:")+" "+w("Insurer's answer file");
     const lines=o.codes.split(/[,\s]+/).filter(Boolean).map(code=>({code}));if(o.d!=="PAID"&&!lines.length)return w("Enter the denied line codes");
     const r=await post("adjudication/"+id,{...v,outcome:o.d,approvedMinor:m.minor,deniedLines:lines,remittanceRef:o.rm.trim(),responseSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const confirm:Act={id:"confirm2",label:w("Confirm"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Confirm the adjudication"),ok:w("Confirm"),info:w("A different person from the one who recorded it."),
+  const confirm:Act={id:"confirm2",label:w("Confirm"),icon:<CheckCheck aria-hidden="true"/>,kind:"p",form:{title:w("Confirm the adjudication"),ok:w("Confirm"),info:w(twoAnswer===true?"A different person from the one who recorded it.":twoAnswer===false?"The person who recorded it may also confirm it.":"A different person from the one who recorded it, unless your hospital lets one person do both."),
    fields:[{k:"c",label:w("I have seen the insurer's answer"),type:"check"}],run:async o=>{if(o.c!=="1")return w("Fill in:")+" "+w("I have seen the insurer's answer");
     const r=await post("adjudication-confirm/"+str(recorded[0]?.id),{...v,claimId:id});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const settle:Act={id:"settle",label:w("Record money"),icon:<Coins aria-hidden="true"/>,kind:"p",form:{title:w("Record the money received"),ok:w("Settle"),info:w("The amount must equal what was accepted."),
@@ -296,7 +299,7 @@ export function Claims(){
    fields:[{k:"d",label:w("Outcome"),type:"select",options:["OVERTURNED","PARTIAL","UPHELD"].map(x=>({v:x,l:lbl(x,lang)}))},{k:"amt",label:w("Amount now approved"),type:"money"},{k:"r",label:w("Reference"),type:"text"},fileField("f",w("Answer file"),setSha)],
    run:async o=>{const m=toMinor(o.amt,dec);if(!m.ok)return w("Fill in:")+" "+w("Amount now approved");if(!sha)return w("Fill in:")+" "+w("Answer file");const ap=appeals[appeals.length-1];if(!ap)return insuranceRefusal("not_found",lang);
     const r=await post("appeal-decision/"+str(ap.id),{...v,claimId:id,outcome:o.d,approvedMinor:m.minor,decisionRef:o.r.trim(),decisionSha256:sha});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
-  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off a refused claim"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("Another person decides on Approvals. Once approved, the claim is closed for good and the insurer's share goes back to what the patient owes."),
+  const writeoff:Act={id:"writeoff",label:w("Write off"),icon:<Eraser aria-hidden="true"/>,form:{title:w("Write off a refused claim"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w(twoWriteOff===true?"Another person decides on Approvals.":twoWriteOff===false?"It is then decided on Approvals. You may decide it yourself.":"Another person decides on Approvals, unless your hospital lets one person do both.")+" "+w("Once approved, the claim is closed for good and the insurer's share goes back to what the patient owes."),
    fields:[{k:"why",label:w("Why"),type:"area"}],
    run:async o=>{const r=await post("claim-writeoff/"+id,{expectedVersion:numv(cl.version),reason:o.why.trim()});if(!r.ok)return r.msg;done(w("Saved"));return "";}}};
   const asked=writeoffs.rows.find(x=>str(x.claim_id)===id);const waits=asked?.status==="REQUESTED";
@@ -306,7 +309,7 @@ export function Claims(){
    <KV rows={[[w("State"),<Badge key="s" s={lbl(s,lang)} code={s}/>],[w("Diagnosis"),str(cl.diagnosis_code)||"—"],[w("Version"),String(numv(cl.claim_version??cl.version)||1)],[w("Prepared by"),cl.prepared_by_me===true?w("You"):w("Another person")]]}/>
    {cl.share_waiting===true&&<Note tone="warn">{w("The insurer's part is not on the bill yet. It is tried again by itself.")}</Note>}
    {reason&&<Note tone="urg">{reason}</Note>}
-   {waits&&<Note tone="warn">{w("The write-off waits for another person on Approvals.")}</Note>}
+   {waits&&<Note tone="warn">{w(asked?.own_decision_allowed===true?"The write-off waits for a decision on Approvals. The person who asked may decide it too.":"The write-off waits for another person on Approvals.")}</Note>}
    {asked?.status==="REJECTED"&&s!=="CANCELLED"&&<Note tone="urg">{w("Write-off refused:")+" "+str(asked.decision_note)}</Note>}
    {asked?.status==="APPROVED"&&<WrittenOff r={asked}/>}
    <Actions items={[s==="DRAFT"&&prep,s==="VALIDATED"&&send,s==="SUBMITTED"&&!recorded.length&&adjAct,s==="SUBMITTED"&&recorded.length>0&&confirm,s==="ADJUDICATED"&&!denied&&settle,s==="ADJUDICATED"&&!!reason&&!waits&&appeal,

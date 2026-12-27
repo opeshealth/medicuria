@@ -369,7 +369,7 @@ public final class StockOfficeService {
     + " LEFT JOIN medicuria_operations.stock_item_costs ci ON ci.cell_id=c.cell_id AND ci.facility_id=c.facility_id AND ci.item_id=c.item_id"
     + " LEFT JOIN medicuria_operations.stock_item_profiles p ON p.cell_id=c.cell_id AND p.facility_id=c.facility_id AND p.item_id=c.item_id"
     + " WHERE c.cell_id=? AND c.facility_id=? ORDER BY c.requested_at DESC,c.count_id"), page.args(a.cell(), a.facility()));
-    // Recount when the variance passes the hospital's recount threshold (drawn stock office stock take).
+    // A recount is suggested when the variance passes the hospital's threshold (drawn stock office stock take). It never stops the signature.
     long recountPct=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","recount_variance_percent");
     for(var row:rows){
      boolean recount=false;
@@ -456,23 +456,45 @@ public final class StockOfficeService {
   return store.scoped(a, () -> {
    var prev = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE recorded_by=? AND command_id=?", a.actor(), r.commandId());
-   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a);
+   if (!prev.isEmpty()) return temperatureView((UUID) prev.getFirst().get("reading_id"), a, coldChanges(a));
    UUID id = UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.stock_temperature_readings (reading_id,cell_id,facility_id,"
      + "unit_code,temperature_c,freezer,recorded_by,command_id) VALUES (?,?,?,?,?,?,?,?)",
      id, a.cell(), a.facility(), unit, r.temperatureCelsius(), r.freezer(), a.actor(), r.commandId());
    audit(a, "M22", null, "TEMPERATURE_RECORDED", r.commandId(), "temp|" + id);
-   return temperatureView(id, a);
+   return temperatureView(id, a, coldChanges(a));
   });
  }
- private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a) {
+ /** Every change of the cold chain limits in this hospital, oldest first. */
+ private List<Map<String, Object>> coldChanges(OperationWorkflow.Actor a) {
+  return jdbc.queryForList("SELECT setting_key,previous_value::text AS was,value::text AS now,occurred_at"
+    + " FROM medicuria_operations.facility_setting_history WHERE cell_id=? AND facility_id=? AND module_id='M22'"
+    + " AND setting_key IN('cold_chain_min_celsius','cold_chain_max_celsius','cold_chain_freezer_celsius') ORDER BY setting_key,version",
+    a.cell(), a.facility());
+ }
+ /** The limit that was in force when a reading was taken, so that a later change neither hides an old alarm nor makes a new one. */
+ private long coldLimit(OperationWorkflow.Actor a, List<Map<String, Object>> changes, String key, java.sql.Timestamp at) {
+  Long limit = null;
+  for (var c : changes) {
+   if (!key.equals(c.get("setting_key"))) continue;
+   if (!((java.sql.Timestamp) c.get("occurred_at")).after(at)) limit = new BigDecimal((String) c.get("now")).longValue();
+   else {
+    // The first change came after the reading: the value it replaced was in force, or the shipped one when there was none.
+    if (limit == null) limit = c.get("was") == null ? FacilitySettings.shipped("M22", key) : new BigDecimal((String) c.get("was")).longValue();
+    break;
+   }
+  }
+  return limit != null ? limit : FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", key);
+ }
+ private Map<String, Object> temperatureView(UUID id, OperationWorkflow.Actor a, List<Map<String, Object>> changes) {
   Map<String, Object> row = new LinkedHashMap<>(jdbc.queryForMap(
     "SELECT reading_id::text AS \"readingId\",unit_code AS \"unitCode\",temperature_c::text AS \"temperatureCelsius\","
-    + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\""
+    + "freezer,recorded_by::text AS \"recordedBy\",recorded_at::text AS \"recordedAt\",recorded_at AS taken"
     + " FROM medicuria_operations.stock_temperature_readings WHERE reading_id=?", id));
-  long min = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_min_celsius");
-  long max = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_max_celsius");
-  long frz = FacilitySettings.number(jdbc, a.cell(), a.facility(), "M22", "cold_chain_freezer_celsius");
+  var taken = (java.sql.Timestamp) row.remove("taken");
+  long min = coldLimit(a, changes, "cold_chain_min_celsius", taken);
+  long max = coldLimit(a, changes, "cold_chain_max_celsius", taken);
+  long frz = coldLimit(a, changes, "cold_chain_freezer_celsius", taken);
   BigDecimal t = new BigDecimal(String.valueOf(row.get("temperatureCelsius")));
   boolean ok = Boolean.TRUE.equals(row.get("freezer")) ? t.compareTo(BigDecimal.valueOf(frz)) <= 0
     : t.compareTo(BigDecimal.valueOf(min)) >= 0 && t.compareTo(BigDecimal.valueOf(max)) <= 0;
@@ -486,7 +508,8 @@ public final class StockOfficeService {
    var ids = jdbc.queryForList("SELECT reading_id FROM medicuria_operations.stock_temperature_readings"
      + " WHERE cell_id=? AND facility_id=? ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), limit);
    List<Map<String, Object>> out = new ArrayList<>();
-   for (var r : ids) out.add(temperatureView((UUID) r.get("reading_id"), a));
+   var changes = coldChanges(a);
+   for (var r : ids) out.add(temperatureView((UUID) r.get("reading_id"), a, changes));
    return out;
   });
  }
@@ -1647,12 +1670,15 @@ public final class StockOfficeService {
    return out;
   });
  }
- /** Cycle-count due list: every item with its ABC/VEN class and last counted date. Frequency days are a
-  *  hospital setting the service does not have yet, so "due" is reported only for never-counted items;
-  *  the class and last-counted facts are real and let the office plan by bin. */
+ /** Cycle-count due list: every item with its ABC/VEN class, last counted date, the hospital's days between two counts of its class
+  *  (count_frequency_a/b/c_days; an item without a class counts as C) and whether it is due. What is due longest comes first, never counted before all. */
  public List<Map<String,Object>> countPlan(OperationWorkflow.Actor a,int limit){
   a.require("m22:read"); bounded(limit);
   return store.scoped(a,()->{
+   // Cycle-count due dates from the hospital's ABC frequency settings (drawn stock office stock take).
+   long freqA=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_a_days");
+   long freqB=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_b_days");
+   long freqC=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_c_days");
    var rows=jdbc.queryForList(
    "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title,p.ven_class AS \"venClass\","
    +"p.abc_class AS \"abcClass\",p.default_bin AS \"defaultBin\","
@@ -1665,13 +1691,10 @@ public final class StockOfficeService {
    +"FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_profiles p "
    +" ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id "
    +"WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' "
-   +"ORDER BY EXISTS(SELECT 1 FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
-   +" AND c.facility_id=i.facility_id AND c.item_id=i.id),p.ven_class NULLS LAST,i.fields->>'sku' LIMIT ?",
-   a.cell(),a.facility(),limit);
-   // Cycle-count due dates from the hospital's ABC frequency settings (drawn stock office stock take).
-   long freqA=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_a_days");
-   long freqB=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_b_days");
-   long freqC=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M22","count_frequency_c_days");
+   +"ORDER BY COALESCE((SELECT max(c.requested_at)::date FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
+   +" AND c.facility_id=i.facility_id AND c.item_id=i.id),'-infinity'::date)"
+   +"+CASE p.abc_class WHEN 'A' THEN ?::int WHEN 'B' THEN ?::int ELSE ?::int END,p.ven_class NULLS LAST,i.fields->>'sku' LIMIT ?",
+   a.cell(),a.facility(),freqA,freqB,freqC,limit);
    java.time.LocalDate today=store.hospitalToday();
    for(var row:rows){
     long freq="A".equals(row.get("abcClass"))?freqA:"B".equals(row.get("abcClass"))?freqB:freqC;
@@ -1712,6 +1735,9 @@ public final class StockOfficeService {
     throw new WorkflowViolation("count_already_signed");
    }
    if("REJECTED".equals(c.get("state")))throw new WorkflowViolation("count_already_reviewed");
+   // The hospital's own reasons decide once it has saved a list; until then the page offers the drawn ones, and "no difference" always stands.
+   if(rc!=null&&!"NO_DIFFERENCE".equals(rc)&&FacilitySettings.stored(jdbc,a.cell(),a.facility(),"M22","adjustment_reasons")!=null)
+    FacilitySettings.requireCode(jdbc,a.cell(),a.facility(),"M22","adjustment_reasons",rc,"adjustment_reason_required");
    boolean alone=a.actor().equals(c.get("requested_by"));
    if(alone&&!SecondPerson.oneMay(jdbc,a,"M22",SecondPerson.COUNT))throw new WorkflowViolation("maker_checker_denied");
    if("PENDING".equals(c.get("state")))

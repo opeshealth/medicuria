@@ -48,7 +48,7 @@ const dict={
   
   denied:"Not saved: ",success:"Saved.",invalid:"Check the entered values.",
   candTitle:"Possible duplicates (same name and date of birth)",candEmpty:"No possible duplicate found for this patient. This does not prove the patient is registered only once.",candUse:"Use as merge target",candNote:"A possible duplicate is never confirmed automatically, and nothing is merged without approval.",candDenied:"The duplicate list is not available to your role.",
-  noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested.",
+  noSelection:"Select a patient first.",warning:"Identity changes are evidence-based and never automatic. Verification and merge decisions need a different person from the one who registered or requested, unless your hospital lets one person do both.",
   name:"Full legal name",dob:"Date of birth",birth:"Birth information",language2:"Preferred language",reasonCode:"Reason for the change",chooseReason:"Choose",evidenceKind:"Kind of identity document",documentNumber:"Document number (as written on it)",
   correction:"This is a correction (changes a verified name, birth date or sex)",apply:"Save demographic change",verify:"Verify identity",evidence:"Evidence reference (document or form number)",
   target:"Record to keep",request:"Propose merge (nothing is merged)",
@@ -59,7 +59,7 @@ const dict={
   
   denied:"Non enregistré : ",success:"Enregistré.",invalid:"Vérifiez les valeurs saisies.",
   candTitle:"Doublons possibles (même nom et même date de naissance)",candEmpty:"Aucun doublon possible trouvé pour ce patient. Cela ne prouve pas qu'il n'est enregistré qu'une fois.",candUse:"Utiliser comme patient conservé",candNote:"Un doublon possible n'est jamais confirmé automatiquement, et rien n'est fusionné sans approbation.",candDenied:"La liste des doublons n'est pas accessible à votre rôle.",
-  noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé.",
+  noSelection:"Sélectionnez d'abord un patient.",warning:"Les changements d'identité reposent sur des preuves et ne sont jamais automatiques. La vérification et la fusion exigent une personne différente de celle qui a enregistré ou demandé, sauf si votre hôpital permet à une seule personne de faire les deux.",
   name:"Nom légal complet",dob:"Date de naissance",birth:"Information de naissance",language2:"Langue préférée",reasonCode:"Motif du changement",chooseReason:"Choisir",evidenceKind:"Type de pièce d'identité",documentNumber:"Numéro du document (tel qu'il y figure)",
   correction:"Il s'agit d'une correction (modifie un nom, une date de naissance ou un sexe vérifiés)",apply:"Enregistrer la modification",verify:"Vérifier l'identité",evidence:"Référence de la preuve (numéro du document ou du formulaire)",
   target:"Dossier à conserver",request:"Proposer une fusion (rien n'est fusionné)",

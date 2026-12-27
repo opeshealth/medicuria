@@ -56,6 +56,9 @@ final class SupplierPaymentsDocumentsPgTest {
   ready();var s=svc();var f=invoice();var same=actor(recorder,"m21:match","m21:read");
   assertEquals("supplier_payment_same_person",assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(same,pay(f[1],"OWN",100,null,UUID.randomUUID()))).getMessage());
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_invoice_needs_second_person','0'::jsonb,?)",cell,facility,UUID.randomUUID());
+  // This person also asked for the goods, which is a setting of its own.
+  assertEquals("supplier_payment_same_person",assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(same,pay(f[1],"OWN",100,null,UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_payment_separate_people','0'::jsonb,?)",cell,facility,UUID.randomUUID());
   UUID paid=UUID.fromString(String.valueOf(s.recordSupplierPayment(same,pay(f[1],"OWN",100,null,UUID.randomUUID())).get("paymentId")));
   assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.procurement_supplier_payments WHERE payment_id=?",Boolean.class,paid));
   assertEquals(1,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND facility_id=? AND action='INVOICE_PAID_WITHOUT_SECOND_PERSON'",Integer.class,cell,facility));
@@ -92,6 +95,33 @@ final class SupplierPaymentsDocumentsPgTest {
   assertTrue(ex.getMessage().contains("supplier_payment_needs_match"),ex.getMessage());
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_payment_needs_match','0'::jsonb,?)",cell,facility,payer);
   assertNotNull(s.recordSupplierPayment(w,pay(f[1],"U1",100,null,UUID.randomUUID())).get("paymentId"));
+ }
+
+ /** V1794: the match decided on the invoice page opens the payment; the one made by the person who asked for the goods only when the hospital says so. */
+ @Test void theMatchOfTheInvoicePageOpensThePayment(){
+  ready();var s=svc();var w=actor(payer,"m21:match","m21:read");
+  var f=invoice(false);drawnMatch(f[1],UUID.randomUUID());
+  assertNotNull(s.recordSupplierPayment(w,pay(f[1],"D1",100,null,UUID.randomUUID())).get("paymentId"));
+  var own=invoice(false);
+  drawnMatch(own[1],recorder);
+  assertEquals("supplier_payment_needs_match",assertThrows(WorkflowViolation.class,()->s.recordSupplierPayment(w,pay(own[1],"D2",100,null,UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_invoice_needs_second_person','0'::jsonb,?)",cell,facility,UUID.randomUUID());
+  assertNotNull(s.recordSupplierPayment(w,pay(own[1],"D2",100,null,UUID.randomUUID())).get("paymentId"));
+ }
+ private void drawnMatch(String invoiceRef,UUID by){
+  UUID order=admin().queryForObject("SELECT item_id FROM medicuria_operations.procurement_invoices WHERE cell_id=? AND facility_id=? AND invoice_ref=?",UUID.class,cell,facility,invoiceRef);
+  admin().update("INSERT INTO medicuria_operations.procurement_office_forms(form_id,cell_id,facility_id,form_kind,subject_id,fields,needs_sign,single_person_allowed,state,recorded_by,command_id) "+
+   "VALUES(?,?,?,'INVOICE_MATCH',?,'{\"outcome\":\"MATCHED\"}'::jsonb,false,false,'RECORDED',?,?)",UUID.randomUUID(),cell,facility,order,by,UUID.randomUUID());
+ }
+
+ /** A kind the hospital added is kept as its own word; a word that is in no list is refused. */
+ @Test void aDocumentKindOfTheHospitalIsAccepted(){
+  ready();var s=svc();var f=invoice();var q=actor(payer,"m21:qualify","m21:read");
+  assertEquals("invalid_supplier_document",assertThrows(WorkflowViolation.class,()->s.recordSupplierDocument(q,
+   new ProcurementOfficeService.SupplierDocumentRequest(f[0],"HYGIENE",null,"H-1","2030-01-01",UUID.randomUUID()))).getMessage());
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_document_kinds',?::jsonb,?)",cell,facility,
+   "[{\"code\":\"REGISTRATION\",\"en\":\"Registration\",\"fr\":\"Immatriculation\"},{\"code\":\"HYGIENE\",\"en\":\"Hygiene paper\",\"fr\":\"Certificat d'hygiene\"}]",UUID.randomUUID());
+  assertEquals("HYGIENE",s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"HYGIENE",null,"H-1","2030-01-01",UUID.randomUUID())).get("kind"));
  }
 
  @Test void paymentAndDocumentRowsAreAppendOnlyEvenForTheAdmin(){

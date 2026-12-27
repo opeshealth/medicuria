@@ -32,3 +32,5 @@ medicuria:
     audience: ${MEDICURIA_SCHEDULING_OIDC_AUDIENCE}
     identity-proof-keys-dir: ${MEDICURIA_SCHEDULING_IDENTITY_PROOF_KEYS_DIR:}
     db-role: ${MEDICURIA_SCHEDULING_DB_ROLE:medicuria_schedule_runtime}
+    # The hospital's time zone until it saves its own (m02.facilityTimeZone); nothing given: the default in SchedulingStore.
+    facility-zone: ${MEDICURIA_SCHEDULING_FACILITY_ZONE:}

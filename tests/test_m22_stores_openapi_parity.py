@@ -111,6 +111,7 @@ class M22StoresContractTest(unittest.TestCase):
             ("commandId",), ("accept", "commandId"),
             ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
             ("reason", "commandId"), ("lot", "reason", "commandId"),
+            ("reasonCode", "reason", "commandId"),  # signature of a count
             ("release", "decisionNote", "commandId"),
             records["VarianceReasonRequest"], records["BelowParRequest"], records["ItemCostCentreRequest"], records["SignRequest"], records["InvoiceWithLinesRequest"],
             records["RetireRequest"],

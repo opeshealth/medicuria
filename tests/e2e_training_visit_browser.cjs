@@ -32,7 +32,7 @@ const uniq = Date.now().toString(36).slice(-6);
 const UUID = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 
 const ROUTES = {
-  settings: "/workforce/facility/facility-hierarchy?view=settings&section=structure",
+  settings: "/workforce/facility/facility-hierarchy?view=settings&section=profile&area=areaPoints",
   billingSetup: "/workforce/billing/prices-and-billing-setup",
   cashier: DESK,
   triage: "/workforce/triage/triage-queue",
@@ -374,6 +374,7 @@ async function nurseSigns(at, s, viewport) {
   const t = T[s.lang], page = at(await as(WHO.nurse, s.lang, viewport));
   // The payment reaches triage by a hand-off between two services, so the list is asked again for a while.
   const card = await until("the paid fee at triage", async () => { const o = await openCard(page, s); return t.unpaid.test(o.toast) ? null : o.card; }, 90000, 4000);
+  await card.locator("#nt-arr").selectOption("0");
   await card.locator("#nt-cc").fill("Fever and headache for two days (SYNTHETIC)");
   await card.locator("#nt-ds").selectOption("none");
   await card.locator("#nt-al").selectOption("none");

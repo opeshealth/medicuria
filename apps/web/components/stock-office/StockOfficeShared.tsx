@@ -16,6 +16,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {amountText} from "../../lib/currency-names";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
 import {Empty,Table,cx,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import type {StockSetting} from "./stock-settings";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -157,7 +158,7 @@ export function useStockSwitch(key:string):boolean{
   return()=>{live=false;};},[key]);
  return on;
 }
-type RuleRows={settings?:{key?:string;value?:unknown}[]};
+type RuleRows={settings?:StockSetting[]};
 const rulesAsked:{M21?:Promise<RuleRows>;M22?:Promise<RuleRows>}={};
 /** One question for all the rules a page asks about at the same moment; the next page asks again, so a changed rule is seen. */
 function stockRules(module:"M21"|"M22"):Promise<RuleRows>{
@@ -170,6 +171,15 @@ export function useStockRuleOff(key:string,module:"M21"|"M22"="M22"):boolean{
   void stockRules(module).then(v=>{if(live)setOff((v.settings??[]).find(x=>x.key===key)?.value===0);},()=>{/* the rule stays */});
   return()=>{live=false;};},[key,module]);
  return off;
+}
+
+/** The M22 settings of this hospital as the service holds them; null until they are read, or when they cannot be. */
+export function useStockSettings():StockSetting[]|null{
+ const [rows,setRows]=useState<StockSetting[]|null>(null);
+ useEffect(()=>{let live=true;
+  void stockRules("M22").then(v=>{if(live)setRows(v.settings??[]);},()=>{/* the pages keep their neutral words */});
+  return()=>{live=false;};},[]);
+ return rows;
 }
 
 // ---------- Resume ----------

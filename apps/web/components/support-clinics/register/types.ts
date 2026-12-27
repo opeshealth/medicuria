@@ -41,6 +41,8 @@ export type Row={
  state:string;
  /** The state whose steps are offered, when the state shown is a warning put over it. */
  stepsOf?:string;
+ /** Why this reader is offered no step on this record, said on its page. */
+ waits?:Both;
  /** Values by field key (f0, f1, ...). */
  values:Record<string,string>;
  /** A patient reference whose name the engine looks up for the first field. */

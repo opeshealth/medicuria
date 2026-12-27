@@ -69,10 +69,10 @@
   "clinical": false,
   "labelEn": "Common presenting concerns offered at arrival",
   "labelFr": "Motifs courants proposés à l’arrivée",
-  "helpEn": "These reasons for coming are offered at arrival, so that staff can pick instead of type. With an empty list the reason is written by hand.",
-  "helpFr": "Ces motifs de venue sont proposés à l’arrivée, pour choisir au lieu d’écrire. Si la liste est vide, le motif est écrit à la main.",
+  "helpEn": "These reasons for coming are offered at arrival, so that staff can pick instead of type. With an empty list the form offers its usual list: chest pain, shortness of breath, injury, fever, altered mental status, severe abdominal pain. Any other reason can always be written by hand.",
+  "helpFr": "Ces motifs de venue sont proposés à l’arrivée, pour choisir au lieu d’écrire. Si la liste est vide, le formulaire propose sa liste habituelle : douleur thoracique, détresse respiratoire, blessure, fièvre, altération de la conscience, douleur abdominale aiguë. Tout autre motif peut toujours être écrit à la main.",
   "default": [],
-  "basis": "No preset list: presenting concerns are the hospital's own; empty until its clinicians set them."
+  "basis": "Presenting concerns are the hospital's own. Empty until its clinicians set them; the arrival form then offers its six usual concerns, in the language of the reader."
  },
  {
   "module": "M03",
