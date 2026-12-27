@@ -4,6 +4,8 @@
   "module": "M34",
   "labelEn": "The hospital seals its own audit records",
   "labelFr": "L'hôpital scelle lui-même ses enregistrements d'audit",
+  "helpEn": "On: the hospital itself seals the record of who did what, so that a later change is noticed. Off: records wait for an outside service to seal them.",
+  "helpFr": "Activé : l’hôpital scelle lui-même les traces de qui a fait quoi, pour qu’une modification ultérieure se remarque. Désactivé : les traces attendent qu’un service extérieur les scelle.",
   "type": "boolean",
   "default": true,
   "scope": "facility",

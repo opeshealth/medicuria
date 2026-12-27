@@ -7,8 +7,8 @@ import styles from "./login.module.css";
  * The staff app on the sign-in page: scan the code with the phone, or press Download on the phone itself. The code is drawn here on the
  * server, so no outside service learns who opens this page. Nothing is shown when the hospital has switched the offer off.
  */
-export function StaffAppDownload({words}:{words:{title:string;scan:string;tap:string;button:string;code:string}}){
- const address=staffAppAddress(process.env);
+export function StaffAppDownload({settings,words}:{/** What the hospital saved, over what the server was installed with. */settings:Record<string,string|undefined>;words:{title:string;scan:string;tap:string;button:string;code:string}}){
+ const address=staffAppAddress(settings);
  if(!address)return null;
  const qr=qrcode(0,"M");qr.addData(address);qr.make();
  const n=qr.getModuleCount();let d="";

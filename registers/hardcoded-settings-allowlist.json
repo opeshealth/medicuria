@@ -6,9 +6,34 @@
   "technical_timeout": "network, lease, retry or cache timing inside the software",
   "validation_bound": "safe bound that limits what a hospital may choose, or a reference list to choose from",
   "example_text": "example, placeholder or synthetic text that is never used as a real value",
-  "to_fix": "hospital choice that must become a facility setting"
+  "to_fix": "hospital choice that must become a facility setting",
+  "never_setting": "AGENTS.md section 5: own access, pay or leave, a witness for controlled drugs, the audit log's own protection, the two people of a setting change"
  },
  "entries": [
+  {
+   "file": "apps/web/lib/dashboards/doctor.mjs",
+   "kind": "duration",
+   "text": "OLD_AFTER_HOURS=6",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Guard at midnight: an evening patient who still waits is not taken for one of an earlier day; the ticket is only marked and passed over, never closed."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "DEFAULT_REPEAT_MINUTES=10",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Default of the hospital setting m37.criticalRepeatMinutes while no settings row exists; the same value as the V1645 column."
+  },
+  {
+   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Alerts delivered long before V1645 and never repeated stay quiet after the update; a running repeat has no end but the acknowledgement."
+  },
   {
    "file": "apps/web/components/facility-configuration/ProfileSection.tsx",
    "kind": "duration",
@@ -210,12 +235,28 @@
    "reason": "Wait before an undelivered message is sent again; the request already shows in the waiting list, so it is not a hospital choice."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/production/ClinicalConsentCheck.java",
+   "kind": "duration",
+   "text": "minusSeconds(1)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Moves the first read one step back so the setting is read at once; not a waiting time of the hospital."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/InpatientArea.java",
+   "kind": "duration",
+   "text": "interval '1 day'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "One calendar day: the step between two midnights when patients are counted at midnight (setting stat_census_method)."
+  },
+  {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/PublicHospitalIdentityApi.java",
    "kind": "duration",
-   "text": "Duration.ofMinutes(5)",
+   "text": "Duration.ofMinutes(1)",
    "count": 1,
    "category": "validation_bound",
-   "reason": "HTTP cache lifetime of the public hospital identity (name, address, seal on public blank forms): a change made by an administrator shows within 5 minutes; a transport detail, not a hospital workflow choice."
+   "reason": "HTTP cache lifetime of the public hospital identity (name, address, seal on public blank forms): a change made by an administrator shows within 1 minute; a transport detail, not a hospital workflow choice."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/ConsultationArrivals.java",
@@ -381,14 +422,6 @@
    "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
    "kind": "duration",
    "text": "30*86400000",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
-  },
-  {
-   "file": "apps/web/components/maintenance/MaintenancePanel.tsx",
-   "kind": "duration",
-   "text": "90*86400000",
    "count": 1,
    "category": "validation_bound",
    "reason": "Date range of a search form or its upper bound; the user changes it and no rule depends on it."
@@ -1080,6 +1113,14 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Connection network timeout."
+  },
+  {
+   "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
+   "kind": "duration",
+   "text": "minusSeconds(86400)",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How far back a scan without a report is still announced (V1535): the first start must not announce old work. The time a hospital chooses is m12.workflow.unreportedAlertMinutes."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/imaging/ImagingJdbc.java",
@@ -1778,14 +1819,6 @@
    "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
   },
   {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffService.java",
-   "kind": "duration",
-   "text": "plusDays(366)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "A hire or effective date more than one year ahead is refused as implausible."
-  },
-  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
    "text": "interval '2 days'",
@@ -1832,14 +1865,6 @@
    "count": 2,
    "category": "protocol_constant",
    "reason": "Calendar arithmetic (next or previous day), not a chosen duration."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/Domain.java",
-   "kind": "duration",
-   "text": "plusDays(366)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "A hire or effective date more than one year ahead is refused as implausible."
   },
   {
    "file": "services/insurance-core/src/main/java/org/medicuria/insurance/BillingLedgerConfig.java",
@@ -4071,12 +4096,12 @@
    "reason": "Fixed caption of the printed sealed-document preview, not a hospital name; the hospital name and seal come from the facility profile."
   },
   {
-   "file": "services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentJdbc.java",
+   "file": "services/clinical-core/src/main/java/org/medicuria/wardlist/WardListSettings.java",
    "kind": "duration",
-   "text": "Duration.ofDays(14)",
+   "text": "DEFAULT_SHIFT_PLAN_DAYS=14",
    "count": 1,
    "category": "validation_bound",
-   "reason": "Server bound on nurse shift assignments (a shift is at most 24 h; assignments at most 14 days ahead) that rejects mistyped dates."
+   "reason": "Default of the hospital setting m04.wards.shiftPlanDays while no settings row exists; the same value as the V1544 column."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/facility/NurseShiftAssignmentJdbc.java",
@@ -4087,33 +4112,9 @@
    "reason": "Server bound on nurse shift assignments (a shift is at most 24 h; assignments at most 14 days ahead) that rejects mistyped dates."
   },
   {
-   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/ClinicalQualityArea.java",
-   "kind": "duration",
-   "text": "Duration.ofHours(48)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/ImagingArea.java",
-   "kind": "duration",
-   "text": "interval '7 days'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
-  },
-  {
    "file": "services/clinical-core/src/main/java/org/medicuria/statistics/InpatientArea.java",
    "kind": "duration",
    "text": "Duration.ofDays(60)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/LaboratoryArea.java",
-   "kind": "duration",
-   "text": "interval '7 days'",
    "count": 1,
    "category": "validation_bound",
    "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
@@ -4139,22 +4140,6 @@
    "kind": "duration",
    "text": "interval '24 hours'",
    "count": 1,
-   "category": "validation_bound",
-   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
-   "kind": "duration",
-   "text": "interval '48 hours'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
-  },
-  {
-   "file": "services/clinical-core/src/main/java/org/medicuria/statistics/StatRecordsSources.java",
-   "kind": "duration",
-   "text": "interval '7 days'",
-   "count": 2,
    "category": "validation_bound",
    "reason": "Fixed window of a named statistics indicator (the indicator's definition and label state it); a different window is a different indicator, not a hospital setting."
   },
@@ -4231,38 +4216,6 @@
    "reason": "Outbox retry delay and lease of the queue-call relay; software timing."
   },
   {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 6,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "hospital_name",
-   "text": "Clinique Test",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "price",
-   "text": "amountMinor:5000",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-words.test.mjs",
-   "kind": "hospital_name",
-   "text": "Clinique du Lac",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
    "file": "services/clinical-core/src/main/java/org/medicuria/triage/QueueCalls.java",
    "kind": "duration",
    "text": "Duration.ofHours(12)",
@@ -4305,16 +4258,8 @@
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/VisitorService.java",
    "kind": "duration",
-   "text": "Duration.ofDays(30)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Visitor pass start must lie between 24 h ago and 30 days ahead; rejects mistyped dates."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/VisitorService.java",
-   "kind": "duration",
    "text": "Duration.ofHours(24)",
-   "count": 2,
+   "count": 1,
    "category": "validation_bound",
    "reason": "Visitor pass start must lie between 24 h ago and 30 days ahead; rejects mistyped dates."
   },
@@ -4419,8 +4364,8 @@
    "kind": "duration",
    "text": "Duration.ofHours(24)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Default of MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS (how long a patient who is not yet eligible stays held for a consultation point before the request is closed as expired). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+   "category": "validation_bound",
+   "reason": "Installation default of MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS, used only while the hospital has not chosen its own hours in the setting m03.consultation.holdExpiryHours."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/facility/FacilityZone.java",
@@ -4451,8 +4396,8 @@
    "kind": "duration",
    "text": "Duration.ofHours(24)",
    "count": 1,
-   "category": "to_fix",
-   "reason": "Default of MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS (how old an open visit may be and still be continued by a new consultation). A hospital choice that is a deployment setting today: clinical-core has no consultation-flow settings table yet, so it cannot be changed in the administration panel."
+   "category": "validation_bound",
+   "reason": "Installation default of MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS, used only while the hospital has not chosen its own hours in the setting m03.consultation.visitReuseHours."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/WardRoundJdbc.java",
@@ -4617,6 +4562,14 @@
   {
    "file": "apps/web/components/billing-and-cashier/cx/words.ts",
    "kind": "duration",
+   "text": "days\":\"1",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Ageing bucket display label (1-30 days) mirroring the server statistics_ageing_days setting buckets; label text only, the boundaries themselves come from the setting."
+  },
+  {
+   "file": "apps/web/components/billing-and-cashier/cx/words.ts",
+   "kind": "duration",
    "text": "days\":\"31",
    "count": 1,
    "category": "protocol_constant",
@@ -4645,46 +4598,6 @@
    "count": 1,
    "category": "example_text",
    "reason": "Product subtitle 'Integrated Hospital Information System (IHIS)', not a hospital name."
-  },
-  {
-   "file": "apps/web/lib/lab/test-list.test.mjs",
-   "kind": "duration",
-   "text": "readyInMinutes:60",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the laboratory test list; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/lab/test-list.test.mjs",
-   "kind": "price",
-   "text": "amount:\"4000",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the laboratory test list; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/lab/test-list.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 4,
-   "category": "example_text",
-   "reason": "Test input for the laboratory test list; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/lab/test-list.test.mjs",
-   "kind": "duration",
-   "text": "readyInMinutes:120",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the laboratory test list; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/lab/settings.test.mjs",
-   "kind": "duration",
-   "text": "readyInMinutes:\"120",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input typed into a form to check the body that is sent; not a default."
   },
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/Text.java",
@@ -4813,14 +4726,6 @@
    "count": 1,
    "category": "validation_bound",
    "reason": "Install default of facility setting hr_expiry_warning_days, used only until the setting is read."
-  },
-  {
-   "file": "apps/web/lib/hr/proxy-policy.test.mjs",
-   "kind": "duration",
-   "text": "expiringWithinDays=90",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test query string checking the proxy passes the parameter through; not a real value."
   },
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/domain/ReadQueries.java",
@@ -5007,38 +4912,6 @@
    "reason": "End of one calendar month of the stores journal (posted per month, like the stock period close); a calendar step, not a hospital choice."
   },
   {
-   "file": "apps/web/lib/emergency-case-events.test.mjs",
-   "kind": "duration",
-   "text": "preAlertMaxMinutes:300",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
-  },
-  {
-   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
-   "kind": "duration",
-   "text": "etaMinutes:1",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
-  },
-  {
-   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
-   "kind": "duration",
-   "text": "etaMinutes:1441",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
-  },
-  {
-   "file": "apps/web/lib/emergency-pre-alerts.test.mjs",
-   "kind": "duration",
-   "text": "etaMinutes:15",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Synthetic test input for the BFF allowlist; the hospital's limit is the setting emergency.pre_alert_max_minutes, enforced by clinical-core."
-  },
-  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/FacilitySettings.java",
    "kind": "currency",
    "text": "XAF",
@@ -5049,34 +4922,10 @@
   {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
    "kind": "duration",
-   "text": "interval '24 hours'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "onDutyNow: a clock-in with no clock-out older than a day is a forgotten clock-out, not a person on duty; the bound only stops stale records inflating the count and is no hospital rule."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
-   "kind": "duration",
-   "text": "interval '1 minute'",
-   "count": 2,
-   "category": "validation_bound",
-   "reason": "attendanceThisMonth: an arrival counts as late from one whole minute after the planned start, the same whole-minute arithmetic as the late minutes staffWork shows on the staff list. It is a unit of count for a figure and gates or deducts nothing."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
-   "kind": "duration",
    "text": "plusMonths(1)",
    "count": 1,
    "category": "validation_bound",
    "reason": "attendanceThisMonth: the end of the current calendar month, for a figure that is defined as this month."
-  },
-  {
-   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/TimeService.java",
-   "kind": "duration",
-   "text": "interval '12 hours'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Unit day roster: an open clock-in counts as CLOCKED_IN for a shift only if it began less than 12 hours before that shift starts, so a forgotten clock-out from an earlier shift is not shown against today's shift. A display matching bound like the 24-hour onDutyNow bound; it gates nothing and is no hospital rule."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/billing/AgreedShare.java",
@@ -5135,14 +4984,6 @@
    "reason": "Connect and request timeouts of the service-to-service M32 consent read; a slow or absent privacy service refuses the release (fail closed) instead of holding the request. Technical, not a hospital choice; same values as SchedulingAppointmentHistory."
   },
   {
-   "file": "apps/web/components/analytics/director/data.tsx",
-   "kind": "duration",
-   "text": "expiringWithinDays=90",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "The drawn director card is titled 'Expiring in 90 days' (drawing 12); the window matches the label. The HR service bounds it to 1-365 days."
-  },
-  {
    "file": "apps/web/components/dashboards/doctor/drawn/DoctorAppointments.tsx",
    "kind": "duration",
    "text": "2*86400000",
@@ -5157,22 +4998,6 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Display only: the drawn 'Fluids in, mL' chart shows the day in four 6-hour blocks (00-06 ... 18-24); it is the drawing's chart layout, not a hospital rule."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-form-wiring.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test fixture: an arbitrary currency value passed through the wiring test; never used as a real value."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-rules.test.mjs",
-   "kind": "duration",
-   "text": "expiryDays:\"30",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test fixture: an unchanged form value used to prove only changed settings are written; the real expiry rule is a facility setting."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/doseadministration/DoseAdministrationJdbc.java",
@@ -5279,6 +5104,22 @@
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
   },
   {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalModuleSwitch.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 2,
+   "category": "technical_timeout",
+   "reason": "Connect and request timeouts of the internal read of the switched-off modules from the sign-in service."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PortalModuleSwitch.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long the list of switched-off modules is kept before it is read again; the web server and the issuer keep it as long."
+  },
+  {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(2)",
@@ -5317,30 +5158,6 @@
    "count": 1,
    "category": "security_ceiling",
    "reason": "Lifetime of the PIN step-up proof: the web server uses it within the same request; a short fixed ceiling limits replay. Whether the step-up is required is the hospital setting emergency_access_pin_recheck."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
-   "kind": "duration",
-   "text": "nowSeconds:1797999999",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
-   "kind": "duration",
-   "text": "nowSeconds:1798000001",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/pin-step-up.test.mjs",
-   "kind": "duration",
-   "text": "nowSeconds:1",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Fixed test clock in the PIN step-up test: the shared staff-signin proof vector expires at 1798000000, so the test checks one second before, one second after and an unrelated instant. Synthetic test time, never a hospital value."
   },
   {
    "file": "apps/web/lib/speed-alarm.mjs",
@@ -5397,6 +5214,14 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
+  },
+  {
+   "file": "services/scheduling-core/src/main/java/org/medicuria/scheduling/SchedulingStore.java",
+   "kind": "time_zone",
+   "text": "Africa/Douala",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Install default of the facility time zone (AGENTS.md section 4), overridden by MEDICURIA_SCHEDULING_FACILITY_ZONE and by the hospital's own setting m02.facilityTimeZone."
   },
   {
    "file": "services/programmes-core/src/main/resources/application.yml",
@@ -5527,20 +5352,36 @@
    "reason": "Largest window one diary read may ask for: a week and its edges."
   },
   {
-   "file": "apps/web/components/dashboards/doctor/DoctorDashboard.tsx",
+   "file": "apps/web/lib/consultation/home-rules.ts",
    "kind": "duration",
-   "text": "90*86400000",
+   "text": "followUpLookbackDays:365",
    "count": 1,
    "category": "validation_bound",
-   "reason": "The follow-ups read accepts at most 90 days; same window as the Follow-ups page."
+   "reason": "Registered default of the hospital setting, used until its own value is read."
   },
   {
-   "file": "apps/web/components/dashboards/doctor/drawn/report-data.ts",
+   "file": "apps/web/lib/consultation/home-rules.ts",
    "kind": "duration",
-   "text": "90*86400000",
+   "text": "oldTicketHours:6",
    "count": 1,
    "category": "validation_bound",
-   "reason": "The follow-ups read accepts at most 90 days; same window as the Follow-ups page."
+   "reason": "Registered default of the hospital setting, used until its own value is read."
+  },
+  {
+   "file": "apps/web/lib/consultation/home-rules.ts",
+   "kind": "duration",
+   "text": "reasonLookbackDays:90",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "Registered default of the hospital setting, used until its own value is read."
+  },
+  {
+   "file": "apps/web/lib/consultation/home-rules.ts",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "How often an open page asks for the settings again; it changes no hospital rule."
   },
   {
    "file": "apps/web/components/dashboards/doctor/drawn/report-data.ts",
@@ -6255,22 +6096,6 @@
    "reason": "Room for two clocks that differ, used only when the hospital set no delay (m18.resultsReleaseHours is the setting)."
   },
   {
-   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
-   "kind": "duration",
-   "text": "3 * 86400000",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the Request access form; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
-   "kind": "duration",
-   "text": "days: \"3",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the Request access form; not a default and never shown."
-  },
-  {
    "file": "services/portal-core/src/main/java/org/medicuria/portal/SchedulingAppointmentHistory.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(5)",
@@ -6337,18 +6162,10 @@
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
    "kind": "duration",
-   "text": "Duration.ofMinutes(15)",
-   "count": 1,
-   "category": "technical_timeout",
-   "reason": "How long the hospital profile is kept in memory for messages."
-  },
-  {
-   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffNoticeSender.java",
-   "kind": "duration",
    "text": "Duration.ofMinutes(1)",
-   "count": 1,
+   "count": 2,
    "category": "technical_timeout",
-   "reason": "Wait before the hospital profile is asked for again after a failure."
+   "reason": "How long the hospital profile is kept in memory for messages, and the wait before it is asked for again after a failure."
   },
   {
    "file": "apps/web/lib/maternity/birth-reading.ts",
@@ -6357,38 +6174,6 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "The postnatal period of six weeks (42 days) as WHO defines it; it only decides when an old alert leaves the list."
-  },
-  {
-   "file": "apps/web/lib/dashboards/doctor-day.test.mjs",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Test input for the day window; never shown."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 3,
-   "category": "example_text",
-   "reason": "Test input for the price of a new service; not a default and never shown."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
-   "kind": "price",
-   "text": "price: \"5",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input: a fee the form must refuse."
-  },
-  {
-   "file": "apps/web/lib/identity-and-access/admin-it/real-steps.test.mjs",
-   "kind": "price",
-   "text": "price: \"5000",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Test input for the price of a new service."
   },
   {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
@@ -6447,94 +6232,6 @@
    "reason": "How far back the patient portal can catch up on changed bookings after an outage; each change is applied once. A technical window, not a hospital choice."
   },
   {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "currency",
-   "text": "EUR",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 5,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "price",
-   "text": "amountMinor:12500",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:\"12500",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:12000",
-   "count": 3,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:12500",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/order-sent.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:13000",
-   "count": 2,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "price",
-   "text": "amountMinor:12500",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:12500",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "price",
-   "text": "amount_minor:13000",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
-   "file": "apps/web/lib/hr/pay-register.test.mjs",
-   "kind": "currency",
-   "text": "XAF",
-   "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
-  },
-  {
    "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/OpenDebts.java",
    "kind": "duration",
    "text": "plusMonths(1)",
@@ -6543,12 +6240,84 @@
    "reason": "The next calendar month in a loop over months; not a period a hospital chooses."
   },
   {
-   "file": "apps/web/components/stock-office/stock-pages-shown.test.mjs",
-   "kind": "time_zone",
-   "text": "Africa/Douala",
+   "file": "apps/web/components/facility-configuration/control-panel/History.tsx",
+   "kind": "duration",
+   "text": "DAYS=30",
    "count": 1,
-   "category": "example_text",
-   "reason": "Example value inside a test; no page or service reads it."
+   "category": "validation_bound",
+   "reason": "First dates shown when the change log is opened; the reader changes both dates on the page. No record is kept, hidden or deleted by it."
+  },
+  {
+   "file": "apps/web/components/app-shell/FacilitySeedProvider.tsx",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How often an open page reads the hospital's name, formats and time zone again. Software timing, not a hospital choice."
+  },
+  {
+   "file": "apps/web/lib/blood-bank/options.ts",
+   "kind": "duration",
+   "text": "sampleValidityDays:3",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Registered starting value of the blood bank's sample validity, shown only until the service's answer with the hospital's own value arrives; the service decides."
+  },
+  {
+   "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtyStore.java",
+   "kind": "second_person",
+   "text": "throw new Problem(\"independent_approver_required\"",
+   "count": 2,
+   "category": "never_setting",
+   "reason": "Taking a specialty off the confidential list opens records to more people, often to the person who asks: nobody grants that access alone (V113). Keeping more apart takes one person."
+  },
+  {
+   "file": "services/programmes-core/db/migration/V110__programme_money_by_one_person_is_a_setting.sql",
+   "kind": "second_person",
+   "text": "decided_by<>proposed_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Switching off the money check of the health programmes itself always needs a second person (V110); the money decisions themselves follow the setting money_second_person_required."
+  },
+  {
+   "file": "services/programmes-core/src/main/java/org/medicuria/programmes/FacilitySettings.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"second_person_required\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Switching off the money check of the health programmes itself always needs a second person (V110); the money decisions themselves follow the setting money_second_person_required."
+  },
+  {
+   "file": "services/analytics-core/db/migration/V017__m28_the_last_second_person_checks_are_settings.sql",
+   "kind": "second_person",
+   "text": "decided_by<>proposed_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "The second person of a setting change: who asks to switch a rule off never agrees to it alone. Whether two people are asked at all is itself a setting."
+  },
+  {
+   "file": "services/analytics-core/src/main/java/org/medicuria/analytics/FacilitySettings.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"approver_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "The second person of a setting change: who asks to switch a rule off never agrees to it alone. Whether two people are asked at all is itself a setting."
+  },
+  {
+   "file": "services/privacy-core/db/migration/V013__m32_second_person_checks_are_settings.sql",
+   "kind": "second_person",
+   "text": "decided_by<>asked_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "The second person of a setting change: who asks to loosen a rule never agrees to it alone (rule of the owner, 27 December 2026)."
+  },
+  {
+   "file": "services/privacy-core/src/main/java/org/medicuria/privacy/PersonRules.java",
+   "kind": "second_person",
+   "text": "throw new Problem(\"independent_checker_required\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "The second person of a setting change: who asks to loosen a rule never agrees to it alone (rule of the owner, 27 December 2026)."
   }
  ]
 }

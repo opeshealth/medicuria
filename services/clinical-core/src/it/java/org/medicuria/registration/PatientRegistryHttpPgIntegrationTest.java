@@ -91,7 +91,7 @@ final class PatientRegistryHttpPgIntegrationTest {
   }finally{server.stop(0);}
  }
 
- /** Owner decision 2026-12-13: male or female only; standard registration needs one while the facility rule registration.sex_required is on (default). */
+ /** Owner decision 2026-12-13: male or female only; standard registration always needs one. */
  @Test void registrationTakesMaleOrFemaleOnlyAndRequiresOneByDefault()throws Exception{
   ready();start();try{
    for(String refused:java.util.List.of("other","unknown","intersex","U","X","M","Female"))

@@ -328,6 +328,7 @@ components:
           - QUEUE_RESUME
           - QUEUE_MOVE_STATION
           - QUEUE_PATIENT_UNAVAILABLE
+          - PATIENT_LEFT
           - SAFETY_HOLD
           - SAFETY_HOLD_RELEASE
           - ASSESSMENT_BEGIN

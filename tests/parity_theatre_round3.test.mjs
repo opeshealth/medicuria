@@ -19,7 +19,7 @@ test("times are placed on the hospital clock, not the browser's",()=>{
  const card=read("apps/web/components/surgery-and-theatre/CaseIncidentsImplants.tsx");
  assert.match(card,/facilityDayOf\(anchor\)/);assert.match(card,/facilityInstant\(day,t\)/);assert.doesNotMatch(card,/setHours\(/);
  const prof=read("apps/web/lib/facility-profile.ts");
- assert.match(prof,/current\.timeZone\|\|null/);
+ assert.match(prof,/return clock\(\)\.timeZone\|\|null/);
 });
 
 test("settings second person is a setting, off by default, with a decision route",()=>{

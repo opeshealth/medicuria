@@ -6,7 +6,7 @@ info:
     Transport requests, Dispatch assignment, Trips and handover, Delays and exceptions as recorded cases (operations-core V920). A case keeps the drawn fields as written (f0..f9), the drawn state and every step. The drawn steps, their permission, the second
     person and the reason are read from the register transition table that the database also checks. A second-person step is refused for
     the person who created the case or took the previous step unless the hospital setting register_single_person_allowed allows it.
-    Resolving an escalated delay (exceptions a1 from ALERT) follows its own setting escalated_delay_second_person (default 0: one person may do it).
+    Resolving an escalated delay (exceptions a1 from ALERT) follows its own setting escalated_delay_second_person (default 0: one person may do it; 1: another person).
     Every write is idempotent (commandId in the body) and writes its step, audit and outbox rows in one transaction; FORCE row-level security per cell
     and facility. No step reaches an outside party. m25:read reads every case. m25:request creates a transport request and reads only the requests the caller made.
 servers:
@@ -50,7 +50,7 @@ paths:
       responses:
         '200': {description: The case after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {description: Permission missing or the same person took a second-person step, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '409': {description: Stale version or a step not drawn from this state, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'Stale version, a step not drawn from this state, a trip not paid or a vehicle that may not leave', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '422': {$ref: '#/components/responses/Error'}
   /api/v1/operations/M25/transport/registers/cases/{id}/steps:
     get:
@@ -112,6 +112,7 @@ components:
         step: {type: string, pattern: '^a[0-9]$'}
         note: {type: [string, 'null'], maxLength: 500}
         paymentOverrideReason: {type: [string, 'null'], minLength: 3, maxLength: 500, description: "Dispatch (assign a1) only, V1336. While M19 trips_wait_for_payment is 1, the vehicle of a registered patient who is neither admitted nor an emergency, on a request whose f6 (Emergency) is No, leaves only once billing calls the trip settled; otherwise 409 payment_required or payment_price_missing. With this reason it leaves unpaid, stored on the case and audited."}
+        vehicleOverrideReason: {type: [string, 'null'], minLength: 3, maxLength: 500, description: "Dispatch (assign a1) only, V1700. The hospital settings refuse a vehicle that is out of service, has an open fault or has no recent signed check: 409 vehicle_out_of_service, vehicle_fault_open or vehicle_check_required. In an emergency (f6 is not No) it leaves with this reason while emergency_leaves_with_reason is 1; the refusal then ends in _reason. The reason and the person are stored on the step and audited. Ignored when the vehicle is fit."}
     Case:
       type: object
       properties:
@@ -135,6 +136,8 @@ components:
         to_status: {type: string}
         actor_id: {type: string, format: uuid}
         note: {type: [string, 'null']}
+        vehicle_refusal: {type: [string, 'null'], description: 'The vehicle rule an emergency dispatch left without (vehicle_out_of_service, vehicle_fault_open or vehicle_check_required).'}
+        vehicle_override_reason: {type: [string, 'null'], description: 'Why it left anyway, written by the person of the step.'}
         second_person: {type: boolean}
         self_approved: {type: boolean, description: A second-person step that the creator or the previous actor took, as the hospital setting allowed.}
         version: {type: integer}

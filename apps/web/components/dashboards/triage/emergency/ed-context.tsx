@@ -13,7 +13,7 @@ import {workspaceNavigationIntent} from "../../../../lib/app-shell/navigation-in
 import {SCREENS,caseRoute,durationText,queueRowTone,screenRoute,waitMinutes,type AcuityLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {WAITING_TEXT,type OpenedArrival,type WaitingArrival} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
-import {waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
+import {byUrgency,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {BEING_TRIAGED,WAITS_DOCTOR,stepWords,triageStepOf} from "../../../../lib/triage/emergency-record.mjs";
 import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
@@ -35,6 +35,14 @@ const Ctx=createContext<EdValue|null>(null);
 export const EdProvider=({value,children}:{value:EdValue;children:ReactNode})=><Ctx.Provider value={value}>{children}</Ctx.Provider>;
 export function useEd(){const v=useContext(Ctx);if(!v)throw new Error("EdProvider missing");return v;}
 
+/** The words for lists whose hospital order of priorities could not be read, or null: such a list cannot follow it, and says what it does follow. */
+export function useOrderNote(rows:readonly QueueRow[]):string|null{
+ const {labels,L}=useEd();
+ if(labels===undefined||labels?.length||!rows.some(r=>r.priorityCode))return null;
+ return L==="fr"?"L’ordre des priorités de l’hôpital n’est pas disponible ici : les urgences d’abord, puis l’attente la plus longue."
+  :"The hospital’s order of priorities is not available here: emergencies come first, then the longest wait.";
+}
+
 export const BEFORE_CALL=new Set(["ARRIVED","WAITING"]);
 export const TRIAGE_STAGES=new Set(["ARRIVED","WAITING","CALLED"]);
 export const BEING_STAGES=new Set(BEING_TRIAGED);
@@ -46,6 +54,24 @@ export const LEFT=new Set(["HANDED_OVER","CLOSED"]);
 /** Gone from the department: handed over with no emergency step since, closed, or the outcome confirmed and handed on. */
 export function hasLeft(r:QueueRow,c:EdCaseState|undefined):boolean{
  return finished(c)||(LEFT.has(r.stage)&&!(c&&(c.stage||c.outcome)));
+}
+
+/**
+ * In a doctor's care with no outcome yet: handed over, a consultation begun, or treatment started or leaving on the emergency record, unless the
+ * patient stands in a doctor's queue again since (sent on or handed back). An observation bed alone is not care by a doctor: a nurse may give it.
+ */
+export function inCare(r:QueueRow,c:EdCaseState|undefined):boolean{
+ return !c?.outcome&&(r.stage==="HANDED_OVER"||r.ticket==="withDoctor"||r.ticket!=="waiting"&&(c?.stage==="TREATMENT"||c?.stage==="LEAVING"));
+}
+export const beingTreated=(r:QueueRow,c:EdCaseState|undefined):boolean=>!!c?.outcome||inCare(r,c);
+/**
+ * The doctor's home and "Take next": nobody without an outcome is left out. First who waits for a doctor, then who is in care (paused, or back from
+ * the laboratory, cannot be told apart from being seen), each by escalation, priority and wait. careToo: false while the waiting are still being read.
+ */
+export function doctorList(rows:readonly QueueRow[],states:Map<string,EdCaseState>,labels:AcuityLabel[]|null|undefined,careToo:boolean):QueueRow[]{
+ const of=(r:QueueRow)=>states.get(r.caseId),open=rows.filter(r=>!hasLeft(r,of(r))&&!of(r)?.outcome);
+ const care=open.filter(r=>inCare(r,of(r))),waits=open.filter(r=>!inCare(r,of(r))&&(WAITING_DOCTOR.has(r.stage)||!!of(r)?.stage));
+ return [...byUrgency(waits,labels),...(careToo?byUrgency(care,labels):[])];
 }
 
 /** An emergency on the record, or one that reception sent and nobody has looked at yet. */

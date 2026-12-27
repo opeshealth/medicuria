@@ -90,7 +90,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  try{
   const res=await fetch(endpoint,{method,headers,body,cache:"no-store",
    redirect:"error",signal:AbortSignal.timeout(9000)});
-  if(![200,201,400,401,403,404,409,415,422,503].includes(res.status))
+  if(![200,201,202,400,401,403,404,409,415,422,503].includes(res.status))
    return fail("referrals_upstream_unavailable",503);
   const raw=await res.text();
   if(raw.length>1048576)return fail("response_too_large",503);
@@ -98,7 +98,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
   try{value=JSON.parse(raw);}catch{return fail("referrals_protocol_error",503);}
   const commandScope=res.headers.get("X-Referral-Scope");
   return NextResponse.json(value,{status:res.status,headers:{
-   ...(route==="page"&&res.ok&&commandScope&&/^[a-f0-9]{64}$/.test(commandScope)?{"X-Referral-Scope":commandScope}:{}),
+   ...((route==="page"||route==="register-settings")&&res.ok&&commandScope&&/^[a-f0-9]{64}$/.test(commandScope)?{"X-Referral-Scope":commandScope}:{}),
    "Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
  }catch{return fail("referrals_unavailable",503);}
 }

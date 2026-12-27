@@ -49,5 +49,5 @@ export async function storeDoc(screenId:string,key:string,file:File,note:string)
   if(res.ok)return {ok:true};
   let error="";try{const j=await res.json() as {error?:string;code?:string};error=j.error??j.code??"";}catch{/* no body */}
   return {ok:false,error:error||String(res.status),status:res.status};
- }catch{return {ok:false,error:"offline",status:0};}
+ }catch{return {ok:false,error:typeof navigator==="undefined"||navigator.onLine?"operations_unavailable":"offline",status:0};}
 }

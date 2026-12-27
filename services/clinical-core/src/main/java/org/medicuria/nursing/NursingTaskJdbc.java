@@ -758,6 +758,7 @@ public final class NursingTaskJdbc {
    try(PreparedStatement s=c.prepareStatement("SELECT "+COLS+" FROM nursing_tasks WHERE task_id=? AND department_id IS NULL")){
     s.setQueryTimeout(5);s.setObject(1,taskId);try(ResultSet r=s.executeQuery()){if(!r.next())throw new Refused("not_found");m=row(r);}
    }
+   wardLate(c,a,List.of(m));   // the same ward limit as on the list, so an opened task never contradicts it
    List<Object> events=new ArrayList<>();
    try(PreparedStatement s=c.prepareStatement("SELECT seq,event_type,actor_id,occurred_at,shift_id,target_actor_id,reason_code FROM nursing_task_events WHERE task_id=? ORDER BY seq")){
     s.setQueryTimeout(5);s.setObject(1,taskId);

@@ -18,7 +18,9 @@ public final class MedicationPorts {
   public ResolvedDrug(String display,String formSystem,String formCode,boolean highAlert,boolean active){this(display,formSystem,formCode,highAlert,active,false);}
  }
 
- public record EntryRoutes(String entryRoute,List<Coding> choices,List<Coding> weightUnits){
+ /** doseLimit: whether an approved rule limits the dose of this entry; null when that is not known. False means that no dose, however high, is stopped. */
+ public record EntryRoutes(String entryRoute,List<Coding> choices,List<Coding> weightUnits,Boolean doseLimit){
+  public EntryRoutes(String entryRoute,List<Coding> choices,List<Coding> weightUnits){this(entryRoute,choices,weightUnits,null);}
   public EntryRoutes(String entryRoute,List<Coding> choices){this(entryRoute,choices,List.of());}
  }
 

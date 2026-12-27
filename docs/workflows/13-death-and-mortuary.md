@@ -37,6 +37,7 @@ A person brought in dead is recorded as an emergency outcome. A death outside th
 | "The death of this patient is already signed" | Do not sign again. The records office corrects the record first. |
 | "No authorised release has this reference." | Finish the release review first, then copy its reference. |
 | Another person must do this | Call a colleague. The person who wrote a release cannot confirm it. For a move this applies only when the hospital switches `custody_move_second_person` on (from the next release; before it, a move always needs a colleague). |
+| No head doctor has the right to authorise | The hospital director authorises, on the same page (`release_by_director`, on). Not the person who asked for the release or checked it, while `body_release_needs_second_person` is on (as shipped). |
 | The body is not identified | Record the identification on **Mortuary register**, `/workforce/mortuary/mortuary-register`, before the release. |
 | A release document is missing | Record it, then ask again. |
 | The patient was marked by mistake | The records office corrects the mark with a reason. Medicines and appointments do not come back by themselves: the doctor orders again and reception books again. |

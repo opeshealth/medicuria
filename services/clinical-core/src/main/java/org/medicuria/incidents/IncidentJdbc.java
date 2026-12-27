@@ -318,7 +318,7 @@ public final class IncidentJdbc {
    Map<String,Object> cur=reportBody(c,incidentId,a);
    if("CLOSED".equals(cur.get("status")))throw new Refused("already_decided");
    if(((Number)cur.get("version")).longValue()!=expectedVersion)throw new Refused("version_conflict");
-   if("CLOSE".equals(kind)&&Boolean.TRUE.equals(cur.get("reportedByMe")))throw new Refused("self_close_refused");
+   if("CLOSE".equals(kind)&&Boolean.TRUE.equals(cur.get("reportedByMe"))&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.INCIDENT_CLOSE_SECOND_PERSON))throw new Refused("self_close_refused");
    long rev=expectedVersion+1;java.util.UUID id=java.util.UUID.randomUUID();
    try(PreparedStatement s=c.prepareStatement("INSERT INTO incident_follow_up_events (tenant_id,facility_id,event_id,incident_id,command_id,kind,revision,assignee_id,note,recorded_by,authorization_ref) VALUES (?,?,?,?,?,?,?,?,?,?,?)")){
     s.setQueryTimeout(5);int i=1;
@@ -353,6 +353,9 @@ public final class IncidentJdbc {
     if(unit)s.setInt(1,limit);else{s.setObject(1,a.actorId());s.setInt(2,limit);}
     try(ResultSet r=s.executeQuery()){while(r.next())out.add(row(r,a));}
    }
+   // ownCloseAllowed: whether the reporter may close the report too (V1590); enforced on closing, the flag lets the screen offer it.
+   boolean own=!out.isEmpty()&&!org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.INCIDENT_CLOSE_SECOND_PERSON);
+   for(var m:out)m.put("ownCloseAllowed",own);
    Map<String,Object> m=new LinkedHashMap<>();m.put("scope",unit?"unit":assigned?"assigned":"mine");m.put("incidents",out);return m;
   });
  }

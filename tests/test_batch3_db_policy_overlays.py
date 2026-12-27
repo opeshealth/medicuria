@@ -141,7 +141,7 @@ class NewDatabaseFiles(unittest.TestCase):
                 named = policy_roles
                 for t in mine:
                     own = OWN_POLICY.get((service, t), set()) | ALREADY_NAMED.get((service, t), set())
-                    pattern = r'(GRANT|REVOKE)[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b[^;]*|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b[^;]*'
+                    pattern = r'\b(GRANT|REVOKE)\s[^;]*\bON\s+(TABLE\s+)?' + re.escape(t) + r'\b[^;]*|(CREATE|ALTER|DROP)\s+POLICY[^;]*\bON\s+' + re.escape(t) + r'\b[^;]*'
                     for m in re.finditer(pattern, text, re.I | re.S):
                         roles = set(re.findall(r'\b(?:TO|FROM)\s+(\w+)', m.group(0), re.I))
                         # The right to write a new column, for the role the policies name already, leaves the policies as they are.

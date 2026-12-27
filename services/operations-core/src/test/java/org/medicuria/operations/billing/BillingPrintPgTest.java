@@ -67,6 +67,20 @@ final class BillingPrintPgTest {
   assertEquals(1,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_print_templates WHERE facility_id=? AND status='ACTIVE'",Long.class,f.fac));
  }
 
+ /** Setting billing_setup_needs_second_person = 0 (V1665): the person who wrote a paper may approve it, and the row says so. */
+ @Test void onePersonMayApproveThePaperOnlyWhenTheHospitalAllowsIt(){
+  ready();var f=fx();var s=svc(f);var me=f.actor("m19:config","m19:config_approve");
+  UUID id=UUID.fromString((String)s.createTemplate(f.c(me),f.m("docCode","P11","locale","en","issuerName","Test Hospital")).get("templateId"));
+  // The database refuses it too while the setting is 1, whatever stamp the writer sends.
+  assertThrows(DataIntegrityViolationException.class,()->host.admin().update("UPDATE medicuria_operations.m19_print_templates SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE template_id=?",id));
+  // The choice of another facility changes nothing here.
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','billing_setup_needs_second_person','0'::jsonb,?)",f.cell,UUID.randomUUID(),me.actor());
+  code("maker_checker_violation",()->s.approveTemplate(f.c(me),id));
+  f.setting("billing_setup_needs_second_person",0);
+  assertEquals("ACTIVE",s.approveTemplate(f.c(me),id).get("status"));
+  assertEquals(true,host.admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m19_print_templates WHERE template_id=?",Boolean.class,id));
+ }
+
  /** A new hospital: one press proposes every missing paper, one press of another person puts them in force. */
  @Test void theMissingPapersArePreparedByOnePersonAndApprovedTogetherByAnother(){
   ready();var f=fx();var s=svc(f);
@@ -195,6 +209,14 @@ final class BillingPrintPgTest {
   assertEquals(1200,((Number)snap.get("statementDueMinor")).intValue());
   String html=(String)d.get("html");
   assertTrue(html.contains("12.00 XTS")&&html.contains("Account statement"));
+  // A service given and not on a bill yet is owed too: counted, said in words, with the name of the person who printed.
+  f.postedCharge(acct,"CC1",1);
+  var with=s.printStatement(f.c(p),acct,"en",null,null);
+  @SuppressWarnings("unchecked") Map<String,Object> ws=(Map<String,Object>)s.document(p,UUID.fromString((String)with.get("documentId"))).get("snapshot");
+  assertTrue(((Number)ws.get("notInvoicedMinor")).longValue()>0);
+  assertEquals(1200+((Number)ws.get("notInvoicedMinor")).longValue(),((Number)ws.get("statementTotalMinor")).longValue());
+  assertEquals(1200,((Number)ws.get("statementDueMinor")).intValue(),"invoices alone are unchanged");
+  assertTrue(((String)with.get("html")).contains("Not yet invoiced"));assertEquals(0,((Number)snap.get("notInvoicedMinor")).intValue());
   // a period that excludes everything lists nothing and invoices nothing
   var empty=s.printStatement(f.c(p),acct,"en",java.time.Instant.now().plusSeconds(3600),java.time.Instant.now().plusSeconds(7200));
   @SuppressWarnings("unchecked") Map<String,Object> es=(Map<String,Object>)s.document(p,UUID.fromString((String)empty.get("documentId"))).get("snapshot");

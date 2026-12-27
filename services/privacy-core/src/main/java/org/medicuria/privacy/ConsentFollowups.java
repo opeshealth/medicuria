@@ -78,13 +78,13 @@ public class ConsentFollowups {
 
  /** GET the due-hours setting. */
  public Map<String,Object> setting(Actor actor){
-  actor.require("m32:read");
+  actor.requireSetting("m32:read");
   return store.scoped(actor,()->currentSetting(actor));
  }
 
- /** Save a new due-hours value (append-only versions). Privacy officers (m32:case_review) only. */
+ /** Save a new due-hours value (append-only versions). Privacy officers (m32:case_review) and whoever changes the hospital's settings. */
  public PrivacyStore.Reply saveSetting(Actor actor,UUID key,Setting s){
-  actor.require("m32:case_review");
+  actor.requireSetting("m32:case_review");
   if(s==null)throw new Problem("invalid_due_hours");
   return store.command(actor,key,"SET_CONSENT_FOLLOWUP_DUE_HOURS",s,()->{
    // Serialise concurrent saves for this facility so version numbers never collide.

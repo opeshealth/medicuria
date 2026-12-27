@@ -29,6 +29,8 @@ jobs:
         run: python3 tests/synthetic_issuer_account_picker_test.py
       - name: Synthetic issuer answers while one client is silent
         run: python3 tests/synthetic_issuer_concurrency_test.py
+      - name: Modules the hospital switched off leave every service token
+        run: python3 tests/synthetic_issuer_modules_off_test.py
       - name: Synthetic pilot-role separation of duties
         run: node --test tests/pilot_roles_catalog.test.mjs
       - name: Withdrawn permissions stay withdrawn
@@ -45,7 +47,7 @@ jobs:
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/stock_recall_and_receiving.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
             tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
-            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs \
+            tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/dark_theme_preview_gate.test.mjs \
             tests/ui_prototype_catalog_gate.test.mjs \
@@ -86,12 +88,12 @@ jobs:
             tests/print_french_completeness.test.mjs \
             tests/every_setting_has_a_screen.test.mjs \
             tests/facility_settings_web.test.mjs \
-            tests/consultation_alerts_and_stays.test.mjs \
+            tests/consultation_alerts_and_stays.test.mjs tests/emergency_and_triage_ends.test.mjs \
             tests/consultation_paper_and_record.test.mjs tests/last_round_consultation_records.test.mjs tests/last_findings_repairs.test.mjs tests/ward_doctor_round_repairs.test.mjs tests/insurer_share_as_agreed_web.test.mjs tests/merged_chart_reads.test.mjs tests/consultation_take_over_and_return.test.mjs tests/referral_receiving_hospitals.test.mjs tests/alert_cover_by_job_and_rota.test.mjs tests/report_notifiable_disease.test.mjs tests/record_reports_round9.test.mjs \
             tests/consultation_admin_web.test.mjs \
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
             tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/nurse_handover_withdraw.test.mjs tests/usual_lists_new_hospital.test.mjs tests/support_known_values.test.mjs \
-            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs \
+            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs tests/ward_walk_repairs.test.mjs \
             tests/access_request_notice_link.test.mjs tests/beds_nothing_carried_over.test.mjs tests/blood_bedside_and_retries.test.mjs tests/document_draft_steps.test.mjs tests/follow_up_drawer_phone.test.mjs \
             tests/blood_first_rules.test.mjs tests/imaging_booking_and_names.test.mjs tests/m18_one_person_opens.test.mjs tests/referral_consent_choice.test.mjs tests/staff_names_and_added_rights.test.mjs \
             tests/m24_hr_forms.test.mjs tests/nurse_handover_carry_over.test.mjs tests/theatre_forms_time_and_refusal.test.mjs tests/ward_record_save_again.test.mjs \
@@ -130,7 +132,7 @@ jobs:
             tests/emergency_alerts_and_escalation.test.mjs \
             tests/home_reads_once.test.mjs \
             tests/failed_reads_are_said.test.mjs \
-            tests/pharmacy_names_and_reads.test.mjs \
+            tests/pharmacy_names_and_reads.test.mjs tests/pharmacy_second_person.test.mjs tests/witness_jobs_and_confidential_specialties.test.mjs tests/pharmacy_theatre_follow_settings.test.mjs \
             tests/reception_cashier_drawn_repairs.test.mjs \
             tests/desk_staff_and_access_repairs.test.mjs \
             tests/a11y_queue_search_drawer_semantics.test.mjs \
@@ -153,7 +155,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
-            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \
@@ -228,6 +230,7 @@ jobs:
             tests/settings_view_address.test.mjs \
             tests/hr_signin_link.test.mjs tests/portal_consent_relay.test.mjs tests/release_deploy.test.mjs tests/first_payroll_and_pin_reset.test.mjs \
             tests/staff_signin_profile.test.mjs \
+            tests/connect_statistics_documents_settings.test.mjs \
             tests/statistics_data_layer.test.mjs \
             tests/statistics_paper_registers.test.mjs \
             tests/statistics_patient_records.test.mjs \
@@ -310,12 +313,64 @@ jobs:
             tests/maternity_theatre_day_repairs.test.mjs \
             tests/mortuary_identity_web.test.mjs \
             tests/notices_read_is_not_acknowledged.test.mjs \
+            tests/pharmacy_changed_medicine_and_controlled_names.test.mjs \
             tests/pharmacy_medicine_totals.test.mjs \
             tests/pharmacy_review_state.test.mjs \
             tests/portal_privacy_statistics_steps.test.mjs \
             tests/reception_records_day_work.test.mjs \
             tests/stay_open_work.test.mjs \
             tests/ward_record.test.mjs
+      - name: Control panel, module switches, settings page and portal sign-in link (wired 2026-12-26)
+        run: |
+          node --test \
+            tests/hospital_day_on_the_server.test.mjs tests/setting_explanations.test.mjs tests/switch_off_second_person.test.mjs tests/second_person_guard_coverage.test.mjs tests/words_of_a_walk_27_december.test.mjs \
+            tests/control_panel_backups.test.mjs \
+            tests/control_panel_controls_medicines.test.mjs \
+            tests/control_panel_controls_money.test.mjs \
+            tests/control_panel_controls_office.test.mjs \
+            tests/control_panel_controls_patients.test.mjs \
+            tests/control_panel_entry.test.mjs \
+            tests/control_panel_history.test.mjs \
+            tests/table_rules_survive_a_restore.test.mjs \
+            tests/control_panel_links.test.mjs \
+            tests/control_panel_modules.test.mjs \
+            tests/control_panel_overview.test.mjs \
+            tests/control_panel_rights.test.mjs \
+            tests/control_panel_server.test.mjs \
+            tests/control_panel_words.test.mjs \
+            tests/control_panel_workflows.test.mjs \
+            tests/control_panel_workflows_page.test.mjs \
+            tests/module_switches.test.mjs \
+            tests/hr_second_person_and_limits.test.mjs \
+            tests/pharmacy_theatre_follow_settings.test.mjs \
+            tests/control_panel_shell_follows_settings.test.mjs \
+            tests/connect_02_wards_nursing.test.mjs \
+            tests/connect_statistics_documents_settings.test.mjs \
+            tests/lab_imaging_blood_follow_settings.test.mjs \
+            tests/billing_follows_settings.test.mjs \
+            tests/hr_forms_follow_settings.test.mjs \
+            tests/records_emergency_follow_settings.test.mjs \
+            tests/ward_changes_waiting.test.mjs \
+            tests/notice_words_for_records.test.mjs \
+            tests/session_not_read.test.mjs \
+            tests/setting_search.test.mjs \
+            tests/settings_page_requests.test.mjs \
+            tests/connect_billing_settings.test.mjs \
+            tests/connect_reception_settings.test.mjs \
+            tests/hr_expiry_window_setting.test.mjs \
+            tests/setting_reads_for_setting_rights.test.mjs \
+            tests/module_switches_web.test.mjs \
+            tests/setting_history_services.test.mjs \
+            tests/settings_for_fixed_rules.test.mjs \
+            tests/care_rules_are_settings.test.mjs \
+            tests/support_second_person_settings.test.mjs \
+            tests/office_second_person_settings.test.mjs \
+            tests/settings_for_stores_one_person.test.mjs \
+            tests/doctor_referral_limits_are_settings.test.mjs \
+            tests/settings_page_controls.test.mjs \
+            tests/demo_title_accounts.test.mjs \
+            tests/portal_signin_link.test.mjs \
+            tests/signin_departments.test.mjs
       - name: Unit tests that lie beside the web code (no workflow ran them before 2026-12-24)
         run: |
           node --test \
@@ -350,19 +405,26 @@ jobs:
             apps/web/lib/hr/department-role.test.mjs \
             apps/web/lib/hr/my-department.test.mjs \
             apps/web/lib/hr/pay-i18n.test.mjs \
+            tests/amount_with_a_space_and_money_words.test.mjs \
             tests/blood_register_steps.test.mjs \
             tests/department_results.test.mjs \
             tests/diet_kitchen_equipment_words.test.mjs \
             tests/consultation_reads_when_needed.test.mjs \
             tests/day_round_money.test.mjs \
+            tests/visit_payment_and_claims.test.mjs \
             tests/detailed_view_opens.test.mjs \
             tests/doctor_home_reads_each_minute.test.mjs \
             tests/document_starts_with_patient.test.mjs \
             tests/emergency_day_round.test.mjs \
+            tests/emergency_most_urgent_and_names.test.mjs \
+            tests/nurse_round_states_and_incidents.test.mjs \
+            tests/first_dose_and_early_repeat.test.mjs \
             tests/empty_chart_words.test.mjs \
             tests/handover_receiver_and_open_pages.test.mjs \
             tests/home_buttons_wait.test.mjs \
             tests/hr_day_round.test.mjs \
+            tests/hr_settings_who_changes.test.mjs \
+            tests/second_job_pages.test.mjs \
             tests/people_search_words.test.mjs \
             tests/records_office_one_name.test.mjs \
             tests/service_log_lines.test.mjs \
@@ -400,6 +462,7 @@ jobs:
             apps/web/lib/lab/row-words.test.mjs \
             apps/web/lib/identity-and-access/admin-it/plain-names.test.mjs \
             apps/web/components/stock-office/order-sent.test.mjs \
+            apps/web/components/stock-office/count-decision.test.mjs \
             apps/web/components/stock-office/stock-words.test.mjs \
             apps/web/components/stock-office/stock-pages-shown.test.mjs \
             apps/web/lib/hr/pay-items.test.mjs \

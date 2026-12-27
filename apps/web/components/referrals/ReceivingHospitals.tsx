@@ -15,10 +15,10 @@ import styles from "./referral-workspace.module.css";
 
 type Lang="en"|"fr";
 const T={
- en:{choose:"Choose…",hospital:"Hospital",other:"Another hospital",name:"Name of the hospital",town:"Town",phone:"Telephone",add:"Add this hospital",save:"Save",cancel:"Cancel",edit:"Correct",shown:"Offered in the list",
+ en:{choose:"Choose…",hospital:"Hospital",other:"Another hospital",name:"Name of the hospital",town:"Town",phone:"Telephone",add:"Add this hospital",save:"Save",cancel:"Cancel",edit:"Correct",shown:"Offered in the list",on:"This hospital uses Medicuria and answers here itself",onHint:"Leave empty for any other hospital: it receives nothing by itself, and the doctor writes its reply.",
   title:"Hospitals patients are referred to",none:"No hospital yet. Add the hospitals you refer patients to.",unread:"The list of hospitals could not be read. Write the hospital by name.",check:"Write the name of the hospital; the telephone number holds figures only.",
   retry:"The answer did not arrive. Press the button again: nothing is recorded twice.",failed:"Not saved: ",saved:"Saved.",hidden:"Not offered",action:"Action",own:"Medicuria identifier (only if that hospital uses Medicuria too)",badOwn:"This is not a Medicuria identifier. Leave it empty if you do not have one."},
- fr:{choose:"Choisir…",hospital:"Hôpital",other:"Un autre hôpital",name:"Nom de l’hôpital",town:"Ville",phone:"Téléphone",add:"Ajouter cet hôpital",save:"Enregistrer",cancel:"Annuler",edit:"Corriger",shown:"Proposé dans la liste",
+ fr:{choose:"Choisir…",hospital:"Hôpital",other:"Un autre hôpital",name:"Nom de l’hôpital",town:"Ville",phone:"Téléphone",add:"Ajouter cet hôpital",save:"Enregistrer",cancel:"Annuler",edit:"Corriger",shown:"Proposé dans la liste",on:"Cet hôpital utilise Medicuria et répond ici lui-même",onHint:"Laissez vide pour tout autre hôpital : il ne reçoit rien de lui-même et le médecin écrit sa réponse.",
   title:"Hôpitaux où les patients sont orientés",none:"Aucun hôpital pour l’instant. Ajoutez les hôpitaux où vous orientez des patients.",unread:"La liste des hôpitaux n’a pas pu être lue. Écrivez l’hôpital par son nom.",check:"Écrivez le nom de l’hôpital ; le numéro de téléphone ne contient que des chiffres.",
   retry:"La réponse n’est pas arrivée. Appuyez de nouveau : rien n’est enregistré deux fois.",failed:"Non enregistré : ",saved:"Enregistré.",hidden:"Non proposé",action:"Action",own:"Identifiant Medicuria (seulement si cet hôpital utilise aussi Medicuria)",badOwn:"Ce n’est pas un identifiant Medicuria. Laissez vide si vous n’en avez pas."},
 } as const;
@@ -77,14 +77,14 @@ export function HospitalField({id,label,lang,value,onChange,known=[],error:shown
 }
 /** The administrator's list. */
 export function ReceivingHospitals({lang}:{lang:Lang}){
- const t=T[lang],[tick,setTick]=useState(0),read=useHospitals(tick),[open,setOpen]=useState<Hospital|"new"|null>(null),[form,setForm]=useState(EMPTY),[active,setActive]=useState(true),[done,setDone]=useState(false),[own,setOwn]=useState("");
+ const t=T[lang],[tick,setTick]=useState(0),read=useHospitals(tick),[open,setOpen]=useState<Hospital|"new"|null>(null),[form,setForm]=useState(EMPTY),[active,setActive]=useState(true),[onMed,setOnMed]=useState(false),[done,setDone]=useState(false),[own,setOwn]=useState("");
  const {busy,error,setError,save}=useSaveHospital(lang,()=>{setOpen(null);setDone(true);setTick(n=>n+1);});
- const start=(h:Hospital|"new")=>{setOpen(h);setOwn("");setDone(false);setError("");setForm(h==="new"?EMPTY:{name:h.name,town:h.town,phone:h.phone});setActive(h==="new"||h.active);};
+ const start=(h:Hospital|"new")=>{setOpen(h);setOwn("");setDone(false);setError("");setForm(h==="new"?EMPTY:{name:h.name,town:h.town,phone:h.phone});setActive(h==="new"||h.active);setOnMed(h!=="new"&&h.onMedicuria);};
  const send=()=>{
   const body=hospitalBody(form);if(!body||!open){setError(t.check);return;}
   const ownId=own.trim().toLowerCase();
   if(open==="new"&&ownId&&!uuid.test(ownId)){setError(t.badOwn);return;}
-  void (open==="new"?save("hospital-add",ownId?{...body,hospitalId:ownId}:body):save("hospital-change/"+open.id,{...body,active,expectedVersion:open.version}));
+  void (open==="new"?save("hospital-add",ownId?{...body,hospitalId:ownId}:body):save("hospital-change/"+open.id,{...body,active,onMedicuria:onMed,expectedVersion:open.version}));
  };
  return <section className={"cx-card su-panel "+(styles.wide??"")} aria-label={t.title}><header><h2><Building2 aria-hidden="true" size={16}/> {t.title}</h2></header>
   {read.phase==="ready"&&(read.data!.length===0?<p className="note">{t.none}</p>:<div className="list-rows-wrap"><table className="list-rows">
@@ -96,6 +96,7 @@ export function ReceivingHospitals({lang}:{lang:Lang}){
   {open?<fieldset disabled={busy}><legend>{open==="new"?t.other:hospitalName(open)}</legend><HospitalInputs form={form} setForm={setForm} lang={lang} id="receiving-hospital"/>
    {open==="new"&&<label className="field" htmlFor="receiving-hospital-own"><span>{t.own}</span><input id="receiving-hospital-own" value={own} spellCheck={false} autoComplete="off" onChange={e=>setOwn(e.target.value)}/></label>}
    {open!=="new"&&<label><input type="checkbox" checked={active} onChange={e=>setActive(e.target.checked)}/> {t.shown}</label>}
+   {open!=="new"&&<><label><input type="checkbox" checked={onMed} onChange={e=>setOnMed(e.target.checked)}/> {t.on}</label><p className="field-hint">{t.onHint}</p></>}
    {error&&<p className="field-error" role="alert">{error}</p>}
    <div className="form-actions"><button type="button" className="button-primary" onClick={send}><Check aria-hidden="true"/>{t.save}</button><button type="button" className="button-secondary" onClick={()=>setOpen(null)}><X aria-hidden="true"/>{t.cancel}</button></div>
   </fieldset>:<button type="button" className="button-secondary" onClick={()=>start("new")}><Plus aria-hidden="true"/>{t.other}</button>}

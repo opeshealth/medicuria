@@ -42,6 +42,8 @@ import {ConsultationsPage} from "./ConsultationsPage";
 import workspace from "./encounter-workspace.module.css";
 import {Acts,Btn,Drawer,Field,Page as DrawnPage2} from "../dashboards/doctor/drawn/Kit";
 import {nextToAttend} from "../../lib/dashboards/doctor.mjs";
+import {ofEarlierDay} from "../../lib/consultation/earlier-day";
+import {useHomeRules} from "../../lib/consultation/home-rules";
 import {startWords,type StartProblem} from "../../lib/consultation/start-lookup.mjs";
 import {parseWaitingQueue,pauseReason,consultTicket,readOwnTickets,setPause,type OwnTicket} from "./consultation-pause";
 import {notSavedMessage,SIGNING_RIGHT_MISSING} from "../consultation/drawer-commands";
@@ -391,6 +393,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
  const keptPause=useRef<QueueCommand|null>(null),pausing=useRef(false),currentTicket=useRef<string|null>(null);
  currentTicket.current=ticketId;
  const retryOwn=own.retry;
+ useHomeRules(); // from how many hours on a ticket of an earlier day is passed over
  const pauseAndSeeNext=async()=>{
   if(!ticketId||pausing.current)return;
   const reason=pauseReason(pauseWhy);
@@ -407,7 +410,7 @@ export function EncounterOverview({screen="M04-S02"}:{screen?:"M04-S02"|"M05-S01
    try{
     const r=await fetch(QUEUE_API,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)});
     const rows=r.status===200?parseWaitingQueue(await r.json()):null;
-    if(rows){next=nextToAttend(rows);if(!next)said=pt.noNext;}
+    if(rows){next=nextToAttend(rows,ofEarlierDay);if(!next)said=pt.noNext;}
    }catch{/* the queue was not read: the list opens instead */}
    const taken=next?await consultTicket(next,null,{live:()=>live.current}):null;
    if(!live.current)return;

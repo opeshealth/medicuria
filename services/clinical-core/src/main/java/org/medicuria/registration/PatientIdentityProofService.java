@@ -85,9 +85,12 @@ public final class PatientIdentityProofService {
    if(e.kind().equals("PROVISIONAL_RECORD")&&(!"PROVISIONAL".equals(m.status())||!exists(c,"SELECT 1 FROM patient_provisional_reasons WHERE patient_id=?",patient)))throw no("provisional_reason_required");
    UUID registrar=one(c,"SELECT actor_id FROM patient_registration_audit WHERE patient_id=? ORDER BY recorded_at LIMIT 1",patient);
    if(registrar==null)throw no("registrar_unknown");
-   boolean verified="VERIFIED".equals(m.status());
-   UUID verifier=verified?one(c,"SELECT actor_id FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at DESC LIMIT 1",patient):null;
-   if(verified&&(verifier==null||verifier.equals(registrar)))throw no("verifier_unknown");
+   boolean checked="VERIFIED".equals(m.status());
+   UUID verifier=checked?one(c,"SELECT actor_id FROM patient_identity_events WHERE patient_id=? AND event_kind='IDENTITY_VERIFIED' ORDER BY recorded_at DESC LIMIT 1",patient):null;
+   if(checked&&verifier==null)throw no("verifier_unknown");
+   // One person registered and verified (the hospital allows it, V1543): the other service is told of no second person, so the proof is a provisional one.
+   boolean verified=checked&&!verifier.equals(registrar);
+   if(!verified)verifier=null;
    // Setting m01.identityProof.registrarMayProve; the database stamps the same choice on the row and checks it (V1401).
    if(!verified&&!set.registrarMayProve()&&registrar.equals(a.actorId()))throw no("second_person_required");
    Proof n=new Proof(UUID.randomUUID(),patient,m.revision(),purpose,a.actorId(),verified?"VERIFIED":"PROVISIONAL",e.kind(),guardian,document,registrar,verifier,now,now.plus(Duration.ofMinutes(set.presentMinutes())),now.plus(Duration.ofDays(verified?set.verifiedDays():set.provisionalDays())),!verified&&set.registrarMayProve());

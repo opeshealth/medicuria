@@ -4,6 +4,10 @@
   "module": "M19",
   "labelEn": "At night the ward may let an unpaid patient leave, with a written reason; the debt stays owed (1 = yes, 0 = no)",
   "labelFr": "La nuit, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit ; la somme reste due (1 = oui, 0 = non)",
+  "findEn": "discharge without paying",
+  "findFr": "sortie sans payer",
+  "helpEn": "On: during the night hours set below, the ward may release the patient with a written reason. Off: the patient waits for the cashier or for hospital management.",
+  "helpFr": "Activé : pendant les heures de nuit fixées plus bas, le service peut laisser sortir le patient avec un motif écrit. Désactivé : le patient attend la caisse ou la direction.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -22,13 +26,16 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  },
  {
   "key": "discharge_night_release_from_hour",
   "module": "M19",
   "labelEn": "From this hour the ward may let an unpaid patient leave, with a written reason (facility time; the same hour in both settings = never)",
   "labelFr": "À partir de cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement ; la même heure aux deux paramètres = jamais)",
+  "helpEn": "At night, when no manager is there, the ward itself may let a patient who cannot pay go home, with a written reason. This is the hour at which it begins.",
+  "helpFr": "La nuit, sans responsable présent, le service peut laisser sortir un patient qui ne peut pas payer, avec un motif écrit. C’est l’heure où cela commence.",
   "type": "INTEGER",
   "default": 20,
   "scope": "facility",
@@ -47,13 +54,16 @@
   },
   "min": 0,
   "max": 23,
-  "allowed": "Whole hour, 0 to 23"
+  "allowed": "A whole hour, 0 to 23",
+  "allowedFr": "Une heure entière, de 0 à 23"
  },
  {
   "key": "discharge_night_release_until_hour",
   "module": "M19",
   "labelEn": "Until this hour the ward may let an unpaid patient leave, with a written reason (facility time)",
   "labelFr": "Jusqu'à cette heure, le service peut laisser sortir un patient qui n'a pas payé, avec un motif écrit (heure de l'établissement)",
+  "helpEn": "At night, when no manager is there, the ward itself may let a patient who cannot pay go home, with a written reason. This is the hour at which it ends.",
+  "helpFr": "La nuit, sans responsable présent, le service peut laisser sortir un patient qui ne peut pas payer, avec un motif écrit. C’est l’heure où cela finit.",
   "type": "INTEGER",
   "default": 7,
   "scope": "facility",
@@ -72,13 +82,16 @@
   },
   "min": 0,
   "max": 23,
-  "allowed": "Whole hour, 0 to 23"
+  "allowed": "A whole hour, 0 to 23",
+  "allowedFr": "Une heure entière, de 0 à 23"
  },
  {
   "key": "finance_lists_night_releases",
   "module": "M19",
   "labelEn": "Finance and billing see the list of patients who left unpaid at night (1 = yes, 0 = no)",
   "labelFr": "Les finances et la facturation voient la liste des patients sortis la nuit sans payer (1 = oui, 0 = non)",
+  "helpEn": "On: finance sees each morning who left, what is owed and who allowed it. Off: finance has no such list; the debt stays on the patient's account.",
+  "helpFr": "Activé : les finances voient chaque matin qui est sorti, ce qui est dû et qui l’a autorisé. Désactivé : les finances n’ont pas cette liste ; la dette reste sur le compte du patient.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -97,6 +110,7 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  }
 ]

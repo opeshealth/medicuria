@@ -43,7 +43,10 @@ public class ReferralRegisterApi{
   var x=store.changeHospital(a(jwt),key(key),id,r);return ResponseEntity.status(x.status()).header("Cache-Control","no-store").body(x.body());
  }
 
- @GetMapping("/settings") public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){return ok(store.settings(a(jwt)));}
+ @GetMapping("/settings") public ResponseEntity<Map<String,Object>> settings(@AuthenticationPrincipal Jwt jwt){
+  Actor who=a(jwt); // the settings page changes a setting for the scope it was read in
+  return ResponseEntity.ok().header("Cache-Control","no-store").header("X-Referral-Scope",ReferralApi.commandScope(who)).body(store.settings(who));
+ }
  @PostMapping("/settings/proposals") public ResponseEntity<Object> propose(@AuthenticationPrincipal Jwt jwt,@RequestHeader(value="Idempotency-Key",required=false)String key,
    @RequestBody ReferralRegisterStore.SettingProposal r){
   var x=store.proposeSetting(a(jwt),key(key),r);return ResponseEntity.status(x.status()).header("Cache-Control","no-store").body(x.body());

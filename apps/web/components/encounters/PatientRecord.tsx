@@ -34,7 +34,7 @@ import {RecordTimeline} from "./RecordTimeline";
 import {
  UUID,codeWords,listOf,moreNotes,parseDiagnoses,parseDosage,parseImaging,parseLabOrders,parseLabResults,parseMeds,parseNote,parseNoteIndex,parseVisits,str,timeOf,useParsed,useReads,VISIT_VITALS,vitalRows,type NoteRef,type Row
 } from "./record-data";
-import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {ChildHealth} from "../wards-maternity/ChildHealth";
 import {FollowUpRefused,PatientFollowUp} from "../programmes/LongFollowUp";
 import {packageName} from "../../lib/specialty/package-screens";
@@ -102,8 +102,8 @@ type Allergy={substance:string;reaction:string;status:string};
 type Shown={title:string;rows:[string,ReactNode][];open?:{screen:string;order?:string;label:string}}|{title:string;note:NoteRef};
 /** How many orders have their values or doses read at once; the rest are listed too, with a button that reads them. */
 const READ_STEP=20;
-/** Laboratory states in which a verified value can exist. */
-const LAB_WITH_VALUES=new Set(["RECEIVED","PROCESSED","VERIFIED"]);
+/** Laboratory states in which a verified value can exist: also while another sample of the same order is still awaited. */
+const LAB_WITH_VALUES=new Set(["ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED","PROCESSED","VERIFIED"]);
 
 export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:{patientId:string;encounterId?:string|null;lang:Lang;initialTab?:TabKey}){
  const t=T[lang],p=patientId.toLowerCase();
@@ -149,7 +149,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
  const medRows=meds.data??[];
  const values=useReads([...labValued.slice(0,labUpTo).map(o=>`/api/lab/proxy/orders/${o.orderId}/results`),...medRows.slice(0,medUpTo).map(o=>`/api/medication/proxy/detail/${o.orderId}`)]);
  const staff=useStaffNames();
- const [shown,setShown]=useState<Shown|null>(null),[bloodForm,setBloodForm]=useState(false);
+ const [shown,setShown]=useState<Shown|null>(null),[bloodForm,setBloodForm]=useState(false),blood=useModuleOn("M15");
  const referrals=useParsed(base1,REF,b=>{const l=listOf(b,["items","referrals"]);return l?l.filter(x=>(str(x.patient_ref)||str(x.patientRef)||str(x.patientId)).toLowerCase()===p):null;});
  const place=useParsed(visit,PL||null,b=>b&&typeof b==="object"?b as Row:null);
  // "No known allergy" only when the service says a complete assessment found none (allergy-reading.mjs); the answer is kept with its patient.
@@ -251,7 +251,7 @@ export function PatientRecord({patientId,encounterId,lang,initialTab="summary"}:
    <div className={r.acts} role="group" aria-label={t.order}>
     <PatientTaskLink {...go("M11-S02")} className="sm"><FlaskConical size={14} aria-hidden="true"/>{t.labTest}</PatientTaskLink>
     <PatientTaskLink {...go("M12-S02")} className="sm"><ScanLine size={14} aria-hidden="true"/>{t.imaging}</PatientTaskLink>
-    <button type="button" className="sm" onClick={()=>setBloodForm(true)}><Droplet size={14} aria-hidden="true"/>{t.blood}</button>
+    {blood&&<button type="button" className="sm" onClick={()=>setBloodForm(true)}><Droplet size={14} aria-hidden="true"/>{t.blood}</button>}
    </div>
    <div className={r.acts}><PatientTaskLink {...go("M08-S03")} className="sm p"><Send size={14} aria-hidden="true"/>{t.signSend}</PatientTaskLink></div></>,
   problems:()=><>

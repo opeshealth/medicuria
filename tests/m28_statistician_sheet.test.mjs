@@ -75,7 +75,9 @@ test("the statistician signs in through the drawn job card, which opens the anal
  assert.ok(!offered.includes("statistician"),"the old single-step card is not offered");
  const card=JSON.parse(read("lib/job-cards.json")).find(c=>c.id==="job-statistician");
  assert.deepEqual([card.persona,card.area,card.menu,card.like,card.second],["jobstatistician","M28","JOB-STATISTICIAN","statistician",false]);
- assert.ok(read("app/login/page.tsx").includes("DRAWN_SIGN_IN_GROUPS"),"the page lists the drawn groups");
+ const open=JSON.parse(read("lib/demo-signin-departments.json")).departments.flatMap(d=>d.roles);
+ assert.ok(open.includes("job-statistician")&&!open.includes("statistician"),"the open list offers the job card too");
+ assert.ok(read("app/login/page.tsx").includes("signInDepartments("),"the page lists the departments");
 });
 
 test("a direct print or export is described to the audit trail by fixed words and a row count only",async()=>{

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 /**
  * Two signatures above the hospital limit (M21 setting two_signatures_above_minor, V1020). A SUBMITTED requisition above the limit is
  * first signed by one person with m21:approve who is not the requester and has declared no conflict; a different person then approves it
+ * (the hospital may let one person do both: requisition_approval_needs_second_person and two_signatures_need_second_person, V1730 and V1731)
  * through the normal APPROVE transition (ProcurementGuards.requireTwoSignatures stamps the limit and the database checks it again).
  * The first signature writes its audit row and outbox event in the same transaction; a repeated command id replays.
  */
@@ -22,17 +23,19 @@ public final class ProcurementTwoSignatures {
 
  /** The limit in force for the viewer's facility. For gov:read, m21:read or m21:approve. */
  public Map<String,Object> policy(Actor a){
-  if(!a.permissions().contains("gov:read")&&!a.permissions().contains("m21:approve"))a.require("m21:read");
+  // Whoever may change the limit in the control panel reads it too.
+  if(!a.permissions().contains("gov:read")&&!a.permissions().contains("m21:approve")&&!FacilitySettings.mayEdit(a.permissions(),"M21"))a.require("m21:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("twoSignaturesAboveMinor",FacilitySettings.number(jdbc,a.cell(),a.facility(),"M21",KEY));
-   m.put("selfApprovalAllowed",false);
+   m.put("selfApprovalAllowed",SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.APPROVAL));
+   m.put("onePersonSignsTwice",SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.SIGNATURES));
    return m;
   });
  }
 
  /**
-  * Records the first of two signatures on a submitted requisition above the hospital limit. Needs m21:approve. Refuses the requester, a person
+  * Records the first of two signatures on a submitted requisition above the hospital limit. Needs m21:approve. Refuses the requester (unless the hospital allows it), a person
   * with a declared conflict, and an amount that needs one signature only.
   */
  public Map<String,Object> firstSignature(Actor a,UUID itemId,Map<String,Object> body){
@@ -52,7 +55,8 @@ public final class ProcurementTwoSignatures {
    if(rows.size()!=1)throw new WorkflowViolation("not_found");
    var r=rows.getFirst();
    if(!"SUBMITTED".equals(r.get("status")))throw new WorkflowViolation("invalid_state");
-   if(a.actor().equals(r.get("created_by")))throw new WorkflowViolation("self_approval_denied");
+   boolean own=a.actor().equals(r.get("created_by"));
+   if(own&&!SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.APPROVAL))throw new WorkflowViolation("self_approval_denied");
    Long conflicts=jdbc.queryForObject("SELECT count(*) FROM medicuria_operations.procurement_conflict_declarations WHERE cell_id=? AND facility_id=? AND item_id=? AND declarant=? AND conflict",
     Long.class,a.cell(),a.facility(),itemId,a.actor());
    if(conflicts==null||conflicts>0)throw new WorkflowViolation("conflict_of_interest_declared");
@@ -71,6 +75,7 @@ public final class ProcurementTwoSignatures {
     "VALUES(?,?,?,?,'M21','FIRST_SIGNATURE','SUBMITTED','SUBMITTED',?,?,?,?)",event,a.cell(),a.facility(),itemId,version,a.actor(),cmd,sha(itemId+"|"+amount+"|"+limit));
    jdbc.update("INSERT INTO medicuria_operations.outbox(event_id,cell_id,facility_id,item_id,module_id,event_type,event_version,payload) VALUES(?,?,?,?,'M21',?,?,?::jsonb)",
     event,a.cell(),a.facility(),itemId,"FIRST_SIGNATURE",version,"{\"itemId\":\""+itemId+"\",\"module\":\"M21\",\"version\":"+version+",\"state\":\"SUBMITTED\",\"firstSignature\":true}");
+   if(own)SecondPerson.audit(jdbc,a,"M21",itemId,"PURCHASE_REQUEST_SIGNED_WITHOUT_SECOND_PERSON",cmd,itemId+"|"+amount);
    return result(itemId,a.actor(),amount,limit,false);
   });
  }

@@ -39,6 +39,8 @@ public class SpecialtyStore{
  public record PathwayRequest(String packageCode,String pathwayCode,int pathwayVersion,String labelEn,String labelFr,String protocolRef){}
  /** The hospital setting "one person may switch on a programme or pathway" (V112), with the version the screen showed. */
  public record OnePersonRequest(Boolean value,Long expectedVersion,String reason){}
+ /** The specialties kept apart (V113): the whole new list, with the version the screen showed. */
+ public record ConfidentialRequest(String codes,Long expectedVersion,String reason){}
  public record ReasonRequest(String code,String labelEn,String labelFr){}
  public static final Set<String> PACKAGES=InstalledSpecialtyCodes.VALUES;
  public static final Set<String> STATUSES=Set.of("REGISTERED","ASSESSED","TREATMENT_FOLLOWUP","CLOSED","CANCELLED");
@@ -51,7 +53,7 @@ public class SpecialtyStore{
   this.jdbc=jdbc;this.json=json;this.verifier=Objects.requireNonNull(verifier);
   this.expectedRole=role;this.transaction=new TransactionTemplate(manager);
  }
- /** The specialties whose episodes need their own right. Set by the hospital at installation; the names are package codes, an empty value restricts none. */
+ /** The specialties whose episodes need their own right, as installed: they apply until the hospital chooses on the settings page (V113). Package codes; an empty value restricts none. */
  private Set<String> restricted=Set.of("PSYCHIATRY");
  @org.springframework.beans.factory.annotation.Autowired
  void restrictedPackages(@Value("${medicuria.specialty.restricted-packages:PSYCHIATRY}")String codes){
@@ -62,7 +64,17 @@ public class SpecialtyStore{
   }
   restricted=Set.copyOf(out);
  }
- private boolean mayOpen(Actor a,Object packageCode){return !restricted.contains(String.valueOf(packageCode))||a.permissions().contains(RESTRICTED);}
+ /** The list in force at this hospital: its own newest choice, else the installed one. Read inside the scoped transaction, so a change applies to the next request. */
+ private Set<String> confidential(Actor a){
+  var chosen=jdbc.queryForList("SELECT codes FROM medicuria_specialty.confidential_specialties WHERE cell_id=? AND facility_id=? AND status='IN_FORCE' ORDER BY version DESC LIMIT 1",String.class,a.cell(),a.facility());
+  return chosen.isEmpty()?restricted:codeSet(chosen.getFirst());
+ }
+ private static Set<String> codeSet(String codes){
+  var out=new TreeSet<String>();
+  for(String c:codes.split(","))if(!c.isBlank())out.add(c.strip());
+  return out;
+ }
+ private boolean mayOpen(Actor a,Object packageCode){return a.permissions().contains(RESTRICTED)||!confidential(a).contains(String.valueOf(packageCode));}
  private void open(Actor a,Object packageCode){if(!mayOpen(a,packageCode))throw new Problem("permission_denied");}
  public static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}
@@ -213,11 +225,17 @@ public class SpecialtyStore{
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_specialty.one_person_switches_on(?,?)",Boolean.class,a.cell(),a.facility()));
  }
  private static final String ONE_PERSON="one_person_switches_on";
- private long onePersonVersion(Actor a){
-  Long v=jdbc.queryForObject("SELECT coalesce(max(version),0) FROM medicuria_specialty.configuration_settings WHERE cell_id=? AND facility_id=? AND setting_key=?",Long.class,a.cell(),a.facility(),ONE_PERSON);
-  return v==null?0:v;
+ /** The newest row: the value in force, or a wish to go back to one person that waits (V114). Null: nobody changed the setting yet. */
+ private Map<String,Object> onePersonLatest(Actor a){
+  var rows=jdbc.queryForList("SELECT version,status,reason,changed_by,changed_at::text AS changed_at FROM medicuria_specialty.configuration_settings WHERE cell_id=? AND facility_id=? AND setting_key=? ORDER BY version DESC LIMIT 1",a.cell(),a.facility(),ONE_PERSON);
+  return rows.isEmpty()?null:rows.getFirst();
  }
- /** Saves a new version of the setting, with a reason. Older versions stay; a screen that shows an older version is refused. */
+ private static long versionOf(Map<String,Object> latest){return latest==null?0:((Number)latest.get("version")).longValue();}
+ private static boolean waits(Map<String,Object> latest){return latest!=null&&"ASKED".equals(latest.get("status"));}
+ /**
+  * Saves a new version of the setting, with a reason. Older versions stay; a screen that shows an older version is refused. Yes to no applies at once
+  * (200). No to yes loosens the rule, so it first waits (202) until another person sends yes; sending no refuses the wish. PostgreSQL holds the same (V114).
+  */
  public Reply changeOnePerson(Actor a,UUID key,OnePersonRequest r){
   a.require("m17:approve_config");
   if(r==null||r.value()==null||r.expectedVersion()==null||r.expectedVersion()<0)throw new Problem("invalid_request");
@@ -226,13 +244,61 @@ public class SpecialtyStore{
   return command(a,key,"CHANGE_ONE_PERSON",r,()->{
    // One change at a time, so that two administrators cannot both write the same version.
    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,17))::text","m17|configuration-settings|"+a.cell()+"|"+a.facility());
-   if(onePersonVersion(a)!=r.expectedVersion())throw new Problem("stale_version");
+   var latest=onePersonLatest(a);
+   if(versionOf(latest)!=r.expectedVersion())throw new Problem("stale_version");
    long next=r.expectedVersion()+1;
-   jdbc.update("INSERT INTO medicuria_specialty.configuration_settings(cell_id,facility_id,setting_key,version,value,reason,changed_by,command_id) VALUES(?,?,?,?,?,?,?,?)",
-    a.cell(),a.facility(),ONE_PERSON,next,r.value(),reason,a.id(),key);
+   boolean loosens=r.value()&&!onePerson(a),waiting=waits(latest);
+   if(loosens&&waiting&&a.id().equals(latest.get("changed_by")))throw new Problem("independent_approver_required");
+   boolean asked=loosens&&!waiting;
+   jdbc.update("INSERT INTO medicuria_specialty.configuration_settings(cell_id,facility_id,setting_key,version,value,status,reason,changed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),ONE_PERSON,next,r.value(),asked?"ASKED":"IN_FORCE",reason,a.id(),key);
    UUID agg=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|"+ONE_PERSON).getBytes(StandardCharsets.UTF_8));
-   audit(a,key,agg,"ONE_PERSON_SETTING_CHANGED",next,"m17.setting.changed",Map.of("key",ONE_PERSON,"value",r.value(),"version",next));
-   return new Reply(200,Map.of("key",ONE_PERSON,"value",r.value(),"version",next));
+   audit(a,key,agg,asked?"ONE_PERSON_SETTING_ASKED":"ONE_PERSON_SETTING_CHANGED",next,asked?"m17.setting.asked":"m17.setting.changed",Map.of("key",ONE_PERSON,"value",r.value(),"version",next));
+   return new Reply(asked?202:200,Map.of("key",ONE_PERSON,"value",r.value(),"version",next,"status",asked?"ASKED":"IN_FORCE"));
+  });
+ }
+ private Map<String,Object> confidentialLatest(Actor a){
+  var rows=jdbc.queryForList("SELECT version,status,codes,reason,changed_by,changed_at::text AS changed_at FROM medicuria_specialty.confidential_specialties WHERE cell_id=? AND facility_id=? ORDER BY version DESC LIMIT 1",a.cell(),a.facility());
+  return rows.isEmpty()?null:rows.getFirst();
+ }
+ /** For the settings page: the list in force, and the wish that waits for another person. */
+ private Map<String,Object> confidentialSetting(Actor a){
+  var latest=confidentialLatest(a);Map<String,Object> out=new LinkedHashMap<>();
+  out.put("value",String.join(",",new TreeSet<>(confidential(a))));
+  out.put("version",latest==null?0L:latest.get("version"));
+  out.put("mayChange",a.permissions().contains("m17:approve_config"));
+  out.put("waiting",latest==null||!"ASKED".equals(latest.get("status"))?null:Map.of("codes",latest.get("codes"),"reason",latest.get("reason"),
+   "askedBy",latest.get("changed_by"),"askedAt",latest.get("changed_at"),"askedByMe",a.id().equals(latest.get("changed_by"))));
+  return out;
+ }
+ /**
+  * The specialties kept apart. Keeping more apart applies at once (200). Taking one off opens confidential records, so it first waits (202) until another
+  * person sends the same list; sending the list in force again withdraws the wish. PostgreSQL holds the same rule (V113).
+  */
+ public Reply changeConfidential(Actor a,UUID key,ConfidentialRequest r){
+  a.require("m17:approve_config");
+  if(r==null||r.codes()==null||r.expectedVersion()==null||r.expectedVersion()<0)throw new Problem("invalid_request");
+  String reason=r.reason()==null?"":r.reason().strip();
+  if(reason.length()<5||reason.length()>300)throw new Problem("invalid_request");
+  Set<String> wanted=codeSet(r.codes());
+  for(String c:wanted)if(!c.matches("[A-Z][A-Z0-9_]{1,63}"))throw new Problem("invalid_request");
+  String codes=String.join(",",wanted);
+  if(codes.length()>1200)throw new Problem("invalid_request");
+  return command(a,key,"CHANGE_CONFIDENTIAL",r,()->{
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,17))::text","m17|confidential-specialties|"+a.cell()+"|"+a.facility());
+   var latest=confidentialLatest(a);long version=latest==null?0:((Number)latest.get("version")).longValue();
+   if(version!=r.expectedVersion())throw new Problem("stale_version");
+   Set<String> now=confidential(a);boolean waiting=latest!=null&&"ASKED".equals(latest.get("status")),opens=!wanted.containsAll(now);
+   if(!waiting&&wanted.equals(now))throw new Problem("invalid_request");
+   boolean agreed=waiting&&codes.equals(latest.get("codes"))&&!a.id().equals(latest.get("changed_by"));
+   if(opens&&waiting&&!agreed&&codes.equals(latest.get("codes")))throw new Problem("independent_approver_required");
+   String status=opens&&!agreed?"ASKED":"IN_FORCE";
+   jdbc.update("INSERT INTO medicuria_specialty.confidential_specialties(cell_id,facility_id,version,status,codes,before_codes,reason,changed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?)",
+    a.cell(),a.facility(),version+1,status,codes,String.join(",",new TreeSet<>(now)),reason,a.id(),key);
+   UUID agg=UUID.nameUUIDFromBytes((a.cell()+"|"+a.facility()+"|confidential_specialties").getBytes(StandardCharsets.UTF_8));
+   boolean asked="ASKED".equals(status);
+   audit(a,key,agg,asked?"CONFIDENTIAL_SPECIALTIES_ASKED":"CONFIDENTIAL_SPECIALTIES_CHANGED",version+1,asked?"m17.setting.asked":"m17.setting.changed",Map.of("key","confidential_specialties","value",codes,"version",version+1));
+   return new Reply(asked?202:200,Map.of("key","confidential_specialties","value",codes,"version",version+1,"status",status));
   });
  }
  /** operation: approve (PROPOSED or SUSPENDED -> ACTIVE) or suspend (ACTIVE -> SUSPENDED). The proposer may do it when the hospital allows one person (V112). */
@@ -311,7 +377,8 @@ public class SpecialtyStore{
  }
  /** The specialties switched on, the pathways and the closing reasons of this hospital. Needs m17:read. */
  public Map<String,Object> configuration(Actor a){
-  a.require("m17:read");
+  // The people who propose or approve the set-up read it without m17:read, which opens the patients of the services.
+  if(!a.permissions().contains("m17:configure")&&!a.permissions().contains("m17:approve_config"))a.require("m17:read");
   return scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("packages",jdbc.queryForList("SELECT id,package_code,protocol_ref,status,version,proposed_by,approved_by FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? ORDER BY package_code",a.cell(),a.facility()));
@@ -319,8 +386,13 @@ public class SpecialtyStore{
    out.put("closureReasons",jdbc.queryForList("SELECT code,label_en,label_fr,active FROM medicuria_specialty.closure_reasons WHERE cell_id=? AND facility_id=? ORDER BY code",a.cell(),a.facility()));
    // maySwitchOn: this person holds both rights and the hospital allows one person, so the page offers one direct step.
    boolean allowed=onePerson(a),approver=a.permissions().contains("m17:approve_config");
-   out.put("onePerson",Map.of("value",allowed,"version",onePersonVersion(a),"mayChange",approver,
+   out.put("confidential",confidentialSetting(a));
+   var latest=onePersonLatest(a);
+   Map<String,Object> one=new LinkedHashMap<>(Map.of("value",allowed,"version",versionOf(latest),"mayChange",approver,
     "maySwitchOn",allowed&&approver&&a.permissions().contains("m17:configure")));
+   if(waits(latest))one.put("waiting",Map.of("reason",latest.get("reason"),"askedBy",latest.get("changed_by"),"askedAt",latest.get("changed_at"),
+    "askedByMe",a.id().equals(latest.get("changed_by"))));
+   out.put("onePerson",one);
    return out;
   });
  }
@@ -330,9 +402,10 @@ public class SpecialtyStore{
   a.require("m17:enrol");
   if(r==null||r.patientRef()==null||r.pathwayId()==null||r.responsibleClinician()==null||r.episodeStart()==null)
    throw new Problem("invalid_episode");
-  pkg(r.packageCode());open(a,r.packageCode());
+  pkg(r.packageCode());
   if(r.teamNote()!=null&&r.teamNote().length()>240)throw new Problem("invalid_episode");
   return command(a,key,"ENROL",r,()->{
+   open(a,r.packageCode());
    if(!verifier.verified(a,r.patientRef()))throw new Problem("patient_identity_unverified");
    var act=jdbc.queryForList("SELECT 1 FROM medicuria_specialty.package_activations WHERE cell_id=? AND facility_id=? AND package_code=? AND status='ACTIVE'",
     a.cell(),a.facility(),r.packageCode());
@@ -511,7 +584,7 @@ public class SpecialtyStore{
    "AND NOT EXISTS (SELECT 1 FROM medicuria_specialty.assessments n WHERE n.cell_id=s.cell_id AND n.facility_id=s.facility_id AND n.supersedes_id=s.id) ORDER BY s.recorded_at DESC,s.id LIMIT 1) l ON true "+
    "WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=?) AND (?::text IS NULL OR e.package_code=?) AND (?::uuid IS NULL OR e.patient_ref=?) AND NOT (e.package_code=ANY(string_to_array(?,','))) "+
    "AND (?::boolean IS NOT TRUE OR EXISTS(SELECT 1 FROM medicuria_specialty.followups f WHERE f.cell_id=e.cell_id AND f.facility_id=e.facility_id AND f.episode_id=e.id AND f.status='SCHEDULED' AND f.due_on<=current_date)) "+
-   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,a.permissions().contains(RESTRICTED)?"":String.join(",",restricted),followupDue,limit));
+   "ORDER BY e.created_at DESC,e.id LIMIT ?",CALENDAR_ROWS,a.cell(),a.facility(),status,status,packageCode,packageCode,patient,patient,a.permissions().contains(RESTRICTED)?"":String.join(",",confidential(a)),followupDue,limit));
  }
  /**
   * Current standing of a record the owner attested when it was saved. The highest source revision decides: a withdrawal,

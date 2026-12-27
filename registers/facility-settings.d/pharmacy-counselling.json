@@ -4,6 +4,8 @@
   "module": "M13",
   "labelEn": "Patients put on the Counselling page when stock is reserved",
   "labelFr": "Patients inscrits au conseil quand le stock est réservé",
+  "helpEn": "These patients appear on the Counselling page, so that the pharmacist explains how to take the medicine.",
+  "helpFr": "Ces patients apparaissent sur la page Conseil, pour que le pharmacien explique comment prendre le médicament.",
   "type": "LIST",
   "default": [
    "NEW_MEDICINE",
@@ -18,7 +20,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "NEW_MEDICINE and CONTROLLED in any mix, or NONE alone (config key COUNSELLING_REQUIRED_FOR, body {\"codes\":[...]})",
+  "allowed": "New medicines, controlled medicines, both, or none",
+  "allowedFr": "Les nouveaux médicaments, les médicaments contrôlés, les deux, ou aucun",
   "basis": "Default follows the drawn Counselling page (5-pharmacy.html), where patients who need counselling arrive by themselves: a medicine this pharmacy never gave to the patient, and every controlled medicine. One record for an order.",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -27,6 +30,8 @@
   "module": "M13",
   "labelEn": "Counselling must be done before the hand-over",
   "labelFr": "Le conseil doit être fait avant la remise",
+  "helpEn": "On: the medicine cannot be handed over until the patient was advised on how to take it. Off: advice is asked for but never holds up the counter.",
+  "helpFr": "Activé : le médicament ne peut pas être remis tant que le patient n’a pas reçu les conseils de prise. Désactivé : le conseil est demandé mais ne retient jamais le guichet.",
   "type": "BOOLEAN",
   "default": false,
   "scope": "facility",
@@ -38,7 +43,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": true,
-  "allowed": "true or false (config key COUNSELLING_BLOCKS_HANDOVER, body {\"required\":true|false})",
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
   "basis": "Default off, as drawn: counselling is asked for and never blocks the counter. Stamped on each dispense when the stock is reserved; the database refuses the hand-over too (V565).",
   "table": "medicuria_pharmacy.governed_config_versions"
  },
@@ -47,6 +53,8 @@
   "module": "M13",
   "labelEn": "Minutes apart medicines of one patient may arrive and share a prescription number",
   "labelFr": "Écart en minutes entre les médicaments d’un patient réunis sous un numéro d’ordonnance",
+  "helpEn": "Medicines written for one patient within this time are shown as one prescription. A smaller number splits them sooner.",
+  "helpFr": "Les médicaments prescrits à un patient dans ce délai sont affichés comme une seule ordonnance. Un nombre plus petit les sépare plus tôt.",
   "type": "INTEGER",
   "default": 60,
   "scope": "facility",
@@ -58,7 +66,8 @@
   "effect": "immediate",
   "state": "working",
   "clinical": false,
-  "allowed": "whole minutes from 0 to 1440; 0 gives every medicine its own number (config key PRESCRIPTION_GROUP_MINUTES, body {\"minutes\":60})",
+  "allowed": "0 to 1440 minutes; 0 gives every medicine its own number",
+  "allowedFr": "0 à 1440 minutes ; 0 donne à chaque médicament son propre numéro",
   "basis": "The prescribing service sends one order for each medicine and no prescription number, while the drawn queue shows one number with its medicines. Orders of a patient written in one consultation arrive within the hour. The number groups the display only; every order keeps its own record and checks.",
   "table": "medicuria_pharmacy.governed_config_versions"
  }

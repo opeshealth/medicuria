@@ -135,11 +135,23 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   String priority=e.priorityCode()!=null?e.priorityCode():c==null?null:c.clinicianPriority();
   // The emergency answer is reached without asking M19 or the acuity store.
   boolean declared=e.emergency()||c!=null&&TriageQueueService.emergency(c);
-  if(declared)return decide(true,c,false,()->null);
+  if(declared)return withDeferral(a,e,c,decide(true,c,false,()->null));
   var r=rules;
   var in=new Rules(WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_TRIAGE_BEFORE_CONSULTATION),
    WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION),WorkflowRules.enforced(r,a,WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION));
-  return decide(false,c,highest(a,priority),()->atTriage().current(a,e.patient(),c.id()),in);
+  return withDeferral(a,e,c,decide(false,c,highest(a,priority),()->atTriage().current(a,e.patient(),c.id()),in));
+ }
+ /**
+  * An emergency whose payment reception deferred carries that word on the ticket, so the doctor reads "Pays later" as reception does.
+  * A label only: the patient is queued either way, also when the arrival cannot be read.
+  */
+ private Decision withDeferral(TrustedAccessContext a,ConsultationJdbc.NewEntry e,TriageCase c,Decision d){
+  UUID visit=c==null?e.triageCaseId():c.id();
+  if(visit==null||!EMERGENCY_BYPASS.equals(d.paymentState()))return d;
+  try{
+   VisitArrival arrival=arrivalOf(a,e.patient(),visit);
+   return arrival!=null&&arrival.deferred()?new Decision(d.waiting(),d.emergency(),DEFERRED.state()):d;
+  }catch(RuntimeException unreadable){return d;}
  }
  /** The payment answer for an emergency visit whose payment reception deferred (V1152): cleared for the queue, labelled so the cashier still collects. */
  static final TriagePaymentClearance.Answer DEFERRED=new TriagePaymentClearance.Answer("EMERGENCY_PAYMENT_DEFERRED",true,null);

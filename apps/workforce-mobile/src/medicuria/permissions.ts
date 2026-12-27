@@ -8,11 +8,12 @@
  * service token the gateway exchanges for, which the phone never sees. The sign-in does name the person's job, and jobs.ts holds the rights the
  * hospital gives that job; the defaults below serve only a job that list does not know.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { hospitalClaims } from './claims';
 import { getToken } from '../api/client';
 import { MEDICURIA } from './config';
 import { jobOf } from './jobs';
+import { useModulesOff, withoutOff } from './modulesOff';
 import { useSession, type StaffRole } from '../shell/session';
 
 /** Permission strings as the services check them (see report / per-line comments). */
@@ -290,9 +291,9 @@ export function tokenPermissions(token: string | null, now = Date.now()): string
   return own.length ? own : null;
 }
 
-/** Same answer outside a component. */
+/** Same answer outside a component, without the rights of modules the hospital switched off. */
 export const heldBy = (s: { role: StaffRole | null; desk: string | null; job?: string | null }): readonly string[] =>
-  jobOf(s.job)?.rights ?? (s.role ? roleDefaults(s.role) : deskDefaults(s.desk));
+  withoutOff(jobOf(s.job)?.rights ?? (s.role ? roleDefaults(s.role) : deskDefaults(s.desk)));
 
 export const hasAny = (held: readonly string[], required?: readonly string[]): boolean =>
   !required || required.length === 0 || required.some((r) => held.includes(r));
@@ -306,7 +307,9 @@ export function usePermissions(): readonly string[] {
     void getToken().then((t) => { if (live) setFromToken(tokenPermissions(t)); }).catch(() => undefined);
     return () => { live = false; };
   }, [role, job]);
-  return fromToken ?? heldBy({ role, desk, job });
+  const off = useModulesOff();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `off` is what withoutOff reads
+  return useMemo(() => (fromToken ? withoutOff(fromToken) : heldBy({ role, desk, job })), [fromToken, role, desk, job, off]);
 }
 
 export function useCan(...required: string[]): boolean {

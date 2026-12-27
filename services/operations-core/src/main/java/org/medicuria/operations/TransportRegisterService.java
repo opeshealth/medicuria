@@ -19,8 +19,8 @@ import org.medicuria.operations.domain.WorkflowViolation;
 public final class TransportRegisterService {
  public record CreateRequest(UUID commandId,String screen,Map<String,String> fields,UUID patientRef){}
  /** {@code paymentOverrideReason}: Dispatch only (V1336), why the vehicle leaves although the patient has not paid. */
- public record StepRequest(UUID commandId,long expectedVersion,String step,String note,String paymentOverrideReason){
-  public StepRequest(UUID commandId,long expectedVersion,String step,String note){this(commandId,expectedVersion,step,note,null);}
+ public record StepRequest(UUID commandId,long expectedVersion,String step,String note,String paymentOverrideReason,String vehicleOverrideReason){
+  public StepRequest(UUID commandId,long expectedVersion,String step,String note){this(commandId,expectedVersion,step,note,null,null);}
  }
  private static final String S="medicuria_operations.transport_register_";
  private final OperationsStore store;private final JdbcTemplate jdbc;private final JsonMapper json;private final boolean singlePersonAllowed;
@@ -36,6 +36,10 @@ public final class TransportRegisterService {
  private org.medicuria.operations.api.ServicePaymentGate payments=org.medicuria.operations.api.ServicePaymentGate.UNCONNECTED;
  @org.springframework.beans.factory.annotation.Autowired(required=false)
  void payments(org.medicuria.operations.api.ServicePaymentGate gate){this.payments=gate;}
+ /** M37, to tell the crew of an emergency request. Not wired in a unit test: nobody is told. */
+ private org.medicuria.operations.api.SystemMessages messages;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ void messages(org.medicuria.operations.api.SystemMessages m){this.messages=m;}
  /** Transport request, "Emergency": Yes or No. Left open, or no request at all, counts as an emergency: nobody waits for an ambulance because of a form. */
  private static final String EMERGENCY="f6",PLANNED="No";
  private boolean planned(OperationWorkflow.Actor a,UUID request){
@@ -95,7 +99,7 @@ public final class TransportRegisterService {
  }
  /** Every step of one case, in order. */
  public List<Map<String,Object>> steps(OperationWorkflow.Actor a,UUID id){
-  return store.scoped(a,()->{readable(a,id);return jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,second_person,"
+  return store.scoped(a,()->{readable(a,id);return jdbc.queryForList("SELECT step,from_status,to_status,actor_id::text AS actor_id,note,vehicle_refusal,vehicle_override_reason,second_person,"
    // A step a person took on their own work, as the hospital allows, is told apart in the history.
    +"(second_person AND (actor_id=case_creator OR actor_id=previous_actor)) AS self_approved,version,occurred_at::text AS occurred_at FROM "+S+
    "steps WHERE cell_id=? AND facility_id=? AND case_id=? ORDER BY version",a.cell(),a.facility(),id);});
@@ -169,6 +173,10 @@ public final class TransportRegisterService {
    jdbc.update("INSERT INTO "+S+"cases(id,cell_id,facility_id,screen,status,fields,patient_ref,created_by,command_id,last_actor,source_case) VALUES(?,?,?,?,?,?::jsonb,?,?,?,?,?)",
     id,a.cell(),a.facility(),sc,start,json.writeValueAsString(f),patient,a.actor(),r.commandId(),a.actor(),source==null?null:source.get("id"));
    audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_CREATED",r.commandId(),"case|"+id);
+   // The crew hears of an emergency at once, in this transaction; a repeated request was answered above and rings nobody twice. No patient in the message.
+   if("trequest".equals(sc)&&!PLANNED.equals(f.get(EMERGENCY))&&messages!=null)
+    messages.alertRole(a,derived(r.commandId(),"emergency-alert"),"TRANSPORT_TEAM","Emergency ambulance request / Demande d’ambulance en urgence",
+     "Open the transport requests: an ambulance is needed now. / Ouvrez les demandes de transport : une ambulance est demandée maintenant.","/workforce/transport/transport-requests");
    return one(a,id);
   });
  }
@@ -205,43 +213,27 @@ public final class TransportRegisterService {
     :singlePersonAllowed||FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","register_single_person_allowed")==1;
    if(second&&!single&&(a.actor().equals(creator)||a.actor().equals(previous)))throw new WorkflowViolation("decider_must_be_independent");
    boolean check=FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_before_dispatch")==1;
-   String stepNote=note;
-   if("assign".equals(sc)&&"a1".equals(r.step()))stepNote=dispatchable(a,c,check,note);
+   boolean leaves="assign".equals(sc)&&"a1".equals(r.step());
+   // The vehicle itself: the same check as a trip of the working screen or the phone.
+   var vehicle=leaves?TransportVehicleDeparture.ask(jdbc,a.cell(),a.facility(),registration(c),!planned(a,(UUID)c.get("source_case")),note,r.vehicleOverrideReason())
+    :new TransportVehicleDeparture.Ground(null,null,null);
+   String stepNote=vehicle.reference()==null?note:vehicle.reference();
    // Only a trip somebody said is not an emergency waits. Paid before the vehicle leaves (V1336). The charge belongs to the request, or to the assignment when nobody wrote a request.
    var paid="assign".equals(sc)&&"a1".equals(r.step())?payments.ask(a,org.medicuria.operations.api.ServicePaymentGate.AMBULANCE,
     c.get("source_case")==null?id:(UUID)c.get("source_case"),(UUID)c.get("patient_ref"),!planned(a,(UUID)c.get("source_case")),r.paymentOverrideReason()):new org.medicuria.operations.api.ServicePaymentGate.Ground(null,null,null);
    String to=(String)tr.get("to_status");long v=r.expectedVersion()+1;
    jdbc.update("UPDATE "+S+"cases SET status=?,version=?,last_actor=?,payment_basis=COALESCE(?,payment_basis),payment_state=COALESCE(?,payment_state),payment_reason=COALESCE(?,payment_reason),updated_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND id=?",to,v,a.actor(),paid.basis(),paid.state(),paid.reason(),a.cell(),a.facility(),id);
-   jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,vehicle_check_required)"
-    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,stepNote,v,check);
+   jdbc.update("INSERT INTO "+S+"steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,note,version,vehicle_check_required,vehicle_refusal,vehicle_override_reason)"
+    +" VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",UUID.randomUUID(),a.cell(),a.facility(),id,sc,r.step(),from,to,a.actor(),creator,previous,second,single,stepNote,v,check,vehicle.refusal(),vehicle.reason());
    if("assign".equals(sc)&&"a1".equals(r.step()))startTrip(a,r.commandId(),id,c);
-   audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_"+r.step().toUpperCase(Locale.ROOT),r.commandId(),"case|"+id+"|"+v+"|"+to+(paid.reason()==null?"":"|without payment|"+paid.reason()));
+   audit(a,"REGISTER_"+sc.toUpperCase(Locale.ROOT)+"_"+r.step().toUpperCase(Locale.ROOT),r.commandId(),"case|"+id+"|"+v+"|"+to+(paid.reason()==null?"":"|without payment|"+paid.reason())+(vehicle.reason()==null?"":"|"+vehicle.refusal()+"|"+vehicle.reason()));
    return one(a,id);
   });
  }
- /**
-  * Before a dispatch the vehicle is looked up in the fleet by its registration. Out of service, or with a fault not yet fixed: refused, unless
-  * the hospital switched refuse_unfit_vehicle off; the dispatcher clears it with Back from service or Fault fixed. When the hospital asks for a
-  * check before dispatch, the newest signed check inside vehicle_check_valid_hours is found here and written on the step as its reference (the
-  * drawn step has no field for it); a reference typed by the caller still counts. A vehicle that is not in the fleet has nothing to look up.
-  */
- private String dispatchable(OperationWorkflow.Actor a,Map<String,Object> c,boolean check,String note){
+ /** The registration written on the assignment. */
+ private String registration(Map<String,Object> c){
   @SuppressWarnings("unchecked") Map<String,Object> f=json.readValue(String.valueOf(c.get("fields")),Map.class);
-  String typed=String.valueOf(f.getOrDefault("f1",""));
-  var v=jdbc.queryForList("SELECT v.vehicle_id,v.status,EXISTS(SELECT 1 FROM medicuria_operations.transport_vehicle_checks k WHERE k.cell_id=v.cell_id AND k.facility_id=v.facility_id "
-   +"AND k.vehicle_id=v.vehicle_id AND k.status='FAULT') AS fault FROM medicuria_operations.transport_vehicles v WHERE v.cell_id=? AND v.facility_id=? AND "+plate("v.registration")+"="+plate("?")+" FOR SHARE OF v",
-   a.cell(),a.facility(),typed);
-  if(!v.isEmpty()&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","refuse_unfit_vehicle")==1){
-   if("OUT_OF_SERVICE".equals(v.getFirst().get("status")))throw new WorkflowViolation("vehicle_out_of_service");
-   if(Boolean.TRUE.equals(v.getFirst().get("fault")))throw new WorkflowViolation("vehicle_fault_open");
-  }
-  if(!check||(note!=null&&note.length()>=3))return note;
-  if(v.isEmpty())throw new WorkflowViolation("vehicle_check_required");
-  int hours=(int)FacilitySettings.number(jdbc,a.cell(),a.facility(),"M25","vehicle_check_valid_hours");
-  var k=jdbc.queryForList("SELECT check_id::text FROM medicuria_operations.transport_vehicle_checks WHERE cell_id=? AND facility_id=? AND vehicle_id=? AND status='SIGNED' "
-   +"AND decided_at>clock_timestamp()-make_interval(hours=>?) ORDER BY decided_at DESC LIMIT 1",String.class,a.cell(),a.facility(),v.getFirst().get("vehicle_id"),hours);
-  if(k.isEmpty())throw new WorkflowViolation("vehicle_check_required");
-  return "Vehicle check / Contr\u00f4le du v\u00e9hicule "+k.getFirst().substring(0,8).toUpperCase(Locale.ROOT);
+  return String.valueOf(f.getOrDefault("f1",""));
  }
  /** Dispatch opens the trip on the crew's Trips page, joined to its assignment and patient, leaving now. Same transaction as the dispatch. */
  private void startTrip(OperationWorkflow.Actor a,UUID commandId,UUID assignment,Map<String,Object> c){

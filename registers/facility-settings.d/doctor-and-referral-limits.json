@@ -1,0 +1,542 @@
+[
+ {
+  "key": "m03.queue.oldTicketHours",
+  "module": "M03",
+  "labelEn": "Hours after which a waiting patient of an earlier day is passed over",
+  "labelFr": "Heures après lesquelles un patient en attente d’un jour précédent est passé",
+  "unitEn": "h",
+  "unitFr": "h",
+  "type": "integer",
+  "default": 6,
+  "min": 1,
+  "max": 72,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "6 hours, as the page always did: a patient of the evening is not old at midnight. The day of the hospital must have changed as well.",
+  "helpEn": "6 (default). The patient stays in the list, marked “From an earlier day”; “next patient” takes the one after. An emergency is never passed over.",
+  "helpFr": "6 (défaut). Le patient reste dans la liste, marqué « D’un jour précédent » ; « patient suivant » prend celui d’après. Une urgence n’est jamais passée.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "oldTicketHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours after which a waiting patient of an earlier day is passed over",
+      "labelFr": "Heures après lesquelles un patient en attente d’un jour précédent est passé",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 72
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "OLD_TICKET_HOURS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m02.followUps.reasonLookbackDays",
+  "module": "M03",
+  "labelEn": "Days the doctor’s home and own report look back for the reason of a follow-up",
+  "labelFr": "Jours sur lesquels l’accueil et le rapport du médecin cherchent le motif d’un suivi",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "integer",
+  "default": 90,
+  "min": 7,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "90 days, as both pages always did. Read by the doctor's pages from the doctor's home settings.",
+  "helpEn": "90 (default). A follow-up asked for longer ago is shown without its reason on the home; the Follow-ups page still shows it.",
+  "helpFr": "90 (défaut). Un suivi demandé il y a plus longtemps apparaît sans son motif à l’accueil ; la page Suivis le montre toujours.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "reasonLookbackDays",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Days the doctor’s home and own report look back for the reason of a follow-up",
+      "labelFr": "Jours sur lesquels l’accueil et le rapport du médecin cherchent le motif d’un suivi",
+      "type": "integer",
+      "required": true,
+      "min": 7,
+      "max": 365
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "REASON_LOOKBACK_DAYS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m02.followUps.lookbackDays",
+  "module": "M03",
+  "labelEn": "Days the Missed and Done lists of the doctor’s follow-ups go back",
+  "labelFr": "Jours couverts par les listes Manqués et Terminés des suivis du médecin",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "integer",
+  "default": 365,
+  "min": 30,
+  "max": 1095,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "365 days, as the page always did. Read by the doctor's pages from the doctor's home settings.",
+  "helpEn": "365 (default). The lists say from which day they start.",
+  "helpFr": "365 (défaut). Les listes indiquent à partir de quel jour elles commencent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "followUpLookbackDays",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Days the Missed and Done lists of the doctor’s follow-ups go back",
+      "labelFr": "Jours couverts par les listes Manqués et Terminés des suivis du médecin",
+      "type": "integer",
+      "required": true,
+      "min": 30,
+      "max": 1095
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "FOLLOW_UP_LOOKBACK_DAYS"
+    }
+   }
+  }
+ },
+ {
+  "key": "referral_settings_second_person",
+  "module": "M16",
+  "labelEn": "A second person approves a change of the referral settings",
+  "labelFr": "Une seconde personne approuve toute modification des réglages des orientations",
+  "helpEn": "On (default): a change waits for another person. Off: a change is in force at once. Switching this off is itself approved by a second person.",
+  "helpFr": "Activé (défaut) : une modification attend une autre personne. Désactivé : elle s’applique aussitôt. Désactiver ce réglage demande lui-même une seconde personne.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_settings_second_person, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "Default yes, as every referral setting always worked (V501). The rule in force is stamped on each decided change and checked by the database (V570). The approval of the evidence issuers and of the hospital medicine list keeps its two people.",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_settings_second_person.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_settings_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A second person approves a change of the referral settings",
+      "labelFr": "Une seconde personne approuve toute modification des réglages des orientations",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_settings_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ },
+ {
+  "key": "referral_reply_days_1",
+  "module": "M16",
+  "labelEn": "First choice of “answer wanted in” on a referral (days)",
+  "labelFr": "Premier choix de « réponse attendue sous » d’une orientation (jours)",
+  "helpEn": "1 by default. The doctor may still type any other time.",
+  "helpFr": "1 par défaut. Le médecin peut toujours saisir une autre date.",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_reply_days_1, number} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "The page offered tomorrow, 3 days and 7 days. The three choices are shown shortest first; two equal ones are shown once (V570).",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_reply_days_1.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_reply_days_1"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "number",
+      "labelEn": "First choice of “answer wanted in” on a referral (days)",
+      "labelFr": "Premier choix de « réponse attendue sous » d’une orientation (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=referral_reply_days_1.value",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ },
+ {
+  "key": "referral_reply_days_2",
+  "module": "M16",
+  "labelEn": "Second choice of “answer wanted in” on a referral (days)",
+  "labelFr": "Deuxième choix de « réponse attendue sous » d’une orientation (jours)",
+  "helpEn": "3 by default. The doctor may still type any other time.",
+  "helpFr": "3 par défaut. Le médecin peut toujours saisir une autre date.",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "INTEGER",
+  "default": 3,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_reply_days_2, number} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "The page offered tomorrow, 3 days and 7 days. The three choices are shown shortest first; two equal ones are shown once (V570).",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_reply_days_2.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_reply_days_2"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "number",
+      "labelEn": "Second choice of “answer wanted in” on a referral (days)",
+      "labelFr": "Deuxième choix de « réponse attendue sous » d’une orientation (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=referral_reply_days_2.value",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ },
+ {
+  "key": "referral_reply_days_3",
+  "module": "M16",
+  "labelEn": "Third choice of “answer wanted in” on a referral (days)",
+  "labelFr": "Troisième choix de « réponse attendue sous » d’une orientation (jours)",
+  "helpEn": "7 by default. The doctor may still type any other time.",
+  "helpFr": "7 par défaut. Le médecin peut toujours saisir une autre date.",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "INTEGER",
+  "default": 7,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_reply_days_3, number} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "The page offered tomorrow, 3 days and 7 days. The three choices are shown shortest first; two equal ones are shown once (V570).",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_reply_days_3.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_reply_days_3"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "number",
+      "labelEn": "Third choice of “answer wanted in” on a referral (days)",
+      "labelFr": "Troisième choix de « réponse attendue sous » d’une orientation (jours)",
+      "type": "integer",
+      "currentPath": "settings.key=referral_reply_days_3.value",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ },
+ {
+  "key": "referral_form_consent_required",
+  "module": "M16",
+  "labelEn": "Refuse the “New referral” form without the patient’s recorded consent",
+  "labelFr": "Refuser le formulaire « Nouvelle référence » sans le consentement enregistré du patient",
+  "helpEn": "Off (default): the page says that no consent is recorded for that hospital, and the form can still be sent. On: the form cannot be signed or sent without it. An emergency always goes.",
+  "helpFr": "Désactivé (défaut) : la page signale qu’aucun consentement n’est enregistré pour cet hôpital, et le formulaire peut quand même partir. Activé : il ne peut être ni signé ni envoyé sans lui. Une urgence part toujours.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_form_consent_required, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "Default no: the form was always sent without looking at a recorded consent, and an update adds no stop by itself. Separate from referral_consent_required, which governs the ordinary referral. Stamped on the form and checked by the database (V570).",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_form_consent_required.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_form_consent_required"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Refuse the “New referral” form without the patient’s recorded consent",
+      "labelFr": "Refuser le formulaire « Nouvelle référence » sans le consentement enregistré du patient",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_form_consent_required.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ },
+ {
+  "key": "referral_escalation_second_person",
+  "module": "M16",
+  "labelEn": "Another person confirms that an urgent referral alert was seen",
+  "labelFr": "Une autre personne confirme que l’alerte d’une orientation urgente a été vue",
+  "helpEn": "On (default): the person who made the referral urgent cannot confirm the alert. Off: that person may confirm it too, if their job allows it. An alert on the Follow-up and closure list is outside this rule: anyone whose job allows it may answer it.",
+  "helpFr": "Activé (défaut) : la personne qui a rendu l’orientation urgente ne peut pas confirmer l’alerte. Désactivé : elle peut aussi la confirmer, si son poste le permet. Une alerte de la liste Suivi et clôture n’est pas concernée : toute personne dont le poste le permet peut y répondre.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: referral_escalation_second_person, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "state": "form_here",
+  "clinical": false,
+  "table": "register_setting_changes (V501, V570)",
+  "basis": "Default yes, as it always worked (V003). The rule in force is stamped on the escalation when it is confirmed and checked by the database (V570).",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=referral_escalation_second_person.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "referral_escalation_second_person"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Another person confirms that an urgent referral alert was seen",
+      "labelFr": "Une autre personne confirme que l’alerte d’une orientation urgente a été vue",
+      "type": "boolean",
+      "currentPath": "settings.key=referral_escalation_second_person.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  }
+ }
+]

@@ -4,7 +4,7 @@ import { acuityOf, getRooms as staffRooms, mxFindEntry, rowLabel } from '../staf
 import type { Acuity, PresenceState } from '../staff/types';
 import { currentRequestLanguage } from '../api/client';
 import * as consult from './consultEncounter';
-import { fromObservations, type Taken } from './vitals';
+import { followVitalRanges, fromObservations, type Taken } from './vitals';
 import { getWardBoard } from '../ward/board';
 import * as labResults from '../consult/results';
 
@@ -44,7 +44,7 @@ export interface Ward { id: Id; name: string; code?: string | null; counts: Reco
 /** Existing GET /queue/{id} (QueueItemResource). */
 export async function getVisit(id: Id): Promise<ConsultVisit> {
   // Queue row (no name: see staff/api rowLabel) + GET triage/consultation-queue/{entryId}/triage for the triage summary.
-  const row = await mxFindEntry(String(id));
+  const [row] = await Promise.all([mxFindEntry(String(id)), followVitalRanges()]);
   const tri = await mx.get<{ arrivalReason?: string | null; narrative?: string | null; observations?: Taken[] }>(
     'clinical', `triage/consultation-queue/${seg(row.entryId)}/triage`).catch(() => null);
   // Opening the patient makes the one audited name read, as the web platform does (lists show number, age and sex only).
@@ -100,7 +100,7 @@ export async function getWards(): Promise<Ward[]> {
 export type Disposition = { type: 'discharged' } | { type: 'admitted'; ward_id: Id; ward_name?: string | null; reason: string };
 /**
  * Saves the note and diagnoses, then: admit = encounter.request_admission {reason}; discharge = submit_discharge_plan {plan} +
- * authorize_discharge {authority} + ADT outcome DISCHARGED (proposed for a second person to confirm). Last, the queue entry is COMPLETEd.
+ * authorize_discharge {authority} + ADT outcome DISCHARGED (confirmed at once unless the hospital asks for a second person). Last, the queue entry is COMPLETEd.
  */
 export async function complete(queueId: Id, sections: Sections, diagnoses: Diagnosis[], disposition: Disposition): Promise<void> {
   const saved = await saveNote(queueId, sections, diagnoses);

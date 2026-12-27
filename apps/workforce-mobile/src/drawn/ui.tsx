@@ -169,13 +169,14 @@ export function MenuGroup({ heading, rows }: { heading: string; rows: { key: str
 }
 
 /** A page or a form of another job, opened by a link. */
-export function NotYourJob() {
+/** off: the hospital switched off the module behind the page, which has nothing to do with the person's job. */
+export function NotYourJob({ off }: { off?: boolean } = {}) {
   const { palette, language } = useA11y();
   const fr = language === 'fr';
   return (
     <Card>
-      <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 20, lineHeight: 26 }} color={palette.nightNavy}>{fr ? 'Hors de votre fonction' : 'Not part of your job'}</AppText>
-      <AppText color={palette.slate}>{fr ? 'Votre fonction ne donne pas accès à cette page.' : 'Your job does not give access to this page.'}</AppText>
+      <AppText accessibilityRole="header" weight="bold" style={{ fontSize: 20, lineHeight: 26 }} color={palette.nightNavy}>{off ? (fr ? 'Non activé dans cet établissement' : 'Not switched on at this hospital') : fr ? 'Hors de votre fonction' : 'Not part of your job'}</AppText>
+      <AppText color={palette.slate}>{off ? (fr ? 'L’établissement a désactivé cette partie de Medicuria. Elle revient dès qu’il la réactive.' : 'The hospital has switched this part of Medicuria off. It comes back as soon as it is switched on again.') : fr ? 'Votre fonction ne donne pas accès à cette page.' : 'Your job does not give access to this page.'}</AppText>
     </Card>
   );
 }

@@ -21,3 +21,5 @@ export async function staffNames():Promise<Map<string,string>>{
  return new Map(lists.flat().filter(p=>typeof p.id==="string"&&!!p.id&&typeof p.name==="string"&&!!p.name.trim()).map(p=>[p.id.toLowerCase(),p.name.trim()]));
 }
 export const nameOf=(names:Map<string,string>,id:string|null|undefined)=>id?names.get(id.toLowerCase())??id.slice(0,8).toUpperCase():"";
+/** The person in a line of a history: the name, or plain words when it cannot be read; never a code. */
+export const personOf=(names:Map<string,string>,id:string|null|undefined):string|{en:string;fr:string}=>id?names.get(id.toLowerCase())??{en:"Name not shown",fr:"Nom non affiché"}:"";

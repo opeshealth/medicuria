@@ -20,6 +20,8 @@ Receives the deceased, confirms identity, keeps custody and storage records, and
 - Every move is recorded and confirmed. By default the attendant who recorded it may confirm it; `custody_move_second_person` asks for another person.
 - Identification keeps the name and what proves it. A release names one body that was identified; a body nobody could identify leaves with a written reason. The database checks this too.
 - A release is checked, then authorised by a person who did not ask for it or check it. This is not a setting.
+- Another person than who asked for a release, or checked its documents, authorises it (`body_release_needs_second_person`, on). Switching this off takes a reason and a second person.
+- When nobody else may authorise a release, the hospital director does (`release_by_director`, on). The release says so.
 - The family or the undertaker signs at handover. Police cases are marked.
 - The storage fee is a setting (`daily_storage_fee`).
 - Printed here: custody/release record.
@@ -47,6 +49,8 @@ Other pages in the menus: Reports.
 | `cold_places` | Cold places in the mortuary (an intake is refused when all are taken) | `6` | on a page |
 | `custody_move_second_person` | A body move is confirmed by another person (1 = yes, 0 = no: the attendant who recorded the move may confirm it) | `0` | on a page |
 | `daily_storage_fee` | Daily storage fee (hospital currency), stamped on a release | `5000` | on a page |
+| `body_release_needs_second_person` | The release of a body is authorised by another person than the one who asked for it or checked the documents (1 = yes, 0 = no) | `1` | on a page |
+| `release_by_director` | When no head doctor may authorise the release of a body, the hospital director does (1 = yes, 0 = no) | `1` | on a page |
 | `identity_max_age_seconds` | Seconds an identity check stays valid for a release step | `15` | on a page |
 | `m27.evidence.issuers` | Authorities accepted as issuers of mortuary death, identity, custody and release evidence | `[]` | on a page |
 | `m27.evidence.maxValidityDays` | Longest validity of issued mortuary death, identity, custody and release evidence (days) | none (the hospital enters it) | on a page |

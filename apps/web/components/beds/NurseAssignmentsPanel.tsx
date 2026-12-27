@@ -25,14 +25,14 @@ const TEXT={
   denied:"Assigning nurses needs the nurse assignment permission (ward manager or head of department).",failed:"The nurse assignments could not be read.",retry:"Try again",
   endEarly:"End assignment",reason:"Reason for ending",confirmEnd:"Confirm end",cancel:"Cancel",staffDown:"The staff list could not be read, so a nurse cannot be chosen.",
   done:"Nurse assigned. The patients of those beds now show under the nurse's \"My patients\".",ended:"Assignment ended.",unknownNurse:"Nurse (not in the staff list)",
-  alreadyAssigned:"This nurse is already assigned to the same beds for an overlapping shift.",window:"The shift must end after it starts, last at most 24 hours, not be over, and start within 14 days.",
+  alreadyAssigned:"This nurse is already assigned to the same beds for an overlapping shift.",window:"The shift must end after it starts, last at most 24 hours, not be over, and start within {days}.",days:"{n} days",daysUnread:"the days your hospital allows",
   reasonShort:"Give a reason of at least 3 characters.",to:"to"},
  fr:{shift:"Poste",action:"Action",nurse:"Infirmier ou infirmière",choose:"Choisir un infirmier ou une infirmière",bed:"Lits",wholeWard:"Tout le service",start:"Début du poste",end:"Fin du poste",assign:"Attribuer",assigning:"Attribution…",
   now:"En poste maintenant",next:"Prévu",none:"Aucun infirmier n'est encore attribué à ce service.",loading:"Lecture des attributions du service…",
   denied:"Attribuer les infirmiers demande la permission d'attribution (responsable de service ou chef de service).",failed:"Les attributions n'ont pas pu être lues.",retry:"Réessayer",
   endEarly:"Terminer l'attribution",reason:"Motif de fin",confirmEnd:"Confirmer la fin",cancel:"Annuler",staffDown:"La liste du personnel n'a pas pu être lue ; impossible de choisir un infirmier.",
   done:"Infirmier attribué. Les patients de ces lits apparaissent dans « Mes patients » de l'infirmier.",ended:"Attribution terminée.",unknownNurse:"Infirmier (absent de la liste du personnel)",
-  alreadyAssigned:"Cet infirmier est déjà attribué aux mêmes lits sur un poste qui se chevauche.",window:"Le poste doit finir après son début, durer au plus 24 heures, ne pas être terminé et commencer dans les 14 jours.",
+  alreadyAssigned:"Cet infirmier est déjà attribué aux mêmes lits sur un poste qui se chevauche.",window:"Le poste doit finir après son début, durer au plus 24 heures, ne pas être terminé et commencer dans {days}.",days:"les {n} jours",daysUnread:"le délai permis par votre hôpital",
   reasonShort:"Indiquez un motif d'au moins 3 caractères.",to:"à"},
 } as const;
 
@@ -49,6 +49,9 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
  const [start,setStart]=useState(()=>iso(new Date()));const [end,setEnd]=useState(()=>iso(new Date(Date.now()+12*3600000)));
  const [busy,setBusy]=useState(false);const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [ending,setEnding]=useState<string|null>(null);const [reason,setReason]=useState("");
+ /** How many days ahead a shift may start: the hospital's setting m04.wards.shiftPlanDays; null while it is not read. */
+ const [planDays,setPlanDays]=useState<number|null>(null);
+ useEffect(()=>{let live=true;void bff<{shiftPlanDays?:number}>("beds","GET","ward-list-settings").then(r=>{if(live&&r.ok&&Number.isInteger(r.data?.shiftPlanDays))setPlanDays(r.data.shiftPlanDays!);});return()=>{live=false;};},[]);
  // one command id per intent, so a retry after a lost reply replays instead of assigning twice
  const intents=useRef<Record<string,string>>({});
 
@@ -75,7 +78,7 @@ export function NurseAssignmentsPanel({wardId,beds,lang,onChanged,initialBed=""}
  const nameOf=(id:string)=>staff.find(id)?.displayName??t.unknownNurse;
  const bedName=(a:Assignment)=>a.bedId?(lang==="fr"?"Lit ":"Bed ")+(a.bed??""):t.wholeWard;
  const when=(a:Assignment)=>formatFacilityDateTime(a.shiftStart,lang,profile.timeZone??undefined)+" "+t.to+" "+formatFacilityDateTime(a.shiftEnd,lang,profile.timeZone??undefined);
- const message=(code:string)=>code==="already_assigned"?t.alreadyAssigned:code==="invalid_input"?t.window:code==="invalid_reason"?t.reasonShort:serverMessage(code,lang);
+ const message=(code:string)=>code==="already_assigned"?t.alreadyAssigned:code==="invalid_input"?t.window.replace("{days}",planDays===null?t.daysUnread:planDays===1?(lang==="fr"?"la journée qui suit":"1 day"):t.days.replace("{n}",String(planDays))):code==="invalid_reason"?t.reasonShort:serverMessage(code,lang);
  const running=useMemo(()=>list.rows.filter(a=>a.running),[list.rows]);
  const planned=useMemo(()=>list.rows.filter(a=>!a.running),[list.rows]);
 

@@ -4,6 +4,8 @@
   "module": "M32",
   "labelEn": "Hours after registration before a pending consent (\"Not possible now\") is due",
   "labelFr": "Heures après l'enregistrement avant qu'un consentement en attente (« Impossible pour l'instant ») soit dû",
+  "helpEn": "When consent could not be asked at arrival, it is due after this many hours.",
+  "helpFr": "Quand le consentement n’a pas pu être demandé à l’arrivée, il est attendu après ce nombre d’heures.",
   "type": "integer",
   "default": 24,
   "min": 1,

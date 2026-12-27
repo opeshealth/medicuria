@@ -19,9 +19,9 @@ test("a new price starts today unless another day is chosen, by the hospital's c
  assert.match(p,/day===facilityToday\(\)\?new Date\(\)\.toISOString\(\):facilityInstant\(day,"00:00"\)/);
  assert.doesNotMatch(p,/v\.from\+"T00:00:00Z"/);
 });
-test("nobody approves their own price, and a job without the right is told so and not that it proposed the price",()=>{
+test("nobody approves their own price unless the hospital allows it, and a job without the right is told so and not that it proposed the price",()=>{
  const p=cx("PriceListPage.tsx");
- assert.match(p,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\} reason=\{r\.proposedByMe===true\?w\("You proposed it: another person approves"\):w\("Your job does not approve prices\."\)\}/);
+ assert.match(p,/disabled=\{barred\|\|!flow\.can\("m19:config_approve"\)\} reason=\{barred\?w\("You proposed it: another person approves"\):w\("Your job does not approve prices\."\)\}/);
 });
 test("each count on Approvals opens the entries it counted",()=>{
  const a=cx("Approvals.tsx");
@@ -106,7 +106,7 @@ test("with several drawers waiting, the one to count can be chosen, and what was
  assert.match(cx("words.ts"),/"Choose the shift to count":"Choisissez/);assert.match(cx("words.ts"),/"Handed over":"/);
 });
 test("Billing setup lets the ledger account be chosen, not typed from memory",()=>{
- const s=cx("Setup.tsx");assert.match(s,/options:isAccount\(f\.name\)\?accounts/);assert.match(s,/label\.toLowerCase\(\),accounts\)/);
+ const s=cx("Setup.tsx");assert.match(s,/options:isAccount\(f\.name\)\?accounts/);assert.match(s,/label\.toLowerCase\(\),accounts,/);
 });
 test("Billing setup says which posting roles have no account yet",()=>{
  assert.match(cx("Setup.tsx"),/rolesLeft\.length>0&&<Note tone="warn">/);assert.match(cx("words.ts"),/"No account chosen yet, so the steps that need it are refused:":"Aucun/);

@@ -5,7 +5,21 @@ import {useCallback,useEffect,useState} from "react";
 import {allPages} from "../../../lib/hr/all-pages";
 import {call} from "../../../lib/hr/client";
 import type {Failure,Page} from "../../../lib/hr/client";
-import type {Adjustment,Line,Period,Run} from "./data";
+import {readSettings} from "../../../lib/settings/client";
+import type {Adjustment,Line,PaySettings,Period,Run} from "./data";
+
+/** The number settings of the payroll service, or null until (or unless) they are read: the forms then use neutral words. */
+export function usePaySettings(on=true):PaySettings{
+ const [found,setFound]=useState<PaySettings>(null);
+ useEffect(()=>{
+  if(!on)return;
+  let live=true;
+  void readSettings("/api/hr/proxy/facility-settings").then(r=>{
+   if(live&&r.ok)setFound(Object.fromEntries(r.view.settings.flatMap(x=>typeof x.value==="number"?[[x.key,x.value]]:[])));});
+  return()=>{live=false;};
+ },[on]);
+ return found;
+}
 
 /** Every change of the month the service holds, read period by period (the service lists them per period). A failed period is a failure, never "none". */
 export function useAllAdjustments(limit=12,on=true){

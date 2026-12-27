@@ -71,11 +71,18 @@ final class ClinicalChangeAuditPgIntegrationTest {
   }
   assertEquals(1,count("SELECT count(*) FROM safety_command_audit WHERE patient_id='"+patient+"' AND actor_id='"+actor+"' AND operation='patient.death_mark_deceased' AND detail_code IS NULL"));
  }
- /** 30 of V1280, one of V1450 (a hand-off told another way) and one of V1507 (the hospital's own witness list). */
+ /** 30 of V1280, one of V1450 (a hand-off told another way), one of V1507 (the hospital's own witness list) and eight of V1590: the wish to switch a
+  *  protected rule off, and seven decisions that one person may take alone where the hospital chose so. */
  @Test void everyTableOfTheMigrationHasItsTrigger()throws Exception{
   assertEquals(1,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND t.tgrelid='public.clinical_outbox_told_another_way'::regclass AND t.tgenabled='O'"));
   assertEquals(1,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND t.tgrelid='public.medication_witness_lists'::regclass AND t.tgenabled='O'"));
-  assertEquals(32,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND NOT t.tgisinternal AND t.tgenabled='O'"));
+  for(String added:List.of("clinical_workflow_rule_off_requests/y_command_audit_added","patient_unmerge_requests/y_one_person_decided_by","patient_reversal_items/y_one_person_decided_by",
+    "patient_attribute_codes/y_one_person_decided_by","patient_attribute_codes/y_one_person_retired_by","imaging_patient_identifiers/y_one_person_approved_by",
+    "observation_quarantine/y_one_person_resolved_by","practitioner_credentials/y_one_person_verified_by")){
+   String[] t=added.split("/");
+   assertEquals(1,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND t.tgrelid='public."+t[0]+"'::regclass AND t.tgname='"+t[1]+"' AND t.tgenabled='O'"),added);
+  }
+  assertEquals(40,count("SELECT count(*) FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid WHERE p.proname='clinical_change_audited' AND NOT t.tgisinternal AND t.tgenabled='O'"));
  }
  @Test void theTriageAuditTakesOnlyRowsOfARealEventAndIsNeverChangedOrRead()throws Exception{
   UUID patient=UUID.randomUUID();

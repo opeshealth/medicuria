@@ -7,6 +7,7 @@ import {ArrowRight,ChevronRight,CircleCheck,Info} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
+import {departmentName} from "../../../lib/service-names";
 import {fill,initials,type Lang,type Src,type T,type Who} from "./finance-home";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {Dw1} from "../../drawn/Dw1"; // the drawing's own sheet first: the overrides below come after it
@@ -39,7 +40,7 @@ export type HeroAction={key:string;label:string;icon:LucideIcon;href?:string;pri
 /** Welcome card (about 380px) and the three large actions beside it, as drawn. An action whose page is not open is a disabled button. */
 export function Hero({who,job,dept,day,lang,actions,t}:{who?:Who;job:string;dept:string;day:string;lang:Lang;actions:HeroAction[];t:T}){
  const own=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):null;
- const line=[[own||job,who?.department||dept].filter(Boolean).join(" | "),day].filter(Boolean).join(" · ");
+ const line=[[own||job,departmentName(who?.department??null,lang)||dept].filter(Boolean).join(" | "),day].filter(Boolean).join(" · ");
  return <div className="cx-top">
   <header className="cx-greet" data-finance-welcome><span>{t.welcome}</span><b>{who?.name||"—"}</b>
    <span className="m" suppressHydrationWarning>{line}</span></header>

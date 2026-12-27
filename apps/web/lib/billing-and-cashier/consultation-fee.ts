@@ -1,5 +1,5 @@
 /** Which price item is the consultation fee (GET consultation-fees/setup): the rows of the card and the choices of its form. Pure, unit-tested. */
-export type FeeRow={mappingId:string;sourceCode:string;chargeCode:string;status:"ACTIVE"|"DRAFT";description?:string|null;descriptionFr?:string|null;currency?:string|null;amountMinor?:number|null;proposedByMe:boolean};
+export type FeeRow={mappingId:string;sourceCode:string;chargeCode:string;status:"ACTIVE"|"DRAFT";description?:string|null;descriptionFr?:string|null;currency?:string|null;amountMinor?:number|null;proposedByMe:boolean;ownDecisionAllowed?:boolean};
 export type FeeSetup={holdsPatient:boolean;fees:FeeRow[];pointsAvailable:boolean;points:{code:string;name:string|null}[]};
 /** The code of the fee every consultation point without its own takes. */
 export const EVERY_POINT="ARRIVAL";

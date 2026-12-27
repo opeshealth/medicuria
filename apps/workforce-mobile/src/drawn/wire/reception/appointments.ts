@@ -36,6 +36,8 @@ async function freeToday(res: Resource[], day: { from: string; to: string }) {
   return got.flat().sort((a, b) => Date.parse(a.slot.startsAt) - Date.parse(b.slot.startsAt));
 }
 
+/** Whether this person may open clinic times now, as the service last said (hospital setting m02.reception.mayPublishSlots). Not read: the service decides. */
+let mayOpen = true;
 /** Appointments of three days, the waiting list and the free times of today. */
 async function load(ctx: Ctx): Promise<WireRow[]> {
   const today = hospitalToday(), day = dayBounds(today);
@@ -43,6 +45,8 @@ async function load(ctx: Ctx): Promise<WireRow[]> {
     appointmentsOn(today), appointmentsOn(addDays(today, 1)), appointmentsOn(addDays(today, 2)),
     optional(mx.get<{ items?: Wait[] }>('scheduling', `${S}/waitlist/page`, { limit: 50 }), { items: [] }),
     optional(resources(), []).then(async (r) => ({ res: r, free: await freeToday(r, day) })),
+    // Kept as soon as it is answered: a list that fails to load does not bring the button back.
+    mx.get<{ viewerMayPublish?: boolean }>('scheduling', `${S}/reception-publish-settings`).then((p) => { mayOpen = p?.viewerMayPublish !== false; }, () => { mayOpen = true; }),
   ]);
   const waiting = (waits.items ?? []).filter((w) => WAIT[w.status]);
   const names = await people([...now, ...next, ...after].map((a) => a.patientRef).concat(waiting.map((w) => w.patient_ref)));
@@ -107,7 +111,8 @@ const book: FormWire = {
 
 const minute = (iso: string, n: number) => new Date(Date.parse(iso) + n * 60_000).toISOString();
 /** The open times of one service on one day: nothing can be booked before these exist. Each time is sent with its own key, so a second send adds none. */
-const openTimes: FormWire = {
+const openTimes: FormWire & { offered: () => boolean } = {
+  offered: () => mayOpen,
   title: 'Open clinic times|Ouvrir des créneaux', submitLabel: 'Open clinic times|Ouvrir des créneaux', needs: ['m02:slot_publish', 'm02:book+m02:arrive'],
   fields: [
     { l: 'Service|Service', ty: 'select', req: true, options: async (ctx): Promise<Option[]> => (await resources()).map((r) => ({ value: r.id, label: resourceName(r, ctx) })) },

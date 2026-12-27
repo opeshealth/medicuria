@@ -112,6 +112,13 @@ const checks:Connector={classic,
   a1:async(row,input)=>send("vehicle-checks/"+row.key+"/step",{expectedVersion:row.version,action:"FAULT",note:note(input)}),
   a2:async(row,input)=>send("vehicle-checks/"+row.key+"/step",{expectedVersion:row.version,action:"FIXED",note:note(input)})},
  reasonCreate:b("the vehicle is found by its registration in the fleet register; register it there first.","le véhicule est retrouvé par son immatriculation dans le parc ; enregistrez-le d’abord.")};
+/** "Another person must do this" stands on the approval of a cost while the hospital asks for it (trip_cost_needs_second_person). Not read: it stands. */
+const costChecker=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,s]=await Promise.all([conn.read!(),fetch("/api/operations/proxy/M25/facility-settings",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+  .then(async x=>x.ok?await x.json() as {settings?:{key:string;value:unknown}[]}:null).catch(()=>null)]);
+ const one=s?.settings?.find(x=>x.key==="trip_cost_needs_second_person")?.value===0;
+ return one&&r.phase==="ready"?{...r,rows:r.rows.map(x=>({...x,onePerson:true}))}:r;
+}});
 const COST_ST:Record<string,string>={PENDING:"PENDING",APPROVED:"DONE",REFUSED:"REJECTED"};
 const tripcost:Connector={classic,
  read:()=>rows("costs?limit=100",r=>({id:short(r.costId),key:str(r.costId),st:COST_ST[upper(r.decision)]??"PENDING",raw:r,at:str(r.recordedAt)||null,log:[],
@@ -154,7 +161,7 @@ async function caseCall(path:string,payload?:Record<string,unknown>):Promise<Cas
   if(res.ok)return {ok:true,data:body};
   const error=body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"request_failed";
   // These refusals are about the vehicle or the trip, not about the person's role: the form then shows their own words.
-  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error)?422:res.status};
+  return {ok:false,error,status:VEHICLE_REFUSALS.includes(error.replace(/_reason$/,""))?422:res.status};
  }catch{return {ok:false,error:"operations_unavailable",status:0};}
 }
 /** One command of a register case, whose id is kept until a definite answer, so that a retry repeats the same command. */
@@ -308,4 +315,4 @@ export const TRANSPORT:Connectors={board:{...boardWired,rights:{act:{a0:DISPATCH
  exceptions:{...offering(withCases(exceptions,"exceptions",io),async()=>({choices:await tripChoices("f0",NONE)})),rights:{create:CREW,act:{a0:"m25:escalate",a1:"m25:resolve"}},later:["f2"]},
  fleet:{...fleet,rights:{create:DISPATCH,act:{a0:DISPATCH,a1:DISPATCH}}},
  checks:{...offering(checks,async()=>{const v=await rows("vehicles?limit=100",vehicleRow);return {choices:{f0:{...vehicleChoices(v).f1,other:b("This vehicle is not in the fleet: add it there first.","Ce véhicule n’est pas dans le parc : ajoutez-le d’abord.")}},start:oneVehicle(v,"f0")};}),rights:{create:CREW,act:{a0:CREW,a1:CREW,a2:DISPATCH}}},
- tripcost:{...offering(tripcost,async()=>({choices:await tripChoices("f0",b("This number is not among the latest trips.","Ce numéro n’est pas parmi les derniers trajets."))})),money:["f2"],rights:{create:COST,act:{a0:COST,a1:COST}}}};
+ tripcost:{...offering(costChecker(tripcost),async()=>({choices:await tripChoices("f0",b("This number is not among the latest trips.","Ce numéro n’est pas parmi les derniers trajets."))})),money:["f2"],rights:{create:COST,act:{a0:COST,a1:COST}}}};

@@ -22,7 +22,7 @@ const str=(v:unknown)=>typeof v==="string"?v:"";
 const SYSTEM=/^(https?:\/\/[A-Za-z0-9./_#-]{3,180}|urn:[A-Za-z0-9:._-]{3,180})$/;
 const CODE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const T={
- en:{title:"Task category rules",lead:"A task can be created only for a category with an active rule. One person proposes a rule; a different person activates or rejects it.",
+ en:{title:"Task category rules",lead:"A task can be created only for a category with an active rule. One person proposes a rule; a different person activates or rejects it, unless your hospital lets one person do both.",
   loading:"Loading the rules…",empty:"No rule has been proposed yet.",failed:"The rules could not be read. This does not mean there are none.",denied:"Your role cannot view the task category rules.",retry:"Try again",
   category:"Category",version:"Version",grace:"Overdue after",critical:"Critical",escalate:"Escalates after",verify:"Second-nurse check",source:"Policy document",status:"Status",proposed:"Proposed",by:"by",yes:"Yes",no:"No",minutes:"min",
   propose:"Propose a rule",system:"Category code system",systemHint:"The hospital's code system address, for example urn:hospital:nursing-task-category.",code:"Category code",codeHint:"Letters, digits, dot, dash or underscore.",
@@ -31,7 +31,7 @@ const T={
   note:"Decision note",noteHint:"Required to reject (300 characters at most).",activate:"Activate",reject:"Reject",retire:"Retire",confirmActivate:"Activate the rule for {c}? It replaces the current active rule of this category.",
   confirmReject:"Reject the proposed rule for {c}?",confirmRetire:"Retire the active rule for {c}? Tasks of this category can no longer be created until a new rule is active.",
   done:"The service accepted the change.",refused:"Refused: ",needNote:"Enter a decision note to reject.",pending:"Awaiting a second person",noRole:"Your role cannot do this step."},
- fr:{title:"Règles des catégories de tâches",lead:"Une tâche ne peut être créée que pour une catégorie dotée d’une règle active. Une personne propose une règle ; une autre l’active ou la rejette.",
+ fr:{title:"Règles des catégories de tâches",lead:"Une tâche ne peut être créée que pour une catégorie dotée d’une règle active. Une personne propose une règle ; une autre l’active ou la rejette, sauf si votre hôpital laisse une seule personne faire les deux.",
   loading:"Chargement des règles…",empty:"Aucune règle proposée pour l’instant.",failed:"Les règles n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune.",denied:"Votre rôle ne permet pas de voir les règles des catégories de tâches.",retry:"Réessayer",
   category:"Catégorie",version:"Version",grace:"En retard après",critical:"Critique",escalate:"Escalade après",verify:"Contrôle par un second infirmier",source:"Document de politique",status:"État",proposed:"Proposée",by:"par",yes:"Oui",no:"Non",minutes:"min",
   propose:"Proposer une règle",system:"Système de codes de la catégorie",systemHint:"Adresse du système de codes de l’hôpital, par exemple urn:hospital:nursing-task-category.",code:"Code de la catégorie",codeHint:"Lettres, chiffres, point, tiret ou soulignement.",
@@ -64,7 +64,7 @@ const minutes=(v:string)=>/^\d{1,5}$/.test(v.trim())&&Number(v)<=10080?Number(v)
 const EMPTY={system:"",code:"",grace:"",critical:false,escalate:"",verify:false,source:""};
 
 /** The hospital's rules for nursing tasks: proposed by one person, activated or rejected in a review, and retired. */
-export function NursingTaskRules({lang}:{lang:Lang}){
+export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page has its own form to propose a rule. */listOnly?:boolean}){
  const t=T[lang];
  const [rows,setRows]=useState<Json[]|null>(null),[failure,setFailure]=useState<"denied"|"failed"|null>(null);
  const [f,setF]=useState(EMPTY),[note,setNote]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
@@ -127,7 +127,7 @@ export function NursingTaskRules({lang}:{lang:Lang}){
       :<button type="button" disabled={busy||denied.has("review")} onClick={()=>void retire(p)}><Ban aria-hidden="true"/>{t.retire}</button>}
       {denied.has("review")&&<p className={styles.muted}>{t.noRole}</p>}</td></tr>)}</tbody></table></div>}
   {live.some(p=>p.status==="PROPOSED")&&<Field lang={lang} label={t.note} hint={t.noteHint}><input id="ntr-note" value={note} maxLength={300} autoComplete="off" onChange={e=>setNote(e.target.value)}/></Field>}
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+  {!listOnly&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <FormSection legend={t.propose} columns={2}>
     <Field lang={lang} label={t.system} required hint={t.systemHint}><input id="ntr-system" value={f.system} maxLength={190} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,system:e.target.value}))}/></Field>
     <Field lang={lang} label={t.code} required hint={t.codeHint}><input id="ntr-code" value={f.code} maxLength={64} spellCheck={false} autoComplete="off" onChange={e=>setF(s=>({...s,code:e.target.value}))}/></Field>
@@ -139,7 +139,7 @@ export function NursingTaskRules({lang}:{lang:Lang}){
    </FormSection>
    <div className={styles.actions}><button type="submit" className={styles.primaryAction} disabled={busy||denied.has("propose")}><Plus aria-hidden="true"/>{t.submit}</button></div>
    {denied.has("propose")&&<p className={styles.muted}>{t.noRole}</p>}
-  </form>
+  </form>}
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dialog}
  </section>;

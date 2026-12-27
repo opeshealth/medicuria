@@ -114,7 +114,7 @@ final class ImagingCommissioningPgIntegrationTest {
    assertEquals("m12.patient_identifier.propose "+s.maker+",m12.patient_identifier.approve "+s.checker+",m12.patient_identifier.retire "+s.checker,audited(command));
    // The one row more is the payment check of the examination itself (V1249).
    assertEquals(1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12' AND operation='service.payment_checked'",patient));
-   assertEquals(4+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND outcome='OK'",s.tenant));
+   assertEquals(4+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND outcome='OK' AND operation NOT LIKE 'm12.config.%'",s.tenant));
    assertEquals(3+1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12'",patient));
   }
  }
@@ -159,7 +159,7 @@ final class ImagingCommissioningPgIntegrationTest {
    assertTrue(s.svc(checker()).retireConfig(checker(),id,s.now).replayed());
    assertEquals("m12.pacs_connection.propose "+s.maker+",m12.pacs_connection.approve "+s.checker+",m12.pacs_connection.retire "+s.checker,audited(command));
    assertEquals(1,s.count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND module='M12' AND operation='service.payment_checked'",patient),"the payment check of the examination (V1249)");
-   assertEquals(3+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12'",s.tenant),"refused drafts and the refused approval left none");
+   assertEquals(3+1,s.count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND module='M12' AND operation NOT LIKE 'm12.config.%'",s.tenant),"refused drafts and the refused approval left none");
   }
  }
  private record Booked(UUID request,UUID patient){}

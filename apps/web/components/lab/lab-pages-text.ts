@@ -112,7 +112,7 @@ const en={
   teamDay:"Day",teamShiftTemplate:"Shift",teamSaveShift:"Save shift",
   teamNoDraft:"No draft laboratory roster exists for this week. Rosters are created and approved on the staff roster screen.",
   teamDays:["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"],
-  setOff:"Off",setErrForm:"Fill in every field with a valid value.",
+  setOff:"Off",setErrForm:"Fill in every field with a valid value.",setThis:"this setting",setWaits:"Sent, not in force yet: “{name}” to {value}. Another person decides: they make the same change here, or approve it in the control panel under Waiting for approval.",
   stockManageNote:"Requests are created and followed in the stock system; this page shows your requests.",
   stockNewInSystem:"New request in the stock system",stockOpenSystem:"Open the stock requests",
 };
@@ -370,7 +370,7 @@ const fr:typeof en={
   teamDay:"Jour",teamShiftTemplate:"Poste",teamSaveShift:"Enregistrer le poste",
   teamNoDraft:"Aucun planning de laboratoire en brouillon n’existe pour cette semaine. Les plannings sont créés et approuvés sur l’écran des plannings du personnel.",
   teamDays:["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"],
-  setOff:"Non",setErrForm:"Renseignez chaque champ avec une valeur valide.",
+  setOff:"Non",setErrForm:"Renseignez chaque champ avec une valeur valide.",setThis:"ce réglage",setWaits:"Envoyé, pas encore en vigueur : « {name} » vers {value}. Une autre personne décide : elle fait la même modification ici, ou l’approuve dans le panneau de contrôle, sous En attente d’approbation.",
   stockManageNote:"Les demandes sont créées et suivies dans le système de stock ; cette page montre vos demandes.",
   stockNewInSystem:"Nouvelle demande dans le système de stock",stockOpenSystem:"Ouvrir les demandes de stock",
 };

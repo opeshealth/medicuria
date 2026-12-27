@@ -38,7 +38,7 @@ export const TITLES:Record<Lang,Record<ImagingPage,[string,string]>>={
   "contrast-and-consumables":["Contrast and consumables","What the imaging room holds. More is asked from the stock office in Stock requests."],
   "payment-and-cover":["Payment and cover","Read from the cashier. Imaging never takes money; an emergency is never held for payment."],
   tariffs:["Tariffs","View only. Prices are set and approved by finance."],
-  approvals:["Approvals","Protocols, templates and screening questions wait for a second person"],
+  approvals:["Approvals","Protocols, templates and screening questions wait for approval"],
   "audit-trail":["Audit trail","Who did what and when. Entries are only ever added."],
   settings:["Settings","Hospital choices for imaging. Every change is audited."]},
  fr:{"request-queue":["File des demandes","Demandes des médecins en attente de validation et de protocole"],
@@ -64,7 +64,7 @@ export const TITLES:Record<Lang,Record<ImagingPage,[string,string]>>={
   "contrast-and-consumables":["Produits de contraste et consommables","Ce que détient le service d'imagerie. Le complément se demande au magasin dans Demandes de stock."],
   "payment-and-cover":["Paiement et couverture","Lu depuis la caisse. L'imagerie n'encaisse jamais d'argent ; une urgence n'est jamais retardée pour un paiement."],
   tariffs:["Tarifs","Consultation seulement. Les prix sont fixés et approuvés par les finances."],
-  approvals:["Approbations","Les protocoles, modèles et questionnaires de sécurité attendent une seconde personne"],
+  approvals:["Approbations","Les protocoles, modèles et questionnaires de sécurité attendent une approbation"],
   "audit-trail":["Journal d'audit","Qui a fait quoi et quand. Les entrées sont uniquement ajoutées."],
   settings:["Réglages","Choix de l'hôpital pour l'imagerie. Chaque modification est tracée."]},
 };
@@ -82,7 +82,9 @@ export const STATUS_TONE:Record<Drawn,"warn"|"info"|"urg"|"ok"|"rou">={New:"warn
 export type Pri="Emergency"|"Urgent"|"Routine";
 export const PRIORITY:Record<Lang,Record<Pri,string>>={en:{Emergency:"Emergency",Urgent:"Urgent",Routine:"Routine"},fr:{Emergency:"Urgence",Urgent:"Urgent",Routine:"Routine"}};
 export const PRIORITY_TONE:Record<Pri,"crit"|"urg"|"info">={Emergency:"crit",Urgent:"urg",Routine:"info"};
-const SCANNER_WORDS:Record<string,[string,string]>={CR:["X-ray","Radio"],DX:["X-ray","Radio"],DR:["X-ray","Radio"],XR:["X-ray","Radio"],CT:["CT scanner","Scanner"],US:["Ultrasound","Échographie"],MR:["MRI","IRM"],MG:["Mammography","Mammographie"],RF:["Fluoroscopy","Radioscopie"],NM:["Nuclear medicine","Médecine nucléaire"]};
+const SCANNER_WORDS:Record<string,[string,string]>={CR:["X-ray","Radio"],DX:["X-ray","Radio"],DR:["X-ray","Radio"],XR:["X-ray","Radio"],CT:["CT scanner","Scanner"],US:["Ultrasound","Échographie"],MR:["MRI","IRM"],MG:["Mammography","Mammographie"],RF:["Fluoroscopy","Radioscopie"],NM:["Nuclear medicine","Médecine nucléaire"],XA:["Angiography","Angiographie"],PT:["PET scan","TEP"]};
+/** The types of examination a hospital sets questions and report templates for: the list of the control panel (registers/facility-settings.json, m12.config). */
+export const EXAM_TYPES=["DX","CR","US","CT","MR","MG","RF","XA","NM","PT"] as const;
 /** A scanner code in plain words; a code without a word stays as it is. */
 export const modalityWord=(code:string,lang:Lang)=>SCANNER_WORDS[code]?.[lang==="fr"?1:0]??code;
 /** The drawn group of a scanner code (CR, DX… are X-ray). */
@@ -137,7 +139,7 @@ export const T={
    recordMovement:"Record use, wastage or count",movementKind:"Movement",usedWord:"Used",wastedWord:"Wasted",countedWord:"Counted — sets the quantity",quantityLabel:"Quantity",referenceLabel:"Order number or reason",
    ackMinutes:"Acknowledge a critical finding within (minutes)",escalateRole:"Escalate to a role code (letters, optional)",vettingRequired:"Vetting is required before scheduling",settingsReason:"Reason for changing these rules (in your own words)",
    saveSettings:"Save the settings",walkInFact:"Walk-in imaging without an appointment (order-flow setting, read here)",workflowRules:"Workflow rules",currentVersion:"Settings version in force",changedBy:"Changed by",
-   approvalsNote:"A draft waits for a second person. The person who drafted it cannot approve it.",draftNew:"Draft a new version",configContent:"Content as a JSON object, supplied by the clinical authority",draftedBy:"Drafted by",approvedBy2:"Approved by",
+   approvalsNote:"A draft waits for approval. The person who drafted it can approve it only where the hospital allows it.",draftNew:"Draft a new version",configContent:"Content as a JSON object, supplied by the clinical authority",draftedBy:"Drafted by",approvedBy2:"Approved by",
    approveBtn:"Approve",retireBtn:"Retire",draftBtn:"Save as draft",versionWord:"Version",
    readPayment:"Read payment and cover",priceLabel:"Price",accountWord:"Billing account",chargedWord:"Charged on the account",outstandingWord:"Outstanding",clearedWord:"Cleared",coverWord:"Cover",
    noAccountLine:"No billing account could be read for this patient.",notInTariff:"No approved price in the tariff for this examination.",onePriceNote:"The tariff keeps one price per examination. Finance sets it outside imaging.",
@@ -193,7 +195,7 @@ export const T={
    recordMovement:"Noter une utilisation, une perte ou un inventaire",movementKind:"Mouvement",usedWord:"Utilisé",wastedWord:"Perdu",countedWord:"Compté — fixe la quantité",quantityLabel:"Quantité",referenceLabel:"Numéro de demande ou motif",
    ackMinutes:"Accuser réception d'une découverte critique sous (minutes)",escalateRole:"Escalader vers un code de rôle (lettres, facultatif)",vettingRequired:"Validation exigée avant la programmation",settingsReason:"Motif du changement de ces règles (avec vos propres mots)",
    saveSettings:"Enregistrer les paramètres",walkInFact:"Imagerie sans rendez-vous, en accès libre (paramètre du circuit des demandes, lu ici)",workflowRules:"Règles de circuit",currentVersion:"Version des paramètres en vigueur",changedBy:"Modifié par",
-   approvalsNote:"Un brouillon attend une seconde personne. Son rédacteur ne peut pas l'approuver.",draftNew:"Rédiger une nouvelle version",configContent:"Contenu en objet JSON, fourni par l'autorité clinique",draftedBy:"Rédigé par",approvedBy2:"Approuvé par",
+   approvalsNote:"Un brouillon attend une approbation. Son rédacteur ne peut l'approuver que si l'hôpital le permet.",draftNew:"Rédiger une nouvelle version",configContent:"Contenu en objet JSON, fourni par l'autorité clinique",draftedBy:"Rédigé par",approvedBy2:"Approuvé par",
    approveBtn:"Approuver",retireBtn:"Retirer",draftBtn:"Enregistrer le brouillon",versionWord:"Version",
    readPayment:"Lire le paiement et la prise en charge",priceLabel:"Prix",accountWord:"Compte de facturation",chargedWord:"Facturé sur le compte",outstandingWord:"Restant dû",clearedWord:"Apuré",coverWord:"Couverture",
    noAccountLine:"Aucun compte de facturation n'a pu être lu pour ce patient.",notInTariff:"Aucun prix approuvé au tarif pour cet examen.",onePriceNote:"Le tarif garde un seul prix par examen. Les finances le fixent hors de l'imagerie.",

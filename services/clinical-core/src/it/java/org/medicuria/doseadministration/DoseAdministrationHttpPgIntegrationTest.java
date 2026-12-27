@@ -46,7 +46,7 @@ final class DoseAdministrationHttpPgIntegrationTest {
  private static final String P="/api/v1/clinical";
  private static String given(){return "\"medication\":{\"system\":\""+MEDS+"\",\"code\":\"M1\"},\"doseValue\":\"7\",\"unit\":{\"system\":\""+UNITS+"\",\"code\":\"U1\"},\"route\":{\"system\":\""+ROUTES+"\",\"code\":\"R1\"}";}
  private static String checkBody(DoseAdministrationPorts.DoseOrder o,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+o.patientId()+"\",\"orderVersion\":1,\"identityMethod\":\"SYNTHETIC_SCAN\",\"scanRef\":\"SYNTHETIC-SCAN-0001\","+given()+extra+"}";}
- private static String giveBody(DoseAdministrationPorts.DoseOrder o,String check,long rev,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+o.patientId()+"\",\"checkId\":\""+check+"\",\"orderVersion\":1,\"safetyRevision\":"+rev+","+given()+",\"occurredAt\":\""+Instant.now()+"\",\"entryMode\":\"REALTIME\""+extra+"}";}
+ private static String giveBody(DoseAdministrationPorts.DoseOrder o,String check,long rev,String extra){return "{\"commandId\":\""+UUID.randomUUID()+"\",\"doseId\":\""+o.doseId()+"\",\"patientId\":\""+o.patientId()+"\",\"checkId\":\""+check+"\",\"orderVersion\":1,\"safetyRevision\":"+rev+","+given()+",\"occurredAt\":\""+Instant.now()+"\",\"entryMode\":\"REALTIME\",\"batchNumber\":\"LOT-1\",\"productExpiry\":\"2099-12\""+extra+"}";}
 
  private static String proposePolicy(String cmd){return "{\"commandId\":\""+cmd+"\",\"evidenceRef\":\"SYNTHETIC-EVIDENCE-0002\",\"payload\":"+policyJson(true,DOWNTIME)+"}";}
  private static String approve(){return "{\"commandId\":\""+UUID.randomUUID()+"\"}";}

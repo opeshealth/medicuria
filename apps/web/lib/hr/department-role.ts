@@ -45,7 +45,7 @@ export type OutcomeLine={text:string;tone:"ok"|"warn"};
 export function outcomeLines(r:DepartmentRoleReply,t:Say):OutcomeLine[]{
  const out:OutcomeLine[]=[];
  out.push(r.department.status==="WAITING_APPROVAL"
-  ?{tone:"warn",text:t("The change of department is asked for. It waits for a second person to approve it.","Le changement de service est demandé. Il attend l’approbation d’une seconde personne.")}
+  ?{tone:"warn",text:t("The change of department is asked for. It waits for approval.","Le changement de service est demandé. Il attend une approbation.")}
   :{tone:"ok",text:r.department.status==="CHANGED"?t("The department is saved.","Le service est enregistré."):t("The department is already the one chosen.","Le service est déjà celui choisi.")});
  if(r.role){
   const post=postName(r.role.role,t);

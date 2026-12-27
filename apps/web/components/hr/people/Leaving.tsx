@@ -53,12 +53,13 @@ const reasonWord=(k:string,fr:boolean)=>{const r=LEAVING_REASONS.find(x=>x[0]===
 
 // ------------------------------------------------------------------ the staff file
 /** The one form that starts a leaving, for the card and the button at the top of the file. */
-export function startLeavingSpec({t,fr,staffId,name,onDone}:{t:(en:string,fr:string)=>string;fr:boolean;staffId:string;name:string;onDone:()=>void}):FormSpec{
+export function startLeavingSpec({t,fr,staffId,name,secondPerson,onDone}:{t:(en:string,fr:string)=>string;fr:boolean;staffId:string;name:string;/** The setting leaving_second_person_required, when the page has read it. */secondPerson?:boolean;onDone:()=>void}):FormSpec{
  return {title:t("Start leaving","Lancer le départ"),intro:name,icon:DoorOpen,ok:t("Record the leaving","Enregistrer le départ"),
   fields:[{k:"kind",label:t("Reason for leaving","Motif du départ"),type:"select",req:true,opts:LEAVING_REASONS.map(r=>[r[0],r[fr?2:1]])},
    {k:"lastDay",label:t("Last working day","Dernier jour de travail"),type:"date",req:true},{k:"reason",label:t("Explanation","Explication"),type:"area",req:true},
    {k:"urgent",label:t("Take the access away now?","Retirer l’accès maintenant ?"),type:"select",req:true,opts:[["NO",t("No, the access ends on the last day","Non, l’accès se termine le dernier jour")],["YES",t("Yes, urgent removal: now, without waiting","Oui, retrait urgent : maintenant, sans attendre")]]}],
-  initial:{urgent:"NO"},note:t("Unless the hospital chose otherwise, a second person approves the leaving. An urgent removal closes the sign-in at once.","Sauf choix contraire de l’hôpital, une seconde personne approuve le départ. Un retrait urgent ferme l’accès tout de suite."),
+  initial:{urgent:"NO"},note:(secondPerson===undefined?t("Unless the hospital chose otherwise, a second person approves the leaving.","Sauf choix contraire de l’hôpital, une seconde personne approuve le départ."):secondPerson?t("A second person approves the leaving.","Une seconde personne approuve le départ."):t("One person is enough here: nobody else has to approve the leaving.","Une seule personne suffit ici : personne d’autre n’a à approuver le départ."))
+   +" "+t("An urgent removal closes the sign-in at once.","Un retrait urgent ferme l’accès tout de suite."),
   run:(v,key)=>send(`staff/${staffId}/leaving`,{kind:v.kind,lastDay:v.lastDay,reason:v.reason,urgent:v.urgent==="YES"},key,fr),onDone,said:()=>t("The leaving is recorded.","Le départ est enregistré.")};
 }
 /** The leaving card of a person's file: start a leaving, or open the one there is. */
@@ -69,7 +70,7 @@ export function StaffLeaving({staffId,name,ended}:{staffId:string;name:string;en
  if(st.phase==="loading")return <DwCard title={title}><p className="fnote" role="status">{t("Loading…","Chargement…")}</p></DwCard>;
  if(st.phase==="failed")return <DwCard title={title}><Unread failure={st.failure} again={again}/></DwCard>;
  const c=st.data.leaving,open=!!c&&(c.status==="REQUESTED"||c.status==="APPROVED");
- const start=()=>openForm(startLeavingSpec({t,fr,staffId,name,onDone:again}));
+ const start=()=>openForm(startLeavingSpec({t,fr,staffId,name,secondPerson:st.data.secondPersonRequired,onDone:again}));
  return <DwCard title={title}>
   {c?<DwKv rows={[[t("Status","Statut"),<StatusPill key="s" status={c.status}/>],[t("Last working day","Dernier jour de travail"),fmtDate(c.lastDay,lang)],[t("Reason","Motif"),reasonWord(c.reasonKind,fr)],[t("Sign-in","Connexion"),<AccessPill key="a" access={c.access}/>]]}/>
    :<DwEmpty>{t("No leaving recorded.","Aucun départ enregistré.")}</DwEmpty>}

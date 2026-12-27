@@ -70,13 +70,16 @@ test("the requests from the pharmacy have a page, an answer that is never sent t
  assert.match(ui,/r\.status==="SENT"&&mayAnswer&&r\.requestedBy!==me/);
  assert.match(read(UI+"Pages.tsx"),/pharmacy\.shown&&<button/);
 });
-test("settings: the drawn sections stand on top and the whole older page stays below",()=>{
+test("settings: one page with one heading; the drawn sections are categories of it like the others",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/<HospitalSettings role=\{role\}>\{classicNode\}<\/HospitalSettings>:classicNode;/);
- assert.match(read(UI+"HospitalSettings.tsx"),/<SettingsPage role=\{role\}\/>[\s\S]*\{children\}/);
- assert.match(read(FC+"M29ScreenFrame.tsx"),/useContext\(UnderSettings\)\?"h2":"h1"/);
+ assert.match(read(UI+"HospitalSettings.tsx"),/<SettingsPage key=\{section\} role=\{role\} only=\{section\}\/>[\s\S]*\{children\}/);
+ assert.match(read(FC+"SettingsArea.tsx"),/drawn\?\.show\(drawnArea\.id\)/);
+ assert.match(read(FC+"M29ScreenFrame.tsx"),/<h1 id="m29-heading">/);
  for(const s of SPEC.settings.flatMap(x=>x.rows))for(const l of ["en","fr"])assert.notEqual(settingLabel(s.k,l),s.k);
  for(const k of ["unl","rcm","rcs","rci","epr","sp"])assert.notEqual(settingLabel(k,"fr"),k);
+ for(const k of ["tpm","ejobs","erh"])assert.notEqual(settingLabel(k,"fr"),k);
+ assert.equal(settingValue("ejobs","JOB_DOCTOR,JOB_NURSE","en"),"Doctor, Nurse");
  assert.equal(settingValue("sp","true","fr"),"Oui");assert.equal(settingValue("ema","","en"),"—");
  assert.notEqual(settingRefusal("maker_checker_required","en"),settingRefusal("something_else","en"));
 });

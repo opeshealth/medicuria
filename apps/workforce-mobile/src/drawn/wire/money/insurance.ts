@@ -6,7 +6,7 @@ import { mx } from '../../../medicuria/gateway';
 import type { Ctx, DocData, FormWire, HomeWire, Option, Outcome, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, num, showDate, showDateTime } from '../util';
 import { utcTime } from '../shared/office';
-import { NO_PROFILE, PATIENT, amount, codeWords, currency, explain, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
+import { NO_PROFILE, PATIENT, amount, choiceList, codeWords, currency, explain, hospitalChoices, money, n, nameOf, onePatient, people, rawOf, readable, refuse, rowsOf, s, say, seg, short, type Rec } from './kit';
 import { REMITTANCE } from './print';
 import { unreadIn } from '../unread';
 
@@ -27,6 +27,12 @@ const number = (c: Rec) => short(c.id);
 const day = (iso: string, ctx: Ctx) => showDate(iso, ctx.lang) || iso;
 
 const payers = async () => rowsOf(await mx.get('insurance', 'insurance/payers', { limit: 100 }));
+/** The lists of codes the hospital uses (M19 insurance_code_systems), as on the computer. The rule stores the English name. Without the setting: the three drawn ones. */
+const CODE_LIST: WireField = { l: 'List of codes|Liste de codes', ty: 'select', req: true, options: async (ctx) => {
+  await hospitalChoices();
+  const own = choiceList('insurance_code_systems');
+  return (own.length ? own : [{ en: 'ICD-10', fr: 'CIM-10' }, { en: 'Tariff', fr: 'Tarif' }, { en: 'None', fr: 'Aucune' }]).map((x) => ({ value: x.en, label: ctx.lang === 'fr' ? x.fr : x.en }));
+} };
 /** The register matches an insurer by its name, so the name is what is sent. */
 const INSURER: WireField = { l: 'Insurer|Assureur', ty: 'select', req: true, options: async () => (await payers()).filter((p) => p.status === 'ACTIVE').map((p) => ({ value: s(p.name), label: join(s(p.name), s(p.plan_name)) })) };
 type Word = { label: string; tone: Tone };
@@ -67,7 +73,7 @@ const factsDoc = { kind: 'doc' as const, load: async (_ctx: Ctx, row: WireRow | 
 // ---------------------------------------------------------------- claims
 
 const CLAIM: Record<string, Word> = {
-  NEW: { label: 'To check|À vérifier', tone: 'info' }, PENDING: { label: 'Checked, a second person sends|Vérifiée, une seconde personne envoie', tone: 'warn' }, OK: { label: 'Ready to send|Prête à envoyer', tone: 'info' },
+  NEW: { label: 'To check|À vérifier', tone: 'info' }, PENDING: { label: 'Checked, to approve|Vérifiée, à approuver', tone: 'warn' }, OK: { label: 'Ready to send|Prête à envoyer', tone: 'info' },
   SENT: { label: 'Sent, waiting for payment|Envoyée, en attente de paiement', tone: 'warn' }, DONE: { label: 'Paid|Payée', tone: 'ok' }, ALERT: { label: 'Refused or partly paid|Refusée ou payée en partie', tone: 'bad' },
 };
 export const WORKING: Record<string, Word> = {
@@ -210,10 +216,10 @@ export const SCREENS: ScreenMap = {
       'Send claim': {
         when: (r) => ['NEW', 'PENDING', 'OK'].includes(stateOf(r)),
         check: (v) => (v[0] === 'No' ? ['Complete the attachments first.|Complétez d’abord les pièces jointes.'] : []),
-        note: 'A claim is checked, then approved by a second person, then marked as sent. Each time you press, it moves one step. The system does not send it to the insurer.|Une demande est vérifiée, puis approuvée par une seconde personne, puis marquée comme envoyée. Chaque envoi avance d’une étape. Le système ne l’envoie pas à l’assureur.',
+        note: 'A claim is checked, then approved, then marked as sent. Each time you press, it moves one step. The system does not send it to the insurer.|Une demande est vérifiée, puis approuvée, puis marquée comme envoyée. Chaque envoi avance d’une étape. Le système ne l’envoie pas à l’assureur.',
         submit: async ({ row, key, ctx }) => {
           const c = rawOf(row), st = stateOf(row!);
-          if (st === 'NEW') { await step(ctx, c, 'a0', undefined, key); return done('Checked. A second person must now approve it.|Vérifiée. Une seconde personne doit maintenant l’approuver.'); }
+          if (st === 'NEW') { await step(ctx, c, 'a0', undefined, key); return done('Checked. It must now be approved.|Vérifiée. Elle doit maintenant être approuvée.'); }
           if (st === 'PENDING') { await step(ctx, c, 'a1', undefined, key); return done('Approved. Send it to the insurer, then press Send claim once more.|Approuvée. Envoyez-la à l’assureur, puis appuyez encore sur Envoyer.'); }
           await create(ctx, 'submissions', { f0: number(c), f1: s(c.version), f2: hospitalToday() }, { patientRef: s(c.patient_ref) || undefined }, key);
           return done('Marked as sent.|Marquée comme envoyée.');
@@ -278,7 +284,7 @@ export const SCREENS: ScreenMap = {
     rowActions: {
       'Add a code|Ajouter un code': {
         when: (r) => !!rawOf(r).name && rawOf(r).status === 'DRAFT',
-        fields: [{ l: 'What|Quoi', ty: 'select', req: true, o: ['Covered service|Prestation couverte', 'Needs permission|Accord préalable requis'] }, { l: 'List of codes|Liste de codes', ty: 'select', req: true, o: ['ICD-10|CIM-10', 'Tariff|Tarif', 'None|Aucune'] }, { l: 'Code|Code', ty: 'text', req: true }, { l: 'Name|Intitulé', ty: 'text' }],
+        fields: [{ l: 'What|Quoi', ty: 'select', req: true, o: ['Covered service|Prestation couverte', 'Needs permission|Accord préalable requis'] }, CODE_LIST, { l: 'Code|Code', ty: 'text', req: true }, { l: 'Name|Intitulé', ty: 'text' }],
         note: 'Finance approves the insurer once it has at least one covered service.|La comptabilité approuve l’assureur dès qu’il a au moins une prestation couverte.',
         check: (v) => (v[2] && !/^[A-Za-z0-9_.-]{1,64}$/.test(v[2].trim()) ? ['The code has letters, digits, dots and dashes only.|Le code ne contient que des lettres, des chiffres, des points et des tirets.'] : []),
         submit: async ({ values: v, row, key, ctx }) => {

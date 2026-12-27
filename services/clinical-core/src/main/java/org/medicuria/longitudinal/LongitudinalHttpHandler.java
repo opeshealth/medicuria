@@ -157,7 +157,7 @@ public final class LongitudinalHttpHandler implements HttpHandler {
         if(bytes.length!=Integer.parseInt(x.getRequestHeaders().getFirst("Content-Length"))){reject(x,400,"invalid_request",requestId);return;}
         body=LongitudinalStrictJson.decode(bytes);
         capability=body.operation().startsWith("note.")?"note.write":body.operation().startsWith("observation.")?
-          "observation.write":"encounter.write";
+          "observation.write":LongitudinalAuthenticatedGateway.capability(identity.get(),body.operation());
       }
       var proof=evidence.resolve(identity.get(),route.patient(),capability,now);
       if(proof==null||proof.isEmpty()){reject(x,404,"not_found",requestId);return;}

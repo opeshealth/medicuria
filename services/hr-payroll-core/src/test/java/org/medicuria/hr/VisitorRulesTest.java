@@ -40,6 +40,7 @@ class VisitorRulesTest {
     assertTrue(VisitorService.windowProblems(NOW, NOW.plus(Duration.ofHours(11)), NOW).isEmpty());
     assertTrue(VisitorService.windowProblems(NOW, NOW.plus(Duration.ofHours(24)), NOW).isEmpty());
     assertEquals(java.util.List.of("validUntil"), VisitorService.windowProblems(NOW, NOW.plus(Duration.ofHours(24)).plusSeconds(1), NOW));
+    assertTrue(VisitorService.windowProblems(NOW, NOW.plus(Duration.ofHours(48)), NOW, Duration.ofHours(48)).isEmpty(), "the hospital allows 48 hours");
     assertEquals(java.util.List.of("validUntil"), VisitorService.windowProblems(NOW, NOW, NOW));
     assertEquals(java.util.List.of("validUntil"), VisitorService.windowProblems(NOW, null, NOW));
     assertEquals(java.util.List.of("validUntil"),

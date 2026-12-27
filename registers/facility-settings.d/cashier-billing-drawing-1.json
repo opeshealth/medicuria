@@ -11,6 +11,10 @@
   "key": "discount_reasons",
   "labelEn": "Reasons offered for a discount",
   "labelFr": "Motifs proposés pour une remise",
+  "helpEn": "The cashier chooses one of these reasons for every discount, and it stays on the bill’s history.",
+  "helpFr": "Le caissier choisit l’un de ces motifs pour chaque remise ; il reste dans l’historique de la facture.",
+  "findEn": "price reduction",
+  "findFr": "réduction rabais",
   "type": "CODES",
   "default": [
    "SOCIAL_CASE",
@@ -32,11 +36,14 @@
   "key": "bank_charges_account",
   "labelEn": "Ledger account number that takes bank and mobile-money fees on a transfer",
   "labelFr": "Numéro du compte qui reçoit les frais bancaires et de mobile money d'un transfert",
+  "helpEn": "Fees kept by the bank or the mobile money operator on a transfer are written in this account. Ask the accountant before changing it.",
+  "helpFr": "Les frais retenus par la banque ou l’opérateur mobile sur un transfert sont inscrits dans ce compte. Demandez au comptable avant de le changer.",
   "type": "INTEGER",
   "default": 631,
   "min": 1,
   "max": 99999999,
-  "allowed": "An ACTIVE ledger account number",
+  "allowed": "An account in use in the hospital's chart of accounts",
+  "allowedFr": "Un compte en service du plan comptable de l’hôpital",
   "basis": "SYSCOHADA revised 2017, account 631 Frais bancaires. Drawing 1 Move money has a Fee field."
  },
  {
@@ -51,6 +58,10 @@
   "key": "syscohada_balance_sheet_lines",
   "labelEn": "SYSCOHADA balance sheet lines and their account prefixes",
   "labelFr": "Lignes du bilan SYSCOHADA et leurs préfixes de comptes",
+  "helpEn": "Each line of the official balance sheet adds up the accounts that begin with the numbers given here. Ask the accountant before changing it.",
+  "helpFr": "Chaque ligne du bilan officiel additionne les comptes qui commencent par les numéros donnés ici. Demandez au comptable avant de le changer.",
+  "columnsEn": ["Line and accounts", "In English", "In French"],
+  "columnsFr": ["Ligne et comptes", "En anglais", "En français"],
   "type": "CODES",
   "default": [
    "AD",
@@ -91,6 +102,10 @@
   "key": "syscohada_income_statement_lines",
   "labelEn": "SYSCOHADA income statement lines and their account prefixes",
   "labelFr": "Lignes du compte de résultat SYSCOHADA et leurs préfixes de comptes",
+  "helpEn": "Each line of the official income statement adds up the accounts that begin with the numbers given here. Ask the accountant before changing it.",
+  "helpFr": "Chaque ligne du compte de résultat officiel additionne les comptes qui commencent par les numéros donnés ici. Demandez au comptable avant de le changer.",
+  "columnsEn": ["Line and accounts", "In English", "In French"],
+  "columnsFr": ["Ligne et comptes", "En anglais", "En français"],
   "type": "CODES",
   "default": [
    "TA",

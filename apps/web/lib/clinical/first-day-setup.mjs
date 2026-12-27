@@ -1,3 +1,4 @@
+import {isControlledName} from "../pharmacy/controlled-names.mjs";
 /**
  * First-day clinical set-up: what a new hospital must have in force before allergies, prescriptions, dispensing, doses and imaging work, and the starting
  * content a person may propose for it. The content is the ordinary structure the services ask for (it comes from deploy/synthetic/e2e and init, without the
@@ -32,7 +33,7 @@ const ASK_HOSPITAL=w("The hospital decides this number; none is suggested.","L�
 const min=(name,en,fr,least)=>({name,label:w(en,fr),hint:ASK_HOSPITAL,least});
 const POLICY_FIELDS=[
  min("early","Minutes a dose may be given early","Minutes d’avance permises pour une dose",0),min("late","Minutes a dose may be given late","Minutes de retard permises pour une dose",0),
- min("lateReason","Minutes after the due time when a reason is asked","Minutes après l’heure prévue où un motif est demandé",1),min("checkValid","Minutes a bedside check stays valid","Minutes de validité d’un contrôle au chevet",1),
+ min("lateReason","Minutes after the dose was given when a reason for recording late is asked","Minutes après l’administration où un motif de saisie tardive est demandé",1),min("checkValid","Minutes a bedside check stays valid","Minutes de validité d’un contrôle au chevet",1),
  {name:"privilege",label:w("Code of the privilege that allows a person to give medicines","Code du privilège qui autorise une personne à donner les médicaments"),hint:w("The code your hospital writes in the register of practitioners, in capital letters, for example the one already granted to the nurses.","Le code que votre hôpital inscrit au registre des praticiens, en majuscules, par exemple celui déjà accordé aux infirmiers."),code:true}];
 /** The dose policy, or the names of the fields still to fill in. Two-person checks are on. */
 function dosePolicy(form,ctx){
@@ -41,7 +42,7 @@ function dosePolicy(form,ctx){
  if(missing.length)return {missing};
  return {body:{requiredSafetyInputIds:["m07.allergy_status"],identityMethods:["WRISTBAND_SCANNED","NAME_AND_BIRTH_DATE_CHECKED"],manualIdentityMethods:["NAME_AND_BIRTH_DATE_CHECKED"],
   doseUnitSystems:[ctx.units],routeSystems:[ctx.routes],siteSystems:[],checkValidSeconds:valid,earlyToleranceSeconds:early,lateToleranceSeconds:late,lateEntryAfterSeconds:lateEntry,
-  witnessRequiredFlags:["HIGH_ALERT"],correctionWitnessRequired:true,requiredPrivilegeCodes:[privilege],labels:LABELS,reasonCodes:REASONS,escalationRequiredOutcomes:["OMITTED"],downtimeProcedureRef:null}};
+  witnessRequiredFlags:["HIGH_ALERT"],correctionWitnessRequired:true,requiredPrivilegeCodes:[privilege],labels:LABELS,reasonCodes:REASONS,escalationRequiredOutcomes:[],downtimeProcedureRef:null}};
 }
 
 const safety=(id,kind,title,stops,body)=>({id,service:"safety",kind,title,stops,proposer:PHARMACIST,approver:HEAD_PHARMACIST,propose:"safety:config:propose",approve:"safety:config:approve",content:()=>({body})});
@@ -113,7 +114,7 @@ export function versionsOf(item,answer){
  if(!Array.isArray(rows))return null;
  const mine=rows.filter(r=>item.service==="policy"||(item.service==="safety"||item.service==="medication"?r.kind===item.kind:item.service==="lab"?r.reasonCode===item.key:r.configKey===item.key));
  return mine.map(r=>({id:String(r.configId??r.version??r.policyVersion),state:r.status==="ACTIVE"?"inForce":["DRAFT","PROPOSED"].includes(r.status)?"waiting":"past",
-  mine:r.proposedByMe===true&&r.ownProposalAllowed!==true||r.draftedByMe===true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
+  mine:(r.proposedByMe===true||r.draftedByMe===true)&&r.ownProposalAllowed!==true,by:r.proposedBy??r.draftedBy??null,content:parsed(r.payload??r.body??r.content)??(item.service==="lab"?{reasonCode:r.reasonCode,display:r.display,sourceRef:r.sourceRef}:null)}));
 }
 /** Whether an item is settled: a version of the hospital is in force, or none is and the one that comes with Medicuria counts. */
 export const settled=(item,s)=>!!s&&(s.state==="inForce"||!!item.comesWith);
@@ -156,7 +157,9 @@ export function withoutControl(entries,controls){
  return entries.filter(e=>e.status==="APPROVED"&&!known.has(e.id.toUpperCase())&&!known.has(e.productCode.toUpperCase()));
 }
 /** One rule for one medicine. The largest quantity comes from the hospital; a controlled medicine always needs a witness. */
-export function controlProposal(entry,{controlled,maxQty}){
+export function controlProposal(entry,{controlled:ticked,maxQty}){
+ // A name on the fixed list is always controlled, also when nobody ticked it.
+ const controlled=typeof ticked==="boolean"?ticked||isControlledName(entry.productDisplayEn,entry.productDisplayFr):ticked;
  const q=String(maxQty??"").trim();
  if(typeof controlled!=="boolean"||!/^\d{1,9}(\.\d{1,4})?$/.test(q)||Number(q)<=0)return null;
  return {path:"/api/pharmacy/proxy/config/PRODUCT_CONTROL",body:{key:entry.id.toUpperCase(),body:{controlled,witnessRequired:controlled,maxDispenseQuantity:q,unit:"UNIT"},sourceCitation:SOURCE},command:false};

@@ -6,7 +6,9 @@ export function parseHospitals(body){
  if(!Array.isArray(body))return null;
  return body.flatMap(h=>{
   const id=text(h?.hospitalId).toLowerCase(),name=text(h?.name).trim();
-  return ID.test(id)&&name?[{id,name,town:text(h.town),phone:text(h.phone),active:h.active!==false,version:Number.isSafeInteger(h.version)?h.version:1}]:[];
+  return ID.test(id)&&name?[{id,name,town:text(h.town),phone:text(h.phone),active:h.active!==false,version:Number.isSafeInteger(h.version)?h.version:1,
+   // Only a clear yes counts: otherwise nobody would telephone a hospital that receives nothing.
+   onMedicuria:h.onMedicuria===true}]:[];
  });
 }
 /** "Name, Town": what is shown and printed. The telephone number is added only where the reader chooses or calls. */

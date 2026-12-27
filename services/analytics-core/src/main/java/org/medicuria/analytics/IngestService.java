@@ -63,17 +63,19 @@ public class IngestService {
    return new Reply(201,source(id));
   });
  }
- /** Another person verifies or refuses the source. A refusal needs a reason. */
+ /** Another person verifies or refuses the source, or the same one where the hospital allows it. A refusal needs a reason. */
  public Reply verify(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.SOURCE_VERIFY);
   return db.command(a,cmd,"SOURCE_VERIFY|"+id,d,()->{
    Map<String,Object> s=lockSource(id,d.expectedVersion());
    if(!"PENDING".equals(s.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(s.get("registeredBy")))throw new Violation("verifier_must_be_independent");
+   boolean alone=a.id().equals(s.get("registeredBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"source_needs_second_person"))throw new Violation("verifier_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    String to=d.approve()?"VERIFIED":"SUSPENDED";
    db.jdbc.update("UPDATE medicuria_analytics.sources SET status=?,verified_by=?,verified_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"SOURCE",id,d.approve()?"VERIFY":"REJECT","PENDING",to,d.expectedVersion()+1,m());
+   if(alone)db.auditAlone(a,cmd,"SOURCE",id,"PENDING",to,d.expectedVersion()+1);
    return new Reply(200,source(id));
   });
  }
@@ -89,7 +91,7 @@ public class IngestService {
    return new Reply(200,source(id));
   });
  }
- /** Puts a suspended or rejected source back to PENDING. The person who asks becomes the maker, so someone else has to approve it again. */
+ /** Puts a suspended or rejected source back to PENDING. The person who asks becomes the maker, so it is approved again under the rule of the hospital. */
  public Reply resubmit(Actor a,UUID cmd,UUID id,Resubmission r){
   a.require(Perm.SOURCE_MANAGE);
   return db.command(a,cmd,"SOURCE_RESUBMIT|"+id,r,()->{

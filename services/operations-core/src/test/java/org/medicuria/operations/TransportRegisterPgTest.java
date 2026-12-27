@@ -102,6 +102,24 @@ final class TransportRegisterPgTest {
  }
 
  /** With one dispatcher an escalated delay can be closed by who escalated it; a hospital that asks for a second person gets one, also from the database. */
+ /** The same check as the trip screen: an emergency leaves with a written reason, a planned trip never leaves with an unfit vehicle. */
+ @Test void anUnfitVehicleLeavesTheRegisterOnlyForAnEmergencyWithAReason(){
+  ready();var s=svc();
+  admin().update("INSERT INTO medicuria_operations.transport_vehicles(vehicle_id,cell_id,facility_id,registration,kind,insurance_until,next_service_on,status,created_by,command_id) VALUES(?,?,?,'LT 9','AMBULANCE',current_date+90,current_date+30,'OUT_OF_SERVICE',?,?)",
+   UUID.randomUUID(),cell,facility,dispatcher,UUID.randomUUID());
+  for(String said:new String[]{"Yes","No"}){
+   UUID request=id(s.create(as(ward,"m25:read"),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B","f6",said),UUID.randomUUID())));
+   s.step(as(dispatcher,ALL),request,new TransportRegisterService.StepRequest(UUID.randomUUID(),1,"a0",null));
+   Map<String,Object> given=s.create(as(dispatcher,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"assign",Map.of("f0",request.toString(),"f1","LT 9","f2","Crew","f3","Ward B - Regional hospital","f4","Regional hospital"),null));
+   if("NEW".equals(given.get("status")))given=s.step(as(crew,ALL),id(given),new TransportRegisterService.StepRequest(UUID.randomUUID(),((Number)given.get("version")).longValue(),"a0",null));
+   UUID trip=id(given);long version=((Number)given.get("version")).longValue();boolean emergency="Yes".equals(said);
+   assertEquals(emergency?"vehicle_out_of_service_reason":"vehicle_out_of_service",code(()->s.step(as(dispatcher,ALL),trip,new TransportRegisterService.StepRequest(UUID.randomUUID(),version,"a1",null))));
+   var anyway=new TransportRegisterService.StepRequest(UUID.randomUUID(),version,"a1",null,null,"No other vehicle");
+   assertEquals(emergency?"NO_ERROR":"vehicle_out_of_service",code(()->s.step(as(dispatcher,ALL),trip,anyway)));
+   if(emergency){var last=s.steps(as(dispatcher,ALL),trip).getLast();assertEquals("vehicle_out_of_service",last.get("vehicle_refusal"));assertEquals("No other vehicle",last.get("vehicle_override_reason"));}
+  }
+ }
+
  @Test void anEscalatedDelayIsResolvedByOnePersonUnlessTheHospitalAsksForASecond(){
   ready();var s=svc();
   java.util.function.Supplier<UUID> escalated=()->{UUID c=id(s.create(as(crew,ALL),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"exceptions",Map.of("f0","LT 7","f1","Road closed"),null)));

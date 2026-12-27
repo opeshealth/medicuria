@@ -80,7 +80,15 @@ public class Platform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.requestMatchers(org.springframework.http.HttpMethod.GET,"/api/v1/hr/public/card-verification").permitAll().anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   @Bean JwtDecoder hrJwtDecoder(@Value("${medicuria.hr.issuer}")String issuer,
@@ -114,7 +122,7 @@ public class Platform {
     case "database_role_denied","gate_not_configured","card_signing_not_configured"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;
     case "permission_denied","grant_denied","own_access_forbidden","approver_must_be_independent","reviewer_must_be_independent","confirmer_must_be_independent",
-     "decider_must_be_independent","decider_is_subject","gate_proof_denied"->HttpStatus.FORBIDDEN;
+     "decider_must_be_independent","decider_is_subject","second_person_no_account","gate_proof_denied"->HttpStatus.FORBIDDEN;
     default->HttpStatus.UNPROCESSABLE_ENTITY;
    };
   }

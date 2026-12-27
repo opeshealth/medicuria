@@ -314,6 +314,8 @@ public final class LabResultService {
     if (alerted(c, resultId)) tellWithdrawn(c, k, a, resultId, (UUID) r[2], command);
    }
    LabOrderService.recompute(c, k, a, (UUID) r[2], command, at);
+   // Another sample of the order is still missing: the doctor hears of this one now. A corrected value has its own message.
+   if ("VERIFIED".equals(decision) && r[5] == null) LabOrderService.tellSample(c, k, a, (UUID) r[2], resultId, command);
    k.outbox(c, a, "lab_result", resultId, 2, "VERIFIED".equals(decision) ? "lab.result.verified" : "lab.result.returned", command, Map.of("resultId", resultId.toString(), "orderId", r[2].toString()));
    if (r[5] != null && "VERIFIED".equals(decision)) k.outbox(c, a, "lab_result", (UUID) r[5], 2, "lab.result.amended", command, Map.of("resultId", r[5].toString(), "amendedBy", resultId.toString()));
    k.audit(c, a, ref, command, op, "lab_result", resultId, resultId, d);
@@ -348,26 +350,31 @@ public final class LabResultService {
  }
 
  /**
-  * What waits for a second person, with the values: every ENTERED result, and every verified correction that the latest released report does not carry
-  * yet. waitingFor is ACCEPTANCE (analyser value nobody accepted), VALIDATION or CORRECTED_REPORT. A correction (amendsResultId) also gives the value
+  * What waits for a second person, with the values: every ENTERED result, and every verified result that the latest released report does not carry
+  * yet: a correction, or the result of a sample that came after that report (listed once a new version may be released). Nothing is released here. waitingFor is ACCEPTANCE (analyser value nobody accepted), VALIDATION or CORRECTED_REPORT. A correction (amendsResultId) also gives the value
   * it replaces: its order stays VERIFIED, so the lists by order status cannot show it. Oldest first, at most 500, patients in the caller's scope only.
   */
  public List<Map<String, Object>> pending(TrustedAccessContext a) {
   k.guard(a, "lab:read");
-  return k.tx(c -> { var rows = query(c, "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
+  return k.tx(c -> { var patients = c.createArrayOf("uuid", a.permittedPatientIds().toArray());
+   // The late results are found first, so the release rule of the database is asked for those few only.
+   var rows = query(c, "WITH late AS MATERIALIZED (SELECT v.tenant_id,v.facility_id,v.result_id,v.order_id,v.amends_result_id FROM lab_reports rp "
+    + "JOIN lab_results v ON v.tenant_id=rp.tenant_id AND v.facility_id=rp.facility_id AND v.order_id=rp.order_id AND v.status='VERIFIED' WHERE (? OR v.patient_id = ANY(?)) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
+    + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=v.result_id)), "
+    + "waiting AS MATERIALIZED (SELECT e.tenant_id,e.facility_id,e.result_id FROM lab_results e WHERE e.status='ENTERED' AND (? OR e.patient_id = ANY(?)) "
+    + "UNION ALL SELECT l.tenant_id,l.facility_id,l.result_id FROM late l WHERE l.amends_result_id IS NOT NULL OR lab_order_reportable(l.tenant_id,l.facility_id,l.order_id,true)) "
+    + "SELECT r.result_id,r.order_id,r.patient_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.interpretation,r.status,r.source,r.entered_by,r.entered_at,"
     + "r.amends_result_id,r.amendment_reason_code,old.value_numeric,old.value_text,old.unit,ac.accepted_by,o.priority,"
     + "CASE WHEN r.status = 'VERIFIED' THEN 'CORRECTED_REPORT' WHEN r.source = 'INBOUND_SUBMISSION' AND ac.result_id IS NULL AND ? THEN 'ACCEPTANCE' ELSE 'VALIDATION' END," + CRITICAL_COLUMNS + " "
-    + "FROM lab_results r JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
+    + "FROM waiting w JOIN lab_results r ON r.tenant_id=w.tenant_id AND r.facility_id=w.facility_id AND r.result_id=w.result_id "
+    + "JOIN lab_orders o ON o.tenant_id=r.tenant_id AND o.facility_id=r.facility_id AND o.order_id=r.order_id "
     + "LEFT JOIN lab_results old ON old.tenant_id=r.tenant_id AND old.facility_id=r.facility_id AND old.result_id=r.amends_result_id "
     + "LEFT JOIN lab_result_acceptances ac ON ac.tenant_id=r.tenant_id AND ac.facility_id=r.facility_id AND ac.result_id=r.result_id "
-    + "WHERE (? OR r.patient_id = ANY(?)) AND o.status <> 'CANCELLED' AND (r.status = 'ENTERED' OR (r.status = 'VERIFIED' AND r.amends_result_id IS NOT NULL AND EXISTS ("
-    + "SELECT 1 FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id "
-    + "AND NOT EXISTS (SELECT 1 FROM lab_reports nx WHERE nx.tenant_id=rp.tenant_id AND nx.facility_id=rp.facility_id AND nx.amends_report_id=rp.report_id) "
-    + "AND NOT EXISTS (SELECT 1 FROM lab_report_results rr WHERE rr.tenant_id=rp.tenant_id AND rr.facility_id=rp.facility_id AND rr.report_id=rp.report_id AND rr.result_id=r.result_id)))) "
-    + "ORDER BY r.entered_at, r.result_id LIMIT 500",
+    + "WHERE o.status <> 'CANCELLED' ORDER BY r.entered_at, r.result_id LIMIT 500",
    LabRows.map("resultId", "orderId", "patientId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "interpretation", "status", "source", "enteredBy", "enteredAt",
     "amendsResultId", "amendmentReasonCode", "replacedValueNumeric", "replacedValueText", "replacedUnit", "acceptedBy", "priority", "waitingFor", "criticalCompared", "criticalOtherUnit", "criticalMarked"),
-   LabSettingsService.current(c).analyserSecondPerson(), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray()));
+   facilityWide(a), patients, facilityWide(a), patients, LabSettingsService.current(c).analyserSecondPerson());
    LabOrderService.putRecordNumbers(c, rows);
    for (var m : rows) putCriticalCheck(m);
    return rows; });
@@ -385,13 +392,23 @@ public final class LabResultService {
   return ids;
  }
 
- /** The first result (by entry time) of each named order, for a short list of orders: one query for all of them, patients in the caller's scope only. */
+ /**
+  * One result of each named order, for a short list of orders: the value in force of the analyte entered first. The value the latest released report
+  * carries comes first, then a verified one, then an entered one, so a correction shows only once it is released; beingCorrected says that a correction of
+  * the shown value waits. One query for all orders, patients in the caller's scope only.
+  */
  public List<Map<String, Object>> firstOfOrders(TrustedAccessContext a, String orders) {
   k.guard(a, "lab:read");
   List<UUID> ids = orderIds(orders);
-  return k.tx(c -> query(c, "SELECT DISTINCT ON (r.order_id) r.order_id,r.result_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.status "
-    + "FROM lab_results r WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) ORDER BY r.order_id, r.entered_at, r.result_id",
-   LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status"),
+  return k.tx(c -> query(c, "SELECT DISTINCT ON (r.order_id) r.order_id,r.result_id,r.test_code,r.analyte_code,r.value_kind,r.value_numeric,r.value_text,r.unit,r.status,"
+    // A verified correction closes the first value (AMENDED) before the corrected report is out: until then the released value is still the one shown.
+    + "(r.status = 'AMENDED' OR EXISTS (SELECT 1 FROM lab_results n WHERE n.tenant_id=r.tenant_id AND n.facility_id=r.facility_id AND n.amends_result_id=r.result_id AND n.status IN ('ENTERED','VERIFIED'))) "
+    + "FROM lab_results r LEFT JOIN LATERAL (SELECT rp.report_id FROM lab_reports rp WHERE rp.tenant_id=r.tenant_id AND rp.facility_id=r.facility_id AND rp.order_id=r.order_id ORDER BY rp.report_version DESC LIMIT 1) lr ON true "
+    + "LEFT JOIN lab_report_results rr ON rr.tenant_id=r.tenant_id AND rr.facility_id=r.facility_id AND rr.report_id=lr.report_id AND rr.result_id=r.result_id "
+    + "WHERE r.order_id = ANY(?) AND (? OR r.patient_id = ANY(?)) "
+    + "ORDER BY r.order_id, (CASE WHEN rr.result_id IS NOT NULL THEN 0 WHEN r.status='VERIFIED' THEN 1 WHEN r.status='ENTERED' THEN 2 ELSE 3 END), "
+    + "(SELECT min(f.entered_at) FROM lab_results f WHERE f.tenant_id=r.tenant_id AND f.facility_id=r.facility_id AND f.order_id=r.order_id AND f.test_code=r.test_code AND f.analyte_code=r.analyte_code), r.entered_at DESC, r.result_id",
+   LabRows.map("orderId", "resultId", "testCode", "analyteCode", "valueKind", "valueNumeric", "valueText", "unit", "status", "beingCorrected"),
    c.createArrayOf("uuid", ids.toArray()), facilityWide(a), c.createArrayOf("uuid", a.permittedPatientIds().toArray())));
  }
 
@@ -455,7 +472,10 @@ public final class LabResultService {
    Map<String, Object> out = new LinkedHashMap<>();
    out.put("results", rows);
    out.put("deltaCheck", "NOT_CONFIGURED");
-   if (!rows.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
+   // The reviewed answers of outside laboratories belong to the same order: whoever reads its results reads them too.
+   var outside = LabOrderService.outsideResults(c, orderId);
+   out.put("outsideResults", outside);
+   if (!rows.isEmpty() || !outside.isEmpty()) org.medicuria.persistence.RecordReadAudit.write(c, a, patient, "lab_result:read");
    // Quality control is recorded since V512: say so when this facility has runs, rather than the old NOT_CONFIGURED.
    out.put("qualityControl", one(c, "SELECT 1 FROM lab_qc_runs LIMIT 1", r -> 1) == null ? "NOT_CONFIGURED" : "RECORDED");
    return out;

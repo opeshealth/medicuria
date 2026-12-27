@@ -20,7 +20,7 @@ import org.medicuria.pharmacy.MedicineCodes.Entry;
  * A batch registered by hand is found for the prescription of the same medicine, also one saved long ago with its product code; a code of two medicines is
  * refused. PostgreSQL as the restricted runtime role. SYNTHETIC data only; the medicines list and the M08 release authority are TEST DOUBLES.
  */
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,MedicineCodesPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,MedicineCodesPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class MedicineCodesPgIntegrationTest {
  static final class FakeList implements MedicineList {
@@ -66,6 +66,13 @@ class MedicineCodesPgIntegrationTest {
  void active(String kind,String key,Map<String,Object> b){
   UUID c=id(config.propose(maker,k(),kind,new ConfigService.Propose(key,b,"synthetic test citation")),"configId");
   config.review(checker,k(),c,new ConfigService.Review(true,null));
+ }
+ /** The list says whether the reader proposed a version, so the page offers the decision only to another person. */
+ @Test void aProposalIsMarkedAsTheReadersOwn(){
+  UUID c=id(config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("PARTIAL_REASON_REQUIRED",Map.of("required",false),"synthetic test citation")),"configId");
+  for(Actor reader:List.of(maker,checker))assertEquals(reader==maker,config.list(reader,"DISPENSING").stream().filter(r->c.toString().equals(String.valueOf(r.get("configId")))).findFirst().orElseThrow().get("proposedByMe"));
+  for(String right:List.of(Perm.CONFIG_PROPOSE,Perm.CONFIG_REVIEW))assertFalse(config.list(actor(Set.of(right)),"DISPENSING").isEmpty(),right);
+  assertEquals("permission_denied",refused(()->config.list(actor(Set.of(Perm.FEED)),"DISPENSING")));
  }
  void configure(String ruleKey){
   active("PRODUCT_CONTROL",ruleKey,Map.of("controlled",false,"witnessRequired",false,"maxDispenseQuantity","100","unit",UNIT));
@@ -135,7 +142,7 @@ class MedicineCodesPgIntegrationTest {
   UUID order=prescribe(entry,"2");
   assertEquals("medicine_code_ambiguous",refused(()->dispense.reserve(pharm,k(),ask(order,entry,"2"))));
   assertEquals("medicine_code_ambiguous",refused(()->stock.createBatch(pharm,k(),lot(PRODUCT,"NEW-2"))));
-  assertEquals("medicine_code_ambiguous",refused(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason"))));
+  assertEquals("medicine_code_ambiguous",refused(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason","1","TABLET","2"))));
   onHand("5",old);
   UUID exact=id(stock.createBatch(pharm,k(),lot(entry,"OLD-2")),"batchId");receive(exact,"4","SYN-SOURCE");
   assertEquals(exact,give(order,entry,"2"));
@@ -148,7 +155,7 @@ class MedicineCodesPgIntegrationTest {
   UUID order=prescribe(entry,"2");
   medicines.list=null;
   assertEquals("medicines_list_unavailable",refused(()->dispense.reserve(pharm,k(),ask(order,entry,"2"))));
-  assertEquals("substitution_same_product",refusedWithList(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason"))));
+  assertEquals("substitution_same_product",refusedWithList(()->dispense.proposeSubstitution(pharm,k(),order,new DispenseService.NewSubstitution(PRODUCT,"synthetic reason","1","TABLET","2"))));
  }
  String refusedWithList(Runnable r){medicines.list=List.of(new Entry(entry,"SYN-A",PRODUCT,"Tablet","ORAL",true,true));return refused(r);}
 }

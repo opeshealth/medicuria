@@ -31,6 +31,8 @@ sh /init/pilot-roles.sh "$OUT" /init/pilot-roles.catalog
 sh /init/retire-grants.sh "$OUT" /init/retired-grants.catalog
 # The hospital jobs as accounts (docs/specs/SPEC-job-roles.md): each is rebuilt from its member accounts as they now are.
 sh /init/job-accounts.sh "$OUT" /init/job-accounts.catalog
+# Demo only: sign-ins for hospital titles without a job account of their own. Does nothing without MEDICURIA_SYNTHETIC_DEMO_TITLES=1 (never on live).
+sh /init/demo-titles.sh "$OUT" /init/demo-titles.catalog
 # The portal staff who check and open the demo patient's portal account (then run init/activate-demo-portal.sh in the seed container).
 sh /init/portal-activation-env.sh "$OUT"
 # The staff phone app reaches the services through the web mobile gateway. Last, so job accounts built above get it too.

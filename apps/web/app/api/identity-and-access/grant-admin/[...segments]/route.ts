@@ -60,7 +60,7 @@ async function handle(request:NextRequest,context:Context,method:"GET"|"POST"){
   if(!exchanged.ok)return out(exchanged.status,{error:exchanged.error});
   identity=await resolveAdminIdentity(exchanged.token,
    {issuer:config.issuer,audience} as never);
- }catch{return out(401,{error:"identity_denied"});}
+ }catch(e){return (e as {status?:number}).status===401?out(401,{error:"identity_denied"}):out(503,{error:"identity_unavailable"});}
  const result=await handleGrantAdmin({method,segments,search:request.nextUrl.searchParams,body,
   idempotencyKey:request.headers.get("idempotency-key")||"",identity,service:useSynthetic?syntheticGrantAdminService():createGrantAdminService({pool:p!})});
  return out(result.status,result.body);

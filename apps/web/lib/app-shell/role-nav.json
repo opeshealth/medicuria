@@ -222,6 +222,9 @@
   "mortuaryevidenceissuer": "R36",
   "docauthor": "R37",
   "docapprover": "R61",
+  "claimsreviewer": "R27",
+  "labtechbench": "R15",
+  "pharmacistdenied": "R11",
   "hospitaldirector": "R38",
   "analyticsviewer": "R38S",
   "analyticschecker": "R38S",
@@ -316,6 +319,10 @@
   [
    "R38A",
    "gov:acting"
+  ],
+  [
+   "R39",
+   "m29:create"
   ],
   [
    "R22R",
@@ -433,10 +440,6 @@
   [
    "R38",
    "m28:report_manage"
-  ],
-  [
-   "R39",
-   "m29:create"
   ],
   [
    "R39",
@@ -579,7 +582,8 @@
   [
    "R01",
    "m31:create",
-   "medication:prescribe"
+   "medication:prescribe",
+   "!m14:perform"
   ],
   [
    "R20",
@@ -1125,7 +1129,8 @@
   "M27-S04": [
    "operations",
    "m27:review",
-   "m27:authorize"
+   "m27:authorize",
+   "gov:director"
   ],
   "M27-S05": [
    "operations",
@@ -5031,7 +5036,7 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19",
+     "area": "M22.request",
      "setting": {
       "key": "stock_requests_menu",
       "hideWhen": "HIDDEN",
@@ -6310,7 +6315,24 @@
        "en": "Stock requests",
        "fr": "Demandes de stock",
        "icon": "Box",
-       "href": "/workforce/stock-requests"
+       "href": "/workforce/stock-requests",
+       "setting": {
+        "key": "stockRequestsPage",
+        "hideWhen": "LABORATORY",
+        "read": "/api/lab/proxy/lab-settings"
+       }
+      },
+      {
+       "en": "Stock requests",
+       "fr": "Demandes de stock",
+       "icon": "Box",
+       "href": "/workforce/laboratory/stock-requests",
+       "area": "M11",
+       "setting": {
+        "key": "stockRequestsPage",
+        "showWhen": "LABORATORY",
+        "read": "/api/lab/proxy/lab-settings"
+       }
       }
      ]
     }
@@ -6578,7 +6600,7 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19",
+     "area": "M22.request",
      "setting": {
       "key": "stock_requests_menu",
       "hideWhen": "HIDDEN",
@@ -6662,7 +6684,7 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19",
+     "area": "M22.request",
      "setting": {
       "key": "stock_requests_menu",
       "hideWhen": "HIDDEN",
@@ -6830,12 +6852,19 @@
      "fr": "Demandes de stock",
      "icon": "Package",
      "href": "/workforce/billing/billing-account?tab=stock-requests",
-     "area": "M19",
+     "area": "M22.request",
      "setting": {
       "key": "stock_requests_menu",
       "hideWhen": "HIDDEN",
       "read": "/api/billing-and-cashier/proxy/settings"
      }
+    },
+    {
+     "en": "Approval queue",
+     "fr": "File d’approbation",
+     "icon": "SquareCheck",
+     "href": "/workforce/stores/approval-queue",
+     "area": "M22"
     },
     {
      "en": "Recall and quarantine",
@@ -8590,15 +8619,13 @@
        "en": "Approvals",
        "fr": "Approbations",
        "icon": "SquareCheck",
-       "href": "/workforce/analytics/director?view=approvals",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=approvals"
       },
       {
        "en": "Money",
        "fr": "Finances",
        "icon": "Banknote",
-       "href": "/workforce/analytics/director?view=money",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=money"
       },
       {
        "en": "Hospital activity",
@@ -8611,15 +8638,13 @@
        "en": "Departments",
        "fr": "Services",
        "icon": "Hospital",
-       "href": "/workforce/analytics/director?view=departments",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=departments"
       },
       {
        "en": "Staff",
        "fr": "Personnel",
        "icon": "Users",
-       "href": "/workforce/analytics/director?view=staff",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=staff"
       },
       {
        "en": "Staff list",
@@ -8641,57 +8666,49 @@
        "en": "Supplies",
        "fr": "Approvisionnement",
        "icon": "Package",
-       "href": "/workforce/analytics/director?view=supplies",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=supplies"
       },
       {
        "en": "Quality and safety",
        "fr": "Qualité et sécurité",
        "icon": "Shield",
-       "href": "/workforce/analytics/director?view=quality",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=quality"
       },
       {
        "en": "Action follow-up",
        "fr": "Suivi des actions",
        "icon": "ClipboardList",
-       "href": "/workforce/analytics/director?view=followup",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=followup"
       },
       {
        "en": "Announcements",
        "fr": "Annonces",
        "icon": "Megaphone",
-       "href": "/workforce/analytics/director?view=announce",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=announce"
       },
       {
        "en": "Delegation",
        "fr": "Délégation",
        "icon": "ArrowLeftRight",
-       "href": "/workforce/analytics/director?view=delegation",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=delegation"
       },
       {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
-       "href": "/workforce/analytics/director?view=reports",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=reports"
       },
       {
        "en": "Former system records",
        "fr": "Archives de l’ancien système",
        "icon": "Archive",
-       "href": "/workforce/former-records",
-       "area": "M28"
+       "href": "/workforce/former-records"
       },
       {
        "en": "All registers",
        "fr": "Tous les registres",
        "icon": "LayoutGrid",
-       "href": "/workforce/registers",
-       "area": "M28"
+       "href": "/workforce/registers"
       }
      ]
     },
@@ -8713,7 +8730,12 @@
        "icon": "ListChecks",
        "ids": [
         "M33-S05"
-       ]
+       ],
+       "setting": {
+        "key": "grants",
+        "hideWhen": "NONE",
+        "read": "/api/identity-and-access/screens/my-authorities"
+       }
       },
       {
        "en": "Data erasure requests",
@@ -8784,32 +8806,30 @@
      "gap": 6,
      "items": [
       {
-       "en": "Hospital settings",
-       "fr": "Paramètres",
+       "en": "Control panel",
+       "fr": "Panneau de contrôle",
        "icon": "Settings",
-       "href": "/workforce/analytics/director?view=settings",
-       "area": "M28"
+       "href": "/workforce/facility/facility-hierarchy?view=settings",
+       "area": "M29",
+       "match": "exact"
       },
       {
        "en": "Director’s account",
        "fr": "Compte du directeur",
        "icon": "Wallet",
-       "href": "/workforce/analytics/director?view=account",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=account"
       },
       {
        "en": "Notifications",
        "fr": "Notifications",
        "icon": "Bell",
-       "href": "/workforce/analytics/director?view=notices",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=notices"
       },
       {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
-       "href": "/workforce/analytics/director?view=help",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=help"
       }
      ]
     }
@@ -9952,8 +9972,8 @@
        ]
       },
       {
-       "en": "Settings",
-       "fr": "Paramètres",
+       "en": "Control panel",
+       "fr": "Panneau de contrôle",
        "icon": "Settings",
        "href": "/workforce/facility/facility-hierarchy?view=settings",
        "area": "M29",
@@ -10889,8 +10909,8 @@
        ]
       },
       {
-       "en": "Settings",
-       "fr": "Paramètres",
+       "en": "Control panel",
+       "fr": "Panneau de contrôle",
        "icon": "Settings",
        "href": "/workforce/facility/facility-hierarchy?view=settings",
        "area": "M29",
@@ -13976,15 +13996,13 @@
        "en": "Approvals",
        "fr": "Approbations",
        "icon": "SquareCheck",
-       "href": "/workforce/analytics/director?view=approvals",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=approvals"
       },
       {
        "en": "Money",
        "fr": "Finances",
        "icon": "Banknote",
-       "href": "/workforce/analytics/director?view=money",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=money"
       },
       {
        "en": "Hospital activity",
@@ -13997,85 +14015,73 @@
        "en": "Departments",
        "fr": "Services",
        "icon": "Hospital",
-       "href": "/workforce/analytics/director?view=departments",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=departments"
       },
       {
        "en": "Staff",
        "fr": "Personnel",
        "icon": "Users",
-       "href": "/workforce/analytics/director?view=staff",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=staff"
       },
       {
        "en": "Supplies",
        "fr": "Approvisionnement",
        "icon": "Package",
-       "href": "/workforce/analytics/director?view=supplies",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=supplies"
       },
       {
        "en": "Quality and safety",
        "fr": "Qualité et sécurité",
        "icon": "Shield",
-       "href": "/workforce/analytics/director?view=quality",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=quality"
       },
       {
        "en": "Action follow-up",
        "fr": "Suivi des actions",
        "icon": "ClipboardList",
-       "href": "/workforce/analytics/director?view=followup",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=followup"
       },
       {
        "en": "Announcements",
        "fr": "Annonces",
        "icon": "Megaphone",
-       "href": "/workforce/analytics/director?view=announce",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=announce"
       },
       {
        "en": "Delegation",
        "fr": "Délégation",
        "icon": "ArrowLeftRight",
-       "href": "/workforce/analytics/director?view=delegation",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=delegation"
       },
       {
        "en": "Reports",
        "fr": "Rapports",
        "icon": "ChartColumn",
-       "href": "/workforce/analytics/director?view=reports",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=reports"
       },
       {
        "en": "All registers",
        "fr": "Tous les registres",
        "icon": "LayoutGrid",
-       "href": "/workforce/registers",
-       "area": "M28"
+       "href": "/workforce/registers"
       },
       {
        "en": "Director’s account",
        "fr": "Compte du directeur",
        "icon": "Wallet",
-       "href": "/workforce/analytics/director?view=account",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=account"
       },
       {
        "en": "Notifications",
        "fr": "Notifications",
        "icon": "Bell",
-       "href": "/workforce/analytics/director?view=notices",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=notices"
       },
       {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
-       "href": "/workforce/analytics/director?view=help",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=help"
       }
      ]
     }
@@ -14098,15 +14104,15 @@
        "en": "Approvals",
        "fr": "Approbations",
        "icon": "SquareCheck",
-       "href": "/workforce/analytics/director?view=approvals",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=approvals"
       },
       {
-       "en": "Hospital settings",
-       "fr": "Paramètres",
+       "en": "Control panel",
+       "fr": "Panneau de contrôle",
        "icon": "Settings",
-       "href": "/workforce/analytics/director?view=settings",
-       "area": "M28"
+       "href": "/workforce/facility/facility-hierarchy?view=settings",
+       "area": "M29",
+       "match": "exact"
       },
       {
        "en": "Director’s account",
@@ -14119,15 +14125,13 @@
        "en": "Notifications",
        "fr": "Notifications",
        "icon": "Bell",
-       "href": "/workforce/analytics/director?view=notices",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=notices"
       },
       {
        "en": "Help",
        "fr": "Aide",
        "icon": "CircleHelp",
-       "href": "/workforce/analytics/director?view=help",
-       "area": "M28"
+       "href": "/workforce/analytics/director?view=help"
       }
      ]
     }

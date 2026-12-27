@@ -30,6 +30,9 @@ public class Api {
  public Api(Clock clock,ObservabilityService obs,IncidentService incidents,BackupService backups,RecoveryService recoveries,PolicyService policies,PostureService posture,FacilitySettings settings,LogicalBackupService logical,ServerHealth serverHealth,BackupDestinations destinations,InterruptionService interruptions){this.interruptions=interruptions;this.serverHealth=serverHealth;this.destinations=destinations;this.logical=logical;this.settings=settings;this.posture=posture;this.clock=clock;this.obs=obs;this.incidents=incidents;this.backups=backups;this.recoveries=recoveries;this.policies=policies;}
  // ---- facility settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value=K,required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
  @org.springframework.beans.factory.annotation.Autowired private FailoverService failover;
  @GetMapping("/failover") public ResponseEntity<Map<String,Object>> failoverStatus(@AuthenticationPrincipal Jwt j){return ok(failover.status(actor(j)));}
@@ -82,7 +85,9 @@ public class Api {
  @PostMapping("/backups") public ResponseEntity<Object> backupRecord(@RequestHeader(value=K,required=false)String k,@RequestBody BackupService.BackupRequest b,@AuthenticationPrincipal Jwt j){return out(backups.record(actor(j),key(k),req(b)));}
  @PostMapping("/backups/{id}/verification") public ResponseEntity<Object> backupVerify(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody BackupService.Verification b,@AuthenticationPrincipal Jwt j){return out(backups.verify(actor(j),key(k),id,req(b)));}
  // ---- logical backup runs and two-person restore
- @PostMapping("/backup-runs") public ResponseEntity<Object> backupRun(@RequestHeader(value=K,required=false)String k,@RequestBody LogicalBackupService.CreateRequest b,@AuthenticationPrincipal Jwt j){return out(logical.create(actor(j),key(k),req(b)));}
+ @org.springframework.beans.factory.annotation.Autowired private BackupRuns runs;
+ @PostMapping("/backup-runs") public ResponseEntity<Object> backupRun(@RequestHeader(value=K,required=false)String k,@RequestBody BackupRuns.RunRequest b,@AuthenticationPrincipal Jwt j){return out(runs.start(actor(j),key(k),req(b)));}
+ @GetMapping("/backup-runs/{id}") public ResponseEntity<Map<String,Object>> backupRunState(@PathVariable UUID id,@AuthenticationPrincipal Jwt j){return ok(runs.get(actor(j),id));}
  @PostMapping("/backups/{id}/artifact-verification") public ResponseEntity<Object> backupArtifactVerify(@PathVariable UUID id,@RequestHeader(value=K,required=false)String k,@RequestBody LogicalBackupService.ArtifactVerification b,@AuthenticationPrincipal Jwt j){return out(logical.verifyArtifact(actor(j),key(k),id,req(b)));}
  // ---- IT administrator: server health and backup destinations
  @GetMapping("/server-health") public ResponseEntity<Map<String,Object>> serverHealth(@AuthenticationPrincipal Jwt j){return ok(serverHealth.view(actor(j)));}

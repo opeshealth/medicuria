@@ -38,7 +38,8 @@ const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:s
 const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROVED"?"OK":["DENIED","REJECTED"].includes(s)?"REJECTED":["CANCELLED","EXPIRED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
 /** An answered claim (ADJUDICATED, the service's word) was paid short when the payer approved less than the total: that is what an appeal is for. */
 const paidShort=(r:Row)=>upper(r.status)==="ADJUDICATED"&&Number(r.approved_minor)<Number(r.total_minor);
-const claimState=(s:string)=>s==="DRAFT"?"NEW":s==="VALIDATED"?"PENDING":s==="SUBMITTED"?"SENT":["PAID","SETTLED"].includes(s)?"DONE":["DENIED","PARTIALLY_PAID","REJECTED"].includes(s)?"ALERT":s.includes("APPEAL")?"SENT":["CANCELLED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
+/** A checked claim (VALIDATED) waits to be sent to the insurer; no second person is needed for that. */
+const claimState=(s:string)=>s==="DRAFT"?"NEW":s==="VALIDATED"?"QUEUED":s==="SUBMITTED"?"SENT":["PAID","SETTLED"].includes(s)?"DONE":["DENIED","PARTIALLY_PAID","REJECTED"].includes(s)?"ALERT":s.includes("APPEAL")?"SENT":["CANCELLED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
 
 /** A step that needs only the version of the row; the insurance service checks the state and the right. */
 const post=(path:(r:RegRow)=>string):ActFn=>async(row):Promise<ActResult>=>{
@@ -235,12 +236,15 @@ const askAnswer=async()=>{
  if(!r.ok||typeof r.data?.mayRecordAnswer!=="boolean")return null;
  return {may:r.data.mayRecordAnswer,who:ANSWER_WHO[str(r.data.settings?.find(s=>s.key==="insurer_answer_recorder")?.value)]??FINANCE};
 };
-/** "Another person must do this" stands on the approval of a claim only when the hospital asks for it (claim_second_person_required). */
-const claimChecker=(conn:Connector):Connector=>({...conn,read:async()=>{
+/** "Another person must do this" stands on a step only while the hospital asks for it: `key` holds `alone` when one person may do both. Not read: it stands. */
+const onePersonWhen=(key:string,alone:boolean)=>(conn:Connector):Connector=>({...conn,read:async()=>{
  const [r,s]=await Promise.all([conn.read!(),api<{settings?:{key:string;value:unknown}[]}>("GET","register-settings").catch(()=>null)]);
- const alone=!!s?.ok&&s.data?.settings?.find(x=>x.key==="claim_second_person_required")?.value===false;
- return alone&&r.phase==="ready"?{...r,rows:r.rows.map(x=>({...x,onePerson:true}))}:r;
+ const one=!!s?.ok&&s.data?.settings?.find(x=>x.key===key)?.value===alone;
+ return one&&r.phase==="ready"?{...r,rows:r.rows.map(x=>({...x,onePerson:true}))}:r;
 }});
+const claimChecker=onePersonWhen("claim_second_person_required",false);
+/** The write-off of an appeal follows the general rule of the registers. */
+const appealChecker=onePersonWhen("register_single_person_allowed",true);
 export const INSURANCE:Connectors={payers,
  eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
  preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()}),money:["f4","limit"]},
@@ -249,4 +253,4 @@ export const INSURANCE:Connectors={payers,
  // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
  claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf,facts:againFact}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown,money:["f5"]},
  submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote,more:paidCheck})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[],money:["f4"]},
- appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(withCases(appeals,"appeals",io,{amountField:"f3"}))),plain:["a0"],money:["f3"]}};
+ appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(appealChecker(withCases(appeals,"appeals",io,{amountField:"f3"})))),plain:["a0"],money:["f3"]}};

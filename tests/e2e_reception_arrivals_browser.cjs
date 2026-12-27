@@ -334,7 +334,8 @@ async function confirmIdentity(page, lang, s) {
   await pg.locator("[data-reception-send-queue]").click();
   const r = await sent; if (!okStatus(r?.status())) throw new Error(`identify ${r?.status()}`);
   s.idCap = await capture(r);
-  await pg.getByText(t.joined, { exact: true }).waitFor({ timeout: 15000 });
+  // The page says it, then goes to the list, which says it again with the ticket number; on a quick stack only the second is still there.
+  await page.getByText(/(^|G-\d+ )(Joined the triage queue\.|Dans la file du triage\.|joined the triage queue|est dans la file du triage)/).first().waitFor({ timeout: 15000 });
   if (sql(CLIN, `SELECT count(*) FROM consultation_arrivals WHERE arrival_id='${s.arrivalId}' AND state='REGISTERED' AND patient_id='${s.patientId}' AND visit_type='NEW_PROBLEM'`) !== "1")
     throw new Error("arrival not REGISTERED for the patient with the visit type in the database");
 }
@@ -556,15 +557,16 @@ async function adminPage(browser, persona) {
   try { await signIn(page, persona); } catch (e) { await ctx.close().catch(() => {}); throw e; }
   return { ctx, page };
 }
-// M19 facility setting (FacilitySettings.change: {value, expectedVersion, reason, commandId}; m19:config, held by persona "cashier",
-// deploy/synthetic/init/secrets.sh:275,363). A two-person M19 would answer a proposal: reported as Blocked, never approved here.
+// M19 facility setting (FacilitySettings.change: {value, expectedVersion, reason, commandId}; m19:config, held by persona "billingconfigmaker"; a cashier is refused unless the hospital allows it,
+// deploy/synthetic/init/personas.catalog). A two-person M19 would answer a proposal: reported as Blocked, never approved here.
 async function withM19Setting(browser, key, value) {
-  const persona = process.env.E2E_M19_CONFIG_PERSONA || "cashier";
+  const persona = process.env.E2E_M19_CONFIG_PERSONA || "billingconfigmaker";
   const { ctx, page } = await adminPage(browser, persona);
   const read = async () => {
     const r = await bff(page, "GET", BILL + "settings");
     const row = (r.json?.settings || []).find(x => x.key === key);
-    return { status: r.status, row, twoPerson: !!r.json?.twoPerson };
+    // Only a setting that itself waits for a second person carries "proposal"; other settings of the module may still be changed by one person.
+    return { status: r.status, row, twoPerson: !!row && "proposal" in row };
   };
   const put = async v => {
     const cur = await read();
@@ -575,7 +577,7 @@ async function withM19Setting(browser, key, value) {
   try {
     const before = await read();
     if (before.status !== 200 || !before.row) throw new Blocked(`${persona} cannot read M19 setting ${key} (${before.status})`);
-    if (before.twoPerson) throw new Blocked(`M19 settings need a second person here; ${key} not changed by the test`);
+    if (before.twoPerson) throw new Blocked(`M19 setting ${key} needs a second person here; not changed by the test`);
     const original = before.row.value ?? "TRIAGE";
     const r = await put(value);
     if (![200, 201].includes(r.status)) throw new Blocked(`${persona} could not set ${key}=${value}: ${r.status} ${JSON.stringify(r.json).slice(0, 160)}`);

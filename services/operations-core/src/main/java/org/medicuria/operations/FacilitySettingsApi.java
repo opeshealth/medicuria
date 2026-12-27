@@ -26,6 +26,8 @@ public final class FacilitySettingsApi {
  static OperationWorkflow.Actor admit(String module,Jwt jwt,Admit staff,Admit billing){
   return ("M19".equals(module)?billing:staff).admit(jwt);
  }
+ /** The same admission for the history of the settings ({@link FacilitySettingHistoryApi}). */
+ OperationWorkflow.Actor admit(String module,Jwt jwt){return admit(module,jwt,staff,billing);}
  @GetMapping
  public Map<String,Object> view(@PathVariable String module,@AuthenticationPrincipal Jwt jwt){
   return settings.view(admit(module,jwt,staff,billing),module);
@@ -34,7 +36,7 @@ public final class FacilitySettingsApi {
  public Map<String,Object> change(@PathVariable String module,@PathVariable String key,@RequestBody FacilitySettings.Change body,@AuthenticationPrincipal Jwt jwt){
   return settings.change(admit(module,jwt,staff,billing),module,key,body);
  }
- /** Two-person modules (M15, V656): approve or reject a proposed change; never by the person who proposed it. */
+ /** Approve or reject a proposed change (V656, and since V1666 the switching off of any second-person rule); never by the person who proposed it. */
  @PostMapping("/proposals/{proposalId}/decision")
  public Map<String,Object> decide(@PathVariable String module,@PathVariable java.util.UUID proposalId,@RequestBody FacilitySettings.ProposalDecision body,@AuthenticationPrincipal Jwt jwt){
   return settings.decide(admit(module,jwt,staff,billing),module,proposalId,body);

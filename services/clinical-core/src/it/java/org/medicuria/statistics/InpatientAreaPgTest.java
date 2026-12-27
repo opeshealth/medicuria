@@ -122,6 +122,10 @@ final class InpatientAreaPgTest {
 
   // Exact stay time: 2 days in MED, then 5 March 12:00 to the end of 30 March in SURG.
   value(rows,"2","inpatient.occupied_bed_days","ward","MED");value(rows,"25.5","inpatient.occupied_bed_days","ward","SURG");value(rows,"27.5","inpatient.occupied_bed_days");
+  // Counted at midnight: two nights in MED (3 and 4 March), then 26 in SURG; the name of the figure says so.
+  String night=run(fac,new InpatientArea(StatisticsAreas.Settings.fromParameters(java.util.Map.of("censusMethod","MIDNIGHT"))));var nights=rows(night);
+  value(nights,"2","inpatient.occupied_bed_days","ward","MED");value(nights,"26","inpatient.occupied_bed_days","ward","SURG");value(nights,"28","inpatient.occupied_bed_days");
+  value(nights,"30","inpatient.available_bed_days","ward","MED");assertTrue(night.contains("Occupiedbed-days(patientspresentatmidnight)"),"run() takes the spaces out");assertTrue(json.contains("Occupiedbed-days(computedfromexactstaytime)"));
   // The daily table follows the patient from one ward to the other.
   value(rows,"1","inpatient.midnight_census","date","2026-03-04","ward","MED");value(rows,"0","inpatient.midnight_census","date","2026-03-04","ward","SURG");
   value(rows,"0","inpatient.midnight_census","date","2026-03-05","ward","MED");value(rows,"1","inpatient.midnight_census","date","2026-03-05","ward","SURG");
@@ -156,6 +160,10 @@ final class InpatientAreaPgTest {
   assertEquals(0,new BigDecimal(rate.denominator()).compareTo(new BigDecimal("50")),"denominator is the available bed-days");
   Row all=row(rows,"inpatient.bed_occupancy_rate");
   assertEquals(0,new BigDecimal(all.value()).compareTo(new BigDecimal("70")));assertEquals(0,new BigDecimal(all.denominator()).compareTo(new BigDecimal("50")));
+
+  // Every change of this case is at midnight, so counting at midnight gives the same figures.
+  var nights=rows(run(fac,new InpatientArea(StatisticsAreas.Settings.fromParameters(java.util.Map.of("censusMethod","MIDNIGHT")))));
+  value(nights,"50","inpatient.available_bed_days","ward","MED");value(nights,"35","inpatient.occupied_bed_days","ward","MED");
 
   // A ward without beds, and a ward whose only bed was added after the period: no available bed-days, so no rate.
   for(String ward:List.of("NOBED","NEW")){

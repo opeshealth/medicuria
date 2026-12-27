@@ -29,7 +29,8 @@ public class FacilitySettings {
   return out;
  }
  static long number(Map<String,Object> current,String key){return ((Number)current.get(key)).longValue();}
- public Map<String,Object> view(Actor a){a.require(Perm.SYNC_READ);return db.scoped(a,()->viewOf(a));}
+ /** The settings only. Whoever may change them reads them without the synchronisation right, which opens the devices and what they sent. */
+ public Map<String,Object> view(Actor a){if(!a.has(Perm.CONTRACT_MANAGE))a.require(Perm.SYNC_READ);return db.scoped(a,()->viewOf(a));}
  /** Every setting with its value, default and version. */
  private Map<String,Object> viewOf(Actor a){
   Map<String,Map<String,Object>> rows=new HashMap<>();

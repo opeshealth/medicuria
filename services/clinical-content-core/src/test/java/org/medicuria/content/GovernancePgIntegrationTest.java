@@ -181,4 +181,20 @@ class GovernancePgIntegrationTest {
   assertEquals("not_found",code(()->svc.get(other,s)));assertEquals(0L,((Number)svc.submissions(other,0,25).get("total")).longValue());
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM pg_class WHERE relname LIKE 'governance\\_%' AND relkind='r' AND relrowsecurity AND relforcerowsecurity",Integer.class));
  }
+ /** These settings are saved together: the history shows only the values that changed, who saved them, and nothing of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  var history=new SettingHistory(new Db(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(runtime.getDataSource()),clock,"medicuria_content_runtime"));
+  Actor manager=a(UUID.randomUUID(),Perm.GOV_SETTINGS),elsewhere=new Actor(UUID.randomUUID(),cell,UUID.randomUUID(),Set.of(Perm.GOV_READ));
+  svc.putSettings(manager,k(),new SettingsRequest(1096,30,0,null));clock.now=clock.now.plusSeconds(60);
+  svc.putSettings(manager,k(),new SettingsRequest(1096,60,1,"MEDICAL_DIRECTORS"));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(3,items.size(),"one value in the first save, two in the second");
+  var days=items.stream().filter(x->"m30.governance.approvalMaxDays".equals(x.get("key"))).toList();
+  assertEquals(2,days.size());assertEquals(30L,((Number)days.getFirst().get("previousValue")).longValue());assertEquals(60L,((Number)days.getFirst().get("value")).longValue());
+  assertNull(days.get(1).get("previousValue"),"before the first save the standard value was in force");
+  var mode=items.stream().filter(x->"m30.rulePackageApproval".equals(x.get("key"))).findFirst().orElseThrow();
+  assertEquals("THREE_JOBS",mode.get("previousValue"));assertEquals("MEDICAL_DIRECTORS",mode.get("value"));
+  for(var x:items){assertEquals(manager.id().toString(),String.valueOf(x.get("actorId")));assertNull(x.get("reason"),"the table keeps no reason");}
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
+ }
 }

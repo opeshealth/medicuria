@@ -223,17 +223,19 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
    try(PreparedStatement s=c.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?,0))")){
     s.setQueryTimeout(5);s.setString(1,"m01-reception-settings|"+a.tenantId()+"|"+a.facilityId());s.executeQuery().close();
    }
-   // A V1150 setting left out of the request keeps the value in force, so an older admin screen never resets it.
-   ReceptionSettings n=wanted.withDefaults(current(c)).checked();
    try(PreparedStatement s=c.prepareStatement("SELECT "+COLUMNS+",changed_by,reason_code FROM patient_reception_settings WHERE command_id=?")){
     s.setQueryTimeout(5);s.setObject(1,command);
     try(ResultSet r=s.executeQuery()){if(r.next()){
+     // Compared with the version this command stored: a retry after somebody else's change is still a replay.
      ReceptionSettings o=row(r);
-     if(o.version()!=n.version()+1||!o.equals(n.at(o.version()))||!a.actorId().equals(r.getObject("changed_by",UUID.class))||!reasonCode.equals(r.getString("reason_code")))throw no("command_id_reused");
+     if(o.version()!=wanted.version()+1||!o.equals(wanted.withDefaults(o).checked().at(o.version()))||!a.actorId().equals(r.getObject("changed_by",UUID.class))||!reasonCode.equals(r.getString("reason_code")))throw no("command_id_reused");
      return new Outcome(true,o.version());
     }}
    }
-   if(current(c).version()!=n.version())throw no("stale_revision");
+   ReceptionSettings inForce=current(c);
+   if(inForce.version()!=wanted.version())throw no("stale_revision");
+   // A value left out of the request keeps the one in force, so one value can be changed alone.
+   ReceptionSettings n=wanted.withDefaults(inForce).checked();
    long version=n.version()+1;
    List<Object> values=new ArrayList<>(List.of(a.tenantId(),a.facilityId(),version,n.pointBlocks(),n.pointFloors(),n.pointDepartments(),n.defaultRegistrationLanguage(),
     n.stockRequestsScreen(),n.frenchWording(),n.unsavedChangesWarning(),n.displayLocaleFr(),n.displayLocaleEn()));
@@ -246,11 +248,12 @@ public record ReceptionSettings(long version,String pointBlocks,String pointFloo
    return new Outcome(false,version);
   });
  }
- /** These settings with any missing (null) V1150, V1151 or V1156 choice taken from {@code base}. */
+ /** These settings with every missing (null) value taken from {@code base}. */
  ReceptionSettings withDefaults(ReceptionSettings base){
   Map<String,String> options=new LinkedHashMap<>(base.screen());
   if(screen!=null)options.putAll(screen);
-  return new ReceptionSettings(version,pointBlocks,pointFloors,pointDepartments,defaultRegistrationLanguage,
+  return new ReceptionSettings(version,pointBlocks!=null?pointBlocks:base.pointBlocks(),pointFloors!=null?pointFloors:base.pointFloors(),pointDepartments!=null?pointDepartments:base.pointDepartments(),
+   defaultRegistrationLanguage!=null?defaultRegistrationLanguage:base.defaultRegistrationLanguage(),
    stockRequestsScreen!=null?stockRequestsScreen:base.stockRequestsScreen(),frenchWording!=null?frenchWording:base.frenchWording(),
    unsavedChangesWarning!=null?unsavedChangesWarning:base.unsavedChangesWarning(),displayLocaleFr!=null?displayLocaleFr:base.displayLocaleFr(),displayLocaleEn!=null?displayLocaleEn:base.displayLocaleEn(),options);
  }

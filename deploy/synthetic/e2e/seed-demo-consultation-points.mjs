@@ -4,6 +4,7 @@
 // payment): a patient it holds back is printed with the state it gave. No database writes. Re-runnable: existing points and assignments are kept.
 // Run: PATIENTS=id,id node deploy/synthetic/e2e/seed-demo-consultation-points.mjs
 import {randomUUID} from "node:crypto";
+import {readFileSync} from "node:fs";
 import {signIn} from "./demo-session.mjs";
 
 const base = "/api/clinical/triage/consultation/";
@@ -17,6 +18,18 @@ const POINTS = [
 // The job accounts (init/job-accounts.catalog) work at the same points as the accounts they are built from.
 const STAFF = {GENERAL_CONSULT_1: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"], ["jobdoctor", "DOCTOR"], ["jobtriagenurse", "NURSE"], ["jobnurse", "NURSE"]], GENERAL_CONSULT_2: [["prescriber", "DOCTOR"], ["jobdoctor2", "DOCTOR"], ["jobnurse2", "NURSE"]],
   EMERGENCY_CONSULT: [["clinician", "DOCTOR"], ["triagenurse", "NURSE"], ["jobdoctor", "DOCTOR"], ["jobtriagenurse", "NURSE"]], PAEDIATRIC_CONSULT: [["prescriber", "DOCTOR"], ["jobspecialistdoctor", "DOCTOR"]]};
+// The doctors of the demo sign-ins for hospital titles work in the room their line names; a room of their own is made only where the sign-in exists.
+const TITLE_POINTS = {
+  GYNAECOLOGY_CONSULT: ["Gynaecology consultation", "Consultation de gynécologie", "Gynaecology and obstetrics"], CARDIOLOGY_CONSULT: ["Cardiology consultation", "Consultation de cardiologie", "Cardiology"],
+  DERMATOLOGY_CONSULT: ["Dermatology consultation", "Consultation de dermatologie", "Dermatology"], RHEUMATOLOGY_CONSULT: ["Rheumatology consultation", "Consultation de rhumatologie", "Rheumatology"],
+  DENTAL_CONSULT: ["Dental consultation", "Consultation dentaire", "Dental care"],
+};
+for (const line of readFileSync(new URL("../init/demo-titles.catalog", import.meta.url), "utf8").split(/\r?\n/)) {
+  const [persona, , , , , , room] = line.split("|");
+  if (line.startsWith("#") || !room || !await signIn(persona).then(() => true, () => false)) continue;
+  if (TITLE_POINTS[room] && !POINTS.some(p => p[0] === room)) POINTS.push([room, ...TITLE_POINTS[room]]);
+  (STAFF[room] ??= []).push([persona, "DOCTOR"]);
+}
 let failed = 0;
 const must = (r, what) => { if (!r.ok) throw new Error(`${what}: HTTP ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
 async function step(name, fn) { try { console.log(`${name}: ${await fn()}`); } catch (e) { failed++; console.log(`${name}: FAILED ${e.message}`); } }

@@ -370,6 +370,12 @@ services:
       MEDICURIA_OPERATIONS_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       # When a failing charge capture is told to a person (registers/facility-settings.d/hand-offs.json).
       MEDICURIA_HAND_OFF_LATE_MINUTES: ${MEDICURIA_HAND_OFF_LATE_MINUTES:-15}
+      # First values of the M29 settings display_page_size, staff_app_download and privacy_notice_en/fr: the same as the web server's, so the
+      # settings page shows what is in force. Once an administrator saves a value there, that value is used.
+      MEDICURIA_DISPLAY_SIZE: ${MEDICURIA_DISPLAY_SIZE:-drawn}
+      MEDICURIA_STAFF_APP_URL: ${MEDICURIA_STAFF_APP_URL:-}
+      MEDICURIA_PRIVACY_NOTICE_EN: ${MEDICURIA_PRIVACY_NOTICE_EN:-}
+      MEDICURIA_PRIVACY_NOTICE_FR: ${MEDICURIA_PRIVACY_NOTICE_FR:-}
       MEDICURIA_OPS_JDBC_URL: jdbc:postgresql://postgres:5432/operations_synthetic_test
       MEDICURIA_OPS_DB_USERNAME: medicuria_operations_runtime
       MEDICURIA_OPS_OIDC_ISSUER: *issuer
@@ -442,6 +448,7 @@ services:
       MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS: "${MEDICURIA_PORTAL_SETTING_APPOINTMENT_REQUESTS:-true}"
       MEDICURIA_PORTAL_SETTING_ONE_PERSON_OPENS_ACCOUNT: "${MEDICURIA_PORTAL_SETTING_ONE_PERSON_OPENS_ACCOUNT:-true}"
       MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS: "${MEDICURIA_PORTAL_SETTING_PHONE_PAYMENTS:-false}"
+      MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS: "${MEDICURIA_PORTAL_SETTING_DEATH_CLOSES_ACCESS:-true}"
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: portal-core } }
 
@@ -481,6 +488,8 @@ services:
       MEDICURIA_RELIABILITY_OIDC_ISSUER: *issuer
       MEDICURIA_RELIABILITY_OIDC_AUDIENCE: medicuria-synthetic-reliability
       MEDICURIA_RELIABILITY_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
+      # The very rule the services above and below run with, so the control panel tells the truth about automatic restart.
+      MEDICURIA_RELIABILITY_RESTART_POLICY: *recovery
       # SYNTHETIC M40 logical backups: the targets (every service data schema), the archive volume and the secret directory holding the
       # backup logins and the synthetic facility key (secrets.sh). Each target restores only into its own empty restore database (db-init.sh).
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/etc/medicuria/backup/targets.yml,file:/etc/medicuria/backup/server-health.yml
@@ -504,6 +513,7 @@ services:
       MEDICURIA_SCHEDULING_DB_USERNAME: medicuria_schedule_runtime
       MEDICURIA_SCHEDULING_OIDC_ISSUER: *issuer
       MEDICURIA_SCHEDULING_OIDC_AUDIENCE: medicuria-synthetic-scheduling
+      MEDICURIA_SCHEDULING_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
     volumes:
       - { type: volume, source: secrets, target: /run/medicuria, read_only: true, volume: { subpath: scheduling-core } }
 

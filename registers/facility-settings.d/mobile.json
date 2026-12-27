@@ -4,24 +4,24 @@
   "module": "M38",
   "labelEn": "Hours a paused form is kept on a staff phone before it is erased",
   "labelFr": "Heures de conservation d'un formulaire en pause sur le téléphone du personnel avant son effacement",
-  "type": "integer",
+  "type": "INTEGER",
   "default": 12,
   "min": 1,
   "max": 72,
   "scope": "facility",
-  "ownerService": "offline-sync-core",
-  "readApi": "GET /api/v1/offline/facility-settings",
-  "writeApi": "",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
   "screenId": "M38-S01",
-  "permission": "m38:contract_manage",
-  "effect": "next_pause",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
   "basis": "Staff phone drawing 22 (HANDOVER \"Paused form\"): a paused form is encrypted on the device, cleared at sign-out and expires on its own. Industry default 12 hours, one shift, so typed patient data does not outlive the shift.",
-  "state": "gap",
+  "state": "working",
   "clinical": false,
-  "gapEn": "The staff phone uses the default 12 hours. The offline service does not store this key yet and the phone app has no general settings read; an administrator cannot change it until both exist.",
-  "gapFr": "Le téléphone du personnel utilise la valeur par défaut de 12 heures. Le service hors ligne n'enregistre pas encore cette clé et l'application n'a pas de lecture générale des paramètres ; un administrateur ne pourra la modifier qu'une fois les deux en place.",
-  "web": {
-   "read": ""
-  }
+  "serviceKey": "paused_form_hours",
+  "helpEn": "A phone takes the new number the next time it reaches the hospital.",
+  "helpFr": "Un téléphone prend le nouveau nombre dès qu’il joint de nouveau l’hôpital.",
+  "unitEn": "hours",
+  "unitFr": "heures"
  }
 ]

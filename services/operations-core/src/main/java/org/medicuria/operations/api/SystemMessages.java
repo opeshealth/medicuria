@@ -16,4 +16,11 @@ public interface SystemMessages {
  default UUID sendToStaff(OperationWorkflow.Actor onBehalfOf,String fromModule,UUID commandId,UUID recipientStaff,String title,String body,String locale,String page){
   return sendToStaff(onBehalfOf,fromModule,commandId,recipientStaff,title,body,locale);
  }
+ /**
+  * An urgent (critical) alert to the holders of the jobs the hospital chose for {@code role}, opening a staff page; hospital management is told too
+  * while nobody holds one of these jobs. Written in the caller's transaction, once per commandId. Title and text name no patient.
+  */
+ default void alertRole(OperationWorkflow.Actor onBehalfOf,UUID commandId,String role,String title,String body,String page){
+  throw new UnsupportedOperationException("alerts to a role are not connected");
+ }
 }

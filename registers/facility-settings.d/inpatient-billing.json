@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Hour of the day (facility time, 0 = midnight) at which admitted patients are counted for the bed-day charge",
   "labelFr": "Heure de la journée (heure de l'établissement, 0 = minuit) à laquelle les patients hospitalisés sont comptés pour la journée d'hospitalisation",
+  "helpEn": "Every patient in a bed at this hour is charged for one more day.",
+  "helpFr": "Chaque patient présent dans un lit à cette heure est facturé d’un jour de plus.",
   "type": "INTEGER",
   "default": 0,
   "scope": "facility",
@@ -22,13 +24,16 @@
   },
   "min": 0,
   "max": 23,
-  "allowed": "Whole hour, 0 to 23"
+  "allowed": "A whole hour, 0 to 23",
+  "allowedFr": "Une heure entière, de 0 à 23"
  },
  {
   "key": "bed_day_minimum_one",
   "module": "M19",
   "labelEn": "Charge one bed day for a stay that ends before the first census (1 = yes, 0 = no)",
   "labelFr": "Facturer une journée pour un séjour terminé avant le premier comptage (1 = oui, 0 = non)",
+  "helpEn": "On: a short stay is charged one bed day. Off: a stay that ends before the first daily count is not charged a bed day.",
+  "helpFr": "Activé : un séjour court est facturé une journée. Désactivé : un séjour terminé avant le premier relevé quotidien n’est pas facturé.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -47,13 +52,16 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  },
  {
   "key": "emar_dose_billing",
   "module": "M19",
   "labelEn": "Charge each medicine dose given on the ward (eMAR) (1 = yes, 0 = no: medicines are charged at pharmacy dispense)",
   "labelFr": "Facturer chaque dose administrée dans le service (eMAR) (1 = oui, 0 = non : les médicaments sont facturés à la délivrance)",
+  "helpEn": "On: each dose given on the ward is charged from then on. Medicines from the pharmacy are still charged too: give a price to only one of the two, or a medicine is charged twice. Off: only the pharmacy’s medicines are charged.",
+  "helpFr": "Activé : chaque dose donnée dans le service est facturée à partir de ce moment. Les médicaments de la pharmacie restent aussi facturés : ne donnez un prix qu’à l’un des deux, sinon un médicament est facturé deux fois. Désactivé : seuls les médicaments de la pharmacie sont facturés.",
   "type": "INTEGER",
   "default": 0,
   "scope": "facility",
@@ -72,13 +80,18 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  },
  {
   "key": "billable_ward_round_types",
   "module": "M19",
   "labelEn": "Ward round types that are charged as a visit",
   "labelFr": "Types de visites de service facturées",
+  "helpEn": "A round of one of these types is put on the patient’s bill. The others are free. With no type chosen, rounds done in the meantime are never charged later.",
+  "helpFr": "Un tour de l’un de ces types est porté sur la facture du patient. Les autres sont gratuits. Si aucun type n’est choisi, les visites faites entre-temps ne sont jamais facturées plus tard.",
+  "tick": ["PHYSICIAN_ROUND", "MULTIDISCIPLINARY", "SHIFT_SAFETY", "NURSING_HOURLY"],
+  "optionLabels": {"PHYSICIAN_ROUND": ["Physician round", "Visite médicale"], "MULTIDISCIPLINARY": ["Round of the whole team", "Visite de toute l’équipe"], "SHIFT_SAFETY": ["Safety round at shift change", "Tour de sécurité au changement d’équipe"], "NURSING_HOURLY": ["Hourly nursing round", "Tour infirmier horaire"]},
   "type": "CODES",
   "default": [
    "PHYSICIAN_ROUND"
@@ -97,6 +110,7 @@
    "read": "/api/m19/proxy/settings",
    "valuePath": "settings.key=billable_ward_round_types.value"
   },
-  "allowed": "1 to 40 ward round types (PHYSICIAN_ROUND, MULTIDISCIPLINARY, SHIFT_SAFETY, NURSING_HOURLY) with an English and a French name"
+  "allowed": "1 to 40 kinds of ward round, each with its name in English and French",
+  "allowedFr": "1 à 40 types de visite, chacun avec son nom en anglais et en français"
  }
 ]

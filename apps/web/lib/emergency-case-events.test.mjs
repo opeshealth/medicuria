@@ -11,7 +11,9 @@ const C="00000000-0000-4000-8000-000000000001",P="00000000-0000-4000-8000-000000
 test("route table is fixed",()=>{
  assert.equal(caseEventsUpstream("GET",["board"],"").path,"/api/v1/triage/emergency/board");
  assert.equal(caseEventsUpstream("POST",["board"],""),null);
- assert.equal(caseEventsUpstream("GET",["settings"],"").capability,"triage:read");
+ // Who changes the emergency settings may also read them (26 December 2026); the board and the cases keep the clinical right alone.
+ assert.deepEqual(caseEventsUpstream("GET",["settings"],"").capability,["triage:read","clinical:workflow_rules"]);
+ assert.equal(caseEventsUpstream("GET",["board"],"").capability,"triage:read");
  assert.equal(caseEventsUpstream("POST",["settings"],"").capability,"clinical:workflow_rules");
  assert.equal(caseEventsUpstream("GET",["cases",C,"events"],"").path,"/api/v1/triage/emergency/cases/"+C+"/events");
  assert.equal(caseEventsUpstream("POST",["cases",C,"events"],"").action,"event");

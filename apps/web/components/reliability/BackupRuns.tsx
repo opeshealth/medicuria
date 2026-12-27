@@ -1,17 +1,19 @@
 "use client";
 import {ArchiveRestore,Check,DatabaseBackup,Layers,Play,ShieldCheck} from "lucide-react";
-import {useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,FailureView,Field,Loading,Notice,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
+import {HandRuns,askForAll,openRuns,startedLines} from "../facility-configuration/control-panel/Backups";
+import type {Row,Run} from "../facility-configuration/control-panel/Backups";
 import {partWord} from "./state-words";
 import {enumLabel} from "../../lib/reliability/i18n";
 
-type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[];keyRef?:string|null};
+type Schedule={intervalHours:number;retentionDays:number;lastFullAt:string|null;nextDueAt:string;due:boolean;targets:string[];keyRef?:string|null;runs?:Run[]};
 type Rr={id:string;backupId:string;target:string;status:string;requestedBy:string;approvedBy:string|null;outcome:string|null;version:number;createdAt:string};
 const REF=/^[a-z0-9][a-z0-9._-]{1,80}$/;
 
-/** M40-S03 actions: take an encrypted backup of a configured database, verify it from its file, and run a two-person restore. The server enforces every permission and independence rule. */
+/** M40-S03 actions: start an encrypted backup of a configured database on the server and follow it, verify it from its file, and run a two-person restore. The server enforces every permission and independence rule. */
 export function BackupRuns({selected,onChanged}:{selected:{id:string;status:string}|null;onChanged:()=>void}){
  const {t,lang}=useRl();
  const [target,setTarget]=useState("");const [keyTyped,setKeyRef]=useState<string|null>(null);const [readiness,setReadiness]=useState("");const [reason,setReason]=useState("");
@@ -19,21 +21,32 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
  const sched=useLoad<Schedule>(s=>call("GET","backup-schedule",{signal:s}),[]);
  // The key the automatic backups use is filled in; another one can be typed over it.
  const keyRef=keyTyped??sched.data?.keyRef??"";
+ const recent=useLoad<Page<Row>>(s=>call("GET","backups",{query:{kind:"FULL",size:100},signal:s}),[]);
+ const [told,setTold]=useState<{bad:boolean;text:string}[]>([]);
+ const runs=openRuns(sched.data?.runs??[],recent.data?.items??[]),working=runs.working.length;
+ // While a backup runs its state is read every few seconds; when one ends, the lists of the page are read again.
+ const changed=useRef(onChanged);changed.current=onChanged;
+ const reloadSchedule=sched.reload,reloadRecent=recent.reload;
+ useEffect(()=>{
+  if(!working)return;
+  const id=setInterval(reloadSchedule,5000);
+  return()=>{clearInterval(id);reloadRecent();changed.current();};
+ },[working,reloadSchedule,reloadRecent]);
  const rrs=useLoad<Page<Rr>>(s=>call("GET","restore-requests",{query:{size:10},signal:s}),[]);
  const run=async(method:"POST",path:string,body:unknown,ok:(data:Record<string,unknown>)=>string)=>{
-  setBusy(true);setFail(null);setMsg(null);
+  setBusy(true);setFail(null);setMsg(null);setTold([]);
   const r=await call<Record<string,unknown>>(method,path,{body});
   setBusy(false);
   if(r.ok){setMsg(ok(r.data));sched.reload();rrs.reload();onChanged();}else setFail(r);
  };
- // One encrypted backup per configured database, one after another; each is its own audited command on the server.
+ // The server takes the backups in the background, one run for each database; each is its own audited command.
  const backupAll=async(targets:string[])=>{
-  setBusy(true);setFail(null);setMsg(null);let done=0;let last:Failure|null=null;
-  for(const tg of targets){const r=await call("POST","backup-runs",{body:{target:tg,keyRef}});if(r.ok)done++;else last=r;}
-  setBusy(false);setMsg(t("bd.backupAll",{n:done,t:targets.length}));if(last)setFail(last);
-  sched.reload();onChanged();
+  setBusy(true);setFail(null);setMsg(null);setTold([]);
+  const r=await askForAll(targets,tg=>call("POST","backup-runs",{body:{target:tg,keyRef,background:true}}));
+  setTold(startedLines(r,lang));setBusy(false);sched.reload();
  };
- const createWhy=!target||!REF.test(keyRef)?t("disabled.input"):null;
+ const running=lang==="fr"?"Une sauvegarde est déjà en cours.":"A backup is already running.";
+ const createWhy=!target||!REF.test(keyRef)?t("disabled.input"):runs.working.some(r=>r.target===target)?running:null;
  const verifyWhy=!selected?t("disabled.select"):selected.status!=="RECORDED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):readiness.trim().length<3?t("disabled.input"):null;
  const requestWhy=!selected?t("disabled.select"):selected.status!=="VERIFIED"?t("disabled.status",{status:enumLabel(lang,"bk",selected.status)}):reason.trim().length<5?t("disabled.input"):null;
  return <section className={styles.panel} aria-labelledby="br-h" aria-live="polite">
@@ -45,9 +58,11 @@ export function BackupRuns({selected,onChanged}:{selected:{id:string;status:stri
     <Field id="br-t" label={t("bk.targetDb")}><select id="br-t" className={styles.input} value={target} onChange={e=>setTarget(e.target.value)}><option value="">{t("common.none")}</option>{sched.data.targets.map(x=><option key={x} value={x}>{partWord(lang,x)}</option>)}</select></Field>
     <Field id="br-k" label={t("bk.keyRef")}><input id="br-k" className={`${styles.input} ${styles.mono}`} maxLength={81} value={keyRef} onChange={e=>setKeyRef(e.target.value.trim())}/></Field>
    </div>
-   <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void run("POST","backup-runs",{target,keyRef},()=>t("bk.created"))}/>
-    <ActionButton label={t("bd.backupNow")} icon={Layers} tone="secondary" busy={busy} reason={!REF.test(keyRef)?t("disabled.input"):null} onClick={()=>void backupAll(sched.data!.targets)}/></div>
+   <div className={styles.actions}><ActionButton label={t("bk.createAction")} icon={DatabaseBackup} busy={busy} reason={createWhy} onClick={()=>void backupAll([target])}/>
+    <ActionButton label={t("bd.backupNow")} icon={Layers} tone="secondary" busy={busy} reason={!REF.test(keyRef)?t("disabled.input"):working?running:null} onClick={()=>void backupAll(sched.data!.targets)}/></div>
    <p className={styles.hint}>{t("bd.keyHint")}</p>
+   {told.map((x,i)=><p key={i} role={x.bad?"alert":"status"}>{x.text}</p>)}
+   <HandRuns runs={runs} locale={lang}/>
   </>}
   <div className={styles.formGrid}>
    <Field id="br-r" label={t("bk.readiness")}><input id="br-r" className={styles.input} maxLength={160} value={readiness} onChange={e=>setReadiness(e.target.value)}/></Field>

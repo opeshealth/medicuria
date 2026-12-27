@@ -81,6 +81,8 @@ final class M36PgIntegrationTest {
  @Test void configurationShipsEmptyAndUnconfiguredWorkflowsFailClosed(){
   pgOnly();var s=svc();
   assertTrue(s.policies(approver(appr)).isEmpty());
+  for(String right:List.of("m36:policy_propose","m36:policy_decide"))assertTrue(s.policies(new OperationWorkflow.Actor(appr,cell,fac,Set.of(right))).isEmpty(),right);
+  denied("capability_denied",()->s.policies(new OperationWorkflow.Actor(appr,cell,fac,Set.of("m36:enrol"))));
   // no approved model => no enrolment
   denied("not_found",()->s.enrol(engineer(),new EnrolReq(UUID.randomUUID(),"SER-X",null,null,null,null,cmd())));
   var pending=s.proposeModel(engineer(),new ModelReq("V","M-"+UUID.randomUUID().toString().substring(0,6),"P",cmd()));
@@ -194,6 +196,44 @@ final class M36PgIntegrationTest {
   denied("maker_checker_denied",()->s.deviceAction(engActivate,id(d,"device_id"),new DeviceActionReq("ACTIVATE",2,null,null,cmd())));
   denied("stale_version",()->s.deviceAction(approver(appr),id(d,"device_id"),new DeviceActionReq("ACTIVATE",1,null,null,cmd())));
   assertEquals("ACTIVE",s.deviceAction(approver(appr),id(d,"device_id"),new DeviceActionReq("ACTIVATE",2,null,null,cmd())).get("state"));
+ }
+
+ /** V1672, V1675: one person puts a device in service where the hospital chose it; the link, a held reading and the release each have a rule of their own. */
+ @Test void onePersonMayEnrolADeviceWhereTheHospitalChoseIt(){
+  pgOnly();var s=svc();oneMay("device_enrolment_needs_second_person");
+  var alone=new OperationWorkflow.Actor(eng,cell,fac,Set.of("m36:model_decide","m36:map_decide","m36:activate","m36:verify","m36:ingest","m36:review","m36:lifecycle"));
+  var m=s.proposeModel(engineer(),new ModelReq("V","M-"+UUID.randomUUID().toString().substring(0,6),"P",cmd()));
+  s.decideModel(alone,id(m,"model_id"),new DecisionReq("APPROVE",cmd()));
+  var d=s.enrol(engineer(),new EnrolReq(id(m,"model_id"),"SER-"+UUID.randomUUID().toString().substring(0,8),"LOC",null,null,null,cmd()));
+  var mp=s.proposeMapping(engineer(),id(d,"device_id"),new MappingReq("S","O","u",cmd()));
+  s.decideMapping(alone,id(mp,"mapping_id"),new DecisionReq("APPROVE",cmd()));
+  s.deviceAction(engineer(),id(d,"device_id"),new DeviceActionReq("MARK_MAPPED",1,null,null,cmd()));
+  assertEquals("ACTIVE",s.deviceAction(alone,id(d,"device_id"),new DeviceActionReq("ACTIVATE",2,null,null,cmd())).get("state"));
+  for(String t:List.of("m36_device_models","m36_mappings","m36_devices"))
+   assertEquals(0L,admin().queryForObject("SELECT count(*) FROM medicuria_operations."+t+" WHERE facility_id=? AND NOT single_person_allowed",Long.class,fac),t);
+  assertEquals(3L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m36_audit_events WHERE facility_id=? AND action='DEVICE_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,fac),"the audit says it for each step");
+  var a=s.associate(engineer(),new AssociationReq(id(d,"device_id"),UUID.randomUUID(),"BED-1",Instant.now().minusSeconds(600),cmd()));
+  denied("maker_checker_denied",()->s.associationAction(alone,id(a,"association_id"),new AssociationActionReq("VERIFY",cmd())));
+  assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.m36_associations SET state='ACTIVE',verified_by=created_by,verified_at=now(),single_person_allowed=true WHERE association_id=?",id(a,"association_id")),"the stamp follows the setting, not the writer");
+  oneMay("device_patient_link_needs_second_person");
+  assertEquals("ACTIVE",s.associationAction(alone,id(a,"association_id"),new AssociationActionReq("VERIFY",cmd())).get("state"));
+  // no clock rule is approved here, so the reading is held; it is refused or released under its own rule
+  var held=s.ingest(alone,new IngestReq(id(d,"device_id"),"S","12","u",Instant.now(),"RAW",UUID.randomUUID().toString().replace("-","").repeat(2),cmd()));
+  assertEquals("QUARANTINED",held.get("status"));
+  var release=new ReviewReq("RELEASE",id(a,"association_id"),"CHECKED",cmd());
+  denied("reviewer_must_be_independent",()->s.review(alone,id(held,"reading_id"),release));
+  oneMay("device_reading_needs_second_person");
+  assertEquals("RELEASED",s.review(alone,id(held,"reading_id"),release).get("status"));
+  s.deviceAction(alone,id(d,"device_id"),new DeviceActionReq("QUARANTINE",3,"CHECK",null,cmd()));
+  denied("maker_checker_denied",()->s.deviceAction(alone,id(d,"device_id"),new DeviceActionReq("RELEASE",4,null,null,cmd())));
+  assertThrows(DataAccessException.class,()->admin().update("UPDATE medicuria_operations.m36_devices SET state='ACTIVE',version=version+1,state_reason=NULL WHERE device_id=?",id(d,"device_id")),"the database asks for another person too");
+  oneMay("device_release_needs_second_person");
+  assertEquals("ACTIVE",s.deviceAction(alone,id(d,"device_id"),new DeviceActionReq("RELEASE",4,null,null,cmd())).get("state"));
+  assertEquals(6L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.m36_audit_events WHERE facility_id=? AND action='DEVICE_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,fac));
+ }
+ /** Switches one rule off, as the migration or an earlier agreed change left it. */
+ private void oneMay(String key){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29',?,'0'::jsonb,?)",cell,fac,key,UUID.randomUUID());
  }
 
  @Test void associationNeedsIndependentVerifierOneOpenPerDeviceAndNoOverlap(){

@@ -26,7 +26,7 @@ class M22StoresContractTest(unittest.TestCase):
     def test_routes_and_methods_match_controller(self):
         contract = {(m, p) for p, ms in self.doc["paths"].items() for m in ms}
         self.assertEqual(set().union(*(java_routes(a) for a in self.apis)), contract)
-        self.assertEqual(114, len(contract))  # StockOfficeReadsApi (drawn office figures and the invoice with lines) and StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
+        self.assertEqual(115, len(contract))  # StockOfficeReadsApi (drawn office figures and the invoice with lines) and StockControlApi + StockOfficeApi + StockLinkedRecordsApi incl. the V524 drawn-completion office section, StockOfficeCommandsApi and StockOfficeFormsApi (round 2); kept equal to the controller route count
 
     def test_every_operation_is_bearer_secured_and_gated_in_java(self):
         self.assertIn("requireAuthoritativeGrant", self.api)
@@ -111,6 +111,7 @@ class M22StoresContractTest(unittest.TestCase):
             ("commandId",), ("accept", "commandId"),
             ("commandId", "note"), ("decision", "commandId"), ("itemId", "lot", "commandId"),
             ("reason", "commandId"), ("lot", "reason", "commandId"),
+            ("reasonCode", "reason", "commandId"),  # signature of a count
             ("release", "decisionNote", "commandId"),
             records["VarianceReasonRequest"], records["BelowParRequest"], records["ItemCostCentreRequest"], records["SignRequest"], records["InvoiceWithLinesRequest"],
             records["RetireRequest"],

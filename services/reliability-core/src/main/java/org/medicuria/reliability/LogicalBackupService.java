@@ -43,6 +43,8 @@ public class LogicalBackupService {
  static final int MANIFEST_MAX=4<<20;
  final Db db;final BackupService backups;final BackupConfig cfg;
  private final SecureRandom random=new SecureRandom();
+ /** One backup at a time for each database, whoever starts it: the automatic worker, a run started by hand or a direct request. */
+ private final Map<String,java.util.concurrent.locks.ReentrantLock> busy=new java.util.concurrent.ConcurrentHashMap<>();
  public LogicalBackupService(Db db,BackupService backups,BackupConfig cfg){this.db=db;this.backups=backups;this.cfg=cfg;}
 
  public record CreateRequest(String target,String keyRef){}
@@ -199,11 +201,13 @@ public class LogicalBackupService {
   // The idempotency key is chosen by the client, so the file name also carries the facility: another facility reusing the key must never
   // adopt (or pre-empt) this facility's archive.
   Path file=cfg.archive(t.name()+"-"+a.facility()+"-"+cmd+".mcbk");
+  var turn=busy.computeIfAbsent(t.name(),x->new java.util.concurrent.locks.ReentrantLock());
+  turn.lock();
   try{
    if(!Files.exists(file)){
     Files.createDirectories(file.getParent());
     Path tmp=Files.createTempFile(file.getParent(),".part-",".mcbk");
-    try(Connection c=cfg.reader(t)){
+    try(Connection c=reader(t)){
      try(Statement s=c.createStatement();var rs=s.executeQuery("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")){rs.next();if(rs.getBoolean(1))throw new Violation("backup_reader_not_restricted");}
      // Streamed: COPY text -> zip -> segmented AES-256-GCM -> file. A failure leaves only the temporary file, which is removed.
      dump(c,t.schema(),new ArchiveCipher.Writer(new BufferedOutputStream(Files.newOutputStream(tmp),65536),key,aad(a.facility(),r.keyRef()),random,ArchiveCipher.SEGMENT));
@@ -215,7 +219,28 @@ public class LogicalBackupService {
    Instant until=finished.plus(Duration.ofDays(FacilitySettings.number(settings,"backup_retention_days")));
    return backups.recordIn(a,cmd,new BackupService.BackupRequest("FULL",snapshot,"target/"+t.name(),started,finished,0,0,List.of(file.getFileName().toString()),size,digest,r.keyRef(),until));
   }catch(IOException|SQLException e){throw new IllegalStateException("backup_failed",e);}
+  finally{turn.unlock();}
  }
+
+ private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(LogicalBackupService.class);
+ /** Tries to reach a database that has no free place, or does not answer, are made so often, so long apart. */
+ private static final int TRIES=4;private static final long PAUSE_MS=5_000;
+ /**
+  * Opens the database to be copied. A backup of every service starts many at once, and for a moment the database server may have no free place (SQL state
+  * 53300) or not answer (08...): that passes, so it is tried again. Anything else, such as a refused password, fails at once.
+  */
+ private Connection reader(Target t)throws SQLException{
+  for(int n=1;;n++){
+   try{return cfg.reader(t);}
+   catch(SQLException e){
+    String state=String.valueOf(e.getSQLState());
+    if(n>=TRIES||!passes(state))throw e;
+    log.warn("the database of {} cannot be reached ({}), try {} of {}",t.name(),state,n+1,TRIES);
+    try{Thread.sleep(PAUSE_MS*n);}catch(InterruptedException i){Thread.currentThread().interrupt();throw e;}
+   }
+  }
+ }
+ static boolean passes(String state){return "53300".equals(state)||"57P03".equals(state)||state.startsWith("08");}
 
  /**
   * Verification from the artifact itself by a different person: INVENTORY (file present), INTEGRITY (recomputed digest), ENCRYPTION_KEY
@@ -260,7 +285,7 @@ public class LogicalBackupService {
   if(slot.isAfter(end))slot=day.minusDays(1).atTime(at).atZone(zone).toInstant();
   return slot.isAfter(last)?slot:end;
  }
- /** When the next full backup is due, from the facility interval and backup time and the last full backup recorded for the facility; also the configured targets. */
+ /** When the next full backup is due, from the facility interval and backup time and the last full backup recorded for the facility; also the configured targets and the newest run started by hand of each. */
  public Map<String,Object> schedule(Actor a){
   a.require(Perm.BACKUP_READ);
   return db.scoped(a,()->{
@@ -268,7 +293,7 @@ public class LogicalBackupService {
    long hours=FacilitySettings.number(c,"backup_full_interval_hours");
    Object last=db.rows("SELECT max(finished_at) AS last FROM medicuria_reliability.backups WHERE kind='FULL' AND status<>'VERIFICATION_FAILED'").getFirst().get("last");
    Instant now=db.clock.instant(),due=last==null?now:nextDue(Instant.parse((String)last),c,cfg.zone);
-   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names(),"keyRef",cfg.facilityKeyRef(a.cell(),a.facility()));
+   return m("intervalHours",hours,"retentionDays",FacilitySettings.number(c,"backup_retention_days"),"lastFullAt",last,"nextDueAt",due.toString(),"due",!due.isAfter(now),"targets",cfg.names(),"keyRef",cfg.facilityKeyRef(a.cell(),a.facility()),"runs",BackupRuns.newest(db));
   });
  }
 

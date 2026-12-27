@@ -3,6 +3,7 @@
 import {showValue} from "../../lib/analytics/client";
 import {enumLabel,translate} from "../../lib/analytics/i18n";
 import type {Lang} from "../../lib/analytics/i18n";
+import {facilityToday} from "../../lib/facility-profile";
 import {dimLabel,fmtDay,fmtTime,humanize} from "./ui";
 import type {Sheet} from "./SheetPreview";
 
@@ -12,7 +13,7 @@ const L=(lang:Lang,en:string,fr:string)=>lang==="fr"?fr:en;
 const hidden=(state:string)=>state==="SUPPRESSED"||state==="NO_DATA";
 /** A period in words, the same on every sheet and list. */
 export const span=(lang:Lang,from:string,to:string)=>lang==="fr"?`Du ${fmtDay(from)} au ${fmtDay(to)}`:`${fmtDay(from)} to ${fmtDay(to)}`;
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>facilityToday();
 const day=(v:string)=>String(v??"").slice(0,10);
 const raw=(v:string|number|null|undefined)=>v===null||v===undefined?"":String(v).trim();
 const stale=(lang:Lang)=>L(lang," (source stale)"," (source périmée)");

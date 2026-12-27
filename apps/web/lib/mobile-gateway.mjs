@@ -14,6 +14,8 @@
  * Path: /api/mobile/v1/<service>/<rest>  ->  <service origin>/api/v1/<rest>
  */
 import {readBoundedBytes} from "./bounded-bytes.mjs";
+import {censusMethod} from "./statistics/census-method.mjs";
+import {memberRead} from "./service-token-exchange.mjs";
 const ORIGIN_ENV=Object.freeze({
  clinical:"MEDICURIA_CLINICAL_API_ORIGIN",operations:"MEDICURIA_OPS_API_ORIGIN",pharmacy:"MEDICURIA_PHARMACY_API_ORIGIN",insurance:"MEDICURIA_INSURANCE_API_ORIGIN",
  hr:"MEDICURIA_HR_API_ORIGIN",content:"MEDICURIA_CONTENT_API_ORIGIN",analytics:"MEDICURIA_ANALYTICS_API_ORIGIN",audit:"MEDICURIA_AUDIT_API_ORIGIN",
@@ -38,11 +40,25 @@ function entryRefusal(headers,claims){
  return null;
 }
 
+/** A dose the phone sends says so: the app in use cannot write the batch, expiry or place, and the service then keeps the dose with a mark instead of refusing it (V1572). A body that is not JSON goes on as it came. */
+function fromPhone(bytes){
+ try{
+  const v=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+  return v&&typeof v==="object"&&!Array.isArray(v)?new TextEncoder().encode(JSON.stringify({...v,enteredOn:"PHONE"})):bytes;
+ }catch{return bytes;}
+}
+
 /**
  * verify(token) -> claims or null (signature, issuer, gateway audience, expiry).
- * exchange(token, service) -> {ok:true, token} | {ok:false, status, error}.
+ * exchange(token, service, member) -> {ok:true, token} | {ok:false, status, error}. member: a read that needs no right (memberRead).
+ * switchedOff() -> ids of the modules the hospital switched off. The phone is told with every answer to a signed-in person, so it stops offering their pages.
  */
-export function createMobileGateway({env=process.env,verify,exchange,fetcher=fetch}){
+export function createMobileGateway({env=process.env,verify,exchange,fetcher=fetch,switchedOff}){
+ const tell=async response=>{
+  const off=await Promise.resolve(switchedOff?.()).catch(()=>null);
+  if(Array.isArray(off))response.headers.set("X-Medicuria-Modules-Off",off.join(",")||"none");
+  return response;
+ };
  return async function handle(request,segments){
   const match=bearerShape.exec(request.headers.get("authorization")??"");
   if(!match)return json(401,"identity_denied");
@@ -51,7 +67,7 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   if(rest.length===0||rest.some(s=>!segmentShape.test(s)||s==="."||s===".."))return json(400,"invalid_path");
   const token=match[1];
   let claims;
-  try{claims=await verify(token);}catch{claims=null;}
+  try{claims=await verify(token);}catch{return json(503,"identity_unavailable");}   // keys not read: the phone tries again and stays signed in
   if(!claims)return json(401,"identity_denied");
   const notTheirs=entryRefusal(request.headers,claims);
   if(notTheirs)return json(403,notTheirs);
@@ -61,10 +77,10 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   if(!["GET","HEAD"].includes(request.method)){
    const read=await readBoundedBytes(request,MAX_BODY);
    if(!read.ok)return json(read.status,read.status===413?"body_too_large":"invalid_request");
-   body=read.bytes;
+   body=service==="clinical"&&request.method==="POST"&&rest.join("/")==="clinical/medication-administrations"?fromPhone(read.bytes):read.bytes;
   }
-  const bearer=await exchange(token,service);
-  if(!bearer?.ok)return json(bearer?.status??503,bearer?.error??"service_token_unavailable");
+  const bearer=await exchange(token,service,service==="operations"&&memberRead(request.method,rest.slice(1).join("/")));
+  if(!bearer?.ok)return tell(json(bearer?.status??503,bearer?.error??"service_token_unavailable"));
   const headers=new Headers();
   for(const h of REQUEST_HEADERS){const v=request.headers.get(h);if(v!==null)headers.set(h,v);}
   headers.set("Authorization",`Bearer ${bearer.token}`);
@@ -75,13 +91,20 @@ export function createMobileGateway({env=process.env,verify,exchange,fetcher=fet
   }
   // Lists travel as ids=a,b. The phone encodes the comma, and the clinical service reads the query as it arrives. Only the comma is put back:
   // it separates nothing in an address, so no other parameter, path or line can be slipped in. %252C stays what the phone wrote.
-  const query=new URL(request.url).search.replace(/%2C/gi,",");
+  let query=new URL(request.url).search.replace(/%2C/gi,",");
+  // The inpatient figures are counted the way the hospital chose, on a phone as on the web; what the phone itself wrote for it is not used.
+  if(service==="clinical"&&request.method==="GET"&&rest.join("/")==="clinical/statistics/inpatient"){
+   query=query.replace(/([?&])censusMethod=[^&]*/g,"$1");
+   const method=await censusMethod({bearer:()=>Promise.resolve(exchange(token,"analytics",true)),origin:env[ORIGIN_ENV.analytics],fetcher});
+   query+=(query?"&":"?")+"censusMethod="+method;
+   query=query.replace(/\?&+/,"?").replace(/&&+/g,"&");
+  }
   let upstream;
   try{
    upstream=await fetcher(`${origin}/api/v1/${rest.join("/")}${query}`,{method:request.method,headers,body,cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(20000)});
   }catch{return json(502,"service_unreachable");}
   const out=new Headers({"Cache-Control":"no-store"});
   for(const h of RESPONSE_HEADERS){const v=upstream.headers.get(h);if(v!==null)out.set(h,v);}
-  return new Response(request.method==="HEAD"?null:upstream.body,{status:upstream.status,headers:out});
+  return tell(new Response(request.method==="HEAD"?null:upstream.body,{status:upstream.status,headers:out}));
  };
 }

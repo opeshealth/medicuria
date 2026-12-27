@@ -62,12 +62,15 @@ public class VisitorService {
   if(d.isEmpty())return null;
   return d.length()>9?d.substring(d.length()-9):d;
  }
- /** The validity window: until after from, at most 24 hours, and not already over. */
- static List<String> windowProblems(Instant from,Instant until,Instant now){
+ /** The validity window: until after from, at most the hospital's hours (setting visitor_pass_max_hours; 24 without a choice), and not already over. */
+ static List<String> windowProblems(Instant from,Instant until,Instant now){return windowProblems(from,until,now,MAX_VALIDITY);}
+ static List<String> windowProblems(Instant from,Instant until,Instant now,Duration longest){return windowProblems(from,until,now,longest,24,30);}
+ /** hoursBack and daysAhead: how far from now a pass may start (settings visitor_pass_max_hours_back and visitor_pass_max_days_ahead). */
+ static List<String> windowProblems(Instant from,Instant until,Instant now,Duration longest,int hoursBack,int daysAhead){
   List<String> out=new ArrayList<>();
   if(until==null){out.add("validUntil");return out;}
-  if(!until.isAfter(from)||Duration.between(from,until).compareTo(MAX_VALIDITY)>0||!until.isAfter(now))out.add("validUntil");
-  if(from.isBefore(now.minus(Duration.ofHours(24)))||from.isAfter(now.plus(Duration.ofDays(30))))out.add("validFrom");
+  if(!until.isAfter(from)||Duration.between(from,until).compareTo(longest)>0||!until.isAfter(now))out.add("validUntil");
+  if(from.isBefore(now.minus(Duration.ofHours(hoursBack)))||from.isAfter(now.plus(Duration.ofDays(daysAhead))))out.add("validFrom");
   return out;
  }
  /** What the gate sees. A visitor already inside stays CHECKED_IN (they must still be let out) even if blocked or expired since. */
@@ -124,7 +127,7 @@ public class VisitorService {
    String name=text(r.visitorName(),120,"visitorName"),ph=phone(r.phone()),patient=text(r.patientRef(),64,"patientRef"),ward=text(r.wardLabel(),120,"wardLabel");
    if(name==null)throw new Violation("invalid_visitor",List.of("visitorName"));
    Instant now=db.clock.instant(),from=r.validFrom()==null?now:r.validFrom();
-   List<String> bad=windowProblems(from,r.validUntil(),now);
+   List<String> bad=windowProblems(from,r.validUntil(),now,Duration.ofHours(FacilitySettings.number(FacilitySettings.current(db),"visitor_pass_max_hours")),HrLimits.number(db,"visitor_pass_max_hours_back"),HrLimits.number(db,"visitor_pass_max_days_ahead"));
    if(!bad.isEmpty())throw new Violation("invalid_visitor",bad);
    String nk=nameKey(name),pk=phoneKey(ph);
    if(blocked(nk,pk))throw new Violation("visitor_blocked");
@@ -198,9 +201,11 @@ public class VisitorService {
  }
 
  /** The visitor list (9-hr.html): passes still to use or in use, with their pass code, so the drawn In, Out and Revoke steps can be taken. */
+ /** The hours of the setting travel with the list: the gate and the reception write passes but may not read the settings. */
  public Map<String,Object> openPasses(Actor a){
   requireAny(a,Perm.GATE_RECORD,Perm.VISITOR_READ);
-  return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status IN ('ISSUED','CHECKED_IN') AND valid_until>? ORDER BY valid_from,id LIMIT 500",java.sql.Timestamp.from(db.clock.instant()))));
+  return db.scoped(a,()->m("items",db.rows("SELECT "+PASS_COLUMNS+" FROM medicuria_hr.visitor_passes WHERE status IN ('ISSUED','CHECKED_IN') AND valid_until>? ORDER BY valid_from,id LIMIT 500",java.sql.Timestamp.from(db.clock.instant())),
+   "maxHours",FacilitySettings.number(FacilitySettings.current(db),"visitor_pass_max_hours"),"maxHoursBack",HrLimits.number(db,"visitor_pass_max_hours_back")));
  }
  // ---------------------------------------------------------------- blocklist
  public Map<String,Object> listBlocked(Actor a){

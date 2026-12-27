@@ -24,7 +24,7 @@ function load(relative){
  const from=createRequire(file);
  new Function("require","module","exports",out)(name=>{
   if(name==="react"||name.startsWith("react/"))return app(name);
-  if(name==="next/navigation")return {useRouter:()=>({push(){},replace(){}}),useSearchParams:()=>new URLSearchParams(dom.window.location.search),usePathname:()=>"/workforce/analytics/director"};
+  if(name==="next/navigation")return {useRouter:()=>ROUTER,useSearchParams:()=>new URLSearchParams(dom.window.location.search),usePathname:()=>"/workforce/analytics/director"};
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>React.createElement("a",p,children)};
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
@@ -60,6 +60,8 @@ const LISTS={
 };
 const FIGURES={byDepartment:[],expiring:[],absenceThisMonth:{staff:1,days:2}};
 let sent=[];
+/** Addresses the page moved to. */
+const REPLACED=[],ROUTER={push(){},replace(to){REPLACED.push(to);}};
 /** Answers of one test, by a piece of the address: a body, or a status number for a refusal. They come before the lists above. */
 let ANSWERS={};
 /** Refusals of the next commands, in order; null is an accepted one. */
@@ -192,31 +194,62 @@ test("reports: a monthly report that waits is opened where its figures stand; an
 const PROFILE={version:6,values:{hospitalName:"Synthetic Hospital",city:"Douala",currency:"XAF"}};
 const changes=(extra={})=>({canSave:false,canPropose:true,canDecide:true,secondPerson:true,waiting:null,decided:[],...extra});
 const WAITING={proposalId:id(77),outdated:false,reason:"New phone",changes:[{field:"phone",was:null,now:"600000000"}],proposedBy:id(90),proposedAt:"2026-12-22T08:00:00Z",mine:false,mayDecide:true};
-test("settings: a change is proposed with every other value kept; with the right to save it is saved at once",async()=>{
- for(const [canSave,words,method,at] of [[false,"Propose a change","POST",/facility-profile\/changes$/],[true,"Change the profile","PUT",/facility-profile$/]]){
-  ANSWERS={"facility-profile/changes":changes({canSave}),"M29/facility-profile":PROFILE};
-  const page=await open("?view=settings");
-  await click(button(page.host,words));await fill(field("city"),"Yaoundé");await fill(field("reason"),"Moved");await submit();await wait();
-  assert.equal(sent.length,1);assert.equal(sent[0].method,method);assert.match(sent[0].at,at);
-  assert.equal(sent[0].body.expectedVersion,6);assert.equal(sent[0].body.values.city,"Yaoundé");assert.equal(sent[0].body.values.currency,"XAF");await page.done();
- }
+const extras=(name,props)=>show(React.createElement(load("apps/web/components/facility-configuration/control-panel/DirectorExtras.tsx")[name],{locale:"en",go(){},...props}));
+const input=name=>document.querySelector('[name="'+name+'"]');
+const sendForm=()=>act(async()=>{document.querySelector("form.why").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true}));});
+const reason=()=>document.querySelector("form.why textarea[required]");
+test("the director's old settings address leads to the control panel, to the section that has what stood there",async()=>{
+ const page=await open("?view=settings");
+ assert.ok([...page.host.querySelectorAll("a")].some(a=>a.getAttribute("href")==="/workforce/facility/facility-hierarchy?view=settings&section=profile"));
+ assert.equal(REPLACED.at(-1),"/workforce/facility/facility-hierarchy?view=settings&section=profile");await page.done();
+ const jobs=await open("?view=settings&part=work-by-job");
+ assert.equal(REPLACED.at(-1),"/workforce/facility/facility-hierarchy?view=settings&section=access&area=M33");await jobs.done();
+ assert.match(load("apps/web/components/analytics/director/shared.tsx").panelAddress(null,"fr"),/&section=profile&lang=fr$/,"a French link stays French");
 });
-test("settings: the waiting change is approved by another person, refused with a reason, taken back by its author; an outdated one is not approved",async()=>{
- const shown=async w=>{ANSWERS={"facility-profile/changes":changes({waiting:{...WAITING,...w}}),"M29/facility-profile":PROFILE};return open("?view=settings");};
+test("control panel: a change of the profile is proposed with every other value kept; who may save it has the form of the profile instead",async()=>{
+ ANSWERS={"facility-profile/changes":changes(),"M29/facility-profile":PROFILE};
+ let told=0,page=await extras("ProfileProposals",{onChanged(){told++;}});
+ await click(button(page.host,"Propose a change"));await fill(input("city"),"Yaoundé");await fill(reason(),"Moved");await sendForm();await wait();
+ assert.equal(sent.length,1);assert.equal(sent[0].method,"POST");assert.match(sent[0].at,/facility-profile\/changes$/);
+ assert.equal(sent[0].body.expectedVersion,6);assert.equal(sent[0].body.reason,"Moved");assert.equal(sent[0].body.values.city,"Yaoundé");assert.equal(sent[0].body.values.currency,"XAF");
+ assert.equal(told,1);await page.done();
+ ANSWERS={"facility-profile/changes":changes({canSave:true}),"M29/facility-profile":PROFILE};
+ page=await extras("ProfileProposals");assert.equal(button(page.host,"Propose a change"),undefined);await page.done();
+});
+test("control panel: a proposal without a change or a reason is not sent, and a retry after a lost answer keeps its number",async()=>{
+ ANSWERS={"facility-profile/changes":changes(),"M29/facility-profile":PROFILE};
+ const page=await extras("ProfileProposals");
+ await click(button(page.host,"Propose a change"));await fill(reason(),"Moved");await sendForm();await wait();
+ assert.equal(sent.length,0);assert.match(document.body.textContent,/Nothing was changed/);
+ await fill(input("city"),"Buea");await fill(reason(),"");await sendForm();await wait();assert.equal(sent.length,0);
+ await fill(reason(),"Moved again");
+ const answers=globalThis.fetch;let lost=true;
+ globalThis.fetch=async(url,init={})=>{const r=await answers(url,init);if(init.method==="POST"&&lost){lost=false;throw new TypeError("lost");}return r;};
+ try{await sendForm();await wait();assert.match(document.body.textContent,/not saved/);await sendForm();await wait();}finally{globalThis.fetch=answers;}
+ assert.equal(sent.length,2);assert.equal(sent[0].body.commandId,sent[1].body.commandId);await page.done();
+});
+test("control panel: the waiting change is approved by another person, refused with a reason, taken back by its author; an outdated one is not approved",async()=>{
+ const shown=async w=>{ANSWERS={"facility-profile/changes":changes({waiting:{...WAITING,...w}}),"M29/facility-profile":PROFILE};return extras("ProfileProposals",{withPropose:false});};
  let page=await shown({});
- assert.match(page.host.textContent,/600000000/);assert.equal(button(page.host,"Take back"),undefined);
- await click(button(page.host,"Refuse"));await submit();await wait();assert.equal(sent.length,0,"a refusal needs its reason");
- await fill(field("note"),"Wrong number");await submit();await wait();
- assert.match(sent[0].at,new RegExp("changes/"+id(77)+"/decision$"));assert.equal(sent[0].body.decision,"REFUSE");await page.done();
+ assert.match(page.host.textContent,/600000000/);assert.equal(button(page.host,"Take back"),undefined);assert.equal(button(page.host,"Propose a change"),undefined);
+ await click(button(page.host,"Refuse"));await sendForm();await wait();assert.equal(sent.length,0,"a refusal needs its reason");
+ await fill(reason(),"Wrong number");await sendForm();await wait();
+ assert.match(sent[0].at,new RegExp("changes/"+id(77)+"/decision$"));assert.equal(sent[0].body.decision,"REFUSE");assert.equal(sent[0].body.note,"Wrong number");await page.done();
+ page=await shown({});await click(button(page.host,"Approve"));await sendForm();await wait();
+ assert.equal(sent[0].body.decision,"APPROVE");assert.equal(sent[0].body.note,null);await page.done();
  page=await shown({mine:true,mayDecide:false});
- assert.equal(button(page.host,"Approve"),undefined);assert.ok(button(page.host,"Take back"));await page.done();
+ assert.equal(button(page.host,"Approve"),undefined);await click(button(page.host,"Take back"));await sendForm();await wait();
+ assert.equal(sent[0].body.decision,"WITHDRAW");await page.done();
  page=await shown({outdated:true});assert.equal(button(page.host,"Approve"),undefined);assert.ok(button(page.host,"Refuse"));await page.done();
 });
-test("settings with an older service stay read only, and Send for approval, which never worked, is gone",async()=>{
- ANSWERS={"facility-profile/changes":404};
- const page=await open("?view=settings");
- assert.match(page.host.textContent,/Read only here/);assert.equal(button(page.host,"Send for approval"),undefined);
- assert.ok([...page.host.querySelectorAll("a")].some(a=>a.textContent.trim()==="Open the hospital settings"));await page.done();
+test("control panel: the limit and the main fees are amounts; a refused read and a failed one are said apart",async()=>{
+ ANSWERS={"governance/approvals-policy":{twoSignaturesAboveMinor:1000000},"director-fees":[{row:"GENERAL_CONSULTATION",chargeCode:"C1",amountMinor:5000,currency:"XAF"},{row:"DELIVERY",chargeCode:"C2",amountMinor:null}]};
+ let page=await extras("LimitsAndFees"),text=page.host.textContent;
+ assert.match(text,/1\D+000\D+000\s+XAF/);assert.match(text,/General consultation5\D+000\s+XAF/);assert.match(text,/Specialist consultationNot set/);assert.match(text,/DeliveryNo price in force/);await page.done();
+ ANSWERS={"governance/approvals-policy":403,"director-fees":500};
+ page=await extras("LimitsAndFees");assert.match(page.host.textContent,/Your job may not see this/);assert.match(page.host.textContent,/Could not be read/);assert.ok(button(page.host,"Try again"));await page.done();
+ ANSWERS={"facility-profile/changes":403};
+ page=await extras("ProfileProposals");assert.match(page.host.textContent,/Your job may not see this/);await page.done();
 });
 
 const given=props=>show(React.createElement(load("apps/web/components/dashboards/GivenToMe.tsx").GivenToMe,props??{}));

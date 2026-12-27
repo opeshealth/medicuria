@@ -62,7 +62,7 @@ function useCollection<T>(route:string){
  return {rows,page,setPage,status,setStatus,more,state,refresh};
 }
 /** Sends one decision and reads the list again. While one is running no second one can start. */
-function useAction(lang:Locale,refresh:()=>Promise<void>){
+function useAction(lang:Locale,refresh:()=>Promise<void>,onSaved?:()=>void){
  const call=usePrivacyRequest();
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState<Notice>(null);
@@ -76,7 +76,7 @@ function useAction(lang:Locale,refresh:()=>Promise<void>){
     setNotice({kind:"err",text:result.status===401?SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]:failureText(lang,result.code)});return false;
    }
    setNotice({kind:"ok",text:gov[lang].accepted});
-   await refresh();return true;
+   await refresh();onSaved?.();return true;
   }finally{setBusy(false);}
  };
  return {busy,notice,run};
@@ -126,10 +126,10 @@ function StatusTabs({id,value,onChange,lang,states}:{id:string;value:string;onCh
 const when=(value:string|null|undefined)=>value?showTime(value,{seconds:true}):"—";
 
 /** How long each kind of record is kept: draft, activate, retire. Each step is confirmed first. */
-export function RetentionPolicies({lang}:{lang:Locale}){
+export function RetentionPolicies({lang,onSaved}:{lang:Locale;onSaved?:()=>void}){
  const t=gov[lang];
  const list=useCollection<PolicyRow>("retention-policies");
- const action=useAction(lang,list.refresh);
+ const action=useAction(lang,list.refresh,onSaved);
  const {ask,dialog}=useConfirmDialog(lang);
  const [recordClass,setRecordClass]=useState("");
  const [days,setDays]=useState("");

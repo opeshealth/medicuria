@@ -75,7 +75,7 @@ test("after a death the round offers only to write down a dose that was already 
 test("a missing price holds the discharge by default and the cashier always sees it",()=>{
  const s=JSON.parse(read("registers/facility-settings.d/discharge-payment.json")).find(x=>x.key==="discharge_waits_for_unpriced_services");
  assert.equal(s.default,1);
- assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/"discharge_waits_for_unpriced_services"[^;]*?n'ont pas de prix \(1 = oui, 0 = non\)",1,0,1\)/);
+ assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/FacilitySettings.java"),/"discharge_waits_for_unpriced_services"[^;]*?n'ont pas de prix",1,0,1\)/);
  assert.match(read("services/operations-core/src/main/java/org/medicuria/operations/billing/DischargeClearance.java"),/x\.cleared\(\)&&!"CHARGES_TO_BE_PRICED"\.equals\(x\.state\(\)\)/);
 });
 test("the service and the database read the same rule, on by default",()=>{

@@ -37,7 +37,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/clinical/medication-correction-countersigns/{correctionId}  {commandId[,note]} countersign by a different person (medication:witness)
  *   GET  /api/v1/clinical/medication-administrations/{doseId}/correction-witnesses   unused CORRECTION attestations by other people (medication:correct)
  *   GET  /api/v1/clinical/medication-administration-day-summary?from=&to=  doses recorded in a window of at most 48 h, counted by outcome and route (medication:read; drawing 3-nurse Reports)
- *   GET  /api/v1/clinical/medication-administration-pick-lists             identity methods and reason codes of the ACTIVE policy, with their reviewed wording (medication:read)
+ *   GET  /api/v1/clinical/medication-administration-pick-lists             identity methods and reason codes of the ACTIVE policy, with their reviewed wording (medication:read, medication:policy:propose or medication:policy:approve)
  */
 public final class DoseAdministrationHttpHandler implements HttpHandler {
  public interface ScopedConnections { BedOccupancyJdbc.Connections forActor(TrustedAccessContext a); }
@@ -95,10 +95,10 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
   */
  private static int statusFor(String code){
   return switch(code){
-   case "permission_denied","maker_checker_violation","forbidden","no_active_privilege","witness_same_as_actor","check_not_own","witness_pin_refused"->403;
+   case "permission_denied","maker_checker_violation","witness_rules_need_second_person","forbidden","no_active_privilege","witness_same_as_actor","check_not_own","witness_pin_refused"->403;
    case "not_found"->404;
    case "stale_version","stale_revision"->412;
-   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","dose_too_late","dose_replaced","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","witness_pin_not_allowed","scan_reason_required","late_entry_required"->409;
+   case "command_id_reused","conflict","dose_already_recorded","patient_merged","wrong_patient","wrong_medication","wrong_dose","wrong_route","outside_time_window","dose_too_late","dose_replaced","order_not_active","order_review_required","policy_not_draft","check_expired","check_required","safety_inputs_incomplete","medication_withdrawn","record_closed","correction_not_applicable","witness_required","witness_invalid","witness_pin_not_allowed","scan_reason_required","late_entry_required","batch_and_expiry_required","site_required"->409;
    case "invalid_check","given_in_future","given_before_prescription","given_after_death","invalid_witness","invalid_administration","invalid_outcome","invalid_correction","invalid_dose_value","reason_not_allowed","site_not_allowed","terminology_system_not_allowed","escalation_required","downtime_not_approved","invalid_policy","constraint_violation","invalid_safety_change"->422;
    default->503;   // module_not_authorized, downtime_entry_unavailable, policy_unconfigured, safety_registry_unconfigured, dose_source_unavailable, content_unavailable, bedside_verification_unavailable, alert_flags_unavailable, witness_pin_unavailable, evidence_expired, lock_timeout, unavailable
   };
@@ -222,9 +222,9 @@ public final class DoseAdministrationHttpHandler implements HttpHandler {
       Map<String,Object> o=new LinkedHashMap<>();o.put("attestationId",r.attestationId().toString());o.put("witnessId",witness.toString());o.put("replay",r.replayed());
       send(x,r.replayed()?200:201,SafetyJson.render(o),rid);}
      case "medication-administrations"->{
-      allow(b,Set.of("commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"),Set.of("checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy"));
+      allow(b,Set.of("commandId","doseId","patientId","orderVersion","safetyRevision","medication","doseValue","unit","route","occurredAt","entryMode"),Set.of("checkId","site","witnessAttestationId","lateReasonCode","downtimeRef","batchNumber","productExpiry","rate","painScore","wastedAmount","comment","suppliedBy","enteredOn","detailsAsked","notKnownReason"));
       var r=svc.administer(a,uuid(b.get("commandId")),new AdministerInput(uuid(b.get("doseId")),uuid(b.get("patientId")),optUuid(b,"checkId"),num(b,"orderVersion"),num(b,"safetyRevision"),coded(b.get("medication")),DoseAdministrationModel.parseDose(req(b,"doseValue")),coded(b.get("unit")),coded(b.get("route")),coded(b.get("site")),optTime(b,"occurredAt"),optUuid(b,"witnessAttestationId"),req(b,"entryMode"),opt(b,"lateReasonCode"),opt(b,"downtimeRef")),
-       new EntryDetails(opt(b,"batchNumber"),opt(b,"productExpiry"),opt(b,"rate"),optInt(b,"painScore"),opt(b,"wastedAmount"),opt(b,"comment"),opt(b,"suppliedBy")),now);
+       new EntryDetails(opt(b,"batchNumber"),opt(b,"productExpiry"),opt(b,"rate"),optInt(b,"painScore"),opt(b,"wastedAmount"),opt(b,"comment"),opt(b,"suppliedBy")),opt(b,"enteredOn"),flag(b,"detailsAsked"),opt(b,"notKnownReason"),now);
       changed(a,uuid(b.get("commandId")),uuid(b.get("patientId")),now);
       send(x,r.replayed()?200:201,SafetyJson.render(result(r)),rid);}
      case "medication-dose-outcomes"->{

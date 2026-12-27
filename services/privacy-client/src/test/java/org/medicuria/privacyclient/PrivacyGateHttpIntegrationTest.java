@@ -68,9 +68,11 @@ class PrivacyGateHttpIntegrationTest {
   Assumptions.assumeTrue("1".equals(env("MEDICURIA_PRIVACY_CLIENT_PG_TEST")));
   admin.execute("DROP SCHEMA IF EXISTS medicuria_privacy CASCADE");
   try(Connection c=admin.getDataSource().getConnection();Statement s=c.createStatement()){
-   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields",
+   for(String v:List.of("V001__m32_consent_privacy_governance","V002__m32_evidence_revocation_advisory_fence","V003__m32_retention_erasure_legal_hold","V004__m32_directive_lifecycle_capture_fields","V006__m32_evidence_issuance",
      // V008: creating a directive closes the subject's open consent follow-ups (ConsentFollowups), so the table must exist.
-     "V008__m32_consent_followups","V009__m32_care_consent_at_desk","V010__m32_care_consent_optional"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
+     "V008__m32_consent_followups","V009__m32_care_consent_at_desk","V010__m32_care_consent_optional",
+     // V013: every consent step asks person_rule_off whether the hospital wants a second person; it builds on V006, V011 and V012.
+     "V011__m32_case_types_due_dates_breach_and_consent_giver","V012__m32_restriction_takes_effect_and_guardian_of_a_child","V013__m32_second_person_checks_are_settings"))s.execute(Files.readString(Path.of("../privacy-core/db/migration/"+v+".sql")));
   }
  }
  String token(UUID cell,UUID facility,List<String> grants)throws Exception{

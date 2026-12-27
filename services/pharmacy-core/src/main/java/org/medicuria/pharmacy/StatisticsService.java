@@ -265,7 +265,7 @@ public class StatisticsService {
   Map<Line,Long> received=new TreeMap<>(),cancelled=new TreeMap<>(),full=new TreeMap<>(),partial=new TreeMap<>(),none=new TreeMap<>();
   for(var row:db.jdbc.queryForList(
     "WITH rx AS (SELECT e.aggregate_id AS order_ref,min(e.recorded_at) AS received_at FROM "+S+"audit_events e WHERE e.aggregate_type='ORDER_FEED' AND e.action='RECEIVED' GROUP BY e.aggregate_id), "+
-    "given AS (SELECT d.order_ref,sum(h.quantity) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
+    "given AS (SELECT d.order_ref,sum(coalesce(d.covers_quantity,h.quantity)) AS quantity FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id GROUP BY d.order_ref) "+
     "SELECT o.product_code,o.unit,count(*) AS received,count(*) FILTER (WHERE o.status='CANCELLED') AS cancelled,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)>=o.quantity) AS full_n,"+
     "count(*) FILTER (WHERE COALESCE(g.quantity,0)>0 AND g.quantity<o.quantity) AS partial_n,"+

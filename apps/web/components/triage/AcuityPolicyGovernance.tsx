@@ -26,19 +26,19 @@ const BASE="/api/clinical/triage/acuity-policy";
 const EMPTY_ROW:Row={code:"",rank:"",labelEn:"",labelFr:"",minutes:""};
 
 const T={
- en:{title:"Triage acuity policy",lead:"The priority labels triage uses. One person proposes a version from the hospital's approved policy; a different person activates or rejects it.",
+ en:{title:"Triage acuity policy",lead:"The priority labels triage uses. One person proposes a version from the hospital's approved policy; another person activates or rejects it, unless your hospital lets one person do both.",
   loading:"Loading the policy…",failed:"The policy could not be read. This does not mean there is none.",retry:"Try again",none:"No policy is active: triage cannot set a priority until one is activated.",
   active:"In force",version:"Version",code:"Code",rank:"Rank",labelEn:"English label",labelFr:"French label",reassess:"Reassess after",minutes:"min",noInterval:"—",
-  pendingTitle:"Awaiting a second person",source:"Policy document",proposedBy:"Proposed by",staffUnknown:"Staff member",note:"Decision note",noteHint:"Required to reject (300 characters at most).",
+  pendingTitle:"Waiting for a decision",source:"Policy document",proposedBy:"Proposed by",staffUnknown:"Staff member",note:"Decision note",noteHint:"Required to reject (300 characters at most).",
   activate:"Activate",reject:"Reject",confirmActivate:"Activate version {v}? It replaces the policy in force for every new triage.",confirmReject:"Reject version {v}?",needNote:"Enter a decision note to reject.",
   propose:"Propose a new version",sourceRef:"Hospital policy document reference",sourceHint:"The approved document these labels come from (3 to 300 characters).",
   addLabel:"Add label",remove:"Remove",minutesField:"Reassess after (minutes, optional)",submit:"Propose version",
   invalid:"Check the labels: each needs a code (letters, digits, dot, dash, underscore), a unique whole rank from 1, both labels (80 characters at most) and, if given, 1 to 10080 minutes.",
   done:"The service accepted the change.",refused:"Refused: ",noRole:"Your role cannot do this step.",history:"Earlier versions"},
- fr:{title:"Politique de gravité du triage",lead:"Les niveaux de priorité utilisés au triage. Une personne propose une version tirée de la politique approuvée de l’hôpital ; une autre l’active ou la rejette.",
+ fr:{title:"Politique de gravité du triage",lead:"Les niveaux de priorité utilisés au triage. Une personne propose une version tirée de la politique approuvée de l’hôpital ; une autre l’active ou la rejette, sauf si votre hôpital permet à une seule personne de faire les deux.",
   loading:"Chargement de la politique…",failed:"La politique n’a pas pu être lue. Cela ne signifie pas qu’il n’y en a aucune.",retry:"Réessayer",none:"Aucune politique active : le triage ne peut pas fixer de priorité tant qu’une version n’est pas activée.",
   active:"En vigueur",version:"Version",code:"Code",rank:"Rang",labelEn:"Libellé anglais",labelFr:"Libellé français",reassess:"Réévaluer après",minutes:"min",noInterval:"—",
-  pendingTitle:"En attente d’une seconde personne",source:"Document de politique",proposedBy:"Proposée par",staffUnknown:"Membre du personnel",note:"Note de décision",noteHint:"Requise pour rejeter (300 caractères au plus).",
+  pendingTitle:"En attente d’une décision",source:"Document de politique",proposedBy:"Proposée par",staffUnknown:"Membre du personnel",note:"Note de décision",noteHint:"Requise pour rejeter (300 caractères au plus).",
   activate:"Activer",reject:"Rejeter",confirmActivate:"Activer la version {v} ? Elle remplace la politique en vigueur pour tout nouveau triage.",confirmReject:"Rejeter la version {v} ?",needNote:"Saisissez une note de décision pour rejeter.",
   propose:"Proposer une nouvelle version",sourceRef:"Référence du document de politique de l’hôpital",sourceHint:"Le document approuvé dont proviennent ces niveaux (3 à 300 caractères).",
   addLabel:"Ajouter un niveau",remove:"Retirer",minutesField:"Réévaluer après (minutes, facultatif)",submit:"Proposer la version",

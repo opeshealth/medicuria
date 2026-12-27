@@ -1,0 +1,21 @@
+/* Backups of the control panel: only what the shared panel styles do not have. Tokens only. */
+.still>div{cursor:default}
+.still>div:hover{background:var(--surface)}
+.foot{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px;color:var(--muted);font-size:14px}
+.foot>span{flex:1 1 200px}
+.act{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:flex-end}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.told{display:grid;gap:4px;padding:12px 16px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.told:empty{display:none}
+.told p{margin:0}
+.bad{color:var(--danger)}
+.table{font-variant-numeric:tabular-nums}
+@media(max-width:767px){
+.wrap .table,.wrap .table tbody,.wrap .table tr,.wrap .table td{display:block}
+.wrap .table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.wrap .table tr{padding:8px 0;border-top:1px solid var(--border)}
+.wrap .table tbody tr:first-child{border-top:0}
+.wrap .table td{display:grid;grid-template-columns:minmax(0,110px) minmax(0,1fr);gap:8px;border:0;padding:4px 0}
+.wrap .table td::before{content:attr(data-l);color:var(--muted);font-size:14px}
+.act{justify-content:flex-start;grid-column:1/-1}
+.act button,.foot button,.foot a{min-height:48px}}

@@ -14,20 +14,20 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Badge,Btn,Card,Note,Row} from "./Kit";
 import type {Act,Field} from "./Kit";
 import {RetireAsk} from "./RetireAsk";
-import {str,useFmt,useGet} from "./data";
+import {str,useClosedToMe,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {useW} from "./words";
 
 /** "Use as consultation fee" for one price item (chargeCode given), or "Set the consultation fee" with the item chosen in the form. */
 export function useFeeAct({chargeCode,setup,done}:{chargeCode?:string;setup:FeeSetup|null;done:(m:string)=>void}):Act{
- const w=useW();const {lang}=useBilling();const flow=useBillingFlow();
+ const w=useW();const {lang}=useBilling();const flow=useBillingFlow();const closed=useClosedToMe();
  const find=async(q:string)=>{const r=await call<Paged<R>>("GET","config/charge-codes/page",{query:{q:q||undefined,status:"ACTIVE",limit:50}});
   return r.ok?{total:r.data.total,options:r.data.items.map(x=>({v:str(x.code),l:str(x.code)+" "+itemName({description:str(x.description),descriptionFr:str(x.description_fr)},lang)}))}:null;};
  const fields:Field[]=[...(chargeCode?[]:[{k:"item",label:w("Item"),type:"find" as const,find}]),
   {k:"point",label:w("Consultation point"),type:"select",def:EVERY_POINT,options:[{v:EVERY_POINT,l:w("Every consultation point")},...(setup?.points??[]).map(p=>({v:p.code,l:p.name?.trim()||p.code}))]}];
  return {id:"fee",label:chargeCode?w("Use as consultation fee"):w("Set the consultation fee"),icon:chargeCode?<Stethoscope aria-hidden="true"/>:<Plus aria-hidden="true"/>,
-  disabled:flow.can("m19:config")?undefined:w("Your job does not change billing setup."),
+  disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined,
   form:{title:w("Consultation fee"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,fields,
    info:setup&&!setup.pointsAvailable?w("The consultation points could not be read. You can still set the fee for every point."):w("Patients pay the price of this item when they arrive. Another person approves it in Billing setup."),
    run:async v=>{const item=chargeCode??str(v.item);if(!item)return w("Fill in:")+" "+w("Item");
@@ -50,8 +50,8 @@ export function ConsultationFeeCard({tick,changed,fail}:{tick:number;changed:(m:
    <tbody>{fees.map(r=><tr key={r.mappingId}><td data-l={w("Consultation point")}><b>{place(r)}</b></td>
     <td data-l={w("Item")}><code>{r.chargeCode}</code> {itemName({description:str(r.description),descriptionFr:str(r.descriptionFr)},lang)}</td>
     <td data-l={w("Price")}>{r.amountMinor==null?w("No price in force"):f.money(r.amountMinor,r.currency)}</td><td data-l={w("State")}><Badge s={r.status==="DRAFT"?"Proposed":"Active"}/></td>
-    <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
-       disabled={!!busy||r.proposedByMe||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
+    <td>{r.status==="DRAFT"?<Row><Btn kind="p" label={w(r.proposedByMe&&r.ownDecisionAllowed===true?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve")}
+       disabled={!!busy||r.proposedByMe&&r.ownDecisionAllowed!==true||!flow.can("m19:config_approve")} reason={busy?w("Working…"):r.proposedByMe&&r.ownDecisionAllowed!==true?w("You proposed it: another person must approve"):w("Your job does not approve billing setup.")}/>
       <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!!busy||!flow.can("m19:config_approve")} reason={busy?w("Working…"):w("Your job does not approve billing setup.")} onClick={()=>void step(r,"retire")}/></Row>
      :<RetireAsk closed={flow.can("m19:config_approve")?busy?w("Working…"):undefined:w("Your job does not approve billing setup.")} run={()=>step(r,"retire")}/>}</td></tr>)}</tbody></table>}
  </Card>;

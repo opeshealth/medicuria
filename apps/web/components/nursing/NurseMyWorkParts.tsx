@@ -13,6 +13,7 @@ import {facilityDayOf,facilityToday,homeTime} from "../../lib/facility-profile";
 import {readMyWorkday} from "../../lib/hr/my-workday";
 import {nursingCall} from "../../lib/nursing/client";
 import {useNearScreen} from "../../lib/near-screen";
+import {complaintOf} from "../../lib/consultation/triage-rows.mjs";
 
 type Lang="en"|"fr";
 export const MY_WORK_TEXT={
@@ -32,7 +33,7 @@ export function useArrivalReasons(rows:{patientId:string;caseId:string;visitReas
  useEffect(()=>{
   if(!wanted)return;let live=true;
   const queue=wanted.split(","),work=async()=>{for(let k=queue.shift();k&&live;k=queue.shift()){const [p,c]=k.split("|");const r=await readRecordedAssessment(p,c);if(!live)return;
-   setSaid(m=>({...m,[c]:r.state==="ready"?(r.record.arrivalReason?.trim()||null):null}));}};
+   setSaid(m=>({...m,[c]:r.state==="ready"?complaintOf(r.record):null}));}};
   for(let i=0;i<4;i++)void work();
   return()=>{live=false;};
  },[wanted]);

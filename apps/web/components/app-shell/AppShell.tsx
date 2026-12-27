@@ -44,6 +44,7 @@ import {SessionKeeper,askSession} from "./SessionKeeper";
 import {IdleWarning} from "./IdleWarning";
 import {answerTabs,hasUnsavedText,leaveForGood,otherTabsUnsaved,watchTyping} from "./unsaved-text.ts";
 import {SignOutQuestion} from "./SignOutQuestion";
+import {OffModuleLinks} from "./OffModuleLinks";
 import {READS_BACK} from "../../lib/steady-reads.mjs";
 import {oneAtATime} from "./session-keeper.mjs";
 import {ACTIVITY_EVENTS,LAST_USED_STORE,LOCK_NAME_STORE,SCREEN_LOCK_ROUTE,coverAfter,idleDelay,idleLeft,joinTabs,lastUsedEntry,leftUnused,lockChange,lockMarkerPresent,warningLength,type Tabs} from "./screen-lock.mjs";
@@ -395,8 +396,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const roleLinks=roleGroups.flatMap(group=>(group.links??[]).filter(link=>(link.href==="/workforce/hospital-areas"?true:link.href.startsWith("/workforce/programmes/")?programmes:linkArea(link.href)?canOpen(linkArea(link.href)!):false)&&usable(link.href,link.href)));
  // The drawn sidebar of this sign-in's job, exactly as drawn; the first item that matches the open page is the current one.
  const drawn=state.signedIn?drawnMenu(effectiveRoleKey):null;
- /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them). */
- const drawnReplacement=shell==="workforce"&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
+ /* total-reception: an old page of a fully drawn role opens its drawn page instead (the old screens stay for the roles that still use them).
+  * Somebody with a second job needs those pages for it, so nothing is replaced for them. */
+ const drawnReplacement=shell==="workforce"&&!state.severalJobs&&drawn?.replaces&&activeScreenId&&!(drawn.keep??[]).includes(activeScreenId)?drawn.replaces[activeScreenId]??drawn.replaces["*"]??null:null;
  // A search goes along to the drawn page, so it opens filtered: its number only (search-words.ts), never the words.
  useEffect(()=>{if(!drawnReplacement)return;const q=new URLSearchParams(fullAddress().search).get("search");
   router.replace(q?drawnReplacement+(drawnReplacement.includes("?")?"&":"?")+"search="+encodeURIComponent(q):drawnReplacement);},[drawnReplacement,router]);
@@ -421,7 +423,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
    const found:Record<string,string>={};
    if(Array.isArray(body.settings)){for(const e of body.settings)if(typeof e?.key==="string"&&typeof e.value==="string")found[e.key]=e.value;}
    // The laboratory settings answer is a plain object (settingsShown: true or false), not a list of keys.
-   else for(const [key,value] of Object.entries(body))if(typeof value==="string"||typeof value==="boolean")found[key]=String(value);
+   // A list says only whether it holds anything: the authorities of this person (my-authorities) hide a page that would refuse them.
+   else for(const [key,value] of Object.entries(body)){if(typeof value==="string"||typeof value==="boolean")found[key]=String(value);else if(Array.isArray(value))found[key]=value.length?"SOME":"NONE";}
    setMenuSettings(old=>({...old,...found}));
   }).catch(()=>{/* unreadable: the registered default (shown) applies */});
   return()=>{live=false;};
@@ -648,12 +651,12 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  useEffect(()=>{
   if(!lockable)return;
   let live=true,again=0;
-  // One lost answer must not leave the page without its lock for as long as it is open: it is asked again every minute.
-  const retry=()=>{if(live)again=window.setTimeout(read,60_000);};
+  // Asked again every minute: one lost answer must not leave the page without its lock, and a page open all shift follows a change of the setting.
+  const retry=()=>{if(live)again=window.setTimeout(()=>{if(document.visibilityState==="visible")read();else retry();},60_000);};
   const read=()=>void fetch(SCREEN_LOCK_ROUTE,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
    .then(res=>res.ok?res.json():null)
-   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(!live)return;if(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes))setLockSettings({unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!});else retry();})
-   .catch(retry);
+   .then((body:{unlockTries?:number;idleMinutes?:number}|null)=>{if(!live)return;if(body&&Number.isInteger(body.unlockTries)&&Number.isInteger(body.idleMinutes)){const next={unlockTries:body.unlockTries!,idleMinutes:body.idleMinutes!};setLockSettings(old=>old&&old.unlockTries===next.unlockTries&&old.idleMinutes===next.idleMinutes?old:next);}})
+   .catch(()=>{/* asked again below */}).finally(retry);
   read();
   return()=>{live=false;window.clearTimeout(again);};
  },[lockable,activeScope]);
@@ -741,8 +744,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   {platformLink&&<Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>}
  </nav>;
  // Pages the menu does not list stay reachable: "All my pages" in the account menu lists every page of the session, and Ctrl + K finds them.
- // A drawn menu marked total (the doctor's) or allAreas false is the whole UI of its role: no such entry.
- const canListAreas=!drawn?.total&&(workAreas.length>0||programmes)&&drawn?.allAreas!==false;
+ // A drawn menu marked total (the doctor's) or allAreas false is the whole UI of its role: no such entry, unless the person also holds another job.
+ const canListAreas=(!drawn?.total&&drawn?.allAreas!==false||state.severalJobs===true)&&(workAreas.length>0||programmes);
  // CSS-05: the connection state is told by its word and by the icon's shape (Wifi or WifiOff), never by colour alone.
  const connectionIcon=online?<Wifi size={20} aria-hidden="true"/>:<WifiOff size={20} aria-hidden="true"/>;
  // The connection chip opens the offline work status (queued changes, conflicts) wherever the session may use it.
@@ -751,6 +754,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
   {locked&&<ScreenLock lang={lang} personName={state.signedIn?personName:lockName} personJob={state.signedIn?titleLine:null} idleMinutes={lockSettings?.idleMinutes??null} hospital={{name:hospital,city:facility.city,address:facility.address,phone:facility.phone,sealMediaType:facility.sealMediaType,sealBase64:facility.sealBase64}}
    sessionEnded={lockEnded} onUnlocked={()=>{uncover();tellTabs("unlocked");}}
    onSignedOut={()=>{forgetSession();tellTabs("signedOut");try{sessionStorage.removeItem(LOCK_NAME_STORE);}catch{/* storage unavailable */}leaveForGood(()=>{window.location.href="/";});}}/>}
+  {state.signedIn&&!locked&&<OffModuleLinks lang={lang} statuses={state.statuses}/>}
   {signOutAsk&&!locked&&<SignOutQuestion lang={lang} where={signOutAsk} onStay={()=>setSignOutAsk(null)} onSignOut={()=>void signOut(true)}/>}
   {locksAt!==null&&!locked&&<IdleWarning lang={lang} locksAt={locksAt}/>}
   <a className={styles.skip} href="#app-content">{t.skip}</a>

@@ -10,7 +10,7 @@ export type Referral={id:string;patientId:string|null;status:string;urgency:stri
 export type TheatreCase={id:string;patientId:string|null;procedure:string|null;laterality:string|null;room:string|null;priority:string|null;state:string;startsAt:string|null;signIn:string|null;ready:boolean};
 export type TriageCase={id:string;patientId:string;stage:string;arrivedAt:string|null;emergency:boolean;safetyHold:boolean;escalated:boolean;paused:boolean;assigned:boolean};
 export type ObsAlert={id:string;patientId:string;kind:"CRITICAL"|"INTERPRETATION_UNAVAILABLE";direction:"LOW"|"HIGH"|null;at:string|null;acknowledged:boolean};
-export type QueueTicket={entryId:string;patientId:string;encounterId:string|null;triageCaseId:string|null;state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;emergency:boolean;startedBy:string|null;startedAt:string|null;queuedAt:string|null;queueNumber:number|string|null};
+export type QueueTicket={entryId:string;patientId:string;encounterId:string|null;triageCaseId:string|null;state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;emergency:boolean;startedBy:string|null;startedAt:string|null;queuedAt:string|null;calledAt?:string|null;queueNumber:number|string|null};
 export type SourceId="encounters"|"assigned"|"clinic"|"labCritical"|"labResults"|"imagingResults"|"notes"|"medication"|"reassessment"|"referrals"|"theatre"|"triage"|"alerts"|"queue";
 export type Source={id:SourceId;module:string;url:(now:Date,zone?:string|null)=>string;parse:(body:unknown)=>unknown[]|null;target:string};
 export type Data={encounters?:Encounter[];assigned?:Encounter[];clinic?:Appointment[];labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];notes?:Note[];medication?:MedicationOrder[];reassessment?:MedicationOrder[];referrals?:Referral[];theatre?:TheatreCase[];triage?:TriageCase[];alerts?:ObsAlert[];queue?:QueueTicket[]};
@@ -24,6 +24,8 @@ export type PanelId="patients"|"needs"|"clinic"|"results"|"notes"|"orders"|"refe
 export const DOCTOR_AREAS:readonly string[];
 export function isDoctorHome(workArea?:string):boolean;
 export const LIMITS:{patients:number;names:number;rows:number;concurrency:number};
+export function labVersion(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):string|null;
+export function labUnreleased(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):boolean;
 export function localDay(now?:Date,zone?:string|null):{from:string;to:string};
 export type CountedList="labResults"|"labCritical"|"imagingResults"|"imagingRequests"|"medication";
 export const LIST_LIMITS:Readonly<Record<CountedList,number>>;
@@ -68,7 +70,8 @@ export const URGENT_LEVELS:readonly string[];
 export type Acuity="urgent"|"routine"|"unset";
 export function queueAcuity(entry:{emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}|null|undefined):Acuity;
 export function acuityCounts(entries:{state:string;emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}[]|undefined):Record<Acuity,number>;
-export function nextToAttend(rows:QueueTicket[]|undefined):QueueTicket|null;
+export function ticketOfEarlierDay(row:{state:string;queuedAt?:string|null;calledAt?:string|null},now:number,dayOf:(at:string|number)=>string|null,hours?:number):boolean;
+export function nextToAttend(rows:QueueTicket[]|undefined,old?:(row:QueueTicket)=>boolean):QueueTicket|null;
 export function consultationToResume(rows:QueueTicket[]|undefined,me:string|null|undefined):QueueTicket|null;
 export function panelOrder(workArea?:string):PanelId[];
 export const QUICK_ACTIONS:readonly {id:string;screen:string;module:string;fallback?:{screen:string;module:string}}[];

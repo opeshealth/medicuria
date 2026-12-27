@@ -10,7 +10,8 @@ import org.medicuria.security.*;
 /**
  * Authoritative roster over medicuria_identity.workforce_grants_feed (M33). It is read on every admission with no cache, so a revocation takes effect on the
  * next request. The connection logs in as a dedicated principal and assumes the NOLOGIN read-only role inside the transaction; the feed's forced RLS then
- * limits it to this cell. The grant row has no tenant, so one process serves exactly one configured tenant. Any failure yields no privileges.
+ * limits it to this cell. The grant row has no tenant, so one process serves exactly one configured tenant. A feed that cannot be read
+ * lets nobody in and is thrown as AdmissionUnavailable (HTTP 503), because it is not the same as a missing grant (401).
  */
 public final class WorkforceGrantRoster implements TrustedSessionAdmission.PrivilegeSource,SessionEpochFence,PatientRegistryHttpHandler.Posture {
  static final String ROLE="medicuria_identity_grant_feed_reader";
@@ -41,7 +42,7 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   }
  }
 
- /** The grant of one person in one facility, or empty. A wildcard permission is never accepted. */
+ /** The grant of one person in one facility, or empty. A wildcard permission is never accepted. Throws AdmissionUnavailable when it cannot be read. */
  private Optional<Grant> load(UUID actorTenant,UUID facility,UUID actor){
   if(!tenant.equals(actorTenant))return Optional.empty();
   try(Connection c=source.getConnection()){
@@ -59,7 +60,7 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
     }
    // Read only: the rollback also drops the role and scope that were set for this transaction.
    }finally{c.rollback();}
-  }catch(SQLException|RuntimeException e){return Optional.empty();}
+  }catch(SQLException|RuntimeException e){throw new AdmissionUnavailable("grant feed",e);}
  }
 
  /**
@@ -92,8 +93,8 @@ public final class WorkforceGrantRoster implements TrustedSessionAdmission.Privi
   Instant now=clock.instant();
   var grant=load(id.tenant(),id.facility(),id.actor());
   if(grant.isEmpty()||!grant.get().current(now))return Optional.empty();
-  Set<UUID> patients;
-  try{patients=care.permittedPatients(id,now);}catch(RuntimeException e){patients=Set.of();}
+  // A care list that cannot be read is not an empty one: "no such patient" would be a false answer.
+  Set<UUID> patients=care.permittedPatients(id,now);
   Set<UUID> emergency=emergencyPatients(id.facility(),id.actor());
   if(!emergency.isEmpty()){Set<UUID> all=new HashSet<>(patients==null?Set.of():patients);all.addAll(emergency);patients=all;}
   return Optional.of(new TrustedSessionAdmission.Privileges(grant.get().permissions(),patients==null?Set.of():patients,true,grant.get().onShift(now)));

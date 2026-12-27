@@ -8,6 +8,7 @@
  */
 import {createHash} from "node:crypto";
 import {sessionRefused} from "./session-renewal.mjs";
+import {modulesOff,serviceTouched} from "./modules-off.mjs";
 
 export const AUDIENCE_ENV=Object.freeze({
  audit:"MEDICURIA_AUDIT_OIDC_AUDIENCE",clinical:"MEDICURIA_CLINICAL_OIDC_AUDIENCE",content:"MEDICURIA_CONTENT_OIDC_AUDIENCE",fleet:"MEDICURIA_FLEET_OIDC_AUDIENCE",
@@ -20,7 +21,7 @@ const bearerShape=/^[A-Za-z0-9_.~-]{16,16000}$/;
 const audienceShape=/^[A-Za-z0-9_.:/-]{3,180}$/;
 const denied=(status,error)=>Object.freeze({ok:false,status,error});
 const loginAgeShape=/^[1-9][0-9]{0,8}$/;
-const SAFETY_SECONDS=20;
+const SAFETY_SECONDS=20,OLD_LIST_MS=5_000;
 function jwtClaims(token){
  const parts=token.split(".");
  if(parts.length!==3)return null;
@@ -53,14 +54,39 @@ export function sharedServiceTokenExchanger(){
  // fetch is looked up at each call, so what is installed on it at start-up (speed alarm, preview) stays in use.
  return globalThis[SHARED]??=withSessionCheck(createServiceTokenExchanger({fetcher:(url,init)=>fetch(url,init)}));
 }
-/** A session that was signed out, locked or ended by an administrator gets no service token, also not one still in memory. */
-export function withSessionCheck(exchange,refused=sessionRefused){
- return async(subjectToken,service,config)=>typeof subjectToken==="string"&&await refused(subjectToken)?denied(401,"identity_denied"):exchange(subjectToken,service,config);
+/**
+ * A session that was signed out, locked or ended by an administrator gets no service token, also not one still in memory. A token from before the
+ * last module switch is not used either: the version of the switches goes with every exchange. Both answers normally come from memory.
+ */
+export function withSessionCheck(exchange,refused=sessionRefused,switches=modulesOff){
+ return async(subjectToken,service,config)=>{
+  const [stopped,{version,off}]=await Promise.all([typeof subjectToken==="string"&&refused(subjectToken),switches()]);
+  if(stopped)return denied(401,"identity_denied");
+  const answer=await exchange(subjectToken,service,version?{...config,modulesVersion:version}:config);
+  return config?.member?answer:saidOff(answer,service,off);
+ };
+}
+/**
+ * What every member of the hospital may read in the operations service without any right: the hospital's name and seal, its areas and the state of
+ * alert (FacilityMembership.java). A token with an empty list is good for these, so they stay when all the person's modules are off (config.member).
+ */
+export const memberRead=(method,path)=>method==="GET"&&/^M29\/(?:facility-profile\/display|hospital-areas|emergency-status)$/.test(path);
+/**
+ * A person whose every right in a service belongs to switched-off modules gets a token with an empty list. The services and the check of the token
+ * refuse it like a broken sign-in, and a phone signs out on that answer, so it is said here instead: the module is switched off. The claims only
+ * choose the words of a refusal, never an access. The clinical token has no such list; clinical-core answers for itself.
+ */
+export function saidOff(answer,service,off){
+ if(!answer.ok||!serviceTouched(service,off))return answer;
+ const held=jwtClaims(answer.token)?.medicuria_permissions;
+ return Array.isArray(held)&&!held.length?denied(503,"module_not_authorized"):answer;
 }
 
 /**
  * Exchanges the session token for one that a single backend service accepts. Kept in memory under a fingerprint, never longer than it is
  * valid. 401 means sign in again, 403 no access to that service, 503 the sign-in service did not answer properly.
+ * modulesVersion: the version of the module switches the token must follow; a token kept under another version is not used, and one the issuer made
+ * from an older list is kept for a few seconds only.
  */
 export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntries=2048}={}){
  const cache=new Map();
@@ -71,26 +97,26 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
  };
  // One issuer round trip per session and audience at a time: a page that opens 15 reads at once waits on the same exchange instead of making 15.
  const inflight=new Map();
- return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
+ return async function exchange(subjectToken,service,{audiences,clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds,modulesVersion:switches}){
   if(typeof subjectToken!=="string"||!bearerShape.test(subjectToken))return denied(401,"identity_denied");
   const envName=AUDIENCE_ENV[service],audience=envName?audiences[envName]:undefined;
   if(typeof audience!=="string"||!audienceShape.test(audience)||typeof clientId!=="string"||!clientId||
      typeof clientSecret!=="string"||clientSecret.length<16||typeof tokenEndpoint!=="string")return denied(503,"service_token_not_configured");
-  const key=createHash("sha256").update(subjectToken).update("\0").update(audience).digest("base64url");
+  const key=createHash("sha256").update(subjectToken).update("\0").update(audience).update("\0").update(String(switches??"")).digest("base64url");
   const cached=cache.get(key);
   if(cached&&cached.expiresAt>now())return Object.freeze({ok:true,token:cached.token});
   cache.delete(key);
   const pending=inflight.get(key);
   if(pending)return pending;
-  const request=issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds});
+  const request=issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds,switches});
   inflight.set(key,request);
   try{return await request;}finally{if(inflight.get(key)===request)inflight.delete(key);}
  };
- async function issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds}){
+ async function issue(subjectToken,service,audience,key,{clientId,clientSecret,tokenEndpoint,maxLoginAgeSeconds,switches}){
   let response;
   try{
    response=await fetcher(tokenEndpoint,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded",Accept:"application/json"},
-    body:new URLSearchParams({grant_type:GRANT,subject_token:subjectToken,subject_token_type:ACCESS,requested_token_type:ACCESS,audience,client_id:clientId,client_secret:clientSecret}).toString(),
+    body:new URLSearchParams({grant_type:GRANT,subject_token:subjectToken,subject_token_type:ACCESS,requested_token_type:ACCESS,audience,client_id:clientId,client_secret:clientSecret,...(switches==null?{}:{modules_version:String(switches)})}).toString(),
     cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
   }catch{return denied(503,"service_token_unavailable");}
   let body;
@@ -103,7 +129,9 @@ export function createServiceTokenExchanger({fetcher=fetch,now=Date.now,maxEntri
   const lifetime=Number(body?.expires_in);
   if(response.status!==200||body?.issued_token_type!==ACCESS||typeof body.token_type!=="string"||body.token_type.toLowerCase()!=="bearer"||
      typeof body.access_token!=="string"||!bearerShape.test(body.access_token)||!Number.isFinite(lifetime)||lifetime<30)return denied(503,"service_token_unavailable");
-  const until=cacheUntil(body.access_token,service,lifetime,now(),maxLoginAgeSeconds);
+  let until=cacheUntil(body.access_token,service,lifetime,now(),maxLoginAgeSeconds);
+  // The issuer could not read the switches and used an older list (or does not say which): asked again soon, but not by every read of one page.
+  if(switches!=null&&!(body.modules_version>=switches))until=Math.min(until,now()+OLD_LIST_MS);
   if(until>now())remember(key,body.access_token,until);
   return Object.freeze({ok:true,token:body.access_token});
  }

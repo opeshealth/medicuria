@@ -1,6 +1,7 @@
 [
  {
   "key": "theatre_exception_before_confirmation",
+  "approval": "two-person",
   "module": "M14",
   "labelEn": "In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no)",
   "labelFr": "En urgence, le bloc continue avant qu'une seconde personne confirme l'exception de consentement (1 = oui, 0 = non)",
@@ -106,5 +107,25 @@
     "whoFr": "Modifié par l’infirmier du bloc chargé des paramètres du bloc."
    }
   }
+ },
+ {
+  "key": "theatre_operating_doctor_runs_case",
+  "module": "M14",
+  "labelEn": "The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no)",
+  "labelFr": "Le médecin désigné comme chirurgien d'une opération peut la programmer, la commencer et l'annuler sans la fonction de chirurgien (1 = oui, 0 = non)",
+  "helpEn": "On: the doctor named as surgeon runs that one operation, without holding the surgeon's job. Off: only staff with the surgeon's job may do so.",
+  "helpFr": "Activé : le médecin désigné comme chirurgien gère cette seule opération, sans avoir le poste de chirurgien. Désactivé : seul le personnel ayant le poste de chirurgien peut le faire.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M14/facility-settings",
+  "writeApi": "POST /api/v1/operations/M14/facility-settings/{key}",
+  "screenId": "M14-S01",
+  "permission": "m14:configure",
+  "effect": "immediate",
+  "basis": "Workable default for hospitals where a doctor or an obstetrician operates: only the case they are named on, never another. The checks of the case (consent, readiness, team, counts, payment) stay for everyone. A hospital that keeps theatre to the surgeon's job sets 0."
  }
 ]

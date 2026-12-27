@@ -9,6 +9,8 @@ import org.medicuria.doseadministration.DoseAdministrationModel.*;
 import org.medicuria.doseadministration.DoseAdministrationPorts.*;
 import org.medicuria.safety.*;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRules;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.medicuria.safety.SafetyPgFixture.*;
 
 /** M09 test support. OBVIOUSLY SYNTHETIC (urn:synthetic:*, zero-meaning numbers): none of this is a clinical value and none of it ships. The in-memory order stands in for M08, which has no implementation yet. */
@@ -57,6 +59,17 @@ final class DoseAdministrationPgFixture {
  void assess(UUID p)throws Exception{
   var a=fx.who(Set.of());
   fx.inTx(a,c->{var l=PatientSafetyState.lock(c,a,p);PatientSafetyState.advance(c,a,l,new PatientSafetyState.SafetyInputChange("M07",INPUT,"allergy_list",p,1,"NO_KNOWN_ALLERGIES",fx.now,"SYNTHETIC",UUID.randomUUID(),AUTH),null,fx.now);return null;});
+ }
+ /** Switches the second person for a dose without a scan off the way a hospital does (V1590): one administrator asks with a reason, another one agrees. */
+ void manualDoseByOnePerson()throws Exception{byOnePerson("medication.manual_dose_second_person");}
+ void byOnePerson(String rule)throws Exception{
+  String inForce="SELECT count(*) FROM clinical_workflow_rules WHERE tenant_id=? AND facility_id=? AND rule_key=?";
+  var asks=fx.who(Set.of(WorkflowRules.CHANGE));var agrees=fx.who(Set.of(WorkflowRules.CHANGE));
+  assertTrue(fx.inTx(asks,c->WorkflowRules.change(c,asks,UUID.randomUUID(),rule,0L,false,"HOSPITAL_POLICY",fx.now)).waiting());
+  assertTrue(fx.inTx(asks,c->WorkflowRules.change(c,asks,UUID.randomUUID(),rule,0L,false,"HOSPITAL_POLICY",fx.now)).waiting(),"nobody agrees with their own wish");
+  assertEquals(0L,count(inForce,fx.tenant,fx.fac,rule),"the rule stays on until another person agrees");
+  assertFalse(fx.inTx(agrees,c->WorkflowRules.change(c,agrees,UUID.randomUUID(),rule,0L,false,"HOSPITAL_POLICY",fx.now)).waiting());
+  assertEquals(1L,count(inForce+" AND NOT enabled AND asked_by=? AND changed_by=?",fx.tenant,fx.fac,rule,asks.actorId(),agrees.actorId()));
  }
  TrustedAccessContext nurse(){return nurse(fx.tenant,fx.fac);}
  TrustedAccessContext nurse(UUID t,UUID f){return grant(fx.who(t,f,CAPS));}

@@ -24,7 +24,7 @@ test("both presses reach the service; proposing and approving stay two rights an
  const s=read(java+"BillingPrintService.java");
  assert.match(s,/prepareTemplates\(Cmd c\)\{\s*OperationWorkflow\.Actor a=c\.actor\(\);a\.require\("m19:config"\)/);
  assert.match(s,/approveTemplates\(Cmd c,Map<String,Object> raw\)\{\s*OperationWorkflow\.Actor a=c\.actor\(\);a\.require\("m19:config_approve"\)/);
- assert.match(s,/approveOne\(Cmd c,UUID id\)\{[\s\S]{0,300}created_by"\)\)\)throw BillingException\.denied\("maker_checker_violation"\)/);
+ assert.match(s,/approveOne\(Cmd c,UUID id\)\{[\s\S]{0,300}boolean alone=a\.actor\(\)\.equals\(t\.get\("created_by"\)\);\s+if\(alone&&!BillingConfigService\.oneMayDecide\(core,a,"print-templates"\)\)throw BillingException\.denied\("maker_checker_violation"\)/);
 });
 test("a print carries the person's HR token so that the paper names the cashier; setting up templates does not",()=>{
  const p=read("apps/web/app/api/billing-and-cashier/proxy/[...segments]/route.ts");

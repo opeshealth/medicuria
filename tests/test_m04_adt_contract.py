@@ -40,7 +40,7 @@ WARD_ROUTES = {
 ROUTES = ROUTES | set(WARD_ROUTES)
 # operationId -> (handler, accepted body fields); each set must be an allow-list Set.of(...) in that handler.
 WARD_FIELDS = {
-    'changeWardListSettings': ('WardListSettings', {'commandId', 'leftListDays', 'reasonCode', 'version'}),
+    'changeWardListSettings': ('WardListSettings', {'commandId', 'leftListDays', 'shiftPlanDays', 'reasonCode', 'version'}),
     'proposeWardTaskRule': ('WardTaskRules', {'commandId', 'categoryCode', 'minutesBeforeOverdue', 'critical', 'escalateAfterMinutes', 'secondNurseVerifies', 'policyReference'}),
     'decideWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'decision'}),
     'retireWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'reason'}),

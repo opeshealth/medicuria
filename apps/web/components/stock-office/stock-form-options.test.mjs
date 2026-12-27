@@ -1,7 +1,7 @@
 // Run: node --test apps/web/components/stock-office/stock-form-options.test.mjs
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {OPTION_SOURCES,toOptions} from "./stock-form-options.ts";
+import {OPTION_SOURCES,settingOptions,toOptions} from "./stock-form-options.ts";
 
 test("options come from service rows, unique, never invented",()=>{
  const I="33333333-3333-4333-8333-333333333333";
@@ -16,4 +16,12 @@ test("options come from service rows, unique, never invented",()=>{
  assert.deepEqual(toOptions("nowhere",[{x:1}]),[]);
  assert.deepEqual(toOptions("items","nope"),[]);
  for(const s of Object.values(OPTION_SOURCES))assert.ok(/^M2[12]\//.test(s.path));
+});
+
+test("the hospital's own lists fill the return and the supplier paper; an unread list gives none",()=>{
+ const settings=[{key:"return_reasons",value:[{code:"BROKEN",en:"Broken",fr:"Cassé"}]},{key:"supplier_document_kinds",value:[{code:"REGISTRATION",en:"Registration",fr:"Immatriculation"},{code:"HYGIENE",en:"Hygiene paper",fr:"Certificat d’hygiène"}]}];
+ assert.deepEqual(settingOptions("return-reasons",settings,true),[["BROKEN","Cassé"]]);
+ // Tax and quality papers are not offered: the hospital took their kinds out of the list.
+ assert.deepEqual(settingOptions("document-kinds",settings),[["Business registration","Business registration"],["HYGIENE","Hygiene paper"]]);
+ assert.equal(settingOptions("return-reasons",[]),null);assert.equal(settingOptions("return-reasons",undefined),null);
 });

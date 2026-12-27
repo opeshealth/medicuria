@@ -355,6 +355,10 @@ public final class PatientAttributeService {
    return out;
   });
  }
+ /** Audit row of a change of the hospital's code list, in its transaction, with the reason code. The command id leads to the code. */
+ private static void codeAudit(Connection c,TrustedAccessContext a,String step,UUID command,String why)throws SQLException{
+  org.medicuria.safety.SafetyAudit.record(c,a,null,"M01","settings.attribute_code_"+step,command,"STAFF-JOB-RIGHT","OK",why.toLowerCase(Locale.ROOT));
+ }
  /** Proposes an identifier system or a contact use. It cannot be used before somebody else approves it. */
  public CodeResult propose(TrustedAccessContext a,UUID command,String kind,String code,String labelEn,String labelFr,boolean issuerRequired,String reasonCode,Instant now){
   need(a,CODE_PROPOSE);String why=reason(reasonCode);
@@ -365,6 +369,7 @@ public final class PatientAttributeService {
    try(PreparedStatement s=c.prepareStatement("SELECT code_id,status,code_kind,code FROM patient_attribute_codes WHERE propose_command=?")){bind(s,command);try(ResultSet r=s.executeQuery()){if(r.next()){if(!kind.equals(r.getString(3))||!code.equals(r.getString(4)))throw no("command_id_reused");return new CodeResult(r.getObject(1,UUID.class),r.getString(2),true);}}}
    try{UUID id=UUID.randomUUID();
     exec(c,"INSERT INTO patient_attribute_codes(tenant_id,facility_id,code_id,code_kind,code,label_en,label_fr,issuer_required,status,proposed_by,proposed_at,propose_reason,propose_command) VALUES(?,?,?,?,?,?,?,?,'PROPOSED',?,?,?,?)",a.tenantId(),a.facilityId(),id,kind,code,en,fr,issuerRequired,a.actorId(),now,why,command);
+    codeAudit(c,a,"proposed",command,why);
     return new CodeResult(id,"PROPOSED",false);
    }catch(SQLException e){if("23505".equals(e.getSQLState()))throw no("conflict");throw e;}
   });
@@ -390,36 +395,49 @@ public final class PatientAttributeService {
      id=UUID.randomUUID();
      exec(c,"INSERT INTO patient_attribute_codes(tenant_id,facility_id,code_id,code_kind,code,label_en,label_fr,issuer_required,status,proposed_by,proposed_at,propose_reason,propose_command) VALUES(?,?,?,?,?,?,?,false,'PROPOSED',?,?,?,?)",
       a.tenantId(),a.facilityId(),id,d.kind(),d.code(),d.labelEn(),d.labelFr(),a.actorId(),now,why,own);
+     codeAudit(c,a,"proposed",own,why);
     }
     if(id!=null){Map<String,Object> m=new LinkedHashMap<>();m.put("codeId",id.toString());m.put("codeKind",d.kind());m.put("code",d.code());out.add(m);}
    }
    return out;
   });
  }
- /** Approves or rejects a proposed code. The proposer may not decide. */
+ private record CodeRow(String status,UUID person,UUID command){}
+ /**
+  * The code, locked for a change. Row security (R031) hides a rejected or retired code from FOR UPDATE, so such a code is read without the lock, which it
+  * no longer needs because it never changes again: a retry after a lost reply gets its answer instead of not_found.
+  */
+ private static CodeRow codeForChange(Connection c,UUID codeId,String person,String command)throws SQLException{
+  for(String lock:List.of(" FOR UPDATE",""))
+   try(PreparedStatement s=c.prepareStatement("SELECT status,"+person+","+command+" FROM patient_attribute_codes WHERE code_id=?"+lock)){
+    bind(s,codeId);try(ResultSet r=s.executeQuery()){if(r.next())return new CodeRow(r.getString(1),r.getObject(2,UUID.class),r.getObject(3,UUID.class));}
+   }
+  throw no("not_found");
+ }
+ /** Approves or rejects a proposed code. The proposer may decide only where the rule registration.codes_second_person is off. */
  public CodeResult decide(TrustedAccessContext a,UUID command,UUID codeId,boolean approve,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
-   String status;UUID proposer,earlier;
-   try(PreparedStatement s=c.prepareStatement("SELECT status,proposed_by,decide_command FROM patient_attribute_codes WHERE code_id=? FOR UPDATE")){bind(s,codeId);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");status=r.getString(1);proposer=r.getObject(2,UUID.class);earlier=r.getObject(3,UUID.class);}}
+   CodeRow row=codeForChange(c,codeId,"proposed_by","decide_command");String status=row.status();UUID proposer=row.person(),earlier=row.command();
    if(command.equals(earlier))return new CodeResult(codeId,status,true);
    if(!"PROPOSED".equals(status))throw no("already_decided");
-   if(a.actorId().equals(proposer))throw no("maker_checker_same_person");
+   if(a.actorId().equals(proposer)&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_CODES_SECOND_PERSON))throw no("maker_checker_same_person");
    String next=approve?"ACTIVE":"REJECTED";
    exec(c,"UPDATE patient_attribute_codes SET status=?,decided_by=?,decided_at=?,decision_reason=?,decide_command=? WHERE code_id=? AND status='PROPOSED'",next,a.actorId(),now,why,command,codeId);
+   codeAudit(c,a,approve?"approved":"rejected",command,why);
    return new CodeResult(codeId,next,false);
   });
  }
- /** Retires an active code. The person who approved it may not retire it. */
+ /** Retires an active code. The person who approved it may retire it only where registration.codes_second_person is off. */
  public CodeResult retireCode(TrustedAccessContext a,UUID command,UUID codeId,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
-   String status;UUID decider,earlier;
-   try(PreparedStatement s=c.prepareStatement("SELECT status,decided_by,retire_command FROM patient_attribute_codes WHERE code_id=? FOR UPDATE")){bind(s,codeId);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");status=r.getString(1);decider=r.getObject(2,UUID.class);earlier=r.getObject(3,UUID.class);}}
+   CodeRow row=codeForChange(c,codeId,"decided_by","retire_command");String status=row.status();UUID decider=row.person(),earlier=row.command();
    if(command.equals(earlier))return new CodeResult(codeId,status,true);
    if(!"ACTIVE".equals(status))throw no("conflict");
-   if(a.actorId().equals(decider))throw no("maker_checker_same_person");
+   if(a.actorId().equals(decider)&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_CODES_SECOND_PERSON))throw no("maker_checker_same_person");
    exec(c,"UPDATE patient_attribute_codes SET status='RETIRED',retired_by=?,retired_at=?,retire_reason=?,retire_command=? WHERE code_id=? AND status='ACTIVE'",a.actorId(),now,why,command,codeId);
+   codeAudit(c,a,"retired",command,why);
    return new CodeResult(codeId,"RETIRED",false);
   });
  }

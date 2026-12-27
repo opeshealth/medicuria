@@ -12,11 +12,14 @@ import {ArrowLeft,CalendarClock,CalendarDays,Clock,ListChecks,Plane,UserCheck,Us
 import {useRouter} from "next/navigation";
 import {SOURCES,resultsToReview,parseQueue,type QueueTicket,type Result} from "../../../../lib/dashboards/doctor.mjs";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
-import {facilityToday,showTime} from "../../../../lib/facility-profile";
+import {facilityToday,facilityZone,showTime} from "../../../../lib/facility-profile";
+import {facilityDay} from "../../../../lib/facility-format";
+import {dayStart} from "../../../../lib/dashboards/my-work-totals";
 import {useJsonRead} from "../DrawnMore";
 import {useAllPages} from "./read-all";
 import {Btn,Card,Head,Page,PatientWho,Ring,Unread,cx,dayWords,fill,useLang,type Lang} from "./Kit";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OWN_ACTIVITY_URL,parseOwnActivity,patientsActedOnToday,type ActivityItem} from "../../../../lib/clinical/own-activity";
@@ -61,7 +64,7 @@ const TEXT={
 
 export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const lang=useLang(asked),t=TEXT[lang];
- const router=useRouter();
+ const router=useRouter(),booking=useModuleOn("M02");
  const day=facilityToday();
  const now=useMemo(()=>new Date(),[]);
  const workday=useJsonRead<Workday>("/api/hr/proxy/me/workday?date="+encodeURIComponent(day),parseWorkday);
@@ -71,9 +74,9 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const crit=useJsonRead<Result[]>(LAB_CRITICAL.url(now),pCrit),lab=useJsonRead<Result[]>(LAB_RESULTS.url(now),pLab),img=useJsonRead<Result[]>(IMAGING.url(now),pImg);
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
  const activity=useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=100",parseOwnActivity);
- const apptUrl=useMemo(()=>{const from=new Date(now.getFullYear(),now.getMonth(),now.getDate()),to=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
-  return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(from.toISOString())+"&to="+encodeURIComponent(to.toISOString())+"&limit=100";},[now]);
- const appts=useJsonRead<ApptPage>(apptUrl,parseAppts);
+ const apptUrl=useMemo(()=>{const zone=facilityZone(),from=zone?dayStart(day,zone):new Date(day+"T00:00:00"),to=new Date(from.getTime()+86_400_000);
+  return "/api/scheduling/proxy/appointments/day?from="+encodeURIComponent(from.toISOString())+"&to="+encodeURIComponent(to.toISOString())+"&limit=100";},[day]);
+ const appts=useJsonRead<ApptPage>(booking?apptUrl:null,parseAppts);
  const apptRows=appts.data?.rows??[],apptMissing=Math.max(0,(appts.data?.total??0)-apptRows.length);
  const apptWho=usePatientIdentities(apptRows.map(a=>a.patientId).filter((x):x is string=>!!x));
  const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
@@ -99,7 +102,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
   <Card icon={CalendarDays} title={t.today} id="wd-today">
    <p className={cx.why}>{t.timelineNote}</p>
    {apptMissing>0&&<p className={cx.showing}>{fill(t.moreAppts,{n:apptMissing})}</p>}
-   {(()=>{const dueToday=openTasks.filter(x=>typeof x.dueAt==="string"&&String(x.dueAt).slice(0,10)===day);
+   {(()=>{const dueToday=openTasks.filter(x=>typeof x.dueAt==="string"&&facilityDay(String(x.dueAt),facilityZone())===day);
     const rows=[
      ...(shift.data??[]).map(x=>({at:x.startsAt,label:t.shiftWord+" "+showTime(x.startsAt,{part:"time"})+(x.endsAt?" – "+showTime(x.endsAt,{part:"time"}):""),href:null as string|null,patient:null as string|null})),
      ...apptRows.filter(a=>a.status!=="CANCELLED").map(a=>({at:a.startsAt,label:t.apptWord,href:null as string|null,patient:a.patientId})),

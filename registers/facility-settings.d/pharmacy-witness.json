@@ -4,23 +4,22 @@
   "module": "M13",
   "labelEn": "Jobs that may witness a controlled medicine at the pharmacy",
   "labelFr": "Emplois qui peuvent être témoins d'un médicament contrôlé à la pharmacie",
-  "type": "LIST",
-  "default": ["jobnurse", "jobtriagenurse", "jobtheatrenurse", "jobwardmanager", "jobpharmacist", "jobdoctor", "jobspecialistdoctor", "jobsurgeon", "jobanaesthetist"],
-  "allowed": "job accounts of init/job-access.catalog, separated by commas. The witness itself is not a setting: a controlled medicine always has one.",
+  "helpEn": "A controlled medicine is always handed over in front of a second person; that cannot be switched off. A person with one of the ticked jobs may be the witness. Nurses and pharmacists whose job gives them the right to witness may always do so.",
+  "helpFr": "Un médicament contrôlé est toujours remis devant une seconde personne ; cela ne peut pas être désactivé. Une personne qui occupe l’un des postes cochés peut être le témoin. Les infirmiers et pharmaciens dont le poste donne le droit d’être témoin le peuvent toujours.",
+  "type": "text",
+  "default": "jobanaesthetist,jobdoctor,jobnurse,jobpharmacist,jobspecialistdoctor,jobsurgeon,jobtheatrenurse,jobtriagenurse,jobwardmanager",
+  "allowed": "One or more jobs. A controlled medicine always has a witness.",
+  "allowedFr": "Un ou plusieurs métiers. Un médicament contrôlé a toujours un témoin.",
   "scope": "facility",
   "ownerService": "staff-signin",
-  "readApi": "",
-  "writeApi": "",
-  "screenId": "M13-S04",
-  "permission": "m29:settings_manage",
-  "effect": "after_restart",
-  "basis": "A controlled medicine is handed over in front of a second registered person. Any nurse, pharmacist or doctor may be that person, so a hospital with one pharmacist can still work. They confirm with their own staff ID and PIN.",
-  "state": "gap",
+  "readApi": "GET /internal/workforce/settings",
+  "writeApi": "POST /internal/workforce/settings/proposals",
+  "screenId": "M33-S06",
+  "permission": "m33:read",
+  "effect": "immediate",
+  "basis": "A controlled medicine is handed over in front of a second registered person. Any nurse, pharmacist or doctor may be that person, so a hospital with one pharmacist can still work. They confirm with their own staff ID and PIN. staff-signin V444: read at every witness. Only jobs of registered staff can be ticked. Until somebody chooses, the list of the installation applies (MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS).",
+  "state": "working",
   "clinical": true,
-  "gapEn": "Set at installation as MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS on the sign-in service; it applies when that service restarts. No settings screen yet.",
-  "gapFr": "Défini à l'installation par MEDICURIA_SIGNIN_PHARMACY_WITNESS_JOBS sur le service de connexion ; s'applique au redémarrage de ce service. Pas encore d'écran de paramètres.",
-  "web": {
-   "read": ""
-  }
+  "table": "medicuria_signin.admin_settings.pharmacy_witness_jobs"
  }
 ]

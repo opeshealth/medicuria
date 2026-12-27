@@ -6,8 +6,8 @@ import type { Ctx, DocData, DocWire, FormWire, Lang, Option, ScreenMap, ScreenWi
 import { refusalCode } from '../money/kit';
 import { hospitalToday, isoDate, join, showDate, showDateTime } from '../util';
 import {
-  P, PO, S, SO, WHOLE, amount, batchOf, batches, batchValue, binOptions, get, goodsReceived, items, itemTitle, money, post, postPlain,
-  quantityAt, reasonAt, rec, refAt, say, seg, sent, state, step, text, tick, transitionItem, unitNames, whole, type Rec, type Words,
+  P, PO, S, SO, WHOLE, amount, batchOf, batches, batchValue, binOptions, get, goodsReceived, items, itemTitle, money, personNote, post, postPlain,
+  quantityAt, reasonAt, rec, refAt, ruleNumber, say, seg, sent, state, step, storeRules, text, tick, transitionItem, unitNames, whole, type Rec, type Rules, type Words,
 } from './common';
 
 const REQUEST: Words = {
@@ -249,29 +249,48 @@ const found = async (code: string, lang: Lang): Promise<WireRow[]> => {
   }));
 };
 
+/** The hospital's limits and its rule for a delivery that expires soon, read when the form opens. The service decides; unread, it says so on refusal. */
+let deliveryRules: Rules | null = null;
+/** The batch expires before the longer of the hospital's two limits: a reason is then asked. */
+const expiresSoon = (v: Values): boolean => {
+  const day = v[3] ? isoDate(v[3]) : null, warn = ruleNumber(deliveryRules, 'expiry_warning_days'), least = ruleNumber(deliveryRules, 'receipt_min_shelf_life_days');
+  if (!day || warn === null || least === null || !((whole(v[5], 0) ?? 0) > 0)) return false;
+  return day < new Date(Date.parse(`${hospitalToday()}T00:00:00Z`) + Math.max(warn, least) * 86400000).toISOString().slice(0, 10);
+};
+const receiverAlone = () => deliveryRules?.find((x) => x.key === 'short_dated_acceptance')?.value === 'RECEIVER_ALONE';
+/** The people the hospital lets the receiver name for it. */
+const accepters = async (): Promise<Option[]> => (await get(`${SO}/forms/staff-options`, { for: 'short-dated' })).map((r) => ({ value: text(r, 'actorId'), label: text(r, 'label') }));
+
 const receiveGoods: FormWire & { when: (row: WireRow) => boolean } = {
   when: (row) => order(rec(row)),
+  initial: async () => { deliveryRules = await storeRules(); return {}; },
   fields: [
     { l: 'Delivery note number|Bon de livraison', ty: 'text', req: true }, { l: 'Article|Article', ty: 'select', req: true, options: orderLines }, { l: 'Batch|Lot', ty: 'text', req: true }, { l: 'Expiry|Péremption', ty: 'date', hint: 'Leave empty when there is none.|Laissez vide s’il n’y en a pas.' },
     { l: 'Quantity|Quantité', ty: 'number', req: true }, { l: 'Of these, in good condition|Dont en bon état', ty: 'number', req: true }, { l: 'Why not all of it|Pourquoi pas tout', ty: 'select', req: true, o: ['Damaged|Abîmé', 'Refused|Refusé', 'Missing|Manquant'], when: (v) => whole(v[4]) !== null && whole(v[5], 0) !== null && whole(v[5], 0)! < whole(v[4])! },
     { l: 'Put in bin|Ranger dans la case', ty: 'select', req: true, options: binOptions },
+    { l: 'It expires soon: why it is accepted|Il périme bientôt : pourquoi il est accepté', ty: 'textarea', req: true, when: expiresSoon },
+    { l: 'Accepted by|Accepté par', ty: 'select', req: true, options: accepters, when: (v) => expiresSoon(v) && !receiverAlone() },
   ],
   note: 'One article at a time. For the next article of the same delivery, add -2, -3 to the delivery note number.|Un article à la fois. Pour l’article suivant de la même livraison, ajoutez -2, -3 au numéro du bon.',
   check: (v) => {
     const got = whole(v[4]), good = whole(v[5], 0), day = v[3] ? isoDate(v[3]) : null;
     return [...refAt(0)(v), ...(refAt(2)(v)), ...(got === null || good === null ? [WHOLE] : good > got ? ['Good ones cannot be more than the quantity received.|Le bon état ne peut pas dépasser la quantité reçue.' as Bi] : []),
-      ...(day && day <= hospitalToday() ? ['This batch has expired: do not take it into stock.|Ce lot est périmé : ne le prenez pas en stock.' as Bi] : [])];
+      ...(day && day <= hospitalToday() ? ['This batch has expired: do not take it into stock.|Ce lot est périmé : ne le prenez pas en stock.' as Bi] : expiresSoon(v) ? reasonAt(8)(v) : [])];
   },
-  submit: async ({ values: v, row, key }) => {
+  submit: async ({ values: v, row, key, ctx }) => {
+    // A form taken up again after a pause never read the rules: they are read now, and the two questions then appear.
+    deliveryRules ??= await storeRules();
+    if (expiresSoon(v) && !v[8]) throw new ApiError(422, say('This batch expires soon. Write why it is accepted, then send again.|Ce lot périme bientôt. Écrivez pourquoi il est accepté, puis envoyez de nouveau.', ctx.lang), null);
     const got = whole(v[4])!, good = whole(v[5], 0)!;
     const condition = good === got ? 'GOOD' : ({ Damaged: 'DAMAGED', Refused: 'REJECTED', Missing: 'SHORT' } as Record<string, string>)[v[6]];
-    const saved = await post(`${P}/${seg(text(rec(row), 'itemId'))}/receipts`, { receiptRef: v[0], lines: [{ lineNo: Number(v[1]), quantityReceived: got, quantityAccepted: good, condition, lot: v[2], bin: v[7], expiryDate: v[3] ? isoDate(v[3]) : null }] }, key);
+    const saved = await post(`${P}/${seg(text(rec(row), 'itemId'))}/receipts`, { receiptRef: v[0], lines: [{ lineNo: Number(v[1]), quantityReceived: got, quantityAccepted: good, condition, lot: v[2], bin: v[7], expiryDate: v[3] ? isoDate(v[3]) : null,
+      ...(v[8] ? { shortDatedReason: v[8], shortDatedApprovedBy: v[9] || null } : {}) }] }, key);
     if (good === 0) return sent('The delivery is recorded. No stock was added.|La livraison est enregistrée. Aucun stock n’a été ajouté.');
     // The hospital says what became of this line: inspection is its setting, and an order line without a store article adds no stock.
     const line = ((saved.receipts ?? []) as Rec[]).find((x) => text(x, 'receipt_ref') === v[0] && text(x, 'line_no') === v[1]);
     if (line && !text(line, 'stock_item_id')) return sent('The delivery is recorded. No stock was added: this order line is not linked to a store article.|La livraison est enregistrée. Aucun stock n’a été ajouté : cette ligne n’est liée à aucun article du magasin.');
     if (line && line.quarantined === false) return sent('The delivery is recorded and the stock is added.|La livraison est enregistrée et le stock est ajouté.');
-    return sent('The delivery is recorded. Another person inspects it before it can be used.|La livraison est enregistrée. Une autre personne la contrôle avant usage.');
+    return sent('The delivery is recorded. It is inspected before it can be used.|La livraison est enregistrée. Elle est contrôlée avant usage.');
   },
 };
 
@@ -351,12 +370,12 @@ export const STOCK: ScreenMap = {
     rowActions: {
       'Stock count sheet': { ...countSheet, when: (row) => text(rec(row), 'kind') !== 'STOP' },
       'Allow movements again|Débloquer les mouvements': {
-        when: (row) => text(rec(row), 'kind') === 'STOP', fields: [], note: 'Another person than the one who stopped them.|Une autre personne que celle qui les a bloqués.',
+        when: (row) => text(rec(row), 'kind') === 'STOP', fields: [], noteRead: personNote('M22', 'Another person than the one who stopped them|Une autre personne que celle qui les a bloqués', 'stock_hold_needs_second_person'),
         submit: async ({ row, key }) => { await post(`${SO}/count-freezes/${seg(text(rec(row), 'freezeId'))}/end`, {}, key); return sent('Stock can move again.|Le stock peut de nouveau bouger.'); },
       },
       'Freeze and start': {
         when: (row) => plan(rec(row)), fields: [{ l: 'Stop all stock movements during the count|Bloquer tous les mouvements pendant le comptage', ty: 'select', req: true, o: ['Yes|Oui', 'No|Non'] }, { l: 'Reason|Motif', ty: 'textarea', req: true, when: (v) => v[0] === 'Yes' }],
-        note: 'The stop covers the whole store, until another person ends it.|Le blocage concerne tout le magasin, jusqu’à ce qu’une autre personne le lève.',
+        note: 'The stop covers the whole store, until it is ended here.|Le blocage concerne tout le magasin, jusqu’à ce qu’il soit levé ici.',
         check: (v) => (v[0] === 'Yes' ? reasonAt(1)(v) : ['Without a stop there is nothing to send: go to “Enter count”.|Sans blocage il n’y a rien à envoyer : allez à « Saisir le comptage ».']),
         submit: async ({ values: v, key }) => { await post(`${SO}/count-freezes`, { reason: v[1] }, key); return sent('Movements are stopped. You can count.|Les mouvements sont bloqués. Vous pouvez compter.'); },
       },
@@ -365,7 +384,7 @@ export const STOCK: ScreenMap = {
         submit: async ({ values: v, key }) => {
           const b = batchOf(v[0]);
           await post(`operations/integrations/M22/stock-counts/${seg(b.itemId)}`, { lot: b.lot, bin: b.bin, countedOnHand: whole(v[1], 0) }, key);
-          return sent('The count is recorded. Another person signs it.|Le comptage est enregistré. Une autre personne le signe.');
+          return sent('The count is recorded. It must still be signed.|Le comptage est enregistré. Il doit encore être signé.');
         },
       },
       'Sign the count': {

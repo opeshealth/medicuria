@@ -170,7 +170,7 @@ test("bedside and monitoring screens show the request reference, who recorded ea
  const ui=read(root+"components/blood-bank/BloodBankWorkbench.tsx");
  assert.match(ui,/<dt>\{t\.request\}<\/dt><dd>\{res\.requestRef\}<\/dd>/);
  assert.match(ui,/act\("COMPLETE_TRANSFUSION",\{volumeMl:v\}/);assert.match(ui,/v<1\|\|v>2000\)\{invalid\(\);return;\}/);
- assert.match(ui,/\{key:"by",label:t\.by,render:x=>staffName\(staffList,x\.actorId,lang\)\}/);
+ assert.match(ui,/\{key:"by",label:t\.by,render:x=>doneBy\(x\.actorId\)\}/);
  const java=read("services/operations-core/src/main/java/org/medicuria/operations/blood/BloodStore.java");
  assert.match(java,/req\.volumeMl\(\)!=null&&\(action!=Action\.COMPLETE_TRANSFUSION/);
  assert.match(java,/final String hash1=req\.volumeMl\(\)==null\?base:hashParts\(base,"VOLUME",req\.volumeMl\(\)\)/);

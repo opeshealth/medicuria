@@ -63,6 +63,10 @@ const REFUSALS:Record<string,[string,string]>={
  human_resources_approves:["Human Resources decide this in this hospital.", "Dans cet hôpital, les ressources humaines décident."],
  second_administrator_approves:["A second administrator decides this in this hospital.", "Dans cet hôpital, un second administrateur décide."],
  unavailable:["The service does not answer now. Nothing was changed. Try again.", "Le service ne répond pas. Rien n'a été modifié. Réessayez."],
+ pin_required:["Enter your PIN again. Nothing was opened.","Saisissez à nouveau votre code PIN. Rien n'a été ouvert."],
+ pin_refused:["Wrong PIN. Nothing was opened.","Code PIN erroné. Rien n'a été ouvert."],
+ pin_locked:["Too many wrong PINs. Nothing was opened. Sign in again, then try once more.","Trop de codes PIN erronés. Rien n'a été ouvert. Reconnectez-vous, puis réessayez."],
+ pin_check_unavailable:["The PIN cannot be checked now. Nothing was opened.","Le code PIN ne peut pas être vérifié pour le moment. Rien n'a été ouvert."],
  offline:["You are offline. Try again when the connection returns.","Vous êtes hors ligne. Réessayez au retour de la connexion."]
 };
 /** What a refused action says to staff: plain words, never the refusal code. */

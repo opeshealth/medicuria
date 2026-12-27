@@ -27,7 +27,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class BackupDestinations {
  public record Destination(String key,String kind,String label,String path){}
- public record Choice(Boolean enabled){}
+ /** reason: 5 to 300 characters, compulsory to switch a place off, kept in the audit record. */
+ public record Choice(Boolean enabled,String reason){}
  public record CopyRequest(String destination){}
  static final Set<String> KINDS=Set.of("LOCAL_DISK","NETWORK_SHARE","OFFSITE");
  static final Duration AUTO_EVERY=Duration.ofHours(1);
@@ -78,8 +79,44 @@ public class BackupDestinations {
    Object lastBackup=db.rows("SELECT max(finished_at) AS last FROM medicuria_reliability.backups").getFirst().get("last");
    long held=((Number)db.rows("SELECT count(*) AS n FROM medicuria_reliability.backups WHERE status<>'VERIFICATION_FAILED' AND retention_until>now()").getFirst().get("n")).longValue();
    archive.put("lastBackupAt",lastBackup);archive.put("backupsHeld",held);
-   return m("archive",archive,"destinations",out);
+   return m("archive",archive,"destinations",out,"nightly",nightly());
   });
+ }
+
+ /** The newest set of backup-nightly.sh, the backup the server makes of itself: its name without identifiers and when it was finished. */
+ record NightlySet(String name,Instant at){}
+ /** Newest checksum file of backup-nightly.sh in the backup folder, written only for a complete set; at EPOCH when there is none, null when the folder cannot be read. */
+ NightlySet newestNightlySet(){
+  NightlySet newest=null;
+  for(var d:destinations){
+   if(!"LOCAL_DISK".equals(d.kind()))continue;
+   Path dir=root(d);
+   if(!Files.isDirectory(dir)||!Files.isReadable(dir))continue;
+   if(newest==null)newest=new NightlySet(null,Instant.EPOCH);
+   try(var files=Files.newDirectoryStream(dir,"medicuria-*.sha256")){
+    for(Path f:files){Instant at=Files.getLastModifiedTime(f).toInstant();if(at.isAfter(newest.at()))newest=new NightlySet(f.getFileName().toString().replaceFirst("\\.sha256$",""),at);}
+   }catch(IOException|DirectoryIteratorException e){return null;}
+  }
+  return newest;
+ }
+ /** What backup-nightly.sh wrote down about things only the server itself can see. Empty when it never ran or the folder cannot be read. */
+ Map<String,String> serverStatus(){
+  Map<String,String> out=new HashMap<>();
+  for(var d:destinations){
+   if(!"LOCAL_DISK".equals(d.kind()))continue;
+   Path file=root(d).resolve("medicuria-server.status");
+   if(!Files.isReadable(file))continue;
+   try{for(String line:Files.readAllLines(file,java.nio.charset.StandardCharsets.UTF_8)){int at=line.indexOf('=');if(at>0)out.put(line.substring(0,at),line.substring(at+1).strip());}}
+   catch(IOException e){org.slf4j.LoggerFactory.getLogger(BackupDestinations.class).warn("server status not read: {}",e.getMessage());}
+  }
+  return out;
+ }
+ static final Set<String> OUTSIDE=Set.of("OK","FAILED","NONE","NOT_WANTED");
+ /** The server's own nightly backup as far as it can be seen: FOUND, NONE, or UNKNOWN when its folder cannot be read. An outside copy nobody wrote down is null. */
+ Map<String,Object> nightly(){
+  NightlySet set=newestNightlySet();String outside=serverStatus().get("outside-copy");
+  boolean found=set!=null&&set.name()!=null;
+  return m("state",set==null?"UNKNOWN":found?"FOUND":"NONE","set",found?set.name():null,"at",found?set.at().toString():null,"outsideCopy",outside!=null&&OUTSIDE.contains(outside)?outside:null);
  }
  static FileStore store(Path p){try{return p==null||!Files.isDirectory(p)?null:Files.getFileStore(p);}catch(IOException e){return null;}}
  static void space(Map<String,Object> row,FileStore fs){
@@ -91,6 +128,9 @@ public class BackupDestinations {
  public Reply choose(Actor a,UUID cmd,String key,Choice c){
   a.require(Perm.BACKUP_DESTINATION_MANAGE);
   if(c==null||c.enabled()==null)throw new Violation("invalid_backup_destination_choice");
+  // Switching a place off always says why; switching it on may.
+  String reason=c.reason()==null?null:c.reason().strip();
+  if(reason==null?!c.enabled():(reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32)))throw new Violation("reason_required");
   Destination d=find(key);
   if(c.enabled()&&!connected(d))throw new Violation("backup_destination_unavailable");
   return db.command(a,cmd,"BACKUP_DESTINATION|"+key,c,()->{
@@ -100,7 +140,7 @@ public class BackupDestinations {
    db.jdbc.update("INSERT INTO medicuria_reliability.backup_destination_choices(cell_id,facility_id,destination_key,enabled,changed_by,version) VALUES(?,?,?,?,?,?) "+
     "ON CONFLICT (cell_id,facility_id,destination_key) DO UPDATE SET enabled=EXCLUDED.enabled,changed_by=EXCLUDED.changed_by,version=EXCLUDED.version,changed_at=clock_timestamp()",
     a.cell(),a.facility(),key,c.enabled(),a.id(),v);
-   db.audit(a,cmd,"BACKUP_DEST",aggregate(key),"CHOOSE",from,to,v,m("destination",key,"kind",d.kind()));
+   db.audit(a,cmd,"BACKUP_DEST",aggregate(key),"CHOOSE",from,to,v,m("destination",key,"kind",d.kind(),"reason",reason));
    return new Reply(200,m("key",key,"enabled",c.enabled(),"version",v));
   });
  }

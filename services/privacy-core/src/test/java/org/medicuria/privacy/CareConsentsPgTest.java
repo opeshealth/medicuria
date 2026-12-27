@@ -62,7 +62,7 @@ class CareConsentsPgTest {
   try(Connection c=administrator.getConnection();Statement s=c.createStatement()){
    for(String f:List.of("V001__m32_consent_privacy_governance.sql","V002__m32_evidence_revocation_advisory_fence.sql","V003__m32_retention_erasure_legal_hold.sql",
      "V004__m32_directive_lifecycle_capture_fields.sql","V008__m32_consent_followups.sql","V009__m32_care_consent_at_desk.sql","V010__m32_care_consent_optional.sql",
-     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql"))
+     "V011__m32_case_types_due_dates_breach_and_consent_giver.sql","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql","V006__m32_evidence_issuance.sql","V013__m32_second_person_checks_are_settings.sql"))
     s.execute(Files.readString(Path.of("db","migration",f)));
   }
   var runtime=new DriverManagerDataSource(url,"medicuria_privacy_runtime","m32-ci-only");
@@ -91,8 +91,16 @@ class CareConsentsPgTest {
   // An adult, or a hospital that does not ask, needs nobody else.
   UUID adult=UUID.randomUUID(),other=UUID.randomUUID();
   consents.record(DESK,key(),new CareConsents.Statement(adult,"GIVEN","PATIENT",null,null,null,null,18));opens(adult);
+  assertEquals("RECORD_AT_DESK",action(adult));
+  // An age nobody sent is not taken for an adult's: the consent is kept and the activity record says that the rule was not checked.
+  UUID unknown=UUID.randomUUID();
+  consents.record(DESK,key(),given(unknown));opens(unknown);assertEquals("RECORD_AT_DESK_AGE_NOT_KNOWN",action(unknown));
   assertEquals(0,body(consents.saveSetting(OFFICER,key(),new CareConsents.Setting(null,null,null,null,null,0))).get("guardianUnderAge"));
   consents.record(DESK,key(),new CareConsents.Statement(other,"GIVEN","PATIENT",null,null,null,null,3));opens(other);
+  UUID notAsked=UUID.randomUUID();consents.record(DESK,key(),given(notAsked));assertEquals("RECORD_AT_DESK",action(notAsked));
+ }
+ private String action(UUID subject){
+  return admin.queryForObject("SELECT a.action FROM medicuria_privacy.audit_events a JOIN medicuria_privacy.directives d ON d.id=a.aggregate_id WHERE a.aggregate_type='directive' AND d.subject_ref=?",String.class,subject);
  }
 
  @Test void consentAtTheDeskOpensTheRecordAtOnceAndOnlyHere(){

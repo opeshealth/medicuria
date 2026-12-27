@@ -25,6 +25,20 @@ export function routineCodes(labels){
  const urgent=emergencyCodes(all),at=all.findIndex(l=>/routine|non.?urgent|standard/i.test(l.labelEn+" "+l.code));
  return all.slice(at<0?-1:at).map(l=>l.code).filter(c=>!urgent.includes(c));
 }
+/**
+ * "Most urgent first" for the lists of the emergency department, in the hospital's own order of priorities (labels, highest first): an open
+ * escalation (the patient got worse, whatever the older priority says), who waits for triage as an emergency, then the priority given at triage, then the longest wait. A priority that is not known (not triaged yet, or a code that is
+ * not in the hospital's list) stands above every level that is not urgent: nobody has said that this patient can wait. That is the place its colour
+ * has in the lists: below the two highest levels, and always above the first routine one. When the hospital's order was not read, every priority is
+ * unknown: emergencies first, then the longest wait. Who has left the department comes last.
+ * Who is being treated already takes the place of the priority code: an escalation or an emergency mark never keeps somebody waiting behind them.
+ */
+export function byUrgency(rows,labels,gone=()=>false,treated=()=>false){
+ const all=labels??[],codes=all.map(l=>l.code),low=codes.indexOf(routineCodes(all.map(l=>({code:l.code,labelEn:l.en})))[0]);
+ const unknown=(all.length?Math.min(2,low<0?codes.length:low):0)-.5;
+ const place=r=>{if(gone(r))return Infinity;const care=treated(r);if(r.manualEscalation===true&&!care)return -2;const at=codes.indexOf(r.priorityCode);return at>=0?at:showsEmergency(r)&&!care?-1:unknown;};
+ return rows.map(r=>({r,at:place(r),since:Date.parse(r.arrivedAt)||0})).sort((a,b)=>a.at===b.at?a.since-b.since:a.at-b.at).map(x=>x.r);
+}
 const KNOWN={ROUTINE:["Routine","Normal"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"]};
 /** A priority code in words when the hospital's own names cannot be read: "SYN_P2" is "Priority 2". */
 export function priorityWords(code,lang){

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {markCritical,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
+import {labUnreleased,markCritical,notReviewed,resultsToReview} from "../apps/web/lib/dashboards/doctor.mjs";
 import {handOffResult,resultId,takeResult} from "../apps/web/lib/dashboards/open-result.ts";
 
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8"),CORE="services/clinical-core/src/main/java/org/medicuria/";
@@ -75,7 +75,9 @@ test("the database admits exactly the events the laboratory writes, and each has
 });
 test("validation tells the doctor; the release waits for that message and is then no second one",()=>{
  assert.match(read(CORE+"laboratory/LabOrderService.java"),/LabReadyNotices\.validated\(/);
- assert.match(read(CORE+"laboratory/LabNotificationRelay.java"),/"lab\.report\.released"\.equals\(e\.eventType\(\)\)&&backlog\.toldReady\([^;]+\)return;/);
+ // A part of an order is announced under its sample, a whole one under the order: the release asks for the one that carried its values.
+ const relay=read(CORE+"laboratory/LabNotificationRelay.java");
+ assert.match(relay,/"lab\.report\.released"\.equals\(e\.eventType\(\)\)/);assert.match(relay,/if\(backlog\.toldReady\([^;]+toldSampleId[^;]+\)return;/);
  assert.match(read(CORE+"laboratory/LabAlertBacklog.java"),/if\(found&&!told\)throw new ClinicalOutboxDispatcher\.Unavailable/);
 });
 test("the inbox reads again by itself and says when the result of a message is not in the lists",()=>{
@@ -86,8 +88,29 @@ test("the inbox reads again by itself and says when the result of a message is n
 // The journey waits for these exact words and these exact steps; a change of either is seen here before a browser run.
 test("the alert the journey waits for is the one triage sends for an emergency at the first look",()=>{
  const lane=read("tests/e2e_results_reach_doctor_browser.cjs"),words=new RegExp(lane.match(/ALERT = \/(.+?)\/i/)[1],"i");
- const relay=read(CORE+"triage/TriageEscalationRelay.java"),titles=[...relay.matchAll(/"title","([^"]+)"/g)].map(m=>m[1]).filter(t=>words.test(t));
+ const relay=read(CORE+"triage/TriageEscalationRelay.java"),titles=[...relay.matchAll(/urgent\(event,caseId,[A-Z_]+,"([^"]+)"/g)].map(m=>m[1]).filter(t=>words.test(t));
  assert.equal(titles.length,1,"one message of triage has these words");
  for(const p of ["apps/web/components/nursing/NurseTriage.tsx","apps/web/app/workforce/clinical/TriageQueueWorkspace.tsx"])
   assert.match(read(p),/ESCALATION_RAISED/,p+" tells the doctor after an emergency first look");
+});
+test("a result read before its release stays reviewed when it is released unchanged, and is new again when a value changed",()=>{
+ const read={source:"LAB",sourceId:A,versionRef:null};
+ assert.deepEqual(notReviewed([lab(A)],{items:[read]}),[],"before the release");
+ assert.deepEqual(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:V}]}),[],"released as it was read");
+ assert.equal(notReviewed([lab(A,{versionRef:V})],{items:[{...read,unchangedReportRef:null}]}).length,1,"released with a change");
+ assert.equal(notReviewed([lab(A,{versionRef:B})],{items:[{...read,unchangedReportRef:V}]}).length,1,"amended after the release");
+});
+test("a validated result that is not released yet says so, in the list and in the drawer",()=>{
+ assert.equal(labUnreleased({latestReportId:null,newestUnreported:null}),true,"validated, no report");
+ assert.equal(labUnreleased({latestReportId:V,newestUnreported:A}),true,"a correction or a later value waits for its report");
+ assert.equal(labUnreleased({latestReportId:V,newestUnreported:null}),false,"released");
+ assert.equal(labUnreleased({}),false,"a service that does not name the reports");
+ const inbox=read("apps/web/components/dashboards/doctor/ResultsInbox.tsx"),drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ for(const page of [inbox,drawer]){assert.ok(page.includes('notReleased:"Not released yet"'));assert.ok(page.includes('notReleased:"Pas encore libéré"'));}
+ assert.match(inbox,/\{unreleased\(r\)&&/);assert.match(drawer,/\{unreleased&&/);
+});
+test("on a phone the lines of a result stand as blocks, each value with its column name",()=>{
+ const drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReviewDrawer.tsx"),css=read("apps/web/components/dashboards/doctor/drawn/drawn.module.css");
+ assert.match(drawer,/data-stack=\{head\.length>2/);assert.match(drawer,/data-label=\{head\[j\]\}/);
+ assert.match(css,/@media screen and \(max-width:767px\)\{\s*\.box \.dl\[data-stack\]/);assert.match(css,/td::before\{content:attr\(data-label\)/);
 });

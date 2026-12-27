@@ -40,7 +40,7 @@ test("each doctor address opens only its drawn page: no second tab, no old scree
 test("the doctor's drawn menu is the whole UI: no All work areas",()=>{
  const nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
  assert.equal(nav.drawn.R01.total,true);
- assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/const canListAreas=!drawn\?\.total&&\(/);
+ assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/const canListAreas=\(!drawn\?\.total&&drawn\?\.allAreas!==false\|\|state\.severalJobs===true\)&&\(/);
  const items=JSON.stringify(nav.drawn.R01);
  assert.match(items,/"en":"My workday","fr":"Ma journée","icon":"Calendar","ids":\["G-S04","M37-S01","M37-S02"\]/);
 });

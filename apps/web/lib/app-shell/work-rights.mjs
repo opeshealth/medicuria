@@ -13,7 +13,7 @@ export const WORK_RIGHTS=Object.freeze({
  // The reviewer of accesses (the director) keeps an access with their own right: AdminStepStore accepts either.
  "reviews.keep":["operations",["m31:amend","m33:access_review"]],
  "services.ok":["operations",["m29:review"]],"publications.ok":["operations",["m29:publish"]],
- "templates.send":["operations",["m31:approve"]],"templates.ok":["operations",["m31:publish"]],"templates.no":["operations",["m31:publish"]],
+ "templates.send":["operations",["m31:approve","m31:settings_approve"]],"templates.ok":["operations",["m31:publish","m31:settings_approve"]],"templates.no":["operations",["m31:publish","m31:settings_approve"]],
  "devices.off":["operations",["m36:lifecycle"]],"devices.fix":RECORD,"devices.diag":RECORD,
  "associations.check":["operations",["m36:verify"]],"quarantine.drop":["operations",["m36:review"]],
  "integration.retry":["integrations",["m35:replay_request"]],"replay.ok":REPLAY,"replay.no":REPLAY,

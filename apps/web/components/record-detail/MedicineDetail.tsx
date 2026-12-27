@@ -15,7 +15,7 @@ import {type Tone} from "../dashboards/kit";
 import {Badge,Panel,StateMessage} from "./drawn-kit";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {enumLabel} from "../../lib/content/i18n";
 import {recordPath} from "./detail-routes.mjs";
 import {showDay,stockForProduct,usableBatch} from "./medicine-links.mjs";
@@ -45,7 +45,7 @@ const SEGMENT=/^[A-Za-z0-9._-]{1,64}$/;
 const STATUS_TONE:Record<string,Tone|undefined>={APPROVED:"good",SUBMITTED:"info",DRAFT:"info",REJECTED:"urgent",WITHDRAWN:"warning",SUPERSEDED:"warning"};
 /** Route codes are stored in capitals without spaces; they are shown as words. */
 const words=(v:unknown)=>{const t=s(v).replace(/[_.-]+/g," ").trim().toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):"";};
-const today=()=>new Date().toISOString().slice(0,10);
+const today=()=>facilityToday();
 
 /** One medicine of the formulary: its versions, code and pharmacy stock. */
 export function MedicineDetail({entryId}:{entryId:string}){

@@ -115,7 +115,7 @@ export function RequisitionExtPanel({call:rawCall,itemId,status,screenId}:{call:
  const [q,setQ]=useState({supplierRef:"",quoteRef:"",amount:"",currency:null as string|null,validUntil:""});
  const quoteCurrency=q.currency??hospital.values.defaultCurrency??"";
  const [c,setC]=useState({conflict:false,note:""});
- const [r,setR]=useState({returnRef:"",lineNo:"",quantity:"1",reason:"DAMAGED"});
+ const [r,setR]=useState({returnRef:"",lineNo:"",quantity:"1",reason:""});
  const canQuote=["DRAFT","SUBMITTED","APPROVED"].includes(status);
  const quoteReady=!!(q.supplierRef&&q.quoteRef.trim()&&isWhole(q.amount)&&/^[A-Z]{3}$/.test(quoteCurrency)&&q.validUntil);
  return <section className={styles.opsPanel} aria-labelledby="m21-ext-heading">

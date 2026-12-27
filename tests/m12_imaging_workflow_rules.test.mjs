@@ -18,7 +18,7 @@ test("the four rules are facility settings with the same defaults in register, S
  assert.match(v870,/only_ordering_doctor_acknowledges boolean NOT NULL DEFAULT false/);
  assert.match(read("services/clinical-core/db/migration/V1249__m11_m12_payment_before_the_service.sql"),/payment_before_scan SET DEFAULT true/); // V870 said false
  assert.match(v870,/sonographer_preliminary_reports boolean NOT NULL DEFAULT true/);
- assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,""\)/); // the fifth: a scan waits for the arrival (V1170)
+ assert.match(jdbc,/WorkflowRules DEFAULT=new WorkflowRules\(false,false,true,true,true,false,false,"",60\)/); // the fifth: a scan waits for the arrival (V1170)
  for(const r of register)assert.equal(r.writeApi,"POST /api/v1/imaging/settings");
 });
 
@@ -43,7 +43,7 @@ test("settings form saves the rules only when the service returned them (an olde
 
 test("drawn forms carry the drawn titles and post to real routes",()=>{
  assert.ok(pages.includes('"Find a patient or order"')&&pages.includes('"Name, patient number or order number"'));
- assert.ok(extras.includes('"Image system connection"')&&/post\("config",\{kind:"PACS_CONNECTION",key:"default",content\}\)/.test(extras));
+ assert.ok(extras.includes('"Image system connection"')&&/post\("config",made\.body\)/.test(extras)&&/kind:"PACS_CONNECTION",key:"default",content/.test(read("apps/web/lib/facility-configuration/medicine-settings.ts")));
  assert.ok(!/Africa\/Douala/.test(extras),"time zone comes from the facility profile");
  assert.ok(pages.includes('"Draft a configuration version"'));
  assert.ok(read("apps/web/components/imaging-drawn/imaging-drawn-text.ts").includes('recordMovement:"Record use, wastage or count"'));
@@ -81,6 +81,28 @@ test("V1350: the machine rule and the date format are read by the service, the d
  assert.match(store,/departmentDateTime\(value,current\.dateLocale,facilityZone\(\)\)\?\?showTime\(value,style\)/);
  for(const f of ["imaging/ImagingWorkbench","imaging-drawn/ImagingDrawnPages","imaging-drawn/ImagingDrawnPrint","imaging-drawn/ReportKit"])assert.match(read("apps/web/components/"+f+".tsx"),/imagingTime as showTime/,f);
 });
+test("check-in follows the walk-in and vetting settings, and each refusal has its own words",()=>{
+ const from=jdbc.indexOf("public Result checkIn("),checkIn=jdbc.slice(from,jdbc.indexOf("public Result noShow(",from));
+ assert.match(checkIn,/imagingWalkIn\(\)\)throw new ImagingRefusal\("walk_in_not_allowed"\)/);
+ assert.match(checkIn,/vettingRequired\(\)&&!"VETTED"\.equals\(r\.vettingState\(\)\)\)throw new ImagingRefusal\("vetting_required"\)/);
+ assert.match(jdbc,/throw new ImagingRefusal\("sonographer_reports_off"\)/);
+ assert.match(jdbc,/Set\.of\("SCREENING_PROTOCOL","REPORT_TEMPLATE"\)\.contains\(kind\)&&!MODALITY\.matcher\(key\)\.matches\(\)\)throw new ImagingRefusal\("modality_code_required"\)/);
+ const words=read("apps/web/lib/imaging/messages.ts"),told=JSON.stringify(contract);
+ for(const code of ["walk_in_not_allowed","sonographer_reports_off","modality_code_required"]){assert.ok(words.includes(" "+code+":p("),code);assert.ok(http.includes('"'+code+'"'),code);assert.ok(told.includes(code),code);}
+});
+
+test("questions and report templates are named by the type of examination, and the date format can be emptied",()=>{
+ const reg=JSON.parse(read("registers/facility-settings.json")),list=Array.isArray(reg)?reg:reg.settings;
+ const types=read("apps/web/components/imaging-drawn/imaging-drawn-text.ts").match(/EXAM_TYPES=(\[[^\]]+\])/)[1];
+ for(const k of ["m12.config.SCREENING_PROTOCOL","m12.config.REPORT_TEMPLATE"]){
+  const f=list.find(x=>x.key===k).web.write.fields.find(x=>x.name==="key");
+  assert.equal(f.type,"select",k);assert.deepEqual(f.options,JSON.parse(types),k);
+  for(const o of f.options){assert.match(o,/^[A-Z]{1,4}$/);assert.equal(f.optionLabels[o].length,2,o);}
+ }
+ const dated=JSON.parse(read("registers/facility-settings-forms.json")).forms.find(x=>x.settings["m12.display.dateLocale"]);
+ assert.equal(dated.write.fields.find(x=>x.name==="dateLocale").sendEmpty,true);
+});
+
 test("the arrival queue checks in a patient without a booking, names the doctor and shows no time zone",()=>{
  assert.match(pages,/const walkIn=\(o:Ord\)=>page==="arrival-queue"&&\(o\.st==="To schedule"\|\|o\.st==="New"&&!vettingRequired\)/);
  assert.match(pages,/if\(walkIn\(o\)\)return <CheckInForm requestId=\{o\.id\} payment=\{o\}/);
@@ -106,4 +128,23 @@ test("patient cards, payment value chart and QC words come from rows the service
  assert.match(pages,/patient=\{n&&shown\.length===1/);
  assert.ok(pages.includes('id="pay-value"')&&pages.includes('id="rep-qc"'));
  assert.ok(forms.includes('"Passed"')&&forms.includes('"Résultat"'));
+});
+test("images that nobody reported are told once to the doctor who asked, after the time the hospital chose",()=>{
+ const sql=read("services/clinical-core/db/migration/V1535__m12_images_ready_not_reported.sql"),relay=read("services/clinical-core/src/main/java/org/medicuria/imaging/ImagingAlertRelay.java");
+ assert.match(sql,/unreported_alert_minutes integer NOT NULL DEFAULT 60 CHECK \(unreported_alert_minutes BETWEEN 0 AND 1440\)/);
+ // The event list may only grow: the ledger is append-only.
+ const names=t=>new Set([...t.slice(t.indexOf("ADD CONSTRAINT imaging_events_event_type_check")).matchAll(/'([A-Z_]+)'/g)].map(x=>x[1]));
+ const now=names(sql);for(const n of names(read("services/clinical-core/db/migration/V1187__m12_imaging_arrival_screening.sql")))assert.ok(now.has(n),n);assert.ok(now.has("UNREPORTED_TOLD"));
+ assert.match(read("services/clinical-core/db/runtime-authority/R1535__m12_images_ready_not_reported_runtime_scope.sql"),/event_type='imaging\.images_unreported'/);
+ assert.match(jdbc,/if\(minutes==0\)return null;/);assert.match(jdbc,/r\.lifecycle_state='ACQUIRED' AND r\.cancelled_at IS NULL/);
+ assert.match(relay,/if\(unreported&&!stillUnreported\(sender,payload\)\)return;/);assert.match(relay,/Images ready, not reported \/ Images prêtes, sans compte rendu/);
+ for(const f of ["production/ProductionCompositionRoot","testdeployment/SyntheticTestCompositionRoot"])assert.match(read("services/clinical-core/src/main/java/org/medicuria/"+f+".java"),/sweep\.escalateOverdue\([^;]+;sweep\.tellUnreported\(/,f);
+ const posted=contract.paths["/api/v1/imaging/settings"].post.requestBody.content["application/json"].schema.properties.unreportedAlertMinutes;
+ assert.deepEqual([posted.type,posted.minimum,posted.maximum],["integer",0,1440]);assert.ok(http.includes('"unreportedAlertMinutes"'));
+ assert.match(forms,/initial\.unreportedAlertMinutes!==undefined\?\{unreportedAlertMinutes:wait\}:\{\}/,"an older service is never sent it");
+});
+test("the scan form takes the images, so a hospital without a radiologist keeps them too",()=>{
+ const bench=read("apps/web/components/imaging/ImagingWorkbench.tsx");
+ const scan=bench.slice(bench.indexOf("t.confirmAcquisition")-2500,bench.indexOf("t.confirmAcquisition"));
+ assert.match(scan,/<AttachImages lang=\{lang\} requestId=\{chosen\.requestId\}\/>/);
 });

@@ -58,6 +58,11 @@ def handler_allow_lists():
     return {frozenset(re.findall(r'"([A-Za-z]+)"', m.group(1))) for m in re.finditer(r'allow\(body,([^)]*)\)', JAVA)}
 
 class Parity(unittest.TestCase):
+    def test_one_reception_value_can_be_changed_alone(self):
+        schema = SPEC['paths'][BASE + '/reception-settings']['post']['requestBody']['content']['application/json']['schema']
+        self.assertEqual({'commandId', 'expectedVersion', 'reasonCode'}, set(schema['required']))
+        for name in ('pointBlocks', 'pointFloors', 'pointDepartments', 'defaultRegistrationLanguage'):
+            self.assertIn(f'body.containsKey("{name}")?text(body,"{name}",true):null', JAVA)
     def test_contract_paths_equal_handler_routes(self):
         self.assertEqual(contract_routes(), HANDLER_ROUTES)
         for seg in ('merge-requests', 'decision', 'demographics', 'identity-verification'):

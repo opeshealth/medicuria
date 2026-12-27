@@ -31,7 +31,7 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,...p})=>React.createElement("a",p,children)};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
   if(name.endsWith("role-dashboard.mjs"))return dash;
-  if(name.includes("facility-profile"))return {useFacilityProfile(){},showTime:String};
+  if(name.includes("facility-profile"))return {useFacilityProfile:()=>({timeZone:"Africa/Douala"}),showTime:String};
   if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);const f=[".ts",".tsx","/index.ts","/index.tsx"].map(x=>t+x).find(x=>existsSync(x));return load(path.relative(root,f??t+".tsx"));}
   return from(name);
  };
@@ -42,11 +42,13 @@ const {RoleStatusRows,RoleAlerts,RoleWorklists}=load("apps/web/components/app-sh
 const ROLE_MODULES={doctor:["M05","M01","M11","M02"],nurse:["M10","M09","M11"],pharmacist:["M13"],"lab-technician":["M11"],radiographer:["M12"],radiologist:["M12"],"facility-admin":["M29"],"facility-approver":["M29"],"evidence-requester":["M29"],"evidence-issuer":["M29"],receptionist:["M01","M02"],"identity-verifier":["M01"],
  "ward-manager":["M04","M10"],accountant:["M19","M20"],"hr-manager":["M24"],"hr-officer":["M24"],"hr-approver":["M24"],"roster-planner":["M24"],"roster-reviewer":["M24"],"payroll-officer":["M24"],"payroll-approver":["M24"],procurement:["M21"],stores:["M22"],facilities:["M23"],driver:["M25"],dietitian:["M26"],mortuary:["M27"],"blood-bank-technician":["M15"],"blood-bank-reviewer":["M15"],"transfusion-nurse":["M15"],"transfusion-physician":["M15"],"it-admin":["M40"],"reliability-approver":["M40"],auditor:["M34"],"payer-configurer":["M20"],"payer-activator":["M20"],"claims-adjudicator":["M20"],"adjudication-checker":["M20"],"programmes-coverage":[],"programmes-finance":[],"programmes-surveillance":[]};
 const {homeArea,homePath,screenPath}=await import("../apps/web/lib/app-shell/workforce-routes.mjs");
-const area=role=>homeArea(DEMO_ROLES.find(r=>r.id===role).home);
+// The midwife opens the labour view of the maternity page, which belongs to the ward area (M10).
+const area=role=>role==="midwife"?"M10":homeArea(DEMO_ROLES.find(r=>r.id===role).home);
 
 test("every staff role lands on the role home, ordered by its own work area",()=>{
  for(const role of DEMO_ROLES){
   if(role.portal){assert.match(role.home,/^\/portal\//);continue;}
+  if(role.id==="midwife"){assert.equal(role.home,"/workforce/wards/maternity?view=labour");continue;}
   assert.match(role.home,/^\/workforce\/[a-z][a-z-]*$/,role.id);assert.ok(modules.has(area(role.id))||["programmes","management"].includes(area(role.id)),role.id);
   assert.equal(role.home,homePath(area(role.id)),role.id);
  }

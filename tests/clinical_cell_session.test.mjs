@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createExchangedSessionResolver,exchangeSessionConfigured} from "../apps/web/lib/staff-session-resolver.mjs";
+import {admission} from "../apps/web/lib/clinical-cell.mjs";
 import {writeEncounterProvisioning} from "../apps/web/lib/encounter-provisioning.mjs";
 
 const SESSION="s".repeat(100),CELL="https://cell.hospital.internal";
@@ -74,4 +75,29 @@ test("an unconfigured session never reaches provisioning",async()=>{
  const r=await provision(request(),fetcher,{...env,MEDICURIA_OPS_OIDC_CLIENT_SECRET:""});
  assert.equal(r.status,401);
  assert.equal(calls.some(x=>x.url.endsWith("/provision")),false);
+});
+
+// ---- a slow or stopped service is not an ended session -------------------------------------------------------------------
+const gate=(fetcher,req=request())=>admission(req,{env,fetcher,capability:"patient:view"});
+const answerOf=async(change,req)=>{
+ const cell=fakeCell({...ids,capabilities:["patient:read"]});
+ const r=await gate(async(url,init)=>change(String(url))??cell.fetcher(url,init),req);
+ return r.error?.status??200;
+};
+test("a service that is slow, down or answers a fault gives 503, so the page reads again",async()=>{
+ const part=end=>u=>u.endsWith(end);
+ for(const [what,hit] of [["the discovery document",part("/.well-known/openid-configuration")],["the token exchange",part("/token")],["the session read",part("/api/v1/security/session")]]){
+  assert.equal(await answerOf(u=>{if(hit(u))throw new DOMException("too late","TimeoutError");}),503,what+" timed out");
+  for(const status of [500,502,503])assert.equal(await answerOf(u=>hit(u)?json({},status):null),503,what+" answered "+status);
+ }
+ assert.equal(await answerOf(u=>part("/api/v1/security/session")(u)?json({unexpected:true}):null),503,"an answer that is not a session");
+});
+test("only a refused or missing session is answered 401",async()=>{
+ assert.equal(await answerOf(()=>null),200);
+ assert.equal(await answerOf(u=>u.endsWith("/api/v1/security/session")?json({},401):null),401);
+ assert.equal(await answerOf(u=>u.endsWith("/token")?json({error:"invalid_grant"},400):null),401);
+ assert.equal(await answerOf(()=>null,new Request("https://web.hospital.internal/x")),401);
+});
+test("a person without any clinical right is signed in: the page is closed, the session is not",async()=>{
+ assert.equal(await answerOf(u=>u.endsWith("/api/v1/security/session")?json({...ids,capabilities:[]}):null),404);
 });

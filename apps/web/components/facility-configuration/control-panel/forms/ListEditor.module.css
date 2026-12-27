@@ -1,0 +1,6 @@
+/* The lists of money, stock and maintenance rules: a search, the lines, and the form of one line. Tokens only; flat, 1px borders. */
+.tools{display:grid;gap:12px}
+.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.name{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.side{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+@media(max-width:767px){.side{justify-content:flex-start}}

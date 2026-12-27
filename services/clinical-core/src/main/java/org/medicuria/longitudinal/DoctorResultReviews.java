@@ -22,6 +22,11 @@ final class DoctorResultReviews {
  /** What the signed-in person must hold to review a result of each source: the same right its owner asks for the acknowledgement. */
  static final Map<String,String> NEEDS=Map.of("LAB","lab:order","LAB_CRITICAL","lab:critical_ack","IMAGING","imaging:request","BLOOD","lab:order");
  static final Set<String> READS=Set.of("lab:read","lab:order","imaging:read","imaging:request");
+ /**
+  * How a kept LAB review is named in the answer once a newer report of its order is out. Installed phones hide an order as soon as any LAB review of it
+  * exists, whatever its version; under this name they show the order again. Only in the answer: the stored review stays LAB, and nobody can send this name.
+  */
+ static final String LAB_EARLIER="LAB_EARLIER";
  static final int MAX_ROWS=500,NAME=200;
  /** An order is looked for among the patient's newest this many, through the owner's public read. */
  private static final int ORDERS=5000;
@@ -75,13 +80,28 @@ final class DoctorResultReviews {
   List<Map<String,Object>> rows=SafetySql.query(c,COLS+"WHERE tenant_id=? AND facility_id=? AND reviewed_by=? AND patient_id=ANY(?) ORDER BY reviewed_at DESC,review_id LIMIT "+(MAX_ROWS+1),r->{
    Entry e=entry(r);
    Map<String,Object> m=new LinkedHashMap<>();
-   m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());
+   m.put("reviewId",r.getString(1));m.put("source",e.source());m.put("sourceId",e.sourceId().toString());m.put("versionRef",e.versionRef()==null?null:e.versionRef().toString());m.put("unchangedReportRef",null);
    m.put("patientId",e.patient().toString());m.put("recordNumber",null);m.put("resultName",e.resultName());
    m.put("critical",e.critical());m.put("actionCode",e.actionCode());m.put("reviewedAt",r.getTimestamp(9).toInstant().toString());
    return m;
   },a.tenantId(),a.facilityId(),a.actorId(),c.createArrayOf("uuid",a.permittedPatientIds().toArray()));
   var numbers=PatientRecordNumbers.of(c,rows.stream().map(m->UUID.fromString((String)m.get("patientId"))).toList());
   for(var m:rows)m.put("recordNumber",numbers.get(UUID.fromString((String)m.get("patientId"))));
+  // Releasing a report gives the same values a new version. The laboratory says whether anything changed since the doctor read them.
+  var lab=rows.stream().filter(m->"LAB".equals(m.get("source"))).toList();
+  var ids=lab.stream().map(m->UUID.fromString((String)m.get("reviewId"))).toList();
+  var orders=lab.stream().map(m->UUID.fromString((String)m.get("sourceId"))).toList();
+  var readAt=lab.stream().map(m->Instant.parse((String)m.get("reviewedAt"))).toList();
+  // A list that may hold nulls: an order read before any report has no version.
+  List<UUID> versions=new ArrayList<>();
+  for(var m:lab)versions.add(m.get("versionRef")==null?null:UUID.fromString((String)m.get("versionRef")));
+  var released=LabOrderReads.unchangedReports(c,a.tenantId(),a.facilityId(),ids,orders,readAt);
+  var later=LabOrderReads.laterReports(c,a.tenantId(),a.facilityId(),ids,orders,versions,readAt);
+  for(var m:lab){
+   UUID id=UUID.fromString((String)m.get("reviewId")),report=released.get(id),latest=later.get(id);
+   if(report!=null)m.put("unchangedReportRef",report.toString());
+   if(latest!=null&&!latest.equals(report))m.put("source",LAB_EARLIER);
+  }
   boolean more=rows.size()>MAX_ROWS;
   Map<String,Object> out=new LinkedHashMap<>();
   out.put("items",more?rows.subList(0,MAX_ROWS):rows);out.put("truncated",more);

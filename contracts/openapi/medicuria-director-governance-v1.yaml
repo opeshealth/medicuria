@@ -379,6 +379,6 @@ paths:
               schema:
                 type: object
                 required: [twoSignaturesAboveMinor, selfApprovalAllowed]
-                properties: {twoSignaturesAboveMinor: {type: integer, minimum: 0}, selfApprovalAllowed: {const: false}}
-              example: {twoSignaturesAboveMinor: 0, selfApprovalAllowed: false}
+                properties: {twoSignaturesAboveMinor: {type: integer, minimum: 0}, selfApprovalAllowed: {type: boolean, description: "true when M21 requisition_approval_needs_second_person is 0: the person who asked may approve."}, onePersonSignsTwice: {type: boolean, description: "true when M21 two_signatures_need_second_person is 0: one person may give both signatures."}}
+              example: {twoSignaturesAboveMinor: 0, selfApprovalAllowed: false, onePersonSignsTwice: false}
         '403': {$ref: '#/components/responses/Refused'}

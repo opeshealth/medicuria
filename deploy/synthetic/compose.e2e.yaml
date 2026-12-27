@@ -18,6 +18,8 @@ services:
       MEDICURIA_M05_TEST_CHARTER: ${MEDICURIA_M05_TEST_CHARTER:-0}
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: ${MEDICURIA_SYNTHETIC_PATIENT_SCOPE:-listed}
       MEDICURIA_SYNTHETIC_PILOT_ROLES: ${MEDICURIA_SYNTHETIC_PILOT_ROLES:-0}
+      # Demo sign-ins for hospital titles (init/demo-titles.catalog). Only a demo switches it on; compose.live.yaml holds it at 0.
+      MEDICURIA_SYNTHETIC_DEMO_TITLES: ${MEDICURIA_SYNTHETIC_DEMO_TITLES:-0}
       MEDICURIA_SYNTHETIC_CERT_DAYS: ${MEDICURIA_SYNTHETIC_CERT_DAYS:-825}
       # Sign-in service address, written into every service's settings. Set it under the web host (https://<web host>/oidc) to let phones sign in.
       MEDICURIA_SYNTHETIC_ISSUER: ${MEDICURIA_SYNTHETIC_ISSUER:-https://oidc-synthetic.test}
@@ -44,6 +46,8 @@ services:
       # The financing pages read the issued invoices and their payer shares from billing (OwnerViews). The token is kept fresh by clinical-peer-tokens;
       # without its client in clients.json the pages say that billing gave nothing.
       MEDICURIA_PROGRAMMES_OWNER_M19_ORIGIN: https://ops-api-synthetic.test:8443
+      # A line of an insurer's remittance names a claim: the service asks the insurance module whether it exists (client from init/round3-links.sh).
+      MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN: https://insurance-api-synthetic.test:8443
       MEDICURIA_PROGRAMMES_OWNER_TOKEN_DIR: /run/medicuria-peers/programmes-owners
     volumes:
       - { type: volume, source: clinical-peer-tokens, target: /run/medicuria-peers, read_only: true }
@@ -54,8 +58,9 @@ services:
       backend:
         aliases: [clinical-core]
     environment:
-      # Demo only: payment states that let a routine triage patient be called. Each hospital sets its own.
-      MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT
+      # Billing states that let a routine patient go on to triage and the doctor, the same ones the laboratory, imaging and the pharmacy accept.
+      # CREDIT: approved credit, the debt stays. NOT_REQUIRED: the hospital's clearance policy asks for no routine check.
+      MEDICURIA_M03_PAYMENT_CLEARED_STATES: PAID,INSURED,EXEMPT,CREDIT,NOT_REQUIRED
       # While billing does not answer: CONTINUE lets a routine patient go on, marked "to be paid"; HOLD keeps the patient waiting.
       MEDICURIA_M03_BILLING_NOT_ANSWERING: ${MEDICURIA_M03_BILLING_NOT_ANSWERING:-CONTINUE}
       MEDICURIA_M32_PROVIDER: m32-http

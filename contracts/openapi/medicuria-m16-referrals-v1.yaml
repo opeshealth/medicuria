@@ -173,7 +173,7 @@ paths:
   /api/v1/referrals/{id}:
     get:
       operationId: getScopedReferral
-      description: Single scoped referral with set-once link, open escalation count, latest recorded reason and recipientName (the receiving hospital's name and town from the list, or null when it is only known by its identifier). Proof ids are never returned. 404 outside the caller's cell and facility.
+      description: Single scoped referral with set-once link, open escalation count, latest recorded reason and recipientName (the receiving hospital's name and town from the list, or null when it is only known by its identifier). recipientOutside (V569) is true for a hospital that does not use Medicuria; it receives nothing by itself. Proof ids are never returned. 404 outside the caller's cell and facility.
       parameters:
         - name: id
           in: path
@@ -292,7 +292,7 @@ paths:
       operationId: recordReferralNotice
       description: >
         Append-only notice about a SENT referral (V563). The receiving facility records RECEIVED, INFORMATION_REQUEST, ACCEPTED or DECLINED
-        (m16:receiving_review); the referring facility records REMINDER (m16:send). An answer records the receipt first when it is missing.
+        (m16:receiving_review); the referring facility records REMINDER (m16:send) and, for a hospital that does not use Medicuria, OUTSIDE_REPLY (m16:send, V569), what that hospital said by telephone or on paper. An answer records the receipt first when it is missing.
         The referral itself is not changed: it still moves to ACCEPTED or REJECTED only with the issued receiving proof. Nothing is sent outside the cell.
       parameters:
         - $ref: '#/components/parameters/Idempotency'
@@ -305,10 +305,10 @@ paths:
               type: object
               required: [kind]
               properties:
-                kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER]}
-                message: {type: [string, 'null'], maxLength: 1000, description: 'Required for INFORMATION_REQUEST and DECLINED'}
+                kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER, OUTSIDE_REPLY]}
+                message: {type: [string, 'null'], maxLength: 1000, description: 'Required for INFORMATION_REQUEST, DECLINED and OUTSIDE_REPLY'}
                 capacityCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
-                reasonCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$'}
+                reasonCode: {type: [string, 'null'], pattern: '^[A-Z][A-Z0-9_]{1,63}$', description: 'Required for OUTSIDE_REPLY: PATIENT_SEEN, PATIENT_EXPECTED, NOT_TAKEN or PATIENT_DID_NOT_GO on the screen'}
                 appointmentAt: {type: [string, 'null'], format: date-time, description: 'Required for ACCEPTED, in the future; refused for the other kinds'}
       responses:
         '200': {description: The receipt was already recorded}
@@ -317,7 +317,7 @@ paths:
         '403': {description: Access denied}
         '404': {description: Not a referral of the caller's side}
         '409': {description: 'invalid_transition (not SENT), already_answered, or a reused key'}
-        '422': {description: 'invalid_notice, message_required, invalid_message, appointment_required, invalid_appointment, invalid_reason_code'}
+        '422': {description: 'invalid_notice, message_required, invalid_message, appointment_required, invalid_appointment, invalid_reason_code, reason_required, or hospital_on_medicuria (OUTSIDE_REPLY for a hospital that answers here itself)'}
     get:
       operationId: listReferralNotices
       description: Every notice of the referral, newest first, for either of its two facilities. Needs m16:read.
@@ -335,7 +335,7 @@ paths:
                   required: [id, kind, referral_version, recorded_by, recorded_at, from_sender]
                   properties:
                     id: {type: string, format: uuid}
-                    kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER, URGENT]}
+                    kind: {type: string, enum: [RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED, REMINDER, URGENT, OUTSIDE_REPLY]}
                     message: {type: [string, 'null']}
                     level: {type: [string, 'null'], enum: [URGENT, EMERGENCY, null]}
                     capacity_code: {type: [string, 'null']}
@@ -358,10 +358,10 @@ paths:
           required: true
           schema: {type: string, format: uuid}
       responses:
-        '200': {description: Acknowledged by a different person}
+        '200': {description: 'Acknowledged; by another person than the one who raised it while referral_escalation_second_person is on (the default)'}
         '401': {description: Authentication required}
         '403': {description: Access denied}
-        '409': {description: Already acknowledged or same person}
+        '409': {description: 'Already acknowledged, or the same person while referral_escalation_second_person is on'}
   /api/v1/referrals/{id}/{action}:
     post:
       operationId: transitionReferral
@@ -374,7 +374,7 @@ paths:
         - name: action
           in: path
           required: true
-          schema: {type: string, enum: [authorize, send, accept, reject, reopen, transfer, attend, close, cancel, withdraw]}
+          schema: {type: string, enum: [authorize, send, accept, reject, reopen, transfer, attend, close, close-outside, cancel, withdraw], description: 'close-outside (V569, m16:close) ends a SENT referral to a hospital that does not use Medicuria, on the newest OUTSIDE_REPLY notice of this sending round; no proof is asked, and it answers 422 outside_reply_required or hospital_on_medicuria otherwise. Every other close still needs its proofs'}
       requestBody:
         required: true
         content:

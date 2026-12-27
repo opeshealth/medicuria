@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import {breakGlassRequestHash,requireBreakGlassStepUp,verifyStepUpProof} from "./pin-step-up.mjs";
+import {breakGlassPinRequired,breakGlassRequestHash,requireBreakGlassStepUp,verifyStepUpProof} from "./pin-step-up.mjs";
 
 const SECRET="unlock-secret-for-tests-only-9876543210";
 const USER="0b6f3c1e-9a7d-4c2b-8e1f-2a3b4c5d6e7f";
@@ -38,4 +38,14 @@ test("fails closed, asks for the PIN, and respects the setting",async()=>{
  assert.equal((await requireBreakGlassStepUp({body:{pin:"1234"},userRef:USER,channel,fetchImpl:refused})).error,"pin_locked");
  const forged=async(u)=>u.endsWith("step-up")?json(200,{result:"ok",proof:PROOF}):json(200,{emergencyAccessPinRecheck:true});
  assert.equal((await requireBreakGlassStepUp({body:{pin:"1234",reason:"other"},userRef:USER,channel,fetchImpl:forged,nowSeconds:1})).error,"pin_refused","proof for another request");
+});
+
+test("the form learns whether the hospital asks for the PIN, and that it is not known",async()=>{
+ const answers=body=>async()=>json(200,body);
+ assert.equal(await breakGlassPinRequired(channel,answers({emergencyAccessPinRecheck:false})),false);
+ assert.equal(await breakGlassPinRequired(channel,answers({emergencyAccessPinRecheck:true})),true);
+ assert.equal(await breakGlassPinRequired(channel,answers({})),true,"absent is on");
+ assert.equal(await breakGlassPinRequired(channel,async()=>json(500,{})),null);
+ assert.equal(await breakGlassPinRequired(channel,async()=>{throw new Error("down");}),null);
+ assert.equal(await breakGlassPinRequired(null),null);
 });

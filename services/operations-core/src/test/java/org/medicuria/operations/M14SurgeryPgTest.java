@@ -159,6 +159,8 @@ final class M14SurgeryPgTest {
   ready();var e=new Env();
   assertEquals("procedure_not_configured",code(()->e.s.submitBooking(e.A(),cmd("patientRef","x","procedureCode","NOPE","laterality","LEFT","surgeonId",e.p3.toString(),"priority","ELECTIVE"))));
   assertTrue(e.s.listConfig(e.A(),null).isEmpty());
+  for(String right:List.of("m14:configure","m14:configure_approve"))assertTrue(e.s.listConfig(e.a(e.p1,right),null).isEmpty(),right);
+  assertEquals("capability_denied",code(()->e.s.listConfig(e.a(e.p1,"m31:read"),null)));
   assertEquals(0L,((Number)e.s.configStatus(e.A()).get("PROCEDURE")).longValue());
   // a case can exist with only a procedure+room configured, but every clinical gate still refuses
   e.cfg("PROCEDURE","P",null,false);e.cfg("ROOM","R",null,false);
@@ -274,6 +276,22 @@ final class M14SurgeryPgTest {
   e.roster(e.p2,-3,-1,"m14:receive");
   assertEquals("m14_receiver_not_on_shift",code(()->e.s.acknowledgeHandover(e.a(e.p2,"m14:receive"),id,e.ack(req.get("requestId")))));
   assertEquals(false,((Map<?,?>)e.s.details(e.A(),id).get("handoverRequest")).get("receiverOnShift"));assertEquals("RECOVERY",e.state(id));
+ }
+
+ /** V1790: with the second person switched off, the theatre nurse alone hands over and receives with m14:handover; nobody else gains the right to receive. */
+ @Test void onePersonHandsOverAndReceivesWithTheirOwnRightOnlyWhenTheHospitalAllowsIt(){
+  ready();var e=new Env();UUID id=e.readyForHandover();var nurse=e.a(e.p1,"m14:read","m14:handover");
+  e.roster(e.p1,-1,1,"m14:read","m14:handover");e.roster(e.p3,-1,1,"m14:read","m14:handover");
+  assertEquals("independent_receiver_required",code(()->e.s.requestHandover(nurse,id,e.offer(e.p1))));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','recovery_handover_needs_second_person','0'::jsonb,?)",e.cell,e.fac,e.p2);
+  assertEquals(Set.of(e.p1.toString(),e.p2.toString(),e.p4.toString()),new HashSet<>(e.s.handoverReceivers(nurse).stream().map(r->r.get("receiverId")).toList()));
+  assertEquals("m14_receiver_not_on_shift",code(()->e.s.requestHandover(nurse,id,e.offer(e.p3))));
+  var sent=e.s.requestHandover(nurse,id,e.offer(e.p1));
+  assertEquals(true,((Map<?,?>)e.s.details(e.A(),id).get("handoverRequest")).get("receiverOnShift"));
+  assertEquals(1,e.s.incomingHandovers(nurse).size());
+  assertEquals("capability_denied",code(()->e.s.acknowledgeHandover(e.a(e.p3,"m14:read","m14:handover"),id,e.ack(sent.get("requestId")))));
+  assertEquals("COMPLETED",e.s.acknowledgeHandover(nurse,id,e.ack(sent.get("requestId"))).get("state"));
+  assertEquals(1,e.count("m14_audit_events","action='HANDOVER_ONE_PERSON' AND actor_id=?",e.p1));
  }
 
  @Test void namedReceiverIsNotifiedOnceAndReassignmentIsReasonedAndAudited(){
@@ -636,6 +654,24 @@ final class M14SurgeryPgTest {
   assertTrue(e.s.listCases(e.A(),"PROPOSED",null,null,50,1).isEmpty());
   assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,-1)));
   assertEquals("invalid_offset",code(()->e.s.listCases(e.A(),null,null,null,50,1_000_001)));
+ }
+
+ /** A doctor with a doctor's account who is named as the surgeon runs their own case, and no other; the setting takes it away again. */
+ @Test void theOperatingDoctorRunsTheirOwnCase(){
+  ready();Env e=new Env();e.fullConfig();
+  Actor operates=e.a(e.p3,"m14:read"),other=e.a(e.p2,"m14:read");
+  UUID id=e.book("PROC1","LEFT","ELECTIVE");Instant at=Instant.now().plus(1,ChronoUnit.DAYS);
+  java.util.function.LongFunction<Map<String,Object>> when=v->cmd("roomCode","R1","scheduledStart",at.toString(),"scheduledEnd",at.plus(1,ChronoUnit.HOURS).toString(),"expectedVersion",v);
+  assertEquals("capability_denied",code(()->e.s.schedule(other,id,when.apply(1))));
+  assertEquals("BOOKED",e.s.schedule(operates,id,when.apply(1)).get("state"));
+  assertEquals(true,((Map<?,?>)e.s.details(operates,id).get("may")).get("cancel"));assertEquals(false,((Map<?,?>)e.s.details(other,id).get("may")).get("cancel"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','theatre_operating_doctor_runs_case','0'::jsonb,?)",e.cell,e.fac,e.p1);
+  assertEquals("capability_denied",code(()->e.s.cancel(operates,id,cmd("reason","synthetic","expectedVersion",2))));
+  admin().update("UPDATE medicuria_operations.facility_settings SET value='1'::jsonb,version=version+1 WHERE cell_id=? AND setting_key='theatre_operating_doctor_runs_case'",e.cell);
+  assertEquals("CANCELLED",e.s.cancel(operates,id,cmd("reason","synthetic","expectedVersion",2)).get("state"));
+  UUID next=e.toPreOp();e.check(next,"TIME_OUT","TO1");e.teamAndFirstCount(next);
+  assertEquals("capability_denied",code(()->e.s.startProcedure(other,next,cmd("expectedVersion",3))));
+  assertEquals("IN_PROCEDURE",e.s.startProcedure(operates,next,cmd("expectedVersion",3)).get("state"));
  }
 
  @Test void statusMappingFailsClosed(){

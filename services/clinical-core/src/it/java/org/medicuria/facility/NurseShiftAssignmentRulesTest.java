@@ -24,6 +24,14 @@ class NurseShiftAssignmentRulesTest {
   invalid(new NurseShiftAssignmentJdbc.Assign(UUID.randomUUID(),null,null,NOW,NOW.plusSeconds(60)));
   invalid(new NurseShiftAssignmentJdbc.Assign(null,UUID.randomUUID(),null,NOW,NOW.plusSeconds(60)));
  }
+ /** The hospital chooses how far ahead it plans (V1544); one assignment still lasts at most a day. */
+ @Test void aHospitalThatPlansItsMonthMayAssignThirtyDaysAhead(){
+  var far=window(NOW.plus(Duration.ofDays(30)),NOW.plus(Duration.ofDays(30)).plus(Duration.ofHours(8)));
+  invalid(far);
+  assertDoesNotThrow(()->NurseShiftAssignmentJdbc.validate(far,NOW,Duration.ofDays(31)));
+  var twoDays=window(NOW,NOW.plus(Duration.ofHours(48)));
+  assertThrows(BedOccupancyJdbc.Refused.class,()->NurseShiftAssignmentJdbc.validate(twoDays,NOW,Duration.ofDays(31)));
+ }
  @Test void instantsAreIsoOnly(){
   assertEquals(NOW,NurseShiftAssignmentJdbc.instant("2026-12-09T08:00:00Z"));
   for(Object bad:new Object[]{"2026-12-09 08:00","tomorrow",42L,null,"x".repeat(41)})

@@ -26,8 +26,10 @@ public final class StatisticsAreas {
   * @param diagnosisCodeSystem     the classification the two code lists below belong to (a code_system value of encounter_diagnoses)
   * @param deliveryCodePrefixes    diagnosis code prefixes that mean a delivery took place
   * @param obstetricCodePrefixes   diagnosis code prefixes that mean a condition of pregnancy, childbirth or the puerperium
+  * @param censusMethod            how bed-days are counted: {@code EXACT_TIME} (the time in a bed) or {@code MIDNIGHT} (patients and beds at the end of each day)
   */
- public record Settings(String newVisitRule,int leftBeforeSeenHours,int earlyDeathHours,int lateDeathHours,String diagnosisCodeSystem,List<String> deliveryCodePrefixes,List<String> obstetricCodePrefixes){
+ public record Settings(String newVisitRule,int leftBeforeSeenHours,int earlyDeathHours,int lateDeathHours,String diagnosisCodeSystem,List<String> deliveryCodePrefixes,List<String> obstetricCodePrefixes,String censusMethod){
+  public static final Set<String> CENSUS_METHODS=Set.of("EXACT_TIME","MIDNIGHT");
   public static final Set<String> NEW_VISIT_RULES=Set.of("CALENDAR_YEAR","ROLLING_12_MONTHS","EVER");
   private static final Set<String> CODE_SYSTEMS=Set.of("ICD-10","ICD-11","SNOMED-CT","LOCAL");
   // No LIKE wildcard, quote or space can appear in a prefix; it is always bound as a value and never spliced into SQL.
@@ -37,7 +39,12 @@ public final class StatisticsAreas {
    if(leftBeforeSeenHours<1||leftBeforeSeenHours>168)throw new IllegalArgumentException("left before being seen hours");
    if(earlyDeathHours<1||lateDeathHours<=earlyDeathHours||lateDeathHours>720)throw new IllegalArgumentException("death time limits");
    if(diagnosisCodeSystem==null||!CODE_SYSTEMS.contains(diagnosisCodeSystem))throw new IllegalArgumentException("diagnosis code system");
+   if(censusMethod==null||!CENSUS_METHODS.contains(censusMethod))throw new IllegalArgumentException("census method");
    deliveryCodePrefixes=prefixes(deliveryCodePrefixes);obstetricCodePrefixes=prefixes(obstetricCodePrefixes);
+  }
+  /** The rules with bed-days counted to the minute, as before the method could be chosen. */
+  public Settings(String newVisitRule,int leftBeforeSeenHours,int earlyDeathHours,int lateDeathHours,String diagnosisCodeSystem,List<String> deliveryCodePrefixes,List<String> obstetricCodePrefixes){
+   this(newVisitRule,leftBeforeSeenHours,earlyDeathHours,lateDeathHours,diagnosisCodeSystem,deliveryCodePrefixes,obstetricCodePrefixes,"EXACT_TIME");
   }
   private static List<String> prefixes(List<String> p){
    List<String> out=List.copyOf(Objects.requireNonNull(p,"code prefixes"));
@@ -46,7 +53,7 @@ public final class StatisticsAreas {
    return out;
   }
   /** The names under which each rule is read from request parameters or a facility setting, in the order of the record. */
-  public static final List<String> PARAMETERS=List.of("newVisitRule","leftBeforeSeenHours","earlyDeathHours","lateDeathHours","diagnosisCodeSystem","deliveryCodePrefixes","obstetricCodePrefixes");
+  public static final List<String> PARAMETERS=List.of("newVisitRule","leftBeforeSeenHours","earlyDeathHours","lateDeathHours","diagnosisCodeSystem","deliveryCodePrefixes","obstetricCodePrefixes","censusMethod");
   /**
    * The rules from named values (request parameters, or facility settings the caller has read). A name that is absent, null or blank takes the value
    * of {@link StatisticsAreas#DEFAULTS}. Hours are whole numbers in the bounds of the record; a code list is comma-separated, and "-" means an empty
@@ -63,7 +70,9 @@ public final class StatisticsAreas {
    if(late<=early)throw new IllegalArgumentException("invalid statistics setting: lateDeathHours must be greater than earlyDeathHours");
    String system=text(v,"diagnosisCodeSystem",d.diagnosisCodeSystem());
    if(!CODE_SYSTEMS.contains(system))throw new IllegalArgumentException("invalid statistics setting: diagnosisCodeSystem");
-   return new Settings(rule,lwbs,early,late,system,codes(v,"deliveryCodePrefixes",d.deliveryCodePrefixes()),codes(v,"obstetricCodePrefixes",d.obstetricCodePrefixes()));
+   String census=text(v,"censusMethod",d.censusMethod());
+   if(!CENSUS_METHODS.contains(census))throw new IllegalArgumentException("invalid statistics setting: censusMethod");
+   return new Settings(rule,lwbs,early,late,system,codes(v,"deliveryCodePrefixes",d.deliveryCodePrefixes()),codes(v,"obstetricCodePrefixes",d.obstetricCodePrefixes()),census);
   }
   private static String present(Map<String,String> v,String k){String s=v.get(k);return s==null||s.isBlank()?null:s.strip();}
   private static String text(Map<String,String> v,String k,String fallback){String s=present(v,k);return s==null?fallback:s;}
@@ -95,6 +104,7 @@ public final class StatisticsAreas {
    m.put("diagnosisCodeSystem",diagnosisCodeSystem);
    m.put("deliveryCodePrefixes",deliveryCodePrefixes.isEmpty()?"-":String.join(",",deliveryCodePrefixes));
    m.put("obstetricCodePrefixes",obstetricCodePrefixes.isEmpty()?"-":String.join(",",obstetricCodePrefixes));
+   m.put("censusMethod",censusMethod);
    return Collections.unmodifiableMap(m);
   }
  }

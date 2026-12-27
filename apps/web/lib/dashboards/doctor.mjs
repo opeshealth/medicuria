@@ -25,6 +25,11 @@ export const LIST_LIMITS=Object.freeze({labResults:500,labCritical:200,imagingRe
 /** Which of these lists (name: number of rows read, null when unread) came back full. */
 export const fullLists=counts=>Object.keys(counts).filter(k=>LIST_LIMITS[k]!==undefined&&counts[k]!==null&&counts[k]>=LIST_LIMITS[k]);
 
+/** The version of a laboratory order the doctor reviews: the newest verified or outside result that no report holds yet, otherwise the latest report. */
+export const labVersion=r=>isId(r?.newestUnreported)?r.newestUnreported.toLowerCase():isId(r?.latestReportId)?r.latestReportId.toLowerCase():null;
+/** A validated or outside result of the order is not in a released report yet. A service that does not name the reports says nothing, so neither does the page. */
+export const labUnreleased=r=>!!r&&"latestReportId" in r&&(!isId(r.latestReportId)||isId(r.newestUnreported));
+
 /** The hospital's calendar day as an ISO window the services accept; the computer's own day until the hospital's time zone is known. */
 export function localDay(now=new Date(),zone){
  const {from,to}=dayWindow(now,zone);
@@ -50,9 +55,9 @@ const P={
  },
  labResults(body){
   const items=arr(body,"orders");if(!items)return null;
-  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,sourceId:r.orderId.toLowerCase(),versionRef:isId(r.latestReportId)?r.latestReportId.toLowerCase():null,
+  return items.filter(r=>r&&isId(r.orderId)&&isId(r.patientId)).map(r=>({id:r.orderId,sourceId:r.orderId.toLowerCase(),versionRef:labVersion(r),
    // A colleague confirmed reading the report: it is done for the others, while the doctor who asked keeps it until they read it themselves.
-   readByColleague:r.reportAcknowledged===true&&r.orderedByMe===false,
+   readByColleague:r.reportAcknowledged===true&&r.orderedByMe===false&&!isId(r.newestUnreported),
    patientId:r.patientId.toLowerCase(),priority:str(r.priority),status:str(r.status)??"",at:time(r.acceptedAt)??time(r.requestedAt),critical:false}));
  },
  imagingResults(body){
@@ -87,7 +92,7 @@ const P={
   const items=arr(body,"entries");if(!items)return null;
   return items.filter(r=>r&&isId(r.entryId)&&isId(r.patientId)&&QUEUE_STATES.includes(r.state)&&Number.isInteger(r.revision)).map(r=>({entryId:r.entryId,patientId:r.patientId.toLowerCase(),
    encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,triageCaseId:isId(r.triageCaseId)?r.triageCaseId.toLowerCase():null,state:r.state,revision:r.revision,emergency:r.emergency===true,
-   startedBy:str(r.startedBy),startedAt:time(r.startedAt),queuedAt:time(r.queuedAt),queueNumber:typeof r.queueNumber==="number"||typeof r.queueNumber==="string"?r.queueNumber:null}));
+   startedBy:str(r.startedBy),startedAt:time(r.startedAt),queuedAt:time(r.queuedAt),calledAt:time(r.calledAt),queueNumber:typeof r.queueNumber==="number"||typeof r.queueNumber==="string"?r.queueNumber:null}));
  },
  alerts(body){
   const items=arr(body,"items");if(!items)return null;
@@ -107,7 +112,7 @@ export const SOURCES=Object.freeze([
  {id:"assigned",module:"M04",url:()=>"/api/beds/proxy/encounter-worklist-mine",parse:P.encounters,target:"M04-S01"},
  {id:"clinic",module:"M02",url:(now,zone)=>"/api/scheduling/proxy/appointments/day"+dayQuery(now,zone,50),parse:P.appointments,target:"M02-S01"},
  {id:"labCritical",module:"M11",url:()=>"/api/lab/proxy/critical/open",parse:P.labCritical,target:"M11-S08"},
- {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/VERIFIED",parse:P.labResults,target:"M11-S09"},
+ {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/WITH_RESULTS",parse:P.labResults,target:"M11-S09"},
  {id:"imagingResults",module:"M12",url:()=>"/api/imaging/proxy/worklists/results",parse:P.imagingResults,target:"M12-S07"},
  {id:"notes",module:"M05",url:()=>"/api/clinical/notes/awaiting-signature?page=0&size=25",parse:P.notes,target:"M05-S04"},
  {id:"medication",module:"M08",url:()=>"/api/medication/proxy/worklist",parse:P.medication,target:"M08-S01"},
@@ -207,11 +212,13 @@ export function assignedPatients(assigned,placements={},now=new Date()){
  return myPatients((assigned??[]).filter(e=>e.responsibleIsMe||e.onMyCareTeam),placements,now);
 }
 
-/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back. */
+/** Laboratory orders this doctor has not reviewed yet in exactly this version (clinical-core V1172, the inbox's own rule): a corrected report comes back,
+ * one released with the values the doctor had read does not (unchangedReportRef). */
 export function notReviewed(labResults,reviewsBody){
  const kept=arr(reviewsBody,"items");
  if(!labResults||!kept)return labResults;
- const done=new Set(kept.filter(v=>v&&v.source==="LAB").map(v=>String(v.sourceId).toLowerCase()+(typeof v.versionRef==="string"?v.versionRef.toLowerCase():"")));
+ const done=new Set(kept.filter(v=>v&&v.source==="LAB")
+  .flatMap(v=>[typeof v.versionRef==="string"?v.versionRef:"",...(typeof v.unchangedReportRef==="string"?[v.unchangedReportRef]:[])].map(version=>(v.sourceId+version).toLowerCase())));
  return labResults.filter(r=>!done.has(r.sourceId+(r.versionRef??"")));
 }
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
@@ -380,8 +387,25 @@ export function acuityCounts(entries){
  for(const e of entries??[])if(e&&(e.state==="WAITING"||e.state==="CALLED"))out[queueAcuity(e)]++;
  return out;
 }
-/** The next patient to attend: the first waiting or called ticket in the server's order (emergency, acuity, longest wait). */
-export function nextToAttend(rows){return (rows??[]).find(r=>r.state==="WAITING"||r.state==="CALLED")??null;}
+/** A ticket of the evening is not old at midnight: the day must have changed and this many hours passed (hospital setting oldTicketHours; this is its default). */
+const OLD_AFTER_HOURS=6;
+/**
+ * A waiting ticket of an earlier hospital day: the person has most probably gone home. It stays in the list, marked, and its own Attend still works.
+ * A patient called today is here, so the call counts. Without the hospital's time zone (`dayOf` answers null) nothing is judged.
+ * @param {{state:string,queuedAt?:string|null,calledAt?:string|null}} row @param {number} now @param {(at:string|number)=>string|null} dayOf @param {number} [hours]
+ */
+export function ticketOfEarlierDay(row,now,dayOf,hours=OLD_AFTER_HOURS){
+ if(row.state!=="WAITING"&&row.state!=="CALLED")return false;
+ const at=row.state==="CALLED"&&row.calledAt?row.calledAt:row.queuedAt,ms=Date.parse(at??"");
+ if(!Number.isFinite(ms)||now-ms<hours*3_600_000)return false;
+ const day=dayOf(at),today=dayOf(now);
+ return !!day&&!!today&&day<today;
+}
+/**
+ * The next patient to attend: the first waiting or called ticket in the server's order (emergency, acuity, longest wait). `old` tells the tickets of an
+ * earlier day, which are passed over; an emergency never is.
+ */
+export function nextToAttend(rows,old=()=>false){return (rows??[]).find(r=>(r.state==="WAITING"||r.state==="CALLED")&&(r.emergency===true||!old(r)))??null;}
 /** The consultation this clinician may resume: in consultation and started by them (or with no recorded starter, as the queue does). */
 export function consultationToResume(rows,me){
  return (rows??[]).filter(r=>r.state==="IN_CONSULTATION"&&(!r.startedBy||!me||sameRef(r.startedBy,me)))

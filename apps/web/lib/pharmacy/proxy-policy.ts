@@ -9,6 +9,8 @@ const U="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}
 const K="[A-Z_]{4,30}";
 const GET_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
+ // Whether a second person is needed, for each part of the pharmacy.
+ new RegExp("^second-person$"),
  new RegExp("^queue$"),
  new RegExp("^orders/"+U+"/(dispenses|substitutions|questions|holds|notes|reviews|care|delivery)$"),
  // All earlier supplies of one patient (Patient History).
@@ -54,6 +56,8 @@ const GET_ROUTES:RegExp[]=[
 const POST_ROUTES:RegExp[]=[
  new RegExp("^config/"+K+"$"),
  new RegExp("^config/versions/"+U+"/(review|retire)$"),
+ new RegExp("^second-person/(stock|settings|problems|supplier|reference)$"),
+ new RegExp("^second-person/requests/"+U+"/decision$"),
  new RegExp("^orders/"+U+"/substitutions$"),
  new RegExp("^orders/"+U+"/(questions|holds|notes|reviews|not-supplied)$"),
  new RegExp("^dispenses/"+U+"/given-in-error$"),

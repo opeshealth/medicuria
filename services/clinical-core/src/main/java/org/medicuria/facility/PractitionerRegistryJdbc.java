@@ -112,13 +112,13 @@ public final class PractitionerRegistryJdbc {
   if(r.isEmpty())throw new Refused("not_found");
   return r.getFirst();
  }
- /** Second person: neither the practitioner nor the person who entered the credential. The answer is final; repeating the same decision changes nothing. */
+ /** Never the practitioner; nor the person who entered the credential, unless the rule practitioner.credential_second_person is off. The answer is final; repeating the same decision changes nothing. */
  public Result verify(TrustedAccessContext a,UUID id,boolean verified,String evidenceRef){
   need(a,"authority:verify");
   if(no(EVIDENCE,evidenceRef))throw new Refused("invalid_credential");
   return tx(c->{
    var r=locked(c,id);String actor=a.actorId().toString(),outcome=verified?"VERIFIED":"REJECTED";
-   if(actor.equals(r.get("practitioner_id"))||actor.equals(r.get("recorded_by")))throw new Refused("second_person_required");
+   if(actor.equals(r.get("practitioner_id"))||(actor.equals(r.get("recorded_by"))&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.PRACTITIONER_CREDENTIAL_SECOND_PERSON)))throw new Refused("second_person_required");
    if(r.get("verification")!=null){
     if(outcome.equals(r.get("verification"))&&actor.equals(r.get("verified_by"))&&evidenceRef.equals(r.get("verification_ref")))return new Result(id,true);
     throw new Refused("already_decided");

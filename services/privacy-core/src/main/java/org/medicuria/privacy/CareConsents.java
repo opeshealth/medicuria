@@ -27,11 +27,13 @@ public class CareConsents {
  /** Who may record a consent for care: the narrow permission, or the one that creates any directive. */
  private static final Set<String> RECORDERS=Set.of("m32:care_consent_record","m32:directive_create");
  private static final Set<String> READERS=Set.of("m32:care_consent_record","m32:directive_create","m32:read");
+ private static final Set<String> SETTING_READERS=Set.of("m32:care_consent_record","m32:directive_create","m32:read",Rules.SETTINGS);
 
  /**
   * decision GIVEN or REFUSED (a refusal also takes back a consent in force); givenBy PATIENT or RELATIVE. The name and relationship of the relative or
   * guardian, the language spoken and the notice shown are kept when they are known; they are never asked for before a patient can be registered.
   * subjectAgeYears: the patient's age when it is known. A consent for a child (setting guardianUnderAge) is taken from a named parent or guardian only.
+  * Without an age the consent is kept and its activity record ends in _AGE_NOT_KNOWN.
   */
  public record Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion,Integer subjectAgeYears){
   public Statement(UUID subjectRef,String decision,String givenBy,String giverName,String giverRelationship,String language,String noticeVersion){
@@ -100,12 +102,12 @@ public class CareConsents {
   return out;
  }
  public Map<String,Object> setting(Actor actor){
-  any(actor,READERS);
+  any(actor,SETTING_READERS);
   return store.scoped(actor,()->view(inForce(store,actor)));
  }
- /** A new version of the settings. Privacy officers (m32:case_review) only; audited like the follow-up setting. */
+ /** A new version of the settings. Privacy officers (m32:case_review) and whoever changes the hospital's settings; audited like the follow-up setting. */
  public PrivacyStore.Reply saveSetting(Actor actor,UUID key,Setting change){
-  actor.require("m32:case_review");
+  actor.requireSetting("m32:case_review");
   if(change==null)throw new Problem("invalid_setting");
   return store.command(actor,key,"SET_CARE_CONSENT",change,()->{
    store.jdbc().queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,32))::text","m32|care-consent-setting|"+actor.cell()+"|"+actor.facility());
@@ -147,7 +149,9 @@ public class CareConsents {
      "SELECT ?::uuid,?::uuid,?::uuid,?::uuid,?,?,?,t,t+make_interval(days=>?),?::uuid,?,?::uuid,?,?,?,?,?,?,? FROM (SELECT clock_timestamp() AS t) moment",
     id,actor.cell(),actor.facility(),subject,PURPOSE,RECIPIENT,OPERATION,s.validDays(),actor.id(),atOnce?"ACTIVE":"DRAFT",atOnce?actor.id():null,s.approval(),said.givenBy(),
     said.giverName(),said.giverRelationship(),said.language(),said.noticeVersion(),child);
-   store.event(actor,key,"directive",id,atOnce?"RECORD_AT_DESK":"CREATE",1);
+   // No age was sent and the hospital asks for a guardian: the consent is kept, and the activity record says that the rule could not be checked.
+   boolean unchecked=said.subjectAgeYears()==null&&s.guardianUnderAge()>0&&!(said.giverName()!=null&&said.giverRelationship()!=null);
+   store.event(actor,key,"directive",id,(atOnce?"RECORD_AT_DESK":"CREATE")+(unchecked?"_AGE_NOT_KNOWN":""),1);
    if(atOnce){
     store.supersedeCare(actor,key,id,subject);
     ConsentFollowups.closeOnConsentRecorded(store,actor,key,subject,id,true);

@@ -7,6 +7,9 @@ const REFUSED:Record<string,Record<Lang,string>>={
  vehicle_check_required:{en:"This vehicle has no signed check that is recent enough. Record and sign one under Vehicle checks, then dispatch.",fr:"Ce véhicule n’a pas de contrôle signé assez récent. Faites et signez un contrôle dans Contrôles du véhicule, puis envoyez."},
  vehicle_out_of_service:{en:"This vehicle is out of service. Choose another one, or return it to service first.",fr:"Ce véhicule est hors service. Choisissez-en un autre, ou remettez-le d’abord en service."},
  vehicle_fault_open:{en:"A fault of this vehicle is not fixed yet. Choose another one, or mark the fault as fixed under Vehicle checks.",fr:"Une panne de ce véhicule n’est pas encore réparée. Choisissez-en un autre, ou marquez la panne comme réparée dans Contrôles du véhicule."},
+ vehicle_check_required_reason:{en:"This vehicle has no signed check that is recent enough. Choose another one. In this emergency it may still leave: write why below.",fr:"Ce véhicule n’a pas de contrôle signé assez récent. Choisissez-en un autre. Dans cette urgence, il peut quand même partir : écrivez pourquoi ci-dessous."},
+ vehicle_out_of_service_reason:{en:"This vehicle is out of service. Choose another one. In this emergency it may still leave: write why below.",fr:"Ce véhicule est hors service. Choisissez-en un autre. Dans cette urgence, il peut quand même partir : écrivez pourquoi ci-dessous."},
+ vehicle_fault_open_reason:{en:"A fault of this vehicle is not fixed yet. Choose another one. In this emergency it may still leave: write why below.",fr:"Une panne de ce véhicule n’est pas encore réparée. Choisissez-en un autre. Dans cette urgence, il peut quand même partir : écrivez pourquoi ci-dessous."},
  vehicle_not_registered:{en:"This vehicle is not in the fleet. Add it under Fleet first.",fr:"Ce véhicule n’est pas dans le parc. Ajoutez-le d’abord dans le parc."},
  vehicle_already_registered:{en:"A vehicle with this registration is already in the fleet.",fr:"Un véhicule avec cette immatriculation est déjà dans le parc."},
  invalid_vehicle:{en:"Check the registration: 2 to 20 letters, figures, spaces or hyphens.",fr:"Vérifiez l’immatriculation : 2 à 20 lettres, chiffres, espaces ou tirets."},
@@ -30,6 +33,9 @@ const REFUSED:Record<string,Record<Lang,string>>={
  invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},
  use_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
 };
+/** An emergency may go on with a written reason after one of these refusals (setting emergency_leaves_with_reason). */
+export const mayStillLeave=(code:string)=>/^vehicle_\w+_reason$/.test(code);
+export const UNFIT_WHY:Record<Lang,string>={en:"Emergency: why it leaves anyway (your name is kept with it)",fr:"Urgence : pourquoi il part quand même (votre nom est gardé avec)"};
 export const refusedWords=(code:string,lang:Lang):string|null=>Object.hasOwn(REFUSED,code)?REFUSED[code][lang]:null;
 
 export const R={
@@ -38,7 +44,7 @@ export const R={
   state:"State",open:"Open",details:"Details",attachments:"Attachments",history:"History (added to, never edited)",correct:"Correct details",correctWhy:"Reason for the correction",
   print:"Print",attach:"Attach",attachFile:"Attach a file",file:"File",chooseFile:"Choose a file.",reasonNote:"Reason or note",checked:"I have checked this",
   second:"Another person must do this.",save:"Save",confirm:"Confirm",fillIn:"Fill in: ",tickIt:"Tick the confirmation.",
-  zero:"Zero or more.",none:"Nothing recorded.",noFile:"No file.",by:"By",when:"When",what:"What",
+  zero:"Zero or more.",historyUnread:"The history could not be read. Open the record again in a moment.",none:"Nothing recorded.",noFile:"No file.",by:"By",when:"When",what:"What",
   loading:"Reading the list…",unreadable:"This list could not be read, so it is not shown as empty.",login:"Sign in again to continue.",denied:"Your job does not include this list.",
   off:"This area is not switched on for this hospital.",retry:"Try again",offline:"You are offline. Nothing was saved.",answerLost:"The answer did not come back in time. It may be saved: look in the list before you press again.",
   notConnected:"Not available yet",
@@ -50,7 +56,7 @@ export const R={
   records:(n:number,m:number)=>n+" / "+m,back:"Back",
   paper:"Paper",register:"Register",registerOf:"Register",printed:"Printed",
   welcome:"Welcome back,",
-  reports:"Reports",reportsSub:"Each register by state, with a printed copy.",settings:"Settings",settingsSub:"Chosen at installation; a change needs a second person.",
+  reports:"Reports",reportsSub:"Each register by state, with a printed copy.",settings:"Settings",settingsSub:"Chosen at installation. A change applies at once, unless the setting asks for a second person.",
   help:"Help",helpSub:"How this workspace works.",commonTasks:"Common tasks",
   notifications:"Notifications",notificationsSub:"Urgent ones cannot be turned off.",notifWhen:"When",notifMessage:"Message",notifPriority:"Priority",markAllRead:"Mark all read",notifOff:"No notification service is connected to this workspace yet, so no message can be listed or marked read.",
   settingsRead:"You can read these settings. Your job cannot change them.",discard:"Discard",sendApproval:"Send for approval",
@@ -74,7 +80,7 @@ export const R={
   state:"État",open:"Ouvrir",details:"Détails",attachments:"Pièces jointes",history:"Historique (ajouts seulement)",correct:"Corriger",correctWhy:"Motif de la correction",
   print:"Imprimer",attach:"Joindre",attachFile:"Joindre un fichier",file:"Fichier",chooseFile:"Choisissez un fichier.",reasonNote:"Motif ou note",checked:"J’ai vérifié",
   second:"Une autre personne doit le faire.",save:"Enregistrer",confirm:"Confirmer",fillIn:"Renseignez : ",tickIt:"Cochez la confirmation.",
-  zero:"Zéro ou plus.",none:"Rien d’enregistré.",noFile:"Aucun fichier.",by:"Par",when:"Quand",what:"Quoi",
+  zero:"Zéro ou plus.",historyUnread:"L’historique n’a pas pu être lu. Rouvrez la fiche dans un moment.",none:"Rien d’enregistré.",noFile:"Aucun fichier.",by:"Par",when:"Quand",what:"Quoi",
   loading:"Lecture de la liste…",unreadable:"Cette liste n’a pas pu être lue ; elle n’est donc pas présentée comme vide.",login:"Reconnectez-vous pour continuer.",denied:"Votre fonction ne donne pas accès à cette liste.",
   off:"Cette rubrique n’est pas activée pour cet hôpital.",retry:"Réessayer",offline:"Vous êtes hors connexion. Rien n’a été enregistré.",answerLost:"La réponse n’est pas arrivée à temps. C’est peut-être enregistré : regardez la liste avant d’appuyer de nouveau.",
   notConnected:"Pas encore disponible",
@@ -86,7 +92,7 @@ export const R={
   records:(n:number,m:number)=>n+" / "+m,back:"Retour",
   paper:"Papier",register:"Registre",registerOf:"Registre",printed:"Imprimé le",
   welcome:"Bon retour,",
-  reports:"Rapports",reportsSub:"Chaque registre par état, imprimable.",settings:"Paramètres",settingsSub:"Choisis à l’installation ; un changement exige une seconde personne.",
+  reports:"Rapports",reportsSub:"Chaque registre par état, imprimable.",settings:"Paramètres",settingsSub:"Choisis à l’installation. Un changement s’applique aussitôt, sauf si le réglage demande une seconde personne.",
   help:"Aide",helpSub:"Fonctionnement.",commonTasks:"Tâches courantes",
   notifications:"Notifications",notificationsSub:"Les urgentes ne peuvent pas être désactivées.",notifWhen:"Quand",notifMessage:"Message",notifPriority:"Priorité",markAllRead:"Tout marquer lu",notifOff:"Aucun service de notification n’est encore connecté à cet espace : aucun message ne peut être listé ni marqué comme lu.",
   settingsRead:"Lecture seule : votre poste ne permet pas de les modifier.",discard:"Annuler",sendApproval:"Envoyer pour approbation",

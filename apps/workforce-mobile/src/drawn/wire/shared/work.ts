@@ -180,6 +180,7 @@ const leave: ScreenWire = {
   actions: {
     'Request leave': {
       note: 'The hospital’s system has no place for a reason yet. Tell your manager the reason yourself.|Le système de l’hôpital n’a pas encore de place pour le motif. Dites le motif vous-même à votre responsable.',
+      noteRead: async () => { const n = (await myLeave()).noticeDays; return n ? `Your hospital asks for ${n} days of notice before leave. You can still ask later than that: the person who decides sees it.|Votre hôpital demande un préavis de ${n} jours avant un congé. Une demande plus tardive reste possible : la personne qui décide le voit.` : null; },
       fields: [
         { l: 'From|Du', ty: 'date', req: true }, { l: 'To|Au', ty: 'date', req: true },
         { l: 'Kind of leave|Type de congé', ty: 'select', req: true, options: async (ctx) => {

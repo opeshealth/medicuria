@@ -84,7 +84,7 @@ public class PriceListService {
     where.append(" AND (sort_key,charge_code,price_id)").append(down?"<":">").append("(SELECT c.sort_key,c.charge_code,c.price_id FROM list c WHERE c.price_id=?)");args.add(after);
    }
    String d=down?" DESC":"";
-   List<Object> pageArgs=new ArrayList<>(args);
+   List<Object> pageArgs=new ArrayList<>(args);boolean own=BillingConfigService.oneMayDecide(core,a,"tariff-prices"),ownItem=BillingConfigService.oneMayDecide(core,a,"charge-codes");
    String codes=kind==null?"":",(SELECT array_agg(st.source_code::text ORDER BY st.source_code) FROM medicuria_operations.m19_service_tariffs st WHERE st.cell_id=? AND st.facility_id=? AND st.charge_code=list.charge_code AND st.status='ACTIVE' AND st.source_kind=?) AS source_codes";
    if(kind!=null)pageArgs.addAll(shared.size(),List.of(a.cell(),a.facility(),kind));
    pageArgs.add(in.limit()+1);
@@ -97,7 +97,7 @@ public class PriceListService {
     m.put("chargeCodeStatus",rs.getString("code_status"));m.put("currency",rs.getString("currency"));m.put("unitPriceMinor",rs.getLong("unit_price_minor"));
     m.put("status",rs.getString("status"));m.put("effectiveFrom",instant(rs.getTimestamp("effective_from")));m.put("effectiveUntil",instant(rs.getTimestamp("effective_until")));
     m.put("basisRef",rs.getString("basis_ref"));
-    UUID by=rs.getObject("created_by",UUID.class);m.put("createdBy",by);m.put("proposedByMe",a.actor().equals(by));
+    UUID by=rs.getObject("created_by",UUID.class);m.put("createdBy",by);m.put("proposedByMe",a.actor().equals(by));m.put("ownDecisionAllowed",own);m.put("ownItemAllowed",ownItem);
     if(kind!=null)m.put("sourceCodes",strings(rs.getArray("source_codes")));
     return m;
    },pageArgs.toArray());
@@ -183,9 +183,9 @@ public class PriceListService {
     where.append(" AND (").append(order).append(',').append(k.keyCol()).append(")>(SELECT ").append(order).append(',').append(k.keyCol()).append(from).append(" AND ").append(k.keyCol()).append("=?)");
     args.addAll(List.of(a.cell(),a.facility(),cursor));
    }
-   args.add(limit+1);
+   args.add(limit+1);boolean own=BillingConfigService.oneMayDecide(core,a,kindName);
    List<Map<String,Object>> found=core.jdbc.queryForList("SELECT *"+name+where+" ORDER BY "+order+","+k.keyCol()+" LIMIT ?",args.toArray()).stream().map(r->{
-    Map<String,Object> m=BillingConfigService.clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));return m;}).toList();
+    Map<String,Object> m=BillingConfigService.clean(r);m.put("proposedByMe",a.actor().equals(r.get("created_by")));if(BillingConfigService.hasChoice(kindName))m.put("ownDecisionAllowed",own);return m;}).toList();
    Map<String,Object> out=answer(found,limit,total,k.keyCol());out.put("counts",Map.of("byState",byState));
    return out;
   });

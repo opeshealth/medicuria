@@ -173,6 +173,7 @@ const ERR:Record<string,[string,string]>={
  decider_must_be_independent:["Another person must decide: nobody decides their own request.","Une autre personne doit décider : personne ne décide sa propre demande."],
  own_pay_unknown:["Your sign-in is not linked to a staff file. Open the payroll and confirm there that none of its lines is your own pay.","Votre connexion n’est pas liée à un dossier du personnel. Ouvrez la paie et confirmez-y qu’aucune ligne n’est votre propre paie."],
  own_pay_waiting:["Only the approver's own pay is left. The hospital administrator or the finance manager approves it on the payroll page first.","Il ne reste que la paie de l’approbateur. L’administrateur de l’hôpital ou le responsable financier l’approuve d’abord sur la page de la paie."],
+ second_person_no_account:["Another person must approve this. One person alone can do it only when your own staff file and this file both have a linked account, so that nobody approves their own.","Une autre personne doit approuver. Une seule personne ne suffit que si votre propre dossier et celui-ci ont chacun un compte lié, pour que personne n’approuve le sien."],
  decider_is_subject:["Nobody approves their own request.","Personne n’approuve sa propre demande."],
  reviewer_must_be_independent:["Another person must review: nobody reviews their own work.","Une autre personne doit vérifier : personne ne vérifie son propre travail."],
  attachment_too_large:["The file is larger than the hospital allows.","Le fichier dépasse la taille admise par l’hôpital."],
@@ -200,9 +201,10 @@ const ERR:Record<string,[string,string]>={
  malformed_request:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
  idempotency_key_required:["The request was not understood. Nothing was saved.","La demande n’a pas été comprise. Rien n’a été enregistré."],
 };
-/** details: contract_missing also covers a person without a payment account, which is another thing to do. */
+/** details: contract_missing also covers a person without a payment account, and invalid_field a hospital that does not pay in cash: other things to do. */
 export function errorWords(lang:Lang,code:string,details:readonly string[]=[]):string{
  if(code==="contract_missing"&&details.some(d=>d.startsWith("NO_ACCOUNT")))return lang==="fr"?"Aucun compte de paiement approuvé. Ajoutez-le dans Changements de compte et faites-le approuver.":"No approved payment account. Add it under Account changes and have it approved.";
+ if(details.includes("CASH_NOT_ALLOWED"))return lang==="fr"?"Cet hôpital ne paie pas en espèces. Choisissez un autre mode de paiement.":"This hospital does not pay in cash. Choose another way of payment.";
  const e=ERR[code];
  return e?e[lang==="fr"?1:0]:(lang==="fr"?"Action refusée par le service ("+code+").":"The service refused this ("+code+").");
 }
@@ -260,7 +262,8 @@ export function PayDialog({title,onClose,children}:{title:string;onClose:()=>voi
 }
 
 export type FieldSpec={name:string;label:string;type?:"text"|"number"|"date"|"time"|"datetime-local"|"select"|"area"|"check"|"file";required?:boolean;hint?:string;
- options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number;/** An amount of money, read by the shared reader. */money?:boolean};
+ options?:{value:string;label:string;off?:string}[];value?:string;min?:number;max?:number;rows?:number;maxLength?:number;/** An amount of money, read by the shared reader. */money?:boolean;
+ /** What this field takes from the other answers, such as the highest step of the chosen grade. */from?:(v:Values)=>Partial<FieldSpec>};
 export type Values=Record<string,string>;
 /** The names every pay form gives to an amount of money. */
 const MONEY_NAMES=new Set(["amount","monthly","base","salary","cnpsCap"]);
@@ -269,10 +272,11 @@ const MONEY_NAMES=new Set(["amount","monthly","base","salary","cnpsCap"]);
  * A drawn form. `offReason` set: the form is drawn in full and Save stays off with that reason (nothing is sent anywhere).
  * onSubmit returns an error sentence to show, or null when the service accepted it.
  */
-export function PayForm({title,intro,fields,submit,onClose,onSubmit,offReason,initial,extra}:{title:string;intro?:string;fields:FieldSpec[];submit:string;onClose:()=>void;
+export function PayForm({title,intro,fields:given,submit,onClose,onSubmit,offReason,initial,extra}:{title:string;intro?:string;fields:FieldSpec[];submit:string;onClose:()=>void;
  onSubmit:(v:Values)=>Promise<string|null>;offReason?:string|null;initial?:Values;extra?:ReactNode}){
  const {t,say,lang}=usePay();
- const [v,setV]=useState<Values>(()=>Object.fromEntries(fields.map(f=>[f.name,initial?.[f.name]??f.value??""])));
+ const [v,setV]=useState<Values>(()=>Object.fromEntries(given.map(f=>[f.name,initial?.[f.name]??f.value??""])));
+ const fields=given.map(f=>f.from?{...f,...f.from(v)}:f);
  const [err,setErr]=useState("");const [busy,setBusy]=useState(false);
  const set=(n:string,x:string)=>{setV(s=>({...s,[n]:x}));setErr("");};
  const chosenOff=fields.map(f=>f.options?.find(o=>o.value===v[f.name])?.off).find(Boolean)??null;
@@ -339,8 +343,8 @@ export function useCommand(){
 /** A form's answer: the sentence to show, or null when the service accepted it. */
 export function refusal(lang:Lang,r:Result<unknown>):string|null{
  if(r.ok)return null;
- // These two details only repeat the sentence in code.
- const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF");
+ // These details only repeat the sentence in code.
+ const more=r.details.filter(d=>d!=="POLICY_DOES_NOT_COVER_FULL_PERIOD"&&d!=="NO_PAYABLE_STAFF"&&d!=="CASH_NOT_ALLOWED");
  return errorWords(lang,r.code,r.details)+(more.length?" "+more.map(d=>safetyLabel(lang,d)).join(" · "):"");
 }
 /* ------------------------------------------------------------------ data */

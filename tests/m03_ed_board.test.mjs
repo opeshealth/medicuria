@@ -11,7 +11,7 @@ const now=new Date("2026-12-06T10:00:00Z");
 const item=(n,stage,extra={})=>({caseId:C(n),patientId:P,stage,revision:1,station:null,assignee:null,arrivedAt:"2026-12-06T09:00:00Z",paused:false,safetyHold:false,manualEscalation:false,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,...extra});
 const read=items=>triage.readPhase(200,{items,truncated:false});
 const policy={active:{policyId:C(9),version:1,labels:[
- {code:"P2",rank:2,labelEn:"Very urgent",labelFr:"Très urgent"},
+ {code:"P2",rank:2,labelEn:"Very urgent",labelFr:"Très urgent",reassessAfterSeconds:900},
  {code:"P1",rank:1,labelEn:"Immediate",labelFr:"Immédiat"},
 ]}};
 
@@ -23,6 +23,7 @@ test("queue rows carry the priority code and consultation point the service sent
 test("acuity labels are parsed in the policy's rank order; no policy is an empty list; a bad body is null",()=>{
  const l=triage.parseAcuityLabels(policy);
  assert.deepEqual(l.map(x=>[x.code,x.en,x.fr]),[["P1","Immediate","Immédiat"],["P2","Very urgent","Très urgent"]]);
+ assert.deepEqual(l.map(x=>x.reassessMinutes),[null,15],"the policy's reassessment time, or none");
  assert.deepEqual(triage.parseAcuityLabels({active:null}),[]);
  for(const bad of [null,"x",{},{active:{labels:"x"}},{active:{labels:[{code:"P1",rank:"1"}]}},{active:{labels:[null]}}])assert.equal(triage.parseAcuityLabels(bad),null,JSON.stringify(bad));
 });

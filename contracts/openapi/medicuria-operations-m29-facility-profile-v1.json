@@ -404,6 +404,12 @@
        "null"
       ],
       "description": "IANA time zone of the facility, never stored here: M02's setting when M02 is connected, otherwise the install default. Null when neither is known."
+     },
+     "pausedFormHours": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 72,
+      "description": "Hours a paused form is kept on a staff phone before it is erased (M29 setting paused_form_hours, 12 until the hospital saves another number)."
      }
     }
    },

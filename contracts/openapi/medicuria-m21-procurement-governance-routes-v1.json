@@ -33,7 +33,7 @@
           }
         ],
         "x-java-controller": "ProcurementGovernanceApi",
-        "x-required-permission": "m21:read",
+        "x-required-permission": "m21:read or m21:configure or m21:settings_manage",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
         "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
         "responses": {
@@ -58,7 +58,8 @@
           "422": {
             "description": "Unprocessable command (business rule denied)."
           }
-        }
+        },
+        "description": "The answer carries ownDecisionAllowed: true when the hospital set M21 purchasing_rules_need_second_person to 0, so the person who proposed may also activate."
       },
       "post": {
         "operationId": "ProcurementGovernanceApi_post_policy",
@@ -72,7 +73,7 @@
           }
         ],
         "x-java-controller": "ProcurementGovernanceApi",
-        "x-required-permission": "m21:configure",
+        "x-required-permission": "m21:configure or m21:settings_manage",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
         "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
         "responses": {
@@ -113,7 +114,7 @@
           }
         ],
         "x-java-controller": "ProcurementGovernanceApi",
-        "x-required-permission": "m21:configure",
+        "x-required-permission": "m21:configure or m21:settings_manage",
         "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS; scope never read from the request",
         "x-parity-level": "route-and-method only; request/response DTO schema verification outstanding",
         "responses": {
@@ -138,7 +139,8 @@
           "422": {
             "description": "Unprocessable command (business rule denied)."
           }
-        }
+        },
+        "description": "Refused with maker_checker_denied for the person who proposed it, unless the hospital set M21 purchasing_rules_need_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (PURCHASING_POLICY_ACTIVATED_WITHOUT_SECOND_PERSON)."
       }
     },
     "/api/v1/operations/M21/procurement/{itemId}/quotation-comparison": {

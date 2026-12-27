@@ -190,19 +190,80 @@ final class StockOfficeFormsPgTest {
   assertEquals("5/0", balance(item));
  }
 
+ /** The storekeeper asks for the return as a disposal: the batch is held at once, other people approve and complete, and the rest can then be freed. */
+ @Test void aReturnAskedForByTheStorekeeperHoldsTheBatchAndGivesNoNewRight() {
+  ready();
+  var office = new StockOfficeService(new OperationsStore(new JdbcTemplate(ds), JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime"), new JdbcTemplate(ds));
+  UUID item = stocked("SK1", 9);
+  var storekeeper = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:count", "m22:receive"));
+  assertEquals("insufficient_available_stock", denied(() -> office.requestDisposal(storekeeper,
+    new StockOfficeService.DisposalRequest(item, "SK1", "B1", 10, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID()))));
+  assertEquals("9/0", balance(item), "a refused request holds nothing");
+  var req = new StockOfficeService.DisposalRequest(item, "SK1", "B1", 4, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID());
+  var asked = office.requestDisposal(storekeeper, req);
+  assertEquals(true, asked.get("batchHeld")); assertEquals("REQUESTED", asked.get("status")); assertEquals("9/9", balance(item));
+  assertEquals(asked.get("disposalId"), office.requestDisposal(storekeeper, req).get("disposalId"), "a repeat is the same request");
+  assertEquals("disposal_already_open", denied(() -> office.requestDisposal(storekeeper,
+    new StockOfficeService.DisposalRequest(item, "SK1", "B1", 4, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID()))));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SK1'", Long.class, cell));
+  assertEquals(1L, admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action='QUARANTINE_STARTED' AND actor_id=?", Long.class, cell, keeper));
+  UUID removal = UUID.fromString((String) asked.get("disposalId"));
+  UUID hold = admin().queryForObject("SELECT recall_id FROM medicuria_operations.stock_recalls WHERE cell_id=? AND lot_code='SK1'", UUID.class, cell);
+  assertEquals("capability_denied", denied(() -> office.decideDisposal(storekeeper, removal, true, UUID.randomUUID())));
+  assertEquals("capability_denied", denied(() -> office.completeDisposal(storekeeper, removal, "DN-1", UUID.randomUUID())));
+  var director = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read", "m22:disposal_approve"));
+  office.decideDisposal(director, removal, true, UUID.randomUUID());
+  office.completeDisposal(actor(signer, facility), removal, "DN-1", UUID.randomUUID());
+  assertEquals("5/5", balance(item));
+  assertEquals("capability_denied", denied(() -> office.closeRecall(storekeeper, hold, UUID.randomUUID())));
+  office.closeRecall(actor(signer, facility), hold, UUID.randomUUID());
+  assertEquals("5/0", balance(item));
+  assertEquals("COMPLETED", office.requestDisposal(storekeeper, req).get("status")); assertEquals("5/0", balance(item), "a late repeat holds nothing again");
+  // Without the right to hold, the request is kept as before and says that the batch is not held; another method holds nothing.
+  UUID other = stocked("SK2", 3), burnt = stocked("SK3", 3);
+  var counter = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:count"));
+  assertEquals(false, office.requestDisposal(counter, new StockOfficeService.DisposalRequest(other, "SK2", "B1", 1, "torn boxes", "RETURN_TO_SUPPLIER", UUID.randomUUID())).get("batchHeld"));
+  office.requestDisposal(storekeeper, new StockOfficeService.DisposalRequest(burnt, "SK3", "B1", 1, "expired", "INCINERATION", UUID.randomUUID()));
+  assertEquals("3/0", balance(other)); assertEquals("3/0", balance(burnt));
+ }
+
+ /** The approvals list of a person who may decide a disposal but no adjustment (the director) shows the disposal, and only until it is decided. */
+ @Test void theDirectorsApprovalsListShowsADisposalWithOnlyTheDisposalRight() {
+  ready();
+  var jdbc = new JdbcTemplate(ds);
+  var s = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
+  var office = new StockOfficeService(s, jdbc);
+  var reads = new StockOfficeReadsService(s, jdbc, new ProcurementService(s, jdbc), java.util.List.of(), "Africa/Douala");
+  UUID item = stocked("DQ1", 6);
+  UUID removal = UUID.fromString((String) office.requestDisposal(actor(keeper, facility),
+    new StockOfficeService.DisposalRequest(item, "DQ1", "B1", 2, "expired", "INCINERATION", UUID.randomUUID())).get("disposalId"));
+  var director = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read", "m22:disposal_approve"));
+  var reader = new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m22:read"));
+  assertTrue(waits(reads.approvals(director), removal), "the disposal waits for the director");
+  assertFalse(waits(reads.approvals(reader), removal), "a person who may not decide it is not told to");
+  office.decideDisposal(director, removal, true, UUID.randomUUID());
+  assertFalse(waits(reads.approvals(director), removal), "a decided disposal no longer waits");
+  // The same readers get the hospital's names of its currencies without the right to read billing settings.
+  assertTrue(String.valueOf(reads.currencyNames(reader).get("items")).contains("FCFA"));
+  assertEquals("capability_denied", denied(() -> reads.currencyNames(new OperationWorkflow.Actor(UUID.randomUUID(), cell, facility, Set.of("m19:read")))));
+ }
+ private static boolean waits(Map<String, Object> answer, UUID id) {
+  return ((java.util.List<?>) answer.get("items")).stream().anyMatch(x -> x instanceof Map<?, ?> m && "DISPOSAL".equals(m.get("kind")) && id.toString().equals(m.get("id")));
+ }
+
  /** The purchase return is recorded on the order line that delivered the batch, in the order's units, and once. */
  @Test void aReturnToTheSupplierIsPutOnTheOrderThatDeliveredTheBatch() {
   ready();
   var jdbc = new JdbcTemplate(ds);
   var s = new OperationsStore(jdbc, JsonMapper.builder().build(), new DataSourceTransactionManager(ds), "medicuria_operations_runtime");
   var f = forms(); f.setPurchases(new ProcurementExtService(s, jdbc, new ProcurementService(s, jdbc)));
-  UUID item = stocked("OL1", 20), order = UUID.randomUUID(), receipt = UUID.randomUUID();
+  UUID item = stocked("OL1", 20), order = UUID.randomUUID(), receipt = UUID.randomUUID(), orderer = UUID.randomUUID();
   String note = "GRN-" + receipt;
   var a = admin();
   a.update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields)"
-    + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, signer, signer);
+    + " VALUES(?,?,?,'M21','REQUISITION','RECEIVED',1,?,?,'{\"title\":\"synthetic order\",\"currency\":\"XAF\"}'::jsonb)", order, cell, facility, orderer, orderer);
   a.update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'gauze',2,100,?)",
-    UUID.randomUUID(), cell, facility, order, signer);
+    UUID.randomUUID(), cell, facility, order, orderer);
   a.execute("ALTER TABLE medicuria_operations.procurement_receipts DISABLE TRIGGER m21_receipt_order_guard");
   try {
    a.update("INSERT INTO medicuria_operations.procurement_receipts(receipt_id,cell_id,facility_id,item_id,receipt_ref,payload_digest,received_by) VALUES(?,?,?,?,?,repeat('a',64),?)",
@@ -214,7 +275,7 @@ final class StockOfficeFormsPgTest {
   a.update("INSERT INTO medicuria_operations.stock_movements(movement_id,cell_id,facility_id,item_id,lot_code,bin_code,movement,quantity,actor_id,command_id,reference_code,direction)"
     + " VALUES(?,?,?,?,'OL1','B1','RECEIVE',20,?,?,?,'INCREASE')", UUID.randomUUID(), cell, facility, item, signer, UUID.randomUUID(), note);
   var buyer = new OperationWorkflow.Actor(keeper, cell, facility, Set.of("m22:read", "m22:adjust", "m21:read", "m21:receive"));
-  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "10", "why", "torn");
+  Map<String, Object> fields = Map.of("itemId", item.toString(), "bin", "B1", "q", "10", "why", "torn", "reasonCode", "DAMAGED");
   // Without the buying right the batch is held, and the answer says that no purchase return exists.
   assertEquals(false, f.record(actor(keeper, facility), new StockOfficeFormsService.FormRequest("SUPPLIER_RETURN", "supplier-returns", "OL1", null, null, fields, UUID.randomUUID()))
     .get("purchaseReturnRecorded"));
@@ -223,6 +284,7 @@ final class StockOfficeFormsPgTest {
   f.record(buyer, req);
   var saved = a.queryForMap("SELECT count(*) AS n,sum(quantity)::bigint AS q,max(credit_state) AS credit FROM medicuria_operations.procurement_returns WHERE cell_id=?", cell);
   assertEquals(1L, saved.get("n")); assertEquals(1L, saved.get("q"), "one pack"); assertEquals("EXPECTED", saved.get("credit"));
+  assertEquals("DAMAGED", a.queryForObject("SELECT reason_code FROM medicuria_operations.procurement_returns WHERE cell_id=?", String.class, cell), "the reason chosen by the person");
   assertEquals("20/20", balance(item));
  }
 

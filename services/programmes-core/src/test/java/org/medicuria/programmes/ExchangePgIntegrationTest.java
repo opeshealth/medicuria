@@ -476,6 +476,46 @@ class ExchangePgIntegrationTest {
   assertEquals("second_person_required",code(()->c.decideCodeList(maker,k(),id(l),new Care.CodeListDecision(v(l),true,"Synthetic approval"))));
   return b(c.decideCodeList(checker,k(),id(l),new Care.CodeListDecision(v(l),true,"Synthetic approval")));
  }
+ @Test void oneDecidesAloneOnlyWhereTheHospitalAllowedItWhenTheRecordWasMade(){
+  var c=care(sur());var settings=new FacilitySettings(db);
+  var before=b(c.proposeCodeList(maker,k(),new Care.CodeListRequest("MAL","TEST",List.of("SYN-A"),"APP-SYN-LIST","Synthetic list")));
+  settings.change(maker,k(),"decision_second_person_required",new FacilitySettings.Change(0L,0L,"One surveillance officer on site"));
+  // It is only asked for until another person agrees; the database refuses the value without that.
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO "+T+"facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,'decision_second_person_required','0'::jsonb,?)",cell,facility,maker.id()));
+  @SuppressWarnings("unchecked") var wish=((List<Map<String,Object>>)settings.proposals(checker).get("items")).getFirst();
+  settings.decide(checker,k(),UUID.fromString(String.valueOf(wish.get("proposalId"))),new FacilitySettings.ProposalDecision(true,null,null));
+  assertEquals("second_person_required",code(()->c.decideCodeList(maker,k(),id(before),new Care.CodeListDecision(v(before),true,"Synthetic approval"))),"an older record keeps its rule");
+  c.decideCodeList(checker,k(),id(before),new Care.CodeListDecision(v(before),false,"Synthetic refusal"));
+  var alone=b(c.proposeCodeList(maker,k(),new Care.CodeListRequest("MAL","TEST",List.of("SYN-A"),"APP-SYN-LIST","Synthetic list")));
+  settings.change(maker,k(),"decision_second_person_required",new FacilitySettings.Change(1L,1L,"Second officer hired"));
+  assertEquals("ACTIVE",b(c.decideCodeList(maker,k(),id(alone),new Care.CodeListDecision(v(alone),true,"Synthetic approval"))).get("status"));
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"audit_events WHERE action='ACTIVATED' AND details->>'singlePerson'='true' AND aggregate_id='"+id(alone)+"'"),"the audit record says that one person did both steps");
+  // The database writes the choice itself: a caller cannot claim it.
+  var after=b(c.proposeCodeList(maker,k(),new Care.CodeListRequest("MAL","TEST",List.of("SYN-B"),"APP-SYN-LIST","Synthetic list")));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"code_lists SET status='ACTIVE',approved_by=created_by,version=version+1 WHERE id=?",id(after)));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+T+"code_lists SET single_person_allowed=true WHERE id=?",id(after)));
+ }
+ /** The money check goes off only when another person agrees; the service and the database both keep that. */
+ @Test void theMoneyCheckIsSwitchedOffByTwoPeopleAndThenOnePersonMayDecide(){
+  var cov=new Coverage(db,owners());var settings=new FacilitySettings(db);String key="money_second_person_required";
+  var month=LocalDate.now(ZoneId.of("Africa/Douala")).withDayOfMonth(1).minusMonths(2);
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO "+T+"facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,'0'::jsonb,?)",cell,facility,key,maker.id()));
+  settings.change(maker,k(),key,new FacilitySettings.Change(0L,0L,"One finance officer on site"));
+  assertEquals("request_pending",code(()->settings.change(maker,k(),key,new FacilitySettings.Change(0L,0L,"One finance officer on site"))));
+  @SuppressWarnings("unchecked") var wish=((List<Map<String,Object>>)settings.proposals(maker).get("items")).getFirst();
+  assertEquals(1L,wish.get("value"));assertEquals(true,wish.get("mine"));UUID id=UUID.fromString(String.valueOf(wish.get("proposalId")));
+  assertEquals("second_person_required",code(()->settings.decide(maker,k(),id,new FacilitySettings.ProposalDecision(true,null,null))));
+  var before=b(cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,List.of("DOCUMENT|M19-SYN-1"),"Synthetic close")));
+  UUID cmd=k();var yes=new FacilitySettings.ProposalDecision(true,null,null);
+  settings.decide(checker,cmd,id,yes);settings.decide(checker,cmd,id,yes); // a retry after a lost answer changes nothing more
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"facility_setting_history WHERE setting_key=?",key));
+  assertEquals("second_person_required",code(()->cov.decideClose(maker,k(),id(before),new Coverage.CloseDecision(v(before),false,"Synthetic refusal"))),"an older record keeps its rule");
+  cov.decideClose(checker,k(),id(before),new Coverage.CloseDecision(v(before),false,"Synthetic refusal"));
+  var alone=b(cov.proposeClose(maker,k(),new Coverage.CloseRequest(month,List.of("DOCUMENT|M19-SYN-1"),"Synthetic close")));
+  settings.change(maker,k(),key,new FacilitySettings.Change(1L,1L,"Second officer hired")); // back on: one person is enough
+  assertEquals("CLOSED",b(cov.decideClose(maker,k(),id(alone),new Coverage.CloseDecision(v(alone),true,"Synthetic close"))).get("status"));
+  assertEquals(1L,count("SELECT count(*) FROM "+T+"audit_events WHERE action='CLOSED' AND details->>'singlePerson'='true' AND aggregate_id=?",id(alone)));
+ }
  @Test void malariaCareLinksKeepReferencesAndNeedApprovedCodes(){
   var s=sur();var c=care(s);UUID patient=k();
   assertEquals(false,c.overview(maker).get("configured"));
@@ -669,6 +709,13 @@ class ExchangePgIntegrationTest {
   var w=(List<Map<String,Object>>)views.payerAgeing(maker).get("payers");
   var csu60=(List<Map<String,Object>>)w.stream().filter(p->"CSU".equals(p.get("payerRef"))).findFirst().orElseThrow().get("bands");
   assertEquals(12000L,((Number)csu60.get(0).get("amountMinor")).longValue(),"bands follow the facility setting");
+  // Days chosen here stay until somebody changes the list in billing; then two limits make three bands.
+  ownerAnswers.put("M19 "+OwnerViews.M19_SETTINGS,Map.of("settings",List.of(Map.of("key","statistics_ageing_days","value",List.of(30,60,90),"version",0))));
+  assertEquals(List.of(60L,120L,180L),views.payerAgeing(maker).get("ageLimits"));assertEquals("PROGRAMMES",views.payerAgeing(maker).get("agesFrom"));
+  ownerAnswers.put("M19 "+OwnerViews.M19_SETTINGS,Map.of("settings",List.of(Map.of("key","statistics_ageing_days","value",List.of(15,90),"version",1))));
+  assertEquals(List.of(15L,90L),views.payerAgeing(maker).get("ageLimits"));
+  var csuBilling=(List<Map<String,Object>>)((List<Map<String,Object>>)views.payerAgeing(maker).get("payers")).stream().filter(p->"CSU".equals(p.get("payerRef"))).findFirst().orElseThrow().get("bands");
+  assertEquals(3,csuBilling.size());assertEquals(7000L,((Number)csuBilling.get(1).get("amountMinor")).longValue());
   ownerAnswers.put("M19 "+OwnerViews.M19_ALLOCATIONS.formatted(i1),List.of(allocation("CSU","CLM-1",-1,"ALLOCATED")));
   assertEquals("UNREADABLE",views.payerAgeing(maker).get("state"));
   var many=new ArrayList<Object>();for(int i=0;i<OwnerViews.M19_PAGE;i++)many.add(invoice(k(),0,0,clock.now));
@@ -920,5 +967,23 @@ class ExchangePgIntegrationTest {
   assertFalse(String.valueOf(g.links(other,patient)).contains("EXT-XFAC-1"));
   assertNotEquals("NO_ERROR",code(()->g.decideLink(other,k(),id(l),new LinkDecision(v(l),"APPROVE","Wrong facility"))));
   assertEquals("PROPOSED",admin.queryForObject("SELECT status FROM "+T+"identity_links WHERE id=?",String.class,id(l)));
+ }
+ /** The change history says who changed a setting, from which value to which and why, and never shows the changes of another hospital. */
+ @Test @SuppressWarnings("unchecked") void settingHistoryTellsWhoChangedWhatInThisHospitalOnly(){
+  SettingHistory history=new SettingHistory(db);
+  Actor manager=new Actor(k(),cell,facility,Perm.ALL),elsewhere=new Actor(k(),cell,k(),Perm.ALL);
+  settings.change(manager,k(),"max_attempts",new FacilitySettings.Change(5L,0L,"First value of the test"));
+  settings.change(manager,k(),"max_attempts",new FacilitySettings.Change(6L,1L,"Second value of the test"));
+  var items=(List<Map<String,Object>>)history.list(manager,null,null,null,0,50).get("items");
+  assertEquals(2,items.size());
+  var last=items.getFirst();
+  assertEquals("max_attempts",last.get("key"));assertEquals("CHANGED",last.get("step"));assertEquals(2L,((Number)last.get("version")).longValue());
+  assertEquals(5L,((Number)last.get("previousValue")).longValue());assertEquals(6L,((Number)last.get("value")).longValue());
+  assertEquals(manager.id().toString(),String.valueOf(last.get("actorId")));assertEquals("Second value of the test",last.get("reason"));assertNotNull(last.get("occurredAt"));
+  assertNull(items.get(1).get("previousValue"),"before the first change the standard value was in force");
+  var page=history.list(manager,Instant.parse("2000-01-01T00:00:00Z"),null,manager.id(),0,1);
+  assertEquals(1,((List<?>)page.get("items")).size());assertEquals(1,page.get("nextOffset"));
+  assertEquals(List.of(),history.list(manager,null,null,UUID.randomUUID(),0,50).get("items"),"another person changed nothing");
+  assertEquals(List.of(),history.list(elsewhere,null,null,null,0,50).get("items"),"another hospital sees nothing");
  }
 }

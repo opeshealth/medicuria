@@ -14,6 +14,7 @@ import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,Clock,Eye,FlaskConical,HeartPulse,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Phone,Pill as PillIcon,Plus,Send,Signature,User,X,Bell,ClipboardCheck} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../../kit";
 import {NURSING_REASONS} from "../../../../lib/nursing/reason-codes";
@@ -88,6 +89,8 @@ function useTasks(route:"my-tasks"|"tasks-assigned-by-me",tick:number){
 
 export function DoctorTasks({lang:asked}:{lang?:Lang}){
  useFacilityProfile();
+ /** A reminder is a message: without the messages module there is no such button. */
+ const messages=useModuleOn("M37");
  const lang=useLang(asked),t=TEXT[lang];
  const [tick,setTick]=useState(0);
  const mine=useTasks("my-tasks",tick),given=useTasks("tasks-assigned-by-me",tick);
@@ -127,7 +130,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
    {closed?<Pill tone="ok">{t.done}</Pill>:late!==null?<Pill tone="urg">{fill(t.late,{t:lateBy(late,lang)})}</Pill>:urgent?<Pill tone="urg" icon={AlertTriangle}>{priorityLabel(s(x.priority).toUpperCase(),lang)}</Pill>:<Pill tone="rou" icon={CircleCheck}>{t.routine}</Pill>}
    <span className={cx.f+" "+cx.rowActs} data-row-actions="">
     {!closed&&!side&&<Btn primary icon={Check} onClick={()=>setOpen({task:x,mineSide:true})}>{t.done}</Btn>}
-    {!closed&&side&&<Btn icon={Bell} onClick={()=>void remindTask(x)}>{t.remind}</Btn>}
+    {!closed&&side&&messages&&<Btn icon={Bell} onClick={()=>void remindTask(x)}>{t.remind}</Btn>}
     <Btn icon={Eye} onClick={()=>setOpen({task:x,mineSide:!side})}>{t.details}</Btn>
    </span>
   </div>;};
@@ -167,7 +170,7 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
 
 function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Task;mineSide:boolean;lang:Lang;who:ReturnType<typeof usePatientIdentities>;name:(r:unknown)=>string|null;
  staff:{ref:string;name:string}[];onClose:()=>void;onDone:(m:string)=>void}){
- const t=TEXT[lang];
+ const t=TEXT[lang],messages=useModuleOn("M37");
  const cmds=useRef(commandIds(uuidV4)).current;
  const [detail,setDetail]=useState<Task>(task),[result,setResult]=useState(""),[note,setNote]=useState(""),[to,setTo]=useState(""),[reason,setReason]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState("");
   const [commentText,setCommentText]=useState(""),[comments,setComments]=useState<Record<string,unknown>[]|null>(null);
@@ -220,7 +223,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
    <Field id="tk-result" label={t.result}><input id="tk-result" className={cx.in} value={result} onChange={e=>setResult(e.target.value)}/></Field>
    <Field id="tk-note" label={t.note}><input id="tk-note" className={cx.in} value={note} onChange={e=>setNote(e.target.value)}/></Field>
    <Btn primary icon={Check} busy={busy==="perform"} onClick={markDone}>{busy==="perform"?t.saving:t.markDone}</Btn></div></>}
-  {open&&!mineSide&&<Acts><Btn icon={Bell} onClick={()=>void remindNow()}>{t.remindNow}</Btn></Acts>}
+  {open&&!mineSide&&messages&&<Acts><Btn icon={Bell} onClick={()=>void remindNow()}>{t.remindNow}</Btn></Acts>}
   {error&&<p className={cx.note} role="alert">{error}</p>}
   <div className={cx.gap10}/>
   <h3 className={cx.chartTitle}><Ic icon={MessageSquare}/>{t.comments}</h3>
@@ -233,7 +236,7 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
     {staff.filter(p=>p.ref.toLowerCase()!==s(detail.assignedTo).toLowerCase()).map(p=><option key={p.ref} value={p.ref}>{p.name}</option>)}</select></Field>
    <Acts>
     <Btn icon={ArrowLeftRight} busy={busy==="assign"} onClick={()=>{if(to)void send("assign",{assigneeId:to.toLowerCase()},fill(t.passed,{n:staff.find(p=>p.ref===to)?.name??""}));}}>{t.reassign}</Btn>
-    {!mineSide&&<Btn icon={Bell} onClick={()=>void remindNow()}>{t.remind}</Btn>}
+    {!mineSide&&messages&&<Btn icon={Bell} onClick={()=>void remindNow()}>{t.remind}</Btn>}
     {!mineSide&&(detail.repeatInterval&&!detail.repeatStopped?<Btn icon={X} busy={busy==="stopRepeat"} onClick={()=>void stopRepeating()}>{t.stopRepeat}</Btn>:<Btn icon={X} why={t.noRepeat}>{t.stopRepeat}</Btn>)}
    </Acts>
    <div className={cx.gap10}/>

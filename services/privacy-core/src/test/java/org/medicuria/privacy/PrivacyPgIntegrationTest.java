@@ -59,6 +59,8 @@ class PrivacyPgIntegrationTest {
    s.execute(Files.readString(Path.of("db","migration","V010__m32_care_consent_optional.sql")));
    s.execute(Files.readString(Path.of("db","migration","V011__m32_case_types_due_dates_breach_and_consent_giver.sql")));
    s.execute(Files.readString(Path.of("db","migration","V012__m32_restriction_takes_effect_and_guardian_of_a_child.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V006__m32_evidence_issuance.sql")));
+   s.execute(Files.readString(Path.of("db","migration","V013__m32_second_person_checks_are_settings.sql")));
   }
   var runtime=ds("medicuria_privacy_runtime","m32-ci-only");
   store=new PrivacyStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),
@@ -136,8 +138,8 @@ class PrivacyPgIntegrationTest {
   assertEquals(4,admin.queryForObject("SELECT count(*) FROM medicuria_privacy.outbox",Integer.class));
   assertThrows(DataAccessException.class,()->admin.update(
    "UPDATE medicuria_privacy.audit_events SET action='REWRITE'"));
-  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, V011 privacy_breaches, all FORCE RLS.
-  assertEquals(15,admin.queryForObject(
+  // 10 core tables, V008 consent_followup_settings and consent_followups, V009 care_consent_settings and care_consent_refusals, V011 privacy_breaches, V006 evidence_requests and evidence_settings, V013 person_rule_changes, all FORCE RLS.
+  assertEquals(18,admin.queryForObject(
    "SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace "+
    "WHERE n.nspname='medicuria_privacy' AND c.relkind='r' "+
    "AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
@@ -231,6 +233,46 @@ class PrivacyPgIntegrationTest {
   assertEquals(2,all.size());assertEquals("Phone locked",all.getFirst().get("measures"));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.privacy_breaches SET people_count=1 WHERE case_id=?",id));
   assertEquals("invalid_breach",assertThrows(Problem.class,()->new Breach(found,"x",1,found.minusSeconds(1),null,null)).code());
+ }
+ /** Switches one of the hospital's rules off: one person asks, another agrees. */
+ private void switchOff(PersonRules rules,String key){
+  var asker=a(CREATOR,"m32:case_review");
+  assertEquals(202,rules.change(asker,key(),key,new PersonRules.Change(0,0L,"One officer in this hospital")).status());
+  UUID open=admin.queryForObject("SELECT change_id FROM medicuria_privacy.person_rule_changes WHERE setting_key=? AND state='ASKED'",UUID.class,key);
+  assertEquals("setting_proposal_open",assertThrows(Problem.class,()->rules.change(asker,key(),key,new PersonRules.Change(0,0L,"Asked a second time"))).code());
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->rules.decide(asker,key(),key,new PersonRules.Answer(open,"APPROVE",null))).code());
+  assertEquals(200,rules.decide(a(CHECKER,"m32:case_review"),key(),key,new PersonRules.Answer(open,"APPROVE",null)).status());
+ }
+ private int alone(UUID id){return admin.queryForObject("SELECT count(*) FROM medicuria_privacy.audit_events WHERE aggregate_id=? AND action LIKE '%WITHOUT_SECOND_PERSON'",Integer.class,id);}
+ /** Every rule ships as another person; one person decides only where two people of the hospital chose that, and never a complaint, an incident or their own case. */
+ @Test void onePersonDecidesOnlyWhereTheHospitalChoseIt(){
+  var rules=new PersonRules(store,Clock.systemUTC());
+  var own=a(CREATOR,"m32:case_review");var hold=a(CREATOR,"m32:hold_manage");
+  UUID request=rid(store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"ACCESS","WANTS_A_COPY")));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.closeCase(own,key(),request,new Decision(1,true,"ANSWERED"))).code());
+  switchOff(rules,PersonRules.CASES);switchOff(rules,PersonRules.HOLDS);switchOff(rules,PersonRules.CONSENTS);
+  store.closeCase(own,key(),request,new Decision(1,true,"ANSWERED"));
+  assertEquals(1,alone(request));
+  assertTrue(admin.queryForObject("SELECT single_person_allowed FROM medicuria_privacy.privacy_cases WHERE id=?",Boolean.class,request));
+  for(String kind:List.of("COMPLAINT","INCIDENT")){
+   UUID id=rid(store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,kind,"PRIVACY_REVIEW")));
+   assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.closeCase(own,key(),id,new Decision(1,true,"ANSWERED"))).code());
+   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_privacy.privacy_cases SET status='CLOSED',closed_by=opened_by,version=version+1 WHERE id=?",id));
+  }
+  UUID mine=rid(store.openCase(a(CHECKER,"m32:case_create"),key(),new PrivacyCase(CREATOR,"ACCESS","WANTS_A_COPY")));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.closeCase(own,key(),mine,new Decision(1,true,"ANSWERED"))).code());
+  UUID held=rid(store.placeHold(hold,key(),new LegalHold(SUBJECT,null,"LITIGATION","CONFIGURED-HOLD-REF")));
+  store.releaseHold(hold,key(),held,new Version(1));assertEquals(1,alone(held));
+  var consent=draft();
+  var verified=store.verify(a(CREATOR,"m32:directive_verify"),key(),rid(consent),new Verification(1,proof(SUBJECT,"CARE","HOSPITAL")));
+  store.activate(a(CREATOR,"m32:directive_activate"),key(),rid(consent),new Version(ver(verified)));
+  assertEquals(2,alone(rid(consent)));
+  // Switching on takes one person and counts at once; the database refuses an "off" that nobody else agreed to.
+  assertEquals(200,rules.change(own,key(),PersonRules.HOLDS,new PersonRules.Change(1,1L,"A second officer has started")).status());
+  UUID next=rid(store.placeHold(hold,key(),new LegalHold(SUBJECT,null,"LITIGATION","CONFIGURED-HOLD-REF")));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->store.releaseHold(hold,key(),next,new Version(1))).code());
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_privacy.person_rule_changes(change_id,cell_id,facility_id,setting_key,value,base_version,reason,asked_by,state,version,decided_by,decided_at) "+
+   "VALUES(?,?,?,'hold_release_needs_second_person',0,2,'Alone and at once',?,'IN_FORCE',3,?,now())",key(),CELL,FAC,CREATOR,APPROVER));
  }
  @Test void privacyCaseRequiresIndependentClosureAndIsImmutable(){
   var created=store.openCase(privacyCase,key(),new PrivacyCase(SUBJECT,"COMPLAINT","PRIVACY_REVIEW"));

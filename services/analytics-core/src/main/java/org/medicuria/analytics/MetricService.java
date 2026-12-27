@@ -58,7 +58,8 @@ public class MetricService {
    Map<String,Object> x=rows.getFirst();
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(x.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"suppression_policy_needs_second_person"))throw new Violation("approver_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve())
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_analytics.suppression_policies WHERE domain=? AND status='APPROVED' FOR UPDATE",x.get("domain"))){
@@ -68,6 +69,7 @@ public class MetricService {
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_analytics.suppression_policies SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"POLICY",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   if(alone)db.auditAlone(a,cmd,"POLICY",id,"DRAFT",to,d.expectedVersion()+1);
    return new Reply(200,policy(id));
   });
  }
@@ -116,7 +118,7 @@ public class MetricService {
    return new Reply(201,metric(id));
   });
  }
- /** Another person approves or refuses. Approval retires the version in force in the same transaction. */
+ /** Another person approves or refuses (setting metric_needs_second_person). Approval retires the version in force in the same transaction. */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.METRIC_APPROVE);
   return db.command(a,cmd,"METRIC_DECIDE|"+id,d,()->{
@@ -125,7 +127,7 @@ public class MetricService {
    Map<String,Object> x=rows.getFirst();
    if(((Number)x.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"DRAFT".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("createdBy")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(x.get("createdBy"))&&!FacilitySettings.onePersonAllowed(db,"metric_needs_second_person"))throw new Violation("approver_must_be_independent");
    if(!d.approve()&&(d.note()==null||d.note().isBlank()))throw new Violation("reason_required");
    if(d.approve())
     for(Map<String,Object> old:db.rows("SELECT id,version FROM medicuria_analytics.metric_definitions WHERE metric_key=? AND status='APPROVED' FOR UPDATE",x.get("metricKey"))){
@@ -135,6 +137,7 @@ public class MetricService {
    String to=d.approve()?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_analytics.metric_definitions SET status=?,approved_by=?,approved_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),id);
    db.audit(a,cmd,"METRIC",id,d.approve()?"APPROVE":"REJECT","DRAFT",to,d.expectedVersion()+1,m());
+   if(a.id().equals(x.get("createdBy")))db.auditAlone(a,cmd,"METRIC",id,"DRAFT",to,d.expectedVersion()+1);
    return new Reply(200,metric(id));
   });
  }

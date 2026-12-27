@@ -15,6 +15,7 @@ import {DetailPanel} from "../ui/DetailPanel";
 import {SwapAsk,SwapList,useSwapAskReason} from "./Swaps";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwNote,DwPages,DwPill,DwRoot,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {PrintListButton} from "./HrPrint";
+import {facilityDayOf} from "../../lib/facility-profile";
 import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 import {PrintListLink} from "../print-lists/PrintListLink";
 
@@ -107,7 +108,7 @@ function Inner(){
    {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
     <h3>{t("ro.coverage")}</h3>
     <DwField required label={t("common.department")}><select value={cov.dept} onChange={e=>setCov({...cov,dept:e.target.value})}><option value="">-</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
-    <DwField required label={t("ro.template")}><select value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
+    <DwField required label={t("ro.template")}><select value={cov.template} onChange={e=>setCov({...cov,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).filter((x:any)=>!x.retired).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
     <DwField required label={t("ro.minStaff")}><input inputMode="numeric" value={cov.min} onChange={e=>setCov({...cov,min:e.target.value.trim()})}/></DwField>
     <DwRow><ActionButton need={M24.rosterManage} icon={Save} label={t("ro.setCoverage")} busy={busy} reason={UUID_RE.test(cov.dept)&&UUID_RE.test(cov.template)&&/^\d{1,3}$/.test(cov.min)?null:t("disabled.input")}
      onClick={()=>void run(()=>call("POST","coverage",{body:{departmentId:cov.dept,templateId:cov.template,minStaff:Number(cov.min)}}),()=>setDone(t("ro.setCoverage")))}/></DwRow>
@@ -133,12 +134,12 @@ function Inner(){
       <ActionButton need={M24.rosterManage} icon={Send} tone="primary" label={t("ro.submit")} confirmFor={rosterName} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/submit`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.submit")))}/>
       {/* Drawing 9 "Copy last week": the server copies last week's published shifts into this draft (POST rosters/{id}/copy-last-week). */}
       <ActionButton need={M24.rosterManage} icon={Copy} label={t("ro.copyWeek")} reason={why(["DRAFT"])} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/copy-last-week`,{body:{expectedVersion:r.version}}),()=>setDone(t("ro.copied")))}/>
-      {/* The person who made the roster never publishes it: the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
-      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
+      {/* The person who made the roster does not publish it, unless the hospital chose one person (singlePersonAllowed, stamped on the roster): the server and the database refuse it too (roster_reviewer_independent); createdByMe comes from GET rosters/{id}. */}
+      <ActionButton need={M24.rosterReview} icon={CalendarCheck} label={t("ro.publish")} confirmFor={rosterName} reason={why(["SUBMITTED"])??(r.createdByMe===true&&r.singlePersonAllowed!==true?t("ro.selfSubmitted"):null)} busy={busy} onClick={()=>void run(()=>call("POST",`rosters/${r.id}/review`,{body:{expectedVersion:r.version,approve:true}}),()=>setDone(t("ro.publish")))}/>
       <ActionButton need={M24.rosterReview} icon={X} label={t("common.reject")} tone="danger" reason={why(["SUBMITTED"])} onClick={()=>setRejecting(true)}/>
       <ActionButton need={M24.rosterManage} icon={Pencil} label={t("ro.revise")} reason={why(["PUBLISHED"])} busy={busy} onClick={()=>void run<any>(()=>call("POST",`rosters/${r.id}/revise`,{body:{expectedVersion:r.version}}),d=>{setSel(d.id);setDone(t("ro.revise"));})}/>
       <PrintListLink list="duty-roster" className="button-secondary b" label={["Print duty roster","Imprimer le planning"]}/><PrintListButton title={`${t("pr.roster")} ${rosterName??""}`} columns={[t("common.date"),t("pr.colShift"),t("pr.colTime"),t("pr.colStaff")]}
-       load={()=>(r.shifts??[]).map((x:any)=>[fmtDay(String(x.startsAt).slice(0,10)),x.templateCode,`${fmtTime(lang,x.startsAt)} - ${fmtTime(lang,x.endsAt)}`,x.staffId?`${x.familyName} ${x.staffNumber}`:t("ro.vacancy")])}/>
+       load={()=>(r.shifts??[]).map((x:any)=>[fmtDay(facilityDayOf(x.startsAt)??String(x.startsAt).slice(0,10)),x.templateCode,`${fmtTime(lang,x.startsAt)} - ${fmtTime(lang,x.endsAt)}`,x.staffId?`${x.familyName} ${x.staffNumber}`:t("ro.vacancy")])}/>
      </DwTools>
      {rejecting&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
       <DwField required label={t("ro.reviewNote")}><input autoFocus maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></DwField>
@@ -166,7 +167,7 @@ function Inner(){
      {swapFor&&<SwapAsk key={swapFor.id} shift={swapFor} onClose={()=>setSwapFor(null)} onSent={()=>{setSwapFor(null);setSwapTick(n=>n+1);setDone(t("sw.sent"));}}/>}
      {makes&&<form className="cx-form" noValidate onSubmit={e=>e.preventDefault()}>
       <h3>{t("ro.addShift")}</h3>
-      <DwField required label={t("ro.template")}><select value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
+      <DwField required label={t("ro.template")}><select value={sh.template} onChange={e=>setSh({...sh,template:e.target.value})}><option value="">-</option>{(tpls.data??[]).filter((x:any)=>!x.retired).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></DwField>
       <DwField required label={t("common.date")}><DateInput type="date" value={sh.date} onChange={e=>setSh({...sh,date:e.target.value})}/></DwField>
       <StaffPicker key={sel} id="as-q" label={t("ro.staffOpt")} status="ACTIVE" value={sh.staff} onQuery={()=>setSh(x=>({...x,staff:""}))} onPick={x=>setSh(v=>({...v,staff:x.id}))}/>
       <DwField label={t("ro.isOvertime")}><input type="checkbox" checked={sh.ot} onChange={e=>setSh({...sh,ot:e.target.checked})}/></DwField>

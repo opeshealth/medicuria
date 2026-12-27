@@ -17,8 +17,8 @@
   "table": "clinical_workflow_rules; professional_authority_job_uses",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "Off (default): the right of the approved job is enough to sign; the signature is listed as registration not yet verified. A withdrawn, expired or rejected registration still refuses.",
-  "helpFr": "Désactivé (défaut) : le droit du poste approuvé suffit pour signer ; la signature est listée comme inscription non encore vérifiée. Une inscription retirée, expirée ou rejetée refuse toujours.",
+  "helpEn": "On: a doctor signs notes only once human resources recorded their professional registration. Off: the job is enough to sign, and the note is marked registration not yet verified; an expired or rejected registration still refuses.",
+  "helpFr": "Activé : un médecin ne signe qu’une fois son inscription professionnelle enregistrée par les ressources humaines. Désactivé : le poste suffit pour signer, et la note porte la mention inscription non encore vérifiée ; une inscription expirée ou rejetée reste refusée.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "note_registration_before_signing",
@@ -78,7 +78,7 @@
    "valuePath": "encounter_admission_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "encounter_admission_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -132,7 +132,7 @@
    "valuePath": "encounter_transfer_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "encounter_transfer_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -166,6 +166,8 @@
   "module": "M04",
   "labelEn": "Another person must confirm how a stay ended (discharge, death)",
   "labelFr": "Une autre personne doit confirmer l'issue d'un séjour (sortie, décès)",
+  "findEn": "discharge death",
+  "findFr": "sortie décès",
   "type": "boolean",
   "default": false,
   "scope": "facility",
@@ -179,14 +181,14 @@
   "table": "clinical_workflow_rules; encounter_outcomes",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "Off (default): the person who recorded the outcome may confirm it, and the bed is freed. A death still needs its own right and the in-person witness it names.",
-  "helpFr": "Désactivé (défaut) : la personne qui a enregistré l'issue peut la confirmer, et le lit est libéré. Un décès exige toujours son propre droit et le témoin présent qu'il nomme.",
+  "helpEn": "On: another person confirms the outcome before the bed is freed. Off (default): the person who recorded the outcome may confirm it, and the bed is freed. A death still needs its own right and the in-person witness it names.",
+  "helpFr": "Activé : une autre personne confirme l'issue avant que le lit soit libéré. Désactivé (défaut) : la personne qui a enregistré l'issue peut la confirmer, et le lit est libéré. Un décès exige toujours son propre droit et le témoin présent qu'il nomme.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "encounter_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "encounter_outcome_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -240,7 +242,7 @@
    "valuePath": "emergency_outcome_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "emergency_outcome_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -294,7 +296,7 @@
    "valuePath": "observation_verification_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "observation_verification_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -348,7 +350,7 @@
    "valuePath": "observation_alert_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "observation_alert_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -402,7 +404,7 @@
    "valuePath": "allergy_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "allergy_reconciliation_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -456,7 +458,7 @@
    "valuePath": "medication_reconciliation_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "medication_reconciliation_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -503,14 +505,14 @@
   "table": "clinical_workflow_rules; medication_orders",
   "state": "form_here",
   "clinical": true,
-  "helpEn": "Off (default): the prescriber signs a high-alert medicine alone. The automatic allergy, interaction and dose checks, the pharmacist's checks and the witness of a controlled medicine do not change.",
-  "helpFr": "Désactivé (défaut) : le prescripteur signe seul un médicament à haut risque. Les contrôles automatiques d'allergie, d'interaction et de dose, les contrôles du pharmacien et le témoin d'un médicament contrôlé ne changent pas.",
+  "helpEn": "On: another person checks a high-alert prescription before it is signed. Off (default): the prescriber signs a high-alert medicine alone. The automatic allergy, interaction and dose checks, the pharmacist's checks and the witness of a controlled medicine do not change.",
+  "helpFr": "Activé : une autre personne contrôle l'ordonnance d'un médicament à haut risque avant sa signature. Désactivé (défaut) : le prescripteur signe seul un médicament à haut risque. Les contrôles automatiques d'allergie, d'interaction et de dose, les contrôles du pharmacien et le témoin d'un médicament contrôlé ne changent pas.",
   "web": {
    "read": "/api/hospital-settings/proxy/workflow-rules",
    "valuePath": "medication_high_alert_second_check",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "medication_high_alert_second_check_waits",
     "command": true,
     "fields": [
      {
@@ -564,7 +566,7 @@
    "valuePath": "imaging_report_second_reader",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "imaging_report_second_reader_waits",
     "command": true,
     "fields": [
      {
@@ -598,6 +600,8 @@
   "module": "M16",
   "labelEn": "Another person must authorise a referral before it is sent, and close it",
   "labelFr": "Une autre personne doit autoriser une orientation avant son envoi, et la clôturer",
+  "helpEn": "On: another person must authorise a referral before it leaves. Off: the doctor sends their own referral.",
+  "helpFr": "Activé : une autre personne doit autoriser une référence avant son envoi. Désactivé : le médecin envoie lui-même sa référence.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -611,7 +615,7 @@
   "permission": "m16:evidence_configure",
   "effect": "immediate",
   "approval": "two-person",
-  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer can never approve their own change.",
+  "basis": "Owner decision of 22 December 2026: the doctor sends their own referral, so the default is 0. 1: the author cannot authorise it, and whoever authorised it cannot send it. Nobody ever answers a referral they wrote (V566). The rule in force is stamped on the referral and checked by the database (V567), and in the same way on the signing and the sending of a referral form (V571). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
   "table": "register_setting_changes",
   "state": "working",
   "clinical": true
@@ -621,6 +625,8 @@
   "module": "M16",
   "labelEn": "A referral needs the recorded consent proof of the patient",
   "labelFr": "Une orientation exige la preuve enregistrée du consentement du patient",
+  "helpEn": "On: a referral cannot be sent without the patient's recorded consent. Off: it can be sent without it; a consent that is given is still kept.",
+  "helpFr": "Activé : une référence ne peut pas partir sans le consentement enregistré du patient. Désactivé : elle peut partir sans lui ; un consentement donné est toujours conservé.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -633,7 +639,7 @@
   "permission": "m16:evidence_configure",
   "effect": "immediate",
   "approval": "two-person",
-  "basis": "Owner decision of 22 December 2026: a missing consent never stops the doctor, so the default is 0. A proof that is given is still checked and kept. The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer can never approve their own change.",
+  "basis": "Owner decision of 22 December 2026: a missing consent never stops the doctor, so the default is 0. A proof that is given is still checked and kept. On: the drawn New referral form is signed and sent only with a valid consent for the named hospital; a form whose basis is Emergency goes without (V570). The rule in force is stamped on the referral and checked by the database (V567). Stored as a yes/no proposal in register_setting_changes; the proposer cannot approve their own change while referral_settings_second_person is on (V570).",
   "table": "register_setting_changes",
   "state": "working",
   "clinical": true,

@@ -67,6 +67,14 @@ export async function people(ids: (string | null | undefined)[]): Promise<Map<st
   return new Map(got.flatMap((g) => g.items ?? []).map((p) => [p.patientId, p]));
 }
 export const noOf = (names: Map<string, Person>, id: string) => recordNo(id, names.get(id)?.patientNumber);
+/** The hospital's choices for the reception pages (settings m01.reception.defaultRegistrationLanguage, identityDocumentType and noAnswerButton). Unread: the defaults. */
+export async function receptionChoices(): Promise<{ language?: 'French' | 'English'; documentOptional: boolean; noAnswer: boolean }> {
+  try {
+    const { settings } = await mx.get<{ settings?: { key: string; value: unknown }[] }>('clinical', 'clinical/patients/reception-settings');
+    const value = (key: string) => settings?.find((s) => s.key === `m01.reception.${key}`)?.value, lang = value('defaultRegistrationLanguage');
+    return { language: lang === 'fr' ? 'French' : lang === 'en' ? 'English' : undefined, documentOptional: value('identityDocumentType') === 'OPTIONAL', noAnswer: value('noAnswerButton') === 'SHOWN' };
+  } catch { return { documentOptional: false, noAnswer: false }; }
+}
 export const nameOf = (names: Map<string, Person>, id: string | null | undefined, ctx: Ctx) => (id ? names.get(id)?.legalName || `${pick(ctx, 'Record', 'Dossier')} ${noOf(names, id)}` : '');
 export const personLine = (p: Person, lang: Lang) => join(p.legalName, p.dateOfBirth ? showDate(p.dateOfBirth, lang) : p.estimatedAgeYears != null ? (lang === 'fr' ? `environ ${p.estimatedAgeYears} ans` : `about ${p.estimatedAgeYears} years`) : null,
   showSex(p.administrativeSex, lang), recordNo(p.patientId, p.patientNumber));

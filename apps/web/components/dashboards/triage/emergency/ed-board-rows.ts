@@ -8,6 +8,7 @@
 import {useEffect,useRef,useState} from "react";
 import type {QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import type {EdCaseState} from "./ed-events";
+import {complaintOf} from "../../../../lib/consultation/triage-rows.mjs";
 
 /** More cases than any department holds at once; the newest are read first. */
 const MAX_CASES=200;
@@ -23,7 +24,7 @@ async function readRow(c:EdCaseState):Promise<QueueRow|null>{
  return {caseId:c.caseId,patientId:c.patientId,stage:s.stage,arrivedAt:s.arrivedAt,emergency:false,firstLook:null,paymentState:null,paymentCheckedAt:null,
   safetyHold:s.safetyHold===true,paused:s.paused===true,manualEscalation:s.manualEscalation===true,assigned:!!s.assignee,stationSet:!!s.station,
   priorityCode:typeof rec?.priorityCode==="string"?rec.priorityCode:null,consultationPoint:null,
-  concern:typeof rec?.arrivalReason==="string"&&rec.arrivalReason.trim()?rec.arrivalReason.trim():null};
+  concern:complaintOf(rec as {arrivalReason?:string|null;narrative?:string|null}|null)};
 }
 
 /** How many cases of the board the page leaves out: those past the newest MAX_CASES. */

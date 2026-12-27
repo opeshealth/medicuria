@@ -89,6 +89,13 @@ public interface ReleaseAuthority {
  default String handoverRefusal(Actor actor,UUID dispenseId){return null;}
  /** Contract 4.4. Idempotent. */
  void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity);
+ /** The medicine really handed over when it is not the prescribed one: its name and its own dose, so the ward gives that dose of that medicine. */
+ record ProductGiven(String name,BigDecimal doseValue,String doseUnitCode){}
+ /** Contract 4.4 for a changed medicine. An adapter that cannot carry the product refuses, so the ward is never left with the old one unseen. */
+ default void confirmHandover(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,UUID handedOverBy,Instant occurredAt,Quantity quantity,ProductGiven given){
+  if(given!=null)throw new Violation("release_authority_unavailable");
+  confirmHandover(actor,commandId,ticketId,dispenseId,handedOverBy,occurredAt,quantity);
+ }
  /** Contract 4.5. Set once. occurred=true is HANDOVER_OCCURRED. */
  void resolveStop(Actor actor,UUID commandId,UUID ticketId,UUID dispenseId,boolean occurred,UUID resolvedBy);
  /** Contract 4.5, GIVEN_IN_ERROR: the handover happened, to the wrong person. The quantity can be released again. */

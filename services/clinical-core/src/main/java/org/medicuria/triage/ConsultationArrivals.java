@@ -396,7 +396,8 @@ public final class ConsultationArrivals {
  /** Asks whether an identified arrival (arrival id, patient) still owes the consultation fee, charged at reception or at triage; never throws. */
  @FunctionalInterface public interface ReceptionFee{boolean owed(UUID arrival,UUID patient);
   ReceptionFee NONE=(arrival,patient)->false;
-  /** The state to show: AWAITING_PAYMENT, or FEE_NOT_CONFIGURED for a patient who goes on because the hospital has set no consultation fee, or null. */
+  /** The state to show: AWAITING_PAYMENT, FEE_NOT_CONFIGURED for a patient who goes on because the hospital has set no consultation fee,
+   *  NOT_REQUIRED where nothing is asked before the consultation (hospital rule, or billing says so), or null. */
   default String shown(UUID arrival,UUID patient){return owed(arrival,patient)?"AWAITING_PAYMENT":null;}
   /**
    * Over the M03 view of M19 clearance, read by arrival id; any failure is "not owed". NO_ACCOUNT means that nothing is charged on the arrival
@@ -410,6 +411,7 @@ public final class ConsultationArrivals {
      try{
       var answer=clearance.current(actor,patient,arrival);
       if(answer!=null&&answer.cleared()&&"FEE_NOT_CONFIGURED".equals(answer.state()))return "FEE_NOT_CONFIGURED";
+      if(answer!=null&&answer.cleared()&&TriageQueueService.PAYMENT_NOT_REQUIRED.equals(answer.state()))return TriageQueueService.PAYMENT_NOT_REQUIRED;
       return (answer!=null&&"NO_ACCOUNT".equals(answer.state())?triage.held(actor,patient):owedAtReception(answer))?"AWAITING_PAYMENT":null;
      }catch(RuntimeException unreadable){return null;}
     }
@@ -557,6 +559,8 @@ public final class ConsultationArrivals {
    payload.put("payLaterReasonRecorded",payLaterReason!=null);payload.put("paymentDeferred",deferred);
    payload.put("identifiedBy",a.actorId().toString()); // equals identified_by, stamped by the V1152 trigger
    outbox(c,a,arrivalId,expected+1,"consultation.arrival.identified",payload);
+   // The desk says this is an emergency: the doctor is told at once, as when the emergency desk registers the person, and once for one coming.
+   if("EMERGENCY".equals(visitType)&&!emergencyDeskHas(c,patient,now))TriageEscalationRelay.raiseArrival(c,a,arrivalId,patient,UUID.randomUUID());
    return expected+1;
   });
  }
@@ -567,6 +571,16 @@ public final class ConsultationArrivals {
  }
  /** How far apart the emergency desk's case and reception's registration of one coming may lie, as on the triage screen (sameComing). */
  private static final int SAME_COMING_HOURS=12;
+ /** The emergency desk registered this coming already (its alert has gone out); a case whose outcome is recorded was an earlier coming. */
+ private static boolean emergencyDeskHas(Connection c,UUID patient,Instant now) throws SQLException {
+  return SafetySql.one(c,"SELECT 1 FROM (SELECT case_id,created_at AS at FROM m03_emergency_intakes WHERE patient_id=? UNION ALL SELECT case_id,recorded_at FROM m03_emergency_known_arrivals WHERE patient_id=?) d "
+   +"WHERE d.at>=? AND NOT EXISTS (SELECT 1 FROM emergency_case_events e WHERE e.case_id=d.case_id AND e.kind='OUTCOME') LIMIT 1",r->1,patient,patient,Timestamp.from(now.minus(SAME_COMING_HOURS,java.time.temporal.ChronoUnit.HOURS))).isPresent();
+ }
+ /** Reception saved this coming as an emergency already, and it is not over: the doctor has been told. */
+ static boolean emergencyAtReception(Connection c,UUID patient,Instant now) throws SQLException {
+  return SafetySql.one(c,"SELECT 1 FROM consultation_arrivals v WHERE v.patient_id=? AND v.state='REGISTERED' AND v.visit_type='EMERGENCY' AND v.admission IS DISTINCT FROM '"+DEPARTED+"' "
+   +"AND v.recorded_at>=? AND NOT ("+ENDED+") LIMIT 1",r->1,patient,Timestamp.from(now.minus(SAME_COMING_HOURS,java.time.temporal.ChronoUnit.HOURS))).isPresent();
+ }
  /**
   * The patient of a triage case left or died ({@code left}: when the outcome was recorded). The arrival that started the visit ends with it, and so do its
   * requests and waiting tickets that name no case yet; otherwise the lists show the person as awaiting triage again. The case opened from an arrival has the
@@ -591,24 +605,26 @@ public final class ConsultationArrivals {
  }
  /** Cancels an arrival with its reason and audit row, and closes the queue request it was holding. */
  public int cancel(TrustedAccessContext a,UUID arrivalId,int expected,String reason,Instant now){
-  return tx(c->{
-   var row=SafetySql.one(c,"SELECT state,revision,patient_id,point_id,recorded_at FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
-    r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getTimestamp(5).toInstant()},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
-   if((int)row[1]!=expected)throw new ConsultationJdbc.Refused("stale_revision");
-   if("CANCELLED".equals(row[0]))throw new ConsultationJdbc.Refused("state_conflict");
-   SafetySql.exec(c,"UPDATE consultation_arrivals SET state='CANCELLED',cancel_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",reason,a.actorId(),now,arrivalId);
-   audit(c,a,arrivalId,(UUID)row[2],"arrival.cancelled",reason,now);
-   // The person has left: a request this visit held for the point is closed with it, so paying later or signing triage places no ticket.
-   if(row[2]!=null){
-    ConsultationJdbc.lockPatient(c,a,(UUID)row[2]);
-    // Triage may have sent the patient on to another point: that request names the case, which takes the arrival's own id.
-    for(UUID hold:SafetySql.query(c,"SELECT hold_id FROM consultation_held_requests WHERE patient_id=? AND (point_id=? OR triage_case_id=?) AND released_at IS NULL AND held_at>=?",
-       r->r.getObject(1,UUID.class),row[2],row[3],arrivalId,row[4]))
-     ConsultationJdbc.closeHold(c,a,hold,(UUID)row[2],"NOT_NEEDED",null,"hold.dropped","the arrival was cancelled",now);
-   }
-   var payload=new LinkedHashMap<String,Object>();payload.put("arrivalId",arrivalId.toString());
-   outbox(c,a,arrivalId,expected+1,"consultation.arrival.cancelled",payload);
-   return expected+1;
-  });
+  return tx(c->cancelIn(c,a,arrivalId,expected,reason,now));
+ }
+ /** The same on the caller's transaction (TriageCaseEnd closes the triage case with it). */
+ static int cancelIn(Connection c,TrustedAccessContext a,UUID arrivalId,int expected,String reason,Instant now) throws SQLException {
+  var row=SafetySql.one(c,"SELECT state,revision,patient_id,point_id,recorded_at FROM consultation_arrivals WHERE arrival_id=? FOR NO KEY UPDATE",
+   r->new Object[]{r.getString(1),r.getInt(2),r.getObject(3,UUID.class),r.getObject(4,UUID.class),r.getTimestamp(5).toInstant()},arrivalId).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
+  if((int)row[1]!=expected)throw new ConsultationJdbc.Refused("stale_revision");
+  if("CANCELLED".equals(row[0]))throw new ConsultationJdbc.Refused("state_conflict");
+  SafetySql.exec(c,"UPDATE consultation_arrivals SET state='CANCELLED',cancel_reason=?,revision=revision+1,updated_by=?,updated_at=? WHERE arrival_id=?",reason,a.actorId(),now,arrivalId);
+  audit(c,a,arrivalId,(UUID)row[2],"arrival.cancelled",reason,now);
+  // The person has left: a request this visit held for the point is closed with it, so paying later or signing triage places no ticket.
+  if(row[2]!=null){
+   ConsultationJdbc.lockPatient(c,a,(UUID)row[2]);
+   // Triage may have sent the patient on to another point: that request names the case, which takes the arrival's own id.
+   for(UUID hold:SafetySql.query(c,"SELECT hold_id FROM consultation_held_requests WHERE patient_id=? AND (point_id=? OR triage_case_id=?) AND released_at IS NULL AND held_at>=?",
+      r->r.getObject(1,UUID.class),row[2],row[3],arrivalId,row[4]))
+    ConsultationJdbc.closeHold(c,a,hold,(UUID)row[2],"NOT_NEEDED",null,"hold.dropped","the arrival was cancelled",now);
+  }
+  var payload=new LinkedHashMap<String,Object>();payload.put("arrivalId",arrivalId.toString());
+  outbox(c,a,arrivalId,expected+1,"consultation.arrival.cancelled",payload);
+  return expected+1;
  }
 }

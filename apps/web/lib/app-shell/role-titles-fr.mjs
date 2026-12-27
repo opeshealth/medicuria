@@ -16,7 +16,7 @@ const ROLE_TITLES_FR=Object.freeze({
  "referral clerk":"Agent des références","referral authorizer":"Autorisateur des références","receiving clinician":"Clinicien destinataire",
  "referral evidence requester":"Demandeur de preuves de référence","referral evidence issuer":"Émetteur de preuves de référence","specialty clinician":"Clinicien spécialiste",
  "portal support officer":"Agent d’assistance du portail","identity and release verifier":"Vérificateur d’identité et de remise","portal configuration admin":"Administrateur de la configuration du portail",
- "cashier":"Caissier","billing supervisor":"Superviseur de la facturation","insurance clerk":"Agent d’assurance","claims adjudicator":"Arbitre des réclamations",
+ "cashier":"Caissier","billing officer":"Agent de facturation","billing supervisor":"Superviseur de la facturation","insurance clerk":"Agent d’assurance","claims adjudicator":"Arbitre des réclamations",
  "adjudication checker":"Vérificateur des arbitrages","payer configuration maker":"Rédacteur de la configuration des payeurs","payer activation checker":"Vérificateur d’activation des payeurs",
  "procurement officer":"Agent des achats","procurement approver":"Approbateur des achats","buyer":"Acheteur","supplier qualifier":"Qualificateur de fournisseurs",
  "storekeeper":"Magasinier","stores supervisor":"Superviseur du magasin","biomedical technician":"Technicien biomédical","asset manager":"Gestionnaire des équipements","maintenance approver":"Approbateur de maintenance",

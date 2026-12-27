@@ -5,7 +5,7 @@
 import {AlertTriangle,FileText,History,ListChecks,Play,Search,Send,ShieldCheck} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
-import {TEXT,dayWords,fill,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,
+import {TEXT,atLeast,dayWords,fill,issueNeedsSecond,joined,mainCurrency,num,rows,screenHref,stateOf,str,useFinanceHome,useMoney,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
 import {Bars,Card,Chart,Hero,HomePage,Kpis,Person,Pill,ReadState,Ring,Rows,Tiles,stateWhy,styles} from "./FinanceHomeParts";
 
@@ -46,7 +46,7 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
    {key:"insurers",label:t.withInsurers,value:src.claims?.phase==="ready"?money.sum(withInsurer,"total_minor"):null,sub:t.waitingAnswer,icon:Send,href:claimsHref,why:stateWhy(ph("claims"),t)},
    {key:"denied",label:t.deniedClaims,value:src.claims?.phase==="ready"?denied:null,sub:t.reviseAppeal,icon:AlertTriangle,tone:denied?"urg":"ok",href:screenHref(statuses,"M20-S06"),why:stateWhy(ph("claims"),t)}]:[
    {key:"post",label:t.chargesToPost,value:src.uninvoiced?.phase==="ready"?toPost:null,sub:t.fromDepartments,icon:ListChecks,tone:toPost?"warn":"",href:chargesHref,why:stateWhy(ph("uninvoiced"),t)},
-   {key:"drafts",label:t.draftInvoices,value:src.drafts?.phase==="ready"?drafts.length:null,sub:t.secondPerson,icon:FileText,href:invoicesHref,why:stateWhy(ph("drafts"),t)}]}/>
+   {key:"drafts",label:t.draftInvoices,value:src.drafts?.phase==="ready"?atLeast(drafts.length):null,sub:issueNeedsSecond(src.settings)?t.secondPerson:t.toIssue,icon:FileText,href:invoicesHref,why:stateWhy(ph("drafts"),t)}]}/>
   <div className={styles.grid3}>
    {ins&&<Card id="claims" title={t.claimsAction} href={claimsHref} t={t}>
     <ReadState phase={ph("claims")} t={t} onRetry={refresh}/>
@@ -60,7 +60,7 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
      <Tiles empty={t.allDone} items={ins?[
       {key:"auths",icon:ShieldCheck,title:t.permissions,sub:src.auths?.phase==="ready"?fill(t.nOpen,auths.length):stateWhy(ph("auths"),t),href:screenHref(statuses,"M20-S03")}]:[
       {key:"post",icon:ListChecks,title:t.postCharges,sub:src.uninvoiced?.phase==="ready"?fill(t.nWaiting,toPost):stateWhy(ph("uninvoiced"),t),href:chargesHref,tone:toPost?"urg":"ok"},
-      {key:"issue",icon:FileText,title:t.issueInvoices,sub:src.drafts?.phase==="ready"?fill(t.nDrafts,drafts.length):stateWhy(ph("drafts"),t),href:invoicesHref},
+      {key:"issue",icon:FileText,title:t.issueInvoices,sub:src.drafts?.phase==="ready"?fill(t.nDrafts,atLeast(drafts.length)):stateWhy(ph("drafts"),t),href:invoicesHref},
       {key:"disputes",icon:AlertTriangle,title:t.disputes,sub:src.disputes?.phase==="ready"?fill(t.nOpen,disputes.length):stateWhy(ph("disputes"),t),href:invoicesHref}]}/>
     </Card>
    </div>

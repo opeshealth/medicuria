@@ -522,6 +522,10 @@
        "string",
        "null"
       ]
+     },
+     "paymentMayFollow": {
+      "type": "boolean",
+      "description": "Only in the answer of the match, when the outcome is MATCHED: false when another person must also match the invoice before it is paid"
      }
     }
    },
@@ -1239,7 +1243,7 @@
       }
      }
     ],
-    "description": "Refused with 409 supplier_documents_expired while a document has expired (supplier_approval_needs_valid_documents). With supplier_approval_opens_orders (default 1) the supplier becomes SUPPLIER_QUALIFIED and can be ordered from."
+    "description": "Refused with 409 supplier_documents_expired while a document has expired (supplier_approval_needs_valid_documents). With supplier_approval_opens_orders (default 1) the supplier becomes SUPPLIER_QUALIFIED and can be ordered from. Refused with second_person_required for the person who registered it, unless the hospital set M21 supplier_approval_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (SUPPLIER_APPROVED_WITHOUT_SECOND_PERSON)."
    }
   },
   "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/status-requests": {
@@ -1459,7 +1463,8 @@
        "format": "uuid"
       }
      }
-    ]
+    ],
+    "description": "Refused with second_person_required for the person who asked, unless the hospital set M21 supplier_approval_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (SUPPLIER_FORM_DECIDED, SUPPLIER_SUSPENDED or SUPPLIER_REINSTATED, each with _WITHOUT_SECOND_PERSON)."
    }
   },
   "/api/v1/operations/M21/procurement/forms/suppliers/{supplierId}/statement-totals": {
@@ -1905,7 +1910,7 @@
   "/api/v1/operations/M21/procurement/forms/orders/{itemId}/match": {
    "post": {
     "operationId": "ProcurementFormsApi_match",
-    "summary": "Three-way match decision: order, goods accepted, invoice within match_tolerance_percent (drawn match)",
+    "summary": "Three-way match decision: order, goods accepted, invoice within match_tolerance_percent (drawn match). A match opens the payment of the invoice (supplier_payment_needs_match) when the person neither asked for the goods nor recorded the invoice, or when supplier_invoice_needs_second_person is 0",
     "tags": [
      "ProcurementFormsApi"
     ],

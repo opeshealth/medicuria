@@ -22,6 +22,7 @@ import {DOCS,DOC_PAGES,reportJob} from "../DrawnPages";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {Actions,Badge,Btn,Card,Chart,Cols,Donut,Form,Grid2,HBars,Head,Kpis,Line,Note,Page,Tabs,useToast} from "./Kit";
 import type {Act,Field} from "./Kit";
+import {agesOf,owedByAge} from "../../../lib/billing-and-cashier/hospital-choices";
 import {hoursOf} from "../../../lib/billing-and-cashier/receipt-state";
 import {mainTotals,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
 import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
@@ -142,8 +143,8 @@ function ByWay(){
 }
 function Owed(){
  const w=useW();const f=useFmt();const debt=useGet<{currency?:string;summary?:R;items?:R[];total?:number}>("worklists/patient-debt",{kind:"ALL",limit:200});
- const aging=useGet<{currency?:string;patientSummary?:R}>("ledger/aging");const ps=aging.data?.patientSummary??{};
- const ageRows=([["0–30 days",ps.d0_30],["31–60 days",ps.d31_60],["61–90 days",ps.d61_90],["Over 90 days",ps.d90p]] as [string,unknown][]).map(([l,v])=>[w(l),numv(v)] as [string,number]);
+ const aging=useGet<{currency?:string;patientSummary?:R}>("ledger/aging");const {lang}=useBilling();const byAge=owedByAge(aging.data,"patientSummary")??[];
+ const ageRows=agesOf(aging.data,lang==="fr").map((l,i)=>[l,byAge[i]??0] as [string,number]);
  if(debt.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
  const list=listOf(debt.data);const sum=debt.data?.summary??{};const cur=str(debt.data?.currency)||main(list);const still=numv(sum.totalWipMinor)+numv(sum.totalBilledDueMinor);
  const largest=list.filter(r=>str(r.currency||cur)===cur).map(r=>[str(r.patientName)||"—",numv(r.netPayableMinor??r.outstandingDebtMinor)] as [string,number]).filter(p=>p[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);

@@ -14,7 +14,8 @@ import org.medicuria.security.TrustedAccessContext;
  * Relays released and amended reports, critical alerts and the laboratory's notices (lab_notice: order returned, sample rejected, outside result
  * attached, analyser fault) from the clinical outbox to M37's governed MESSAGE workflow, the path M06 and M14 use. [GATED BUILD - DO NOT ENABLE until Issue #71 sign-off]
  * A message carries a fixed title and record identifiers only: no patient, test, value or interpretation (an analyser fault also names the machine's own code). The reader opens the record in M11, where the care scope applies.
- * The doctor who asked hears once that the results are there: when the whole order is validated (lab.notice.results_ready). The release of the same order is
+ * The doctor who asked hears that the results are there when the whole order is validated, and before that for each finished sample of an order that still
+ * waits for another one (lab.notice.results_ready). The release of the same results is
  * then no second message; a release without that notice (validated before this rule) still is one. Messages about results open the exact order.
  * An unacknowledged critical alert is retried until M37 takes it; LabAlertBacklog handles what was waiting before the relay first started.
  * The outbox event id is the M37 command id, so a retry after a lost answer finds the same message. An M37 outage keeps the event pending for as long as it lasts.
@@ -64,7 +65,9 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
    case "lab.notice.order_returned"->message(e,"Laboratory request returned to you",id(p,"recipientId"),"M11_ORDER_RETURNED","HIGH",order+"/returned");
    case "lab.notice.specimen_rejected"->"true".equals(p.get("nurse"))?drawAgain(e,p):message(e,"Laboratory sample rejected, a new sample is needed",id(p,"recipientId"),"M11_SPECIMEN_REJECTED","NORMAL",order+"/specimen/"+id(p,"specimenId"));
    case "lab.notice.result_withdrawn"->results(e,p,"A laboratory result was withdrawn or corrected: read the order again / Un résultat de laboratoire a été retiré ou corrigé : relisez la demande","HIGH");
-   case "lab.notice.outside_result"->message(e,"Outside laboratory result attached",id(p,"recipientId"),"M11_OUTSIDE_RESULT","NORMAL",order+"/sendout/"+id(p,"sendoutId"));
+   // A result like any other: the message opens the order in the results inbox, where the outside answer can be read.
+   case "lab.notice.outside_result"->results(e,p,"Result of an outside laboratory ready / Résultat d’un laboratoire extérieur prêt","MEDIUM");
+   case "lab.notice.sample_closed"->results(e,p,"A laboratory sample will not come: its tests are closed / Un échantillon ne viendra pas : ses analyses sont closes","HIGH");
    // The machine's code tells maintenance which analyser; no patient or order is involved. A machine out of use is the urgent case.
    case "lab.notice.analyser_fault"->{
     boolean stopped="false".equals(p.get("usable"));
@@ -122,7 +125,11 @@ public final class LabNotificationRelay implements ClinicalOutboxDispatcher.Sink
   if(body.isEmpty())return;
   // Somebody acknowledged it meanwhile: the others need not be woken.
   if(LabFollowers.CRITICAL.equals(e.eventType())&&backlog.acknowledged(e))return;
-  if("lab.report.released".equals(e.eventType())&&backlog.toldReady(e,UUID.fromString(id(ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8))),"orderId"))))return;
+  if("lab.report.released".equals(e.eventType())){
+   var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
+   // The report of an unfinished order names the sample the doctor was told of; any other was told for the order.
+   if(backlog.toldReady(e,UUID.fromString(id(p,p.get("toldSampleId")==null?"orderId":"toldSampleId"))))return;
+  }
   boolean composed=!body.get().containsKey("fields");
   ServiceReader.Reply reply;
   try{reply=writer.post(new TrustedAccessContext(e.tenantId(),e.facilityId(),SENDER,Set.of(),Set.of()),composed?COMPOSE_PATH:"/api/v1/operations/M37/items",body.get());}

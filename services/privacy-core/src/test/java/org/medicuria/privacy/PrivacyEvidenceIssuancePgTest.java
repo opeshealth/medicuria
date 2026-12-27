@@ -130,6 +130,17 @@ class PrivacyEvidenceIssuancePgTest {
   assertEquals(200,verified.status());
  }
 
+ /** The issuer login reads the hospital's choice (R004): the person who asked may issue only after two people switched the rule off. */
+ @Test void thePersonWhoAskedIssuesOnlyWhereTheHospitalChoseIt(){
+  configure(List.of("SYNTHETIC_REGISTRY"),30);
+  UUID id=(UUID)service.request(who(REQUESTER),consent("SYNTHETIC_REGISTRY",Duration.ofDays(2)),UUID.randomUUID()).get("request_id");
+  assertEquals("independent_checker_required",denied(()->service.decide(who(REQUESTER),id,issue())));
+  UUID change=UUID.randomUUID();
+  admin.update("INSERT INTO medicuria_privacy.person_rule_changes(change_id,cell_id,facility_id,setting_key,value,base_version,reason,asked_by) VALUES(?,?,?,'evidence_issue_needs_second_person',0,0,'One officer here',?)",change,CELL,FAC,CONFIG_A);
+  admin.update("UPDATE medicuria_privacy.person_rule_changes SET state='IN_FORCE',version=1,decided_by=?,decided_at=now() WHERE change_id=?",CONFIG_B,change);
+  assertEquals("ISSUED",service.decide(who(REQUESTER),id,issue()).get("state"));
+  assertEquals(1,count("SELECT count(*) FROM medicuria_privacy.audit_events WHERE aggregate_id=? AND action='EVIDENCE_DECIDED_WITHOUT_SECOND_PERSON'",id));
+ }
  @Test void revocationIsRecordedOnceAndClosesTheProof(){
   configure(List.of("SYNTHETIC_REGISTRY"),30);
   UUID id=(UUID)service.request(who(REQUESTER),consent("SYNTHETIC_REGISTRY",Duration.ofDays(2)),UUID.randomUUID()).get("request_id");

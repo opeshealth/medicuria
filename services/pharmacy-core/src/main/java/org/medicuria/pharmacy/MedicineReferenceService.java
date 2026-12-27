@@ -27,7 +27,9 @@ public class MedicineReferenceService {
  public record Retire(String reason){}
  private static final Set<String> KINDS=Set.of("INTERACTION","SUBSTITUTE"),SEVERITIES=Set.of("MAJOR","MODERATE","MINOR");
  private final Db db;
- public MedicineReferenceService(Db db){this.db=db;}
+ private final MedicineList medicines;
+ private final SecondPersonService people;
+ public MedicineReferenceService(Db db,SecondPersonService people,org.springframework.beans.factory.ObjectProvider<MedicineList> medicines){this.db=db;this.people=people;this.medicines=medicines.getIfAvailable(()->MedicineList.NONE);}
 
  private static String opt(String v,int max){
   if(v==null||v.isBlank())return null;
@@ -40,6 +42,7 @@ public class MedicineReferenceService {
  public Map<String,Object> read(Actor a,String productCode){
   a.require(Perm.READ);
   String code=Domain.code(productCode,"invalid_code");
+  boolean byName=MedicineCodes.controlledByName(medicines.entries(a)).contains(code);
   return db.scoped(a,()->{
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("productCode",code);
@@ -52,7 +55,7 @@ public class MedicineReferenceService {
    out.put("reference",refs.stream().filter(r->"ACTIVE".equals(r.get("status"))).findFirst().orElse(null));
    out.put("pending",refs.stream().filter(r->"PROPOSED".equals(r.get("status"))).findFirst().orElse(null));
    List<Map<String,Object>> ctl=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND config_key=?",code);
-   out.put("controlled",ctl.isEmpty()?null:ctl.getFirst().get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")));
+   out.put("controlled",byName?Boolean.TRUE:ctl.isEmpty()?null:ctl.getFirst().get("body") instanceof Map<?,?> b&&Boolean.TRUE.equals(b.get("controlled")));
    List<Map<String,Object>> rel=db.rows("SELECT relation_id,kind,CASE WHEN product_code=? THEN other_code ELSE product_code END AS other_code,severity,action,advice,source,status,proposed_by,decided_by,decided_at FROM "+S+
     "medicine_relations WHERE (product_code=? OR other_code=?) AND status IN ('ACTIVE','PROPOSED') ORDER BY kind,status,severity",code,code,code);
    List<Map<String,Object>> pairs=new ArrayList<>(),subs=new ArrayList<>();
@@ -106,19 +109,20 @@ public class MedicineReferenceService {
   });
  }
 
- /** Another person approves or refuses the facts of a medicine. Approval replaces the version in force. A refusal needs a reason. */
+ /** Another person (or the same one, where the hospital says one is enough) approves or refuses the facts of a medicine. Approval replaces the version in force. A refusal needs a reason. */
  public Reply decideReference(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
   if(!b.approve()&&note==null)throw new Violation("reason_required");
+  var ask=people.ask(a,SecondPersonService.REFERENCE);
   return db.command(a,key,"medicine_reference.decide",List.of(id,b),()->{
    Map<String,Object> r=db.one("SELECT status,proposed_by,product_code FROM "+S+"medicine_reference WHERE reference_id=? FOR UPDATE",id);
    if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(Db.uuid(r.get("proposedBy"))))throw new Violation("self_approval_denied");
+   boolean both=people.check(a,ask,r.get("proposedBy"),"self_approval_denied",()->List.of());
    String to=b.approve()?"ACTIVE":"REJECTED";
    if(b.approve())db.jdbc.update("UPDATE "+S+"medicine_reference SET status='SUPERSEDED',row_version=row_version+1 WHERE product_code=? AND status='ACTIVE'",r.get("productCode"));
    db.jdbc.update("UPDATE "+S+"medicine_reference SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE reference_id=?",to,a.id(),db.ts(db.now()),note,id);
-   db.audit(a,key,"MEDICINE_REFERENCE",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,m("productCode",r.get("productCode")));
+   db.audit(a,key,"MEDICINE_REFERENCE",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,SecondPersonService.alone(both,m("productCode",r.get("productCode"))));
    return new Reply(200,m("referenceId",id,"status",to));
   });
  }
@@ -143,18 +147,19 @@ public class MedicineReferenceService {
   });
  }
 
- /** Another person approves or refuses a relation between two medicines. A refusal needs a reason. */
+ /** Another person (or the same one, where the hospital says one is enough) approves or refuses a relation between two medicines. A refusal needs a reason. */
  public Reply decideRelation(Actor a,UUID key,UUID id,Decide b){
   a.require(Perm.CONFIG_REVIEW);
   String note=b.note()==null||b.note().isBlank()?null:Domain.text(b.note(),1,400,"invalid_text").strip();
   if(!b.approve()&&note==null)throw new Violation("reason_required");
+  var ask=people.ask(a,SecondPersonService.REFERENCE);
   return db.command(a,key,"medicine_relation.decide",List.of(id,b),()->{
    Map<String,Object> r=db.one("SELECT status,proposed_by FROM "+S+"medicine_relations WHERE relation_id=? FOR UPDATE",id);
    if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(Db.uuid(r.get("proposedBy"))))throw new Violation("self_approval_denied");
+   boolean both=people.check(a,ask,r.get("proposedBy"),"self_approval_denied",()->List.of());
    String to=b.approve()?"ACTIVE":"REJECTED";
    db.jdbc.update("UPDATE "+S+"medicine_relations SET status=?,decided_by=?,decided_at=?,decision_note=?,row_version=row_version+1 WHERE relation_id=?",to,a.id(),db.ts(db.now()),note,id);
-   db.audit(a,key,"MEDICINE_RELATION",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,m());
+   db.audit(a,key,"MEDICINE_RELATION",id,b.approve()?"APPROVED":"REJECTED","PROPOSED",to,SecondPersonService.alone(both,m()));
    return new Reply(200,m("relationId",id,"status",to));
   });
  }

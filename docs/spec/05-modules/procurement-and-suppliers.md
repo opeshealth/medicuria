@@ -15,7 +15,7 @@ Handles purchase requests, approvals, orders, receipt and matching, and keeps th
 ## How the work goes
 
 - A request comes from a department or from a low stock level. Quotations are compared.
-- Another person approves. Nobody approves their own purchase. Two signatures above an amount is a setting (`two_signatures_above_minor`, off). It counts for supplier bills too.
+- Another person approves. The hospital can let the person who asked approve too (`requisition_approval_needs_second_person`, on), and let one person give both signatures (`two_signatures_need_second_person`, on). Two signatures above an amount is a setting (`two_signatures_above_minor`, off). It counts for supplier bills too.
 - The order goes to the supplier on paper. Goods are received, checked and matched with the order and the invoice.
 - The person who receives or matches confirms the papers. The records office can do it instead (`delivery_proof_by_records_office`, off).
 - A supplier is paid only after order, delivery and invoice match (`supplier_payment_needs_match`, on), and not by the person who asked for or received the goods (`supplier_payment_separate_people`, on).
@@ -58,6 +58,7 @@ Other pages in the menus: Reorder, Purchase requisitions, Quotations, Purchase o
 | `supplier_document_kinds` | Supplier document types | `[{"code": "REGISTRATION", "en": "Registration", "fr": "Im...` | on a page |
 | `supplier_payment_needs_match` | A supplier is paid only after order, delivery and invoice are matched (1 = yes, 0 = no) | `1` | on a page |
 | `supplier_payment_separate_people` | The person who asked for or received the goods does not record the payment (1 = yes, 0 = no) | `1` | on a page |
+| `supplier_invoice_needs_second_person` | The invoice of a purchase is matched and paid by a second person (1 = yes, 0 = no: the same person may) | `1` | on a page |
 | `two_signatures_above_minor` | Purchases and supplier bills above this amount need two signatures (smallest currency unit; 0 = off, one approval) | `0` | on a page |
 
 How settings work: [configuration](../04-configuration.md).

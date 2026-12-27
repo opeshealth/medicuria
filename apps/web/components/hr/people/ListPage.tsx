@@ -18,6 +18,8 @@ import {M24} from "../ui";
 import {WorkByJobSetting} from "../../signing/WorkByJobSetting";
 import styles from "./people.module.css";
 
+import {useModuleOn} from "../../../lib/app-shell/viewer-access";
+
 /** Lists whose new entry is made on its own page: device files are read, checked and applied on the import screen, office supplies are asked
  *  with the stock request form, and a final settlement is worked out in Payroll. */
 const SCREENS:Record<string,string>={"attendance-imports":screenPath("M24-S04"),stock:"/workforce/stock-requests/new",settlements:payHref("settlement")};
@@ -40,8 +42,8 @@ function Inner({listKey}:{listKey:string}){
  const area=areaOf(listKey);
  // A record of the staff register is entered with the right to staff files; people raise their own requests from their own pages.
  // Everybody can report their own blood exposure or accident.
- const screen=SCREENS[listKey];
- const canCreate=ownReport(listKey,role)||c.create.includes(role)&&(!!screen||mayCreate(c,role==="self",p.caps.can(M24.staffManage)));
+ const screen=SCREENS[listKey],screenOn=useModuleOn(listKey==="stock"?"M22":""); // office supplies are not asked while the stores are switched off
+ const canCreate=screenOn&&(ownReport(listKey,role)||c.create.includes(role)&&(!!screen||mayCreate(c,role==="self",p.caps.can(M24.staffManage))));
  const open=()=>p.openForm(createSpec(c,{lang,t,role,openForm:p.openForm,say:p.say},{onDone:data.reload}));
  const view=useMemo(()=>{
   const lc=q.trim().toLowerCase();

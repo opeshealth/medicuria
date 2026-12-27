@@ -288,8 +288,11 @@ function S03({c}:{c:Ctx}){
  };
  const requests=(list.data??[]).filter(a=>a.status==="REQUESTED"||a.status==="DECLINED"||a.windowStart);
  const w=WORDS[lang];
+ // The hospital switched patient requests off (portal setting patientAppointmentRequests): the service then lists nothing to ask for.
+ const notTaken=services.phase==="ready"&&(services.data??[]).length===0;
  return <>
-  <Head icon="calendar-plus" title={screenName("S03",lang)} sub={screenSub("S03",lang)} actions={<Btn primary icon="plus" label={x.askSlot} onClick={()=>setOpen(true)}/>}/>
+  <Head icon="calendar-plus" title={screenName("S03",lang)} sub={screenSub("S03",lang)} actions={<Btn primary icon="plus" label={x.askSlot} disabled={notTaken} onClick={()=>setOpen(true)}/>}/>
+  {notTaken&&<div role="status" className="cx-note" data-requests-not-taken=""><Ico name="info"/><span>{t.noServices}</span></div>}
   <Rule title={x.rule}>{t.confirmNote}</Rule>
   <StateView phase={list.phase} code={list.code} t={t} onRetry={()=>void list.reload()}/>
   {list.phase==="ready"&&<ListCard rows={requests} rowKey={a=>a.id} text={a=>humanize(a.serviceCode)+" "+statusWord(a.status,lang)} chipOf={a=>({key:a.status,label:statusWord(a.status,lang)})}
@@ -776,7 +779,7 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
   setMessage(x.nothing);
  };
  const second=menu[2];
- return <Dw20 className={styles.shell}>
+ return <Dw20 className={styles.shell+" "+styles.twoRows}>
   <header className="top" lang={lang} data-module="M18" data-screen={shown}>
    <div className={styles.topin}>
     <span className="brand" data-logo="">{brand}</span>

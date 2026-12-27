@@ -43,6 +43,10 @@ fi
 id=$(container insurance-core)
 [ -z "$id" ] || docker exec "$id" sh -c '[ -n "${MEDICURIA_INSURANCE_PROGRAMMES_BASE_URL:-}" ]' >/dev/null 2>&1 || \
   lacks "Claims are not sent to the programmes service" "set MEDICURIA_INSURANCE_PROGRAMMES_* when the hospital sends claims through it"
+# The token for the insurance module is written by clinical-peer-tokens; only whether it is there.
+id=$(container programmes-core)
+[ -z "$id" ] || docker exec "$id" sh -c '[ -n "${MEDICURIA_PROGRAMMES_OWNER_M20_ORIGIN:-}" ] && ls /run/medicuria-peers/programmes-owners/*.M20.jwt' >/dev/null 2>&1 || \
+  lacks "Insurers’ remittances cannot be matched: the claims are not confirmed" "run init/refresh-personas.sh in the secrets-init container, then recreate oidc-issuer, clinical-peer-tokens and programmes-core"
 [ -n "$(container m33-grant-sync)" ] || lacks "Rights given on Staff accounts do not reach the services" "start m33-grant-sync (compose.identity.yaml)"
 
 # Lists of receivers on which nobody works here now: the same rule as NotificationDeliveryService.listRoleRoutes. Two databases;

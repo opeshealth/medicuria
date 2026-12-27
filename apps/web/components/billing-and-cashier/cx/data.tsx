@@ -12,10 +12,12 @@ import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {ACCOUNT_MISSING,accountMissing} from "../../../lib/billing-and-cashier/posting-account";
 import type {PostingRole} from "../../../lib/billing-and-cashier/posting-account";
+import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
+import {shortestReference} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useW} from "./words";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {useBilling,useOptionLabel} from "../ui";
-const FALLBACK_ZONE = "Africa/Douala"; // platform default time zone (AGENTS section 4) when no facility zone is supplied
+const FALLBACK_ZONE = "Africa/Douala"; // until the hospital profile, which holds the time zone, is read
 
 export type Row={[k:string]:unknown};
 export const str=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
@@ -54,18 +56,18 @@ export const stateWord=(s:unknown)=>STATE[str(s).toUpperCase()]??(str(s)?str(s).
 
 /** Money as drawn ("13 000 FCFA"): the decimal places and the currency name are the hospital's; unknown decimals are never guessed. */
 export function useFmt(){
- const {digits,lang,currencyName}=useBilling();
+ const {digits,lang,currencyName}=useBilling();const zone=useFacilityProfile().timeZone||FALLBACK_ZONE;
  const money=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,c?currencyName(c):"",lang);},[digits,lang,currencyName]);
  const bare=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,"",lang).trim();},[digits,lang]);
  const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
- const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:FALLBACK_ZONE});},[lang]);
- const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:FALLBACK_ZONE});},[lang]);
+ const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:zone});},[lang,zone]);
+ const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:zone});},[lang,zone]);
  /** The clock of today, with the day in front for anything older: a bill or a shift of two days ago must not look like one of today. */
  const when=useCallback((iso:unknown)=>isToday(iso)||!str(iso)?time(iso):day(iso)+" "+time(iso),[time,day]);
  return {money,bare,short,time,day,when};
 }
 /** "Today" in the hospital's time zone, for "Received today". */
-export function isToday(iso:unknown,tz=FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
+export function isToday(iso:unknown,tz=facilityZone()??FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}
 
 /** GET with a reload; failures are kept so the page shows the drawn "service is not answering" state. */
 export function useGet<T>(path:string|null,query?:Record<string,string|number|undefined>,deps:unknown[]=[]){
@@ -76,11 +78,16 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
  return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
 }
+/** What the hospital switched off for this reader (M19 finance_manager_may_*; the service names it in closedToYou). Nothing is closed while it is not read. */
+export const isClosed=(answer:{closedToYou?:string[]}|undefined,key:string)=>answer?.closedToYou?.includes(key)===true;
+export function useClosedToMe(){const {data}=useGet<{closedToYou?:string[]}>("settings");return (key:string)=>isClosed(data,key);}
 type PartOf={items?:Row[];total?:number}|Row[];
 /** How one part of a list is asked for: in the address, or, for typed words, in the body (useSeek). */
 type AskPart=(path:string,query:Record<string,string|number|undefined>,part:{offset:number;limit:number},signal:AbortSignal)=>Promise<Result<PartOf>>;
 const inAddress:AskPart=(path,query,part,signal)=>call<PartOf>("GET",path,{signal,query:{...query,...part}});
 const inBody:AskPart=(path,query,part,signal)=>search<PartOf>(path as SearchedList,{q:str(query.q),...part},signal);
+/** How far back a search reads a list that the service does not search itself: the newest rows, as many as this. */
+export const SEARCH_ROWS=2000;
 /** A server-paged list (offset, limit): pages already read stay; "more" reads the next one. Every record stays reachable. */
 export function usePaged(path:string|null,query:Record<string,string|number|undefined>={},deps:unknown[]=[],limit=50,ask:AskPart=inAddress){
  const [pages,setPages]=useState(1);const [tick,setTick]=useState(0);
@@ -101,7 +108,7 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
     if(part.length<size)break;}
    setS({loading:false,items,total,of:q});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
- return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),busy:s.loading},reload:useCallback(()=>setTick(x=>x+1),[])};
+ return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),all:()=>setPages(p=>Math.max(p,Math.ceil(SEARCH_ROWS/limit))),busy:s.loading,failed:!!s.failure},reload:useCallback(()=>setTick(x=>x+1),[])};
 }
 /**
  * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
@@ -148,6 +155,14 @@ export const listOf=(d:unknown):Row[]=>Array.isArray(d)?d as Row[]:Array.isArray
 export function useAccountMissing(role:PostingRole):string|undefined{
  const w=useW();const g=useGet<Row[]>("config/system-accounts");
  return accountMissing(g.data,role)?w(ACCOUNT_MISSING[role]):undefined;
+}
+/**
+ * Refuses a transaction number shorter than the hospital accepts (M19 transaction_number_min_length) before anything is sent. The answer is the words for
+ * the cashier, with the length, or "" when the number is long enough.
+ */
+export function useReferenceShort(words:string){
+ const {lang}=useBilling();const least=shortestReference(useGet<{settings?:Row[]}>("settings").data?.settings);
+ return (ref:string|undefined)=>(ref??"").trim().length<least?`${words} (${lang==="fr"?`${least} caractères au moins`:`at least ${least} characters`})`:"";
 }
 /** The hospital's ways to pay, from its tender list: the codes are saved, the names shown. */
 export function useTenders(){

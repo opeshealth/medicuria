@@ -92,8 +92,10 @@ final class StayDetailsPgIntegrationTest {
   assertEquals("proposal_open",assertThrows(WardObservationSettings.Refused.class,()->tx(admin2,c->WardObservationSettings.propose(c,admin2,new WardObservationSettings.Proposal(UUID.randomUUID(),nums,p.flags(),"LOCAL_POLICY"),now))).code());
   assertEquals("self_approval",assertThrows(WardObservationSettings.Refused.class,()->tx(admin1,c->WardObservationSettings.decide(c,admin1,UUID.randomUUID(),v,"APPROVE","SECOND_PERSON_APPROVED",now))).code());
   var before=tx(reader,c->WardObservationSettings.view(c,reader));
-  assertEquals(4,((Map<?,?>)before.get("values")).get("roundHours"),"defaults until approved");
-  assertNotNull(before.get("pending"));
+  // Hours between rounds and the late minutes are in force only once a version is approved: the page says so instead of showing 4 hours.
+  assertNull(((Map<?,?>)before.get("values")).get("roundHours"));assertNull(((Map<?,?>)before.get("values")).get("taskLateMinutes"));
+  assertEquals(4,((Map<?,?>)before.get("defaults")).get("roundHours"));
+  assertNotNull(before.get("pending"));assertEquals(true,before.get("secondPerson"),"another person approves, as shipped");
   tx(admin2,c->WardObservationSettings.decide(c,admin2,UUID.randomUUID(),v,"APPROVE","SECOND_PERSON_APPROVED",now));
   var after=tx(reader,c->WardObservationSettings.view(c,reader));
   assertEquals(6,((Map<?,?>)after.get("values")).get("roundHours"));
@@ -106,6 +108,20 @@ final class StayDetailsPgIntegrationTest {
    assertThrows(SQLException.class,()->SafetyPgFixture.exec(c,"INSERT INTO adt_ward_observation_settings(tenant_id,facility_id,version,command_id,kind,refers_version,reason_code,proposed_by,changed_by,changed_at) VALUES(?,?,99,?,'DECLINED',?,'LOCAL_POLICY',?,?,now())",
     f.tenant,f.fac,UUID.randomUUID(),pv,admin1.actorId(),admin1.actorId()));
   }
+ }
+
+ /** The rule ward.limits_second_person is off: what one administrator saves is in force at once, once, and nothing is left waiting. */
+ @Test void wardSettingsApplyAtOnceWhenOnePersonMayDoBoth() throws Exception {
+  var admin=f.who(Set.of("clinical:workflow_rules"));
+  // Two administrators switch the rule off: a second-person rule waits for both.
+  for(var who:List.of(admin,f.who(Set.of("clinical:workflow_rules"))))tx(who,c->org.medicuria.workflowrules.WorkflowRules.change(c,who,UUID.randomUUID(),"ward.limits_second_person",null,false,"STAFFING",now));
+  Map<String,Integer> nums=new LinkedHashMap<>();for(var b:WardObservationSettings.NUMBERS)nums.put(b.name(),b.dflt());nums.put("roundHours",3);
+  var p=new WardObservationSettings.Proposal(UUID.randomUUID(),nums,Map.of("cleanBeforeReuse",true,"isolationWarning",true),"LOCAL_POLICY");
+  tx(admin,c->WardObservationSettings.propose(c,admin,p,now));
+  assertTrue(tx(admin,c->WardObservationSettings.propose(c,admin,p,now)).replayed());
+  var after=tx(admin,c->WardObservationSettings.view(c,admin));
+  assertEquals(3,((Map<?,?>)after.get("values")).get("roundHours"));assertNull(after.get("pending"));assertEquals(false,after.get("secondPerson"));
+  assertEquals(2,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='ward_observation_settings' AND aggregate_id=?",f.fac));
  }
 
  @Test void dischargePlanLinesAreAppendOnly() throws Exception {

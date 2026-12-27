@@ -313,3 +313,21 @@ test('a recalled batch is not offered to be set aside, recalled or released: not
   hospital({ ...base, [`GET ${P}/stock`]: [lot(), lot({ batchId: BATCH2, status: 'RECALLED' })] });
   assert.deepEqual((await SCREENS['w-inventory'].actions['Quarantine or recall'].fields[0].options(desk)).length, 1);
 });
+test('one person is enough for stock: the own movement, count and transfer may be decided, never those of a controlled medicine', async () => {
+  const rule = (required) => ({ [`GET ${P}/second-person`]: { stock: { required, version: 1 } }, [`GET ${P}/config/PRODUCT_CONTROL`]: [{ status: 'RETIRED', configKey: 'WARF5', body: { controlled: true } }] });
+  const mine = { proposedBy: desk.userId, status: 'PROPOSED', quantity: '2' }, count = { status: 'WAITING_APPROVAL', startedBy: desk.userId };
+  const routes = { ...base, [`GET ${P}/movements`]: [{ ...mine, movementId: DISP, productCode: MED }, { ...mine, movementId: HOLD, productCode: MED2.toUpperCase() }],
+    [`GET ${P}/counts`]: [{ ...count, countId: DISP, productCode: MED }, { ...count, countId: HOLD, productCode: MED2 }], [`GET ${P}/transfers`]: [{ ...mine, transferId: DISP, productCode: MED }, { ...mine, transferId: HOLD, productCode: MED2 }] };
+  const a = SCREENS['w-inventory'].actions, approve = SCREENS['w-returns-waste'].rowActions['Approve|Accorder'];
+  const seen = async (more) => {
+    const list = await rows('w-returns-waste', { ...routes, ...more }), ids = async (k) => (await a[k].fields[0].options(desk, null)).map((o) => o.value);
+    return [list.filter((r) => approve.when(r)).map((r) => r.id), await ids('Approve a count|Approuver comptage'), await ids('Approve a transfer|Approuver transfert')];
+  };
+  assert.deepEqual(await seen(rule(false)), [[DISP], [DISP], [DISP]]);
+  assert.match(await approve.noteRead(), /may also decide, except for a controlled medicine/);
+  assert.deepEqual(await seen(rule(true)), [[], [], []]);
+  assert.equal(await approve.noteRead(), 'The person who asked cannot decide.|La personne qui a demandé ne peut pas décider.');
+  assert.deepEqual(await seen({}), [[], [], []], 'the rule could not be read');
+  assert.match(await approve.noteRead(), /unless your hospital lets one person do both/);
+  assert.deepEqual(await seen({ ...rule(false), [`GET ${P}/config/PRODUCT_CONTROL`]: [403, {}] }), [[], [], []], 'the controlled medicines could not be read');
+});

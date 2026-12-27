@@ -8,7 +8,7 @@ import { mx } from '../medicuria/gateway';
 export type LeaveType = { id: string; code: string; paid: boolean };
 export type LeaveBalance = { leaveType: string; paid: boolean; /** null while the hire date is not known yet */ balance: string | null };
 export type LeaveRequestRow = { id: string; leaveType: string; fromDate: string; toDate: string; days: string | number; status: string; decisionNote?: string | null };
-export type MyLeave = { linked: boolean; leaveTypes?: LeaveType[]; balances?: LeaveBalance[]; requests?: LeaveRequestRow[] };
+export type MyLeave = { linked: boolean; /** Days of notice the hospital asks for (setting leave_notice_days). */ noticeDays?: number; leaveTypes?: LeaveType[]; balances?: LeaveBalance[]; requests?: LeaveRequestRow[] };
 
 /** GET me/leave (staff:self_profile): balances, leave types and the last 50 requests of the caller's own staff record. */
 export const myLeave = () => mx.get<MyLeave>('hr', 'hr/me/leave');

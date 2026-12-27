@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Where the consultation fee is charged: at triage arrival or when reception confirms identity",
   "labelFr": "Lieu de facturation des frais de consultation : à l'arrivée au triage ou à la confirmation d'identité par l'accueil",
+  "findEn": "consultation price where to pay",
+  "findFr": "prix de la consultation où payer",
   "type": "CHOICE",
   "default": "RECEPTION",
   "allowed": [

@@ -8,9 +8,12 @@ import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import {RulesInForceLink} from "../../facility-configuration/FirstDayLink";
 import catalog from "../../../lib/app-shell/catalog.json";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,homeTime} from "../../../lib/facility-profile";
+import {ofEarlierDay} from "../../../lib/consultation/earlier-day";
+import {useHomeRules} from "../../../lib/consultation/home-rules";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {DOCTOR_TEXT,LIMITS,parseQueue,attentionItems,consultationToResume,criticalResults,HOME_LINES,readyOnHome,navigable,nextToAttend,queueCounts,resultsToReview,nameState,shortRef,acuityCounts,parseBloodAsked,
  type Acuity,type MyPatient,type QueueTicket,type Result,type SourceId,type Stay} from "../../../lib/dashboards/doctor.mjs";
@@ -34,6 +37,7 @@ import {Card as DrawnCard,Btn as DrawnBtn} from "./drawn/Kit";
 import {setAllergyContext} from "../../allergies/allergy-context";
 import type {EncounterContext} from "../../encounters/encounter-context";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
+import {useLinkOn} from "../../../lib/app-shell/link-on";
 import {plainCode} from "../../../lib/dashboards/plain-code";
 // total-doctor-pages (home re-copy): the follow-ups of today (scheduling waitlist, the same read as the drawn Follow-ups page) and the names.
 import {useJsonRead} from "./DrawnMore";
@@ -58,11 +62,12 @@ export const waited=(t:T,iso:string|null,now:Date)=>{if(!iso)return "—";const 
 /** A link to another screen. With a patient it is a PatientTaskLink: the patient, visit, order or triage case travel in memory and the
  * destination opens on that patient without asking again; only non-identifying keys (ward, tab) stay in the address. */
 export function ScreenLink({screen:asked,children,className,context,patientId,caseId,orderId,wardId,tab,resultId}:{screen:string;/** Opens exactly this result (order or request) in the Results inbox. */resultId?:string|null;children:ReactNode;className?:string;context?:EncounterContext;patientId?:string;caseId?:string;orderId?:string;wardId?:string;tab?:string}){
- const inbox=resultId?routes.get("M11-S08"):undefined;
+ const on=useLinkOn(asked),inbox=resultId?routes.get("M11-S08"):undefined;
  if(resultId&&inbox)return <Link className={className} href={inbox} data-open-result="" onClick={e=>{workspaceNavigationIntent(e,inbox);handOffResult(resultId);}}>{children}</Link>;
  const screen=asked,base=routes.get(screen);
  if(!base)return <>{children}</>;
  const pid=context?.patient??patientId;
+ if(!on)return className?null:<>{children}</>;
  const query={...(wardId?{ward:wardId}:{}),...(tab?{tab}:{})};
  if(pid)return <PatientTaskLink screen={screen} className={className} patient={pid} encounter={context?.encounter} order={orderId} triageCase={caseId} query={query}>{children}</PatientTaskLink>;
  const params=new URLSearchParams(query);
@@ -176,10 +181,11 @@ async function ticketNow(entryId:string):Promise<QueueTicket|null>{
  */
 export function LargeActions({data,lang,t,statuses}:{data:DoctorData;lang:Lang;t:T;statuses:ShellState["statuses"]}){
  const me=useCurrentStaff();
+ useHomeRules(); // from how many hours on a ticket of an earlier day is passed over
  const queuePhase=data.phases.queue??"off",rows=data.data.queue??[];
  /** A press whose answer was lost. Until it is known, this button stays with that patient and repeats that very command: it never starts the next one. */
  const [lost,setLost]=useState<{command:QueueCommand;ticket:QueueTicket}|null>(null);
- const next=lost?.ticket??nextToAttend(rows),resume=consultationToResume(rows,me);
+ const next=lost?.ticket??nextToAttend(rows,ofEarlierDay),resume=consultationToResume(rows,me);
  // As on the queue row, Start waits until the patient can be named: the name has been read (or refused), or the day's queue number is there.
  const identified=next?rowIdentified(next,data.queueNames?.[next.patientId]?.loading===true):false;
  const [attend,setAttend]=useState<Attend>({kind:"idle"});
@@ -345,7 +351,8 @@ function NotConnected({children}:{children:ReactNode}){
 export function DoctorDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
   const router=useRouter();
   // The emergency physician's My work is the drawn emergency home (10-emergency.html, /workforce/emergency), not the ward doctor's.
-  const emergency=dashboardProfile(state.roleProfile)==="R04"&&(!workArea||workArea==="M03");
+  // With the emergency module switched off that page sends back here, so the general desk is shown.
+  const emergency=dashboardProfile(state.roleProfile)==="R04"&&state.statuses.M03!=="off"&&(!workArea||workArea==="M03");
   useEffect(()=>{if(emergency)router.replace("/workforce/emergency");},[emergency,router]);
   if(emergency)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
   return <DoctorDashboardDesk state={state} lang={lang} workArea={workArea}/>;
@@ -420,6 +427,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
  // "View all" of Follow-ups opens the follow-ups page of the drawn menu. Each only when this session may open it.
  const worklist=navigable(state.statuses.M04)?routes.get("M04-S01"):undefined;
  const needsHref=resultsHref??(worklist?worklist+"?list=needs":undefined);
+ const booking=state.statuses.M02!=="off"; // appointments switched off: no follow-ups card and no chart of booked patients
  const followUpsHref=navigable(state.statuses.M02)?routes.get("M02-S04"):undefined;
  // The drawn "Results ready" card shows two lines: the results that are not already the critical alert, else the critical ones.
  const readyResults=readyOnHome(d);
@@ -493,20 +501,20 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
        :<StateMessage {...(stateOf(resultsPhase,t,<HomeRetry lang={lang} onRetry={data.refresh}/>)??{kind:"empty" as const,message:t.empty})}/>}
      </div>
     </section>}
-    <section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
+    {booking&&<section id="doctor-followups" className={styles.sideCard} data-card="followups" aria-labelledby="doctor-followups-title">
      <CardHead id="doctor-followups-title" icon={Calendar} title={<span className={styles.titleText}>{t.followUpsTitle} <span className={styles.titleWhen}>{t.followUpsWhen}</span></span>} action={<ViewAll t={t} href={followUpsHref}/>}/>
      <FollowUpsToday lang={lang} timeZone={timeZone} now={now} again={queueReload}/>
-    </section>
+    </section>}
    </div>
   </div>
 
   {/* The three drawn charts under the queue. A chart whose read did not answer says so in one line. */}
   <div className={styles.charts} data-doctor-charts>
-   <section className={styles.chartCard} aria-labelledby="doctor-chart-hours" data-chart="hours" data-phase={ph("clinic")}>
+   {booking&&<section className={styles.chartCard} aria-labelledby="doctor-chart-hours" data-chart="hours" data-phase={ph("clinic")}>
     <CardHead id="doctor-chart-hours" icon={ChartColumn} title={t.chartHours}/>
     {ph("clinic")==="ready"||ph("clinic")==="empty"?<HourColumns lang={lang} starts={(d.clinic??[]).filter(a=>a.status!=="CANCELLED").map(a=>a.startsAt)} timeZone={timeZone}/>
      :ph("clinic")==="loading"?<HomeSkeleton lang={lang} rows={1}/>:<NotConnected>{w.hoursNone}</NotConnected>}
-   </section>
+   </section>}
    {queuePhase!=="off"&&queuePhase!=="denied"&&<section className={styles.chartCard} aria-labelledby="doctor-chart-acuity" data-chart="acuity" data-phase={queuePhase}>
     <CardHead id="doctor-chart-acuity" icon={TriangleAlert} title={t.chartAcuity}/>
     {queuePhase==="ready"||queuePhase==="empty"?<AcuityRing counts={acuity} t={t}/>:queuePhase==="loading"?<HomeSkeleton lang={lang} rows={1}/>:<StateMessage {...(tileState(queuePhase)??{kind:"unavailable" as const,message:t.unavailable})}/>}
@@ -518,7 +526,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
   <LatestActivity lang={lang} t={t} w={w}/>
   {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
   {/* Not in the drawing: shown only when the hospital switches it on (m03.doctorHome.showAllWorkflows). The page stays reachable. */}
-  {showAllWorkflows&&routes.get("G-S05")&&<a className={styles.allFlows} href={routes.get("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
+  {showAllWorkflows&&<a className={styles.allFlows} href={screenPath("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
   <p className={styles.footer}>MEDICURIA – {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
  </section></Dw2>;
 }
@@ -620,8 +628,8 @@ function ActivityCard({lang,t,w,read,cardRef}:ActivityWords&{read:ReturnType<typ
  * discharge that are due today. Each is a line with the patient, the reason (kept by the follow-up, joined as on the Follow-ups page) and the time. */
 function FollowUpsToday({lang,timeZone,now,again=0}:{lang:Lang;timeZone?:string|null;now:Date;again?:number}){
  const read=useJsonRead<Wait[]>("/api/scheduling/proxy/waitlist/page?limit=100",parseWaitlist,again);
- // The same window as the Follow-ups page. The start is fixed once, so the read is not repeated at every render.
- const [from]=useState(()=>facilityDay(now.getTime()-90*86400000,timeZone));
+ // How far back is a hospital setting. The start is fixed once, so the read is not repeated at every render.
+ const {reasonLookbackDays}=useHomeRules(),[start]=useState(()=>now.getTime()),from=facilityDay(start-reasonLookbackDays*86400000,timeZone);
  const reasons=useJsonRead<FollowUp[]>("/api/scheduling/proxy/follow-ups?limit=100&from="+from,parseFollowUps,again);
  const today=facilityDay(now,timeZone),open=(reasons.data??[]).filter(f=>f.status==="OPEN");
  const waits=(read.data??[]).filter(x=>(x.status==="WAITING"||x.status==="OFFERED")&&!!x.from&&facilityDay(x.from,timeZone)===today);

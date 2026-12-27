@@ -82,6 +82,5 @@ test("the settings screens leave navigation to the shell and use the shared stat
  const frame=readFileSync(resolve("apps/web/components/facility-configuration/M29ScreenFrame.tsx"),"utf8");
  assert.ok(!frame.includes("opsBack")&&!frame.includes("/workforce#app-content"),"no link back to the workspace: the shell breadcrumb does that");
  for(const kind of ["loading","login","denied","error"])assert.ok(frame.includes('<StateMessage kind="'+kind+'"'),kind);
- assert.equal(frame.split("<Title ").length-1,1,"one title");
- assert.match(frame,/Title=useContext\(UnderSettings\)\?"h2":"h1"/,"the page title, or the second heading under the drawn Settings page");
+ assert.equal(frame.split("<h1 ").length-1,1,"one title");
 });

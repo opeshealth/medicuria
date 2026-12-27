@@ -43,7 +43,10 @@
      "painScore",
      "wastedAmount",
      "comment",
-     "details"
+     "details",
+     "enteredOn",
+     "missingDetails",
+     "missingReason"
     ],
     "properties": {
      "doseId": {
@@ -267,6 +270,36 @@
        "null"
       ],
       "description": "The nurse's own words on a dose that was not given."
+     },
+     "enteredOn": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "PHONE",
+       null
+      ],
+      "description": "PHONE: recorded on the staff phone app (V1572). Null: elsewhere, or before V1572."
+     },
+     "missingDetails": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "enum": [
+        "BATCH",
+        "EXPIRY",
+        "SITE"
+       ]
+      },
+      "description": "What the hospital asks for and the record does not have. The database works out batch and expiry itself."
+     },
+     "missingReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Why it is not known, in the words of the nurse (V1610)."
      }
     }
    },
@@ -364,6 +397,13 @@
        "null"
       ],
       "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
+     },
+     "controlled": {
+      "type": [
+       "boolean",
+       "null"
+      ],
+      "description": "The medicine is on the fixed list of controlled medicines. False with witnessRequired true: the hospital asks for the witness (its own list or its rules). Null: not known. Display only."
      }
     }
    }
@@ -916,7 +956,7 @@
     "operationId": "administerDose",
     "x-capability": "medication:administer",
     "x-event": "MedicationAdministered",
-    "description": "A dose given after the late limit is recorded only with a check made with alreadyGiven, at the same time (occurredAt equals its givenAt; else 409 dose_too_late), as entryMode LATE with a reason (else 409 late_entry_required). The record and the event carry givenLate, the audit detail is given_late.",
+    "description": "A dose given after the late limit is recorded only with a check made with alreadyGiven, at the same time (occurredAt equals its givenAt; else 409 dose_too_late), as entryMode LATE with a reason (else 409 late_entry_required). The record and the event carry givenLate, the audit detail is given_late. When the hospital asks for them, a dose given without batch or expiry is refused (409 batch_and_expiry_required), and so is a drip or an injection without its place when the hospital has a place for that use (409 site_required). A dose from the phone (enteredOn PHONE) or entered after a downtime is never refused for this, and neither is a form that did not say it asked (detailsAsked absent, a page opened before the update) nor one with notKnownReason: the dose is kept and the record says what is missing and why. Only a form that asked and got neither the details nor a reason is refused.",
     "requestBody": {
      "required": true,
      "content": {
@@ -1048,6 +1088,23 @@
           "minLength": 1,
           "maxLength": 500,
           "description": "Comment or reason. Plain text on one line, without control characters."
+         },
+         "enteredOn": {
+          "type": "string",
+          "enum": [
+           "PHONE"
+          ],
+          "description": "Set by the gateway of the staff phone app, never by a browser. A dose given is then kept without batch, expiry or place, and the record says what is missing."
+         },
+         "detailsAsked": {
+          "type": "boolean",
+          "description": "true: the form asks for batch, expiry and place as the hospital set them, so a silent omission is refused. Absent on an older page: the dose is kept and marked."
+         },
+         "notKnownReason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Why batch, expiry or place is not known (label torn, brought by the family). The dose is kept and marked for the ward manager (V1610)."
          }
         }
        }
@@ -1145,7 +1202,8 @@
          },
          "escalationRef": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$"
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9:/_.\\-]{5,255}$",
+          "description": "Needed only for an outcome in escalationRequiredOutcomes of the pick lists; never for OMITTED."
          },
          "reviewAt": {
           "type": "string",
@@ -1474,6 +1532,7 @@
              "evidenceRef",
              "proposedBy",
              "proposedByMe",
+             "ownProposalAllowed",
              "approvedBy"
             ],
             "properties": {
@@ -1502,6 +1561,10 @@
              },
              "proposedByMe": {
               "type": "boolean"
+             },
+             "ownProposalAllowed": {
+              "type": "boolean",
+              "description": "true for a DRAFT that its author may approve: the rule medication.policy_second_person is off and the draft asks for no fewer witnesses or identity checks than the rules before it. Always false for the first rules and for a version that is not a draft."
              },
              "approvedBy": {
               "type": [
@@ -1745,6 +1808,50 @@
           "truncated"
          ],
          "properties": {
+          "withoutTimes": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "Signed ward orders with no dose to come, and the as-needed ones.",
+           "items": {
+            "type": "object",
+            "properties": {
+             "orderId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "need": {
+              "type": "string",
+              "enum": [
+               "NO_TIMES",
+               "TIMES_ENDED",
+               "AS_NEEDED"
+              ]
+             },
+             "lastGivenAt": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time"
+             },
+             "againFrom": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date-time",
+              "description": "As-needed orders: the end of the prescribed interval since the last dose given. Before it the screen warns, and the service answers as_needed_too_soon until a reason is sent. Null when none was given or the frequency names no interval."
+             }
+            }
+           }
+          },
+          "withoutTimesTruncated": {
+           "type": "boolean"
+          },
           "items": {
            "type": "array",
            "maxItems": 100,
@@ -1896,6 +2003,13 @@
                "null"
               ],
               "description": "A second person is needed because of the medicine. Null: not known. The dose check gives the binding answer; a manual identity check needs one too, unless the hospital setting medication.manual_dose_second_person is off. A controlled medicine always needs one."
+             },
+             "controlled": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "The medicine is on the fixed list of controlled medicines. False with witnessRequired true: the hospital asks for the witness (its own list or its rules). Null: not known. Display only."
              }
             }
            }
@@ -2247,7 +2361,7 @@
    "get": {
     "operationId": "getMedicationAdministrationPickLists",
     "x-capability": "medication:read",
-    "description": "Governed pick lists of the ACTIVE administration policy (W1-04): identity methods (manual flag), reason codes per OMITTED/REFUSED/HELD/LATE/CORRECTION, escalation outcomes, correction-witness rule, and the policy's optional reviewed EN/FR labels. Refuses policy_unconfigured (503) when no policy is active.",
+    "description": "Governed pick lists of the ACTIVE administration policy (W1-04): identity methods (manual flag), reason codes per OMITTED/REFUSED/HELD/LATE/CORRECTION, escalation outcomes, correction-witness rule, and the policy's optional reviewed EN/FR labels. Refuses policy_unconfigured (503) when no policy is active. Also read by the people who propose or approve the policy (medication:policy:propose, medication:policy:approve).",
     "parameters": [],
     "responses": {
      "200": {
@@ -2293,6 +2407,7 @@
           },
           "escalationRequiredOutcomes": {
            "type": "array",
+           "description": "Outcomes for which escalationRef and reviewAt are required. OMITTED is never among them: the record itself reports the dose to the doctor.",
            "items": {
             "type": "string"
            }
@@ -2437,7 +2552,8 @@
              "reasonCode",
              "correctedBy",
              "recordedAt",
-             "own"
+             "own",
+             "mayCountersign"
             ],
             "properties": {
              "correctionId": {
@@ -2501,7 +2617,11 @@
              },
              "own": {
               "type": "boolean",
-              "description": "true when the reader recorded this correction (they may not countersign it)"
+              "description": "true when the reader recorded this correction"
+             },
+             "mayCountersign": {
+              "type": "boolean",
+              "description": "false when the reader recorded it and the hospital wants another person (rule medication.correction_second_person)"
              },
              "medicationDisplay": {
               "type": [
@@ -2557,7 +2677,7 @@
    "post": {
     "operationId": "countersignMedicationCorrection",
     "x-capability": "medication:witness",
-    "description": "A different person countersigns one unwitnessed correction. Adds one row (never edited); the corrector is refused (403 witness_same_as_actor, also enforced by the database); a witnessed correction is refused (409 correction_not_applicable); a second countersignature is refused (409 conflict). Idempotent by commandId. Audit and outbox (MedicationAdministrationCorrectionCountersigned) in the same transaction.",
+    "description": "A different person countersigns one unwitnessed correction. Adds one row (never edited); the corrector is refused (403 witness_same_as_actor, also enforced by the database) unless the hospital switched off the rule medication.correction_second_person; a dose given with a witness or entered after a downtime always needs another person; a witnessed correction is refused (409 correction_not_applicable); a second countersignature is refused (409 conflict). Idempotent by commandId. Audit and outbox (MedicationAdministrationCorrectionCountersigned) in the same transaction.",
     "parameters": [
      {
       "name": "correctionId",
@@ -2673,7 +2793,7 @@
    "get": {
     "operationId": "readMedicationAdministrationDaySummary",
     "summary": "Doses recorded in one hospital day, counted by outcome and by route (drawing 3-nurse Reports)",
-    "description": "from (inclusive) and to (exclusive) are UTC instants at most 48 hours apart; the client sets them to the hospital day. Counts only. Same scope as the worklist: medication:facility sees the facility, otherwise only permitted patients. Read with medication:read; audited.",
+    "description": "from (inclusive) and to (exclusive) are UTC instants at most 48 hours apart; the client sets them to the hospital day. Counts, and the doses given that lack a detail the hospital asks for. Same scope as the worklist: medication:facility sees the facility, otherwise only permitted patients. Read with medication:read; audited.",
     "parameters": [
      {
       "name": "from",
@@ -2709,7 +2829,8 @@
           "given",
           "byOutcome",
           "byRoute",
-          "truncated"
+          "truncated",
+          "incomplete"
          ],
          "properties": {
           "from": {
@@ -2746,6 +2867,75 @@
           },
           "truncated": {
            "type": "boolean"
+          },
+          "incomplete": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "Doses given in the window that lack something the hospital asks for, for the ward manager.",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+             "patientId",
+             "doseId",
+             "medicationDisplay",
+             "occurredAt",
+             "actorId",
+             "enteredOn",
+             "missingDetails",
+             "missingReason"
+            ],
+            "properties": {
+             "patientId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "doseId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "medicationDisplay": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "occurredAt": {
+              "type": "string",
+              "format": "date-time"
+             },
+             "actorId": {
+              "type": "string"
+             },
+             "enteredOn": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "enum": [
+               "PHONE",
+               null
+              ]
+             },
+             "missingDetails": {
+              "type": "array",
+              "items": {
+               "type": "string",
+               "enum": [
+                "BATCH",
+                "EXPIRY",
+                "SITE"
+               ]
+              }
+             },
+             "missingReason": {
+              "type": [
+               "string",
+               "null"
+              ]
+             }
+            }
+           }
           }
          }
         }

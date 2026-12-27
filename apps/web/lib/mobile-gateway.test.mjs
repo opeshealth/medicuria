@@ -92,3 +92,17 @@ test("answers 502 when the service cannot be reached",async()=>{
  const {g}=gateway({upstream:()=>{throw new Error("down");}});
  assert.equal((await g(req("/api/mobile/v1/clinical/x"),["clinical","x"])).status,502);
 });
+test("keys that cannot be read are not a bad sign-in: 503, so the phone tries again and stays signed in",async()=>{
+ const g=createMobileGateway({env,verify:async()=>{throw new Error("jwks_unavailable");},exchange:async()=>({ok:true,token:"svc"}),fetcher:async()=>new Response("{}")});
+ const r=await g(req("/api/mobile/v1/clinical/x"),["clinical","x"]);
+ assert.equal(r.status,503);assert.deepEqual(await r.json(),{error:"identity_unavailable"});
+});
+test("tells the phone which modules are switched off, with an answer and with a refusal, and never to somebody who is not signed in",async()=>{
+ const make=(off,bearer={ok:true,token:"svc"})=>createMobileGateway({env,verify:async t=>t===TOKEN?{sub:"u1"}:null,exchange:async()=>bearer,switchedOff:off,fetcher:async()=>new Response("{}",{status:200})});
+ const ask=async(g,o)=>(await g(req("/api/mobile/v1/clinical/triage/facility-queue",o),["clinical","triage","facility-queue"])).headers.get("X-Medicuria-Modules-Off");
+ assert.equal(await ask(make(async()=>["M24","M29"])),"M24,M29");
+ assert.equal(await ask(make(async()=>[])),"none");
+ assert.equal(await ask(make(async()=>["M24"],{ok:false,status:403,error:"permission_denied"})),"M24");
+ assert.equal(await ask(make(async()=>["M24"]),{auth:null}),null);
+ assert.equal(await ask(make(async()=>{throw new Error("unknown");})),null);
+});

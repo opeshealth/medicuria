@@ -41,3 +41,20 @@
  .tools select,.tools button,.bell{min-height:var(--control-height-bedside)}
  .topin{gap:var(--space-2)}
 }
+/* The controls of the top bar keep their size: it is the search that gives way, so none lies over another. */
+@media(max-width:900px){.tools{flex:none}.tools button[data-action]{white-space:nowrap}}
+/* A phone has no room for all of them on one line, least of all in French: name and sign out on the first row, search, language, bell and person on
+   the second. The header is as high as two 48px rows, and the menu and the page start below it. */
+@media(max-width:640px){
+ .shell.twoRows{--portal-top:calc(2*var(--control-height-bedside) + 3*var(--space-1))}
+ .shell.twoRows :global(.top){height:var(--portal-top)}
+ .twoRows .topin{flex-wrap:wrap;row-gap:0}
+ .twoRows .topin::after{content:"";order:2;flex:0 0 100%;height:var(--space-1)}
+ .twoRows .tools{display:contents}
+ .twoRows .tools button[data-action]{order:1;flex:none;margin-inline-start:auto}
+ .shell.twoRows :global(.top) .topin>label{order:3;flex:1 1 0;height:var(--control-height-bedside)}
+ .twoRows .lang,.twoRows .bell,.twoRows .whoBox{order:4;flex:none}
+ .twoRows .whoBox{min-height:var(--control-height-bedside)}
+ .shell.twoRows :global(#side){top:var(--portal-top)}
+ .shell.twoRows :global(#main.page.cx){margin-top:var(--portal-top)}
+}

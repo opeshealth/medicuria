@@ -181,6 +181,10 @@ test("M21: money forms carry the hospital currency and whole amounts, and refuse
   {supplierId:SUP,totalMinor:100,currency:CUR,deliveryDays:Number(DAYS),noInterest:true,commandId:CMD});
  const pr=wireFor("purchase-requisitions","newpr");
  assert.equal(wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR,packs2:"3"},{},CMD),"fields_required");
+ const ask=more=>wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR,...more},{},CMD);
+ for(const x of ["5.000","5,000"])assert.equal(ask({price:x}),"unread:price",x);
+ assert.equal(ask({item2:SUP,packs2:"1",price2:"5.000"}),"unread:price2");assert.equal(ask({price:""}),"fields_required");
+ assert.equal(ask({price:"5 000"}).body.pricePerPackMinor,5000);
  assert.deepEqual(wireRequest(pr,"",{item:ID,packs:"2",price:PRICE,why:"low","$currency":CUR},{},CMD).body,
   {stockItemId:ID,packs:2,pricePerPackMinor:Number(PRICE),stockItemId2:null,packs2:null,pricePerPack2Minor:null,reason:"low",currency:CUR,commandId:CMD});
 });
@@ -250,4 +254,13 @@ test("Issue notes opens the issue that moves the stock, and lists the urgent iss
  const page=read("./StockDrawnPages.tsx");
  assert.match(page,/<UrgentIssue lang=\{lang\} onDone=/);assert.match(page,/omit=\{page === "issue-notes" \? \["urgissue"\]/);
  assert.match(page,/forms\?kind=URGENT_ISSUE&state=PENDING/);assert.match(page,/formId: r\.formId/);
+});
+
+test("a return sends the chosen reason, a paper the hospital's kind, and a match says when it does not open the payment",()=>{
+ const back=wireRequest(wireFor("supplier-returns","newsret"),"",{lot:ID+"|B1|L1",sup:ID,q:"4",why:"Broken",reasonCode:"DAMAGED"},{},CMD).body;
+ assert.equal(back.fields.reasonCode,"DAMAGED");assert.equal(FORM_FIELDS["supplier-returns/newsret"].last[0].source,"return-reasons");
+ const paper=wireRequest(wireFor("suppliers","supdoc"),SUP,{d:"HYGIENE","$label:d":"Hygiene paper",x:"2027-01-01"},{supplierId:SUP},CMD).body;
+ assert.equal(paper.kind,"HYGIENE");assert.equal(paper.title,"Hygiene paper");
+ const m=wireFor("invoice-matching","match");
+ assert.equal(m.after({}),null);assert.equal(m.after({paymentMayFollow:true}),null);assert.match(m.after({paymentMayFollow:false})[0],/another person/);
 });

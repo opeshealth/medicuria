@@ -52,7 +52,7 @@ test("the laboratory's menu has its Menu button, which leaves the icons",()=>{
 test("page size: as drawn unless the hospital chose large; one value, no release",()=>{
  assert.equal(displaySize({}),"drawn");assert.equal(displaySize({MEDICURIA_DISPLAY_SIZE:"large"}),"large");
  assert.equal(displaySize({MEDICURIA_DISPLAY_SIZE:"LARGE "}),"large");assert.equal(displaySize({MEDICURIA_DISPLAY_SIZE:"x"}),"drawn");
- for(const p of ["workforce","platform"])assert.match(read(`apps/web/app/${p}/layout.tsx`),/size=\{displaySize\(\)\}/);
+ for(const p of ["workforce","platform"])assert.match(read(`apps/web/app/${p}/layout.tsx`),/size=\{displaySize\(display\)\}/);
  assert.match(read("deploy/synthetic/compose.e2e.yaml"),/MEDICURIA_DISPLAY_SIZE: \$\{MEDICURIA_DISPLAY_SIZE:-drawn\}/);
 });
 test("the drawn size is for a desktop with a mouse only; the person's own Large text wins; print is untouched",()=>{

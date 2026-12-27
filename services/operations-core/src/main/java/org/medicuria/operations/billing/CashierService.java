@@ -576,7 +576,7 @@ public class CashierService {
   "AND NOT EXISTS(SELECT 1 FROM medicuria_operations.m19_refunds n WHERE n.cell_id=p.cell_id AND n.facility_id=p.facility_id AND n.payment_id=p.payment_id AND n.kind='NOT_RECEIVED') ";
  /**
   * The person who checks transfers found that this money never reached the hospital. The payment stays on record; its amount is taken off the bill with
-  * the mirror of its journal, so the patient owes it again. Never by the cashier who recorded it, never after it was checked as received, and
+  * the mirror of its journal, so the patient owes it again. Never by the cashier who recorded it (unless the hospital lets one person do both), never after it was checked as received, and
   * nothing is paid out. The entry is made by the billing service and decided by the person who checked, whose reason is kept.
   */
  public Map<String,Object> notReceived(Cmd c,UUID paymentId,Map<String,Object> raw){
@@ -589,7 +589,7 @@ public class CashierService {
    Map<String,Object> p=one("SELECT * FROM medicuria_operations.m19_payments WHERE cell_id=? AND facility_id=? AND payment_id=? FOR UPDATE",a,paymentId);
    Map<String,Object> t=one("SELECT * FROM medicuria_operations.m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a,p.get("tender_code"));
    if(!"CONFIRMED".equals(p.get("status"))||"CASH".equals(t.get("kind"))||Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
-   if(a.actor().equals(p.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"transfer_check_needs_second_person",p.get("created_by"),"maker_checker_violation");
    if(one("SELECT payment_id FROM medicuria_operations.m19_payment_verifications WHERE cell_id=? AND facility_id=? AND payment_id=?",a,paymentId)!=null)throw BillingException.conflict("payment_already_verified");
    if(one("SELECT refund_id FROM medicuria_operations.m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? AND status<>'REJECTED' LIMIT 1",a,paymentId)!=null)throw BillingException.conflict("payment_has_refund");
    UUID id=UUID.randomUUID();long amt=((Number)p.get("amount_minor")).longValue();
@@ -601,6 +601,7 @@ public class CashierService {
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status='SETTLED',settled_by=?,settled_at=clock_timestamp(),settlement_ref='NOT_RECEIVED',version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",a.actor(),a.cell(),a.facility(),id);
    takeOffBill(c,inv,amt);
    core.event(c,"PAYMENT",paymentId,"NOT_RECEIVED","CONFIRMED","CONFIRMED","m19.payment.not_received",Map.of("invoiceId",invoiceId.toString(),"amountMinor",amt,"reversalId",id.toString()));
+   if(alone)core.decidedAlone(c,"PAYMENT",paymentId,"CONFIRMED","NOT_RECEIVED");
    billing.clearance.recalculateInvoice(c,invoiceId);
    return Map.of("paymentId",paymentId.toString(),"status","NOT_RECEIVED","amountMinor",amt);
   });
@@ -613,7 +614,7 @@ public class CashierService {
    "settled_at=CASE WHEN status='SETTLED' THEN NULL ELSE settled_at END,version=version+1 WHERE cell_id=? AND facility_id=? AND invoice_id=?",amt,a.cell(),a.facility(),invoiceId);
   if(reopens)core.event(c,"INVOICE",invoiceId,"REOPENED","SETTLED","ISSUED","m19.invoice.reopened",Map.of("reason","refund_settled"));
  }
- /** Independent decision: the approver must not be the requester. */
+ /** The decision: another person than the one who asked, unless the hospital lets one person do both (refund_needs_second_person). */
  public Map<String,Object> decideRefund(Cmd c,UUID refundId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
   Body b=Body.of(raw,"decision","note","expectedVersion");
@@ -621,13 +622,14 @@ public class CashierService {
    Map<String,Object> r=lockRefund(a,refundId);
    if(b.optMinor("expectedVersion")!=null&&b.optMinor("expectedVersion")!=((Number)r.get("version")).longValue())throw BillingException.conflict("stale_version");
    if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(r.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"refund_needs_second_person",r.get("requested_by"),"maker_checker_violation");
    String d=b.text("decision",8);
    if(!d.equals("APPROVE")&&!d.equals("REJECT"))throw BillingException.bad("invalid_decision");
    String next=d.equals("APPROVE")?"APPROVED":"REJECTED";
    core.jdbc.update("UPDATE medicuria_operations.m19_refunds SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
     next,a.actor(),b.optText("note",240),a.cell(),a.facility(),refundId);
    core.event(c,"REFUND",refundId,d,"REQUESTED",next,"m19.refund."+next.toLowerCase(Locale.ROOT),Map.of("paymentId",r.get("payment_id").toString()));
+   if(alone)core.decidedAlone(c,"REFUND",refundId,next,d);
    AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.PAYMENT_REFUND,next.equals("APPROVED"),null,r.get("amount_minor"),r.get("currency"),b.optText("note",240));
    billing.clearance.recalculateInvoice(c,(UUID)r.get("invoice_id"));
    return Map.of("refundId",refundId.toString(),"status",next);
@@ -664,7 +666,7 @@ public class CashierService {
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT r.refund_id AS \"refundId\",r.payment_id AS \"paymentId\",r.invoice_id AS \"invoiceId\",r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_by AS \"requestedBy\",r.requested_at AS \"requestedAt\","+
    // Who asked and for which patient, as the other lists of requests say: the person who decides sees both, and their own request is marked.
-   "(r.requested_by=?) AS \"requestedByMe\",(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
+   "(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","refund_needs_second_person")+"(SELECT ac.patient_ref FROM medicuria_operations.m19_invoices i JOIN medicuria_operations.m19_accounts ac ON ac.cell_id=i.cell_id AND ac.facility_id=i.facility_id AND ac.account_id=i.account_id "+
    "WHERE i.cell_id=r.cell_id AND i.facility_id=r.facility_id AND i.invoice_id=r.invoice_id) AS \"patientRef\","+
    "r.decided_by AS \"decidedBy\",r.decision_note AS \"decisionNote\",r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.with_credit_note AS \"correctBill\",r.kind,r.version FROM medicuria_operations.m19_refunds r "+
    "WHERE r.cell_id=? AND r.facility_id=? AND (?::text IS NULL OR r.status=?) ORDER BY r.requested_at DESC LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));

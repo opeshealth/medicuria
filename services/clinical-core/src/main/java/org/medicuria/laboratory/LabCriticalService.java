@@ -21,8 +21,8 @@ import org.medicuria.security.TrustedAccessContext;
  * The alert is written when the critical value is ENTERED (V1246) and says "not yet validated" until the value is validated. That state, and a later correction or
  * return of the value, is read from the result itself, so one value has one alert for its whole life.
  *
- * Escalation timing is governed configuration (ESCALATION_TIMER); while the laboratory has none, the hospital setting lab.criticalEscalationMinutes and the
- * doctors on duty apply. It is COPIED into the notification when it is written. A timer only records escalated_at and the outbox event.
+ * Escalation timing is the hospital setting lab.criticalEscalationMinutes, then the doctors on duty. An ESCALATION_TIMER approved earlier gives the minutes only until
+ * the hospital sets that value itself (V1550), and still names who is told. It is COPIED into the notification when it is written. A timer only records escalated_at and the outbox event.
  * Acknowledgement is by the addressed recipient, by a clinician who has the patient in care, or by any holder of lab:critical_ack once the escalation has been
  * recorded. Each one signs in their own name, and the read-back confirmation is always needed.
  *
@@ -47,12 +47,12 @@ public final class LabCriticalService {
  /** {@code markReason}: why a person marked the result critical (MARKED only, V1356); null for a value outside a critical limit. */
  private static void create(Connection c, LabKernel k, TrustedAccessContext a, UUID resultId, UUID orderId, UUID patientId, String interpretation, UUID correlation, Instant at, boolean validated, String markReason) throws SQLException {
   UUID recipient = one(c, "SELECT ordering_clinician_id FROM lab_orders WHERE order_id = ?", r -> r.getObject(1, UUID.class), orderId);
-  Object[] timer = LabConfigService.active(c, "ESCALATION_TIMER", null, null, null, null);
   UUID id = UUID.randomUUID();
   Instant created = at.truncatedTo(ChronoUnit.MICROS);
-  int secs = timer == null ? Math.toIntExact(LabSettingsService.criticalEscalationMinutes(c) * 60L) : (Integer) timer[3];
+  LabSettingsService.Escalation esc = LabSettingsService.escalation(c);
+  int secs = esc.seconds();
   exec(c, "INSERT INTO lab_critical_notifications (tenant_id,facility_id,notification_id,result_id,order_id,patient_id,recipient_id,interpretation,status,created_at,timer_config_id,timer_seconds,escalate_to_role_code,due_at,marked_by,mark_reason) VALUES (?,?,?,?,?,?,?,?,'OPEN',?,?,?,?,?,?,?)",
-   a.tenantId(), a.facilityId(), id, resultId, orderId, patientId, recipient, interpretation, created, timer == null ? null : timer[0], secs, timer == null ? ON_DUTY : timer[4], created.plusSeconds(secs), markReason == null ? null : a.actorId(), markReason);
+   a.tenantId(), a.facilityId(), id, resultId, orderId, patientId, recipient, interpretation, created, esc.timerId(), secs, esc.roleCode(), created.plusSeconds(secs), markReason == null ? null : a.actorId(), markReason);
   k.outbox(c, a, "lab_critical", id, 1, "lab.critical.created", correlation, Map.of("notificationId", id.toString(), "resultId", resultId.toString(), "orderId", orderId.toString(),
    "patientId", patientId.toString(), "recipientId", recipient.toString(), "interpretation", interpretation, "validated", String.valueOf(validated)));
   LabFollowers.critical(c, k, a, id, orderId, patientId, validated, correlation);

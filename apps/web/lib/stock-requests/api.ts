@@ -20,7 +20,11 @@ export type RefusalCode="back_order_exists"|"batch_recalled"|"cancel_after_picki
  |"not_unit_member"|"operations_unavailable"|"receipt_by_issuer_denied"|"self_approval_denied"|"self_membership_denied"|"short_reason_required"|"stale_stock_balance"
  |"stale_version"|"stock_not_released";
 
-export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[]};
+export type RequestUnit={unitCode:string;en:string;fr:string;roles:UnitRole[];
+ /** This hospital has switched off new requests from this department (m22.laboratory.mayRequestStock); the service refuses them. */requestsOff?:boolean;
+ /** The hospital lets this department ask for medicines (M22 medicine_request_units); an older service omits it. */mayRequestMedicines?:boolean};
+/** The departments a new request can be made for. */
+export const askingUnits=(units:RequestUnit[])=>units.filter(u=>u.requestsOff!==true);
 export type CatalogueEntry={stockItemId:string;sku:string;title:string;unit:string|null;stockClass:string;available:number};
 export type StockRequestSummary={requestNo:string;unitCode:string;status:RequestStatus;priority:Priority;neededBy:string;requestedBy:string;
  requestedByName:string|null;createdAt:string;submittedAt:string|null;lineCount:number;backOrderQuantity:number;version:number;
@@ -41,6 +45,7 @@ export type StockRequest={requestId:string;requestNo:string;unitCode:string;stat
  headApprovedBy:string|null;headApprovedAt:string|null;approvedBy:string|null;approvedAt:string|null;approvalNote:string|null;
  rejectedBy:string|null;rejectedAt:string|null;rejectionReason:string|null;pickedBy:string|null;pickedAt:string|null;
  issueRef:string|null;issuedBy:string|null;issuedAt:string|null;carriedBy:string|null;receivedBy:string|null;receivedAt:string|null;
+ /** The hospital lets the person who made the request also decide it. */ ownDecisionAllowed?:boolean;
  shortReason:string|null;cancelledBy:string|null;cancelledAt:string|null;cancelReason:string|null;
  lines:StockRequestLine[];
  /** Empty for department callers. */
@@ -51,7 +56,7 @@ export type UnitDirectoryEntry={unitCode:string;en:string;fr:string;members:Unit
 /** One line that arrived short: an enquiry the stock office closes (no balance changes, the stock left the store at issue). */
 export type ShortDelivery={enquiryId:string;requestNo:string;unitCode:string;lineNo:number;stockItemId:string;sku:string|null;title:string|null;unit:string|null;
  lot:string|null;bin:string|null;issueRef:string|null;quantityIssued:number;quantityMissing:number;reason:string;state:"OPEN"|"CLOSED";
- reportedBy:string;reportedAt:string;closedBy:string|null;closedAt:string|null;finding:string|null};
+ reportedBy:string;reportedAt:string;closedBy:string|null;closedAt:string|null;finding:string|null;/** Who reported it may close it too. */ownDecisionAllowed?:boolean};
 /** The pharmacy's own request to the stores: one medicine and a quantity. It is never a stock office item. */
 export type MedicineRequest={requestNo:string;unitCode:string;medicineCode:string|null;medicineName:string;quantity:number;unit:string|null;
  status:"WAITING"|"APPROVED"|"REJECTED"|"RECEIVED";requestedBy:string;requestedAt:string;decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;
@@ -122,6 +127,8 @@ export const closeShortDelivery=(enquiryId:string,b:{finding:string;commandId:st
 // ---------- medicines the pharmacy asks the stores for (its own register, never a stock office item) ----------
 /** Units allowed to ask are the setting M22 medicine_request_units; the pharmacy is the shipped one. */
 export const PHARMACY_UNIT="PHARMACY";
+/** The person's units that may ask for medicines, as the service says. An older service says nothing: then only the pharmacy may. */
+export const medicineUnits=(units:RequestUnit[])=>units.filter(u=>u.mayRequestMedicines??u.unitCode===PHARMACY_UNIT);
 /**
  * The server enters a person in the unit of their HR department when they read their own units (setting M22 request_unit_from_department). Without that
  * read, a pharmacist who opens the pharmacy pages first is refused with not_unit_member. A read that fails stops nothing: the server decides on the request.

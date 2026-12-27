@@ -75,7 +75,15 @@ public class Platform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   @Bean JwtDecoder programmesJwtDecoder(@Value("${medicuria.programmes.issuer}")String issuer,

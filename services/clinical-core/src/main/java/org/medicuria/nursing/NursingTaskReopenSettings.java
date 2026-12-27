@@ -24,11 +24,16 @@ public final class NursingTaskReopenSettings {
  public NursingTaskReopenSettings(NursingTaskReminders.Connections connections,String authorizationRef){this.connections=Objects.requireNonNull(connections);this.authRef=NursingDb.authRef(authorizationRef);}
  public record Outcome(boolean replayed,long version){}
 
- /** Readable by anyone who works with tasks or administers the rules. */
+ /** Whether this person may reopen a task they marked done themselves: the rule of NursingTaskJdbc.reopen, so a list offers only what is accepted. */
+ static boolean ownAllowed(TrustedAccessContext a,String rule){
+  var caps=a.capabilities();boolean supervisor=caps.contains("nursing_task:cancel");
+  return !"DISABLED".equals(rule)&&(supervisor||!"SUPERVISOR_ONLY".equals(rule)&&(caps.contains("nursing_task:perform")||caps.contains(NursingTaskJdbc.DESK)));
+ }
+ /** Readable by anyone who works with tasks, reception's own tasks included, or administers the rules. */
  public Map<String,Object> settings(TrustedAccessContext a){
   var caps=a.capabilities();
-  if(!caps.contains("nursing_task:read")&&!caps.contains("nursing_task:perform")&&!caps.contains("nursing_task:cancel")&&!caps.contains(CHANGE))throw new Refused("permission_denied");
-  return NursingDb.tx(connections::open,c->view(c,a));
+  if(!caps.contains("nursing_task:read")&&!caps.contains("nursing_task:perform")&&!caps.contains("nursing_task:cancel")&&!caps.contains(NursingTaskJdbc.DESK)&&!caps.contains(CHANGE))throw new Refused("permission_denied");
+  return NursingDb.tx(connections::open,c->{var m=view(c,a);m.put("mayReopenOwn",ownAllowed(a,(String)m.get("allowedBy")));return m;});
  }
 
  /** The rule in force for the caller's facility (used inside the reopen transaction too). */

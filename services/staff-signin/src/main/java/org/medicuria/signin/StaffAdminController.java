@@ -140,12 +140,40 @@ class StaffAdminController {
    * the identity database (ONBOARD, the administrator's authority, as for blocking a device). Null when allowed, otherwise the refusal.
    * A GET passes its own fresh command id, as it changes nothing.
    */
-  ResponseEntity<String> authorizeSetter(String auth, String actor, String facility, String command) {
+  ResponseEntity<String> authorizeSetter(String auth, String actor, String facility, String command) { return authorizeSetter(auth, actor, facility, command, Set.of()); }
+  /**
+   * The right of a job that opens the settings page and nothing else: it prepares no account, gives no access and reviews nothing. Hospital
+   * administrator, hospital director and IT administrator.
+   */
+  static final String SETTINGS_RIGHT = "m33:settings_manage";
+  /** As above, or with that right among the rights the issuer signed for the person (StaffTokenGate). */
+  ResponseEntity<String> authorizeSetter(String auth, String actor, String facility, String command, Set<String> rights) {
     var bad = guard(auth, actor, facility, command);
     if (bad != null) return bad;
+    if (rights.contains(SETTINGS_RIGHT)) return null;
     UUID fac = UUID.fromString(facility);
     var ok = run(fac, c -> { one(c, "SELECT medicuria_identity.m33s_scope(?,?)::text", cell.get(), fac);
       one(c, "SELECT medicuria_identity.m33s_authority(?,?,?,'ONBOARD')::text", cell.get(), fac, UUID.fromString(actor)); return "ALLOWED"; });
+    return ok.getStatusCode().value() == 200 ? null : ok;
+  }
+
+  /**
+   * For the module switches: the hospital director, the hospital administrator and the IT administrator (services/identity/db/module_switch_authority_v1.sql).
+   * On an identity database without that file only the administrator's authority counts, so somebody can always switch a module on again.
+   */
+  ResponseEntity<String> authorizeModules(String auth, String actor, String facility, String command) {
+    var bad = guard(auth, actor, facility, command);
+    if (bad != null) return bad;
+    UUID fac = UUID.fromString(facility), who = UUID.fromString(actor);
+    var ok = run(fac, c -> {
+      if ("true".equals(one(c, "SELECT (to_regprocedure('medicuria_identity.module_switch_authority(uuid,uuid,uuid)') IS NOT NULL)::text"))) {
+        one(c, "SELECT medicuria_identity.module_switch_authority(?,?,?)::text", cell.get(), fac, who);
+      } else {
+        one(c, "SELECT medicuria_identity.m33s_scope(?,?)::text", cell.get(), fac);
+        one(c, "SELECT medicuria_identity.m33s_authority(?,?,?,'ONBOARD')::text", cell.get(), fac, who);
+      }
+      return "ALLOWED";
+    });
     return ok.getStatusCode().value() == 200 ? null : ok;
   }
 

@@ -12,6 +12,7 @@ import { codeOf, doc, doctorTold, freeBeds, freeBedsOf, int, lines, missing, myV
 import { chooseDeath, consentPaper, deathPaper, dischargeLetter, transfusionPaper } from './papers';
 import { beforeTheatre, operationRecord } from '../ward/papers';
 import { sendToWard } from '../ward/toWard';
+import { ISOLATION, isolationNote, noteIsolation } from '../../../bedMove/isolation';
 
 type When = { when?: (row: WireRow) => boolean };
 const ids = (row: WireRow | null) => { const r = rawOf(row); return { patientId: str(r.patientId).toLowerCase(), encounterId: str(r.encounterId).toLowerCase() }; };
@@ -117,13 +118,34 @@ const confirmDeath: FormWire = {
     return sent(sentToMortuary ? 'Death confirmed. The patient is on the mortuary’s list.|Décès confirmé. Le patient est sur la liste de la morgue.' : 'Death confirmed. The mortuary has not been told.|Décès confirmé. La morgue n’a pas été prévenue.');
   },
 };
+/** Warnings shown a moment ago: the same choice sent again is the nurse's yes. */
+const shown = new Map<string, number>();
+/** Stops once with the warning; the second press within five minutes goes on. */
+function askFirst(ctx: Ctx, choice: string, note: string | null): void {
+  const at = shown.get(choice);
+  shown.delete(choice);
+  if (!note || (at && Date.now() - at < 300_000)) return;
+  shown.set(choice, Date.now());
+  const [en, fr] = note.split('|');
+  refuse(ctx, `${en} Press the button again to go on.|${fr} Appuyez encore sur le bouton pour continuer.`);
+}
+const ISOLATION_FIELD = { l: 'Isolation for the patient|Isolement du patient', ty: 'select', options: async (ctx: Ctx) => Object.entries(ISOLATION).map(([value, label]) => ({ value, label: say(label as Bi, ctx) })) } as const;
+/** Gives the bed after the isolation question, and notes the isolation on it. */
+async function giveWithIsolation(ctx: Ctx, values: Record<number, string>, key: string, done: Bi) {
+  const need = values[2] ?? '';
+  askFirst(ctx, `${values[0]}|${values[1]}|${need}`, await isolationNote(values[1], { need }));
+  await giveBed(ctx, values[0], values[1], key);
+  return sent(await noteIsolation(values[1], need, stepKey(key, 30)) ? done : 'The patient is in this bed, but the isolation was not noted. Tell the ward.|Le patient est dans ce lit, mais l’isolement n’a pas été noté. Prévenez le service.');
+}
 const moveBed: FormWire = {
   fields: [
     { l: 'New bed|Nouveau lit', ty: 'select', req: true, options: freeBeds, hint: 'Only free beds are shown.|Seuls les lits libres sont affichés.' },
     { l: 'Reason|Motif', ty: 'select', req: true, o: ['Needs another ward|Doit changer de service', 'Change of bed only|Changement de lit seulement'] },
   ],
   async submit({ values, row, key, ctx }) {
-    await told(ctx, () => mx.command('clinical', 'POST', `clinical/encounters/${seg(ids(row).encounterId)}/bed-transfer`, { commandId: key, toBedId: values[0], reason: values[1].startsWith('Needs') ? 'TRANSFERRED' : 'BED_CHANGE' }, key));
+    const { encounterId } = ids(row);
+    askFirst(ctx, `${encounterId}|${values[0]}`, await isolationNote(values[0], { encounterId }));
+    await told(ctx, () => mx.command('clinical', 'POST', `clinical/encounters/${seg(encounterId)}/bed-transfer`, { commandId: key, toBedId: values[0], reason: values[1].startsWith('Needs') ? 'TRANSFERRED' : 'BED_CHANGE' }, key));
     return sent('Patient moved.|Patient déplacé.');
   },
 };
@@ -233,13 +255,13 @@ async function bedRows(ctx: Ctx): Promise<WireRow[]> {
 }
 const admitHere: FormWire & When = {
   when: (row) => int(rawOf(row).free) > 0,
-  fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed number|Numéro de lit', ty: 'select', req: true, options: (_ctx, row) => freeBedsOf(str(rawOf(row).wardId)) }],
-  async submit({ values, key, ctx }) { await giveBed(ctx, values[0], values[1], key); return sent('Patient admitted to this bed.|Patient installé dans ce lit.'); },
+  fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed number|Numéro de lit', ty: 'select', req: true, options: (_ctx, row) => freeBedsOf(str(rawOf(row).wardId)) }, ISOLATION_FIELD],
+  submit: ({ values, key, ctx }) => giveWithIsolation(ctx, values, key, 'Patient admitted to this bed.|Patient installé dans ce lit.'),
 };
 /** From the list of a ward: a waiting patient and any free bed. Shown to those who may assign beds (needs.ts). */
 const giveABed = {
-  fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed|Lit', ty: 'select', req: true, options: freeBeds }],
-  async submit({ values, key, ctx }) { await giveBed(ctx, values[0], values[1], key); return sent('Bed given.|Lit attribué.'); },
+  fields: [{ ...VISIT, options: waitingForBed }, { l: 'Bed|Lit', ty: 'select', req: true, options: freeBeds }, ISOLATION_FIELD],
+  submit: ({ values, key, ctx }) => giveWithIsolation(ctx, values, key, 'Bed given.|Lit attribué.'),
 } satisfies FormWire;
 export const admissions = () => mx.get<{ items?: Raw[] }>('clinical', 'clinical/adt/admission-requests').then((r) => rows(r.items));
 /** Patients whose admission was asked, then my other open visits. */
@@ -436,7 +458,7 @@ export const WARD: ScreenMap = {
   'w-mat-admissions': {
     list: { load: admissionRows, empty: 'Nobody is waiting for or in a maternity bed.|Personne n’attend ni n’occupe un lit de maternité.' },
     actions: {
-      'Admit or give a bed': { ...giveABed, fields: [{ ...giveABed.fields[0], l: 'Mother|Mère' }, giveABed.fields[1]] } satisfies FormWire,
+      'Admit or give a bed': { ...giveABed, fields: [{ ...giveABed.fields[0], l: 'Mother|Mère' }, giveABed.fields[1], ISOLATION_FIELD] } satisfies FormWire,
       Transfer: {
         fields: [
           { l: 'Mother|Mère', ty: 'select', req: true, options: async (ctx) => { const a = await getWardPatients(), here = a.filter((x) => maternityWard(x.ward?.name)), who = await people(here.map((x) => x.patientId), ctx); return here.map((x) => ({ value: x.id, label: join(who(x.patientId).name, x.ward?.name, x.bed?.label) })); } },

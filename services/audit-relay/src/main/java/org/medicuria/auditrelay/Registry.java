@@ -15,8 +15,32 @@ public final class Registry {
  private static final Pattern SETTING=Pattern.compile("[a-z_]+\\.[a-z_]+");
  private static final Pattern KEY=Pattern.compile("[a-z0-9][a-z0-9.-]{1,79}");
 
+ /**
+  * Which hospital setting a source row is about, for rows that know it: the column with the key of the setting, or the field of a JSON column. when/is: only
+  * the rows whose column holds this value are about a setting. module: the column with the module, where keys are unique only within one. verb: what happened,
+  * for a source without an action of its own. {@link Evidence#settingAction} puts it into the action code, so the central log says which setting it was.
+  */
+ public record Setting(String column,String field,String when,String is,String module,String verb){
+  public Setting{
+   for(String c:new String[]{column,field,when,module})if(c!=null&&!COLUMN.matcher(c).matches())throw new IllegalArgumentException("invalid_column");
+   if(column==null||(when==null)!=(is==null))throw new IllegalArgumentException("invalid_setting_mapping");
+   for(String code:new String[]{is,verb})if(code!=null&&!code.matches("[A-Z][A-Z_]{1,23}"))throw new IllegalArgumentException("invalid_setting_mapping");
+  }
+  /** The SQL that gives the key of the setting, with its module in front, or null for a row about something else. Every name in it was checked above. */
+  String sql(){
+   String key=field==null?"t."+column+"::text":"t."+column+"->>'"+field+"'";
+   if(module!=null)key="t."+module+"::text||'_'||"+key;
+   return when==null?key:"CASE WHEN t."+when+"='"+is+"' THEN "+key+" END";
+  }
+  List<String> columns(){return java.util.stream.Stream.of(column,when,module).filter(Objects::nonNull).toList();}
+ }
  public record Source(String key,String service,String table,String eventId,String actor,String action,String fixedAction,
-   String subject,String occurredAt,String outcome,Map<String,String> outcomeMap,List<String> scopeColumns,List<String> scopeSettings){
+   String subject,String occurredAt,String outcome,Map<String,String> outcomeMap,List<String> scopeColumns,List<String> scopeSettings,Setting setting){
+  /** A source whose rows do not say which setting they are about. */
+  public Source(String key,String service,String table,String eventId,String actor,String action,String fixedAction,
+    String subject,String occurredAt,String outcome,Map<String,String> outcomeMap,List<String> scopeColumns,List<String> scopeSettings){
+   this(key,service,table,eventId,actor,action,fixedAction,subject,occurredAt,outcome,outcomeMap,scopeColumns,scopeSettings,null);
+  }
   public Source{
    if(!KEY.matcher(key).matches())throw new IllegalArgumentException("invalid_source_key");
    if(!TABLE.matcher(table).matches())throw new IllegalArgumentException("invalid_table");
@@ -32,7 +56,11 @@ public final class Registry {
    if(action!=null)c.add(action);if(subject!=null)c.add(subject);if(outcome!=null)c.add(outcome);
    return c;
   }
-  public List<String> columns(){return columnsOf(eventId,actor,occurredAt,scopeColumns,action,subject,outcome);}
+  public List<String> columns(){
+   List<String> all=new ArrayList<>(columnsOf(eventId,actor,occurredAt,scopeColumns,action,subject,outcome));
+   if(setting!=null)all.addAll(setting.columns());
+   return all;
+  }
   /** Identity of the source inside M34. Stable because it derives only from the registry key. */
   public UUID sourceId(){return uuid("medicuria-audit-source|"+key);}
  }
@@ -40,6 +68,9 @@ public final class Registry {
 
  public static UUID uuid(String name){return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));}
  private static String text(JsonNode n,String f){JsonNode v=n.get(f);return v==null||v.isNull()?null:v.asString();}
+ private static Setting setting(JsonNode n){
+  return n==null||n.isNull()?null:new Setting(text(n,"column"),text(n,"field"),text(n,"when"),text(n,"is"),text(n,"module"),text(n,"verb"));
+ }
  private static List<String> strings(JsonNode n,String f,JsonNode fallback){
   JsonNode v=n.has(f)?n.get(f):fallback.get(f);List<String> out=new ArrayList<>();v.forEach(x->out.add(x.asString()));return out;
  }
@@ -55,7 +86,7 @@ public final class Registry {
     Map<String,String> map=new TreeMap<>();
     if(n.has("outcomeMap"))n.get("outcomeMap").properties().forEach(e->map.put(e.getKey(),e.getValue().asString()));
     Source s=new Source(text(n,"key"),text(n,"service"),text(n,"table"),text(n,"eventId"),text(n,"actor"),text(n,"action"),
-     text(n,"fixedAction"),text(n,"subject"),text(n,"occurredAt"),text(n,"outcome"),map,strings(n,"scopeColumns",defaults),strings(n,"scopeSettings",defaults));
+     text(n,"fixedAction"),text(n,"subject"),text(n,"occurredAt"),text(n,"outcome"),map,strings(n,"scopeColumns",defaults),strings(n,"scopeSettings",defaults),setting(n.get("setting")));
     if(!keys.add(s.key()))throw new IllegalArgumentException("duplicate_source_key");
     out.add(s);
    }

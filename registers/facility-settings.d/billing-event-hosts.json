@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Computers that may receive billing events (host names, comma separated)",
   "labelFr": "Ordinateurs autorisés à recevoir les événements de facturation (noms d'hôte, séparés par des virgules)",
+  "helpEn": "Billing news is sent only to the computers named here, for example the accounts system. Empty: nothing is sent.",
+  "helpFr": "Les informations de facturation ne sont envoyées qu’aux ordinateurs nommés ici, par exemple celui de la comptabilité. Vide : rien n’est envoyé.",
   "type": "string",
   "default": "",
   "scope": "facility",

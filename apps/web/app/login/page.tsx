@@ -6,12 +6,12 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {bilingualTitle} from "../../lib/app-shell/page-title";
 import Link from "next/link";
 import {cookies} from "next/headers";
-import {DRAWN_SIGN_IN_GROUPS,demoLoginEnabled,demoReviewersOnly,withSecondPerson} from "../../lib/demo-login.mjs";
+import {demoLoginEnabled,demoReviewersOnly,signInDepartments} from "../../lib/demo-login.mjs";
 import {OPS_COOKIE,opsConfig,opsDiscovery} from "../../lib/operations-auth";
 import {readReviewerProof} from "../../lib/app-shell/reviewer-proof.mjs";
 import {claimsWithKeptKeys} from "../../lib/issuer-keys.mjs";
 import {sessionId} from "../../lib/session-renewal.mjs";
-import {requestLanguage} from "../../lib/app-shell/request-language";
+import {signInLanguage} from "../../lib/app-shell/sign-in-language";
 import {LoginLanguagePreference} from "./LoginLanguagePreference";
 import {ArrowRight,ChevronDown,CircleHelp,FileText,Languages,RefreshCw,ShieldCheck,UserRound} from "lucide-react";
 import {LoginAnatomy,LoginStatus} from "./LoginAnatomy";
@@ -26,7 +26,7 @@ import {LoginRolePicker} from "./LoginRolePicker";
 import {LOGIN_TEXT as TEXT} from "./login-text";
 
 export const dynamic="force-dynamic";
-export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}});
+export const generateMetadata=bilingualTitle("Sign in · Medicuria","Connexion · Medicuria",{robots:{index:false,follow:false}},signInLanguage);
 
 /** Reviewers only (MEDICURIA_DEMO_LOGIN_FOR): the job list is shown to the browser that the start address would accept, and to nobody else. */
 async function reviewerHere(){
@@ -45,7 +45,7 @@ async function reviewerHere(){
  * The two fields are on this page when the sign-in service answers under this same web address; otherwise the button opens the service's page.
  */
 export default async function LoginPage({searchParams}:{searchParams:Promise<{lang?:string|string[];error?:string|string[];workspace?:string|string[];switch?:string|string[];ended?:string|string[]}>}){
- const params=await searchParams,locale=await requestLanguage(params.lang),t=TEXT[locale];
+ const params=await searchParams,locale=await signInLanguage(params.lang),t=TEXT[locale];
  const demo=demoLoginEnabled(process.env)&&(!demoReviewersOnly(process.env)||await reviewerHere());
  const operations=params.workspace==="operations";
  const verifiedStaff=!operations&&!process.env.MEDICURIA_OPS_OIDC_ISSUER&&Boolean(process.env.MEDICURIA_OIDC_ISSUER);
@@ -58,9 +58,9 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
    fieldsHere=!operations&&new URL(found.authorization_endpoint).origin===new URL(config.webOrigin).origin;
   }catch{/* Show retry control when issuer is unreachable. */}
  };
- const [{identity:hospital}]=await Promise.all([readPublicIdentity(2000),check()]);
+ const [{identity:hospital,display}]=await Promise.all([readPublicIdentity(2000),check()]);
  const contact=[hospital.address,hospital.phone].filter(Boolean).join(" · ");
- const roleGroups=!demo?[]:DRAWN_SIGN_IN_GROUPS.map(({drawing,en,fr,roles})=>({drawing,en,fr,roles:(params.switch==="1"?withSecondPerson(roles):roles).map(({id,en,fr})=>({id,en,fr}))}));
+ const roleGroups=!demo?[]:signInDepartments({reviewersOnly:demoReviewersOnly(process.env),secondPerson:params.switch==="1"});
 
  return <main className={styles.page} lang={locale} data-demo={demo||undefined}>
   <LoginLanguagePreference language={locale} explicit={params.lang==="en"||params.lang==="fr"}/>
@@ -120,7 +120,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
       <li><Link className="gx-link" data-login-privacy href={"/privacy-notice?lang="+locale}><ShieldCheck aria-hidden="true"/>{t.privacy}</Link></li>
       {demo&&<li><a className="gx-link" href="#choose-job"><ChevronDown aria-hidden="true"/>{t.demo}</a></li>}
      </ul>
-     <StaffAppDownload words={{title:t.appTitle,scan:t.appScan,tap:t.appTap,button:t.appButton,code:t.appCode}}/>
+     <StaffAppDownload settings={display} words={{title:t.appTitle,scan:t.appScan,tap:t.appTap,button:t.appButton,code:t.appCode}}/>
      <div className="glang" role="group" aria-label={t.language}>
       <Languages aria-hidden="true"/>
       {locale==="en"
@@ -140,7 +140,7 @@ export default async function LoginPage({searchParams}:{searchParams:Promise<{la
     <h2 id="choose-job">{t.demo}</h2>
     <p>{t.demoIntro}</p>
    </div>
-   <LoginRolePicker groups={roleGroups} locale={locale} available={available} labels={{select:t.demoSelect,hint:t.demoHint,submit:t.demoSubmit}}/>
+   <LoginRolePicker groups={roleGroups} locale={locale} available={available} labels={{search:t.demoSearch,hint:t.demoHint,none:t.demoNone,one:t.demoOne,many:t.demoMany}}/>
   </section>}
  </main>;
 }

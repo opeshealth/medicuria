@@ -79,7 +79,8 @@ public class DeliveryService {
   holdMeal(a,cmd,meal,block.getFirst());
   toException(a,cmd,tray,block.getFirst());
   incident(a,cmd,(UUID)meal.get("id"),tray==null?null:(UUID)tray.get("id"),incidentTypeFor(block),
-   block.contains("ALLERGEN_CONFLICT")?"CRITICAL":"HIGH","ESCALATED","Automatic safety block: "+String.join(",",block),"CLINICAL_DIETITIAN");
+   block.contains("ALLERGEN_CONFLICT")?"CRITICAL":"HIGH","ESCALATED","Automatic safety block: "+String.join(",",block),
+   FacilitySettings.firstCode(db,"incident_escalation_roles")); // the hospital's own list: its first role, DIETITIAN as shipped
   throw new CommittedRejection("diet_safety_block",block);
  }
 
@@ -193,12 +194,13 @@ public class DeliveryService {
   return db.command(a,cmd,"TRAY_ACK|"+id,t,()->{
    Map<String,Object> tray=trayLock(id,t.expectedVersion());
    if(!"DELIVERED".equals(tray.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(tray.get("deliveredBy")))throw new Violation("ack_must_be_independent");
+   boolean own=a.id().equals(tray.get("deliveredBy")),ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"tray_acknowledgement_people")<2;
+   if(own&&!ownAllowed)throw new Violation("ack_must_be_independent");
    Map<String,Object> meal=mealLock(tray.get("mealServiceId"));
-   db.jdbc.update("UPDATE medicuria_nutrition.trays SET status='ACKNOWLEDGED',acknowledged_by=?,acknowledged_at=clock_timestamp(),version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
+   db.jdbc.update("UPDATE medicuria_nutrition.trays SET status='ACKNOWLEDGED',acknowledged_by=?,acknowledged_at=clock_timestamp(),own_acknowledgement_allowed=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),ownAllowed,id);
    db.jdbc.update("UPDATE medicuria_nutrition.meal_services SET status='ACKNOWLEDGED',version=version+1,updated_at=clock_timestamp() WHERE id=?",meal.get("id"));
    db.audit(a,cmd,"MEAL",(UUID)meal.get("id"),"ACKNOWLEDGE","DELIVERED","ACKNOWLEDGED",((Number)meal.get("version")).longValue()+1,m());
-   db.audit(a,cmd,"TRAY",id,"ACKNOWLEDGE","DELIVERED","ACKNOWLEDGED",t.expectedVersion()+1,m());
+   db.audit(a,cmd,"TRAY",id,"ACKNOWLEDGE","DELIVERED","ACKNOWLEDGED",t.expectedVersion()+1,m("ownDelivery",own,"ownAllowed",ownAllowed));
    return new Reply(200,tray(id));
   });
  }
@@ -247,17 +249,18 @@ public class DeliveryService {
    return new Reply(200,db.one("SELECT * FROM medicuria_nutrition.delivery_incidents WHERE id=?",id));
   });
  }
- /** Closes an incident with a note. Never the person who reported it. */
+ /** Closes an incident with a note. The person who reported it may only where the hospital lets one person do both (incident_resolution_people). */
  public Reply resolve(Actor a,UUID cmd,UUID id,ResolveRequest r){
   a.require(Perm.INCIDENT_RESOLVE);
   return db.command(a,cmd,"INCIDENT_RESOLVE|"+id,r,()->{
    Map<String,Object> i=incidentLock(id,r.expectedVersion());
    if("RESOLVED".equals(i.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(i.get("reporterId")))throw new Violation("resolver_must_be_independent");
+   boolean own=a.id().equals(i.get("reporterId")),ownAllowed=FacilitySettings.number(FacilitySettings.current(db),"incident_resolution_people")<2;
+   if(own&&!ownAllowed)throw new Violation("resolver_must_be_independent");
    if(r.note()==null||r.note().isBlank()||r.note().length()>500)throw new Violation("resolution_note_required");
    db.jdbc.update("UPDATE medicuria_nutrition.delivery_incidents SET status='RESOLVED',resolved_by=?,resolved_at=clock_timestamp(),resolution_note=?,"+
-    "version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),r.note(),id);
-   db.audit(a,cmd,"INCIDENT",id,"RESOLVE",(String)i.get("status"),"RESOLVED",r.expectedVersion()+1,m());
+    "own_resolution_allowed=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),r.note(),ownAllowed,id);
+   db.audit(a,cmd,"INCIDENT",id,"RESOLVE",(String)i.get("status"),"RESOLVED",r.expectedVersion()+1,m("ownReport",own,"ownAllowed",ownAllowed));
    return new Reply(200,db.one("SELECT * FROM medicuria_nutrition.delivery_incidents WHERE id=?",id));
   });
  }

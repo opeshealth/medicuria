@@ -383,6 +383,7 @@ final class ProcurementPgTest {
   var exact=p.recordInvoice(clerk(),rec2.id(),new ProcurementService.InvoiceRequest(inv2,8000,"XAF",UUID.randomUUID()));
   assertEquals(true,exact.get("threeWayAgrees"));
   evidence(rec2.id(),"MATCH",5,"invoice_matched",inv2);
+  // (V1794: the clerk may when supplier_invoice_needs_second_person is 0, see SupplierPaymentsDocumentsPgTest)
   // invoice clerk may not also be the matcher; the receiving officer may not match either; wrong invoice ref denied
   denied("match_segregation_denied",()->next(s,rec2,"MATCH",clerk(),Map.of("invoiceRef",inv2)));
   denied("maker_checker_denied",()->next(s,rec2,"MATCH",actor(officer,"m21:match"),Map.of("invoiceRef",inv2)));
@@ -474,5 +475,51 @@ final class ProcurementPgTest {
   var foreign=new OperationWorkflow.Actor(officer,cell,UUID.randomUUID(),Set.of("m21:read"));
   denied("not_found",()->p.document(foreign,po.id(),"PO",null));
   denied("capability_denied",()->p.document(actor(outsider,"m22:read"),po.id(),"PO",null));
+ }
+
+ /** What one person did alone: one audit line each. */
+ private long alone(UUID item,String action){
+  return admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND item_id=? AND action=? AND actor_id=?",Long.class,cell,item,action+"_WITHOUT_SECOND_PERSON",officer);
+ }
+ private void onePerson(String module,String key){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,?,?,'0'::jsonb,?)",cell,facility,module,key,clerk);
+ }
+ /** Settings M21 receipt_needs_second_person (V1727) and M22 stock_check_needs_second_person (V1723). */
+ @Test void whoOrderedReceivesAndChecksTheGoodsOnlyByTheHospitalsChoice(){
+  ready();var s=store();var p=procurement(s);var office=new StockOfficeService(s,new JdbcTemplate(ds));
+  UUID item=UUID.randomUUID();
+  admin().update("INSERT INTO medicuria_operations.items(id,cell_id,facility_id,module_id,record_type,status,version,created_by,last_actor,fields) "+
+   "VALUES(?,?,?,'M22','STOCK_ITEM','AVAILABLE',1,?,?,'{\"title\":\"synthetic gauze\",\"sku\":\"ONE-1\",\"stockClass\":\"GENERAL_SUPPLIES\"}'::jsonb)",item,cell,facility,clerk,clerk);
+  var po=orderedPo(s,p,"cc-"+UUID.randomUUID(),10_000_000,10,1000);
+  var me=actor(officer,"m21:receive","m21:read","m22:read","m22:adjust");
+  var receipt=new ProcurementService.ReceiptRequest("GRN-ONE-"+po.id().toString().substring(0,6),
+   List.of(new ProcurementService.ReceiptLineInput(1,5,5,"GOOD",item,"ONE1","B1",null,null,null,true,true,true,true,null,null,null,null)),UUID.randomUUID());
+  denied("receiver_is_orderer",()->p.recordReceipt(me,po.id(),receipt));
+  onePerson("M21","receipt_needs_second_person");
+  p.recordReceipt(me,po.id(),receipt);
+  p.recordReceipt(me,po.id(),receipt); // the first answer was lost: nothing is received twice
+  assertEquals(1L,alone(po.id(),"GOODS_RECEIVED"));
+  UUID hold=admin().queryForObject("SELECT hold_id FROM medicuria_operations.stock_intake_holds WHERE stock_item_id=?",UUID.class,item);
+  var decision=new StockOfficeService.IntakeDecisionRequest("checked",UUID.randomUUID());
+  denied("maker_checker_denied",()->office.decideIntake(me,hold,true,decision));
+  onePerson("M22","stock_check_needs_second_person");
+  assertEquals("RELEASED",office.decideIntake(me,hold,true,decision).get("state"));
+  assertEquals("5/0",admin().queryForObject("SELECT on_hand||'/'||held FROM medicuria_operations.stock_balances WHERE item_id=?",String.class,item));
+  assertEquals(1L,alone(item,"INTAKE_DECIDED"));
+ }
+
+ /** Setting M21 requisition_approval_needs_second_person (V1730). */
+ @Test void whoAskedForAPurchaseApprovesItOnlyByTheHospitalsChoice(){
+  ready();var s=store();var p=procurement(s);var sup=supplier(s);var me=actor(officer,"m21:approve","m21:read");
+  var asked=requisition(s,sup,"cc-"+UUID.randomUUID(),600);lines(p,asked.id(),3,200);
+  var r=next(s,asked,"SUBMIT",officer(),Map.of());
+  denied("maker_checker_denied",()->next(s,r,"APPROVE",me,Map.of()));
+  onePerson("M21","requisition_approval_needs_second_person");
+  assertEquals("APPROVED",next(s,r,"APPROVE",me,Map.of()).status());
+  assertEquals(1L,alone(r.id(),"PURCHASE_REQUEST_DECIDED"));
+  assertEquals(true,admin().queryForObject("SELECT approval_single_person_allowed FROM medicuria_operations.items WHERE id=?",Boolean.class,r.id()));
+  // The choice is for purchase requests: approving the own supplier keeps its own setting.
+  var own=create(s,"SUPPLIER",officer(),data("title","Synthetic own supplier","registrationRef","RC-2","taxRef","NIU-2","qualificationRef","QUAL-OWN"));
+  denied("maker_checker_denied",()->next(s,own,"QUALIFY",actor(officer,"m21:qualify"),Map.of()));
  }
 }

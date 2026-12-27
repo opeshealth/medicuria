@@ -20,6 +20,7 @@ import {useRouter,useSearchParams} from "next/navigation";
 import {ArrowLeft,ArrowRight,Bell,BellRing,CheckCheck,Clock,ExternalLink,Eye,FileText,History,Info,ListChecks,MousePointerClick,Printer,Settings,Shapes,Tag,X} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
 import {csrfHeader} from "../../../../lib/clinical-bff";
+import {useNoticeRecords} from "../../../../lib/app-shell/notice-record";
 import {showTime,facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {facilityDay} from "../../../../lib/facility-format";
 import {shownPhase,useJsonRead} from "../DrawnMore";
@@ -146,6 +147,8 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const list=byTab.filter(i=>(!desk||!words||[i.title,i.body,i.patientName,i.reference].filter(Boolean).join(" ").toLowerCase().includes(words))&&(!typeF||i.templateRef===typeF)&&(day==="all"||!i.createdAt?day==="all":(facilityDay(i.createdAt,zone)===today)===(day==="today")));
  const inboxPhase=shownPhase(inbox),ready=inboxPhase==="ready";
  const pick=items.find(i=>i.id===chosen)??null;
+ // Whose result and which test, for a reader who may see it; never the reference the service sends.
+ const recordOf=useNoticeRecords(items.map(i=>i.reference),lang);
  // As drawn for reception, a notification that is previewed or opened is marked read, once. Other roles mark read with the button only.
  const toRead=desk&&pick&&!pick.read?pick.id:null,tried=useRef<string|null>(null);
  useEffect(()=>{if(toRead&&tried.current!==toRead){tried.current=toRead;void markRead([toRead]);}},[toRead,markRead]);
@@ -159,7 +162,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
   if(!pick)return <Page data-drawn-doctor="notification">
    <Head icon={BellRing} title={t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn>{close}</>}/>
    <Unread phase={inboxPhase} lang={lang} what={t.what}/>{ready&&<p className={cx.empty} role="status">{t.notFound}</p>}</Page>;
-  const record=pick.reference||pick.patientName||"—",todo=pick.acked?null:actionNeeded(pick)||urgent(pick)?t.mustAck:t.noAction;
+  const record=recordOf(pick.reference)||pick.patientName||"—",todo=pick.acked?null:actionNeeded(pick)||urgent(pick)?t.mustAck:t.noAction;
   if(view==="print"){
    const place=hospital.values,city=place.city;
    // The printed record is bilingual, as drawn; a fact the server does not send stays a dash.
@@ -210,7 +213,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
      <Unread phase={inboxPhase} lang={lang} what={t.what}/>
      {ready&&<>{desk&&list.length===0?<p className={cx.empty}>{t.noMatch}</p>:<Table lang={lang} caption={t.title} empty={list.length===0} cols={[{icon:Bell,label:t.notification},{icon:Shapes,label:t.type},{icon:Clock,label:t.when},{icon:Tag,label:t.marks},{icon:MousePointerClick,label:t.actionCol}]}>
       {shown.map(i=><tr key={i.id} data-unread={i.read?undefined:""}><td>{desk?<button type="button" className={nt.pick} aria-pressed={chosen===i.id} onClick={()=>setChosen(i.id)}><b className={cx.n}>{i.title||"—"}</b>{(i.body||i.patientName)&&<small>{i.body||i.patientName}</small>}</button>
-        :<><b className={cx.n}>{i.title||"—"}</b>{i.patientName&&<small>{i.patientName}</small>}</>}</td>
+        :<><b className={cx.n}>{i.title||"—"}</b>{(i.patientName||(!i.body&&recordOf(i.reference)))&&<small>{i.patientName||recordOf(i.reference)}</small>}</>}</td>
        <td>{i.templateRef?typeName(i.templateRef):"—"}</td><td>{when(i.createdAt)}</td>
        <td>{marks(i)}</td>
        <td><span data-row-actions=""><Btn primary={!desk} icon={desk?ExternalLink:Eye} onClick={()=>desk?openOne(i.id):setChosen(i.id)}>{t.open}</Btn></span></td></tr>)}
@@ -221,7 +224,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
     <Card icon={Eye} title={pick?pick.title||t.notification:t.notification} id="nt-preview">
      {!pick?<p className={cx.empty}>{t.preview}</p>:desk?<>
       <div className={nt.marks}>{marks(pick)}</div><p className={nt.text}>{pick.body||pick.title||"—"}</p>
-      <dl className={nt.facts}><dt>{t.from}</dt><dd><Names>{name=>name(pick.sender)}</Names></dd><dt>{t.when}</dt><dd>{when(pick.createdAt)}</dd><dt>{t.record}</dt><dd>{pick.reference||pick.patientName||"—"}</dd></dl>
+      <dl className={nt.facts}><dt>{t.from}</dt><dd><Names>{name=>name(pick.sender)}</Names></dd><dt>{t.when}</dt><dd>{when(pick.createdAt)}</dd><dt>{t.record}</dt><dd>{recordOf(pick.reference)||pick.patientName||"—"}</dd></dl>
       <div className={cx.acts}><Btn primary tall icon={ExternalLink} onClick={()=>openOne(pick.id)}>{t.details}</Btn><Btn tall icon={ArrowRight} href={pick.deepLink} why={pick.deepLink?null:t.noRecord}>{t.openRecord}</Btn></div></>:<>
       {pick.patientName&&<p>{pick.patientName}</p>}{pick.body&&<p className={nt.text}>{pick.body}</p>}
       {/* a nurse's report to the doctor: who, what and when, with the patient to open (nothing for any other message) */}

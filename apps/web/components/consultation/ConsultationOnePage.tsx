@@ -15,6 +15,8 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {NOTE_LIMITS,type NoteField} from "../../lib/consultation/visit-note.mjs";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
+import {useBloodOptions} from "../../lib/blood-bank/options";
 import {bloodProducts} from "../dashboards/doctor/drawn/TransfusionRequestForm";
 import type {OfferedExam} from "../imaging/OfferedImagingPicker";
 import type {ConsultationDesk,DrawerKind} from "./ConsultationDrawers";
@@ -40,7 +42,7 @@ const T={
   question:"Question for the radiologist",bloodNote:"The blood bank reserves the units after the cross-match.",send:"Send requests",send1:"Send 1 request",sendN:"Send {n} requests",
   sendNone:"Choose a test, a scan or a blood product first.",needsForm:"The imaging request opens for its safety questions.",
   none:"None ordered.",noneRx:"None prescribed.",noVital:"Not recorded",critical:"Critical value",abnormal:"Out of range",
-  asYouType:"Saved as you type.",saving:"Saving…",saved:"Saved",waiting:"Not saved yet",signed:"Signed. A signed note no longer changes.",another:"Write another note",
+  asYouType:"Saved as you type.",readingNote:"Reading the note…",saving:"Saving…",saved:"Saved",waiting:"Not saved yet",signed:"Signed. A signed note no longer changes.",another:"Write another note",
   retry:"Try again",conflict:"This note was changed elsewhere since you opened it. Nothing was overwritten.",mine:"Keep this text",stored:"Use the saved text",
   bar:"Actions for this patient",holds:"What this visit holds",notes:"Notes",tests:"Tests",diagnosis:"Diagnosis",yes:"Saved for this visit",no:"Not yet saved",
   draft:"Save draft",draftSaved:"Draft saved.",draftNone:"Nothing is written yet.",
@@ -55,7 +57,7 @@ const T={
   question:"Question au radiologue",bloodNote:"La banque de sang réserve les poches après l’épreuve de compatibilité.",send:"Envoyer les demandes",send1:"Envoyer 1 demande",sendN:"Envoyer {n} demandes",
   sendNone:"Choisissez d’abord une analyse, un examen ou un produit sanguin.",needsForm:"La demande d’imagerie s’ouvre pour ses questions de sécurité.",
   none:"Aucune demande.",noneRx:"Aucune prescription.",noVital:"Non mesuré",critical:"Valeur critique",abnormal:"Hors norme",
-  asYouType:"Enregistré au fil de la saisie.",saving:"Enregistrement…",saved:"Enregistré",waiting:"Pas encore enregistré",signed:"Signée. Une note signée ne change plus.",another:"Écrire une autre note",
+  asYouType:"Enregistré au fil de la saisie.",readingNote:"Lecture de la note…",saving:"Enregistrement…",saved:"Enregistré",waiting:"Pas encore enregistré",signed:"Signée. Une note signée ne change plus.",another:"Écrire une autre note",
   retry:"Réessayer",conflict:"Cette note a été modifiée ailleurs depuis son ouverture. Rien n’a été remplacé.",mine:"Garder ce texte",stored:"Prendre le texte enregistré",
   bar:"Actions pour ce patient",holds:"Ce que contient cette consultation",notes:"Notes",tests:"Examens",diagnosis:"Diagnostic",yes:"Enregistré pour cette consultation",no:"Pas encore enregistré",
   draft:"Enregistrer le brouillon",draftSaved:"Brouillon enregistré.",draftNone:"Rien n’est encore écrit.",
@@ -120,7 +122,7 @@ export function ConsultationOnePage(p:OnePageProps){
   return()=>c.abort();},[]);
  const examName=(e:OfferedExam)=>lang==="fr"&&e.examFr?e.examFr:e.examEn;
  // Blood already asked for this patient, from the blood bank itself.
- const [blood,setBlood]=useState<Lines>({say:t.reading}),products=bloodProducts(lang),{patientId,bloodTurn}=p;
+ const bloodOn=useModuleOn("M15"),[blood,setBlood]=useState<Lines>({say:t.reading}),bloodOffer=useBloodOptions(),products=bloodProducts(lang),{patientId,bloodTurn}=p;
  useEffect(()=>{let live=true;
   void bloodApi<{requestId:string;product:string;units:number;status:string;createdAt:string}[]>("GET","requests",{query:{patientRef:patientId.toLowerCase(),limit:200}}).then(r=>{
    if(!live)return;
@@ -131,7 +133,7 @@ export function ConsultationOnePage(p:OnePageProps){
     what:(names.find(y=>y.code===x.product)?.label??stateLabel(x.product,lang))+" × "+x.units+" · "+showTime(x.createdAt),state:stateLabel(x.status,lang)}))});
   });
   return()=>{live=false;};
- },[patientId,bloodTurn,lang]);
+ },[patientId,bloodTurn,lang,bloodOffer]);
 
  // The page opens ready to write: the cursor stands in the history, unless the doctor is already somewhere else. On a phone the page stays at its top,
  // where the reason, the vital signs and the allergies are.
@@ -168,7 +170,8 @@ export function ConsultationOnePage(p:OnePageProps){
   :s.phase==="failed"?<div className="cv1-fail" role="alert"><AlertTriangle aria-hidden="true"/><span>{failure}</span>
    <button type="button" className="cvw-secondary" onClick={()=>void note.flush()}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>
   :<p className="cv1-saved" role="status" data-note-state={s.phase}>{s.phase==="signed"?<><CheckCircle2 aria-hidden="true"/>{t.signed} <button type="button" className="cv1-link" onClick={()=>note.another()}><Plus aria-hidden="true"/>{t.another}</button></>
-   :s.phase==="saving"?t.saving:s.phase==="dirty"?t.waiting:s.phase==="saved"?<><CheckCircle2 aria-hidden="true"/>{t.saved}{s.savedAt?" · "+showTime(new Date(s.savedAt).toISOString()):""}</>:t.asYouType}</p>;
+   // The boxes are locked and empty until the stored note is there: that is said, or it looks like a note without text.
+   :s.phase==="loading"?t.readingNote:s.phase==="saving"?t.saving:s.phase==="dirty"?t.waiting:s.phase==="saved"?<><CheckCircle2 aria-hidden="true"/>{t.saved}{s.savedAt?" · "+showTime(new Date(s.savedAt).toISOString()):""}</>:t.asYouType}</p>;
  const area=(field:NoteField,label:string,size:"h"|"p"|"s")=><textarea className="cv1-area" data-size={size} data-note-field={field} aria-label={label} placeholder={label} maxLength={NOTE_LIMITS[field]}
   readOnly={s.phase==="loading"||s.phase==="signed"||s.signing} value={s.fields[field]} onChange={e=>note.set({[field]:e.target.value})} onBlur={()=>{if(s.dirty&&s.phase!=="conflict")void note.flush();}}/>;
  const formLink=(kind:Exclude<DrawerKind,null>,word:string)=><button type="button" className="cv1-link" data-open-drawer={kind} onClick={()=>p.openForm(kind)}><Plus aria-hidden="true"/>{word}</button>;
@@ -213,7 +216,8 @@ export function ConsultationOnePage(p:OnePageProps){
   {desk.img.exam&&<><Chosen items={[{id:desk.img.exam.exam.refCode,label:desk.img.exam.display}]} icon={Radiation} remove={()=>[t.remove,()=>desk.img.choose(null)]}/>
    <textarea className="cv1-area" data-size="s" aria-label={t.question} placeholder={t.question} value={desk.img.question} onChange={e=>desk.img.setQuestion(e.target.value)}/></>}
   <Sent of={p.scans} none={scans?undefined:t.none}/></Box>;
- const bloodCard=<Box n="7" icon={Droplet} title={t.blood} card="blood">
+ // No blood card while the hospital has the blood bank module switched off: nothing could be asked there.
+ const bloodCard=bloodOn&&<Box n="7" icon={Droplet} title={t.blood} card="blood">
   <SearchPick name="blood" label={t.findBlood} icon={Droplet} empty={t.noMatch} options={products.map(x=>({id:x.code,label:x.label}))} onPick={p.openBlood}/>
   <Sent of={blood} none={t.none}/><p className="cv1-muted">{t.bloodNote}</p></Box>;
  const sendBar=<>

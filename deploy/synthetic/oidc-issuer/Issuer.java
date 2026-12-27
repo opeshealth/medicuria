@@ -227,6 +227,108 @@ public final class Issuer {
   }
   private static final java.net.http.HttpClient BACK_CHANNEL = java.net.http.HttpClient.newBuilder().connectTimeout(java.time.Duration.ofSeconds(3)).build();
 
+  // ---- modules the hospital switched off -------------------------------------------------------------------------------------
+  /**
+   * What the sign-in service answers at /internal/modules-off. off: beginnings of permissions to take away, by service. kept: longer beginnings
+   * inside them that belong to a module that is on (medication:administer is another module than the rest of medication:).
+   */
+  private record ModulesOff(long version, Map<String, List<String>> off, Map<String, List<String>> kept) {
+    /** The rules of one audience as one text, "lab: !medication:administer"; null when nothing is taken away there. */
+    String rules(String aud) {
+      String service = aud.equals(clinicalAudience) ? "clinical" : aud.substring(aud.lastIndexOf('-') + 1);
+      // The catalogue says "integrations", the audience ends in "integration".
+      if (!off.containsKey(service)) service += "s";
+      if (!off.containsKey(service)) return null;
+      StringBuilder text = new StringBuilder(String.join(" ", off.get(service)));
+      for (String k : kept.getOrDefault(service, List.of())) text.append(" !").append(k);
+      return text.toString();
+    }
+    List<String> left(String aud, List<String> held) {
+      String rules = rules(aud);
+      if (rules == null) return held;
+      List<String> left = new ArrayList<>();
+      for (String p : held) {
+        String owner = null;
+        for (String r : rules.split(" ")) {
+          String start = r.startsWith("!") ? r.substring(1) : r;
+          if (p.startsWith(start) && (owner == null || start.length() > (owner.startsWith("!") ? owner.length() - 1 : owner.length()))) owner = r;
+        }
+        if (owner == null || owner.startsWith("!")) left.add(p);
+      }
+      return left;
+    }
+  }
+  private static final ModulesOff NOTHING_OFF = new ModulesOff(-1, Map.of(), Map.of());
+  private static final long MODULES_KEPT_MILLIS = 5_000;
+  private static volatile ModulesOff modulesOff = NOTHING_OFF;
+  /** When the last question was sent (System.nanoTime), and whether it was answered. */
+  private record AskedModules(long at, boolean answered) {}
+  private static volatile AskedModules modulesAsked;
+  private static final java.util.concurrent.locks.ReentrantLock ASKING_MODULES = new java.util.concurrent.locks.ReentrantLock();
+  /** Asks the sign-in service for the list; its JSON answer, or null. Replaced in tests. */
+  private static java.util.function.Supplier<String> modulesQuestion = Issuer::modulesOverBackChannel;
+  private static String modulesOverBackChannel() {
+    if (staffSigninInternalUrl == null || staffSigninSecret == null) return null;
+    try {
+      var req = java.net.http.HttpRequest.newBuilder(java.net.URI.create(staffSigninInternalUrl + "/internal/modules-off"))
+          .timeout(java.time.Duration.ofSeconds(2)).header("Authorization", "Bearer " + staffSigninSecret).GET().build();
+      var res = BACK_CHANNEL.send(req, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+      return res.statusCode() == 200 ? res.body() : null;
+    } catch (Exception e) { return null; }
+  }
+  /**
+   * The list in force, at most five seconds old. atLeast: a version the web server has seen; a list older than that is asked for again at once.
+   * Without an answer the last known list stays, and at the start nothing is off: a sign-in service that is away takes nobody's rights.
+   */
+  private static ModulesOff modules(long atLeast) {
+    if (staffSigninInternalUrl == null) return NOTHING_OFF;
+    long came = System.nanoTime();
+    if (goodEnough(came, atLeast)) return modulesOff;
+    ASKING_MODULES.lock();
+    try {
+      // A question sent after this request came in answers it too, so a crowd waits for one question and not each for its own.
+      if (modulesAsked != null && modulesAsked.at - came > 0 || goodEnough(System.nanoTime(), atLeast)) return modulesOff;
+      long sent = System.nanoTime();
+      ModulesOff answer = readModules(modulesQuestion.get());
+      if (answer == null) System.err.println("the list of switched-off modules could not be read; the last known one stays");
+      else modulesOff = answer;
+      modulesAsked = new AskedModules(sent, answer != null);
+      return modulesOff;
+    } finally { ASKING_MODULES.unlock(); }
+  }
+  /** After a question without an answer nobody asks again for five seconds, whatever version is wanted: signing in must not wait for it each time. */
+  private static boolean goodEnough(long now, long atLeast) {
+    AskedModules last = modulesAsked;
+    return last != null && now - last.at < MODULES_KEPT_MILLIS * 1_000_000 && (!last.answered || modulesOff.version >= atLeast);
+  }
+  private static final String BEGINNING = "\"[a-z][a-z0-9_.:-]{1,95}\"", LISTS = "\\{(?:\"[a-z]{2,40}\":\\[(?:" + BEGINNING + "(?:," + BEGINNING + ")*)?\\],?)*\\}";
+  private static final java.util.regex.Pattern MODULES = java.util.regex.Pattern.compile("\\{\"version\":([0-9]{1,15}),\"off\":\\[[A-Z0-9\",]*\\],\"prefixes\":(" + LISTS + "),\"kept\":(" + LISTS + ")\\}");
+  /** Null for an answer of any other shape: half a list is never used. */
+  private static ModulesOff readModules(String json) {
+    var m = json == null ? null : MODULES.matcher(json.strip());
+    return m == null || !m.matches() ? null : new ModulesOff(Long.parseLong(m.group(1)), lists(m.group(2)), lists(m.group(3)));
+  }
+  private static Map<String, List<String>> lists(String json) {
+    Map<String, List<String>> out = new LinkedHashMap<>();
+    var m = java.util.regex.Pattern.compile("\"([a-z]+)\":\\[([^\\]]*)\\]").matcher(json);
+    while (m.find()) if (!m.group(2).isEmpty()) out.put(m.group(1), List.of(m.group(2).replace("\"", "").split(",")));
+    return Map.copyOf(out);
+  }
+  /** A service token for a person: as mint, without the rights of switched-off modules. Background services use mint and keep theirs. */
+  private static String mintForPerson(Persona p, String aud, long signedIn, ModulesOff now) throws Exception {
+    if (aud.equals(clinicalAudience)) return clinical(p, aud, signedIn, now.rules(aud));
+    Map<String, List<String>> held = new LinkedHashMap<>(p.entitlements);
+    held.put(aud, now.left(aud, p.entitlements.get(aud)));
+    return mint(new Persona(p.key, p.label, p.sub, p.tenant, p.facility, p.cell, held, p.revision, p.until), aud, signedIn);
+  }
+  /** For a caller that named a version: the version of the list the token was made with. When it is older, the caller must not keep the token long. */
+  private static String madeWith(long asked, ModulesOff now) { return asked < 0 ? "" : ",\"modules_version\":" + Math.max(0, now.version); }
+  /** Only from callers with a secret of their own (the web server, also for the staff phones, and services); a phone could otherwise force a question each time. */
+  private static long modulesVersion(Map<String, String> f) {
+    String v = f.get("modules_version");
+    return v != null && v.matches("[0-9]{1,15}") ? Long.parseLong(v) : -1;
+  }
+
   /** The web session token: audience is the web client, so no service accepts it. It only proves the sign-in to this issuer's exchange endpoint.
    * medicuria_persona (and medicuria_role, the chosen demo card) let the web pick the role menu; they grant nothing. Only this token carries them:
    * service tokens keep each service's exact claim contract. A renewed token keeps the sign-in's own sid and auth_time and never runs past end. */
@@ -260,9 +362,16 @@ public final class Issuer {
   /** signedIn: when the person signed in, said to every service. mfa is false: a staff ID with a password or PIN is one factor, and the token says so. */
   private static String mint(Persona p, String aud, long signedIn) throws Exception {
     if (!aud.equals(clinicalAudience)) return platform(aud, p.sub, p.cell, p.facility, p.entitlements.get(aud), p.tenant, p.revision, p.until, signedIn);
+    return clinical(p, aud, signedIn, null);
+  }
+  /**
+   * clinical-core reads the person's permissions from its own roster, so the token cannot leave them out: it names what to take away. The claim is
+   * there only while a clinical module is off, because clinical-core refuses a token with a claim it does not know.
+   */
+  private static String clinical(Persona p, String aud, long signedIn, String modulesOff) throws Exception {
     long now = Instant.now().getEpochSecond();
     return sign("{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":" + q(kid) + "}", "{\"iss\":" + q(issuer) + ",\"aud\":" + q(aud) + ",\"sub\":" + q(p.sub) + ",\"tenant_id\":" + q(p.tenant) + ",\"facility_id\":" + q(p.facility)
-        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false,\"synthetic\":true}");
+        + ",\"jti\":" + q(jti()) + ",\"iat\":" + now + ",\"nbf\":" + now + ",\"exp\":" + Math.min(now + 900, p.until) + ",\"auth_time\":" + signedIn + ",\"mfa\":false" + (modulesOff == null ? "" : ",\"medicuria_modules_off\":" + q(modulesOff)) + ",\"synthetic\":true}");
   }
   private static String sign(String header, String payload) throws Exception {
     String input = B64.encodeToString(header.getBytes(StandardCharsets.UTF_8)) + "." + B64.encodeToString(payload.getBytes(StandardCharsets.UTF_8));
@@ -705,7 +814,10 @@ public final class Issuer {
       if (who == null) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
       String target = f.get("audience");
       if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-      json(x, 200, "{\"access_token\":" + q(mint(who, target, signedInOf(f.get("subject_token")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      long seen = modulesVersion(f);
+      ModulesOff now = modules(seen);
+      String made = mintForPerson(who, target, signedInOf(f.get("subject_token")), now);
+      json(x, 200, "{\"access_token\":" + q(made) + madeWith(seen, now) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":" + lasts(made) + "}");
       return;
     }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
@@ -716,7 +828,17 @@ public final class Issuer {
     if (p == null || sessionRefused(f.get("subject_token"), f.get("client_id"))) { json(x, 400, "{\"error\":\"invalid_grant\"}"); return; }
     String aud = f.get("audience");
     if (aud == null || !p.entitlements.containsKey(aud)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
-    json(x, 200, "{\"access_token\":" + q(mint(p, aud, signedInAt(f.get("subject_token"), f.get("client_id")))) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+    long seen = mobile == null ? modulesVersion(f) : -1;
+    ModulesOff now = modules(seen);
+    json(x, 200, "{\"access_token\":" + q(mintForPerson(p, aud, signedInAt(f.get("subject_token"), f.get("client_id")), now)) + madeWith(seen, now) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+  }
+  /** Seconds a service token is good for. The rights in it can end before the token itself; a caller told the longer time is refused for the last minutes. */
+  private static long lasts(String token) {
+    String body = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
+    long end = Long.MAX_VALUE;
+    var m = java.util.regex.Pattern.compile("\"(?:exp|medicuria_grant_expires)\":([0-9]{1,15})").matcher(body);
+    while (m.find()) end = Math.min(end, Long.parseLong(m.group(1)));
+    return Math.max(0, end - Instant.now().getEpochSecond());
   }
   private static void clientCredentials(HttpExchange x, Map<String, String> f) throws Exception {
     String id = f.get("client_id"), secret = f.get("client_secret");
@@ -735,7 +857,7 @@ public final class Issuer {
     String token = client.aud.equals(clinicalAudience)
         ? mint(new Persona(client.id, client.id, sub, client.tenant, client.facility, client.cell, Map.of(client.aud, client.perms), 1, Long.MAX_VALUE), client.aud)
         : platform(client.aud, sub, client.cell, client.facility, client.perms);
-    json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+    json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":" + lasts(token) + "}");
   }
   private static void token(HttpExchange x) throws IOException {
     try {

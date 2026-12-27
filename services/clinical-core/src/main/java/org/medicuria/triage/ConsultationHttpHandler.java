@@ -22,7 +22,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET      /api/v1/triage/consultation-queue[?pointId=]           waiting patients, most urgent first
  *   GET      /api/v1/triage/consultation-queue?scope=mine-in-consultation   the consultations the caller started and has not finished
  *   GET      /api/v1/triage/consultation-queue/my-stages            the caller's own patients waiting for results, and own consultations finished today (triage:read)
- *   GET/POST /api/v1/triage/consultation-queue/home-settings        the doctor's home settings (V1171): read triage:read or consultation:manage, change consultation:manage
+ *   GET/POST /api/v1/triage/consultation-queue/home-settings        the doctor's home settings (V1171): read triage:read or consultation:manage, change consultation:manage or consultation:settings_manage (settings only)
  *   POST     /api/v1/triage/consultation-queue/returns              a patient of a finished or paused consultation is back: same point, visit and doctor (V1238)
  *   GET      /api/v1/triage/consultation-queue/earlier-visits/{patientId}   finished consultations recent enough for a follow-up (V1340): point, day, how paid; nothing clinical
  *   POST     /api/v1/triage/consultation-queue[/{entryId}]          add a patient; call, record no answer, start, complete, remove, take over or send an entry on
@@ -34,6 +34,8 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class ConsultationHttpHandler implements HttpHandler {
  public static final String MANAGE="consultation:manage",CHECKIN="consultation:checkin";
+ /** The control panel's right: the consultation, arrival and waiting-room settings, and nothing else. It opens no queue, no arrival and no name. */
+ public static final String SETTINGS="consultation:settings_manage";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-(?:points(?:/(resolve|staff-candidates)|/("+U+")(?:/(staff|staff-removal|qr-token))?)?|(queue)(?:/("+U+")(/triage)?)?|queue/encounter/("+U+")/triage|queue/(my-stages|home-settings|returns|earlier-visits/"+U+"))$");
  private volatile TriagePersistencePort cases;
@@ -361,15 +363,16 @@ public final class ConsultationHttpHandler implements HttpHandler {
      "encounterId",t.encounterId(),"startedAt",t.startedAt(),"endedAt",t.endedAt())).toList(),
    "hidden",people.size()-allowed.size(),"truncated",own.truncated(),"unavailable",unavailable),rid);
  }
- /** The doctor's home settings (V1171). A doctor reads them to draw the page; only consultation:manage changes them, with a reason and the version seen. */
+ /** The doctor's home settings (V1171). A doctor reads them to draw the page; only consultation:manage or consultation:settings_manage changes them, with a reason and the version seen. */
  private void homeSettings(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   if(b==null){
-   need(a,"triage:read",MANAGE);
-   var s=db.homeSettings();
-   send(x,200,map("showAllWorkflows",s.showAllWorkflows(),"orderLookback",s.orderLookback(),"openTicketHours",s.openTicketHours(),"closeVisitAtFinish",s.closeVisitAtFinish(),"followUpDays",s.followUpDays(),"version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode()),rid);
+   need(a,"triage:read",MANAGE,SETTINGS);
+   var s=db.homeSettings();var o=db.options();
+   // The last three are changed with the arrival settings; a doctor's page needs them and may not read those.
+   send(x,200,map("oldTicketHours",o.get(ArrivalOption.OLD_TICKET_HOURS.field),"reasonLookbackDays",o.get(ArrivalOption.REASON_LOOKBACK_DAYS.field),"followUpLookbackDays",o.get(ArrivalOption.FOLLOW_UP_LOOKBACK_DAYS.field),"showAllWorkflows",s.showAllWorkflows(),"orderLookback",s.orderLookback(),"openTicketHours",s.openTicketHours(),"closeVisitAtFinish",s.closeVisitAtFinish(),"followUpDays",s.followUpDays(),"version",s.version(),"changedAt",s.changedAt(),"changedBy",s.changedBy(),"reasonCode",s.reasonCode()),rid);
    return;
   }
-  need(a,MANAGE);
+  need(a,MANAGE,SETTINGS);
   fields(b,Set.of("commandId","expectedVersion","showAllWorkflows","orderLookback","reasonCode"),"openTicketHours","closeVisitAtFinish","followUpDays");
   if(!(b.get("expectedVersion") instanceof Long seen)||!(b.get("orderLookback") instanceof Long back)||!(b.get("showAllWorkflows") instanceof Boolean link))throw new IllegalArgumentException("types");
   if(back<1||back>ConsultationJdbc.LOOKBACK_MAX)throw new IllegalArgumentException("orderLookback");
@@ -497,5 +500,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(action.equals("COMPLETE")&&open!=null&&!done.replay()&&done.encounterId()!=null&&!current.emergency()&&db.homeSettings().closeVisitAtFinish())open.finished(a,db.find(entryId),now);
   if(action.equals("TAKE_OVER")&&open!=null&&!done.replay()&&done.encounterId()!=null&&current.startedBy()!=null)open.takenOver(a,current,current.startedBy(),now);
   send(x,200,map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay()),rid);
+  // The consultation is over, so is the triage case. After the answer: the doctor does not wait for it, and it never undoes the finish.
+  var triage=cases;
+  if(action.equals("COMPLETE")&&!done.replay()&&triage!=null)TriageCaseEnd.afterFinish(triage,db,a,current,now);
  }
 }

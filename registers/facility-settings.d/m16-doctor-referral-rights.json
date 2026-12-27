@@ -4,6 +4,8 @@
   "module": "M16",
   "labelEn": "A doctor may make a referral urgent, answer a received referral and close a referral",
   "labelFr": "Le médecin peut rendre une référence urgente, répondre à une référence reçue et clôturer une référence",
+  "helpEn": "On: a doctor can do these three steps. Off: only the referral coordinators do them.",
+  "helpFr": "Activé : un médecin peut faire ces trois étapes. Désactivé : seuls les coordinateurs des références les font.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,

@@ -21,6 +21,17 @@ public final class TriageMutation {
      String capability,String operation,Consumer<Draft> action){
   if(c==null||cmd==null||action==null||identity==null)throw new SecurityException("triage resource unavailable");
   TriageAuthorization.require(identity,evidence,c,capability,cmd.trustedNow());
+  return apply(identity,c,cmd,operation,action);
+ }
+ /**
+  * A change of the case that follows from another step the service has already allowed (the consultation was finished, the arrival was cancelled):
+  * that step checked the right and the patient. Hospital, person, revision, audit chain and repeated command are checked here as for every change.
+  */
+ static TriageCase follow(TrustedAccessContext identity,TriageCase c,TriageCommand cmd,String operation,Consumer<Draft> action){
+  if(c==null||cmd==null||action==null||identity==null||!identity.tenantId().equals(c.tenant())||!identity.facilityId().equals(c.facility()))throw new SecurityException("triage resource unavailable");
+  return apply(identity,c,cmd,operation,action);
+ }
+ private static TriageCase apply(TrustedAccessContext identity,TriageCase c,TriageCommand cmd,String operation,Consumer<Draft> action){
   if(!identity.actorId().equals(cmd.actor()))throw new SecurityException("triage actor mismatch");
   if(cmd.expectedRevision()!=c.revision())throw new IllegalStateException("stale triage revision");
   if(!TriageAudit.verify(c))throw new SecurityException("triage audit integrity unavailable");

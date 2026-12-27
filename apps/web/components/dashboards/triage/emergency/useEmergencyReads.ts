@@ -69,19 +69,25 @@ export function useEmergencyReads(){
  },[tick]);
 
  const may=usePriorityRight();
+ // The lists stand in the hospital's order of priorities: a failed read of it is asked again at each refresh until it is answered.
+ const answered=useRef(false);
+ useEffect(()=>{answered.current=false;},[may]);
  useEffect(()=>{
-  if(may===undefined)return;// the queue read says whether this job may read the names
+  if(may===undefined||answered.current)return;// the queue read says whether this job may read the names
   if(!may){setLabels(null);return;}
   const c=new AbortController();
   void (async()=>{
    try{
     const res=await fetch("/api/clinical/triage/acuity-labels",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
     let body:unknown=null;try{body=await res.json();}catch{body=null;}
-    if(!c.signal.aborted)setLabels(res.status===200?parseAcuityLabels(body):null);
+    if(c.signal.aborted)return;
+    const read=res.status===200?parseAcuityLabels(body):null;
+    answered.current=!!read||[403,404].includes(res.status);// a refusal is an answer too
+    setLabels(read);
    }catch{if(!c.signal.aborted)setLabels(null);}
   })();
   return ()=>c.abort();
- },[may]);
+ },[may,tick]);
 
  useEffect(()=>{
   setOnline(typeof navigator==="undefined"||navigator.onLine!==false);

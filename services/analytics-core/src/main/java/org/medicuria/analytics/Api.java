@@ -1,6 +1,7 @@
 package org.medicuria.analytics;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -38,7 +39,14 @@ public class Api {
 
  // ---- hospital settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ /** How the patients in the wards are counted: read with every inpatient figure, so every person of the hospital may read it. */
+ @GetMapping("/facility-settings/counting") public ResponseEntity<Map<String,Object>> settingsCounting(@AuthenticationPrincipal Jwt j){return ok(settings.counting(Platform.memberFrom(j,clock.instant())));}
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
+ /** The second person decides on switching off a rule that asks for a second person. */
+ @PostMapping("/facility-settings/{settingKey}/decision") public ResponseEntity<Object> settingsDecide(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.SettingDecision b,@AuthenticationPrincipal Jwt j){return out(settings.decide(actor(j),key(k),settingKey,req(b)));}
  private static final String K="Idempotency-Key";
 
  // ---- sources, freshness, ingestion

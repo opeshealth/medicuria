@@ -38,12 +38,12 @@ async function asks(ctx: Ctx): Promise<Ask[]> {
   const may = (kind: string) => !rights || rights.includes(NEEDS[kind] ?? 'm19:refund_approve');
   const named = await withPatients([...back, ...given]), refunds = named.filter((r) => !s(r.depositId)), deposits = named.filter((r) => s(r.depositId));
   return carry<Ask[]>([
-    ...discounts.map((r): Ask => ({ kind: 'discount', id: s(r.chargeId), what: 'Discount|Remise', path: `charges/${seg(s(r.chargeId))}/discount/decision`, ref: r.patientRef, amount: m.show(r.discountRequestedMinor, r.currency), reason: join(s(r.description), s(r.discountRequestBasis)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true || r.capturedByMe === true })),
-    ...coverages.map((r): Ask => ({ kind: 'coverage', id: s(r.coverageId), what: r.kind === 'EXEMPTION' ? 'Exemption|Exonération' : 'Pay later|Paiement différé', path: `coverages/${seg(s(r.coverageId))}/decision`, ref: r.patientRef, amount: r.limitMinor == null ? '' : m.show(r.limitMinor, r.currency), reason: s(r.basisRef), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true, until: r.validUntil })),
+    ...discounts.map((r): Ask => ({ kind: 'discount', id: s(r.chargeId), what: 'Discount|Remise', path: `charges/${seg(s(r.chargeId))}/discount/decision`, ref: r.patientRef, amount: m.show(r.discountRequestedMinor, r.currency), reason: join(s(r.description), s(r.discountRequestBasis)), at: r.requestedAt, version: r.version, mine: (r.requestedByMe === true || r.capturedByMe === true) && r.ownDecisionAllowed !== true })),
+    ...coverages.map((r): Ask => ({ kind: 'coverage', id: s(r.coverageId), what: r.kind === 'EXEMPTION' ? 'Exemption|Exonération' : 'Pay later|Paiement différé', path: `coverages/${seg(s(r.coverageId))}/decision`, ref: r.patientRef, amount: r.limitMinor == null ? '' : m.show(r.limitMinor, r.currency), reason: s(r.basisRef), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true && r.ownDecisionAllowed !== true, until: r.validUntil })),
     ...corrections.map((r): Ask => ({ kind: 'correction', id: s(r.requestId), what: CORRECTION[s(r.kind)] ?? codeWords(r.kind), path: `correction-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
-    ...refunds.map((r): Ask => ({ kind: 'refund', id: s(r.refundId), what: 'Refund|Remboursement', path: `refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: s(r.reason), at: r.requestedAt, version: r.version, mine: !!ctx.userId && r.requestedBy === ctx.userId })),
-    ...deposits.map((r): Ask => ({ kind: 'deposit', id: s(r.refundId), what: 'Refund of a deposit|Remboursement d’avance', path: `deposit-refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: join(docNo('DEP', r.depositReceiptNumber), s(r.reason)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
-    ...cancels.map((r): Ask => ({ kind: 'cancel', id: s(r.requestId), what: 'Cancel an invoice|Annuler une facture', path: `cancellation-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true })),
+    ...refunds.map((r): Ask => ({ kind: 'refund', id: s(r.refundId), what: 'Refund|Remboursement', path: `refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: s(r.reason), at: r.requestedAt, version: r.version, mine: !!ctx.userId && r.requestedBy === ctx.userId && r.ownDecisionAllowed !== true })),
+    ...deposits.map((r): Ask => ({ kind: 'deposit', id: s(r.refundId), what: 'Refund of a deposit|Remboursement d’avance', path: `deposit-refunds/${seg(s(r.refundId))}/decision`, ref: r.patientRef, name: r.patientName, amount: m.show(r.amountMinor, r.currency), reason: join(docNo('DEP', r.depositReceiptNumber), s(r.reason)), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true && r.ownDecisionAllowed !== true })),
+    ...cancels.map((r): Ask => ({ kind: 'cancel', id: s(r.requestId), what: 'Cancel an invoice|Annuler une facture', path: `cancellation-requests/${seg(s(r.requestId))}/decision`, ref: r.patientRef, reason: s(r.reason), at: r.requestedAt, version: r.version, mine: r.requestedByMe === true && r.ownDecisionAllowed !== true })),
     ...expenses.map((r): Ask => ({ kind: 'expense', id: s(r.expenseId), what: 'Supplier bill|Facture fournisseur', path: `expenses/${seg(s(r.expenseId))}/approve`, ref: null, name: s(r.vendorName), amount: m.show(r.totalMinor, r.currency), reason: s(r.description), at: r.billDate, version: r.version, mine: r.canApprove !== true, approveOnly: true })),
   ].map((a) => ({ ...a, mine: a.mine || !may(a.kind) })), reads);
 }
@@ -207,9 +207,16 @@ const openRoles = async (ctx: Ctx): Promise<Option[]> => {
   const set = rowsOf(await bill('config/system-accounts')).filter((r) => r.status !== 'RETIRED').map((r) => s(r.role));
   return Object.entries(ROLES).filter(([k]) => !set.includes(k)).map(([value, [label]]) => ({ value, label: pick(label, ctx.lang) }));
 };
+/** The own proposal waits for another person, unless the service says that this hospital lets one person decide on this list. */
+const othersDecide = (r: Rec) => (r.proposedByMe === true || r.proposed_by_me === true) && r.ownDecisionAllowed !== true;
+/** A new clearance rule keeps the other choices of the rule in force: a choice left out is stored as "yes" and no credit ceiling. A list that cannot be read stops the proposal. */
+async function ruleInForce(): Promise<Rec> {
+  const r = rowsOf(await bill('config/clearance-policies')).find((x) => x.status === 'ACTIVE');
+  return r ? { routineCheck: r.routine_check, acceptInsurance: r.accept_insurance, acceptCredit: r.accept_credit, acceptExemption: r.accept_exemption, creditCurrency: r.credit_currency, maxCreditMinor: r.max_credit_minor } : {};
+}
 const setupRow = (kind: string, r: Rec, ctx: Ctx): WireRow => ({
   id: `${kind}:${s(r.code) || s(r.role) || s(r.policy_id)}`, title: join(ctx.lang === 'fr' ? SETUP[kind].split('|')[1] : SETUP[kind].split('|')[0], s(r.name) || s(r.description) || s(r.code) || (r.role ? pick(ROLES[s(r.role)]?.[0] ?? codeWords(r.role), ctx.lang) : '')), sub: join((s(r.name) || s(r.description)) && s(r.code), s(r.basis_ref)),
-  status: r.proposedByMe === true || r.proposed_by_me === true ? { label: 'Another person decides|Une autre personne décide', tone: 'plain' } : { label: 'Waiting for approval|En attente d’accord', tone: 'warn' },
+  status: othersDecide(r) ? { label: 'Another person decides|Une autre personne décide', tone: 'plain' } : { label: 'Waiting for approval|En attente d’accord', tone: 'warn' },
   facts: [['Rate|Taux', r.rate_bp == null ? '' : `${n(r.rate_bp) / 100} %`], ['Income account|Compte de produits', s(r.revenue_account_code)], ['Account|Compte', s(r.ledger_account_code) || s(r.account_code)], ['Longest cover, days|Couverture maximale, jours', s(r.max_coverage_days)]], raw: r,
 });
 const is = (what: string) => (v: Values) => v[0] === what;
@@ -228,7 +235,7 @@ const PROPOSE: FormWire = {
     { l: 'Used for|Utilisé pour', ty: 'select', req: true, options: openRoles, when: is('System account') },
     { l: 'Ledger account|Compte comptable', ty: 'select', req: true, options: async () => (await ledgerAccounts()).filter((a) => a.account_type === 'ASSET' || a.account_type === 'LIABILITY').map((a) => ({ value: a.code, label: `${a.code} ${a.name}` })), when: is('System account'), hint: 'Money owed to the hospital: an asset. Money the hospital owes: a liability.|Argent dû à l’hôpital : un actif. Argent que l’hôpital doit : un passif.' },
   ],
-  note: 'It takes effect when another person approves it.|Le changement prend effet quand une autre personne l’approuve.',
+  note: 'It takes effect once it is approved.|Le changement prend effet une fois approuvé.',
   submit: async ({ values: v, key, ctx }) => {
     const code = (v[1] ?? '').trim().toUpperCase().replace(/\s+/g, '_'), why = (v[9] ?? '').trim().slice(0, 160);
     const whole = (t: string, by: number) => { const x = num(t), r = x === null ? NaN : Math.round(x * by); return Number.isFinite(r) && r >= 0 ? r : refuse(ctx, 'Check the number.', 'Vérifiez le nombre.'); };
@@ -242,13 +249,13 @@ const PROPOSE: FormWire = {
       : v[0] === 'Way of paying' ? ['tender-types', { code, kind: v[4].toUpperCase().replace(' ', '_'), ledgerAccountCode: v[5] }]
         : v[0] === 'Tax rate' ? ['tax-rates', { code, rateBp: whole(v[6], 100), basisRef: why }]
           : v[0] === 'Ledger account' ? ['ledger-accounts', { code, name: v[2].trim(), accountType: v[7].toUpperCase(), normalSide: v[7] === 'Asset' || v[7] === 'Expense' ? 'DEBIT' : 'CREDIT' }]
-            : ['clearance-policies', { maxCoverageDays: whole(v[8], 1), basisRef: why }];
+            : ['clearance-policies', { ...(await ruleInForce()), maxCoverageDays: whole(v[8], 1), basisRef: why }];
     await send(ctx, `config/${kind}`, body, key);
     return done('Proposed. It waits for approval.|Proposé. En attente d’accord.');
   },
 };
 const setupStep = (step: 'approve' | 'retire', message: string): FormWire & { when: (r: WireRow) => boolean } => ({
-  fields: [], when: (r) => rawOf(r).proposedByMe !== true && rawOf(r).proposed_by_me !== true,
+  fields: [], when: (r) => !othersDecide(rawOf(r)),
   submit: async ({ row, key, ctx }) => { await send(ctx, `config/${kindOf(row!.id)}/${seg(refOf(row!.id))}/${step}`, {}, key); return done(message); },
 });
 

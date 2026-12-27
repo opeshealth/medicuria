@@ -48,6 +48,7 @@ import {noteServiceTime,serviceNow} from "../triage/service-clock";
 import {VITAL_KEY,VitalField,declinedSteps,vitalProblem,type NotMeasured} from "./VitalField";
 import s from "./nurse-triage.module.css";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
+import {complaintOf,triageAnswers} from "../../lib/consultation/triage-rows.mjs";
 import c from "./nurse-carry-out.module.css";
 
 type Lang="en"|"fr";
@@ -70,7 +71,9 @@ export const TRIAGE_AGAIN_TEXT={
 } as const;
 
 type Form={arr:string;cc:string;since:string;ds:string;al:string;pg:string;wt:string;t:string;sys:string;dia:string;hr:string;rr:string;o2:string;oxygen:string;pain:string;tn:string;ac:string};
-const blank=(cc=""):Form=>({arr:"0",cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:""});
+/** The arrival the first triage recorded, in either language, as its place in the list; "" when the note does not say it, and then it is asked. */
+const arrivedBefore=(narrative:string|null)=>{const said=triageAnswers(narrative).answers.arrived,at=said?[NURSE_TRIAGE_TEXT.en.arrivedOpts,NURSE_TRIAGE_TEXT.fr.arrivedOpts].map(o=>(o as readonly string[]).indexOf(said)).find(i=>i>=0):undefined;return at===undefined?"":String(at);};
+const blank=(cc="",arr=""):Form=>({arr,cc,since:"",ds:"",al:"",pg:"",wt:"",t:"",sys:"",dia:"",hr:"",rr:"",o2:"",oxygen:"",pain:"",tn:"",ac:""});
 const num=(v:string)=>Number(v.trim().replace(",","."));
 const post=(patientId:string,caseId:string)=>async(text:string)=>{
  const r=await fetch("/api/clinical/triage/commands/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(caseId),{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
@@ -102,7 +105,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const measuredForm=()=>({...form,...Object.fromEntries(Object.keys(why).map(id=>[id,""]))}) as Form;
  const ledger=useRef(commandLedger(()=>uuidV4())),done=useRef(new Set<string>()),rev=useRef<number|null>(null),measured=useRef(new Map<string,Record<string,string>>());
  useEffect(()=>{let live=true;void readRecordedAssessment(patientId,caseId).then(r=>{if(!live)return;
-  if(r.state!=="ready"){setRevision("unreadable");return;}setRevision(r.record.revision);rev.current=r.record.revision;setForm(blank(r.record.arrivalReason??""));});
+  if(r.state!=="ready"){setRevision("unreadable");return;}setRevision(r.record.revision);rev.current=r.record.revision;setForm(blank(complaintOf(r.record)??"",arrivedBefore(r.record.narrative)));});
   return()=>{live=false;};},[patientId,caseId]);
  // setToast: what was refused or must be corrected (stays until closed).
  const notice=useSavedNotice(),setToast=notice.fail;
@@ -114,13 +117,15 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
  const judged=judgeVitals(measuredForm(),months,options.vitalRanges,patient.pregnant);
  const vitalName=(id:string)=>t[VITALS.find(v=>v.id===id)!.label].replace(/ \(.*/,"");
  const outside=news?Object.entries(news.points).filter(([,p])=>p>0).map(([code])=>{const v=VITALS.find(x=>x.code===code||(x.id==="o2"&&code.startsWith("SPO2")));return v?t[v.label].replace(/ \(.*/,"")+" "+form[v.id]:code;}):newsApplies(patient)?[]:judged.outside.map(id=>vitalName(id)+" "+form[id]);
- const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef("");
+ const notMade=(judged.notMade??[]).map(id=>vitalName(id)+" "+form[id]).join(", "),keptRoutine=useRef(""),askedArrival=useRef("");
  const priorities=labels?labels.map(l=>({value:l.code,label:L==="fr"?l.labelFr:l.labelEn})):[{value:"ROUTINE",label:t.routine},{value:"URGENT",label:t.urgent},{value:"EMERGENCY",label:t.emergency}];
  // The same levels as the first triage: a list without the word "Emergency" still signs.
  const emergencyLevels=emergencyCodes(labels),routineLevels=routineCodes(labels);
  const set=(k:keyof Form)=>(e:{target:{value:string}})=>{setBad("");setForm(f=>({...f,[k]:e.target.value}));};
  /** The drawing's checks, in its order (the same as the first triage). */
  function check():string{
+  // Asked once, never a stop: a second press signs, and the note then does not say how the patient arrived.
+  if(!form.arr&&askedArrival.current!==caseId){askedArrival.current=caseId;return "arr:"+t.eArrived;}
   if(!form.cc.trim())return "cc:"+t.eComplaint;
   if(!form.ds)return "ds:"+t.eDanger;
   if(!form.al)return "al:"+t.eAllergy;
@@ -152,7 +157,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   const n=t.narrative,danger=form.ds==="none"?t.none:t.dangerOpts[DANGER.indexOf(form.ds as typeof DANGER[number])];
   const al=form.al==="none"?t.noAllergy:form.al==="penicillin"?t.penicillin:t.otherAllergy;
   const readings=VIT.map(v=>t[v.label]+" "+form[v.id].trim()).join(", ")+(form.pain.trim()?", "+t.pain+" "+form.pain.trim():"")+", "+t.oxygen+" "+(form.oxygen==="ROOM_AIR"?t.air:t.onOxygen)+(form.wt.trim()?", "+t.weight+" "+form.wt.trim():"")+(news?", NEWS2 "+news.total:"");
-  const text=[[n.arrived,t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,danger],[n.allergies,al],
+  const text=[[n.arrived,form.arr&&t.arrivedOpts[Number(form.arr)]],[n.main,form.cc.trim()],[n.since,form.since.trim()],[n.danger,danger],[n.allergies,al],
    [n.pregnant,pregnancyAsked?({no:t.no,yes:t.yes,unknown:t.notKnown} as Record<string,string>)[form.pg]:""],[n.notes,form.tn.trim()],
    [n.priority,priorities.find(p=>p.value===form.ac)?.label??""]].filter(([,v])=>v).map(([k,v])=>k+": "+v).join("\n").slice(0,2000);
   const m=measuredForm(),keys=(ids:string[])=>ids.map(id=>VITAL_KEY[id]);
@@ -221,7 +226,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   </section>
   {revision==="unreadable"?<section className={s.card}><p className={s.g} role="alert">{a.unreadable}</p><div className={s.end}><button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")}><ArrowLeft aria-hidden="true"/>{t.cancel}</button></div></section>:
   <form className={s.card} onSubmit={e=>{e.preventDefault();void save();}} noValidate data-nurse-triage-card="again">
-   {opt("arr",t.arrived,WalkIcon,t.arrivedOpts.map((l,i)=>[String(i),l]))}
+   {opt("arr",t.arrived,WalkIcon,[["",t.choose],...t.arrivedOpts.map((l,i)=>[String(i),l] as [string,string])])}
    <div className={s.row}>{fld("cc",t.main,MessageIcon)}{fld("since",t.since,History)}</div>
    <div className={s.row}>
     {opt("ds",t.danger,AlertOctagon,[["",t.choose],["none",t.none],...DANGER.map((d,i)=>[d,t.dangerOpts[i]] as [string,string])])}

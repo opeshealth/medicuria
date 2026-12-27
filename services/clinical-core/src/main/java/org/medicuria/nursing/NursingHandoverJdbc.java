@@ -288,6 +288,8 @@ public final class NursingHandoverJdbc {
    if(cur.version()!=expectedVersion)throw new Refused("version_conflict");
    NursingDb.exec(c,"INSERT INTO nursing_handover_settings (tenant_id,facility_id,settings_id,version,command_id,unaccepted_escalation_hours,content_digest,reason_code,authorization_ref,changed_by,changed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),UUID.randomUUID(),expectedVersion+1,command,hours,dg,reasonCode,authRef,a.actorId(),now);
+   // Audit row in this transaction; the value, the one before it and the reason stay in the versions of the setting, found by the command id.
+   NursingDb.audit(c,a,"nursing_handover_settings",a.facilityId(),"nursing_handover.settings_changed",command,authRef);
    Map<String,Object> m=new LinkedHashMap<>();m.put("version",expectedVersion+1);m.put("unacceptedEscalationHours",hours);return m;
   });
  }

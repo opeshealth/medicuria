@@ -26,9 +26,10 @@ test("only the jobs of the privacy office, the records officer and the director 
  const office=rightsIn(rules,"OFFICE");
  // The rights of a desk, and of the reader, never open the lists.
  for(const p of ["m32:read","m32:directive_create","m32:care_consent_record","m32:consent_followup_open"])assert.ok(!office.includes(p),p);
+ assert.ok(!office.includes("SETTINGS")&&!office.includes("m32:settings_manage"),"nor does the right for the settings alone");
  const readers=[...jobs()].filter(([,s])=>s.has("m32:read")&&office.some(p=>s.has(p))).map(([k])=>k).sort();
  assert.deepEqual(readers,both(["jobhospitaldirector","jobmedicalrecordsofficer","jobprivacyandauditofficer"]));
- assert.match(store,/if\("retention_policies"\.equals\(table\)\)actor\.require\("m32:read"\);\s*else if\("directives"\.equals\(table\)\)actor\.requireConsentList\(\);\s*else actor\.requireOffice\(\);/);
+ assert.match(store,/if\("retention_policies"\.equals\(table\)\)actor\.requireSetting\("m32:read"\);\s*else if\("directives"\.equals\(table\)\)actor\.requireConsentList\(\);\s*else actor\.requireOffice\(\);/);
  // The consents of the whole hospital: the same jobs, so no desk and no doctor.
  const checkers=rightsIn(rules,"CONSENT_CHECKERS");
  assert.deepEqual([...jobs()].filter(([,s])=>s.has("m32:read")&&[...office,...checkers].some(p=>s.has(p))).map(([k])=>k).sort(),readers);

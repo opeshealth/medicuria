@@ -3597,8 +3597,8 @@
   },
   {
    "key": "trans.anExceptionMustBeResolved",
-   "en": "An exception must be resolved by someone other than the person who raised it. Resuming an escalated trip or cancelling a dispatched trip is only possible after such a resolution.",
-   "fr": "Une exception doit être traitée par une autre personne que celle qui l'a signalée. La reprise d'une course escaladée ou l'annulation d'une course répartie n'est possible qu'après ce traitement.",
+   "en": "Each exception is resolved once, with a note. The hospital's settings say whether another person than the one who raised it must do it. Resuming an escalated trip or cancelling a dispatched trip is only possible after such a resolution.",
+   "fr": "Chaque exception est traitée une fois, avec une note. Les réglages de l'hôpital disent si une autre personne que celle qui l'a signalée doit le faire. La reprise d'une course escaladée ou l'annulation d'une course répartie n'est possible qu'après ce traitement.",
    "source": [
     "apps/web/components/transport/TransportActionsPanel.tsx"
    ],
@@ -4840,8 +4840,8 @@
   },
   {
    "key": "wbf.M23.requestCategory",
-   "en": "Facility category (code of the hospital list, see Hospital settings)",
-   "fr": "Catégorie d'installation (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
+   "en": "Kind of problem",
+   "fr": "Type de problème",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -4862,8 +4862,8 @@
   },
   {
    "key": "wbf.M23.disposalMethod",
-   "en": "Disposal method (code of the hospital list, see Hospital settings)",
-   "fr": "Mode d'élimination (code de la liste de l'hôpital, voir Paramètres de l'hôpital)",
+   "en": "Disposal method",
+   "fr": "Mode d'élimination",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],
@@ -8686,6 +8686,18 @@
    "reviewed": false
   },
   {
+   "key": "m21g.proposedAlone",
+   "en": "Proposal recorded. Activate it to use it.",
+   "fr": "Proposition enregistrée. Activez-la pour l’utiliser.",
+   "source": [
+    "apps/web/components/ProcurementGovernancePanel.tsx",
+    "apps/web/lib/ops-lang/i18n.ts"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
    "key": "m21g.version",
    "en": "Version",
    "fr": "Version",
@@ -9165,6 +9177,17 @@
    "key": "wbf.M25.equipmentCheckRef",
    "en": "Equipment check reference",
    "fr": "Référence du contrôle de l'équipement",
+   "source": [
+    "apps/web/components/OperationsWorkbench.tsx"
+   ],
+   "origin": "new-draft",
+   "needsClinicalTerminologyReview": false,
+   "reviewed": false
+  },
+  {
+   "key": "wbf.M25.vehicleOverrideReason",
+   "en": "Emergency: why it leaves anyway",
+   "fr": "Urgence : pourquoi il part quand même",
    "source": [
     "apps/web/components/OperationsWorkbench.tsx"
    ],

@@ -20,8 +20,8 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * M04 ward list settings HTTP adapter (V660, {@link WardListSettings}). Scope comes only from the verified bearer.
- *   GET  /api/v1/clinical/adt/ward-list-settings   value in force (leftListDays), default, bounds, version, last change (bed:read)
- *   POST /api/v1/clinical/adt/ward-list-settings   {commandId,leftListDays,reasonCode,version?}  a new version, applied at once (clinical:workflow_rules)
+ *   GET  /api/v1/clinical/adt/ward-list-settings   values in force (leftListDays, shiftPlanDays), defaults, bounds, version, last change (bed:read)
+ *   POST /api/v1/clinical/adt/ward-list-settings   {commandId,leftListDays?,shiftPlanDays?,reasonCode,version?} (one of the two, or both)  a new version, applied at once (clinical:workflow_rules)
  */
 @Controller
 @RequestMapping({"/api/v1/clinical/adt/ward-list-settings","/api/v1/clinical/adt/ward-task-rules","/api/v1/clinical/adt/ward-task-rules/{ruleId}/{action}","/api/v1/clinical/adt/fluid-balance/totals","/api/v1/clinical/adt/encounters/{encounterId}/fluid-balance","/api/v1/clinical/adt/encounters/{encounterId}/stay-details","/api/v1/clinical/adt/encounters/{encounterId}/discharge-plan","/api/v1/clinical/adt/encounters/{encounterId}/transfer-details","/api/v1/clinical/adt/ward-observation-settings","/api/v1/clinical/adt/ward-observation-settings/{version}/decision","/api/v1/clinical/adt/ward-register-counts"})
@@ -75,6 +75,12 @@ public final class WardListSettingsHttpHandler {
    catch(java.sql.SQLException|RuntimeException e){c.rollback();throw e;}
   }
  }
+ /** A whole number of days of the body, or null when it is not given. A number far outside the bounds is only cut short: the bounds are checked later. */
+ private static Integer days(Map<String,Object> body,String field){
+  if(!body.containsKey(field))return null;
+  if(!(body.get(field) instanceof Number n)||n.doubleValue()!=Math.rint(n.doubleValue()))throw new IllegalArgumentException(field);
+  return (int)Math.max(-1,Math.min(1000,n.longValue()));
+ }
  private static void send(ClinicalExchange x,int status,String body,UUID id)throws IOException{ClinicalResponse.send(x,status,body,id);}
 
  /** Entry point of all ward list routes. Each smaller handler is asked first; what is left is the ward list setting itself. */
@@ -113,15 +119,16 @@ public final class WardListSettingsHttpHandler {
     if(raw.length>4096||raw.length!=Integer.parseInt(h.getFirst("Content-Length"))){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
     Map<String,Object> body;
     try{body=org.medicuria.http.StrictJson.parse(raw);}catch(RuntimeException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);return;}
-    if(!body.keySet().containsAll(Set.of("commandId","leftListDays","reasonCode"))||!Set.of("commandId","leftListDays","reasonCode","version").containsAll(body.keySet()))throw new IllegalArgumentException("fields");
-    if(!(body.get("commandId") instanceof String cmd)||!cmd.matches(U)||!(body.get("leftListDays") instanceof Number dn)||dn.doubleValue()!=Math.rint(dn.doubleValue())||!(body.get("reasonCode") instanceof String reason))throw new IllegalArgumentException("fields");
-    int days=(int)Math.max(-1,Math.min(1000,dn.longValue()));
+    if(!body.keySet().containsAll(Set.of("commandId","reasonCode"))||!Set.of("commandId","leftListDays","shiftPlanDays","reasonCode","version").containsAll(body.keySet()))throw new IllegalArgumentException("fields");
+    if(!(body.get("commandId") instanceof String cmd)||!cmd.matches(U)||!(body.get("reasonCode") instanceof String reason))throw new IllegalArgumentException("fields");
+    final Integer days=days(body,"leftListDays"),planDays=days(body,"shiftPlanDays");
+    if(days==null&&planDays==null)throw new IllegalArgumentException("fields");
     Long seen=null;
     if(body.get("version")!=null){if(!(body.get("version") instanceof Number n)||n.longValue()<0)throw new IllegalArgumentException("version");seen=n.longValue();}
     final Long seenVersion=seen;final UUID command=UUID.fromString(cmd);
-    WardListSettings.checkChange(a,command,seenVersion,days,reason);
-    var o=tx(a,c->WardListSettings.change(c,a,command,seenVersion,days,reason,now));
-    send(x,o.replayed()?200:201,"{\"leftListDays\":"+days+",\"version\":"+o.version()+",\"replayed\":"+o.replayed()+"}",rid);
+    WardListSettings.checkChange(a,command,seenVersion,days,planDays,reason);
+    var o=tx(a,c->WardListSettings.change(c,a,command,seenVersion,days,planDays,reason,now));
+    send(x,o.replayed()?200:201,"{\"leftListDays\":"+o.leftListDays()+",\"shiftPlanDays\":"+o.shiftPlanDays()+",\"version\":"+o.version()+",\"replayed\":"+o.replayed()+"}",rid);
    }catch(WardListSettings.Refused r){int st=statusFor(r.code());send(x,st,ClinicalResponse.problem(st,r.code()),rid);}
    catch(IllegalArgumentException e){send(x,400,ClinicalResponse.problem(400,"invalid_request"),rid);}
   }catch(java.sql.SQLException|RuntimeException e){send(x,503,ClinicalResponse.problem(503,"unavailable"),rid);}

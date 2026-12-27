@@ -476,7 +476,7 @@ public class StockOfficeReadsService {
  }
  private static String ref(String prefix, Object id) { return prefix + "-" + String.valueOf(id).substring(0, 8).toUpperCase(Locale.ROOT); }
  /**
-  * Drawn "Approval queue": everything waiting for the viewer's decision, with who asked and the value, never the viewer's own records. Each
+  * Drawn "Approval queue": everything waiting for the viewer's decision, with who asked and the value. The viewer's own records are listed only where the hospital lets one person ask and decide. Each
   * kind appears only when the viewer holds the permission its decision needs; the deciding command checks everything again. askedBy is the
   * staff account: the screen shows the name from the staff directory. A value is null when no cost is recorded.
   */
@@ -488,14 +488,14 @@ public class StockOfficeReadsService {
    if (may.contains("m22:approve")) for (var r : jdbc.queryForList("SELECT r.request_no,r.unit_code,r.requested_by,r.priority,COALESCE(r.submitted_at,r.created_at)::text AS since,x.n,x.v,x.cur"
      + " FROM " + S + "stock_requests r CROSS JOIN LATERAL (SELECT count(*) AS n,CASE WHEN count(DISTINCT c.currency)=1 THEN round(sum(l.quantity_requested*c.weighted_avg_minor))::bigint END AS v,min(c.currency) AS cur"
      + "  FROM " + S + "stock_request_lines l LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=l.cell_id AND c.facility_id=l.facility_id AND c.item_id=l.stock_item_id WHERE l.request_id=r.request_id) x"
-     + " WHERE r.cell_id=? AND r.facility_id=? AND r.status='SUBMITTED' AND r.requested_by<>?", a.cell(), a.facility(), a.actor())) {
+     + " WHERE r.cell_id=? AND r.facility_id=? AND r.status='SUBMITTED' AND (r.requested_by<>?" + own("r", SecondPerson.REQUEST) + ")", a.cell(), a.facility(), a.actor())) {
     Map<String, Object> m = waiting("REQUEST", r.get("request_no"), r.get("request_no"), r.get("unit_code"), r.get("requested_by"), r.get("v"), r.get("cur"), r.get("since"), !"ROUTINE".equals(r.get("priority")));
     m.put("lines", r.get("n")); out.add(m);
    }
    if (may.contains("m21:approve")) {
     for (var r : jdbc.queryForList("SELECT i.id,i.fields->>'title' AS title,i.fields->>'description' AS why,i.created_by,i.fields->>'amountMinor' AS v,i.fields->>'currency' AS cur,i.updated_at::text AS since"
       + " FROM " + S + "items i LEFT JOIN " + S + "m21_requisition_signatures s ON s.cell_id=i.cell_id AND s.facility_id=i.facility_id AND s.item_id=i.id"
-      + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION' AND i.status='SUBMITTED' AND i.created_by<>? AND (s.signer IS NULL OR s.signer<>?)"
+      + " WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION' AND i.status='SUBMITTED' AND (i.created_by<>? OR medicuria_operations.hospital_setting(i.cell_id,i.facility_id,'M21','" + SecondPerson.APPROVAL + "',1)=0) AND (s.signer IS NULL OR s.signer<>? OR medicuria_operations.hospital_setting(i.cell_id,i.facility_id,'M21','" + SecondPerson.SIGNATURES + "',1)=0)"
       + " AND NOT EXISTS(SELECT 1 FROM " + S + "procurement_conflict_declarations d WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.item_id=i.id AND d.declarant=? AND d.conflict)",
       a.cell(), a.facility(), a.actor(), a.actor(), a.actor())) {
      BigDecimal v;
@@ -514,7 +514,7 @@ public class StockOfficeReadsService {
       + " FROM " + S + "stock_intake_holds h JOIN " + S + "procurement_receipts g ON g.cell_id=h.cell_id AND g.facility_id=h.facility_id AND g.receipt_id=h.receipt_id"
       + " JOIN " + S + "stock_balances b ON b.cell_id=h.cell_id AND b.facility_id=h.facility_id AND b.item_id=h.stock_item_id AND b.lot_code=h.lot_code AND b.bin_code=h.bin_code"
       + " JOIN " + S + "items i ON i.cell_id=h.cell_id AND i.facility_id=h.facility_id AND i.id=h.stock_item_id" + LOT_COST_JOINS
-      + " WHERE h.cell_id=? AND h.facility_id=? AND h.state='HELD' AND h.received_by<>?"
+      + " WHERE h.cell_id=? AND h.facility_id=? AND h.state='HELD' AND (h.received_by<>?" + own("h", SecondPerson.CHECK) + ")"
       // Goods that expire soon and wait for one named person are the work of that person only.
       + " AND NOT EXISTS(SELECT 1 FROM " + S + "procurement_receipt_lines l WHERE l.cell_id=h.cell_id AND l.facility_id=h.facility_id AND l.receipt_id=h.receipt_id"
       + " AND l.line_no=h.line_no AND l.short_dated_rule='" + ShortDatedDelivery.CONFIRMS + "' AND l.short_dated_approved_by<>?)", a.cell(), a.facility(), a.actor(), a.actor())) {
@@ -523,6 +523,9 @@ public class StockOfficeReadsService {
     }
     decisions(a, out, "ADJUSTMENT", "ADJ", "adjustment_id", "stock_adjustments", "x.quantity", "x.reason_code", "x.requested_at", "x.state='PENDING'");
     decisions(a, out, "COUNT", "SC", "count_id", "stock_counts", "abs(x.counted_on_hand-x.expected_on_hand)", "x.state", "x.requested_at", "(x.state='PENDING' OR (x.state='REVIEWED' AND x.signed_by IS NULL))");
+   }
+   // A disposal is decided with m22:adjust or m22:disposal_approve (StockOfficeService): the director sees it here too.
+   if (may.contains("m22:adjust") || may.contains("m22:disposal_approve")) {
     decisions(a, out, "DISPOSAL", "DSP", "disposal_id", "stock_disposals", "x.quantity", "x.reason", "x.created_at", "x.status='REQUESTED'");
    }
    // Urgent first, then the longest waiting.
@@ -534,17 +537,30 @@ public class StockOfficeReadsService {
    return ans;
   });
  }
+ /** Where the hospital lets one person ask and decide (V1662, V1720 to V1724), the own record waits in the queue too, or nobody would find it. */
+ private static String own(String row, String key) { return " OR " + S + "hospital_setting(" + row + ".cell_id," + row + ".facility_id,'M22','" + key + "',1)=0"; }
  /** Adjustments, counts and disposals share one shape: an item, a batch, a quantity and the person who asked. The SQL parts are constants above. */
  private void decisions(OperationWorkflow.Actor a, List<Map<String, Object>> out, String kind, String prefix, String id, String table, String quantity, String reason, String at, String where) {
+  String own = own("x", switch (kind) { case "ADJUSTMENT" -> "adjustment_needs_second_person"; case "COUNT" -> SecondPerson.COUNT; default -> SecondPerson.EXIT; });
   for (var r : jdbc.queryForList("SELECT x." + id + " AS id,x.item_id::text AS item,x.lot_code,x.bin_code," + quantity + " AS q," + reason + " AS why," + at + "::text AS since,x.requested_by,i.fields->>'title' AS title,"
     + "round(" + quantity + "*" + COST + ")::bigint AS v,c.currency FROM " + S + table + " x"
     + " JOIN " + S + "stock_balances b ON b.cell_id=x.cell_id AND b.facility_id=x.facility_id AND b.item_id=x.item_id AND b.lot_code=x.lot_code AND b.bin_code=x.bin_code"
     + " JOIN " + S + "items i ON i.cell_id=x.cell_id AND i.facility_id=x.facility_id AND i.id=x.item_id" + LOT_COST_JOINS
-    + " WHERE x.cell_id=? AND x.facility_id=? AND " + where + " AND x.requested_by<>?", a.cell(), a.facility(), a.actor())) {
+    + " WHERE x.cell_id=? AND x.facility_id=? AND " + where + " AND (x.requested_by<>?" + own + ")", a.cell(), a.facility(), a.actor())) {
    Map<String, Object> m = waiting(kind, r.get("id"), ref(prefix, r.get("id")), r.get("title"), r.get("requested_by"), r.get("v"), r.get("currency"), r.get("since"), false);
    m.put("itemId", r.get("item")); m.put("lot", r.get("lot_code")); m.put("bin", r.get("bin_code")); m.put("quantity", r.get("q")); m.put("reason", r.get("why"));
    out.add(m);
   }
+ }
+
+ // ---------------------------------------------------------------- names of the currencies
+ /**
+  * The names the hospital shows for its currencies (M19 setting currency_display_names, or the shipped ones). A storekeeper or a buyer may not read
+  * the billing settings, so the stores pages wrote the code where the cash desk writes the name. m22:read or m21:read; no amount, no patient.
+  */
+ public Map<String, Object> currencyNames(OperationWorkflow.Actor a) {
+  if (!a.permissions().contains("m21:read")) a.require("m22:read");
+  return store.scoped(a, () -> Map.of("items", FacilitySettings.storedOrDefault(jdbc, a.cell(), a.facility(), "M19", "currency_display_names")));
  }
 
  // ---------------------------------------------------------------- S353 losses of a month

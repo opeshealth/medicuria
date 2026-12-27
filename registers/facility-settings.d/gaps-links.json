@@ -4,6 +4,8 @@
     "module": "M12",
     "labelEn": "Scanner AE title for each booked station",
     "labelFr": "Titre AE du scanner pour chaque poste réservé",
+    "helpEn": "It links each bookable imaging room to the network name of its machine, so that the machine receives the right patients. Ask the installer of the machine.",
+    "helpFr": "Il relie chaque salle d’imagerie au nom réseau de son appareil, pour que l’appareil reçoive les bons patients. Demandez à l’installateur de l’appareil.",
     "type": "string",
     "default": null,
     "scope": "facility",

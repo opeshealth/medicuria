@@ -29,9 +29,9 @@ public final class DocumentRetentionService {
    "FROM medicuria_operations.document_retention_review_due WHERE cell_id=? AND facility_id=? "+
    "ORDER BY review_due_at,item_id LIMIT ?",actor.cell(),actor.facility(),limit));
  }
- /** The facility's retention codes and their periods. Needs m31:read. */
+ /** The facility's retention codes and their periods. Needs m31:read, or the right to propose (m31:create) or approve (m31:approve) them. No document is in it. */
  public List<Map<String,Object>> catalogue(OperationWorkflow.Actor actor,int limit){
-  actor.require("m31:read");
+  if(!actor.permissions().contains("m31:create")&&!actor.permissions().contains("m31:approve")&&!actor.permissions().contains(NativeSigningService.SETTINGS_APPROVE))actor.require("m31:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
   return store.scoped(actor,()->jdbc.queryForList(
    "SELECT retention_code AS \"retentionCode\",retention_period_months AS \"retentionPeriodMonths\","+

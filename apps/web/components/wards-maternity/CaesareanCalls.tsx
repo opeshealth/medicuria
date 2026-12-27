@@ -9,6 +9,7 @@ import {useEffect,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {maternity} from "../../lib/maternity/client";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
@@ -20,6 +21,7 @@ const EVERY_MS=30_000;
 
 /** Emergency caesareans that were called, read again at short intervals. */
 export function CaesareanCalls({l,canBook}:{l:L;canBook?:boolean}){
+ const theatreOn=useModuleOn("M14");
  const [calls,setCalls]=useState<Call[]|"failed"|null>(null);const [more,setMore]=useState(false);
  useEffect(()=>{
   let live=true;
@@ -38,7 +40,7 @@ export function CaesareanCalls({l,canBook}:{l:L;canBook?:boolean}){
  const book=screenPath("M14-S02")+"?urgent=1";
  return <><CriticalAlerts label={label}>{list.map(x=><CriticalAlert key={x.callId} id={"caesarean-"+x.callId} title={label+": "+patientLabel(who[x.patientId],l)}
   detail={<><BedMark/>{pick(l,"Bed","Lit")+" "+x.bed+" · "+pick(l,"Indication","Indication")+": "+x.indication+" · "+showTime(x.calledAt)}</>}
-  href={canBook?book:undefined} actionLabel={canBook?pick(l,"Book a procedure","Programmer une intervention"):undefined}
+  href={canBook&&theatreOn?book:undefined} actionLabel={canBook&&theatreOn?pick(l,"Book a procedure","Programmer une intervention"):undefined}
   onNavigate={()=>handOffActivePatient({patient:x.patientId,encounter:"",target:"M14-S02"})}/>)}</CriticalAlerts>
   {more&&<p className="fnote">{pick(l,"More calls are waiting than are shown here.","D’autres demandes attendent, en plus de celles affichées ici.")}</p>}</>;
 }

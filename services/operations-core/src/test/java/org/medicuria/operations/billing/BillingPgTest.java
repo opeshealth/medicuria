@@ -132,6 +132,19 @@ final class BillingPgTest {
    assertEquals(t.get("d"),t.get("c"));
   }
  }
+ /** A price without a tariff reference is kept for the person who decides it; the answer warns only when the hospital asks for the reference. */
+ @Test void aPriceWithoutATariffReferenceIsKeptAndTheAnswerWarnsWhenAsked(){
+  ready();var f=new Fx(false).configured();String later=Instant.now().plus(30,ChronoUnit.DAYS).toString();
+  var body=f.m("chargeCode","CC1","currency","XTS","unitPriceMinor",1200,"effectiveFrom",later);
+  var quiet=f.config.create(f.c(f.maker),"tariff-prices",body);
+  assertFalse(quiet.containsKey("warning"));
+  assertEquals("New item",admin().queryForObject("SELECT basis_ref FROM medicuria_operations.m19_tariff_prices WHERE price_id=?",String.class,f.id(quiet,"key")));
+  f.setting("tariff_basis_reference_required",1);
+  var warned=f.config.create(f.c(f.maker),"tariff-prices",body);
+  assertEquals("tariff_basis_missing",warned.get("warning"));assertEquals("DRAFT",warned.get("status"));
+  body.put("basisRef","TEST-TARIFF");
+  assertFalse(f.config.create(f.c(f.maker),"tariff-prices",body).containsKey("warning"));
+ }
  private static BillingException code(String expected,org.junit.jupiter.api.function.Executable e){
   BillingException x=assertThrows(BillingException.class,e);
   assertTrue(x.getMessage().startsWith(expected),"expected "+expected+" got "+x.getMessage());return x;
@@ -552,6 +565,34 @@ final class BillingPgTest {
    assertTrue(failed.getCause().getMessage().startsWith("open_shift_required"),chain(failed));
   }finally{ex.shutdownNow();}
   assertEquals("APPROVED",f.cashier.refunds(f.cashierA,null).getFirst().get("status"));
+ }
+
+ /** Setting discount_needs_second_person = 0 (V1660): one person asks and decides, the audit says so, and a later refusal leaves the applied discount alone. */
+ @Test void onePersonMayDecideADiscountOnlyWhenTheHospitalAllowsIt(){
+  ready();Fx f=new Fx(false).configured();UUID acct=f.account();
+  UUID id=f.id(f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",1,"sourceKind","ORDER","sourceRef","one-1")),"chargeId");
+  var same=new OperationWorkflow.Actor(f.clerk.actor(),f.cell,f.fac,Set.of("m19:discount_approve","m19:read"));
+  f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",300,"basisRef","TEST-POLICY"));
+  code("maker_checker_violation",()->f.billing.decideDiscount(f.c(same),id,f.m("decision","APPROVE")));
+  assertEquals(false,f.billing.pendingDiscounts(same).getFirst().get("ownDecisionAllowed"));
+  // The database refuses it too while the setting is 1, whatever stamp the writer sends.
+  assertTrue(chain(assertThrows(Exception.class,()->admin().update("UPDATE medicuria_operations.m19_charges SET discount_request_status='REJECTED',discount_decided_by=discount_requested_by,discount_decided_at=now(),"+
+   "discount_single_person_allowed=true,version=version+1 WHERE charge_id=?",id))).contains("m19_charge_discount_independent"));
+  // The choice of another facility changes nothing here.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19','discount_needs_second_person','0'::jsonb,?)",f.cell,UUID.randomUUID(),UUID.randomUUID());
+  code("maker_checker_violation",()->f.billing.decideDiscount(f.c(same),id,f.m("decision","APPROVE")));
+  f.setting("discount_needs_second_person",0);
+  assertEquals(true,f.billing.pendingDiscounts(same).getFirst().get("ownDecisionAllowed"));
+  var c=f.c(same);assertEquals(700L,((Number)f.billing.decideDiscount(c,id,f.m("decision","APPROVE")).get("netMinor")).longValue());
+  f.billing.decideDiscount(c,id,f.m("decision","APPROVE"));
+  String alone="SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE entity_id=? AND action='DISCOUNT_DECIDED_WITHOUT_SECOND_PERSON'";
+  assertEquals(1L,admin().queryForObject(alone,Long.class,id),"one line, also after a retry");
+  f.setting("discount_needs_second_person",1);
+  f.billing.requestDiscount(f.c(f.clerk),id,f.m("discountMinor",400,"basisRef","TEST-POLICY"));
+  f.billing.decideDiscount(f.c(f.discounter),id,f.m("decision","REJECT","note","not in policy"));
+  f.billing.post(f.c(f.clerk),id,f.m());
+  assertEquals(700L,admin().queryForObject("SELECT net_minor FROM medicuria_operations.m19_charges WHERE charge_id=?",Long.class,id));
+  assertEquals(1L,admin().queryForObject(alone,Long.class,id));
  }
 
  @Test void chargeReversalInvoiceCancellationDiscountAndZeroValueRules(){

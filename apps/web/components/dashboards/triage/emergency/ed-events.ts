@@ -23,7 +23,7 @@ export type EventExtra={party?:string;sealNumber?:string;dueMinutes?:number};
 export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number;
  /** E30: counts per stage over every visible case, taken by the service (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM). */
  stageCounts?:Record<string,number>};
-export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
+export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;/** The rule emergency.outcome_second_person in force. */outcomeSecondPerson?:boolean;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
 /** V844: a settings change waiting for a second person. */
 export type EdProposal={proposalId:string;expectedVersion:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];preAlertMaxMinutes:number;twoPerson:boolean;observationReviewMinutes?:number;reason:string;proposedBy:string;proposedAt:string;decision:string|null};
 export type Loaded<T>=T|"denied"|"unavailable"|undefined;
@@ -136,8 +136,8 @@ type Bi=[string,string];
 export const STAGE_WORDS:Record<string,Bi>={TREATMENT:["In treatment","En soins"],OBSERVATION:["In observation","En observation"],LEAVING:["Leaving: to confirm","Sortie à confirmer"]};
 export const OUTCOME_WORDS:Record<string,Bi>={DISCHARGED:["Discharged home","Sortie à domicile"],ADMITTED:["Admitted","Hospitalisé"],TRANSFERRED:["Transferred","Transféré"],
  DECEASED:["Died","Décédé"],DEAD_ON_ARRIVAL:["Brought in dead","Arrivé décédé"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis médical"],LEFT_UNSEEN:["Left before being seen","Parti avant d’être vu"],ABSCONDED:["Left without notice","Parti sans prévenir"]};
-export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","À pied"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
- POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],OTHER:["Other","Autre"]};
+export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","Sans rendez-vous"],AMBULANCE:["Ambulance","Ambulance"],PRIVATE_VEHICLE:["Private vehicle","Véhicule privé"],
+ POLICE:["Police","Police"],REFERRAL:["Referral","Référence"],TRANSFER:["Transfer","Transfert"],APPOINTMENT:["Appointment","Rendez-vous"],OTHER:["Other","Autre"]};
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
  OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};

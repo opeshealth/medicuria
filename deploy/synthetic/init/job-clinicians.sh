@@ -20,6 +20,8 @@ if [ "$($CL -tAc "SELECT to_regclass('public.practitioner_registry') IS NOT NULL
 fi
 # The radiographer and the radiologist hold no room: they are here so that the imaging lists say who did a scan by name.
 # The professions are those the consultation room page writes (apps/web/lib/consultation/staff-candidates.ts, PROFESSIONS).
+# The demo sign-ins for hospital titles (demo-titles.catalog), where this installation has them.
+TITLES=$(tr -d '\r' < "$I/demo-titles.catalog" | awk -F'|' '!/^#/&&$6!=""{print $1"|"$6}')
 added=0
 while IFS='|' read -r job profession; do
   for key in "$job" "${job}2"; do
@@ -27,6 +29,7 @@ while IFS='|' read -r job profession; do
     sub=$(printf '%s' "$line" | cut -d'|' -f3)
     printf '%s' "$sub" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' || { echo "job clinicians: no usable id for $key" >&2; exit 1; }
     name=$(tr -d '\r' < "$I/job-account-names.catalog" | awk -F'|' -v k="$key" '$1==k{print $2" "$3; exit}')
+    [ -n "$name" ] || name=$(tr -d '\r' < "$I/demo-titles.catalog" | awk -F'|' -v k="$key" '$1==k{print $4" "$5; exit}')
     [ -n "$name" ] || name=$(printf '%s' "$line" | cut -d'|' -f2)
     n=$($CL -tA -v t="$TENANT" -v f="$FACILITY" -v who="$sub" -v name="$name" -v prof="$profession" -v by="$APPROVER" <<'SQL'
 WITH a AS (INSERT INTO practitioner_registry(tenant_id,facility_id,practitioner_id,command_id,display_name,profession_code,recorded_by)
@@ -35,7 +38,7 @@ SQL
 )
     added=$((added+n))
   done
-done <<'EOF'
+done <<EOF
 jobanaesthetist|ANAESTHETIST
 jobdoctor|DOCTOR
 jobmedicaldirector|PHYSICIAN
@@ -47,5 +50,6 @@ jobsurgeon|SURGEON
 jobtheatrenurse|THEATRE_NURSE
 jobtriagenurse|TRIAGE_NURSE
 jobwardmanager|NURSE_MANAGER
+$TITLES
 EOF
 echo "job clinicians: $added added to the practitioner register"

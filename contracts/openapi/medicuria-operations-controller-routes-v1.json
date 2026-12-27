@@ -528,7 +528,8 @@
           "422": {
             "description": "Unprocessable command."
           }
-        }
+        },
+        "description": "Refused with maker_checker_denied for the person who counted, unless the hospital set M22 stock_count_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_COUNT_REVIEWED_WITHOUT_SECOND_PERSON). Accepting is refused with stock_changed_since_count when the stock moved after the count; asking for a recount (accept false) is then still possible."
       }
     },
     "/api/v1/operations/integrations/M25/available-vehicles": {

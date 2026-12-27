@@ -7,6 +7,7 @@ import java.util.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.medicuria.security.AdmissionUnavailable;
 import org.medicuria.security.TrustedAccessContext;
 import org.medicuria.security.TrustedSessionAdmission;
 import static org.junit.jupiter.api.Assertions.*;
@@ -74,6 +75,18 @@ final class SyntheticIdentityAndRosterTest {
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,actor.toString().toUpperCase(),"",true,true,t(-5),t(295))),now).isEmpty(),"non-canonical actor id");
   assertTrue(admission.admit(SyntheticTestKit.mintRaw(priv,hdr("RS256","at+jwt",KEY.kid()),payload(ISSUER,AUDIENCE,"not-a-uuid","",true,true,t(-5),t(295))),now).isEmpty());
   assertTrue(admission.admit(token(),now.plusSeconds(600)).isEmpty(),"after expiry");
+ }
+ /** A module the hospital switched off: the token names what to take away, the roster stays as it is, and the longest beginning decides. */
+ @Test void aSwitchedOffModuleTakesItsRightsAndNoOthers()throws Exception{
+  var r=SyntheticRoster.parse(Arrays.asList((HEADER+rosterLine(1,actor,TENANT,FACILITY,"bed:read,lab:order,medication:administer,medication:prescribe",patient.toString(),true,true,false)).split("\n")));
+  var adm=new TrustedSessionAdmission(verifier,r,cfg.issuer(),cfg.audience(),r);
+  var ctx=adm.admit(good(",\"medicuria_modules_off\":\"lab: medication: !medication:administer\"",true,true,t(-5),t(295)),now).orElseThrow();
+  assertEquals(Set.of("bed:read","medication:administer"),ctx.capabilities());assertEquals(Set.of(patient),ctx.permittedPatientIds());
+  assertEquals(Set.of("bed:read","lab:order","medication:prescribe"),adm.admit(good(",\"medicuria_modules_off\":\"medication:administer\"",true,true,t(-5),t(295)),now).orElseThrow().capabilities());
+  assertEquals(4,adm.admit(token(),now).orElseThrow().capabilities().size(),"switched on again: the next token has no claim");
+  assertEquals(Set.of(),adm.admit(good(",\"medicuria_modules_off\":\"bed: lab: medication:\"",true,true,t(-5),t(295)),now).orElseThrow().capabilities(),"signed in, without a right");
+  assertTrue(adm.admit(good(",\"medicuria_modules_off\":\""+"lab: ".repeat(119)+"lab:\"",true,true,t(-5),t(295)),now).isPresent(),"a long list is still read");
+  for(String bad:List.of("\"\"","\"LAB\"","\"lab:  bed:\"","true"))assertTrue(adm.admit(good(",\"medicuria_modules_off\":"+bad,true,true,t(-5),t(295)),now).isEmpty(),bad);
  }
  @Test void aRotatedOutKeyIsRefusedAfterItsValidityWindow()throws Exception{
   var short_=new SyntheticTestIdentityVerifier(cfg,clock,now.plusSeconds(1));
@@ -145,7 +158,7 @@ final class SyntheticIdentityAndRosterTest {
   assertEquals(Set.of(patient,later),open.forVerifiedIdentity(id).orElseThrow().patientIds());
   assertEquals(Set.of(),open.forVerifiedIdentity(deskId).orElseThrow().patientIds(),"a grant that lists no patient gets no clinical scope");
   var broken=open.withDirectory((t,f,a)->{throw new IllegalStateException("registry down");});
-  assertEquals(Set.of(patient),broken.forVerifiedIdentity(id).orElseThrow().patientIds(),"registry unreadable: listed patients only");
+  assertThrows(AdmissionUnavailable.class,()->broken.forVerifiedIdentity(id),"registry unreadable: 503, never a patient who seems not to exist");
   var e=assertThrows(SyntheticDeploymentRefused.class,()->SyntheticRoster.parse(Arrays.asList((HEADER+"patientScope=everyone\n"+care).split("\n"))));
   assertTrue(e.code().startsWith("roster_invalid:patientScope"),e.code());
  }
@@ -184,12 +197,13 @@ final class SyntheticIdentityAndRosterTest {
   // The file wins: a person it lists is never looked up, and a revoked one stays revoked.
   assertEquals(file.forVerifiedIdentity(id.apply(actor)),r.forVerifiedIdentity(id.apply(actor)));
   assertTrue(r.forVerifiedIdentity(id.apply(revoked)).isEmpty()&&!r.current(id.apply(revoked),now));
-  // Without the identity settings, with a wildcard, with an ended job and with the database down: nothing.
+  // Without the identity settings, with a wildcard and with an ended job: nothing. With the database down: no answer, and nobody gets in.
   assertTrue(file.forVerifiedIdentity(id.apply(nurse)).isEmpty());
   jobs.put(cook,new SyntheticRoster.Held(Set.of("*"),true));jobs.remove(nurse);
   assertTrue(r.forVerifiedIdentity(id.apply(cook)).isEmpty()&&r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
   jobs.put(nurse,new SyntheticRoster.Held(Set.of("patient:read"),true));down[0]=true;
-  assertTrue(r.forVerifiedIdentity(id.apply(nurse)).isEmpty()&&!r.current(id.apply(nurse),now));
+  assertThrows(AdmissionUnavailable.class,()->r.forVerifiedIdentity(id.apply(nurse)));
+  assertThrows(AdmissionUnavailable.class,()->r.current(id.apply(nurse),now));
   assertTrue(r.current(id.apply(actor),now),"the file does not depend on the identity database");
   // The four settings go together.
   assertNull(SyntheticStaffRights.configured(k->null,java.util.Map.of()));

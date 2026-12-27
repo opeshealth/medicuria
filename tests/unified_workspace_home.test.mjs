@@ -158,7 +158,7 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed role ge
   assert.doesNotMatch(html,/data-role-dashboard|data-role-alerts/,profile);
  }
  // After a refusal the notice stays on screen with a link: the page does not send the person on by itself.
- assert.match(source,/useEffect\(\(\)=>\{if\(!stay\)router\.replace\(href\);\}/);assert.match(source,/stay=\{refused\}/);
+ assert.match(source,/useEffect\(\(\)=>\{if\(!stay\)router\.replace\(href\);\}/);assert.match(source,/stay=\{refused\|\|switchedOff\}/);
  // The landing address of a job whose drawn home is a page of its own opens that page on the server; a refusal is shown first.
  const landing=readFileSync(path.join(repository,"apps/web/app/workforce/page.tsx"),"utf8");
  assert.match(landing,/state\.signedIn&&!refused\?ownHomePage\(state\.roleProfile,state\.statuses,workArea\):null;\r?\n if\(ownPage\)redirect\(ownPage\);/);
@@ -172,13 +172,16 @@ test("without an area (where staff ID and PIN sign-in lands) a confirmed role ge
  assert.equal(count(mortuary,/data-support-home="M27"/g),1);
  assert.match(mortuary,/<a[^>]*class="cx-kpi[^>]*>(?:(?!<\/a>)[\s\S])*Waiting for me/,"the first card opens the work it counts");
  assert.equal(count(mortuary,/<h1[ >]/g),1);assert.doesNotMatch(mortuary,/data-role-dashboard|data-role-alerts/);
- // The role's own area must be open to this session; otherwise the general home stays, as for a role that is unknown.
+ // The role's own area must be open to this session; otherwise the general home stays, as for a role that is unknown. When its rights were not read
+ // ("unreachable") the page says so above it and offers another try (27 December 2026).
+ const notice=/<section class="refusal" role="status" data-rights-unread="">[\s\S]*?<\/section>/;
  for(const [profile,area] of [["JOB-NURSE","M10"],["JOB-DOCTOR","M05"],["JOB-RECEPTIONIST","M01"],["JOB-CASHIER","M19"],["JOB-MORTUARYATTENDANT","M27"],["R53","programmes"]])
   for(const status of ["role","off","setup","unreachable","signin",undefined]){
    const closed={...everything,[area]:status};
    assert.equal(ownHomeArea(profile,closed),null,profile+" "+status);
    // A drawn role (ModuleHome: drawnRole) is never offered the platform workspace, which its drawing does not show; otherwise the page is identical.
-   const mine=render(closed,{roleProfile:profile}),general=render(closed),noActions=html=>html.replace(pageActions(html),"");
+   const drawn=render(closed,{roleProfile:profile}),mine=drawn.replace(notice,""),general=render(closed),noActions=html=>html.replace(pageActions(html),"");
+   assert.equal(notice.test(drawn),status==="unreachable",profile+" "+status+" says that the rights were not read");assert.doesNotMatch(general,notice);
    assert.equal(noActions(mine),noActions(general),profile+" "+status);
    assert.equal(pageActions(mine),drawnProfile(profile)?"":pageActions(general),profile+" "+status+" page actions");
   }

@@ -11,15 +11,15 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * The hospital's own name, address, telephone and seal for the pages shown before anyone is signed in. They come from the public hospital
+ * The hospital's own name, address, telephone, seal and default language for the pages shown before anyone is signed in. They come from the public hospital
  * identity of operations-core (contract medicuria-m29-public-hospital-identity-v1: no staff or patient data), which an administrator changes in
  * the facility settings. A page never waits for it: the last answer is used and refreshed in the background every five minutes. Until there is
  * an answer, or when the hospital has no profile, the pages show Medicuria and its mark.
  */
 final class HospitalIdentity {
-  /** What the pages may show; every value is plain text and is escaped by Pages. seal is base64 of a PNG or null. */
-  record View(String name, String address, String phone, String seal) {
-    static final View NONE = new View(null, null, null, null);
+  /** What the pages may show; every value is plain text and is escaped by Pages. seal is base64 of a PNG or null; language is en, fr or null. */
+  record View(String name, String address, String phone, String seal, String language) {
+    static final View NONE = new View(null, null, null, null, null);
 
     /** The seal can be shown in white on the dark form panel: its background can be transparent (alpha channel, or a tRNS table before the picture data). */
     boolean whiteSeal() {
@@ -80,7 +80,9 @@ final class HospitalIdentity {
     JsonNode v = new ObjectMapper().readTree(json);
     if (!v.path("configured").asBoolean(false)) return View.NONE;
     String seal = "image/png".equals(text(v, "sealMediaType", 20)) ? text(v, "sealBase64", 88000) : null;
-    return new View(text(v, "hospitalName", 160), text(v, "address", 400), text(v, "phone", 60), seal != null && PNG.matcher(seal).matches() ? seal : null);
+    String language = text(v, "defaultLanguage", 2);
+    return new View(text(v, "hospitalName", 160), text(v, "address", 400), text(v, "phone", 60), seal != null && PNG.matcher(seal).matches() ? seal : null,
+        "en".equals(language) || "fr".equals(language) ? language : null);
   }
 
   private static String text(JsonNode v, String field, int max) {

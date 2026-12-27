@@ -158,6 +158,17 @@ final class BillingPrintBillingDocsPgTest {
   code("not_found",()->os.printPreviewSummary(o.c(printer(o)),acct,"en"));
  }
 
+ /** With an issued invoice on the account the interim bill is printed too: it once failed there, because the credited amount was not read. */
+ @Test void interimBillIsPrintedForAnAccountWithAnIssuedInvoice(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  template(f,s,"DOC-M19-11");
+  UUID acct=accountOf(f,f.issuedInvoice());f.postedCharge(acct,"CC2",1);
+  var d=s.printPreviewSummary(f.c(p),acct,"en");
+  assertEquals("DOC-M19-11",d.get("docCode"));assertEquals(1,d.get("copyNo"));
+  String html=(String)d.get("html");
+  assertTrue(html.contains("NOT A FINAL INVOICE"));assertTrue(html.contains("22.00 XTS"),"the issued invoice of 2000 net + 200 tax");
+ }
+
  @Test void dischargeReceiptFollowsThePaymentClearancePolicy(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
   template(f,s,"DOC-M19-12");

@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { AppText, Button, Icon, Screen, Watermark } from '../../src/components';
 import { useA11y } from '../../src/a11y/A11yProvider';
+import { useModulesOff } from '../../src/medicuria/modulesOff';
 import { space, colors, type as typeScale } from '../../src/theme';
 import { Duty, getMyShifts, NotLinkedToHr, Shift } from '../../src/profile/api';
 import { errorText } from '../../src/consult/text';
@@ -17,6 +18,7 @@ import { daysAfter, hospitalHour, hospitalToday, showAs } from '../../src/drawn/
 
 export default function Shifts() {
   const t = useT();
+  const gateOn = !useModulesOff().includes('M24');
   const tt = useTT();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -135,7 +137,7 @@ export default function Shifts() {
         ? (language === 'fr' ? 'Votre présence est enregistrée au portail du personnel. Les gardes sont celles du planning publié.' : 'Your attendance is recorded at the staff gate. The shifts are those of the published roster.')
         : language === 'fr' ? 'Votre présence est enregistrée au portail du personnel. Seules les gardes d’aujourd’hui ont pu être lues ; les autres jours ne sont pas affichés.'
         : 'Your attendance is recorded at the staff gate. Only today’s shifts could be read; the other days are not shown.'}</AppText>
-      <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} />
+      {gateOn ? <Button variant="secondary" label={language === 'fr' ? 'Pointage' : 'Attendance'} onPress={() => router.push('/(staff)/gate-attendance' as never)} /> : null}
     </View>
   );
 

@@ -81,7 +81,8 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(4500);
   const word=(en,fr)=>phone?fr:en;
   const ticket=(n,extra)=>({entryId:n+"1111111-1111-4111-8111-111111111111",patientId:n+"2222222-2222-4222-8222-222222222222",pointId:"33333333-3333-4333-8333-333333333333",
-   encounterId:null,triageCaseId:null,source:"TRIAGE",state:"WAITING",revision:1,pointNameEn:"Room A",pointNameFr:"Salle A",queuedAt:"2026-01-01T10:00:00Z",calledAt:null,startedAt:null,startedBy:null,
+   encounterId:null,triageCaseId:null,source:"TRIAGE",// Queued today: a ticket of an earlier day carries its own mark, which is not what this page checks.
+   state:"WAITING",revision:1,pointNameEn:"Room A",pointNameFr:"Salle A",queuedAt:new Date(Date.now()-30*60000).toISOString(),calledAt:null,startedAt:null,startedBy:null,
    priorityCode:null,priorityLabelEn:null,priorityLabelFr:null,emergency:false,paymentState:"PAID",...extra});
   const A=ticket("a",{queueNumber:7,ageYears:36,waitedMinutes:95}),B=ticket("b",{waitedMinutes:12}),
    C=ticket("c",{emergency:true,priorityCode:"P1",priorityLabelEn:"Immediate",priorityLabelFr:"Immédiat",paymentState:"PENDING",waitedMinutes:1});
@@ -113,6 +114,11 @@ try{
   await page.route("**"+api+"/my-stages",r=>{
    assert.equal(r.request().method(),"GET","the later stages are only read");stageReads++;
    return r.fulfill({json:{investigations:[],completed:[],hidden:0,truncated:false,unavailable:[]}});
+  });
+  // It also READS the hospital's own numbers for the queue (GET home-settings: after how many hours a ticket of an earlier day is passed over).
+  await page.route("**"+api+"/home-settings",r=>{
+   assert.equal(r.request().method(),"GET","the queue's settings are only read here");
+   return r.fulfill({json:{version:0,oldTicketHours:6,reasonLookbackDays:90,followUpLookbackDays:365}});
   });
   await page.context().addCookies([{url:"https://127.0.0.1",name:"__Host-synq_ops_csrf",value:"synthetic-session",secure:true}]);
   await page.goto("http://127.0.0.1:"+server.address().port+"/"+lang);

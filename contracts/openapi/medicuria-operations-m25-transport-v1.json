@@ -391,6 +391,7 @@
   "/api/v1/operations/M25/transport/exceptions/{exceptionId}/resolve": {
    "post": {
     "operationId": "TransportApi_post_exceptions_resolve",
+    "description": "By another person than the one who raised it (403 maker_checker_denied), unless the hospital lets one person do both: escalated_delay_second_person (ships 0) for ESCALATION, register_single_person_allowed (ships 0) for the other kinds, DELAY included.",
     "tags": [
      "TransportApi"
     ],

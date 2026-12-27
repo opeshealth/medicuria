@@ -106,7 +106,7 @@
    "post": {
     "operationId": "ProcurementApi_receipt",
     "summary": "Record a goods receipt note against an ORDERED purchase order; over-receipt denied; idempotent by receiptRef.",
-    "description": "Expired goods are refused always (lot_expired). A batch that expires before the hospital's limit needs shortDatedReason (5 letters or more), and the M22 setting short_dated_acceptance says who accepts it: OTHER_PERSON_NAMED (default) needs shortDatedApprovedBy; OTHER_PERSON_CONFIRMS needs it too, and the stock stays in intake quarantine until that person releases it in their own account; RECEIVER_ALONE needs no other person. The person named is active staff who may receive or manage stock and is not the receiver. Refusals: short_dated_receipt_refused, short_dated_person_not_allowed. The rule used is stored on the line (short_dated_rule in the lines read back).",
+    "description": "Expired goods are refused always (lot_expired). A batch that expires before the hospital's limit needs shortDatedReason (5 letters or more), and the M22 setting short_dated_acceptance says who accepts it: OTHER_PERSON_NAMED (default) needs shortDatedApprovedBy; OTHER_PERSON_CONFIRMS needs it too, and the stock stays in intake quarantine until that person releases it in their own account; RECEIVER_ALONE needs no other person. The person named is active staff who may receive or manage stock and is not the receiver. Refusals: short_dated_receipt_refused, short_dated_person_not_allowed. The rule used is stored on the line (short_dated_rule in the lines read back). Refused with receiver_is_orderer for the person who asked for or ordered goods that go into stock, unless the hospital set M21 receipt_needs_second_person to 0 (default 1). Then the same person may receive them, and the audit log says so (GOODS_RECEIVED_WITHOUT_SECOND_PERSON).",
     "tags": [
      "ProcurementApi"
     ],
@@ -1507,7 +1507,7 @@
     "x-required-permission": "m21:match",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
-    "description": "Record a payment (and its receipt reference) against a supplier invoice. Never more than the amount still owed; the person who recorded the invoice may not record its payment; a correction is a reversal line naming the payment it reverses. Audited in the same transaction.",
+    "description": "Record a payment (and its receipt reference) against a supplier invoice. Never more than the amount still owed; the person who recorded the invoice may not record its payment (supplier_payment_same_person) unless the hospital set M21 supplier_invoice_needs_second_person to 0, which the audit record then says; a correction is a reversal line naming the payment it reverses. Audited in the same transaction.",
     "responses": {
      "201": {
       "description": "Recorded (or the earlier record for the same commandId)."
@@ -1671,7 +1671,7 @@
     "x-required-permission": "m21:qualify",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
     "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
-    "description": "Record a supplier document in the existing M21 register (V021; one row per supplier and documentRef, never edited). Office kinds map to register kinds: LICENCE and QUALITY_CERTIFICATE to QUALIFICATION, TAX_CERTIFICATE to TAX, CONTRACT to OTHER; register kinds are also accepted. The kind must be allowed by the facility setting M21 supplier_document_kinds. Re-sending the same supplier, documentRef, kind and validUntil returns the existing row; a different kind or date for that documentRef is 409 document_conflict. Audited in the same transaction.",
+    "description": "Record a supplier document in the existing M21 register (V021; one row per supplier and documentRef, never edited). Office kinds map to register kinds: LICENCE and QUALITY_CERTIFICATE to QUALIFICATION, TAX_CERTIFICATE to TAX, CONTRACT to OTHER; any code of the hospital list is also accepted and kept as it is. The kind must be allowed by the facility setting M21 supplier_document_kinds. Re-sending the same supplier, documentRef, kind and validUntil returns the existing row; a different kind or date for that documentRef is 409 document_conflict. Audited in the same transaction.",
     "responses": {
      "201": {
       "description": "Recorded (or the existing record for the same supplier and documentRef)."
@@ -1993,7 +1993,7 @@
   "/api/v1/operations/M21/procurement/requisitions/{itemId}/first-signature": {
    "post": {
     "operationId": "ProcurementTwoSignatures_firstSignature",
-    "summary": "First of two signatures on a SUBMITTED requisition whose total is above the M21 setting two_signatures_above_minor. A different person then approves it. Audited with its outbox event; a repeated commandId replays.",
+    "summary": "First of two signatures on a SUBMITTED requisition whose total is above the M21 setting two_signatures_above_minor. A different person then approves it, unless the hospital set M21 two_signatures_need_second_person to 0 (default 1). Refused with self_approval_denied for the person who asked, unless the hospital set M21 requisition_approval_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (PURCHASE_REQUEST_SIGNED_WITHOUT_SECOND_PERSON; both signatures by one person: PURCHASE_SIGNED_TWICE_WITHOUT_SECOND_PERSON). Audited with its outbox event; a repeated commandId replays.",
     "tags": [
      "ProcurementApi"
     ],

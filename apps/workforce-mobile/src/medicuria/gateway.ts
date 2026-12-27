@@ -4,6 +4,7 @@
  */
 import * as Crypto from 'expo-crypto';
 import { api, ApiError, currentRequestLanguage } from '../api/client';
+import { HR_OFF, moduleIsOff } from './modulesOff';
 
 export type Service = 'clinical' | 'operations' | 'pharmacy' | 'insurance' | 'hr' | 'content' | 'analytics' | 'audit' | 'privacy' | 'reliability' | 'scheduling' | 'nutrition' | 'programmes' | 'referrals' | 'specialty' | 'portal';
 
@@ -35,7 +36,11 @@ const NO_ANSWER = {
 } as const;
 
 /** 403 and 503 from a service become one clear message (status and server data kept), so every screen that shows e.message says the same. */
-function clarify(e: unknown): never {
+function clarify(e: unknown, service?: Service): never {
+  // With human resources switched off the person's right is gone, not refused. The status stays, so that lists made of several parts still leave this one out.
+  if (service === 'hr' && e instanceof ApiError && e.status === 403 && moduleIsOff('M24') && /permission_denied/.test(JSON.stringify(e.data ?? ''))) {
+    throw new ApiError(403, HR_OFF[currentRequestLanguage()], { error: 'module_not_authorized' });
+  }
   if (e instanceof ApiError && ([502, 504].includes(e.status) || (e.status === 503 && !/not_authori[sz]ed|not_enabled|disabled/.test(JSON.stringify(e.data ?? ''))))) {
     throw new ApiError(e.status, NO_ANSWER[currentRequestLanguage()], e.data);
   }
@@ -75,10 +80,10 @@ export const mx = {
   get<T>(service: Service, path: string, params?: Record<string, string | number | boolean | null | undefined>): Promise<T> {
     const list = service === 'clinical' ? NAMES.exec(path) : null;
     if (list) return names<T>(path.replace(/^\/+/, ''), list[1].split(',')).catch(clarify);
-    return api.get<T>(`/${service}/${path.replace(/^\/+/, '')}${q(params)}`).catch(clarify);
+    return api.get<T>(`/${service}/${path.replace(/^\/+/, '')}${q(params)}`).catch((e: unknown) => clarify(e, service));
   },
   /** Commands carry an Idempotency-Key; pass expectedRevision in the body where the service asks for it. */
   command<T>(service: Service, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown, key: string = idempotencyKey()): Promise<T> {
-    return api.send<T>(method, `/${service}/${path.replace(/^\/+/, '')}`, body, { 'Idempotency-Key': key }).catch(clarify);
+    return api.send<T>(method, `/${service}/${path.replace(/^\/+/, '')}`, body, { 'Idempotency-Key': key }).catch((e: unknown) => clarify(e, service));
   },
 };

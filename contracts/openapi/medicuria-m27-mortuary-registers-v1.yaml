@@ -9,6 +9,7 @@ info:
     for it and who checked the documents (database-enforced). A handover needs an authorised release, once. Settings M27 cold_places and
     daily_storage_fee. A release names one body held here (its MIN reference, or the name of exactly one body) and that body is identified; a body nobody could
     identify leaves only with unidentifiedReason (V1425, database-enforced). Who may authorise is told when the documents are checked. Every write takes a commandId; a retry returns the same record.
+    The settings custody_move_second_person, body_release_needs_second_person and cold_places cover these registers only; a mortuary case (mortuary_cases) always asks for different people.
 servers:
   - url: /api/v1/operations/M27
 paths:
@@ -53,7 +54,7 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/Step'}}}
       responses:
         '200': {description: The record after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Record'}}}}
-        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required"}
+        '409': {description: "stale_version, invalid_state_transition, second_person_required, mortuary_full, mortuary_body_not_matched, mortuary_identity_required, mortuary_head_doctor_authorises (the director, while another person may authorise)"}
 components:
   schemas:
     Kind: {type: string, enum: [INTAKE, MOVE, RELEASE, HANDOVER]}
@@ -98,11 +99,12 @@ components:
         storagePlace: {type: [string, 'null'], description: Destination of the latest confirmed move of the intake.}
         daysHeld: {type: [integer, 'null'], description: "RELEASE only: whole days from receipt to authorisation (or now), at least 1."}
         feesOwed: {type: [integer, 'null'], description: RELEASE only, daysHeld x dailyStorageFee.}
-        secondPersonRequired: {type: [boolean, 'null'], description: "MOVE only: another person than createdBy confirms it. Until it is confirmed, the hospital's setting in force; afterwards, the rule it was confirmed under."}
+        secondPersonRequired: {type: [boolean, 'null'], description: "MOVE: another person than createdBy confirms it. RELEASE (V1760, setting body_release_needs_second_person): another person than createdBy and checkedBy authorises it, another than createdBy refuses it. Until it is decided, the hospital's setting in force; afterwards, the rule it was decided under."}
         identifiedName: {type: [string, 'null'], description: INTAKE only, the name written at identification.}
         identityEvidence: {type: [string, 'null'], description: INTAKE only, what proved it.}
         handedOverAt: {type: [string, 'null'], format: date-time, description: INTAKE only, when the body left.}
         intakeRef: {type: [string, 'null'], description: "MOVE and RELEASE: the MIN reference of the body."}
+        directorDecides: {type: [boolean, 'null'], description: "RELEASE still to decide (V1650): true while nobody but the asker and the checker holds m27:authorize and the setting release_by_director is on. AUTHORISE and REFUSE then also accept gov:director; secondPersonRequired binds the director too. Null for every other record."}
         createdBy: {type: string, format: uuid}
         checkedBy: {type: [string, 'null'], format: uuid}
         decidedBy: {type: [string, 'null'], format: uuid}

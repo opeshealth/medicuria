@@ -27,9 +27,45 @@ test("equipment marked unsafe is not shown as accepted until it is made safe",()
  assert.equal(equipmentState("OK","a1",unsafe),"ALERT");
  assert.equal(equipmentState("OK","a2",unsafe),"OK");
  assert.equal(equipmentState("OFF","a1",unsafe),"OFF","retired equipment stays retired");
- const src=file("connections-18.ts"),list=src.slice(src.indexOf("const assets:Conn"),src.indexOf("const commissioning:Conn"));
+ const src=file("connections-18.ts"),list=src.slice(src.indexOf("const equipmentList="),src.indexOf("const assets:Conn"));
  assert.match(list,/holds\?activeOnly=true/,"the register reads the open holds");
  assert.match(list,/if\(!h\.ok\)return failed\(h\)/,"and shows no list without them");
+});
+/** The real connections against a service that answers as operations-core does. */
+async function equipment(answer){
+ const {registerHooks}=await import("node:module"),{existsSync}=await import("node:fs"),{fileURLToPath}=await import("node:url");
+ registerHooks({resolve(s,c,next){
+  if(s.startsWith(".")&&c.parentURL)for(const end of [".ts",".tsx","/index.ts"]){const u=new URL(s+end,c.parentURL);if(existsSync(fileURLToPath(u)))return next(u.href,c);}
+  return next(s,c);
+ }});
+ globalThis.fetch=async(url,o)=>{const [status,body]=answer(String(url),o?.method??"GET");return new Response(JSON.stringify(body),{status});};
+ return {conns:await import("../apps/web/components/support-clinics/connections-18.ts"),http:await import("../apps/web/components/support-clinics/register/http.ts")};
+}
+const machine=(id,status)=>({id,recordType:"ASSET",status,version:1,fields:{title:"Pump "+id,serial:id}});
+const holdsUrl="/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100";
+test("Commissioning shows unsafe equipment as unsafe, the same as the register, and keeps its steps",async()=>{
+ let holds=[200,[{holdId:"h1",assetRef:"a1"},{holdId:"h2",assetRef:"a2"}]];
+ const {conns}=await equipment(url=>url===holdsUrl?holds:url.endsWith("/M23/items")?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
+ const read=async k=>conns.CONNS_18[k].list({}),states=r=>Object.fromEntries(r.rows.map(x=>[x.id,x.state]));
+ const page=await read("commissioning");
+ assert.deepEqual(states(page),{a1:"ALERT",a2:"ALERT",a3:"OK",a4:"PENDING"});
+ for(const id of ["a1","a2"])assert.equal(states(await read("assets"))[id],"ALERT");
+ assert.equal(page.rows.find(x=>x.id==="a2").stepsOf,"PENDING","unsafe new equipment can still be refused");
+ assert.match(file("register/Workspace.tsx"),/a\.from\.includes\(row\.stepsOf\?\?row\.state\)/);
+ holds=[503,{error:"unavailable"}];
+ assert.equal((await read("commissioning")).ok,false,"no list without the open holds");
+});
+test("signing one's own repair says that another person must sign; a missing right keeps its words",async()=>{
+ let code="maker_checker_denied";
+ const {conns,http}=await equipment((url,method)=>method==="POST"?[403,{error:code}]:[200,[]]);
+ const row={id:"w1",state:"NEW",values:{},version:3},say=async(k,a,lang)=>http.refusal((await conns.CONNS_18[k].acts[a](row,{},"key")).error,lang);
+ assert.equal(await say("execution","a0","en"),"Another person must sign this repair: you reported it or did the work.");
+ assert.equal(await say("execution","a0","fr"),"Une autre personne doit signer cette réparation : vous l'avez signalée ou faite vous-même.");
+ assert.equal(await say("commissioning","a1","en"),"A different person must do this step.");
+ assert.equal(await say("commissioning","a1","fr"),"Une autre personne doit faire cette étape.");
+ code="capability_denied";
+ assert.equal(await say("execution","a0","en"),"Your job does not include this step.");
+ assert.equal(await say("execution","a0","fr"),"Votre fonction ne comprend pas cette étape.");
 });
 test("a finished work order still shows the fault, not the findings",()=>{
  assert.equal(faultOf("Pump 4: no power","Fuse changed","Pump 4",true),"no power");
@@ -42,6 +78,10 @@ test("the register reads the service's own names and asks no codes",()=>{
  assert.ok(src.includes('"incident_escalation_roles"'));
  assert.ok(src.includes('settled:["OK"]'),"equipment in service is not waiting work");
  assert.ok(file("register/Workspace.tsx").includes("settled?.includes(r.state)"));
+});
+test("a meal the system stops goes to the first role of the hospital's own list",()=>{
+ const java=p=>readFileSync(new URL("../services/nutrition-core/src/main/java/org/medicuria/nutrition/"+p,import.meta.url),"utf8");
+ assert.ok(!java("DeliveryService.java").includes("CLINICAL_DIETITIAN"));assert.match(java("DeliveryService.java"),/firstCode\(db,"incident_escalation_roles"\)/);
 });
 test("a programme line names the person of its case, not the reference",()=>{
  const list=[{id:"c1",value:"c1",patient:"p1",what:"",at:"2026-12-20",state:""},{id:"c2",value:"MAL-7",patient:"",what:"Cluster",at:"",state:""}];
@@ -107,4 +147,19 @@ test("a kitchen page never holds a second page; the earlier screen opens on its 
  for(const id of ["M26-S01","M26-S02","M26-S03","M26-S04"])assert.ok(page.includes('"'+id+'":{page:')&&drawn.includes('"'+id+'"'),id);
  assert.match(web("components/nutrition/ui.tsx"),/path\+"\?view=detailed"/);
  assert.doesNotMatch(web("components/support-clinics/connections-18.ts"),/link:link\("M26-/);
+});
+test("the diet order form drops 'a second person' only when the hospital's setting says one is enough",()=>{
+ const c=file("connections-18.ts"),w=file("register/Workspace.tsx"),orders=c.slice(c.indexOf("const orders:Conn"),c.indexOf("const production:Conn"));
+ assert.match(orders,/alone:\{a0:dietOrderAlone\}/);
+ assert.match(c,/r\.ok&&r\.view\.settings\.find\(x=>x\.key==="diet_order_people"\)\?\.value===1/,"unread or 2: another person is still asked for");
+ assert.match(w,/if\(a\.second\)void conn\?\.alone\?\.\[a\.id\]/);
+ assert.doesNotMatch(file("register/words.ts"),/a change needs a second person|un changement exige une seconde personne/);
+});
+test("a repair is given to maintenance people on duty, and accepting equipment is offered only to who may do it",()=>{
+ const at=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8"),conn=at("apps/web/components/support-clinics/connections-18.ts"),work=at("apps/web/components/support-clinics/register/Workspace.tsx");
+ assert.match(conn,/maintenance\/technicians/);assert.equal((conn.match(/await technicianChoices\(/g)||[]).length,2);
+ assert.match(conn,/COMMISSION_RIGHTS=\{a0:"m23:commission",a1:"m23:activate",a2:"m23:commission"\}/);
+ assert.match(work,/can\(conn\?\.rights\?\.\[a\.id\]\)!==false/);
+ assert.match(at("apps/web/app/api/operations/proxy/[...segments]/route.ts"),/holds\|technicians\|/);
+ assert.match(at("contracts/openapi/medicuria-m23-maintenance-v1.yaml"),/\/M23\/maintenance\/technicians:/);
 });

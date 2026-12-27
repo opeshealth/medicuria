@@ -3,11 +3,11 @@
  */
 import {Banknote,Clock,Download,Eye,Landmark,Printer,Truck,type LucideIcon} from "lucide-react";
 import {Bars,Btn,Card,Crumb,DocTable,Empty,Grid,Head,Kpis,Kv,NcTable,NotConnected,Pill,Table,type Kpi} from "../../dashboards/dw/dw";
-import {showMoney} from "../../../lib/hr/client";
 import {exportCsv} from "../../hr/people/lists";
 import {FigureTable} from "../../statistics/FigureTable";
-import {breakdownWords,Busy} from "../../statistics/ui";
-import {PAGE,num,type Closing,type DRow,dmy,summaryFigure,nOf,closingsByDay,cashBankFigure,perCurrency} from "./shared";
+import {Busy} from "../../statistics/ui";
+import {chargeKind} from "../../../lib/billing-and-cashier/charge-kind";
+import {PAGE,num,moneyOf,currencyDigits,type Closing,type DRow,dmy,summaryFigure,nOf,closingsByDay,cashBankFigure,perCurrency} from "./shared";
 import type {Director} from "./context";
 
 export function moneyPage(w:Director){
@@ -17,7 +17,7 @@ export function moneyPage(w:Director){
  /* A charge carries its kind of service and no department: the bars say what the records can say. One scale is one currency. */
  const byKind=perRows.filter(r=>r.indicatorKey==="finance.charges_posted_amount"&&r.status==="OBSERVED"&&!!r.dims.service&&Object.keys(r.dims).length===2);
  const kindCodes=[...new Set(byKind.map(r=>r.dims.currency))];
- const kindBars=(code:string)=>byKind.filter(r=>r.dims.currency===code).map(r=>[breakdownWords(t,{service:r.dims.service}).split(t("common.colon")).pop()??"",
+ const kindBars=(code:string)=>byKind.filter(r=>r.dims.currency===code).map(r=>[chargeKind(r.dims.service,L),
   num(r)??0] as [string,number]).sort((a,b)=>b[1]-a[1]);
  const ncKpi=(label:string,icon:LucideIcon,read:unknown):Kpi=>({label,icon,...noFigure(read)});
  const closingCols=[tr("Day","Jour"),tr("Received","Encaissé"),tr("Paid out","Décaissé"),tr("Moved to bank or safe","Mis en banque ou au coffre"),tr("Net","Solde"),""];
@@ -158,7 +158,7 @@ export function moneyPage(w:Director){
     {areaState(period,"finance").kind!=="hide"&&<Card title={tr("Billed by kind of service","Facturé par type de prestation")} id="mo-dept">
      {waitFor(period,"finance",
       byKind.length===0?<Empty>{tr("Nothing billed in this period.","Rien de facturé sur cette période.")}</Empty>
-       :<>{kindCodes.map(code=><Bars key={code} items={kindBars(code)} empty="" fmt={v=>showMoney(v,L)+" "+code}/>)}
+       :<>{kindCodes.map(code=><Bars key={code} items={kindBars(code)} empty="" fmt={v=>moneyOf(Math.round(v*10**currencyDigits(code)),code,L)}/>)}
         <p className="fnote">{tr("A charge does not carry its department yet.","Un acte ne porte pas encore son service.")}</p></>)}
     </Card>}
     <Card title={tr("Budget used","Budget utilisé")} id="mo-bud">

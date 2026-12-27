@@ -100,6 +100,25 @@ export const witnessOptions = async (ctx: Ctx): Promise<Option[]> => (await get(
 export const codeOptions = (module: 'M22' | 'M23', key: string, leave: string[] = []) => async (ctx: Ctx): Promise<Option[]> =>
   (await settingCodes(module, key)).filter((c) => !leave.includes(c.code)).map((c) => ({ value: c.code, label: ctx.lang === 'fr' ? c.fr : c.en }));
 
+/** The hospital's own rules of the stores (FacilitySettings M22), read fresh. null when they could not be read: nothing is then claimed about them. */
+export type Rules = { key: string; value: unknown }[];
+export const storeRules = (): Promise<Rules | null> => get<{ settings?: Rules }>('operations/M22/facility-settings').then((v) => v.settings ?? null, () => null);
+export const ruleNumber = (rules: Rules | null, key: string): number | null => { const v = rules?.find((x) => x.key === key)?.value; return typeof v === 'number' ? v : null; };
+
+/** May one person do both steps? true or false from the hospital's rules (1 = two people, 0 = one person), null when they could not be read, the server does not know a rule yet, or two rules differ. */
+export const onePersonMay = async (module: 'M21' | 'M22', ...keys: string[]): Promise<boolean | null> => {
+  const rules = module === 'M22' ? await storeRules() : await get<{ settings?: Rules }>('operations/M21/facility-settings').then((v) => v.settings ?? null, () => null);
+  const found = keys.map((k) => ruleNumber(rules, k));
+  return found.every((n) => n === 0) ? true : found.every((n) => n === 1) ? false : null;
+};
+export const ONE_PERSON: Bi = 'At this hospital one person may do both steps.|Dans cet hôpital, une seule personne peut faire les deux étapes.';
+/** The note about the second person, as the hospital set it. Without an answer it says what holds in every hospital. `who` carries no full stop. */
+export const personNote = (module: 'M21' | 'M22', who: Bi, ...keys: string[]) => async (): Promise<Bi> => {
+  const one = await onePersonMay(module, ...keys), [en, fr] = who.split('|');
+  if (one === true) return ONE_PERSON;
+  return one === false ? `${en}.|${fr}.` : `${en}, unless the hospital lets one person do both.|${fr}, sauf si l’hôpital permet à une seule personne de faire les deux.`;
+};
+
 export const tick = (l: Bi): WireField => ({ l, ty: 'checkbox', req: true });
 export const REASON_SHORT: Bi = 'Write a reason of at least 5 letters.|Écrivez un motif d’au moins 5 lettres.';
 export const reasonAt = (i: number) => (v: Values): Bi[] => ((v[i] ?? '').trim().length < 5 ? [REASON_SHORT] : []);

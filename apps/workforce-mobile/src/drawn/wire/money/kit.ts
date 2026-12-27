@@ -139,9 +139,28 @@ export function minorOf(typed: string, decimals: number): number | null {
   return Number.isSafeInteger(m) && Math.abs(m / 10 ** decimals - v) < 1e-9 ? m : null;
 }
 
+/**
+ * The billing settings of the hospital (the same ones the cashier's pages on the computer follow), read again after a minute. A job or a hospital that cannot
+ * read them gives none: every page then does what it did before the settings existed.
+ */
+let choices: Rec[] = [], choicesAt = 0, choicesRead: Promise<unknown> | null = null;
+export async function hospitalChoices(): Promise<void> {
+  if (Date.now() - choicesAt > 60_000) {
+    choicesAt = Date.now();
+    choicesRead = mx.get<{ settings?: Rec[] }>('operations', 'operations/M19/facility-settings').then((r) => { choices = rowsOf(r?.settings); }, () => { choices = []; });
+  }
+  await choicesRead;
+}
+/** One setting as it was last read; undefined when it was not. Call hospitalChoices first, when the page opens. */
+export const choice = (key: string): unknown => choices.find((x) => x.key === key)?.value;
+/** The entries of a list setting, such as the reasons of a discount, each with its code and its name in both languages. */
+export const choiceList = (key: string): { code: string; en: string; fr: string }[] => { const v = choice(key); return Array.isArray(v) ? v.map((x: Rec) => ({ code: s(x.code), en: s(x.en), fr: s(x.fr) || s(x.en) })).filter((x) => x.code && x.en) : []; };
+/** The name the hospital gives a currency. Without the setting, the CFA franc is FCFA as people write it here and any other currency its code. */
+const currencyName = (code: string, lang: Lang) => choiceList('currency_display_names').find((x) => x.code === code)?.[lang === 'fr' ? 'fr' : 'en'] ?? (code === 'XAF' ? 'FCFA' : code);
+
 /** Decimals of each currency, from the hospital's own list and nowhere else: XAF has none here, but that is the hospital's setting. */
 let digits: Record<string, number> | null = null;
-export const forgetMoney = () => { digits = null; tendersRead = null; };
+export const forgetMoney = () => { digits = null; tendersRead = null; choices = []; choicesAt = 0; };
 async function currencies(): Promise<Record<string, number>> {
   if (digits) return digits;
   const out: Record<string, number> = {};
@@ -155,6 +174,7 @@ async function currencies(): Promise<Record<string, number>> {
 export type Money = { show(minor: unknown, currency: unknown): string; typed(minor: unknown, currency: unknown): string; minor(typed: string, currency: unknown): number | null; known(currency: unknown): boolean };
 /** Shows and reads amounts. An amount whose currency is not in the hospital's list is not shown and cannot be sent. */
 export async function money(ctx: Ctx): Promise<Money> {
+  await hospitalChoices();
   const d = await currencies().catch((e: unknown) => { if (e instanceof ApiError && (e.status === 403 || e.status === 404 || e.status === 503)) return {} as Record<string, number>; throw e; });
   const at = (c: unknown) => d[s(c).trim()];
   const text = (minor: unknown, c: unknown) => {
@@ -165,7 +185,7 @@ export async function money(ctx: Ctx): Promise<Money> {
   return {
     known: (c) => at(c) !== undefined,
     typed: (minor, c) => (at(c) === undefined ? '' : String(n(minor) / 10 ** at(c))),
-    show: (minor, c) => { const t = text(minor, c); return t && `${t} ${s(c).trim() === 'XAF' ? 'FCFA' : s(c).trim()}`; },
+    show: (minor, c) => { const t = text(minor, c); return t && `${t} ${currencyName(s(c).trim(), ctx.lang)}`; },
     minor: (typed, c) => {
       const k = at(c);
       return k === undefined ? null : minorOf(typed, k);
@@ -193,8 +213,10 @@ const TENDER: Record<string, string> = { CASH: 'Cash|Espèces', MOBILE_MONEY: 'M
 export const codeWords = (code: unknown) => { const t = s(code).replace(/[_.-]+/g, ' ').trim().toLowerCase(); return t && t[0].toUpperCase() + t.slice(1); };
 export const tenderName = (code: unknown, lang: Lang) => pick(TENDER[s(code)] ?? codeWords(code), lang);
 export type Tender = { code: string; kind: string; requires_gateway?: boolean; status: string };
-let tendersRead: Promise<Tender[]> | null = null;
+let tendersRead: Promise<Tender[]> | null = null, tendersAt = 0;
+/** Read again after a minute: a way of paying the hospital adds or stops must not wait until the next sign-in. */
 export async function tenders(): Promise<Tender[]> {
+  if (Date.now() - tendersAt > 60_000) { tendersRead = null; tendersAt = Date.now(); }
   tendersRead ??= bill('config/tender-types').then((r) => rowsOf(r).filter((t) => t.status === 'ACTIVE') as Tender[]);
   try { return await tendersRead; } catch (e) { tendersRead = null; throw e; }
 }
@@ -211,7 +233,8 @@ export const REFERENCE: WireField = { l: 'Transaction number (not for cash)|Num�
 export function reference(ctx: Ctx, t: Tender, typed: string): string | undefined {
   const ref = typed.trim();
   if (t.kind === 'CASH') return undefined;
-  if (!t.requires_gateway && ref.length < 6) return refuse(ctx, 'Write the full transaction number.', 'Écrivez le numéro de transaction complet.');
+  const set = Number(choice('transaction_number_min_length')), least = Number.isInteger(set) && set >= 1 && set <= 40 ? set : 6;
+  if (!t.requires_gateway && ref.length < least) return refuse(ctx, `Write the full transaction number (at least ${least} characters).`, `Écrivez le numéro de transaction complet (${least} caractères au moins).`);
   return ref || undefined;
 }
 

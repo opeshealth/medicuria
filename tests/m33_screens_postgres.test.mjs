@@ -3,6 +3,7 @@
  * Requires MEDICURIA_POSTGRES_INTEGRATION=1, superuser in PG* env, and `pg` (npm i --no-save pg@8.23.1).
  * No database mocks; only the P03 verifier function is injected for the identity test.
  */
+import {IdentityDenied} from "../apps/web/lib/verified-oidc-session.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
@@ -79,7 +80,9 @@ test("runtime has no direct DML and nothing visible without scope",()=>{
 
 test("identity: only a verified session yields identity; unauthenticated and unconfigured fail closed",async()=>{
  await assert.rejects(resolveAdminIdentity("",{issuer:"i",audience:"a"}),/identity_denied/);
- await assert.rejects(resolveAdminIdentity("t",{issuer:"i",audience:"a",verify:async()=>{throw Error("x");}}),/identity_denied/);
+ await assert.rejects(resolveAdminIdentity("t",{issuer:"i",audience:"a",verify:async()=>{throw new IdentityDenied("x");}}),/identity_denied/);
+ // A session nobody could check is not a refused one.
+ await assert.rejects(resolveAdminIdentity("t",{issuer:"i",audience:"a",verify:async()=>{throw Error("x");}}),/identity_unavailable/);
  const ok=await resolveAdminIdentity("t",{issuer:"i",audience:"a",verify:async()=>({userId:onboarder,scope:cell+"/"+fac})});
  assert.deepEqual({...ok},{adminId:onboarder,cell,facility:fac});
  assert.equal((await call(null,"GET",["accounts"])).status,401);

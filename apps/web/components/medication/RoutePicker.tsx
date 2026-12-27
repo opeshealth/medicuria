@@ -17,13 +17,15 @@ import {publishedNames} from "./TerminologyPicker";
 import actions from "../shared-pickers/actions.module.css";
 
 type Coding={system:string;code:string};
-type Routes={entryRoute:string;choices:Coding[];weightUnits?:Coding[]};
+type Routes={entryRoute:string;choices:Coding[];weightUnits?:Coding[];doseLimit?:boolean|null};
 const T={
  en:{label:"Route",pick:"Choose how it is given",first:"Choose the medicine first",loading:"Reading the routes of this medicine…",retry:"Try again",
   failed:"The routes of this medicine could not be read.",
+  noLimit:"No dose limit exists for this medicine in this hospital. The system will not stop a dose that is too high: check the dose yourself.",
   empty:(r:string)=>`This medicine cannot be prescribed yet: its route in the formulary is "${r}", and the approved prescribing rules allow no route for it. Ask the pharmacist to correct the formulary entry, or the clinical lead to approve the route list.`},
  fr:{label:"Voie",pick:"Choisissez la voie",first:"Choisissez d’abord le médicament",loading:"Lecture des voies de ce médicament…",retry:"Réessayer",
   failed:"Les voies de ce médicament n’ont pas pu être lues.",
+  noLimit:"Aucune limite de dose n’existe pour ce médicament dans cet hôpital. Le système n’arrêtera pas une dose trop forte : vérifiez vous-même la dose.",
   empty:(r:string)=>`Ce médicament ne peut pas encore être prescrit : sa voie dans le formulaire est « ${r} » et les règles de prescription approuvées n’autorisent aucune voie pour lui. Demandez au pharmacien de corriger l’entrée du formulaire, ou au responsable clinique d’approuver la liste des voies.`},
 } as const;
 
@@ -51,6 +53,8 @@ export function RoutePicker({id,lang,entry,version,system,code,onChange,invalid,
     <option value="">{t.pick}</option>
     {choices.map(c=><option key={c.code} value={c.code}>{names[c.code]??routeWords(c.code,lang)}</option>)}
    </select></Field>
+  {/* Said only when the service says so; a rule that exists is applied on sending. */}
+  {now?.routes?.doseLimit===false&&<div className="field-wide" data-no-dose-limit=""><StateMessage kind="unavailable" message={t.noLimit}/></div>}
   {now?.fail&&<div className="field-wide"><StateMessage kind="error" message={t.failed+" "+refusalText(lang,now.fail,serverMessage)} action={<button type="button" className={actions.secondary} onClick={()=>setAgain(n=>n+1)}><RotateCw aria-hidden="true"/>{t.retry}</button>}/></div>}
   {now?.routes&&!choices.length&&<div className="field-wide"><StateMessage kind="unavailable" message={t.empty(routeWords(now.routes.entryRoute,lang))}/></div>}
  </>;

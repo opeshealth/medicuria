@@ -108,10 +108,13 @@ final class PatientAttributePgIntegrationTest {
   assertEquals(made,svc(a).proposeDefaults(a,command,"HOSPITAL_SETUP",now),"a retry after a lost reply answers the same proposals");
   assertEquals(List.of(),svc(a).proposeDefaults(a,UUID.randomUUID(),"HOSPITAL_SETUP",now),"a second press proposes nothing twice");
   assertEquals(9L,count("SELECT count(*) FROM patient_attribute_codes WHERE tenant_id=? AND status='PROPOSED'",tenant));
+  assertEquals(9L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND operation='settings.attribute_code_proposed'",tenant),"one audit row for each code, none for a retry");
   assertFalse(svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000001"),now).replayed(),"usable before anyone decides");
   UUID phone=UUID.fromString((String)made.stream().filter(m->"PHONE".equals(m.get("code"))).findFirst().orElseThrow().get("codeId"));
   assertEquals("maker_checker_same_person",refused(()->svc(a).decide(a,UUID.randomUUID(),phone,false,"TEST_REJECTED",now)));
-  assertEquals("REJECTED",svc(b).decide(b,UUID.randomUUID(),phone,false,"TEST_REJECTED",now).status());
+  UUID reject=UUID.randomUUID();assertEquals("REJECTED",svc(b).decide(b,reject,phone,false,"TEST_REJECTED",now).status());
+  var again=svc(b).decide(b,reject,phone,false,"TEST_REJECTED",now);assertEquals("REJECTED",again.status());assertTrue(again.replayed(),"a retry answers the same");
+  assertEquals("already_decided",refused(()->svc(b).decide(b,UUID.randomUUID(),phone,true,"TEST_APPROVED",now)));
   assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","PHONE",null,Map.of("value","600000002"),now)),"the hospital removed it");
  }
 
@@ -189,7 +192,11 @@ final class PatientAttributePgIntegrationTest {
   assertEquals(List.of(),svc(far).codes(far).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList(),"configuration is per facility");
   var codes=svc(a).codes(a).stream().filter(m->!Boolean.TRUE.equals(m.get("installed"))).toList();UUID cid=UUID.fromString((String)codes.get(0).get("codeId"));
   assertEquals("maker_checker_same_person",refused(()->svc(b).retireCode(b,UUID.randomUUID(),cid,"NO_LONGER_USED",now)),"the approver cannot also retire");
-  assertEquals("RETIRED",svc(a).retireCode(a,UUID.randomUUID(),cid,"NO_LONGER_USED",now).status());
+  UUID retire=UUID.randomUUID();assertEquals("RETIRED",svc(a).retireCode(a,retire,cid,"NO_LONGER_USED",now).status());
+  assertEquals("RETIRED",svc(a).retireCode(a,retire,cid,"NO_LONGER_USED",now).status(),"a retry answers the same");
+  assertEquals("conflict",refused(()->svc(a).retireCode(a,UUID.randomUUID(),cid,"NO_LONGER_USED",now)),"another command cannot retire it again");
+  assertEquals("not_found",refused(()->svc(far).retireCode(far,retire,cid,"NO_LONGER_USED",now)),"another facility never sees the code");
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE command_id=? AND actor_id=? AND module='M01' AND operation='settings.attribute_code_retired' AND detail_code='no_longer_used'",retire,a.actorId()));
   assertEquals("code_not_active",refused(()->svc(a).add(a,UUID.randomUUID(),p,"CONTACT","syn.use",null,Map.of("value","y"),now)));
   try(Connection c=admin()){SQLException e=assertThrows(SQLException.class,()->exec(c,"DELETE FROM patient_attribute_codes WHERE code_id=?",cid));assertEquals("42501",e.getSQLState());}
  }

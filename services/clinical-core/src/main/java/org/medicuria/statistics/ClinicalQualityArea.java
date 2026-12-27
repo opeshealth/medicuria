@@ -1,14 +1,13 @@
 package org.medicuria.statistics;
 
 import java.sql.*;
-import java.time.Duration;
 import java.util.Map;
+import org.medicuria.triage.api.ArrivalSettingReads;
 
 /** Hospital statistician, area "quality": counts of clinical-core records that need attention. Each figure is a quality entry and a facility-total row of the
  *  same key. Counts only: never a patient id, an encounter id, a name or free text. All figures are for events in the period, except the confirmation backlog,
  *  which is the backlog at the cutoff whatever the period. */
 public final class ClinicalQualityArea implements StatArea {
- private static final Duration CONFIRMATION_LIMIT=Duration.ofHours(48);
  private static final String NO_CONFIRMED_OUTCOME=" NOT EXISTS (SELECT 1 FROM encounter_outcomes o WHERE o.tenant_id=e.tenant_id AND o.facility_id=e.facility_id AND o.encounter_id=e.encounter_id AND o.status='CONFIRMED') ";
 
  @Override public String key(){return "quality";}
@@ -28,8 +27,10 @@ public final class ClinicalQualityArea implements StatArea {
   add(r,"quality.diagnoses_with_local_code","Diagnoses coded with a local code instead of a standard classification","Diagnostics codés avec un code local au lieu d'une classification standard","ITEMS",
    MortalityArea.scalar(c,"SELECT count(*) FROM encounter_diagnoses WHERE status='ACTIVE' AND code_system='LOCAL' AND recorded_at>=? AND recorded_at<?",from,to));
 
-  add(r,"quality.outcomes_awaiting_confirmation_48h","Proposed outcomes waiting more than 48 hours for confirmation (current backlog)","Issues proposées en attente de confirmation depuis plus de 48 heures (arriéré actuel)","ITEMS",
-   MortalityArea.scalar(c,"SELECT count(*) FROM encounter_outcomes WHERE status='PROPOSED' AND proposed_at<?",MortalityArea.ts(p.cutoff().minus(CONFIRMATION_LIMIT))));
+  // The hospital's own hours (setting statistics.outcomeLateHours); the name of the figure keeps its first form, so earlier reports still match.
+  long late=MortalityArea.scalar(c,"SELECT "+ArrivalSettingReads.OUTCOME_LATE_HOURS);
+  add(r,"quality.outcomes_awaiting_confirmation_48h","Proposed outcomes waiting more than "+late+" hours for confirmation (current backlog)","Issues proposées en attente de confirmation depuis plus de "+late+" heures (arriéré actuel)","ITEMS",
+   MortalityArea.scalar(c,"SELECT count(*) FROM encounter_outcomes WHERE status='PROPOSED' AND proposed_at<?::timestamptz-make_interval(hours=>"+ArrivalSettingReads.OUTCOME_LATE_HOURS+")",MortalityArea.ts(p.cutoff())));
 
   add(r,"quality.newborn_without_mother_link","Newborn registrations with no link to the mother","Enregistrements de nouveau-nés sans lien avec la mère","PEOPLE",
    MortalityArea.scalar(c,"SELECT count(*) FROM patient_provisional_reasons WHERE reason='NEWBORN' AND mother_patient_id IS NULL AND recorded_at>=? AND recorded_at<?",from,to));

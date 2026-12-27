@@ -32,7 +32,6 @@ import "../../statistics/PeriodPicker";
 import "../../statistics/periods";
 import "../../statistics/useAreaData";
 import "../../statistics/ui";
-import "../../signing/WorkByJobSetting";
 import "../../dashboards/office/RegisterComplaint";
 import "./director.module.css";
 import {Dw12} from "../../drawn/Dw12";

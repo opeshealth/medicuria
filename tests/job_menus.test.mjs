@@ -77,7 +77,7 @@ test("each job has one home, one menu, a card for the job and one for a second p
   assert.ok(jobCards.filter((c) => c.second).every((c) => demoRole(c.id)?.second), "second persons still sign in on the server");
 });
 
-test("the sign-in page offers only the drawn roles (owner 2026-12-19)", () => {
+test("a reviewers-only sign-in page offers only the drawn roles (owner 2026-12-19); the open list is in signin_departments.test.mjs", () => {
   const ui = readFileSync("apps/web/app/login/LoginRolePicker.tsx", "utf8");
   assert.doesNotMatch(ui, /isExtra|<details/);
   const drawn = JSON.parse(readFileSync("apps/web/lib/demo-signin-drawn-roles.json", "utf8"));

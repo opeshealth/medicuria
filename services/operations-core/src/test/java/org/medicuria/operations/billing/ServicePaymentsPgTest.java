@@ -78,6 +78,34 @@ final class ServicePaymentsPgTest {
    assertEquals(Map.of(),d.pay.waiting(d.theatre,"TRANSFUSION",asked));
   }
  }
+ /** A recorded transfer lets the service go on as shipped; a hospital that waits for the check gets "not paid" until a second person has done it. */
+ @Test void aServiceWaitsForTheCheckOfATransferOnlyWhenTheHospitalSaysSo(){
+  ready();
+  try(var d=new Desk()){
+   UUID test=d.service("LAB_TEST",0),bill=d.bill();
+   UUID paid=d.f.id(d.f.pay(d.f.cashierA,bill,"BANK",((Number)d.f.invoice(bill).get("patientDueMinor")).longValue(),"svc-1","externalRef","MOMO-1"),"paymentId");
+   assertEquals("PAID",d.state(test));
+   d.f.setting("services_accept_unverified_transfer",0);
+   assertEquals("NOT_PAID",d.state(test));
+   d.f.billing.clearance.verifyPayment(d.f.c(d.f.actor("m19:payment_verify")),paid,d.f.m("evidenceRef","bank statement line 7"));
+   assertEquals("PAID",d.state(test));
+  }
+ }
+ /** A transfer that never came is taken off the bill; the cash paid instead lets the service go on. */
+ @Test void cashAfterATransferThatNeverCameIsPaid(){
+  ready();
+  try(var d=new Desk()){
+   UUID test=d.service("LAB_TEST",0),bill=d.bill();
+   d.f.setting("services_accept_unverified_transfer",0);
+   long due=((Number)d.f.invoice(bill).get("patientDueMinor")).longValue();
+   UUID never=d.f.id(d.f.pay(d.f.cashierA,bill,"BANK",due,"svc-2","externalRef","MOMO-2"),"paymentId");
+   assertEquals("NOT_PAID",d.state(test));
+   d.f.cashier.notReceived(d.f.c(d.f.actor("m19:payment_verify")),never,d.f.m("reason","Test: not on the statement"));
+   d.f.openShift(d.f.cashierA,0);
+   d.f.pay(d.f.cashierA,bill,"CASH",due,"svc-3","receivedMinor",due);
+   assertEquals("PAID",d.state(test));
+  }
+ }
  /** The seconds before the service reaches the bill: no charge is not a payment. */
  @Test void aServiceThatIsNotOnTheBillYetIsHeld(){
   ready();

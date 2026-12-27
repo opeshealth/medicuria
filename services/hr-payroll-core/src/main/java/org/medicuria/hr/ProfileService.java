@@ -246,13 +246,13 @@ public class ProfileService {
    "links",db.rows("SELECT l.id,l.staff_number,l.user_ref,l.requested_at,l.version,s.given_name,s.family_name,(s.user_ref IS NOT NULL) AS already_linked,(l.user_ref=? OR l.requested_by IS NOT DISTINCT FROM ?) AS own "+
     "FROM medicuria_hr.account_link_requests l LEFT JOIN medicuria_hr.staff s ON s.staff_number=l.staff_number WHERE l.status='REQUESTED' ORDER BY l.requested_at,l.id LIMIT 500",a.id(),a.id()),
    "credentials",db.rows("SELECT c.id,c.kind,c.title,c.number,c.issuer,c.issued_on,c.expires_on,c.document_ref,c.entered_at,c.version,s.staff_number,s.given_name,s.family_name,"+
-    "(c.entered_by=? OR s.user_ref IS NOT DISTINCT FROM ?) AS own FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id "+
+    "(c.entered_by=? AND NOT (c.single_person_allowed AND medicuria_hr.one_person_may_decide(c.staff_id)) OR s.user_ref IS NOT DISTINCT FROM ?) AS own FROM medicuria_hr.staff_credentials c JOIN medicuria_hr.staff s ON s.id=c.staff_id "+
     "WHERE c.status='PENDING' ORDER BY c.entered_at,c.id LIMIT 200",a.id(),a.id())));
  }
  public Reply decideCredential(Actor a,UUID cmd,UUID id,CredentialDecision d){
   a.require(Perm.STAFF_APPROVE);
   return db.command(a,cmd,"CREDENTIAL_DECIDE|"+id,d,()->{
-   List<Map<String,Object>> rows=db.rows("SELECT staff_id,status,version,entered_by FROM medicuria_hr.staff_credentials WHERE id=? FOR UPDATE",id);
+   List<Map<String,Object>> rows=db.rows("SELECT staff_id,status,version,entered_by,single_person_allowed FROM medicuria_hr.staff_credentials WHERE id=? FOR UPDATE",id);
    if(rows.isEmpty())throw new Violation("not_found");
    Map<String,Object> c=rows.getFirst();
    // the staff join applies confidential row-level security: a reviewer without it cannot decide such a record
@@ -260,12 +260,14 @@ public class ProfileService {
    if(s.isEmpty())throw new Violation("not_found");
    if(((Number)c.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PENDING".equals(c.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(c.get("enteredBy"))||a.id().equals(s.getFirst().get("userRef")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(s.getFirst().get("userRef")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(c.get("enteredBy"));
+   if(alone)HrLimits.alone(db,HrLimits.oneIsEnough(c),c.get("staffId"));
    String note=d.note()==null||d.note().isBlank()?null:d.note().strip();
    if(note!=null&&note.length()>300||!d.approve()&&note==null)throw new Violation("reason_required");
    String to=d.approve()?"VERIFIED":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.staff_credentials SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),note,id);
-   db.audit(a,cmd,"CREDENTIAL",id,d.approve()?"VERIFY":"REJECT","PENDING",to,d.expectedVersion()+1,m("staffId",c.get("staffId").toString()));
+   db.audit(a,cmd,"CREDENTIAL",id,d.approve()?"VERIFY":"REJECT","PENDING",to,d.expectedVersion()+1,m("staffId",c.get("staffId").toString(),"singlePerson",alone));
    return new Reply(200,db.one("SELECT "+CREDENTIAL_COLUMNS+" FROM medicuria_hr.staff_credentials WHERE id=?",id));
   });
  }

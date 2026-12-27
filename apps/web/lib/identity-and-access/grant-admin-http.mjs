@@ -4,6 +4,7 @@
  * session; request bodies carrying admin/cell/facility/scope fields are rejected outright.
  */
 import {verifiedOperationsSession} from "../operations-verified-session.mjs";
+import {undecided} from "../verified-oidc-session.mjs";
 import {GrantAdminError} from "./grant-admin-service.mjs";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -14,7 +15,8 @@ const FORBIDDEN_KEYS=["adminId","admin_id","cell","cellId","cell_id","facility",
 export async function resolveAdminIdentity(token,{issuer,audience,verify=verifiedOperationsSession}={}){
  if(!token||!issuer||!audience)throw new GrantAdminError("identity_denied",401);
  let s;
- try{s=await verify(token,{issuer,audience});}catch{throw new GrantAdminError("identity_denied",401);}
+ try{s=await verify(token,{issuer,audience});}
+ catch(e){throw undecided(e)?new GrantAdminError("identity_unavailable",503):new GrantAdminError("identity_denied",401);}
  const [cell,facility]=String(s?.scope||"").split("/");
  if(!UUID.test(s?.userId||"")||!UUID.test(cell||"")||!UUID.test(facility||""))
   throw new GrantAdminError("identity_denied",401);
@@ -81,6 +83,7 @@ export async function handleGrantAdmin({method,segments,search,body,idempotencyK
    }
    if(route==="grants")return {status:200,body:{items:await service.listGrants(identity)}};
    if(route==="profiles")return {status:200,body:{items:await service.listProfiles(identity)}};
+   if(route==="rights")return {status:200,body:{items:await service.listRights(identity)}};
    if(route==="audit")return {status:200,body:{items:await service.listAudit(identity)}};
    throw new GrantAdminError("route_denied",404);
   }

@@ -322,6 +322,16 @@ function useWho(user?:string|null,person?:ShellPerson|null):Who{
 }
 
 /**
+ * The key of the line with today's date. The server may write another day than the hospital's (its own clock runs on UTC, so just after midnight it is still
+ * yesterday), and React keeps the server's text on such a line: a new key makes only this line afresh once in the browser, on the hospital's clock.
+ */
+function useDayKey():string{
+ const [inBrowser,setInBrowser]=useState(false);
+ useEffect(()=>{setInBrowser(true);},[]);
+ return inBrowser?"browser":"server";
+}
+
+/**
  * The owner's approved pharmacy drawing (D:\Medicuria-drawings\5-pharmacy.html, 13 December 2026, first screen "Dashboard"), element
  * for element: welcome card, four count cards, the prescription queue beside the patient and prescription details, then quick actions,
  * common medicines and stock alerts. Figures and rows come only from the pharmacy and stores reads; a drawn element with no read keeps
@@ -481,6 +491,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   };
   window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);
  },[]);
+ const dayKey=useDayKey();
  // The hospital's own day, "Saturday, 12 December 2026" as drawn; French writes no comma.
  const today=(()=>{const at=new Date(now),zone=facilityZone()??undefined,day=new Intl.DateTimeFormat(lang,{weekday:"long",timeZone:zone}).format(at),part=(o:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(lang,{...o,timeZone:zone}).format(at);
   return day+(fr?" ":", ")+[part({day:"numeric"}),part({month:"long"}),part({year:"numeric"})].join(" ");})();
@@ -513,7 +524,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   {!drawn.style&&(items.length>0||down>0)&&<Retry.Provider value={{refresh,lang}}><UrgentStrip role="pharmacy" reads={reads} t={t} now={now}/></Retry.Provider>}
   <div className={ph.phFit}><div className={ph.phCanvas} ref={drawn.ref} style={drawn.style}>
    <section className={ph.phWelcome} data-long={(who.name??p.title).length>15||jobLine.length>30?"":undefined} aria-label={w("Welcome","Bienvenue")}><span>{w("Welcome back,","Bon retour,")}</span><b title={who.name??p.title}>{who.name??p.title}</b>
-    <small title={jobLine}>{jobLine}</small><small suppressHydrationWarning>{today}</small></section>
+    <small title={jobLine}>{jobLine}</small><small key={dayKey} suppressHydrationWarning>{today}</small></section>
    <div className={ph.phKpis} data-kpi-row role="group" aria-label={p.kpis}>
     {stat(0,FileText,ph.phBlueBg,w("Prescription Queue","File des ordonnances"),qText,
      known(qPhase)?<><span className={ph.phRed}>{w(`${urgentCount} Urgent`,`${urgentCount} urgentes`)}</span>{w(` · ${normalCount} Normal · ${counselCount} couns.`,` · ${normalCount} normales · ${counselCount} cons.`)}</>:stateFor(qPhase,t)?.message,g.queue)}
@@ -655,16 +666,16 @@ function useFitName(name:string,zoom?:unknown){
  return {ref,style:size?{fontSize:size+"px"}:undefined,wrap:size===15};
 }
 
-/** The first result of each of the latest result orders: the list reads carry no values, so those of up to five orders are read together, in one call. */
+/** The value in force of each of the latest result orders (`correcting`: a correction of it waits): the list reads carry no values, so those of up to five orders are read together, in one call. */
 function useResultValues(orders:string[]){
- const [values,setValues]=useState<Record<string,string>>({});
+ const [values,setValues]=useState<Record<string,{text:string;correcting:boolean}>>({});
  const key=orders.join(",");
  useEffect(()=>{
   if(!key)return;
   const controller=new AbortController();
   fetch("/api/lab/proxy/results/first/"+key.toLowerCase(),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal:controller.signal})
    .then(async res=>{const body=await res.json() as {results?:Row[]};if(!res.ok||!Array.isArray(body.results))return;
-    setValues(Object.fromEntries(body.results.map(r=>[String(r.orderId),[r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" ")])));})
+    setValues(Object.fromEntries(body.results.map(r=>[String(r.orderId),{text:[r.valueNumeric??r.valueText,r.unit].filter(x=>x!==null&&x!==undefined&&x!=="").join(" "),correcting:r.beingCorrected===true}])));})
    .catch(()=>{});
   return ()=>controller.abort();
  },[key]);
@@ -760,6 +771,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),("link "+lab.lhLink));
  const benchPhase=combinedPhase(reads,["bench"]);
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
+ const dayKey=useDayKey();
  const [day,setDay]=useState<{today?:Record<string,number>;previousDay?:Record<string,number>;late?:number}|null>(null);
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
  // Register Sample creates a laboratory request, so it is offered only to who may order one, or enter the paper request of an outside doctor.
@@ -772,7 +784,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   const p=Math.round((a-b)/b*100);return (p>0?"+":"")+p+"%";};
  const kpis=[
   {title:w("Samples received","Échantillons reçus"),sub:w("Today","Aujourd’hui"),n:figure("samplesReceived",known(benchPhase)?v.bench.length:null),icon:IconFileText,tone:lab.lhInfo,to:g.orders},
-  {title:w("Tests in progress","Analyses en cours"),sub:w("Active","Actif"),n:figure("inProgress",count(["RECEIVED","PROCESSED"])),icon:IconFlask,tone:lab.lhOk,to:g.bench},
+  {title:w("Tests in progress","Analyses en cours"),sub:w("Active","Actif"),n:figure("inProgress",known(benchPhase)?v.bench.length:null),icon:IconFlask,tone:lab.lhOk,to:g.bench},
   {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:figure("resultsVerified",count(["VERIFIED"])),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
@@ -825,7 +837,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <div className={lab.lhCanvas} ref={drawn.ref} style={drawn.style}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bon retour,")}</span><strong ref={fit.ref} style={fit.style} data-fit={fit.wrap?"wrap":undefined}>{who.name??l.title}</strong>
    <small>{[who.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):who.name?l.title:null,departmentName(who.department,lang)??facility.name].filter(Boolean).join("  |  ")}</small>
-   <small suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
+   <small key={dayKey} suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
     {/* The drawn trend beside the figure: no read gives yesterday's figure, so the place shows a dash, never a made-up percentage. */}
@@ -868,7 +880,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
    <div className={lab.lhScroll} tabIndex={0} role="region" aria-label={w("Recent results","Résultats récents")}><table className={lab.lhTable}>
     <colgroup><col style={{width:46}}/><col style={{width:160}}/><col style={{width:96}}/><col/><col style={{width:90}}/><col style={{width:74}}/></colgroup>
     <thead><tr><th>{w("Time","Heure")}</th><th>{l.patient}</th><th>{w("Test(s)","Analyse(s)")}</th><th>{w("Result","Résultat")}</th><th>{w("Status","État")}</th><th><span className="visually-hidden">{t.open}</span></th></tr></thead>
-    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]??"—"}</td>
+    <tbody>{recent.map(r=>{const id=String(r.orderId??""),name=nameOf(r);return <tr key={id}><LabTime at={r.requestedAt}/><td className={lab.lhWrap}><span className={lab.lhPerson}><span className={("av "+lab.lhAv)} aria-hidden="true">{initials(String(name))}</span><span className={lab.lhWho}>{name}</span></span></td><td className={lab.lhWrap}>{tests(r)}</td><td>{values[id]?.text||"—"}{values[id]?.correcting&&<><br/><small>{w("Being corrected","En cours de correction")}</small></>}</td>
      <td><span className={("pill "+lab.lhPill)} data-tone={r.status==="VERIFIED"?"ok":"warn"}>{isReleased(r)?w("Released","Libéré"):r.status==="VERIFIED"?w("Validated","Validé"):w("Entered","Saisi")}</span></td>
      <td>{UUID_RE.test(id)?<Link className={("link "+lab.lhLink)} href={"/workforce/laboratory/results?order="+id}>{t.open}</Link>:null}</td></tr>;})}
      {recent.length===0&&<tr><td colSpan={6} className={lab.lhEmptyCell}>{known(recentPhase)?w("No result yet.","Aucun résultat."):<StateMessage {...stateFor(recentPhase,t)!}/>}</td></tr>}</tbody></table></div></section>
@@ -1064,7 +1076,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       {key:"unit",label:c.unit,render:r=><span className={styles.mono}>{show(r.unitRef)}</span>},
       {key:"group",label:c.group,render:r=><strong>{show(r.groupCode)}</strong>},
       {key:"request",label:c.request,render:r=>show(r.reservation?.requestRef)},
-      {key:"reservation",label:c.reservation,render:r=>show(r.reservation?.status)},
+      {key:"reservation",label:c.reservation,render:r=>r.reservation?.holdEnded===true?<Badge tone="warning">{fr?"Réservation terminée":"Reservation ended"}</Badge>:show(r.reservation?.status)},
       {key:"expires",label:c.expires,render:expires},
       {key:"act",label:fr?"Délivrance":"Issue / Match",render:r=><div className={styles.rowActions}>
        <RowChip screen={g.issue} onNavigate={()=>handOffUnit(g.issue,r.unitId)} variant="primary">{fr?"Délivrer":"Issue unit"}<ArrowRight aria-hidden="true"/></RowChip>

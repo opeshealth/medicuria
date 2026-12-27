@@ -85,12 +85,40 @@ test('picking takes the proposed batch, never more, then hands over and can be u
   await sends({ wire: p['Undo pick'], values: {}, raw, to: `${O}/M22/stores/requests/SR-0001/undo-pick`, body: { expectedVersion: 3 } });
   assert.equal(p.Issue.when(row(raw)), false);
 });
+/** A day some days from now, as a person types it. */
+const isoIn = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10).split('-').reverse().join('/');
 test('goods received: the line, the batch and the condition; an expired batch is stopped', async () => {
   const w = SCREENS['w-receiving-queue'].rowActions['Receive goods'], raw = { itemId: ID, kind: 'ORDER' };
   assert.equal(w.check(V('BL-1', '1', 'L9', '01/01/2020', '5', '5', '', 'A1')).length, 1);
   await sends({ wire: w, raw, values: V('BL-1', '1', 'L9', '31/12/2030', '5', '3', 'Damaged', 'A1'), to: `${O}/M21/procurement/${ID}/receipts`,
     body: { receiptRef: 'BL-1', lines: [{ lineNo: 1, quantityReceived: 5, quantityAccepted: 3, condition: 'DAMAGED', lot: 'L9', bin: 'A1', expiryDate: '2030-12-31' }] } });
   await sends({ wire: SCREENS['w-receiving-queue'].rowActions['Inspect and release'], raw: { holdId: ID, kind: 'HOLD' }, values: V('Reject', 'Wet boxes'), to: `${O}/M22/stores/office/intake-holds/${ID}/decision`, body: { release: false, decisionNote: 'Wet boxes' } });
+});
+test('goods that expire soon: the phone asks what the hospital asks, no more and no less', async () => {
+  const w = SCREENS['w-receiving-queue'].rowActions['Receive goods'], raw = { itemId: ID, kind: 'ORDER' }, to = `POST ${O}/M21/procurement/${ID}/receipts`;
+  const soon = isoIn(20), later = isoIn(400), asks = (v) => [8, 9].filter((i) => w.fields[i].when(v));
+  const rules = (accept) => ({ [`GET ${O}/M22/facility-settings`]: { settings: [{ key: 'expiry_warning_days', value: 60 }, { key: 'receipt_min_shelf_life_days', value: 90 }, { key: 'short_dated_acceptance', value: accept }] }, [to]: {} });
+  let calls = hospital(rules('NAMED_PERSON')); await w.initial(ctx('stock'), row(raw));
+  const v = V('BL-1', '1', 'L9', soon, '5', '5', '', 'A1');
+  assert.deepEqual(asks(v), [8, 9]); assert.deepEqual(asks({ ...v, 3: later }), []); assert.deepEqual(asks({ ...v, 5: '0' }), [], 'nothing accepted: nothing to explain');
+  assert.equal(w.check({ ...v, 8: '' }).length, 1);
+  await w.submit({ values: { ...v, 8: 'Needed this week', 9: ID2 }, row: row(raw), key: KEY, ctx: ctx('stock') });
+  const line = calls.find((c) => c.method === 'POST').body.lines[0];
+  assert.equal(line.shortDatedReason, 'Needed this week'); assert.equal(line.shortDatedApprovedBy, ID2);
+  hospital(rules('RECEIVER_ALONE')); await w.initial(ctx('stock'), row(raw)); assert.deepEqual(asks(v), [8]);
+  hospital({}); await w.initial(ctx('stock'), row(raw)); assert.deepEqual(asks(v), [], 'unread: the service decides');
+});
+test('an adjustment names a second person only where the hospital wants one', async () => {
+  const { storeRules, ruleNumber } = await app('src/drawn/wire/supply/common.ts');
+  hospital({ [`GET ${O}/M22/facility-settings`]: { settings: [{ key: 'adjustment_needs_second_person', value: 0 }] } });
+  assert.equal(ruleNumber(await storeRules(), 'adjustment_needs_second_person'), 0);
+  hospital({}); assert.equal(ruleNumber(await storeRules(), 'adjustment_needs_second_person'), null);
+});
+test('a planned meal proposes the closing time of the hospital, and nothing when it is not read', async () => {
+  const plan = Object.values(SCREENS).map((x) => x.actions?.['Plan a meal']).find(Boolean);
+  hospital({ 'GET nutrition/nutrition/facility-settings': { settings: [{ key: 'meal_cutoff_hours', value: 0 }] } });
+  assert.match((await plan.initial(ctx('kitchen'), null))[2], /^\d{2}:\d{2}$/);
+  hospital({}); assert.deepEqual(await plan.initial(ctx('kitchen'), null), {});
 });
 test('counts are blind, need another person to sign and a reason for a difference', async () => {
   const c = SCREENS['w-stock-counts'].rowActions;
@@ -166,10 +194,11 @@ test('maintenance: starting names the technician, a failed test never closes the
     routes: { 'GET scheduling/scheduling/facility/settings': {} }, body: { assetId: ID, serviceType: 'PREVENTIVE', intervalDays: 90, timezone: 'Africa/Douala', anchorDate: '2030-12-31', localTime: '08:00', calendarRule: 'EXACT_DAY' } });
 });
 test('the maintenance calendar is asked in instants of the hospital clock', async () => {
-  const calls = hospital({ [`GET ${O}/M23/maintenance/calendar`]: [{ occurrenceId: ID, kind: 'PREVENTIVE', dueAt: '2030-01-05T07:00:00Z', state: 'PLANNED', assetTitle: 'Monitor', locationRef: 'ICU' }] });
+  const calls = hospital({ [`GET ${O}/M23/maintenance/calendar`]: [{ occurrenceId: ID, kind: 'PREVENTIVE', dueAt: '2030-01-05T07:00:00Z', state: 'PLANNED', assetTitle: 'Monitor', locationRef: 'ICU' }],
+    [`GET ${O}/M23/facility-settings`]: { settings: [{ key: 'planner_horizon_days', value: 45 }] } });
   const [r] = await SCREENS['w-bio-plan'].list.load(ctx('biomedical'));
   assert.equal(r.title, 'Monitor');
-  const q = JSON.stringify(calls[0].query) + calls[0].path; assert.ok(/T23(:|%3A)00/.test(q), q); assert.ok(!q.includes('null'), q);
+  const asked = calls.find((c) => c.path.includes('/calendar')), q = JSON.stringify(asked.query) + asked.path; assert.ok(/T23(:|%3A)00/.test(q), q); assert.ok(!q.includes('null'), q);
 });
 test('unsafe equipment is in its tab', async () => {
   hospital({ [`GET ${O}/M23/items`]: [{ id: ID, version: 1, status: 'ACTIVE', recordType: 'ASSET', fields: { title: 'Monitor', serial: 'M-100' } }], [`GET ${O}/M23/maintenance/holds`]: [{ holdId: ID2, assetRef: ID, placedAt: '2026-12-20T08:00:00Z', active: true }] });
@@ -330,7 +359,7 @@ test('receiving: goods that were all refused wait for nobody, and a missing proo
   const none = await w['Receive goods'].submit({ values: V('B', '1', 'L', '', '10', '0', 'Refused', 'A1'), row: row({ kind: 'ORDER', itemId: ID }), key: KEY, ctx: ctx('stock') });
   assert.doesNotMatch(none.message, /inspects/); assert.match(none.message, /No stock/);
   const good = async (line) => { hospital({ [`POST ${O}/M21/procurement/${ID}/receipts`]: { receipts: [{ receipt_ref: 'B', line_no: 1, ...line }] } }); return (await w['Receive goods'].submit({ values: V('B', '1', 'L', '', '10', '10', '', 'A1'), row: row({ kind: 'ORDER', itemId: ID }), key: KEY, ctx: ctx('stock') })).message; };
-  assert.match(await good({ stock_item_id: ID2, quarantined: true }), /Another person inspects/);
+  assert.match(await good({ stock_item_id: ID2, quarantined: true }), /It is inspected before it can be used/);
   assert.match(await good({ stock_item_id: ID2, quarantined: false }), /stock is added/);
   assert.match(await good({ stock_item_id: null, quarantined: false }), /No stock was added/);
   const done = Object.entries(w).find(([l]) => en(l) === 'Delivery is complete')[1];

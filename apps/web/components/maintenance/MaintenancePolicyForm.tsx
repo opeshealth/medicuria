@@ -1,5 +1,5 @@
 "use client";
-/** Longest interval between two services, by safety class, inside MaintenancePanel. Calls the operations service; a different person approves, and the
+/** Longest interval between two services, by safety class, inside MaintenancePanel. Calls the operations service; another person approves unless the hospital lets one person do both, and the
  * safe limit can only be made stricter. */
 import {uuidV4} from "../../lib/uuid";
 import {serverMessage} from "../../lib/clinical/server-message";
@@ -12,19 +12,22 @@ import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboard
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import actions from "../shared-pickers/actions.module.css";
 import {word} from "./MaintenancePanel";
+import {useMaintenanceChoice} from "./hospital-choices";
 import {intentKey} from "../../lib/operations/intent-call.mjs";
 /**
- * M23-S03 maintenance interval settings. A proposal never applies by itself: a DIFFERENT person with m23:pm_approve decides it (maker-checker in
+ * M23-S03 maintenance interval settings. A proposal never applies by itself: a person with m23:pm_approve decides it, another one unless maintenance_plan_needs_second_person is 0 (checked in
  * operations-core, audited in the same transaction). A facility may tighten the safe default of a safety class but never loosen it; the service refuses.
  */
 type Row=Record<string,unknown>;
 const CLASSES=["CRITICAL","HIGH","MEDIUM","LOW"] as const;
 const text={
  en:{title:"Change maintenance intervals",intro:"A new interval waits until another authorised person approves it. Values may only be shorter than the safe default of the class.",
+  introAlone:"A new interval waits until it is approved; in this hospital the same person may do both. Values may only be shorter than the safe default of the class.",
   cls:"Safety class",interval:"Service interval (days, 1 to 730)",calibration:"Calibration interval (days, optional, 1 to 1095)",grace:"Grace (hours, 0 to 720)",escalate:"Escalate after (hours, 1 to 2160)",
   propose:"Propose",waiting:"Waiting for approval",approve:"Approve",reject:"Reject",none:"Nothing waits for approval.",ok:"Saved.",invalid:"Check the values against the bounds shown.",version:"Version",offline:"No answer from the service. Nothing is confirmed; try again.",
   summary:"Service {i} days, calibration {c} days, grace {g} h, escalation {e} h"},
  fr:{title:"Modifier les intervalles de maintenance",intro:"Un nouvel intervalle attend l'approbation d'une autre personne autorisée. Les valeurs ne peuvent qu'être plus courtes que la valeur sûre par défaut de la classe.",
+  introAlone:"Un nouvel intervalle attend son approbation ; dans cet hôpital, la même personne peut faire les deux. Les valeurs ne peuvent qu'être plus courtes que la valeur sûre par défaut de la classe.",
   cls:"Classe de sécurité",interval:"Intervalle d'entretien (jours, 1 à 730)",calibration:"Intervalle d'étalonnage (jours, facultatif, 1 à 1095)",grace:"Délai de grâce (heures, 0 à 720)",escalate:"Escalade après (heures, 1 à 2160)",
   propose:"Proposer",waiting:"En attente d'approbation",approve:"Approuver",reject:"Rejeter",none:"Rien n'attend d'approbation.",ok:"Enregistré.",invalid:"Vérifiez les valeurs selon les limites indiquées.",version:"Version",offline:"Aucune réponse du service. Rien n’est confirmé ; réessayez.",
   summary:"Entretien {i} jours, étalonnage {c} jours, grâce {g} h, escalade {e} h"},
@@ -45,6 +48,7 @@ export function MaintenancePolicyForm(){
  useEffect(()=>{void load();},[load]);
  /** One command id per intent: a retry of the same proposal reuses it (SY-06). */
  const intents=useRef(new Map<string,string>());
+ const alone=useMaintenanceChoice("maintenance_plan_needs_second_person")===0;
  const send=async(path:string,body:Record<string,unknown>)=>{
   if(busy)return;setBusy(true);setNotice("");setError("");
   try{
@@ -66,7 +70,7 @@ export function MaintenancePolicyForm(){
  const number=(k:string,label:string,required=true)=><Field label={label} lang={l} required={required}><input inputMode="numeric" maxLength={4} value={f[k]??""} onChange={set(k)}/></Field>;
  const waiting=(rows??[]).filter(r=>r.pending&&typeof r.pending==="object");
  return <section className={styles.opsPanel} aria-labelledby="m23-policy-form-h">
-  <h3 id="m23-policy-form-h">{t.title}</h3><p>{t.intro}</p>
+  <h3 id="m23-policy-form-h">{t.title}</h3><p>{alone?t.introAlone:t.intro}</p>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <RequiredNote lang={l}/>
    <FormSection legend={t.title} columns={2}>

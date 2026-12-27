@@ -390,6 +390,18 @@ final class PatientReversalAndProofPgIntegrationTest {
   // The V1151 shape leaves them all out: the values in force are kept.
   assertEquals(2,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),with.apply(1L,null),"HOSPITAL_POLICY",now).revision());
   assertEquals("SHOWN",values.get().get("m01.reception.noAnswerButton"));
+  // One value alone: the lists, the language and every other value left out stay as they are.
+  var before=values.get();UUID one=UUID.randomUUID();
+  var alone=new ReceptionSettings(2,null,null,null,null,null,null,null,null,null,Map.of("panelVisitType","SHOWN"));
+  assertEquals(3,ReceptionSettings.change(scoped(admin),admin,one,alone,"HOSPITAL_POLICY",now).revision());
+  before.put("m01.reception.panelVisitType","SHOWN");assertEquals(before,values.get());
+  // One list alone.
+  assertEquals(4,ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),new ReceptionSettings(3,"S|South|Sud",null,null,null),"HOSPITAL_POLICY",now).revision());
+  assertEquals(List.of(Map.of("code","S","en","South","fr","Sud")),values.get().get("m01.reception.pointBlocks"));assertEquals(before.get("m01.reception.pointFloors"),values.get().get("m01.reception.pointFloors"));
+  // A lost answer sent again after somebody else's change is a replay; the same command with another value is not, and an old version is refused.
+  assertTrue(ReceptionSettings.change(scoped(admin),admin,one,alone,"HOSPITAL_POLICY",now).replayed());
+  assertEquals("command_id_reused",refused(()->ReceptionSettings.change(scoped(admin),admin,one,new ReceptionSettings(2,null,null,null,"en"),"HOSPITAL_POLICY",now)));
+  assertEquals("stale_revision",refused(()->ReceptionSettings.change(scoped(admin),admin,UUID.randomUUID(),alone,"HOSPITAL_POLICY",now)));
  }
 
  /** V1156: Mark done on My workday is the signed-in person's own, once per hospital day and step, with its outbox event; the rows are never edited. */

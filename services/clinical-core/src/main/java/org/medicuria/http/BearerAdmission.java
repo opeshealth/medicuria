@@ -7,6 +7,7 @@ import java.util.*;
 /**
  * The sign-in check of every clinical request. It takes the one Authorization header, checks the shape and length of the token and hands it to the
  * verifier, which checks the signature. Empty means not signed in: the handler answers 401.
+ * A check that failed itself (database, keys) comes out as AdmissionUnavailable: the handler answers 503.
  */
 public final class BearerAdmission {
  private final java.util.function.BiFunction<String,Instant,Optional<TrustedAccessContext>> admitVerified;

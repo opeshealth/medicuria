@@ -1,6 +1,7 @@
 package org.medicuria.portal;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.*;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,6 +26,11 @@ public class PortalAdminApi {
  }
  @GetMapping("/settings") public ResponseEntity<List<Map<String,Object>>> settings(@AuthenticationPrincipal Jwt jwt){
   return ResponseEntity.ok().header("Cache-Control","no-store").body(store.settings(actor(jwt)));}
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who asked for, approved or declined which setting, from which value to which, and why; newest first. */
+ @GetMapping("/settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@AuthenticationPrincipal Jwt jwt,@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,
+  @RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit){
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(settingHistory.list(actor(jwt),from,to,staff,offset,limit));}
  @PostMapping("/settings/changes") public ResponseEntity<Object> request(@AuthenticationPrincipal Jwt jwt,
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody PortalAdminStore.ChangeRequest body){
   return reply(store.requestChange(actor(jwt),key(key),body));}

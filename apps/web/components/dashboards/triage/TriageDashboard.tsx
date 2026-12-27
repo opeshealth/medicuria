@@ -160,7 +160,8 @@ function WaitCell({arrivedAt,now,lang}:{arrivedAt:string;now:Date;lang:Lang}){
 /** The triage nurse's My work is the drawn emergency home (10-emergency.html, /workforce/emergency); the older desk below stays for a session whose job is not confirmed. */
 export function TriageDashboard({state,lang,workArea}:{state:ShellState;lang:Lang;workArea?:string}){
  const router=useRouter();
- const drawn=dashboardProfile(state.roleProfile)==="R05";
+ // With the emergency module switched off that page sends back here: the older desk is shown instead of waiting for it.
+ const drawn=dashboardProfile(state.roleProfile)==="R05"&&state.statuses.M03!=="off";
  useEffect(()=>{if(drawn)router.replace("/workforce/emergency");},[drawn,router]);
  if(drawn)return <section role="status" data-own-home="/workforce/emergency"><p>{lang==="fr"?"Ouverture de votre travail…":"Opening your work…"}</p></section>;
  return <TriageDesk state={state} lang={lang} workArea={workArea}/>;
@@ -204,8 +205,8 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
   ...reassessRows.slice(0,PANEL_ROWS).map(r=>r.patientId),
   ...handoverRows.slice(0,PANEL_ROWS).map(r=>r.patientId),
  ],[queue,ed,reassessRows,handoverRows]);
- const resolvePatientName=usePatientNames(visiblePatientIds);
- const patientDisplay=(id:string)=>resolvePatientName(id)??t.nameUnknown;
+ const resolvePatientName=usePatientNames(visiblePatientIds,visiblePatientIds.length,t.nameUnknown);
+ const patientDisplay=(id:string)=>resolvePatientName(id);
 
  // Side lists name a patient by place in the main queue, so the same patient has the same label everywhere.
  const pos=new Map(queue.map((r,i)=>[r.caseId,i]));

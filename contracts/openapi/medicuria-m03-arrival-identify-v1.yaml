@@ -184,6 +184,7 @@ paths:
                             payment_not_cleared, the same answer as paymentCleared=false on the triage list; never for an emergency or a deferred
                             payment, nor when the hospital does not ask for payment before the consultation. An M19 outage leaves it null.
                             FEE_NOT_CONFIGURED when the hospital has set no consultation fee and the patient goes on without paying.
+                            NOT_REQUIRED when the hospital does not ask for payment before the consultation.
                             counts.byStage applies the same rule. null otherwise.
                         paymentDeferred:
                           type: boolean
@@ -325,7 +326,7 @@ paths:
       summary: The arrival settings in force
       description: V1157. m03.reception.appointmentPoints and m03.checkInPoints.staffOnDutyOnly; version 0 means the install defaults apply.
       x-module: M03
-      x-permission: [consultation:manage]
+      x-permission: [consultation:manage, consultation:settings_manage]
       security:
         - bearerAuth: []
       responses:
@@ -340,7 +341,7 @@ paths:
       description: V1157. A new append-only version with its author, time and reason, audited as arrival.settings_changed in the same transaction. The
         other setting keeps its value. The same command answers again as before.
       x-module: M03
-      x-permission: [consultation:manage]
+      x-permission: [consultation:manage, consultation:settings_manage]
       x-audit-event: arrival.settings_changed
       security:
         - bearerAuth: []
@@ -355,8 +356,8 @@ paths:
               properties:
                 commandId: {type: string, format: uuid}
                 expectedVersion: {type: integer, minimum: 0, description: The version the administrator saw; 0 for the install defaults}
-                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
-                value: {description: 'V1237. For the last six settings only: hours (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
+                setting: {type: string, enum: [APPOINTMENT_POINTS, STAFF_ON_DUTY_ONLY, OPEN_ARRIVAL_HOURS, HOLD_EXPIRY_HOURS, EMERGENCY_PAYS_LATER_HOURS, EMERGENCY_ENDS_AFTER_FINISH_HOURS, CALL_SHOWN_MINUTES, VISIT_REUSE_HOURS, OUTCOME_LATE_HOURS, ORDER_OVERDUE_DAYS, OLD_TICKET_HOURS, REASON_LOOKBACK_DAYS, FOLLOW_UP_LOOKBACK_DAYS, EMERGENCY_ARRIVAL_ALERT, REASSESSMENT_ALERT, GLUCOSE_UNIT, VITAL_RANGES]}
+                value: {description: 'V1237. For every setting but the first two: hours or minutes (whole number), true or false, MMOL_L, G_L or MG_DL, or lines "SIGN:fromMonths:toMonths:low:high"'}
                 appointmentPoints:
                   type: array
                   maxItems: 100
@@ -499,6 +500,13 @@ components:
         holdExpiryHours: {type: [integer, 'null'], minimum: 1, maximum: 720, description: Hours a patient stays held for a consultation point; null for the installation's own value}
         emergencyPaysLaterHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after an emergency arrival at the latest until new orders are paid before they are given; an emergency also ends with its visit (V1249)"}
         emergencyEndsAfterFinishHours: {type: integer, minimum: 1, maximum: 720, description: "Hours after the doctor finished the consultation until an emergency patient pays first again, unless the emergency file still has the patient (V1395)"}
+        callShownMinutes: {type: integer, minimum: 1, maximum: 120, default: 15, description: "Minutes a call stays on the waiting-room screen and in the patient's live status; a message about an older call is not sent"}
+        visitReuseHours: {type: [integer, 'null'], minimum: 0, maximum: 720, description: "Hours an open visit is continued by a new consultation of the same patient; 0 always opens a new one, null leaves the installation's own value"}
+        outcomeLateHours: {type: integer, minimum: 1, maximum: 720, default: 48, description: "Statistics: hours after which a proposed outcome of a stay counts as waiting too long"}
+        orderOverdueDays: {type: integer, minimum: 1, maximum: 365, default: 7, description: "Statistics: days after which a laboratory order or an examination without its result counts as overdue"}
+        oldTicketHours: {type: integer, minimum: 1, maximum: 72, default: 6, description: "Hours a waiting ticket of an earlier hospital day must be old to be passed over by the next-patient button; an emergency never is"}
+        reasonLookbackDays: {type: integer, minimum: 7, maximum: 365, default: 90, description: "Days the doctor's home and own report look back for the reason of a follow-up"}
+        followUpLookbackDays: {type: integer, minimum: 30, maximum: 1095, default: 365, description: "Days the Missed and Done lists of the doctor's follow-ups go back"}
         emergencyArrivalAlert: {type: boolean, description: Whether an emergency arrival tells the doctor on duty at once}
         reassessmentAlert: {type: boolean, description: Whether the triage nurses are told when the reassessment time of the acuity policy has passed}
         glucoseUnit: {type: string, enum: [MMOL_L, G_L, MG_DL], description: The unit the hospital's glucose meters show; mmol/L is stored}

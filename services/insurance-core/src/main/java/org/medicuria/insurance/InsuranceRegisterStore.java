@@ -15,7 +15,8 @@ import static org.medicuria.insurance.InsuranceStore.*;
  * are read from register_transitions, the same table the database checks. Each write: verified-scope RLS transaction, idempotent command,
  * the step row, audit and outbox in one transaction. A step that reaches a payer only writes an outbox row held for approval (nothing is sent).
  * Whether one person may take a second-person step is the hospital setting register_single_person_allowed (default: no), stamped on the step.
- * The approval of a claim has its own setting, claim_second_person_required (default: no second person, V1300).
+ * The approval of a claim has its own setting, claim_second_person_required (default: no second person, V1300); the steps
+ * of the insurer and claim pages have theirs, InsuranceStore.SECOND_PERSON (default: a second person, V1301).
  */
 @Component
 public class InsuranceRegisterStore{
@@ -355,25 +356,27 @@ public class InsuranceRegisterStore{
   boolean value=Boolean.TRUE.equals(r.getFirst().get("value"));
   return CLAIM_KEY.equals(r.getFirst().get("setting_key"))?value:!value;
  }
- /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m20:read. */
+ /** The register settings in force, 20 change proposals (those still open first, then the newest) and whether the caller may change them. Needs m20:read. */
  public Map<String,Object> settings(Actor a){
   a.require("m20:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("key","register_single_person_allowed");m.put("value",singlePersonNow(a));
-   m.put("settings",List.of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",CLAIM_KEY,"value",claimSecondPerson(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),
+   var all=new ArrayList<Map<String,Object>>(List.<Map<String,Object>>of(Map.of("key","register_single_person_allowed","value",singlePersonNow(a)),Map.of("key",CLAIM_KEY,"value",claimSecondPerson(a)),Map.of("key",NUMBER_KEY,"value",numberNow(a),"max",NUMBER_MAX),
     Map.of("key",ANSWER_KEY,"value",store.answerRule(a),"choices",ANSWER_CHOICES)));
+   for(String step:SECOND_PERSON)all.add(Map.of("key",step,"value",!store.onePerson(a,step)));
+   m.put("settings",all);
    // The page shows "Record the answer" only to a person who may take the step, and says who it waits for otherwise.
    m.put("mayRecordAnswer",answerSide(a.permissions(),store.answerRule(a))!=null);m.put("canEdit",a.permissions().contains("m20:configure"));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",text_value AS \"choice\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
-    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
+    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY (status='PROPOSED') DESC,proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }
  /** Proposes a new value for a register setting, with a reason. Needs m20:configure. Nothing changes until another person approves it. */
  public Reply proposeSetting(Actor a,UUID key,SettingProposal p){
   boolean num=p!=null&&NUMBER_KEY.equals(p.key()),who=p!=null&&ANSWER_KEY.equals(p.key());
-  if(p==null||(p.key()!=null&&!num&&!who&&!CLAIM_KEY.equals(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
+  if(p==null||(p.key()!=null&&!num&&!who&&!CLAIM_KEY.equals(p.key())&&!SECOND_PERSON.contains(p.key())&&!"register_single_person_allowed".equals(p.key())))throw new Problem("invalid_request");
   if(who?p.choice()==null||!ANSWER_CHOICES.contains(p.choice()):num?(p.number()==null||p.number()<1||p.number()>NUMBER_MAX):p.value()==null)throw new Problem("invalid_request");
   String why=p.reason()==null?"":p.reason().strip();
   if(why.length()<3||why.length()>500)throw new Problem("reason_required");
@@ -382,7 +385,7 @@ public class InsuranceRegisterStore{
    if(who)noOwnGain(a,p.choice());
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO "+S+"register_setting_changes(id,cell_id,facility_id,setting_key,value,int_value,text_value,reason,proposed_by,command_id) VALUES(?,?,?,?,?,?,?,?,?,?)",
-    id,a.cell(),a.facility(),who?ANSWER_KEY:num?NUMBER_KEY:CLAIM_KEY.equals(p.key())?CLAIM_KEY:"register_single_person_allowed",num||who?null:p.value(),num?p.number():null,who?p.choice():null,why,a.id(),key);
+    id,a.cell(),a.facility(),who?ANSWER_KEY:num?NUMBER_KEY:CLAIM_KEY.equals(p.key())||SECOND_PERSON.contains(p.key())?p.key():"register_single_person_allowed",num||who?null:p.value(),num?p.number():null,who?p.choice():null,why,a.id(),key);
    event(a,key,id,"settings","proposed","PROPOSED",1,false);
    return new Reply(201,Map.of("proposalId",id.toString(),"status","PROPOSED"));
   });

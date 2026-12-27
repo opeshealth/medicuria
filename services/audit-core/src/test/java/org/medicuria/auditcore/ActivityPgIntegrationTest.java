@@ -39,7 +39,7 @@ class ActivityPgIntegrationTest{
   admin.execute("DROP SCHEMA IF EXISTS medicuria_audit CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
    for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement",
-     "V008__m34_local_sealing","V009__m34_activity_log"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
+     "V008__m34_local_sealing","V009__m34_activity_log","V010__m34_activity_settings","V011__m34_settings_changes_index"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
   }
   var ds=ds("medicuria_audit_runtime","m34-ci-only");runtime=new JdbcTemplate(ds);
   store=new AuditStore(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),Clock.systemUTC(),"medicuria_audit_runtime");
@@ -91,6 +91,25 @@ class ActivityPgIntegrationTest{
   assertEquals(Map.of("changed",false),activity.departments(relay,UUID.randomUUID(),departments()));
   assertEquals(List.of("SAMPLE_TAKEN","RESULT_ENTERED"),actions(items(activity.activity(head,ANY,null,25))));
  }
+ @Test void theHoursAreChangedOnTheSettingsPageWithAReasonAndCountAtOnce(){
+  someRecords();
+  admin.execute("ALTER TABLE medicuria_audit.department_snapshots DISABLE TRIGGER department_snapshots_guard");
+  admin.update("UPDATE medicuria_audit.department_snapshots SET confirmed_at=clock_timestamp()-interval '25 hours'");
+  admin.execute("ALTER TABLE medicuria_audit.department_snapshots ENABLE TRIGGER department_snapshots_guard");
+  assertEquals(Map.of("departmentMaxAgeHours",24,"version",0),activity.settings(director),"the number of the installation");
+  var change=new ActivityStore.SettingsChange(48,0,"The link is repaired tomorrow");
+  assertEquals("permission_denied",code(()->activity.changeSettings(head,UUID.randomUUID(),change)));
+  assertEquals("reason_required",code(()->activity.changeSettings(director,UUID.randomUUID(),new ActivityStore.SettingsChange(48,0," "))));
+  for(int bad:new int[]{0,721})assertEquals("invalid_department_max_age_hours",code(()->activity.changeSettings(director,UUID.randomUUID(),new ActivityStore.SettingsChange(bad,0,"A good reason"))));
+  assertEquals(List.of(),activity.activity(head,ANY,null,25).get("items"));
+  UUID key=UUID.randomUUID();
+  activity.changeSettings(director,key,change);activity.changeSettings(director,key,change);
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_audit.activity_settings",Integer.class),"a retry writes nothing");
+  assertEquals("stale_version",code(()->activity.changeSettings(director,UUID.randomUUID(),change)));
+  assertEquals(true,activity.activity(head,ANY,null,25).get("departmentsCurrent"),"in force at once");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_audit.audit_actions WHERE action='SETTINGS_CHANGED' AND actor_id=?",Integer.class,DIRECTOR));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_audit.activity_settings SET department_max_age_hours=1"));
+ }
  @Test void pagesNeitherRepeatNorSkipAndFiltersApply(){
   someRecords();
   // Filtering on the source keeps the readings of the log themselves out of the pages.
@@ -102,6 +121,33 @@ class ActivityPgIntegrationTest{
   assertEquals(List.of("VITALS_RECORDED"),actions(items(activity.activity(director,new Query(null,null,MOVED,null,"WARD",null,null,null),null,25))));
   assertEquals("invalid_cursor",code(()->activity.activity(director,ANY,"not-a-cursor",25)));
   assertEquals("invalid_limit",code(()->activity.activity(director,ANY,null,101)));
+ }
+ @Test void theSettingsFilterKeepsChangesOfSettingsAndModulesOnly(){
+  UUID hr=UUID.randomUUID(),signin=UUID.randomUUID(),hrStream=UUID.randomUUID(),signinStream=UUID.randomUUID();
+  activity.sources(relay,UUID.randomUUID(),new SourceReport(List.of(new SourceState(hr,"m24.hr",BASE,0,false,null,BASE),new SourceState(signin,"m33.signin",BASE,0,false,null,BASE))));
+  event(LAB_STAFF,1,"LAB_SETTINGS_CHANGE","SUCCESS");event(LAB_STAFF,2,"LAB_SETTINGS_READ","SUCCESS");event(LAB_STAFF,3,"RESULT_ENTERED","SUCCESS");event(LAB_STAFF,4,"CHANGE","SUCCESS");
+  int n=0;
+  for(Object[] x:new Object[][]{{hr,hrStream,1L,"CHANGE"},{hr,hrStream,2L,"APPROVE"},{signin,signinStream,1L,"MODULE_SWITCHED"},{signin,signinStream,2L,"SIGNIN_GRANTED"}})
+   store.ingest(relay,UUID.randomUUID(),new Rules.Ingest((UUID)x[1],(UUID)x[0],UUID.randomUUID(),LAB_STAFF,null,(Long)x[2],(String)x[3],"SUCCESS","a".repeat(64),UUID.randomUUID(),BASE.plus(10+n++,ChronoUnit.MINUTES)));
+  Query q=new Query(null,null,null,null,null,null,null,null,true);
+  assertEquals(List.of("MODULE_SWITCHED","CHANGE","LAB_SETTINGS_CHANGE"),items(activity.activity(director,q,null,25)).stream().map(r->r.get("action")).toList());
+  assertEquals(3,items(activity.export(director,q)).size());
+  assertEquals(List.of(),items(activity.activity(director,new Query(null,null,MOVED,null,null,null,null,null,true),null,25)));
+  // A source where every record is a change of settings: also the ones whose code says so by itself, and each only once. The pages follow each other.
+  UUID messages=UUID.randomUUID(),stream=UUID.randomUUID();
+  activity.sources(relay,UUID.randomUUID(),new SourceReport(List.of(new SourceState(messages,"m37.settings",BASE,0,false,null,BASE))));
+  n=0;for(String action:List.of("APPROVE","SMS_SETTINGS_CHANGE"))
+   store.ingest(relay,UUID.randomUUID(),new Rules.Ingest(stream,messages,UUID.randomUUID(),LAB_STAFF,null,(long)++n,action,"SUCCESS","a".repeat(64),UUID.randomUUID(),BASE.plus(30+n,ChronoUnit.MINUTES)));
+  var all=List.of("SMS_SETTINGS_CHANGE","APPROVE","MODULE_SWITCHED","CHANGE","LAB_SETTINGS_CHANGE");
+  assertEquals(all,items(activity.activity(director,q,null,25)).stream().map(x->x.get("action")).toList());
+  List<Object> paged=new ArrayList<>();String cursor=null;
+  do{var page=activity.activity(director,q,cursor,2);items(page).forEach(x->paged.add(x.get("action")));cursor=(String)page.get("nextCursor");}while(cursor!=null);
+  assertEquals(all,paged);
+ }
+ /** The database uses the index of V011 only while its conditions are, word for word, those of the search. */
+ @Test void theIndexOfSettingsChangesHasTheWordsOfTheSearch()throws Exception{
+  String sql=Files.readString(Path.of("db","migration","V011__m34_settings_changes_index.sql"));
+  for(String words:List.of(ActivityStore.SETTING_ACTION,ActivityStore.ONLY_READ,ActivityStore.SETTING_CODE))assertTrue(sql.contains("'"+words+"'"),words);
  }
  @Test void everyReadingAndExportIsRecordedAndShownInTheLog(){
   activity.activity(director,ANY,null,25);activity.export(director,ANY);activity.health(director);

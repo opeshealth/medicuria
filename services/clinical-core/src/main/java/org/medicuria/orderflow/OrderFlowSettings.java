@@ -23,7 +23,8 @@ public record OrderFlowSettings(long version,boolean labAutoAccept,boolean imagi
   public Refused(String code){super(code);this.code=code;}
   public String code(){return code;}
  }
- public record Outcome(boolean replayed,long version){}
+ /** waiting: letting one person decide waits for another person, who makes the same change (V1590); version is then the one still in force. */
+ public record Outcome(boolean replayed,long version,boolean waiting){public Outcome(boolean replayed,long version){this(replayed,version,false);}}
 
  /** The settings in force for the facility of this connection, or {@link #DEFAULT}. */
  public static OrderFlowSettings current(Connection c) throws SQLException {
@@ -69,6 +70,11 @@ public record OrderFlowSettings(long version,boolean labAutoAccept,boolean imagi
   long inForce=before.version();
   boolean secondCheck=triageSecondCheck==null?before.triageSecondCheck():triageSecondCheck;
   if(seenVersion!=null&&inForce!=seenVersion)throw new Refused("stale_revision");
+  if(before.triageSecondCheck()&&!secondCheck&&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"orderFlow.triageSecondCheck",inForce,reasonCode,now)){
+   // The rest of the change would be lost without a word, so it is sent on its own.
+   if(before.labAutoAccept()!=labAutoAccept||before.imagingWalkIn()!=imagingWalkIn)throw new Refused("send_change_alone");
+   return new Outcome(false,inForce,true);
+  }
   long version=inForce+1;
   try(PreparedStatement s=c.prepareStatement("INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at,triage_priority_second_check) VALUES(?,?,?,?,?,?,?,?,?,?)")){
    s.setQueryTimeout(5);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setLong(3,version);s.setObject(4,command);s.setBoolean(5,labAutoAccept);s.setBoolean(6,imagingWalkIn);

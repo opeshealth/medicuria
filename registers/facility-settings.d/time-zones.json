@@ -2,8 +2,10 @@
  {
   "key": "m18.facilityTimeZone",
   "module": "M18",
-  "labelEn": "Patient portal time zone (from M02)",
-  "labelFr": "Fuseau horaire du portail patient (depuis M02)",
+  "labelEn": "Patient portal time zone (follows the hospital's)",
+  "labelFr": "Fuseau horaire du portail patient (suit celui de l’hôpital)",
+  "helpEn": "The hours on the patient portal follow the time zone of the hospital. It is changed for the whole hospital, not here.",
+  "helpFr": "Les heures du portail patient suivent le fuseau horaire de l’hôpital. Il se modifie pour tout l’hôpital, pas ici.",
   "type": "string",
   "default": null,
   "scope": "facility",

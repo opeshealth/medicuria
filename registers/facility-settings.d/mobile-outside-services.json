@@ -4,6 +4,8 @@
   "module": "M38",
   "labelEn": "Phone apps fetch new versions from the app builder's servers abroad",
   "labelFr": "Les applications mobiles téléchargent leurs nouvelles versions depuis les serveurs de l'éditeur à l'étranger",
+  "helpEn": "On: phones get new versions by themselves from a company abroad; say so in the privacy notice. Off: a new version is installed as a new app and phones speak only to the hospital.",
+  "helpFr": "Activé : les téléphones reçoivent seuls les nouvelles versions d’une société à l’étranger ; indiquez-le dans la notice de confidentialité. Désactivé : une nouvelle version s’installe comme une nouvelle application et les téléphones ne parlent qu’à l’hôpital.",
   "type": "boolean",
   "default": false,
   "scope": "facility",

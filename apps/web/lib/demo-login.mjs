@@ -9,8 +9,12 @@ export const SYNTHETIC_ISSUER="https://oidc-synthetic.test";
 const role=(id,persona,home,menu,en,fr,portal=false)=>Object.freeze({id,persona,home,menu,portal,en,fr});
 // The hospital jobs (docs/specs/SPEC-job-roles.md): one sign-in per job and a second person for approvals; built by tools/build_job_menus.mjs.
 import jobCards from "./job-cards.json" with {type:"json"};
+// Demo sign-ins for hospital titles without a job account of their own; their accounts come from deploy/synthetic/init/demo-titles.catalog.
+import titleCards from "./demo-title-cards.json" with {type:"json"};
 // The drawn dashboards (docs/drawings/*.html) and the roles that open each; the sign-in page lists only these (owner 2026-12-19).
 import drawnSignIn from "./demo-signin-drawn-roles.json" with {type:"json"};
+// The departments of the job list, the jobs of each, and the second names a search finds (owner 2026-12-27).
+import departmentList from "./demo-signin-departments.json" with {type:"json"};
 // Staff land on the role home (G-S04); the area orders that role's own work first.
 import {homePath as home} from "./app-shell/workforce-routes.mjs";
 export const DEMO_ROLES=Object.freeze([
@@ -233,7 +237,7 @@ export const DEMO_ROLES=Object.freeze([
  role("community-agent","communityagent",home("programmes"),"R51C","Community health agent","Agent de santé communautaire"),
  role("staff-phone","portalstaffphone",home("M18"),"R18S","Staff member (phone app)","Membre du personnel (application mobile)"),
  role("self-check-in","selfcheckin",home("M18"),"R18K","Self check-in and public screens","Enregistrement libre-service et écrans publics"),
- role("midwife","midwife",home("M10"),"R57","Midwife","Sage-femme"),
+ role("midwife","midwife","/workforce/wards/maternity?view=labour","R57","Midwife","Sage-femme"),
  role("recovery-nurse","recoverynurse",home("M14"),"R22R","Recovery nurse","Infirmier ou infirmière de salle de réveil"),
  role("sterilisation-technician","sterilisationtech",home("M14"),"R22S","Sterilisation technician","Technicien de stérilisation"),
  role("imaging-reception","imagingreception",home("M12"),"R18","Imaging reception clerk","Agent d’accueil de l’imagerie"),
@@ -241,23 +245,38 @@ export const DEMO_ROLES=Object.freeze([
 ]);
 /** One sign-in per hospital job, and a second person of the same job for approvals. Their accounts come from deploy/synthetic/init/job-accounts.catalog. */
 export const JOB_ROLES=Object.freeze(jobCards.map(card=>Object.freeze({id:card.id,persona:card.persona,home:home(card.area),menu:card.menu,portal:false,en:card.en,fr:card.fr,job:true,second:card.second,like:card.like})));
+/** One sign-in per hospital title that opens something of its own (owner 2026-12-27). The same rights as the account it copies, never a new job. */
+export const TITLE_ROLES=Object.freeze(titleCards.map(card=>Object.freeze({id:card.id,persona:card.persona,home:card.home??home(card.area),menu:card.menu,portal:false,en:card.en,fr:card.fr})));
 /** Everything the sign-in page offers: the jobs first, then the single-step accounts they replace (kept for testing one step at a time). */
-export const SIGN_IN_ROLES=Object.freeze([...JOB_ROLES,...DEMO_ROLES]);
+export const SIGN_IN_ROLES=Object.freeze([...JOB_ROLES,...TITLE_ROLES,...DEMO_ROLES]);
 /** The patient portal entry: the patient sign-in, not a staff account type. */
 export const PORTAL_ROLE=DEMO_ROLES.find(r=>r.portal&&r.id==="patient");
 /** The primary job cards and the patient portal (owner 12-18). They all still sign in on the server; the page lists only the drawn ones below. */
 const PRIMARY_ROLES=Object.freeze([...JOB_ROLES.filter(r=>!r.second),PORTAL_ROLE]);
 const byId=id=>SIGN_IN_ROLES.find(r=>r.id===id)??null;
-/** The sign-in page's list, grouped by drawing (owner 2026-12-19): only roles whose dashboard was drawn. */
+/** The roles whose dashboard was drawn, by drawing (owner 2026-12-19). With reviewers only, the page lists exactly these and no job added later. */
 export const DRAWN_SIGN_IN_GROUPS=Object.freeze(drawnSignIn.drawings.map(d=>Object.freeze({drawing:d.drawing,en:d.en,fr:d.fr,roles:Object.freeze(d.roles.map(byId).filter(Boolean))})));
 /** The same roles, each job followed by its second person (an approval needs one). For "Switch account" of the reviewer. */
 export const withSecondPerson=roles=>roles.flatMap(r=>[r,JOB_ROLES.find(s=>s.second&&s.id===r.id+"-2")].filter(Boolean));
 /** Roles kept as accounts but not listed on the sign-in page, with the reason. */
 export const HIDDEN_SIGN_IN=Object.freeze({...drawnSignIn.hidden});
-/** What the sign-in page offers, in drawing order. */
+/** What the sign-in page offers a reviewer, in drawing order. */
 export const PICKER_ROLES=Object.freeze(DRAWN_SIGN_IN_GROUPS.flatMap(g=>g.roles));
 /** What the server accepts: the primary jobs and the drawn roles, plus each job's second person (approvals need one), never shown on the page. Other single-step accounts stay for the OIDC preview only. */
 export const DEMO_SIGN_IN_ROLES=Object.freeze([...new Set([...PRIMARY_ROLES,...PICKER_ROLES,...JOB_ROLES.filter(r=>r.second)])]);
+/** The jobs of the open list that a reviewers-only installation does not open: they came after it (owner 2026-12-27). */
+const OPEN_ONLY_ROLES=Object.freeze(departmentList.departments.flatMap(d=>d.roles).map(byId).filter(r=>r&&!DEMO_SIGN_IN_ROLES.includes(r)));
+/**
+ * The list of the sign-in page, by department as staff know them. `words` is what a search looks in: the names in both languages, the department
+ * and the second names of titles that share the account. With reviewers only it holds the drawn roles and nothing else.
+ */
+export function signInDepartments({reviewersOnly=false,secondPerson=false}={}){
+ return departmentList.departments.map(d=>{
+  const roles=d.roles.map(byId).filter(r=>r&&(!reviewersOnly||PICKER_ROLES.includes(r)));
+  const entry=r=>({id:r.id,en:r.en,fr:r.fr,words:[r.en,r.fr,departmentList.words[r.id.replace(/-2$/,"")],d.en,d.fr,d.words].filter(Boolean).join(" ")});
+  return {id:d.id,en:d.en,fr:d.fr,roles:(secondPerson?withSecondPerson(roles):roles).map(entry)};
+ }).filter(d=>d.roles.length>0);
+}
 /**
  * Personas with no sign-in, and why. Refusal test accounts prove a denial and would only confuse a demo; the legacy
  * configuration personas hold both halves of a maker-checker pair and are kept only for the browser test lanes.
@@ -299,4 +318,5 @@ export function demoReviewersOnly(env){
  const who=env?.MEDICURIA_DEMO_LOGIN_FOR;
  return who!==undefined&&who!=="everyone";
 }
-export function demoRole(id){return DEMO_SIGN_IN_ROLES.find(r=>r.id===id)??null;}
+/** The job behind an id the server accepts, or null. The start address passes reviewersOnly, which leaves the jobs of the open list out. */
+export function demoRole(id,reviewersOnly=false){return DEMO_SIGN_IN_ROLES.find(r=>r.id===id)??(reviewersOnly?null:OPEN_ONLY_ROLES.find(r=>r.id===id)??null);}

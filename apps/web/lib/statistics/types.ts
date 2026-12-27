@@ -26,6 +26,8 @@ export type QualityEntry={key:string;en:string;fr:string;count:number};
 export type StatResponse={
  area:StatArea;from:string;to:string;zone:string;cutoff:string;
  indicators:StatIndicator[];rows:StatRow[];notCaptured:NotCaptured[];quality:QualityEntry[];
+ /** The inpatient area only: how the patients were counted, as the hospital set it (lib/statistics/census-method.mjs). */
+ censusMethod?:string;
 };
 
 /**

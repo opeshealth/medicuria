@@ -28,7 +28,7 @@ import {Team,Settings,StockRequests} from "./drawn/LabTeamSettings";
 import {AnalyserResults,SentOutTests} from "./drawn/LabAnalyserSendout";
 import {NotConnected} from "./drawn/NotConnected";
 import {DrawnTable as Table,EmptyLine as Empty,OlderHidden,ReadLine,StaleLine} from "./lab-drawn-bits";
-import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {call as billingCall} from "../../lib/billing-and-cashier/client";
 import {pages as css,f as flow} from "./lab-classes";
 import {SidePanel} from "./drawn/SidePanel";
@@ -100,7 +100,7 @@ const LIST={
   priceBy:"The billing officer proposes the price in the price list and links it to the test's code in Billing setup, Services charged automatically. The finance manager approves both.",priceLink:"Open the price list",noPrice:"no price yet",
   noCrit:"no critical limits set",critShort:"critical",onlyNoCrit:"Without critical limits",critBtn:"Critical limits",critLow:"Critical when below",critHigh:"Critical when above",
   critHelp:"A validated result below or above these values alerts the doctor, who must read it back. The value itself is not critical. Enter the limits your hospital approved; one side alone is allowed.",critUnitHelp:"Write the unit exactly as results are entered. In another unit no alert is raised.",
-  critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,noTimer:"No escalation time of your own is approved: the time in the laboratory settings applies (30 minutes unless changed), then the doctors on duty are told. To name another time or role, propose it under Escalation timer.",
+  critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,timerNote:"These minutes count only until the hospital saves its own in the laboratory settings. Who is told always comes from here.",noTimer:"No escalation time of your own is approved: the time in the laboratory settings applies (30 minutes unless changed), then the doctors on duty are told. To change the time, open the laboratory settings; to name another role, propose it under Escalation timer.",
   isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
   critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
   fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
@@ -113,7 +113,7 @@ const LIST={
   priceBy:"L’agent de facturation propose le prix dans la liste des prix et le relie au code de l’analyse dans la configuration de la facturation, Services facturés automatiquement. Le responsable financier approuve les deux.",priceLink:"Ouvrir la liste des prix",noPrice:"pas encore de prix",
   noCrit:"aucune limite critique fixée",critShort:"critique",onlyNoCrit:"Sans limites critiques",critBtn:"Limites critiques",critLow:"Critique en dessous de",critHigh:"Critique au-dessus de",
   critHelp:"Un résultat validé en dessous ou au-dessus de ces valeurs alerte le médecin, qui doit le relire. La valeur elle-même n’est pas critique. Entrez les limites approuvées par votre hôpital ; un seul côté suffit.",critUnitHelp:"Écrivez l’unité exactement comme à la saisie des résultats. Dans une autre unité, aucune alerte n’est donnée.",
-  critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,noTimer:"Aucun délai d’escalade propre n’est approuvé : le délai des paramètres du laboratoire s’applique (30 minutes sauf changement), puis les médecins de garde sont prévenus. Pour un autre délai ou un autre rôle, proposez-le dans Minuteur d’escalade.",
+  critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,timerNote:"Ces minutes ne comptent que jusqu’à ce que l’hôpital enregistre les siennes dans les paramètres du laboratoire. La personne prévenue vient toujours d’ici.",noTimer:"Aucun délai d’escalade propre n’est approuvé : le délai des paramètres du laboratoire s’applique (30 minutes sauf changement), puis les médecins de garde sont prévenus. Pour changer le délai, ouvrez les paramètres du laboratoire ; pour un autre rôle, proposez-le dans Minuteur d’escalade.",
   isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
   critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
   fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
@@ -179,9 +179,11 @@ function TestCatalog({t}:{t:LabPageText}){
  // Sample types is not drawn: the tab shows only where the hospital switched it on (GET lab-settings, showSampleTypesTab, off by default).
  // One person may retire a setting only where the hospital switched the second person off (retireSecondPerson); the service enforces it.
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
+ // The laboratory settings open the escalation timer here ("?tab=timer").
+ useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="timer")setTab("timer");},[]);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
- const prices=useLabTestPrices(own),maySetPrice=useMayRead("billing"); // the way to the price list, only for whoever may open billing
+ const prices=useLabTestPrices(own),billingOn=useModuleOn("M19"),mayBill=useMayRead("billing"),maySetPrice=billingOn&&mayBill; // the way to the price list, only for whoever may open billing, and while it is switched on
  const priceOf=(r:Row)=>prices instanceof Map?prices.get(s(r.testCode))?.text??"—":"—";
  // Proposals to retire (GET config/retirements): they wait on the same tab as the other proposals, for another person's decision.
  const [retiring,setRetiring]=useState<Row[]|null>(null),[retiringFailed,setRetiringFailed]=useState(false);
@@ -289,7 +291,7 @@ function TestCatalog({t}:{t:LabPageText}){
  const retireChosen=async()=>{
   if(!chosen)return;
   // The proposal cites a source: the one of the version it would retire. Another person approves it (V1178).
-  if(!await confirm({title:t.proposeRetire,message:s(chosen.testCode)+" "+name(chosen)+". "+(onePerson?(lang==="fr"?"L’analyse est retirée tout de suite.":"The test is retired at once."):lang==="fr"?"Une autre personne doit approuver le retrait.":"Another person must approve the retirement."),confirmLabel:onePerson?t.proposeRetire:PROPOSE[lang==="fr"?"fr":"en"].send,tone:"primary"}))return;
+  if(!await confirm({title:t.proposeRetire,message:s(chosen.testCode)+" "+name(chosen)+". "+(onePerson?(lang==="fr"?"L’analyse est retirée tout de suite.":"The test is retired at once."):lang==="fr"?"Le retrait doit ensuite être approuvé.":"The retirement must then be approved."),confirmLabel:onePerson?t.proposeRetire:PROPOSE[lang==="fr"?"fr":"en"].send,tone:"primary"}))return;
   if(onePerson){if(await post("config/versions/"+s(chosen.configId)+"/retire")){setOpen("");void load();}return;}
   if(await post("config/versions/"+s(chosen.configId)+"/retirement",{sourceRef:s(chosen.sourceRef)||s(chosen.testCode)})){setOpen("");toast(PROPOSE[lang==="fr"?"fr":"en"].sent);void loadRetiring();}
  };
@@ -356,6 +358,7 @@ function TestCatalog({t}:{t:LabPageText}){
    <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(newKind)}><Plus aria-hidden="true"/>{newKind==="TEST"?<>{t.proposeTest}</>:PROPOSE[own].titles[newKind]}</button></div>
   {tab==="tests"&&lists&&!lists.REFERENCE_INTERVAL&&<StaleLine reload={()=>void load()}/>}
   {body()}
+  {tab==="timer"&&active("ESCALATION_TIMER").length>0&&<p className={css.hint}>{w.timerNote}</p>}
   {(tab==="critical"||tab==="timer")&&lists?.ESCALATION_TIMER&&!active("ESCALATION_TIMER").length&&<p className={css.hint} role="status">{w.noTimer}</p>}
   {tab==="tests"&&<p className={css.hint}>{w.priceBy}{maySetPrice&&<> <a href="/workforce/billing/billing-account?tab=prices">{w.priceLink}</a></>}</p>}
   {tab==="tests"&&prices==="refused"&&<NotConnected lang={lang==="fr"?"fr":"en"} title={t.cols.price} reason={t.priceFromBilling}/>}
@@ -376,7 +379,7 @@ function TestCatalog({t}:{t:LabPageText}){
      <select id="pf-sex" className={css.input} value={pf.appliesToSex??""} onChange={e=>{const v=e.target.value;setPf(x=>({...x,appliesToSex:v}));}}><option value="">{lang==="fr"?"Tous les patients":"Every patient"}</option><option value="MALE">{lang==="fr"?"Hommes":"Male"}</option><option value="FEMALE">{lang==="fr"?"Femmes":"Female"}</option></select></div>
      {pfField("ageFromDays",lang==="fr"?"À partir de l’âge de (jours, facultatif)":"From the age of (days, optional)",{inputMode:"numeric"})}{pfField("ageToDays",lang==="fr"?"Jusqu’à l’âge de (jours, facultatif)":"Up to the age of (days, optional)",{inputMode:"numeric"},lang==="fr"?"1 an = 365 jours. Un patient dont l’âge ou le sexe n’est pas noté reçoit la ligne valable pour tous.":"1 year = 365 days. A patient whose age or sex is not recorded gets the row for every patient.")}</>}
     {proposeKind==="REJECTION_REASON"&&<>{pfField("reasonCode",t.pfReason)}{pfField("display",t.pfDisplay)}</>}
-    {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"})}<div><label htmlFor="pf-escalateToRoleCode">{t.pfEscalateTo} *</label><select id="pf-escalateToRoleCode" className={css.input} required aria-invalid={pfBad.includes("escalateToRoleCode")||undefined} value={pf.escalateToRoleCode??""} onChange={e=>{const v=e.target.value;setPfBad(x=>x.filter(k=>k!=="escalateToRoleCode"));setPf(x=>({...x,escalateToRoleCode:v}));}}><option value="">—</option>
+    {proposeKind==="ESCALATION_TIMER"&&<>{pfField("timerMin",t.pfTimerMin,{type:"number",min:1,inputMode:"numeric"},w.timerNote)}<div><label htmlFor="pf-escalateToRoleCode">{t.pfEscalateTo} *</label><select id="pf-escalateToRoleCode" className={css.input} required aria-invalid={pfBad.includes("escalateToRoleCode")||undefined} value={pf.escalateToRoleCode??""} onChange={e=>{const v=e.target.value;setPfBad(x=>x.filter(k=>k!=="escalateToRoleCode"));setPf(x=>({...x,escalateToRoleCode:v}));}}><option value="">—</option>
      {escalationChoices(pf.escalateToRoleCode??"",lang==="fr"?"fr":"en").map(x=><option key={x.code} value={x.code}>{x.words}</option>)}</select></div></>}
     {pfField("sourceRef",t.pfSource)}
    </div>
@@ -432,13 +435,15 @@ function Results({t}:{t:LabPageText}){
  const released=useReleased(verified.rows);
  // Values that wait for a second person, and corrections of released reports (GET results/pending): the order of a correction stays VERIFIED,
  // so the lists by status cannot show it. One line per order; a correction still to validate comes before one to release.
+ // A sample validated after the report went out waits for a new version too: it corrects nothing, so it is not called a correction.
  const pending=useLabList("results/pending","results");
  const corrections=(release:boolean):Row[]=>{
   const byOrder=new Map<string,Row>();
-  for(const r of (pending.rows??[]).filter(x=>x.amendsResultId&&(x.waitingFor==="CORRECTED_REPORT")===release)){
+  for(const r of (pending.rows??[]).filter(x=>release?x.waitingFor==="CORRECTED_REPORT":x.amendsResultId&&x.waitingFor!=="CORRECTED_REPORT")){
    const id=s(r.orderId),seen=byOrder.get(id);
+   if(seen&&r.amendsResultId)seen.correction=true;
    if(seen){const codes=seen.testCodes as string[];if(!codes.includes(s(r.testCode)))codes.push(s(r.testCode));}
-   else byOrder.set(id,{orderId:id,patientId:r.patientId,testCodes:[s(r.testCode)],requestedAt:r.enteredAt,correction:true});
+   else byOrder.set(id,{orderId:id,patientId:r.patientId,testCodes:[s(r.testCode)],requestedAt:r.enteredAt,correction:!!r.amendsResultId});
   }
   return [...byOrder.values()];
  };

@@ -308,6 +308,24 @@
     "V1500__m10_m09_open_handover_and_dose_batch.sql": "a00e8504c9865a5b54178454f151c847868ea983d46bc367381105d7122524c6",
     "V1501__m07_allergies_in_words_for_the_kitchen.sql": "7b08f372df0320272218a09b08c25f1e09b21cc1efd18297e8e208621d6ab553",
     "V1502__m10_overdue_task_alert_hours.sql": "740cf917a88da36fd3868bb9fa2d48f0900acc9fb3b04d306273bc45636dc08b",
-    "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22"
+    "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22",
+    "V1535__m12_images_ready_not_reported.sql": "7ae24852882db3cba7dec3f42845de06190951f407fc7647f29cfbe749a203d2",
+    "V1530__m10_m12_labour_pays_later.sql": "68e9af341fb315e32e1b28bdf106e5d536b41cd0f6bd96ca688f8375dadc16f8",
+    "V1510__m11_part_ready_orders_and_closed_tests.sql": "dfc84d11c8f580de80e49d398522da8d993dce78304e6583b830421310f70b41",
+    "V1515__m08_the_ward_sees_the_medicine_given.sql": "0546a946f1b857945f1f3e23d75f4baaba20a439b2b61366e6eaacc2be6cc694",
+    "V1516__m08_stop_lifted_after_the_new_check.sql": "6195585bc86626541e0a577ae55287edded532ebc3c4a29be41cdc5539983e96",
+    "V1520__m08_as_needed_dose_again_early.sql": "56945e73874928225071def9d49753b095e2b8790e042cbd77c80d2c19ad9cea",
+    "V1540__m01_merge_by_one_person_is_a_setting.sql": "3539ed57445b34a5b1e4062ce9a1615337864265478adae4832f6f53332e4db1",
+    "V1541__m08_m12_lists_by_one_person_are_a_setting.sql": "94755f380abccf2df589693cc8c9e2116d31e7c8fafb1486abcdf89a299a1f27",
+    "V1542__m03_priority_policy_by_one_person_is_a_setting.sql": "a7b2a328e4d49d68e7fcdb427257e4eff491179483897f7f9bdcd8bd6a7b62fb",
+    "V1543__m01_identity_by_one_person_is_a_setting.sql": "9a11d2b5c03b3717a5535bf737daed9483b72cb946b24bf96de2817ee1306c45",
+    "V1544__m04_shift_planning_days_is_a_setting.sql": "aef63d1ac87f09fcb2ebf637f46e9a969c7c0f836c64d2d316fa33f17459aeca",
+    "V1550__m11_outside_laboratory_approval_and_one_critical_timer.sql": "adaa6f0c317cf6c3adee88130f13a6199975dcd394da07caaeeaade9447e12ac",
+    "V1570__m03_arrival_ways_of_the_hospital.sql": "af80078ab083f6c459721707abe9e162ad20a8309bd2ddd8c813af271fe0640a",
+    "V1571__m04_m10_ward_rules_by_one_person_are_settings.sql": "889a71e7127e0c44c6c75017384e1805461fe6beda8fd6117026842d62544096",
+    "V1572__m09_dose_details_not_given.sql": "3082298914dd6a2b421d9af5892ac492178d4aa8c9657cc142c9e701f9a82a94",
+    "V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql": "17385083e69ee79cca7d027b92acf81e6e9acd7fadec75753706e181fb5704e2",
+    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "ef0bfc6193c9d48fdde93a3e89f0c264fd3b82f306ad0fe6cc443ce710a67cf7",
+    "V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql": "83a1698997de73bbbc8e7ba4467a5886a8887eb8cc2b647f4ca52b5555e55857"
   }
 }

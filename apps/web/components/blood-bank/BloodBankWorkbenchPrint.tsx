@@ -15,17 +15,17 @@ import {usePreview} from "../drawn-support/DualPreview";
 const L={
  en:{identity:"Identity",testing:"Testing",approval:"Approval",stock:"Unit",issue:"Issue",closure:"Handover",reaction:"Reaction",response:"Response",review:"Review",
   patient:"Patient",record:"Record number",sample:"Sample reference",unit:"Donor unit number",product:"Product",unitGroup:"Unit blood group",patientGroup:"Patient blood group (verified)",
-  result:"Crossmatch result",validUntil:"Valid until",recordedBy:"Recorded by",recordedAt:"Recorded at",verifiedBy:"Verified by (second person)",verifiedAt:"Verified at",status:"Status",
+  result:"Crossmatch result",validUntil:"Valid until",recordedBy:"Recorded by",recordedAt:"Recorded at",verifiedBy:"Verified by (second person)",verifiedAlone:"Verified by (the same person)",checkedBy:"Second check by",checkedAt:"Second check at",verifiedAt:"Verified at",status:"Status",
   expiry:"Unit expiry",request:"Transfusion request",issuedAt:"Issued at",receiver:"Received by",checks:"Bedside checks passed",reservation:"Reservation status",
   category:"Reaction category",severity:"Severity",signs:"Signs observed",onset:"Onset",stopped:"Transfusion stopped",yes:"Yes",no:"No",note:"Note",reportedBy:"Reported by",reportedAt:"Reported at",
-  imputability:"Imputability",reviewedBy:"Reviewed by",reviewedAt:"Reviewed at",notVerified:"NOT VERIFIED: this crossmatch has not been verified by a second person. It cannot be used to issue blood.",
+  imputability:"Imputability",reviewedBy:"Reviewed by",reviewedAt:"Reviewed at",notVerified:"NOT VERIFIED: this crossmatch has not been verified. It cannot be used to issue blood.",
   withdrawn:"WITHDRAWN: this result was withdrawn by the laboratory and must not be used.",reactionOpen:"Open: waiting for the physician's review"},
  fr:{identity:"Identité",testing:"Analyses",approval:"Validation",stock:"Unité",issue:"Délivrance",closure:"Remise",reaction:"Réaction",response:"Prise en charge",review:"Revue",
   patient:"Patient",record:"Numéro de dossier",sample:"Référence de l’échantillon",unit:"Numéro de l’unité",product:"Produit",unitGroup:"Groupe sanguin de l’unité",patientGroup:"Groupe sanguin du patient (validé)",
-  result:"Résultat de l’épreuve de compatibilité",validUntil:"Valable jusqu’au",recordedBy:"Saisi par",recordedAt:"Saisi le",verifiedBy:"Validé par (deuxième personne)",verifiedAt:"Validé le",status:"Statut",
+  result:"Résultat de l’épreuve de compatibilité",validUntil:"Valable jusqu’au",recordedBy:"Saisi par",recordedAt:"Saisi le",verifiedBy:"Validé par (deuxième personne)",verifiedAlone:"Validé par (la même personne)",checkedBy:"Second contrôle par",checkedAt:"Second contrôle le",verifiedAt:"Validé le",status:"Statut",
   expiry:"Expiration de l’unité",request:"Demande de transfusion",issuedAt:"Délivrée le",receiver:"Reçue par",checks:"Contrôles au chevet réussis",reservation:"Statut de la réservation",
   category:"Catégorie de réaction",severity:"Gravité",signs:"Signes observés",onset:"Début",stopped:"Transfusion arrêtée",yes:"Oui",no:"Non",note:"Note",reportedBy:"Déclarée par",reportedAt:"Déclarée le",
-  imputability:"Imputabilité",reviewedBy:"Revue par",reviewedAt:"Revue le",notVerified:"NON VALIDÉ : cette épreuve de compatibilité n’a pas été validée par une deuxième personne. Elle ne permet pas de délivrer du sang.",
+  imputability:"Imputabilité",reviewedBy:"Revue par",reviewedAt:"Revue le",notVerified:"NON VALIDÉ : cette épreuve de compatibilité n’a pas été validée. Elle ne permet pas de délivrer du sang.",
   withdrawn:"RETIRÉ : ce résultat a été retiré par le laboratoire et ne doit pas être utilisé.",reactionOpen:"Ouverte : en attente de la revue du médecin"},
 } as const;
 type Names={patient:(id:string)=>string;staff:(id:string|null|undefined)=>string;word:(code:string|null|undefined)=>string};
@@ -40,7 +40,9 @@ export function crossmatchSections(lang:SlipLang,unit:Unit,xm:LabResult,grouping
  return {warning:xm.status==="REVOKED"?t.withdrawn:xm.status!=="VERIFIED"?t.notVerified:null,sections:[
   {heading:t.identity,rows:[[t.patient,n.patient(xm.patientRef)],[t.record,shownPatientNumber(xm.patientRef)],[t.sample,xm.sampleRef],[t.unit,unit.unitRef],[t.product,productWords(unit.productCode,lang)],[t.unitGroup,unit.groupCode]]},
   {heading:t.testing,rows:[[t.patientGroup,grouping?.status==="VERIFIED"?grouping.groupCode:null],[t.result,n.word(xm.resultCode)],[t.validUntil,time(xm.validUntil)],[t.status,n.word(xm.status)]]},
-  {heading:t.approval,rows:[[t.recordedBy,n.staff(xm.recordedBy)],[t.recordedAt,time(xm.recordedAt)],[t.verifiedBy,xm.status==="VERIFIED"||xm.status==="REVOKED"?n.staff(xm.decidedBy):null],[t.verifiedAt,xm.status==="VERIFIED"||xm.status==="REVOKED"?time(xm.decidedAt):null]]},
+  {heading:t.approval,rows:[[t.recordedBy,n.staff(xm.recordedBy)],[t.recordedAt,time(xm.recordedAt)],[xm.singlePerson?t.verifiedAlone:t.verifiedBy,xm.status==="VERIFIED"||xm.status==="REVOKED"?n.staff(xm.decidedBy):null],[t.verifiedAt,xm.status==="VERIFIED"||xm.status==="REVOKED"?time(xm.decidedAt):null],
+   // Where the hospital lets one person record and verify, the paper says so, and names the colleague who confirmed it later.
+   ...(xm.singlePerson&&xm.secondCheckedAt?[[t.checkedBy,n.staff(xm.secondCheckedBy)],[t.checkedAt,time(xm.secondCheckedAt)]] as [string,string|null][]:[])]},
  ]};
 }
 export function issueSections(lang:SlipLang,unit:Unit,n:Names):SlipSection[]{

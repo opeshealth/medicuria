@@ -38,6 +38,8 @@ export type StatDoc={
  identity?:Identity|null;
  /** A stored report only: who prepared, approved and submitted it, from the workflow record. `name` and `at` are empty for a step not yet done. */
  signatures?:Signature[];
+ /** A stored report with inpatient figures only: how the patients in the wards were counted, in words. */
+ counted?:string;
 };
 export type Signature={role:"prepared"|"approved"|"submitted";name:string;title:string|null;at:string};
 
@@ -91,7 +93,8 @@ export function preparedOn(reportType:string,active:StatTemplate|null):
 
 /** What is stored with a report: the rows, their digest, the template, the areas read, and what could not be read or is not captured. */
 export function reportContent(rows:FlatRow[],responses:StatResponse[],template:{key:string;version:string},opts:{missingAreas:string[];withQuality:boolean}):ReportContent{
- return {rows,digest:digest(rows),template:{key:template.key,version:template.version},areas:responses.map(r=>r.area),
+ const counted=responses.find(r=>r.censusMethod)?.censusMethod;
+ return {rows,digest:digest(rows),...(counted?{censusMethod:counted}:{}),template:{key:template.key,version:template.version},areas:responses.map(r=>r.area),
   notCaptured:rows.filter(r=>r.status==="NOT_CAPTURED").length,missingAreas:opts.missingAreas,
   ...(opts.withQuality?{quality:responses.flatMap(r=>r.quality.map(q=>({area:r.area,key:q.key,en:q.en,fr:q.fr,count:q.count})))}:{})};
 }

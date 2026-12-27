@@ -2,6 +2,7 @@ package org.medicuria.statistics;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import org.medicuria.triage.api.ArrivalSettingReads;
 
 /**
  * Hospital statistician, area "imaging" (M12). Reads imaging_requests, imaging_bookings, imaging_acquisitions and imaging_report_versions of the bound
@@ -73,8 +74,10 @@ public final class ImagingArea implements StatArea {
   LaboratoryArea.grouped(c,p,out,", x AS (SELECT "+LaboratoryArea.requestingUnit("q","q.created_at")+" FROM imaging_requests q CROSS JOIN p WHERE q.created_at>=p.s AND q.created_at<p.e)"
    +LaboratoryArea.REQUESTING_UNIT_ROWS,LaboratoryArea.REQUESTING_UNIT,"imaging.examinations_by_requesting_unit");
 
-  out.quality("imaging.acquired_over_7_days_without_verified_report","Examinations performed more than 7 days ago with no verified report","Examens réalisés depuis plus de 7 jours sans compte rendu validé",
-   LaboratoryArea.scalar(c,p,"SELECT count(*) FROM imaging_acquisitions a CROSS JOIN p WHERE a.performed_at<p.cut-interval '7 days' AND NOT EXISTS (SELECT 1 FROM imaging_report_versions v"
+  // The same days as the laboratory (setting statistics.orderOverdueDays).
+  long late=LaboratoryArea.scalar(c,p,"SELECT "+ArrivalSettingReads.ORDER_OVERDUE_DAYS);
+  out.quality("imaging.acquired_over_7_days_without_verified_report","Examinations performed more than "+late+" days ago with no verified report","Examens réalisés depuis plus de "+late+" jours sans compte rendu validé",
+   LaboratoryArea.scalar(c,p,"SELECT count(*) FROM imaging_acquisitions a CROSS JOIN p WHERE a.performed_at<p.cut-make_interval(days=>"+ArrivalSettingReads.ORDER_OVERDUE_DAYS+") AND NOT EXISTS (SELECT 1 FROM imaging_report_versions v"
     +" WHERE (v.tenant_id,v.facility_id,v.request_id)=(a.tenant_id,a.facility_id,a.request_id) AND v.status='VERIFIED')"));
   out.quality("imaging.verified_before_performed_time","Reports verified before the recorded examination time (left out of the turnaround time)","Comptes rendus validés avant l'heure de réalisation enregistrée (exclus du délai)",negative);
   return out;

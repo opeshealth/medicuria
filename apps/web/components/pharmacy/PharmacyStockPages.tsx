@@ -8,6 +8,7 @@
  * prices and value at risk, supplier, return to supplier, use-first marks, the dispensing of one batch, pharmacy stock counts, and the
  * pairs inside the approved interaction list. The drawing's sample pairs, prices and counts are never shown: they are not clinical data.
  */
+import {PAIR_CHANGES,pairChanges,waitingPairs} from "../../lib/facility-configuration/medicine-settings";
 import {BatchSupplyTabs,TabBar360} from "./drawn/Pharmacy360";
 import type {DrawerAsk} from "./drawn/RxDrawers";
 import {SUBSTITUTION_VIEW} from "./drawn/route";
@@ -23,6 +24,7 @@ import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {COUNT_REASON_FALLBACK} from "../../lib/pharmacy/settings";
 import {medicationCall} from "../../lib/medication/client";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {useSecondPerson} from "./use-second-person";
 import {addDecimals,showDay,usableBatch} from "../record-detail/medicine-links.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {isBatchOf,medicineKey} from "../../lib/pharmacy/medicine-codes.mjs";
@@ -31,7 +33,7 @@ import {readBatchCost,showMoney,type BatchCost} from "../../lib/pharmacy/batch-c
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
 import {NotConnected} from "./drawn/NotConnected";
-import type {DocId} from "./drawn/prints-data";
+import {countScope,type DocId} from "./drawn/prints-data";
 import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
 import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
@@ -66,18 +68,18 @@ export const PHARMACY_STOCK_TEXT={
   deliveredBySupplier:"Delivered (procurement)",takenInByPharmacy:"Taken in by the pharmacy",
   deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Procurement accepted ${d} of this batch and the pharmacy took in ${p}: ${g} ${less?"missing":"too many"}. Check with the stores.`,
   cameFrom:"Where it came from",supplier:"Supplier",received:"Date received",status:"Status",reason:"Reason",
-  waiting:"Waiting for a second person",approveReject:"Approve or reject",removeUseFirst:"Remove use first",proposeReturn:"Propose return",fillReturn:"Fill the quantity, supplier, reason code and reason (at least 3 letters).",markedUseFirst:"Marked to be used first",useFirstRemoved:"Use-first mark removed",returnProposed:"Return proposed, waiting for a second person",sameGroupNone:"none",reasonCodePh:"Reason code",
+  waiting:"Waiting for approval",approveReject:"Approve or reject",removeUseFirst:"Remove use first",proposeReturn:"Propose return",fillReturn:"Fill the quantity, supplier, reason code and reason (at least 3 letters).",markedUseFirst:"Marked to be used first",useFirstRemoved:"Use-first mark removed",returnProposed:"Return proposed, waiting for approval",sameGroupNone:"none",reasonCodePh:"Reason code",
   movements:"Movements",moveCols:["Date","Movement","Quantity","Source or person"],
   dispensedTo:"Dispensed to (trace and recall)",dispensedCols:["Time","Patient","Quantity","Given to","By"],
   traceGap:"The pharmacy cannot yet list the dispenses of one batch.",batchUnreadable:"This batch could not be read.",
   outCols:["Medicine","Why","Waiting on it",""],why:{recalled:"Recalled",expired:"Only expired stock",held:"Quarantined",none:"Nothing left",never:"No batch received"},
   nobody:"Nobody",substitute:"Substitute",request:"Request from stores",sameGroup:"Same group in stock:",
-  outFoot:"A substitute needs a second person. A medicine that was never received is listed only when a prescription waits for it.",
+  outFoot:"The pharmacy’s rules say who approves a substitute. A medicine that was never received is listed only when a prescription waits for it.",
   startCount:"Start a count",countMoved:"Stock moved since this count began. Count these lines again before you submit: ",countLead:"Counting is blind: the expected quantity is hidden until the count is submitted. Medicines given while you count are allowed for: count what is on the shelf now, then submit at once.",allStock:"All stock",scopeProduct:"One medicine",counted:"Counted",expected:"Expected",variance:"Difference",submitCount:"Submit the count",giveReasons:"Give reasons and send for approval",approveCount:"Approve count",rejectCount:"Reject count",openCount:"Open",fillCounted:"Enter every counted quantity (0 is allowed).",countStarted:"Count started.",countSaved:"Saved.",decisionSaved:"Decision recorded.",countSheet:"Print count sheet",varianceReport:"Print variance report",chooseScope:"What to count",startTitle:"Start a stock count",allCounts:"All counts",countedBy:"counted by",decideCount:"Approve or reject the adjustment",decision:"Decision",approveWord:"Approve",rejectWord:"Reject",chooseWord:"Choose…",ownCount:"You counted this. A different person approves the adjustment.",decidedBy:"Decided by",batchLabel:"Batch",startButton:"Start count",
   close:"Close",tabList:"Batch",batchTabs:{over:"Overview",where:"Stock by location",buy:"Supplier and receipt",moves:"Movements",disp:"Dispensing",price:"Price"} as Record<string,string>,adjustStock:"Adjust stock",printExpiryRecall:"Print expiry and recall list",batchNumber:"Batch number",reservedWord:"Reserved",onShelf:"On the shelf",whereCols:["Location","Batch","On the shelf","Reserved","State"],useFirstTag:"Use first",reasonShort:"Write a reason of at least 3 letters.",
   pairsWord:"pairs",sevAll:"All",retireListTitle:"Retire the interaction list",retireListWarn:"The check will answer Not configured until a new list is approved.",retireWord:"Retire",proposeRemoval:"Propose removal",pairSearch:"Search this list",act:{BLOCK:"Stops the prescription",OVERRIDE_REQUIRED:"Needs a reason",INFORM:"Informs"} as Record<string,string>,
   countCols:["Count","Scope","Started","Counted by","Batches","Differences","State",""],
-  countGap:"Approval by a different person applies each difference through an approved stock movement.",reasonCode:"Reason code",narrative:"What happened (5 to 500 letters)",fillReasons:"Choose a reason code for every difference and write what happened (at least 5 letters).",
+  countGap:"Approval applies each difference through an approved stock movement.",reasonCode:"Reason code",narrative:"What happened (5 to 500 letters)",fillReasons:"Choose a reason code for every difference and write what happened (at least 5 letters).",
   proposePair:"Propose a pair",noList:"No approved list: the app answers Not configured and asks for acknowledgement.",
   pairCols:["Pair","Severity","Action","Advice","Source","Version","State",""],
   pairsGap:"No approved pair can be read: with no approved list the app answers Not configured and asks for acknowledgement. The list is checked when the doctor prescribes and when you dispense.",
@@ -101,18 +103,18 @@ export const PHARMACY_STOCK_TEXT={
   deliveredBySupplier:"Livré (achats)",takenInByPharmacy:"Entré à la pharmacie",
   deliveryGap:(d:string,p:string,g:string,less:boolean)=>`Les achats ont accepté ${d} de ce lot et la pharmacie en a entré ${p} : ${g} ${less?"manquants":"en trop"}. Vérifiez avec le magasin.`,
   cameFrom:"Provenance",supplier:"Fournisseur",received:"Date de réception",status:"État",reason:"Motif",
-  waiting:"En attente d’une deuxième personne",approveReject:"Approuver ou rejeter",removeUseFirst:"Retirer « à utiliser en premier »",proposeReturn:"Proposer le retour",fillReturn:"Remplissez la quantité, le fournisseur, le code motif et le motif (au moins 3 lettres).",markedUseFirst:"Marqué à utiliser en premier",useFirstRemoved:"Marque retirée",returnProposed:"Retour proposé, en attente d’une seconde personne",sameGroupNone:"aucun",reasonCodePh:"Code motif",
+  waiting:"En attente d’approbation",approveReject:"Approuver ou rejeter",removeUseFirst:"Retirer « à utiliser en premier »",proposeReturn:"Proposer le retour",fillReturn:"Remplissez la quantité, le fournisseur, le code motif et le motif (au moins 3 lettres).",markedUseFirst:"Marqué à utiliser en premier",useFirstRemoved:"Marque retirée",returnProposed:"Retour proposé, en attente d’approbation",sameGroupNone:"aucun",reasonCodePh:"Code motif",
   movements:"Mouvements",moveCols:["Date","Mouvement","Quantité","Origine ou personne"],
   dispensedTo:"Dispensé à (traçabilité et rappel)",dispensedCols:["Heure","Patient","Quantité","Remis à","Par"],
   traceGap:"La pharmacie ne peut pas encore lister les dispensations d’un lot.",batchUnreadable:"Ce lot n’a pas pu être lu.",
   outCols:["Médicament","Raison","En attente","" ],why:{recalled:"Rappelé",expired:"Stock périmé seulement",held:"En quarantaine",none:"Plus rien",never:"Aucun lot reçu"},
   nobody:"Personne",substitute:"Substituer",request:"Demander au magasin",sameGroup:"Même groupe en stock :",
-  outFoot:"Une substitution demande une deuxième personne. Un médicament jamais reçu n’apparaît que si une ordonnance l’attend.",
+  outFoot:"Les règles de la pharmacie disent qui approuve une substitution. Un médicament jamais reçu n’apparaît que si une ordonnance l’attend.",
   startCount:"Démarrer un inventaire",countMoved:"Du stock a bougé depuis le début du comptage. Recomptez ces lignes avant d’envoyer : ",countLead:"L’inventaire est à l’aveugle : la quantité attendue reste cachée jusqu’à l’envoi du comptage. Les médicaments remis pendant le comptage sont pris en compte : comptez ce qui est sur l’étagère, puis envoyez aussitôt.",allStock:"Tout le stock",scopeProduct:"Un médicament",counted:"Compté",expected:"Attendu",variance:"Écart",submitCount:"Envoyer le comptage",giveReasons:"Donner les motifs et envoyer pour approbation",approveCount:"Approuver l’inventaire",rejectCount:"Refuser l’inventaire",openCount:"Ouvrir",fillCounted:"Saisissez chaque quantité comptée (0 est admis).",countStarted:"Inventaire démarré.",countSaved:"Enregistré.",decisionSaved:"Décision enregistrée.",countSheet:"Imprimer la feuille de comptage",varianceReport:"Imprimer le rapport des écarts",chooseScope:"Que faut-il compter",startTitle:"Démarrer un inventaire de stock",allCounts:"Tous les inventaires",countedBy:"compté par",decideCount:"Approuver ou rejeter l’ajustement",decision:"Décision",approveWord:"Approuver",rejectWord:"Rejeter",chooseWord:"Choisir…",ownCount:"Vous avez compté ceci. Une autre personne approuve l’ajustement.",decidedBy:"Décidé par",batchLabel:"Lot",startButton:"Démarrer",
   close:"Fermer",tabList:"Lot",batchTabs:{over:"Aperçu",where:"Stock par emplacement",buy:"Fournisseur et réception",moves:"Mouvements",disp:"Dispensation",price:"Prix"} as Record<string,string>,adjustStock:"Ajuster le stock",printExpiryRecall:"Imprimer la liste des péremptions et rappels",batchNumber:"Numéro de lot",reservedWord:"Réservé",onShelf:"En rayon",whereCols:["Emplacement","Lot","En rayon","Réservé","État"],useFirstTag:"À utiliser en premier",reasonShort:"Écrivez un motif d’au moins 3 lettres.",
   pairsWord:"paires",sevAll:"Tous",retireListTitle:"Retirer la liste des interactions",retireListWarn:"Le contrôle répondra Non configuré jusqu’à l’approbation d’une nouvelle liste.",retireWord:"Retirer",proposeRemoval:"Proposer le retrait",pairSearch:"Chercher dans la liste",act:{BLOCK:"Arrête l’ordonnance",OVERRIDE_REQUIRED:"Exige un motif",INFORM:"Informe"} as Record<string,string>,
   countCols:["Inventaire","Périmètre","Commencé","Compté par","Lots","Écarts","État",""],
-  countGap:"L’approbation par une autre personne applique chaque écart par un mouvement de stock approuvé.",reasonCode:"Code motif",narrative:"Ce qui s’est passé (5 à 500 lettres)",fillReasons:"Choisissez un code motif pour chaque écart et écrivez ce qui s’est passé (au moins 5 lettres).",
+  countGap:"L’approbation applique chaque écart par un mouvement de stock approuvé.",reasonCode:"Code motif",narrative:"Ce qui s’est passé (5 à 500 lettres)",fillReasons:"Choisissez un code motif pour chaque écart et écrivez ce qui s’est passé (au moins 5 lettres).",
   proposePair:"Proposer une paire",noList:"Aucune liste approuvée : l’application répond Non configuré et demande une prise de connaissance.",
   pairCols:["Paire","Gravité","Action","Conseil","Source","Version","État",""],
   pairsGap:"Aucune paire approuvée ne peut être lue : sans liste approuvée, l’application répond Non configuré. La liste est contrôlée à la prescription et à la dispensation.",
@@ -294,7 +296,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
    b={<Card title={y.cameFrom}><Kv items={[[y.supplier,cost&&cost.received&&s(cost.supplierRef)?s(cost.supplierRef):notYet("s")],[y.received,receipt?at(receipt.decidedAt??receipt.proposedAt,"date"):cost&&cost.received&&s(cost.receivedAt)?at(cost.receivedAt,"date"):notYet("r")],
     ...(delivered!==null?[[y.deliveredBySupplier,delivered+(boughtUnit?" "+boughtUnit:"")] as [string,ReactNode],[y.takenInByPharmacy,takenIn+(unit?" "+unit:"")] as [string,ReactNode]]:[]),
     [y.status,batchWord(y,status,usable)],...(s(batch.statusReason)?[[y.reason,s(batch.statusReason)] as [string,ReactNode]]:[])]}/>
-    {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {quantityWords(m.quantity,unit,lang)} · {s(m.reasonCode)||s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
+    {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {quantityWords(m.quantity,unit,lang)} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
      <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   </>}
   {tab==="where"&&<Card title={y.batchTabs.where}><Table caption={y.batchTabs.where} head={y.whereCols} none={x.none} rows={balances.map(b=>[s(b.locationCode)?place(b.locationCode):"—",s(batch.batchNo)||"—",quantityWords(s(b.onHand)||"0",unit,lang),quantityWords(s(b.reserved)||"0",unit,lang),<Tag key="t" tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag>])}/></Card>}
@@ -401,7 +403,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const [scope,setScope]=useState("");
  // The drawn drawers: start a count, give the reasons, decide on the adjustment.
  const [panel,setPanel]=useState<""|"start"|"reasons"|"decide">(""),me=useCurrentStaff();
- const [openId,setOpenId]=useState("");
+ const [openId,setOpenId]=useState("");const two=useSecondPerson();
  const detail=useRead<Row>(get,openId?"counts/"+openId:null,tick);
  const [values,setValues]=useState<Record<string,string>>({});
  const [reasons,setReasons]=useState<Record<string,string>>({});
@@ -426,7 +428,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  const products=[...new Set(list(stock||[]).map(r=>s(r.productCode)).filter(Boolean))];
  const shelves=[...new Set(list(stock||[]).flatMap(r=>[s(r.locationCode),...list(r.balances).map(b=>s(b.locationCode))]).filter(Boolean))].sort();
  const rows=list(counts||[]).filter(r=>chip===0||s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][chip-1])
-  .filter(r=>!q||(s(r.scopeLabel)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
+  .filter(r=>!q||(countScope(r,medicine,lang)+" "+s(r.countId)).toLowerCase().includes(q.toLowerCase()));
  const statusWord=(st:string)=>lang==="fr"?({"Counting":"En cours","Needs reasons":"Motifs à donner","Waiting approval":"En attente d’approbation","Approved":"Approuvé","Rejected":"Refusé"} as Record<string,string>)[COUNT_STATUS[st]??st]??COUNT_STATUS[st]??st:COUNT_STATUS[st]??st;
  const reasonWord=(c:unknown)=>s(c)?reasonCodes.find(r=>r.code===s(c))?.label??stateLabel(s(c),lang):"—";
  const lineKey=(l:Row)=>s(l.batchId)+"|"+s(l.locationCode);
@@ -464,8 +466,8 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
  };
  const dstatus=s(detailRow?.status);
  const show=(p:"start"|"reasons"|"decide")=>()=>{setErr("");setNotice("");setPanel(p);};
- // Nobody approves their own count (the service refuses it too): the person who counted reads why instead of a button.
- const mine=!!me&&[detailRow?.startedBy,detailRow?.submittedBy].some(id=>s(id).toLowerCase()===me.toLowerCase());
+ // Nobody approves their own count unless the hospital says one person is enough (the service decides): the person who counted reads why instead of a button.
+ const mine=two.stock&&!!me&&[detailRow?.startedBy,detailRow?.submittedBy].some(id=>s(id).toLowerCase()===me.toLowerCase());
  return <div className={css.page} data-pharmacy-page="stock-count" lang={lang}>
   <h1>{y.countTitle}</h1>
   {notice&&<p role="status">{notice}</p>}
@@ -475,12 +477,12 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
   <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} value={q} onChange={e=>setQ(e.target.value)}/></div>
   <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
-  <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),s(r.scopeLabel),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
+  <Table caption={y.countTitle} head={y.countCols} none={counts===null?x.loading:y.nothing} rows={rows.map(r=>[s(r.countId).slice(0,8).toUpperCase(),countScope(r,medicine,lang),at(r.startedAt,"date"),who(r.startedBy),s(r.lineCount),r.differenceCount==null?"—":s(r.differenceCount),
    <Tag key="t" tone={s(r.status)==="APPROVED"?"Given":s(r.status)==="REJECTED"?"Counselling":"Pending"}>{statusWord(s(r.status))}</Tag>,
    <Btn key="o" x={x} icon={FolderOpen} label={y.openCount} onClick={()=>{setErr("");setNotice("");setOpenId(s(r.countId).toLowerCase());setValues({});setReasons({});setNarrative("");}}/>])}/>
   </>:<>
   <div className={css.bar}><button type="button" className={css.b} onClick={()=>{setOpenId("");setErr("");setNotice("");}}><ArrowLeft aria-hidden="true"/><span>{y.allCounts}</span></button>
-   {detailRow&&<span><b>{openId.slice(0,8).toUpperCase()}</b> · {s(detailRow.scopeLabel)||"—"} · {y.countedBy} {who(detailRow.submittedBy??detailRow.startedBy)} · {at(detailRow.startedAt)} <Tag tone={dstatus==="APPROVED"?"Given":dstatus==="REJECTED"?"Counselling":"Pending"}>{statusWord(dstatus)}</Tag></span>}</div>
+   {detailRow&&<span><b>{openId.slice(0,8).toUpperCase()}</b> · {countScope(detailRow,medicine,lang)} · {y.countedBy} {who(detailRow.submittedBy??detailRow.startedBy)} · {at(detailRow.startedAt)} <Tag tone={dstatus==="APPROVED"?"Given":dstatus==="REJECTED"?"Counselling":"Pending"}>{statusWord(dstatus)}</Tag></span>}</div>
   {detail===null&&<StateMessage kind="loading" message={x.loading} lang={lang}/>}
   {detail===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
   {detailRow&&<>
@@ -518,7 +520,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 }
 
 // ---------------- Interaction list ----------------
-type Version={kind:string;version:number;status:string;evidenceRef:string;proposedBy:string;approvedBy:string|null};
+type Version={kind:string;version:number;status:string;evidenceRef:string;proposedBy:string;proposedByMe?:boolean;ownProposalAllowed?:boolean;approvedBy:string|null;payload?:Row};
 /**
  * The approved list of medicine pairs that must not or should not go together, its versions and the proposals to change it. A list that could not be
  * read is said and blocks new proposals.
@@ -534,9 +536,11 @@ export function InteractionListPage({lang}:{lang:Lang}){
  // The ACTIVE pairs themselves (display read): formulary entry ids resolved to names from the approved formulary list.
  type Pair={a:string[];b:string[];severity:string;code:string;action:string};
  const [pairs,setPairs]=useState<Pair[]|null>(null),[pairNames,setPairNames]=useState<Record<string,string>>({}),[namesUnread,setNamesUnread]=useState(false),[pairsUnread,setPairsUnread]=useState(false);
+ // The reasons of the list in force go with every new version: a version without them would take them away.
+ const [reasons,setReasons]=useState<string[]>([]);
  const fr=lang==="fr",listUnread=pairsUnread&&(rows===null||!!active||!!error);// with no approved version there is no list to read
  useEffect(()=>{let live=true;setPairs(null);setPairsUnread(false);
-  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setPairsUnread(!r.ok);});
+  void medicationCall<{status:string;contentVersion:number|null;pairs:Pair[];overrideReasonCodes?:string[]}>("GET","interactionList").then(r=>{if(!live)return;setPairs(r.ok?(r.data.pairs??[]):[]);setReasons(r.ok?(r.data.overrideReasonCodes??[]):[]);setPairsUnread(!r.ok);});
   return()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;
   const unread=()=>{if(live)setNamesUnread(true);};setNamesUnread(false);
@@ -559,13 +563,15 @@ export function InteractionListPage({lang}:{lang:Lang}){
  // Search, state and severity chips, pages; the confirmation before a version is approved or the list is retired; the error line of the drawer.
  const me=useCurrentStaff(),[q,setQ]=useState(""),[chip,setChip]=useState(""),[page,setPage]=useState(0),[confirm,setConfirm]=useState<{v:Version;approve:boolean}|null>(null),[ixErr,setIxErr]=useState("");
  const pairText=(p:Pair)=>[...(p.a??[]),...(p.b??[])].map(entryName).join(" + ");
+ /** Nobody approves pairs they cannot read: the waiting pairs, the list in force and the names must all be here. */
+ const canRead=(v:Version)=>!!waitingPairs(v.payload)&&pairs!==null&&!listUnread&&!namesUnread&&entryIds.length>0;
  const found=(pairs??[]).filter(p=>!q||(pairText(p)+" "+(x.severity[p.severity]??p.severity)+" "+p.code).toLowerCase().includes(q.toLowerCase()));
  const SEVERITIES=["CONTRAINDICATED","MAJOR","MODERATE","MINOR"],shownPairs=found.filter(p=>!chip||p.severity===chip);
  const PER=10,pages=Math.max(1,Math.ceil(shownPairs.length/PER)),pg=Math.min(page,pages-1);
  const closeDrawer=()=>{setShowPropose(false);setRetireTarget(null);setConfirm(null);setIxErr("");};
- const proposePairs=async(next:Pair[])=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:next,overrideReasonCodes:[]},evidenceRef:pairEv.trim()});if(r.ok){setIxNotice(y.pairProposed);closeDrawer();setTick(n=>n+1);}else setIxErr(serverMessage(r.error,lang));};
+ const proposePairs=async(next:Pair[])=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:next,overrideReasonCodes:reasons},evidenceRef:pairEv.trim()});if(r.ok){setIxNotice(y.pairProposed);closeDrawer();setTick(n=>n+1);}else setIxErr(serverMessage(r.error,lang));};
  const submitPropose=()=>{if(!pairA||!pairB||pairA===pairB||!/^[A-Z][A-Z0-9_]{2,63}$/.test(pairCode.trim())||pairEv.trim().length<6||(pairs??[]).some(p=>p.a.includes(pairA)&&p.b.includes(pairB)||p.a.includes(pairB)&&p.b.includes(pairA))){setIxErr(y.fillPair);return;}void proposePairs([...(pairs??[]),{a:[pairA],b:[pairB],severity:pairSev,code:pairCode.trim(),action:pairAct}]);};
- const retirePair=(p:Pair)=>{if(pairEv.trim().length<6){setIxErr(y.pairEvidence);return;}void (async()=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:(pairs??[]).filter(q=>!(q.a.join()===p.a.join()&&q.b.join()===p.b.join())),overrideReasonCodes:[]},evidenceRef:pairEv.trim()});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(y.removalProposed);setTick(n=>n+1);})();};
+ const retirePair=(p:Pair)=>{if(pairEv.trim().length<6){setIxErr(y.pairEvidence);return;}void (async()=>{const r=await medicationCall("POST","configPropose",{kind:"M08_INTERACTION_CONTENT",payload:{pairs:(pairs??[]).filter(q=>!(q.a.join()===p.a.join()&&q.b.join()===p.b.join())),overrideReasonCodes:reasons},evidenceRef:pairEv.trim()});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(y.removalProposed);setTick(n=>n+1);})();};
  const decideVersion=async(v:Version,approve:boolean)=>{const subject="interactions-"+v.version;const r=approve?await medicationCall("POST","configApprove/"+subject,{}):await medicationCall("POST","configRetire/"+subject,{});if(!r.ok){setIxErr(serverMessage(r.error,lang));return;}closeDrawer();setIxNotice(approve?y.versionApproved:y.listRetired);setTick(n=>n+1);};
  return <div className={css.page} data-pharmacy-page="interactions" lang={lang}>
   <h1>{y.ixTitle}</h1>
@@ -585,7 +591,9 @@ export function InteractionListPage({lang}:{lang:Lang}){
   {confirm&&<SideDrawer y={y} title={confirm.approve?y.approveVersion+" · "+y.version+" "+confirm.v.version:y.retireListTitle} err={ixErr} onClose={closeDrawer}>
    {!confirm.approve&&<Note tone="r" icon={AlertTriangle}>{y.retireListWarn}</Note>}
    <p>{y.version} {confirm.v.version} · {y.evidence} {confirm.v.evidenceRef||"—"}</p>
-   <div className={css.bar}><Btn x={x} primary icon={confirm.approve?ClipboardCheck:List} label={confirm.approve?y.approveWord:y.retireWord} onClick={()=>void decideVersion(confirm.v,confirm.approve)}/></div>
+   {confirm.approve&&(canRead(confirm.v)?<Table caption={y.pairsWord} head={[fr?"Changement":"Change",fr?"Paire":"Pair",fr?"Gravité":"Severity",fr?"Effet":"What happens"]} none={x.none} rows={pairChanges(pairs??[],waitingPairs(confirm.v.payload)??[]).map(c=>[PAIR_CHANGES[c.change][fr?1:0],pairText(c.pair),x.severity[c.pair.severity]??c.pair.severity,y.act[c.pair.action]??c.pair.action])}/>
+    :<Note tone="r" icon={AlertTriangle}>{fr?"Les paires de cette version, la liste en vigueur ou les noms des médicaments ne sont pas lus : elle ne peut pas être approuvée.":"The pairs of this version, the list in force or the medicine names are not read, so it cannot be approved."}</Note>)}
+   <div className={css.bar}><Btn x={x} primary icon={confirm.approve?ClipboardCheck:List} label={confirm.approve?y.approveWord:y.retireWord} off={confirm.approve&&!canRead(confirm.v)} onClick={()=>void decideVersion(confirm.v,confirm.approve)}/></div>
   </SideDrawer>}
   {error&&<StateMessage kind="error" message={error} lang={lang} action={<button type="button" className={css.b} onClick={()=>setTick(n=>n+1)}>{x.retry}</button>}/>}
   {rows===null?<StateMessage kind="loading" message={x.loading} lang={lang}/>:<>
@@ -602,7 +610,7 @@ export function InteractionListPage({lang}:{lang:Lang}){
    <Card title={y.versions}>{rows.length?rows.map(v=><div key={v.version} className={css.line}>
     <span><b>{y.version} {v.version}</b> · {y.state[v.status]??(v.status==="DRAFT"?y.state.PROPOSED:stateLabel(v.status,lang))}{v.status==="ACTIVE"&&pairs?" · "+pairs.length+" "+y.pairsWord:""} · {y.evidence} {v.evidenceRef||"—"}<br/><span className={css.g}>{y.proposedBy} {who(v.proposedBy)}{v.approvedBy?" · "+y.approvedBy+" "+who(v.approvedBy):""}</span></span>
     <span>{v.status==="ACTIVE"?<Btn x={x} icon={List} label={y.retireList} onClick={()=>{setIxErr("");setConfirm({v,approve:false});}}/>
-     :v.status!=="RETIRED"&&v.status!=="REJECTED"?(me&&v.proposedBy.toLowerCase()===me.toLowerCase()?<span className={css.g}>{y.anotherApproves}</span>:<Btn x={x} primary icon={Users} label={y.approveVersion} onClick={()=>{setIxErr("");setConfirm({v,approve:true});}}/>):null}</span></div>)
+     :v.status!=="RETIRED"&&v.status!=="REJECTED"?(v.ownProposalAllowed!==true&&(v.proposedByMe===true||me&&v.proposedBy.toLowerCase()===me.toLowerCase())?<span className={css.g}>{y.anotherApproves}</span>:<Btn x={x} primary icon={Users} label={y.approveVersion} onClick={()=>{setIxErr("");setConfirm({v,approve:true});}}/>):null}</span></div>)
     :<p className={css.g}>{y.noVersion}</p>}</Card>
    <p className={css.g+" "+css.foot}>{y.ixFoot}</p>
   </>}

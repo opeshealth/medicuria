@@ -14,6 +14,7 @@ import {Dw7} from "../drawn/Dw7";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useStockDisplay} from "./StockOfficeShared";
+import {amountText,useCurrencyNames} from "../../lib/currency-names";
 
 type Line={entry?:string;debitAccount?:string;creditAccount?:string;costCentre?:string|null;amountMinor?:number};
 type Journal={currency?:string|null;lines?:Line[];totalMinor?:number;unvaluedMovements?:number};
@@ -30,15 +31,12 @@ const REFUSAL:Record<string,[string,string]>={period_not_closed:["The month is n
  capability_denied:["You do not have permission to send the journal.","Vous n’avez pas la permission d’envoyer le journal."]};
 
 function lastMonth():string{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
-function money(n:number|undefined,cur:string|null|undefined,fr:boolean){
- if(typeof n!=="number")return "—";
- if(cur&&/^[A-Z]{3}$/.test(cur)){try{return new Intl.NumberFormat(fr?"fr-FR":"en-GB",{style:"currency",currency:cur,currencyDisplay:"code"}).format(n);}catch{/* plain */}}
- return new Intl.NumberFormat(fr?"fr-FR":"en-GB").format(n);
-}
+const money=(n:number|undefined,cur:string|null|undefined,fr:boolean)=>amountText(n,cur,fr?"fr":"en");
 
 /** S362: with inHead the buttons are drawn bare, for the page head's own action row (the drawing places "Finance posting preview" in the
  * stock ledger head); without it they keep their own action row, as on Reports. */
 export function FinancePostingButton({lang,inHead}:{lang:"en"|"fr";inHead?:boolean}){
+ useCurrencyNames();
  const fr=lang==="fr";const [open,setOpen]=useState<PreviewContent|null>(null);
  const [busy,setBusy]=useState(false);const [status,setStatus]=useState<string|null>(null);
  const month=lastMonth();const display=useStockDisplay();

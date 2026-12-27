@@ -16,17 +16,17 @@ import {homeTime,useFacilityProfile} from "../../../../lib/facility-profile";
 import {dashboardProfile} from "../../../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
-import {priorityWords} from "../../../../lib/triage/next-patient.mjs";
+import {byUrgency,priorityWords} from "../../../../lib/triage/next-patient.mjs";
 import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
 import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
-import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn,showsEmergency} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn} from "../../../../lib/triage/waiting-arrivals.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
-import {BEFORE_CALL,EdProvider} from "./ed-context";
+import {BEFORE_CALL,EdProvider,beingTreated,hasLeft} from "./ed-context";
 import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {caseStates,useBoard} from "./ed-events";
 import {boardRowsCut,useBoardRows} from "./ed-board-rows";
@@ -61,11 +61,11 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   safetyHold:false,paused:false,manualEscalation:false,assigned:false,stationSet:false,priorityCode:null,consultationPoint:null,concern:a.said[L]}));
  // A case opened from an arrival carries no words of its own until the nurse writes some: what reception wrote is shown.
  const withSaid=triageRows.map((r):QueueRow=>({...r,concern:r.concern||saidAtReception(fromReception.arrivals,r.caseId)[L],saidEmergency:saidEmergencyIn(fromReception.arrivals,r.caseId)&&BEFORE_CALL.has(r.stage)}));
- // Who still waits for triage as an emergency stands first; the others keep the order of the service.
- const coming=mergeByArrival(withSaid,arrivalRows),early=(r:QueueRow)=>BEFORE_CALL.has(r.stage);
- const queue=[...coming.filter(r=>early(r)&&showsEmergency(r)),...coming.filter(r=>!early(r)||!showsEmergency(r)),...boardRows];
+ // One order for the home, every list, the resuscitation page and what is printed: most urgent first, in the hospital's own order of priorities.
+ const present=[...mergeByArrival(withSaid,arrivalRows),...boardRows],queue=byUrgency(present,labels,r=>hasLeft(r,states.get(r.caseId)),r=>beingTreated(r,states.get(r.caseId)));
  const handovers=(hasRows(loaded.handovers)?loaded.handovers!.rows??[]:[]) as QueueRow[];
- const names=usePatientNames([...queue,...handovers].map(r=>r.patientId));
+ // A name for every row, however long the list is; asked in the order of the service, so a change of place does not start the read again.
+ const named=[...present,...handovers].map(r=>r.patientId),names=usePatientNames(named,named.length,t.nameUnknown);
  // Times follow the hospital's clock: the page is drawn again when its zone arrives. The server draws the first picture before it knows the
  // zone, and the greeting keeps that text (suppressHydrationWarning), one hour behind in Douala: the home is made afresh once in the browser.
  const zone=useFacilityProfile().timeZone??null;
@@ -81,7 +81,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const value=useMemo(()=>({
   role,L,t,loaded,labels,queue,handovers,
   queueState:phaseState(loaded.queue,t,L,reads.reload),handoverState:phaseState(loaded.handovers,t,L,reads.reload),
-  nameOf:(id:string)=>names(id)??t.nameUnknown,
+  nameOf:(id:string)=>names(id),
   labelOf:(r:QueueRow)=>{const n=arrivals.get(r.caseId)?.queueNumber;return n?w.ticket.replace("{n}",String(n)):queueLabel(Math.max(0,queue.findIndex(q=>q.caseId===r.caseId)),L);},
   priorityName:(code:string|null)=>{if(!code)return null;const l=(labels??[]).find(x=>x.code===code);return l?(L==="fr"?l.fr:l.en):priorityWords(code,L);},
   now,params,go,reload:()=>{reads.reload();void fromReception.reload();},person,board,states,arrivals,openArrival:fromReception.open,

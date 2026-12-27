@@ -4,6 +4,7 @@ import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {handsSince} from "../../app-shell/person-now";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {BedMark} from "../../ui/BedMark";
+import {DosesToComplete} from "../../dose-administration/missing-details";
 import "../../drawn/Dw3";
 import {useEffect,useMemo,useRef,useState,type ReactNode,type RefObject} from "react";
 import {NURSE_SCREEN_EXTRAS_DRAWN,readNurseScreenExtras,type NurseScreenExtras} from "../../nursing/nurse-doctor-report";
@@ -30,7 +31,7 @@ import {prepareBedsideCapture,sendBedsideCapture,type BedsideCapture,type VitalE
 import {readOpenAlerts} from "../../../lib/nursing/patient-alerts.mjs";
 import {heldWords} from "../../../lib/observations/vital-set.mjs";
 import {observationSessionBoundary} from "../../../lib/clinical-notes-and-diagnoses/observation-handoff";
-import {homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityClock,homeTime,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {countWords,oneOnly,unitWords} from "../../../lib/dashboards/count-words";
 import {waitText} from "../../../lib/wait-text";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
@@ -72,7 +73,7 @@ import {CarePlansChart,DosesByRouteChart,NurseDayPicker,OrdersSamplesCharts,Prio
 import {NurseTellDoctor} from "../../nursing/NurseTellDoctor";
 import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePatientRecord";
 import {MyLeave} from "../../hr/MyLeave";
-import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans} from "../../nursing/NurseInpatientExtras";
+import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans,useStayReasons} from "../../nursing/NurseInpatientExtras";
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
@@ -220,14 +221,16 @@ const MAR_SLOTS=[
 ] as const;
 type MarSlotId=typeof MAR_SLOTS[number]["id"];
 
+/** The hour on the hospital's clock (this device's own while the time zone is not known). */
+const hourOf=(at:Date)=>{const at24=facilityClock(at);return at24?Number(at24.slice(0,2)):at.getHours();};
 const slotOfIso=(iso:string|null):MarSlotId=>{
  if(!iso)return "06";
  const dt=new Date(iso);
- const h=Number.isNaN(dt.getTime())?8:dt.getHours();
+ const h=Number.isNaN(dt.getTime())?8:hourOf(dt);
  return MAR_SLOTS.find(s=>h>=s.from&&h<=s.to)?.id??"06";
 };
 const currentShiftSlot=():MarSlotId=>{
- const h=new Date().getHours();
+ const h=hourOf(new Date());
  return MAR_SLOTS.find(s=>h>=s.from&&h<=s.to)?.id??"06";
 };
 
@@ -620,6 +623,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Ward-check list of each stay, the same read as the ward round (a hook, so it runs before any page returns).
  const stayPlans=useStayPlans(page==="home"||page==="vitals"||page==="ward"||page==="reports"?boardRows.filter(r=>r.occupied&&!!r.patientId&&!!r.encounterId).map(r=>r.encounterId as string):[]);
  // Vital signs of the chosen ward: each occupied bed with its time from the ward round's list or the ward's round time.
+ // Inpatients only: a stay without a coded main diagnosis still shows the reason written at its admission.
+ const stayReasons=useStayReasons(page==="ward"?boardRows.flatMap(r=>{const p=r.occupied&&r.patientId&&r.encounterId?stayPlans[r.encounterId]:undefined;return p&&!(p.phase==="ready"&&p.admissionReason)?[r.encounterId as string]:[];}):[]);
  const roundRows=useMemo(()=>boardRows.filter(r=>r.occupied).map((r):BoardRow=>({...r,nextRoundDueAt:vitalsTime(r.nextRoundDueAt,r.encounterId?stayPlans[r.encounterId]:undefined)})),[boardRows,stayPlans]);
  /** Beds past their time; null when no time is set (shown as a dash with the reason, never 0). */
  const overdueRoundsCount=vitalsDueCount(roundRows.map(r=>r.nextRoundDueAt));
@@ -1024,7 +1029,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  // Drawn "In for" (reason for admission · day n of the stay in this bed) and "Doctor's orders": the stay's ward-check list, as on the ward round.
  const ip=INPATIENT_TEXT[lang];
  const stayDay=(at:string|null)=>{const from=at?facilityDay(at,profile?.timeZone):"",to=facilityToday();if(!from||!to)return null;const n=Math.round((Date.parse(to)-Date.parse(from))/86400000)+1;return n>=1?n:null;};
- const inFor=(r:BoardRow)=>{const p=r.encounterId?stayPlans[r.encounterId]:undefined;if(!p)return null;if(p.phase!=="ready"||!p.admissionReason)return "";const n=stayDay(r.assignedAt);return p.admissionReason+(n?" · "+ip.day.replace("{n}",String(n)):"");};
+ const inFor=(r:BoardRow)=>{const p=r.encounterId?stayPlans[r.encounterId]:undefined;if(!p)return null;const why=p.phase==="ready"&&p.admissionReason||stayReasons[r.encounterId as string];if(why===undefined)return null;if(!why)return "";const n=stayDay(r.assignedAt);return why+(n?" · "+ip.day.replace("{n}",String(n)):"");};
  const ordersFor=(r:BoardRow)=>{const p=r.encounterId?stayPlans[r.encounterId]:undefined;return p?ordersOf(p).map(o=>o.reason).filter((x):x is string=>!!x):null;};
  const freeBeds=boardRows.filter(r=>!r.occupied&&r.status==="IN_SERVICE").map(r=>[wardName,t.bed+" "+r.bed].filter(Boolean).join(" · "));
  const chipOf=(r:BoardRow)=>typeof r.lastNews2==="number"?String(r.lastNews2):"none";
@@ -1794,6 +1799,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    {charge&&side("staffing")&&<Panel id="nurse-staffing" title={t.staffing} icon={Users} span={4} action={<OpenAll screen={SCREENS.roster} t={t}/>}>
     <Staff staffing={home.staffing} t={t}/>
    </Panel>}
+
+   {/* V1572: doses kept from the phone without the batch, expiry or place the hospital asks for. */}
+   {charge&&<DosesToComplete lang={lang}/>}
 
    {/* V494: the ward manager assigns nurses to the beds of the chosen ward; the nurse then sees those patients under "My patients". */}
    {charge&&currentWard&&<Panel id="nurse-assignments" title={lang==="fr"?"Infirmiers du poste":"Nurses on this shift"} icon={Users} span={4}

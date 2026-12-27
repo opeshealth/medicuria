@@ -18,7 +18,7 @@
  "paths": {
   "/settings": {
    "get": {
-    "summary": "Partograph warning limits in force",
+    "summary": "Partograph warning limits in force. Also read by whoever may change it (clinical:workflow_rules).",
     "operationId": "getMaternitySettings",
     "x-capability": "maternity:read",
     "responses": {
@@ -2920,7 +2920,7 @@
   },
   "/birth-alert-settings": {
    "get": {
-    "summary": "Blood-loss limit for 'Check the mother now' after a birth (facility setting, default 500 mL; an incomplete placenta always alerts)",
+    "summary": "Blood-loss limit for 'Check the mother now' after a birth (facility setting, default 500 mL; an incomplete placenta always alerts). Also read by whoever may change it (clinical:workflow_rules).",
     "operationId": "readBirthAlertSettings",
     "x-capability": "maternity:read",
     "responses": {
@@ -3133,7 +3133,7 @@
   },
   "/newborn-settings": {
    "get": {
-    "summary": "Whether one person may both check the newborn tag and confirm the record number (default false)",
+    "summary": "Whether one person may both check the newborn tag and confirm the record number (default false). Also read by whoever may change it (clinical:workflow_rules).",
     "operationId": "readNewbornSettings",
     "x-capability": "maternity:read",
     "responses": {
@@ -3300,6 +3300,16 @@
        "application/problem+json": {
         "schema": {
          "$ref": "#/components/schemas/Problem"
+        }
+       }
+      }
+     },
+     "202": {
+      "description": "Asked for: nothing changed. The change weakens a check, so it waits until another person makes the same change (rule settings.switch_off_second_person). The answer keeps the version in force.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object"
         }
        }
       }
@@ -4396,7 +4406,7 @@
   },
   "/pressure-settings": {
    "get": {
-    "summary": "Blood pressure limits of visits, labour readings and checks after birth (facility setting; defaults of the WHO labour care guide: below 80 or from 140 systolic, from 90 diastolic)",
+    "summary": "Blood pressure limits of visits, labour readings and checks after birth (facility setting; defaults of the WHO labour care guide: below 80 or from 140 systolic, from 90 diastolic). Also read by whoever may change it (clinical:workflow_rules).",
     "operationId": "readPressureSettings",
     "x-capability": "maternity:read",
     "responses": {
@@ -4621,7 +4631,7 @@
   },
   "/vaccine-calendar": {
    "get": {
-    "summary": "The hospital's vaccine calendar, one line per dose in use; empty until the hospital enters it",
+    "summary": "The hospital's vaccine calendar, one line per dose in use; empty until the hospital enters it. Also read by whoever may change it (clinical:workflow_rules).",
     "operationId": "getVaccineCalendar",
     "x-capability": "maternity:read",
     "responses": {

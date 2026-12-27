@@ -66,4 +66,11 @@ final class StatisticsSettingSpecTest {
   assertEquals(new TreeSet<>(List.of("CREDIT","EXEMPTION","SELF_PAY","THIRD_PARTY_UNMAPPED","UNPAID")),payers.get("reserved"));
   assertEquals((long)SettingSpec.MAX_PAYERS,payers.get("max"));
  }
+ /** A list saved before a code became compulsory keeps working after an update; saving it again without the code is refused. */
+ @Test void anOlderSavedListGetsItsCompulsoryCodeBack(){
+  var kit=FacilitySettings.SPECS.get("M21").stream().filter(s->s.key().equals("return_reasons")).findFirst().orElseThrow();
+  var old=java.util.List.of(java.util.Map.of("code","DAMAGED","en","Damaged","fr","Endommage"));
+  assertThrows(IllegalArgumentException.class,()->kit.check(old));
+  assertTrue(kit.read(old).toString().contains("OTHER"));assertTrue(kit.read(old).toString().contains("DAMAGED"));
+ }
 }

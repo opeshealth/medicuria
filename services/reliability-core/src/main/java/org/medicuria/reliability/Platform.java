@@ -75,7 +75,15 @@ public class Platform {
    http.csrf(AbstractHttpConfigurer::disable)
     .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
@@ -99,7 +107,7 @@ public class Platform {
   static HttpStatus status(String code){
    return switch(code){
     case "not_found"->HttpStatus.NOT_FOUND;
-    case "stale_version","idempotency_collision","duplicate_record","invalid_transition","backup_not_verified","wal_gap","restore_target_mismatch","objects_unreconciled","effects_unreconciled","fencing_not_confirmed","validation_incomplete","not_verified","integrity_violation","target_out_of_range","already_exists","exercise_mismatch","backup_tampered","restore_target_not_empty","restore_schema_mismatch","restore_checksum_mismatch"->HttpStatus.CONFLICT;
+    case "backup_already_running","stale_version","idempotency_collision","duplicate_record","invalid_transition","backup_not_verified","wal_gap","restore_target_mismatch","objects_unreconciled","effects_unreconciled","fencing_not_confirmed","validation_incomplete","not_verified","integrity_violation","target_out_of_range","already_exists","exercise_mismatch","backup_tampered","restore_target_not_empty","restore_schema_mismatch","restore_checksum_mismatch"->HttpStatus.CONFLICT;
     case "backup_key_unavailable","backup_credentials_unavailable","backup_storage_unavailable","backup_destination_unavailable","restore_target_unavailable","restore_role_not_restricted","backup_reader_not_restricted","restore_failed"->HttpStatus.SERVICE_UNAVAILABLE;
     case "database_role_denied"->HttpStatus.SERVICE_UNAVAILABLE;
     case "identity_denied","grant_expired"->HttpStatus.UNAUTHORIZED;

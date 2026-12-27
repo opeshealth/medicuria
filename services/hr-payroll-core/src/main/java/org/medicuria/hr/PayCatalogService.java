@@ -3,6 +3,7 @@ package org.medicuria.hr;
 import static org.medicuria.hr.Db.m;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.*;
@@ -88,14 +89,14 @@ public class PayCatalogService {
    return r;
   });
  }
- /** APPROVE or REJECT a proposal, or RETIRE an approved row; always by someone other than the proposer. */
+ /** APPROVE or REJECT a proposal, or RETIRE an approved row; by someone other than the proposer unless pay_second_person_required was off (V1565); a rate that counts for the decider always needs another person. */
  private Reply decide(Actor a,UUID cmd,String table,String cols,String type,UUID id,CatalogueDecision r,String...money){
   a.require(Perm.RULES_APPROVE);
   return db.command(a,cmd,type+"_DECISION|"+id,r,()->{
    if(r==null||r.decision()==null)throw new Violation("malformed_request");
    Map<String,Object> x=locked(table,id);
    if(version(x)!=r.expectedVersion())throw new Violation("stale_version");
-   if(a.id().equals(x.get("proposedBy")))throw new Violation("decider_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,table,x,x.get("proposedBy"),"decider_must_be_independent");
    String from=(String)x.get("status"),to;
    switch(r.decision()){
     case "APPROVE"->{if(!"PROPOSED".equals(from))throw new Violation("invalid_transition");to="APPROVED";}
@@ -112,7 +113,7 @@ public class PayCatalogService {
     db.jdbc.update("UPDATE medicuria_hr."+table+" SET status='RETIRED',decision_note=?,version=version+1 WHERE id=?",n,id);
    else
     db.jdbc.update("UPDATE medicuria_hr."+table+" SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
-   db.audit(a,cmd,type,id,r.decision(),from,to,r.expectedVersion()+1,m("code",String.valueOf(x.get("code"))));
+   db.audit(a,cmd,type,id,r.decision(),from,to,r.expectedVersion()+1,alone?m("code",String.valueOf(x.get("code")),"singlePerson",true):m("code",String.valueOf(x.get("code"))));
    return new Reply(200,plain(new LinkedHashMap<>(db.one("SELECT "+cols+" FROM medicuria_hr."+table+" WHERE id=?",id)),money));
   });
  }
@@ -277,8 +278,38 @@ public class PayCatalogService {
   return Arrays.stream(FacilitySettings.text(cur,key).split(",")).map(String::strip).filter(x->!x.isEmpty()).toList();
  }
  /**
+  * The CNPS rates (hundredths of a percent) and the monthly ceiling a rule set works with, among the payslip lines the hospital counts for the CNPS.
+  * CNPS_PF is family allowances and CNPS_AT work accidents, as the rates form names them; the one other counted deduction and the one other counted
+  * employer contribution are the pension. Null where the rules hold no single percentage.
+  */
+ static Map<String,Object> cnpsRates(Map<?,?> rules,List<String> counted){
+  Map<?,?> family=null,accident=null;
+  List<Map<?,?>> employee=new ArrayList<>(),employer=new ArrayList<>();
+  if(rules.get("components") instanceof List<?> all)for(Object o:all){
+   if(!(o instanceof Map<?,?> c)||!(c.get("code") instanceof String code)||!counted.contains(code))continue;
+   if("CNPS_PF".equals(code))family=c;
+   else if("CNPS_AT".equals(code))accident=c;
+   else if("DEDUCTION".equals(c.get("kind")))employee.add(c);
+   else if("EMPLOYER_CONTRIBUTION".equals(c.get("kind")))employer.add(c);
+  }
+  Map<?,?> mine=employee.size()==1?employee.getFirst():null,theirs=employer.size()==1?employer.getFirst():null;
+  BigDecimal ceiling=ceiling(mine);
+  return m("pensionEmployeeBp",hundredths(mine),"pensionEmployerBp",hundredths(theirs),"familyEmployerBp",hundredths(family),"accidentEmployerBp",hundredths(accident),
+   "ceiling",ceiling!=null?ceiling:ceiling(theirs));
+ }
+ private static BigDecimal rate(Map<?,?> c){
+  return c!=null&&String.valueOf(c.get("type")).startsWith("PERCENT_OF_")&&c.get("rate") instanceof String r?new BigDecimal(r):null;
+ }
+ private static BigDecimal hundredths(Map<?,?> c){BigDecimal r=rate(c);return r==null?null:r.movePointRight(4).setScale(4,RoundingMode.HALF_UP);}
+ /** The rule keeps the highest contribution ("cap"); the salary it stands for is that amount divided by the rate. */
+ private static BigDecimal ceiling(Map<?,?> c){
+  BigDecimal r=rate(c);
+  return r==null||r.signum()==0||!(c.get("cap") instanceof String cap)?null:new BigDecimal(cap).divide(r,2,RoundingMode.HALF_UP);
+ }
+ /**
   * One line per person of an approved run with the amounts of the payslip codes the hospital counts on the CNPS or DIPE return
-  * (settings cnps_component_codes, tax_component_codes), the per-code totals, and the CNPS rates and ceiling in force.
+  * (settings cnps_component_codes, tax_component_codes), the per-code totals, and the CNPS rates and ceiling of the rule set
+  * the run was calculated with: a rate from the settings could differ from the amounts on the same page.
   */
  public Map<String,Object> declarationReturn(Actor a,UUID runId,String kind){
   a.require(Perm.PAYROLL_READ);a.requireOthersPay();
@@ -294,8 +325,11 @@ public class PayCatalogService {
    List<Map<String,Object>> totals=plain(db.rows("SELECT x->>'code' AS code,x->>'kind' AS item_kind,sum((x->>'amount')::numeric) AS amount FROM medicuria_hr.payroll_lines l, jsonb_array_elements(l.breakdown) x "+
     "WHERE l.run_id=? AND x->>'code' = ANY(?) GROUP BY x->>'code',x->>'kind' ORDER BY x->>'code'",runId,wanted.toArray(new String[0])),"amount");
    Map<String,Object> out=m("run",new LinkedHashMap<>(run),"kind",kind,"codes",wanted,"lines",plain(rows,"gross","amount"),"totals",totals);
-   if("CNPS".equals(kind))out.put("rates",m("pensionEmployeeBp",cur.get("cnps_pension_employee_bp"),"pensionEmployerBp",cur.get("cnps_pension_employer_bp"),
-    "familyEmployerBp",cur.get("cnps_family_employer_bp"),"accidentEmployerBp",cur.get("cnps_accident_employer_bp"),"ceiling",cur.get("cnps_ceiling")));   return out;
+   if("CNPS".equals(kind)){
+    Map<String,Object> used=db.one("SELECT s.rules FROM medicuria_hr.payroll_runs r JOIN medicuria_hr.rule_sets s ON s.id=r.rule_set_id WHERE r.id=?",runId);
+    out.put("rates",cnpsRates((Map<?,?>)used.get("rules"),wanted));
+   }
+   return out;
   });
  }
  /** The pay entry of an approved run in SYSCOHADA form: gross and employer charges debited, net, CNPS and tax withheld credited (accounts are settings). */

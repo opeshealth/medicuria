@@ -15,6 +15,13 @@ public final class PregnancyReads {
  public record Latest(LocalDate dueDate,LocalDate bornOn,boolean ended){
   public Latest(LocalDate dueDate,LocalDate bornOn){this(dueDate,bornOn,false);}
  }
+ /** True while a labour of this woman is open: started and neither delivered nor closed. */
+ public static boolean inLabour(Connection c,UUID tenant,UUID facility,UUID patient) throws SQLException {
+  try(PreparedStatement s=c.prepareStatement("SELECT EXISTS (SELECT 1 FROM maternity_labours l WHERE l.tenant_id=? AND l.facility_id=? AND l.patient_id IN (SELECT patient_chart_records(?::uuid)) AND l.state='ACTIVE')")){
+   s.setQueryTimeout(5);s.setObject(1,tenant);s.setObject(2,facility);s.setObject(3,patient);
+   try(ResultSet r=s.executeQuery()){return r.next()&&r.getBoolean(1);}
+  }
+ }
  /** The latest registered pregnancy of the patient, or null. {@code zone} decides the calendar day of the birth. */
  public static Latest of(Connection c,UUID tenant,UUID facility,UUID patient,java.time.ZoneId zone) throws SQLException {
   try(PreparedStatement s=c.prepareStatement("SELECT COALESCE((SELECT x.due_date FROM maternity_pregnancy_background x WHERE x.tenant_id=p.tenant_id AND x.facility_id=p.facility_id AND x.pregnancy_id=p.pregnancy_id"

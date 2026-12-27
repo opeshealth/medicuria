@@ -192,6 +192,31 @@ final class ImagingAreaPgTest {
    assertFalse(json.contains(secret),"identifier or text in the statistics answer");
  }
 
+ /** The count of one entry that needs attention. */
+ private static long attention(String json,String key){
+  var m=java.util.regex.Pattern.compile("\"key\":\""+java.util.regex.Pattern.quote(key)+"\"[^}]*\"count\":\\s*\"?(\\d+)").matcher(json);
+  assertTrue(m.find(),"missing quality entry "+key);return Long.parseLong(m.group(1));
+ }
+ /** Setting statistics.orderOverdueDays: 7 days until the hospital chooses; the list of records follows the same days as the figure. */
+ @Test void theHospitalSaysAfterHowManyDaysAnOrderIsOverdue()throws Exception{
+  ready();String key="imaging.acquired_over_7_days_without_verified_report";
+  UUID p=patient(),done=request(p,"CT");
+  svc(rg()).book(rg(),UUID.randomUUID(),done,scheduling.add(p),1,now);
+  svc(rg()).acquire(rg(),UUID.randomUUID(),done,new ImagingJdbc.AcquisitionInput("1.2.826.0.1.3680043.10."+Math.abs(UUID.randomUUID().getMostSignificantBits()),"COMPLETED","CT",2,10,now.minus(Duration.ofDays(3)),true),2,now);
+  assertEquals(0L,attention(statistics(fac),key));
+  UUID other=UUID.randomUUID();
+  String choice="INSERT INTO consultation_arrival_settings(tenant_id,facility_id,version,command_id,reason_code,changed_by,changed_at,options) VALUES(?,?,1,?,'HOSPITAL_POLICY',?,now(),?::jsonb)";
+  try(Connection c=admin()){
+   exec(c,"INSERT INTO hospital_facilities(tenant_id,cell_id,facility_id,facility_code,facility_status) VALUES(?,?,?,?,'ACTIVE')",tenant,cell,other,"SI3-"+other);
+   exec(c,choice,tenant,other,UUID.randomUUID(),requester,"{\"orderOverdueDays\":2}");
+  }
+  assertEquals(0L,attention(statistics(fac),key),"the choice of another facility changes nothing here");
+  try(Connection c=admin()){exec(c,choice,tenant,fac,UUID.randomUUID(),requester,"{\"orderOverdueDays\":2}");}
+  assertEquals(1L,attention(statistics(fac),key));
+  var detail=new TrustedAccessContext(tenant,fac,UUID.randomUUID(),Set.of("statistics:detail"),Set.of());LocalDate today=LocalDate.now(ZoneOffset.UTC);
+  assertTrue(StatRecordsPgTest.sameAsAggregate(scoped(detail),new ImagingArea(),new StatPeriod(today.minusDays(1),today.plusDays(1),ZoneOffset.UTC,Instant.now())).contains(key));
+ }
+
  @Test void anotherFacilitySeesNoneOfTheseFigures()throws Exception{
   ready();
   request(patient(),"CT");

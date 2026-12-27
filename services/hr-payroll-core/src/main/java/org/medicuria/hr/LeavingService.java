@@ -248,7 +248,7 @@ public class LeavingService {
   return db.scoped(a,()->{
    if(db.rows("SELECT 1 FROM medicuria_hr.staff WHERE id=?",staffId).isEmpty())throw new Violation("not_found");
    List<Map<String,Object>> c=db.rows("SELECT id FROM medicuria_hr.leaving_cases WHERE staff_id=? ORDER BY recorded_at DESC,id LIMIT 1",staffId);
-   return m("leaving",c.isEmpty()?null:view(a,(UUID)c.getFirst().get("id")),"secondPersonRequired",LeavingSettings.secondPerson(db));
+   return m("leaving",c.isEmpty()?null:view(a,(UUID)c.getFirst().get("id")),"secondPersonRequired",LeavingSettings.secondPerson(db)||!HrLimits.mayBeAlone(db,staffId));   // V1566
   });
  }
  public Map<String,Object> get(Actor a,UUID id){a.require(Perm.STAFF_READ);return db.scoped(a,()->view(a,id));}

@@ -14,7 +14,7 @@ import css from "./register.module.css";
 
 export type FormSpec={
  title:string;intro?:string;fields:readonly FieldDef[];initial?:Values;reason?:boolean;reasonLabel?:string;confirm?:boolean;
- submit:string;/** Why the submit cannot work yet; the form still opens. */off?:string|null;second?:boolean;
+ submit:string;/** Why the submit cannot work yet; the form still opens. */off?:string|null;second?:boolean;/** The second person is the hospital's choice. */secondMaybe?:boolean;
  /** Facts to decide on, shown above the fields. */notes?:readonly string[];
  /** Why the step cannot be sent now (or that its facts are still being read). */stop?:string|null;
  /** A caution that does not stop the step. */warn?:string|null;
@@ -81,7 +81,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
     <div className="ch"><h2>{form.title}</h2>
      <button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{w.close}</span></button></div>
     {form.intro&&<p className="fnote">{form.intro}</p>}
-    {form.second&&<p className="fnote">{w.secondPerson}</p>}
+    {form.second&&<p className="fnote">{form.secondMaybe?w.secondMaybe:w.secondPerson}</p>}
     {form.off&&<p className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{form.off}</span></p>}
     {form.notes?.map(n=><p key={n} className="fnote">{n}</p>)}
     <div role="status">{about?.notes.map(n=><p key={n} className="fnote"><b>{n}</b></p>)}

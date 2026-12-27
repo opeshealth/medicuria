@@ -1,5 +1,5 @@
 /** Browser calls to the operations service through the web app's own address. A write carries the form token; the access token is never seen here. */
-export class OperationsError extends Error{constructor(code:string,public status:number){super(code);}}
+export class OperationsError extends Error{status:number;constructor(code:string,status:number){super(code);this.status=status;}}
 export function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));

@@ -9,14 +9,17 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ArrowRight,ClipboardList,Plus,Search} from "lucide-react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {StateMessage} from "../dashboards/kit";
-import {failure,getRequestUnits,listRequests,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
-import {DEPT_STATUS,DEPT_TABS,PRIORITY} from "../../lib/stock-requests/labels";
+import {PHARMACY_UNIT,askingUnits,failure,getRequestUnits,listRequests,medicineUnits,type RequestStatus,type RequestUnit,type StockRequestSummary} from "../../lib/stock-requests/api";
+import {DEPT_STATUS,DEPT_TABS,PRIORITY,refusalText} from "../../lib/stock-requests/labels";
 import {LoadProblem,NoUnit,PageHead,PriorityPill,StatusPill,css,cx,useDates,useReceptionUnit,useStockText,type Loaded} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 
 /** Requests the front desk made before the stores request service: loaded for the front desk's unit only. */
 const EarlierRequests=dynamic(()=>import("../dashboards/office/ReceptionStock").then(m=>m.EarlierRequests));
+/** Loaded only for a department the hospital lets ask for medicines (M22 medicine_request_units). */
+const DepartmentMedicineRequests=dynamic(()=>import("../stores/MedicineRequests").then(m=>m.DepartmentMedicineRequests));
 const PER_PAGE=10;
 export const DEPT_BASE="/workforce/stock-requests";
 
@@ -55,8 +58,12 @@ export function StockRequestList(){
  const staff=useStaffDirectory();
  const by=(r:StockRequestSummary)=>r.requestedByName??staff.find(r.requestedBy)?.displayName??t.unknownPerson;
 
+ // The pharmacy asks on its own Procurement page; as shipped no other department may, and nothing is added here.
+ const forMedicines=units.state==="ok"?medicineUnits(units.value).filter(u=>u.unitCode!==PHARMACY_UNIT):[];
+
  const refused=[units,rows].some(x=>x.state==="failed"&&x.f.kind==="denied");
  const all=rows.state==="ok"?rows.value:[];
+ const stockOn=useModuleOn("M22");
  const unitName=(code:string)=>{const u=units.state==="ok"?units.value.find(x=>x.unitCode===code):undefined;return u?u[lang]:code;};
  const shown=useMemo(()=>{
   const needle=q.trim().toLowerCase();
@@ -76,9 +83,10 @@ export function StockRequestList(){
      {units.value.map(u=><option key={u.unitCode} value={u.unitCode}>{u[lang]}</option>)}
     </select></label>}
    {/* Offered only while the service has not refused: a person who may not ask for stock is not sent into a form that cannot be saved. */}
-   {units.state==="ok"&&units.value.length>0&&!refused&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
+   {units.state==="ok"&&askingUnits(units.value).length>0&&!refused&&stockOn&&<Link className={cx("button-primary",css.btn)} href={DEPT_BASE+"/new"} data-stock-new><Plus aria-hidden="true"/>{t.newRequest}</Link>}
   </PageHead>
 
+  {units.state==="ok"&&units.value.some(u=>u.requestsOff===true)&&<p className={css.note} role="status">{refusalText(lang,"laboratory_stock_requests_off")}</p>}
   {units.state==="ok"&&units.value.length===0?<NoUnit lang={lang} t={t} onRetry={()=>{loadUnits();load();}}/>:
   rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:<>
    <div className={css.tabs} role="group" aria-label={t.status}>
@@ -105,6 +113,7 @@ export function StockRequestList(){
     {pages>1&&<div className={css.pages}>{Array.from({length:pages},(_,i)=><button key={i} type="button" className={cx("button-secondary",css.btn)} aria-current={at===i+1?"page":undefined} aria-label={t.page(i+1,pages)} onClick={()=>setPage(i+1)}>{i+1}</button>)}</div>}
    </>}
   </>}
+  {forMedicines.length>0&&!refused&&stockOn&&<DepartmentMedicineRequests units={forMedicines}/>}
   {frontDesk&&<EarlierRequests lang={lang} on/>}
  </StockShell>;
 }

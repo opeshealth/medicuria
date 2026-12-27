@@ -92,6 +92,18 @@ final class QueueCallsPgIntegrationTest {
   assertNull(other.patient(patient,start.plusSeconds(10)).call());
  }
 
+ /** Setting m03.queueDisplay.callShownMinutes: 15 minutes until the hospital chooses; its own minutes then hold for the patient's status and for the message. */
+ @Test void theHospitalChoosesHowLongACallIsShown() throws Exception {
+  db.act(staff,entry,"CALL",1,null,start);
+  assertNotNull(calls.patient(patient,start.plusSeconds(14*60)).call());
+  assertNull(calls.patient(patient,start.plusSeconds(16*60)).call());assertTrue(calls.current(entry,start.plusSeconds(16*60)).isEmpty());
+  new ConsultationArrivals(f.scoped(staff)).changeOption(staff,UUID.randomUUID(),0,ArrivalOption.CALL_SHOWN_MINUTES,30,"HOSPITAL_POLICY",start);
+  assertNotNull(calls.patient(patient,start.plusSeconds(16*60)).call());assertTrue(calls.current(entry,start.plusSeconds(16*60)).isPresent());
+  assertNull(calls.patient(patient,start.plusSeconds(31*60)).call());
+  db.act(staff,entry,"NO_ANSWER",2,null,start.plusSeconds(20));db.act(staff,entry,"CALL",3,null,start.plusSeconds(30));
+  assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='consultation_call' AND correlation_id=? AND payload->>'shownMinutes'='30'",entry));
+ }
+
  /** Inserts one call row directly (as the migration owner), the way ConsultationJdbc.act records it, with a ticket number. */
  private void called(UUID tenant,UUID facility,UUID at,int number,String outcome,Instant when)throws SQLException{
   try(Connection c=SafetyPgFixture.admin()){

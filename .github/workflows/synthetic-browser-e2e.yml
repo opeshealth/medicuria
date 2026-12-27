@@ -119,6 +119,8 @@ jobs:
     env:
       # The drawn sign-in list offers the hospital job accounts (init/job-accounts.catalog), created only with the pilot roles, as on the demo.
       MEDICURIA_SYNTHETIC_PILOT_ROLES: '1'
+      # The demo sign-ins for hospital titles, as on the demo: the sign-in page offers them, so each must work.
+      MEDICURIA_SYNTHETIC_DEMO_TITLES: '1'
       # As on the demo: care staff may open a patient registered after start-up, here one the triage nurse registered.
       MEDICURIA_SYNTHETIC_PATIENT_SCOPE: facility-registered
     steps:

@@ -21,6 +21,7 @@ import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} fr
 import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
 import {payHref} from "./routes";
 import {useFacilityProfile} from "../../../lib/facility-profile";
+import {whoChanges} from "../../../lib/facility-configuration/setting-rights.mjs";
 import {payslipParts,type MyPayslips} from "../../../lib/hr/my-payslips";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {SettingProposals} from "../../operations/SettingProposals";
@@ -142,10 +143,13 @@ export function PaySettings(){
  // Every drawn row is an M24 facility setting (GET/POST /api/v1/hr/facility-settings); the time zone is the facility's own setting, shown only.
  type Held={value:unknown;version:number};
  const [held,setHeld]=useState<Record<string,Held>|null>(null);
+ /** The service's own word: Human Resources and the hospital director change these values, everybody else reads them. */
+ const [mayEdit,setMayEdit]=useState<boolean|null>(null);
  const [draft,setDraft]=useState<Record<string,string>>({});
  const [why,setWhy]=useState("");const [busy,setBusy]=useState(false);const [err,setErr]=useState<string|null>(null);
  /** Reads the payroll settings kept by the HR service. */
- const load=useCallback((signal?:AbortSignal)=>void call<{settings?:{key?:string;value?:unknown;version?:number}[]}>("GET","facility-settings",{signal}).then(r=>{
+ const load=useCallback((signal?:AbortSignal)=>void call<{canEdit?:boolean;settings?:{key?:string;value?:unknown;version?:number}[]}>("GET","facility-settings",{signal}).then(r=>{
+  if(!signal?.aborted&&r.ok)setMayEdit(r.data?.canEdit===true);
   if(!signal?.aborted&&r.ok)setHeld(Object.fromEntries((r.data?.settings??[]).filter(x=>x?.key).map(x=>[x.key as string,{value:x.value,version:Number(x.version??0)}])));}).catch(()=>undefined),[]);
  useEffect(()=>{const ctl=new AbortController();load(ctl.signal);return()=>ctl.abort();},[load]);
  const SETTING_OF:Record<string,string>={day:"pay_day_of_month",cut:"payroll_cutoff_day",m13:"thirteenth_month_enabled",steps:"pay_run_approval_steps",cur:"pay_currency",
@@ -177,7 +181,7 @@ export function PaySettings(){
    <div className="su-body"><section className="cx-card su-panel"><header><h2>{l(cur.en,cur.fr)}</h2><p>{cur.descEn?l(cur.descEn,cur.descFr??""):""}</p></header>
     {cur.rows.map(r=>{
      const label=l(r.en,r.fr);
-     const live=!!SETTING_OF[r.k]&&held!==null;
+     const live=!!SETTING_OF[r.k]&&held!==null&&mayEdit!==false;
      return <div className="su-row" key={r.k}><div><b>{label}</b><small>{NOT_USED.has(r.k)?l("Not in use yet: changing it has no effect.","Pas encore utilisé : le changer n’a aucun effet."):r.helpEn?l(r.helpEn,r.helpFr??""):""}</small></div>
       {r.type==="lock"?<span className="su-lock"><Lock aria-hidden="true"/>{t("settings.always")}</span>
        :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled={!live} aria-label={label} checked={valOf(r.k)==="1"} onChange={e=>set(r.k,e.target.checked?"1":"0")}/><span/><em>{valOf(r.k)===""?"—":valOf(r.k)==="1"?l("Yes","Oui"):l("No","Non")}</em></label>
@@ -188,7 +192,7 @@ export function PaySettings(){
    <div className="su-bar"><span>{changed.length?l(`${changed.length} change(s) not sent`,`${changed.length} changement(s) non envoyé(s)`):t("settings.noChange")}</span>
     <input placeholder={t("settings.reasonFor")} aria-label={t("c.reason")} value={why} onChange={e=>setWhy(e.target.value)} maxLength={300}/>
     <PayBtn label={t("settings.discard")} icon={Undo2} reason={changed.length?null:t("settings.nothingToDiscard")} onClick={()=>{setDraft({});setErr(null);}}/>
-    <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} need={M24.rosterManage} busy={busy} reason={changed.length?null:t("settings.noChange")} onClick={()=>void send()}/></div></div>
+    <PayBtn kind="p" label={t("c.sendApproval")} icon={Check} busy={busy} reason={mayEdit===false?whoChanges("m24:rules_manage",lang):changed.length?null:t("settings.noChange")} onClick={()=>void send()}/></div></div>
   </div>
   {/* Changes waiting for a second person (drawing 9-hr: "Change waiting for approval", "Approve change"). The service refuses the proposer
       (approver_must_be_independent) and the panel explains why the proposer's own buttons are refused. */}

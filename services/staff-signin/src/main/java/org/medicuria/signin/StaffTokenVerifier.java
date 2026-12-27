@@ -23,11 +23,12 @@ import org.springframework.boot.json.BasicJsonParser;
 
 /**
  * Checks the service token of the person who acts, signed by the hospital's sign-in issuer: the same rules as every other service (RS256, the
- * issuer's own keys, audience, cell, at most 15 minutes). It says who acts and where; what the person may do stays with the identity database.
+ * issuer's own keys, audience, cell, at most 15 minutes). It says who acts and where; what the person may do stays with the identity database, except the settings page,
+ * which also opens with a right of the job (StaffAdminController.SETTINGS_RIGHT).
  */
 final class StaffTokenVerifier {
-  /** Who acts, and in which facility. */
-  record Person(UUID ref, UUID facility) {}
+  /** Who acts, in which facility, and the rights of the job as the issuer signed them. */
+  record Person(UUID ref, UUID facility, java.util.Set<String> rights) {}
   /** The issuer's keys cannot be read now: not the person's fault, and nothing is let through. */
   static final class KeysUnavailable extends Exception {
     KeysUnavailable(Throwable cause) { super("issuer_keys_unavailable", cause); }
@@ -107,7 +108,9 @@ final class StaffTokenVerifier {
       if (!issuer.equals(c.get("iss")) || !(audience.equals(aud) || aud instanceof List<?> l && l.contains(audience))) return null;
       if (exp <= now || iat > now + SKEW_SECONDS || exp - iat > MAX_LIFE_SECONDS || c.get("nbf") != null && seconds(c.get("nbf")) > now + SKEW_SECONDS) return null;
       if (!cell.equals(UUID.fromString((String) c.get("medicuria_cell")))) return null;
-      return new Person(UUID.fromString((String) c.get("sub")), UUID.fromString((String) c.get("medicuria_facility")));
+      var rights = new java.util.HashSet<String>();
+      if (c.get("medicuria_permissions") instanceof List<?> l) for (Object p : l) if (p instanceof String right) rights.add(right);
+      return new Person(UUID.fromString((String) c.get("sub")), UUID.fromString((String) c.get("medicuria_facility")), java.util.Set.copyOf(rights));
     } catch (KeysUnavailable e) { throw e; }
     catch (Exception e) { return null; }
   }

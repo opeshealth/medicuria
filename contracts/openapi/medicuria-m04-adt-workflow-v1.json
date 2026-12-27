@@ -25,7 +25,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Per-ward beds, occupied, free, occupancy percent and stay age; no patient identifiers"
+      "description": "Per-ward and facility beds, occupied, reserved (held for a visit, no patient yet), free (neither occupied nor reserved), occupancy percent and stay age; no patient identifiers"
      },
      "400": {
       "description": "Malformed request, unknown field or caller-supplied scope header"
@@ -971,7 +971,7 @@
   "/api/v1/clinical/adt/ward-list-settings": {
    "get": {
     "operationId": "getWardListSettings",
-    "summary": "Facility setting m04.wards.leftListDays (V660): days of ended stays on the ward Discharges page. Needs bed:read or clinical:workflow_rules; facility scoped by RLS.",
+    "summary": "Facility settings m04.wards.leftListDays (V660: days of ended stays on the ward Discharges page) and m04.wards.shiftPlanDays (V1544: days ahead a nurse shift may be planned). Needs bed:read or clinical:workflow_rules; facility scoped by RLS.",
     "responses": {
      "200": {
       "description": "Value in force",
@@ -984,7 +984,9 @@
           "defaultLeftListDays",
           "min",
           "max",
-          "version"
+          "version",
+          "shiftPlanDays",
+          "defaultShiftPlanDays"
          ],
          "properties": {
           "leftListDays": {
@@ -1025,6 +1027,14 @@
             "string",
             "null"
            ]
+          },
+          "shiftPlanDays": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 90
+          },
+          "defaultShiftPlanDays": {
+           "type": "integer"
           }
          }
         }
@@ -1076,7 +1086,7 @@
    },
    "post": {
     "operationId": "changeWardListSettings",
-    "summary": "Stores a new append-only version (author, time, reason). Needs clinical:workflow_rules. Same commandId and values is a replay (200).",
+    "summary": "Stores a new append-only version (author, time, reason): one of the two values or both, the other stays as it is. Needs clinical:workflow_rules. Same commandId and values is a replay (200).",
     "requestBody": {
      "required": true,
      "content": {
@@ -1086,7 +1096,6 @@
         "additionalProperties": false,
         "required": [
          "commandId",
-         "leftListDays",
          "reasonCode"
         ],
         "properties": {
@@ -1107,8 +1116,25 @@
           "type": "integer",
           "minimum": 0,
           "description": "Version the administrator saw; a change meanwhile is 409 stale_revision"
+         },
+         "shiftPlanDays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 90
          }
-        }
+        },
+        "anyOf": [
+         {
+          "required": [
+           "leftListDays"
+          ]
+         },
+         {
+          "required": [
+           "shiftPlanDays"
+          ]
+         }
+        ]
        }
       }
      }
@@ -1125,6 +1151,7 @@
          "type": "object",
          "required": [
           "leftListDays",
+          "shiftPlanDays",
           "version",
           "replayed"
          ],
@@ -1137,6 +1164,9 @@
           },
           "replayed": {
            "type": "boolean"
+          },
+          "shiftPlanDays": {
+           "type": "integer"
           }
          }
         }
@@ -2690,7 +2720,8 @@
           "version",
           "approvedBy",
           "approvedAt",
-          "pending"
+          "pending",
+          "secondPerson"
          ],
          "properties": {
           "values": {
@@ -2709,10 +2740,18 @@
            ],
            "properties": {
             "roundHours": {
-             "type": "integer"
+             "type": [
+              "integer",
+              "null"
+             ],
+             "description": "Null until a first version is approved: nothing is then in force."
             },
             "taskLateMinutes": {
-             "type": "integer"
+             "type": [
+              "integer",
+              "null"
+             ],
+             "description": "Null until a first version is approved: nothing is then in force."
             },
             "feverTenthsC": {
              "type": "integer"
@@ -2820,6 +2859,10 @@
            ],
            "format": "date-time"
           },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "A change waits for another person (rule ward.limits_second_person, default on). False: it applies as soon as it is saved."
+          },
           "pending": {
            "type": [
             "object",
@@ -2922,7 +2965,7 @@
    },
    "post": {
     "operationId": "proposeWardObservationSettings",
-    "summary": "Propose a new version (clinical:workflow_rules); another person approves it. One open proposal at a time. Outbox ward.settings_proposed.",
+    "summary": "Propose a new version (clinical:workflow_rules); another person approves it, or it applies at once while the rule ward.limits_second_person is off. One open proposal at a time. Outbox ward.settings_proposed.",
     "requestBody": {
      "required": true,
      "content": {
@@ -4091,8 +4134,8 @@
   "/api/v1/clinical/adt/encounters/{encounterId}/admission-request": {
    "post": {
     "operationId": "recordAdmissionRequestDetails",
-    "summary": "The ward asked and the reason of an admission request (V1163). Needs encounter.write. Append-only, idempotent by commandId.",
-    "description": "Sent after the encounter command encounter.request_admission. Writes the row and the outbox event admission.request_recorded in one transaction.",
+    "summary": "The ward asked and the reason of an admission request (V1163). Needs encounter.write, or maternity:write while the labour of the patient is open. Append-only, idempotent by commandId.",
+    "description": "Sent after the encounter command encounter.request_admission, which takes the same rights: maternity staff ask only for a woman in labour (404 otherwise), and the approval stays with encounter.admission.approve. Writes the row and the outbox event admission.request_recorded in one transaction.",
     "security": [
      {
       "bearerAuth": []

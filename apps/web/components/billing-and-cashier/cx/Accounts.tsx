@@ -21,7 +21,7 @@ import {facilityToday} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {Actions,Amount,Badge,Card,Chart,Donut,Grid2,HBars,Head,KV,Kpis,Line,List,Note,Page,Row,Who,Btn} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useSeek,useStartView,useTenders} from "./data";
+import {SEARCH_ROWS,isToday,listOf,numv,receiptNo,sentOrSaved,stateWord,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useSeek,useStartView,useTenders} from "./data";
 import {oneList} from "../../../lib/billing-and-cashier/receipt-state";
 import type {Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
@@ -147,11 +147,11 @@ function usePatientVisits(patientRef:string,wanted:boolean){
 /** The chosen patient account or invoice with its steps. Each button is shown with the reason when the job may not use it; the billing service checks
  * the permission, the version and the second person again. */
 function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
- const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();
+ const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();const setting=useSetting();
  const [tick,setTick]=useState(0);const id=str(a.accountId);
  const d=useGet<R>("accounts/"+id,undefined,[tick]).data??{};const stay=useGet<R>("folios/"+id,undefined,[tick]).data;
  // The folio's figures are in its "metrics" part, the bed of an admitted patient in "bedInfo".
- const folio=stay?.metrics as R|undefined;const chargeKey=useRef(newKey());const twiceSaid=useRef("");
+ const folio=stay?.metrics as R|undefined;const refShort=useReferenceShort(w("Enter the transaction number"));const chargeKey=useRef(newKey());const twiceSaid=useRef("");
  const payers=usePayers();
  const cur=str(a.currency);const dec=decimalsFor(digits,cur);const charges=listOf(d.charges);
  const posted=charges.filter(x=>["POSTED","INVOICED"].includes(str(x.status)));
@@ -178,12 +178,12 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
   form:{title:w("Take a deposit"),ok:w("Record and print deposit receipt"),icon:<Printer aria-hidden="true"/>,disabled:noDeposits,info:noDeposits??w("Deposits are only added, never changed. Cash needs an open shift."),
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const m=toMinor(v.amt,dec);if(dec===null||!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Deposit");const cash=str(tenders.active.find(x=>str(x.code)===v.how)?.kind)==="CASH";
-    if(!cash&&v.ref.trim().length<6)return w("Enter the transaction number");
+    if(!cash&&refShort(v.ref))return refShort(v.ref);
     const once=moneyIntent(["deposit",id,v.how,m.minor,cash?"":v.ref.trim()]);
     const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});once.answered(r);if(!r.ok)return moneyRefusal(w,r,v.ref?.trim());
     const depId=str(r.data.deposit?.depositId);ok(w("Saved"));if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt"));return "";}}};
  const interim:Act={id:"interim",label:w("Interim bill"),icon:<FileText aria-hidden="true"/>,disabled:flow.can("m19:invoice")?undefined:w("Your job does not draft invoices."),
-  form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w("Posted charges not yet invoiced go on a draft. Another person issues it."),
+  form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w(numv(setting("invoice_issue_needs_second_person"))===1?"Posted charges not yet invoiced go on a draft. Another person issues it.":"Posted charges not yet invoiced go on a draft."),
    fields:[{k:"to",label:w("Bill to"),type:"select",options:[{v:"P",l:w("Patient")},...payers.active],def:"P"},
     {k:"due",label:w("Due date"),type:"date",optional:true}],
    run:async o=>{const r=await call("POST","folios/"+id+"/interim-bill",{body:{...(o.to&&o.to!=="P"?{billToPayerRef:o.to}:{}),...(o.due?{dueDate:o.due}:{})}});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
@@ -232,7 +232,9 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
 export function Charges(){
  const w=useW();const f=useFmt();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
- const list=usePaged("worklists/uninvoiced",{},[tick]);const names=usePatientNames(list.items.filter(r=>!r.patientName).map(r=>str(r.patientRef)));
+ const list=usePaged("worklists/uninvoiced",{},[tick]);
+ // Oldest first, 50 at a time: a new patient's charge is far down, so the words typed are also searched on the service.
+ const seek=useSeek("charges",[tick]);const seen=oneList(r=>str(r.chargeId),list.items,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));
  const st=(r:R)=>str(r.status)==="CALCULATED"?"Captured":stateWord(r.status);
  // The department of the charged item, when the service gives one (hospital codes: shown as stored when the code has no words).
  const opt=useOptionLabel();const dept=(r:R)=>{const k=str(r.departmentCode)||str(r.category);return k?opt(k):"";};
@@ -243,7 +245,7 @@ export function Charges(){
  return <Page>
   <Head icon={<ClipboardList/>} title={w("Charges")} sub={w("Captured by departments, then posted to the account")}/>
   {list.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
-  <List label={w("Charges")} loading={list.loading} rows={list.items} total={list.total} cols={cols} rowKey={r=>str(r.chargeId)} search={r=>nameOf(names,r)+" "+str(r.description)} more={list.more}
+  <List label={w("Charges")} loading={list.loading} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:r=>seek.items.some(x=>x.chargeId===r.chargeId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={Math.max(list.total,seen.length)} cols={cols} rowKey={r=>str(r.chargeId)} search={r=>nameOf(names,r)+" "+str(r.description)} more={list.more}
    chips={["Captured","Posted","Reversed"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={r=><ChargePanel key={str(r.chargeId)} r={r} name={nameOf(names,r)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
   <ChargeExtras rows={list.items} names={names}/>
@@ -294,7 +296,9 @@ export function Invoices(){
  // A dispute can also be on a paid invoice further down: those few are read one by one.
  const far=list.loading||drafts.loading||unpaid.loading?"":openIds.filter(x=>!have.has(x)).slice(0,20).join(",");const [farRows,setFarRows]=useState<R[]>([]);
  useEffect(()=>{if(!far){setFarRows([]);return;}let live=true;void Promise.all(far.split(",").map(x=>call<R>("GET","invoices/"+x))).then(rs=>{if(live)setFarRows(rs.flatMap(r=>r.ok&&r.data?[r.data]:[]));});return()=>{live=false;};},[far,tick]);
- const seen=oneList(i=>str(i.invoiceId),read,farRows,seek.items);const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const payers=usePayers();
+ const seen=oneList(i=>str(i.invoiceId),read,farRows,seek.items);
+ // Every invoice shown has its patient's name: only the first 100 were asked for, so a disputed invoice, read last, stayed without one.
+ const names=usePatientNames(seen.filter(r=>!r.patientName).map(r=>str(r.patientRef)),SEARCH_ROWS);const payers=usePayers();
  const st=invoiceState;const rows=list.items;const cur=str(rows[0]?.currency);const one=rows.every(i=>str(i.currency)===cur);
  const oneCur=unpaid.items.every(i=>str(i.currency)===str(unpaid.items[0]?.currency));const plus=(p:typeof drafts)=>p.items.length+(p.more.has?"+":"");
  const cols:Col<R>[]=[{t:w("Invoice"),f:i=><b>{str(i.invoiceNumber)||short(i.invoiceId)}</b>,sort:i=>str(i.invoiceNumber)},{t:w("Patient"),f:i=><Who n={nameOf(names,i)}/>,sort:i=>nameOf(names,i)},
@@ -332,12 +336,14 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
  // claim can be shown, the reference is typed (its full number).
  const claims=useIns("claims",{limit:100}).rows.filter(x=>!!str(d.patientRef)&&str(x.patient_ref)===str(d.patientRef)&&!["CANCELLED","SETTLED"].includes(str(x.status)));
  const claimField={k:"cl",label:w("Claim reference"),optional:true,...(claims.length?{type:"select" as const,options:claims.map(x=>({v:str(x.id),l:short(x.id)+" · "+payers.name(x.payer_id)+" · "+f.money(x.total_minor,x.currency)}))}:{type:"text" as const})};
+ // A share without a claim is not counted as cover (PaymentClearance): the departments go on asking for the payment. Said before it is saved.
+ const claimMissing=(v:Record<string,string>)=>v.cl?.trim()?null:<Note tone="warn">{w("Without a claim reference this share does not release the patient: the consultation, laboratory, imaging and pharmacy still wait for the payment. Give the claim reference to release them.")}</Note>;
  // One of the two is shown (setting invoice_cancellation_needs_request, default 0 as drawn): cancel now, or ask a second person on Approvals.
  const cancelByRequest=numv(setting("invoice_cancellation_needs_request"))===1;
  // A share other than the agreed one needs the right to approve credit and a reason; the service refuses it otherwise (AgreedShare).
  const whyField=flow.can("m19:coverage_approve")?[{k:"why",label:w("Reason, if the share is not the agreed one"),type:"area" as const,optional:true}]:[];
  const alloc:Act={id:"alloc",label:w("Allocate to payer"),icon:<Split aria-hidden="true"/>,
-  form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"},claimField,...whyField],
+  form:{title:w("Allocate to a payer"),ok:w("Allocate"),fields:[payerField(w("Payer")),{k:"n",label:w("Amount"),type:"money"},claimField,...whyField],live:claimMissing,
    run:async o=>{const m=toMinor(o.n,dec);if(!m.ok||m.minor<=0)return w("Fill in:")+" "+w("Amount");if(m.minor>numv(d.patientDueMinor))return w("No more than")+" "+f.money(d.patientDueMinor,cur);return post("invoices/"+id+"/allocations",{payerRef:o.p.trim(),amountMinor:m.minor,claimRef:o.cl.trim()||undefined,reason:o.why?.trim()||undefined});}}};
  const allocRows=listOf(d.allocations).filter(x=>str(x.status)==="ALLOCATED");
  const release:Act={id:"release",label:w("Settle or release"),icon:<CheckCheck aria-hidden="true"/>,disabled:flow.can("m19:payer")||flow.can("m19:payer_share")?undefined:w("Your job does not allocate to payers."),
@@ -349,8 +355,8 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
    run:async o=>{const path=o.act==="SETTLE"?`invoices/${id}/allocations/${o.al}/settle`:o.act==="RELEASE"?`invoices/${id}/allocations/${o.al}/release`:`invoices/${id}/allocations/${o.al}/write-off`;
     const body=o.act==="SETTLE"?{settlementRef:o.ref.trim()}:{reason:o.why.trim()};
     const r=await call("POST",path,{body});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
- const issue:Act={id:"issue",label:w("Issue"),icon:<Send aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:issue")?undefined:w("Your job does not issue invoices."),
-  form:{title:w("Issue this invoice"),ok:w("Issue"),info:w("The person who drafted it cannot issue it."),fields:[{k:"c",label:w("I have checked the lines"),type:"check"}],run:async()=>post("invoices/"+id+"/issue")}};
+ const issue:Act={id:"issue",label:w("Issue"),icon:<Send aria-hidden="true"/>,kind:"p",disabled:flow.can("m19:issue")?undefined:w("Your job does not issue invoices. A billing officer or the finance manager issues this one."),
+  form:{title:w("Issue this invoice"),ok:w("Issue"),info:w(d.ownDecisionAllowed!==true?"The person who drafted it cannot issue it.":d.draftedByMe===true?"You decide your own request: this hospital allows one person":"This hospital allows the person who drafted it to issue it."),fields:[{k:"c",label:w("I have checked the lines"),type:"check"}],run:async()=>post("invoices/"+id+"/issue")}};
  // The share comes from the agreement with the insurer; another figure can be typed, and the form then says that it differs.
  const agreedPct=payers.agreed(splitPayer);
  const split:Act={id:"payer",label:w("Payers"),icon:<Split aria-hidden="true"/>,disabled:!flow.can("m19:payer")&&!flow.can("m19:payer_share")?w("Your job does not allocate to payers."):str(d.status)==="DRAFT"?w("Issue the invoice first, then split it between payers."):undefined,
@@ -358,7 +364,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
    info:w("The payer's share is a percentage of the invoice total. The rest stays with the patient."),
    fields:[payerField(w("Insurer")),{k:"pct",label:w("Insurer pays (%)"),type:"text",def:agreedPct===null?"":String(agreedPct)},claimField,...whyField],
    onChange:(key,v)=>{if(key==="p")setSplitPayer(v);},
-   live:v=>!v.p||!payers.active.length?null:agreedPct===null?<Note tone="warn">{w("No share is agreed with this insurer yet. Check the contract before you type one.")}</Note>:v.pct&&Number(v.pct)!==agreedPct?<Note tone="warn">{w("This is not the share agreed with the insurer:")} {agreedPct}%</Note>:null,
+   live:v=><>{claimMissing(v)}{!v.p||!payers.active.length?null:agreedPct===null?<Note tone="warn">{w("No share is agreed with this insurer yet. Check the contract before you type one.")}</Note>:v.pct&&Number(v.pct)!==agreedPct?<Note tone="warn">{w("This is not the share agreed with the insurer:")} {agreedPct}%</Note>:null}</>,
    run:async o=>{const pct=Number(o.pct);if(!Number.isFinite(pct)||pct<=0||pct>100)return w("Fill in:")+" "+w("Insurer pays (%)");
     const r=await call("POST",`invoices/${id}/allocations/percent`,{body:{payerRef:o.p.trim(),percentBp:Math.round(pct*100),claimRef:o.cl.trim()||undefined,reason:o.why?.trim()||undefined}});
     if(!r.ok)return refusal(w,r.code);ok(sentOrSaved(w,r.data));return "";}}};
@@ -397,7 +403,7 @@ function InvoicePanel({i,payers,name,open,setOpen,done}:{i:R;payers:ReturnType<t
    <div className="cx-total"><span>TOTAL ({cur})</span><b>{f.bare(d.totalMinor,cur)}</b></div>
    {major!==null&&Number.isInteger(major)&&<p className="cx-words">Arrêtée à la somme de <b>{frenchWords(major)} {currencyName(cur)||cur}</b>. TVA : {numv(d.taxMinor)>0?f.money(d.taxMinor,cur):"exonérée (soins médicaux)"}.{receivable?" Compte client "+receivable+".":""}</p>}</div>
   <Amount label={w("Patient")}>{f.money(d.patientDueMinor,cur)}</Amount>
-  <KV rows={[[w("State"),<Badge key="s" s={invoiceState({...d,disputeOpen:!!openDispute||d.disputeOpen===true})}/>],[w("Drafted by"),dir.find(str(d.draftedBy))?.displayName||(d.createdByMe===true?w("You"):"—")],...(openDispute?[[w("Note"),str(openDispute.reason)] as [string,string]]:[])]}/>
+  <KV rows={[[w("State"),<Badge key="s" s={invoiceState({...d,disputeOpen:!!openDispute||d.disputeOpen===true})}/>],[w("Drafted by"),dir.find(str(d.draftedBy))?.displayName||(d.draftedByMe===true?w("You"):"—")],...(openDispute?[[w("Note"),str(openDispute.reason)] as [string,string]]:[])]}/>
   {listOf(d.allocations).map(x=><Line key={str(x.allocationId)} a={payers.name(x.payerRef)+" · "+w(stateWord(x.status))} b={f.money(x.amountMinor,cur)}/>) }
   {creditNotes.map(x=><Line key={str(x.creditNoteId)} a={w("Credit note")+" "+str(x.creditNoteNumber)+" · "+str(x.reason)} b={"− "+f.money(x.amountMinor,cur)}/>)}
   <Actions items={[st==="Issued"&&alloc,listOf(d.allocations).some(x=>str(x.status)==="ALLOCATED")&&release,st==="Draft"&&issue,(st==="Draft"||st==="Issued")&&split,st==="Issued"&&!openDispute&&dispute,

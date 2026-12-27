@@ -107,6 +107,12 @@ class MaternityPaidFirstPgIntegrationTest {
   var reader=f.who(Set.of("maternity:read"));UUID other=pregnancy(woman());
   refused("permission_denied",()->care.closePregnancy(reader,UUID.randomUUID(),other,"DIED",null,f.now));
  }
+ @Test void whoeverMayChangeTheMaternitySettingsReadsThemAndNoPatient(){
+  var admin=f.who(Set.of("clinical:workflow_rules"));
+  for(var settings:List.of(care.readSettings(admin),care.readPressureSettings(admin),care.readBirthAlertSettings(admin),care.readNewbornSettings(admin)))assertFalse(settings.isEmpty());
+  refused("permission_denied",()->care.pregnancies(admin,null));
+  refused("permission_denied",()->care.readSettings(f.who(Set.of("nursing_plan:read"))));
+ }
  @Test void switchedOffAgainWhatWasPlannedMayStartOrEnd()throws Exception{
   rule(WorkflowRule.MATERNITY_PAYMENT_BEFORE_VISIT,true);UUID a=arrive(pregnancy(woman())),b=arrive(pregnancy(woman())),command=UUID.randomUUID();
   rule(WorkflowRule.MATERNITY_PAYMENT_BEFORE_VISIT,false);

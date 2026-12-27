@@ -32,7 +32,7 @@ public final class BloodStayEnd {
    RequestView r=store.one(a,"request_id=?",id);
    if(!NOT_ISSUED.contains(r.status()))throw new WorkflowViolation("invalid_state_transition");
    store.tellBank(a,request.commandId(),id,"Stay ended: is this blood still needed? / Séjour terminé : ce sang est-il encore utile ?",
-    "The stay of the patient of blood request {ref} has ended. Do not prepare it before you have asked the doctor who requested it.\nLe séjour du patient de la demande de sang {ref} est terminé. Ne la préparez pas avant d’avoir demandé au médecin demandeur.");
+    "The stay of the patient of blood request {ref} has ended. Do not prepare it before you have asked the doctor who requested it. / Le séjour du patient de la demande de sang {ref} est terminé. Ne la préparez pas avant d’avoir demandé au médecin demandeur.");
    return r;
   });
  }

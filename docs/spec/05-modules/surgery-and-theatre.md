@@ -17,6 +17,7 @@ Books theatre, runs the pre-operative checks, records the procedure and anaesthe
 
 - The surgeon asks for an operation. Theatre gives a room and a time.
 - A planned operation waits until the patient has paid (`procedures_wait_for_payment`, on). An emergency never waits.
+- The doctor named as surgeon of an operation schedules, starts and cancels it, also without the surgeon's job (`theatre_operating_doctor_runs_case`, on).
 - An emergency may take a room held for a planned operation (`theatre_emergency_may_displace`, on).
 - The WHO safety checklist and the instrument counts are always done. They are not settings.
 - The team records the operation, the anaesthesia, specimens and implants.
@@ -53,6 +54,7 @@ Other pages in the menus: Instrument sets, Steriliser cycles, Registers and repo
 | `m14_consent_valid_days` | Days a recorded consent stays valid | `30` | on a page |
 | `settings_second_person` | Theatre settings change only after a second person approves (1 = yes, 0 = no) | `0` | on a page |
 | `theatre_consent_exception_confirm_hours` | Hours within which a second person confirms an emergency consent exception | `24` | on a page |
+| `theatre_operating_doctor_runs_case` | The doctor named as surgeon of an operation may schedule, start and cancel it without the surgeon's job (1 = yes, 0 = no) | `1` | on a page |
 | `theatre_emergency_may_displace` | An emergency may take a theatre room that a planned operation holds (1 = yes, 0 = no) | `1` | on a page |
 | `theatre_exception_before_confirmation` | In an emergency, theatre goes on before a second person confirms the consent exception (1 = yes, 0 = no) | `1` | on a page |
 | `theatre_first_count_before_incision` | Every count item must have a first count before the incision (1 = yes, 0 = no) | `1` | on a page |

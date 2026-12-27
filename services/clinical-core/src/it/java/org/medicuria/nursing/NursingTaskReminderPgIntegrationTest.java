@@ -39,6 +39,7 @@ final class NursingTaskReminderPgIntegrationTest {
   refused("invalid_settings",()->reminders(f,admin).change(admin,UUID.randomUUID(),0L,0,"WARD_PRACTICE",f.now));
   assertEquals(1L,reminders(f,admin).change(admin,cmd,0L,180,"WARD_PRACTICE",f.now).version());
   assertTrue(reminders(f,admin).change(admin,cmd,0L,180,"WARD_PRACTICE",f.now).replayed(),"a retry after a lost answer is a replay");
+  assertEquals(1L,f.count("SELECT count(*) FROM nursing_audit_chain WHERE command_id=? AND actor_id=? AND operation='nursing_task.reminder_settings_changed'",cmd,admin.actorId()),"one audit row, none for the retry");
   refused("version_conflict",()->reminders(f,admin).change(admin,UUID.randomUUID(),0L,30,"WARD_PRACTICE",f.now));
   assertEquals(List.of(later.taskId()),reminders(f,sweeper).remindDue(sweeper,50,f.now));
   // nobody without the sweep right runs it; the database keeps the reminder set once and the settings append-only

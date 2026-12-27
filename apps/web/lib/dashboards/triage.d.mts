@@ -3,7 +3,7 @@
 export type Lang="en"|"fr";
 export type Phase="loading"|"ready"|"empty"|"denied"|"login"|"off"|"unavailable";
 export type SourceKey="queue"|"reassess"|"holds"|"handovers";
-export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;/** Reception sent the patient as an emergency; shown until the first look. */saidEmergency?:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;/** Billing's present answer; absent when it was not asked. */paymentCleared?:boolean;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null;/** What the patient came for, one line. */concern?:string|null;arrivalChannel?:"WALK_IN"|"AMBULANCE"|"APPOINTMENT"|"REFERRAL"|"TRANSFER"|"PRIVATE_VEHICLE"|"POLICE"|"OTHER"|null};
+export type QueueRow={caseId:string;patientId:string;stage:string;arrivedAt:string;emergency:boolean;/** Reception sent the patient as an emergency; shown until the first look. */saidEmergency?:boolean;firstLook:"EMERGENCY"|"NO_EMERGENCY_SIGNS"|null;paymentState:string|null;paymentCheckedAt:string|null;/** Billing's present answer; absent when it was not asked. */paymentCleared?:boolean;safetyHold:boolean;paused:boolean;manualEscalation:boolean;assigned:boolean;stationSet:boolean;priorityCode:string|null;consultationPoint:string|null;/** The place in the doctor's queue; absent when the list does not carry it. */ticket?:"withDoctor"|"waiting";/** What the patient came for, one line. */concern?:string|null;arrivalChannel?:"WALK_IN"|"AMBULANCE"|"APPOINTMENT"|"REFERRAL"|"TRANSFER"|"PRIVATE_VEHICLE"|"POLICE"|"OTHER"|null};
 export type Read={phase:Phase;rows?:QueueRow[];more?:boolean;
  /** Set when the last refresh failed and these are the rows of the read before it. */failed?:Phase;
  /** Set while later views of the department list are still being read. */waiting?:boolean};
@@ -44,7 +44,8 @@ export function serviceLines(loaded:Partial<Record<SourceKey,Read>>|undefined):{
 export function caseRoute(caseId:string,patientId:string):string;
 export function failedReads(loaded:Partial<Record<SourceKey,Read>>|undefined):SourceKey[];
 export const TRIAGE_TEXT:{en:Record<string,string>;fr:Record<string,string>};
-export type AcuityLabel={code:string;rank:number;en:string;fr:string};
+/** reassessMinutes: when the policy asks to assess the patient again; null when it gives no time. */
+export type AcuityLabel={code:string;rank:number;en:string;fr:string;reassessMinutes?:number|null};
 export type EdSegment={key:string;label:string;value:number;tone:"info"|"warning"};
 export type EdRow=QueueRow&{priorityName:string|null};
 export type EdBoard={total:number;more:boolean;segments:EdSegment[];longestWaitMinutes:number|null;unnamed:boolean;next:EdRow[]};

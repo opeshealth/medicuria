@@ -125,7 +125,9 @@ export type LabResult={test:string;value:string;by:string|null;at:string|null;st
 export function parseLabResults(body:unknown):LabResult[]|null{
  const rows=listOf(body,["results","items"]);
  return rows?rows.map(r=>({test:str(r.analyteCode)||str(r.testCode)||"—",value:(r.valueNumeric!=null?String(r.valueNumeric):str(r.valueText)||str(r.value)||"—")+(str(r.unit)?" "+str(r.unit):""),
-  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status),interpretation:str(r.interpretation),raw:r})).filter(r=>r.status==="VERIFIED"):null;
+  by:actorOf(r,["verifiedBy","verifierId"]),at:timeOf(r,["verifiedAt"]),status:str(r.status),interpretation:str(r.interpretation),raw:r})).filter(r=>r.status==="VERIFIED")
+  // The reviewed answer of an outside laboratory is a result of the order too, in their own words and with their name.
+  .concat((listOf(body,["outsideResults"])??[]).map(r=>({test:str(r.testText)||"—",value:(str(r.resultText)||"—")+(str(r.outsideLabName)?" ("+str(r.outsideLabName)+")":""),by:null,at:timeOf(r,["reviewedAt"]),status:"VERIFIED",interpretation:"",raw:{}}))):null;
 }
 
 export type Imaging={requestId:string;encounterId:string;patientId:string;study:string;state:string;requestedBy:string|null;requestedAt:string|null;by:string|null;at:string|null;critical:boolean};

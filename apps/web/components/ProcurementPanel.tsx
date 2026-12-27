@@ -6,6 +6,7 @@
 import {uuidV4} from "../lib/uuid";
 import {serverMessage,stateLabel} from "../lib/clinical/server-message";
 import {useFacilityProfile} from "../lib/facility-profile";
+import {amountText,useCurrencyNames} from "../lib/currency-names";
 import {useCallback,useEffect,useState} from "react";
 import styles from "../app/workforce/operations/operations.module.css";
 import {StructuredRecord} from "./StructuredRecord";
@@ -22,7 +23,7 @@ type Call=<T>(path:string,init?:{method?:"POST";body?:unknown})=>Promise<T>;
 type Line={lineNo:number;description:string;quantity:number;unitPriceMinor:number};
 type Summary={itemId:string;status:string;lines:Line[];orderedMinor:string;acceptedMinor:string;
  receipts:{receipt_ref:string;line_no:number;quantity_received:number;quantity_accepted:number;condition_code:string}[];
- invoice:{invoice_ref:string;amount_minor:number;currency:string}|null;threeWayAgrees:boolean;
+ invoice:{invoice_ref:string;amount_minor:number;currency:string}|null;threeWayAgrees:boolean;/** Within match_tolerance_percent: the match is then accepted. */withinTolerance?:boolean;
  match:{ordered_minor:number;accepted_minor:number;invoice_minor:number}|null;
  budget:{cost_centre:string;currency:string;limit_minor:number;committed_minor:number}|null;
  externalFinance:string};
@@ -38,11 +39,7 @@ function money(minor:number|string,currency:string|null|undefined,lang:Lang,unit
  const n=typeof minor==="number"?minor:Number(minor);
  if(String(minor).trim()===""||!Number.isSafeInteger(n))return String(minor)+" "+unit;
  if(currency&&/^[A-Z]{3}$/.test(currency)){
-  try{
-   const shown=new Intl.NumberFormat(lang,{style:"currency",currency,currencyDisplay:"code"});
-   const decimals=shown.resolvedOptions().maximumFractionDigits??0;
-   return shown.format(n/10**decimals);
-  }catch{/* a code this browser does not know: fall through to the plain number */}
+  return amountText(n,currency,lang);
  }
  return new Intl.NumberFormat(lang).format(n)+" "+unit;
 }
@@ -59,6 +56,7 @@ function message(error:unknown,t:TFn){return error instanceof Error?serverMessag
  */
 export function ProcurementPanel({call:rawCall,itemId,status,version,screenId,onChanged}:Props){
  const call=useIntentCall(rawCall);
+ useCurrencyNames();
  const {t,lang}=useT();
  const [summary,setSummary]=useState<Summary|null>(null);
  const [notice,setNotice]=useState("");
@@ -100,7 +98,7 @@ export function ProcurementPanel({call:rawCall,itemId,status,version,screenId,on
   <p role="status" aria-live="polite" className={styles.caption}>{notice}</p>
   <FormError message={error}/>
   {!summary?(failure?<UnreadList failure={failure} reading={false}/>:<p className={styles.caption}>{t("proc.loading")}</p>):<>
-   <p className={styles.caption}>{t("proc.summary",{ordered:money(summary.orderedMinor,houseCurrency,lang,unit),accepted:money(summary.acceptedMinor,houseCurrency,lang,unit),agree:summary.threeWayAgrees?t("common.yes"):t("common.no"),finance:stateLabel(summary.externalFinance,lang).toLowerCase()})}</p>
+   <p className={styles.caption}>{t("proc.summary",{ordered:money(summary.orderedMinor,houseCurrency,lang,unit),accepted:money(summary.acceptedMinor,houseCurrency,lang,unit),agree:summary.threeWayAgrees||summary.withinTolerance?t("common.yes"):t("common.no"),finance:stateLabel(summary.externalFinance,lang).toLowerCase()})}</p>
    {summary.budget?<p className={styles.caption}>{t("proc.budget",{centre:summary.budget.cost_centre,committed:money(summary.budget.committed_minor,summary.budget.currency,lang,unit),limit:money(summary.budget.limit_minor,summary.budget.currency,lang,unit)})}</p>
     :<p className={styles.caption}>{t("proc.noBudget")}</p>}
    <div className={styles.opsTableWrap} role="region" aria-label={t("proc.linesRegion")}>

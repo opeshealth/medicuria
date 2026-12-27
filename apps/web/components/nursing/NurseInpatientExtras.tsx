@@ -12,6 +12,8 @@ import {BedMark} from "../ui/BedMark";
 import {ClipboardList,FolderOpen} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {nursingCall} from "../../lib/nursing/client";
+import {bff} from "../../lib/clinical-bff";
+import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {showDate} from "../../lib/facility-profile";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {readWardChecks,readWardChecksTogether,type NursingCall,type Plan} from "./ward-round.mjs";
@@ -41,11 +43,25 @@ export function useStayPlans(encounterIds:readonly string[]):Record<string,Plan>
  return plans;
 }
 
+/** The reason for admission the ward or the doctor wrote on the stay, for stays whose ward-check list gives none (it only knows a coded main
+ *  diagnosis). The read the ward manager's list and the handover form use. "" when nobody wrote one; a stay not read yet is missing from the map. */
+export function useStayReasons(encounterIds:readonly string[]):Record<string,string>{
+ const key=[...new Set(encounterIds)].slice(0,MAX_STAYS).join(",");
+ const [reasons,setReasons]=useState<Record<string,string>>({});
+ useEffect(()=>{
+  if(!key)return;
+  let live=true;
+  void pool(key.split(","),async id=>{if(!live)return;const r=await bff<StayReasonRead>("beds","GET","stay-details/"+id);if(live)setReasons(m=>({...m,[id]:r.ok?stayReason(r.data)??"":""}));});
+  return()=>{live=false;};
+ },[key]);
+ return reasons;
+}
+
 export const INPATIENT_TEXT={
- en:{day:"day {n}",freeBeds:"Beds",free:"Free: {l}",noFree:"Free: none",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves",
+ en:{day:"day {n}",freeBeds:"Beds",free:"Free: {l}",noFree:"Free: none",carePlans:"Care plans",carePlansSub:"Written by nurses; a second nurse approves when the hospital asks for it",
   patient:"Patient",problem:"Problem",review:"Review",state:"State",action:"Action",openPlan:"Open plan",all:"All",published:"Published",toReview:"To review",draft:"Draft",
   noPlans:"No care plan is written for the patients on this ward.",reading:"Reading the care plans…",unread:"Some care plans could not be read.",search:"Search patient or problem"},
- fr:{day:"jour {n}",freeBeds:"Lits",free:"Libres : {l}",noFree:"Libres : aucun",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve",
+ fr:{day:"jour {n}",freeBeds:"Lits",free:"Libres : {l}",noFree:"Libres : aucun",carePlans:"Plans de soins",carePlansSub:"Rédigés par les infirmiers ; un second infirmier approuve si l’hôpital le demande",
   patient:"Patient",problem:"Problème",review:"Révision",state:"État",action:"Action",openPlan:"Ouvrir le plan",all:"Tous",published:"Publié",toReview:"À relire",draft:"Brouillon",
   noPlans:"Aucun plan de soins n’est rédigé pour les patients de ce service.",reading:"Lecture des plans de soins…",unread:"Certains plans de soins n’ont pas pu être lus.",search:"Chercher un patient ou un problème"},
 } as const;

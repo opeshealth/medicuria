@@ -2197,6 +2197,91 @@
         }
        }
       }
+     },
+     "202": {
+      "description": "Asked for: nothing changed. The change weakens a check, so it waits until another person makes the same change (rule settings.switch_off_second_person). The answer keeps the version in force.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "version",
+          "required",
+          "reason",
+          "changedBy",
+          "changedAt",
+          "secondPerson",
+          "modeVersion",
+          "pending"
+         ],
+         "properties": {
+          "version": {
+           "type": "integer",
+           "minimum": 0,
+           "description": "0 = no change recorded; the default (off) applies"
+          },
+          "required": {
+           "type": "boolean"
+          },
+          "reason": {
+           "type": [
+            "string",
+            "null"
+           ]
+          },
+          "changedBy": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "uuid"
+          },
+          "changedAt": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "format": "date-time"
+          },
+          "secondPerson": {
+           "type": "boolean",
+           "description": "a change needs another person (V1062, default off)"
+          },
+          "modeVersion": {
+           "type": "integer",
+           "minimum": 0
+          },
+          "pending": {
+           "type": [
+            "object",
+            "null"
+           ],
+           "properties": {
+            "proposalId": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "required": {
+             "type": "boolean"
+            },
+            "reason": {
+             "type": "string"
+            },
+            "proposedBy": {
+             "type": "string",
+             "format": "uuid"
+            },
+            "proposedAt": {
+             "type": "string",
+             "format": "date-time"
+            }
+           }
+          }
+         }
+        }
+       }
+      }
      }
     }
    }

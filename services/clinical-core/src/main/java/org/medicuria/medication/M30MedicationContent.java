@@ -29,7 +29,7 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
    }
    @Override public EntryRoutes routes(TrustedAccessContext x,UUID id,long version){
     var e=session.entry(id,version).orElseThrow(()->new SafetyRefused("formulary_entry_not_active"));
-    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()),weightUnits(rules.definition()));}
+    try{return new EntryRoutes(e.route(),MedicationRoutes.choices(rules.definition(),e.route()),weightUnits(rules.definition()),doseLimit(rules.definition(),e));}
     catch(IllegalArgumentException malformed){throw new SafetyRefused("rule_evaluator_unconfigured");}
    }
    @Override public void validateCoding(TrustedAccessContext x,String kind,String system,String code){
@@ -38,6 +38,20 @@ public final class M30MedicationContent implements DrugReferencePort,RuleEvaluat
   };
  }
 
+ /**
+  * Whether a rule of the approved package limits how much of this medicine may be ordered: a warning or a refusal with a highest dose ("order.dose.value" gt or gte) that is not
+  * for another medicine. Only the facts of the medicine are given here, so a rule that also asks for the route or the patient counts. No limit is ever invented.
+  */
+ static boolean doseLimit(Map<String,Object> definition,M30Content.Entry entry){
+  Set<String> limits=new HashSet<>();
+  for(Object o:definition.get("rules") instanceof List<?> l?l:List.of())
+   if(o instanceof Map<?,?> r&&r.get("when") instanceof Map<?,?> w&&(w.containsKey("all")?w.get("all"):w.get("any")) instanceof List<?> conditions
+     &&conditions.stream().anyMatch(c->c instanceof Map<?,?> m&&"order.dose.value".equals(m.get("field"))&&("gt".equals(m.get("op"))||"gte".equals(m.get("op")))))limits.add(String.valueOf(r.get("id")));
+  if(limits.isEmpty())return false;
+  Map<String,Object> medicine=Map.of("product_code",entry.productCode(),"entry_key",entry.pin().subjectKey(),"high_alert",entry.highAlert());
+  return M30RuleEngine.evaluate(definition,Map.of("order",medicine)).stream()
+   .anyMatch(x->limits.contains(x.ruleId())&&!"INFO".equals(x.severity())&&x.outcome()!=M30RuleEngine.Outcome.NOT_FIRED);
+ }
  /** The units in which the approved package accepts a body weight; empty when it names none, and then an order cannot carry one. */
  static List<Coding> weightUnits(Map<String,Object> definition){
   List<Coding> out=new ArrayList<>();

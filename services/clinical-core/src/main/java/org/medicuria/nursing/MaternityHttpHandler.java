@@ -247,7 +247,7 @@ public final class MaternityHttpHandler {
      default->throw new IllegalArgumentException("route");
     };
     Map<String,Object> m=new LinkedHashMap<>(res.body());m.put("replay",res.replayed());
-    send(x,res.replayed()?200:201,NursingJson.render(m),rid);
+    send(x,Boolean.TRUE.equals(m.get("waiting"))?202:res.replayed()?200:201,NursingJson.render(m),rid);
    }catch(Refused rf){
     int st=statusFor(rf.code());send(x,st,ClinicalResponse.problem(st,rf.code()),rid);
    }catch(IllegalArgumentException e){

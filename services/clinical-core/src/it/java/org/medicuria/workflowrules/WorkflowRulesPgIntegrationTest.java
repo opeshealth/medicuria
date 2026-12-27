@@ -44,6 +44,8 @@ final class WorkflowRulesPgIntegrationTest {
   try(Connection c=owner();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT rule_key,default_on FROM clinical_workflow_rule_catalogue()")){while(r.next())sql.put(r.getString(1),r.getBoolean(2));}
   Map<String,Boolean> java=new TreeMap<>();
   for(WorkflowRule r:WorkflowRule.values())java.put(r.key(),r.defaultOn());
+  // Whether a patient's sex may be left out is no longer a choice (owner): the database keeps the former rule, on, for its old rows and the service has none.
+  assertEquals(Boolean.TRUE,sql.remove("registration.sex_required"));
   assertEquals(java,sql,"WorkflowRule and clinical_workflow_rule_catalogue() must list the same rules with the same defaults");
  }
 
@@ -56,6 +58,7 @@ final class WorkflowRulesPgIntegrationTest {
   try(Connection c=scoped(a)){
    var view=WorkflowRules.view(c,a);
    assertEquals(WorkflowRule.values().length,((List<?>)view.get("rules")).size());
+   assertFalse(view.containsKey("registration_sex_required"),"a former rule has no switch");
    assertEquals(Boolean.TRUE,view.get(WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION.key().replace('.','_')),"each value is also under its key with _ for ., as the settings screen reads it");
   }
 
@@ -84,6 +87,64 @@ final class WorkflowRulesPgIntegrationTest {
   change(other,UUID.randomUUID(),WorkflowRule.TRIAGE_FIRST_LOOK_BEFORE_CALL,0L,false);
   assertFalse(on(other,WorkflowRule.TRIAGE_FIRST_LOOK_BEFORE_CALL));
   assertTrue(on(a,WorkflowRule.TRIAGE_FIRST_LOOK_BEFORE_CALL),"a rule changed at another facility does not apply here");
+ }
+
+ /** V1590: a rule that asks for a second person is switched off by two people; the rule about switching off always takes two. */
+ @Test void aProtectedRuleIsSwitchedOffByTwoPeople()throws Exception{
+  Assumptions.assumeTrue(enabled());
+  seed();
+  var a=ctx(fac,admin,WorkflowRules.CHANGE);var b=ctx(fac,UUID.randomUUID(),WorkflowRules.CHANGE);
+  var rule=WorkflowRule.OBSERVATION_HELD_SECOND_PERSON;
+  UUID cmd=UUID.randomUUID();
+  assertTrue(change(a,cmd,rule,0L,false).waiting());assertTrue(on(a,rule),"the rule stays on until another person agrees");
+  assertTrue(change(a,cmd,rule,0L,false).waiting(),"a repeated send stores nothing new");
+  assertTrue(change(a,UUID.randomUUID(),rule,0L,false).waiting(),"the same person never agrees with their own wish");assertTrue(on(a,rule));
+  // The database refuses the same step written past the service.
+  try(Connection c=scoped(a)){
+   assertThrows(SQLException.class,()->exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,?,1,gen_random_uuid(),false,'HOSPITAL_CHOICE',?,now())",tenant,fac,rule.key(),admin));
+  }
+  var second=change(b,UUID.randomUUID(),rule,0L,false);
+  assertFalse(second.waiting());assertEquals(1,second.version());assertFalse(on(a,rule));
+  // Switching on takes one person.
+  assertFalse(change(a,UUID.randomUUID(),rule,1L,true).waiting());assertTrue(on(a,rule));
+  // With the rule about switching off itself off (two people), one administrator is enough for the others, never for that rule.
+  var guard=WorkflowRule.SETTINGS_SWITCH_OFF_SECOND_PERSON;
+  assertTrue(change(a,UUID.randomUUID(),guard,0L,false).waiting());assertFalse(change(b,UUID.randomUUID(),guard,0L,false).waiting());
+  assertFalse(change(a,UUID.randomUUID(),rule,2L,false).waiting());assertFalse(on(a,rule));
+  assertFalse(change(a,UUID.randomUUID(),guard,1L,true).waiting());assertTrue(change(a,UUID.randomUUID(),guard,2L,false).waiting());assertTrue(on(a,guard));
+ }
+
+ /** V1590: the rule that allows the same person is loose when it is on, so switching it on again takes two people. */
+ @Test void theEmergencyHandoverBySamePersonIsAllowedAgainByTwoPeople()throws Exception{
+  Assumptions.assumeTrue(enabled());
+  seed();
+  var a=ctx(fac,admin,WorkflowRules.CHANGE);var b=ctx(fac,UUID.randomUUID(),WorkflowRules.CHANGE);var rule=WorkflowRule.TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON;
+  assertFalse(change(a,UUID.randomUUID(),rule,0L,false).waiting(),"asking for two people takes one");assertFalse(on(a,rule));
+  assertTrue(change(a,UUID.randomUUID(),rule,1L,true).waiting());assertFalse(on(a,rule));
+  assertFalse(change(b,UUID.randomUUID(),rule,1L,true).waiting());assertTrue(on(a,rule));
+ }
+ /** V1590: a choice in the settings of a department follows the same step, and the database refuses it past the service, for every table that holds one. */
+ @Test void aChoiceOfADepartmentIsLoosenedByTwoPeople()throws Exception{
+  Assumptions.assumeTrue(enabled());
+  seed();
+  String change=org.medicuria.orderflow.OrderFlowSettings.CHANGE;var a=ctx(fac,admin,change,WorkflowRules.CHANGE);var b=ctx(fac,UUID.randomUUID(),change,WorkflowRules.CHANGE);
+  assertFalse(triageCheck(a,0L,true).waiting());assertTrue(triageCheck(a,1L,false).waiting());assertTrue(triageCheck(a,1L,false).waiting(),"never one's own wish");
+  try(Connection c=scoped(a)){
+   var asked=(List<?>)WorkflowRules.view(c,a).get("choicesAsked");assertEquals(1,asked.size());assertEquals("orderFlow.triageSecondCheck",((Map<?,?>)asked.getFirst()).get("key"));
+   assertTrue(org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck(),"two people until another one agrees");
+  }
+  try(Connection c=scoped(a)){
+   var e=assertThrows(SQLException.class,()->exec(c,"INSERT INTO clinical_order_flow_settings(tenant_id,facility_id,version,command_id,lab_auto_accept,imaging_walk_in,reason_code,changed_by,changed_at,triage_priority_second_check) VALUES(?,?,2,gen_random_uuid(),true,true,'HOSPITAL_CHOICE',?,now(),false)",tenant,fac,admin));
+   assertEquals("23514",e.getSQLState());
+  }
+  var done=triageCheck(b,1L,false);assertFalse(done.waiting());assertEquals(2,done.version());
+  try(Connection c=scoped(a)){assertFalse(org.medicuria.orderflow.OrderFlowSettings.current(c).triageSecondCheck());assertEquals(List.of(),WorkflowRules.view(c,a).get("choicesAsked"));}
+  try(Connection c=owner();PreparedStatement s=c.prepareStatement("SELECT count(*) FROM (SELECT DISTINCT table_name FROM clinical_second_person_flags()) f WHERE NOT EXISTS (SELECT 1 FROM pg_trigger t WHERE t.tgrelid=f.table_name::regclass AND t.tgname='z_second_person_flags_guard')");ResultSet r=s.executeQuery()){
+   r.next();assertEquals(0,r.getInt(1),"every table with such a choice has the guard");
+  }
+ }
+ private org.medicuria.orderflow.OrderFlowSettings.Outcome triageCheck(TrustedAccessContext a,Long seen,boolean on)throws SQLException{
+  try(Connection c=scoped(a)){var o=org.medicuria.orderflow.OrderFlowSettings.change(c,a,UUID.randomUUID(),seen,true,true,on,"HOSPITAL_CHOICE",Instant.now());c.commit();return o;}
  }
 
  @Test void theDatabaseKeepsTheRulesAppendOnlyScopedAndKnown()throws Exception{

@@ -55,6 +55,14 @@ final class LabPgIntegrationTest {
   var ca = fx.ctx(clinician);
   assertEquals("configuration_empty", refusal(() -> orders(clinician).createOrder(ca, UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1"), null, null), Instant.now())));
   assertTrue(new LabConfigService(fx.kernel(ca)).list(ca, "TEST").isEmpty(), "ships empty");
+  // Whoever proposes or approves the set-up reads it without lab:read; another right does not open it.
+  for (String right : List.of("lab:config_propose", "lab:config_review")) {
+   var setup = fx.ctx(UUID.randomUUID(), right);
+   assertTrue(new LabConfigService(fx.kernel(setup)).list(setup, "TEST").isEmpty(), right);
+   assertNotNull(new LabSettingsService(fx.kernel(setup)).view(setup).get("version"), right);
+  }
+  var other = fx.ctx(UUID.randomUUID(), "clinical:workflow_rules");
+  assertEquals("permission_denied", refusal(() -> new LabConfigService(fx.kernel(other)).list(other, "TEST")));
   var m = fx.ctx(maker);
   // the hospital asks for a second person (lab.managerMayApproveOwnProposal off)
   fx.onePerson(maker, null, false);
@@ -400,11 +408,45 @@ final class LabPgIntegrationTest {
   return critical(tech).list(fx.ctx(tech), false).stream().filter(m -> notification.equals(m.get("notificationId"))).findFirst().orElseThrow();
  }
  private void resultSafety(Boolean ownResult, Integer minutes) {
-  var a = fx.ctx(checker);
+  // One person may then do both: a second person makes the same change (V1590).
+  if (Boolean.TRUE.equals(ownResult)) assertTrue(resultSafety(maker, true, minutes).waiting());
+  assertFalse(resultSafety(checker, ownResult, minutes).waiting());
+ }
+ private LabSettingsService.Changed resultSafety(UUID who, Boolean ownResult, Integer minutes) {
+  var a = fx.ctx(who);
   var s = new LabSettingsService(fx.kernel(a));
-  s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, new LabSettingsService.ResultSafety(ownResult, minutes), "HOSPITAL_POLICY",
+  return s.change(a, UUID.randomUUID(), 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED, new LabSettingsService.ResultSafety(ownResult, minutes), "HOSPITAL_POLICY",
    (Integer) s.view(a).get("version"), Instant.now());
  }
+ /** Taking a check away takes two people, in the service and in the database; adding one takes one person (V1590). */
+ @Test void aCheckIsTakenAwayByTwoPeopleAndAddedByOne() throws Exception {
+  ready(); // the wish names its hospital, so the hospital must exist
+  var first = fx.ctx(maker);
+  var settings = new LabSettingsService(fx.kernel(first));
+  Object version = settings.view(first).get("version");
+  assertEquals(true, settings.view(first).get("ownResultValidationAllowed_waits"));
+  UUID command = UUID.randomUUID();
+  for (int i = 0; i < 2; i++) assertTrue(settings.change(first, command, 60, true, null, null, LabSettingsService.Department.UNCHANGED, null, null, LabSettingsService.OnePerson.UNCHANGED,
+   new LabSettingsService.ResultSafety(true, null), "HOSPITAL_POLICY", (Integer) version, Instant.now()).waiting(), "the same person again: still waiting");
+  var now = settings.view(first);
+  assertEquals(version, now.get("version"));
+  assertEquals(false, now.get("ownResultValidationAllowed"));
+  var asked = (List<?>) now.get("choicesAsked");
+  assertEquals(1, asked.size());
+  assertEquals("ownResultValidationAllowed", ((Map<?, ?>) asked.get(0)).get("field"));
+  // Another change does not travel with one that waits.
+  assertEquals("send_change_alone", refusal(() -> resultSafety(maker, true, 45)));
+  String direct = attempt(first, "INSERT INTO lab_settings_versions (tenant_id,facility_id,settings_id,command_id,version,stat_turnaround_minutes,qc_stop_on_fail,reason_code,changed_by,changed_at,own_result_validation_allowed) VALUES (?,?,?,?,?,60,true,'HOSPITAL_POLICY',?,now(),true)",
+   first.tenantId(), first.facilityId(), UUID.randomUUID(), UUID.randomUUID(), (Integer) version + 1, maker);
+  assertTrue(direct.startsWith("23514"), direct);
+  assertEquals(false, new LabSettingsService(fx.kernel(fx.ctx(checker))).view(fx.ctx(checker)).get("ownResultValidationAllowed_waits"));
+  assertFalse(resultSafety(checker, true, null).waiting());
+  assertEquals(true, settings.view(first).get("ownResultValidationAllowed"));
+  assertEquals(List.of(), settings.view(first).get("choicesAsked"));
+  assertFalse(resultSafety(maker, false, null).waiting(), "adding the check takes one person");
+  assertEquals(false, settings.view(first).get("ownResultValidationAllowed"));
+ }
+
  /** lab.ownResultValidationAllowed (V1246): off by default; on, the row, the decision and the order say that one person did both. The qualification still counts. */
  @Test void onePersonValidatesTheirOwnResultOnlyWhenTheHospitalAllowsIt() throws Exception {
   ready();
@@ -489,6 +531,18 @@ final class LabPgIntegrationTest {
   return order;
  }
 
+ /** An administrator or a director holds both settings rights and does no laboratory work: the manager's own-approval default is not theirs. */
+ @Test void bothSettingsRightsWithoutLaboratoryWorkNeverApproveTheirOwnProposal() throws Exception {
+  ready();
+  var admin = fx.ctx(UUID.randomUUID(), "lab:config_propose", "lab:config_review");
+  var config = new LabConfigService(fx.kernel(admin));
+  UUID test = config.propose(admin, UUID.randomUUID(), "TEST", LabFixture.test("SYN-T1", "SYN-SPECIMEN"), Instant.now()).id();
+  assertEquals("self_review_refused", refusal(() -> config.review(admin, UUID.randomUUID(), test, true, null, Instant.now())));
+  var second = fx.ctx(UUID.randomUUID(), "lab:config_propose", "lab:config_review");
+  new LabConfigService(fx.kernel(second)).review(second, UUID.randomUUID(), test, true, null, Instant.now());
+  assertEquals("ACTIVE", scalar("SELECT status FROM lab_config_versions WHERE config_id=?", test));
+ }
+
  /** V1221 defaults: the collector receives, and the manager approves their own proposal and their own retirement; each is stamped, checked and audited. */
  @Test void oneLaboratoryPersonCollectsReceivesAndApprovesByDefault() throws Exception {
   ready();
@@ -559,7 +613,7 @@ final class LabPgIntegrationTest {
   verify(verifier, late);
   UUID report = reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now()).id();
   assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", report));
-  assertEquals(List.of(Map.of("testCode", "SYN-T1", "analyteCode", "SYN-A2")), reports(clinician).forOrder(fx.ctx(clinician), r.order()).get(0).get("notReported"));
+  assertEquals(List.of(Map.of("testCode", "SYN-T1", "analyteCode", "SYN-A2", "state", "NOT_REPORTED")), reports(clinician).forOrder(fx.ctx(clinician), r.order()).get(0).get("notReported"));
   // an unchanged report is not issued again; a line measured after the release goes out in a new version, so it is never lost
   assertEquals("no_verified_amendment", refusal(() -> reports(verifier).amend(fx.ctx(verifier), UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now())));
   verify(verifier, enter(tech, r, "SYN-A2", "2", "SYN-U"));
@@ -590,6 +644,66 @@ final class LabPgIntegrationTest {
   verify(verifier, results(tech).enter(fx.ctx(tech), UUID.randomUUID(), r.specimen(), quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
   assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()), "a one-line test still needs its result");
   assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())));
+ }
+
+ private void collectAndReceive(UUID order, String specimenType) throws SQLException {
+  UUID specimen = UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='" + specimenType + "'", order));
+  String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", specimen);
+  orders(tech).collect(fx.ctx(tech), UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
+  UUID bench = UUID.randomUUID();
+  orders(bench).receive(fx.ctx(bench), UUID.randomUUID(), specimen, label, true, Instant.now());
+ }
+ private UUID specimenOfType(UUID order, String specimenType) throws SQLException {
+  return UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='" + specimenType + "'", order));
+ }
+ /** What the order has on the waiting list, with the next step of each value. */
+ private List<String> waiting(UUID order) throws SQLException {
+  return results(verifier).pending(fx.ctx(verifier)).stream().filter(m -> order.toString().equals(String.valueOf(m.get("orderId")))).map(m -> m.get("resultId") + " " + m.get("waitingFor")).toList();
+ }
+ /** The newer report of an order than the one a doctor read, by order id; empty while the reading is still about the latest one. */
+ private Map<UUID, UUID> laterReport(UUID order, UUID version, Instant at) throws SQLException {
+  var a = fx.ctx(clinician);
+  try (Connection c = fx.direct(a)) { return org.medicuria.laboratory.api.LabOrderReads.laterReports(c, a.tenantId(), a.facilityId(), List.of(order), List.of(order), java.util.Collections.singletonList(version), List.of(at)); }
+ }
+ /** V1510: a test may follow later only while its sample is missing. Once the sample is in the laboratory, the first report waits for its verified line. */
+ @Test void onlyATestWhoseSampleIsMissingMayFollowLater() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T2", "SYN-SPECIMEN-2"));
+  var va = fx.ctx(verifier);
+  for (boolean secondArrives : List.of(false, true)) {
+   var lc = fx.ctx(tech);
+   UUID order = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1", "SYN-T2"), null, null), Instant.now()).id();
+   orders(tech).accept(lc, UUID.randomUUID(), order, Instant.now());
+   collectAndReceive(order, "SYN-SPECIMEN");
+   verify(verifier, results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN"), quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
+   if (secondArrives) {
+    collectAndReceive(order, "SYN-SPECIMEN-2");
+    assertEquals(false, orders(clinician).orderDetail(fx.ctx(clinician), order).get("reportable"));
+    assertEquals("results_incomplete", refusal(() -> reports(verifier).release(va, UUID.randomUUID(), order, null, Instant.now())), "the sample is here: its test is not left behind");
+    continue;
+   }
+   UUID report = reports(verifier).release(va, UUID.randomUUID(), order, null, Instant.now()).id();
+   assertEquals(List.of(Map.of("testCode", "SYN-T2", "analyteCode", "SYN-A1", "state", "TO_FOLLOW")), reports(clinician).forOrder(fx.ctx(clinician), order).get(0).get("notReported"), "the report says what is missing");
+   Instant read = Instant.now();
+   assertEquals(Map.of(), laterReport(order, report, read), "the doctor read the latest report");
+   assertEquals(List.of(), waiting(order), "everything validated is in the report");
+   collectAndReceive(order, "SYN-SPECIMEN-2");
+   UUID late = results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN-2"), quantity("SYN-T2", "SYN-A1", "2", "SYN-U"), Instant.now()).id();
+   assertEquals(List.of(late + " VALIDATION"), waiting(order));
+   verify(verifier, late);
+   assertEquals(List.of(late + " CORRECTED_REPORT"), waiting(order), "validated after the report: the new version waits to be released");
+   assertEquals(1L, count("SELECT count(*) FROM lab_reports WHERE order_id=?", order), "nothing is released by itself");
+   assertEquals(Map.of(), laterReport(order, report, read), "still the latest released report");
+   Instant readLate = Instant.now();
+   UUID second = reports(verifier).amend(va, UUID.randomUUID(), report, "SYN_CORRECTION", null, null, readLate.plusSeconds(1)).id();
+   assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", second));
+   assertEquals(List.of(), waiting(order));
+   assertEquals(second, laterReport(order, report, read).get(order), "the first sample's reading is not about the new report");
+   assertEquals(second, laterReport(order, report, readLate.plusSeconds(5)).get(order), "an earlier report read after the new one came out");
+   assertEquals(second, laterReport(order, null, read).get(order));
+   assertEquals(Map.of(), laterReport(order, second, readLate.plusSeconds(5)));
+  }
  }
 
  @Test void panelReleaseUsesEveryAnalyteOfTheOrderedRevision() throws Exception {
@@ -636,6 +750,13 @@ final class LabPgIntegrationTest {
  }
 
  // ------------------------------------------------------------------ slice 5: amendments, report lineage
+ /** The laboratory home shows the released value, marked while a correction waits, and the correction once it is released. */
+ private void shownOnTheHome(org.medicuria.security.TrustedAccessContext who, UUID order, UUID result, boolean beingCorrected) {
+  var rows = results(tech).firstOfOrders(who, order.toString());
+  assertEquals(1, rows.size());
+  assertEquals(result.toString(), String.valueOf(rows.get(0).get("resultId")));
+  assertEquals(beingCorrected, rows.get(0).get("beingCorrected"));
+ }
  @Test void amendmentKeepsTheOriginalAndLinksTheReportLineage() throws Exception {
   ready();
   setUpTest("SYN-T1");
@@ -655,6 +776,7 @@ final class LabPgIntegrationTest {
   assertEquals("invalid_reason", refusal(() -> results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "lower", Instant.now())));
   UUID amend = results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "SYN_CORRECTION", Instant.now()).id();
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", res), "the original stays until the amendment is verified");
+  shownOnTheHome(ta, r.order(), res, true);
   assertEquals("amendment_pending", refusal(() -> results(tech).amend(ta, UUID.randomUUID(), res, quantity("SYN-T1", "SYN-A1", "7.0", "SYN-U"), "SYN_CORRECTION", Instant.now())));
   assertEquals("separation_of_duties", refusal(() -> verify(tech, amend)), "the amendment is entered and verified by different people");
   assertEquals("no_verified_amendment", refusal(() -> reports(verifier).amend(va, UUID.randomUUID(), v1, "SYN_CORRECTION", null, null, Instant.now())), "an unverified amendment does not count");
@@ -662,8 +784,10 @@ final class LabPgIntegrationTest {
   assertEquals("AMENDED", scalar("SELECT status FROM lab_results WHERE result_id=?", res));
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", amend));
   assertEquals(res.toString(), scalar("SELECT amends_result_id::text FROM lab_results WHERE result_id=?", amend));
+  shownOnTheHome(ta, r.order(), res, true);
   UUID v2 = reports(verifier).amend(va, UUID.randomUUID(), v1, "SYN_CORRECTION", "synthetic note", new LabReportService.Lineage(doc, 2, "b".repeat(64)), Instant.now()).id();
   assertEquals("2", scalar("SELECT report_version::text FROM lab_reports WHERE report_id=?", v2));
+  shownOnTheHome(ta, r.order(), amend, false);
   assertEquals(v1.toString(), scalar("SELECT amends_report_id::text FROM lab_reports WHERE report_id=?", v2));
   assertEquals(res.toString(), scalar("SELECT result_id::text FROM lab_report_results WHERE report_id=?", v1), "the original report still points at the original result");
   assertEquals(amend.toString(), scalar("SELECT result_id::text FROM lab_report_results WHERE report_id=?", v2));
@@ -674,6 +798,35 @@ final class LabPgIntegrationTest {
   assertTrue(attempt(va, "DELETE FROM lab_report_results WHERE report_id=?", v1).startsWith("42501"));
   try (Connection c = admin()) { assertThrows(SQLException.class, () -> LabFixture.exec(c, "UPDATE lab_reports SET recipient_id=gen_random_uuid() WHERE report_id=?", v1)); }
   assertEquals(2, reports(clinician).forOrder(fx.ctx(clinician), r.order()).size());
+ }
+ /** What the doctor's list asks (LabOrderReads): the report released with the values they already read, or nothing when something changed. */
+ private Map<UUID, UUID> readBefore(UUID reading, UUID order, Instant at) throws SQLException {
+  var a = fx.ctx(clinician);
+  try (Connection c = fx.direct(a)) { return org.medicuria.laboratory.api.LabOrderReads.unchangedReports(c, a.tenantId(), a.facilityId(), List.of(reading), List.of(order), List.of(at)); }
+ }
+ @Test void aResultReadBeforeItsReleaseStaysReadOnlyWhenNothingChanged() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  var va = fx.ctx(verifier);
+  UUID reading = UUID.randomUUID();
+  // Validated, read by the doctor, released as it was.
+  var same = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  Instant beforeValidation = Instant.now();
+  verify(verifier, enter(tech, same, "SYN-A1", "5.0", "SYN-U"));
+  Instant read = Instant.now();
+  assertEquals(Map.of(), readBefore(reading, same.order(), read), "no report yet");
+  UUID report = reports(verifier).release(va, UUID.randomUUID(), same.order(), null, read.plusSeconds(1)).id();
+  assertEquals(Map.of(reading, report), readBefore(reading, same.order(), read));
+  assertEquals(Map.of(), readBefore(reading, same.order(), beforeValidation), "a value validated after the reading was not read");
+  assertEquals(Map.of(), readBefore(reading, same.order(), read.plusSeconds(2)), "a reading after the release names the report itself");
+  // Validated, read, corrected, then released: new again.
+  var changed = fx.receivedSpecimen(clinician, tech, "SYN-T1");
+  UUID first = enter(tech, changed, "SYN-A1", "5.0", "SYN-U");
+  verify(verifier, first);
+  Instant readFirst = Instant.now();
+  verify(verifier2Qualified(), results(tech).amend(fx.ctx(tech), UUID.randomUUID(), first, quantity("SYN-T1", "SYN-A1", "6.0", "SYN-U"), "SYN_CORRECTION", Instant.now()).id());
+  reports(verifier).release(va, UUID.randomUUID(), changed.order(), null, Instant.now().plusSeconds(1));
+  assertEquals(Map.of(), readBefore(reading, changed.order(), readFirst));
  }
  private UUID verifier2Qualified() throws SQLException { fx.qualifyVerifier(fx.fac, verifier2); return verifier2; }
 

@@ -14,7 +14,7 @@ import drawn from "./pharmacy-drawn.module.css";
 const I={size:20,"aria-hidden":true} as const;
 /**
  * Pharmacy settings: the hospital's own lists and limits (medicines that need a witness, largest quantity, reasons for stock movements, checks, waiting times).
- * A proposal is a new version; it is used only after a DIFFERENT person approves it (the pharmacy service refuses the proposer as reviewer) and every step is recorded.
+ * A proposal is a new version; it is used only after a DIFFERENT person approves it, unless the hospital says one person is enough (the pharmacy service decides) and every step is recorded.
  * Nothing is pre-filled: every value is entered by the hospital with its source, never suggested by this screen.
  */
 type Row=Record<string,unknown>;
@@ -94,7 +94,7 @@ export function PharmacySettings({lang,get,post,busy,setNotice}:{lang:Locale;get
   {rows&&rows.length>0&&<><div className="form-stack"><Field lang={lang} label={t.note}><input id="m13set-note" value={note} onChange={e=>setNote(e.target.value)}/></Field></div>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.key}</th><th scope="col">{t.version}</th><th scope="col">{t.value}</th><th scope="col">{t.status}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.actions}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={s(r.configId)}><td data-label={t.key}>{keyText(r.configKey)}</td><td data-label={t.version}>{s(r.version)}</td><td data-label={t.value}>{shown(r.body)}</td><td data-label={t.status}><Badge tone={r.status==="ACTIVE"?"good":r.status==="PROPOSED"?"info":undefined}>{t.states[s(r.status)]??stateLabel(r.status,lang)}</Badge></td><td data-label={t.proposedBy}>{staffName(staff,s(r.proposedBy),lang)}</td>
-    <td data-label={t.actions}>{r.status==="PROPOSED"&&<div className={styles.actions+" "+drawn.bar}><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></div>}
-     {r.status==="ACTIVE"&&<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}><Archive {...I}/>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
+    <td data-label={t.actions}>{r.status==="PROPOSED"&&r.proposedByMe===true&&r.ownProposalAllowed!==true&&<span>{lang==="fr"?"Votre proposition : une autre personne décide.":"Your proposal: another person decides."}</span>}{r.status==="PROPOSED"&&(r.proposedByMe!==true||r.ownProposalAllowed===true)&&<div className={styles.actions+" "+drawn.bar}><button type="button" disabled={busy} onClick={()=>review(s(r.configId),true)}><Check {...I}/>{t.approve}</button><button type="button" disabled={busy} onClick={()=>review(s(r.configId),false)}><X {...I}/>{t.reject}</button></div>}
+     {r.status==="ACTIVE"&&typeof r.retirementAskedByMe==="boolean"&&<span>{lang==="fr"?"Retrait demandé : une autre personne décide.":"Retiring it was asked: another person decides."}</span>}{r.status==="ACTIVE"&&r.retirementAskedByMe!==true&&<button type="button" disabled={busy} onClick={()=>void post("config/versions/"+s(r.configId)+"/retire",{}).then(ok=>{if(ok)void load();})}><Archive {...I}/>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
  </section>;
 }

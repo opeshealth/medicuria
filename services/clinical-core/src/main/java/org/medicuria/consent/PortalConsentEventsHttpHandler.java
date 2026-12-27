@@ -82,6 +82,6 @@ public final class PortalConsentEventsHttpHandler {
    if(!c.facility().equals(actor.facilityId())){problem(x,403,"forbidden",rid);return;}
    var outcome=choices.record(actor,c.eventId(),c.patient(),c.given(),c.chosenAt());
    ClinicalResponse.send(x,200,"{\"eventId\":\""+c.eventId()+"\",\"outcome\":\""+outcome.name()+"\"}",rid);
-  }catch(IllegalStateException e){problem(x,503,"unavailable",rid);}
+  }catch(IllegalStateException|org.medicuria.security.AdmissionUnavailable e){problem(x,503,"unavailable",rid);}
  }
 }

@@ -114,6 +114,99 @@ class ReferralRegisterPgTest{
   reg.create(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.CreateRequest("rprep",Map.of("f0","REC-1","f1","Regional hospital","f2","Surgery","f3","Summary","f4","Fluids","f5","Patient consent"),null,null,null));
   assertNull(reg.list(who(NURSE,FAC),"rprep",50).getFirst().get("transport_state"));
  }
+ private void inForce(String key,Object value){
+  boolean num=value instanceof Integer;
+  var made=body(reg.proposeSetting(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.SettingProposal(num?null:(Boolean)value,"hospital decision",key,num?(Integer)value:null)));
+  if("PROPOSED".equals(made.get("status")))reg.decideSetting(who(RECEIVER,FAC),UUID.randomUUID(),UUID.fromString((String)made.get("proposalId")),new ReferralRegisterStore.SettingDecision(true,null));
+ }
+ private Object setting(String key){return ((List<?>)reg.settings(who(NURSE,FAC)).get("settings")).stream().map(x->(Map<?,?>)x).filter(x->key.equals(x.get("key"))).findFirst().orElseThrow().get("value");}
+ private UUID form(UUID patient,String to,String basis){
+  return id(reg.create(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.CreateRequest("rprep",Map.of("f0","REC-1","f1",to,"f2","Surgery","f3","Summary","f4","Fluids","f5",basis),patient,null,null)));
+ }
+ private void take(UUID c,long version,String step){reg.step(who(NURSE,FAC),UUID.randomUUID(),c,new ReferralRegisterStore.StepRequest(version,step,null));}
+ private String refused(UUID c,long version,String step){return assertThrows(Problem.class,()->take(c,version,step)).code;}
+ private UUID consent(UUID patient,UUID hospital){
+  UUID proof=UUID.randomUUID();
+  admin.update("INSERT INTO medicuria_referral.authority_proofs(proof_id,cell_id,facility_id,patient_ref,recipient_facility,kind,external_actor,issuer,valid_from,valid_until,digest_sha256) "+
+   "VALUES(?,?,?,?,?,'PATIENT_CONSENT',?,'records office',now()-interval '1 hour',now()+interval '1 day',?)",proof,CELL,FAC,patient,hospital,UUID.randomUUID(),"a".repeat(64));
+  return proof;
+ }
+ private Object lacksConsent(UUID c){return reg.list(who(NURSE,FAC),"rprep",100).stream().filter(x->c.toString().equals(x.get("id"))).findFirst().orElseThrow().get("consent_missing");}
+ /** V570: without a recorded consent the drawn form warns and goes; it is refused only by its own setting, never by the one of the ordinary referral. */
+ @Test void theDrawnFormNeedsTheConsentWhenTheHospitalAsksForIt(){
+  UUID patient=UUID.randomUUID(),stranger=UUID.randomUUID();
+  UUID hospital=UUID.fromString((String)body(reg.addHospital(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.Hospital(null,"Laquintinie Hospital","Douala","",null,null))).get("hospitalId"));
+  assertEquals(false,setting("referral_form_consent_required"));
+  inForce("referral_consent_required",true);
+  UUID warned=form(patient,"Laquintinie Hospital","Patient consent");
+  assertEquals(true,lacksConsent(warned));take(warned,1,"a0");take(warned,2,"a1");assertEquals(false,lacksConsent(warned),"sent: nothing left to warn about");
+  assertNull(admin.queryForObject("SELECT consent_proof_id FROM medicuria_referral.register_cases WHERE id=?",UUID.class,warned));
+  assertEquals(false,lacksConsent(form(patient,"Laquintinie Hospital","Emergency")));
+  inForce("referral_form_consent_required",true);
+  UUID c=form(patient,"Laquintinie Hospital \u00b7 Douala","Patient consent");
+  assertEquals("form_consent_missing",refused(c,1,"a0"));
+  consent(stranger,hospital);consent(patient,UUID.randomUUID());
+  assertEquals("form_consent_missing",refused(c,1,"a0"),"a consent of another patient or for another hospital is none");
+  UUID proof=consent(patient,hospital);
+  assertEquals(false,lacksConsent(c));
+  take(c,1,"a0");
+  assertEquals(proof,admin.queryForObject("SELECT consent_proof_id FROM medicuria_referral.register_cases WHERE id=? AND consent_required",UUID.class,c));
+  admin.update("UPDATE medicuria_referral.authority_proofs SET revoked_at=clock_timestamp() WHERE proof_id=?",proof);
+  assertEquals("form_consent_missing",refused(c,2,"a1"),"withdrawn before it was sent");
+  assertEquals("form_consent_missing",refused(form(patient,"A hospital nobody listed","Patient consent"),1,"a0"));
+  UUID urgent=form(patient,"A hospital nobody listed","Emergency");take(urgent,1,"a0");take(urgent,2,"a1");
+ }
+ /** V571: where the hospital asks for a second person, the author does not sign their own form and whoever signed it does not send it. */
+ @Test void theDrawnFormNeedsTwoPeopleWhenTheHospitalAsksForThem(){
+  UUID before=form(null,"Regional hospital","Emergency");take(before,1,"a0");
+  inForce("referral_second_person",true);
+  UUID c=form(null,"Regional hospital","Emergency");
+  assertEquals("independent_checker_required",refused(c,1,"a0"));
+  assertEquals("independent_checker_required",refused(before,2,"a1"),"signed by the same person before the change");
+  Actor other=who(RECEIVER,FAC);
+  reg.step(other,UUID.randomUUID(),c,new ReferralRegisterStore.StepRequest(1,"a0",null));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.step(other,UUID.randomUUID(),c,new ReferralRegisterStore.StepRequest(2,"a1",null))).code);
+  // The database refuses it by itself, whatever stamp is sent.
+  assertThrows(Exception.class,()->admin.update("INSERT INTO medicuria_referral.register_steps(id,cell_id,facility_id,case_id,screen,step,from_status,to_status,actor_id,case_creator,previous_actor,second_person,single_person_allowed,version,form_second_person) "+
+   "VALUES(?,?,?,?,'rprep','a1','PENDING','SENT',?,?,?,false,false,3,false)",UUID.randomUUID(),CELL,FAC,c,RECEIVER,NURSE,RECEIVER));
+  take(c,2,"a1");
+  assertEquals(2,admin.queryForObject("SELECT count(*) FROM medicuria_referral.register_steps WHERE case_id=? AND form_second_person",Integer.class,c));
+ }
+ /** V570: only what is urgent is reminded, on the drawn register and among the ordinary referrals. */
+ @Test void onlyUrgentReferralsAreRemindedOnce(){
+  UUID calm=form(null,"Regional hospital","Patient consent"),urgent=form(null,"Regional hospital","Emergency");
+  for(UUID c:List.of(calm,urgent)){take(c,1,"a0");take(c,2,"a1");}
+  // Synthetic: written at the time of the test's choice, which no person can do through the service.
+  UUID waiting=UUID.randomUUID(),routine=UUID.randomUUID(),received=UUID.randomUUID();
+  admin.execute("ALTER TABLE medicuria_referral.referrals DISABLE TRIGGER USER");
+  sentAgo(waiting,FAC,OTHER,"URGENT");sentAgo(routine,FAC,OTHER,"ROUTINE");sentAgo(received,OTHER,FAC,"EMERGENCY");
+  admin.execute("ALTER TABLE medicuria_referral.referrals ENABLE TRIGGER USER");
+  admin.execute("ALTER TABLE medicuria_referral.register_cases DISABLE TRIGGER USER");
+  admin.update("UPDATE medicuria_referral.register_cases SET updated_at=now()-interval '3 hours'");
+  admin.execute("ALTER TABLE medicuria_referral.register_cases ENABLE TRIGGER USER");
+  Desk desk=new Desk(201);var relay=relay(desk,Clock.offset(Clock.systemUTC(),java.time.Duration.ofSeconds(5)));
+  relay.runOnce();relay.runOnce();
+  var about=new TreeSet<String>();for(var m:desk.told)about.add(String.valueOf(((Map<?,?>)m.get("fields")).get("escalationRef")));
+  UUID acceptance=admin.queryForObject("SELECT id FROM medicuria_referral.register_cases WHERE screen='raccept' AND source_case=?",UUID.class,urgent);
+  assertEquals(new TreeSet<>(List.of("m16:register/"+acceptance,"m16:referral/"+waiting,"m16:referral/"+received)),about);
+  assertEquals(3,desk.told.size(),"one reminder each");
+ }
+ private void sentAgo(UUID id,UUID from,UUID to,String urgency){
+  admin.update("INSERT INTO medicuria_referral.referrals(id,cell_id,facility_id,patient_ref,recipient_facility,reason_code,summary_sha256,status,version,creator_id,authorized_by,sent_by,urgency,updated_at,authorize_second_person,send_second_person,consent_required) "+
+   "VALUES(?,?,?,?,?,'SURGERY',?,'SENT',3,?,?,?,?,now()-interval '3 hours',false,false,false)",id,CELL,from,UUID.randomUUID(),to,"b".repeat(64),NURSE,RECEIVER,NURSE,urgency);
+ }
+ /** V570: two people change the referral settings until the hospital, with two people, decides that one is enough. */
+ @Test void oneOrTwoPeopleChangeTheReferralSettings(){
+  assertEquals(true,setting("referral_settings_second_person"));assertEquals(3,setting("referral_reply_days_2"));
+  var off=body(reg.proposeSetting(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.SettingProposal(false,"small hospital","referral_settings_second_person",null)));
+  UUID p=UUID.fromString((String)off.get("proposalId"));
+  assertEquals("independent_checker_required",assertThrows(Problem.class,()->reg.decideSetting(who(NURSE,FAC),UUID.randomUUID(),p,new ReferralRegisterStore.SettingDecision(true,null))).code);
+  assertThrows(Exception.class,()->admin.update("UPDATE medicuria_referral.register_setting_changes SET status='APPROVED',decided_by=proposed_by,decided_at=now(),second_person=false WHERE id=?",p),"the database refuses it too, whatever stamp is sent");
+  reg.decideSetting(who(RECEIVER,FAC),UUID.randomUUID(),p,new ReferralRegisterStore.SettingDecision(true,null));
+  var days=body(reg.proposeSetting(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.SettingProposal(null,"weekly clinic","referral_reply_days_2",5)));
+  assertEquals("APPROVED",days.get("status"));assertEquals(5,setting("referral_reply_days_2"));
+  assertEquals("invalid_request",assertThrows(Problem.class,()->reg.proposeSetting(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.SettingProposal(null,"too long","referral_reply_days_2",91))).code);
+ }
  @Test void receiverAcknowledgementNeedsAnotherPerson(){
   Reply c=reg.create(who(NURSE,FAC),UUID.randomUUID(),new ReferralRegisterStore.CreateRequest("rhandover",
    Map.of("f0","REC-1","f1","Ambulance","f2","Fall risk","f4","Ward B"),null,null,null));

@@ -39,9 +39,9 @@ public final class CredentialStore {
 
   public enum Method { PASSWORD, PIN }
 
-  public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED }
+  public enum Outcome { GRANTED, MUST_SET_PASSWORD_AND_PIN, MUST_SET_PIN, REFUSED, LOCKED, PIN_NOT_ALLOWED, /** Not checked and not counted: earlier tries of this staff ID still wait. */ BUSY }
 
-  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED }
+  public enum SetResult { OK, WRONG_CURRENT_SECRET, PASSWORD_TOO_SHORT, PASSWORD_TOO_COMMON, PIN_WRONG_LENGTH, PIN_DIGITS_ONLY, PIN_TOO_EASY, NOT_EXPECTED, BUSY }
 
   public record Result(Outcome outcome, String staffId, UUID userRef) {}
 
@@ -130,8 +130,11 @@ public final class CredentialStore {
     @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, Integer> e) { return size() > UNKNOWN_NAMES; }
   });
   private int unknownTry(String name) {
-    String key = name == null ? "" : name.strip().toUpperCase(java.util.Locale.ROOT);
-    return unknownTries.merge(key.length() > 80 ? key.substring(0, 80) : key, 1, (a, b) -> Math.min(a + b, 1000));
+    return unknownTries.merge(typedName(name), 1, (a, b) -> Math.min(a + b, 1000));
+  }
+  private static String typedName(String typed) {
+    String key = typed == null ? "" : typed.strip().toUpperCase(java.util.Locale.ROOT);
+    return key.length() > 80 ? key.substring(0, 80) : key;
   }
 
   /** The cell-scoped sign-in database connections, for the drawing-15 settings store (AdminSettingsStore, V434). */
@@ -223,15 +226,43 @@ public final class CredentialStore {
    * @param pinAllowedForRole false for roles that must use a password (admin and platform powers, spec D6).
    */
   public Result signIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now) throws Exception {
-    int[] wait = {0};
-    Result r = checkSignIn(cell, typedId, method, secret, pinAllowedForRole, now, wait);
-    waits.seconds(wait[0]); // after the transaction: no row lock and no connection is held meanwhile
-    return r;
+    return signIn(cell, typedId, method, secret, pinAllowedForRole, null, now);
   }
 
-  private Result checkSignIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, Instant now, int[] wait) throws Exception {
+  private final SignInTurns turns = new SignInTurns();
+  /**
+   * The same, with the SHA-256 of the device id cookie. The tries of one staff ID are checked one after the other, each after the wait of the one
+   * before it. A device on which this person has signed in before has a line of its own, so the person is not held up there by tries from elsewhere.
+   * {@link Outcome#BUSY} when too many already wait: the secret was not looked at.
+   */
+  public Result signIn(UUID cell, String typedId, Method method, char[] secret, boolean pinAllowedForRole, String deviceHash, Instant now) throws Exception {
     try {
       var id = accountId(cell, typedId);
+      String name = id.orElseGet(() -> typedName(typedId));
+      try (var turn = turns.enter("sign-in|" + cell + "|" + name + "|" + (knownDevice(cell, name, deviceHash) ? deviceHash : ""), waits)) {
+        if (turn == null) return new Result(Outcome.BUSY, null, null);
+        int[] wait = {0};
+        Result r = checkSignIn(cell, typedId, id, method, secret, pinAllowedForRole, now, wait);
+        turn.answerAfter(wait[0], waits); // after the transaction: no row lock and no connection is held meanwhile
+        return r;
+      }
+    } finally {
+      wipe(secret);
+    }
+  }
+
+  /** Whether this person has signed in on this device before (sign_in_events, V431). Without a device id: no. */
+  private boolean knownDevice(UUID cell, String staffId, String deviceHash) throws Exception {
+    if (deviceHash == null) return false;
+    try (var c = db.open(); var q = c.prepareStatement("SELECT 1 FROM medicuria_signin.sign_in_events e JOIN medicuria_signin.credentials k ON k.cell_id=e.cell_id AND k.user_ref=e.user_ref "
+        + "WHERE e.cell_id=? AND e.device_hash=? AND e.succeeded AND k.staff_id=? LIMIT 1")) {
+      q.setObject(1, cell); q.setString(2, deviceHash); q.setString(3, staffId);
+      try (var r = q.executeQuery()) { return r.next(); }
+    }
+  }
+
+  private Result checkSignIn(UUID cell, String typedId, java.util.Optional<String> id, Method method, char[] secret, boolean pinAllowedForRole, Instant now, int[] wait) throws Exception {
+    try {
       if (id.isEmpty() || secret == null || secret.length == 0 || secret.length > 256) {
         hasher.verifyAgainstNothing(secret == null ? new char[0] : secret);
         wait[0] = SignInLimiter.waitSeconds(unknownTry(typedId));
@@ -340,13 +371,17 @@ public final class CredentialStore {
    * so this page can never be used to guess passwords past the limit. Not for first sign-in or password-only accounts.
    */
   public SetResult changePin(UUID cell, String typedId, char[] password, char[] newPin, Instant now) throws Exception {
+    return changePin(cell, typedId, password, newPin, null, now);
+  }
+  public SetResult changePin(UUID cell, String typedId, char[] password, char[] newPin, String deviceHash, Instant now) throws Exception {
     try {
       var id = accountId(cell, typedId);
       if (id.isPresent()) {
         SetResult pinCheck = pinCheck(settings(cell), newPin, id.get());
         if (pinCheck != SetResult.OK) return pinCheck;
       }
-      Result checked = signIn(cell, typedId, Method.PASSWORD, password == null ? null : password.clone(), true, now);
+      Result checked = signIn(cell, typedId, Method.PASSWORD, password == null ? null : password.clone(), true, deviceHash, now);
+      if (checked.outcome() == Outcome.BUSY) return SetResult.BUSY;
       if (checked.outcome() == Outcome.MUST_SET_PASSWORD_AND_PIN || checked.outcome() == Outcome.MUST_SET_PIN) return SetResult.NOT_EXPECTED;
       if (checked.outcome() != Outcome.GRANTED) return SetResult.WRONG_CURRENT_SECRET;
       try (var c = tx()) {
@@ -437,10 +472,16 @@ public final class CredentialStore {
   }
 
   private UnlockOutcome pinCheck(UUID cell, UUID userRef, char[] pin, Instant now, String okKind, String deniedKind, String reason) throws Exception {
-    int[] wait = {0};
-    UnlockOutcome o = checkPin(cell, userRef, pin, now, okKind, deniedKind, reason, wait);
-    waits.seconds(wait[0]); // after the transaction, as at sign-in
-    return o;
+    // One at a time as at sign-in, in lines of their own: only a signed-in session reaches these checks, so tries at the sign-in page never hold them up.
+    try (var turn = turns.enter(okKind + "|" + cell + "|" + userRef, waits)) {
+      if (turn == null) return UnlockOutcome.REFUSED; // not checked and not counted
+      int[] wait = {0};
+      UnlockOutcome o = checkPin(cell, userRef, pin, now, okKind, deniedKind, reason, wait);
+      turn.answerAfter(wait[0], waits); // after the transaction, as at sign-in
+      return o;
+    } finally {
+      wipe(pin);
+    }
   }
 
   private UnlockOutcome checkPin(UUID cell, UUID userRef, char[] pin, Instant now, String okKind, String deniedKind, String reason, int[] wait) throws Exception {

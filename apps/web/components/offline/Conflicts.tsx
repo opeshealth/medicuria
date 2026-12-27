@@ -21,6 +21,8 @@ const REASONS=["CLINICAL_REVIEW","DUPLICATE_ENTRY","SUPERSEDED_BY_NEWER","DATA_E
 function Body(){
  const {t,lang,who}=useOf();
  const reasons=useFacilityCodes("/api/offline/proxy/facility-settings","conflict_reasons",REASONS,lang,x=>enumLabel(lang,"reason",x));
+ /** The hospital's own words for a reason; the built-in ones only for a code that is no longer on its list. */
+ const reasonWord=(code:string|null)=>reasons.find(x=>x.code===code)?.label??enumLabel(lang,"reason",code);
  const [status,setStatus]=useState("OPEN");
  const [page,setPage]=useState(0);
  const [open,setOpen]=useState("");
@@ -79,7 +81,7 @@ function Body(){
        <dt>{t("cf.differing")}</dt><dd>{c.differingFields.length?c.differingFields.join(", "):"—"}</dd></dl>
      </div>
     </div>
-    {c.status==="RESOLVED"?<Notice>{enumLabel(lang,"res",c.resolution)} · {enumLabel(lang,"reason",c.reasonCode)} · {t("cf.decidedBy")} {who(c.resolvedBy)} · {t("cf.finalVersion")}: {c.resultingVersion===null?"—":`v${c.resultingVersion}`}</Notice>:
+    {c.status==="RESOLVED"?<Notice>{enumLabel(lang,"res",c.resolution)} · {reasonWord(c.reasonCode)} · {t("cf.decidedBy")} {who(c.resolvedBy)} · {t("cf.finalVersion")}: {c.resultingVersion===null?"—":`v${c.resultingVersion}`}</Notice>:
     <div className={styles.formGrid}>
      <Field id="cf-res" label={t("cf.resolution")}>
       <select id="cf-res" className={styles.input} value={resolution} onChange={e=>setResolution(e.target.value)}>

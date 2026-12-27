@@ -18,7 +18,14 @@ import org.medicuria.programmes.Db.Reply;
 public class Coverage {
  static final String S="medicuria_programmes.";
  private final Db db;private final OwnerRecords owners;
- public Coverage(Db db,OwnerRecords owners){this.db=db;this.owners=owners;}
+ private final FacilityZones zones;
+ /** Direct construction (tests): the deployment zone is MEDICURIA_PROGRAMMES_FACILITY_ZONE when set, as in {@link Care}. */
+ public Coverage(Db db,OwnerRecords owners){this(db,owners,System.getenv().getOrDefault("MEDICURIA_PROGRAMMES_FACILITY_ZONE",""));}
+ @org.springframework.beans.factory.annotation.Autowired
+ public Coverage(Db db,OwnerRecords owners,@org.springframework.beans.factory.annotation.Value("${medicuria.programmes.facility-zone:}") String facilityZone){
+  this.db=db;this.owners=owners;this.zones=FacilityZones.programmes(facilityZone);}
+ /** The hospital's own day; asked before the transaction, because it may ask the scheduling service. */
+ private LocalDate today(Actor a){return LocalDate.ofInstant(db.clock.instant(),zones.readOrUtc(a.cell(),a.facility()));}
 
  private static long version(Map<String,Object> r){return ((Number)r.get("version")).longValue();}
  private static void at(Map<String,Object> row,Long expected){if(expected==null||version(row)!=expected)throw new Violation("stale_version");}
@@ -85,10 +92,11 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"applications WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"SUBMITTED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   if("GRIEVANCE".equals(r.get("kind"))&&a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    db.jdbc.update("UPDATE "+S+"applications SET status='UNDER_REVIEW',reviewer=?,updated_at=clock_timestamp(),version=version+1 WHERE id=?",a.id(),id);
    event(a,id,"REVIEWING","UNDER_REVIEW",why,null);
-   db.audit(a,cmd,"APPLICATION",id,"REVIEWING","SUBMITTED","UNDER_REVIEW",version(r)+1,m());
+   db.audit(a,cmd,"APPLICATION",id,"REVIEWING","SUBMITTED","UNDER_REVIEW",version(r)+1,FacilitySettings.decided(a,r,m()));
    return new Reply(200,db.one("SELECT * FROM "+S+"applications WHERE id=?",id));
   });
  }
@@ -102,7 +110,8 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"applications WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"UNDER_REVIEW".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   if("GRIEVANCE".equals(r.get("kind"))&&a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if("GRIEVANCE".equals(r.get("kind"))&&!a.id().equals(r.get("reviewer")))throw new Violation("independent_reviewer_required");
    if(yes&&!"GRIEVANCE".equals(r.get("kind"))&&ref==null)throw new Violation("approval_reference_required");
    // An answer read from the authority through its adapter (UhcAdapters.checkAuthority) cannot be overruled here: a declined request is not approved locally.
@@ -110,7 +119,7 @@ public class Coverage {
    String to=yes?"APPROVED":"REJECTED";
    db.jdbc.update("UPDATE "+S+"applications SET status=?,authority_ref=?,decision_reason=?,decided_by=?,decided_at=clock_timestamp(),updated_at=clock_timestamp(),version=version+1 WHERE id=?",to,ref,why,a.id(),id);
    event(a,id,to,to,why,ref);
-   db.audit(a,cmd,"APPLICATION",id,to,"UNDER_REVIEW",to,version(r)+1,m("kind",r.get("kind")));
+   db.audit(a,cmd,"APPLICATION",id,to,"UNDER_REVIEW",to,version(r)+1,FacilitySettings.decided(a,r,m("kind",r.get("kind"))));
    return new Reply(200,db.one("SELECT * FROM "+S+"applications WHERE id=?",id));
   });
  }
@@ -178,8 +187,9 @@ public class Coverage {
   }
   final long sum=total;
   for(String claim:claims)OwnerRecords.require(owners,a,"M20_CLAIM",claim,null);
+  LocalDate today=today(a);
   return db.command(a,cmd,"REMITTANCE",q,()->{
-   if(q.valueDate().isAfter(LocalDate.ofInstant(db.clock.instant(),java.time.ZoneOffset.UTC).plusDays(1)))throw new Violation("invalid_field",List.of("valueDate"));
+   if(q.valueDate().isAfter(today.plusDays(1)))throw new Violation("invalid_field",List.of("valueDate"));
    unlocked(a,q.valueDate(),q.valueDate());
    if(!db.rows("SELECT id FROM "+S+"remittances WHERE payer_ref=? AND remittance_ref=?",q.payerRef(),q.remittanceRef()).isEmpty())throw new Violation("already_recorded");
    UUID id=UUID.randomUUID();
@@ -219,10 +229,10 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"remittance_lines WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());lineUnlocked(a,r);
    if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("proposedBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r,"proposedBy");
    if(yes)db.jdbc.update("UPDATE "+S+"remittance_lines SET status='RESOLVED',resolved_by=?,resolve_reason=?,version=version+1 WHERE id=?",a.id(),why,id);
    else db.jdbc.update("UPDATE "+S+"remittance_lines SET status='DIFFERENCE',resolution=NULL,owner_record_ref=NULL,proposed_by=NULL,resolve_reason=?,version=version+1 WHERE id=?",why,id);
-   db.audit(a,cmd,"REMITTANCE_LINE",id,yes?"RESOLVED":"RETURNED","PROPOSED",yes?"RESOLVED":"DIFFERENCE",version(r)+1,m());
+   db.audit(a,cmd,"REMITTANCE_LINE",id,yes?"RESOLVED":"RETURNED","PROPOSED",yes?"RESOLVED":"DIFFERENCE",version(r)+1,FacilitySettings.decided(a,r,"proposedBy",m()));
    return new Reply(200,db.one("SELECT * FROM "+S+"remittance_lines WHERE id=?",id));
   });
  }
@@ -285,13 +295,13 @@ public class Coverage {
    at(r,q.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
    unlocked(a,LocalDate.parse((String)r.get("periodStart")),LocalDate.parse((String)r.get("periodEnd")).minusDays(1));
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if(yes)for(var old:db.rows("SELECT id,version FROM "+S+"cost_snapshots WHERE cost_centre_id=? AND period_start=? AND status='APPROVED' FOR UPDATE",r.get("costCentreId"),LocalDate.parse((String)r.get("periodStart")))){
     db.jdbc.update("UPDATE "+S+"cost_snapshots SET status='SUPERSEDED',version=version+1 WHERE id=?",old.get("id"));
     db.audit(a,cmd,"COST_SNAPSHOT",(UUID)old.get("id"),"SUPERSEDED","APPROVED","SUPERSEDED",version(old)+1,m("by",id.toString()));
    }
    db.jdbc.update("UPDATE "+S+"cost_snapshots SET status=?,approved_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",yes?"APPROVED":"REJECTED",a.id(),id);
-   db.audit(a,cmd,"COST_SNAPSHOT",id,yes?"APPROVED":"REJECTED","DRAFT",yes?"APPROVED":"REJECTED",version(r)+1,m("reason",why));
+   db.audit(a,cmd,"COST_SNAPSHOT",id,yes?"APPROVED":"REJECTED","DRAFT",yes?"APPROVED":"REJECTED",version(r)+1,FacilitySettings.decided(a,r,m("reason",why)));
    return new Reply(200,db.one("SELECT * FROM "+S+"cost_snapshots WHERE id=?",id));
   });
  }
@@ -346,8 +356,9 @@ public class Coverage {
    if(!"DOCUMENT".equals(p[0]))try{UUID.fromString(ref);}catch(IllegalArgumentException e){throw new Violation("invalid_field",List.of("reports"));}
    refs.add(p[0]+"|"+ref);
   }
+  LocalDate today=today(a);
   return db.command(a,cmd,"FINANCIAL_CLOSE",q,()->{
-   if(month.plusMonths(1).isAfter(LocalDate.ofInstant(db.clock.instant(),java.time.ZoneOffset.UTC)))throw new Violation("period_not_ended");
+   if(month.plusMonths(1).isAfter(today))throw new Violation("period_not_ended");
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,55))::text",a.facility()+"|close|"+month);
    unlocked(a,month,month);
    if(!db.rows("SELECT id FROM "+S+"financial_closes WHERE period_month=? AND status='PROPOSED'",month).isEmpty())throw new Violation("request_pending");
@@ -367,7 +378,7 @@ public class Coverage {
    var r=db.one("SELECT * FROM "+S+"financial_closes WHERE id=? FOR UPDATE",id);
    at(r,q.expectedVersion());
    if(!"PROPOSED".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("proposedBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r,"proposedBy");
    LocalDate month=LocalDate.parse((String)r.get("periodMonth"));
    db.jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,55))::text",a.facility()+"|close|"+month);
    if(yes){
@@ -376,7 +387,7 @@ public class Coverage {
    }
    String to=yes?"CLOSED":"REJECTED";
    db.jdbc.update("UPDATE "+S+"financial_closes SET status=?,closed_by=?,decision_reason=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",to,a.id(),why,id);
-   db.audit(a,cmd,"FINANCIAL_CLOSE",id,to,"PROPOSED",to,version(r)+1,m("period",month.toString()));
+   db.audit(a,cmd,"FINANCIAL_CLOSE",id,to,"PROPOSED",to,version(r)+1,FacilitySettings.decided(a,r,"proposedBy",m("period",month.toString())));
    return new Reply(200,db.one("SELECT * FROM "+S+"financial_closes WHERE id=?",id));
   });
  }

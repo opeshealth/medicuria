@@ -1,6 +1,8 @@
-/** Which language a page is shown in: the address, then the saved choice, then the browser. Only English and French exist. */
+/** Which language a page is shown in: the address, then the saved choice, then the hospital's default, then the browser. Only English and French exist. */
 export type DisplayLanguage = "en" | "fr";
 export const LANGUAGE_PREFERENCE = "synq_lang";
+/** The hospital's own default language, kept for the server. A cookie of its own: it is never taken for the person's choice. */
+export const HOSPITAL_LANGUAGE = "synq_hospital_lang";
 export const LANGUAGE_HEADER = "x-medicuria-display-language";
 
 export function displayLanguage(value: unknown): DisplayLanguage | null {

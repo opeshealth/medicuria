@@ -1,18 +1,27 @@
 // M29-S01 facility settings area: types, EN/FR text and pure helpers (unit-tested without a browser).
 type Locale="en"|"fr";
+import type {ChoicesFrom} from "./setting-choices.ts";
 export type Field={name:string;labelEn:string;labelFr:string;type:"text"|"integer"|"number"|"boolean"|"select"|"json"|"list"|"codes"|"lines"|"flag";required?:boolean;min?:number;max?:number;options?:string[];/** Words of a stored code: [English, French]. */optionLabels?:Record<string,[string,string]>;
  /** Dotted path of the present value in the setting's read answer, when it is not the field's own name. */
  currentPath?:string;
  /** json: the value is a list. asText: the service takes every value as text. sendEmpty: an emptied field is sent, so the value is cleared. */
  array?:boolean;asText?:boolean;sendEmpty?:boolean;
+ /** The choices are kept by another service: where they are read. */
+ choicesFrom?:ChoicesFrom;
+ /** text: small letters become capitals as they are typed; the signs the service takes (a pattern of the whole value), and that rule in words. */
+ upper?:boolean;shape?:string;shapeEn?:string;shapeFr?:string;
  /** An automatic safety check: switching it off asks again with a warning. */
  safety?:boolean;
+ /** The other way round: switching it on lets work go on without a check that protects patients, and warns. */
+ safetyWhenOn?:boolean;
  /** What stops when this is switched off, in words: said before saving, and asked a second time. */
  offEn?:string;offFr?:string};
-export type Setting={key:string;module:string;labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];
- ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap"|"installation";/** Read-only here: where the server's administrator changes it. */changedEn?:string;changedFr?:string;safety?:boolean;clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
- web:{read:string;valuePath?:string;/** How the value is changed (tools/build_facility_settings.py). */screen?:"module"|"form"|"page"|"installation"|"reception"|"profile"|"governance";
+export type Setting={key:string;module:string;/** Sub-heading inside a long module: English, French, place (registers/facility-settings-topics.json). */topic?:[string,string,number];labelEn:string;labelFr:string;type:string;default?:unknown;min?:number;max?:number;allowed?:string|string[];allowedFr?:string;
+ ownerService:string;readApi:string;writeApi:string;screenId:string;permission:string;effect:string;basis:string;state:"working"|"form_here"|"gap"|"installation";/** Read-only here: where the server's administrator changes it. */changedEn?:string;changedFr?:string;safety?:boolean;safetyWhenOn?:boolean;clinical?:boolean;gapEn?:string;gapFr?:string;helpEn?:string;helpFr?:string;
+ web:{read:string;valuePath?:string;/** How the value is changed (tools/build_facility_settings.py). */screen?:"module"|"form"|"page"|"installation"|"profile"|"governance";
   /** The module's own facility-settings API: browser base and the service's key. */module?:{base:string;key:string};write?:{path:string;method?:"PUT";/** A change waits for a second person: always, or when this path of the read answer is true. */secondPerson?:boolean;secondPersonFrom?:string;/** A header of the read answer that the change must carry. */scopeHeader?:string;/** Name of the version in the body (expectedVersion). */versionName?:string;command?:boolean;fixed?:Record<string,unknown>;fields:Field[];
+  /** Values saved in one document with this one: name in the body → dotted path in the read answer. Sent back as read. */
+  keep?:Record<string,string>;
   /** Optimistic version: dotted path (see valueAt) into the setting's read answer, sent as expectedVersion; 0 when the answer has none yet. */
   versionFrom?:string;
   /** Dotted path into the read answer that says whether this reader may change the value, and who may when they may not. */
@@ -89,11 +98,16 @@ const first=(row:Record<string,unknown>,names:string[])=>{
 export const changedBy=(row:Record<string,unknown>)=>first(row,["changedby","updatedby","proposedby","createdby","configuredby","decidedby","approvedby"]);
 export const changedAt=(row:Record<string,unknown>)=>first(row,["changedat","updatedat","proposedat","createdat","configuredat","decidedat","approvedat"]);
 export const reviewState=(row:Record<string,unknown>)=>first(row,["status","state","decision","reviewstate"]);
-export function limits(s:{min?:number;max?:number;allowed?:string|string[]}):string{
- const range=s.min!==undefined&&s.max!==undefined?s.min+" – "+s.max:s.max!==undefined?"≤ "+s.max:s.min!==undefined?"≥ "+s.min:"";
- return [Array.isArray(s.allowed)?s.allowed.join(", "):s.allowed||"",range].filter(Boolean).join("; ");
+/** What a value may be, in plain words. The register's sentence says it all; without one the choices are named (`say`), or the smallest and largest number given. */
+export function limits(s:{min?:number;max?:number;allowed?:string|string[];allowedFr?:string},locale:Locale,say:(code:string)=>string=v=>v):string{
+ const yesNo=locale==="fr"?"Oui ou non":"Yes or no";
+ if(typeof s.allowed==="string"&&s.allowed)return (locale==="fr"&&s.allowedFr)||s.allowed;
+ if(Array.isArray(s.allowed)&&s.allowed.length)return s.allowed.every(v=>typeof v==="boolean")?yesNo:s.allowed.map(v=>say(v.replace(/^image\/(.+)$/,(_,kind:string)=>kind.toUpperCase()))).join(", ");
+ if(s.min===0&&s.max===1)return yesNo;
+ return s.min!==undefined&&s.max!==undefined?s.min+" – "+s.max:s.max!==undefined?"≤ "+s.max:s.min!==undefined?"≥ "+s.min:"";
 }
-const WHY=new Set(["reason","reasonCode"]);
+/** The fields that say why: asked anew for every change, never filled with the last answer (the same list is in setting-view.ts). */
+const WHY=new Set(["reason","reasonCode","basisRef"]);
 /** Words of the codes many settings share, so that a form never shows the code itself. A field's own words (optionLabels) come first. */
 const SHARED_WORDS:Record<string,[string,string]>={en:["English","English"],fr:["Français","Français"],
  HOSPITAL_POLICY:["Decision of the hospital","Décision de l’hôpital"],STAFFING:["Number of staff available","Effectif disponible"],
@@ -127,12 +141,16 @@ export function presentInput(web:Setting["web"],read:unknown):Record<string,stri
 export const unanswered=(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>)=>write.fields.find(f=>(f.type==="boolean"||f.type==="flag")&&input[f.name]===undefined)?.name??null;
 /** The automatic safety checks this change switches off. */
 export const switchedOff=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>)=>write.fields.filter(f=>f.safety&&before[f.name]!==false&&input[f.name]===false);
+/** The rules this change switches on that take a check away: one person alone, or work without the check. */
+export const checkTakenAway=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>)=>write.fields.filter(f=>f.safetyWhenOn&&before[f.name]!==true&&input[f.name]===true);
 /** What stops with this change, or an empty text: the confirmation says it and asks once more. */
 export const stopsWith=(write:NonNullable<Setting["web"]["write"]>,before:Record<string,string|boolean>,input:Record<string,string|boolean>,locale:Locale)=>write.fields
  .filter(f=>f.offEn&&before[f.name]!==false&&input[f.name]===false).map(f=>(locale==="fr"?f.offFr:f.offEn)??f.offEn).join(" ");
 /** Body of a proposal, or the name of the first bad field. Empty optional fields are left out. */
 export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record<string,string|boolean>,commandId:string,read?:unknown):{body:Record<string,unknown>}|{bad:string}{
  const body:Record<string,unknown>={...(write.command?{commandId}:{}),...(write.fixed||{})};
+ // A service that saves several values together gets the others back as they were read; only this one changes. Copied, so that a changed value inside the document never alters the answer on screen.
+ for(const [name,path] of Object.entries(write.keep??{})){const v=valueAt(read,path);if(v!==undefined)body[name]=structuredClone(v);}
  // Owner APIs that refuse a stale write take the version the administrator saw, read from the setting's own GET answer.
  if(write.versionFrom){const v=Number(valueAt(read,write.versionFrom)??0);body[write.versionName??"expectedVersion"]=Number.isFinite(v)?v:0;}
  const put=(f:Field,value:unknown)=>{
@@ -152,7 +170,12 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
    put(f,n);
   }else if(f.type==="json"){
    try{const v=JSON.parse(text);if(!v||typeof v!=="object"||Array.isArray(v)!==(f.array===true))return {bad:f.name};put(f,v);}catch{return {bad:f.name};}
-  }else if(f.type==="list")put(f,text.split(",").map(x=>x.trim()).filter(Boolean));
+  }else if(f.type==="list"){
+   // min and max of a list: how many entries the service takes.
+   const all=text.split(",").map(x=>x.trim()).filter(Boolean);
+   if((f.min!==undefined&&all.length<f.min)||(f.max!==undefined&&all.length>f.max))return {bad:f.name};
+   put(f,all);
+  }
   else if(f.type==="lines")put(f,text.split("\n").map(x=>x.trim()).filter(Boolean).join("\n"));
   else if(f.type==="codes"){
    // One entry per line, code|English|French, sent as [{code,en,fr}] (the CODES settings of the operations modules).
@@ -161,7 +184,7 @@ export function proposal(write:NonNullable<Setting["web"]["write"]>,input:Record
    put(f,rows.map(([code,en,fr])=>({code,en,fr})));
   }
   else{
-   if((f.min!==undefined&&text.length<f.min)||(f.max!==undefined&&text.length>f.max)||(f.options&&!f.options.includes(text)))return {bad:f.name};
+   if((f.min!==undefined&&text.length<f.min)||(f.max!==undefined&&text.length>f.max)||(f.options&&!f.options.includes(text))||(f.shape&&!new RegExp("^(?:"+f.shape+")$").test(text)))return {bad:f.name};
    put(f,text);
   }
  }

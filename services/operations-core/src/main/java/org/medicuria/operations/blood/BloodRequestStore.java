@@ -25,10 +25,21 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public final class BloodRequestStore {
  private static final String ROLE="medicuria_operations_runtime";
- static final Set<String> PRODUCTS=Set.of("PACKED_RED_CELLS","WHOLE_BLOOD","PLATELETS","PLASMA");
  static final Set<String> URGENCY=Set.of("ROUTINE","URGENT","EMERGENCY");
- /** Input sanity bound mirrored by the database check, not a hospital rule (the blood bank decides what it issues). */
- static final int MAX_UNITS=20;
+ private static final java.util.regex.Pattern PRODUCT=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,23}");
+ /** What a request form of this hospital offers (V1690): the products with their names, the largest number of units, and how long a sample serves. */
+ public record Options(Object products,long maxUnits,long sampleValidityDays,/** After those days: WARN or REFUSE. */Object sampleAfterValidity,
+  /** The tests a bag needs before release. */Object screeningTests,/** The pages say what the setting says. */boolean bedsideNeedsSecondPerson,boolean reviewNeedsSecondPerson){}
+ private long setting(OperationWorkflow.Actor a,String key){return org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15",key);}
+ /** The hospital's own list for the forms; no patient data. For whoever asks for blood (m15:request) or works in the blood bank (m15:read). */
+ public Options options(OperationWorkflow.Actor a){
+  if(!a.permissions().contains("m15:request"))a.require("m15:read");
+  return scoped(a,()->new Options(org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_request_products"),
+   setting(a,"blood_request_max_units"),setting(a,"blood_sample_validity_days"),
+   org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_sample_after_validity"),
+   org.medicuria.operations.api.FacilitySettingValues.storedOrDefault(jdbc,a.cell(),a.facility(),"M15","blood_screening_tests_required"),
+   setting(a,BloodStore.BEDSIDE_RULE)!=0,setting(a,BloodStore.REVIEW_RULE)!=0));
+ }
  /** emergencyReason (V1334): the doctor signs an emergency release with the request itself; null = an ordinary request. */
  public record NewRequest(UUID commandId,UUID patientRef,String product,int units,String urgency,BigDecimal haemoglobin,String indication,boolean consentRecorded,Instant requiredBy,String emergencyReason){}
  /** A doctor signs that blood is given before the group and crossmatch are known. */
@@ -105,7 +116,7 @@ public final class BloodRequestStore {
   String product=r.product()==null?"":r.product().trim().toUpperCase(Locale.ROOT);
   String urgency=r.urgency()==null?"ROUTINE":r.urgency().trim().toUpperCase(Locale.ROOT);
   String why=r.indication()==null?"":r.indication().trim();
-  if(!PRODUCTS.contains(product)||!URGENCY.contains(urgency)||r.units()<1||r.units()>MAX_UNITS||why.length()<3||why.length()>1000)
+  if(!PRODUCT.matcher(product).matches()||!URGENCY.contains(urgency)||r.units()<1||why.length()<3||why.length()>1000)
    throw new WorkflowViolation("invalid_blood_action");
   BigDecimal hb=r.haemoglobin();
   final String emergency=r.emergencyReason()==null||r.emergencyReason().isBlank()?null:emergencyReason(a,r.emergencyReason());
@@ -124,6 +135,9 @@ public final class BloodRequestStore {
     if(!hash.equals(prior.get(0).getKey()))throw new WorkflowViolation("idempotency_collision");
     return prior.get(0).getValue();
    }
+   // V1690: the hospital's own list and limit, read after the replay check, so a retry of a stored request is never refused by a later change.
+   if(!org.medicuria.operations.api.FacilitySettingValues.codes(jdbc,a.cell(),a.facility(),"M15","blood_request_products").contains(product))throw new WorkflowViolation("blood_product_not_offered");
+   if(r.units()>setting(a,"blood_request_max_units"))throw new WorkflowViolation("blood_units_over_maximum");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_operations.blood_requests(request_id,cell_id,facility_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,"+
     "consent_recorded,requested_by,command_id,request_sha256,required_by,consent_required) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(cell_id,facility_id,requested_by,command_id) DO NOTHING",
@@ -138,7 +152,7 @@ public final class BloodRequestStore {
    event(a,id,1,"REQUESTED",r.commandId(),hash,urgency);
    if(emergency!=null)sign(a,id,r.patientRef(),emergency,r.commandId());
    else if(!"ROUTINE".equals(urgency))tellBank(a,r.commandId(),id,"EMERGENCY".equals(urgency)?"Emergency blood request / Demande de sang en extrême urgence":"Urgent blood request / Demande de sang urgente",
-    "Blood request {ref}: open Blood bank > Blood requests now.\nDemande de sang {ref} : ouvrir Banque de sang > Demandes de sang maintenant.");
+    "Blood request {ref}: open Blood bank > Blood requests now. / Demande de sang {ref} : ouvrir Banque de sang > Demandes de sang maintenant.");
    return emergency==null?now:one(a,"request_id=?",id);
   });
  }
@@ -161,7 +175,7 @@ public final class BloodRequestStore {
    release,a.cell(),a.facility(),request,patient,reason,a.actor(),cmd);
   releaseEvent(a,release,"SIGNED",cmd,reason);
   tellBank(a,cmd,request,"Emergency release of blood: act now / Délivrance de sang en urgence vitale : agir maintenant",
-   "A doctor has signed the emergency release for blood request {ref}. Reserve one of the units the hospital allows when the group is not known, then do the group and cross-match.\n"+
+   "A doctor has signed the emergency release for blood request {ref}. Reserve one of the units the hospital allows when the group is not known, then do the group and cross-match. / "+
    "Un médecin a signé la délivrance en urgence vitale pour la demande {ref}. Réservez une poche autorisée par l’hôpital quand le groupe est inconnu, puis faites le groupage et l’épreuve de compatibilité.");
  }
  private void releaseEvent(OperationWorkflow.Actor a,UUID release,String action,UUID cmd,String detail){
@@ -185,7 +199,7 @@ public final class BloodRequestStore {
    return one(a,"request_id=?",id);
   });
  }
- /** The review afterwards, by a doctor or the blood bank's reviewer, never by the person who signed. */
+ /** The review afterwards, by a doctor or the blood bank's reviewer, by another person than the one who signed unless the hospital chose otherwise (blood_review_needs_second_person). */
  public RequestView emergencyReview(OperationWorkflow.Actor a,UUID id,EmergencyReview r){
   if(r==null||r.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(!a.permissions().contains("m15:reaction_review"))a.require("m15:screen_review");
@@ -201,11 +215,13 @@ public final class BloodRequestStore {
     if(a.actor().equals(e.get("reviewed_by"))&&r.commandId().equals(e.get("review_command_id")))return one(a,"request_id=?",id);
     throw new WorkflowViolation("emergency_release_already_reviewed");
    }
-   if(a.actor().equals(e.get("signed_by")))throw new WorkflowViolation("second_person_required");
+   // The hospital chooses whether the person who signed may write the review (V1780). The review itself is always written.
+   boolean alone=a.actor().equals(e.get("signed_by"));
+   if(alone&&org.medicuria.operations.api.FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M15",BloodStore.REVIEW_RULE)!=0)throw new WorkflowViolation("second_person_required");
    UUID release=(UUID)e.get("release_id");
    jdbc.update("UPDATE medicuria_operations.blood_emergency_releases SET reviewed_by=?,reviewed_at=clock_timestamp(),review_outcome=?,review_note=?,review_command_id=? "+
     "WHERE cell_id=? AND facility_id=? AND release_id=? AND reviewed_by IS NULL",a.actor(),r.outcome(),note,r.commandId(),a.cell(),a.facility(),release);
-   releaseEvent(a,release,"REVIEWED",r.commandId(),r.outcome()+"|"+(note==null?"":note));
+   releaseEvent(a,release,alone?"REVIEWED_ALONE":"REVIEWED",r.commandId(),r.outcome()+"|"+(note==null?"":note));
    return one(a,"request_id=?",id);
   });
  }
@@ -235,10 +251,11 @@ public final class BloodRequestStore {
    to=jdbc.queryForList(holders,UUID.class,a.cell(),a.facility());
    LOG.log(System.Logger.Level.WARNING,"blood_request_nobody_on_shift command="+cmd);
    send(a,cmd,a.actor(),request,"Nobody of the blood bank is on shift: call them / Personne de la banque du sang n’est de service : appelez",
-    "Blood request {ref} is saved, but nobody who prepares blood is on shift in Medicuria. Call the blood bank now.\nLa demande de sang {ref} est enregistrée, mais personne qui prépare le sang n’est de service dans Medicuria. Appelez la banque du sang maintenant.");
+    "Blood request {ref} is saved, but nobody who prepares blood is on shift in Medicuria. Call the blood bank now. / La demande de sang {ref} est enregistrée, mais personne qui prépare le sang n’est de service dans Medicuria. Appelez la banque du sang maintenant.");
   }
   tell(a,cmd,to,request,title,body);
  }
+ /** body is "English / Français" on one line: a message keeps no line break, and the inbox shows the reader's half. */
  private void tell(OperationWorkflow.Actor a,UUID cmd,List<UUID> to,UUID request,String title,String body){
   if(messages!=null)for(UUID who:to)if(!who.equals(a.actor()))send(a,cmd,who,request,title,body);
  }
@@ -345,7 +362,7 @@ public final class BloodRequestStore {
    var r=cur.get(0);
    if(r.version()!=d.expectedVersion())throw new WorkflowViolation("stale_version");
    if(!canMove(r.status(),to))throw new WorkflowViolation("invalid_state_transition");
-   if(("ACKNOWLEDGE".equals(act)||"REFUSE".equals(act))&&r.requestedBy().equals(a.actor()))throw new WorkflowViolation("maker_checker_denied");
+   if(("ACKNOWLEDGE".equals(act)||"REFUSE".equals(act))&&r.requestedBy().equals(a.actor())&&setting(a,BloodStore.ANSWER_RULE)!=0)throw new WorkflowViolation("maker_checker_denied");
    if("CANCEL".equals(act)&&!r.requestedBy().equals(a.actor()))throw new WorkflowViolation("capability_denied");
    long v=r.version()+1;
    jdbc.update("UPDATE medicuria_operations.blood_requests SET status=?,version=?,decided_by=?,decided_at=clock_timestamp(),refusal_reason=COALESCE(?,refusal_reason) WHERE cell_id=? AND facility_id=? AND request_id=?",
@@ -353,11 +370,11 @@ public final class BloodRequestStore {
    event(a,id,v,to,d.commandId(),id.toString(),r.urgency());
    // The doctor who asked learns at once that the blood will not come, with the reason.
    if("REFUSED".equals(to))tell(a,d.commandId(),List.of(r.requestedBy()),id,"The blood bank cannot supply / La banque de sang ne peut pas fournir",
-    "Blood request {ref} was refused. Reason: "+why+"\nLa demande de sang {ref} a été refusée. Motif : "+why);
+    "Blood request {ref} was refused. Reason: "+why+" / La demande de sang {ref} a été refusée. Motif : "+why);
    // A request the blood bank has already taken up: they stop preparing it and know that the bag is free again.
    if("CANCELLED".equals(to)&&!"REQUESTED".equals(r.status()))tellBank(a,d.commandId(),id,"Blood request cancelled / Demande de sang annulée",
     "The doctor cancelled blood request {ref}. "+(freed>0?"Bags put back in stock: "+freed+".":"No bag was reserved for it.")+
-    "\nLe médecin a annulé la demande de sang {ref}. "+(freed>0?"Poches remises en stock : "+freed+".":"Aucune poche n’était réservée."));
+    " / Le médecin a annulé la demande de sang {ref}. "+(freed>0?"Poches remises en stock : "+freed+".":"Aucune poche n’était réservée."));
    return one(a,"request_id=?",id);
   });
  }

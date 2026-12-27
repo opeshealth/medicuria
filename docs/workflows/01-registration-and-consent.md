@@ -50,7 +50,6 @@ flowchart TD
 | --- | --- |
 | `m01.registration.patientNumberPrefix`, `m01.registration.patientNumberDigits` | SPH, 7 |
 | `m01.registration.patientSearchesPerMinute` | 120 |
-| `workflowRules.registration.sex_required` | on |
 | `privacy.careConsentRequired` (the record opens only with consent) | off |
 | `privacy.careConsentApproval` | at the desk, at once |
 | `privacy.careConsentValidDays` | 365 |

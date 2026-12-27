@@ -109,6 +109,15 @@ final class NursingTaskPgIntegrationTest {
   var tl=f.tasks(lead);var tn=f.tasks(nurse);var ts=f.tasks(supervisor);
   var settings=new NursingTaskReopenSettings(f.scoped(admin)::open,NursingFixture.AUTH);
   assertEquals("OUTCOME_AUTHOR_OR_SUPERVISOR",settings.settings(admin).get("allowedBy"),"install default is today's behaviour");
+  // the answer says whether the reader may reopen a task they marked done themselves; reception reads it too
+  for(var rule:NursingTaskReopenSettings.VALUES){
+   boolean on=!"DISABLED".equals(rule);
+   assertEquals(on,NursingTaskReopenSettings.ownAllowed(supervisor,rule),"supervisor "+rule);
+   for(var own:List.of("nursing_task:perform","nursing_task:desk_perform"))
+    assertEquals(on&&!"SUPERVISOR_ONLY".equals(rule),NursingTaskReopenSettings.ownAllowed(f.who(Set.of(own)),rule),own+" "+rule);
+  }
+  var desk=f.who(Set.of("nursing_task:desk_perform"));
+  assertEquals(true,new NursingTaskReopenSettings(f.scoped(desk)::open,NursingFixture.AUTH).settings(desk).get("mayReopenOwn"));
   refused("permission_denied",()->new NursingTaskReopenSettings(f.scoped(noRole)::open,NursingFixture.AUTH).change(noRole,UUID.randomUUID(),0L,"DISABLED","OWNER_DECISION",f.now));
   refused("invalid_settings",()->settings.change(admin,UUID.randomUUID(),0L,"ANYONE","OWNER_DECISION",f.now));
   // a performed task, ready to reopen

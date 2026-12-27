@@ -71,7 +71,8 @@ export async function safeFetch(origin,path,bearer,fetcher,{method="GET",body=nu
   const bytes=new Uint8Array(size);let off=0;for(const chunk of chunks){bytes.set(chunk,off);off+=chunk.length;}
   const parsedBody=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
   if(!parsedBody||typeof parsedBody!=="object"||Array.isArray(parsedBody))return {status:503};
-  return {status:200,body:parsedBody};
+  // 202: saved as a wish that waits for a second person; the caller hands that on.
+  return {status:200,...(r.status===202?{waits:true}:{}),body:parsedBody};
  }catch{return {status:503};}
  finally{clearTimeout(timeout);}
 }
@@ -135,7 +136,12 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
  if(sessionResolver!==null){
   if(typeof sessionResolver!=="function")
    return {error:reject(503,"session_resolver_invalid")};
-  try{staff=await sessionResolver(request);}catch{return {error:reject(401,"authentication_required")};}
+  try{staff=await sessionResolver(request);}catch(e){
+   // Not read is not signed out: 503 is read again by the page (lib/steady-reads.mjs).
+   if(e?.status===503)return {error:reject(503,"session_unavailable")};
+   if(e?.status===404)return {error:reject(404,"not_found")};
+   return {error:reject(401,"authentication_required")};
+  }
   const validSession=staff&&validUuid(staff.actorId)&&validUuid(staff.tenantId)&&
    validUuid(staff.facilityId)&&Number.isSafeInteger(staff.sessionExpiresAt)&&
    staff.sessionExpiresAt>Date.now()&&typeof staff.bearer==="string"&&
@@ -151,7 +157,8 @@ export async function admission(request,{env=process.env,fetcher=fetch,capabilit
   catch{return {error:reject(404,"not_found")};}
  }
 
- if(!staff.capabilities.includes(capability)||!additionalCapabilities.every(c=>staff.capabilities.includes(c)))return {error:reject(404,"not_found")};
+ // Several rights in a list: any one of them opens the read (a settings page is read by who may change it too).
+ if(![capability].flat().some(c=>staff.capabilities.includes(c))||!additionalCapabilities.every(c=>staff.capabilities.includes(c)))return {error:reject(404,"not_found")};
  const origin=configuredCellOrigin(env);
  if(!origin)return {error:reject(503,"cell_not_integrated")};
  const facility=await (facilityRead?.bearer===staff.bearer?facilityRead.answer:safeFetch(origin,"/api/v1/facility/context",staff.bearer,fetcher));

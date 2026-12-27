@@ -4,6 +4,8 @@
   "module": "M15",
   "labelEn": "One person may record and validate a blood group or a cross-match (1 = yes, 0 = no)",
   "labelFr": "Une seule personne peut saisir et valider un groupage ou une épreuve de compatibilité (1 = oui, 0 = non)",
+  "helpEn": "On: one technician may record and validate alone; another person confirms it afterwards. If only the head may do the second check (next setting), only the head may do it alone. Off: a second person must validate before the blood is used.",
+  "helpFr": "Activé : un technicien seul peut enregistrer et valider ; une autre personne confirme ensuite. Si seul le responsable peut faire le second contrôle (paramètre suivant), lui seul peut le faire. Désactivé : une seconde personne doit valider avant l’utilisation du sang.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -22,6 +24,8 @@
   "module": "M15",
   "labelEn": "A second qualified person of the blood bank may do the second check (1 = yes, 0 = no: the head only)",
   "labelFr": "Une deuxième personne qualifiée de la banque de sang peut faire le second contrôle (1 = oui, 0 = non : le responsable seulement)",
+  "helpEn": "On: a qualified colleague may do the second check. Nobody checks their own work, unless another setting lets one person do both. Off: only the head of the blood bank does it.",
+  "helpFr": "Activé : un collègue qualifié peut faire le second contrôle. Personne ne contrôle son propre travail, sauf si un autre paramètre laisse une seule personne faire les deux. Désactivé : seul le responsable de la banque de sang le fait.",
   "type": "INTEGER",
   "default": 1,
   "min": 0,
@@ -33,6 +37,26 @@
   "screenId": "M15-S01",
   "permission": "m15:configure",
   "effect": "immediate",
-  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right. Taking back a verified result stays with the head."
+  "basis": "AABB Technical Manual asks for a second qualified person, not for the head. 1 lets two scientists on duty check each other's group, cross-match and received unit (right m15:second_check). Nobody checks their own work with this right, unless blood_lab_one_person_allowed or blood_release_needs_second_person lets one person do both. Taking back a verified result stays with the head."
+ },
+ {
+  "key": "blood_reaction_report_days_after_end",
+  "module": "M15",
+  "labelEn": "Days after the end of a transfusion during which a reaction can be reported",
+  "labelFr": "Jours après la fin d’une transfusion pendant lesquels une réaction peut être signalée",
+  "helpEn": "A reaction to blood can still be recorded this many days after the transfusion. Some reactions appear only after weeks.",
+  "helpFr": "Une réaction au sang peut encore être enregistrée ce nombre de jours après la transfusion. Certaines réactions n’apparaissent qu’après des semaines.",
+  "type": "INTEGER",
+  "default": 28,
+  "min": 0,
+  "max": 180,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M15/facility-settings",
+  "writeApi": "POST /api/v1/operations/M15/facility-settings/{key}",
+  "screenId": "M15-S01",
+  "permission": "m15:configure",
+  "effect": "immediate",
+  "basis": "ISBT and CDC haemovigilance definitions: a delayed haemolytic reaction appears from 24 hours to 28 days after the transfusion, so the default is 28 days. 0 allows a report only while the transfusion runs. A reaction that is open is always reviewed, however old it is, by a second person unless blood_review_needs_second_person is 0."
  }
 ]

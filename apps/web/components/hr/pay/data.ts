@@ -24,6 +24,27 @@ export function payHome(rules:readonly RuleSet[]):{employer:string;country:strin
  const r=by("APPROVED")??by("DRAFT");
  return {employer:r?.employerCode??"",country:r?.countryCode??"",currency:String(r?.currency??"").trim()};
 }
+/** Number settings of the payroll service by key; null while they are not read, or when this reader may not read them. */
+export type PaySettings=Readonly<Record<string,number>>|null;
+/** The ways of paying the hospital uses, by the values of the account form. Not read: all of them, and the service says it when one is switched off. */
+export function payWays(s:PaySettings):("BANK"|"MOMO"|"CASH")[]{
+ return ([["BANK","pay_bank_transfer_enabled"],["MOMO","pay_mobile_money_enabled"],["CASH","cash_payment_allowed"]] as const).filter(([,key])=>s?.[key]!==0).map(([way])=>way);
+}
+/** The names of the first two bands of weekday overtime with the hours the pay run uses; without a number while the settings are not read. */
+export function overtimeBandWords(s:PaySettings):{first:[string,string];next:[string,string]}{
+ const a=s?.overtime_first_band_hours,b=s?.overtime_next_band_hours;
+ return {first:a===undefined?["Weekday, first hours","Semaine, premières heures"]:a===1?["Weekday, first hour","Semaine, 1re heure"]:[`Weekday, first ${a} hours`,`Semaine, ${a} premières h`],
+  next:b===undefined?["Weekday, next hours","Semaine, heures suivantes"]:b===1?["Weekday, next hour","Semaine, heure suivante"]:[`Weekday, next ${b} hours`,`Semaine, ${b} h suivantes`]};
+}
+/** The CNPS figures of the settings as the rates form starts with them. They are a proposal: pay follows the approved rates only. */
+export function proposedCnps(s:PaySettings):Record<string,string>{
+ const out:Record<string,string>={};
+ for(const [field,key] of [["cnpsEmp","cnps_pension_employee_bp"],["cnpsEr","cnps_pension_employer_bp"],["family","cnps_family_employer_bp"],["accident","cnps_accident_employer_bp"]])
+  {const bp=s?.[key];if(bp!==undefined)out[field]=String(bp/100);}
+ // A ceiling of 0 would cut every contribution to nothing, so it is never proposed.
+ if(s?.cnps_ceiling)out.cnpsCap=String(s.cnps_ceiling);
+ return out;
+}
 /** The month (YYYY-MM) that lies n months from the hospital's present month. */
 export const monthFromToday=(n:number)=>{const [y,m]=facilityToday().split("-").map(Number);return new Date(Date.UTC(y,m-1+n,1)).toISOString().slice(0,7);};
 /** First and last day of the month of a date, "YYYY-MM-DD"; `add` months later. */

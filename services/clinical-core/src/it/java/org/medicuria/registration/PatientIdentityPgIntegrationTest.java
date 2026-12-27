@@ -87,13 +87,14 @@ final class PatientIdentityPgIntegrationTest {
   }
  }
 
- /** A patient registered with no sex (emergency intake, or the facility rule off) may complete it later; until then it reads as not recorded (null). */
+ /** A patient registered with no sex (emergency intake) may complete it later; until then it reads as not recorded (null). */
  @Test void aSexNotYetRecordedReadsAsNullAndIsCompletedLater()throws Exception{
   ready();fixtures();var reg=who(ALL);
-  try(Connection c=admin()){exec(c,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'registration.sex_required',1,?,false,'HOSPITAL_POLICY',?,now())",tenant,fac,UUID.randomUUID(),UUID.randomUUID());}
-  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],knownSex("Later Sex",null),now);
+  var cmd=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],knownSex("Later Sex",RegistrationDraft.AdministrativeSex.FEMALE),now);
   assertEquals(RegistrationJdbc.State.COMMITTED,new RegistrationJdbc(scopedFor(new TrustedAccessContext[]{reg})).create(reg,cmd,true,true,true,false,now).state());
   UUID p=cmd.patientId();var s=svc(reg);
+  // As an emergency intake leaves it: nothing recorded yet.
+  try(Connection c=admin()){exec(c,"UPDATE patient_registration_demographics SET administrative_sex=NULL WHERE patient_id=?",p);}
   var read=s.read(reg,p);assertTrue(read.containsKey("administrativeSex"));assertNull(read.get("administrativeSex"));
   assertEquals(2L,s.changeDemographics(reg,UUID.randomUUID(),p,1,knownSex("Later Sex",RegistrationDraft.AdministrativeSex.FEMALE),false,"DATA_ENTRY_ERROR",now).revision());
   assertNull(str("SELECT administrative_sex FROM patient_demographic_history WHERE patient_id=? AND revision=1",p),"the superseded state had no sex recorded");
@@ -193,6 +194,50 @@ final class PatientIdentityPgIntegrationTest {
   refused("patient_merged",()->svc(reg).verifyIdentity(who(ALL),UUID.randomUUID(),dup,2,"national-id-check-9",now));
   assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='patient.merged'",dup));
   assertEquals(2L,count("SELECT count(*) FROM patient_identity_events WHERE patient_id=?",dup),"request + approval");
+ }
+
+ /** Rule registration.identity_second_person off (V1543): the registrar may verify, and the event, the history and the audit say that one person did both. */
+ @Test void theRegistrarMayVerifyOnlyWhenTheHospitalAllowsItAndTheHistorySaysSo()throws Exception{
+  ready();fixtures();var reg=who(ALL);UUID p=register(reg,"Rose Ngo");
+  refused("maker_checker_same_person",()->svc(reg).verifyIdentity(reg,UUID.randomUUID(),p,1,"national-id-check-3",now));
+  // While the rule is on the database refuses it too, even when the writer claims the stamp.
+  assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"INSERT INTO patient_identity_events(tenant_id,facility_id,event_id,command_id,patient_id,patient_revision,event_kind,evidence_ref,actor_id,recorded_at,single_person_allowed) VALUES(?,?,?,?,?,2,'IDENTITY_VERIFIED','national-id-check-3',?,now(),true)",
+   reg.tenantId(),reg.facilityId(),UUID.randomUUID(),UUID.randomUUID(),p,reg.actorId());}});
+  // The choice of another facility changes nothing here.
+  switchOff("registration.identity_second_person",who(tenant,fac2,Set.of("clinical:workflow_rules")),who(tenant,fac2,Set.of("clinical:workflow_rules")));
+  refused("maker_checker_same_person",()->svc(reg).verifyIdentity(reg,UUID.randomUUID(),p,1,"national-id-check-3",now));
+  switchOff("registration.identity_second_person",who(Set.of("clinical:workflow_rules")),who(Set.of("clinical:workflow_rules")));
+  UUID cmd=UUID.randomUUID();
+  assertEquals(2L,svc(reg).verifyIdentity(reg,cmd,p,1,"national-id-check-3",now).revision());
+  assertTrue(svc(reg).verifyIdentity(reg,cmd,p,1,"national-id-check-3",now).replayed(),"a retry is a replay");
+  assertEquals(1L,count("SELECT count(*) FROM patient_identity_events WHERE command_id=? AND single_person_allowed",cmd));
+  assertEquals(1L,count("SELECT count(*) FROM safety_command_audit WHERE command_id=? AND operation='patient.identity_verified_one_person'",cmd));
+ }
+
+ /** Two administrators switch a rule off: a second-person rule waits for both. */
+ private void switchOff(String rule,TrustedAccessContext... admins)throws Exception{
+  for(var a:admins)try(Connection c=scopedFor(new TrustedAccessContext[]{a}).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,a,UUID.randomUUID(),rule,null,false,"STAFFING",now);c.commit();}
+ }
+ /** Rule registration.merge_second_person off (V1540): the person who asked may decide, the history says so, and the database reads the rule itself. */
+ @Test void onePersonMayDecideAMergeOnlyWhenTheHospitalAllowsItAndTheHistorySaysSo()throws Exception{
+  ready();fixtures();var reg=who(ALL);UUID dup=register(reg,"Paul Ekane"),keep=register(reg,"Paul Ekané"),other=register(reg,"Paule Ekane");
+  UUID r1=UUID.randomUUID(),r2=UUID.randomUUID();
+  svc(reg).requestMerge(reg,UUID.randomUUID(),r1,dup,keep,"duplicate-review-0101",now);svc(reg).requestMerge(reg,UUID.randomUUID(),r2,other,keep,"duplicate-review-0102",now);
+  refused("maker_checker_same_person",()->svc(reg).decideMerge(reg,UUID.randomUUID(),r1,true,"CONFIRMED_SAME",now));
+  // While the rule is on the database refuses it too, even when the writer claims the stamp.
+  assertThrows(SQLException.class,()->{try(Connection c=admin()){exec(c,"UPDATE patient_merge_requests SET status='REJECTED',decided_by=requested_by,decided_at=now(),decision_reason='NOT_SAME_PERSON',single_person_allowed=true WHERE request_id=?",r1);}});
+  // The choice of another facility changes nothing here.
+  switchOff("registration.merge_second_person",who(tenant,fac2,Set.of("clinical:workflow_rules")),who(tenant,fac2,Set.of("clinical:workflow_rules")));
+  refused("maker_checker_same_person",()->svc(reg).decideMerge(reg,UUID.randomUUID(),r1,true,"CONFIRMED_SAME",now));
+  switchOff("registration.merge_second_person",who(Set.of("clinical:workflow_rules")),who(Set.of("clinical:workflow_rules")));
+  UUID cmd=UUID.randomUUID();
+  assertEquals(2L,svc(reg).decideMerge(reg,cmd,r1,true,"CONFIRMED_SAME",now).revision());
+  assertTrue(svc(reg).decideMerge(reg,cmd,r1,true,"CONFIRMED_SAME",now).replayed(),"a retry is a replay");
+  assertEquals("one-person:"+r1,str("SELECT evidence_ref FROM patient_identity_events WHERE command_id=?",cmd));
+  assertEquals("true",str("SELECT single_person_allowed::text FROM patient_merge_requests WHERE request_id=?",r1));
+  var decider=who(ALL);UUID cmd2=UUID.randomUUID();svc(decider).decideMerge(decider,cmd2,r2,false,"NOT_SAME_PERSON",now);
+  assertNull(str("SELECT evidence_ref FROM patient_identity_events WHERE command_id=?",cmd2),"two people: nothing to say");
  }
 
  @Test void aRejectedMergeChangesNothingAndAStaleBasisBlocksApproval()throws Exception{

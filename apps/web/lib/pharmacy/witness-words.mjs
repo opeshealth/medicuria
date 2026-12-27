@@ -7,5 +7,6 @@ export const WITNESS_WORDS={
  witness_pin_refused:["The staff ID or the PIN of the second person is not right. Nothing was handed over. Try again.","L’identifiant ou le PIN de la seconde personne n’est pas correct. Rien n’a été remis. Réessayez."],
  witness_pin_locked:["Too many wrong PINs. Ask another nurse, pharmacist or doctor. Nothing was handed over.","Trop de PIN erronés. Demandez à un autre infirmier, pharmacien ou médecin. Rien n’a été remis."],
  witness_pin_unavailable:["The PIN of the second person cannot be checked right now. Nothing was handed over. Try again, or call the administrator.","Le PIN de la seconde personne ne peut pas être vérifié pour le moment. Rien n’a été remis. Réessayez ou appelez l’administrateur."],
+ controlled_by_name:["This medicine is always controlled. It cannot be written as not controlled.","Ce médicament est toujours contrôlé. Il ne peut pas être noté comme non contrôlé."],
  controlled_needs_witness:["A controlled medicine always has a second person. Switch the witness on.","Un médicament contrôlé a toujours une seconde personne. Activez le témoin."],
 };

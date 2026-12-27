@@ -84,7 +84,15 @@ public class ReferralApplication{
    http.csrf(AbstractHttpConfigurer::disable).sessionManagement(s->
     s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
     .authorizeHttpRequests(a->a.anyRequest().authenticated())
-    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()));
+    .oauth2ResourceServer(o->o.jwt(Customizer.withDefaults()))
+    // Sign-in keys that could not be read say nothing about the person: 503, and the page asks again. Without this the fault ends as 401, "signed out".
+    .addFilterBefore((q,r,next)->{
+     try{next.doFilter(q,r);}
+     catch(org.springframework.security.authentication.AuthenticationServiceException e){
+      var a=(jakarta.servlet.http.HttpServletResponse)r;a.setStatus(503);a.setHeader("Cache-Control","no-store");a.setContentType("application/json");
+      a.getWriter().write("{\"error\":\"identity_unavailable\"}");
+     }
+    },org.springframework.security.web.authentication.logout.LogoutFilter.class);
    return http.build();
   }
   /** Accepts tokens only from the configured https issuer and for this service's audience. Without them the service does not start. */
@@ -114,7 +122,7 @@ public class ReferralApplication{
     case "identity_denied","grant_expired"->401;
     case "grant_denied","permission_denied","independent_checker_required","consent_denied","doctor_referral_right_off"->403;
     case "not_found"->404;
-    case "invalid_transition","stale_version","already_answered","evidence_unavailable","idempotency_collision",
+    case "invalid_transition","stale_version","already_answered","evidence_unavailable","form_consent_missing","idempotency_collision",
          "proof_wrong_scope","evidence_request_already_decided","evidence_not_issued","evidence_claim_changed",
          "setting_proposal_open","setting_already_decided"->409;
     case "command_outcome_unavailable","db_role_denied","consent_unavailable","consent_not_configured","evidence_issuer_not_configured",

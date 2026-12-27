@@ -119,10 +119,10 @@ public final class SyntheticTestCompositionRoot {
   // its last start. Each token keeps its own short life (OidcTemporalFence).
   var verifier=new SyntheticTestIdentityVerifier(cfg,clock,clock.instant().plus(java.time.Duration.ofDays(3650)));
   BearerAdmission bearer=SyntheticRoster.admission(verifier,roster,cfg);
-  // Hospital setting MEDICURIA_CLINICAL_CONSENT_CHECK (off by default: consent never holds up care, owner 22 December 2026). On: every chart, triage and
-  // encounter request also asks the privacy service, under the purpose agreed for patient.demographics, and a refusal or no answer refuses it.
+  // Hospital setting MEDICURIA_CLINICAL_CONSENT_CHECK, read as in every other image. On: the privacy service is asked under the purpose agreed for
+  // patient.demographics, and a refusal or no answer refuses the request.
   final org.medicuria.production.ConsentEvidencePort consentAnswer=consent;
-  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource evidence="1".equals(optionalSetting(env,"MEDICURIA_CLINICAL_CONSENT_CHECK"))
+  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource evidence=org.medicuria.production.ClinicalConsentCheck.on(env)
    ?new org.medicuria.production.ConsentBackedEvidenceSource((a,patient,capability,now)->consentAnswer.evaluate(a,patient,"patient.demographics",now))
    :roster.evidence(clock);
   var keys=new SyntheticKeyResolver(cfg);
@@ -172,7 +172,8 @@ public final class SyntheticTestCompositionRoot {
   var chart=new LongitudinalAuthenticatedGateway(new LongitudinalJdbcPersistence(ds,keys),
     new org.medicuria.observation.ObservationAdmissionGuard(observationSources.terminology(),observationPolicies,observationSources.devices(),deviceRule),
     quarantineSink,org.medicuria.observation.ObservationAlertJdbc::record,signing)
-    .workflowRules(org.medicuria.workflowrules.WorkflowRules.reader(scoped)).readAudit(org.medicuria.persistence.RecordReadAudit::writeForChart);
+    .workflowRules(org.medicuria.workflowrules.WorkflowRules.reader(scoped)).readAudit(org.medicuria.persistence.RecordReadAudit::writeForChart)
+    .openLabour(org.medicuria.nursing.api.PregnancyReads::inLabour);
   // Portal CARE_TEAM_READ (V1140), as in production: opening the chart while the patient withdrew the choice is flagged and recorded, never refused.
   var portalChoices=new org.medicuria.consent.PortalCareTeamChoices(a->scoped.forActor(a).open());
   HttpHandler longitudinal=new LongitudinalHttpHandler(bearer,evidence,chart,clock).portalChoices(portalChoices);
@@ -205,7 +206,7 @@ public final class SyntheticTestCompositionRoot {
   var medicationServices=medicationContent.map(org.medicuria.medication.M30MedicationContent::new).map(m->org.medicuria.medication.MedicationHttpHandler.over(medicationGate,m,m,new org.medicuria.production.PrescribingPatientState())).orElseGet(()->org.medicuria.medication.MedicationHttpHandler.refusing(medicationGate));
   // The end of a stay ends its medicines and closes the visit in the same transaction.
   var stayEnding=org.medicuria.facility.api.StayEnding.of(new org.medicuria.medication.MedicationStayEnding(a->()->scoped.forActor(a).open(),medicationServices),new org.medicuria.longitudinal.StayVisits(persistence));
-  adtHandler.withStayEnding(stayEnding);deathConfirmations.withStayEnding(stayEnding);
+  adtHandler.withStayEnding(stayEnding).withOpenLabour(org.medicuria.nursing.api.PregnancyReads::inLabour);deathConfirmations.withStayEnding(stayEnding);
   // The records office records deaths too: the medicines stop there as on the ward.
   registry.recordedDeaths(new org.medicuria.registration.api.RecordedDeaths(){
    @Override public void stopOrders(java.sql.Connection c,org.medicuria.security.TrustedAccessContext a,java.util.UUID command,java.util.UUID patient,java.time.Instant now)throws java.sql.SQLException{stayEnding.stopMedicines(c,a,command,patient,null,true,now);}
@@ -274,7 +275,8 @@ public final class SyntheticTestCompositionRoot {
    var escalationWarnings=new java.util.ArrayList<String>();
    var imagingEscalation=org.medicuria.imaging.ImagingEscalationWorker.configured(key->{String v=env.apply(key);
      return org.medicuria.laboratory.LabCriticalSweepWorker.FACILITIES.equals(key)&&(v==null||v.isBlank())?String.join(",",listed.facilities(peerTenant)):v;},peerTenant,imagingGate,
-     a->new org.medicuria.imaging.ImagingJdbc(()->scoped.forActor(a).open(),imagingGate,imagingAppointments,imagingViewer,imagingWorklist).escalateOverdue(a,moduleClock.instant()),escalationWarnings);
+     a->{var sweep=new org.medicuria.imaging.ImagingJdbc(()->scoped.forActor(a).open(),imagingGate,imagingAppointments,imagingViewer,imagingWorklist);
+      sweep.escalateOverdue(a,moduleClock.instant());sweep.tellUnreported(a,moduleClock.instant());},escalationWarnings);
    for(String w:escalationWarnings)System.getLogger("org.medicuria.testdeployment").log(System.Logger.Level.WARNING,w);
    if(imagingEscalation!=null)imagingEscalation.start();
    // Scanner worklist entries the server did not confirm are sent again, as in production; off unless MEDICURIA_M12_WORKLIST_WORKER_* is set.
@@ -360,6 +362,8 @@ public final class SyntheticTestCompositionRoot {
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env,null,arrivalWarnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(eligibility.atReception())
+    // Cancelling an arrival closes the triage case opened from it.
+    .closingTriage(triagePort)
     // Charge point TRIAGE, as in production: the triage desk's own answer.
     .withTriageHold(eligibility::heldAtTriage)
     // V1157, as in production: appointments marked Arrived, read through the M02 API, and the floor names of the patient phone.

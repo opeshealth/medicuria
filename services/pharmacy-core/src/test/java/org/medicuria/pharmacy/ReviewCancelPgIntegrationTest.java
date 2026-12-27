@@ -13,7 +13,7 @@ import org.medicuria.pharmacy.Db.Reply;
 import org.medicuria.pharmacy.Domain.*;
 
 /** "Cancel order" on Medication Review against PostgreSQL as the restricted runtime role: nothing is given afterwards and the doctor is told. SYNTHETIC data only. */
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,PharmacyPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,SupplyService.class,PharmacyPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class ReviewCancelPgIntegrationTest {
  static final String UNIT="SYN-UNIT",LOC="SYN-LOC",PROD="SYN-PROD-C",WHY="Synthetic: the dose is not safe";

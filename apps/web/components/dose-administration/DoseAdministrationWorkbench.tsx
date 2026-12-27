@@ -24,6 +24,8 @@ import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {handOff,takeContext} from "../../lib/dose-administration/task-context";
 import {uuid} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
+import {routeUse} from "../../lib/dose-administration/route-use.mjs";
+import {missingWords} from "./missing-details";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {DetailPanel} from "../ui/DetailPanel";
 import {dict,errorText,type Lang,type Key} from "./dose-administration-i18n";
@@ -31,7 +33,7 @@ import styles from "../../app/workforce/referrals/referrals.module.css";
 import marCss from "./mar.module.css";
 import {ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListFoot,ListTools,PrintRow,SortHead,headAction,listIn,printButton,drawnStyles} from "../nursing/NursePage";
 import {Cols,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
-import {facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,facilityToday,facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profile";
 
 type Due={doseId:string;patientId:string;medicationDisplay:string|null;scheduledAt:string|null;overdue:boolean};
 type Worklist={items:Due[];total:number;overdue:number};
@@ -44,13 +46,13 @@ type Dose={doseId:string;orderVersion:number;medication:string;medicationDisplay
 type Mar={patientId:string;doses:Dose[];safety:{revision:number;complete:boolean;missingInputIds:string[];staleInputIds:string[]}};
 type Hist={record:Record<string,unknown>;corrections:Record<string,unknown>[]};
 /** The hospital's approved lists (W1-04): identity methods and reasons come only from the ACTIVE administration policy, with its reviewed wording. */
-type PickLists={policyVersion:number;identityMethods:{code:string;manual:boolean}[];reasonCodes:Record<"OMITTED"|"REFUSED"|"HELD"|"LATE"|"CORRECTION",string[]>;escalationRequiredOutcomes:string[];correctionWitnessRequired:boolean;downtimeProcedureConfigured:boolean;labels:Record<string,{en?:string;fr?:string}>};
+type PickLists={policyVersion:number;identityMethods:{code:string;manual:boolean}[];reasonCodes:Record<"OMITTED"|"REFUSED"|"HELD"|"LATE"|"CORRECTION",string[]>;escalationRequiredOutcomes:string[];correctionWitnessRequired:boolean;downtimeProcedureConfigured:boolean;/** Hospital settings: the places on the body offered, and whether batch and expiry must be written. */administrationSites?:{system:string;code:string;en:string;fr:string;uses:("VEIN"|"INJECTION")[]}[];batchAndExpiryRequired?:boolean;labels:Record<string,{en?:string;fr?:string}>};
 type WitnessRequest={checkId:string;doseId:string;patientId:string;orderVersion:number;checkedBy:string;checkedAt:string;validUntil:string;medicationDisplay:string|null;doseValue:string|null;unit:string|null;route:string|null;scheduledAt:string|null;orderDescribed:boolean};
 type CheckWitness={checkId:string;doseId:string;witnessRequired:boolean;validUntil:string;expired:boolean;attestation:{attestationId:string;witnessId:string;attestedAt:string}|null};
 type CorrectionWitness={attestationId:string;witnessId:string;attestedAt:string};
 const HEADING:Record<DoseAdministrationScreen,Key>={"M09-S01":"s01","M09-S02":"s02","M09-S03":"s03","M09-S04":"s04","M09-S05":"s05"};
 const MAR_SLOTS=[{id:"00",label:"00:00–05:59",en:"Night",fr:"Nuit",from:0,to:5},{id:"06",label:"06:00–11:59",en:"Morning",fr:"Matin",from:6,to:11},{id:"12",label:"12:00–17:59",en:"Afternoon",fr:"Après-midi",from:12,to:17},{id:"18",label:"18:00–23:59",en:"Evening",fr:"Soir",from:18,to:23}] as const;
-const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:"",alreadyGiven:""};
+const EMPTY={patient:"",dose:"",orderVersion:"",safetyRev:"",identityMethod:"",scanRef:"",scanReason:"",medSystem:"",medCode:"",doseValue:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",siteSystem:"",siteCode:"",checkId:"",attestationId:"",occurredAt:"",entryMode:"",lateReason:"",downtimeRef:"",outcome:"",reasonCode:"",escalationRef:"",reviewAt:"",kind:"",purpose:"",alreadyGiven:"",batch:"",expiry:"",notKnown:"",notKnownWhy:""};
 type Form=typeof EMPTY;
 const clean=(o:Record<string,unknown>)=>Object.fromEntries(Object.entries(o).filter(([,v])=>v!==""&&v!==undefined&&v!==null));
 const newCommand=()=>uuidV4().toLowerCase();
@@ -246,10 +248,20 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  };
  const record=async()=>{
   const v=num(f.orderVersion),r=num(f.safetyRev);if(!v||!r||!f.entryMode||!uuid.test(f.checkId))return invalid();
+  // The hospital decides whether batch and expiry must be written; what is written must be readable and not past.
+  const lot=f.batch.trim(),typed=f.expiry.trim(),m=/^(0[1-9]|1[0-2])\/(20\d\d)$/.exec(typed),expiry=m?m[2]+"-"+m[1]:"";
+  // "Not known" with its reason: the dose is recorded and the ward manager sees what is missing.
+  const unknown=!!f.notKnown,why=f.notKnownWhy.trim();
+  if(unknown&&why.length<3){setNotice("");setError(t("notKnownMissing"));return;}
+  if((!unknown&&batchAsked&&!lot)||(!expiry&&((!unknown&&batchAsked)||typed))){setNotice("");setError(t("batchMissing"));return;}
+  if(expiry&&expiry<facilityToday().slice(0,7)){setNotice("");setError(t("packExpired"));return;}
+  // A drip or an injection names its place when the hospital's list has one for it; the service refuses it otherwise.
+  const use=routeUse(f.routeCode);
+  if(!unknown&&!f.siteCode.trim()&&(use==="VEIN"||use==="INJECTION")&&sites.some(x=>x.uses.includes(use))){setNotice("");setError(t("e_site_required"));return;}
   const medLabel=selected?.medicationDisplay??f.medCode;
   const ok=await ask({title:t("record"),message:`${name(f.patient)} · ${medLabel} · ${f.doseValue} ${f.unitCode} (${f.routeCode})`,confirmLabel:t("record"),tone:"primary"});
   if(!ok)return;
-  void send("administer",f.dose,{...ident(),orderVersion:v,safetyRevision:r,checkId:f.checkId.trim(),...given(),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt),entryMode:f.entryMode,lateReasonCode:f.lateReason.trim(),downtimeRef:f.downtimeRef.trim(),witnessAttestationId:f.attestationId.trim()});
+  void send("administer",f.dose,{...ident(),orderVersion:v,safetyRevision:r,checkId:f.checkId.trim(),...given(),site:codedOf(f.siteSystem,f.siteCode),occurredAt:instant(f.occurredAt),entryMode:f.entryMode,lateReasonCode:f.lateReason.trim(),downtimeRef:f.downtimeRef.trim(),witnessAttestationId:f.attestationId.trim(),...(lot?{batchNumber:lot}:{}),...(expiry?{productExpiry:expiry}:{}),detailsAsked:true,...(unknown?{notKnownReason:why}:{})});
  };
  const recordOutcome=async()=>{
   const v=num(f.orderVersion);if(!v||!f.outcome)return invalid();
@@ -274,7 +286,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const codeOf=(v:string|null|undefined)=>v?(v.includes(" | ")?v.slice(v.lastIndexOf(" | ")+3):v):"";
  const doseLabel=(d:Dose)=>[d.medicationDisplay??d.medication,d.doseValue&&d.doseValue+" "+codeOf(d.unit),codeOf(d.route),d.scheduledAt&&showTime(d.scheduledAt),statusText(d.status)].filter(Boolean).join(" · ");
  const selected=mar?.doses.find(d=>d.doseId===f.dose);
- const nowHour=new Date().getHours();
+ const nowHour=Number(facilityClock(Date.now()).slice(0,2)||new Date().getHours());
  const activeMarSlot=MAR_SLOTS.find(sl=>nowHour>=sl.from&&nowHour<=sl.to)?.id??"06";
  const filteredMarDoses=(mar?.doses??[]).filter(d=>{
   if(marStatusFilter==="due")return d.status==="DUE"||d.status==="CHECKED";
@@ -334,7 +346,15 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   {txt("m09-us","unitSystem","unitSystem",{required:true})}{txt("m09-uc","unitCode","unitCode",{required:true})}
   {txt("m09-rs","routeSystem","routeSystem",{required:true})}{txt("m09-rc","routeCode","routeCode",{required:true})}
  </FormSection>;
- const siteFields=<>{txt("m09-ss","siteSystem","siteSystem")}{txt("m09-sc","siteCode","siteCode")}</>;
+ // The hospital's own list of places on the body (its administration policy) is offered by name; without a list the codes are typed, as before.
+ const sites=pick.data?.administrationSites??[],siteName=(code:string)=>sites.find(x=>x.code===code)?.[lang]??code;
+ const siteFields=sites.length?<Choice id="m09-sc" text={t("sitePlace")} value={f.siteCode} set={v=>setF(x=>({...x,siteCode:v,siteSystem:sites.find(y=>y.code===v)?.system??""}))} options={sites.map(x=>x.code)} render={siteName} empty={t("select")} lang={lang}/>
+  :<>{txt("m09-ss","siteSystem","siteSystem")}{txt("m09-sc","siteCode","siteCode")}</>;
+ /** Asked as in the medication round: required unless the hospital switched it off (rule medication.dose_batch_and_expiry). */
+ const batchAsked=pick.data?.batchAndExpiryRequired!==false;
+ const packFields=<>{txt("m09-lot","batch","batch",{required:batchAsked&&!f.notKnown})}{txt("m09-exp","expiry","expiry",{required:batchAsked&&!f.notKnown})}</>;
+ /** A dose given is never impossible to record: what is not known is said so, with a short reason. */
+ const notKnownFields=(batchAsked||sites.length>0)?<><CheckField id="m09-nk" lang={lang} label={t("notKnown")} checked={!!f.notKnown} onChange={v=>setF(x=>({...x,notKnown:v?"yes":""}))}/>{f.notKnown&&txt("m09-nkr","notKnownWhy","notKnownWhy",{required:true})}</>:null;
  const allergyStatus=usePatientAllergyStatus(f.patient,lang);
  /** The drawn "Start with the most urgent": the first late dose, otherwise the first due one, in the order the service lists them. */
  const urgentDose=(work?.items??[]).find(d=>d.overdue)??work?.items[0]??null;
@@ -480,7 +500,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
      ?<><p role="status" className="field-wide">{t("checkReady")}</p>{witnessStatus}</>
      :<div className="field-wide"><StateMessage kind="unavailable" message={t("needCheck")} action={taskLink("M09-S02",t("s02"),carry)}/></div>}</FormSection>
     {givenFields}
-    <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{siteFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} required value={f.occurredAt} onChange={up("occurredAt")}/>
+    <FormSection legend={t("whenLegend")} columns={2} note={t("actorNote")}>{packFields}{siteFields}{notKnownFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} required value={f.occurredAt} onChange={up("occurredAt")}/>
      <Choice id="m09-mode" text={t("entryMode")} value={f.entryMode} set={v=>setF(x=>({...x,entryMode:v,lateReason:"",downtimeRef:""}))} options={["REALTIME","LATE","DOWNTIME"]} render={v=>t(("mode_"+v) as Key)} empty={t("select")} lang={lang} required/>
      {(f.entryMode==="LATE"||f.entryMode==="DOWNTIME")&&governed("m09-lr","lateReason","lateReason",pick.data?.reasonCodes.LATE)}{f.entryMode==="DOWNTIME"&&txt("m09-dt","downtimeRef","downtimeRef",{required:true})}</FormSection>
     <FormActions primary={t("record")} icon={<Save aria-hidden="true"/>} busy={busy}/></Form></section>}
@@ -493,7 +513,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
       {field("colStatus",statusText(String(hist.record.outcome??"")))}{field("colMedication",String(hist.record.medicationDisplay??hist.record.medicationCode??""))}
       {field("colDoseUnit",[hist.record.doseValue,hist.record.doseUnitCode].filter(Boolean).join(" "))}{field("colRoute",String(hist.record.routeCode??""))}{field("siteCode",String(hist.record.siteCode??""))}
       {field("colActual",when(hist.record.occurredAt)+(hist.record.givenLate===true?" · "+t("givenLate"):""))}{field("recordedAt",when(hist.record.recordedAt))}{hist.record.reasonCode?field("reasonCode",String(hist.record.reasonCode)):null}
-      {field("actor",staffName(hist.record.actorId))}{hist.record.witnessId?field("witness",staffName(hist.record.witnessId)):null}</dl>
+      {missingWords(hist.record,lang)?field("batch",missingWords(hist.record,lang)):null}{field("actor",staffName(hist.record.actorId))}{hist.record.witnessId?field("witness",staffName(hist.record.witnessId)):null}</dl>
      <h2>{t("corrections")}</h2>{hist.corrections.length===0?<p>{t("noCorrections")}</p>:<ol>{hist.corrections.map(c=><li key={String(c.correctionId)}>{stateLabel(String(c.kind),lang)} · {String(c.reasonCode)} · {t("actor")} {staffName(c.actorId)}{c.witnessId?" · "+t("witness")+" "+staffName(c.witnessId):""} · {t("recordedAt")} {showTime(String(c.recordedAt))}</li>)}</ol>}</div>}
     <FormSection legend={t("correctionLegend")} columns={2} note={t("correctionNote")}><Choice id="m09-kind" text={t("kind")} value={f.kind} set={up("kind")} options={["AMEND","ENTERED_IN_ERROR"]} render={v=>t(("kind_"+v) as Key)} empty={t("select")} lang={lang} required/>{governed("m09-rc2","reasonCode","reasonCode",pick.data?.reasonCodes.CORRECTION)}
      {f.kind==="AMEND"&&<>{txt("m09-dv","doseValue","doseValue",{numeric:true})}{txt("m09-us","unitSystem","unitSystem")}{txt("m09-uc","unitCode","unitCode")}{txt("m09-rs","routeSystem","routeSystem")}{txt("m09-rcd","routeCode","routeCode")}{siteFields}<FacilityDateTimeInput id="m09-at" label={t("occurredAt")} lang={lang} value={f.occurredAt} onChange={up("occurredAt")}/></>}

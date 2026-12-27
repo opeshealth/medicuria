@@ -41,6 +41,9 @@ chmod 400 "$S/web/staff_signin_unlock_secret"
 # People who leave and new employees: the HR service's own secret, never the unlock or redeem secret. hr-signin-link.sh also runs alone (live).
 # Recreate staff-signin and hr-payroll-core when it says "changed".
 sh /init/hr-signin-link.sh "$S"
+# The patient portal's read-only secret for the list of switched-off modules. portal-signin-link.sh also runs alone (live).
+# Recreate staff-signin when it says "changed".
+sh /init/portal-signin-link.sh "$S"
 # clinical-core and pharmacy-core each get only the derived key that verifies a witness's PIN proof. witness-keys.sh also runs alone (live).
 # Recreate the two services when it says "changed".
 sh /init/witness-keys.sh "$S"
@@ -108,6 +111,9 @@ GRANT SELECT, INSERT ON medicuria_signin.one_time_password_issues TO medicuria_s
 -- V434: the Settings page. The values are changed in place; proposals and decisions are only ever added.
 GRANT SELECT, INSERT, UPDATE ON medicuria_signin.admin_settings TO medicuria_signin_runtime;
 GRANT SELECT, INSERT ON medicuria_signin.settings_proposals, medicuria_signin.settings_decisions TO medicuria_signin_runtime;
+-- V443: the module switches of the control panel. The present state is changed in place; every change is only ever added.
+GRANT SELECT, INSERT, UPDATE ON medicuria_signin.module_switches TO medicuria_signin_runtime;
+GRANT SELECT, INSERT ON medicuria_signin.module_switch_changes TO medicuria_signin_runtime;
 SQL
 # Lock the sign-in of retired job accounts, with an audit line for each. The accounts and their history stay.
 if [ -s "$S/staff-signin/retired_subjects.txt" ]; then

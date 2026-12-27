@@ -18,13 +18,13 @@ import {StockShell} from "../stock-office/StockShell";
 
 type Pass={id:string;code:string;visitorName:string;phone:string|null;wardLabel:string|null;validFrom:string;validUntil:string;status:"ISSUED"|"CHECKED_IN"|"CHECKED_OUT"|"REVOKED";checkedInAt?:string|null;gateStatus?:string};
 type Blocked={id:string;name:string;phone:string|null;reason:string|null};
-type Read<T>={state:"loading"}|{state:"ok";items:T[]}|{state:"failed";kind:Failure["kind"]};
+type Read<T>={state:"loading"}|{state:"ok";items:T[];/** Longest validity of a pass, in hours: sent with the passes. */maxHours?:number}|{state:"failed";kind:Failure["kind"]};
 const WORDS={
  en:{welcome:"Welcome back,",role:"Gate attendant",find:"Find a pass",issue:"Issue a pass",expected:"Expected today",inside:"Visitors inside",blocked:"Not allowed in",passes:"passes",now:"now",people:"people",
   visitor:"Visitor",going:"Going to",until:"Valid until",since:"Inside since",checkIn:"Check in",checkOut:"Check out",code:"Pass code",look:"Find",close:"Close",
   noneExpected:"No visitor is expected now.",noneInside:"No visitor is inside.",noneBlocked:"Nobody is on this list.",reason:"Reason",loading:"Loading…",
   failed:"This could not be read. This does not mean it is empty.",denied:"Your job does not include this list.",login:"Sign in again to continue.",
-  name:"Visitor name",phone:"Phone",hours:"Valid for (hours)",hoursHint:"24 hours at most.",late:"The visit time is over",
+  name:"Visitor name",phone:"Phone",hours:"Valid for (hours)",hoursHint:(n:number)=>`At most ${n} h in this hospital.`,late:"The visit time is over",
   issued:(c:string)=>`Pass ${c} issued.`,entered:(n:string)=>`${n} is checked in.`,left:(n:string)=>`${n} is checked out.`,from:(d:string)=>`from ${d}`,
   gate:{VALID:"This pass is valid.",NOT_YET_VALID:"This pass is not valid yet.",EXPIRED:"This pass is over. Issue a new one.",BLOCKED:"This person is on the list of people not allowed in. Call your supervisor.",CHECKED_IN:"This visitor is inside.",CHECKED_OUT:"This visitor already left.",REVOKED:"This pass was cancelled."} as Record<string,string>,
   errors:{not_found:"No pass has this code.",visitor_blocked:"This person is on the list of people not allowed in. Call your supervisor.",permission_denied:"Your job does not include this step.",invalid_transition:"This pass cannot be used for this step. Read the list again.",invalid_visitor:"Check the name, the phone and the hours."} as Record<string,string>,
@@ -33,15 +33,15 @@ const WORDS={
   visitor:"Visiteur",going:"Se rend à",until:"Valable jusqu’à",since:"Présent depuis",checkIn:"Enregistrer l’entrée",checkOut:"Enregistrer la sortie",code:"Code du laissez-passer",look:"Trouver",close:"Fermer",
   noneExpected:"Aucun visiteur n’est attendu pour l’instant.",noneInside:"Aucun visiteur n’est présent.",noneBlocked:"Personne n’est sur cette liste.",reason:"Motif",loading:"Chargement…",
   failed:"Ceci n’a pas pu être lu. Cela ne signifie pas que c’est vide.",denied:"Votre fonction ne donne pas accès à cette liste.",login:"Reconnectez-vous pour continuer.",
-  name:"Nom du visiteur",phone:"Téléphone",hours:"Valable pendant (heures)",hoursHint:"24 heures au plus.",late:"L’heure de la visite est passée",
+  name:"Nom du visiteur",phone:"Téléphone",hours:"Valable pendant (heures)",hoursHint:(n:number)=>`${n} h au plus dans cet hôpital.`,late:"L’heure de la visite est passée",
   issued:(c:string)=>`Laissez-passer ${c} délivré.`,entered:(n:string)=>`Entrée de ${n} enregistrée.`,left:(n:string)=>`Sortie de ${n} enregistrée.`,from:(d:string)=>`à partir de ${d}`,
   gate:{VALID:"Ce laissez-passer est valable.",NOT_YET_VALID:"Ce laissez-passer n’est pas encore valable.",EXPIRED:"Ce laissez-passer est périmé. Délivrez-en un nouveau.",BLOCKED:"Cette personne est sur la liste des entrées interdites. Appelez votre responsable.",CHECKED_IN:"Ce visiteur est présent.",CHECKED_OUT:"Ce visiteur est déjà sorti.",REVOKED:"Ce laissez-passer a été annulé."} as Record<string,string>,
   errors:{not_found:"Aucun laissez-passer n’a ce code.",visitor_blocked:"Cette personne est sur la liste des entrées interdites. Appelez votre responsable.",permission_denied:"Votre fonction ne permet pas cette étape.",invalid_transition:"Ce laissez-passer ne permet pas cette étape. Relisez la liste.",invalid_visitor:"Vérifiez le nom, le téléphone et les heures."} as Record<string,string>,
   error:"Non enregistré. Vérifiez le réseau et réessayez."},
 };
 async function read<T>(path:string):Promise<Read<T>>{
- const r=await call<{items:T[]}>("GET",path);
- return r.ok?{state:"ok",items:Array.isArray(r.data?.items)?r.data.items:[]}:{state:"failed",kind:r.kind};
+ const r=await call<{items:T[];maxHours?:number}>("GET",path);
+ return r.ok?{state:"ok",items:Array.isArray(r.data?.items)?r.data.items:[],maxHours:r.data?.maxHours}:{state:"failed",kind:r.kind};
 }
 
 export function GateHome({user}:{user:string|null}){
@@ -53,8 +53,10 @@ export function GateHome({user}:{user:string|null}){
  // Open passes hold both lists: those not used yet and the visitors inside. Someone inside after the visit time comes from the second read.
  const load=useCallback(async()=>{
   const [p,on,b]=await Promise.all([read<Pass>("visitors/passes"),read<Pass>("visitors/on-site"),read<Blocked>("visitors/blocked")]);
-  setPasses(p.state!=="ok"?p:on.state!=="ok"?on:{state:"ok",items:[...p.items.filter(x=>x.status==="ISSUED"),...on.items]});setBlocked(b);},[]);
+  setPasses(p.state!=="ok"?p:on.state!=="ok"?on:{state:"ok",maxHours:p.maxHours,items:[...p.items.filter(x=>x.status==="ISSUED"),...on.items]});setBlocked(b);},[]);
  useEffect(()=>{void load();const id=setInterval(()=>{if(document.visibilityState==="visible")void load();},30000);return()=>clearInterval(id);},[load]);
+ // The hospital's own limit; 24 hours, its default, while the list has not been read.
+ const longest=(passes.state==="ok"&&passes.maxHours)||24;
  const today=facilityToday(),items=passes.state==="ok"?passes.items:[];
  const expected=items.filter(p=>p.status==="ISSUED"&&(facilityDayOf(p.validFrom)??"")<=today),inside=items.filter(p=>p.status==="CHECKED_IN");
  const words=(code:string,details:string[]=[])=>code==="invalid_transition"&&details[0]&&w.gate[details[0]]?w.gate[details[0]]:w.errors[code]??w.error;
@@ -93,8 +95,8 @@ export function GateHome({user}:{user:string|null}){
   <Card id="gate-blocked" title={w.blocked} icon={Ban} flush>{blocked.state==="loading"?<StateMessage kind="loading" lang={lang} message={w.loading}/>:blocked.state==="failed"?problem(blocked)
    :blocked.items.length===0?<Empty>{w.noneBlocked}</Empty>:<Table caption={w.blocked} cols={[w.visitor,w.reason]} rows={blocked.items.map(b=>({key:b.id,cells:[<span key="v"><b>{b.name}</b>{b.phone&&<small>{b.phone}</small>}</span>,b.reason??"—"]}))}/>}</Card>
   {open==="issue"&&<FormDialog lang={lang} title={w.issue} ok={w.issue} close={w.close} onClose={()=>setOpen(null)}
-   fields={[{name:"name",label:w.name,required:true},{name:"phone",label:w.phone},{name:"going",label:w.going},{name:"hours",label:w.hours,type:"number",value:"4",min:1,max:24,required:true,hint:w.hoursHint}]}
-   onSubmit={async v=>{const hours=Number(v.hours);if(!Number.isInteger(hours)||hours<1||hours>24)return w.errors.invalid_visitor;
+   fields={[{name:"name",label:w.name,required:true},{name:"phone",label:w.phone},{name:"going",label:w.going},{name:"hours",label:w.hours,type:"number",value:String(Math.min(4,longest)),min:1,max:longest,required:true,hint:w.hoursHint(longest)}]}
+   onSubmit={async v=>{const hours=Number(v.hours);if(!Number.isInteger(hours)||hours<1||hours>longest)return w.hoursHint(longest);
     const form=JSON.stringify(v);if(writing.current?.form!==form)writing.current={form,key:newKey(),at:Date.now()};
     const {key,at}=writing.current,until=new Date(at+hours*3_600_000).toISOString();
     const r=await call<Pass>("POST","visitors/passes",{key,body:{visitorName:v.name,phone:v.phone||null,patientRef:null,wardLabel:v.going||null,validFrom:null,validUntil:until}});

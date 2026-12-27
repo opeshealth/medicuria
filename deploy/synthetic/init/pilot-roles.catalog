@@ -33,7 +33,7 @@ billing|operations||m22:request,m19:payer_share,m19:issue,m19:post,m19:cashier,m
 # Ward manager: approves admissions, assigns the responsible clinician, accepts transfers, assigns beds, records admission consent
 # evidence, and confirms (never proposes) the stay outcome the doctor proposed. Reads the patient identity (patient:read, patient:view) the encounter screens need. Admission approval (which needs encounter.write) stays with the separate admission approver; the ward manager does not hold it. The ward manager also checks the nurses' work: it publishes and reviews care plans (the service refuses the author) and acknowledges handovers addressed to it.
 # Ward manager (head of department: ward manager, nurse in charge, matron) also directs nursing work: creates tasks for a patient or the ward and assigns and reassigns them to a named nurse on the roster (nursing_task:create, nursing_task:assign). It also cancels a task, always with a reason, and reads the reasons offered (nursing_task:cancel, nursing_policy:read, 24 December 2026): no other job of the hospital could. Performing and verifying stay with the nurses and the nursing checker.
-wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_handover:submit,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_task:cancel,nursing_policy:read,nursing_assignment:manage,authority:read,allergy:read,maternity:read,incident:report,incident:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_resolve,observation:quarantine_reenter,observation.write,triage:read,lab:read,imaging:read,triage:emergency-intake,patient:register
+wardmanager|clinical|care|patient:read,patient:view,encounter.read,encounter.worklist,encounter.assign,encounter.transfer.accept,bed:assign,observation:alert_read,adt:consent:record,adt:outcome:confirm,nursing_task:read,nursing_handover:read,nursing_handover:acknowledge,nursing_handover:submit,nursing_plan:read,nursing_plan:publish,nursing_plan:review,medication:read,bed:round_frequency:approve,nursing_task:create,nursing_task:assign,nursing_task:cancel,nursing_policy:read,nursing_assignment:manage,authority:read,allergy:read,maternity:read,incident:report,incident:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_resolve,observation:quarantine_reenter,observation.write,triage:read,lab:read,imaging:read,triage:emergency-intake,patient:register,triage:intake,triage:assess,patient:identity-review
 # Doctor: reads the approved formulary and the terminology lists (read only) so the medicine, unit, route and frequency pick lists can be filled.
 clinician|content||m30:formulary_read,m30:terminology_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue.
@@ -43,6 +43,11 @@ clinician|pharmacy||pharmacy.question.reply
 wardnurse|pharmacy||pharmacy.order_care.read
 midwife|pharmacy||pharmacy.order_care.read
 wardmanager|pharmacy||pharmacy.order_care.read
+# The same three read the medicines list (read only, no patient data): the pharmacy looks the medicine up in it with their own right before a dose may leave
+# the ward stock, because a controlled medicine goes through the pharmacy with its witness. Without it every use of ward stock was refused.
+wardnurse|content||m30:formulary_read
+midwife|content||m30:formulary_read
+wardmanager|content||m30:formulary_read
 # Doctor: sees and answers the pharmacist's questions on prescriptions. Not pharmacy.read: no stock, dispensing or queue; the medication service still decides which prescriptions.
 # Pharmacist: keeps the hospital medicines list (owner decision, 11 December 2026). Adds and corrects medicines and their names, and
 # keeps the stock list. This is the maker half only: approving an entry and putting it in force stay with the medical director, and the
@@ -63,20 +68,20 @@ imagingverifier|clinical||imaging:pacs-launch,authority:read
 clinician|specialty||m17:read,m17:enrol,m17:assess,m17:advance,m17:followup,m17:close,m17:cancel,m17:link
 # Hospital administrator: keeps the assigned report templates (see the end of this file). Recording that a report was sent and reopening it
 # belong to the separate statistics report submitter (statsubmitter), so the administrator's settings and account grants are not part of that job.
-orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat_read,m28:stat_template_manage
+orgeditor|analytics||m28:read_operations,m28:report_read,m28:report_run,m28:stat_read,m28:stat_template_manage,m28:source_manage,m28:policy_manage,m28:policy_approve
 # Hospital administrator (facility-admin): proposes prices, payers, staff records, login accounts, wards and beds, templates and catalogue
-# changes, and reads the audit trail. Every one of these is the maker half: billing approval, payer activation, HR approval, account
-# verification, formulary approval and template approval stay with other people.
-orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox,m15:read,m15:configure,m37:deliver
-orgeditor|insurance||m20:read,m20:configure
-orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage
+# changes, and reads the audit trail. Since 26 December 2026 (owner) also approves another person's change of a hospital setting, never the own one: see the
+# end of this file. HR approval of staff files, account verification and formulary approval stay with other people.
+orgeditor|operations||m19:read,m19:config,m33:read,m33:account_onboard,m31:read,m31:create,m31:amend,m31:retire,m31:print,m37:inbox,m15:read,m15:configure,m37:deliver,m14:configure_approve,m15:policy_propose,m15:policy_approve,m19:config_approve,m25:configure,m27:configure,m27:evidence_configure,m31:settings_approve,m31:configure,m36:policy_propose,m36:settings_decide,m37:settings_manage,m33:settings_manage,m14:settings_manage,m21:settings_manage,m22:settings_manage,m23:settings_manage
+orgeditor|insurance||m20:read,m20:configure,m20:payer_activate
+orgeditor|hr||m24:staff_read,m24:staff_manage,m24:contract_manage,m24:settings_manage
 orgeditor|content||m30:formulary_read,m30:formulary_edit,m30:stocklist_manage,m30:governance_settings,m30:governance_read
 # The pharmacy addresses its administrative requests to the hospital administrator.
-orgeditor|pharmacy||pharmacy.admin_request.handle
+orgeditor|pharmacy||pharmacy.admin_request.handle,pharmacy.config.propose,pharmacy.config.review
 orgeditor|audit||m34:read,m34:search,m34:timeline,m34:activity_all
 # Hospital administrator: may direct WARD-LEVEL nursing tasks to a named nurse (nursing_task:ward_assign: create, assign, reassign and follow the ones it assigned). It never reaches a patient task, a task list or patient data.
 # The staff file also counts a person's tasks for the administrator and the director (nursing_task:staff_totals: counts only, no title, no patient).
-orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign,nursing_task:staff_totals
+orgeditor|clinical|aggregate|bed:read,bed:manage,nursing_task:ward_assign,nursing_task:staff_totals,clinical:order_flow_settings,clinical:workflow_rules,clinical:record_access_rule,clinical:hand_offs,authority:work_by_job,observation:settings_manage,observation:policy_read,observation:policy_propose,observation:policy_review,triage:policy_read,triage:policy_propose,triage:policy_review,nursing_policy:read,nursing_policy:propose,nursing_policy:review,medication:config:propose,medication:config:approve,medication:policy:propose,medication:policy:approve,safety:config:propose,safety:config:approve,lab:config_propose,lab:config_review,patient:identity-settings,patient:attribute-code-propose,patient:attribute-code-decide,bed:round_frequency:approve,imaging:settings_propose,imaging:settings_approve,consultation:settings_manage,bed:settings_manage
 # Statistician: reads the clinical figures too. Approving and downloading a governed export stays with a second person.
 analyticsviewer|analytics||m28:read_clinical,m28:stat_read,m28:stat_prepare,m28:stat_manual_entry,m28:stat_correction,m28:export_download
 # Doctor: drafts, sends, withdraws and cancels referrals; marks one urgent, answers a received one and closes it (drawing 2-doctor, owner decision 2026-12-21).
@@ -116,7 +121,7 @@ itadmin|pharmacy||pharmacy.admin_request.handle
 identityreviewer|operations||m33:read,m33:account_verify,m33:privilege_approve,m33:grant_approve,m33:role_profile_manage
 # Nurse and ward manager: their own notification inbox (listed in their sidebar).
 wardnurse|operations||m22:request,m37:inbox,m37:create,m15:read,m15:bedside_verify,m15:custody_receive,m14:read,m14:receive,m29:casualty_record,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m31:read,m31:print,m25:request,m23:read,m23:create
-wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book,m23:read,m23:create
+wardmanager|operations||gov:complaints_register,m29:emergency_start,m37:inbox,documents:read,documents:attach,documents:kind_ward_record,documents:kind_incident,documents:kind_ed_case,documents:kind_blood_register,m22:request,m15:read,m15:request,m14:read,m14:book,m23:read,m23:create,m37:create
 # Triage acuity policy (M03-S03) is clinical content approved by a second person. The two halves go to the two existing clinical configuration
 # personas (medication and safety configuration maker and checker), never to one person: the maker proposes the labels, the checker activates them.
 medconfigmaker|clinical||triage:policy_propose,triage:policy_read
@@ -211,10 +216,10 @@ analyticschecker|specialty||m17:statistics_read
 # patient (notes, results, prescriptions), statistics:detail (the records behind a figure) and the HIV and tuberculosis follow-up, which an administrator gives by hand.
 # The director also decides the hospital order-flow switches (laboratory auto-accept, imaging without an appointment) in the settings panel: a policy choice, not a patient record.
 # Likewise the hospital workflow rules (V504: first look, payment, triage and signed assessment before the doctor's queue), each on or off in the settings panel.
-hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job,nursing_task:staff_totals,incident:report,incident:read,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view,note.read.by_hospital_rule
+hospitaldirector|clinical|aggregate|statistics:read,clinical:order_flow_settings,clinical:workflow_rules,incident:read_unit,incident:manage,bed:read,authority:work_by_job,nursing_task:staff_totals,incident:report,incident:read,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view,note.read.by_hospital_rule,clinical:hand_offs,observation:settings_manage,observation:policy_propose,observation:policy_review,triage:policy_propose,triage:policy_review,nursing_policy:propose,nursing_policy:review,medication:config:propose,medication:config:approve,medication:policy:propose,medication:policy:approve,safety:config:propose,safety:config:approve,lab:config_propose,lab:config_review,patient:identity-settings,patient:attribute-code-propose,patient:attribute-code-decide,bed:round_frequency:approve,imaging:settings_propose,imaging:settings_approve,consultation:settings_manage,bed:settings_manage,clinical:record_access_rule
 # Hospital director, owner's decision of 24 December 2026: decides refunds, discounts, credit and exemptions (the drawn page Approvals), never their own request.
 # The administrator switches it off on Roles and permissions; a right taken away there is not given back by a later release.
-hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m37:inbox,m19:read,m19:refund_approve,m19:discount_approve,m19:coverage_approve,gov:director,gov:account_read,m22:disposal_approve,m19:price_approve,m33:read,m33:access_review,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit
+hospitaldirector|operations||ops:statistics_read,m29:read,m23:read,m29:emergency_declare,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m37:inbox,m19:read,m19:refund_approve,m19:discount_approve,m19:coverage_approve,gov:director,gov:account_read,m22:disposal_approve,m19:price_approve,m33:read,m33:access_review,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit,m14:configure,m14:configure_approve,m15:configure,m15:policy_propose,m15:policy_approve,m19:config,m19:config_approve,m21:configure,m22:configure,m22:reorder,m23:configure,m23:pm_propose,m23:pm_approve,m25:configure,m27:configure,m27:evidence_configure,m29:settings_manage,m31:create,m31:settings_approve,m31:publish,m31:retire,m31:configure,m36:policy_propose,m36:settings_decide,m37:settings_manage,m37:activate,m37:deliver,m37:redrive,m33:settings_manage
 # Mass casualty (M29 emergency status): the hospital director and the medical director declare, change and stand down a major-incident alert
 # or a mass-casualty event. Every staff member reads the status; only these two change it, each change keeps its reason in the permanent history.
 # The doctor on duty (clinician) and the nurse in charge (wardmanager) may start or raise it at night (m29:emergency_start); standing down stays with the two directors.
@@ -223,11 +228,11 @@ contentclinicalreviewer|operations||m29:emergency_declare,m37:inbox,ops:statisti
 # Mass-casualty board (M29, V504): doctors and nurses register each casualty under a tag number, set and change the triage tag, link the
 # patient once identified and record where the casualty went. The declarers read the board through m29:emergency_declare.
 triagenurse|operations||m29:casualty_record,m37:inbox,m37:create,documents:read,documents:attach,documents:kind_ed_case,documents:kind_incident,documents:kind_ward_record,m25:request,m23:read,m23:create
-hospitaldirector|pharmacy||pharmacy.statistics_read,pharmacy.read
-hospitaldirector|scheduling||m02:statistics_read,m02:read,m02:read_patient
-hospitaldirector|referrals||m16:statistics_read,m16:read
-hospitaldirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read
-hospitaldirector|specialty||m17:statistics_read,m17:read
+hospitaldirector|pharmacy||pharmacy.statistics_read,pharmacy.read,pharmacy.config.propose,pharmacy.config.review,pharmacy.admin_request.handle
+hospitaldirector|scheduling||m02:statistics_read,m02:read,m02:read_patient,m02:facility_settings
+hospitaldirector|referrals||m16:statistics_read,m16:read,m16:evidence_configure
+hospitaldirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read,programmes:settings:manage
+hospitaldirector|specialty||m17:statistics_read,m17:read,m17:configure,m17:approve_config
 # Statistics report submitter (statsubmitter): records that an approved report was sent and may reopen it for revision (personas.catalog).
 # It checks the report against the same facility aggregates, never patient details.
 statsubmitter|clinical|aggregate|statistics:read
@@ -278,7 +283,7 @@ transfusionnurse|clinical|care|patient:read,allergy:read
 # Patient documents (attachments): clinicians and nurses read them; clinicians register them; withdrawing consent for a document is a
 # clinician or privacy reviewer action. Virus-scan results stay with the scanning service. The clinician, ward nurse and prescriber rows above
 # also carry these, and the prescriber's worklist and allergy read (prescribing rights are unchanged).
-surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachment:register,maternity:caesarean_calls_read,incident:report,incident:read,patient:search,triage:read,triage:assess,allergy:read
+surgeon|clinical|care|note.single_sign,note.error.flag,attachment:read,attachment:register,maternity:caesarean_calls_read,incident:report,incident:read,patient:search,triage:read,triage:assess,allergy:read,encounter.read,encounter.worklist,note.read,note.write,note.sign,observation.read,diagnosis:read,diagnosis:record,patient:read,patient:view,facility:view,authority:read,lab:read,lab:order,lab:critical_ack,imaging:read,imaging:request,imaging:cancel,medication:read,medication:prescribe,medication:assess,medication:authorize,medication:override,medication:order:check,medication:lifecycle,allergy:record,allergy:assess
 # Payer authorization: whoever drafts the request (insurance clerk, billing) never records the payer's decision; the claims reviewer records it.
 # Workflow steps that had no holder: the dispatcher dispatches, tracks, cancels, escalates and records the cost of a trip; the purchase
 # approver closes a purchase order; the storekeeper raises a reorder (approval stays with the stores supervisor); the gate clerk records gate events.
@@ -314,7 +319,7 @@ storesrequester|operations||m22:request
 # m31:amend (drawing 21): the doctor and the surgeon add an amendment to a signed document; the signed text itself never changes.
 clinician|operations||m22:request,m29:emergency_start,m31:read,m31:create,m31:amend,m31:sign,m31:print,m29:casualty_record,m37:inbox,m15:read,m15:bedside_verify,m15:request,m15:reaction_review,m37:create,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,m14:read,m25:request
 # Surgeon: drafts, signs and prints operation letters and certificates.
-surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request
+surgeon|operations||m31:read,m31:create,m31:amend,m31:sign,m31:print,m37:inbox,m25:request,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor,m15:reaction_review
 # Triage nurse: records vital signs at triage; verification stays with another person. Reads allergies (drawing 3: check the name and allergies first).
 # Sets the triage priority as well (22 December 2026): that is the triage nurse's work. A hospital that wants a second person switches the rule of the emergency settings on.
 # patient:update: name, age and sex of a patient who came in unknown, on the emergency case. triage:manage: a safety hold and its release.
@@ -357,7 +362,7 @@ docauthor|clinical|care|patient:read,patient:search
 # m24:self_request_decide: the director decides what staff ask of human resources (card lost, clock-in correction, pay question), never their own request. The acting
 # director reads only here: human resources does not know the days the director named them for.
 # The director approves a staff file, a department and a department head (m24:staff_approve), so one HR officer is enough to start. Never their own request: service and database refuse it.
-hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide,m24:staff_approve
+hospitaldirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_private_read,m24:staff_read,m24:attendance_read,m24:recruitment_decide,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:self_request_decide,m24:staff_approve,m24:settings_manage
 contentclinicalreviewer|hr||m24:on_duty_read,m24:roster_read,m24:exposure_treat
 # Privacy reviewer: reads family and carer access grants; verifying them stays with the portal verifier.
 privacyreviewer|portal||m18:read
@@ -386,7 +391,8 @@ billingapprover|insurance||m20:read,m20:settle,m20:writeoff_decide,m20:auth_reco
 # Finance manager's money buttons (drawing 1), owner decision 21 December 2026: New bill and New reconciliation (m19:post), Propose new and
 # Change settings (m19:config). m19:finance_manager marks the job so the M19 settings finance_manager_may_* (shipped 1) can switch each off.
 # Nobody approves their own: config approval refuses the proposer (maker_checker_violation); the job holds no m19:refund_approve for its own bills.
-billingapprover|operations||m19:read,m19:post,m19:config,m19:finance_manager,m19:print
+# m19:issue: issues a draft invoice somebody else prepared; the job cannot draft one (no m19:invoice), and the service refuses the drafter.
+billingapprover|operations||m19:read,m19:post,m19:config,m19:finance_manager,m19:print,m19:issue
 # IT administrator: reads the privacy register for the admin screens (read only; no case, review or fulfilment permission, no patient record).
 itadmin|privacy||m32:read
 # IT administrator: reads the register of module competency on its drawn page (15-administration-it); recording, confirming and withdrawing stay with the content jobs.
@@ -427,10 +433,10 @@ payrollofficer|hr||m24:roster_read,m24:attendance_read,m24:export
 payrollaccountant|hr||m24:staff_read,m24:roster_read
 payrolldirector|hr||m24:staff_read
 payrollstaff|hr||m24:staff_read,m24:payroll_read
-actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read,m24:staff_private_read,m24:attendance_read,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read
+actingdirector|hr||m24:roster_read,m24:leave_read,m24:on_duty_read,m24:department_head_manage,m24:staff_read,m24:staff_private_read,m24:attendance_read,m24:visitor_read,m24:shift_authority_read,m24:payroll_read,m24:comp_read,m24:settings_manage
 # gov:acting: the acting director decides only on the days the director named them for (ActingDirector.java); on other days they read. gov:director marks
 # the director by office, whom that never limits.
-actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:acting,m22:disposal_approve,m37:inbox,m19:read,m19:price_approve,m19:refund_approve,m19:discount_approve,m19:coverage_approve,ops:statistics_read,m31:read,m33:read,m37:read,gov:account_read,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit
+actingdirector|operations||m29:read,m23:read,gov:read,gov:actions_manage,gov:complaints_manage,gov:budget_manage,m19:closings_read,m22:read,m21:read,m21:approve,m19:config_read,identity:emergency_access_overview,m19:cash_bank_read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:acting,m22:disposal_approve,m37:inbox,m19:read,m19:price_approve,m19:refund_approve,m19:discount_approve,m19:coverage_approve,ops:statistics_read,m31:read,m33:read,m37:read,gov:account_read,m14:read,m15:read,m15:audit,m19:lab_price_read,m19:medicine_price_read,m23:audit_read,m25:read,m27:read,m27:audit,m36:read,m36:audit,m14:configure,m14:configure_approve,m15:configure,m15:policy_propose,m15:policy_approve,m19:config,m19:config_approve,m21:configure,m22:configure,m22:reorder,m23:configure,m23:pm_propose,m23:pm_approve,m25:configure,m27:configure,m27:evidence_configure,m29:settings_manage,m31:create,m31:settings_approve,m31:publish,m31:retire,m31:configure,m36:policy_propose,m36:settings_decide,m37:settings_manage,m37:activate,m37:deliver,m37:redrive,m33:settings_manage
 deputydirector|hr||m24:roster_read
 # The deputy confirms what waits for a second person: an entry of the director's account, a purchase the director signed first. They never approve alone.
 deputydirector|operations||m29:read,m23:read,gov:read,documents:read,documents:attach,documents:kind_ward_record,documents:kind_ed_case,documents:kind_incident,documents:kind_imaging_study,documents:kind_blood_register,documents:kind_portal_message,gov:account_confirm,m21:second_signature,m37:inbox
@@ -443,7 +449,7 @@ selfcheckin|clinical|aggregate|patient:read
 # Midwife: a ward nurse of the maternity ward. Reads and answers the ward handover, the stay and the care plan exactly as wardnurse does (the job JOB_NURSE holds both).
 # Never bed:manage: who may work in a ward stays with the ward clerk and the ward manager.
 # patient:read (23 December): the maternity admission page lets the midwife choose the patient by name; the job JOB_NURSE already holds it.
-midwife|clinical|care|observation.read,observation.write,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge,triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read,triage:prioritize,patient:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_reenter
+midwife|clinical|care|observation.read,observation.write,nursing_plan:read,nursing_task:read,nursing_task:perform,nursing_handover:read,nursing_handover:acknowledge,triage:intake,triage:read,triage:queue,triage:assess,triage:sign,triage:handover,nursing_task:create,nursing_task:assign,nursing_handover:submit,nursing_plan:write,nursing_policy:read,allergy:record,allergy:assess,note.read,note.write,lab:read,lab:specimen,observation:alert_read,attachment:read,imaging:read,incident:report,incident:read,incident:read_unit,m22:request,maternity:read,maternity:write,medication:read,medication:check,medication:administer,medication:dose:outcome,allergy:read,encounter.read,encounter.worklist,bed:read,triage:prioritize,patient:read,patient:search,observation:alert_acknowledge,observation:alert_act,observation:alert_escalate,nursing_task:write,observation:quarantine_read,observation:quarantine_reenter,patient:view,facility:view
 # 19 Dec: reads the drawn lab reagent/team-task and pharmacy supplier/name screens need
 pharmacychecker|content||m30:formulary_read
 # 22 Dec (owner): writing and approving the prescribing rule package is a hospital setting (m30.rulePackageApproval), shared by three jobs by default.
@@ -459,7 +465,7 @@ hospitaldirector|content||m30:governance_settings,m30:governance_read,m30:compet
 # (second signature) reads only. Emergency-access review stays with the access reviewer unless the hospital chooses otherwise (m33.emergencyAccess.directorReviews); the director grants no access.
 # Drawing 15 gives the hospital director five registers of the administration (24 December): approves evidence exports, erasures and disposal, places and lifts
 # holds, confirms a competency, and keeps or removes an access. Never their own request, which each service refuses. The acting director does not get these.
-hospitaldirector|privacy||m32:read,m32:erasure_review
+hospitaldirector|privacy||m32:read,m32:erasure_review,m32:evidence_configure,m32:retention_manage,m32:retention_review,m32:settings_manage
 hospitaldirector|audit||m34:read,m34:search,m34:activity_all,m34:manifest_read,m34:export_review,m34:hold_read,m34:hold_place,m34:hold_rescind,m34:retention_review
 actingdirector|audit||m34:read,m34:search,m34:activity_all,m34:manifest_read,m34:hold_read
 deputydirector|audit||m34:read,m34:search,m34:activity_all
@@ -486,14 +492,14 @@ transfusionphysician|operations||documents:read,documents:attach,documents:kind_
 # Rights the drawn pages of these jobs need (22 December 2026; the owner's rule: follow the drawing, carry on). Reading, own notifications and asking
 # only: nothing here approves, signs or gives a dose.
 dietitian|operations||m37:inbox
-anaesthetist|operations||m37:inbox
+anaesthetist|operations||m37:inbox,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor,m15:reaction_review
 auditor|operations||m33:read,m37:inbox
 auditor|analytics||m28:report_read
 programmesowner|programmes||programmes:coverage:read,programmes:finance:read
 # The programme lead's five coverage and finance pages (drawing 19, 22 December 2026): reading only, never a command or an approval. Here and not in
 # personas.catalog, because only this file reaches a stack that already has the account. The Statistician job, which has this member, reads them too.
 programmelead|programmes||programmes:coverage:read,programmes:finance:read
-theatrenurse|operations||m22:request,m37:inbox,m23:read,m23:create
+theatrenurse|operations||m22:request,m37:inbox,m23:read,m23:create,m15:read,m15:request,m15:custody_receive,m15:bedside_verify,m15:administer,m15:monitor
 # Every job may report an incident and read their own reports ("Report an incident" on My staff profile): an incident is seen by whoever is there. The rights open no
 # patient record and no other list. The jobs without a clinical line above get one here, without patients.
 driver|clinical|aggregate|incident:report,incident:read
@@ -543,28 +549,28 @@ identityadmin|insurance||m20:merge_check
 identityadmin|pharmacy||pharmacy.merge_check.read
 # The rest of the registers of the hospital director, and the same reading for the acting director on every day. What the acting director decides stays bound to the days the
 # director named them for (gov:acting). role-nav.json puts gov:director and gov:acting first, so these rights never turn the director's menu into another job's.
-hospitaldirector|portal||m18:read
-hospitaldirector|insurance||m20:read,m20:cover_read
-hospitaldirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read
-hospitaldirector|offline||m38:history_read,m38:sync_read
-hospitaldirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read
-hospitaldirector|integration||m35:read
+hospitaldirector|portal||m18:read,m18:config_manage,m18:portal_settings,m18:portal_settings_approve
+hospitaldirector|insurance||m20:read,m20:cover_read,m20:configure,m20:payer_activate
+hospitaldirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read,m26:settings_manage
+hospitaldirector|offline||m38:history_read,m38:sync_read,m38:contract_manage,m38:contract_approve
+hospitaldirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read,m40:backup_create,m40:backup_destination_manage,m40:policy_manage,m40:policy_approve
+hospitaldirector|integration||m35:read,m35:configure
 hospitaldirector|fleet||m39:fleet_read,m39:route_read
-actingdirector|clinical|aggregate|statistics:read,incident:read_unit,incident:report,incident:read,bed:read,nursing_task:staff_totals,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view,note.read.by_hospital_rule
-actingdirector|pharmacy||pharmacy.statistics_read,pharmacy.read
-actingdirector|scheduling||m02:statistics_read,m02:read,m02:read_patient
-actingdirector|referrals||m16:statistics_read,m16:read
-actingdirector|specialty||m17:statistics_read,m17:read
-actingdirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read
-actingdirector|content||m30:governance_read,m30:activation_read,m30:catalogue_read,m30:formulary_read,m30:package_read,m30:terminology_read,m30:governance_decide_director
+actingdirector|clinical|aggregate|statistics:read,incident:read_unit,incident:report,incident:read,bed:read,nursing_task:staff_totals,maternity:read,authority:read,death:mortuary_read,maternity:caesarean_calls_read,nursing_policy:read,observation:policy_read,triage:policy_read,facility:view,note.read.by_hospital_rule,clinical:order_flow_settings,clinical:workflow_rules,clinical:hand_offs,authority:work_by_job,observation:settings_manage,observation:policy_propose,observation:policy_review,triage:policy_propose,triage:policy_review,nursing_policy:propose,nursing_policy:review,medication:config:propose,medication:config:approve,medication:policy:propose,medication:policy:approve,safety:config:propose,safety:config:approve,lab:config_propose,lab:config_review,patient:identity-settings,patient:attribute-code-propose,patient:attribute-code-decide,bed:round_frequency:approve,imaging:settings_propose,imaging:settings_approve,consultation:settings_manage,bed:settings_manage,clinical:record_access_rule
+actingdirector|pharmacy||pharmacy.statistics_read,pharmacy.read,pharmacy.config.propose,pharmacy.config.review,pharmacy.admin_request.handle
+actingdirector|scheduling||m02:statistics_read,m02:read,m02:read_patient,m02:facility_settings
+actingdirector|referrals||m16:statistics_read,m16:read,m16:evidence_configure
+actingdirector|specialty||m17:statistics_read,m17:read,m17:configure,m17:approve_config
+actingdirector|programmes||programmes:statistics:read,programmes:connection:read,programmes:exceptions:read,programmes:identity:read,programmes:mapping:read,programmes:policy:read,programmes:reconciliation:read,programmes:surveillance:read,programmes:coverage:read,programmes:finance:read,programmes:inbox:read,programmes:outbox:read,programmes:settings:manage
+actingdirector|content||m30:governance_read,m30:activation_read,m30:catalogue_read,m30:formulary_read,m30:package_read,m30:terminology_read,m30:governance_decide_director,m30:governance_settings
 # m32:disclosure_account: the acting director reads the privacy office's lists and to whom a patient's data was given, in the director's place.
-actingdirector|privacy||m32:read,m32:disclosure_account
-actingdirector|portal||m18:read
-actingdirector|insurance||m20:read,m20:cover_read
-actingdirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read
-actingdirector|offline||m38:history_read,m38:sync_read
-actingdirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read
-actingdirector|integration||m35:read
+actingdirector|privacy||m32:read,m32:disclosure_account,m32:evidence_configure,m32:retention_manage,m32:retention_review,m32:settings_manage
+actingdirector|portal||m18:read,m18:config_manage,m18:portal_settings,m18:portal_settings_approve
+actingdirector|insurance||m20:read,m20:cover_read,m20:configure,m20:payer_activate
+actingdirector|nutrition||m26:order_read,m26:delivery_read,m26:worklist_read,m26:settings_manage
+actingdirector|offline||m38:history_read,m38:sync_read,m38:contract_manage,m38:contract_approve
+actingdirector|reliability||m40:server_health_read,m40:health_read,m40:backup_read,m40:recovery_read,m40:telemetry_read,m40:backup_create,m40:backup_destination_manage,m40:policy_manage,m40:policy_approve
+actingdirector|integration||m35:read,m35:configure
 actingdirector|fleet||m39:fleet_read,m39:route_read
 # Decisions that are settings (24 December 2026). The insurance officer records the insurer's answer only when the hospital chose this job
 # (insurer_answer_recorder), never on a request they wrote or sent. The medical director decides the clinical governance reviews (m30.governance.decider).
@@ -580,3 +586,31 @@ contentclinicalreviewer|content||m30:governance_decide,m30:governance_revoke
 # patient:names: the dispatcher and the crew know who they fetch. Name and patient number only: no birth date, no record, no search.
 transportcrew|clinical|aggregate|patient:names
 # The doctor who refers picks the recorded consent when the hospital asks for one (m16:evidence_request); issuing the proof stays with the records office.
+# 26 December 2026, theatre. The surgeon treats the patient like every doctor: notes, prescriptions, orders, results and the drug list; the checks of
+# allergy, interaction and dose stay the same for everyone. Theatre asks for blood, receives it, checks it at the patient and starts it; two people still check
+# each bag. Only the two doctors sign an emergency release or look at a reaction (m15:reaction_review). The theatre nurse also records the recovery; that right
+# stood only in the first installation's list, so a hospital installed earlier never got it.
+# The midwife opens the woman's visit to ask for her admission (patient:view, facility:view), as the nurse does.
+surgeon|content||m30:formulary_read,m30:terminology_read
+surgeon|pharmacy||pharmacy.question.reply
+recoverynurse|operations||m14:read,m14:recovery,m14:handover
+# 26 December 2026, owner: the hospital administrator, the hospital director and the IT administrator (whose job holds orgeditor) see and act on every hospital
+# setting, and see the server, backups and links pages. They write a setting and approve another person's; nobody approves their own (the services and the databases
+# refuse it). Where a right also opens a patient list, a clinical act or money, a right for the settings alone was made: imaging:settings_propose,
+# imaging:settings_approve, consultation:settings_manage, bed:settings_manage, m24:settings_manage, m32:settings_manage, m33:settings_manage,
+# m14:settings_manage, m21:settings_manage, m22:settings_manage, m23:settings_manage (administrator and IT administrator only; the director has the full rights):
+# no budget, contract, stock item, stock request, steriliser or maintenance plan. m31:settings_approve (no signing key, no signature), m36:settings_decide (no device key), m37:settings_manage (no personal message choice). Who may only change
+# the settings reads them with that same right, never with the reading right of the whole service (m02:read, m21:read, m22:read, m23:read).
+# clinical:record_access_rule: the rule lets the director read signed notes, so the director may switch it off and never on; the service refuses it.
+orgeditor|scheduling||m02:facility_settings
+orgeditor|referrals||m16:evidence_configure
+orgeditor|specialty||m17:configure,m17:approve_config
+orgeditor|portal||m18:config_manage,m18:portal_settings,m18:portal_settings_approve
+orgeditor|nutrition||m26:settings_manage
+orgeditor|privacy||m32:evidence_configure,m32:settings_manage
+orgeditor|integration||m35:read,m35:configure
+orgeditor|offline||m38:contract_manage,m38:contract_approve
+orgeditor|programmes||programmes:settings:manage,programmes:connection:read,programmes:outbox:read,programmes:exceptions:read
+orgeditor|reliability||m40:health_read,m40:server_health_read,m40:telemetry_read,m40:backup_read,m40:recovery_read,m40:backup_create,m40:backup_destination_manage,m40:policy_manage,m40:policy_approve
+hospitaldirector|analytics||m28:source_manage,m28:policy_manage,m28:policy_approve
+actingdirector|analytics||m28:source_manage,m28:policy_manage,m28:policy_approve

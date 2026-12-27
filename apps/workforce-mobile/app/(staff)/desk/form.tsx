@@ -3,15 +3,32 @@ import React, { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Screen, StateView } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
-import { SPEC, screenOf, tr } from '../../../src/drawn/spec';
+import { SPEC, screenOf, tr, type Bi } from '../../../src/drawn/spec';
 import { NotConnected, NotYourJob, PageBar } from '../../../src/drawn/ui';
 import { DrawnForm } from '../../../src/drawn/DrawnForm';
 import { hydratePausedForm, keptForm } from '../../../src/drawn/paused';
 import { buttonOf } from '../../../src/drawn/buttons';
-import { mayUse, pageAllowed, useWho } from '../../../src/drawn/access';
+import { mayUse, pageAllowed, switchedOff, useWho } from '../../../src/drawn/access';
 import { shortLabel } from '../../../src/drawn/words';
 import { useCtx } from '../../../src/drawn/useCtx';
 import { rowById } from '../../../src/drawn/wire/rows';
+
+/** The form once this hospital's settings are read: its fields, or why it cannot be used here. */
+function SettledForm(props: React.ComponentProps<typeof DrawnForm>) {
+  const { wire, ctx, row } = props, waits = !!(wire.fieldsRead || wire.blocked);
+  const [read, setRead] = useState<{ fields: typeof props.fields | null; why: Bi | null } | null>(waits ? null : { fields: null, why: null });
+  useEffect(() => {
+    if (!waits) return;
+    let live = true;
+    void Promise.all([wire.fieldsRead?.(ctx, row).catch(() => null) ?? null, wire.blocked?.(ctx).catch(() => null) ?? null]).then(([fields, why]) => { if (live) setRead({ fields, why }); });
+    return () => { live = false; };
+    // Read once when the form opens: fields never change under someone who is typing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (!read) return <StateView kind="loading" />;
+  if (read.why) return <><PageBar onBack={props.onBack} onHome={props.onHome} /><NotConnected reason={tr(read.why, ctx.lang)} /></>;
+  return <DrawnForm {...props} fields={read.fields ?? props.fields} />;
+}
 
 export default function DrawnFormPage() {
   const p = useLocalSearchParams<{ screen: string; a: string; of?: string; row?: string; desk?: string }>();
@@ -42,13 +59,15 @@ export default function DrawnFormPage() {
       </Screen>
     );
   }
-  if (!pageAllowed(ctx.desk, String(p.screen), held) || !mayUse(btn.target.wire.needs, held)) return <Screen><PageBar onBack={back} onHome={home} /><NotYourJob /></Screen>;
+  const isOff = switchedOff(ctx.desk, String(p.screen), btn.target.wire.needs);
+  // A form somebody had started stays open to them when its part is switched off: nothing typed is lost, and the service says why it cannot be sent.
+  if (!(kept && isOff) && (!pageAllowed(ctx.desk, String(p.screen), held) || !mayUse(btn.target.wire.needs, held))) return <Screen><PageBar onBack={back} onHome={home} /><NotYourJob off={isOff} /></Screen>;
   const w = btn.target.wire, drawn = btn.drawn?.form;
   const title = drawn?.title || w.title || btn.label;
   return (
     <Screen avoidKeyboard>
       <Stack.Screen options={{ title: tr(title, ctx.lang) }} />
-      <DrawnForm key={href} wire={w} fields={w.fields ?? drawn?.fields ?? []} title={title} submitLabel={shortLabel(w.submitLabel || drawn?.submit || btn.label)} sub={tr(s.title, ctx.lang)}
+      <SettledForm key={href} wire={w} fields={w.fields ?? drawn?.fields ?? []} title={title} submitLabel={shortLabel(w.submitLabel || drawn?.submit || btn.label)} sub={tr(s.title, ctx.lang)}
         ctx={ctx} row={row} href={href} kept={kept} onBack={back} onHome={home} />
     </Screen>
   );

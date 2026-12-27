@@ -1,6 +1,7 @@
 package org.medicuria.medication;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -27,6 +28,21 @@ class DoseTimesTest {
   var t=from("Q8H","urgent",1);
   assertEquals(List.of(NOW,NOW.plusSeconds(8*3600),NOW.plusSeconds(16*3600)),t);
   assertEquals(List.of(NOW),from("STAT","stat",null));
+ }
+ /** What the prescriber is shown before the signature is what the signed order then gets. */
+ @Test void theFirstDoseIsShownBeforeTheSignature(){
+  for(String f:List.of("QD","BID","TID","QID","Q6H","HS","STAT"))for(String p:List.of("routine","asap"))
+   assertEquals(from(f,p,null).getFirst(),DoseTimes.first(f,p,NOW,DoseTimes.DEFAULT,DOUALA),f+" "+p);
+  assertEquals(NOW,DoseTimes.first("QD","asap",NOW,DoseTimes.DEFAULT,DOUALA));
+  assertEquals("2026-12-23T07:00:00Z",DoseTimes.first("QD","routine",NOW,DoseTimes.DEFAULT,DOUALA).toString(),"08:00 the next morning");
+  assertEquals(DoseTimes.first("AT-BEDTIME","routine",NOW,DoseTimes.DEFAULT,DOUALA),DoseTimes.first("AT-BEDTIME","asap",NOW,DoseTimes.DEFAULT,DOUALA),"nothing to choose");
+  assertNull(DoseTimes.first("WEEKLY","routine",NOW,DoseTimes.DEFAULT,DOUALA));
+ }
+ @Test void anAsNeededDoseIsTooSoonBeforeItsInterval(){
+  assertEquals(Duration.ofHours(4),DoseTimes.interval("EVERY_4_HOURS"));assertEquals(Duration.ofHours(8),DoseTimes.interval("TID"));assertNull(DoseTimes.interval("PRN"));assertNull(DoseTimes.interval("STAT"));
+  assertTrue(MedicationDoses.tooSoon("Q6H",NOW.minusSeconds(3600),NOW));assertFalse(MedicationDoses.tooSoon("Q6H",NOW.minusSeconds(6*3600),NOW));
+  assertFalse(MedicationDoses.tooSoon("Q6H",null,NOW));assertTrue(MedicationDoses.tooSoon("STAT",NOW.minusSeconds(90*3600),NOW),"ordered once");
+  assertFalse(MedicationDoses.tooSoon("PRN",NOW,NOW),"no interval is written: the last time given is shown, nothing is claimed");
  }
  private static List<Instant> after(String frequency,String priority,Instant last){
   return DoseTimes.from(frequency,priority,BigDecimal.ONE,"d",NOW,last,NOW,DoseTimes.DEFAULT,DOUALA);

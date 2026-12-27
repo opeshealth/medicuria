@@ -13,3 +13,4 @@ StaffAccountPgTest
 LeavingAccessPgTest
 SessionLengthPgTest
 WrongTriesPgTest
+ModuleSwitchPgTest

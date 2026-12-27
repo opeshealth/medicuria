@@ -3,14 +3,17 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import Link from "next/link";
 import {useEffect,useRef,useState,type FormEvent} from "react";
+import {facilityToday} from "../../lib/facility-profile";
 import {CalendarPlus,FolderOpen,Link2,ScanSearch,UserCheck,UserPlus,X} from "lucide-react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {EMPTY_FORM,activeCodes,attributeBody,type AttributeForm,type AttributeKind,type GovernedCode} from "../../lib/registry/attributes";
 import {DOCUMENT_TEXT,NO_DOCUMENT,STANDARD_DOCUMENT_TYPES,documentBody,documentProblem,documentRefusal,isDocument,problemText} from "../../lib/registry/identity-document";
 import {useReceptionSettings} from "../dashboards/office/reception-kit";
+import {CareConsentNotice} from "../privacy/CareConsentNotice";
 import {CheckField,Field,FormActions,FormError,FormSection,RequiredNote,StateMessage} from "../dashboards/kit";
 import {ageYears,recordNumber,sexShort} from "../../lib/registry/patient-search";
 import ps from "./patient-search.module.css";
@@ -65,7 +68,7 @@ type DupCheck=null|"checking"|"failed"|"noName"|Match[];
 export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;register:(body:RegistrationBody)=>Promise<Answer>;guard:(proceed:()=>void)=>void;onRegistered:(patientId:string)=>void}){
  const t=dict[lang];
  const [v,setV]=useState<Values>(EMPTY),[errors,setErrors]=useState<Errors>({}),[failure,setFailure]=useState(""),[done,setDone]=useState<{id:string;name:string}|null>(null),[dup,setDup]=useState<DupCheck>(null);
- const [careConsent,setCareConsent]=useState(false);
+ const booking=useModuleOn("M02"),arrivals=useModuleOn("M03");
  const [busy,setBusy]=useState(false),[codes,setCodes]=useState<GovernedCode[]|null|undefined>(undefined);
  const pending=useRef(false),command=useRef<{key:string;id:string}|null>(null),form=useRef<HTMLFormElement>(null),dupRun=useRef(0);
  useEffect(()=>{let live=true;void bff<{items:GovernedCode[]}>("registry","GET","attribute-codes").then(r=>{if(live)setCodes(r.ok&&Array.isArray(r.data?.items)?r.data.items:null);});return()=>{live=false;};},[]);
@@ -93,7 +96,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   }));
   if(run===dupRun.current)setDup(found);
  };
- const {identityDocumentRequired}=useReceptionSettings();
+ const {identityDocumentRequired,registrationLanguage}=useReceptionSettings();   // m01.reception.identityDocumentType, defaultRegistrationLanguage
  // Without the right to read the hospital's list, the standard types are offered and the service checks the choice.
  const idCodes=codes?activeCodes(codes,"IDENTIFIER"):STANDARD_DOCUMENT_TYPES,useCodes=activeCodes(codes??[],"CONTACT");
  const issuerRequired=!!idCodes.find(c=>c.code===v.idCode)?.issuerRequired;
@@ -101,7 +104,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  const docLater=v.name.trim()?null:"UNKNOWN_PATIENT" as const,docForm={type:v.idCode,number:v.idValue,issuer:v.issuer};
  const hasId=isDocument(v.idCode),hasContact=!!(v.use||v.contact.trim());
  const hasAddress=[v.line1,v.line2,v.locality,v.region,v.postalCode,v.country].some(x=>x.trim());
- const today=new Date().toLocaleDateString("en-CA");
+ const today=facilityToday();
  const validate=():Errors=>{
   const e:Errors={};
   if(v.birth==="KNOWN"){if(!v.dob)e.dob=t.required;else if(!/^\d{4}-\d{2}-\d{2}$/.test(v.dob)||Number.isNaN(Date.parse(v.dob))||v.dob>today)e.dob=t.badDate;}
@@ -110,8 +113,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   if(missing)e[missing==="type"?"idCode":missing==="number"?"idValue":"issuer"]=problemText(missing,lang);
   if(hasContact){if(!v.use)e.use=t.required;if(!v.contact.trim())e.contact=t.required;}
   if(hasAddress&&!v.line1.trim()&&!v.locality.trim())e.line1=t.needAddress;
-  // Biological sex is male or female and is required at standard registration. The server enforces the hospital setting
-  // (workflowRules.registration.sex_required, on by default); only the emergency intake may leave it empty, to complete later.
+  // Biological sex is male or female and is required at standard registration. The server refuses an empty one;
+  // only the emergency and mass casualty registration may leave it empty, to complete later.
   if(!SEX_CHOICES.includes(v.sex as typeof SEX_CHOICES[number]))e.sex=t.sexRequired;
   return e;
  };
@@ -129,7 +132,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
  };
  const send=async()=>{
   if(pending.current)return;
-  const language=v.language||lang;
+  const language=v.language||registrationLanguage;
   const payload={legalName:v.name.trim()||null,dateOfBirth:v.birth==="KNOWN"?v.dob:null,estimatedAgeYears:v.birth==="ESTIMATED_AGE"?Number(v.age):null,
    birthInformation:v.birth,language,...(v.sex?{administrativeSex:v.sex}:{}),duplicateReviewCleared:v.cleared,...documentBody(docForm,docLater)};
   // The same values keep the same command id, so a retry after a lost answer cannot register the patient twice.
@@ -162,8 +165,6 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   event.preventDefault();
   // Enter in a field submits the form too: without a duplicate check that read the register and was cleared, nothing is sent.
   if(!v.cleared||!Array.isArray(dup)){setDone(null);setFailure(t.dupFirst);return;}
-  // The care-consent tick is recorded on screen only; it does not block registration (emergency patients) until the registry stores consent and a hospital setting asks for it.
-
   const found=validate();setErrors(found);
   if(Object.keys(found).length){setDone(null);setFailure(t.check);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());return;}
   guard(()=>void send());
@@ -183,7 +184,7 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
    {v.birth==="KNOWN"&&text("dob",t.dob,{required:true,type:"date"})}
    {v.birth==="ESTIMATED_AGE"&&text("age",t.age,{required:true,max:3})}
    <Field label={t.sex} lang={lang} required error={errors.sex}><select id="rg-sex" value={v.sex} onChange={e=>set("sex")(e.target.value as Values["sex"])}><option value="">{t.choose}</option>{SEX_CHOICES.map(s=><option key={s} value={s}>{t[s]}</option>)}</select></Field>
-   <Field label={t.lang} lang={lang} required><select id="rg-language" value={v.language||lang} onChange={e=>set("language")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></Field>
+   <Field label={t.lang} lang={lang} required><select id="rg-language" value={v.language||registrationLanguage} onChange={e=>set("language")(e.target.value)}><option value="en">English</option><option value="fr">Français</option></select></Field>
   </FormSection>
   {codes===undefined&&<p className="form-note" role="status">{t.loading}</p>}
   {codes===null&&<p className="form-note" role="note">{t.noAttributes}</p>}
@@ -201,9 +202,8 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   <FormSection legend={t.health} note={t.healthNote}>
    <div><Link className={ps.secondary} href="/workforce/programmes/exchange/identity"><Link2 size={20} aria-hidden="true"/>{t.healthLink}</Link></div>
   </FormSection>
-  <FormSection legend={lang==="fr"?"Consentement et photo":"Consent and photo"} note={lang==="fr"?"Non connecté : le registre ne garde pas encore la photo ni ces consentements ; la case de soins ne bloque pas l’enregistrement.":"Not connected: the registry does not keep the photo or these consents yet; the care box does not block registration."}>
+  <FormSection legend={lang==="fr"?"Consentement et photo":"Consent and photo"} note={lang==="fr"?"Le consentement aux soins se note ici dès que le patient est enregistré. La photo et le partage ne sont pas encore connectés.":"Consent for care is recorded here as soon as the patient is registered. The photo and sharing are not connected yet."}>
    <Field label={lang==="fr"?"Photo (facultatif)":"Photo (optional)"} lang={lang} hint={lang==="fr"?"Non connecté : stockage des documents":"Not connected: document store"}><input id="rg-photo" type="file" accept="image/*" disabled/></Field>
-   <CheckField id="rg-consent" label={lang==="fr"?"Le patient a accepté que l’hôpital garde et utilise ces informations pour les soins":"The patient agreed that the hospital keeps and uses this information for care"} lang={lang} checked={careConsent} onChange={setCareConsent}/>
    <div className="field-check"><label htmlFor="rg-share"><input id="rg-share" type="checkbox" disabled aria-describedby="rg-share-why"/><span>{lang==="fr"?"Le patient accepte de partager le dossier avec d’autres hôpitaux (Health ID)":"The patient agrees to share the record with other hospitals (Health ID)"}</span></label>
     <span id="rg-share-why" className="form-note">{lang==="fr"?"Non connecté : le partage passe par le lien Health ID d’OHN.":"Not connected: sharing goes through the OHN Health ID link."}</span></div>
   </FormSection>
@@ -223,12 +223,14 @@ export function RegistrationForm({lang,register,guard,onRegistered}:{lang:Lang;r
   </FormSection>
   <div role="status" aria-live="polite">{done&&<StateMessage kind="empty" title={t.registeredTitle+": "+done.name} message={t.registered+recordNumber(done.id)} action={<span className={ps.actions}>
     <Link className={ps.secondary} href={screenPath("M01-S03")} onClick={()=>setPatientHandoff(done.id)}><FolderOpen size={20} aria-hidden="true"/>{t.openProfile}</Link>
-    <Link className={ps.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(done.id)}><UserCheck size={20} aria-hidden="true"/>{t.checkIn}</Link>
-    <Link className={ps.secondary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(done.id)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>
+    {arrivals&&<Link className={ps.secondary} href={screenPath("M03-S01")} onClick={()=>setPatientHandoff(done.id)}><UserCheck size={20} aria-hidden="true"/>{t.checkIn}</Link>}
+    {booking&&<Link className={ps.secondary} href={screenPath("M02-S02")} onClick={()=>setPatientHandoff(done.id)}><CalendarPlus size={20} aria-hidden="true"/>{t.bookAppt}</Link>}
    </span>}/>}</div>
+  {/* Kept by the privacy service, and asked as the hospital set it (privacy.careConsentRequired). */}
+  {done&&<CareConsentNotice patientId={done.id} lang={lang}/>}
   <FormError message={failure}/>
   {dup===null&&!done&&<p className="form-note" role="note">{t.dupFirst}</p>}
   <FormActions primary={t.submit} primaryClassName={ps.primary} icon={<UserPlus size={20} aria-hidden="true"/>} busy={busy} busyLabel={t.busy} disabled={!v.cleared}
-   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{dupRun.current++;setDup(null);setV(EMPTY);setErrors({});setFailure("");setDone(null);setCareConsent(false);command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
+   secondary={<button type="button" className={act.secondary} disabled={busy||!dirty} onClick={()=>{dupRun.current++;setDup(null);setV(EMPTY);setErrors({});setFailure("");setDone(null);command.current=null;}}><X size={20} aria-hidden="true"/>{t.clear}</button>}/>
  </form>;
 }

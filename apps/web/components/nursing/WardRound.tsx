@@ -56,6 +56,7 @@ import {PageMore} from "../dashboards/doctor/PageMore";
 import {WardRoundNote} from "./WardRoundNote";
 import {NurseNewTask} from "./NurseNewTask";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {GLUCOSE_UNITS} from "../../lib/triage/vital-range.mjs";
 import styles from "./ward-round.module.css";
 
@@ -351,7 +352,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
  const [told,setTold]=useState<Told>("idle");
  const [saved,setSaved]=useState<Saved[]>([]);
  const [adding,setAdding]=useState(false);
- const [showTx,setShowTx]=useState(false);
+ const [showTx,setShowTx]=useState(false),bloodOn=useModuleOn("M15");
  const [addKind,setAddKind]=useState("");
  const [addReason,setAddReason]=useState("");
  const [addBusy,setAddBusy]=useState(false);
@@ -608,7 +609,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
    <div className={cx(styles.kinds,styles.orders)}>
     <PatientTaskLink screen="M04-S05" patient={pid} encounter={enc} className={styles.sm}><ArrowLeftRight aria-hidden="true"/>{b.transfer}</PatientTaskLink>
     <PatientTaskLink screen="M04-S06" patient={pid} encounter={enc} className={styles.sm}><LogOut aria-hidden="true"/>{b.discharge}</PatientTaskLink>
-    <button type="button" className={cx(styles.sm,showTx&&styles.p)} aria-expanded={showTx} onClick={()=>{/* Closing the panel empties it: with something typed and not sent it stays open and says so. */if(showTx&&bloodTyped.current){setStatus(b.saveBlood);document.getElementById(bloodTyped.current)?.focus();return;}setShowTx(v=>!v);}} data-nurse-tx-open=""><Droplet aria-hidden="true"/>{b.blood}</button>
+    {bloodOn&&<button type="button" className={cx(styles.sm,showTx&&styles.p)} aria-expanded={showTx} onClick={()=>{/* Closing the panel empties it: with something typed and not sent it stays open and says so. */if(showTx&&bloodTyped.current){setStatus(b.saveBlood);document.getElementById(bloodTyped.current)?.focus();return;}setShowTx(v=>!v);}} data-nurse-tx-open=""><Droplet aria-hidden="true"/>{b.blood}</button>}
     <button type="button" className={cx(styles.sm,taskOpen&&styles.p)} aria-expanded={taskOpen} onClick={()=>setTaskOpen(v=>!v)} data-round-task=""><ClipboardPlus aria-hidden="true"/>{b.task}</button>
    </div>
   </div>}

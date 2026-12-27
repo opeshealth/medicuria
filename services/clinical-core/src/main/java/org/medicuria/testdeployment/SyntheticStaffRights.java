@@ -44,7 +44,7 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
   }catch(SQLException|RuntimeException e){return Set.of();}
  }
 
- /** The rights of one person now. Empty when they have none, and also when the database cannot be read. */
+ /** The rights of one person now. Empty when they have none; a database that cannot be read is thrown (HTTP 503). */
  @Override public Optional<SyntheticRoster.Held> of(UUID actor,UUID tenant,UUID facility){
   try(Connection c=source.getConnection()){
    c.setAutoCommit(false);
@@ -60,7 +60,7 @@ final class SyntheticStaffRights implements SyntheticRoster.StaffRights {
     }
     c.commit();   // the function brings the person's grant up to date when a job has started or ended since
     return held;
-   }catch(SQLException|RuntimeException e){c.rollback();return Optional.empty();}
-  }catch(SQLException|RuntimeException e){return Optional.empty();}
+   }catch(SQLException|RuntimeException e){c.rollback();throw e;}
+  }catch(SQLException|RuntimeException e){throw new org.medicuria.security.AdmissionUnavailable("staff rights",e);}
  }
 }

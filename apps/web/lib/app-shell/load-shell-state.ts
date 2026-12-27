@@ -14,11 +14,14 @@ import {featureStatuses,moduleStatus,type ExchangeResult,type ModuleStatus} from
 import catalog from "./catalog.json";
 import {sessionTag,workspaceScopeKey} from "./scope-key.mjs";
 import {hiddenMenuEntries,resolveRoleProfile} from "./role-profile.mjs";
+import {holdsSecondJob} from "./second-job.mjs";
+import {dashboardProfile} from "./role-nav.mjs";
 import {ownHomePage} from "./own-home";
 import {demoLoginEnabled,demoReviewersOnly,demoRole} from "../demo-login.mjs";
 import {isReviewerPersona} from "./reviewer.mjs";
 import {readReviewerProof} from "./reviewer-proof.mjs";
 import {sessionId} from "../session-renewal.mjs";
+import {modulesOff,modulesVersion} from "../modules-off.mjs";
 import {readShellPerson,type ShellPerson} from "./shell-person";
 
 export type ShellState={
@@ -35,6 +38,8 @@ export type ShellState={
  sessionTag?:string|null;
  /** Role menu profile (role-nav.json) from verified claims or granted permissions; null when unknown. Chooses a menu only, grants nothing. */
  roleProfile?:string|null;
+ /** The person holds rights of a job other than the one the menu is drawn for: "All my pages" is then offered in every menu. Presentation only. */
+ severalJobs?:boolean;
  /** The address of this job's "My work" when it is a page of its own (own-home.ts), so the menu can mark "My work" there; null when /workforce shows it. */
  homePage?:string|null;
  /** Menu entries (screen ids or address prefixes) this session is known not to hold any permission for. No grant itself reaches the browser. */
@@ -85,9 +90,9 @@ function cachedIssuerJwks(issuer:string):Promise<unknown>{
  value.catch(()=>{if(jwksCache.get(issuer)?.value===value)jwksCache.delete(issuer);});
  return value;
 }
-/** The capabilities of one clinical bearer, kept 30 s under a hash of the bearer (the bearer itself is never stored as a key). */
+/** The capabilities of one clinical bearer, kept 30 s under a hash of the bearer (never the bearer itself) and of the version of the module switches. */
 async function clinicalCapabilities(bearer:string):Promise<ExchangeResult>{
- const key=createHash("sha256").update(bearer).digest("hex"),now=Date.now(),hit=capabilityCache.get(key);
+ const key=createHash("sha256").update(bearer).update("\0").update(String(await modulesVersion()??"")).digest("hex"),now=Date.now(),hit=capabilityCache.get(key);
  if(hit&&hit.expires>now)return hit.result;
  const result=await fetchClinicalCapabilities(bearer);
  if(result.ok&&Array.isArray(result.permissions)){
@@ -117,6 +122,8 @@ async function exchangeResult(token:string,service:ServiceName,issuer:string,jwk
   new Promise<null>(resolve=>setTimeout(()=>resolve(null),3000)),
  ]);
  if(!bearer)return {result:{ok:false,status:503,error:"service_token_unavailable"},facility:null};
+ // Every right of the person here belongs to switched-off modules. The answer is known: nothing is held, and the other modules are not "unreachable".
+ if(!bearer.ok&&bearer.error==="module_not_authorized")return {result:{ok:true,permissions:[]},facility:null};
  if(!bearer.ok)return {result:{ok:false,status:bearer.status,error:bearer.error},facility:null};
  const audience=process.env[AUDIENCE_ENV[service]]||"";
  const claims=verifiedClaims(bearer.token,{issuer,audience,jwks});
@@ -131,8 +138,8 @@ const readSession=cache(async():Promise<ShellState>=>{
  let config:ReturnType<typeof opsConfig>|null=null;
  try{config=opsConfig();}catch{/* identity is not configured */}
  const identityReady=!!config?.clientSecret;
- // The session cookie and the issuer keys are independent: read both at once (the keys come from the five-minute cache).
- const [jar,keys]=await Promise.all([cookies(),config?cachedIssuerJwks(config.issuer).then(value=>({value}),()=>null):Promise.resolve(null)]);
+ // The session cookie, the issuer keys and the module switches are independent: read them at once (keys and switches come from memory).
+ const [jar,keys,switches]=await Promise.all([cookies(),config?cachedIssuerJwks(config.issuer).then(value=>({value}),()=>null):Promise.resolve(null),modulesOff()]);
  const token=jar.get(OPS_COOKIE.token)?.value;
  let claims:VerifiedClaims|null=null,jwks:unknown=null;
  if(token&&config&&keys){
@@ -158,11 +165,11 @@ const readSession=cache(async():Promise<ShellState>=>{
  const demo=card&&(claims?.medicuria_persona===undefined||claims.medicuria_persona===card.persona)?card:null;
  const roleProfile=signedIn?resolveRoleProfile({claims,demoMenu:demo?.menu??null,permissions:Object.values(known).flatMap(list=>list??[])}):null;
  // Fail closed: a module whose access could not be decided ("check") is not offered in any menu, action or dashboard.
- const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges)};
+ const statuses={...Object.fromEntries(modules.map(m=>{const status=moduleStatus(m,process.env,{signedIn,identityReady},exchanges,switches.off);return [m.id,status==="check"?"unreachable" as const:status];})),...featureStatuses(exchanges,switches.off)};
  const reviewer=signedIn&&demoLoginEnabled(process.env)&&(demoReviewersOnly(process.env)
   ?readReviewerProof(config?.clientSecret,jar.get(OPS_COOKIE.reviewer)?.value,sessionId(claims))!==null
   :isReviewerPersona(claims?.medicuria_persona)||jar.get(OPS_COOKIE.reviewer)?.value==="1");
- return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
+ return {signedIn,identityReady,user:claims?displayName(claims):null,facility,statuses,scopeKey,sessionTag:sessionTag(claims?.sub,claims?.auth_time??claims?.iat),roleProfile,severalJobs:signedIn&&holdsSecondJob(dashboardProfile(roleProfile),Object.values(known).flatMap(list=>list??[])),homePage:ownHomePage(roleProfile,statuses),hiddenMenu:signedIn?hiddenMenuEntries(known):[],staffId:signedIn&&typeof claims?.sub==="string"?claims.sub:null,pharmacyDispenser:!signedIn||!known.pharmacy?.includes("pharmacy.dispense")?null:known.pharmacy.includes("pharmacy.exception.resolve")?"pharmacist":"technician",pharmacyRecords:signedIn&&(known.pharmacy?.includes("pharmacy.stock.propose")??false),pharmacyRules:signedIn&&(known.pharmacy?.includes("pharmacy.config.propose")??false),pharmacyAccounts:signedIn&&Object.values(known).some(l=>l?.includes("pharmacy.stock.approve")),stockAccounts:signedIn&&(known.operations?.includes("m21:match")??false),reviewer};
 });
 
 /** The session with the person's own name, position and department, read at the same time, so the first picture names the person and nothing is

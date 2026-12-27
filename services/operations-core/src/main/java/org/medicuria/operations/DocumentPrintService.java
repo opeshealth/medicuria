@@ -338,6 +338,19 @@ public final class DocumentPrintService {
    return released(actor,id,printId,true);
   });
  }
+ /** The letterhead at the time of the print, in the same order as every other print (letterhead-model.ts): the hospital profile first, then the print
+  * settings. The French name and the footers exist only in the print settings. */
+ private SigningSettings.Branding letterhead(OperationWorkflow.Actor actor,java.sql.Timestamp at){
+  var b=store.printSettings(actor,at).branding();
+  var rows=jdbc.queryForList("SELECT hospital_name,address,phone,email FROM medicuria_operations.facility_profile_versions "+
+   "WHERE cell_id=? AND facility_id=? AND changed_at<=? ORDER BY version DESC LIMIT 1",actor.cell(),actor.facility(),at);
+  if(rows.isEmpty())return b;
+  var p=rows.getFirst();
+  String name=(String)p.get("hospital_name"),address=(String)p.get("address"),phone=(String)p.get("phone"),email=(String)p.get("email");
+  String contact=phone==null?email:email==null?phone:phone+" · "+email;
+  return new SigningSettings.Branding(name,b.nameFr()==null||b.nameFr().isBlank()?name:b.nameFr(),address==null?b.address():address,
+   contact==null?b.contact():contact,b.footerEn(),b.footerFr());
+ }
  /** Builds the page of a recorded print release from the stored body; also used to answer a repeated command. */
  private Map<String,Object> released(OperationWorkflow.Actor actor,UUID id,UUID printId,boolean replayed){
   var r=jdbc.queryForMap("SELECT l.print_kind,l.copy_number,l.document_version,l.content_digest,e.print_sequence,e.purpose,e.actor_id,e.printed_at,"+
@@ -358,7 +371,7 @@ public final class DocumentPrintService {
   out.put("html",M31DocumentRenderer.page(body,new M31DocumentRenderer.Issue(id,printId,number(r.get("document_version")),
    (String)r.get("language"),(String)r.get("print_kind"),number(r.get("copy_number")),number(r.get("print_sequence")),(String)r.get("purpose"),
    (UUID)r.get("actor_id"),stamp(r.get("printed_at")),(String)r.get("signature_ref"),(UUID)r.get("signed_by"),stamp(r.get("signed_at")),
-   digest,(String)r.get("retention_code")),store.printSettings(actor,(java.sql.Timestamp)r.get("printed_at")).branding()));
+   digest,(String)r.get("retention_code")),letterhead(actor,(java.sql.Timestamp)r.get("printed_at"))));
   return out;
  }
 }

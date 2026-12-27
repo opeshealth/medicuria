@@ -5,7 +5,6 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalTime;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -26,6 +25,12 @@ import java.util.regex.Pattern;
  *
  * <p>drv (V442): the hospital director may review emergency accesses, never their own. Off by default. Copied to the identity database, where it acts.
  *
+ * <p>V445: tpm (sign-in tries a minute from one network address, never under 20), ejobs (jobs that may ask for emergency access) and erh (hours to review
+ * one). While nobody has chosen, tpm is the number the server was installed with; the other two are first read from the identity database, where they act.
+ *
+ * <p>wit (V444): jobs that may witness a controlled medicine at the pharmacy. While nobody has chosen, the installed list applies. Only jobs of registered
+ * staff, or named by the installation, are taken, and never none.
+ *
  * <p>Three more rows of the page belong to other services, and the page reads and changes them there, so each value exists once: bk (the
  * nightly backup) and keep (days a backup is kept) in reliability-core, off (longest offline work) in offline-sync-core. Their old columns here
  * are kept and act on nothing. A change of them that was waiting for its second person can still be decided.
@@ -35,10 +40,13 @@ import java.util.regex.Pattern;
  */
 final class AdminSettingsStore {
   /** The drawing's keys, in the drawing's order. */
-  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv");
+  static final List<String> KEYS = List.of("lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit");
   private static final Set<String> SIGNIN_KEYS = Set.of("lock", "try", "len", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr");
   private static final Set<String> APPROVERS = Set.of("HUMAN_RESOURCES", "SECOND_ADMINISTRATOR");
   private static final Pattern PREFIX = Pattern.compile("[A-Z]{2,6}");
+  private static final Pattern JOBS = Pattern.compile("JOB_[A-Z0-9_]+(,JOB_[A-Z0-9_]+)*");
+  /** The lowest number of tries a minute: a whole hospital often shares one address, so a lower one would shut everybody out. */
+  static final int LEAST_TRIES = 20, MOST_TRIES = 300;
   private static final Pattern TIME = Pattern.compile("([01][0-9]|2[0-3]):[0-5][0-9]");
   private static final Pattern ZONE = Pattern.compile("[A-Za-z_]+(/[A-Za-z_+-]+){1,2}");
   /** How many past changes the page shows; the answer also carries the full count so the screen never hides that there are more. */
@@ -73,6 +81,19 @@ final class AdminSettingsStore {
         case "unl" -> range(v, 1, 10);
         case "rcm" -> range(v, 5, 60);
         case "rcs", "rci", "epr", "sp", "drv" -> { if (!v.equals("true") && !v.equals("false")) throw new Refused("invalid_value", 422); }
+        case "tpm" -> range(v, LEAST_TRIES, MOST_TRIES);
+        case "erh" -> range(v, 1, 720);
+        case "ejobs" -> {
+          v = v.replaceAll("\\s*,\\s*", ",");
+          if (v.length() > 1200 || !JOBS.matcher(v).matches()) throw new Refused("invalid_value", 422);
+          v = String.join(",", new TreeSet<>(Arrays.asList(v.split(","))));
+        }
+        case "wit" -> {
+          var jobs = new TreeSet<String>();
+          for (String j : v.split(",")) if (!j.isBlank()) jobs.add(j.strip());
+          if (jobs.isEmpty() || !WitnessJobs.allowed().containsAll(jobs)) throw new Refused("invalid_value", 422);
+          v = String.join(",", jobs);
+        }
         case "pfx" -> { if (!PREFIX.matcher(v).matches()) throw new Refused("invalid_value", 422); }
         case "appr" -> { if (!APPROVERS.contains(v)) throw new Refused("invalid_value", 422); }
         case "bk" -> { if (!TIME.matcher(v).matches()) throw new Refused("invalid_value", 422); }
@@ -91,15 +112,15 @@ final class AdminSettingsStore {
   /** The values in force, by drawing key, as strings. Missing admin_settings row: the install defaults (the V434 column defaults). */
   Map<String, String> values(Connection c, UUID cell, boolean lock) throws SQLException {
     Map<String, String> m = new LinkedHashMap<>();
-    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,admin_lock_after,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours,"
+    try (var q = c.prepareStatement("SELECT idle_lock_minutes,lock_after,pin_length,one_time_password_hours,staff_account_id_prefix,staff_account_approver,session_max_hours,"
         + "screen_unlock_tries,recovery_code_minutes,recovery_supervisor_issues,recovery_it_desk_issues,emergency_access_pin_recheck "
         + "FROM medicuria_signin.settings WHERE cell_id=?" + (lock ? " FOR UPDATE" : ""))) {
       q.setObject(1, cell);
       try (var r = q.executeQuery()) {
-        if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3)); m.put("_adminLockAfter", r.getString(4));
-          m.put("otp", r.getString(5)); m.put("pfx", r.getString(6)); m.put("appr", r.getString(7)); m.put("hrs", r.getString(8));
-          m.put("unl", r.getString(9)); m.put("rcm", r.getString(10)); m.put("rcs", String.valueOf(r.getBoolean(11)));
-          m.put("rci", String.valueOf(r.getBoolean(12))); m.put("epr", String.valueOf(r.getBoolean(13))); }
+        if (r.next()) { m.put("lock", r.getString(1)); m.put("try", r.getString(2)); m.put("len", r.getString(3));
+          m.put("otp", r.getString(4)); m.put("pfx", r.getString(5)); m.put("appr", r.getString(6)); m.put("hrs", r.getString(7));
+          m.put("unl", r.getString(8)); m.put("rcm", r.getString(9)); m.put("rcs", String.valueOf(r.getBoolean(10)));
+          m.put("rci", String.valueOf(r.getBoolean(11))); m.put("epr", String.valueOf(r.getBoolean(12))); }
       }
     }
     // The admin row is made with its defaults the first time it is read inside a write, so the lock below always has a row to hold.
@@ -118,11 +139,55 @@ final class AdminSettingsStore {
         m.put("sp", m.get("_secondPerson"));
         String director = directorReviews(c, cell);
         if (director != null) m.put("drv", director);
+        String witnesses = witnessJobs(c, cell);
+        if (witnesses != null) m.put("wit", witnesses);
+        for (var e : installedOnce(c, cell).entrySet()) if (e.getValue() != null) m.put(e.getKey(), e.getValue());
       }
     }
     return m;
   }
 
+  /** The witness jobs in force: the hospital's choice, else the installed list. Null on a sign-in database without V444, where the setting is neither shown nor taken. */
+  private static String witnessJobs(Connection c, UUID cell) throws SQLException {
+    try (var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='pharmacy_witness_jobs' AND NOT attisdropped),"
+        + "(SELECT to_jsonb(s)->>'pharmacy_witness_jobs' FROM medicuria_signin.admin_settings s WHERE cell_id=?)")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() && r.getBoolean(1) ? r.getString(2) != null ? r.getString(2) : WitnessJobs.installed() : null; }
+    }
+  }
+  String witnessJobs(UUID cell) throws Exception { try (Connection c = db.open()) { return witnessJobs(c, cell); } }
+  /** The values of V445 by key; none on a sign-in database without it. ejobs and erh are null until they were read from the identity database once. */
+  private static Map<String, String> installedOnce(Connection c, UUID cell) throws SQLException {
+    Map<String, String> m = new LinkedHashMap<>();
+    try (var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='sign_in_tries_per_minute' AND NOT attisdropped),"
+        + "x.v->>'sign_in_tries_per_minute',x.v->>'emergency_access_jobs',x.v->>'emergency_review_hours' FROM (SELECT (SELECT to_jsonb(s) FROM medicuria_signin.admin_settings s WHERE cell_id=?) AS v) x")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) {
+        if (!r.next() || !r.getBoolean(1)) return m;
+        m.put("tpm", r.getString(2) != null ? r.getString(2) : System.getenv().getOrDefault("MEDICURIA_SIGNIN_ATTEMPTS_PER_MINUTE", String.valueOf(LEAST_TRIES)));
+        m.put("ejobs", r.getString(3)); m.put("erh", r.getString(4));
+      }
+    }
+    return m;
+  }
+  /** The sign-in tries a minute the hospital chose, or null while the installed number is in force. */
+  Integer triesPerMinute(UUID cell) throws Exception {
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT (to_jsonb(s)->>'sign_in_tries_per_minute')::integer FROM medicuria_signin.admin_settings s WHERE cell_id=?")) {
+      q.setObject(1, cell);
+      try (var r = q.executeQuery()) { return r.next() ? (Integer) r.getObject(1) : null; }
+    }
+  }
+  /** The jobs and hours of emergency access; a null value was never chosen here. Null on a sign-in database without V445. */
+  Map<String, String> emergencyAccess(UUID cell) throws Exception {
+    try (Connection c = db.open()) { var m = installedOnce(c, cell); return m.containsKey("tpm") ? m : null; }
+  }
+  /** Keeps what the identity database already had, only where nobody has chosen yet. It is no change of a value, so it makes no proposal. */
+  void keepInstalledEmergencyAccess(UUID cell, String jobs, int hours) throws Exception {
+    try (Connection c = db.open()) {
+      exec(c, "INSERT INTO medicuria_signin.admin_settings(cell_id) VALUES (?) ON CONFLICT(cell_id) DO NOTHING", cell);
+      exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_jobs=COALESCE(emergency_access_jobs,?),emergency_review_hours=COALESCE(emergency_review_hours,?) WHERE cell_id=?", jobs, hours, cell);
+    }
+  }
   /** "true" or "false"; null on a sign-in database without V442, where the setting is neither shown nor taken. */
   private static String directorReviews(Connection c, UUID cell) throws SQLException {
     try (var q = c.prepareStatement("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='medicuria_signin.admin_settings'::regclass AND attname='director_reviews_emergency' AND NOT attisdropped),"
@@ -134,6 +199,14 @@ final class AdminSettingsStore {
   /** Whether the hospital director may review emergency accesses; false until the hospital switches it on. */
   boolean directorReviews(UUID cell) throws Exception {
     try (Connection c = db.open()) { return "true".equals(directorReviews(c, cell)); }
+  }
+
+  /** What a proposal would set this value to; null when it does not change it, or is not there. A proposal is never changed afterwards. */
+  String proposedValue(UUID cell, UUID proposal, String key) throws Exception {
+    try (Connection c = db.open(); var q = c.prepareStatement("SELECT changes->?->>'to' FROM medicuria_signin.settings_proposals WHERE cell_id=? AND proposal_id=?")) {
+      q.setString(1, key); q.setObject(2, cell); q.setObject(3, proposal);
+      try (var r = q.executeQuery()) { return r.next() ? r.getString(1) : null; }
+    }
   }
 
   /** What the page reads: values, the change waiting (if any), the recent changes and their total count. */
@@ -222,8 +295,6 @@ final class AdminSettingsStore {
               .append(",\"to\":").append(EmergencyAccessOverviewController.json(v)).append('}');
         }
         if (changed.isEmpty()) throw new Refused("nothing_changed", 422);
-        // V001 CHECK admin_lock_after > lock_after; wrong tries pause nobody (V439).
-        if (changed.containsKey("try") && Integer.parseInt(changed.get("try")) >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
         requireRecoveryIssuer(changed, now);
         boolean single = !Boolean.parseBoolean(now.get("_secondPerson"));
         UUID id = UUID.randomUUID();
@@ -291,18 +362,18 @@ final class AdminSettingsStore {
           len = Integer.parseInt(to.getOrDefault("len", now.get("len"))), hours = Integer.parseInt(to.getOrDefault("otp", now.get("otp"))),
           shift = Integer.parseInt(to.getOrDefault("hrs", now.get("hrs")));
       String prefix = to.getOrDefault("pfx", now.get("pfx")), approver = to.getOrDefault("appr", now.get("appr"));
-      if (tries >= Integer.parseInt(now.get("_adminLockAfter"))) throw new Refused("invalid_value", 422);
       requireRecoveryIssuer(to, now);
       int unlock = Integer.parseInt(to.getOrDefault("unl", now.get("unl"))), codeMinutes = Integer.parseInt(to.getOrDefault("rcm", now.get("rcm")));
       boolean supervisor = Boolean.parseBoolean(to.getOrDefault("rcs", now.get("rcs"))), itDesk = Boolean.parseBoolean(to.getOrDefault("rci", now.get("rci"))),
           pinAgain = Boolean.parseBoolean(to.getOrDefault("epr", now.get("epr")));
       long version;
-      try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,pin_length=?,one_time_password_hours=?,"
+      // admin_lock_after acts on nothing since V439 (wrong tries pause nobody), but the V001 CHECK keeps it above lock_after: it moves along.
+      try (var q = c.prepareStatement("UPDATE medicuria_signin.settings SET idle_lock_minutes=?,lock_after=?,admin_lock_after=GREATEST(admin_lock_after,?+1),pin_length=?,one_time_password_hours=?,"
           + "staff_account_id_prefix=?,staff_account_approver=?,session_max_hours=?,"
           + "screen_unlock_tries=?,recovery_code_minutes=?,recovery_supervisor_issues=?,recovery_it_desk_issues=?,emergency_access_pin_recheck=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=? RETURNING version")) {
-        q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, len); q.setInt(4, hours); q.setString(5, prefix); q.setString(6, approver);
-        q.setInt(7, shift); q.setInt(8, unlock); q.setInt(9, codeMinutes); q.setBoolean(10, supervisor); q.setBoolean(11, itDesk); q.setBoolean(12, pinAgain);
-        q.setObject(13, actor); q.setObject(14, cell);
+        q.setInt(1, idle); q.setInt(2, tries); q.setInt(3, tries); q.setInt(4, len); q.setInt(5, hours); q.setString(6, prefix); q.setString(7, approver);
+        q.setInt(8, shift); q.setInt(9, unlock); q.setInt(10, codeMinutes); q.setBoolean(11, supervisor); q.setBoolean(12, itDesk); q.setBoolean(13, pinAgain);
+        q.setObject(14, actor); q.setObject(15, cell);
         try (var r = q.executeQuery()) { if (!r.next()) throw new Refused("signin_settings_missing", 409); version = r.getLong(1); }
       }
       exec(c, "INSERT INTO medicuria_signin.settings_history(change_id,cell_id,version,value,reason,actor_id) VALUES (?,?,?,?::jsonb,?,?)",
@@ -313,13 +384,17 @@ final class AdminSettingsStore {
           "approved settings change " + proposal, actor);
     }
     if (to.keySet().stream().anyMatch(k -> !SIGNIN_KEYS.contains(k))) {
-      exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_minutes=?,access_review_months=?,backup_time=?,backup_keep_days=?,offline_hours=?,"
+      exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_minutes=?,access_review_months=?,"
           + "default_language=?,time_zone=?,second_person_required=?,version=version+1,updated_by=?,updated_at=clock_timestamp() WHERE cell_id=?",
           Short.valueOf(to.getOrDefault("ema", now.get("ema"))), Short.valueOf(to.getOrDefault("rev", now.get("rev"))),
-          LocalTime.parse(to.getOrDefault("bk", now.get("bk"))), Short.valueOf(to.getOrDefault("keep", now.get("keep"))),
-          Short.valueOf(to.getOrDefault("off", now.get("off"))), to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")),
+          // The old copies of the backup and offline values are no longer written: the backup service and the offline service keep their own.
+          to.getOrDefault("lang", now.get("lang")), to.getOrDefault("tz", now.get("tz")),
           Boolean.parseBoolean(to.getOrDefault("sp", now.get("sp"))), actor, cell);
       if (to.containsKey("drv")) exec(c, "UPDATE medicuria_signin.admin_settings SET director_reviews_emergency=? WHERE cell_id=?", Boolean.parseBoolean(to.get("drv")), cell);
+      if (to.containsKey("wit")) exec(c, "UPDATE medicuria_signin.admin_settings SET pharmacy_witness_jobs=? WHERE cell_id=?", to.get("wit"), cell);
+      if (to.containsKey("tpm")) exec(c, "UPDATE medicuria_signin.admin_settings SET sign_in_tries_per_minute=? WHERE cell_id=?", Integer.valueOf(to.get("tpm")), cell);
+      if (to.containsKey("ejobs")) exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_access_jobs=? WHERE cell_id=?", to.get("ejobs"), cell);
+      if (to.containsKey("erh")) exec(c, "UPDATE medicuria_signin.admin_settings SET emergency_review_hours=? WHERE cell_id=?", Integer.valueOf(to.get("erh")), cell);
     }
     audit(c, cell, "SETTINGS_CHANGED", actor, "approved settings change " + proposal, at);
     return "APPROVED";
@@ -331,7 +406,7 @@ final class AdminSettingsStore {
   }
 
   /** One row in the sign-in audit table, in the caller's transaction. The reason is cut to the length of the column. */
-  private static void audit(Connection c, UUID cell, String kind, UUID actor, String reason, Instant at) throws SQLException {
+  static void audit(Connection c, UUID cell, String kind, UUID actor, String reason, Instant at) throws SQLException {
     exec(c, "INSERT INTO medicuria_signin.audit(cell_id,staff_id,kind,method,actor_id,reason,occurred_at) VALUES (?,?,?,?,?,?,?)",
         cell, null, kind, null, actor, reason.length() > 300 ? reason.substring(0, 300) : reason, Timestamp.from(at));
   }

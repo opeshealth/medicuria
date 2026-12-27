@@ -23,6 +23,9 @@ final class MedicationInteractions {
  static final String ACK_NOT_CONFIGURED="SCREENING_NOT_CONFIGURED";
  static final String STAGE_PRESCRIBE="PRESCRIBE",STAGE_PHARMACY="PHARMACY_VERIFY";
  static final Set<String> SEVERITIES=Set.of("CONTRAINDICATED","MAJOR","MODERATE","MINOR"),ACTIONS=Set.of("BLOCK","OVERRIDE_REQUIRED","INFORM");
+ static final int MAX_PAIRS=5000;
+ /** A proposal of this list may be longer than every other body: 5,000 pairs of two medicines are about 1.1 MB. The database writes the same list a little longer (spaces), hence the second value. */
+ static final int MAX_LIST_BODY=1_500_000,MAX_LIST_STORED=1_650_000;
  private static final Pattern UUID_TEXT=Pattern.compile("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
 
  record Pair(Set<UUID> a,Set<UUID> b,String severity,String code,String action){}
@@ -47,7 +50,7 @@ final class MedicationInteractions {
  /** Reads reviewed interaction content and refuses anything malformed. Content that cannot be read stops the screening; it never means "no interaction". */
  static Content parse(int version,String hash,Map<String,Object> p){
   refuseUnless(p!=null&&Set.of("pairs","overrideReasonCodes").equals(p.keySet()));
-  refuseUnless(p.get("pairs") instanceof List<?> l&&!l.isEmpty()&&l.size()<=5000);
+  refuseUnless(p.get("pairs") instanceof List<?> l&&!l.isEmpty()&&l.size()<=MAX_PAIRS);
   List<Pair> pairs=new ArrayList<>();
   for(Object o:(List<?>)p.get("pairs")){
    refuseUnless(o instanceof Map<?,?> m&&Set.of("a","b","severity","code","action").equals(m.keySet()));
@@ -61,12 +64,14 @@ final class MedicationInteractions {
   @SuppressWarnings("unchecked") List<String> reasons=List.copyOf((List<String>)p.get("overrideReasonCodes"));
   return new Content(version,hash,List.copyOf(pairs),reasons);
  }
+ /** The JSON of a list as sent or as the database wrote it. Throws IllegalArgumentException for text over the limits of this list or malformed. */
+ static Object read(byte[] raw){return SafetyJson.parse(raw,MAX_LIST_STORED,MAX_PAIRS);}
  @SuppressWarnings("unchecked")
  static Optional<Content> active(Connection c,UUID tenant) throws SQLException {
   var row=SafetySql.one(c,"SELECT config_version,payload_hash,payload::text FROM medication_governed_config WHERE tenant_id=? AND config_kind=? AND status='ACTIVE'",r->new Object[]{r.getInt(1),r.getString(2),r.getString(3)},tenant,KIND);
   if(row.isEmpty())return Optional.empty();
-  try{return Optional.of(parse((Integer)row.get()[0],(String)row.get()[1],(Map<String,Object>)SafetyJson.parse(((String)row.get()[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8))));}
-  catch(SafetyRefused|ClassCastException e){throw new SafetyRefused("interaction_content_unavailable");}   // an approved version that no longer parses is never read as "no content"
+  try{return Optional.of(parse((Integer)row.get()[0],(String)row.get()[1],(Map<String,Object>)read(((String)row.get()[2]).getBytes(java.nio.charset.StandardCharsets.UTF_8))));}
+  catch(SafetyRefused|ClassCastException|IllegalArgumentException e){throw new SafetyRefused("interaction_content_unavailable");}   // an approved version that no longer parses is never read as "no content"
  }
  /** Other AUTHORIZED or HELD orders of the patient, and of a record merged into it, at their current version. */
  static List<Other> others(Connection c,TrustedAccessContext a,UUID patient,UUID order) throws SQLException {

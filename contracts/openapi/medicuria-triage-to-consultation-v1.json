@@ -39,7 +39,7 @@
       "version": "1.2.0",
       "summary": "Each ticket in the doctor's queue can carry the reason for the visit and the time triage signed the assessment. The change is additive: no member and no problem code was removed.",
       "Added": [
-        "Every ConsultationQueueEntry carries `reasonForVisit` (the triage case's arrival reason as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them."
+        "Every ConsultationQueueEntry carries `reasonForVisit` (the complaint the nurse wrote at triage, else the triage case's arrival reason, as one line, at most 200 characters) and `triagedAt` (when the assessment was signed). Both are copied onto the ticket when triage sends the patient and are null for a ticket queued without triage; a client written for 1.1.0 can ignore them."
       ]
     },
     {
@@ -4560,7 +4560,7 @@
       "PaymentState": {
         "type": "string",
         "pattern": "^[A-Z_]{2,40}$",
-        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting."
+        "description": "The payment state as recorded or as read from billing. Values in use: PAID, INSURED, CREDIT, EXEMPT, NOT_REQUIRED, NO_ACCOUNT, NO_CHARGE, UNPAID, PARTIAL, DISPUTED, UNVERIFIED_ELECTRONIC, FEE_NOT_CONFIGURED, PAY_LATER (an emergency deferral recorded at reception, cleared), TO_BE_PAID (billing did not answer and the hospital lets the patient go on, cleared, the fee is still owed), UNAVAILABLE (billing could not be asked), POLICY_NOT_CONFIGURED (the hospital has not set which states allow a call) and EMERGENCY_BYPASS (an emergency, never held for payment). Which states count as cleared is a hospital setting. UNVERIFIED_ELECTRONIC is cleared when billing answers so (billing setting consultation_accepts_unverified_transfer)."
       },
       "TriageQueueItem": {
         "type": "object",
@@ -4690,22 +4690,12 @@
             ]
           },
           "arrivalChannel": {
-            "description": "How the patient arrived (intake arrival channel); null when not recorded.",
+            "description": "How the patient arrived (intake arrival channel); null when not recorded. One of the usual ways (WALK_IN, AMBULANCE, ...) or a way the hospital added in its settings.",
             "type": [
               "string",
               "null"
             ],
-            "enum": [
-              "WALK_IN",
-              "AMBULANCE",
-              "APPOINTMENT",
-              "REFERRAL",
-              "TRANSFER",
-              "PRIVATE_VEHICLE",
-              "POLICE",
-              "OTHER",
-              null
-            ]
+            "maxLength": 40
           },
           "signedAt": {
             "description": "When the triage assessment was signed; null while it is not signed.",
@@ -4716,7 +4706,7 @@
             "format": "date-time"
           },
           "visitReason": {
-            "description": "What the patient came for: the first line of the reason recorded at arrival, else of the nurse's note, at most 200 characters; null when neither is recorded.",
+            "description": "What the patient came for: the complaint the nurse wrote at triage, else the reason recorded at arrival, else the first line of a note without the form's labels, at most 200 characters; null when none is recorded. How the patient arrived is never given here.",
             "type": [
               "string",
               "null"

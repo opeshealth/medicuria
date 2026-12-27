@@ -6,7 +6,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useSyncExternalStore} from "react";
-import {browserLanguage, displayLanguage, LANGUAGE_PREFERENCE, queryLanguage, type DisplayLanguage} from "./display-language.ts";
+import {browserLanguage, displayLanguage, HOSPITAL_LANGUAGE, LANGUAGE_PREFERENCE, queryLanguage, type DisplayLanguage} from "./display-language.ts";
 
 export const SHELL_LANG_EVENT = "synq-lang-change";
 export const InitialShellLanguage = createContext<DisplayLanguage | null>(null);
@@ -18,6 +18,11 @@ export function setFacilityLanguage(language: unknown) {
   const next = displayLanguage(language);
   if (!next || next === facilityLanguage) return;
   facilityLanguage = next;
+  // The server makes part of every page: without this it wrote those parts in the browser's language and the page showed two languages.
+  try {
+    const secure = window.location.protocol === "https:" ? "; Secure" : "";
+    document.cookie = HOSPITAL_LANGUAGE + "=" + next + "; Path=/; Max-Age=31536000; SameSite=Lax" + secure;
+  } catch { /* A blocked cookie: the server follows the browser's language, as before. */ }
   window.dispatchEvent(new CustomEvent(FACILITY_LANG_EVENT, {detail: next}));
 }
 

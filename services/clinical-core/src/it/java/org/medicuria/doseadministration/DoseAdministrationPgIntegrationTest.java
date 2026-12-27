@@ -126,9 +126,8 @@ final class DoseAdministrationPgIntegrationTest {
    assertEquals(1L,count("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='MedicationDoseNotAdministered'",o.doseId()));
   }
   var o=m.dose(p,Set.of());
-  refused("escalation_required",()->m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT",null,null,fx.now),fx.now));
   refused("reason_not_allowed",()->m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"REFUSED","SYNTHETIC_OMIT",null,null,fx.now),fx.now));
-  assertEquals("OMITTED",m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT","SYNTHETIC-ESCALATION-1",fx.now.plusSeconds(60),fx.now),fx.now).outcome());
+  assertEquals("OMITTED",m.svc(a).recordNotGiven(a,UUID.randomUUID(),new NotGivenInput(o.doseId(),p,1,"OMITTED","SYNTHETIC_OMIT",null,null,fx.now),fx.now).outcome(),"no typed reference, although the approved policy names OMITTED: the record reports itself to the doctor");
   var d=m.dose(p,Set.of());assertEquals("DUE",status(a,p,d.doseId()));checked(a,d);assertEquals("CHECKED",status(a,p,d.doseId()));
  }
  @SuppressWarnings("unchecked") private String status(TrustedAccessContext a,UUID p,UUID d){
@@ -411,13 +410,62 @@ final class DoseAdministrationPgIntegrationTest {
   assertEquals(3L,count("SELECT count(*) FROM safety_command_audit WHERE patient_id=? AND operation='medication.administer' AND outcome='REFUSED' AND detail_code='downtime_entry_unavailable'",p));
  }
 
+ /** V1610: rules with a missing key never pass as "nothing loosened"; the database then asks for the second person. */
+ @Test void rulesWithAMissingKeyCountAsFewerWitnesses()throws Exception{
+  String flags="\"witnessRequiredFlags\":[\"CONTROLLED\"]",ids="\"identityMethods\":[\"SCAN\",\"MANUAL\"]",manual="\"manualIdentityMethods\":[\"MANUAL\"]",fix="\"correctionWitnessRequired\":true";
+  String full="{"+String.join(",",flags,ids,manual,fix)+"}";
+  assertFalse(loosens(full,full),"the same rules");
+  assertTrue(loosens(null,full),"no rules before");
+  assertTrue(loosens(full,"{"+String.join(",",ids,manual,fix)+"}"),"no witness list");
+  assertTrue(loosens(full,"{"+String.join(",",flags,ids,fix)+"}"),"no list of manual ways");
+  assertTrue(loosens(full,"{"+String.join(",",flags,ids,manual)+"}"),"no word on corrections");
+  assertTrue(loosens(full,"{}"),"nothing at all");
+ }
+ /** The set-up page offers the author the approval exactly where the service accepts it (rule medication.policy_second_person). */
+ @Test void theListSaysWhetherTheAuthorMayApproveTheDraft()throws Exception{
+  ready();m.setup(false);var a=fx.who(Set.of("facility:view","medication:policy:propose","medication:policy:approve"));
+  int same=fx.inTx(a,c->m.svc(a).proposePolicy(c,a,SafetyJson.parseObject(DoseAdministrationPgFixture.policyJson(true,DOWNTIME)),"SYNTHETIC-EVIDENCE-0002",fx.now));
+  int fewer=fx.inTx(a,c->m.svc(a).proposePolicy(c,a,SafetyJson.parseObject(DoseAdministrationPgFixture.policyJson(false,DOWNTIME)),"SYNTHETIC-EVIDENCE-0003",fx.now));
+  assertFalse(ownAllowed(a,same),"on by default: another person");
+  m.byOnePerson("medication.policy_second_person");
+  assertTrue(ownAllowed(a,same));assertFalse(ownAllowed(a,fewer),"fewer witnesses always need another person");
+  refused("witness_rules_need_second_person",()->m.svc(a).approvePolicy(a,UUID.randomUUID(),fewer,fx.now));
+  m.svc(a).approvePolicy(a,UUID.randomUUID(),same,fx.now);
+  assertFalse(ownAllowed(a,same),"no longer a draft");
+ }
+ private boolean ownAllowed(TrustedAccessContext a,int version){
+  for(Object o:(List<?>)m.svc(a).policyVersions(a).get("items")){var x=(java.util.Map<?,?>)o;if(((Long)x.get("policyVersion"))==version)return (Boolean)x.get("ownProposalAllowed");}
+  throw new AssertionError("version "+version);
+ }
+ private static boolean loosens(String before,String after)throws Exception{
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT medication_admin_policy_loosens(?::jsonb,?::jsonb)")){
+   s.setString(1,before);s.setString(2,after);
+   try(ResultSet r=s.executeQuery()){r.next();boolean yes=r.getBoolean(1);assertFalse(r.wasNull(),"never unknown");return yes;}
+  }
+ }
+ @Test void aDoseWithoutItsDetailsIsKeptAndMarkedAndOnlyASilentOmissionIsRefused()throws Exception{
+  ready();m.setup(false);UUID p=assessed();var a=m.nurse();var none=new EntryDetails(null,null,null,null,null,null);
+  // The form asked and got nothing: refused, and nothing is stored. With a reason the same dose is kept, with its mark and the reason.
+  var o=m.dose(p,Set.of());var ck=checked(a,o);
+  refused("batch_and_expiry_required",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),none,null,true,null,fx.now));
+  assertEquals(0L,records(o.doseId()));
+  m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),none,null,true,"Label torn",fx.now);
+  var rec=(Map<?,?>)m.svc(a).history(seeing(a,p),o.doseId(),fx.now).get("record");
+  assertEquals(List.of("BATCH","EXPIRY"),rec.get("missingDetails"));assertEquals("Label torn",rec.get("missingReason"));assertNull(rec.get("enteredOn"));
+  // A page opened before the update does not say that it asked: the dose is kept and marked.
+  var old=m.dose(p,Set.of());var ck2=checked(a,old);
+  m.svc(a).administer(a,UUID.randomUUID(),give(old,ck2.checkId(),ck2.safetyRevision(),null,fx.now),none,null,false,null,fx.now);
+  var kept=(Map<?,?>)m.svc(a).history(seeing(a,p),old.doseId(),fx.now).get("record");
+  assertEquals(List.of("BATCH","EXPIRY"),kept.get("missingDetails"));assertNull(kept.get("missingReason"));
+ }
+
  @Test void whatTheNurseTypesIsStoredReturnedAndNeverMixedBetweenGivenAndNotGiven()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();var o=m.dose(p,Set.of());var ck=checked(a,o);UUID command=UUID.randomUUID();
   var typed=new EntryDetails("LOT-7","2027-06","100 mL/hour",4,"0.5 mL","Synthetic comment");
   for(var bad:List.of(new EntryDetails(" ",null,null,null,null,null),new EntryDetails(null,"06/2027",null,null,null,null),new EntryDetails(null,null,null,11,null,null),new EntryDetails(null,null,null,null,null,"x".repeat(501))))
-   refused("invalid_administration",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),bad,fx.now));
-  m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now);
-  assertTrue(m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,fx.now).replayed());
+   refused("invalid_administration",()->m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),bad,null,false,null,fx.now));
+  m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,null,false,null,fx.now);
+  assertTrue(m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),typed,null,false,null,fx.now).replayed());
   refused("command_id_reused",()->m.svc(a).administer(a,command,give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now));
   var rec=(Map<?,?>)m.svc(a).history(seeing(a,p),o.doseId(),fx.now).get("record");
   assertEquals("LOT-7",rec.get("batchNumber"));assertEquals("2027-06",rec.get("productExpiry"));assertEquals("100 mL/hour",rec.get("rate"));assertEquals(4L,rec.get("painScore"));
@@ -429,6 +477,11 @@ final class DoseAdministrationPgIntegrationTest {
   assertNull(mar.get("ward"));assertNotNull(mar.get("recordNumber"));
   var row=((List<?>)mar.get("doses")).stream().map(x->(Map<?,?>)x).filter(x->next.doseId().toString().equals(x.get("doseId"))).findFirst().orElseThrow();
   assertNotNull(row.get("lastGivenAt"));assertNull(row.get("pharmacyState"));assertEquals(false,row.get("witnessRequired"));
+  // a witness the hospital asks for does not make the medicine controlled
+  for(String flag:List.of("HOSPITAL_WITNESS_LIST","CONTROLLED")){
+   var d=m.dose(p,Set.of(flag));var shown=((List<?>)m.svc(a).administrationRecord(seeing(a,p),p,fx.now).get("doses")).stream().map(x->(Map<?,?>)x).filter(x->d.doseId().toString().equals(x.get("doseId"))).findFirst().orElseThrow();
+   assertEquals(true,shown.get("witnessRequired"));assertEquals("CONTROLLED".equals(flag),shown.get("controlled"));
+  }
  }
 
  @Test void theBedsideWitnessNeedsAProofOfTheirOwnPinForThisCheck()throws Exception{
@@ -470,7 +523,7 @@ final class DoseAdministrationPgIntegrationTest {
  /** V1390: the hospital may do without the second person for a dose given without scanning, never for a medicine that needs a witness anyway. */
  @Test void theSecondPersonForADoseWithoutAScanIsASetting()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();m.verdict=Verdict.UNKNOWN;
-  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",fx.tenant,fx.fac);}
+  m.manualDoseByOnePerson();
   var o=m.dose(p,Set.of());var ck=m.svc(a).check(a,UUID.randomUUID(),new CheckInput(o.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now);
   assertFalse(ck.witnessRequired());
   assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now).outcome());
@@ -492,6 +545,9 @@ final class DoseAdministrationPgIntegrationTest {
   refused("no_active_privilege",()->checked(a,o));
   // The round says it before the form is filled in, and asks for batch and expiry unless the hospital decided otherwise.
   assertEquals(false,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));assertEquals(true,m.svc(a).pickLists(a,fx.now).get("batchAndExpiryRequired"));
+  // Whoever proposes or approves the lists reads them without medication:read; another right does not open them.
+  for(String right:List.of("medication:policy:propose","medication:policy:approve")){var x=fx.who(Set.of(right));assertNotNull(m.svc(x).pickLists(x,fx.now).get("identityMethods"),right);}
+  var none=fx.who(Set.of("clinical:workflow_rules"));refused("permission_denied",()->m.svc(none).pickLists(none,fx.now));
   try(Connection c=admin()){exec(c,"INSERT INTO professional_authority_settings(tenant_id,facility_id,version,command_id,work_by_job,reason_code,changed_by) VALUES(?,?,1,?,true,'HOSPITAL_POLICY',?)",fx.tenant,fx.fac,UUID.randomUUID(),UUID.randomUUID());}
   assertEquals(true,m.svc(a).pickLists(a,fx.now).get("mayRecordDoses"));
   var ck=checked(a,o);assertTrue(ck.witnessRequired());

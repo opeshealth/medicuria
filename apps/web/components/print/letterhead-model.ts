@@ -154,8 +154,11 @@ export function deskFootNode(m:LetterheadModel,paper:Paper,w:DeskFootWords,o:{pr
 /** Footer and contact band. printedAt and printedBy are given by the document when it knows them. */
 /** copyNumber: the copy number the M31 print release recorded (POST M31/documents/{id}/print-releases); checkCode: the identifier of the
  * evidence issued for the record (GET {module}/items/{id}/evidence-requests, state ISSUED). Absent: the slot says "Not connected" on screen. */
-export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null}={}):LhElement{
- const t=LETTERHEAD_TEXT[lang];
+export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null;
+ /** A paper without any patient that leaves the hospital (an order to a supplier): no line about medical information, and no note about a code or a
+  *  copy number it does not have. */
+ business?:boolean}={}):LhElement{
+ const t=LETTERHEAD_TEXT[lang],coded=!!o.verifyUrl||!!o.checkCode;
  const printed=[o.printedBy?t.printedBy+" "+o.printedBy:null,o.printedAt?(o.printedBy?o.printedAt:t.printed+" "+o.printedAt):null].filter(Boolean).join(" · ");
  const band=[m.name,m.address].filter(Boolean).join(" · ");
  return el("div",{class:root("bottom",paper)},
@@ -166,16 +169,16 @@ export function footNode(m:LetterheadModel,paper:Paper,lang:PrintLang,o:{printed
     el("img",{class:"mc-lh-qr-img",src:qrDataUrl(o.verifyUrl)!,alt:t.scan,width:"58",height:"58"}))
    :o.checkCode?el("div",{class:"mc-lh-qr","data-verification-code":o.checkCode},
     el("span",{class:"mc-lh-qr-box"},o.checkCode))
-   :el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
+   :o.business?null:el("div",{class:"mc-lh-qr","data-awaiting-setting":"verification-code","data-not-connected":"verification-code"},
     el("span",{class:"mc-lh-qr-box"},t.notConnected+": "+t.verificationCode)),
    el("div",{class:"mc-lh-m"},
     // A code the reader types is named as a code; a QR (or its waiting box) says to scan.
-    el("b",{class:"mc-lh-cap"},o.checkCode&&!(o.verifyUrl&&qrDataUrl(o.verifyUrl))?t.verificationCode:t.scan),
+    o.business&&!coded?null:el("b",{class:"mc-lh-cap"},o.checkCode&&!(o.verifyUrl&&qrDataUrl(o.verifyUrl))?t.verificationCode:t.scan),
     m.footer?el("p",{class:"mc-lh-line mc-lh-pre"},m.footer):null,
-    el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality??t.confidential),
+    o.business?null:el("p",{class:"mc-lh-line mc-lh-conf","data-confidentiality-line":""},m.confidentiality??t.confidential),
     printed?el("p",{class:"mc-lh-line"},printed):null),
    el("div",{class:"mc-lh-pg"},typeof o.copyNumber==="number"?el("b",{class:"mc-lh-pages","data-copy-number":String(o.copyNumber)},t.copyNumber+" "+o.copyNumber)
-    :el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
+    :o.business?null:el("b",{class:"mc-lh-pages","data-awaiting-setting":"copy-number"},el("span",{class:"mc-lh-screen","data-not-connected":"copy-number"},t.notConnected+": "+t.copyNumber)),el("span",{},"Medicuria"))),
   band||m.phone?el("div",{class:"mc-lh-band"},el("span",{},band),el("span",{},m.phone??"")):null);
 }
 

@@ -98,6 +98,18 @@ final class NurseShiftAssignmentPgIntegrationTest {
   assertEquals(2,svc(m).forWard(m,w.ward(),now).size());
  }
 
+ /** Setting m04.wards.shiftPlanDays (V1544): 14 days ahead until the hospital chooses its own; another facility keeps its own. */
+ @Test void aShiftIsPlannedAsFarAheadAsTheHospitalAllows()throws Exception{
+  ready();var m=manager();var w=ward(m);var other=who(UUID.randomUUID(),fac2,MANAGER);var w2=ward(other);
+  java.util.function.IntFunction<NurseShiftAssignmentJdbc.Assign> ahead=days->new NurseShiftAssignmentJdbc.Assign(UUID.randomUUID(),nurse,null,now.plus(Duration.ofDays(days)),now.plus(Duration.ofDays(days)).plus(Duration.ofHours(8)));
+  svc(m).assign(m,w.ward(),ahead.apply(13),now);
+  refused("invalid_input",()->svc(m).assign(m,w.ward(),ahead.apply(20),now));
+  try(Connection c=admin()){exec(c,"INSERT INTO adt_ward_list_settings(tenant_id,facility_id,version,command_id,left_list_days,reason_code,changed_by,changed_at,shift_plan_days) VALUES(?,?,1,?,30,'STAFFING',?,now(),31)",tenant,fac,UUID.randomUUID(),m.actorId());}
+  assertFalse(svc(m).assign(m,w.ward(),ahead.apply(30),now).replayed());
+  refused("invalid_input",()->svc(m).assign(m,w.ward(),ahead.apply(32),now));
+  refused("invalid_input",()->svc(other).assign(other,w2.ward(),ahead.apply(20),now));
+ }
+
  @Test void thePatientListFollowsTheBedNotACopy()throws Exception{
   ready();var m=manager();var w=ward(m);UUID enc=UUID.randomUUID();place(m,w.b1(),enc);
   svc(m).assign(m,w.ward(),shift(nurse,w.b1()),now);

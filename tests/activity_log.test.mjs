@@ -58,6 +58,7 @@ test("the web proxy passes the three reads with strict questions, and never a wr
  const q=(r,s)=>query(r,new URLSearchParams(s));
  assert.equal(q("activity","staff="+ID.toUpperCase()+"&limit=100&cursor=abc_-").get("staff"),ID);
  for(const bad of ["limit=0","limit=101","staff=me","outcome=MAYBE","source=A B","from=today","cursor=a.b","offset=1","department=ph","staff="+ID+"&staff="+ID])assert.equal(q("activity",bad),null,bad);
+ assert.ok(allowed("GET","settings")&&allowed("POST","settings"));assert.equal(q("settings","limit=10"),null);
  assert.equal(q("activity/export","limit=10"),null);assert.equal(q("health/sources","staff="+ID),null);
  assert.equal(q("events","staff="+ID),null,"the older reads are as strict as before");
  assert.ok(limitsOf("activity/export").bytes>limitsOf("activity").bytes);

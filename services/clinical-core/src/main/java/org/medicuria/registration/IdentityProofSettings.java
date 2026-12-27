@@ -87,7 +87,14 @@ public record IdentityProofSettings(long version,int verifiedDays,int provisiona
      return new Outcome(true,o.version());
     }}
    }
-   if(current(c).version()!=n.version())throw no("stale_revision");
+   IdentityProofSettings held=current(c);
+   if(held.version()!=n.version())throw no("stale_revision");
+   // Letting one person do both steps waits for another person, who makes the same change (V1590): the version stays the one the caller saw.
+   if(!held.registrarMayProve()&&n.registrarMayProve()&&org.medicuria.workflowrules.WorkflowRules.choiceWaits(c,a,command,"m01.identityProof.registrarMayProve",held.version(),reasonCode,now)){
+    // The rest of the change would be lost without a word, so it is sent on its own.
+    if(!n.equals(new IdentityProofSettings(held.version(),held.verifiedDays(),held.provisionalDays(),held.presentMinutes(),held.intakeMinutes(),held.verifiedPurposes(),held.evidenceKinds(),held.documentTypes(),true)))throw no("send_change_alone");
+    return new Outcome(false,held.version());
+   }
    long version=n.version()+1;
    exec(c,"INSERT INTO patient_identity_proof_settings(tenant_id,facility_id,"+COLUMNS+",command_id,reason_code,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),version,n.verifiedDays(),n.provisionalDays(),n.presentMinutes(),n.intakeMinutes(),n.verifiedPurposes(),n.evidenceKinds(),n.documentTypes(),n.registrarMayProve(),command,reasonCode,a.actorId(),now);

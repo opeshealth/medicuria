@@ -51,17 +51,12 @@ public class FollowUpStore {
    return r;
   });
  }
- /** Today in the facility's configured time zone (M02 facility settings); until a zone is set, the server clock's date. */
+ /** Today in the hospital's time zone (M02 facility settings, or the zone given at installation until one is saved). */
  public LocalDate today(Actor a,java.time.Clock clock){
-  var tz=store.scoped(a,()->jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility()));
-  java.time.ZoneId z=tz.isEmpty()||tz.get(0)==null?clock.getZone():java.time.ZoneId.of(tz.get(0));
-  return LocalDate.now(clock.withZone(z));
+  return LocalDate.now(clock.withZone(store.scoped(a,()->store.zoneOf(a))));
  }
- /** The hospital's time zone, read inside the command's own transaction; UTC until one is set, as in today(). */
- private java.time.ZoneId zone(Actor a){
-  var tz=jdbc.queryForList("SELECT time_zone FROM medicuria_schedule.facility_settings WHERE cell_id=? AND facility_id=?",String.class,a.cell(),a.facility());
-  return tz.isEmpty()||tz.get(0)==null?java.time.ZoneOffset.UTC:java.time.ZoneId.of(tz.get(0));
- }
+ /** The hospital's time zone, read inside the command's own transaction, as in today(). */
+ private java.time.ZoneId zone(Actor a){return store.zoneOf(a);}
  private void audit(Actor a,UUID cmd,UUID id,String action,long version){audit(a,cmd,"follow_up",id,action,version);}
  /** Writes the audit row and the outbox event together, in the caller's transaction. */
  private void audit(Actor a,UUID cmd,String type,UUID id,String action,long version){

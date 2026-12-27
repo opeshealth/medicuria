@@ -17,15 +17,17 @@ import org.springframework.web.bind.annotation.*;
 public final class FacilityDisplayApi {
  private final FacilityProfileService service;
  private final FacilityZones zones;
+ private final FacilitySettings settings;
  /** The saved display values with the hospital time zone: M02's setting when M02 is connected, else the install default (medicuria.ops.facility-zone),
-  * the same rule as billing and stores. Null only when no default is installed, or while a connected M02 was never read. */
- public record Display(boolean configured,FacilityProfileService.Values values,String timeZone){}
- public FacilityDisplayApi(FacilityProfileService service,@Value("${medicuria.ops.facility-zone:}") String facilityZone){
-  this.service=service;this.zones=FacilityZones.operations(facilityZone);
+  * the same rule as billing and stores. Null only when no default is installed, or while a connected M02 was never read.
+  * pausedFormHours: how long the staff phone keeps a paused form (setting paused_form_hours). */
+ public record Display(boolean configured,FacilityProfileService.Values values,String timeZone,int pausedFormHours){}
+ public FacilityDisplayApi(FacilityProfileService service,FacilitySettings settings,@Value("${medicuria.ops.facility-zone:}") String facilityZone){
+  this.service=service;this.settings=settings;this.zones=FacilityZones.operations(facilityZone);
  }
  @GetMapping("/facility-profile/display")
  public ResponseEntity<Display> display(@AuthenticationPrincipal Jwt jwt){
   var member=FacilityMembership.fromVerifiedJwt(jwt);var p=service.current(member);
-  return ResponseEntity.ok().header("Cache-Control","no-store").body(new Display(p.configured(),p.values(),zones.read(member.cell(),member.facility()).map(Object::toString).orElse(null)));
+  return ResponseEntity.ok().header("Cache-Control","no-store").body(new Display(p.configured(),p.values(),zones.read(member.cell(),member.facility()).map(Object::toString).orElse(null),settings.pausedFormHours(member)));
  }
 }

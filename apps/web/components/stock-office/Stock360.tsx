@@ -8,7 +8,10 @@ import {useEffect,useState,type ReactNode} from "react";
 import {Dw7} from "../drawn/Dw7";
 import {Tabs,Line,Card,Table,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
+import {facilityDayOf,useFacilityProfile} from "../../lib/facility-profile";
 import {toBinStores} from "./stock-filters";
+import {useStockSettings} from "./StockOfficeShared";
+import {coldLimits,storageWords,type ColdLimits} from "./stock-settings";
 
 type Tab=[key:string,en:string,fr:string,sections:[string,string][],money?:boolean];
 const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entreprise",[["Business information","Informations sur l’entreprise"],["Contacts and registration","Contacts et immatriculation"]]],
@@ -34,6 +37,8 @@ const KINDS={supplier:SUPPLIER,item:ITEM,batch:BATCH};
 
 type Row=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
+/** The hospital's day of a moment; a plain day is written as it is. */
+const dayOf=(v:unknown)=>{const x=str(v);return x.length>10?facilityDayOf(x)??x.slice(0,10):x||"—";};
 /** The item's stock card (GET M22/stores/office/items/{id}/stock-card, m22:read): balances per lot and bin, and every movement.
  * undefined = loading, null = could not be read. */
 function useStockCard(itemId:string|undefined){
@@ -47,7 +52,7 @@ function useStockCard(itemId:string|undefined){
  return card;
 }
 /** Item tabs the stock card fills: batches, stock by location, movements, issued to services. */
-function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<string,string>):ReactNode|undefined{
+function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<string,string>,cold:ColdLimits|null):ReactNode|undefined{
  const bal=(Array.isArray(card.balances)?card.balances:[]) as Row[];const mv=(Array.isArray(card.movements)?card.movements:[]) as Row[];
  const none=<Line>{fr?"Rien d’enregistré.":"Nothing recorded."}</Line>;
  if(tab==="batches"){const lots=new Map<string,number>();for(const b of bal)lots.set(str(b.lot),(lots.get(str(b.lot))??0)+Number(b.onHand??0));
@@ -61,7 +66,7 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
    {key:"total",cells:[fr?"Total en stock":"Total on hand","",tot("onHand"),tot("reserved"),tot("available"),""]}]}/>;}
  const word=(m:string)=>m.replace(/_/g," ").toLowerCase();
  const moves=(rows:Row[])=>rows.length?<Table caption={section} cols={[fr?"Date":"Date",fr?"Mouvement":"Movement",fr?"Lot":"Batch",fr?"Quantité":"Quantity",fr?"Solde":"Balance",fr?"Référence":"Reference"]}
-  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[str(m.occurredAt).slice(0,10)||"—",word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
+  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[dayOf(m.occurredAt),word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
  if(tab==="moves")return moves(mv);
  // Overview and Price (round 3): stock position, levels per store, the item's settings, and cost by batch, from the stock card.
  const set=(card.settings&&typeof card.settings==="object"?card.settings:{}) as Row;
@@ -76,7 +81,7 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
   const L:[string,string,string][]=[["reorderPoint","Reorder point","Seuil de commande"],["reorderQuantity","Reorder quantity","Quantité à commander"],["maxLevel","Max level","Niveau maximum"],
    ["minimumLevel","Minimum level","Niveau minimum"],["safetyStock","Safety stock","Stock de sécurité"],["leadTimeDays","Lead time, days","Délai, jours"],["venClass","VEN class","Classe VEN"],["abcClass","ABC class","Classe ABC"],
    ["defaultStore","Default store","Magasin par défaut"],["defaultBin","Default bin","Emplacement par défaut"],["storageCondition","Storage","Conservation"],["purchaseUnit","Purchase unit","Unité d’achat"],["issueUnit","Issue unit","Unité de sortie"],["packFactor","Pack factor","Facteur de conditionnement"]];
-  const rows=L.filter(([k])=>str(set[k])!=="").map(([k,en,f])=>({key:k,cells:[fr?f:en,str(set[k])]}));
+  const rows=L.filter(([k])=>str(set[k])!=="").map(([k,en,f])=>({key:k,cells:[fr?f:en,k==="storageCondition"?storageWords(str(set[k]),cold,fr):str(set[k])]}));
   return <>{rows.length?<Table caption={section} cols={[fr?"Paramètre":"Setting",fr?"Valeur":"Value"]} rows={rows}/>:<Line>{fr?"Aucun paramètre enregistré pour cet article.":"No setting recorded for this item."}</Line>}
    {str(card.itemId)&&<SetLevels itemId={str(card.itemId)} set={set} fr={fr}/>}</>;}
  if(tab==="price"&&section===(fr?"Coût par lot":"Cost by batch")){
@@ -87,7 +92,7 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
  if(tab==="price"&&section===(fr?"Prix par conditionnement commandé":"Pack prices ordered")){
   const ol=(Array.isArray(card.orderPrices)?card.orderPrices:[]) as Row[];
   return ol.length?<Table caption={section} cols={[fr?"Commande":"Order",fr?"Date":"Date",fr?"Quantité":"Quantity",fr?"Prix du conditionnement":"Pack price",fr?"Reçu":"Received",fr?"Facture de la commande":"Order invoice"]}
-   rows={ol.map((o,i)=>({key:str(o.purchaseRef)+i,cells:[str(o.purchaseRef)||"—",str(o.orderedAt).slice(0,10)||"—",str(o.quantity)+(str(o.unit)?" "+str(o.unit):""),
+   rows={ol.map((o,i)=>({key:str(o.purchaseRef)+i,cells:[str(o.purchaseRef)||"—",dayOf(o.orderedAt),str(o.quantity)+(str(o.unit)?" "+str(o.unit):""),
     str(o.unitPriceMinor)+(str(o.currency)?" "+str(o.currency):""),str(o.acceptedQuantity),o.invoiceMinor==null?(fr?"Pas encore facturée":"Not invoiced yet"):str(o.invoiceMinor)+(str(o.currency)?" "+str(o.currency):"")]}))}/>:none;}
  if(tab==="issues")return moves(mv.filter(m=>/ISSUE/.test(str(m.movement))));
  return undefined;
@@ -119,9 +124,10 @@ function SetLevels({itemId,set,fr}:{itemId:string;set:Row;fr:boolean}){
  * itemId (item 360): the stock card fills Batches, Stock by location, Movements and Issued to services. */
 export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof KINDS;shown?:string[];money?:boolean;itemId?:string}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const fr=lang==="fr";
+ useFacilityProfile(); // drawn again when the hospital's time zone arrives
  const tabs=KINDS[kind].filter(t=>money||!t[4]);const [at,setAt]=useState(tabs[0][0]);const tab=tabs.find(t=>t[0]===at)??tabs[0];
  const card=useStockCard(kind==="item"?itemId:undefined);
- const [bins,setBins]=useState<Record<string,string>>({});
+ const [bins,setBins]=useState<Record<string,string>>({}),cold=coldLimits(useStockSettings());
  useEffect(()=>{if(kind!=="item"||!itemId)return;let live=true;void import("../../lib/facility-configuration/api").then(({call})=>call<unknown>("M22/stores/office/bin-stores"))
   .then(r=>{if(live)setBins(toBinStores(r));},()=>{});return ()=>{live=false;};},[kind,itemId]);
  const nc=(en:string,f:string)=><Line>{(fr?"Pas encore disponible : ":"Not available yet: ")+(fr?f.toLowerCase():en.toLowerCase())+"."}</Line>;
@@ -129,7 +135,7 @@ export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof K
   if(kind!=="item"||!itemId||!["batches","where","moves","issues","over","price"].includes(tab[0]))return nc(en,f);
   if(card===undefined)return <Line>{fr?"Chargement…":"Loading…"}</Line>;
   if(card===null)return <Line>{fr?"La fiche de stock n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"The stock card could not be read. This does not mean it is empty."}</Line>;
-  return itemSection(tab[0],fr?f:en,card,fr,bins)??nc(en,f);
+  return itemSection(tab[0],fr?f:en,card,fr,bins,cold)??nc(en,f);
  };
  return <Dw7><section className={css.card} aria-label={fr?"Vue 360":"360 view"}>
   <Tabs label={fr?"Vue 360":"360 view"} items={tabs.map(t=>({key:t[0],label:fr?t[2]:t[1]}))} active={tab[0]} onChange={setAt}/>

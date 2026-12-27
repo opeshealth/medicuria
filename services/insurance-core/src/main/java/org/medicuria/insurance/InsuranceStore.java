@@ -268,25 +268,42 @@ public class InsuranceStore{
    event(a,key,"PAYER",id,null,"DRAFT",1,"create");return ok(201,id,"DRAFT",1);
   });
  }
- /** The drawn "Refuse" of a proposed insurer: an independent person (never the proposer; the DB CHECK also enforces it), with a reason. Final. */
+ /** The steps of the insurer and claim pages that need a second person unless the hospital decided otherwise (V1301). All shipped on. */
+ static final String SETUP="insurer_setup_second_person",AGREEMENT="insurer_agreement_second_person",CHECK="claim_check_second_person",
+  PAYMENT_ANSWER="claim_payment_answer_second_person",WRITE_OFF="claim_write_off_second_person";
+ static final List<String> SECOND_PERSON=List.of(SETUP,AGREEMENT,CHECK,PAYMENT_ANSWER,WRITE_OFF);
+ /** May one person take both steps? Asked in the database, so this service and the checks of the tables always agree. Call inside the scoped transaction. */
+ boolean onePerson(Actor a,String setting){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_insurance.one_person_allowed(?,?,?)",Boolean.class,a.cell(),a.facility(),setting));}
+ /** Refuses the person who took the first step, unless the hospital lets one person do both. True when one person now does both: the audit says so. */
+ private boolean alone(Actor a,String setting,Object...first){
+  if(!Arrays.asList(first).contains(a.id()))return false;
+  if(!onePerson(a,setting))throw new Problem("independent_checker_required");
+  return true;
+ }
+ /** The line of its own in the audit when one person did both steps, in the transaction of the decision. For the audit only: no other service is told. */
+ private void decidedAlone(Actor a,UUID key,String kind,UUID id,long version){
+  jdbc.update("INSERT INTO medicuria_insurance.audit_events(id,cell_id,facility_id,aggregate_id,action,version,actor_id,command_id) VALUES(?,?,?,?,?,?,?,?)",
+   UUID.randomUUID(),a.cell(),a.facility(),id,kind.toLowerCase()+".one_person_decided",version,a.id(),key);
+ }
+ /** The drawn "Refuse" of a proposed insurer, with a reason. Final. Another person than the proposer, unless the hospital lets one person do both (the DB CHECK reads the same setting). */
  public Reply refusePayer(Actor a,UUID key,UUID payer,long expected,String reason){
   a.require("m20:payer_activate");
   String why=req(reason,500,"reason_required");
   return command(a,key,"payer.REFUSED",Map.of("id",id(payer),"v",expected,"why",why),()->{
    var p=lock(a,"payers",payer);expect(p,expected);
    if(!"DRAFT".equals(p.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(p.get("created_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,SETUP,p.get("created_by"));
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.payers SET status='REFUSED',version=?,activated_by=?,decision_note=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     v,a.id(),why.trim(),payer,a.cell(),a.facility());
-   UUID ev=event(a,key,"PAYER",payer,"DRAFT","REFUSED",v,"refused");reason(a,payer,ev,why);return ok(200,payer,"REFUSED",v);
+   UUID ev=event(a,key,"PAYER",payer,"DRAFT","REFUSED",v,"refused");reason(a,payer,ev,why);if(alone)decidedAlone(a,key,"PAYER",payer,v);return ok(200,payer,"REFUSED",v);
   });
  }
- /** Activation is an independent second person (DB also enforces creator != activator) and needs at least one configured code. */
+ /** Activation needs at least one configured code, and a second person unless the hospital lets one person do both (the DB checks the same). */
  public Reply setPayerStatus(Actor a,UUID key,UUID payer,long expected,String target){return setPayerStatus(a,key,payer,expected,target,null);}
  /**
   * Puts an insurer in use or suspends it. Needs m20:payer_activate. The person who added the insurer, or changed its rules since it was last in use,
-  * cannot put it in use. Doing so also approves the rules still proposed by others.
+  * cannot put it in use, unless the hospital lets one person do both. Doing so also approves the rules still proposed (by others, or all when one person may).
   */
  public Reply setPayerStatus(Actor a,UUID key,UUID payer,long expected,String target,String reasonText){
   a.require("m20:payer_activate");String note=why(reasonText);
@@ -296,13 +313,14 @@ public class InsuranceStore{
    var p=lock(a,"payers",payer);expect(p,expected);
    String from=(String)p.get("status");
    if("REFUSED".equals(from))throw new Problem("invalid_transition"); // refused is final, before any check of the target state
+   boolean both=false,mayBoth="ACTIVE".equals(target)&&onePerson(a,SETUP);
    if("ACTIVE".equals(target)){
-    if(a.id().equals(p.get("created_by")))throw new Problem("independent_checker_required");
     // Second person for financial rules: whoever added or retired a rule since the payer was last put in use cannot put it back in use.
     Long mine=jdbc.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events e WHERE e.cell_id=? AND e.facility_id=? AND e.aggregate_id=? AND e.actor_id=? "+
      "AND e.action IN ('payer.rule_added','payer.rule_retired') AND e.occurred_at>coalesce((SELECT max(x.occurred_at) FROM medicuria_insurance.audit_events x "+
      "WHERE x.cell_id=e.cell_id AND x.facility_id=e.facility_id AND x.aggregate_id=e.aggregate_id AND x.action='payer.active'),'-infinity'::timestamptz)",Long.class,a.cell(),a.facility(),payer,a.id());
-    if(mine!=null&&mine>0)throw new Problem("independent_checker_required");
+    both=a.id().equals(p.get("created_by"))||mine!=null&&mine>0;
+    if(both&&!mayBoth)throw new Problem("independent_checker_required");
     if(countRules(a,payer,"CODE")==0)throw new Problem("payer_rules_not_configured");
    }
    if("REFUSED".equals(from)||"DRAFT".equals(from)&&"SUSPENDED".equals(target)||from.equals(target))throw new Problem("invalid_transition");
@@ -310,9 +328,9 @@ public class InsuranceStore{
    jdbc.update("UPDATE medicuria_insurance.payers SET status=?,version=?,activated_by=CASE WHEN ?='ACTIVE' THEN ? ELSE activated_by END,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     target,v,target,a.id(),payer,a.cell(),a.facility());
    if("ACTIVE".equals(target))  // the independent activator approves the rules still proposed (V138)
-    jdbc.update("UPDATE medicuria_insurance.payer_rules SET review_status='APPROVED',reviewed_by=?,reviewed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND payer_id=? AND review_status='PROPOSED' AND retired_at IS NULL AND created_by<>?",
-     a.id(),a.cell(),a.facility(),payer,a.id());
-   UUID ev=event(a,key,"PAYER",payer,from,target,v,target.toLowerCase());reason(a,payer,ev,note);return ok(200,payer,target,v);
+    jdbc.update("UPDATE medicuria_insurance.payer_rules SET review_status='APPROVED',reviewed_by=?,reviewed_at=clock_timestamp() WHERE cell_id=? AND facility_id=? AND payer_id=? AND review_status='PROPOSED' AND retired_at IS NULL AND (created_by<>? OR ?)",
+     a.id(),a.cell(),a.facility(),payer,a.id(),mayBoth);
+   UUID ev=event(a,key,"PAYER",payer,from,target,v,target.toLowerCase());reason(a,payer,ev,note);if(both)decidedAlone(a,key,"PAYER",payer,v);return ok(200,payer,target,v);
   });
  }
  /**
@@ -365,7 +383,7 @@ public class InsuranceStore{
   return command(a,key,"payer.terms_decide",Map.of("id",id(proposal),"d",decision,"w",String.valueOf(why)),()->{
    var t=lock(a,"payer_term_proposals",proposal);
    if(!"PROPOSED".equals(t.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(t.get("proposed_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,SETUP,t.get("proposed_by"));
    UUID payer=(UUID)t.get("payer_id");var p=lock(a,"payers",payer);
    jdbc.update("UPDATE medicuria_insurance.payer_term_proposals SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE id=? AND cell_id=? AND facility_id=?",decision,a.id(),why,proposal,a.cell(),a.facility());
    long v=((Number)p.get("version")).longValue();
@@ -374,10 +392,10 @@ public class InsuranceStore{
     jdbc.update("UPDATE medicuria_insurance.payers SET patient_share_percent=?,claim_days=?,needs_authorization_note=?,terms_proposal_id=?,version=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
      t.get("patient_share_percent"),t.get("claim_days"),t.get("needs_authorization_note"),proposal,v,payer,a.cell(),a.facility());
    }
-   UUID ev=event(a,key,"PAYER",payer,null,"TERMS",v,"terms_"+decision.toLowerCase());reason(a,payer,ev,why);return ok(200,proposal,decision,v);
+   UUID ev=event(a,key,"PAYER",payer,null,"TERMS",v,"terms_"+decision.toLowerCase());reason(a,payer,ev,why);if(alone)decidedAlone(a,key,"PAYER",payer,v);return ok(200,proposal,decision,v);
   });
  }
- /** Second person on a proposed payer rule: APPROVED or REFUSED, never by the person who added it; a refusal needs a reason. */
+ /** Decides a proposed payer rule: APPROVED or REFUSED, by another person than the one who added it unless the hospital lets one person do both; a refusal needs a reason. */
  public Reply reviewRule(Actor a,UUID key,UUID rule,String decision,String reasonText){
   a.require("m20:payer_activate");
   if(!List.of("APPROVED","REFUSED").contains(decision))throw new Problem("invalid_request");
@@ -386,11 +404,11 @@ public class InsuranceStore{
   return command(a,key,"rule.review",Map.of("id",id(rule),"d",decision,"why",String.valueOf(note)),()->{
    var r=lock(a,"payer_rules",rule);
    if(!"PROPOSED".equals(r.get("review_status"))||r.get("retired_at")!=null)throw new Problem("invalid_transition");
-   if(a.id().equals(r.get("created_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,SETUP,r.get("created_by"));
    UUID payer=(UUID)r.get("payer_id");
    if("ACTIVE".equals(lock(a,"payers",payer).get("status")))throw new Problem("payer_active_suspend_first");
    jdbc.update("UPDATE medicuria_insurance.payer_rules SET review_status=?,reviewed_by=?,reviewed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",decision,a.id(),rule,a.cell(),a.facility());
-   UUID ev=event(a,key,"PAYER",payer,null,"RULE",1,"rule_"+decision.toLowerCase());reason(a,payer,ev,note);return ok(200,rule,decision,1);
+   UUID ev=event(a,key,"PAYER",payer,null,"RULE",1,"rule_"+decision.toLowerCase());reason(a,payer,ev,note);if(alone)decidedAlone(a,key,"PAYER",payer,1);return ok(200,rule,decision,1);
   });
  }
  /** Takes a rule out of use without deleting it. Needs m20:configure, and the insurer must be suspended first. */
@@ -579,13 +597,13 @@ public class InsuranceStore{
    var au=lock(a,"authorizations",id(authId));expect(au,expected);
    if(!"SUBMITTED".equals(au.get("status")))throw new Problem("invalid_transition");
    String side=requireAnswerSide(a);
-   // The payer's decision is recorded by someone who neither drafted nor submitted the request.
-   if(a.id().equals(au.get("submitted_by"))||a.id().equals(au.get("created_by")))throw new Problem("independent_checker_required");
+   // The payer's decision is recorded by someone who neither drafted nor submitted the request, unless the hospital lets one person do both.
+   boolean alone=alone(a,AGREEMENT,au.get("submitted_by"),au.get("created_by"));
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.authorizations SET status=?,version=?,decided_by=?,answered_as=?,decided_at=clock_timestamp(),decision_ref=?,decision_sha256=?,approved_minor=?,limit_units=?,denial_reason_code=?,valid_until=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
     outcome,v,a.id(),side,decisionRef,decisionSha,"APPROVED".equals(outcome)?approvedMinor:null,"APPROVED".equals(outcome)?limitUnits:null,
     "DENIED".equals(outcome)?denialReason:null,"APPROVED".equals(outcome)?Timestamp.from(validUntil):null,authId,a.cell(),a.facility());
-   event(a,key,"AUTHORIZATION",authId,"SUBMITTED",outcome,v,outcome.toLowerCase());return ok(200,authId,outcome,v);
+   event(a,key,"AUTHORIZATION",authId,"SUBMITTED",outcome,v,outcome.toLowerCase());if(alone)decidedAlone(a,key,"AUTHORIZATION",authId,v);return ok(200,authId,outcome,v);
   });
  }
  /** action: cancel (DRAFT or APPROVED) or expire (APPROVED past valid_until; the clock decides, the caller cannot force it). */
@@ -716,14 +734,14 @@ public class InsuranceStore{
  }
  /**
   * Checks the CURRENT version against configured payer rules only. A payer with no configured codes cannot validate anything (fail closed);
-  * failures are recorded (insert-only) and the claim stays DRAFT. A PASS must come from someone other than the preparer.
+  * failures are recorded (insert-only) and the claim stays DRAFT. A PASS comes from someone other than the preparer unless the hospital decided otherwise.
   */
  public Reply validateClaim(Actor a,UUID key,UUID claimId,long expected){
   a.require("m20:claim_validate");
   return command(a,key,"claim.validate",Map.of("id",id(claimId),"v",expected),()->{
    var c=lock(a,"claims",claimId);expect(c,expected);
    if(!"DRAFT".equals(c.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(c.get("prepared_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,CHECK,c.get("prepared_by"));
    UUID payer=(UUID)c.get("payer_id");payerActive(a,payer);
    if(countRules(a,payer,"CODE")==0)throw new Problem("payer_rules_not_configured");
    int cv=((Number)c.get("claim_version")).intValue();billUnchanged(a,c,claimId,cv);
@@ -754,7 +772,7 @@ public class InsuranceStore{
     v=expected+1;state="VALIDATED";
     jdbc.update("UPDATE medicuria_insurance.claims SET status='VALIDATED',version=?,validated_by=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,a.id(),claimId,a.cell(),a.facility());
    }
-   event(a,key,"CLAIM",claimId,"DRAFT",state,v,"PASS".equals(outcome)?"validated":"validation_failed");
+   event(a,key,"CLAIM",claimId,"DRAFT",state,v,"PASS".equals(outcome)?"validated":"validation_failed");if(alone)decidedAlone(a,key,"CLAIM",claimId,v);
    Map<String,Object> body=new LinkedHashMap<>();body.put("id",claimId.toString());body.put("status",state);body.put("version",v);body.put("outcome",outcome);body.put("findings",findings);
    return new Reply(200,body);
   });
@@ -885,11 +903,11 @@ public class InsuranceStore{
    var c=lock(a,"claims",claimId);expect(c,expected);
    var adj=lock(a,"adjudications",adjId);
    if(!"RECORDED".equals(adj.get("status"))||!claimId.equals(adj.get("claim_id"))||!"SUBMITTED".equals(c.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(adj.get("recorded_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,PAYMENT_ANSWER,adj.get("recorded_by"));
    jdbc.update("UPDATE medicuria_insurance.adjudications SET status='CONFIRMED',confirmed_by=?,confirmed_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",a.id(),adjId,a.cell(),a.facility());
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.claims SET status='ADJUDICATED',version=?,approved_minor=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,adj.get("approved_minor"),claimId,a.cell(),a.facility());
-   event(a,key,"ADJUDICATION",adjId,"RECORDED","CONFIRMED",2,"confirm");
+   event(a,key,"ADJUDICATION",adjId,"RECORDED","CONFIRMED",2,"confirm");if(alone)decidedAlone(a,key,"ADJUDICATION",adjId,2);
    event(a,key,"CLAIM",claimId,"SUBMITTED","ADJUDICATED",v,"adjudicated");return ok(200,claimId,"ADJUDICATED",v);
   });
  }
@@ -918,7 +936,7 @@ public class InsuranceStore{
   });
  }
  /**
-  * Records the insurer's answer to an appeal. Needs m20:appeal_record and never the person who sent the appeal. The amount must fit the outcome:
+  * Records the insurer's answer to an appeal. Needs m20:appeal_record and another person than the one who sent the appeal, unless the hospital lets one person do both. The amount must fit the outcome:
   * unchanged when upheld, the full claim when overturned, in between when partial.
   */
  public Reply recordAppealDecision(Actor a,UUID key,UUID appealId,UUID claimId,long expected,String outcome,Long approvedMinor,String decisionRef,String decisionSha){
@@ -930,7 +948,7 @@ public class InsuranceStore{
    var c=lock(a,"claims",id(claimId));expect(c,expected);
    var ap=lock(a,"appeals",id(appealId));
    if(!"APPEALED".equals(c.get("status"))||!"SUBMITTED".equals(ap.get("status"))||!claimId.equals(ap.get("claim_id")))throw new Problem("invalid_transition");
-   if(a.id().equals(ap.get("submitted_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,PAYMENT_ANSWER,ap.get("submitted_by"));
    long total=((Number)c.get("total_minor")).longValue(),current=((Number)c.get("approved_minor")).longValue();
    boolean amountOk=switch(outcome){case "UPHELD"->approvedMinor==current;case "OVERTURNED"->approvedMinor==total;default->approvedMinor>current&&approvedMinor<total;};
    if(!amountOk)throw new Problem("invalid_adjudication_amount");
@@ -938,7 +956,7 @@ public class InsuranceStore{
     outcome,approvedMinor,decisionRef,decisionSha,a.id(),appealId,a.cell(),a.facility());
    long v=expected+1;
    jdbc.update("UPDATE medicuria_insurance.claims SET status='ADJUDICATED',version=?,approved_minor=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",v,approvedMinor,claimId,a.cell(),a.facility());
-   event(a,key,"APPEAL",appealId,"SUBMITTED","DECIDED",2,"decide");
+   event(a,key,"APPEAL",appealId,"SUBMITTED","DECIDED",2,"decide");if(alone)decidedAlone(a,key,"APPEAL",appealId,2);
    event(a,key,"CLAIM",claimId,"APPEALED","ADJUDICATED",v,"appeal_decided");return ok(200,claimId,"ADJUDICATED",v);
   });
  }
@@ -996,13 +1014,13 @@ public class InsuranceStore{
  public List<Map<String,Object>> writeOffs(Actor a,int lim){
   a.require("m20:read");
   return scoped(a,()->rows("SELECT r.id,r.claim_id,c.patient_ref,c.payer_id,r.amount_minor,r.currency,r.reason,r.status,r.version,r.requested_by,r.requested_at,r.decided_by,r.decided_at,"+
-   "r.decision_note,r.released_minor,(r.requested_by=?) AS requested_by_me FROM medicuria_insurance.claim_writeoff_requests r "+
+   "r.decision_note,r.released_minor,(r.requested_by=?) AS requested_by_me,medicuria_insurance.one_person_allowed(r.cell_id,r.facility_id,'"+WRITE_OFF+"') AS own_decision_allowed FROM medicuria_insurance.claim_writeoff_requests r "+
    "JOIN medicuria_insurance.claims c ON c.cell_id=r.cell_id AND c.facility_id=r.facility_id AND c.id=r.claim_id "+
    // What still waits comes first, so an old request is never pushed out of the list by newer decided ones.
    "WHERE r.cell_id=? AND r.facility_id=? ORDER BY (r.status='REQUESTED') DESC,r.requested_at DESC,r.id LIMIT ?",a.id(),a.cell(),a.facility(),limit(lim)));
  }
  /**
-  * The decision, by another person than the one who asked (the database refuses it as well). Approved: billing releases the insurer's share of the
+  * The decision, by another person than the one who asked unless the hospital lets one person do both (the database checks the same). Approved: billing releases the insurer's share of the
   * claim to the patient's account, then the claim is closed (CANCELLED, the only closed state for it), all with audit and outbox rows in this
   * transaction. When billing does not answer nothing is recorded; a retry never releases a share twice.
   */
@@ -1018,12 +1036,12 @@ public class InsuranceStore{
    UUID claimId=claimIds.get(0);
    var c=lock(a,"claims",claimId);var r=lock(a,"claim_writeoff_requests",requestId);expect(r,expected);
    if(!"REQUESTED".equals(r.get("status")))throw new Problem("invalid_transition");
-   if(a.id().equals(r.get("requested_by")))throw new Problem("independent_checker_required");
+   boolean alone=alone(a,WRITE_OFF,r.get("requested_by"));
    long v=expected+1;Map<String,Object> out=new LinkedHashMap<>();out.put("id",requestId.toString());out.put("claimId",claimId.toString());out.put("version",v);
    if("REJECT".equals(decision)){
     jdbc.update("UPDATE medicuria_insurance.claim_writeoff_requests SET status='REJECTED',version=?,decided_by=?,decided_at=clock_timestamp(),decision_note=? WHERE id=? AND cell_id=? AND facility_id=?",
      v,a.id(),n,requestId,a.cell(),a.facility());
-    UUID ev=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","REJECTED",v,"reject");reason(a,requestId,ev,n);
+    UUID ev=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","REJECTED",v,"reject");reason(a,requestId,ev,n);if(alone)decidedAlone(a,key,"CLAIM_WRITEOFF",requestId,v);
     out.put("status","REJECTED");return new Reply(200,out);
    }
    writeOffAllowed(c);
@@ -1031,7 +1049,7 @@ public class InsuranceStore{
    var released=ledger.releaseClaim(a.cell(),a.facility(),claimId,why,key);
    jdbc.update("UPDATE medicuria_insurance.claim_writeoff_requests SET status='APPROVED',version=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,released_minor=?,ledger_ref=? WHERE id=? AND cell_id=? AND facility_id=?",
     v,a.id(),n,released.releasedMinor(),req(released.postingRef(),160,"billing_ledger_unavailable"),requestId,a.cell(),a.facility());
-   UUID decided=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","APPROVED",v,"approve");reason(a,requestId,decided,n);
+   UUID decided=event(a,key,"CLAIM_WRITEOFF",requestId,"REQUESTED","APPROVED",v,"approve");reason(a,requestId,decided,n);if(alone)decidedAlone(a,key,"CLAIM_WRITEOFF",requestId,v);
    long cv=((Number)c.get("version")).longValue()+1;
    jdbc.update("UPDATE medicuria_insurance.claims SET status='CANCELLED',version=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",cv,claimId,a.cell(),a.facility());
    UUID ev=event(a,key,"CLAIM",claimId,"ADJUDICATED","CANCELLED",cv,"written_off");reason(a,claimId,ev,why);

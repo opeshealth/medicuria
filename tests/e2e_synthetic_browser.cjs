@@ -121,6 +121,8 @@ async function M02(page, lang) {
   const t = T[lang], code = `SYN_${lang}_${uniq}`.toUpperCase();
   await signIn(page, "scheduler");
   await open(page, "M02-S05", lang);
+  // The page opens on the drawn list; the form for a new service is behind "All steps of this page".
+  await page.locator("a.button-secondary").filter({ hasText: lang === "fr" ? "Toutes les étapes de cette page" : "All steps of this page" }).click();
   const rc = page.getByLabel(t.resourceCode); await rc.fill(code);
   await page.getByLabel(t.resourceType).first().selectOption("CLINIC"); // the desk's Service list shows clinics and imaging
   const made = awaitResponse(page, r => /\/api\/scheduling\/proxy\/resources$/.test(new URL(r.url()).pathname) && r.request().method() === "POST");
@@ -215,7 +217,7 @@ async function M04placement(page, lang, { patient, encounter, bedCode }) {
   await page.locator("#bb-enc").selectOption(encounter);
   const a = awaitResponse(page, r => /\/api\/beds\/proxy\/assign\//.test(r.url()) && r.request().method() === "POST");
   await page.getByRole("button", { name: t.assign, exact: true }).click();
-  await page.locator("dialog[open]").getByRole("button", { name: t.yes, exact: true }).last().click();
+  // The page asks "are you sure" only for a bed with a note (isolation, sex of the room); this bed has none.
   const ar = await a;
   if (ar.status() !== 201) throw new Error(`bed assignment answered ${ar.status()}: ${(await ar.text()).slice(0, 200)}`);
   if (sql("clinical_synthetic_test", `SELECT count(*) FROM bed_assignments WHERE encounter_id='${encounter}' AND released_at IS NULL`) !== "1") throw new Error("bed assignment not in database");

@@ -372,7 +372,7 @@ type QueueDesk=ReturnType<typeof useQueueDesk>;
 
 /* ---------------- the drawn printed lists, from the rows read ---------------- */
 const pointOf=(a:Arrival,l:Lang)=>(l==="fr"?a.pointNameFr:a.pointNameEn)||"—";
-const slug=(s:string)=>s+"-"+new Date().toISOString().slice(0,10);
+const slug=(s:string)=>s+"-"+facilityToday();
 /** Printed sheets follow the same French wording setting as the screens (m01.reception.frenchWording). The page sets it on each render. */
 let SHEET_WORDING:"CORRECTED"|"DRAWING"="CORRECTED";
 const PL=(l:Lang)=>withFrenchWording(P[l] as T,l,SHEET_WORDING);
@@ -415,6 +415,7 @@ const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CA
 const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No consultation fee set",fr:"Aucun tarif de consultation défini"},AWAITING_PAYMENT:{en:"At cashier",fr:"À la caisse"},PAID:{en:"Cashier confirmed",fr:"Caisse confirmée"},INSURED:{en:"Cashier confirmed",fr:"Caisse confirmée"},
  TO_BE_PAID:{en:"To be paid: billing did not answer",fr:"À payer : la facturation n’a pas répondu"},
  EMERGENCY_PAYMENT_DEFERRED:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},PAY_LATER:{en:"Pay later (emergency)",fr:"Payer plus tard (urgence)"},
+ NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"},CREDIT:{en:"On credit",fr:"À crédit"},EXEMPT:{en:"Exempt from payment",fr:"Exonéré de paiement"},
  EMERGENCY_BYPASS:{en:"No payment needed",fr:"Pas de paiement requis"},PAYMENT_NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"}};
 const DEFERRED_PAY=new Set(["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"]);
 const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
@@ -573,7 +574,9 @@ const canSendVisit=(ctx:DeskCtx)=>ctx.day.kind==="ready"&&ctx.day.day.canRegiste
 /** An open ticket of this patient at this consultation: nobody gets a second number. */
 const openTicket=(ctx:DeskCtx,patient:string,point?:string)=>arrivalsOf(ctx.day).find(a=>a.patientId===patient&&(!point||a.pointId===point)&&["atCashier","waiting","called"].includes(stepOf(a)));
 /** The ways that lead from here, in one line: where the patient goes and the number. */
-const sentLine=(lang:Lang,name:string,pay:string,n:number,noFee=false)=>fill(pay==="SEND_TO_CASHIER"&&!noFee?VISIT_WORD[lang].cashier:VISIT_WORD[lang].triage,{p:name||"—",n:ticketNo(n)});
+/** The service says where the person went; only when it did not say does the choice made at the desk stand. */
+const toCashier=(pay:string,to?:"cashier"|"triage")=>to?to==="cashier":pay==="SEND_TO_CASHIER";
+const sentLine=(lang:Lang,name:string,pay:string,n:number,to?:"cashier"|"triage")=>fill(toCashier(pay,to)?VISIT_WORD[lang].cashier:VISIT_WORD[lang].triage,{p:name||"—",n:ticketNo(n)});
 /**
  * The choices of one visit. The usual answers stand ready (the first consultation, a new problem, the cashier); the reason is the patient's own words
  * and is never filled in. `ticket`: the arrival that already exists; its reason was asked when it was made.
@@ -657,7 +660,7 @@ function VisitToday({ctx,t,patient,name="",phone="",onDone,onClose}:{ctx:DeskCtx
    if(kept.current&&(kept.current.job.arrival||kept.current.key===key)){const j=kept.current.job;j.pointId=fresh.pointId;j.type=fresh.type;j.pay=fresh.pay;j.later=fresh.later;}else kept.current={key,job:fresh};
    const r=await sendVisit(kept.current.job);
    if(!r.ok){setError(refusal(t,r.reply));return;}
-   kept.current=null;markSaved();forgetHalfDone();const text=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,who.name,fresh.pay,r.number,r.noFee);await ctx.read();onDone(text);
+   kept.current=null;markSaved();forgetHalfDone();const text=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,who.name,fresh.pay,r.number,r.to);await ctx.read();onDone(text);
   }finally{setBusy(false);}
  }
  return <Card data="visit-today"><h2>{w.title}{who.name?" · "+who.name:""}</h2>
@@ -803,7 +806,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // An appointment, or a patient chosen on the page before, already says whose arrival this is: nobody is searched for and one press sends.
  const known=ctx.params.get("patient")??a?.appointmentPatientId??null,settled=!!linked&&linked===known,took=useRef(!!linked);
  useEffect(()=>{if(known&&!took.current){took.current=true;setLinked(known);}},[known]);
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[done,setDone]=useState(false),[went,setWent]=useState<"cashier"|"triage"|undefined>();
  const name=a?.declaredName?.trim()??"",phone=a?.declaredPhone?.trim()??"";
  // As drawn: records with the same name or the same phone number, each once, never a merged record.
  useEffect(()=>{let live=true;
@@ -830,9 +833,9 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const r=await sendVisit(visit.job(linked,"","",lang));
   setBusy(false);
   if(r.ok){
-   markSaved();forgetHalfDone();setDone(true);await ctx.read();
+   markSaved();forgetHalfDone();setDone(true);setWent(r.to);await ctx.read();
    // Back to Arrivals, which says where the person went (drawn).
-   saidNext=paymentIntent==="SEND_TO_CASHIER"&&!r.noFee?t.sentCashier:fill(t.joinedQueue,{n:ticketNo(arrival.queueNumber)});
+   saidNext=toCashier(paymentIntent,r.to)?t.sentCashier:fill(t.joinedQueue,{n:ticketNo(arrival.queueNumber)});
    ctx.go(deskHref("arrivals"));return;
   }
   setError(refusal(t,r.reply));if(r.reply.error==="stale_revision"||r.reply.error==="state_conflict")await ctx.read();
@@ -867,7 +870,7 @@ function IdentifyPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {linked&&<Card data="identify-2">
    <h2>{t.step2}</h2>
    <Note icon={Check} tone="ok" role="status">{t.record} {recordNumber(linked)}</Note>
-   {done?<Note icon={CircleCheck} tone="ok" role="status">{paymentIntent==="SEND_TO_CASHIER"?t.sentCashier:t.joined}</Note>:<>
+   {done?<Note icon={CircleCheck} tone="ok" role="status">{toCashier(paymentIntent,went)?t.sentCashier:t.joined}</Note>:<>
     <VisitFields ctx={ctx} t={t} visit={visit} patient={linked}/>
     <Row end><button type="button" className="button-secondary" disabled={busy} onClick={()=>void left()}><X aria-hidden="true"/><span>{t.patientLeft}</span></button>
      <button type="button" className="button-primary" disabled={busy} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></>}
@@ -985,7 +988,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const left:string[]=[],saved=fill(t.saved,{m:recordNumber(p.id)});
   if(p.job){
    const job=p.job,r=await sendVisit(job);
-   if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,job.pay,r.number,r.noFee);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
+   if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,job.pay,r.number,r.to);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
    else{
     left.push(fill(w.visit,{w:r.reply.status?refusal(t,r.reply):w.noAnswer}));
     // Refused before any arrival was made: the corrected choices go with a new command. Without an answer the same command is sent again.
@@ -2124,6 +2127,11 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
    for(const r of all){if(r.ok&&Array.isArray(r.data.tasks))for(const x of r.data.tasks as DeskTask[])byId.set(tkStr(x.taskId).toLowerCase(),x);else failed=true;}
    setState({rows:[...byId.values()],failed});});
   return()=>{live=false;};},[own,tick,again]);
+ // The hospital chooses who may reopen a done task (m10.taskReopen.allowedBy); the service says whether this person may. Not read: the button stays and the service answers.
+ const [mayReopen,setMayReopen]=useState(true);
+ useEffect(()=>{if(!own)return;let live=true;
+  void nursingCall("GET","task-reopen-settings").then(r=>{if(live&&r.ok)setMayReopen(r.data.mayReopenOwn!==false);});
+  return()=>{live=false;};},[own,tick]);
  /** Sends one task command; a refusal is shown with the nursing service's own words. */
  async function act(r:Record<string,unknown>,cmd:"accept"|"perform"|"reopen",extra:Record<string,unknown>={}){
   const id=tkStr(r.taskId).toLowerCase(),version=Number(r.version);
@@ -2143,7 +2151,7 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
  // "Your tasks for today": open tasks, and those finished today (hospital day).
  const rows=state.rows.filter(r=>!TASK_CLOSED.includes(status(r))&&(stateOf(r)!=="done"||daysTo(r.outcomeAt,ctx)===0));
  const action=(r:DeskTask)=>{const id=tkStr(r.taskId).toLowerCase(),st=stateOf(r);
-  return st==="todo"?btn(r,"accept",t.start,Play):st==="doing"?btn(r,"perform",t.done,Check)
+  return st==="todo"?btn(r,"accept",t.start,Play):st==="doing"?btn(r,"perform",t.done,Check):!mayReopen?"—"
       :why?.id===id
        ?<span className="cx-row"><input className="in" aria-label={t.reopenWhy} placeholder={t.reopenWhy} value={why.text} onChange={e=>setWhy({id,text:e.target.value})} autoComplete="off" data-reception-task-reopen-why/>
         <button type="button" className="button-primary" disabled={busy!==""||why.text.trim().length<5} onClick={()=>void act(r,"reopen",{reason:why.text.trim().slice(0,500)})} data-reception-task-cmd="reopen"><RotateCcw aria-hidden="true"/><span>{busy===id+"reopen"?t.taskSaving:t.reopen}</span></button>
@@ -2545,7 +2553,7 @@ const HELP:{en:[string,string];fr:[string,string];page:string}[]=[
  {en:["New patient","Register patient. Search first; never register the same person twice"],fr:["Nouveau patient","Enregistrer un patient. Cherchez d’abord ; jamais deux fois la même personne"],page:"register"},
  {en:["Emergency","Alert the emergency nurse at once. Register and pay afterwards"],fr:["Urgence","Alerter aussitôt l’infirmier des urgences. Enregistrer et payer après"],page:""},
  {en:["No connection","Print the queue list, note numbers on paper and enter them when the connection returns"],fr:["Pas de connexion","Imprimez la file, notez sur papier et saisissez au retour de la connexion"],page:"queue"},
- {en:["Two records for one person","Patients, open the record, Ask to merge. A second person decides"],fr:["Deux dossiers pour une personne","Patients, ouvrir le dossier, demander la fusion. Une seconde personne décide"],page:"patients"}];
+ {en:["Two records for one person","Patients, open the record, Ask to merge. The records office decides"],fr:["Deux dossiers pour une personne","Patients, ouvrir le dossier, demander la fusion. Le bureau des dossiers décide"],page:"patients"}];
 function HelpPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const lang=ctx.lang;
  return <>

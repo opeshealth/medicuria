@@ -4,11 +4,11 @@ import {serviceBearer} from "../../../../../lib/service-token";
 import {askWithArrivingRights} from "../../../../../lib/identity-and-access/arriving-rights.mjs";
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
-import {isSearchedList,searchQuestion,upstreamPath} from "../../../../../lib/billing-and-cashier/proxy-policy";
+import {isSearchedList,searchQuestion,searchedPath,upstreamPath} from "../../../../../lib/billing-and-cashier/proxy-policy";
 import {BILLING_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
- * Search in the patient accounts, invoices, payments or deposits. The typed words can be a patient's name or phone number, so the browser sends
+ * Search in the patient accounts, invoices, payments, deposits or charges not yet invoiced. The typed words can be a patient's name or phone number, so the browser sends
  * them in the body, like the patient search, and they are never part of its address. This stays a read: the service is asked with GET, by the
  * person's own token, and it decides who may read the list and records the search. Nothing is written, so no idempotency key is asked for.
  */
@@ -31,7 +31,7 @@ export async function POST(request:NextRequest,context:{params:Promise<{list:str
  let question:URLSearchParams|null=null;
  try{question=searchQuestion(JSON.parse(read.text));}catch{/* not JSON: refused below */}
  if(!question)return send("malformed_request",400);
- const url=new URL(upstreamPath(list),config.apiOrigin);
+ const url=new URL(upstreamPath(searchedPath(list)),config.apiOrigin);
  url.search=question.toString();
  const headers={"Authorization":"Bearer "+token,"Accept":"application/json"};
  try{

@@ -1,0 +1,255 @@
+[
+ {
+  "key": "m19.printTemplates",
+  "module": "M19",
+  "labelEn": "Billing document identity and wording",
+  "labelFr": "Identité et textes des documents de facturation",
+  "helpEn": "It holds the name, legal lines and wording printed on invoices and receipts.",
+  "helpFr": "Elle contient le nom, les mentions légales et les textes imprimés sur les factures et les reçus.",
+  "findEn": "receipt number invoice number wording header footer",
+  "findFr": "numéro de reçu numéro de facture texte en-tête pied de page",
+  "type": "versions",
+  "default": null,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/print/templates",
+  "writeApi": "POST /api/v1/operations/M19/billing/print/templates",
+  "screenId": "M19-S05",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Issuer identity and legal wording, approved by a second person. Ships empty.",
+  "table": "medicuria_operations.m19_print_templates",
+  "state": "form_here",
+  "clinical": false,
+  "web": {
+   "write": {
+    "path": "/api/billing-and-cashier/proxy/print/templates",
+    "fields": [
+     {
+      "name": "docCode",
+      "labelEn": "Document",
+      "labelFr": "Document",
+      "optionLabels": {
+       "P10": [
+        "Hospital invoice",
+        "Facture"
+       ],
+       "P11": [
+        "Payment receipt",
+        "Reçu de paiement"
+       ],
+       "DOC-M19-03": [
+        "Shift reconciliation",
+        "Rapprochement de caisse"
+       ],
+       "DOC-M19-04": [
+        "Service charge request",
+        "Demande de prestation"
+       ],
+       "DOC-M19-05": [
+        "Advance acknowledgment",
+        "Accusé d’avance"
+       ],
+       "DOC-M19-06": [
+        "Credit note and refund",
+        "Avoir et remboursement"
+       ],
+       "DOC-M19-07": [
+        "Account statement",
+        "Relevé de compte"
+       ],
+       "DOC-M19-08": [
+        "Cash payment authorization",
+        "Autorisation de paiement en espèces"
+       ],
+       "DOC-M19-09": [
+        "Daily cashier report",
+        "Rapport journalier de caisse"
+       ]
+      },
+      "type": "select",
+      "required": true,
+      "options": [
+       "P10",
+       "P11",
+       "DOC-M19-03",
+       "DOC-M19-04",
+       "DOC-M19-05",
+       "DOC-M19-06",
+       "DOC-M19-07",
+       "DOC-M19-08",
+       "DOC-M19-09"
+      ]
+     },
+     {
+      "name": "locale",
+      "labelEn": "Language",
+      "labelFr": "Langue",
+      "type": "select",
+      "required": true,
+      "options": [
+       "en",
+       "fr"
+      ]
+     },
+     {
+      "name": "issuerName",
+      "labelEn": "Issuer name",
+      "labelFr": "Nom de l'émetteur",
+      "type": "text",
+      "required": true,
+      "max": 240
+     },
+     {
+      "name": "issuerTaxId",
+      "labelEn": "Tax number",
+      "labelFr": "Numéro fiscal",
+      "type": "text",
+      "max": 120
+     },
+     {
+      "name": "issuerAddress",
+      "labelEn": "Address",
+      "labelFr": "Adresse",
+      "type": "text",
+      "max": 500
+     },
+     {
+      "name": "seriesLabel",
+      "labelEn": "Number series label",
+      "labelFr": "Libellé de la série",
+      "type": "text",
+      "max": 60
+     },
+     {
+      "name": "footerText",
+      "labelEn": "Footer text",
+      "labelFr": "Pied de page",
+      "type": "text",
+      "max": 2000
+     },
+     {
+      "name": "legalNoticeText",
+      "labelEn": "Legal notice",
+      "labelFr": "Mention légale",
+      "type": "text",
+      "max": 4000
+     }
+    ]
+   },
+   "decision": {
+    "path": "/api/billing-and-cashier/proxy/print/templates/{id}/approve",
+    "idField": "templateId",
+    "statusField": "status",
+    "statusValue": "DRAFT"
+   },
+   "screen": "form",
+   "read": "/api/billing-and-cashier/proxy/print/templates"
+  },
+  "topic": [
+   "Charges and invoices",
+   "Actes et factures",
+   5
+  ]
+ },
+ {
+  "key": "m19.clearancePolicy.routineCheck",
+  "module": "M19",
+  "labelEn": "Check payment clearance before a routine triage call",
+  "labelFr": "Vérifier le règlement avant un appel de triage de routine",
+  "findEn": "pay before consultation",
+  "findFr": "payer avant la consultation",
+  "helpEn": "On: a routine patient is called to triage once payment or cover is in order; an emergency is never checked. Off: patients are called without looking at payment.",
+  "helpFr": "Activé : un patient de routine est appelé au triage une fois le paiement ou la prise en charge en ordre ; une urgence n’est jamais vérifiée. Désactivé : les patients sont appelés sans regarder le paiement.",
+  "type": "boolean",
+  "default": true,
+  "allowed": [
+   true,
+   false
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
+  "writeApi": "POST /api/v1/operations/M19/billing/config/clearance-policies",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "web": {
+   "decision": {
+    "path": "/api/billing-and-cashier/proxy/config/clearance-policies/{id}/approve",
+    "idField": "policy_id",
+    "statusField": "status",
+    "statusValue": "DRAFT"
+   },
+   "read": "/api/billing-and-cashier/proxy/config/clearance-policies",
+   "write": {
+    "path": "/api/billing-and-cashier/proxy/config/clearance-policies",
+    "secondPerson": true,
+    "keep": {
+     "creditCurrency": "status=ACTIVE.credit_currency",
+     "maxCreditMinor": "status=ACTIVE.max_credit_minor"
+    },
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "routineCheck",
+      "labelEn": "Check the payment before a routine call",
+      "labelFr": "Vérifier le règlement avant un appel de routine",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.routine_check"
+     },
+     {
+      "name": "acceptInsurance",
+      "labelEn": "Insurance counts as paid",
+      "labelFr": "L’assurance vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_insurance"
+     },
+     {
+      "name": "acceptCredit",
+      "labelEn": "Approved credit counts as paid",
+      "labelFr": "Un crédit approuvé vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_credit"
+     },
+     {
+      "name": "acceptExemption",
+      "labelEn": "Approved exemption counts as paid",
+      "labelFr": "Une exonération approuvée vaut paiement",
+      "type": "boolean",
+      "currentPath": "status=ACTIVE.accept_exemption"
+     },
+     {
+      "name": "maxCoverageDays",
+      "labelEn": "Longest cover (days)",
+      "labelFr": "Durée maximale de la prise en charge (jours)",
+      "type": "integer",
+      "min": 1,
+      "max": 366,
+      "required": true,
+      "currentPath": "status=ACTIVE.max_coverage_days"
+     },
+     {
+      "name": "basisRef",
+      "labelEn": "Decision or document behind this change",
+      "labelFr": "Décision ou document à l’origine du changement",
+      "type": "text",
+      "min": 3,
+      "max": 160,
+      "required": true
+     }
+    ]
+   },
+   "valuePath": "status=ACTIVE.routine_check",
+   "screen": "form"
+  },
+  "state": "form_here",
+  "topic": [
+   "Payment before care",
+   "Paiement avant les soins",
+   3
+  ]
+ }
+]

@@ -68,6 +68,19 @@ export async function stock(): Promise<StockRow[]> {
   return (await mx.get<StockRow[]>('pharmacy', 'pharmacy/stock')) ?? [];
 }
 
+/** Why less than the ordered quantity is given, when the hospital has no list of its own (DispenseService.DEFAULT_PARTIAL_REASONS). */
+const LESS_REASONS = ['LOW_STOCK', 'PATIENT_ASKED_PART', 'DOCTOR_CHANGED', 'ALLERGY_DOCTOR_ASKED'];
+/** The hospital's rules for giving less: is a reason needed (yes until it is switched off), and which reasons (GET pharmacy/config/DISPENSING). */
+export async function lessRules(): Promise<{ required: boolean; reasons: string[] }> {
+  const rows = (await mx.get<{ status: string; configKey: string; body: unknown }[]>('pharmacy', 'pharmacy/config/DISPENSING')) ?? [];
+  const value = (key: string) => {
+    const body = rows.find((r) => r.status === 'ACTIVE' && r.configKey === key)?.body;
+    return (typeof body === 'string' ? JSON.parse(body) : body) as { required?: unknown; codes?: unknown } | undefined;
+  };
+  const codes = value('PARTIAL_REASONS')?.codes;
+  return { required: value('PARTIAL_REASON_REQUIRED')?.required !== false, reasons: Array.isArray(codes) && codes.length ? codes.map(String) : LESS_REASONS };
+}
+
 /** Codes of the hospital's ACTIVE governed list (GET pharmacy/config/{kind}, key DEFAULT); empty when none is in use. */
 export async function activeCodes(kind: 'PREPARATION_CHECKS' | 'RECIPIENT_CHECKS', key = 'DEFAULT'): Promise<string[]> {
   const rows = (await mx.get<{ status: string; configKey: string; body: unknown }[]>('pharmacy', `pharmacy/config/${kind}`)) ?? [];
@@ -93,12 +106,12 @@ async function send<T>(step: string, path: string, body?: unknown): Promise<T> {
   }
 }
 
-/** POST pharmacy/dispenses {orderRef, productCode, quantity, unit, locationCode, substitutionId?} (pharmacy.reserve). Quantity may be part of the order. */
-export async function reserve(row: QueueRow, quantity: string, locationCode: string) {
+/** POST pharmacy/dispenses {orderRef, productCode, quantity, unit, locationCode, substitutionId?, partialReasonCode?} (pharmacy.reserve). Quantity may be part of the order. */
+export async function reserve(row: QueueRow, quantity: string, locationCode: string, partialReasonCode = '') {
   // The changed medicine has its own checks to read, which only the computer shows: the phone never prepares the replaced one instead.
   if (row.approvedSubstitutionId) throw new ApiError(422, 'substitution_on_computer', { error: 'substitution_on_computer' });
   return send<{ dispenseId: string; batchId: string; status: DispenseStatus }>(`reserve:${row.orderRef}`, 'pharmacy/dispenses',
-    { orderRef: row.orderRef, productCode: row.productCode, quantity, unit: row.unit, locationCode });
+    { orderRef: row.orderRef, productCode: row.productCode, quantity, unit: row.unit, locationCode, ...(partialReasonCode ? { partialReasonCode } : {}) });
 }
 /** POST pharmacy/dispenses/{id}/release-request {allergyReason?} (medication:release:request). */
 export const requestRelease = (id: string, allergyReason = '') => send<{ status: DispenseStatus }>(`release:${id}`, `pharmacy/dispenses/${seg(id)}/release-request`, allergyReason.trim() ? { allergyReason: allergyReason.trim() } : undefined);
@@ -108,11 +121,14 @@ export const prepare = (id: string, checks: string[]) => send<{ status: Dispense
 export const consume = (id: string) => send<{ status: DispenseStatus; denialCode?: string | null }>(`consume:${id}`, `pharmacy/dispenses/${seg(id)}/release-consumption`);
 /** POST pharmacy/dispenses/{id}/status-lookup, no body (medication:release:read). */
 export const statusLookup = (id: string) => send<{ status: DispenseStatus }>(`lookup:${id}`, `pharmacy/dispenses/${seg(id)}/status-lookup`);
-/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged} (pharmacy.dispense). A medicine that needs a witness is handed over on the pharmacy computer. */
-export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean }) {
+/** POST pharmacy/dispenses/{id}/handover {recipientRef, recipientCheckCode, quantity, instructionsAcknowledged, collectedBy, recipientName?} (pharmacy.dispense). A medicine that needs a witness is handed over on the pharmacy computer. */
+/** Who takes the medicine: the service asks for a name when it is not the patient, as the hospital's rule RECIPIENT_NAME_REQUIRED says. */
+export type Collector = 'PATIENT' | 'RELATIVE' | 'WARD_STAFF';
+export function handover(id: string, h: { recipientRef: string; recipientCheckCode: string; quantity: string; instructionsAcknowledged: boolean; collectedBy: Collector; recipientName?: string }) {
   return send<{ status: DispenseStatus }>(`handover:${id}`, `pharmacy/dispenses/${seg(id)}/handover`, {
     recipientRef: h.recipientRef.trim(), recipientCheckCode: h.recipientCheckCode, quantity: h.quantity,
-    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: null,
+    instructionsAcknowledged: h.instructionsAcknowledged, witnessId: null, collectedBy: h.collectedBy,
+    ...(h.collectedBy !== 'PATIENT' && h.recipientName?.trim() ? { recipientName: h.recipientName.trim() } : {}),
   });
 }
 /** POST pharmacy/dispenses/{id}/handover-confirmation, no body (medication:release:confirm): resend the confirmation to the prescriber. */

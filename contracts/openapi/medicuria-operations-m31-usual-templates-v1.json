@@ -8,7 +8,7 @@
   "/api/v1/operations/M31/usual-templates/prepare": {"post": {"operationId": "prepareUsualTemplates", "summary": "Make a draft of every usual template that is not there yet, and the code for how long documents are kept", "description": "Repeating the call makes nothing twice.", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:create", "x-scope-policy": "cell and facility of the grant, RLS",
    "requestBody": {"$ref": "#/components/requestBodies/Command"},
    "responses": {"200": {"description": "The list after the call", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsualTemplates"}}}}, "400": {"$ref": "#/components/responses/Refused"}, "401": {"$ref": "#/components/responses/Refused"}, "403": {"$ref": "#/components/responses/Refused"}, "409": {"$ref": "#/components/responses/Refused"}, "503": {"$ref": "#/components/responses/Refused"}}}},
-  "/api/v1/operations/M31/usual-templates/publish": {"post": {"operationId": "publishUsualTemplates", "summary": "Approve and publish everything of the set that waits", "description": "Refused with maker_checker_denied when only the caller's own drafts wait. A template changed after it was prepared is left for its own page.", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:approve and m31:publish", "x-scope-policy": "cell and facility of the grant, RLS",
+  "/api/v1/operations/M31/usual-templates/publish": {"post": {"operationId": "publishUsualTemplates", "summary": "Approve and publish everything of the set that waits", "description": "Refused with maker_checker_denied when only the caller's own drafts wait. A template changed after it was prepared is left for its own page.", "x-java-controller": "M31TemplateApi", "x-required-permission": "m31:settings_approve, or m31:approve and m31:publish", "x-scope-policy": "cell and facility of the grant, RLS",
    "requestBody": {"$ref": "#/components/requestBodies/Command"},
    "responses": {"200": {"description": "The list after the call", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsualTemplates"}}}}, "400": {"$ref": "#/components/responses/Refused"}, "401": {"$ref": "#/components/responses/Refused"}, "403": {"$ref": "#/components/responses/Refused"}, "409": {"$ref": "#/components/responses/Refused"}, "503": {"$ref": "#/components/responses/Refused"}}}}
  },
@@ -22,7 +22,8 @@
    "UsualTemplates": {"type": "object", "required": ["templates", "keep", "canPrepare", "canPublish"], "properties": {
     "templates": {"type": "array", "items": {"type": "object", "required": ["code", "title", "about", "state", "itemId", "changed"], "properties": {"code": {"type": "string"}, "title": {"$ref": "#/components/schemas/Bilingual"}, "about": {"$ref": "#/components/schemas/Bilingual"}, "state": {"$ref": "#/components/schemas/State"}, "itemId": {"type": ["string", "null"], "format": "uuid"}, "changed": {"type": "boolean", "description": "Its content was changed after it was prepared: it is approved on its own page."}}}},
     "keep": {"type": "object", "required": ["months", "state"], "properties": {"months": {"type": "integer"}, "state": {"$ref": "#/components/schemas/State"}}},
-    "canPrepare": {"type": "boolean"}, "canPublish": {"type": "boolean"}}}
+    "canPrepare": {"type": "boolean"}, "canPublish": {"type": "boolean"},
+    "onePerson": {"type": "boolean", "description": "The hospital lets the person who prepared them approve them too (settings template_needs_second_person and retention_needs_second_person)."}}}
   }
  }
 }

@@ -25,6 +25,10 @@ export type Wire={
 const OFFICE="M22/stores/office/";
 const t=(v:string|undefined)=>(v??"").trim();
 const join=(...p:(string|undefined)[])=>p.map(t).filter(Boolean).join(" — ");
+/** Refusal that names the field whose number cannot be read ("unread:price"): the form shows its label and how to write it. */
+export const UNREAD="unread:";
+/** The first of these fields that holds something other than a whole number; null when all can be read or are empty. */
+const unread=(v:Record<string,string>,...keys:string[]):string|null=>{const k=keys.find(x=>t(v[x])&&!/^\d+$/.test(t(v[x]).replace(/\s/g,"")));return k?UNREAD+k:null;};
 const checked=(v:string|undefined)=>v==="true"||v==="on"||v==="1";
 
 /** Keyed by "<page>/<form id>". */
@@ -92,7 +96,7 @@ for(const p of ["count-reconciliation","issued-vs-received","three-way-match","w
  STOCK_WIRES[p+"/rcprep"]=reg("RECONCILIATION_PREPARE",p,{confirm:"ok",rowKeys:RC_KEYS});
 for(const p of ["count-reconciliation","ward-consumption"])STOCK_WIRES[p+"/rcwhy"]=reg("RECONCILIATION_REASON",p,{need:["why"]});
 for(const p of ["controlled-register","supplier-statements","stock-and-accounts"])STOCK_WIRES[p+"/rcenter"]=reg("RECONCILIATION_ENTRY",p,{need:["v"]});
-/** Drawn adjustment reasons -> the hospital's adjustment reason codes (setting adjustment_reasons); Found adds stock. */
+/** Drawn adjustment reasons -> the shipped reason codes; a code of the hospital's own list (setting adjustment_reasons) is sent as it is. Found adds stock. */
 const ADJ_REASON:Record<string,string>={"Damaged":"DAMAGED","Lost":"LOST","Theft":"LOST","Found":"FOUND","Data entry error":"DATA_CORRECTION","Expired":"EXPIRED_WRITE_OFF"};
 const flag=(v:unknown)=>v===true||v==="true"?"1":"";
 const PROFILE_KEYS=["titleFr","purchaseUnit","issueUnit","packFactor","lotTracked","expiryTracked","sterile","hazardous","assetFlag","freezeSensitive",
@@ -102,16 +106,19 @@ Object.assign(STOCK_WIRES,{
  /** New adjustment = the existing maker step (M22/stores/items/{itemId}/adjustments): stock changes only when another person approves. */
  "adjustments/newadj":{key:null,path:()=>"",body:(v:Record<string,string>)=>{
   const b=batchParts(t(v.lot));if(!b.itemId)return "subject_required";
-  const reason=ADJ_REASON[t(v.why)];if(!reason)return "reason_required";
+  const why=t(v.why),reason=ADJ_REASON[why]??(/^[A-Z][A-Z0-9_]{1,23}$/.test(why)?why:"");if(!reason)return "reason_required";
+  const direction=v.dir==="INCREASE"||v.dir==="DECREASE"?v.dir:reason==="FOUND"?"INCREASE":"DECREASE";
   const q=t(v.q);if(!/^\d+$/.test(q)||Number(q)<1)return "fields_required";
   const narrative=join(v.note,t(v.ev)?"evidence "+t(v.ev):"");if(narrative.length<5)return "reason_required";
-  return {itemPath:"M22/stores/items/"+b.itemId+"/adjustments",lot:b.lot,bin:b.bin,direction:reason==="FOUND"?"INCREASE":"DECREASE",quantity:Number(q),reasonCode:reason,narrative};}},
+  return {itemPath:"M22/stores/items/"+b.itemId+"/adjustments",lot:b.lot,bin:b.bin,direction,quantity:Number(q),reasonCode:reason,narrative};}},
  /** Approve / reject = the existing checker step (adjustments/{id}/decision): approval posts the ADJUST movement in the same transaction. */
  "adjustments/adjok":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:()=>({accept:true})},
  "adjustments/adjno":{key:"adjustmentId",path:(id:string)=>"M22/stores/adjustments/"+id+"/decision",body:(v:Record<string,string>)=>t(v.note)?{accept:false,note:t(v.note).slice(0,500)}:"reason_required"},
  /** New item (POST items): item, profile and reorder levels in one step; no stock. An item of the same name must be confirmed by the person. */
  "items/newitem":{key:null,path:()=>OFFICE+"items",body:(v:Record<string,string>)=>{
   if(!t(v.code)||!t(v.n)||!t(v.unit)||!t(v.cs))return "fields_required";
+  // "5.000" units in a pack may be five or five thousand: it is asked again, not guessed. A real part, 2.5, is kept.
+  const bad=unread(v,"min","rop","max","ss","lead","cost")??(/[.,]\d{3}$/.test(t(v.factor))||!Number.isFinite(Number(t(v.factor).replace(",",".")))?UNREAD+"factor":null);if(bad)return bad;
   const n=(x:string|undefined)=>{const s=t(x).replace(/\s/g,"");return s===""?null:/^\d{1,10}$/.test(s)?Number(s):NaN;};
   const min=n(v.min),rop=n(v.rop),max=n(v.max),ss=n(v.ss),lead=n(v.lead),cost=n(v.cost),pack=t(v.factor)?Number(t(v.factor).replace(",",".")):null;
   if([min,rop,max,ss,lead,cost,pack].some(x=>x!==null&&!Number.isFinite(x)))return "fields_required";
@@ -184,7 +191,7 @@ Object.assign(STOCK_WIRES,{
  */
 const FORMS21="M21/procurement/forms/";
 const UUID_RE=/^[0-9a-f-]{36}$/i;
-const whole=(v:string|undefined):number|null=>{const x=t(v);return /^\d{1,13}$/.test(x)?Number(x):null;};
+const whole=(v:string|undefined):number|null=>{const x=t(v).replace(/\s/g,"");return /^\d{1,13}$/.test(x)?Number(x):null;};
 const uuidOr=(v:string|undefined)=>{const x=t(v);return UUID_RE.test(x)?x:null;};
 const cur=(v:Record<string,string>)=>{const c=t(v["$currency"]).toUpperCase();return /^[A-Z]{3}$/.test(c)?c:"";};
 const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,categoryId:uuidOr(v.scat),contact:t(v.contact)||null,phone:t(v.tel)||null,
@@ -193,6 +200,11 @@ const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,category
 const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Tax clearance":"TAX_CERTIFICATE","Product authorisation":"LICENCE","Quality certificate":"QUALITY_CERTIFICATE"};
 /** Drawn forms the generator lists as page forms but the drawing opens from one record (batch, supplier, comparison): shown on the record. */
 export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
+/** A match that does not open the payment says who must match next. An older service does not send the field: then nothing is claimed. */
+function matched(a:WireRow):[string,string]|null{
+ return a.paymentMayFollow===false?["Saved. You asked for these goods or recorded the invoice, so it cannot be paid yet: another person must also match it on the purchase record.",
+  "Enregistré. Vous avez demandé ces articles ou saisi la facture, elle ne peut donc pas encore être payée : une autre personne doit aussi la rapprocher sur la fiche de l’achat."]:null;
+}
 Object.assign(STOCK_WIRES,{
  "suppliers/newsup":{key:null,path:()=>FORMS21+"suppliers",body:v=>t(v.n)?{name:t(v.n),...supplierDetails(v),registrationValidUntil:t(v.docs)||null}:"fields_required"},
  /** The same form for a supplier already in the list without a registration (loaded from an earlier list): it keeps its name and its record. */
@@ -201,8 +213,9 @@ Object.assign(STOCK_WIRES,{
  "suppliers/supedit":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/edit",body:v=>{const d=supplierDetails(v);
   return Object.values(d).some(x=>x!==null)?d:"fields_required";}},
  "suppliers/supdoc":{key:"supplierId",path:()=>"M21/procurement/office/supplier-documents",body:(v,row)=>{
-  const kind=DOC_KIND[t(v.d)],until=t(v.x);if(!kind||!/^\d{4}-\d{2}-\d{2}$/.test(until))return "fields_required";
-  return {supplierRef:String(row.supplierId),kind,title:t(v.d),documentRef:kind+"-"+until,validUntil:until};}},
+  // A drawn paper has its own register kind; any other choice is a code of the hospital's list (supplier_document_kinds).
+  const d=t(v.d),kind=DOC_KIND[d]??(/^[A-Z][A-Z0-9_]{1,23}$/.test(d)?d:""),until=t(v.x);if(!kind||!/^\d{4}-\d{2}-\d{2}$/.test(until))return "fields_required";
+  return {supplierRef:String(row.supplierId),kind,title:DOC_KIND[d]?d:t(v["$label:d"])||d,documentRef:kind+"-"+until,validUntil:until};}},
  "suppliers/rcenter":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/statement-totals",body:v=>{const n=whole(v.v),c=cur(v);
   return n===null?"fields_required":c?{totalMinor:n,currency:c}:"currency_missing";}},
  "suppliers/supapp":{key:"supplierId",path:id=>FORMS21+"suppliers/"+id+"/approve",body:v=>checked(v.ok)?{checked:true}:"confirm_required"},
@@ -215,7 +228,7 @@ Object.assign(STOCK_WIRES,{
  "contracts/ctext":{key:"contractId",path:id=>FORMS21+"contracts/"+id+"/extend",body:v=>!/^\d{4}-\d{2}-\d{2}$/.test(t(v.to))?"fields_required"
   :t(v.why)?{newEnd:t(v.to),reason:t(v.why)}:"reason_required"},
  "contracts/ctend":{key:"contractId",path:id=>FORMS21+"contracts/"+id+"/end",body:v=>t(v.why)?{reason:t(v.why)}:"reason_required"},
- "invoice-matching/match":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/match",body:v=>({note:t(v.note)||null})},
+ "invoice-matching/match":{key:"itemId",path:id=>FORMS21+"orders/"+id+"/match",body:v=>({note:t(v.note)||null}),after:matched},
  "quotations/addq":{key:"itemId",path:id=>FORMS21+"requisitions/"+id+"/quotations",body:v=>{
   const sup=uuidOr(v.sup),total=whole(v.total),days=whole(v.days),c=cur(v);
   if(!checked(v.coi))return "confirm_required";
@@ -233,6 +246,7 @@ Object.assign(STOCK_WIRES,{
    ...(Number(row.suggestedPacks)>0&&row.suggestedValueMinor!=null?{price:String(Math.round(Number(row.suggestedValueMinor)/Number(row.suggestedPacks)))}:{}),why:String(row.reorderWhy??"")},
   after:a=>a.status==="DRAFT"?["Saved as a draft. Send it for approval from Purchase requisitions.","Enregistrée comme brouillon. Envoyez-la pour approbation depuis Demandes d’achat."]:null,
   body:v=>{
+  const bad=unread(v,"packs","price","packs2","price2");if(bad)return bad;
   const item=uuidOr(v.item),packs=whole(v.packs),price=whole(v.price),c=cur(v);
   if(!item||!packs||price===null)return "fields_required";
   const item2=uuidOr(v.item2),packs2=whole(v.packs2),price2=whole(v.price2);
@@ -247,22 +261,53 @@ Object.assign(STOCK_WIRES,{
 export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
  "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
  "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
- "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
+ "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","stock-counts/countok":"m22:adjust","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
+
+/** A return to the supplier changes the stock record (m22:adjust), which the storekeeper does not hold. */
+export const RETURN_RIGHT="m22:adjust";
+export const isSupplierReturn=(page:string,formId:string)=>formId==="newsret"&&(page==="supplier-returns"||page==="batches-and-expiry");
+/** The batch of the open record, as the batch list writes it; empty when the record is not a batch in a bin. */
+const batchOf=(row:WireRow):Record<string,string>=>UUID_RE.test(String(row.itemId??""))&&typeof row.bin==="string"&&row.bin&&typeof row.lot==="string"&&row.lot?{lot:row.itemId+"|"+row.bin+"|"+row.lot}:{};
+/**
+ * The same form for a person without that right: it asks for a disposal "Return to supplier", which their job may do. The service holds the batch;
+ * other people approve it and take it out of the stock.
+ */
+const RETURN_REQUEST:Wire={key:null,path:()=>OFFICE+"disposals",prefill:batchOf,body:v=>{
+  const b=batchParts(t(v.lot)),q=t(v.q),why=t(v.why).replace(/\s+/g," ");
+  if(!b.itemId)return "subject_required";
+  if(!/^[1-9]\d{0,8}$/.test(q)||!t(v.sup))return "fields_required";
+  // The request has no field for the supplier: its name stands in the reason, where the person who approves reads it.
+  const name=t(v["$label:sup"]),kind=t(v["$label:reasonCode"]),reason=((name?name+": ":"")+(kind?kind+", ":"")+why).slice(0,500);
+  // The register of disposals asks for a reason of five letters or more.
+  if(!why||reason.length<5)return "reason_required";
+  return {itemId:b.itemId,lot:b.lot,bin:b.bin,quantity:Number(q),method:"RETURN_TO_SUPPLIER",reason};},
+ after:a=>a.batchHeld===true
+  ?["Asked for, and the batch is held. It is then approved under Disposal. The return still has to be recorded on the order.","Demande enregistrée, et le lot est bloqué. Elle est ensuite approuvée dans Élimination. Le retour doit encore être noté sur la commande."]
+  :["Asked for, but the batch is not held: put it in quarantine. The request is then approved under Disposal.","Demande enregistrée, mais le lot n’est pas bloqué : mettez-le en quarantaine. La demande est ensuite approuvée dans Élimination."]};
+/** The step behind a drawn form for this person. While the rights are not known the usual step stands, and the service decides. */
+export function wireForPerson(page:string,formId:string,mayReturn:boolean|null):Wire|undefined{
+ const w=wireFor(page,formId);
+ return w&&isSupplierReturn(page,formId)?mayReturn===false?RETURN_REQUEST:{...w,prefill:batchOf}:w;
+}
 
 type Drawn={k:string;en:string;fr:string;type:string;source?:string};
 const BATCH:Drawn={k:"lot",en:"Batch and bin",fr:"Lot et casier",type:"select",source:"batches"};
-const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: another person approves it, and the stock is lowered when it is completed there, once the goods have left.",
- "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : une autre personne l’approuve, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
+const SENT_BACK:[string,string]=["The whole batch is held at once: nobody can issue it. The removal of this quantity from the stock is asked for at the same time, under Disposal: it is approved there, and the stock is lowered when it is completed there, once the goods have left.",
+ "Tout le lot est bloqué aussitôt : personne ne peut le sortir. La sortie de cette quantité du stock est demandée en même temps, dans Élimination : elle y est approuvée, et le stock diminue quand elle y est terminée, une fois la marchandise partie."];
 const KEPT:[string,string]=["This is kept as a note only: it changes no stock, kit, return or adjustment.","Ceci est gardé en note seulement : aucun stock, kit, retour ni ajustement ne change."];
-/** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them. */
-export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={
+/** The hospital's own list of reasons (return_reasons). Left empty, the return is kept under "Other". */
+const RETURN_REASON:Drawn={k:"reasonCode",en:"Type of reason",fr:"Type de motif",type:"select",source:"return-reasons"};
+/** What a form needs to do its work and the drawing leaves out. "replace" stands for the drawn fields, "first" goes before them, "last" after them;
+ *  "lists" fills a drawn choice from a list of the hospital. */
+export const FORM_FIELDS:Record<string,{replace?:Drawn[];first?:Drawn[];last?:Drawn[];lists?:Record<string,string>;/** What the form does and does not do to the stock [EN, FR]. */note?:[string,string]}>={
  "stock-counts/docount":{replace:[BATCH,{k:"q",en:"Quantity counted",fr:"Quantité comptée",type:"number"}]},
  "receiving-queue/grnno":{first:[BATCH]},
  "stores-and-bins/movebin":{note:KEPT},"kits/kitline":{note:KEPT},"supplier-returns/credit":{note:KEPT},"adjustments/adjclose":{note:KEPT},
  "transfers/accept":{note:["The stock goes to the bin planned by the sender. Another bin chosen here is kept as a note: move the stock afterwards.","Le stock va dans le casier prévu par l’expéditeur. Un autre casier choisi ici reste en note : déplacez le stock ensuite."]},
  "returns/newret":{first:[{k:"dept",en:"Returned by (department)",fr:"Rendu par (département)",type:"select",source:"departments"}],
   note:["This records the return. The stock does not change until the store receives it on this page.","Ceci enregistre le retour. Le stock ne change pas avant sa réception par le magasin sur cette page."]},
- "supplier-returns/newsret":{note:SENT_BACK},"batches-and-expiry/newsret":{note:SENT_BACK},
+ "supplier-returns/newsret":{last:[RETURN_REASON],note:SENT_BACK},"batches-and-expiry/newsret":{last:[RETURN_REASON],note:SENT_BACK},
+ "suppliers/supdoc":{lists:{d:"document-kinds"}},
 };
 export function wireFor(page:string,formId:string):Wire|undefined{return STOCK_WIRES[page+"/"+formId];}
 

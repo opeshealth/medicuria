@@ -37,7 +37,8 @@ public final class ConsultationVisitOpener {
  private final Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections;
  private final Duration reuse;
 
- /** {@code reuse}: how recently an open visit must have been touched to be continued instead of opening a new one. A hospital setting, not a constant. */
+ /** {@code reuse}: how recently an open visit must have been touched to be continued instead of opening a new one, while the hospital has not chosen
+  *  its own hours (setting m03.consultation.visitReuseHours). */
  public ConsultationVisitOpener(LongitudinalJdbcProvisioning provisioning,LongitudinalAuthenticatedGateway gateway,LongitudinalHttpHandler.ClinicalEvidenceSource evidence,
    GatedPlacementGuard.PatientGate patients,Function<TrustedAccessContext,BedOccupancyJdbc.Connections> connections,Duration reuse){
   this.provisioning=Objects.requireNonNull(provisioning);this.gateway=Objects.requireNonNull(gateway);this.evidence=Objects.requireNonNull(evidence);
@@ -46,7 +47,7 @@ public final class ConsultationVisitOpener {
   this.reuse=reuse;
  }
 
- /** The setting MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS: 0 to 720, default 24. */
+ /** The installation's value MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS: 0 to 720, default 24. The hospital's own setting takes its place. */
  public static Duration reuseWindow(String hours){
   if(hours==null||hours.isBlank())return Duration.ofHours(24);
   if(!hours.strip().matches("[0-9]{1,3}")||Integer.parseInt(hours.strip())>720)throw new IllegalArgumentException("MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS must be a whole number of hours from 0 to 720");
@@ -185,9 +186,14 @@ public final class ConsultationVisitOpener {
   }
  }
 
+ /** The patient's open visits touched within the hospital's hours, or within the installation's while the hospital has not chosen. */
  private List<UUID> openVisits(TrustedAccessContext actor,UUID patient,Instant now){
-  return read(actor,c->SafetySql.query(c,"SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? AND stage IN ('PLANNED','ACTIVE') AND updated_at>=? "
-    +"ORDER BY (stage='ACTIVE') DESC,updated_at DESC,encounter_id LIMIT 3",r->r.getObject(1,UUID.class),patient,now.minus(reuse)));
+  return read(actor,c->{
+   var chosen=org.medicuria.triage.api.ArrivalSettingReads.visitReuseHours(c);
+   Duration window=chosen.isPresent()?Duration.ofHours(chosen.getAsInt()):reuse;
+   return SafetySql.query(c,"SELECT encounter_id FROM encounter_worklist_index WHERE patient_id=? AND stage IN ('PLANNED','ACTIVE') AND updated_at>=? "
+    +"ORDER BY (stage='ACTIVE') DESC,updated_at DESC,encounter_id LIMIT 3",r->r.getObject(1,UUID.class),patient,now.minus(window));
+  });
  }
  private boolean exists(TrustedAccessContext actor,UUID visit){
   return read(actor,c->SafetySql.one(c,"SELECT 1 FROM encounter_worklist_index WHERE encounter_id=?",r->1,visit).isPresent());

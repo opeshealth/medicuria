@@ -7,7 +7,8 @@ import java.util.function.Supplier;
 
 /**
  * Approved values of the settings page that act in the identity database: how long an emergency access lasts, how often all access is reviewed
- * (services/identity/db/administration_settings_v1.sql), who approves, and whether the director reviews emergency accesses (access_decisions_v1.sql). That is another database, so they are copied there: at the start and then every 15
+ * (services/identity/db/administration_settings_v1.sql), who approves, and whether the director reviews emergency accesses (access_decisions_v1.sql), which
+ * jobs may ask for one and by when it is reviewed (emergency_access_settings_v1.sql). That is another database, so they are copied there: at the start and then every 15
  * seconds, and nothing is written when they are the same. The settings page stays the only place where they are changed. While a copy fails, the
  * identity database works with the values it had.
  */
@@ -25,7 +26,7 @@ final class AdministrationSettingsSync {
     return "true".equals(identity.inTx(c, db -> {
       try (var s = db.prepareStatement("SELECT medicuria_identity.set_administration_settings(?,?,?)")) {
         s.setObject(1, c); s.setInt(2, v[0]); s.setInt(3, v[1]);
-        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1) | deciders(db, c)); }
+        try (var r = s.executeQuery()) { r.next(); return String.valueOf(r.getBoolean(1) | deciders(db, c) | emergencyAccess(db, c)); }
       }
     }));
   }
@@ -35,6 +36,28 @@ final class AdministrationSettingsSync {
     if (!"true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.set_access_deciders(uuid,text,boolean)') IS NOT NULL)::text"))) return false;
     try { return "true".equals(StaffAdminController.one(db, "SELECT medicuria_identity.set_access_deciders(?,?,?)::text", c, store.accountApprover(c), new AdminSettingsStore(store.connections()).directorReviews(c))); }
     catch (java.sql.SQLException e) { throw e; }
+    catch (Exception e) { throw new java.sql.SQLException("settings not read", e); }
+  }
+
+  /**
+   * Which jobs may ask for emergency access and the hours to review one. The first time, the values already in force there are kept on the settings page.
+   * Without the function, or on an older sign-in database, nothing is copied.
+   */
+  private boolean emergencyAccess(java.sql.Connection db, UUID c) throws java.sql.SQLException {
+    if (!"true".equals(StaffAdminController.one(db, "SELECT (to_regprocedure('medicuria_identity.set_emergency_access(uuid,integer,text)') IS NOT NULL)::text"))) return false;
+    try {
+      var settings = new AdminSettingsStore(store.connections());
+      var chosen = settings.emergencyAccess(c);
+      if (chosen == null) return false;
+      if (chosen.get("ejobs") == null || chosen.get("erh") == null) {
+        String[] now = StaffAdminController.one(db, "SELECT medicuria_identity.emergency_access_in_force(?)", c).split("\\|", 2);
+        // No job may ask: that is an installer's own choice, which this page cannot hold. Nothing is taken over.
+        if (now[1].isEmpty()) return false;
+        settings.keepInstalledEmergencyAccess(c, now[1], Integer.parseInt(now[0]));
+        chosen = settings.emergencyAccess(c);
+      }
+      return "true".equals(StaffAdminController.one(db, "SELECT medicuria_identity.set_emergency_access(?,?,?)::text", c, Integer.valueOf(chosen.get("erh")), chosen.get("ejobs")));
+    } catch (java.sql.SQLException e) { throw e; }
     catch (Exception e) { throw new java.sql.SQLException("settings not read", e); }
   }
 

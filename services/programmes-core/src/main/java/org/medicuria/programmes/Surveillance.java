@@ -99,13 +99,13 @@ public class Surveillance {
    var r=db.one("SELECT * FROM "+S+"sur_conditions WHERE id=? FOR UPDATE",id);
    at(r,d.expectedVersion());
    if(!"DRAFT".equals(r.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(r.get("createdBy")))throw new Violation("second_person_required");
+   FacilitySettings.otherPerson(a,r);
    if(yes)for(var old:db.rows("SELECT id,version FROM "+S+"sur_conditions WHERE code=? AND status='ACTIVE' FOR UPDATE",r.get("code"))){
     db.jdbc.update("UPDATE "+S+"sur_conditions SET status='RETIRED',version=version+1 WHERE id=?",old.get("id"));
     db.audit(a,cmd,"SUR_CONDITION",(UUID)old.get("id"),"RETIRED","ACTIVE","RETIRED",version(old)+1,m("by",id.toString()));
    }
    db.jdbc.update("UPDATE "+S+"sur_conditions SET status=?,approved_by=?,decided_at=clock_timestamp(),version=version+1 WHERE id=?",yes?"ACTIVE":"REJECTED",a.id(),id);
-   db.audit(a,cmd,"SUR_CONDITION",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,m("reason",why));
+   db.audit(a,cmd,"SUR_CONDITION",id,yes?"ACTIVATED":"REJECTED","DRAFT",yes?"ACTIVE":"REJECTED",version(r)+1,FacilitySettings.decided(a,r,m("reason",why)));
    return new Reply(200,db.one("SELECT * FROM "+S+"sur_conditions WHERE id=?",id));
   });
  }

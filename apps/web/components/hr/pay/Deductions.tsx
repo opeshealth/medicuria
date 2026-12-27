@@ -9,7 +9,8 @@ import {facilityCurrencyCode,facilityToday} from "../../../lib/facility-profile"
 import {fmtDay} from "../ui";
 import {NcForm} from "./forms";
 import {Acts,ActionFail,Failed,Loading,M24,PayBtn,PayForm,PayHead,useApi,useCommand,usePay,refusal} from "./kit";
-import {exampleRules,payHome,ratesStart,type RuleSet} from "./data";
+import {exampleRules,payHome,proposedCnps,ratesStart,type RuleSet} from "./data";
+import {usePaySettings} from "./hooks";
 import {ratesDocument} from "./ratesDoc";
 
 type Comp={code?:string;kind?:string;type?:string;[k:string]:unknown};
@@ -50,10 +51,13 @@ function DrawnRates({r,cur}:{r:RuleSet;cur:string}){
  </>;
 }
 
-export function Deductions({embedded}:{embedded?:boolean}){
+/** formOnly: without the button that takes a whole rules document as text (the hospital settings offer fields only). */
+export function Deductions({embedded,formOnly,onSaved}:{embedded?:boolean;formOnly?:boolean;onSaved?:()=>void}){
  const {t,lang,who}=usePay();
  const rules=useApi<RuleSet[]>("rule-sets",undefined,[]);
+ const settings=usePaySettings();
  const cmd=useCommand();
+ const saved=()=>{rules.reload();onSaved?.();};
  const [dlg,setDlg]=useState<null|"rates"|"doc"|{id:string;version:number}>(null);
  if(rules.phase==="loading"&&!rules.data)return <Loading/>;
  if(rules.phase==="failed"&&rules.failure&&!rules.data)return <Failed failure={rules.failure} onRetry={rules.reload}/>;
@@ -68,10 +72,10 @@ export function Deductions({embedded}:{embedded?:boolean}){
    <PayBtn kind="p" label={t("ded.propose")} icon={Pencil} need={M24.rulesManage} onClick={()=>setDlg("rates")}/>
    <PayBtn label={t("ded.proposeDoc")} icon={FilePlus} need={M24.rulesManage} onClick={()=>setDlg("doc")}/></>}/>}
   {embedded&&<Acts><PayBtn kind="p" label={t("ded.propose")} icon={Pencil} need={M24.rulesManage} onClick={()=>setDlg("rates")}/>
-   <PayBtn label={t("ded.proposeDoc")} icon={FilePlus} need={M24.rulesManage} onClick={()=>setDlg("doc")}/></Acts>}
+   {!formOnly&&<PayBtn label={t("ded.proposeDoc")} icon={FilePlus} need={M24.rulesManage} onClick={()=>setDlg("doc")}/>}</Acts>}
   <ActionFail failure={cmd.failure} onReload={()=>{rules.reload();cmd.clear();}}/>
   {drafts.map(r=><div key={r.id} className="tbb"><Clock aria-hidden="true"/><b>{t("ded.waiting")}</b><span>{name(r)} · {fmtDay(r.effectiveFrom)} · {r.sourceReference} · {who(r.createdBy)??"—"}</span>
-   <PayBtn kind="p" label={t("c.approve")} icon={Check} need={M24.rulesApprove} busy={cmd.busy} confirmFor={name(r)} onClick={()=>void cmd.run(()=>decide(r,true),rules.reload,t("c.approved"))}/>
+   <PayBtn kind="p" label={t("c.approve")} icon={Check} need={M24.rulesApprove} busy={cmd.busy} confirmFor={name(r)} onClick={()=>void cmd.run(()=>decide(r,true),saved,t("c.approved"))}/>
    <PayBtn label={t("c.refuse")} icon={X} need={M24.rulesApprove} onClick={()=>setDlg({id:r.id,version:r.version})}/></div>)}
   <DwCard title={t("ded.current")}>
    {!current?<DwEmpty>{t("ded.none")}</DwEmpty>:<>
@@ -84,7 +88,7 @@ export function Deductions({embedded}:{embedded?:boolean}){
    <ul className="tl">{all.filter(x=>x!==current&&x.status!=="DRAFT").map(r=><li key={r.id}><b>{name(r)}</b><small>{fmtDay(r.effectiveFrom)} · {r.sourceReference}</small>
     <span><DwPill tone={r.status==="REJECTED"?"urg":"rou"}>{enumLabel(lang,"rules",r.status)}</DwPill></span></li>)}</ul></DwCard>}
   {/* The first rates of a hospital have nothing to start from: the same form then also asks the country, the employer code and the currency. */}
-  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)} initial={{...home,currency:home.currency||facilityCurrencyCode()||"",from:ratesStart(facilityToday(),current)}}
+  {dlg==="rates"&&<NcForm kind="rates" onClose={()=>setDlg(null)} initial={{...home,...proposedCnps(settings),currency:home.currency||facilityCurrencyCode()||"",from:ratesStart(facilityToday(),current)}}
    first={[...(current?[]:[{name:"country",label:t("ded.country"),required:true,maxLength:2,hint:t("run.codeHint")},{name:"employer",label:t("ded.employer"),required:true,maxLength:32,hint:t("ded.employerHint")},
     {name:"currency",label:t("run.currency"),required:true,maxLength:3}]),{name:"from",label:t("ded.effective"),type:"date" as const,required:true,hint:t("ded.fromHint")}]} onSend={async v=>{
    const country=(current?.countryCode??v.country).trim().toUpperCase(),employer=(current?.employerCode??v.employer).trim().toUpperCase(),currency=String(current?.currency??v.currency).trim().toUpperCase();
@@ -93,7 +97,7 @@ export function Deductions({embedded}:{embedded?:boolean}){
    try{doc=ratesDocument(current??{rules:null,currency},v);}catch{return t("ded.badRates");}
    const r=await call("POST","rule-sets",{body:{countryCode:country,employerCode:employer,currency,
     effectiveFrom:v.from,rules:doc,sourceReference:"Rates form (11-payroll)"}});
-   if(r.ok)rules.reload();
+   if(r.ok)saved();
    return refusal(lang,r);}}/>}
   {dlg==="doc"&&<PayForm title={t("ded.proposeDoc")} intro={t("ded.docIntro")} submit={t("c.sendApproval")} onClose={()=>setDlg(null)}
    initial={{...home,from:ratesStart(facilityToday(),current),json:exampleRules(String(current?.currency??"").trim())}}
@@ -106,8 +110,8 @@ export function Deductions({embedded}:{embedded?:boolean}){
     const parsed=parseJsonObject(v.json);
     if(!parsed.value)return t("ded.badJson");
     const r=await call("POST","rule-sets",{body:{countryCode:country,employerCode:employer,currency,effectiveFrom:v.from,rules:parsed.value,sourceReference:v.source.trim()}});
-    if(r.ok){rules.reload();return null;}return refusal(lang,r);}}/>}
+    if(r.ok){saved();return null;}return refusal(lang,r);}}/>}
   {dlg&&typeof dlg==="object"&&<PayForm title={t("c.refuse")} fields={[{name:"why",label:t("c.reason"),type:"area",required:true,maxLength:300}]} submit={t("c.save")} onClose={()=>setDlg(null)}
-   onSubmit={async v=>{const r=all.find(x=>x.id===dlg.id);if(!r)return t("c.notFound");const x=await decide(r,false,v.why.trim());if(x.ok){rules.reload();return null;}return refusal(lang,x);}}/>}
+   onSubmit={async v=>{const r=all.find(x=>x.id===dlg.id);if(!r)return t("c.notFound");const x=await decide(r,false,v.why.trim());if(x.ok){saved();return null;}return refusal(lang,x);}}/>}
  </>;
 }

@@ -8,6 +8,8 @@
  */
 import {useCallback,useEffect,useState,type CSSProperties,type ReactNode} from "react";
 import {Clock3,Inbox,Lock,RotateCw,TriangleAlert} from "lucide-react";
+import {facilityDay} from "../../lib/facility-format";
+import {facilityZone} from "../../lib/facility-profile";
 import {s,useLab,type Row} from "./lab-kit";
 import {OperationsError,call} from "../../lib/facility-configuration/api";
 import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
@@ -52,11 +54,11 @@ export function minutes(v:unknown,lang:string):string{
  return h?(lang==="fr"?`${h} h ${String(m).padStart(2,"0")}`:`${h} h ${m}`):`${m} ${lang==="fr"?"min":"min"}`;
 }
 export const isToday=(v:unknown,now=new Date()):boolean=>{
- const d=new Date(s(v));return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===now.toISOString().slice(0,10);
+ const d=new Date(s(v));return Number.isFinite(d.getTime())&&facilityDay(d,facilityZone())===facilityDay(now,facilityZone());
 };
 export const sameWeekFrom=(v:unknown,now=new Date()):boolean=>{
  const d=new Date(s(v));if(!Number.isFinite(d.getTime()))return false;
- const day=(x:Date)=>{const t=new Date(Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()));t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.getTime();};
+ const day=(x:Date)=>{const t=new Date(facilityDay(x,facilityZone())+"T00:00:00Z");t.setUTCDate(t.getUTCDate()-((t.getUTCDay()+6)%7));return t.getTime();};
  return day(d)===day(now);
 };
 /** Local value for a datetime-local input, and back to an ISO instant (the same pair the drawn panels use). */

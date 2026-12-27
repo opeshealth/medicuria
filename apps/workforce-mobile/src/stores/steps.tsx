@@ -13,6 +13,8 @@ import { REF, fieldText, type OpsItem } from './ops';
 export type StepDef = {
   action: string; from: string[]; label: string; icon: IconName; allowed: boolean; tone?: 'secondary' | 'danger';
   inputs?: { key: string; label: string; hint?: string; free?: boolean }[]; keep?: string[]; ok: string;
+  /** One more answer, asked only after the service refused the step with one of these codes. */
+  after?: { codes: string[]; key: string; label: string };
 };
 
 /** Worded step buttons for one row, with the step's small form opened below when it needs input. */
@@ -24,6 +26,7 @@ export function ItemSteps({ item, steps, busy, notice, run, words }: {
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [local, setLocal] = useState<string | null>(null);
+  const [tried, setTried] = useState<string | null>(null);
   const shown = steps.filter((s) => s.allowed && s.from.includes(item.status));
   if (!shown.length) return null;
   const go = (s: StepDef) => {
@@ -35,10 +38,13 @@ export function ItemSteps({ item, steps, busy, notice, run, words }: {
       if (!i.free && !REF.test(v)) { setLocal(words.badRef); return; }
       fields[i.key] = v;
     }
-    setLocal(null);
+    const more = s.after ? (form[s.after.key] ?? '').trim() : '';
+    if (s.after && more) fields[s.after.key] = more;
+    setLocal(null); setTried(s.action);
     run(item, s, fields);
   };
   const current = shown.find((s) => s.action === open);
+  const asked = shown.find((s) => s.action === tried && s.after && (s.after.codes.includes(notice?.code ?? '') || !!form[s.after.key]));
   return (
     <View style={{ gap: space(2) }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space(2) }}>
@@ -48,6 +54,13 @@ export function ItemSteps({ item, steps, busy, notice, run, words }: {
             onPress={() => { if (s.inputs?.length) { setOpen(open === s.action ? null : s.action); setForm({}); setLocal(null); } else go(s); }} />
         ))}
       </View>
+      {asked?.after ? (
+        <View style={{ gap: space(2) }}>
+          <NoticeView notice={notice} />
+          <Field label={asked.after.label} value={form[asked.after.key] ?? ''} multiline onChangeText={(v) => setForm((f) => ({ ...f, [asked.after!.key]: v }))} />
+          <Button label={asked.label} onPress={() => go(asked)} loading={busy} disabled={busy || (form[asked.after.key] ?? '').trim().length < 3} />
+        </View>
+      ) : null}
       {current ? (
         <View style={{ gap: space(2) }}>
           {(current.inputs ?? []).map((i) => (

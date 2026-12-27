@@ -35,7 +35,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   POST /api/v1/triage/consultation-arrivals/{id}/cancel               {expectedRevision,reason}
  *   POST /api/v1/triage/consultation-arrivals/from-appointment          {commandId,appointmentId,pointId?,language?} an M02 appointment marked Arrived becomes an
  *                                                                      arrival waiting for identity (V1157) (consultation:arrival or triage:intake, patient in care scope)
- *   GET/POST /api/v1/triage/consultation-arrivals/settings              which check-in point each M02 service uses; staff lists on duty only (V1157) (consultation:manage)
+ *   GET/POST /api/v1/triage/consultation-arrivals/settings              which check-in point each M02 service uses; staff lists on duty only (V1157) (consultation:manage or consultation:settings_manage)
  *   GET/POST /api/v1/triage/consultation-arrivals/questions[/{id}]      the facility's intake questions (read: arrival staff; write: consultation:manage)
  * A registered arrival is handed to the existing consultation queue gate (ConsultationEligibility), so self-registered and staff-registered patients
  * join the same queue under the same vital-sign, payment and emergency rules.
@@ -58,6 +58,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private final FacilityZone zone;
  /** M19 clearance read by arrival id (charge point RECEPTION shows "At cashier" until paid); null = not wired, the shipped TRIAGE stage. */
  private volatile TriagePaymentClearance receptionClearance;
+ private volatile TriagePersistencePort triageCases;
+ /** Closes the triage case opened from an arrival when that arrival is cancelled; without it only the arrival is cancelled. */
+ public ConsultationArrivalHttpHandler closingTriage(TriagePersistencePort cases){this.triageCases=Objects.requireNonNull(cases);return this;}
  /** Wires the same M19 clearance reader the queue gate uses, so an arrival charged at reception shows AT_CASHIER until its fee clears. */
  public ConsultationArrivalHttpHandler withPaymentClearance(TriagePaymentClearance clearance){this.receptionClearance=clearance;return this;}
  /** Whether triage holds the patient for the cashier (charge point TRIAGE), so the arrival says "At cashier" while the triage board does. */
@@ -421,7 +424,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
     "declaredName",own?r.declaredName():null,"declaredPhone",r.declaredPhone()!=null||owner==null?r.declaredPhone():registered.get(owner),"language",r.language(),"answers",own?r.answers():List.of(),
     "state",r.state(),"admission",r.admission(),"queueState",r.queueState(),"revision",r.revision(),"recordedAt",r.recordedAt(),
      "visitType",r.visitType(),"paymentIntent",r.paymentIntent(),"payLaterReason",visible?r.payLaterReason():null,
-     // V1152: AWAITING_PAYMENT = "At cashier"; FEE_NOT_CONFIGURED = no consultation fee is set, the patient goes on; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
+     // V1152: AWAITING_PAYMENT = "At cashier"; FEE_NOT_CONFIGURED = no consultation fee is set, the patient goes on; NOT_REQUIRED = this hospital does not ask for payment first; a cleared state once queued = "Cashier confirmed"; EMERGENCY_PAYMENT_DEFERRED = emergency, pay later.
      "paymentState",r.paymentState(),"paymentDeferred",r.paymentDeferred(),
      // V1157: the note under a removed arrival, and the appointment it came from; the booked patient only inside the caller's care scope.
      "removalReasonCode",removed.code(),"removalReason",removed.text(),"appointmentId",r.appointmentId(),
@@ -529,10 +532,10 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(read){
    // The desk and the nurses work by these settings (the meter's unit, the age ranges), so they may read them; only the administrator changes them.
    // Whoever records measurements in a stay needs the meter's unit too.
-   if(!arrivalStaff(a)&&!any(a,"note.write"))throw new ConsultationJdbc.Refused("permission_denied");
+   if(!arrivalStaff(a)&&!any(a,"note.write",ConsultationHttpHandler.SETTINGS))throw new ConsultationJdbc.Refused("permission_denied");
    send(x,200,settingsJson(store.settings()),rid);return;
   }
-  need(a,MANAGE);
+  need(a,MANAGE,ConsultationHttpHandler.SETTINGS);
   var b=body(x);
   fields(b,Set.of("commandId","expectedVersion","setting","reasonCode"),"appointmentPoints","staffOnDutyOnly","value");
   for(var o:ArrivalOption.values())if(o.name().equals(b.get("setting"))){
@@ -615,7 +618,9 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  private void cancel(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,UUID arrival,Map<String,Object> b,Instant now,UUID rid)throws IOException{
   need(a,ARRIVAL,"triage:intake",MANAGE);
   fields(b,Set.of("expectedRevision","reason"));
-  send(x,200,map("arrivalId",arrival,"state","CANCELLED","revision",store.cancel(a,arrival,integer(b,"expectedRevision",1,Integer.MAX_VALUE),text(b,"reason",1,200),now)),rid);
+  int expected=integer(b,"expectedRevision",1,Integer.MAX_VALUE);String reason=text(b,"reason",1,200);
+  var cases=triageCases;
+  send(x,200,map("arrivalId",arrival,"state","CANCELLED","revision",cases==null?store.cancel(a,arrival,expected,reason,now):TriageCaseEnd.cancelArrival(cases,a,arrival,expected,reason,now)),rid);
  }
  /** Lists, adds or changes the intake questions. Arrival staff may read; changing needs consultation:manage. */
  private void questions(HttpExchange x,TrustedAccessContext a,ConsultationArrivals store,String question,boolean read,String query,Instant now,UUID rid)throws IOException{

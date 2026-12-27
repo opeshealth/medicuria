@@ -16,7 +16,7 @@ import org.medicuria.pharmacy.Db.Reply;
 import org.medicuria.pharmacy.Domain.*;
 
 /** Medicine reference and relations (two-person approval, never deleted) against PostgreSQL as the restricted runtime role with FORCE RLS. SYNTHETIC data only. */
-@SpringBootTest(classes={Db.class,MedicineReferenceService.class,MedicineReferencePgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,MedicineReferenceService.class,MedicineReferencePgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class MedicineReferencePgIntegrationTest {
  static final PgFixture.GateEnv ENV=new PgFixture.GateEnv();
@@ -29,7 +29,7 @@ class MedicineReferencePgIntegrationTest {
   @Bean tools.jackson.databind.json.JsonMapper mapper(){return tools.jackson.databind.json.JsonMapper.builder().build();}
   @Bean PharmacyModuleGate gate(){return new PharmacyModuleGate(ENV);}
  }
- @Autowired MedicineReferenceService service;
+ @Autowired MedicineReferenceService service;@Autowired SecondPersonService people;
  UUID cell,fac;Actor maker,checker,reader;
 
  @BeforeAll static void schema()throws Exception{assumeTrue("1".equals(System.getenv("MEDICURIA_PHARMACY_PG_TEST")));PgFixture.applySchema();}
@@ -59,6 +59,19 @@ class MedicineReferencePgIntegrationTest {
   assertEquals("2 tablets twice a day",((Map<?,?>)service.read(reader,"SYNAMX500").get("reference")).get("usualAdultDose"));
   assertEquals("RETIRED",((Map<?,?>)service.retire(checker,UUID.randomUUID(),"reference",ref2,new MedicineReferenceService.Retire("Withdrawn by committee")).body()).get("status"));
   assertNull(service.read(reader,"SYNAMX500").get("reference"));
+ }
+
+ /** Setting REFERENCE: off only when two people agree; then the one pharmacist finishes a proposal, and the row and the audit line say so. */
+ @Test void onePersonMayWriteAndApproveOnceTheHospitalSaysSo(){
+  var asked=(Map<?,?>)people.change(maker,UUID.randomUUID(),"reference",new SecondPersonService.Change(false,0L,"There is one pharmacist here")).body();
+  people.answer(checker,UUID.randomUUID(),Db.uuid(asked.get("requestId")),new SecondPersonService.Answer(true));
+  UUID ref=id(service.proposeReference(maker,UUID.randomUUID(),"SYNONE",new MedicineReferenceService.ProposeReference(null,"500 mg",null,null,null,"Hospital list")),"referenceId");
+  service.decideReference(maker,UUID.randomUUID(),ref,new MedicineReferenceService.Decide(true,null));
+  UUID sub=id(service.proposeRelation(maker,UUID.randomUUID(),"SYNONE",new MedicineReferenceService.ProposeRelation("SUBSTITUTE","SYNTWO",null,null,null,"Equivalence list")),"relationId");
+  service.decideRelation(maker,UUID.randomUUID(),sub,new MedicineReferenceService.Decide(true,null));
+  var admin=new JdbcTemplate(PgFixture.admin());
+  assertEquals(true,admin.queryForObject("SELECT single_person_allowed FROM medicuria_pharmacy.medicine_reference WHERE reference_id=?",Boolean.class,ref));
+  assertEquals("true",admin.queryForObject("SELECT details->>'singlePerson' FROM medicuria_pharmacy.audit_events WHERE aggregate_id=? AND action='APPROVED'",String.class,sub));
  }
 
  @Test void rejectingNeedsAReasonAndAnotherFacilitySeesNothing(){

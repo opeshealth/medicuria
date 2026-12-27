@@ -23,6 +23,8 @@ public class ExpenseService {
  static final String VAT_RATE="expense_vat_rate_bp",CUSTOM_VAT="expense_allow_custom_vat",CASHIER_LIST="expense_cashier_can_list";
  /** The limit above which money leaving the hospital needs two signatures: one setting (M21) for purchases and supplier bills; 0 = off. */
  static final String TWO_SIGNATURES="two_signatures_above_minor";
+ /** Another person than the one who recorded a bill signs, approves or refuses it (ships 1). */
+ static final String BILL="supplier_bill_needs_second_person";
  private final BillingCore core;
  public ExpenseService(BillingCore core){this.core=core;}
 
@@ -45,20 +47,21 @@ public class ExpenseService {
  private Map<String,Object> row(OperationWorkflow.Actor a,UUID id){
   List<Map<String,Object>> r=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND e.expense_id=?",a.actor(),a.cell(),a.facility(),id);
   if(r.isEmpty())throw BillingException.notFound("not_found");
-  return view(a,r.getFirst(),limit(core,a));
+  return view(a,r.getFirst(),limit(core,a),core.oneMay(a,BILL));
  }
  /**
-  * One bill as the caller sees it, with the steps the service will accept from them: a person who may sign, approve or refuse, never the one who
-  * recorded the bill, and a person who may pay once it is approved. The screen offers only those steps; every command checks them again.
+  * One bill as the caller sees it, with the steps the service will accept from them: a person who may sign, approve or refuse, not the one who
+  * recorded the bill unless the hospital lets one person do both, and a person who may pay once it is approved. The screen offers only those steps; every command checks them again.
   */
- private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r,long limit){
+ private static Map<String,Object> view(OperationWorkflow.Actor a,Map<String,Object> r,long limit,boolean oneMay){
   Map<String,Object> m=clean(r);
-  boolean draft="DRAFT".equals(m.get("status")),decides=draft&&!Boolean.TRUE.equals(m.get("recordedByMe"))&&a.permissions().contains("m19:refund_approve");
+  boolean draft="DRAFT".equals(m.get("status")),decides=draft&&(oneMay||!Boolean.TRUE.equals(m.get("recordedByMe")))&&a.permissions().contains("m19:refund_approve");
   String stage=draft?stage(limit,((Number)m.get("totalMinor")).longValue(),m.get("firstSignedBy")):null;
   m.put("stage",stage);
   m.put("canSign",decides&&"FIRST_SIGNATURE".equals(stage));
   m.put("canApprove",decides&&!"FIRST_SIGNATURE".equals(stage)&&!a.actor().equals(m.get("firstSignedBy")));
   m.put("canRefuse",decides);
+  m.put("ownDecisionAllowed",oneMay);
   m.put("canPay","APPROVED".equals(m.get("status"))&&a.permissions().contains("m19:cashier"));
   return m;
  }
@@ -89,12 +92,13 @@ public class ExpenseService {
   return core.jdbc.queryForList("SELECT signer FROM medicuria_operations.m19_expense_signatures WHERE cell_id=? AND facility_id=? AND expense_id=?",UUID.class,a.cell(),a.facility(),id)
    .stream().findFirst().orElse(null);
  }
- /** The bill, locked, when this person may decide it now: still a DRAFT, unchanged since it was read, and recorded by somebody else. */
+ /** The bill, locked, when this person may decide it now: still a DRAFT, unchanged since it was read, and recorded by somebody else
+  *  (or the hospital lets one person do both). */
  private Map<String,Object> undecided(OperationWorkflow.Actor a,UUID id,Body b){
   Map<String,Object> r=lock(a,id);
   expected(b,r);
   if(!"DRAFT".equals(r.get("status")))throw BillingException.conflict("invalid_state");
-  if(a.actor().equals(r.get("created_by")))throw BillingException.denied("self_approval_refused");
+  core.alone(a,BILL,r.get("created_by"),"self_approval_refused");
   return r;
  }
  private Map<String,Object> lock(OperationWorkflow.Actor a,UUID id){
@@ -120,9 +124,9 @@ public class ExpenseService {
   return core.scoped(a,()->{
    String scope=readScope(a);
    if("NONE".equals(scope))throw BillingException.denied("expense_list_not_allowed");
-   UUID own="OWN".equals(scope)?a.actor():null;long signatures=limit(core,a);
+   UUID own="OWN".equals(scope)?a.actor():null;long signatures=limit(core,a);boolean one=core.oneMay(a,BILL);
    List<Map<String,Object>> items=core.jdbc.queryForList(SELECT+"WHERE e.cell_id=? AND e.facility_id=? AND (?::text IS NULL OR e.status=ANY(string_to_array(?::text,','))) AND (?::uuid IS NULL OR e.created_by=?::uuid OR e.paid_by=?::uuid) "+
-    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit,offset).stream().map(r->view(a,r,signatures)).toList();
+    "ORDER BY e.created_at DESC,e.voucher_number DESC LIMIT ? OFFSET ?",a.actor(),a.cell(),a.facility(),st,st,own,own,own,limit,offset).stream().map(r->view(a,r,signatures,one)).toList();
    Set<String> cur=new TreeSet<>();for(Map<String,Object> i:items)cur.add(String.valueOf(i.get("currency")));
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("currency",cur.size()==1?cur.iterator().next():"");
@@ -230,6 +234,7 @@ public class ExpenseService {
    core.jdbc.update("INSERT INTO medicuria_operations.m19_expense_signatures(cell_id,facility_id,expense_id,signer,amount_minor,threshold_minor) VALUES(?,?,?,?,?,?)",
     a.cell(),a.facility(),id,a.actor(),total,limit);
    core.event(c,"EXPENSE",id,"FIRST_SIGNATURE","DRAFT","DRAFT","m19.expense.first_signature",Map.of("voucherNumber",r.get("voucher_number"),"totalMinor",total,"limitMinor",limit));
+   if(a.actor().equals(r.get("created_by")))core.decidedAlone(c,"EXPENSE",id,"DRAFT","FIRST_SIGNATURE");
    return Map.of("expense",row(a,id));
   });
  }
@@ -245,6 +250,7 @@ public class ExpenseService {
    core.jdbc.update("UPDATE medicuria_operations.m19_expenses SET status='REFUSED',refused_by=?,refused_at=clock_timestamp(),refusal_reason=?,version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
     a.actor(),reason,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"REFUSED","DRAFT","REFUSED","m19.expense.refused",Map.of("voucherNumber",r.get("voucher_number")));
+   if(a.actor().equals(r.get("created_by")))core.decidedAlone(c,"EXPENSE",id,"REFUSED","REFUSED");
    AskerNotice.tell(core,c,r.get("created_by"),AskerNotice.Subject.EXPENSE,false,(String)r.get("vendor_name"),total(r),r.get("currency"),reason);
    return Map.of("expense",row(a,id));
   });
@@ -276,6 +282,7 @@ public class ExpenseService {
     "accrual_journal_id=?,accrued_by=CASE WHEN ? IS NULL THEN NULL ELSE ? END,accrued_at=CASE WHEN ? IS NULL THEN NULL ELSE clock_timestamp() END,version=version+1 WHERE cell_id=? AND facility_id=? AND expense_id=?",
     a.actor(),accrual,accrual,a.actor(),accrual,a.cell(),a.facility(),id);
    core.event(c,"EXPENSE",id,"APPROVED","DRAFT","APPROVED","m19.expense.approved",Map.of("voucherNumber",r.get("voucher_number")));
+   if(a.actor().equals(r.get("created_by")))core.decidedAlone(c,"EXPENSE",id,"APPROVED","APPROVED");
    AskerNotice.tell(core,c,r.get("created_by"),AskerNotice.Subject.EXPENSE,true,(String)r.get("vendor_name"),total(r),r.get("currency"),null);
    return Map.of("expense",row(a,id));
   });

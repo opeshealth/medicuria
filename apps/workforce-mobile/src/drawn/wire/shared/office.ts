@@ -96,7 +96,7 @@ const ASK: Needs = ['m22:request'];
 type StockRequest = { requestNo: string; unitCode: string; status: string; priority: string; neededBy: string | null; requestedByName?: string | null; createdAt: string; lineCount: number; firstTitle: string | null; version: number };
 type StockLine = { lineNo: number; stockItemId: string; title: string; unit: string | null; quantityRequested: number; quantityIssued: number | null };
 type StockDetail = StockRequest & { lines: StockLine[]; reason: string | null };
-type Unit = { unitCode: string; en: string; fr: string };
+type Unit = { unitCode: string; en: string; fr: string; requestsOff?: boolean };
 const STOCK: Record<string, { label: Bi; tone: Tone }> = {
   DRAFT: { label: 'Draft|Brouillon', tone: 'plain' }, HEAD_APPROVAL: { label: 'Head approval|Validation du chef', tone: 'warn' }, SUBMITTED: { label: 'Submitted|Transmis', tone: 'info' }, APPROVED: { label: 'Approved|Approuvé', tone: 'info' },
   PICKING: { label: 'Picking|Prélèvement en stock', tone: 'info' }, ISSUED: { label: 'Issued|Délivré', tone: 'warn' }, PART_ISSUED: { label: 'Part issued|Servi en partie', tone: 'warn' }, RECEIVED: { label: 'Received|Reçu', tone: 'ok' },
@@ -105,6 +105,9 @@ const STOCK: Record<string, { label: Bi; tone: Tone }> = {
 const stockOf = (r: WireRow) => r.raw as StockRequest;
 const detail = (no: string) => mx.get<StockDetail>('operations', `${S}/requests/${seg(no)}`);
 const less = (v: Values) => v[0] === 'Less than was sent';
+const REQUESTS_OFF: Bi = 'This hospital has switched off stock requests from the laboratory. Ask the stores manager.|Cet hôpital a désactivé les demandes de stock du laboratoire. Adressez-vous au responsable du magasin.';
+/** The departments this person may ask for; the ones the hospital switched off (m22.laboratory.mayRequestStock) are left out. */
+const askingUnits = async () => { const all = await mx.get<Unit[]>('operations', `${S}/request-units`); return { all, open: all.filter((x) => x.requestsOff !== true) }; };
 const stock: ScreenWire = {
   needs: ASK,
   list: {
@@ -116,13 +119,14 @@ const stock: ScreenWire = {
   },
   actions: {
     'New request': {
+      blocked: async () => { const { all, open } = await askingUnits(); return all.length > 0 && !open.length ? REQUESTS_OFF : null; },
       fields: [
         { l: 'Item|Article', ty: 'select', req: true, options: async (ctx) => (await mx.get<{ stockItemId: string; title: string; unit: string | null; available: number | null }[]>('operations', `${S}/request-catalogue`, { limit: 200 })).map((i) => ({ value: i.stockItemId, label: join(i.title, i.unit, i.available === 0 && say('none in store|rien en magasin', ctx.lang)) })) },
         { l: 'Quantity|Quantité', ty: 'number', req: true }, { l: 'Urgency|Urgence', ty: 'select', req: true, o: ['Routine|Courant', 'Urgent|Urgent'] },
         {
           l: 'For which service|Pour quel service', ty: 'select', req: true,
           options: async (ctx) => {
-            const u = await mx.get<Unit[]>('operations', `${S}/request-units`);
+            const u = (await askingUnits()).open;
             return u.length ? u.map((x) => ({ value: x.unitCode, label: ctx.lang === 'fr' ? x.fr : x.en })) : refuse('You are not on the list of people who ask the store for a service. Ask the administrator to add you.|Vous n’êtes pas sur la liste des personnes qui demandent au magasin pour un service. Demandez à l’administrateur de vous ajouter.', ctx.lang);
           },
         },

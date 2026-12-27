@@ -4,6 +4,7 @@ import { idempotencyKey, mx, seg } from '../medicuria/gateway';
 import { summary } from '../doctor/consultEncounter';
 import { hospitalInstant, hospitalToday, typedDate } from '../drawn/wire/util';
 import { maybeRecorded } from './answers';
+import type { AdministrationSite, DoseDetails } from './doseDetails';
 
 /**
  * Ward (inpatient) nursing on Medicuria clinical-core, through the mobile gateway (mx(service, rest) -> <service>/api/v1/<rest>).
@@ -112,6 +113,8 @@ export interface PickLists {
   policyVersion: number; identityMethods: { code: string; manual: boolean }[];
   reasonCodes: Record<'OMITTED' | 'REFUSED' | 'HELD' | 'LATE' | 'CORRECTION', string[]>;
   escalationRequiredOutcomes: string[]; labels: Record<string, { en?: string; fr?: string }>;
+  /** Hospital settings: the places offered for an injection or a drip, and whether batch and expiry must be written. */
+  administrationSites?: AdministrationSite[]; batchAndExpiryRequired?: boolean;
 }
 /** GET clinical/medication-administration-pick-lists (medication:read): identity methods and reason codes of the ACTIVE policy. */
 export const getPickLists = () => mx.get<PickLists>('clinical', 'clinical/medication-administration-pick-lists');
@@ -165,15 +168,15 @@ function sentAt(commandId: string): string {
 export interface DoseResult { doseId: string; outcome: string; checkedSafetyRevision: number; committedSafetyRevision: number; replay: boolean }
 /**
  * POST clinical/medication-administrations (medication:administer) {commandId, doseId, patientId, checkId, orderVersion, safetyRevision,
- * medication, doseValue, unit, route, occurredAt, entryMode (REALTIME|LATE), lateReasonCode?, witnessAttestationId?}. PRN doses use this path too.
+ * medication, doseValue, unit, route, occurredAt, entryMode (REALTIME|LATE), lateReasonCode?, witnessAttestationId?, batchNumber?, productExpiry?, site?}. PRN doses use this path too.
  */
-export async function administerDose(patientId: string, d: MarDose, check: DoseCheck, opts: { witnessAttestationId?: string; lateReasonCode?: string }, commandId = idempotencyKey()): Promise<DoseResult> {
+export async function administerDose(patientId: string, d: MarDose, check: DoseCheck, opts: { witnessAttestationId?: string; lateReasonCode?: string; details?: DoseDetails }, commandId = idempotencyKey()): Promise<DoseResult> {
   const late = !!opts.lateReasonCode;
   const body = {
     commandId, doseId: d.doseId, patientId, checkId: check.checkId, orderVersion: check.orderVersion, safetyRevision: check.safetyRevision,
     medication: d.medication, doseValue: d.doseValue, unit: d.unit, route: d.route, occurredAt: sentAt(commandId),
     entryMode: late ? 'LATE' : 'REALTIME', ...(late ? { lateReasonCode: opts.lateReasonCode } : {}),
-    ...(opts.witnessAttestationId ? { witnessAttestationId: opts.witnessAttestationId } : {}),
+    ...(opts.witnessAttestationId ? { witnessAttestationId: opts.witnessAttestationId } : {}), ...(opts.details ?? {}),
   };
   return mx.command<DoseResult>('clinical', 'POST', 'clinical/medication-administrations', body, commandId);
 }

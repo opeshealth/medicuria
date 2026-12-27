@@ -62,8 +62,8 @@ final class ProcurementGuards {
   requireTwoSignatures(jdbc,item);
  }
  /**
-  * Two signatures above the hospital limit (setting M21 two_signatures_above_minor, V1020). Above the limit a first signature by a
-  * different person must exist; the limit in force is stamped on the approval row, which the database checks again.
+  * Two signatures above the hospital limit (setting M21 two_signatures_above_minor, V1020). Above the limit a first signature must exist,
+  * by a different person unless M21 two_signatures_need_second_person is 0; the limit in force is stamped on the approval row, which the database checks again.
   */
  static void requireTwoSignatures(JdbcTemplate jdbc,OperationWorkflow.Item item){
   long total=amount(item);
@@ -74,7 +74,12 @@ final class ProcurementGuards {
     item.cell(),item.facility(),item.id());
    if(s.isEmpty())throw new WorkflowViolation("second_signature_required");
    first=(UUID)s.getFirst().get("signer");
-   if(first.equals(item.lastActor()))throw new WorkflowViolation("same_person_cannot_sign_twice");
+   if(first.equals(item.lastActor())){
+    // One person may give both only where the hospital chose so (two_signatures_need_second_person, V1731); the audit says it.
+    var a=new OperationWorkflow.Actor(item.lastActor(),item.cell(),item.facility(),java.util.Set.of());
+    if(!SecondPerson.oneMay(jdbc,a,"M21",SecondPerson.SIGNATURES))throw new WorkflowViolation("same_person_cannot_sign_twice");
+    SecondPerson.audit(jdbc,a,"M21",item.id(),"PURCHASE_SIGNED_TWICE_WITHOUT_SECOND_PERSON",null,item.id()+"|"+total);
+   }
   }
   jdbc.update("INSERT INTO medicuria_operations.m21_approval_stamps(cell_id,facility_id,item_id,approver,amount_minor,threshold_minor,first_signer) VALUES(?,?,?,?,?,?,?)",
    item.cell(),item.facility(),item.id(),item.lastActor(),total,limit,first);
@@ -151,9 +156,22 @@ final class ProcurementGuards {
    item.cell(),item.facility(),item.id(),text(item,"receiptRef"));
   if(found==null||found!=1)throw new WorkflowViolation("goods_receipt_not_recorded");
  }
+ /** Whether the person who took the last step of this purchase also recorded its invoice. */
+ static boolean ownInvoice(JdbcTemplate jdbc,OperationWorkflow.Item item){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.procurement_invoices "+
+   "WHERE cell_id=? AND facility_id=? AND item_id=? AND recorded_by=?)",Boolean.class,item.cell(),item.facility(),item.id(),item.lastActor()));
+ }
  /**
-  * The three-way match: the invoice must equal the value of the goods accepted, which may not exceed the order. The person who matches must
-  * have recorded neither the invoice nor a receipt.
+  * Whether the invoice of this purchase has a match that opens its payment: the match of the purchase record, or the one decided on the invoice page
+  * by a person who may match it (V1794; the payment rule in PostgreSQL asks the same function).
+  */
+ static boolean matchStands(JdbcTemplate jdbc,UUID cell,UUID facility,UUID itemId){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.m21_invoice_match_stands(?,?,?)",Boolean.class,cell,facility,itemId));
+ }
+ /**
+  * The three-way match: the invoice may differ from the value of the goods accepted by the hospital's match_tolerance_percent of the order, and the
+  * goods accepted may not exceed the order. The person who matches has received none of the goods, and has not recorded the invoice unless the
+  * hospital says so (supplier_invoice_needs_second_person). PostgreSQL stamps both settings on the match and checks them again (V1794).
   */
  static void onMatch(JdbcTemplate jdbc,OperationWorkflow.Item item){
   var invoices=jdbc.queryForList(
@@ -168,9 +186,11 @@ final class ProcurementGuards {
   long ordered=orderedMinor(jdbc,item);
   long accepted=acceptedMinor(jdbc,item.cell(),item.facility(),item.id());
   long invoiced=((Number)invoice.get("amount_minor")).longValue();
-  if(accepted<1||accepted>ordered||invoiced!=accepted)throw new WorkflowViolation("three_way_mismatch");
+  long tolerance=FacilitySettings.number(jdbc,item.cell(),item.facility(),"M21","match_tolerance_percent");
+  if(accepted<1||accepted>ordered||Math.abs(invoiced-accepted)*100>ordered*tolerance)throw new WorkflowViolation("three_way_mismatch");
   UUID matcher=item.lastActor();
-  if(matcher.equals(invoice.get("recorded_by")))throw new WorkflowViolation("match_segregation_denied");
+  if(matcher.equals(invoice.get("recorded_by"))&&FacilitySettings.number(jdbc,item.cell(),item.facility(),"M21",SecondPerson.INVOICE)!=0)
+   throw new WorkflowViolation("match_segregation_denied");
   Long receivedByMatcher=jdbc.queryForObject(
    "SELECT count(*) FROM medicuria_operations.procurement_receipts "+
    "WHERE cell_id=? AND facility_id=? AND item_id=? AND received_by=?",Long.class,

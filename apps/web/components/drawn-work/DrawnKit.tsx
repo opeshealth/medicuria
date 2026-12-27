@@ -12,6 +12,7 @@ import {useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "rea
 import {Check,X} from "lucide-react";
 import {Chips,SearchBox,cx,type Chip,type Icon} from "./DrawnWork";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
+import {numberUnread} from "../../lib/typed-amount";
 
 export type L="en"|"fr";
 export const pick=(lang:L,en:string,fr:string)=>lang==="fr"?fr:en;
@@ -110,6 +111,8 @@ export function DrawnForm(p:FormProps){
     for(const x of p.fields){
       const el=f.elements.namedItem(x.name) as HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement|null;
       v[x.name]=el?(x.type==="checkbox"?((el as HTMLInputElement).checked?"1":""):x.type==="file"?((el as HTMLInputElement).files?.[0]?.name??""):String(el.value).trim()):"";
+      // The browser gives an empty value for a number it cannot read ("5.000.000"): said here, never saved as if nothing was written.
+      if(x.type==="number"&&el?.validity?.badInput){setErr(numberUnread(p.lang,x.label));el.focus();return;}
       if(x.required&&!v[x.name]){setErr(pick(p.lang,"Fill in: ","Renseignez : ")+x.label);return;}
       const long=x.keep?tooLong(p.lang,x.label,v[x.name],x.keep):"";if(long){setErr(long);el?.focus();return;}
     }

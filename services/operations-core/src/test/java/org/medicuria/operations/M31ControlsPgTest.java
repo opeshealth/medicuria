@@ -137,7 +137,7 @@ final class M31ControlsPgTest {
   assertThrows(WorkflowViolation.class,()->next(s,n,"APPROVE",CHECKER,Map.of("renderVersion","r1","fieldSchemaDigest","XYZ")));
   // DB backstop independent of the application rules
   rejects("23000","m31_template_render_binding_required",()->admin().update(
-   "UPDATE medicuria_operations.items SET status='APPROVED' WHERE id=?",n.id()));
+   "UPDATE medicuria_operations.items SET status='APPROVED',last_actor=? WHERE id=?",B,n.id()));
   assertEquals("APPROVED",next(s,t,"APPROVE",CHECKER,Map.of("renderVersion","r1","fieldSchemaDigest",D)).status());
  }
 

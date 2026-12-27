@@ -161,7 +161,7 @@ components:
         giverRelationship: {type: [string, 'null'], maxLength: 80}
         language: {type: [string, 'null'], maxLength: 8}
         noticeVersion: {type: [string, 'null'], maxLength: 40, description: Privacy notice shown to the person.}
-        subjectAgeYears: {type: [integer, 'null'], minimum: 0, maximum: 150, description: 'Age of the patient when known. Below the setting guardianUnderAge a consent is given by a RELATIVE with giverName and giverRelationship; otherwise 422 guardian_required.'}
+        subjectAgeYears: {type: [integer, 'null'], minimum: 0, maximum: 150, description: 'Age of the patient when known. Below the setting guardianUnderAge a consent is given by a RELATIVE with giverName and giverRelationship; otherwise 422 guardian_required. Left out, the consent is accepted and its activity record ends in _AGE_NOT_KNOWN while guardianUnderAge is above 0.'}
     CareConsent:
       type: object
       required: [subjectRef, state, allowed, required]
@@ -419,12 +419,12 @@ paths:
   /api/v1/privacy/consent-followups/settings:
     get:
       operationId: consentFollowupSetting
-      description: Facility setting m32.consentFollowup.dueHours. Requires m32:read.
+      description: Facility setting m32.consentFollowup.dueHours. Requires m32:read or m32:settings_manage.
       responses:
         '200': {description: Current value, content: {application/json: {schema: {$ref: '#/components/schemas/ConsentFollowupSetting'}}}}
     post:
       operationId: changeConsentFollowupSetting
-      description: Save a new due-hours value (append-only, audited). Requires m32:case_review.
+      description: Save a new due-hours value (append-only, audited). Requires m32:case_review or m32:settings_manage.
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
@@ -461,18 +461,49 @@ paths:
   /api/v1/privacy/care-consents/settings:
     get:
       operationId: careConsentSetting
-      description: Facility settings of consent for care. Requires m32:care_consent_record, m32:directive_create or m32:read.
+      description: Facility settings of consent for care. Requires m32:care_consent_record, m32:directive_create, m32:read or m32:settings_manage.
       responses:
         '200': {description: Current values, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSetting'}}}}
     post:
       operationId: changeCareConsentSetting
-      description: Save new values (append-only versions, audited); a value left out stays. Requires m32:case_review. Consents already recorded keep the mode stamped on them.
+      description: Save new values (append-only versions, audited); a value left out stays. Requires m32:case_review or m32:settings_manage. Consents already recorded keep the mode stamped on them.
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSettingChange'}}}
       responses:
         '200': {description: Saved, content: {application/json: {schema: {$ref: '#/components/schemas/CareConsentSetting'}}}}
+  /api/v1/privacy/facility-settings:
+    get:
+      operationId: personRules
+      description: Which steps of the privacy office need a second person (1) or not (0), each with its version and the open proposal. Requires m32:read, m32:case_review or m32:settings_manage.
+      responses:
+        '200': {description: Current values, content: {application/json: {schema: {type: object}}}}
+        '403': {description: permission_denied}
+  /api/v1/privacy/facility-settings/{settingKey}:
+    post:
+      operationId: changePersonRule
+      description: Switches a rule on at once, or proposes to switch it off (202), which counts only when another person agrees. Requires m32:case_review or m32:settings_manage.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}, {name: settingKey, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [value, expectedVersion, reason], properties: {value: {type: integer, enum: [0, 1]}, expectedVersion: {type: integer}, reason: {type: string, minLength: 5, maxLength: 300}}}}}
+      responses:
+        '200': {description: In force, content: {application/json: {schema: {type: object}}}}
+        '202': {description: Waits for another person, content: {application/json: {schema: {type: object}}}}
+        '409': {description: stale_version or setting_proposal_open}
+  /api/v1/privacy/facility-settings/{settingKey}/decision:
+    post:
+      operationId: decidePersonRule
+      description: Another person agrees to switch the rule off, or refuses with a reason. The person who asked is refused. Requires m32:case_review or m32:settings_manage.
+      parameters: [{$ref: '#/components/parameters/Idempotency'}, {name: settingKey, in: path, required: true, schema: {type: string}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [proposalId, decision], properties: {proposalId: {type: string, format: uuid}, decision: {type: string, enum: [APPROVE, REJECT]}, note: {type: string, maxLength: 300}}}}}
+      responses:
+        '200': {description: Decided, content: {application/json: {schema: {type: object}}}}
+        '403': {description: independent_checker_required or permission_denied}
+        '409': {description: stale_version or setting_already_decided}
   /api/v1/privacy/disclosure-accounting:
     get:
       operationId: disclosureAccounting
@@ -487,10 +518,12 @@ paths:
   /api/v1/privacy/retention-policies:
     get:
       operationId: listRetentionPolicies
+      description: How long each kind of record is kept; about no patient. Requires m32:read or m32:settings_manage.
       parameters: [{$ref: '#/components/parameters/Limit'}, {$ref: '#/components/parameters/Offset'}, {$ref: '#/components/parameters/StatusFilter'}]
       responses: {'200': {description: Scoped records}}
     post:
       operationId: createRetentionPolicies
+      description: Requires m32:retention_manage or m32:settings_manage. It counts only after another person has activated it.
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
@@ -524,7 +557,7 @@ paths:
     post:
       operationId: proposeUsualRetentionPolicies
       description: >
-        Adds the usual periods as drafts for the kinds of record that have none. Requires m32:retention_manage. Each draft counts only after
+        Adds the usual periods as drafts for the kinds of record that have none. Requires m32:retention_manage or m32:settings_manage. Each draft counts only after
         another person has activated it.
       parameters: [{$ref: '#/components/parameters/Idempotency'}]
       responses:
@@ -533,6 +566,7 @@ paths:
   /api/v1/privacy/retention-policies/{id}/activate:
     post:
       operationId: activateRetentionPolicy
+      description: Requires m32:retention_review or m32:settings_manage, and never the person who wrote it.
       parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true
@@ -541,6 +575,7 @@ paths:
   /api/v1/privacy/retention-policies/{id}/retire:
     post:
       operationId: retireRetentionPolicy
+      description: Requires m32:retention_review or m32:settings_manage.
       parameters: [{$ref: '#/components/parameters/EntityId'}, {$ref: '#/components/parameters/Idempotency'}]
       requestBody:
         required: true

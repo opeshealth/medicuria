@@ -46,7 +46,7 @@ const T={
   sessionsEmpty:"No session is recorded in this list. Sign-ins with a staff ID and password or PIN, and one-click job sign-ins, are not recorded here, so people may be signed in now.",
   bgQueue:"Emergency access review queue",bgRequest:"Request emergency access",
   bgPerms:"Permissions",bgReason:"Reason (at least 10 characters)",bgResource:"Patient *",
-  bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
+  bgPin:"Your PIN again",bgAck:"I acknowledge this access is limited in time, recorded, and will be reviewed by the next staffed shift.",
   bgNoEligible:"No permission has been set up for emergency access; it cannot be activated.",
   bgActivate:"Activate emergency access",bgConfirm:"Activate emergency access on your own account? It ends by itself. It is recorded and reviewed.",
   accept:"Record review: accepted",escalate:"Record review: escalate",
@@ -84,7 +84,7 @@ const T={
   sessionsEmpty:"Aucune session n'est enregistrée dans cette liste. Les connexions par matricule et mot de passe ou code PIN, et les connexions en un clic par poste, n'y sont pas enregistrées : des personnes peuvent donc être connectées en ce moment.",
   bgQueue:"File de revue des accès d'urgence",bgRequest:"Demander un accès d'urgence",
   bgPerms:"Permissions",bgReason:"Motif (10 caractères minimum)",bgResource:"Patient *",
-  bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
+  bgPin:"Votre code PIN à nouveau",bgAck:"Je reconnais que cet accès est limité dans le temps, enregistré et sera revu par le prochain quart de travail pourvu.",
   bgNoEligible:"Aucune permission n'est définie pour l'accès d'urgence ; il ne peut pas être activé.",
   bgActivate:"Activer l'accès d'urgence",bgConfirm:"Activer un accès d'urgence sur votre propre compte ? Il se termine de lui-même. Il est enregistré et revu.",
   accept:"Enregistrer la revue : acceptée",escalate:"Enregistrer la revue : escalade",
@@ -128,6 +128,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
  const [f,setF]=useState<Record<string,string>>({});
  const [picked,setPicked]=useState<string[]>([]);
  const [ack,setAck]=useState(false);
+ // The hospital asks for the PIN again before an emergency access, unless its setting says no.
+ const [askPin,setAskPin]=useState(true);
  const [dlg,setDlg]=useState<Decision|null>(null);
  const [text,setText]=useState("");
  const [rec,setRec]=useState<{id:string;person:string}|null>(null);
@@ -146,7 +148,8 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   if(screen==="M33-S04")reqs.push(call<{items:string[]}>("GET","procedures",{base:SCREENS}) as never);
   // The administrator may see the emergency accesses without asking for one or reviewing it (VIEW). For them the list still opens; the
   // review log, which needs more than that, is then not asked for.
-  const eligible=screen==="M33-S07"?await call<{items:string[]}>("GET","break-glass-eligible",{base:SCREENS}):null;
+  const eligible=screen==="M33-S07"?await call<{items:string[];pinRequired?:boolean|null}>("GET","break-glass-eligible",{base:SCREENS}):null;
+  if(eligible?.ok)setAskPin(eligible.data.pinRequired!==false);
   if(eligible)reqs.push(Promise.resolve(!eligible.ok&&eligible.status===403?{ok:true,status:200,data:{items:[]}}:eligible) as never);
   if(eligible&&!eligible.ok&&eligible.status===403)setBga({state:"forbidden",chainOk:false,firstBad:"",len:"0",entries:[]});
   else if(screen==="M33-S07"){
@@ -195,9 +198,10 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
    validFrom:iso(f.from),validUntil:iso(f.until)},true,()=>setF({}));
  };
  const submitBg=async()=>{
-  if(picked.length===0||!f.res||(f.reason||"").trim().length<10||!ack){setFormError(t.invalid);return;}
+  if(picked.length===0||!f.res||(f.reason||"").trim().length<10||!ack||(askPin&&!f.pin)){setFormError(t.invalid);return;}
   if(!(await ask({title:t.bgActivate,message:t.bgConfirm,confirmLabel:t.bgActivate,cancelLabel:t.cancel,tone:"danger"})))return;
-  await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true},true,()=>{setF({});setPicked([]);setAck(false);});
+  const opened=await post("break-glass",{permissions:picked,reason:f.reason,resourceRef:"patient:"+f.res.toLowerCase(),acknowledged:true,...(askPin?{pin:f.pin}:{})},true,()=>{setF({});setPicked([]);setAck(false);});
+  if(!opened)setF(x=>({...x,pin:""})); // a PIN is typed for one request only
  };
  /** A decision that needs no note: asked in a dialog that names the person, then sent. */
  const decideNow=async(d:Decision)=>{
@@ -269,7 +273,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
   <FormSection legend={screen==="M33-S07"?t.bgPerms:t.roles} columns={2}>
    {items.map(c=><CheckField key={c} lang={lang} label={stateWord(lang,c)} checked={picked.includes(c)} onChange={()=>toggle(c)}/>)}</FormSection>;
  const subject=<StaffField lang={lang} label={t.subject} value={f.subject||""} onChange={value=>setF(old=>({...old,subject:value}))}/>;
- const cell=(k:string,x:unknown):ReactNode=>Array.isArray(x)?(x as string[]).join(", "):
+ const cell=(k:string,x:unknown):ReactNode=>Array.isArray(x)?(x as string[]).map(v=>k==="permissions"?stateWord(lang,v):v).join(", "):
   TIME_KEYS.has(k)&&s(x)?showTime(s(x)):
   STATE_KEYS.has(k)?<StatusBadge lang={lang} code={x}/>:
   k==="kind"?stateWord(lang,x):
@@ -350,7 +354,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
         {r.currently_active&&!r.revoked_at?<RowButton icon={Ban} label={t.revokeBg} disabled={busy} onClick={()=>void decideNow({kind:"bgrevoke",id:s(r.grant_id),person:personOf(r)})}/>:null}
         {r.review_status==="PENDING"&&!r.currently_active?<><RowButton icon={Check} label={t.accept} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:true})}/>
          <RowButton icon={ShieldAlert} label={t.escalate} disabled={busy} onClick={()=>openDlg({kind:"bgreview",id:s(r.grant_id),person:personOf(r),approve:false})}/></>:null}</span>],
-      csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
+      csv:[personOf(r),Array.isArray(r.permissions)?(r.permissions as string[]).map(v=>stateWord(lang,v)).join(", "):"",s(r.reason),s(r.granted_at),s(r.expires_at),s(r.review_deadline),"",stateWord(lang,r.review_status)]}))}/>
     {decision}
     <Panel title={t.bgRequest}>
     {options.length===0?<StateMessage kind="unavailable" message={t.bgNoEligible}/>:
@@ -358,6 +362,7 @@ export function ScreensWorkbench({screen}:{screen:ScreensId}){
      <RequiredNote lang={lang}/>
      {checks(options,t.bgNoEligible)}
      <FormSection legend={t.bgRequest}>{field("reason",t.bgReason)}<PatientPicker id="bg-patient" label={t.bgResource} value={f.res??""} onChange={res=>setF(x=>({...x,res}))} lang={lang}/>
+      {askPin&&<Field lang={lang} label={t.bgPin} required><input type="password" inputMode="numeric" autoComplete="off" maxLength={12} value={f.pin??""} onChange={e=>{const pin=e.target.value.replace(/\D/g,"");setF(x=>({...x,pin}));}}/></Field>}
       <CheckField lang={lang} label={t.bgAck} required checked={ack} onChange={setAck}/></FormSection>
      <FormError message={dlg?null:formError}/>
      <FormActions primary={t.bgActivate} primaryClassName="button-danger" icon={<ShieldAlert aria-hidden="true"/>} busy={busy} disabled={!ack}/></form>}</Panel>

@@ -16,6 +16,7 @@ import {printElement} from "../../../consultation/print-document";
 import {ArrowRight,BarChart3,BedDouble,CalendarDays,ChartColumn,ClipboardList,Download,FileText,FlaskConical,FolderOpen,Hash,Languages,ListChecks,MousePointerClick,PieChart,Pill as PillIcon,Printer,Stamp} from "lucide-react";
 import {useSidebarRoutes} from "../../../app-shell/ShellControls";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {Bars,Btn,Card,Chart,Charts,Cols,Drawer,Head,Page,Panel,Ring,Table,Tabs,cx,dayWords,fill,matches,useLang,type ChartRow,type Lang} from "./Kit";
 import {OtherPrintout,REPORT_TYPES,ReportSheet,type Figure,type ReportType} from "./ReportSheet";
@@ -67,7 +68,7 @@ const firstDay=(period:Period,day:string)=>{const [y,m,d]=day.split("-").map(Num
  return period==="today"?day:period==="month"?day.slice(0,8)+"01":new Date(at.getTime()-((at.getUTCDay()+6)%7)*86400000).toISOString().slice(0,10);};
 
 export function DoctorReports({lang:asked}:{lang?:Lang}){
- const hospital=useFacilityProfile();
+ const hospital=useFacilityProfile(),booking=useModuleOn("M02"),bloodOn=useModuleOn("M15");
  const lang=useLang(asked),t=TEXT[lang];
  const zone=hospital.timeZone??null,todayDay=facilityToday();
  const [rtype,setRtype]=useState<ReportType>("all"),[period,setPeriod]=useState<Period>("today"),[day,setDay]=useState(todayDay);
@@ -95,7 +96,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const finish:{key:string;work:string;n:string|null;screen:string}[]=[
   {key:"notes",work:t.unsigned,n:figures[2].value,screen:"M05-S04"},
   {key:"results",work:t.results,n:count(data.results.ready,data.results.complete,data.results.rows.length),screen:"M11-S08"},
-  {key:"missed",work:t.missed,n:data.follow.missed===null?null:count(true,data.follow.complete,data.follow.missed),screen:"M02-S04"},
+  ...(booking?[{key:"missed",work:t.missed,n:data.follow.missed===null?null:count(true,data.follow.complete,data.follow.missed),screen:"M02-S04"}]:[]),
   {key:"tasks",work:t.tasks,n:count(data.tasks.ready,data.tasks.complete,data.tasks.rows.length),screen:"M10-S03"}];
  const first=firstDay(period,day),periodWords=first===day?dayWords(day,lang):dayWords(first,lang)+" – "+dayWords(day,lang);
  const csvText=useMemo(()=>{const q=(v:string)=>'"'+v.replace(/"/g,'""')+'"';
@@ -125,7 +126,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const sheet=(ref?:typeof paper)=>data.reading?<Card icon={FileText} title={t.report} id={ref?"rp-reading-print":"rp-reading"}><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
  const address=(id:string|null)=>{if(!id)return null;const p=screenPath(id);return routes.includes(p)?p:null;};
  const [name,other]=lang==="fr"?[2,1] as const:[1,2] as const;
- const found=DOCUMENTS.filter(x=>matches(docQ,x[1],x[2]));
+ const found=DOCUMENTS.filter(x=>(bloodOn||x[0]!=="blood")&&matches(docQ,x[1],x[2]));
  const listed=found.filter(x=>docKind==="all"||x[3]===docKind);
  const documentsView=<Card icon={FileText} title={t.viewDocuments} id="rp-docs">
   <Tabs idPrefix="rpd" label={t.kinds} active={docKind} onChange={setDocKind} tabs={[{key:"all" as "all"|Kind,label:t.k_all,icon:FolderOpen,count:found.length},...KINDS.map(k=>({key:k as "all"|Kind,label:t[`k_${k}`],icon:KIND_ICON[k],count:found.filter(x=>x[3]===k).length}))]}/>

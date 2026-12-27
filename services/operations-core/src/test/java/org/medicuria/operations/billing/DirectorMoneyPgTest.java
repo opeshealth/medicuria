@@ -164,6 +164,21 @@ final class DirectorMoneyPgTest {
   assertEquals(1000L,host.admin().queryForObject("SELECT signature_limit_minor FROM medicuria_operations.m19_expenses WHERE expense_id=?",Long.class,id),"the limit in force is kept on the bill");
  }
 
+ /** One person records and approves a bill only when the hospital says so (V1740); above the limit it is still two different people. */
+ @Test void theRecorderApprovesTheirOwnBillOnlyWhenTheHospitalSaysSo(){
+  ready();var o=new Office();var f=o.f;var same=o.sameWith(o.clerk,"m19:refund_approve","m19:read");UUID id=o.bill("DM-OWN");
+  code("self_approval_refused",()->o.expenses.approve(f.c(same),id,f.m()));assertNull(o.waiting(same,"EXPENSE",id));
+  f.setting("supplier_bill_needs_second_person",0);
+  assertNotNull(o.waiting(same,"EXPENSE",id),"the own bill waits there too, or nobody would find it");
+  assertEquals(true,o.expenses.detail(same,id).get("canApprove"));
+  assertEquals("APPROVED",bill(o.expenses.approve(f.c(same),id,f.m())).get("status"));
+  assertEquals(1,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE entity_id=? AND action='DECIDED_WITHOUT_SECOND_PERSON'",Integer.class,id));
+  limit(o,1000);UUID large=o.bill("DM-OWN-2");
+  o.expenses.firstSignature(f.c(same),large,f.m());
+  code("same_person_cannot_sign_twice",()->o.expenses.approve(f.c(same),large,f.m()));
+  assertEquals("APPROVED",bill(o.expenses.approve(f.c(o.director),large,f.m())).get("status"));
+ }
+
  @Test void withoutALimitOneApprovalIsEnough(){
   ready();var o=new Office();var f=o.f;UUID id=o.bill("DM-5");
   code("second_signature_not_needed",()->o.expenses.firstSignature(f.c(o.director),id,f.m()));
@@ -197,6 +212,71 @@ final class DirectorMoneyPgTest {
   var now=f.config.tariffPrices(f.maker).stream().filter(p->"CC1".equals(p.get("chargeCode"))).toList();
   assertEquals(1,now.size());assertEquals(1500L,n(now.getFirst().get("amountMinor")));
   var d=o.decided(chief,"PRICE_CHANGE",id);assertEquals("APPROVED",d.get("decision"));assertEquals(1000L,n(d.get("oldAmountMinor")));
+ }
+ /** The choice of another facility of the same installation, which must change nothing in this one. */
+ private void anotherFacilityAllows(BillingPgTest.Fx f,String key){
+  host.admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M19',?,'0'::jsonb,?)",f.cell,UUID.randomUUID(),key,UUID.randomUUID());
+ }
+ /** Setting price_needs_second_person = 0 (V1661): the proposer finds the own price in Approvals and may decide it; the taxes keep two people. */
+ @Test void onePersonMayApproveAPriceOnlyWhenTheHospitalAllowsIt(){
+  ready();var o=new Office();var f=o.f;var same=o.sameWith(f.maker,"m19:price_approve","m19:config_approve","m19:config","m19:read","gov:read");
+  UUID id=UUID.fromString((String)f.config.create(f.c(f.maker),"tariff-prices",f.m("chargeCode","CC1","currency","XTS","unitPriceMinor",1500,"effectiveFrom",Instant.now().minusSeconds(60).toString(),"basisRef","Test new tariff")).get("key"));
+  assertNull(o.waiting(same,"PRICE_CHANGE",id));
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"tariff-prices",id.toString(),f.m("replacesCurrent",true)));
+  // The database refuses it too while the setting is 1, whatever stamp the writer sends.
+  // A service without a price: with one in force the overlap would be refused first.
+  f.cfg("charge-codes",f.m("code","CC_DB","description","Test database rule","currency","XTS","revenueAccountCode","A_REV"));
+  UUID first=UUID.fromString((String)f.config.create(f.c(f.maker),"tariff-prices",f.m("chargeCode","CC_DB","currency","XTS","unitPriceMinor",900,"effectiveFrom",Instant.now().minusSeconds(60).toString(),"basisRef","Test first price")).get("key"));
+  refusedByDatabase("m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations.m19_tariff_prices SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE price_id=?",first));
+  anotherFacilityAllows(f,"price_needs_second_person");
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"tariff-prices",id.toString(),f.m("replacesCurrent",true)));
+  f.setting("price_needs_second_person",0);
+  assertNotNull(o.waiting(same,"PRICE_CHANGE",id));
+  assertEquals(true,f.config.list(same,"tariff-prices").getFirst().get("ownDecisionAllowed"));
+  f.config.create(f.c(f.maker),"tax-rates",f.m("code","TAX2","rateBp",500,"basisRef","TEST-TAX-BASIS"));
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"tax-rates","TAX2"));
+  f.config.approve(f.c(same),"tariff-prices",id.toString(),f.m("replacesCurrent",true));
+  assertEquals("ACTIVE",host.admin().queryForObject("SELECT status FROM medicuria_operations.m19_tariff_prices WHERE price_id=?",String.class,id));
+  assertEquals(true,host.admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m19_tariff_prices WHERE price_id=?",Boolean.class,id));
+  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE entity_id=? AND action='PRICE_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,id));
+  // The price can still be ended after the hospital asks for two people again.
+  f.setting("price_needs_second_person",1);
+  assertEquals("RETIRED",f.config.retire(f.c(f.approver),"tariff-prices",id.toString()).get("status"));
+ }
+ /** Setting billing_setup_needs_second_person = 0 (V1665): the proposer may approve an everyday list; accounts keep two people, and prices have their own setting. */
+ @Test void onePersonMayApproveAnEverydayListOnlyWhenTheHospitalAllowsIt(){
+  ready();var o=new Office();var f=o.f;var same=o.sameWith(f.maker,"m19:config_approve","m19:config","m19:read");
+  f.config.create(f.c(f.maker),"charge-codes",f.m("code","CC_ONE","description","Test one person","currency","XTS","revenueAccountCode","A_REV"));
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"charge-codes","CC_ONE"));
+  f.config.create(f.c(f.maker),"tender-types",f.m("code","T_ONE","kind","BANK_TRANSFER","ledgerAccountCode","A_BANK"));
+  f.config.create(f.c(f.maker),"service-tariffs",f.m("sourceKind","LAB_TEST","sourceCode","TEST-ONE","chargeCode","CC1"));
+  // The database refuses each list too while the setting is 1, whatever stamp the writer sends.
+  for(String table:List.of("m19_charge_codes","m19_tender_types","m19_service_tariffs"))
+   refusedByDatabase("m19_service_tariffs".equals(table)?"m19_st_mc":"m19_config_invalid_transition",()->host.admin().update("UPDATE medicuria_operations."+table+" SET status='ACTIVE',approved_by=created_by,approved_at=now(),single_person_allowed=true WHERE cell_id=? AND facility_id=? AND status='DRAFT'",f.cell,f.fac));
+  anotherFacilityAllows(f,"billing_setup_needs_second_person");
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"charge-codes","CC_ONE"));
+  f.setting("billing_setup_needs_second_person",0);
+  f.config.approve(f.c(same),"charge-codes","CC_ONE");
+  assertEquals("ACTIVE",host.admin().queryForObject("SELECT status FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code='CC_ONE'",String.class,f.cell,f.fac));
+  assertEquals(true,host.admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m19_charge_codes WHERE cell_id=? AND facility_id=? AND code='CC_ONE'",Boolean.class,f.cell,f.fac));
+  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE cell_id=? AND facility_id=? AND action='BILLING_SETUP_DECIDED_WITHOUT_SECOND_PERSON'",Long.class,f.cell,f.fac));
+  String account=(String)f.config.create(f.c(f.maker),"ledger-accounts",f.m("code","A_ONE","name","Test","accountType","ASSET","normalSide","DEBIT")).get("key");
+  code("maker_checker_violation",()->f.config.approve(f.c(same),"ledger-accounts",account));
+ }
+ /** Setting invoice_issue_needs_second_person = 0 (V1664): the drafter may issue, and the audit says so. */
+ @Test void theDrafterMayIssueAnInvoiceOnlyWhenTheHospitalAllowsIt(){
+  ready();var o=new Office();var f=o.f;var same=o.sameWith(f.clerk,"m19:issue","m19:invoice","m19:read");
+  UUID account=f.account();f.postedCharge(account,"CC1",1);UUID invoice=f.id(f.billing.draftInvoice(f.c(f.clerk),account),"invoiceId");
+  code("maker_checker_violation",()->f.billing.issueInvoice(f.c(same),invoice,f.m()));
+  // The database refuses it too while the setting is 1, whatever stamp the writer sends.
+  refusedByDatabase("m19_inv_independent_issue",()->host.admin().update("UPDATE medicuria_operations.m19_invoices SET status='ISSUED',invoice_number=999999,issued_by=drafted_by,issued_at=now(),single_person_allowed=true,version=version+1 WHERE invoice_id=?",invoice));
+  anotherFacilityAllows(f,"invoice_issue_needs_second_person");
+  code("maker_checker_violation",()->f.billing.issueInvoice(f.c(same),invoice,f.m()));
+  f.setting("invoice_issue_needs_second_person",0);
+  assertEquals(true,f.billing.invoiceDetail(same,invoice).get("ownDecisionAllowed"));assertEquals(true,f.billing.invoiceDetail(same,invoice).get("draftedByMe"));
+  f.billing.issueInvoice(f.c(same),invoice,f.m());
+  assertEquals(1L,host.admin().queryForObject("SELECT count(*) FROM medicuria_operations.m19_audit_events WHERE entity_id=? AND action='INVOICE_ISSUED_WITHOUT_SECOND_PERSON'",Long.class,invoice));
+  assertEquals(true,host.admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m19_invoices WHERE invoice_id=?",Boolean.class,invoice));
  }
  @Test void theFirstPriceOfANewItemWaitsOnlyOnceItCanBeApproved(){
   ready();var o=new Office();var f=o.f;var chief=f.actor("m19:price_approve","gov:read");
@@ -238,7 +318,7 @@ final class DirectorMoneyPgTest {
   assertEquals(o.clerk.actor(),sent.getFirst().to());assertEquals("Supplier bill: refused / Facture fournisseur : demande refusée",sent.getFirst().title());
   assertTrue(sent.getFirst().body().contains("Test Vendor, 11.93 "),sent.getFirst().body());assertTrue(sent.getFirst().body().contains("Note: Test: not delivered"));
   UUID credit=o.coverage(f.account(),"EXEMPTION",null);f.billing.clearance.decideCoverage(f.c(o.director),credit,f.m("decision","APPROVE"));
-  assertEquals("Your request was approved: Fee exemption.\nVotre demande a été acceptée : Exonération.",sent.getLast().body());
+  assertEquals("Your request was approved: Fee exemption. / Votre demande a été acceptée : Exonération.",sent.getLast().body());
  }
  /** The real message service in the same transaction: the notice stands in the asker's own inbox. */
  @Test void theNoticeReachesTheAskersInbox(){

@@ -12,6 +12,7 @@ import type {Col} from "./Kit";
 import {useFmt} from "./data";
 import {useW} from "./words";
 import {useBilling} from "../ui";
+import {useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {failure,listRequests,type Failure,type StockRequestSummary} from "../../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TABS,DEPT_TONE,PRIORITY,PRIORITY_TONE,refusalText,type Tone} from "../../../lib/stock-requests/labels";
 
@@ -28,6 +29,7 @@ export function StockRequests(){
   const id=setInterval(()=>{if(document.visibilityState==="visible")read();},30000);
   return()=>{live=false;clearInterval(id);};},[]);
  const pill=(tone:Tone,text:string)=><span className={"pill "+PILL[tone]}>{text}</span>;
+ const stockOn=useModuleOn("M22");
  const toConfirm=(r:StockRequestSummary)=>r.status==="ISSUED"||r.status==="PART_ISSUED";
  const cols:Col<StockRequestSummary>[]=[
   {t:w("Request"),f:r=><><b><a href={BASE+"/"+r.requestNo}>{r.requestNo}</a></b><small>{f.day(r.createdAt)}</small></>,sort:r=>r.createdAt},
@@ -39,7 +41,7 @@ export function StockRequests(){
  const problem=s.failure&&(s.failure.kind==="denied"?w("Your job does not send stock requests."):s.failure.kind==="refused"?refusalText(lang,s.failure.code):w("The stock office is not answering"));
  return <Page>
   <Head icon={<Package aria-hidden="true"/>} title={w("Stock requests")} sub={w("Requests sent to the stock office")}>
-   <Btn kind="p" label={w("New request")} icon={<Plus aria-hidden="true"/>} onClick={()=>{window.location.href=BASE+"/new";}}/></Head>
+   {stockOn&&<Btn kind="p" label={w("New request")} icon={<Plus aria-hidden="true"/>} onClick={()=>{window.location.href=BASE+"/new";}}/>}</Head>
   {problem&&<Note tone="urg">{problem}</Note>}
   <List label={w("Stock requests")} rows={s.rows} cols={cols} rowKey={r=>r.requestNo} per={10} search={r=>[r.requestNo,r.firstTitle,r.requestedByName].filter(Boolean).join(" ")}
    chips={DEPT_TABS.filter(k=>k!=="HEAD_APPROVAL"||s.rows.some(r=>r.status===k)).map(k=>({key:k,label:DEPT_STATUS[lang][k]}))} chipOf={r=>[r.status]}

@@ -127,7 +127,7 @@ test("the statistics route is GET only, exchanges the session for the service to
  const src=read("app/api/statistics/[area]/route.ts");
  assert.match(src,/export async function GET/);
  assert.doesNotMatch(src,/export async function (POST|PUT|PATCH|DELETE)/);
- assert.match(src,/serviceBearer\(request\.cookies\.get\(OPS_COOKIE\.token\)\?\.value,service\)/);
+ assert.match(src,/session=request\.cookies\.get\(OPS_COOKIE\.token\)\?\.value/);assert.match(src,/serviceBearer\(session,service\)/);
  assert.match(src,/isStatArea/);assert.match(src,/statQuery/);assert.match(src,/statPassThrough/);
  assert.match(src,/"Cache-Control":"no-store"/);
  assert.match(src,/redirect:"error"/);

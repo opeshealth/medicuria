@@ -17,7 +17,7 @@ export function safeSegments(parts:unknown):parts is string[]{
   parts.every(x=>typeof x==="string"&&x.length>0&&x.length<=80&&/^[A-Za-z0-9_-]+$/.test(x));
 }
 export function allowed(method:"GET"|"POST",path:string):boolean{
- if(method==="GET")return tables.includes(path)||path==="facility-settings";
+ if(method==="GET")return tables.includes(path)||path==="facility-settings"||path==="facility-settings/history";
  if(/^facility-settings\/[a-z][a-z0-9_]{2,59}$/.test(path))return true;
  if(creates.includes(path))return true;
  // Drawing 15 Renew secret (V403): a new credential reference (never a secret) for an approved application.
@@ -27,6 +27,12 @@ export function allowed(method:"GET"|"POST",path:string):boolean{
 }
 export function query(method:"GET"|"POST",route:string,q:URLSearchParams):URLSearchParams|null{
  if(method==="POST")return q.size===0?new URLSearchParams():null;
+ // The history of the settings: a period, a person and a page.
+ if(route==="facility-settings/history"){
+  const copy=new URLSearchParams();
+  for(const [k,v] of q){if(!["from","to","staff","offset","limit"].includes(k)||copy.has(k)||!/^[0-9A-Za-z:.-]{1,40}$/.test(v))return null;copy.set(k,v);}
+  return copy;
+ }
  if(route==="facility-settings")return q.size===0?new URLSearchParams():null;
  if(!tables.includes(route)||[...q.keys()].some(k=>k!=="limit")||[...q.keys()].length>1)return null;
  const copy=new URLSearchParams();

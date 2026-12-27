@@ -7,7 +7,7 @@ import {useCallback,useEffect,useState} from "react";
 import {CircleCheck,CircleX,RotateCw} from "lucide-react";
 import {Field,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
 import {clientIntents,requestIntent} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedMessage,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {api} from "../../lib/blood-bank/client";
 import ui from "../lab/lab-workspace.module.css";
@@ -41,7 +41,7 @@ export function EmergencyReleases({lang,patientName,staff}:{lang:"en"|"fr";patie
   setBusy(true);
   try{
    const r=await api("POST",route,{body:{commandId:clientIntents.id(intent),...body}});clientIntents.settle(intent,r.status);
-   setMessage(r.ok?t.saved:t.refused+serverMessage(r.error,lang));
+   setMessage(r.ok?t.saved:refusedMessage(t.refused,r.error,lang));
    if(r.ok){setNote("");await load();}
   }finally{setBusy(false);}
  };

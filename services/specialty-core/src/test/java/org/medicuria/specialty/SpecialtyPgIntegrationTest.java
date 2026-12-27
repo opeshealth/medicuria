@@ -178,6 +178,8 @@ class SpecialtyPgIntegrationTest{
   var cfg=store.configuration(actor(CLIN,"m17:read"));
   assertTrue(((List<?>)cfg.get("packages")).isEmpty());assertTrue(((List<?>)cfg.get("pathways")).isEmpty());
   assertTrue(((List<?>)cfg.get("closureReasons")).isEmpty());
+  for(String right:List.of("m17:configure","m17:approve_config"))assertTrue(((List<?>)store.configuration(actor(MAKER,right)).get("packages")).isEmpty(),right);
+  assertEquals("permission_denied",err(()->store.configuration(actor(CLIN,"m17:assess"))));
   var enrol=actor(NURSE,"m17:enrol");
   assertEquals("package_not_activated",err(()->store.enrol(enrol,key(),new EnrolRequest(PATIENT,"CARDIOLOGY",key(),null,CLIN,null,LocalDate.now()))));
   UUID path=configure("CARDIOLOGY");
@@ -190,6 +192,22 @@ class SpecialtyPgIntegrationTest{
  }
 
  /** V112: as shipped one person proposes and switches on. The rule in force is stamped by the database, whatever the caller writes. */
+ /** Two people is chosen by one person; going back to one waits for another person, in the service and in the database (V114). */
+ @Test void goingBackToOnePersonNeedsASecondPerson(){
+  var one=actor(MAKER,"m17:read","m17:configure","m17:approve_config");var other=actor(CHECKER,"m17:read","m17:approve_config");
+  assertEquals(200,store.changeOnePerson(one,key(),new OnePersonRequest(false,0L,"Two specialists now")).status());
+  assertEquals(202,store.changeOnePerson(one,key(),new OnePersonRequest(true,1L,"One specialist left")).status());
+  var view=(Map<?,?>)store.configuration(other).get("onePerson");
+  assertEquals(false,view.get("value"),"nothing changes yet");assertEquals(false,((Map<?,?>)view.get("waiting")).get("askedByMe"));
+  assertEquals("independent_approver_required",err(()->store.changeOnePerson(one,key(),new OnePersonRequest(true,2L,"One specialist left"))));
+  // Refused, asked again, agreed.
+  assertEquals(200,store.changeOnePerson(other,key(),new OnePersonRequest(false,2L,"Kept as it was")).status());
+  assertEquals(202,store.changeOnePerson(one,key(),new OnePersonRequest(true,3L,"One specialist left")).status());
+  assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_specialty.configuration_settings(cell_id,facility_id,setting_key,version,value,reason,changed_by,command_id) SELECT cell_id,facility_id,setting_key,5,true,reason,changed_by,gen_random_uuid() FROM medicuria_specialty.configuration_settings WHERE version=4"),
+   "the database refuses the same person");
+  assertEquals(200,store.changeOnePerson(other,key(),new OnePersonRequest(true,4L,"Agreed")).status());
+  assertEquals(true,((Map<?,?>)store.configuration(one).get("onePerson")).get("value"));
+ }
  @Test void onePersonSwitchesOnAProgrammeAndItsPathway(){
   var one=actor(MAKER,"m17:read","m17:configure","m17:approve_config");
   assertEquals(Map.of("value",true,"version",0L,"mayChange",true,"maySwitchOn",true),store.configuration(one).get("onePerson"));
@@ -215,6 +233,31 @@ class SpecialtyPgIntegrationTest{
   // Switched off: the proposer is refused again, by the service and by the database, and the stamp cannot be chosen.
   assertEquals("independent_approver_required",err(()->store.actOnActivation(one,key(),act,"suspend",new Action(2))));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.package_activations SET status='SUSPENDED',single_person_allowed=true,version=version+1 WHERE id=?",act));
+ }
+
+ /** V113: keeping more apart applies at once; taking a specialty off opens confidential records and needs another person, in the service and in the database. */
+ @Test void theConfidentialSpecialtiesAreASetting(){
+  var one=actor(MAKER,"m17:approve_config");var two=actor(CHECKER,"m17:approve_config");
+  assertEquals("PSYCHIATRY",((Map<?,?>)store.configuration(one).get("confidential")).get("value"),"nobody chose: as installed");
+  assertEquals("permission_denied",err(()->store.changeConfidential(actor(MAKER,"m17:configure"),key(),new ConfidentialRequest("CARDIOLOGY",0L,"Kept apart"))));
+  assertEquals("invalid_request",err(()->store.changeConfidential(one,key(),new ConfidentialRequest("heart",0L,"Kept apart"))));
+  UUID press=key();var more=new ConfidentialRequest("PSYCHIATRY,CARDIOLOGY",0L,"Kept apart");
+  assertEquals(200,store.changeConfidential(one,press,more).status());assertEquals(200,store.changeConfidential(one,press,more).status(),"a retry writes one version");
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.confidential_specialties",Integer.class));
+  UUID path=UUID.randomUUID();
+  assertEquals("permission_denied",err(()->store.enrol(actor(NURSE,"m17:enrol"),key(),new EnrolRequest(PATIENT,"CARDIOLOGY",path,null,CLIN,null,LocalDate.now()))));
+  // Taking one off waits; the same person cannot agree with themselves.
+  assertEquals(202,store.changeConfidential(one,key(),new ConfidentialRequest("PSYCHIATRY",1L,"No longer apart")).status());
+  assertEquals("CARDIOLOGY,PSYCHIATRY",((Map<?,?>)store.configuration(two).get("confidential")).get("value"));
+  assertEquals("independent_approver_required",err(()->store.changeConfidential(one,key(),new ConfidentialRequest("PSYCHIATRY",2L,"No longer apart"))));
+  String row="INSERT INTO medicuria_specialty.confidential_specialties(cell_id,facility_id,version,status,codes,before_codes,reason,changed_by,command_id) "+
+   "SELECT cell_id,facility_id,3,'IN_FORCE',?,before_codes,reason,?,gen_random_uuid() FROM medicuria_specialty.confidential_specialties WHERE version=2";
+  assertThrows(DataAccessException.class,()->admin.update(row,"PSYCHIATRY",MAKER),"the same person");
+  assertThrows(DataAccessException.class,()->admin.update(row,"",CHECKER),"another list than the one asked for");
+  assertThrows(DataAccessException.class,()->admin.update("DELETE FROM medicuria_specialty.confidential_specialties"));
+  assertEquals(200,store.changeConfidential(two,key(),new ConfidentialRequest("PSYCHIATRY",2L,"Agreed by another")).status());
+  assertEquals("PSYCHIATRY",((Map<?,?>)store.configuration(one).get("confidential")).get("value"));
+  assertEquals("stale_version",err(()->store.changeConfidential(one,key(),new ConfidentialRequest("",1L,"Older screen"))));
  }
 
  @Test void configurationNeedsAnIndependentApproverWhenTheHospitalAsksForOne(){
@@ -395,8 +438,8 @@ class SpecialtyPgIntegrationTest{
  }
 
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs, V111 the planned sessions and V112 the configuration settings. The full post-migration inventory must force RLS.
-  assertEquals(21,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs, V111 the planned sessions V112 the configuration settings and V114 the confidential specialties. The full post-migration inventory must force RLS.
+  assertEquals(22,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   for(String name:List.of("package_definitions","compiled_definition_installations","typed_episode_bindings","typed_clinical_records")){
    assertTrue(admin.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relname=? AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity)",Boolean.class,name));
    assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime',?, 'INSERT')",Boolean.class,"medicuria_specialty."+name));

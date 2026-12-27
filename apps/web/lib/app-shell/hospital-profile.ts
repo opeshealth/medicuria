@@ -18,7 +18,7 @@ export async function readHospitalProfile():Promise<HospitalAnswer>{
  try{
   const token=(await cookies()).get(OPS_COOKIE.token)?.value;
   if(!token)return NOTHING;
-  const bearer=serviceBearer(token,"operations"),signal=AbortSignal.timeout(WAIT_MS),french=await requestLanguage()==="fr";
+  const bearer=serviceBearer(token,"operations",true),signal=AbortSignal.timeout(WAIT_MS),french=await requestLanguage()==="fr";
   const inTime=(path:string)=>Promise.race([read(path,bearer,signal),new Promise<null>(resolve=>setTimeout(()=>resolve(null),WAIT_MS))]);
   const [shown,print]=await Promise.all([inTime("M29/facility-profile/display"),french?inTime("M31/print-branding"):null]);
   const profile=shown===null?NEUTRAL_PROFILE:displayProfileOf(shown),branding=(print as {branding?:unknown}|null)?.branding;

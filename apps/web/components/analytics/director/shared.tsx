@@ -22,7 +22,7 @@ export const PAGE:Record<View,{icon:LucideIcon;en:string;fr:string}>={
  quality:{icon:Shield,en:"Quality and safety",fr:"Qualité et sécurité"},
  followup:{icon:ListChecks,en:"Action follow-up",fr:"Suivi des actions"},announce:{icon:Megaphone,en:"Announcements",fr:"Annonces"},
  delegation:{icon:ArrowLeftRight,en:"Delegation",fr:"Délégation"},reports:{icon:ChartColumn,en:"Reports",fr:"Rapports"},
- settings:{icon:Settings,en:"Hospital settings",fr:"Paramètres"},account:{icon:Wallet,en:"Director’s account",fr:"Compte du directeur"},
+ settings:{icon:Settings,en:"Control panel",fr:"Panneau de contrôle"},account:{icon:Wallet,en:"Director’s account",fr:"Compte du directeur"},
  notices:{icon:Bell,en:"Notifications",fr:"Notifications"},help:{icon:CircleHelp,en:"Help",fr:"Aide"},
 };
 const ALL:View[]=["home","approvals","money","activity","departments","staff","supplies","quality","followup","announce","delegation","reports","settings","account",
@@ -46,13 +46,17 @@ export const AREAS:readonly StatArea[]=["outpatient","triage","inpatient","surge
 type Link={label:[string,string];href:string;module?:string;/** The list that page is about, when the module alone is not enough. */read?:string};
 /** Where billing decides refunds, credit, exemptions and prices. */
 export const BILLING_APPROVALS="/workforce/billing/billing-account?tab=approvals";
+/** The one control panel of the hospital (27 December 2026): the director, the deputy and the administrators open the same address. */
+export const CONTROL_PANEL=screenPath("M29-S01")+"?view=settings";
+/** Where an old address of the director's own settings page leads now: the section that has what stood there. */
+export const panelAddress=(part:string|null,lang:string|null)=>CONTROL_PANEL+(part==="work-by-job"?"&section=access&area=M33":"&section=profile")+(lang==="fr"||lang==="en"?"&lang="+lang:"");
 /** Where the director declares, lowers or ends a mass casualty alert. */
 export const MASS_CASUALTY="/workforce/emergency?view=mass";
 export const LINKS:Partial<Record<View,Link[]>>={
  approvals:[{label:["Payroll approval","Approbation de la paie"],href:screenPath("M24-S06"),module:"M24"},
   {label:["Purchase requests","Demandes d’achat"],href:screenPath("M21-S03"),module:"M21"},
   {label:["Billing and price approvals","Approbations de facturation et de tarifs"],href:BILLING_APPROVALS,module:"M19"},
-  {label:["Hospital settings approvals","Approbations des paramètres"],href:screenPath("M29-S01")+"?section=approvals",module:"M29"}],
+  {label:["Hospital settings approvals","Approbations des paramètres"],href:CONTROL_PANEL+"&section=approvals",module:"M29"}],
  staff:[{label:["Recruitment requests","Demandes de recrutement"],href:"/workforce/hr/list/vacancies",module:"M24"},
   {label:["Staff directory","Annuaire du personnel"],href:"/workforce/hr/directory",module:"M24"},
   {label:["Roster","Planning"],href:"/workforce/hr/roster",module:"M24"},{label:["Attendance","Présences"],href:"/workforce/hr/attendance",module:"M24"},
@@ -68,17 +72,13 @@ export const LINKS:Partial<Record<View,Link[]>>={
   {label:["Report archive","Archives des rapports"],href:screenPath("M28-S25"),module:"M28"},
   {label:["Report forms","Formulaires de rapport"],href:screenPath("M28-S27"),module:"M28"}],
  money:[{label:["Billing and finance","Facturation et finance"],href:screenPath("M19-S08"),module:"M19"}],
- settings:[{label:["Hospital settings (facility)","Paramètres de l’hôpital (établissement)"],href:screenPath("M29-S01"),module:"M29"},
-  {label:["Clinical rules and reviews","Règles et revues cliniques"],href:screenPath("M29-S01")+"?section=clinical",module:"M29"},
-  {label:["First-day clinical set-up","Mise en service clinique"],href:"/workforce/clinical/first-day-setup"},
-  {label:["Price list","Tarifs"],href:screenPath("M19-S08"),module:"M19"}],
 };
 export const rowOf=(rows:FlatRow[],key:string)=>rows.find(r=>r.indicatorKey===key&&r.breakdown==="");
 export const num=(r:FlatRow|undefined)=>r&&r.status==="OBSERVED"&&r.value!==""&&Number.isFinite(Number(r.value))?Number(r.value):null;
 export const bucketsOf=(rows:FlatRow[],key:string,dim:string)=>rows.filter(r=>r.indicatorKey===key&&r.status==="OBSERVED"&&Object.keys(r.dims).length===1
  &&r.dims[dim]!==undefined);
 export type Incident={incidentId:string;number?:number|null;immediateAction?:string|null;category:string;severity:string;harm:string|null;description:string;
- occurredAt:string;reportedAt:string;status:string;place:string|null;version?:number;assigneeId?:string|null;reportedByMe?:boolean;closingNote?:string|null;
+ occurredAt:string;reportedAt:string;status:string;place:string|null;version?:number;assigneeId?:string|null;reportedByMe?:boolean;ownCloseAllowed?:boolean;closingNote?:string|null;
  closedAt?:string|null;closedById?:string|null;
  assignedToMe?:boolean;assignmentNote?:string|null;affectedPerson?:string|null;sequenceOfEvents?:string|null;contributingFactors?:string|null;prevention?:string|null;
  witness?:string|null;whyItHappened?:string|null;reviewDueAt?:string|null};
@@ -165,6 +165,9 @@ export type DRow=Record<string,unknown>;
 export const either=(r:DRow,a:string,b:string):string=>String(r[a]??r[b]??"");
 /** A calendar day or an instant's day as the hospital writes it: 23/12/2026. */
 export const dmy=(v:unknown):string=>/^\d{4}-\d\d-\d\d/.test(String(v??""))?String(v).slice(0,10).split("-").reverse().join("/"):"—";
+/** The title over licences and contracts that end soon. The days are the hospital's own (setting hr_expiry_warning_days), as the HR service answers them. */
+export const expiringTitle=(fig:unknown,tr:(en:string,fr:string)=>string):string=>{const days=fig&&typeof fig==="object"?Number((fig as DRow).withinDays):NaN;
+ return days>0?tr(`Expiring in ${days} days`,`Expire sous ${days} jours`):tr("Expiring soon","Expire bientôt");};
 /** Which line a command is for: exactly the record that was clicked, still in the state the command needs. Never "the first one". */
 export const sameRecord=<T extends DRow>(rows:T[]|unknown,field:string,id:unknown,state:string):T|undefined=>Array.isArray(rows)&&id!=null
  ?(rows as T[]).find(x=>x[field]===id&&x.state===state):undefined;

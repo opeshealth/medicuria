@@ -17,6 +17,8 @@ import org.springframework.web.servlet.HandlerMapping;
  */
 final class StaffTokenGate implements HandlerInterceptor {
   static final String HEADER = "X-Medicuria-Staff-Token";
+  /** The signed rights of the person, for the handlers. Set here only: an attribute cannot be sent by a caller. */
+  static final String RIGHTS = StaffTokenGate.class.getName() + ".rights";
   private static final String GUARDED = "/internal/workforce/";
   /**
    * Addresses that no signed-in person calls. staff-names: names for the activity log, where the audit service has already decided which people the
@@ -45,6 +47,7 @@ final class StaffTokenGate implements HandlerInterceptor {
     // Before the first parameter is read: names are written with accents.
     q.setCharacterEncoding("UTF-8");
     if (!only(q, "actor_ref", person.ref()) || !only(q, "facility_id", person.facility())) return refuse(r, 403, "actor_mismatch");
+    q.setAttribute(RIGHTS, person.rights());
     return true;
   }
   /** Named once, and the same: a second value could be the one a handler reads. */

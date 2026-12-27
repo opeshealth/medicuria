@@ -269,8 +269,16 @@ function PrivacyContent({screen}:{screen:Screen}){
   }
   void run("cases",{subjectRef:form.subjectRef,category:form.category,reason:toCode(form.reason)});
  };
- // Whoever recorded a case does not close it. Said before the reason is written, not after the last press; the service still decides.
- const me=useCurrentStaff(),ownCase=!!me&&selected?.opened_by===me;
+ // Whoever recorded a case does not close it, unless the hospital lets one person answer a patient's request; a complaint or an incident always needs
+ // another person, and nobody closes a case about themselves. Said before the reason is written; the service still decides.
+ const [oneCloses,setOneCloses]=useState(false);
+ useEffect(()=>{
+  if(screen!=="M32-S05")return;
+  let live=true;
+  void call<{settings?:{key:string;value:number}[]}>("GET","facility-settings").then(r=>{if(live&&r.ok)setOneCloses(r.data.settings?.find(s=>s.key==="case_closing_needs_second_person")?.value===0);});
+  return ()=>{live=false;};
+ },[call,screen]);
+ const me=useCurrentStaff(),ownCase=!!me&&(selected?.subject_ref===me||selected?.opened_by===me&&!(oneCloses&&selected.category!=="COMPLAINT"&&selected.category!=="INCIDENT"));
  const late=(r:RecordRow)=>r.status==="OPEN"&&!!r.due_at&&Date.parse(r.due_at)<Date.now();
  const categoryLabel=(c:string)=>(CATEGORIES as readonly string[]).includes(c)?t[c as "ACCESS"]:codeLabel(c,lang);
  const about=(r:RecordRow)=>(collection==="cases"?[r.category?categoryLabel(r.category):"",r.reason?codeLabel(r.reason,lang):""]
@@ -418,13 +426,13 @@ function PrivacyContent({screen}:{screen:Screen}){
    {status==="ready"&&screen==="M32-S05"&&selected?.category==="INCIDENT"&&<BreachRecord key={selected.id} caseId={selected.id} lang={lang} open={selected.status==="OPEN"} when={when}/>}
    {status==="ready"&&screen==="M32-S05"&&selected?.status==="OPEN"&&<Panel title={t.decide}>
     {ownCase?<p className={styles.note} role="note">{gov[lang].caseOwn}</p>:<div className="form-stack">
-     <p className={styles.muted}>{gov[lang].caseCloser}</p>
+     <p className={styles.muted}>{oneCloses?gov[lang].caseCloserOne:gov[lang].caseCloser}</p>
      {reasonInput}
      <div className={styles.actions}><Button icon={FolderCheck} disabled={busy} onClick={()=>void stateAction("close",true)}>{t.closed}</Button>
       {selected.category!=="INCIDENT"&&<Button icon={X} disabled={busy} onClick={()=>void stateAction("close",false)}>{gov[lang].refuseCase}</Button>}</div>
     </div>}
    </Panel>}
-   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open} description={gov[lang].caseCloser}>
+   {status==="ready"&&screen==="M32-S05"&&<Panel title={t.open} description={oneCloses?gov[lang].caseCloserOne:gov[lang].caseCloser}>
     <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();openCase();}}>
      <RequiredNote lang={lang}/>
      <FormSection legend={t.patient}><SubjectPicker id="m32-case-subject" lang={lang} value={form.subjectRef} onChange={change("subjectRef")} error={subjectError}/></FormSection>

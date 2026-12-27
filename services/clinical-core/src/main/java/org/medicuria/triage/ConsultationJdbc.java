@@ -37,11 +37,13 @@ public final class ConsultationJdbc {
  /** Longest reason for the visit a ticket keeps (V508 CHECK). */
  static final int REASON_MAX=200;
  /**
-  * The case's arrival reason as one line for the list: control characters and runs of white space become one space, at most 200 characters
+  * The complaint the nurse wrote at triage, else the case's arrival reason, as one line for the list: control characters and runs of white space become one space, at most 200 characters
   * (cut on a whole character, ending with "\u2026"). Null when the case has none.
   */
  static String reasonForVisit(TriageCase c){
-  return oneLine(c==null?null:c.metadata().get("arrivalReason"));
+  if(c==null)return null;
+  String said=oneLine(TriageReadService.complaint(c.metadata()));
+  return said!=null?said:oneLine(c.metadata().get("arrivalReason"));
  }
  private static String oneLine(String raw){
   if(raw==null)return null;
@@ -119,6 +121,18 @@ public final class ConsultationJdbc {
    if(held.getValue().equals(point))closeHold(c,a,held.getKey(),patient,"QUEUED",entry,"hold.queued",null,now);
    else closeHold(c,a,held.getKey(),patient,"NOT_NEEDED",null,"hold.superseded","the patient was queued at another consultation point",now);
   }
+ }
+
+ /** A finished ticket whose patient may still have an open triage case. */
+ record FinishedCase(UUID patient,UUID caseId,UUID entryId,Instant endedAt){}
+ /** The next of them after ({@code after}, {@code entry}), oldest first; a case with a live ticket is left out. The case itself is read by the caller. */
+ List<FinishedCase> finishedOfOpenPatients(Instant after,UUID entry,int most){
+  return tx(c->SafetySql.query(c,"SELECT q.patient_id,q.triage_case_id,q.entry_id,q.ended_at FROM medicuria_triage_open_patients o "
+    +"JOIN consultation_queue_entries q ON q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.patient_id=o.patient_id "
+    +"WHERE q.state='COMPLETED' AND q.triage_case_id IS NOT NULL AND q.ended_at IS NOT NULL AND (q.ended_at,q.entry_id)>(?,?) "
+    +"AND NOT EXISTS (SELECT 1 FROM consultation_queue_entries l WHERE l.tenant_id=q.tenant_id AND l.facility_id=q.facility_id AND l.triage_case_id=q.triage_case_id AND l.state IN "+LIVE+") "
+    +"ORDER BY q.ended_at,q.entry_id LIMIT ?",
+   r->new FinishedCase(r.getObject(1,UUID.class),r.getObject(2,UUID.class),r.getObject(3,UUID.class),r.getTimestamp(4).toInstant()),Timestamp.from(after),entry,most));
  }
 
  // ---- points
@@ -292,6 +306,8 @@ public final class ConsultationJdbc {
    .orElse(new HomeSettings(SHOW_ALL_WORKFLOWS_DEFAULT,LOOKBACK_DEFAULT,OPEN_HOURS_DEFAULT,false,FOLLOW_UP_DAYS_DEFAULT,0,null,null,null));
  }
  public HomeSettings homeSettings(){return tx(c->homeSettings(c));}
+ /** Every arrival option in force by its field name, defaults included. */
+ Map<String,Object> options(){return tx(c->ArrivalOption.withDefaults(ArrivalOption.SafetySqlText.latestOptions(c)));}
  /**
   * A new version of the home settings (consultation:manage at the caller). {@code seenVersion} is the version the administrator saw (0 = the
   * defaults); another version in force is {@code stale_revision}. The same command with the same values answers as a replay, with other values

@@ -24,7 +24,7 @@
    "valuePath": "medication_manual_dose_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "medication_manual_dose_second_person_waits",
     "command": true,
     "fields": [
      {
@@ -58,6 +58,8 @@
   "module": "M09",
   "labelEn": "Medicines that always need a witness, besides the controlled ones",
   "labelFr": "Médicaments qui exigent toujours un témoin, en plus des stupéfiants",
+  "findEn": "narcotics insulin double check",
+  "findFr": "stupéfiants insuline double contrôle",
   "type": "lines",
   "default": [],
   "scope": "facility",
@@ -84,8 +86,10 @@
     "fields": [
      {
       "name": "words",
-      "labelEn": "Names, one on each line (at least four letters)",
-      "labelFr": "Noms, un par ligne (quatre lettres au moins)",
+      "labelEn": "Names of the medicines (at least four letters)",
+      "labelFr": "Noms des médicaments (quatre lettres au moins)",
+      "columnsEn": ["Name of the medicine"],
+      "columnsFr": ["Nom du médicament"],
       "type": "lines",
       "sendEmpty": true
      },

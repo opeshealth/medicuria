@@ -6,11 +6,12 @@ import { useRouter } from 'expo-router';
 import { AppText, Screen, Watermark } from '../../src/components';
 import { getVersionLabel } from '../../src/release';
 import { TextSize, useA11y } from '../../src/a11y/A11yProvider';
+import { useModulesOff } from '../../src/medicuria/modulesOff';
 import { minTarget, space, colors, type as typeScale } from '../../src/theme';
 import { getMe, getStaffProfile, jobName, Me } from '../../src/profile/api';
 import { getMyAttendance, type AttendanceToday } from '../../src/doctor/adminApi';
 import { setLockMinutes as shellSetLockMinutes, askSignOut } from '../../src/shell';
-import { getLockMinutes, LOCK_CHOICES, setLockMinutes } from '../../src/profile/prefs';
+import { getLockChoices, getLockMinutes, setLockMinutes } from '../../src/profile/prefs';
 import { useT } from '../../src/i18n/profile';
 import { showTime } from '../../src/drawn/wire/util';
 import { initials } from '../../src/timetable/ui';
@@ -26,6 +27,8 @@ export default function StaffProfile() {
   const { width } = useWindowDimensions();
   const tablet = width >= 768;
   const a = useA11y();
+  // Attendance comes from the gate records of human resources: no line about it while that is switched off.
+  const gateOn = !useModulesOff().includes('M24');
   const [me, setMe] = useState<Me | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
   const [lock, setLock] = useState<number>(2);
@@ -42,8 +45,8 @@ export default function StaffProfile() {
 
   function announce(msg: string) { AccessibilityInfo.announceForAccessibility(`${t.saved}: ${msg}`); }
 
-  function nextLock() {
-    const n = LOCK_CHOICES[(LOCK_CHOICES.indexOf(lock) + 1) % LOCK_CHOICES.length];
+  async function nextLock() {
+    const choices = await getLockChoices(), n = choices[(choices.indexOf(lock) + 1) % choices.length];
     setLock(n);
     setLockMinutes(n);
     shellSetLockMinutes(n);
@@ -61,7 +64,7 @@ export default function StaffProfile() {
   const groups: { title: string; rows: Row[] }[] = [
     {
       title: t.clockInOut.title,
-      rows: [{
+      rows: !gateOn ? [] : [{
         key: 'clock',
         label: attendance?.checked_in && !attendance?.checked_out_at ? t.clockInOut.out : t.clockInOut.in,
         icon: PROFILE_ICONS.clock,
@@ -91,7 +94,7 @@ export default function StaffProfile() {
         { key: 'mood', label: t.mood, icon: a.mood === 'daylight' ? PROFILE_ICONS.moon : PROFILE_ICONS.sun, value: a.mood === 'daylight' ? t.moodDaylight : t.moodMidnight, hint: t.moodHint, onPress: () => a.set({ mood: a.mood === 'daylight' ? 'midnight' : 'daylight' }) },
         { key: 'size', label: t.textSize, icon: PROFILE_ICONS.text, value: t[a.textSize], hint: t.changeHint, onPress: () => a.set({ textSize: sizes[(sizes.indexOf(a.textSize) + 1) % sizes.length] }) },
         { key: 'hc', label: t.highContrast, icon: PROFILE_ICONS.contrast, value: onOff(a.highContrast), role: 'switch', checked: a.highContrast, onPress: () => a.set({ highContrast: !a.highContrast }) },
-        { key: 'lock', label: t.lock, icon: PROFILE_ICONS.clock, value: `${lock} ${t.minutes}`, hint: t.changeHint, onPress: nextLock },
+        { key: 'lock', label: t.lock, icon: PROFILE_ICONS.clock, value: `${lock} ${t.minutes}`, hint: t.changeHint, onPress: () => { void nextLock(); } },
       ],
     },
     {

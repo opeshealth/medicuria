@@ -7,7 +7,7 @@ public final class V120RegistrationTest {
  static Object def(Class<?> t){if(t==boolean.class)return false;if(t==int.class)return 0;if(t==long.class)return 0L;return null;}
  @SuppressWarnings("unchecked")static <T>T proxy(Class<T> t,InvocationHandler h){return (T)Proxy.newProxyInstance(t.getClassLoader(),new Class<?>[]{t},h);}
  static class FakeDb {
-  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false,sexRequired=true;int failAt=0,count=0;UUID claimedPatient=null,numbered=null;byte[] claimedFingerprint=null;List<String> sql=new ArrayList<>();
+  boolean auto=false,readOnly=false,committed=false,rolled=false,closed=false,failCommit=false;int failAt=0,count=0;UUID claimedPatient=null,numbered=null;byte[] claimedFingerprint=null;List<String> sql=new ArrayList<>();
   Connection open(){return proxy(Connection.class,(self,m,a)->switch(m.getName()){
    case "getAutoCommit"->auto;case "isReadOnly"->readOnly;
    case "prepareStatement"->{sql.add((String)a[0]);yield statement((String)a[0]);}
@@ -23,8 +23,8 @@ public final class V120RegistrationTest {
   ResultSet claim(){boolean[] read={false};return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->{boolean has=claimedPatient!=null&&!read[0];read[0]=true;yield has;}case "getObject"->claimedPatient;case "getBytes"->claimedFingerprint.clone();default->def(m.getReturnType());});}
   /** The hospital patient number the database issued with the record (V1380): one row for the patient the test names. */
   ResultSet number(){boolean[] read={false};return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->{boolean has=numbered!=null&&!read[0];read[0]=true;yield has;}case "getObject"->numbered;case "getString"->"SPH-0000123";default->def(m.getReturnType());});}
-  /** The facility rule registration.sex_required as SELECT clinical_workflow_rule_on(...) answers it. */
-  ResultSet rule(){return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->true;case "getBoolean"->sexRequired;default->def(m.getReturnType());});}
+  /** Any facility rule, as SELECT clinical_workflow_rule_on(...) answers it: off. */
+  ResultSet rule(){return proxy(ResultSet.class,(self,m,a)->switch(m.getName()){case "next"->true;case "getBoolean"->false;default->def(m.getReturnType());});}
  }
  static void bad(Runnable fn){try{fn.run();throw new AssertionError("Should reject");}catch(IllegalArgumentException e){checks++;}}
  public static void main(String[] unused){
@@ -92,12 +92,10 @@ public final class V120RegistrationTest {
   ok(RegistrationDraft.AdministrativeSex.recordedOrNull("unknown")==null&&RegistrationDraft.AdministrativeSex.recordedOrNull("other")==null&&RegistrationDraft.AdministrativeSex.recordedOrNull(null)==null&&"male".equals(RegistrationDraft.AdministrativeSex.recordedOrNull("male")));
   var noSex=new RegistrationCommand(UUID.randomUUID(),UUID.randomUUID(),UUID.randomUUID(),new byte[32],new RegistrationDraft(null,null,null,RegistrationDraft.BirthInformation.UNKNOWN,"en",true),now);
   ok(noSex.draft().administrativeSex()==null);
-  // Facility rule on (default): refused, nothing written, rolled back.
+  // No sex: always refused, whatever a hospital once stored; nothing written, rolled back.
   FakeDb required=new FakeDb();ok(new RegistrationJdbc(required::open).create(actor,noSex,true,true,true,false,now).state()==RegistrationJdbc.State.SEX_REQUIRED&&required.count==0&&!required.committed&&required.rolled);
-  ok(required.sql.stream().anyMatch(q->q.contains("clinical_workflow_rule_on")));
+  ok(required.sql.stream().noneMatch(q->q.contains("clinical_workflow_rule_on")));
   ok(RegistrationOutcomeEnvelope.from(new RegistrationJdbc.Result(RegistrationJdbc.State.SEX_REQUIRED,null),false).status()==RegistrationOutcomeEnvelope.Status.REJECTED);
-  // Facility rule off: registered with no sex recorded.
-  FakeDb optional=new FakeDb();optional.sexRequired=false;ok(new RegistrationJdbc(optional::open).create(actor,noSex,true,true,true,false,now).state()==RegistrationJdbc.State.COMMITTED&&optional.count==5&&optional.committed);
   // A recorded sex never asks the rule.
   ok(good.sql.stream().noneMatch(q->q.contains("clinical_workflow_rule_on")));
   System.out.println("PASS v0.12.0 registration: "+checks+" policy/atomicity assertions (mock JDBC only)");

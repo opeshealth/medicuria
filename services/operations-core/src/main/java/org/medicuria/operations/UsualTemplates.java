@@ -66,7 +66,7 @@ public class UsualTemplates implements ApprovalsSource {
  private static boolean waits(Kept k){return "WAITING".equals(state(k))&&k!=null;}
  /** A template somebody changed after it was prepared is decided on its own page, where its content is read; it never goes out with the set. */
  private static boolean unchanged(Usual u,Kept k){return u.digest().equals(k.digest());}
- private boolean decides(Actor a){return a.permissions().contains("m31:approve")&&a.permissions().contains("m31:publish");}
+ private boolean decides(Actor a){return a.permissions().contains(NativeSigningService.SETTINGS_APPROVE)||a.permissions().contains("m31:approve")&&a.permissions().contains("m31:publish");}
 
  /** The list with the state of each template, and what this person can do now. Needs m31:read. */
  public Map<String,Object> list(Actor a){
@@ -90,12 +90,15 @@ public class UsualTemplates implements ApprovalsSource {
   out.put("keep",Map.of("months",keep==null||keep.months()==null?months(a):keep.months(),"state",state(keep)));
   out.put("canPrepare",missing&&a.permissions().contains("m31:create"));
   out.put("canPublish",approvable&&decides(a));
+  out.put("onePerson",ownAllowed(a,"")&&ownAllowed(a,KEEP_CODE));
   return out;
  }
  private int months(Actor a){return Math.toIntExact(FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31",KEEP_SETTING));}
+ /** The hospital lets one person prepare and approve this one (settings of V1671). */
+ private boolean ownAllowed(Actor a,String code){return OperationsStore.ownDecisionAllowed(jdbc,a,"M31",KEEP_CODE.equals(code)?"RETENTION_CODE":"TEMPLATE");}
  private boolean approvable(Actor a,Map<String,Kept> kept,String code){
   var k=kept.get(code);
-  if(!waits(k)||a.actor().equals(k.createdBy()))return false;
+  if(!waits(k)||a.actor().equals(k.createdBy())&&!ownAllowed(a,code))return false;
   return KEEP_CODE.equals(code)||usual.stream().anyMatch(u->u.code().equals(code)&&unchanged(u,k));
  }
  /** Two people pressing together work one after the other, so nothing is made twice. */
@@ -121,9 +124,9 @@ public class UsualTemplates implements ApprovalsSource {
    return view(a);
   });
  }
- /** Second press: approves and publishes everything of the set that waits. Needs m31:approve and m31:publish, and another person than the one who prepared it. */
+ /** Second press: approves and publishes everything of the set that waits. Needs m31:settings_approve, or m31:approve and m31:publish, and another person than the one who prepared it, unless the hospital allows the same one. */
  public Map<String,Object> publish(Actor a,UUID command){
-  a.require("m31:approve");a.require("m31:publish");
+  if(!a.permissions().contains(NativeSigningService.SETTINGS_APPROVE)){a.require("m31:approve");a.require("m31:publish");}
   if(command==null)throw new WorkflowViolation("idempotency_key_required");
   return store.scoped(a,()->{
    lock(a);

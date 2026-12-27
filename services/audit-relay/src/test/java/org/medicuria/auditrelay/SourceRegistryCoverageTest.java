@@ -69,6 +69,23 @@ class SourceRegistryCoverageTest {
   assertThrows(IllegalArgumentException.class,()->new Registry.Source("a.b","svc","t","id\"","a","act",null,null,"o",null,Map.of(),List.of("c","f"),List.of("a.b","c.d")));
   assertThrows(IllegalArgumentException.class,()->new Registry.Source("a.b","svc","t","id","a","act",null,null,"o",null,Map.of(),List.of("c","f"),List.of("a'b","c.d")));
  }
+ @Test void theActionOfASettingChangeNamesTheSetting(){
+  var reg=sources().sources();
+  var ops=reg.stream().filter(s->s.key().equals("ops.facility-settings")).findFirst().orElseThrow();
+  var hr=reg.stream().filter(s->s.key().equals("m24.hr")).findFirst().orElseThrow();
+  assertEquals("t.module_id::text||'_'||t.setting_key::text",ops.setting().sql());
+  assertEquals("CASE WHEN t.aggregate_type='SETTING' THEN t.details->>'key' END",hr.setting().sql());
+  assertEquals("SETTING_CHANGE__M22_EXPIRY_WARNING_DAYS",Evidence.action(Evidence.settingAction(ops,ops.fixedAction(),"M22_expiry_warning_days")));
+  assertEquals("SETTING_PROPOSE__MIN_REST_HOURS",Evidence.action(Evidence.settingAction(hr,"PROPOSE","min_rest_hours")));
+  // Any other row of the same source keeps its own action, and the longest key still gives a code M34 takes.
+  assertEquals("STAFF_CREATE",Evidence.settingAction(hr,"STAFF_CREATE",null));
+  assertEquals(64,Evidence.action(Evidence.settingAction(ops,ops.fixedAction(),"M22_"+"k".repeat(60))).length());
+ }
+ @Test void rejectsASettingMappingThatCouldInjectSql(){
+  assertThrows(IllegalArgumentException.class,()->new Registry.Setting("details","key'",null,null,null,null));
+  assertThrows(IllegalArgumentException.class,()->new Registry.Setting("details","key","aggregate_type","X' OR '1'='1",null,null));
+  assertThrows(IllegalArgumentException.class,()->new Registry.Setting("details","key","aggregate_type",null,null,null));
+ }
  @Test void actionNormalisationMatchesM34AndRefusesUnusableCodes(){
   assertEquals("PATIENT_READ",Evidence.action("patient:read"));
   assertEquals("A_B",Evidence.action("a.b"));

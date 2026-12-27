@@ -1,6 +1,7 @@
 [
  {
   "key": "m10.carePlan.secondPerson",
+  "approval": "two-person",
   "module": "M10",
   "labelEn": "A care plan waits for a second person",
   "labelFr": "Un plan de soins attend une seconde personne",
@@ -17,8 +18,8 @@
   "table": "nursing_care_plan_settings (V1240); stamped on nursing_care_plan_revisions.second_person_required and checked by the database",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, applied to the next plan at once.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, appliquée dès le plan suivant.",
+  "helpEn": "On: a care plan is used once a second nurse approved it. Off: the nurse who wrote it puts it in force.",
+  "helpFr": "Activé : un plan de soins sert une fois approuvé par un second infirmier. Désactivé : l’infirmier qui l’a rédigé le met en vigueur.",
   "web": {
    "read": "/api/nursing/proxy/care-plan-settings",
    "valuePath": "secondPerson",

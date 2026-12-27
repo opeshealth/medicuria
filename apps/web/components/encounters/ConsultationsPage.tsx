@@ -23,6 +23,8 @@ import {parseWaitingQueue,consultTicket,type OwnTicket,type WaitingTicket} from 
 import {PatientRecord} from "./PatientRecord";
 import {cx} from "../dashboards/doctor/drawn/Kit";
 import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {ofEarlierDay} from "../../lib/consultation/earlier-day";
+import {useHomeRules} from "../../lib/consultation/home-rules";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
 import {DrawnCard,DrawnHead,DrawnStrip,DrawnTabs,DrawnTools,ThIcon,drawn} from "../dashboards/doctor/DrawnPage";
@@ -221,8 +223,9 @@ export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRe
   // After a lost answer the row keeps its revision, so the kept command still matches it; any other answer reads the queue again.
   if(problem!=="unknown")setAgain(n=>n+1);
  };
+ useHomeRules(); // from how many hours on a ticket of an earlier day is passed over
  /** "Consult next patient": the first of the queue's own order starts at once. With nobody to start, the waiting list opens and says why. */
- const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[]) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};
+ const startNext=()=>{const next=queue.phase==="ready"?nextToAttend(queue.data??[],ofEarlierDay) as WaitingTicket|null:null;setTab("waiting");if(next)void start(next);};
  const priority=(e:WaitingTicket)=>{const level=queueAcuity(e),label=lang==="fr"?e.priorityLabelFr??e.priorityLabelEn:e.priorityLabelEn??e.priorityLabelFr;
   return <span className={drawn.pill} data-tone={level==="urgent"?"urgent":level==="routine"?"info":"neutral"}>{level==="urgent"&&<TriangleAlert className="icon-md" aria-hidden="true"/>}{e.emergency?t.emergency:label??(level==="unset"?t.noPriority:level==="urgent"?t.urgent:t.routine)}</span>;};
  const longest=waiting.reduce<number|null>((m,r)=>{const w=minutesSince(r.queuedAt,now);return w===null?m:m===null?w:Math.max(m,w);},null);
@@ -278,7 +281,7 @@ export function ConsultationsPage({lang,own,ownMore=false,ownPhase,onResume,onRe
       <tbody>{waiting.map(e=>{const w=minutesSince(e.queuedAt,now);return <tr key={e.entryId}>
        <td data-primary="" data-label={t.patient}>{person(e.patientId)}</td>
        <td data-label={t.reason}>{e.reason??"—"}</td>
-       <td data-label={t.waited}>{w===null?"—":waitPhrase(w,lang)}</td>
+       <td data-label={t.waited}>{w===null?"—":waitPhrase(w,lang)}{ofEarlierDay(e)&&<> · <b data-queue-earlier-day="">{lang==="fr"?"D’un jour précédent":"From an earlier day"}</b></>}</td>
        <td data-label={t.priority}>{priority(e)}</td>
        {/* As on the queue, Start waits until the patient can be named. */}
        <td data-action=""><button type="button" className={"button-primary "+drawn.rowAction} disabled={starting.entry!==null||who[e.patientId]?.loading===true||!who[e.patientId]} aria-busy={starting.entry===e.entryId||undefined}

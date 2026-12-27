@@ -100,6 +100,9 @@ public final class ProcurementFormsService {
  private boolean single(OperationWorkflow.Actor a) {
   return FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "procurement_forms_single_person_allowed") == 1;
  }
+ /** The hospital's choice for suppliers (supplier_approval_needs_second_person = 0): who registered it or asked for the change may also decide (V1726). */
+ private boolean oneForSuppliers(OperationWorkflow.Actor a) { return SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.SUPPLIER); }
+ private static final Set<String> SUPPLIER_FORMS = Set.of("SUPPLIER_REGISTRATION", "SUPPLIER_EDIT", "SUPPLIER_STATUS");
  /** The earlier result of this person's command, or null. A command reused for another form or subject is refused. */
  private Map<String, Object> replay(OperationWorkflow.Actor a, UUID command, String kind, UUID subject) {
   var prior = jdbc.queryForList("SELECT form_id,form_kind,subject_id FROM medicuria_operations.procurement_office_forms"
@@ -120,7 +123,8 @@ public final class ProcurementFormsService {
   */
  private Map<String, Object> insert(OperationWorkflow.Actor a, String kind, UUID subject, UUID counterpart, Map<String, Object> fields,
    Long amount, String cur, boolean needsSign, UUID command) {
-  boolean one = single(a);
+  // The match of an invoice also follows supplier_invoice_needs_second_person: with 0, who recorded the invoice may match it.
+  boolean one = single(a) || "INVOICE_MATCH".equals(kind) && a.actor().equals(counterpart) && SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE);
   if (counterpart != null && counterpart.equals(a.actor()) && !one) throw new WorkflowViolation("second_person_required");
   UUID id = UUID.randomUUID();
   try {
@@ -135,11 +139,11 @@ public final class ProcurementFormsService {
   return view(id);
  }
  /**
-  * Signs or refuses a waiting form. The person who recorded it is refused unless the row allows one person. A repeated command returns the same
+  * Signs or refuses a waiting form. The person who recorded it is refused unless the row allows one person, or the hospital does for suppliers. A repeated command returns the same
   * form.
   */
  private Map<String, Object> sign(OperationWorkflow.Actor a, UUID formId, boolean accept, String note, UUID command) {
-  var rows = jdbc.queryForList("SELECT state,subject_id,recorded_by,single_person_allowed,signed_by,sign_command_id"
+  var rows = jdbc.queryForList("SELECT state,form_kind,subject_id,recorded_by,single_person_allowed,signed_by,sign_command_id"
     + " FROM medicuria_operations.procurement_office_forms WHERE form_id=? FOR UPDATE", formId);
   if (rows.size() != 1) throw new WorkflowViolation("not_found");
   var f = rows.getFirst();
@@ -147,12 +151,14 @@ public final class ProcurementFormsService {
    if (a.actor().equals(f.get("signed_by")) && command.equals(f.get("sign_command_id"))) return view(formId);
    throw new WorkflowViolation("invalid_transition");
   }
-  if (a.actor().equals(f.get("recorded_by")) && !Boolean.TRUE.equals(f.get("single_person_allowed")))
+  boolean alone = a.actor().equals(f.get("recorded_by")), supplierForm = SUPPLIER_FORMS.contains(String.valueOf(f.get("form_kind")));
+  if (alone && !Boolean.TRUE.equals(f.get("single_person_allowed")) && !(supplierForm && oneForSuppliers(a)))
    throw new WorkflowViolation("second_person_required");
   jdbc.update("UPDATE medicuria_operations.procurement_office_forms SET state=?,signed_by=?,signed_at=clock_timestamp(),sign_note=?,"
     + "sign_command_id=? WHERE form_id=?", accept ? "SIGNED" : "REFUSED", a.actor(), note, command, formId);
   audit(a, accept ? "PROCUREMENT_FORM_SIGNED" : "PROCUREMENT_FORM_REFUSED", command, formId, (UUID) f.get("subject_id"),
     "sign|" + formId + "|" + accept + "|" + note);
+  if (alone && supplierForm) SecondPerson.audit(jdbc, a, "M21", (UUID) f.get("subject_id"), "SUPPLIER_FORM_DECIDED_WITHOUT_SECOND_PERSON", command, "sign|" + formId + "|" + accept);
   return view(formId);
  }
  /** Audit row and outbox event of a form. Forms are not items of their own, so all of them hang on one fixed register item per facility. */
@@ -238,7 +244,7 @@ public final class ProcurementFormsService {
  /** Keeps the date of the registration document, when one was given, in the V021 document register. */
  private void registrationDocument(OperationWorkflow.Actor a, UUID supplierId, java.time.LocalDate until, UUID command) {
   if (until == null) return;
-  FacilitySettings.requireCode(jdbc, a.cell(), a.facility(), "M21", "supplier_document_kinds", "REGISTRATION", "invalid_supplier_document");
+  // REGISTRATION is the word of this form, not a choice of the person: the list keeps it (locked), and a hospital that removed it before is not refused.
   jdbc.update("INSERT INTO medicuria_operations.procurement_supplier_documents (doc_id,cell_id,facility_id,supplier_id,doc_kind,doc_ref,"
     + "valid_until,recorded_by) VALUES (?,?,?,?,'REGISTRATION',?,?,?)", UUID.randomUUID(), a.cell(), a.facility(), supplierId,
     "REG-" + command.toString().substring(0, 8), java.sql.Date.valueOf(until), a.actor());
@@ -331,15 +337,17 @@ public final class ProcurementFormsService {
     Long.class, a.cell(), a.facility(), supplierId, zone);
   if (expired != null && expired > 0) throw new WorkflowViolation("supplier_documents_expired");
  }
- /** Changes the supplier's own status with its audit and outbox rows. The database refuses the person who registered the supplier (V022). */
+ /** Changes the supplier's own status with its audit and outbox rows. The database refuses the person who registered the supplier (V022) unless the hospital allows one person (V1726). */
  private void moveSupplier(OperationWorkflow.Actor a, UUID supplierId, String from, String to, String action, UUID command) {
   var item = store.getLocked("M21", supplierId, true);
   if (to.equals(item.status())) return;
   if (!from.equals(item.status())) throw new WorkflowViolation("invalid_transition");
-  if (a.actor().equals(item.createdBy())) throw new WorkflowViolation("second_person_required");
+  boolean alone = a.actor().equals(item.createdBy());
+  if (alone && !oneForSuppliers(a)) throw new WorkflowViolation("second_person_required");
   jdbc.update("UPDATE medicuria_operations.items SET status=?,version=version+1,last_actor=?,updated_at=clock_timestamp() WHERE id=?", to, a.actor(), supplierId);
   store.recordChange(a, derived(command, "supplier-status"), new OperationWorkflow.Item(item.id(), item.cell(), item.facility(), item.module(), item.recordType(), to,
     item.version() + 1, item.createdBy(), a.actor(), item.fields()), action, item.status());
+  if (alone) SecondPerson.audit(jdbc, a, "M21", supplierId, action + "_WITHOUT_SECOND_PERSON", command, "supplier|" + supplierId + "|" + to);
  }
  private void applySupplierStatus(OperationWorkflow.Actor a, UUID supplierId, String to, UUID command) {
   boolean suspend = "SUPPLIER_SUSPENDED".equals(to);
@@ -492,7 +500,7 @@ public final class ProcurementFormsService {
   String note = opt(r.note, 2000);
   return store.scoped(a, () -> {
    var prior = replay(a, r.commandId(), "INVOICE_MATCH", itemId);
-   if (prior != null) return prior;
+   if (prior != null) return payable(a, itemId, prior);
    var order = jdbc.queryForList("SELECT amount_minor,currency FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=?"
      + " AND item_id=?", a.cell(), a.facility(), itemId);
    if (order.isEmpty()) throw new WorkflowViolation("order_not_found");
@@ -521,8 +529,23 @@ public final class ProcurementFormsService {
    f.put("differenceMinor", diff); f.put("tolerancePercent", tol);
    if (note != null) f.put("note", note);
    // The counterpart is the person who recorded the invoice: insert() refuses them, unless the hospital allows one person.
-   return insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
+   var saved = insert(a, "INVOICE_MATCH", itemId, (UUID) v.get("recorded_by"), f, invoiced, String.valueOf(v.get("currency")).trim(), false, r.commandId());
+   if (within && SecondPerson.oneMay(jdbc, a, "M21", SecondPerson.INVOICE)
+     && Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM medicuria_operations.items WHERE id=? AND created_by=?) OR ?",
+      Boolean.class, itemId, a.actor(), a.actor().equals(v.get("recorded_by")))))
+    SecondPerson.audit(jdbc, a, "M21", itemId, "INVOICE_MATCHED_WITHOUT_SECOND_PERSON", r.commandId(), "match|" + saved.get("formId"));
+   return payable(a, itemId, saved);
   });
+ }
+ /**
+  * Says with the match whether the payment may follow. The person who asked for the goods could always decide a match here, but that match does not
+  * open the payment while the hospital wants a second person: they are told, instead of the cashier being refused later.
+  */
+ private Map<String, Object> payable(OperationWorkflow.Actor a, UUID itemId, Map<String, Object> form) {
+  if (!String.valueOf(form.get("fields")).contains("\"outcome\": \"MATCHED\"")) return form;
+  form.put("paymentMayFollow", FacilitySettings.number(jdbc, a.cell(), a.facility(), "M21", "supplier_payment_needs_match") == 0
+    || ProcurementGuards.matchStands(jdbc, a.cell(), a.facility(), itemId));
+  return form;
  }
 
  // ---------------------------------------------------------------- quotations

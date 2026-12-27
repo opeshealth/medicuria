@@ -4,6 +4,7 @@
 import Link from "next/link";
 import type {MouseEvent as ReactMouseEvent,ReactNode} from "react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {useLinkOn} from "../../lib/app-shell/link-on";
 import {workspaceNavigationIntent} from "../../lib/app-shell/navigation-intent";
 import {handOffActivePatient,isRecordId} from "../../lib/patient-context/active-patient";
 import {handOff as handOffM05} from "../../lib/clinical-notes-and-diagnoses/task-context";
@@ -49,9 +50,11 @@ export function patientTaskHref(screen:string,query?:Record<string,string|undefi
 /**
  * Opens another screen for this patient: the patient (and the visit, note, order or triage case) travel in memory and the destination
  * shows them at once in its patient banner, without asking for the patient again. Modified clicks (new tab) carry nothing.
+ * When the hospital switched the destination's module off, a button is left out and a plain link keeps its words only.
  */
 export function PatientTaskLink({screen,patient,encounter,note,order,result,triageCase,query,className,title,onNavigate,children,...rest}:PatientTaskLinkProps){
- const href=patientTaskHref(screen,query);
+ const href=patientTaskHref(screen,query),on=useLinkOn(screen);
+ if(!on)return className?null:<>{children}</>;
  if(!href)return <>{children}</>;
  return <Link href={href} className={className} title={title} aria-label={rest["aria-label"]} data-patient-task={screen} onClick={event=>{
   onNavigate?.(event);

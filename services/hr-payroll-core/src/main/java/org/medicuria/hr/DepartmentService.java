@@ -312,12 +312,12 @@ public class DepartmentService {
    String rule=FacilitySettings.text(FacilitySettings.current(db),"department_roster_approver");
    if(!approves(db,a))return m("items",List.of(),"canApprove",false,"approver",rule);
    List<Map<String,Object>> out=new ArrayList<>();
-   for(Map<String,Object> r:db.rows("SELECT r.id,r.department_id,d.code AS department_code,d.name AS department_name,r.period_start,r.period_end,r.revision,r.submitted_at,r.submitted_as,r.version,"+
+   for(Map<String,Object> r:db.rows("SELECT r.id,r.department_id,d.code AS department_code,d.name AS department_name,r.period_start,r.period_end,r.revision,r.submitted_at,r.submitted_as,r.version,r.single_person_allowed,"+
      "(SELECT s.given_name||' '||s.family_name FROM medicuria_hr.staff s WHERE s.user_ref=r.submitted_by LIMIT 1) AS submitted_by_name,"+
      "(SELECT count(*) FROM medicuria_hr.roster_shifts x WHERE x.roster_id=r.id) AS shift_count,"+
      "(SELECT count(*) FROM medicuria_hr.roster_shifts x WHERE x.roster_id=r.id AND x.staff_id IS NULL) AS vacancies "+
      "FROM medicuria_hr.rosters r JOIN medicuria_hr.departments d ON d.id=r.department_id WHERE r.status='SUBMITTED' ORDER BY r.period_start,d.name,r.id LIMIT 500"))
-    if(!prepared(db,a,(UUID)r.get("id")))out.add(r);
+    if(HrLimits.oneIsEnough(r)||!prepared(db,a,(UUID)r.get("id")))out.add(r);
    return m("items",out,"canApprove",true,"approver",rule);
   });
  }

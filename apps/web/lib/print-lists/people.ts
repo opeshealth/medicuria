@@ -5,6 +5,7 @@
 import type {Bi,Cell,Col,Lang,Section,Sheet,Tone} from "../../components/print-lists/types";
 import {facilityClockIn,facilityDay} from "../facility-format.ts";
 import {departmentName,titleIn} from "../service-names.ts";
+import {leaveWords} from "../hr/leave-words.ts";
 
 /** What every list needs to know: language, hospital time zone and day, and how the hospital writes a date. */
 export type Env={lang:Lang;zone:string;today:string;day?:(isoDay:string)=>string};
@@ -238,11 +239,7 @@ export function onDutySheet(e:Env,d:{day:string;units:UnitDay[];directory:Direct
 }
 
 // ---- leave
-const LEAVE:Record<string,Bi>={AL:["Annual leave","Congé annuel"],ANNUAL:["Annual leave","Congé annuel"],SICK:["Sick leave","Congé maladie"],MAT:["Maternity leave","Congé de maternité"],MATERNITY:["Maternity leave","Congé de maternité"],
- PAT:["Paternity leave","Congé de paternité"],PATERNITY:["Paternity leave","Congé de paternité"],FAM:["Family event","Événement familial"],FAMILY:["Family event","Événement familial"],UNPAID:["Unpaid leave","Congé sans solde"],
- STUDY:["Study leave","Congé de formation"],EXAM:["Examination leave","Congé d’examen"],COURT:["Court or civic duty","Devoir civique ou tribunal"],UNION:["Staff delegate duty","Mandat de délégué"],ACC:["Work accident leave","Congé d’accident de travail"]};
-/** The hospital's own leave types keep the hospital's own wording. */
-const leaveWord=(e:Env,code:string)=>{const k=code.toUpperCase().replace(/^(?:SYN|DEMO)[_-]/,"").replace(/[_-]LEAVE$/,"");return LEAVE[k]?.[ix(e.lang)]??code.charAt(0).toUpperCase()+code.slice(1).toLowerCase().replace(/[_-]+/g," ");};
+const leaveWord=(e:Env,code:string)=>leaveWords(code,e.lang);
 const LEAVE_STATE:Record<string,Bi>={SUBMITTED:["Waiting","En attente"],APPROVED:["Approved","Approuvé"]};
 /** 5.00 is 5, 2.50 is 2.5: the service's figure, not rounded. */
 const plain=(v:number|string)=>String(v).replace(/(\.\d*?)0+$/,"$1").replace(/\.$/,"");

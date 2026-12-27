@@ -7,7 +7,7 @@ import java.util.*;
 /**
  * Strict, bounded JSON for the safety platform and M07 commands (closed bodies, nested arrays/objects needed for reactions, reconciliation lines and governed
  * configuration). Duplicate keys, trailing data, malformed UTF-8, unknown escapes, fractions/exponents, depth over 6, more than 256 members per container, strings over 400
- * characters and bodies over 16 KiB are refused. Values are Map (insertion ordered), List, String, Long, Boolean or null.
+ * characters and bodies over 16 KiB are refused; only a caller that names its own limits ({@link #parse(byte[],int,int)}) reads a longer body. Values are Map (insertion ordered), List, String, Long, Boolean or null.
  */
 public final class SafetyJson {
  private SafetyJson(){}
@@ -15,13 +15,15 @@ public final class SafetyJson {
  private static final int MAX_DEPTH=6,MAX_MEMBERS=256,MAX_STRING=400;
 
  /** One JSON value and nothing after it. */
- public static Object parse(byte[] raw){
-  if(raw==null||raw.length==0||raw.length>MAX_BYTES)throw new IllegalArgumentException("size");
+ public static Object parse(byte[] raw){return parse(raw,MAX_BYTES,MAX_MEMBERS);}
+ /** The same strict reader for the one kind of content that is a long list: the caller names how many bytes, and how many items in one list, it takes. */
+ public static Object parse(byte[] raw,int maxBytes,int maxItems){
+  if(raw==null||raw.length==0||raw.length>maxBytes)throw new IllegalArgumentException("size");
   String s;
   try{s=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(raw)).toString();}
   catch(CharacterCodingException e){throw new IllegalArgumentException("utf8");}
   int[] i={0};
-  Object v=value(s,i,0);ws(s,i);
+  Object v=value(s,i,0,maxItems);ws(s,i);
   if(i[0]!=s.length())throw new IllegalArgumentException("trailing data");
   return v;
  }
@@ -36,7 +38,7 @@ public final class SafetyJson {
  private static void ws(String s,int[] i){while(i[0]<s.length()&&(s.charAt(i[0])==' '||s.charAt(i[0])=='\n'||s.charAt(i[0])=='\r'||s.charAt(i[0])=='\t'))i[0]++;}
  private static char peek(String s,int[] i){if(i[0]>=s.length())throw new IllegalArgumentException("eof");return s.charAt(i[0]);}
  /** One JSON value within the limits above. */
- private static Object value(String s,int[] i,int depth){
+ private static Object value(String s,int[] i,int depth,int maxItems){
   if(depth>MAX_DEPTH)throw new IllegalArgumentException("depth");
   ws(s,i);char c=peek(s,i);
   if(c=='{'){
@@ -44,7 +46,7 @@ public final class SafetyJson {
    if(peek(s,i)=='}'){i[0]++;return out;}
    while(true){
     ws(s,i);String k=str(s,i);ws(s,i);if(peek(s,i)!=':')throw new IllegalArgumentException("colon");i[0]++;
-    Object v=value(s,i,depth+1);
+    Object v=value(s,i,depth+1,maxItems);
     if(out.containsKey(k)||out.size()>=MAX_MEMBERS)throw new IllegalArgumentException("duplicate or too many keys");
     out.put(k,v);ws(s,i);char d=peek(s,i);i[0]++;
     if(d=='}')return out;
@@ -55,7 +57,7 @@ public final class SafetyJson {
    i[0]++;List<Object> out=new ArrayList<>();ws(s,i);
    if(peek(s,i)==']'){i[0]++;return out;}
    while(true){
-    out.add(value(s,i,depth+1));if(out.size()>MAX_MEMBERS)throw new IllegalArgumentException("too many items");
+    out.add(value(s,i,depth+1,maxItems));if(out.size()>maxItems)throw new IllegalArgumentException("too many items");
     ws(s,i);char d=peek(s,i);i[0]++;
     if(d==']')return out;
     if(d!=',')throw new IllegalArgumentException("separator");

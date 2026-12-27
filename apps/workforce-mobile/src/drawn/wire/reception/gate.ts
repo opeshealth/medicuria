@@ -44,9 +44,9 @@ const visitorRow = (p: Pass, ctx: Ctx): WireRow => ({
   status: late(p) ? { label: 'Inside past the time|Heure dépassée', tone: 'bad' } : { label: GATE[p.status] ?? words(p.status), tone: p.status === 'CHECKED_IN' ? 'ok' : 'info' },
   facts: [['Visiting|Visite à', visiting(p)], ['Telephone|Téléphone', p.phone], ['Badge code|Code du badge', p.code], ['Came in|Entrée', showDateTime(p.checkedInAt, ctx.lang)], ['Valid until|Valable jusqu’à', showDateTime(p.validUntil, ctx.lang)]], raw: p,
 });
-/** The time typed is today, or tomorrow when it has already passed; without one the pass lasts four hours. */
-const until = (time: string) => {
-  if (!time) return new Date(Date.now() + 4 * 3_600_000).toISOString();
+/** The time typed is today, or tomorrow when it has already passed; without one the pass lasts four hours, or less where the hospital allows less. */
+const until = (time: string, maxHours: number) => {
+  if (!time) return new Date(Date.now() + Math.min(4, maxHours) * 3_600_000).toISOString();
   const today = hospitalInstant(typedDate(hospitalToday()), time)!;
   return Date.parse(today) > Date.now() ? today : hospitalInstant(typedDate(addDays(hospitalToday(), 1)), time)!;
 };
@@ -54,11 +54,16 @@ const signIn: FormWire = {
   needs: RIGHT.givePass,
   fields: [
     { l: 'Name|Nom', ty: 'text', req: true }, { l: 'Visiting: patient or person|Visite à : patient ou personne', ty: 'text', req: true }, { l: 'Ward or place|Service ou lieu', ty: 'text' }, { l: 'Telephone|Téléphone', ty: 'tel' },
-    { l: 'Leaves before|Repart avant', ty: 'time', hint: 'Left empty: four hours from now.|Laissé vide : quatre heures à partir de maintenant.' },
+    { l: 'Leaves before|Repart avant', ty: 'time', hint: 'Left empty: four hours from now, or less if your hospital allows less.|Laissé vide : quatre heures à partir de maintenant, ou moins si votre hôpital permet moins.' },
   ],
   async submit({ values: v, key, ctx }) {
     if (v[1].trim().length > 64) throw refuse(ctx, 'Shorten the name of the person visited.', 'Raccourcissez le nom de la personne visitée.');
-    const validUntil = await once(`${key}:${v[4] ?? ''}`, () => until(v[4] ?? ''));
+    // The longest validity is the hospital's setting (visitor_pass_max_hours), sent with the passes. Who may not read the passes is still checked by the service.
+    const validUntil = await once(`${key}:${v[4] ?? ''}`, async () => {
+      const max = (await mx.get<{ maxHours?: number }>('hr', `${V}/passes`).catch((e: unknown) => { if ([403, 404].includes(statusOf(e) ?? 0)) return { maxHours: undefined }; throw e; })).maxHours ?? 24, at = until(v[4] ?? '', max);
+      if (Date.parse(at) > Date.now() + max * 3_600_000) throw refuse(ctx, `A pass lasts at most ${max} hours in this hospital. Choose an earlier time.`, `Un laissez-passer dure au plus ${max} heures dans cet hôpital. Choisissez une heure plus proche.`);
+      return at;
+    });
     const r = await mx.command<Pass | { pass: Pass }>('hr', 'POST', `${V}/passes`, { visitorName: v[0].trim(), phone: (v[3] ?? '').trim() || null, patientRef: v[1].trim(), wardLabel: (v[2] ?? '').trim() || null, validFrom: null, validUntil }, key).catch(told(ctx));
     const p = 'pass' in r ? r.pass : r;
     try { await step(ctx, p, 'check-in', stepKey(key, 1)); } catch (e) {

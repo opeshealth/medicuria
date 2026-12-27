@@ -13,7 +13,7 @@ import {recordNumber,sexShort} from "../../lib/registry/patient-search";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {bi} from "../support-clinics/register/text";
-import {mayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,moduleOn} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
 import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
@@ -61,7 +61,7 @@ const undoLink=(()=>{const href=detailed("M01-S06");return href?{label:b("Undo a
 /** The line under a patient name: when it was asked. The first eight characters of an internal reference tell the reader nothing. */
 const whenOf=(at:string|null|undefined,id:string):string=>at?showTime(at):shortCode(id);
 /* Reporting a duplicate and proposing a merge are one request of the registry: both patients are chosen here, by name and number, with the document
- * seen. Nothing is joined by it; a second person decides it in Merge approval and history. */
+ * seen. Nothing is joined by it; it is decided in Merge approval and history. */
 const evidenceFields:FieldDef[]=[{k:"kind",en:"Document seen",fr:"Pièce présentée",type:"select",req:true,opts:EVIDENCE_KINDS.map(k=>[k.en,k.fr] as const)},
  {k:"number",en:"Number on the document",fr:"Numéro de la pièce",type:"text",req:true,opts:[]}];
 const pairFields:readonly FieldDef[]=[{k:"keep",en:"Record kept",fr:"Dossier conservé",type:"patient",req:true,opts:[]},
@@ -76,11 +76,12 @@ async function askMerge(source:string,target:string,v:Record<string,string>,key:
 }
 const proposePair={
  createFields:async()=>pairFields,
- createAbout:(_v:unknown,lang:"en"|"fr")=>({notes:[lang==="fr"?"Une seconde personne décide dans Validation et historique des fusions.":"A second person decides in Merge approval and history."]}),
+ createAbout:(_v:unknown,lang:"en"|"fr")=>({notes:[lang==="fr"?"La décision se prend dans Validation et historique des fusions.":"It is decided in Merge approval and history."]}),
  create:(v:Record<string,string>,key:string)=>askMerge(v.close,v.keep,v,key),
 };
 const MERGE_LIST_MAX=100,PAIR_LIST_MAX=200;
 const merges:Conn={
+ secondBySetting:["a0"],
  ...proposePair,
  actCheck:{a0:mergeFacts,a1:async(row,lang)=>{const f=await mergeFacts(row,lang);return {notes:f.notes};}},noReason:["a1"],also:undoLink,
  why:b("The registry did not give the merge queue.","Le registre n'a pas donné la file des fusions."),link:detailed("M01-S06"),
@@ -259,6 +260,8 @@ const archive:Conn={
    return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
   },
  },
+ // The patient receives the document in the portal: without that module the form says so and cannot be sent.
+ actCheck:{a1:async(_row,lang)=>moduleOn("M18")?{notes:[]}:{notes:[],stop:lang==="fr"?"Le portail patient est désactivé dans cet hôpital : le document ne peut pas être remis au patient par le portail. Imprimez-le, ou demandez à un administrateur d’activer le portail.":"The patient portal is switched off at this hospital, so the document cannot be released to the patient there. Print it, or ask an administrator to switch the portal on."}},
 };
 
 /* ---------- M06 readings to verify: the quarantine of untrusted readings, decided by a different person ---------- */
@@ -302,7 +305,8 @@ const allergyDecide=(confirm:boolean)=>async(row:Row,v:Record<string,string>,key
  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
 };
 const allergyfix:Conn={
- why:b("The allergy service did not give the corrections waiting for a second person.","Le service des allergies n'a pas donné les corrections en attente d'une seconde personne."),
+ secondBySetting:["a0"],
+ why:b("The allergy service did not give the corrections waiting for confirmation.","Le service des allergies n'a pas donné les corrections en attente de confirmation."),
  actWhy:b("A correction is asked for from the allergy list of the patient's record, where the entries to change are chosen.","Une correction se demande depuis la liste des allergies du dossier du patient, où les entrées à modifier sont choisies."),
  actFields:{a1:[refuseCode]},noReason:["a1"],
  list:async()=>{
@@ -399,7 +403,8 @@ async function lifecycle(row:Row,operation:string,inputs:Record<string,string>,k
  return r.ok?{ok:true}:{ok:false,status:r.status,error:r.error};
 }
 const obsfix:Conn={
- why:b("The observation service did not give the corrections waiting for a second person.","Le service des constantes n'a pas donné les corrections en attente d'une seconde personne."),
+ secondBySetting:["a0"],
+ why:b("The observation service did not give the corrections waiting for confirmation.","Le service des constantes n'a pas donné les corrections en attente de confirmation."),
  actWhy:b("A reading is corrected from the observation screen of the patient, where the reading to replace is chosen; the original reading is never changed.","Une constante se corrige depuis l'écran des constantes du patient, où la mesure à remplacer est choisie ; la mesure d'origine n'est jamais modifiée."),
  list:async({signal})=>{
   const r=await http<{items:Correction[]}>("GET","/api/clinical/observation-governance/corrections?limit=200",{signal});
@@ -448,11 +453,13 @@ const medreassess:Conn={
 
 /* ---------- M09 administration corrections waiting for a countersignature (V1060) ---------- */
 type Pending={correctionId:string;doseId:string;patientId:string;correctionSeq:number;kind:string;reasonCode:string;doseValue:string|null;doseUnitCode:string|null;routeCode:string|null;occurredAt:string|null;correctedBy:string;recordedAt:string;own:boolean;
+ /** false: the reader corrected this dose and the hospital, or the dose itself, asks for another person. */mayCountersign?:boolean;
  medicationDisplay?:string|null;originalDoseValue?:string|null;originalDoseUnitCode?:string|null;originalRouteCode?:string|null;originalOccurredAt?:string|null};
 const DOSE="/api/dose-administration/proxy/";
 const medfix:Conn={
+ secondBySetting:["a0"],
  why:b("The administration service did not give the corrections waiting for a countersignature.","Le service d'administration n'a pas donné les corrections en attente de contreseing."),
- actWhy:b("A correction is recorded from the medication round of the patient. Dose records are only added to: a correction that is wrong is corrected again there, never refused or erased; only another person countersigns.","Une correction s'enregistre depuis la tournée des médicaments du patient. Les enregistrements de dose ne font que s'ajouter : une correction erronée se corrige à nouveau, jamais refusée ni effacée ; seule une autre personne contresigne."),
+ actWhy:b("A correction is recorded from the medication round of the patient. Dose records are only added to: a correction that is wrong is corrected again there, never refused or erased. Another person countersigns, unless the hospital’s settings let one person do it.","Une correction s'enregistre depuis la tournée des médicaments du patient. Les enregistrements de dose ne font que s'ajouter : une correction erronée se corrige à nouveau, jamais refusée ni effacée. Une autre personne contresigne, sauf si les paramètres de l’hôpital permettent à une seule personne de le faire."),
  list:async({signal})=>{
   const r=await http<{items:Pending[]}>("GET",DOSE+"countersignQueue",{signal});
   if(!r.ok)return {ok:false,phase:phaseOf(r.status,r.error)};
@@ -462,7 +469,9 @@ const medfix:Conn={
     // Drawn: "Medicine and time" (name of the original dose with its time) and "What was recorded" (the original dose, never changed).
    const first=[k.originalDoseValue?k.originalDoseValue+(k.originalDoseUnitCode?" "+k.originalDoseUnitCode:""):"",k.originalRouteCode?codeWords(k.originalRouteCode):"",k.originalOccurredAt?showTime(k.originalOccurredAt):""].filter(Boolean).join(" · ");
    const when=k.originalOccurredAt??k.occurredAt??k.recordedAt;
-   return {id:k.correctionId,ref:whenOf(k.recordedAt,k.correctionId),patientRef:k.patientId,state:"PENDING",by:k.correctedBy,at:k.recordedAt,
+   return {id:k.correctionId,ref:whenOf(k.recordedAt,k.correctionId),patientRef:k.patientId,state:"PENDING",
+    // The service would refuse this reader: no step is offered, and the record says who can take it.
+    ...(k.mayCountersign===false?{stepsOf:"OTHER_PERSON",waits:b("You recorded this correction. Another person must countersign it.","Vous avez saisi cette correction. Une autre personne doit la contresigner.")}:{}),by:k.correctedBy,at:k.recordedAt,
     values:{f0:recordNumber(k.patientId),f1:(k.medicationDisplay?k.medicationDisplay+" · ":"")+showTime(when),f2:first||shortCode(k.doseId),
      f3:codeWords(k.kind)+(amended?": "+amended:"")+" ("+codeWords(k.reasonCode)+")"}};
   })};
@@ -482,7 +491,19 @@ const CONNS_21:Conns={
 /* ---------- settings: "Device readings must be verified" (M06, V1061; default off; changed with a reason) ---------- */
 type DeviceSetting={setting:{version:number;required:boolean;secondPerson:boolean;pending:{proposalId:string;required:boolean;reason:string}|null}};
 const DEVICE_SETTING="/api/clinical/observation-governance/device-verification";
+/** Rule "another person decides a merge" (clinical-core, registration.merge_second_person): the value in force, changed in the control panel. */
+const MERGE_RULE="registration.merge_second_person";
 const TOGGLES_21:Record<string,SettingToggle>={
+ two:{
+  // Undoing follows a rule of its own (registration.unmerge_second_person), so its sentence is true whatever that rule says.
+  note:b("Changed in the control panel. Undoing a merge needs another person, unless your hospital lets one person do both.","Se modifie dans le panneau de contrôle. Annuler une fusion exige une autre personne, sauf si votre hôpital permet à une seule personne de faire les deux."),
+  readOnly:true,
+  read:async(signal)=>{const r=await http<{rules?:{key:string;enabled:boolean;version:number}[]}>("GET","/api/hospital-settings/proxy/workflow-rules",{signal});
+   if(!r.ok)return {ok:false,status:r.status,error:r.error};
+   const rule=Array.isArray(r.data?.rules)?r.data.rules.find(x=>x.key===MERGE_RULE):undefined;
+   return rule&&typeof rule.enabled==="boolean"?{ok:true,on:rule.enabled,version:rule.version}:{ok:false,status:503,error:"unavailable"};},
+  write:async()=>({ok:false,status:405,error:"method_not_allowed"}),
+ },
  obs:{
   note:b("Applies to readings sent with the device they came from: those are held until another person verifies them. The bedside screens do not send the device yet, so today no reading is held.","S'applique aux mesures envoyées avec l'appareil d'origine : elles sont retenues jusqu'à vérification par une autre personne. Les écrans de chevet n'envoient pas encore l'appareil, donc aucune mesure n'est retenue aujourd'hui."),
   read:async(signal)=>{const r=await http<DeviceSetting>("GET",DEVICE_SETTING,{signal});

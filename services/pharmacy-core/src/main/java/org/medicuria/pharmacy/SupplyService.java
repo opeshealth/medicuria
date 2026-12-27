@@ -108,17 +108,19 @@ public class SupplyService {
   String product=(String)db.scoped(a,()->db.one("SELECT product_code FROM "+S+"order_feed WHERE order_ref=?",order)).get("productCode");
   return MedicineCodes.match(medicines.entries(a),product).codes();
  }
- private boolean controlled(List<String> codes){
-  return !db.rows("SELECT 1 FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND body->>'controlled'='true' AND config_key IN ("+marks(codes.size())+") LIMIT 1",codes.toArray()).isEmpty();
+ /** The hospital's rule, or a name on the fixed controlled list. byName: read before the transaction opens. */
+ private boolean controlled(List<String> codes,Set<String> byName){
+  return codes.stream().anyMatch(byName::contains)||!db.rows("SELECT 1 FROM "+S+"governed_config_versions WHERE kind='PRODUCT_CONTROL' AND status='ACTIVE' AND body->>'controlled'='true' AND config_key IN ("+marks(codes.size())+") LIMIT 1",codes.toArray()).isEmpty();
  }
  /** Where the prescribed medicine is in stock, for the nurse who takes a dose without the pharmacy: place and quantity, no price and no patient. */
  public Map<String,Object> wardStock(Actor a,UUID order){
   dispenses.requireOrderRead(a,order);
   List<String> codes=codesOf(a,order);
+  Set<String> byName=MedicineCodes.controlledByName(medicines.entries(a));
   return db.scoped(a,()->{
    Map<String,BigDecimal> sum=new TreeMap<>();
    for(Map<String,Object> r:places(order,codes,null))sum.merge((String)r.get("locationCode"),new BigDecimal(r.get("available").toString()),BigDecimal::add);
-   return m("orderRef",order,"unit",db.one("SELECT unit FROM "+S+"order_feed WHERE order_ref=?",order).get("unit"),"controlled",controlled(codes),
+   return m("orderRef",order,"unit",db.one("SELECT unit FROM "+S+"order_feed WHERE order_ref=?",order).get("unit"),"controlled",controlled(codes,byName),
     "places",sum.entrySet().stream().map(e->m("locationCode",e.getKey(),"available",e.getValue().toPlainString())).toList());
   });
  }
@@ -129,8 +131,12 @@ public class SupplyService {
   BigDecimal q=Domain.qty(b.quantity());
   dispenses.requireOrderRead(a,b.orderRef());
   List<String> codes=codesOf(a,b.orderRef());
+  List<MedicineCodes.Entry> list=medicines.entries(a);
+  // Without the list a controlled name cannot be recognised, so nothing leaves a ward's stock unseen.
+  if(list==null&&medicines.connected())throw new Violation("medicines_list_unavailable");
+  Set<String> byName=MedicineCodes.controlledByName(list);
   return db.command(a,key,"ward_stock.use",b,()->{
-   if(controlled(codes))throw new Violation("controlled_through_pharmacy");
+   if(controlled(codes,byName))throw new Violation("controlled_through_pharmacy");
    if(!db.rows("SELECT 1 FROM "+S+"ward_stock_uses WHERE dose_ref=?",b.doseRef()).isEmpty())throw new Violation("already_recorded");
    List<Map<String,Object>> found=places(b.orderRef(),codes,location);
    Map<String,Object> batch=found.stream().filter(r->new BigDecimal(r.get("available").toString()).compareTo(q)>=0).findFirst().orElseThrow(()->new Violation("no_eligible_stock"));
@@ -164,6 +170,9 @@ public class SupplyService {
     String own=(String)c.get("configKey");
     if(!pageOf.containsKey(own))for(String code:MedicineCodes.match(list,own).codes())pageOf.putIfAbsent(code,own);
    }
+   // A medicine whose name is on the fixed list has its page too, also while an old rule still says "not controlled".
+   for(String own:MedicineCodes.controlledByName(list))
+    if(MedicineCodes.isEntryId(own)&&!pageOf.containsKey(own))for(String code:MedicineCodes.match(list,own).codes())pageOf.putIfAbsent(code,own);
    Map<String,Map<String,Object>> pages=new LinkedHashMap<>();
    if(!pageOf.isEmpty()){
     List<String> codes=List.copyOf(pageOf.keySet());

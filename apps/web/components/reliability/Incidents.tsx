@@ -1,8 +1,8 @@
 "use client";
 /** Technical incidents: declare, acknowledge, follow and close. */
 import {ArrowUp,Check,CheckCheck,MousePointerClick,Plus,ShieldCheck,Siren,UserPlus,Wrench} from "lucide-react";
-import {stateWord} from "./state-words";
-import {useState} from "react";
+import {partWord,stateWord} from "./state-words";
+import {useEffect,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,Pager,RlFrame,fmtTime,styles,toneFor,useLoad,useRl} from "./ui";
 import {call,UUID_RE} from "../../lib/reliability/client";
 import type {Failure,Page} from "../../lib/reliability/client";
@@ -13,6 +13,8 @@ type Inc={id:string;number:number;title:string;severity:string;status:string;ser
  timeline?:{kind:string;text:string;actorId:string;at:string}[]};
 type Board={services:{serviceKey:string;name:string}[]};
 
+/** The service another page asks to report (?service=pharmacy-core); null when the address names none or something that is no service name. */
+export function serviceToReport(search:string):string|null{const name=new URLSearchParams(search).get("service");return name&&/^[a-z][a-z0-9-]{1,59}$/.test(name)?name:null;}
 /** Technical incidents: open, assign, add notes and evidence, close. Each step is on the version that was read. */
 function Body(){
  const {t,lang,who}=useRl();
@@ -24,6 +26,19 @@ function Body(){
  const detail=useLoad<Inc|null>(s=>sel?call<Inc>("GET",`incidents/${sel}`,{signal:s}):Promise.resolve({ok:true as const,status:200,data:null}),[sel]);
  const people=useStaffDirectory();
  const board=useLoad<Board>(s=>call<Board>("GET","health-board",{signal:s}),[]);
+ const [asked,setAsked]=useState<string|null>(null);
+ // Read after the first drawing, because the server does not know the address: the title is written in words and stays free to change.
+ useEffect(()=>{
+  const name=serviceToReport(window.location.search);if(!name)return;
+  setAsked(name);setTitle(old=>old||partWord(lang,name)+(lang==="fr"?" : ne répond pas":": not answering"));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
+ // The service is chosen only when this form offers it (the API refuses one that is not registered), and once, so a later choice stands.
+ useEffect(()=>{
+  if(!asked||!board.data)return;
+  if(board.data.services.some(x=>x.serviceKey===asked))setSvc(old=>old||asked);
+  setAsked(null);
+ },[asked,board.data]);
  const act=async(p:ReturnType<typeof call>,done?:string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const r=await p;setBusy(false);

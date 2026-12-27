@@ -118,6 +118,14 @@
       "items": {
        "$ref": "#/components/schemas/UnitRole"
       }
+     },
+     "requestsOff": {
+      "type": "boolean",
+      "description": "True on the laboratory's unit while the setting laboratory_may_request_stock is 0: a new request is refused (laboratory_stock_requests_off), so the forms do not offer one. Absent from an earlier service: treat as false."
+     },
+     "mayRequestMedicines": {
+      "type": "boolean",
+      "description": "True while the setting medicine_request_units names this unit: its members may ask the stores for medicines (POST medicine-requests). Absent from an earlier service: only the unit PHARMACY may."
      }
     }
    },
@@ -787,6 +795,10 @@
       ],
       "pattern": "^REQ-[0-9]{4,9}$",
       "description": "The request whose missing quantity this back-order supplies."
+     },
+     "ownDecisionAllowed": {
+      "type": "boolean",
+      "description": "True when the hospital set M22 stock_request_needs_second_person to 0: the person who asked or reported may also decide."
      }
     }
    },
@@ -1399,6 +1411,10 @@
        "string",
        "null"
       ]
+     },
+     "ownDecisionAllowed": {
+      "type": "boolean",
+      "description": "True when the hospital set M22 stock_request_needs_second_person to 0: the person who asked or reported may also decide."
      }
     }
    },
@@ -3007,7 +3023,8 @@
        }
       }
      }
-    }
+    },
+    "description": "Refused with self_approval_denied for the person who asked, unless the hospital set M22 stock_request_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_REQUEST_HEAD_APPROVED or STOCK_REQUEST_HEAD_REJECTED, each with _WITHOUT_SECOND_PERSON)."
    }
   },
   "/api/v1/operations/M22/stores/requests/{requestNo}/approve": {
@@ -3107,7 +3124,8 @@
        }
       }
      }
-    }
+    },
+    "description": "Refused with self_approval_denied for the person who asked, unless the hospital set M22 stock_request_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_REQUEST_APPROVED_WITHOUT_SECOND_PERSON)."
    }
   },
   "/api/v1/operations/M22/stores/requests/{requestNo}/reject": {
@@ -3207,7 +3225,8 @@
        }
       }
      }
-    }
+    },
+    "description": "Refused with self_approval_denied for the person who asked, unless the hospital set M22 stock_request_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_REQUEST_REJECTED_WITHOUT_SECOND_PERSON)."
    }
   },
   "/api/v1/operations/M22/stores/requests/{requestNo}/pick": {
@@ -4002,7 +4021,7 @@
       "hospitalWorkforceBearer": []
      }
     ],
-    "description": "Records what was found. No balance changes: the stock left the store at issue.",
+    "description": "Refused with maker_checker_denied for the person who reported it, unless the hospital set M22 stock_request_needs_second_person to 0 (default 1). Then the same person may decide, and the audit log says so (STOCK_SHORT_DELIVERY_CLOSED_WITHOUT_SECOND_PERSON). Records what was found. No balance changes: the stock left the store at issue.",
     "x-java-controller": "StockRequestApi",
     "x-required-permission": "m22:adjust; never the person who reported it",
     "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
@@ -4292,6 +4311,7 @@
   "/api/v1/operations/M22/stores/medicine-requests/{requestNo}/decision": {
    "post": {
     "operationId": "MedicineRequestApi_post_medicine_requests_requestNo_decision",
+    "description": "Refused with self_approval_denied for the person who asked, unless the hospital set M22 medicine_request_needs_second_person to 0 (default 1). Then the same person may answer, and the audit log says so (STOCK_MEDICINE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON).",
     "tags": [
      "MedicineRequestApi"
     ],

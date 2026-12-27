@@ -26,6 +26,9 @@ public final class BloodRequestApi {
   // offset lets the screen read on past one page, so a long request list is never cut silently.
   return store.list(admission.requireAuthoritativeGrant(jwt),patientRef,status,limit,offset);
  }
+ /** The products, the largest number of units and the validity of a sample of this hospital (settings, V1690), for the request forms. */
+ @GetMapping("/options")
+ public Options options(@AuthenticationPrincipal Jwt jwt){return store.options(admission.requireAuthoritativeGrant(jwt));}
  @PostMapping @ResponseStatus(HttpStatus.CREATED)
  public RequestView create(@RequestBody NewRequest request,@AuthenticationPrincipal Jwt jwt){
   if(request==null||request.commandId()==null)throw new WorkflowViolation("idempotency_key_required");

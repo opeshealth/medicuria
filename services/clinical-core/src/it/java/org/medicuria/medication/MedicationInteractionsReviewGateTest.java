@@ -42,6 +42,16 @@ final class MedicationInteractionsReviewGateTest {
  @Test void reviewWithoutContentDoesNotCoverNewlyInstalledContent()throws Exception{
   assertFalse(MedicationInteractions.reviewCovers("FINDINGS",1,FINDINGS,MedicationInteractions.reviewRow(row("NOT_CONFIGURED",null,FINDINGS))));
  }
+ /** Only a proposal of the interaction list may be long; another kind, or another body, keeps the limits of the strict reader. */
+ @Test void onlyTheInteractionListMayBeLong(){
+  String id="11111111-1111-4111-8111-111111111111",pair="{\"a\":[\""+id+"\"],\"b\":[\""+id+"\"],\"severity\":\"MAJOR\",\"code\":\"SYNTH_PAIR\",\"action\":\"BLOCK\"}";
+  String pairs=String.join(",",java.util.Collections.nCopies(5000,pair));
+  byte[] list=("{\"kind\":\"M08_INTERACTION_CONTENT\",\"payload\":{\"pairs\":["+pairs+"]}}").getBytes(),rules=("{\"kind\":\"M08_RULE_PACKAGE\",\"payload\":{\"rules\":["+pairs+"]}}").getBytes();
+  assertEquals("M08_INTERACTION_CONTENT",MedicationHttpHandler.configBody(list).get("kind"));
+  assertThrows(IllegalArgumentException.class,()->MedicationHttpHandler.configBody(rules));
+  assertThrows(IllegalArgumentException.class,()->org.medicuria.safety.SafetyJson.parseObject(list));
+  assertThrows(IllegalArgumentException.class,()->MedicationInteractions.read(("["+pairs+","+pair+"]").getBytes()));
+ }
  @Test void contentVersionZeroIsNotNoContent()throws Exception{
   assertFalse(MedicationInteractions.reviewCovers("NOT_CONFIGURED",null,FINDINGS,MedicationInteractions.reviewRow(row("NOT_CONFIGURED",0,FINDINGS))));
  }

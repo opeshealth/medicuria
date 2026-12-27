@@ -63,6 +63,13 @@ const LAT: Record<string, string> = { Left: 'LEFT', Right: 'RIGHT', 'Both sides'
 const PRI: Record<string, string> = { Planned: 'ELECTIVE', Urgent: 'URGENT', Emergency: 'EMERGENCY' };
 const LENGTH: Record<string, number> = { '30 minutes': 30, '1 hour': 60, '2 hours': 120, '3 hours': 180, '4 hours': 240 };
 const ANAES: Bi[] = ['General|Générale', 'Spinal|Rachianesthésie', 'Local|Locale'];
+/** The next list start on the hospital's clock: today when it is still to come, else tomorrow. */
+export function nextListStart(minutes: number, now = new Date()): Values {
+  if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1439) return {};
+  const two = (n: number) => String(n).padStart(2, '0'), time = `${two(Math.floor(minutes / 60))}:${two(minutes % 60)}`;
+  const today = typedDate(hospitalToday(now)), at = hospitalInstant(today, time);
+  return { 4: at && Date.parse(at) > now.getTime() ? today : typedDate(hospitalToday(new Date(now.getTime() + 24 * 3_600_000))), 5: time };
+}
 const book: FormWire = {
   fields: [
     { l: 'Patient', ty: 'select', req: true, options: (ctx) => patientOptions(ctx), find: findPatients }, { l: 'Procedure|Intervention', ty: 'select', req: true, options: chosen('PROCEDURE') },
@@ -71,6 +78,11 @@ const book: FormWire = {
     { l: 'Date', ty: 'date', req: true }, { l: 'Time|Heure', ty: 'time', req: true }, { l: 'How long|Durée', ty: 'select', req: true, o: ['30 minutes', '1 hour|1 heure', '2 hours|2 heures', '3 hours|3 heures', '4 hours|4 heures'] }, { l: 'Room|Salle', ty: 'select', req: true, options: chosen('ROOM') },
     { l: 'Urgency|Urgence', ty: 'select', req: true, o: ['Planned|Programmée', 'Urgent|Urgente', 'Emergency|Urgence vitale'] }, { l: 'Anaesthesia|Anesthésie', ty: 'select', o: ANAES },
   ],
+  /** Date and time start at the next list start of the hospital (setting theatre_list_start_minutes); anyone may change them. Not read: empty, as before. */
+  initial: async (): Promise<Values> => {
+    const list = rows((await get(`${M}/facility-settings`).catch(() => null))?.settings), minutes = list.find((x) => x.key === 'theatre_list_start_minutes')?.value;
+    return typeof minutes === 'number' ? nextListStart(minutes) : {};
+  },
   check: (v) => (v[4] && v[5] && Date.parse(hospitalInstant(v[4], v[5]) ?? '') < Date.now() ? ['The date and time are already past.|La date et l’heure sont déjà passées.'] : []),
   submit: async ({ values: v, key, ctx }) => {
     const start = hospitalInstant(v[4], v[5])!, kind = ANAES.find((a) => a.split('|')[0] === v[9]);
@@ -172,9 +184,20 @@ const move: FormWire = {
     return sent('The set is moved.|La boîte a changé d’étape.');
   },
 };
+/** The ceiling of the database. The hospital may set a lower one (cssd_set_max_pieces); when that cannot be read the service still refuses. */
+const PIECES = 500;
+const piecesWord = (most: number): Bi => `Pieces: write a whole number from 1 to ${most}.|Pièces : écrivez un nombre entier de 1 à ${most}.`;
+const mostPieces = async (): Promise<number> => {
+  const list = rows((await get(`${M}/facility-settings`).catch(() => null))?.settings), most = Number(list.find((x) => x.key === 'cssd_set_max_pieces')?.value);
+  return most >= 1 ? Math.min(most, PIECES) : PIECES;
+};
 const newSet: FormWire = {
-  fields: [{ l: 'Name|Nom', ty: 'text', req: true }, { l: 'Pieces|Pièces', ty: 'number', req: true }], check: (v) => (v[1] && !(/^[1-9]\d{0,2}$/.test(v[1].trim()) && Number(v[1]) <= 500) ? ['Pieces: write a whole number from 1 to 500.|Pièces : écrivez un nombre entier de 1 à 500.'] : []),
-  submit: async ({ values: v, key, ctx }) => { await op(ctx, `${C}/sets`, { name: v[0], pieces: Number(v[1]) }, key); return sent('Set created.|Boîte créée.'); },
+  fields: [{ l: 'Name|Nom', ty: 'text', req: true }, { l: 'Pieces|Pièces', ty: 'number', req: true }], check: (v) => (v[1] && !(/^[1-9]\d{0,2}$/.test(v[1].trim()) && Number(v[1]) <= PIECES) ? [piecesWord(PIECES)] : []),
+  submit: async ({ values: v, key, ctx }) => {
+    const most = await mostPieces();
+    if (Number(v[1]) > most) throw new ApiError(422, say(piecesWord(most), ctx));
+    await op(ctx, `${C}/sets`, { name: v[0], pieces: Number(v[1]) }, key); return sent('Set created.|Boîte créée.');
+  },
 };
 const outNow = (s: Raw) => str(s.state) === 'OUT_OF_SERVICE';
 const machines = async (ctx: Ctx, keep: (s: Raw) => boolean): Promise<Option[]> => {
@@ -221,7 +244,7 @@ async function cycles(ctx: Ctx): Promise<WireRow[]> {
 }
 const running = (v: Values) => v.state === 'RUNNING';
 const result: FormWire = {
-  note: 'First the readings of the machine are written. Then another person accepts or refuses the load.|D’abord on note les valeurs de l’appareil. Ensuite une autre personne accepte ou refuse la charge.',
+  note: 'First the readings of the machine are written. Then the load is accepted or refused: by another person, unless your hospital lets one person do both.|D’abord on note les valeurs de l’appareil. Ensuite la charge est acceptée ou refusée : par une autre personne, sauf si votre hôpital laisse une seule personne faire les deux.',
   fields: [
     { l: 'Indicator|Indicateur', ty: 'select', req: true, o: ['Passed|Conforme', 'Failed|Non conforme'] }, { l: 'Temperature (°C)|Température (°C)', ty: 'number', req: true, when: running }, { l: 'Pressure (bar)|Pression (bar)', ty: 'number', req: true, when: running },
     { l: 'Time held (minutes)|Durée du plateau (minutes)', ty: 'number', req: true, when: running }, { l: 'Note', ty: 'textarea', req: true, when: (v) => !running(v) && v[0] === 'Failed' },
@@ -231,7 +254,7 @@ const result: FormWire = {
     const path = `${C}/cycles/${seg(row!.id)}`, ok = v[0] === 'Passed';
     if (rawOf(row).state === 'RUNNING') {
       await op(ctx, `${path}/values`, { temperatureC: num(v[1]), pressureBar: num(v[2]), holdingMinutes: num(v[3]), indicator: ok ? 'PASS' : 'FAIL' }, key);
-      return sent('Saved. Another person now accepts the load.|Enregistré. Une autre personne accepte maintenant la charge.');
+      return sent('Saved. The load now waits to be accepted.|Enregistré. La charge attend maintenant d’être acceptée.');
     }
     await op(ctx, `${path}/release`, { decision: ok ? 'RELEASE' : 'FAIL', ...(v[4] ? { note: v[4] } : {}) }, key);
     return sent(ok ? 'Accepted: the sets are sterile.|Accepté : les boîtes sont stériles.' : 'Refused: the sets go back.|Refusé : les boîtes repartent.');

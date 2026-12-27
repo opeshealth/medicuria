@@ -132,7 +132,7 @@ test("active acuity labels come from the governed policy only; nothing is defaul
  const none=await readActiveAcuityLabels(get(),{env,fetcher:upstream([],json({active:null,versions:[]}))});
  assert.equal(none.status,200);assert.deepEqual(await none.json(),{active:null});
  const some=await readActiveAcuityLabels(get(),{env,fetcher:upstream([],json({active:{policyId,version:2,labels:[{code:"SYN-A",rank:1,labelEn:"Synthetic A",labelFr:"Synthetique A",reassessAfterSeconds:60}]},versions:[{policyId,version:2,status:"ACTIVE"}]}))});
- const body=await some.json();assert.equal(body.active.labels.length,1);assert.ok(!("reassessAfterSeconds" in body.active.labels[0])&&!("versions" in body));
+ const body=await some.json();assert.equal(body.active.labels.length,1);assert.equal(body.active.labels[0].reassessAfterSeconds,60,"the reassessment time of the policy is shown on the emergency settings");assert.ok(!("versions" in body));
  assert.equal((await readActiveAcuityLabels(get(),{env,fetcher:upstream([],json({active:{policyId:"x",version:1,labels:[]}}))})).status,503);
  const noCap=new Request("https://staff.examplehospital.cm/x",{headers:{cookie:STAFF_COOKIE+"="+cookie(["triage:read"])}});
  assert.equal((await readActiveAcuityLabels(noCap,{env,fetcher:upstream([],json({active:null}))})).status,404);

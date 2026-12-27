@@ -15,8 +15,8 @@ import org.medicuria.security.TrustedAccessContext;
 
 /**
  * M04 ward settings HTTP adapter (V821, {@link WardObservationSettings}). Scope comes only from the verified bearer.
- *   GET  /api/v1/clinical/adt/ward-observation-settings                       values in force, defaults, bounds, open proposal (bed:read)
- *   POST /api/v1/clinical/adt/ward-observation-settings                       {commandId,values:{...7 numbers, 2 flags},reasonCode}  propose
+ *   GET  /api/v1/clinical/adt/ward-observation-settings                       values in force, defaults, bounds, open proposal, secondPerson (bed:read)
+ *   POST /api/v1/clinical/adt/ward-observation-settings                       {commandId,values:{...7 numbers, 2 flags},reasonCode}  propose; applied at once while the rule ward.limits_second_person is off
  *   POST /api/v1/clinical/adt/ward-observation-settings/{version}/decision    {commandId,decision:APPROVE|DECLINE,reasonCode}  another person
  * All writes need clinical:workflow_rules. Mounted through {@link WardListSettingsHttpHandler}.
  */

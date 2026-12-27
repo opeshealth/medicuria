@@ -29,6 +29,9 @@ public final class WardListSettingsTest {
   ok("invalid_settings".equals(refused(()->WardListSettings.checkChange(admin,cmd,0L,30,"bad reason"))),"reason code shape");
   ok("invalid_settings".equals(refused(()->WardListSettings.checkChange(admin,null,0L,30,"LOCAL_POLICY"))),"command id required");
   ok(refused(()->WardListSettings.checkChange(admin,cmd,0L,14,"LOCAL_POLICY"))==null,"admin may set 14");
+  ok(refused(()->WardListSettings.checkChange(admin,cmd,0L,null,31,"LOCAL_POLICY"))==null,"the planning days alone may change (V1544)");
+  ok("invalid_settings".equals(refused(()->WardListSettings.checkChange(admin,cmd,0L,null,91,"LOCAL_POLICY"))),"91 planning days refused");
+  ok("invalid_settings".equals(refused(()->WardListSettings.checkChange(admin,cmd,0L,null,null,"LOCAL_POLICY"))),"a change names a value");
   // The connection is never opened on a refused change.
   try{WardListSettings.change(null,reader,cmd,0L,30,"LOCAL_POLICY",java.time.Instant.EPOCH);throw new AssertionError("expected refusal");}
   catch(WardListSettings.Refused e){ok("permission_denied".equals(e.code()),"change refused before SQL");}

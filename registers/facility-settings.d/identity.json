@@ -4,6 +4,8 @@
   "module": "M01",
   "labelEn": "Validity of a verified identity proof (days)",
   "labelFr": "Validité d'une preuve d'identité vérifiée (jours)",
+  "helpEn": "After this many days an identity that was fully verified must be checked again. A smaller number asks patients for their papers more often.",
+  "helpFr": "Après ce nombre de jours, une identité pleinement vérifiée doit être contrôlée de nouveau. Un nombre plus petit redemande plus souvent les papiers aux patients.",
   "type": "integer",
   "default": 90,
   "min": 1,
@@ -21,7 +23,45 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "verifiedDays"
+   "valuePath": "verifiedDays",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "provisionalDays": "provisionalDays",
+     "presentMinutes": "presentMinutes",
+     "intakeMinutes": "intakeMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "verifiedDays",
+      "labelEn": "Validity of a verified identity proof (days)",
+      "labelFr": "Validité d'une preuve d'identité vérifiée (jours)",
+      "type": "integer",
+      "min": 1,
+      "max": 365,
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -29,6 +69,8 @@
   "module": "M01",
   "labelEn": "Validity of a provisional identity proof (days)",
   "labelFr": "Validité d'une preuve d'identité provisoire (jours)",
+  "helpEn": "After this many days a provisional identity, given without full papers, is no longer accepted. A smaller number makes staff complete the file sooner.",
+  "helpFr": "Après ce nombre de jours, une identité provisoire, donnée sans tous les papiers, n’est plus acceptée. Un nombre plus petit oblige à compléter le dossier plus vite.",
   "type": "integer",
   "default": 7,
   "min": 1,
@@ -46,7 +88,45 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "provisionalDays"
+   "valuePath": "provisionalDays",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "presentMinutes": "presentMinutes",
+     "intakeMinutes": "intakeMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "provisionalDays",
+      "labelEn": "Validity of a provisional identity proof (days)",
+      "labelFr": "Validité d'une preuve d'identité provisoire (jours)",
+      "type": "integer",
+      "min": 1,
+      "max": 30,
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -54,6 +134,8 @@
   "module": "M01",
   "labelEn": "Time to present a proof (minutes)",
   "labelFr": "Délai de présentation de la preuve (minutes)",
+  "helpEn": "Once the identity was checked, the next step must use that check within this time. After it, the check is made again.",
+  "helpFr": "Une fois l’identité contrôlée, l’étape suivante doit utiliser ce contrôle dans ce délai. Ensuite, le contrôle est refait.",
   "type": "integer",
   "default": 10,
   "min": 2,
@@ -71,7 +153,45 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "presentMinutes"
+   "valuePath": "presentMinutes",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "provisionalDays": "provisionalDays",
+     "intakeMinutes": "intakeMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "presentMinutes",
+      "labelEn": "Time to present a proof (minutes)",
+      "labelFr": "Délai de présentation de la preuve (minutes)",
+      "type": "integer",
+      "min": 2,
+      "max": 15,
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -79,6 +199,8 @@
   "module": "M01",
   "labelEn": "Time to use a proof for a new booking (minutes)",
   "labelFr": "Délai d'utilisation pour un nouveau rendez-vous (minutes)",
+  "helpEn": "A new booking must be finished within this time after the identity check. After it, the check is made again.",
+  "helpFr": "Une nouvelle réservation doit être terminée dans ce délai après le contrôle d’identité. Ensuite, le contrôle est refait.",
   "type": "integer",
   "default": 30,
   "min": 5,
@@ -96,7 +218,45 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "intakeMinutes"
+   "valuePath": "intakeMinutes",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "provisionalDays": "provisionalDays",
+     "presentMinutes": "presentMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "intakeMinutes",
+      "labelEn": "Time to use a proof for a new booking (minutes)",
+      "labelFr": "Délai d'utilisation pour un nouveau rendez-vous (minutes)",
+      "type": "integer",
+      "min": 5,
+      "max": 60,
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -104,6 +264,8 @@
   "module": "M01",
   "labelEn": "Purposes that need a verified identity",
   "labelFr": "Usages qui exigent une identité vérifiée",
+  "helpEn": "For the uses ticked here a provisional identity is not enough: the patient’s identity must be fully verified.",
+  "helpFr": "Pour les usages cochés ici, une identité provisoire ne suffit pas : l’identité du patient doit être pleinement vérifiée.",
   "type": "list",
   "default": null,
   "scope": "facility",
@@ -119,7 +281,62 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "verifiedPurposes"
+   "valuePath": "verifiedPurposes",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "provisionalDays": "provisionalDays",
+     "presentMinutes": "presentMinutes",
+     "intakeMinutes": "intakeMinutes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "verifiedPurposes",
+      "labelEn": "Purposes that need a verified identity",
+      "labelFr": "Usages qui exigent une identité vérifiée",
+      "type": "text",
+      "tick": [
+       "BOOK",
+       "WAITLIST",
+       "ARRIVAL"
+      ],
+      "optionLabels": {
+       "BOOK": [
+        "Booking",
+        "Réservation"
+       ],
+       "WAITLIST": [
+        "Waiting list",
+        "Liste d’attente"
+       ],
+       "ARRIVAL": [
+        "Arrival",
+        "Arrivée"
+       ]
+      },
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -127,6 +344,8 @@
   "module": "M01",
   "labelEn": "Accepted identity checks",
   "labelFr": "Contrôles d'identité acceptés",
+  "helpEn": "These are the ways in which staff may check who the patient is. A way that is not ticked is no longer offered.",
+  "helpFr": "Ce sont les moyens par lesquels le personnel peut vérifier qui est le patient. Un moyen non coché n’est plus proposé.",
   "type": "list",
   "default": "DEMOGRAPHICS,MRN,DOCUMENT,GUARDIAN,PROVISIONAL_RECORD",
   "allowed": [
@@ -149,7 +368,72 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "evidenceKinds"
+   "valuePath": "evidenceKinds",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "provisionalDays": "provisionalDays",
+     "presentMinutes": "presentMinutes",
+     "intakeMinutes": "intakeMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "documentTypes": "documentTypes",
+     "registrarMayProve": "registrarMayProve"
+    },
+    "fields": [
+     {
+      "name": "evidenceKinds",
+      "labelEn": "Accepted identity checks",
+      "labelFr": "Contrôles d'identité acceptés",
+      "type": "text",
+      "tick": [
+       "DEMOGRAPHICS",
+       "MRN",
+       "DOCUMENT",
+       "GUARDIAN",
+       "PROVISIONAL_RECORD"
+      ],
+      "optionLabels": {
+       "DEMOGRAPHICS": [
+        "Name and date of birth",
+        "Nom et date de naissance"
+       ],
+       "MRN": [
+        "Patient number",
+        "Numéro du patient"
+       ],
+       "DOCUMENT": [
+        "Identity document",
+        "Pièce d’identité"
+       ],
+       "GUARDIAN": [
+        "Parent, guardian or next of kin",
+        "Parent, tuteur ou proche"
+       ],
+       "PROVISIONAL_RECORD": [
+        "Newborn, unidentified or undocumented",
+        "Nouveau-né, non identifié ou sans papiers"
+       ]
+      },
+      "required": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  },
  {
@@ -157,6 +441,8 @@
   "module": "M01",
   "labelEn": "Accepted identity documents",
   "labelFr": "Documents d'identité acceptés",
+  "helpEn": "Only the papers on this list are accepted when the identity is checked with a document.",
+  "helpFr": "Seules les pièces de cette liste sont acceptées quand l’identité est vérifiée avec un document.",
   "type": "list",
   "default": "NATIONAL_ID, PASSPORT, BIRTH_CERTIFICATE, RESIDENCE_PERMIT, REFUGEE_CARD, DRIVING_LICENCE",
   "max": 4000,
@@ -178,9 +464,12 @@
  },
  {
   "key": "m01.identityProof.registrarMayProve",
+  "approval": "two-person",
   "module": "M01",
   "labelEn": "The person who registered a patient may also prove the identity",
   "labelFr": "La personne qui a enregistré un patient peut aussi prouver son identité",
+  "helpEn": "On: one person may register the patient and prove the identity. Off: another person must prove the identity.",
+  "helpFr": "Activé : une même personne peut enregistrer le patient et vérifier son identité. Désactivé : une autre personne doit vérifier l’identité.",
   "type": "boolean",
   "default": true,
   "scope": "facility",
@@ -196,7 +485,42 @@
   "clinical": false,
   "web": {
    "read": "/api/registry/proxy/identity-proof-settings",
-   "valuePath": "registrarMayProve"
+   "valuePath": "registrarMayProve",
+   "write": {
+    "path": "/api/registry/proxy/identity-proof-settings",
+    "command": true,
+    "versionFrom": "version",
+    "secondPerson": false,
+    "keep": {
+     "verifiedDays": "verifiedDays",
+     "provisionalDays": "provisionalDays",
+     "presentMinutes": "presentMinutes",
+     "intakeMinutes": "intakeMinutes",
+     "verifiedPurposes": "verifiedPurposes",
+     "evidenceKinds": "evidenceKinds",
+     "documentTypes": "documentTypes"
+    },
+    "fields": [
+     {
+      "name": "registrarMayProve",
+      "labelEn": "The person who registered a patient may also prove the identity",
+      "labelFr": "La personne qui a enregistré un patient peut aussi prouver son identité",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
   }
  }
 ]

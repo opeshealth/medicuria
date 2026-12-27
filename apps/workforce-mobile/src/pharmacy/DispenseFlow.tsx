@@ -71,6 +71,10 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   const [place, setPlace] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [recipient, setRecipient] = useState('');
+  const [less, setLess] = useState<{ required: boolean; reasons: string[] } | null>(null);
+  const [lessWhy, setLessWhy] = useState('');
+  const [taker, setTaker] = useState<rx.Collector | ''>('');
+  const [takerName, setTakerName] = useState('');
   const [check, setCheck] = useState('');
   const [ack, setAck] = useState(false);
   // Asked only after the service said that an allergy is on record.
@@ -98,6 +102,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
     let live = true;
     rx.activeCodes('PREPARATION_CHECKS').then((c) => live && setPrep(c), (e) => live && setError(pharmacyError(e, lang)));
     rx.activeCodes('RECIPIENT_CHECKS').then((c) => live && setRecip(c), (e) => live && setError(pharmacyError(e, lang)));
+    rx.lessRules().then((r) => live && setLess(r), (e) => live && setError(pharmacyError(e, lang)));
     rx.stock().then((s) => {
       if (!live) return;
       const p = [...new Set(s.filter((b) => rx.sameMedicine(b, row.productCode) && b.status === 'ACTIVE' && n(b.available) > 0 && b.locationCode).map((b) => b.locationCode as string))];
@@ -133,6 +138,7 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
   const id = current?.dispenseId ?? '';
   const cancelable = !!current && ['RESERVED', 'RELEASE_REQUESTED', 'PREPARED', 'DENIED'].includes(current.status) && canReserve;
   const qtyN = Number(qty.replace(',', '.'));
+  const asksWhy = qtyN > 0 && qtyN < remaining && less?.required === true;
   const notSet = [prep && !prep.length ? t.prepNotSet : null, recip && !recip.length ? t.recipNotSet : null].filter(Boolean);
 
   return (
@@ -159,9 +165,15 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
                 {places.map((p) => <Check key={p} on={place === p} label={codeWord(p, lang)} onPress={() => setPlace(p)} />)}
               </View>
             ) : <AppText variant="secondary" color={palette.danger}>{t.noLocation}</AppText>}
+            {asksWhy ? (
+              <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.lessWhy}>
+                <AppText variant="caption" weight="bold">{t.lessWhy}</AppText>
+                {less.reasons.map((c) => <Check key={c} on={lessWhy === c} label={codeWord(c, lang)} onPress={() => setLessWhy(c)} />)}
+              </View>
+            ) : null}
             <AppText variant="caption">{t.reserveNote}</AppText>
-            <Button label={t.reserve} loading={busy} disabled={busy || !place || !(qtyN > 0) || qtyN > remaining}
-              onPress={() => void run(() => rx.reserve(row, String(qtyN), place))} />
+            <Button label={t.reserve} loading={busy} disabled={busy || !place || !(qtyN > 0) || qtyN > remaining || (asksWhy && !lessWhy)}
+              onPress={() => void run(() => rx.reserve(row, String(qtyN), place, asksWhy ? lessWhy : ''))} />
           </View>
         ) : <AppText variant="secondary">{t.reserveNoGrant}</AppText>
       ) : null}
@@ -193,8 +205,15 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
         canDispense ? (
           <View style={{ gap: space(2) }}>
             <AppText variant="caption">{t.quantity}: {n(current.quantity)} {unitWord(current.unit, lang)}</AppText>
-            <TextInput value={recipient} onChangeText={setRecipient} placeholder={t.recipient} accessibilityLabel={t.recipient}
+            <AppText variant="caption" weight="bold">{t.takenBy}</AppText>
+            <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.takenBy}>
+              {(['PATIENT', 'RELATIVE', 'WARD_STAFF'] as const).map((c) => <Check key={c} on={taker === c} label={t[c]} onPress={() => setTaker(c)} />)}
+            </View>
+            {/* The name of another person is needed when the hospital's rule says so; the service decides and answers in words. */}
+            {taker && taker !== 'PATIENT' ? <TextInput value={takerName} onChangeText={setTakerName} placeholder={t.takerName} accessibilityLabel={t.takerName} maxLength={120}
               style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />
+              : <TextInput value={recipient} onChangeText={setRecipient} placeholder={t.recipient} accessibilityLabel={t.recipient}
+                style={[styles.input, { borderColor: palette.silverMist, color: palette.nightNavy }]} />}
             <AppText variant="caption" weight="bold">{t.recipientCheck}</AppText>
             <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.recipientCheck}>
               {(recip ?? []).map((c) => <Check key={c} on={check === c} label={codeWord(c, lang)} onPress={() => setCheck(c)} />)}
@@ -205,8 +224,8 @@ export function DispenseFlow({ orderRef, onChanged }: { orderRef: string; onChan
               <AppText variant="caption" color={palette.danger}>{t.witnessNeeded}</AppText>
             ) : null}
             <Button label={t.handover} loading={busy}
-              disabled={busy || !recipient.trim() || !check || !ack || current.witnessRequired}
-              onPress={() => void run(() => rx.handover(id, { recipientRef: recipient, recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack }), t.done)} />
+              disabled={busy || !taker || (taker === 'PATIENT' && !recipient.trim()) || !check || !ack || current.witnessRequired}
+              onPress={() => taker && void run(() => rx.handover(id, { recipientRef: taker === 'PATIENT' ? recipient : takerName.trim() || t[taker], recipientCheckCode: check, quantity: String(n(current.quantity)), instructionsAcknowledged: ack, collectedBy: taker, recipientName: takerName }), t.done)} />
           </View>
         ) : <AppText variant="secondary">{t.noGrant}</AppText>
       ) : null}

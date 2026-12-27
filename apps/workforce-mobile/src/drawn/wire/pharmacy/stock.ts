@@ -1,15 +1,15 @@
-/** Batches, places, returns, waste and counts. Every change of quantity is proposed here and counts only when a second person approves it. */
+/** Batches, places, returns, waste and counts. Every change of quantity is proposed here and counts only when it is approved: by a second person, unless the hospital lets one person do both. */
 import { heldBy } from '../../../medicuria/permissions';
 import { getSession } from '../../../shell/session';
 import type { Ctx, DocData, FormWire, Option, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { hospitalToday, isoDate, join, showDate, showDateTime, stepKey } from '../util';
 import { nameOf, people, refusalCode } from '../money/kit';
 import { pharmacyWord, stockGroups, unitWord } from '../../../pharmacy/words';
-import { codeWords, done, lotKey, lotOf, isMedicine, medicines, namer, n, oneMedicine, placeName, placeOptions, qty, quantity, quarantineOptions, rawOf, read, reasonOptions, refuse, readOne, rowsOf, s, say, seg, send, type Medicine, type Rec } from './kit';
+import { codeWords, done, lotKey, lotOf, isMedicine, medicines, namer, n, oneMedicine, onePersonForStock, ownChanges, placeName, placeOptions, qty, quantity, quarantineOptions, rawOf, read, reasonOptions, refuse, readOne, rowsOf, s, say, seg, send, type Medicine, type Rec } from './kit';
 
 /** The pharmacy gives a batch until the day before its expiry (batches.expiry_date > today). */
 const expiredOn = (day: string) => !!day && day <= hospitalToday();
-const PROPOSED = 'Asked. The stock changes when another person approves it.|Demandé. Le stock change quand une autre personne l’approuve.';
+const PROPOSED = 'Asked. The stock changes when it is approved.|Demandé. Le stock change après approbation.';
 const SOON_DAYS = 90;
 const soon = () => new Date(Date.parse(`${hospitalToday()}T00:00:00Z`) + SOON_DAYS * 86_400_000).toISOString().slice(0, 10);
 
@@ -77,13 +77,15 @@ async function count(ctx: Ctx, lot: string, typed: string, key: string) {
     throw e;
   });
   counting.delete(mine);
-  if (r.status === 'NEEDS_REASONS') return done('Count sent. It differs from the stock list: write the reason under “Medicine stock”, “Explain a count”. Then another person approves it.|Comptage envoyé. Il diffère de la liste du stock : écrivez le motif sous « Expliquer comptage ». Puis une autre personne l’approuve.');
-  return done('Count sent. A difference is applied when another person approves it.|Comptage envoyé. Un écart est appliqué quand une autre personne l’approuve.');
+  if (r.status === 'NEEDS_REASONS') return done('Count sent. It differs from the stock list: write the reason under “Medicine stock”, “Explain a count”. Then it is approved.|Comptage envoyé. Il diffère de la liste du stock : écrivez le motif sous « Expliquer comptage ». Le comptage est ensuite approuvé.');
+  return done('Count sent. A difference is applied when it is approved.|Comptage envoyé. Un écart est appliqué après approbation.');
 }
 
-const openCounts = (state: string, mine: boolean) => async (ctx: Ctx): Promise<Option[]> => {
-  const [all, med] = await Promise.all([read('counts'), namer(ctx)]);
-  return all.filter((c) => c.status === state && (s(c.startedBy) === ctx.userId) === mine).map((c) => ({ value: s(c.countId), label: join(c.productCode ? med(c.productCode) : s(c.scopeLabel), showDateTime(s(c.startedAt), ctx.lang), n(c.differenceCount) ? say(ctx, 'with a difference', 'avec un écart') : say(ctx, 'no difference', 'sans écart')) }));
+/** 'own': the counts the reader started. 'decide': those the reader may decide, their own only where one person is enough. */
+const openCounts = (state: string, which: 'own' | 'decide') => async (ctx: Ctx): Promise<Option[]> => {
+  const [all, med, may] = await Promise.all([read('counts'), namer(ctx), which === 'decide' ? ownChanges() : null]);
+  const shown = (c: Rec) => (s(c.startedBy) === ctx.userId ? !may || may(c.productCode) : which === 'decide');
+  return all.filter((c) => c.status === state && shown(c)).map((c) => ({ value: s(c.countId), label: join(c.productCode ? med(c.productCode) : s(c.scopeLabel), showDateTime(s(c.startedAt), ctx.lang), n(c.differenceCount) ? say(ctx, 'with a difference', 'avec un écart') : say(ctx, 'no difference', 'sans écart')) }));
 };
 /** The hospital's own reasons for a count; when it has set none, the usual ones. */
 const COUNT_WHY = ['MISCOUNT|Miscount|Erreur de comptage', 'DAMAGED|Damaged|Abîmé', 'EXPIRED|Expired|Périmé', 'NOT_RECORDED|Movement not recorded|Mouvement non enregistré', 'MISSING|Missing|Manquant'];
@@ -130,15 +132,21 @@ const DECIDED: Record<string, { label: string; tone: Tone }> = { PROPOSED: { lab
 const MOVE: Record<string, string> = { RECEIPT: 'Delivery|Réception', RETURN: 'Return from a patient|Retour d’un patient', ADJUST_IN: 'Added|Ajout', ADJUST_OUT: 'Taken out|Sortie' };
 /** Batches that must leave the shelves, then the movements asked for. */
 async function returns(ctx: Ctx): Promise<WireRow[]> {
-  const [bad, moves, med] = await Promise.all([batches(ctx, (b) => inPlace(b) && (b.status !== 'ACTIVE' || s(b.expiryDate).slice(0, 10) <= soon())), read('movements'), namer(ctx)]);
+  const [may, bad, moves, med] = await Promise.all([ownChanges(), batches(ctx, (b) => inPlace(b) && (b.status !== 'ACTIVE' || s(b.expiryDate).slice(0, 10) <= soon())), read('movements'), namer(ctx)]);
   return [...bad, ...moves.slice(0, 200).map((x): WireRow => ({
     id: s(x.movementId), title: med(x.productCode), sub: join((MOVE[s(x.movementType)] ?? codeWords(x.movementType)).split('|')[ctx.lang === 'fr' ? 1 : 0], qty(x.quantity, ctx), `${say(ctx, 'batch', 'lot')} ${s(x.batchNo)}`), status: DECIDED[s(x.status)] ?? { label: codeWords(x.status) },
-    facts: [['Reason|Motif', pharmacyWord(x.reasonCode, ctx.lang)], ['Note|Note', s(x.sourceRef)], ['Place|Endroit', placeName(x.locationCode, ctx)], ['After a return|Après un retour', x.returnOutcome === 'DESTROY' ? 'To destroy|À détruire' : x.returnOutcome === 'BACK_TO_STOCK' ? 'Back to stock|Retour au stock' : ''], ['Asked|Demandé le', showDateTime(s(x.proposedAt), ctx.lang)]], raw: { ...x, move: true, mine: s(x.proposedBy).toLowerCase() === (ctx.userId ?? '').toLowerCase() },
+    facts: [['Reason|Motif', pharmacyWord(x.reasonCode, ctx.lang)], ['Note|Note', s(x.sourceRef)], ['Place|Endroit', placeName(x.locationCode, ctx)], ['After a return|Après un retour', x.returnOutcome === 'DESTROY' ? 'To destroy|À détruire' : x.returnOutcome === 'BACK_TO_STOCK' ? 'Back to stock|Retour au stock' : ''], ['Asked|Demandé le', showDateTime(s(x.proposedAt), ctx.lang)]], raw: { ...x, move: true, mayDecide: s(x.proposedBy).toLowerCase() !== (ctx.userId ?? '').toLowerCase() || may(x.productCode) },
   }))];
 }
 const isLot = (r: WireRow) => rawOf(r).move !== true;
+/** Who decides, as the hospital set it; when that cannot be read, what holds everywhere. */
+const whoDecides = async (): Promise<string> => {
+  const one = await onePersonForStock();
+  if (one === true) return 'In this hospital the person who asked may also decide, except for a controlled medicine.|Dans cet hôpital, la personne qui a demandé peut aussi décider, sauf pour un médicament contrôlé.';
+  return one === false ? 'The person who asked cannot decide.|La personne qui a demandé ne peut pas décider.' : 'The person who asked cannot decide, unless your hospital lets one person do both.|La personne qui a demandé ne peut pas décider, sauf si votre hôpital permet à une seule personne de faire les deux.';
+};
 const decideMove = (approve: boolean): FormWire & { when: (r: WireRow) => boolean } => ({
-  when: (r) => rawOf(r).move === true && rawOf(r).status === 'PROPOSED' && rawOf(r).mine !== true, fields: approve ? [] : [WHY], note: 'The person who asked cannot decide.|La personne qui a demandé ne peut pas décider.',
+  when: (r) => rawOf(r).move === true && rawOf(r).status === 'PROPOSED' && rawOf(r).mayDecide === true, fields: approve ? [] : [WHY], noteRead: whoDecides,
   submit: async ({ values, row, key, ctx }) => { await send(ctx, `movements/${seg(row!.id)}/decision`, { approve, note: values[0]?.trim() }, key); return done(approve ? 'Approved. The stock is up to date.|Accordé. Le stock est à jour.' : 'Refused.|Refusé.'); },
 });
 /** Medicines handed over, for a return: the service checks the batch and that no more comes back than was given. */
@@ -180,7 +188,8 @@ export const SCREENS: ScreenMap = {
       },
       'Record destruction': {
         when: isLot, fields: [QTY, { l: 'Kind of reason|Type de motif', ty: 'select', req: true, options: reasonOptions('ADJUST_OUT') }, { l: 'Note|Note', ty: 'textarea', req: true }],
-        note: 'The witness confirms from their own sign-in: they approve this line, and only then does it leave the stock.|Le témoin confirme avec sa propre connexion : il approuve cette ligne, et alors seulement elle sort du stock.',
+        // A witness approves the line, unless the hospital lets one person do both; not read: the second person, as shipped.
+        noteRead: async () => ((await onePersonForStock()) === true ? 'It leaves the stock when this line is approved. In this hospital you may approve it yourself, except for a controlled medicine.|La sortie du stock se fait quand cette ligne est approuvée. Dans cet hôpital, vous pouvez l’approuver vous-même, sauf pour un médicament contrôlé.' : 'The witness confirms from their own sign-in: they approve this line, and only then does it leave the stock.|Le témoin confirme avec sa propre connexion : il approuve cette ligne, et alors seulement elle sort du stock.'),
         submit: ({ values: v, row, key, ctx }) => movement(ctx, 'ADJUST_OUT', row!.id, v[0], `${say(ctx, 'Destruction', 'Destruction')}: ${v[2].trim()}`, v[1], key),
       },
       'Approve|Accorder': decideMove(true), 'Refuse|Refuser': decideMove(false),
@@ -201,24 +210,24 @@ export const SCREENS: ScreenMap = {
       'Move between stores': { fields: [LOT, QTY, TO, WHY], submit: ({ values: v, key, ctx }) => transfer(ctx, v[0], v[2], v[1], v[3], key) },
       'Stock count': { fields: [{ ...LOT, options: lots((b) => !!s(b.locationCode)) }, { l: 'Counted|Compté', ty: 'number', req: true }], submit: ({ values: v, key, ctx }) => count(ctx, v[0], v[1], key) },
       'Explain a count|Expliquer comptage': {
-        fields: [{ l: 'Count|Comptage', ty: 'select', req: true, options: openCounts('NEEDS_REASONS', true) }, { l: 'Kind of reason|Type de motif', ty: 'select', req: true, options: countReasons }, { l: 'What happened|Ce qui s’est passé', ty: 'textarea', req: true }],
+        fields: [{ l: 'Count|Comptage', ty: 'select', req: true, options: openCounts('NEEDS_REASONS', 'own') }, { l: 'Kind of reason|Type de motif', ty: 'select', req: true, options: countReasons }, { l: 'What happened|Ce qui s’est passé', ty: 'textarea', req: true }],
         check: (v) => ((v[2] ?? '').trim().length < 5 ? ['Write at least 5 letters.|Écrivez au moins 5 lettres.'] : []),
         submit: async ({ values: v, key, ctx }) => {
           const c = await readOne(`counts/${seg(v[0])}`), lines = rowsOf(c.lines).filter((l) => n(l.variance) !== 0);
           await send(ctx, `counts/${seg(v[0])}/reasons`, { lines: lines.map((l) => ({ batchId: s(l.batchId), locationCode: s(l.locationCode), reasonCode: v[1], reasonNote: v[2].trim() })) }, key);
-          return done('The reason is recorded. Another person approves the count.|Le motif est enregistré. Une autre personne approuve le comptage.');
+          return done('The reason is recorded. The count now waits for approval.|Le motif est enregistré. Le comptage attend une approbation.');
         },
       },
-      'Approve a count|Approuver comptage': { fields: [{ l: 'Count|Comptage', ty: 'select', req: true, options: openCounts('WAITING_APPROVAL', false) }, ...DECISION], submit: async ({ values: v, key, ctx }) => { await send(ctx, `counts/${seg(v[0])}/decision`, decision(v), key); return decided(v); } },
+      'Approve a count|Approuver comptage': { fields: [{ l: 'Count|Comptage', ty: 'select', req: true, options: openCounts('WAITING_APPROVAL', 'decide') }, ...DECISION], submit: async ({ values: v, key, ctx }) => { await send(ctx, `counts/${seg(v[0])}/decision`, decision(v), key); return decided(v); } },
       'Approve a transfer|Approuver transfert': {
         fields: [{ l: 'Transfer|Transfert', ty: 'select', req: true, options: async (ctx) => {
-          const [all, med] = await Promise.all([read('transfers'), namer(ctx)]);
-          return all.filter((t) => t.status === 'PROPOSED' && s(t.proposedBy) !== ctx.userId).map((t) => ({ value: s(t.transferId), label: join(med(t.productCode), s(t.batchNo), qty(t.quantity, ctx), `${placeName(t.sourceLocationCode, ctx)} → ${placeName(t.destinationLocationCode, ctx)}`) }));
+          const [all, med, may] = await Promise.all([read('transfers'), namer(ctx), ownChanges()]);
+          return all.filter((t) => t.status === 'PROPOSED' && (s(t.proposedBy) !== ctx.userId || may(t.productCode))).map((t) => ({ value: s(t.transferId), label: join(med(t.productCode), s(t.batchNo), qty(t.quantity, ctx), `${placeName(t.sourceLocationCode, ctx)} → ${placeName(t.destinationLocationCode, ctx)}`) }));
         } }, ...DECISION], submit: async ({ values: v, key, ctx }) => { await send(ctx, `transfers/${seg(v[0])}/decision`, decision(v), key); return decided(v); },
       },
       'Quarantine or recall': {
         fields: [{ l: 'Batch|Lot', ty: 'select', req: true, options: wholeBatches }, { l: 'Action|Action', ty: 'select', req: true, options: async (ctx) => batchSteps(ctx) }, { l: 'Why|Motif', ty: 'textarea', req: true }],
-        note: 'A batch set aside or recalled is no longer given. Another person releases it.|Un lot isolé ou rappelé n’est plus remis. Une autre personne le libère.',
+        note: 'A batch set aside or recalled is no longer given. The pharmacy releases a batch set aside; a recall is final.|Un lot isolé ou rappelé n’est plus remis. La pharmacie libère un lot isolé ; un rappel est définitif.',
         submit: async ({ values: v, key, ctx }) => { await send(ctx, `batches/${seg(v[0])}/${v[1] === 'Quarantine' ? 'quarantine' : v[1] === 'Recall' ? 'recall' : 'quarantine-release'}`, { reason: v[2].trim().slice(0, 200) }, key); return done(v[1] === 'Release' ? 'Batch released.|Lot libéré.' : 'Batch set aside.|Lot isolé.'); },
       },
       'Print restock list': { kind: 'doc', load: restockDoc }, 'Print expiry list': { kind: 'doc', load: expiryDoc },

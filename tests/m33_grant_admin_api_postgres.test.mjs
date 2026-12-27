@@ -5,6 +5,7 @@
  * identity verifier function injected for resolveAdminIdentity (a signed-JWT verifier is
  * covered by existing P03 tests).
  */
+import {IdentityDenied} from "../apps/web/lib/verified-oidc-session.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtempSync,readFileSync,rmSync,writeFileSync} from "node:fs";
@@ -87,9 +88,11 @@ test("identity comes only from the verified session; absent/invalid is rejected"
  const good=async()=>({userId:maker,scope:cell+"/"+fac});
  const i=await resolveAdminIdentity("tok",{issuer:"https://i.example",audience:"a",verify:good});
  assert.deepEqual({...i},{adminId:maker,cell,facility:fac});
- for(const verify of [async()=>{throw new Error("x");},async()=>({userId:maker,scope:"nonsense"}),async()=>({userId:"x",scope:cell+"/"+fac})])
+ for(const verify of [async()=>{throw new IdentityDenied("identity_denied");},async()=>({userId:maker,scope:"nonsense"}),async()=>({userId:"x",scope:cell+"/"+fac})])
   await assert.rejects(()=>resolveAdminIdentity("tok",{issuer:"https://i.example",audience:"a",verify}),/identity_denied/);
  await assert.rejects(()=>resolveAdminIdentity(undefined,{issuer:"https://i.example",audience:"a",verify:good}),/identity_denied/);
+ // A session nobody could check is not a refused one: the page says "try again", and nobody is signed out.
+ await assert.rejects(()=>resolveAdminIdentity("tok",{issuer:"https://i.example",audience:"a",verify:async()=>{throw new Error("x");}}),e=>e.message==="identity_unavailable"&&e.status===503);
  assert.equal((await call(null,"GET",["requests"])).status,401);
  assert.equal((await call(id(maker),"GET",["nope"])).status,404);
  assert.equal((await call(id(maker),"PUT",["requests"])).status,405);

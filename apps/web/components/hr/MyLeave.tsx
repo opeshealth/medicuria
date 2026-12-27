@@ -5,6 +5,7 @@
 import {DateInput} from "../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {leaveFigure} from "../../lib/hr/hire-date";
+import {leaveNotice} from "../../lib/hr/leave-notice";
 import {call,newKey,type Result} from "../../lib/hr/client";
 import {enumLabel, type Lang} from "../../lib/hr/i18n";
 import {CalendarClock,Send,Undo2,X} from "lucide-react";
@@ -14,7 +15,7 @@ import styles from "./gate.module.css";
 
 const day=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?showTime(value+"T12:00:00Z",{utc:true}).split(" ")[0]:value;
 
-type Own = {linked:boolean; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string|null}[];
+type Own = {linked:boolean; noticeDays?:number; leaveTypes?:{id:string;code:string;paid:boolean}[]; balances?:{leaveType:string;paid:boolean;balance:string|null}[];
  requests?:{id:string;version:number;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null}[]};
 
 const copy={
@@ -77,6 +78,7 @@ function Body({lang}:{lang:Lang}){
  return <div className={styles.stack}>
   {(data.balances??[]).length>0&&<dl className={styles.kv}>{data.balances!.map(b=><div key={b.leaveType}><dt>{b.leaveType}</dt><dd>{b.paid?leaveFigure(b.balance,lang==="fr"):"—"}</dd></div>)}</dl>}
   <form className={styles.stack} onSubmit={e=>{e.preventDefault();void send();}} noValidate>
+   {leaveNotice(data.noticeDays,lang==="fr")&&<p>{leaveNotice(data.noticeDays,lang==="fr")}</p>}
    <div className={styles.inline}>
     <Field label={t.type} lang={lang} required><select value={form.type} onChange={e=>{setForm({...form,type:e.target.value});key.current=newKey();}}>
      <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>

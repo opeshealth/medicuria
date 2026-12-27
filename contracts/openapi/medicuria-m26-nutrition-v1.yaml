@@ -433,8 +433,8 @@ paths:
     post:
       tags: [Production]
       operationId: decideSubstitution
-      summary: Clinical decision on a substitution (m26:subst_decide, not the proposer)
-      description: Approval fails with 422 `substitution_allergen_conflict` when a substitute allergen matches the patient's allergies.
+      summary: Clinical decision on a substitution (m26:subst_decide; the proposer only where the hospital setting `substitution_people` is 1)
+      description: Approval fails with 422 `substitution_allergen_conflict` when a substitute allergen matches the patient's allergies, and with `details` ALLERGY_UNKNOWN when these are not known by code (allergies only in words count as unknown here, whatever `allergies_in_words_accepted` says).
       parameters:
         - {name: substitutionId, in: path, required: true, schema: {type: string, format: uuid}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
@@ -522,7 +522,7 @@ paths:
     post:
       tags: [Delivery]
       operationId: acknowledgeTray
-      summary: Ward acknowledgment (m26:ack_record, not the deliverer)
+      summary: Ward acknowledgment (m26:ack_record; the deliverer only where the hospital setting `tray_acknowledgement_people` is 1)
       parameters: [{$ref: '#/components/parameters/TrayId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/TrayTransition'}}}}
       responses: *trayResponses
@@ -593,7 +593,7 @@ paths:
     post:
       tags: [Delivery]
       operationId: resolveIncident
-      summary: Resolve an incident with a note (m26:incident_resolve, not the reporter)
+      summary: Resolve an incident with a note (m26:incident_resolve; the reporter only where the hospital setting `incident_resolution_people` is 1)
       parameters: [{$ref: '#/components/parameters/IncidentId'}, {$ref: '#/components/parameters/IdempotencyKey'}]
       requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [expectedVersion, note], properties: {expectedVersion: {type: integer, minimum: 1}, note: {type: string, minLength: 1, maxLength: 500}}}}}}
       responses: *incidentResponses
@@ -601,22 +601,41 @@ paths:
     get:
       tags: [Settings]
       operationId: settingsView
-      summary: M26-S03 hospital settings of the signed-in facility with their history (m26:worklist_read)
+      summary: M26-S03 hospital settings of the signed-in facility with their history (m26:worklist_read or m26:settings_manage)
       responses:
         '200': {description: Settings, content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /facility-settings/history:
+    get:
+      tags: [Settings]
+      operationId: settingsHistory
+      summary: Who changed which hospital setting, and why (m26:worklist_read or m26:settings_manage)
+      description: 'One page, newest first, of who changed which setting (`key`), from which value (`previousValue`, null when the standard value was in force) to which (`value`), when (`occurredAt`), by whom (`actorId`) and why (`reason`). `step` is CHANGED, PROPOSED (asked for, not in force), APPROVED (in force from there) or REJECTED. `nextOffset` is null on the last page. 422 invalid_range for a page or a period that cannot be.'
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: One page of the history, content: {application/json: {schema: {type: object, required: [items, nextOffset], properties: {items: {type: array, items: {type: object, required: [id, key, step, value, actorId, occurredAt], properties: {id: {type: string, format: uuid}, key: {type: string}, step: {type: string, enum: [CHANGED, PROPOSED, APPROVED, REJECTED]}, version: {type: integer}, previousValue: {}, value: {}, reason: {type: [string, 'null']}, actorId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}}}}, nextOffset: {type: [integer, 'null']}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /facility-settings/{settingKey}:
     post:
       tags: [Settings]
       operationId: settingsChange
       summary: Change one hospital setting (m26:settings_manage)
+      description: 'A two-person setting, and `diet_order_people` or `meal_dispatch_people` when the new number is lower than the one in force, is only asked for (202); another holder of the right decides it. While such a change can wait, the setting carries `proposal` (null or the open wish).'
       parameters:
         - {name: settingKey, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{2,59}$'}}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [value, expectedVersion, reason], properties: {value: {type: integer}, expectedVersion: {type: integer, minimum: 0}, reason: {type: string, minLength: 5, maxLength: 300}}}}}}
       responses:
         '200': {description: Settings after the change, content: {application/json: {schema: {type: object}}}}
+        '202': {description: 'Asked for, not in force: another person decides', content: {application/json: {schema: {type: object}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}

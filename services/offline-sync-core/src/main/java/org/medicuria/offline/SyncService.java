@@ -71,8 +71,9 @@ public class SyncService {
    return new Reply(200,contract(id));
   });
  }
+ /** Which kinds of record may be written without the server. Also for whoever writes or approves these rules: no device and no patient record is in the list. */
  public List<Map<String,Object>> contracts(Actor a){
-  a.require(Perm.SYNC_READ);
+  if(!a.has(Perm.CONTRACT_MANAGE)&&!a.has(Perm.CONTRACT_APPROVE))a.require(Perm.SYNC_READ);
   return db.scoped(a,()->db.rows("SELECT id,operation_type,record_type,owner_domain,offline_allowed,requires_safety_gate,mergeable,max_queue_age_minutes,status,created_by,approved_by,version FROM medicuria_offline.contracts ORDER BY operation_type"));
  }
 

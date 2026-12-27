@@ -7,7 +7,7 @@ export type Row={id:string;patient_ref:string;recipient_facility:string;reason_c
  summary_sha256:string;status:string;version:number;created_at:string;updated_at:string;
  urgency:string|null;response_deadline:string|null;owner_side:string};
 export type History={from_status:string;to_status:string;actor_id:string;version:number;occurred_at:string;reason_code?:string|null};
-export type Detail=Row&{link:{encounter_ref:string|null;appointment_ref:string|null;linked_at:string}|null;openEscalations:number;lastTransitionReason:string|null;
+export type Detail=Row&{link:{encounter_ref:string|null;appointment_ref:string|null;linked_at:string}|null;/** V569: the receiving hospital does not use Medicuria; it receives nothing by itself. */recipientOutside?:boolean;openEscalations:number;lastTransitionReason:string|null;
  attachments:{document_ref:string;kind_code:string;digest_sha256:string}[];
  stepDetails:{version:number;capacity_code:string|null;transport_code:string|null;risk_codes:string|null;outstanding_result_codes:string|null;returned_advice_sha256:string|null}[]};
 export type Escalation={id:string;level:string;reason_code:string;raised_by:string;raised_at:string;acknowledged_by:string|null;acknowledged_at:string|null};

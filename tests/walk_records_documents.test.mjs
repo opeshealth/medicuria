@@ -111,10 +111,26 @@ test("a check of a document that gave no answer says why in words, never as a co
 });
 test("the page says who closes a privacy case before a reason is written, and offers no button that would be refused",()=>{
  const page=read("apps/web/components/privacy/PrivacyWorkbench.tsx"),words=read("apps/web/lib/privacy/strings.ts");
- assert.match(page,/ownCase=!!me&&selected\?\.opened_by===me/);
+ assert.match(page,/ownCase=!!me&&\(selected\?\.subject_ref===me\|\|selected\?\.opened_by===me&&!\(oneCloses&&selected\.category!=="COMPLAINT"&&selected\.category!=="INCIDENT"\)\)/);
+ assert.match(page,/setOneCloses\]=useState\(false\)/);assert.match(page,/"case_closing_needs_second_person"\)\?\.value===0/);
  assert.match(page,/\{ownCase\?<p[^\n]*caseOwn\}<\/p>:<div className="form-stack">/);
- assert.match(page,/title=\{t\.open\} description=\{gov\[lang\]\.caseCloser\}/);
- for(const key of ["caseOwn","caseCloser"])assert.equal(words.match(new RegExp(key+":\"","g")).length,2,key+" in both languages");
- // Words only: the service keeps its own refusal.
- assert.match(read("services/privacy-core/src/main/java/org/medicuria/privacy/PrivacyStore.java"),/actor\.id\(\)\.equals\(c\.get\("opened_by"\)\)\)throw new Problem\("independent_checker_required"\)/);
+ assert.match(page,/title=\{t\.open\} description=\{oneCloses\?gov\[lang\]\.caseCloserOne:gov\[lang\]\.caseCloser\}/);
+ for(const key of ["caseOwn","caseCloser","caseCloserOne"])assert.equal(words.match(new RegExp(key+":\"","g")).length,2,key+" in both languages");
+});
+test("a privacy case is closed by another person: as shipped, in the service and in the database; complaints, incidents and one's own case always",()=>{
+ // Since 27 December 2026 the second person for a patient's request is a setting (owner's order, V013).
+ const java="services/privacy-core/src/main/java/org/medicuria/privacy/",store=read(java+"PrivacyStore.java"),rules=read(java+"PersonRules.java"),sql=read("services/privacy-core/db/migration/V013__m32_second_person_checks_are_settings.sql");
+ // It ships with two people: in the register, in the service and in the database.
+ assert.equal(JSON.parse(read("registers/facility-settings.d/privacy-second-person.json")).find(s=>s.key==="case_closing_needs_second_person").default,1);
+ assert.match(rules,/r\.isEmpty\(\)\?new InForce\(1,0\)/);assert.match(sql,/c\.state='IN_FORCE' ORDER BY c\.version DESC LIMIT 1\),false\)/);
+ // While it is on, one's own decision is refused; a complaint, an incident and a case about oneself never follow the setting.
+ assert.match(store,/alone=actor\.id\(\)\.equals\(c\.get\("opened_by"\)\);\s*if\(actor\.id\(\)\.equals\(c\.get\("subject_ref"\)\)\|\|alone&&\(Set\.of\("COMPLAINT","INCIDENT"\)\.contains\(c\.get\("category"\)\)\|\|!oneMay\(actor,PersonRules\.CASES\)\)\)\s*throw new Problem\("independent_checker_required"\);/);
+ assert.match(sql,/CHECK\(closed_by IS NULL OR closed_by<>opened_by OR \(single_person_allowed AND category NOT IN \('COMPLAINT','INCIDENT'\)\)\)/);
+ assert.match(sql,/CHECK\(closed_by IS NULL OR closed_by<>subject_ref\)/);
+ assert.match(sql,/person_rule_stamp\('case_closing_needs_second_person','closed_by','single_person_allowed'\)/,"the rule comes from the setting, never from the sender");
+ // Switching it off takes a reason and another person.
+ assert.match(rules,/String reason=text\(c\.reason\(\)\);/);assert.match(rules,/if\(value==0&&now\.value\(\)==1\)\{[\s\S]*?return new PrivacyStore\.Reply\(202,view\(a\)\);/);
+ assert.match(rules,/if\(a\.id\(\)\.equals\(p\.get\("asked_by"\)\)\)throw new Problem\("independent_checker_required"\);/);
+ assert.match(sql,/reason varchar\(300\) NOT NULL CHECK\(char_length\(btrim\(reason\)\) BETWEEN 5 AND 300\)/);
+ assert.match(sql,/m32_rule_off_by_two CHECK\(decided_by IS NULL OR decided_by<>asked_by OR \(value=1 AND state='IN_FORCE'\)\)/);
 });

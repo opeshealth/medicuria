@@ -23,10 +23,10 @@ function ContractsEnding({w}:{w:Director}){
 }
 
 export function suppliesPage(w:Director){
- const {sv,orders,inbox,key,tr,L,stageLabel,askedBy,go,form_,doc,amt,personName,tick,more,belowPar,giveAction,listBar,approvalCols}=w;
+ const {sv,orders,inbox,key,tr,L,stageLabel,askedBy,go,form_,doc,amt,personName,tick,more,belowPar,giveAction,listBar,approvalCols,buyTitle}=w;
  /* An order exists only once a purchase is approved: the ones that still wait are read from the approvals, stand first, and are decided there. */
  const waiting=inbox&&typeof inbox==="object"?inbox.items.filter(x=>x.kind==="REQUISITION"):[];
- const waitRows=sv("su",waiting,x=>String(x.title??""));
+ const waitRows=sv("su",waiting,x=>buyTitle(x.title));
  const suRows=sv("su",Array.isArray(orders)?orders:[],x=>String(x.purchaseRef??x.supplierTitle??""));
  const suOne=key&&Array.isArray(orders)?orders.find(x=>String(x.itemId)===key)??null:null;
  const ORDER_WORDS:Record<string,[string,string,"ok"|"warn"|"crit"]>={ORDERED:["Ordered","Commandé","warn"],APPROVED:["Approved","Approuvé","ok"],
@@ -42,10 +42,10 @@ export function suppliesPage(w:Director){
  const facts=(x:DRow):[string,string][]=>[...(x.costCentre?[[tr("Cost centre","Centre de coût"),String(x.costCentre)] as [string,string]]:[]),
   ...(x.dueDeliveryOn?[[tr("Delivery due","Livraison prévue"),dmy(x.dueDeliveryOn)] as [string,string]]:[])];
  const lowCols=[tr("Item","Article"),tr("Left","Reste"),tr("Level","Seuil"),""];
- const suName=suOne?String(suOne.purchaseRef??suOne.title??tr("Purchase","Achat")):tr("Purchase","Achat");
+ const suName=suOne?buyTitle(suOne.purchaseRef??suOne.title??tr("Purchase","Achat")):tr("Purchase","Achat");
  return key?<>
   <Crumb items={[{label:PAGE.supplies[L],go:()=>go("supplies")}]} current={suName}/>
-  <Head icon={PAGE.supplies.icon} title={suName} sub={suOne?String(suOne.supplierTitle??suOne.title??""):""}>{suOne&&orderPill(suOne)}
+  <Head icon={PAGE.supplies.icon} title={suName} sub={suOne?buyTitle(suOne.supplierTitle??suOne.title):""}>{suOne&&orderPill(suOne)}
    <Btn icon={Printer} label={tr("Print","Imprimer")} disabled={!suOne}
     onClick={()=>suOne
      &&doc(tr("Purchase","Achat"),
@@ -58,7 +58,7 @@ export function suppliesPage(w:Director){
     <Card title={tr("Request","Demande")} id="su-req">
      {orders===null?<Busy/>
       :suOne
-      ?<Kv rows={[[tr("Request","Demande"),String(suOne.title??suOne.purchaseRef??"")],[tr("Supplier","Fournisseur"),String(suOne.supplierTitle??"—")],
+      ?<Kv rows={[[tr("Request","Demande"),buyTitle(suOne.title??suOne.purchaseRef)],[tr("Supplier","Fournisseur"),String(suOne.supplierTitle??"—")],
        [tr("Amount","Montant"),<span key="a" className="tnum">{amt(suOne.orderAmountMinor??suOne.amountMinor,suOne.currency)}</span>],
        [tr("Asked by","Par"),personName(suOne.askedBy)],...facts(suOne),[tr("State","État"),<span key="s">{orderPill(suOne)}</span>]]}/>
       :<Empty>{tr("This purchase is not in the list read.","Cet achat n’est pas dans la liste lue.")}</Empty>}
@@ -93,7 +93,7 @@ export function suppliesPage(w:Director){
    <Card title={tr("Purchases","Achats")} id="su-buy">{Array.isArray(orders)&&orders.length+waiting.length>0&&listBar("su",suRows.length+waitRows.length,orders.length+waiting.length)}
     {waitRows.length>0&&<Table cols={approvalCols}
      rows={waitRows.map(x=>({key:"w"+String(x.id),
-      cells:[<><b>{String(x.title??"")}</b><small>{tr("Waits for a decision","Attend une décision")}</small></>,
+      cells:[<><b>{buyTitle(x.title)}</b><small>{tr("Waits for a decision","Attend une décision")}</small></>,
        <span key="a" className="tnum">{x.amountMinor==null?"—":amt(x.amountMinor,x.currency)}</span>,askedBy(x),<Pill key="s" tone="warn" icon={Clock}>{stageLabel(x.stage)}</Pill>,
        <Btn key="o" icon={Eye} label={tr("Review","Examiner")} onClick={()=>go("approvals",String(x.id))}/>]}))}/>}
     {inbox!==null&&(typeof inbox!=="object"||inbox.unavailable.includes("M21"))&&<p className="note">
@@ -103,7 +103,7 @@ export function suppliesPage(w:Director){
      :orders.length===0?waiting.length>0?null:<Empty>{tr("No purchase order.","Aucun bon de commande.")}</Empty>:suRows.length===0?waitRows.length>0?null:<Empty>{tr("Nothing matches.","Rien ne correspond.")}</Empty>
      :<Table cols={approvalCols}
       rows={suRows.slice(0,50).map((r,i)=>({key:String(r.itemId??i),
-       cells:[<><b>{String(r.title??r.purchaseRef??"")}</b><small>{[r.purchaseRef,r.supplierTitle].filter(Boolean).map(String).join(" · ")}</small></>,
+       cells:[<><b>{buyTitle(r.title??r.purchaseRef)}</b><small>{[r.purchaseRef,r.supplierTitle].filter(Boolean).map(String).join(" · ")}</small></>,
         <span key="a" className="tnum">{amt(r.orderAmountMinor??r.amountMinor,r.currency)}</span>,personName(r.askedBy),<span key="s">{orderPill(r)}</span>,
         r.itemId?<Btn key="o" icon={Eye} label={tr("Review","Examiner")} onClick={()=>go("supplies",String(r.itemId))}/>:""]}))}/>}
     {suRows.length>50&&<p className="fnote">

@@ -53,11 +53,23 @@ test("money is only added: payments, refunds, shifts and decisions are POSTs; no
 });
 test("nobody decides their own request; a refusal needs its reason",()=>{
  const ap=read("Approvals.tsx");
- assert.match(ap,/const mine=r\.requestedByMe===true\|\|r\.capturedByMe===true/);assert.match(ap,/const closed=mine\?w\("You asked for it: another person decides\."\)/);
+ assert.match(ap,/const asked=r\.requestedByMe===true\|\|r\.capturedByMe===true,alone=asked&&r\.ownDecisionAllowed===true,mine=asked&&!alone;/);assert.match(ap,/const closed=mine\?w\("You asked for it: another person decides\."\)/);
  // Two presses: choose the request, then Approve. Both buttons are closed for the person who asked, and a refusal still needs its reason.
  assert.equal((ap.match(/disabled:closed\?\?\(deciding/g)??[]).length,2);assert.match(ap,/onClick:\(\)=>\{if\(busyRef\.current\)return;/);
  assert.match(ap,/if\(!v\.n\?\.trim\(\)\)return w\("Give the reason for refusing"\);const e=await decide\("REJECT"/);
- const pl=read("PriceListPage.tsx");assert.match(pl,/disabled=\{r\.proposedByMe===true\|\|!flow\.can\("m19:config_approve"\)\}/);
+ const pl=read("PriceListPage.tsx");assert.match(pl,/const barred=r\.proposedByMe===true&&!alone;/);assert.match(pl,/disabled=\{barred\|\|!flow\.can\("m19:config_approve"\)\}/);
+});
+test("where the hospital allows one person, the page says so and opens the decision",()=>{
+ const ap=read("Approvals.tsx"),pl=read("PriceListPage.tsx"),line="You decide your own request: this hospital allows one person";
+ // Only on a request that waits, and only for a person whose job may decide it.
+ assert.ok(ap.includes('{alone&&!closed&&st(r)==="Waiting"&&<Note>{w("'+line+'")}</Note>}'));
+ assert.ok(pl.includes('{alone&&flow.can("m19:config_approve")&&<Note>{w("'+line+'")}</Note>}'));
+ // The item itself always needs a second person: the price of a new item is not offered to its proposer.
+ assert.match(pl,/alone=r\.proposedByMe===true&&r\.ownDecisionAllowed===true&&\(r\.chargeCodeStatus!=="DRAFT"\|\|r\.ownItemAllowed===true\)/);
+ assert.ok(read("words.ts").includes('"'+line+'":"Vous décidez de votre propre demande : cet hôpital l’autorise à une seule personne"'));
+ // No other billing setup may be approved by the person who proposed it.
+ // The lists of the setup follow their own answer of the service (billing_setup_needs_second_person); accounts and taxes never carry it.
+ assert.match(read("Setup.tsx"),/barred=\(r:R\)=>r\.proposedByMe===true&&!alone\(r\)/);
 });
 test("the drawn page is the only UI on every billing route; the older screens are deleted",()=>{
  const old=path.join(dir,"..");const bench=readFileSync(path.join(old,"BillingWorkbench.tsx"),"utf8");

@@ -130,6 +130,65 @@ paths:
               schema:
                 type: object
                 additionalProperties: true
+  /facility-settings/history:
+    get:
+      operationId: settingsHistory
+      summary: Settings history
+      description: Requires programmes:connection:read.
+      x-permission:
+      - programmes:connection:read
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: staff
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id002
+        '403':
+          description: permission_denied or second_person_required
+          content: *id002
+        '404':
+          description: absent or outside the facility
+          content: *id002
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
   /facility-settings/{settingKey}:
     post:
       operationId: settingsChange
@@ -155,6 +214,86 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/Change'
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id002
+        '403':
+          description: permission_denied or second_person_required
+          content: *id002
+        '404':
+          description: absent or outside the facility
+          content: *id002
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /facility-settings/proposals:
+    get:
+      operationId: settingsProposals
+      summary: Settings proposals
+      description: Requires programmes:connection:read.
+      x-permission:
+      - programmes:connection:read
+      parameters: []
+      responses:
+        '401':
+          description: identity_denied or grant_expired
+          content: *id002
+        '403':
+          description: permission_denied or second_person_required
+          content: *id002
+        '404':
+          description: absent or outside the facility
+          content: *id002
+        '409':
+          description: stale_version, invalid_transition or another conflict
+          content: *id002
+        '422':
+          description: refused value
+          content: *id002
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+  /facility-settings/proposals/{id}/decision:
+    post:
+      operationId: settingsDecision
+      summary: Settings decision
+      description: Requires programmes:settings:manage.
+      x-permission:
+      - programmes:settings:manage
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProposalDecision'
       responses:
         '401':
           description: identity_denied or grant_expired
@@ -4267,7 +4406,8 @@ paths:
       operationId: finReceivables
       summary: Fin receivables
       description: Requires programmes:finance:read. Each payer also carries billedMinor (its open and settled allocations on issued invoices) and receivedMinor (its
-        settled allocations); only open allocations are aged.
+        settled allocations); only open allocations are aged. The bands (ageLimits) are the list of billing, M19 statistics_ageing_days; ageing_bucket_days, when
+        the hospital chose it, stays until that list is changed. agesFrom says which, BILLING or PROGRAMMES.
       x-permission:
       - programmes:finance:read
       parameters: []
@@ -6200,6 +6340,17 @@ components:
           type: integer
         reason:
           type: string
+    ProposalDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        approve:
+          type: boolean
+        note:
+          type: string
+        commandId:
+          type: string
+          format: uuid
     ConditionRequest:
       type: object
       additionalProperties: false

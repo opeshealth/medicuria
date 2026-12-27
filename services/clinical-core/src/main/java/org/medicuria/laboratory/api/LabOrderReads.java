@@ -44,6 +44,50 @@ public final class LabOrderReads {
    return out;
   }
  }
+ /**
+  * For each reading of an order's validated results: the order's first report, when it was released later and carries only values that were already
+  * validated at the time of reading. An order is left out when a value was corrected or added since, when an outside answer came in since, and when the
+  * report was amended (a second version): the doctor must see those. The three arrays go together: one reading per position.
+  */
+ public static Map<UUID,UUID> unchangedReports(Connection c,UUID tenant,UUID facility,List<UUID> readings,List<UUID> orders,List<Instant> readAt)throws SQLException{
+  if(readings.isEmpty())return Map.of();
+  String sql="SELECT q.reading,r.report_id FROM unnest(?::uuid[],?::uuid[],?::timestamptz[]) AS q(reading,order_id,read_at)"
+   +" JOIN lab_reports r ON r.tenant_id=? AND r.facility_id=? AND r.order_id=q.order_id AND r.report_version=1 AND r.released_at>q.read_at"
+   +" WHERE EXISTS (SELECT 1 FROM lab_report_results x WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.report_id=r.report_id)"
+   +" AND NOT EXISTS (SELECT 1 FROM lab_report_results x JOIN lab_results v ON v.tenant_id=x.tenant_id AND v.facility_id=x.facility_id AND v.result_id=x.result_id"
+   +" WHERE x.tenant_id=r.tenant_id AND x.facility_id=r.facility_id AND x.report_id=r.report_id AND v.verified_at>q.read_at)"
+   +" AND NOT EXISTS (SELECT 1 FROM lab_sendouts s JOIN lab_sendout_events e ON e.tenant_id=s.tenant_id AND e.facility_id=s.facility_id AND e.sendout_id=s.sendout_id"
+   +" WHERE s.tenant_id=r.tenant_id AND s.facility_id=r.facility_id AND s.order_id=r.order_id AND e.event_kind='REVIEWED' AND e.performed_at>q.read_at)";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);
+   p.setArray(1,c.createArrayOf("uuid",readings.toArray()));p.setArray(2,c.createArrayOf("uuid",orders.toArray()));p.setArray(3,c.createArrayOf("timestamptz",readAt.stream().map(Timestamp::from).toArray()));
+   p.setObject(4,tenant);p.setObject(5,facility);
+   Map<UUID,UUID> out=new HashMap<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.put(r.getObject(1,UUID.class),r.getObject(2,UUID.class));}
+   return out;
+  }
+ }
+ /**
+  * The readings that are no longer about the latest released report of their order, each with that report: it was released after the reading, or the reading
+  * names an earlier report of the order. A reading of a value that no report held yet stays until a report is released. The four arrays go together; a
+  * version may be null.
+  */
+ public static Map<UUID,UUID> laterReports(Connection c,UUID tenant,UUID facility,List<UUID> readings,List<UUID> orders,List<UUID> versions,List<Instant> readAt)throws SQLException{
+  if(readings.isEmpty())return Map.of();
+  String sql="SELECT q.reading,r.report_id FROM unnest(?::uuid[],?::uuid[],?::uuid[],?::timestamptz[]) AS q(reading,order_id,version_ref,read_at)"
+   +" JOIN LATERAL (SELECT x.report_id,x.released_at FROM lab_reports x WHERE x.tenant_id=? AND x.facility_id=? AND x.order_id=q.order_id ORDER BY x.report_version DESC LIMIT 1) r ON true"
+   +" WHERE r.report_id IS DISTINCT FROM q.version_ref AND (r.released_at>q.read_at"
+   +" OR EXISTS (SELECT 1 FROM lab_reports o WHERE o.tenant_id=? AND o.facility_id=? AND o.report_id=q.version_ref AND o.order_id=q.order_id))";
+  try(PreparedStatement p=c.prepareStatement(sql)){
+   p.setQueryTimeout(10);
+   p.setArray(1,c.createArrayOf("uuid",readings.toArray()));p.setArray(2,c.createArrayOf("uuid",orders.toArray()));p.setArray(3,c.createArrayOf("uuid",versions.toArray()));
+   p.setArray(4,c.createArrayOf("timestamptz",readAt.stream().map(Timestamp::from).toArray()));
+   p.setObject(5,tenant);p.setObject(6,facility);p.setObject(7,tenant);p.setObject(8,facility);
+   Map<UUID,UUID> out=new HashMap<>();
+   try(ResultSet r=p.executeQuery()){while(r.next())out.put(r.getObject(1,UUID.class),r.getObject(2,UUID.class));}
+   return out;
+  }
+ }
  /** One order still open for a patient at discharge. version is the released report a doctor may have marked as read, null when none is out. */
  public record OpenOrder(UUID orderId,UUID encounterId,String state,String display,Instant orderedAt,UUID version){}
 

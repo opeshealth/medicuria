@@ -50,6 +50,14 @@ export const EXPIRY_FALLBACK_DAYS=90;
 let WATCH_DAYS=EXPIRY_FALLBACK_DAYS;
 /** Called once the facility setting is read, so the lists' ENDING / EXPIRING status uses the hospital's window. */
 export const setExpiryWindow=(days:number)=>{if(Number.isInteger(days)&&days>0)WATCH_DAYS=days;};
+let windowRead:{at:number;done:Promise<void>}|null=null;
+/** The lists that say "soon" read the setting themselves, at most once a minute, so they agree with the HR home when they are opened first. */
+const readExpiryWindow=():Promise<void>=>{
+ if(!windowRead||Date.now()-windowRead.at>60_000)windowRead={at:Date.now(),done:call<{settings?:{key?:string;value?:unknown}[]}>("GET","facility-settings").then(r=>{
+  if(r.ok)setExpiryWindow(Number(r.data?.settings?.find(x=>x.key==="hr_expiry_warning_days")?.value));else windowRead=null;})};
+ return windowRead.done;
+};
+const WATCHED=new Set(["contracts","licences"]);
 const contractStatus=(x:Item)=>{const st=s(x.status);if(st==="DRAFT")return "SUBMITTED";if(st==="SUPERSEDED")return "ENDED";const n=daysTo(x.effectiveTo);return st==="ACTIVE"&&n>=0&&n<=WATCH_DAYS?"ENDING":st;};
 const licenceStatus=(x:Item)=>{const st=s(x.status);if(st!=="VERIFIED")return st==="WITHDRAWN"?"REJECTED":st;const n=daysTo(x.expiresOn);return n<0?"EXPIRED":n<=WATCH_DAYS?"EXPIRING":"VALID";};
 const EXIT_KIND:Record<string,string>={RESIGNATION:"RESIGN",END_OF_CONTRACT:"END",RETIREMENT:"RETIRE",DISMISSAL:"DISMISS"};
@@ -64,7 +72,7 @@ const ADAPTERS:Record<string,Adapter>={
   r.f={date:x.startsAt?dayAt(x.startsAt):day(x.shiftDate),shift:s(x.templateCode),with:[x.colleagueGivenName,x.colleagueFamilyName].filter(Boolean).join(" "),reason:s(x.reason)};return r;}},
  "pay-periods":{path:"periods",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status));r.f={period:s(x.month??x.code??day(x.periodStart).slice(0,7)),from:day(x.periodStart),to:day(x.periodEnd),payday:day(x.payDate??x.paymentDate)};return r;}},
  accounts:{path:"payment-account-changes",query:{size:100},map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED"})(x.status));r.f={method:s(x.method??x.kind),mask:s(x.accountMask??x.mask),holder:s(x.holder)};return r;}},
- "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??"ACTIVE"));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:shiftHours(s(x.startTime),Number(x.durationMinutes)),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
+ "shift-templates":{path:"shift-templates",items:d=>d?.items??(Array.isArray(d)?d:[]),map:x=>{const r=base(x,s(x.status??(x.retired===true?"RETIRED":"ACTIVE")));r.f={dept:s(x.departmentCode),name:s(x.code??x.name),hours:shiftHours(s(x.startTime),Number(x.durationMinutes)),cover:s(x.minimumCover??x.cover),rest:""};return r;}},
  profile:{path:"profile-reviews",items:d=>[...(d?.links??[]).map((l:Item)=>({...l,_kind:"link"})),...(d?.credentials??[]).map((c:Item)=>({...c,_kind:"credential"}))],
   map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED",PENDING:"SUBMITTED"})(x.status??"SUBMITTED"));r.staffName=name(x)||undefined;r.f={field:x._kind==="link"?"Sign-in link":s(x.kind),value:x._kind==="link"?s(x.staffNumber):s(x.title??x.issuingBody??x.number)};return r;}},
  transfers:{path:"changes",query:{size:100,kind:"TRANSFER"},items:d=>(d?.items??[]).filter((x:Item)=>x.kind==="TRANSFER"),map:x=>{const r=base(x,s(x.status));r.f={dept:s(x.departmentCode??x.toDepartmentCode),job:s(x.positionTitle??x.toPositionTitle),from:day(x.effectiveDate),why:s(x.reason)};return answers(r,x,"approve","reject");}},
@@ -197,8 +205,10 @@ export async function loadRows(key:string,signal?:AbortSignal,opts?:{staffId?:st
  const a=ADAPTERS[key];
  if(!a)return {ok:false,kind:"notconfigured",status:0,code:"not_connected",details:[]};
  if(!mayReadList(key))return {ok:false,kind:"forbidden",status:403,code:"forbidden",details:[]};
+ const soon=WATCHED.has(key)?readExpiryWindow():null;
  const res=a.load?await a.load(signal):share?await share(JSON.stringify({path:a.path,query:{size:100,...(a.query??{})}})):await call<any>("GET",a.path,{signal,query:{size:100,...(a.query??{}),staffId:opts?.staffId}});
  if(!res.ok)return res;
+ await soon;
  return loadedOf(a,res.data,res.status,opts);
 }
 function loadedOf(a:Adapter,data:any,status:number,opts?:{staffId?:string}):Result<Loaded>{

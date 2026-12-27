@@ -18,17 +18,17 @@ import org.medicuria.hr.domain.Domain.*;
 final class DecisionRules {
  private DecisionRules(){}
  private static final String CHOICE="DIRECTOR|HR|EITHER";
- static final SettingSpec RECRUITMENT=SettingSpec.text("recruitment_approver","Who decides vacancies, posts, the staffing plan and job offers: DIRECTOR (hospital director), HR (human resources) or EITHER",
-  "Qui décide des offres d’emploi, des postes, du plan d’effectifs et des propositions d’embauche : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)","DIRECTOR",2,8,CHOICE);
+ static final SettingSpec RECRUITMENT=SettingSpec.text("recruitment_approver","Who decides vacancies, posts, the staffing plan and job offers",
+  "Qui décide des offres d’emploi, des postes, du plan d’effectifs et des propositions d’embauche","DIRECTOR",2,8,CHOICE);
  /** EITHER is shipped: a director who is also a head would otherwise have nobody to decide their own leave. */
- static final SettingSpec HEAD_LEAVE=SettingSpec.text("head_leave_approver","Who decides the leave of a head of department or assistant: DIRECTOR (hospital director), HR (human resources) or EITHER",
-  "Qui décide du congé d’un chef de service ou de son adjoint : DIRECTOR (directeur de l’hôpital), HR (ressources humaines) ou EITHER (l’un ou l’autre)","EITHER",2,8,CHOICE);
+ static final SettingSpec HEAD_LEAVE=SettingSpec.text("head_leave_approver","Who decides the leave of a head of department or assistant",
+  "Qui décide du congé d’un chef de service ou de son adjoint","EITHER",2,8,CHOICE);
  /** HEAD is shipped: the person who plans the week answers. Without a head, or while the head is away, the director does, so a request never waits for nobody. */
- static final SettingSpec STAFF_LEAVE=SettingSpec.text("staff_leave_approver","Who decides the leave of staff: HEAD (head of the department; the hospital director where there is no head; human resources always can) or HR (human resources only)",
-  "Qui décide des congés du personnel : HEAD (chef du service ; le directeur de l’hôpital s’il n’y a pas de chef ; les ressources humaines le peuvent toujours) ou HR (ressources humaines seulement)","HEAD",2,8,"HEAD|HR");
+ static final SettingSpec STAFF_LEAVE=SettingSpec.text("staff_leave_approver","Who decides the leave of staff",
+  "Qui décide des congés du personnel","HEAD",2,8,"HEAD|HR");
  /** Who reads and treats a blood exposure report: a colleague's health matter, so the medical director is shipped and a change needs two people. */
- static final SettingSpec EXPOSURE=SettingSpec.governedChoice("exposure_report_reader","Who reads and treats blood exposure reports of staff: MEDICAL_DIRECTOR (medical director), HR (human resources) or EITHER",
-  "Qui lit et prend en charge les déclarations d’exposition au sang du personnel : MEDICAL_DIRECTOR (directeur médical), HR (ressources humaines) ou EITHER (l’un ou l’autre)","MEDICAL_DIRECTOR","MEDICAL_DIRECTOR|HR|EITHER");
+ static final SettingSpec EXPOSURE=SettingSpec.governedChoice("exposure_report_reader","Who reads and treats blood exposure reports of staff",
+  "Qui lit et prend en charge les déclarations d’exposition au sang du personnel","MEDICAL_DIRECTOR","MEDICAL_DIRECTOR|HR|EITHER");
  static final List<SettingSpec> SPECS=List.of(RECRUITMENT,HEAD_LEAVE,STAFF_LEAVE,EXPOSURE);
 
  private static boolean treats(String choice,Actor a){
@@ -40,9 +40,13 @@ final class DecisionRules {
  static Collection<Job> exposureJobs(Db db){
   return switch(choice(db,EXPOSURE)){case "HR"->EnumSet.of(Job.HR);case "EITHER"->EnumSet.of(Job.MEDICAL_DIRECTOR,Job.HR);default->EnumSet.of(Job.MEDICAL_DIRECTOR);};
  }
- /** Nobody opens these reports for themselves: a person who would read them under the new choice, and does not now, neither proposes nor approves it. */
+ /**
+  * Nobody opens these files for themselves: a person who would read them under the new value, and does not now, neither proposes nor approves it. Holds for
+  * the blood exposure reports and for the confidential staff files that hr_occupational_health_visible_to_hr opens to Human Resources.
+  */
  static void noOwnGain(Db db,Actor a,SettingSpec s,Object value){
   if(s==EXPOSURE&&treats((String)value,a)&&!treatsExposures(db,a))throw new Violation("own_access_forbidden");
+  if("hr_occupational_health_visible_to_hr".equals(s.key())&&value instanceof Number n&&n.longValue()!=0&&a.humanResources()&&!db.confidentialAllowed(a))throw new Violation("own_access_forbidden");
  }
 
  /** The steps of the staff records register that are decisions about recruitment; every other step keeps its own right. */

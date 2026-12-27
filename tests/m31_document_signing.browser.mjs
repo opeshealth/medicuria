@@ -46,7 +46,7 @@ try{
   if(p==="M31/signing-settings/1/decision"){let raw="";for await(const c of req)raw+=c;decided=JSON.parse(raw);reply(res,200,{});return;}
   if(p==="M31/signing-settings"){
    if(req.method==="POST"){let raw="";for await(const c of req)raw+=c;saved=JSON.parse(raw);}
-   reply(res,200,{version:saved?1:0,canEdit:true,configured:true,templates:[],pending:saved&&!decided?{version:1,settings:saved.settings,mine:false,proposedBy:SIGNED,proposedAt:"2026-12-03T08:00:00Z"}:null,printVersion:0,print:savedPrint?.settings??{reopenMinutes:10,branding:{nameEn:"",nameFr:"",address:"",contact:"",footerEn:"",footerFr:""}},settings:{nativeProvider:true,externalProvider:true,keyDaysMax:365,operativePrivileges:[],
+   reply(res,200,{version:saved?1:0,canEdit:true,configured:true,templates:[],pending:saved&&!decided?{version:1,settings:saved.settings,mine:false,proposedBy:SIGNED,proposedAt:"2026-12-03T08:00:00Z"}:null,printVersion:0,print:savedPrint?.settings??{reopenMinutes:10,branding:{nameEn:"",nameFr:"",address:"",contact:"",footerEn:"",footerFr:""}},settings:{nativeProvider:true,externalProvider:true,keyDaysMax:365,operativePrivileges:["SURGEON","CHIEF"],
     documentRules:[{templateRef:null,authorPrivileges:[],countersignPrivileges:[],countersignatures:0}]}});return;
   }
   if(p==="M31/documents"){reply(res,200,[row(DRAFT),row(SIGNED)]);return;}
@@ -107,7 +107,7 @@ try{
  await native.press("Enter");await page.getByText("The document is signed with your key.").waitFor();
  const internal=sent("/native-signatures");assert.deepEqual(Object.keys(internal[1].body).sort(),["attestation","commandId","contentDigest","expectedVersion"]);assert.equal(internal[1].body.attestation,"synthetic.attestation");
  // the approving officer edits the settings of the facility; no secret is shown
- await page.getByLabel("Countersignatures needed before printing (0 to 5)").fill("2");await page.getByLabel("Privileges that sign",{exact:true}).fill("SURGEON, CHIEF");
+ await page.getByLabel("Countersignatures needed before printing (0 to 5)").fill("2");const signers=page.getByRole("group",{name:"Privileges that sign",exact:true});for(const x of [1,0])await signers.getByRole("checkbox").nth(x).check();
  await button("Propose these signing settings").press("Enter");await page.getByText("The proposal is stored. Another person must approve it.").waitFor();
  assert.equal(saved.expectedVersion,0);assert.deepEqual(saved.settings.documentRules[0],{templateRef:null,authorPrivileges:["SURGEON","CHIEF"],countersignPrivileges:[],countersignatures:2});
  await button("Approve this version").press("Enter");await page.getByText("The settings are saved and apply now.").waitFor();await button("Approve this version").waitFor({state:"detached"});assert.equal(decided.approve,true);

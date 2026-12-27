@@ -5,6 +5,7 @@ import { useRouter, useSegments } from 'expo-router';
 import { useSession } from './session';
 import { isLocked, setLocked } from './locked';
 import { getLockMinutes } from '../profile/prefs';
+import { followHospitalLock } from '../profile/hospitalLock';
 
 
 /**
@@ -32,8 +33,9 @@ export function IdleLock({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!active) return;
     last.current = Date.now();
-    // Timeout is the choice on the profile page (mobile/src/profile/prefs.ts); 0 disables the screen saver.
+    // The time is the choice on the profile page, never longer than the hospital's setting (src/profile/prefs.ts).
     const check = async () => {
+      if (!isLocked()) void followHospitalLock();
       const minutes = await getLockMinutes().catch(() => 2);
       if (minutes > 0 && Date.now() - last.current >= minutes * 60_000) lock();
     };

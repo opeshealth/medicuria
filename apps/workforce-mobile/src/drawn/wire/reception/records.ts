@@ -70,7 +70,7 @@ const evidence = (ctx: Ctx, kind: string, number: string) => {
 };
 const askMerge = async (ctx: Ctx, keep: string, duplicate: string, evidenceRef: string, key: string) => {
   await mx.command('clinical', 'POST', 'clinical/patients/merge-requests', { commandId: key, sourcePatientId: duplicate, targetPatientId: keep, evidenceRef }, key).catch(plain(ctx));
-  return { kind: 'sent' as const, message: 'Merge requested. Another person decides it.|Fusion demandée. Une autre personne décide.' as Bi };
+  return { kind: 'sent' as const, message: 'Merge requested. The records office decides it.|Fusion demandée. Le bureau des dossiers décide.' as Bi };
 };
 /** Pairs and requests are two rights: the person sees the part they may see, and a refusal only when both are refused. */
 async function readBoth() {
@@ -149,7 +149,7 @@ const chosen = (ctx: Ctx, p: Found) => ({ value: p.patientId.toLowerCase(), labe
 const pickRecord = (l: Bi): WireField => ({ l, ty: 'select', req: true, options: async (ctx) => (await recentPatients()).map((p) => chosen(ctx, p)), find: async (ctx, text) => (await registrySearch(ctx, text)).map((p) => chosen(ctx, p)) });
 export const mergeByChoice: FormWire = {
   needs: ['patient:merge-request+patient:search'],
-  note: 'One person registered twice? Choose both records. Another person decides; nothing is merged until then.|Une personne enregistrée deux fois ? Choisissez les deux dossiers. Une autre personne décide ; rien n’est fusionné avant.',
+  note: 'One person registered twice? Choose both records. The records office decides; nothing is merged until then.|Une personne enregistrée deux fois ? Choisissez les deux dossiers. Le bureau des dossiers décide ; rien n’est fusionné avant.',
   fields: [pickRecord('Record to keep|Dossier à conserver'), pickRecord('Duplicate record|Dossier en double'), ...proofFields],
   check: (v) => (v[0] === v[1] ? ['Choose two different records.|Choisissez deux dossiers différents.'] : []),
   submit: ({ values: v, key, ctx }) => askMerge(ctx, v[0], v[1], evidence(ctx, v[2], v[3]), key),
@@ -168,7 +168,7 @@ export const requestMerge: ScreenWire = {
         const [keep, dup] = await once(`${key}:${v[0]}:${v[1]}`, () => Promise.all([recordByNumber(ctx, v[0]), recordByNumber(ctx, v[1])]));
         if (keep === dup) throw refuse(ctx, 'Both numbers are the same record. Give two different records.', 'Les deux numéros sont le même dossier. Donnez deux dossiers différents.');
         const names = await people([keep, dup]), r = await askMerge(ctx, keep, dup, ref, key), line = (id: string) => join(names.get(id)?.legalName, noOf(names, id)).replace(' · ', ' '), who = `${line(dup)} → ${line(keep)}`;
-        return { ...r, message: `Merge requested: ${who}. Another person decides it.|Fusion demandée : ${who}. Une autre personne décide.` };
+        return { ...r, message: `Merge requested: ${who}. The records office decides it.|Fusion demandée : ${who}. Le bureau des dossiers décide.` };
       },
     },
   },

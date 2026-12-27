@@ -102,6 +102,32 @@ final class TriageAcuityPolicyPgIntegrationTest {
   }
  }
 
+ /** The hospital's own choice for one rule, in one facility: two administrators, because switching off a second-person rule takes both. */
+ private void onePersonAllowed(UUID facility,String rule)throws Exception{
+  for(var admin:List.of(who(facility,Set.of("clinical:workflow_rules")),who(facility,Set.of("clinical:workflow_rules"))))try(Connection c=scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule,null,false,"STAFFING",now);c.commit();}
+ }
+
+ /** Rule triage.priority_policy_second_person (V1542): on until the hospital chooses; off, one person proposes and decides, and the row and the audit say so. */
+ @Test void onePersonMayDecideThePrioritiesOnlyWhenTheHospitalAllowsIt()throws Exception{
+  ready();fixtures();var me=who(fac,GOV);var s=store();
+  var p=s.propose(me,UUID.randomUUID(),proposal(600),now);
+  // While the rule is on the database refuses it too, even when the writer claims the stamp.
+  try(Connection c=admin()){
+   var e=assertThrows(SQLException.class,()->exec(c,"UPDATE triage_acuity_policy_versions SET status='ACTIVE',reviewed_by=proposed_by,reviewed_at=now(),single_person_allowed=true WHERE policy_id=?",p.id()));
+   assertEquals("23514",e.getSQLState());assertTrue(e.getMessage().contains("triage_acuity_policy_second_person"),e.getMessage());
+  }
+  // The choice of another facility changes nothing here.
+  onePersonAllowed(fac2,"triage.priority_policy_second_person");
+  refused("maker_checker",()->s.activate(me,p.id(),"self",now));
+  onePersonAllowed(fac,"triage.priority_policy_second_person");
+  s.activate(me,p.id(),"self",now);
+  assertEquals(1,s.active(me).orElseThrow().version());
+  var p2=s.propose(me,UUID.randomUUID(),proposal(null),now);s.reject(me,p2.id(),"not needed",now);
+  assertEquals(2L,count("SELECT count(*) FROM triage_acuity_policy_versions WHERE tenant_id=? AND reviewed_by=proposed_by AND single_person_allowed",tenant));
+  assertEquals(2L,count("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='settings.acuity_policy_one_person'",tenant,me.actorId()));
+ }
+
  @Test void gatewayFailsClosedWithoutPolicyAcceptsOnlyPolicyLabelsAndStampsTheVersionThenOverdueFollowsThePolicyInterval()throws Exception{
   ready();fixtures();
   var maker=who(fac,GOV);var checker=who(fac,GOV);var s=store();

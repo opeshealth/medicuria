@@ -180,6 +180,7 @@ export function syntheticGrantAdminService() {
     },
     async listGrants() { return st.grants; },
     async listProfiles() { return st.profiles; },
+    async listRights() { return [...new Set(st.profiles.flatMap((p) => p.permissions))].sort(); },
     async listAudit() { return st.audit; },
     async submit(identity, req) {
       const created = {

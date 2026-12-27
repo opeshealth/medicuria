@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const code = /^[a-z][a-z0-9_.:-]{1,63}$/;
 const jobCode = /^JOB_[A-Z0-9_]{1,56}$/;
 /** The drawing-15 settings keys the service takes (AdminSettingsStore.KEYS). */
-const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv"];
+const SETTING_KEYS = ["lock", "try", "len", "ema", "rev", "lang", "tz", "otp", "pfx", "appr", "hrs", "unl", "rcm", "rcs", "rci", "epr", "sp", "drv", "tpm", "ejobs", "erh", "wit"];
 const FORBIDDEN = ["actor_ref", "facility_id", "actorRef", "facilityId", "cell", "cellId"];
 
 /** The staff-signin path for a browser path and method, or null when not allowed. */
@@ -52,7 +52,7 @@ export function formBody(path, body, identity) {
     const values = body.values;
     if (!values || typeof values !== "object" || Array.isArray(values)) return { error: "invalid_request" };
     for (const [k, v] of Object.entries(values)) {
-      if (!SETTING_KEYS.includes(k) || typeof v !== "string" || v.length > 64) return { error: "invalid_request" };
+      if (!SETTING_KEYS.includes(k) || typeof v !== "string" || v.length > (k === "ejobs" ? 1200 : k === "wit" ? 600 : 64)) return { error: "invalid_request" };
       f.set(k, v);
     }
     if (![...f.keys()].some(k => SETTING_KEYS.includes(k))) return { error: "invalid_request" };

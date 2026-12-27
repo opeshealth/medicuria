@@ -129,6 +129,26 @@ class ReferralPgIntegrationTest{
   assertEquals("evidence_unavailable",assertThrows(Problem.class,()->action(AUTHOR,later,1,"authorize",null)).code);
   assertEquals("evidence_unavailable",assertThrows(Problem.class,()->create(PATIENT,DEST,null)).code);
  }
+ /** V569: a hospital without Medicuria gives no proof; the doctor writes its reply and closes on it. A hospital that uses Medicuria keeps the proofs. */
+ @Test void theReplyOfAnOutsideHospitalIsWrittenAndClosesTheReferral(){
+  Actor doctor=new Actor(CREATOR,CELL,FAC,Set.of("m16:create","m16:send","m16:close","m16:read"));
+  UUID id=id(create(PATIENT,DEST,null));
+  store.act(doctor,key(),id,"authorize",new Action(1,null));store.act(doctor,key(),id,"send",new Action(2,null));
+  assertEquals(true,store.detail(doctor,id).get("recipientOutside"));
+  assertEquals("outside_reply_required",assertThrows(Problem.class,()->store.act(doctor,key(),id,"close-outside",new Action(3,null))).code);
+  assertEquals("message_required",assertThrows(Problem.class,()->store.notice(doctor,key(),id,new NoticeRequest("OUTSIDE_REPLY"," ",null,"PATIENT_SEEN",null))).code);
+  UUID command=key();var said=new NoticeRequest("OUTSIDE_REPLY","Seen in clinic, control in a month",null,"PATIENT_SEEN",null);
+  assertEquals(201,store.notice(doctor,command,id,said).status());store.notice(doctor,command,id,said);
+  assertEquals(1,store.notices(doctor,id).size(),"a retry writes no second reply");
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_referral.referrals SET status='CLOSED',version=version+1,closed_at=now(),closed_by=?,closed_on_reply=? WHERE id=?",CREATOR,key(),id),"the database asks for a real reply");
+  assertEquals("CLOSED",body(store.act(doctor,key(),id,"close-outside",new Action(3,null))).get("status"));
+  assertEquals("PATIENT_SEEN",store.detail(doctor,id).get("lastTransitionReason"));
+  UUID other=id(create(PATIENT,DEST,null));
+  store.act(doctor,key(),other,"authorize",new Action(1,null));store.act(doctor,key(),other,"send",new Action(2,null));
+  admin.update("INSERT INTO medicuria_referral.receiving_hospitals(cell_id,facility_id,hospital_id,name,on_medicuria,created_by,updated_by) VALUES(?,?,?,'Synthetic hospital',true,?,?)",CELL,FAC,DEST,CREATOR,CREATOR);
+  assertEquals("hospital_on_medicuria",assertThrows(Problem.class,()->store.notice(doctor,key(),other,said)).code);
+  assertEquals("hospital_on_medicuria",assertThrows(Problem.class,()->store.act(doctor,key(),other,"close-outside",new Action(3,null))).code);
+ }
  @Test void authorizeAndSendRequireAnM32Decision(){
   UUID consent=proof(PATIENT,"PATIENT_CONSENT",null,DEST);
   UUID id=UUID.fromString((String)body(create(PATIENT,DEST,consent)).get("id"));

@@ -4,7 +4,7 @@ import {call} from "./client.ts";
 import type {Failure} from "./client.ts";
 
 export type PriceItem={priceId:string;chargeCode:string;description:string;descriptionFr?:string|null;group:string;unit?:string|null;taxCode?:string|null;taxRateBp?:number|null;
- chargeCodeStatus:string;currency:string;unitPriceMinor:number;status:string;effectiveFrom?:string|null;effectiveUntil?:string|null;createdBy?:string;proposedByMe?:boolean;sourceCodes?:string[]};
+ chargeCodeStatus:string;currency:string;unitPriceMinor:number;status:string;effectiveFrom?:string|null;effectiveUntil?:string|null;createdBy?:string;proposedByMe?:boolean;ownDecisionAllowed?:boolean;ownItemAllowed?:boolean;sourceCodes?:string[]};
 export type Page<T>={items:T[];total:number;hasMore:boolean;nextCursor:string|null;counts?:{byGroup?:Record<string,number>;byState?:Record<string,number>}};
 export type Query=Record<string,string|number|undefined>;
 type Read=<T>(path:string,query:Query)=>Promise<{ok:true;data:T}|Failure>;

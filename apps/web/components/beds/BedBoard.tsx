@@ -4,6 +4,7 @@ import {DateInput} from "../ui/DateInput";
 import {BedMark} from "../ui/BedMark";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
+import {formatMinor} from "../../lib/billing-and-cashier/format";
 import {uuidV4} from "../../lib/uuid";
 import {Activity,AlertTriangle,ArrowRightLeft,Ban,BedDouble,BedSingle,Bookmark,Check,Clock,FileText,LogOut,Pill,Plus,Search,ShieldCheck,UserPlus,Wallet} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
@@ -34,7 +35,7 @@ import {equipmentInfo,resolveWardInfo} from "../../lib/beds/ward-directory";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {CensusPanel,DispositionPanel} from "./AdtPanel";
 import {WardAdminPanel} from "./WardAdminPanel";
-import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {WardRoundsPanel} from "./WardRoundsPanel";
 import {DetailPanel} from "../ui/DetailPanel";
 import act from "../shared-pickers/actions.module.css";
@@ -120,7 +121,7 @@ type Bed={
 
 const ISO_LABEL:Record<BedMeta["iso"],{en:string;fr:string}>={NONE:{en:"none",fr:"aucun"},CONTACT:{en:"contact",fr:"contact"},DROPLET:{en:"droplet",fr:"gouttelettes"},AIRBORNE:{en:"airborne",fr:"air"}};
 /** One money format on the bed board: grouped digits in the screen's language, then the hospital's name for the currency (M19 setting "currency_display_names", else the ISO code). XAF has no minor unit. */
-const money=(minor:number,currency:string,lang:"en"|"fr",name:(code:string)=>string)=>new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(minor)+" "+name(currency);
+const money=(minor:number,currency:string,lang:"en"|"fr",name:(code:string)=>string)=>formatMinor(minor,0,name(currency),lang);
 const DEFAULT_META:BedMeta={evs:"CLEAN",iso:"NONE",cohort:"ANY",acuity:"STANDARD",expectedDischarge:""};
 
 const screens:{id:Screen;en:string;fr:string}[]=[
@@ -228,14 +229,32 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   return warnings.length?` ⚠ ${warnings.join(" · ")}`:"";
  };
 
- const sure=(label:string,b:Bed|null=bed)=>ask({
+ const sure=(label:string,b:Bed|null=bed,extra="")=>ask({
   title:label,
-  message:label+(b?" ("+t.bed+" "+b.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?")+safetyNotesFor(b),
+  message:label+(b?" ("+t.bed+" "+b.bed+")":"")+" "+t.confirmFor+" "+patientLabel(chosenName[f.patient],lang)+(lang==="fr"?" ?":"?")+safetyNotesFor(b)+extra,
   confirmLabel:t.yes,
-  tone:safetyNotesFor(b)?"danger":"primary"
+  tone:safetyNotesFor(b)||extra?"danger":"primary"
  });
  /** One press saves: the form already names the patient and the bed. It is asked again only when the bed has a safety note (not clean, isolation, cohort). */
- const sureIfNoted=async(label:string,b:Bed|null)=>safetyNotesFor(b)?sure(label,b):true;
+ const sureIfNoted=async(label:string,b:Bed|null,extra="")=>safetyNotesFor(b)||extra?sure(label,b,extra):true;
+ /** A patient leaving an isolation bed for an ordinary one: the nurse is asked first, unless the hospital switched this off (m04.wards.isolationWarning). When the setting cannot be read the question is asked. */
+ const isolationNote=async(from:BedMeta["iso"],to:Bed)=>{
+  if(from==="NONE"||metaOf(to).iso!=="NONE")return "";
+  const r=await bff<{values?:{isolationWarning?:boolean}}>("beds","GET","ward-observation-settings");
+  if(r.ok&&r.data?.values?.isolationWarning===false)return "";
+  return lang==="fr"?` ⚠ Ce patient quitte un lit d'isolement (${ISO_LABEL[from].fr}) et le nouveau lit est ordinaire.`:` ⚠ This patient leaves an isolation bed (${ISO_LABEL[from].en}) and the new bed is an ordinary one.`;
+ };
+ /** No folio to open when billing is switched off. */
+ const billingOn=useModuleOn("M19");
+ /** What the nurse says of the patient when a first bed is given: no record holds it before the stay, so it is asked here. */
+ const [isoNeed,setIsoNeed]=useState<BedMeta["iso"]>("NONE");
+ /** First admission: a patient who needs isolation and gets an ordinary bed. Same setting and same rule as a move. */
+ const admitNote=async(to:Bed|null)=>{
+  if(!to||isoNeed==="NONE"||metaOf(to).iso!=="NONE")return "";
+  const r=await bff<{values?:{isolationWarning?:boolean}}>("beds","GET","ward-observation-settings");
+  if(r.ok&&r.data?.values?.isolationWarning===false)return "";
+  return lang==="fr"?` ⚠ Ce patient a besoin d'un isolement (${ISO_LABEL[isoNeed].fr}) et ce lit est ordinaire.`:` ⚠ This patient needs isolation (${ISO_LABEL[isoNeed].en}) and this bed is an ordinary one.`;
+ };
  const current=screens.find(x=>x.id===screen)!;
 
  const setMeta=async(b:Bed,patch:Partial<BedMeta>)=>{
@@ -447,10 +466,12 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
     if((kept||done.code==="bed_reserved")&&ward)await loadBeds(ward);
     return;
    }
-   setNotice(t.success);announceQueueChanged();
+   // The precaution goes on the bed, so that the ward sees it and a later move asks again.
+   const marked=isoNeed==="NONE"||metaOf(bed).iso!=="NONE"||(await bff("beds","POST","bed-meta/"+bedId,{body:{expectedRevision:bed.metaRevision??0,...metaOf(bed),iso:isoNeed}})).ok;
+   setNotice(marked?t.success:lang==="fr"?"Le patient est dans ce lit, mais l'isolement n'a pas été noté. Notez-le sur le lit.":"The patient is in this bed, but the isolation was not noted. Note it on the bed.");announceQueueChanged();
    await load();if(ward)await loadBeds(ward);
    // The next "Assign a bed" starts with nobody, not with the patient just placed.
-   setBedForm("");setF(s=>({...s,patient:"",encounter:""}));
+   setIsoNeed("NONE");setBedForm("");setF(s=>({...s,patient:"",encounter:""}));
   }finally{setBusy(false);}
  });
  /** End the reservation of a visit, after a confirmation that names the patient: the command of the doctor's Inpatients page. Any person with
@@ -620,7 +641,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[screen,state,handedPatient,f.encounter]);
  /** "Move to another bed": the patient and the stay are known from the bed; only the new bed is chosen. */
- const [move,setMove]=useState<{ward:string;beds:Bed[]|null;bedId:string;from:string}>({ward:"",beds:null,bedId:"",from:""});
+ const [move,setMove]=useState<{ward:string;beds:Bed[]|null;bedId:string;from:string;iso:BedMeta["iso"]}>({ward:"",beds:null,bedId:"",from:"",iso:"NONE"});
  const moveRead=useRef(0);
  const moveTo=async(id:string)=>{
   const mine=++moveRead.current;
@@ -635,7 +656,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
  const openMove=(b:Bed)=>{
   if(!b.patientId||!b.encounterId)return;
   setF(s=>({...s,patient:b.patientId!,encounter:b.encounterId!}));setNotice("");
-  setMove({ward,beds,bedId:"",from:b.bed});void moveTo(ward);setBedSheet(false);setBedForm("move");
+  setMove({ward,beds,bedId:"",from:b.bed,iso:metaOf(b).iso});void moveTo(ward);setBedSheet(false);setBedForm("move");
  };
  const closeMove=()=>{moveRead.current++;setBedForm("");setF(s=>({...s,patient:"",encounter:""}));};
  const submitMove=async()=>{
@@ -643,7 +664,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   if(!to){setNotice(t.needTarget);return;}
   if(!stay){setNotice(t.needStay);return;}
   if(heldForAnother(to,f.encounter)){setNotice(t.heldOther);return;}
-  if(!(await sureIfNoted(t.transfer,to)))return;
+  if(!(await sureIfNoted(t.transfer,to,await isolationNote(move.iso,to))))return;
   const encounter=f.encounter.toLowerCase(),patient=f.patient,toWard=move.ward,intent=["transfer",encounter,to.bedId,f.transferReason].join("|");
   if(await run("transfer/"+encounter,{commandId:commandFor(intent),toBedId:to.bedId,reason:f.transferReason},intent)){closeMove();void closeTransfer(patient,encounter,toWard);}
  };
@@ -692,9 +713,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
      <span>({t.wipShort}: {money(bed.clearance.unbilledWipMinor,bed.clearance.currency,lang,currencyName)})</span>
      <span>· {bed.clearance.cleared?t.cleared:t.balanceDue}</span>
     </div>
-    <Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className="button-secondary b">
+    {billingOn&&<Link href={`${screenPath("M19-S01")}?tab=folios&patientId=${bed.patientId.toLowerCase()}${bed.clearance.accountId?`&accountId=${bed.clearance.accountId}`:""}`} className="button-secondary b">
      <Wallet size={14} aria-hidden="true"/>{t.openFolio}
-    </Link>
+    </Link>}
    </div>}
   </>}
   {screen==="M04-S04"&&bed&&!bed.assignmentId&&bed.status==="IN_SERVICE"&&<div className="cx-row"><button type="button" className="button-primary" data-bed-assign="" aria-haspopup="dialog" onClick={()=>openBedForm("assign")}><UserPlus aria-hidden="true"/>{t.assignBed}</button>
@@ -864,18 +885,19 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   </div>}
   {screen==="M04-S04"&&<div className="cx-card">
    {chosenBed}
-   <DetailPanel open={bedForm==="assign"} onClose={()=>setBedForm("")} title={t.assignBed} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
+   <DetailPanel open={bedForm==="assign"} onClose={()=>{setBedForm("");setIsoNeed("NONE");}} title={t.assignBed} closeLabel={lang==="fr"?"Fermer":"Close"} wide>
    <p role="status">{bed?<BedMark/>:null}{bed?t.chosen+": "+bed.bed+(bed.room?" ("+bed.room+")":"")+" · "+stateOf(bed)+(bed.patientId?" · "+occupantOf(bed):bed.reservation?" · "+heldText(bed):""):t.noBed}</p>
    {notice&&<p className="fnote" role="status">{notice}</p>}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){void assign();return;}void sureIfNoted(t.assign,bed).then(ok=>{if(ok)void assign();});}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(assignWhy){void assign();return;}void admitNote(bed).then(note=>sureIfNoted(t.assign,bed,note)).then(ok=>{if(ok)void assign();});}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.assign} columns={2}>{stayPickers("bb")}
      {wards.length>1&&!fixedWard&&<Field label={t.moveWard} lang={lang}><select id="bb-as-ward" value={ward} onChange={e=>void chooseWard(e.target.value)}>{wards.map(w=><option key={w.wardId} value={w.wardId}>{wardTitle(resolveWardInfo(w,lang).wardNumber,w.ward,w.name)+" · "+w.free+" "+t.free.toLowerCase()}</option>)}</select></Field>}
      <Field label={t.moveBed} lang={lang} required><select id="bb-as-bed" value={free&&bed?bed.bedId:""} onChange={e=>{const b=beds.find(x=>x.bedId===e.target.value);if(b){picked.current=b.bedId;setBed(b);}}}>
       <option value="">{freeOf(beds).length?t.chooseBed:t.noFreeBeds}</option>{freeOf(beds).map(b=><option key={b.bedId} value={b.bedId}>{bedChoice(b)}</option>)}</select></Field>
+     <Field label={lang==="fr"?"Isolement du patient":"Isolation for the patient"} lang={lang}><select id="bb-as-iso" value={isoNeed} onChange={e=>setIsoNeed(e.target.value as BedMeta["iso"])}>{(Object.keys(ISO_LABEL) as BedMeta["iso"][]).map(k=><option key={k} value={k}>{ISO_LABEL[k][lang]}</option>)}</select></Field>
     </FormSection>
     <div className="cx-row"><button className="button" type="submit" disabled={busy||Boolean(assignWhy)} aria-describedby={assignWhy?"bb-assign-why":undefined}><UserPlus aria-hidden="true"/>{t.assign}</button>
-     <button className={act.secondary} type="button" disabled={busy||Boolean(assignWhy)} aria-describedby="bb-reserve-hint" onClick={()=>void sureIfNoted(t.reserve,bed).then(ok=>{if(ok)void reserve();})}><BedSingle aria-hidden="true"/>{t.reserve}</button></div>
+     <button className={act.secondary} type="button" disabled={busy||Boolean(assignWhy)} aria-describedby="bb-reserve-hint" onClick={()=>void admitNote(bed).then(note=>sureIfNoted(t.reserve,bed,note)).then(ok=>{if(ok)void reserve();})}><BedSingle aria-hidden="true"/>{t.reserve}</button></div>
     <p id="bb-reserve-hint" className={bb.roundsSub}>{t.reserveHint}</p>
     {assignWhy&&<small id="bb-assign-why">{assignWhy}</small>}
     {heldElsewhere&&<div className="cx-row"><button className={act.secondary} type="button" disabled={busy} onClick={()=>void releaseHeld()}><Bookmark aria-hidden="true"/>{t.releaseHeld}</button></div>}
@@ -919,7 +941,9 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
 
   {screen==="M04-S05"&&<div className="cx-card">
    {chosenBed}
-   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(transferWhy){transfer();return;}void sureIfNoted(t.transfer,bed).then(ok=>{if(ok)transfer();});}}>
+   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(transferWhy){transfer();return;}void (async()=>{
+    const from=beds.find(b=>!!b.encounterId&&b.encounterId.toLowerCase()===f.encounter.toLowerCase()),note=from&&bed?await isolationNote(metaOf(from).iso,bed):"";
+    if(await sureIfNoted(t.transfer,bed,note))transfer();})();}}>
     <RequiredNote lang={lang}/>
     <FormSection legend={t.transfer} columns={2}>
      {stayPickers("tc")}

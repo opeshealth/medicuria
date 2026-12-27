@@ -186,7 +186,7 @@ public final class ProductionCompositionRoot {
   catch(IOException|RuntimeException e){throw no("oidc_jwks_unavailable");}
 
   BearerAdmission bearer=new BearerAdmission(new ProductionAdmissionBoundary(verifier,roster,roster,cfg.issuer(),cfg.audience()));
-  var evidence=new ConsentBackedEvidenceSource(consent);
+  var evidence=ClinicalConsentCheck.source(env::get,consent);
 
   Scoped scoped=actor->{
    Connection c=clinical.getConnection();
@@ -208,7 +208,7 @@ public final class ProductionCompositionRoot {
   QuarantineSink sink=(actor,request)->governance.apply(actor).quarantine(actor,request);
   NoteSigningPolicy signing=cfg.noteSigningCodes().isEmpty()?NoteSigningPolicy.denyAll():new NoteSigningPolicy(ProfessionalAuthorityJdbc.scopedRegistryGate(clinical),cfg.noteSigningCodes());
   if(cfg.noteSigningCodes().isEmpty())warnings.add("No note signing codes are configured: every clinical note signature is refused.");
-  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,ObservationAlertJdbc::record,signing);
+  var longitudinal=new LongitudinalAuthenticatedGateway(persistence,guard,sink,ObservationAlertJdbc::record,signing).openLabour(org.medicuria.nursing.api.PregnancyReads::inLabour);
   // Portal CARE_TEAM_READ (V1140): choices arrive from the portal outbox relay; opening the chart while withdrawn is flagged and recorded, never refused.
   var portalChoices=new org.medicuria.consent.PortalCareTeamChoices(a->scoped.open(a));
   var longitudinalHandler=new LongitudinalHttpHandler(bearer,evidence,longitudinal,clock).portalChoices(portalChoices);
@@ -331,6 +331,8 @@ public final class ProductionCompositionRoot {
     org.medicuria.triage.ConsultationArrivalHttpHandler.selfIdentity(env::get,cfg.tenant(),warnings),facilityZone,clock)
     // Charge point RECEPTION: the same M19 clearance reader, asked by arrival id, keeps an identified arrival "At cashier" until its fee clears.
     .withPaymentClearance(eligibility.atReception())
+    // Cancelling an arrival closes the triage case opened from it.
+    .closingTriage(triagePort)
     // Charge point TRIAGE: the triage desk's own answer, so an unpaid patient held there is "At cashier" at reception too.
     .withTriageHold(eligibility::heldAtTriage)
     // V1157: an M02 appointment marked Arrived becomes an arrival (read through the M02 API); the patient phone words the point's floor.
@@ -400,7 +402,9 @@ public final class ProductionCompositionRoot {
 
   // M12: overdue critical findings are escalated every minute, also when nobody opens the list.
   var imagingEscalation=ImagingEscalationWorker.configured(env::get,cfg.tenant(),imagingGate,
-    a->new ImagingJdbc(()->scoped.open(a),imagingGate,imagingAppointments,imagingViewer,imagingWorklist).escalateOverdue(a,clock.instant()),warnings);
+    a->{var sweep=new ImagingJdbc(()->scoped.open(a),imagingGate,imagingAppointments,imagingViewer,imagingWorklist);
+     // The critical findings first and in their own transaction: a fault in the second step never holds them back.
+     sweep.escalateOverdue(a,clock.instant());sweep.tellUnreported(a,clock.instant());},warnings);
   if(imagingEscalation!=null)imagingEscalation.start();
 
   // Read the current published M24 roster for the authenticated caller's facility.
@@ -415,7 +419,7 @@ public final class ProductionCompositionRoot {
   var medicationServices=medicationContent.map(M30MedicationContent::new).map(m->MedicationHttpHandler.over(medicationGate,m,m,new PrescribingPatientState())).orElseGet(()->MedicationHttpHandler.refusing(medicationGate));
   // The end of a stay ends its medicines and closes the visit in the same transaction.
   var stayEnding=org.medicuria.facility.api.StayEnding.of(new org.medicuria.medication.MedicationStayEnding(a->()->scoped.open(a),medicationServices),new org.medicuria.longitudinal.StayVisits(persistence));
-  adt.withStayEnding(stayEnding);deathConfirmations.withStayEnding(stayEnding);bed.withStayEnding(stayEnding);
+  adt.withStayEnding(stayEnding).withOpenLabour(org.medicuria.nursing.api.PregnancyReads::inLabour);deathConfirmations.withStayEnding(stayEnding);bed.withStayEnding(stayEnding);
   // The emergency room and the records office record deaths too: the medicines stop there as on the ward.
   emergencyCaseEvents.withStayEnding(stayEnding);
   registry.recordedDeaths(new org.medicuria.registration.api.RecordedDeaths(){

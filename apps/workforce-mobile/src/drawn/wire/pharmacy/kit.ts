@@ -17,6 +17,7 @@ const WORDS: Record<string, string> = {
   order_not_active: 'The doctor has stopped this prescription.|Le médecin a arrêté cette ordonnance.', stop_requested: 'The doctor asked to stop this medicine.|Le médecin a demandé l’arrêt de ce médicament.',
   order_on_hold: 'This prescription is on hold.|Cette ordonnance est en attente.', order_already_on_hold: 'This prescription is already on hold.|Cette ordonnance est déjà en attente.',
   reason_not_configured: 'This reason is not on the hospital’s list.|Ce motif n’est pas sur la liste de l’hôpital.', movement_reasons_not_configured: 'The hospital has not set its reasons for this stock movement yet.|L’hôpital n’a pas encore défini ses motifs pour ce mouvement.',
+  controlled_needs_two_people: 'A controlled medicine always needs a second person.|Un médicament contrôlé exige toujours une seconde personne.',
   approver_must_be_independent: 'Another person must decide: you asked for it.|Une autre personne doit décider : vous l’avez demandé.', insufficient_unreserved_stock: 'There is not enough free stock in this place.|Il n’y a pas assez de stock libre à cet endroit.',
   duplicate_record: 'This is already recorded.|C’est déjà enregistré.', return_more_than_given: 'This is more than what was given.|C’est plus que ce qui a été remis.', batch_expired: 'This batch has expired.|Ce lot est périmé.',
   batch_recalled: 'This batch is recalled.|Ce lot est rappelé.', batch_quarantined: 'This batch is set aside.|Ce lot est isolé.', transfer_same_location: 'Choose another place.|Choisissez un autre endroit.',
@@ -55,6 +56,23 @@ export function medicines(): Promise<Book> {
   book = { at: Date.now(), read };
   read.catch(() => { book = null; });
   return read;
+}
+/** Whether one person may ask for a stock change and decide it (setting m13.secondPerson.stock); null when it could not be read. */
+export async function onePersonForStock(): Promise<boolean | null> {
+  const rule = (await readOne('second-person').catch((): Rec => ({}))).stock as Rec | undefined;
+  return rule?.required === false ? true : rule?.required === true ? false : null;
+}
+/**
+ * Of which medicines the reader may decide their own stock change: none while a second person is needed or the rules cannot be read, and never one that is or was
+ * controlled here. The service decides, and also refuses the medicines of the fixed controlled list.
+ */
+export async function ownChanges(): Promise<(code: unknown) => boolean> {
+  if ((await onePersonForStock()) !== true) return () => false;
+  try {
+    const [rules, book] = await Promise.all([read('config/PRODUCT_CONTROL'), medicines()]), idOf = (code: unknown) => (book.by.get(s(code).toUpperCase())?.id ?? s(code)).toUpperCase();
+    const controlled = new Set(rules.filter((r) => (r.body as Rec | undefined)?.controlled === true).map((r) => idOf(r.configKey)));
+    return (code) => !controlled.has(idOf(code));
+  } catch { return () => false; }
 }
 export const nameOfMedicine = (m: Medicine, ctx: Ctx) => join(ctx.lang === 'fr' ? m.fr : m.en, formWord(m.form, ctx.lang));
 /** The service keeps four decimals (94.0000): people read 94, or 0.5 and 0,5. */

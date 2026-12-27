@@ -36,7 +36,7 @@ public class ReferralStore{
  }
  public record LinkRequest(UUID encounterRef,UUID appointmentRef){}
  public record EscalationRequest(String level,String reasonCode){}
- /** One notice between the two hospitals of a referral (V563). kind: RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED (receiving side) or REMINDER (referring side). */
+ /** One notice between the two hospitals of a referral (V563). kind: RECEIVED, INFORMATION_REQUEST, ACCEPTED, DECLINED (receiving side), REMINDER (referring side) or OUTSIDE_REPLY (V569: what a hospital without Medicuria answered, written by the referring side). */
  public record NoticeRequest(String kind,String message,String capacityCode,String reasonCode,Instant appointmentAt){}
  private final JdbcTemplate jdbc;private final JsonMapper json;private final Clock clock;
 
@@ -66,6 +66,8 @@ public class ReferralStore{
  boolean secondPersonNow(Actor a){return settingOn(a,SECOND_PERSON_KEY);}
  /** Setting key: does a referral need the patient's consent proof. No approved row means no; a proof that is given is still checked and kept. */
  static final String CONSENT_KEY="referral_consent_required";
+ /** Setting key: is an escalation confirmed by another person than the one who raised it. No approved row means yes (V570 stamps the answer). */
+ static final String ESCALATION_KEY="referral_escalation_second_person";
  private boolean settingOn(Actor a,String key){
   return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.referral_setting_on(?,?,?)",Boolean.class,a.cell(),a.facility(),key));
  }
@@ -162,7 +164,7 @@ public class ReferralStore{
   * The proof must exist for exactly this patient, receiving hospital, referral and kind, be valid now, not revoked, and not come from the caller. The
   * lock keeps it from being revoked while it is being used.
   */
- private void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
+ void proof(Actor actor,UUID proof,UUID patient,UUID recipient,UUID referral,String kind){
   if(proof==null||patient==null||recipient==null)throw new Problem("evidence_unavailable");
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,16))",proof.toString());
   var found=jdbc.queryForList("SELECT proof_id FROM medicuria_referral.authority_proofs WHERE "+
@@ -290,6 +292,8 @@ public class ReferralStore{
    // The receiving hospital by name (V568), for the letter; null when it is only known by its identifier.
    out.put("recipientName",jdbc.queryForList("SELECT name||CASE WHEN town='' THEN '' ELSE ', '||town END FROM medicuria_referral.receiving_hospitals WHERE cell_id=? AND facility_id=? AND hospital_id=?",
     String.class,a.cell(),a.facility(),out.get("recipient_facility")).stream().findFirst().orElse(null));
+   // V569: a hospital without Medicuria receives nothing by itself; the page then asks for the letter and the telephone.
+   out.put("recipientOutside",outside(a,(UUID)out.get("recipient_facility")));
    out.put("openEscalations",jdbc.queryForObject("SELECT count(*) FROM medicuria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? AND acknowledged_at IS NULL",Long.class,a.cell(),a.facility(),id));
    var reason=jdbc.queryForList("SELECT reason_code FROM medicuria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? AND reason_code IS NOT NULL ORDER BY version DESC LIMIT 1",a.cell(),a.facility(),id);
    out.put("lastTransitionReason",reason.isEmpty()?null:reason.get(0).get("reason_code"));
@@ -369,7 +373,7 @@ public class ReferralStore{
    case "authorize"->"m16:authorize";case "send"->"m16:send";
    case "accept","reject"->"m16:receiving_review";
    case "transfer"->"m16:transfer";case "attend"->"m16:attend";
-   case "close"->"m16:close";case "cancel"->"m16:cancel";case "withdraw"->"m16:withdraw";
+   case "close","close-outside"->"m16:close";case "cancel"->"m16:cancel";case "withdraw"->"m16:withdraw";
    case "reopen"->"m16:create";
    default->throw new Problem("invalid_action");
   };
@@ -393,11 +397,13 @@ public class ReferralStore{
     case "authorize"->"AUTHORIZED";case "send"->"SENT";
     case "accept"->"ACCEPTED";case "reject"->"REJECTED";
     case "transfer"->"TRANSFERRED";case "attend"->"ATTENDED";
-    case "close"->"CLOSED";case "cancel"->"CANCELLED";case "withdraw"->"WITHDRAWN";
+    case "close","close-outside"->"CLOSED";case "cancel"->"CANCELLED";case "withdraw"->"WITHDRAWN";
     case "reopen"->"DRAFT";
     default->throw new Problem("invalid_action");
    };
-   boolean allowed=switch(previous){
+   // V569: a referral to a hospital without Medicuria ends on the reply written here; no proof can be issued for it. The database asks the same.
+   boolean onReply="close-outside".equals(operation);
+   boolean allowed=onReply?"SENT".equals(previous):switch(previous){
     case "DRAFT"->Set.of("AUTHORIZED","CANCELLED").contains(target);
     case "AUTHORIZED"->Set.of("SENT","CANCELLED","WITHDRAWN").contains(target);
     case "SENT"->Set.of("ACCEPTED","REJECTED","WITHDRAWN").contains(target);
@@ -409,6 +415,16 @@ public class ReferralStore{
    };
    if(!allowed)throw new Problem("invalid_transition");
    UUID patient=(UUID)r.get("patient_ref"),recipient=(UUID)r.get("recipient_facility");
+   if(onReply){
+    if(!outside(a,recipient))throw new Problem("hospital_on_medicuria");
+    var reply=jdbc.queryForList("SELECT id,reason_code FROM medicuria_referral.referral_notices WHERE cell_id=? AND sender_facility=? AND referral_id=? AND referral_version=? AND kind='OUTSIDE_REPLY' "+
+     "ORDER BY recorded_at DESC,id LIMIT 1",a.cell(),a.facility(),id,action.expectedVersion());
+    if(reply.isEmpty())throw new Problem("outside_reply_required");
+    jdbc.update("UPDATE medicuria_referral.referrals SET status='CLOSED',version=version+1,closed_by=?,closed_at=clock_timestamp(),closed_on_reply=?,updated_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=?",
+     a.id(),reply.getFirst().get("id"),id,a.cell(),a.facility());
+    history(a,key,id,previous,target,action.expectedVersion()+1,null,(String)reply.getFirst().get("reason_code"));
+    return result(200,id,target,action.expectedVersion()+1);
+   }
    UUID consent=(UUID)r.get("consent_proof_id"),evidence=action.proofId();
    if(Set.of("AUTHORIZED","SENT").contains(target)){
     if(settingOn(a,CONSENT_KEY))proof(a,consent,patient,recipient,null,"PATIENT_CONSENT");
@@ -520,7 +536,7 @@ public class ReferralStore{
    return new Reply(201,Map.of("escalationId",eid.toString(),"referralId",id.toString(),"level",req.level()));
   });
  }
- /** Confirms that an escalation was seen. Needs m16:escalation_ack and never the person who raised it. An escalation is confirmed once. */
+ /** Confirms that an escalation was seen. Needs m16:escalation_ack and, while the hospital asks for it, another person than the one who raised it. An escalation is confirmed once. */
  public Reply acknowledgeEscalation(Actor a,UUID key,UUID escalationId){
   a.require("m16:escalation_ack");
   return command(a,key,"ESCALATION_ACK",escalationId,()->{
@@ -528,7 +544,7 @@ public class ReferralStore{
    if(rows.isEmpty())throw new Problem("not_found");
    var e=rows.get(0);
    if(e.get("acknowledged_at")!=null)throw new Problem("already_acknowledged");
-   if(a.id().equals(e.get("raised_by")))throw new Problem("independent_checker_required");
+   if(a.id().equals(e.get("raised_by"))&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.escalation_needs_second(?,?)",Boolean.class,a.cell(),a.facility())))throw new Problem("independent_checker_required");
    jdbc.update("UPDATE medicuria_referral.referral_escalations SET acknowledged_by=?,acknowledged_at=clock_timestamp() WHERE id=? AND cell_id=? AND facility_id=? AND acknowledged_at IS NULL",
     a.id(),escalationId,a.cell(),a.facility());
    UUID event=UUID.randomUUID();
@@ -544,19 +560,24 @@ public class ReferralStore{
   a.require("m16:read");
   return scoped(a,()->jdbc.queryForList("SELECT id,level,reason_code,raised_by,raised_at,acknowledged_by,acknowledged_at FROM medicuria_referral.referral_escalations WHERE cell_id=? AND facility_id=? AND referral_id=? ORDER BY raised_at DESC,id",a.cell(),a.facility(),id));
  }
- private static final Set<String> RECEIVER_NOTICES=Set.of("RECEIVED","INFORMATION_REQUEST","ACCEPTED","DECLINED");
+ /** V569: true for a hospital that does not use Medicuria. The database function is the one place that decides. */
+ private boolean outside(Actor a,UUID hospital){
+  return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_referral.hospital_is_outside(?,?,?)",Boolean.class,a.cell(),a.facility(),hospital));
+ }
+ private static final Set<String> RECEIVER_NOTICES=Set.of("RECEIVED","INFORMATION_REQUEST","ACCEPTED","DECLINED"),SENDER_NOTICES=Set.of("REMINDER","OUTSIDE_REPLY");
  /**
   * Records one notice about a referral that is SENT. The receiving hospital confirms receipt, asks for more information or gives its answer
-  * (m16:receiving_review); the referring hospital reminds (m16:send). The referral row is never changed here: ACCEPTED or DECLINED is the
+  * (m16:receiving_review); the referring hospital reminds, and writes the reply of a hospital without Medicuria (m16:send). The referral row is never changed here: ACCEPTED or DECLINED is the
   * receiver's answer, and the referral still needs its issued receiving proof to move on (act, accept or reject).
   */
  public Reply notice(Actor a,UUID key,UUID id,NoticeRequest req){
-  if(req==null||req.kind()==null||!(RECEIVER_NOTICES.contains(req.kind())||"REMINDER".equals(req.kind())))throw new Problem("invalid_notice");
+  if(req==null||req.kind()==null||!(RECEIVER_NOTICES.contains(req.kind())||SENDER_NOTICES.contains(req.kind())))throw new Problem("invalid_notice");
   boolean receiver=RECEIVER_NOTICES.contains(req.kind());
   a.require(receiver?"m16:receiving_review":"m16:send");
   String message=req.message()==null||req.message().isBlank()?null:req.message().strip();
   if(message!=null&&(message.length()>1000||message.chars().anyMatch(c->c<32&&c!='\n'||c==127)))throw new Problem("invalid_message");
-  if(message==null&&Set.of("INFORMATION_REQUEST","DECLINED").contains(req.kind()))throw new Problem("message_required");
+  if(message==null&&Set.of("INFORMATION_REQUEST","DECLINED","OUTSIDE_REPLY").contains(req.kind()))throw new Problem("message_required");
+  if("OUTSIDE_REPLY".equals(req.kind())&&req.reasonCode()==null)throw new Problem("reason_required");
   if(req.capacityCode()!=null)code(req.capacityCode());
   if(req.reasonCode()!=null)code(req.reasonCode());
   boolean accepted="ACCEPTED".equals(req.kind());
@@ -593,6 +614,7 @@ public class ReferralStore{
    if(!"SENT".equals(r.get("status")))throw new Problem("invalid_transition");
    UUID sender=(UUID)r.get("facility_id"),recipient=(UUID)r.get("recipient_facility");
    long version=((Number)r.get("version")).longValue();
+   if("OUTSIDE_REPLY".equals(clean.kind())&&!outside(a,recipient))throw new Problem("hospital_on_medicuria");
    if(receiver){
     // One person at a time per referral on the receiving side, so the receipt is written once.
     jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?,16))::text","m16|notice|"+id);

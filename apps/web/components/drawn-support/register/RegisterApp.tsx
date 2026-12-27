@@ -9,7 +9,7 @@ import {DateInput} from "../../ui/DateInput";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState,type ComponentType,type FormEvent,type ReactNode} from "react";
-import {CircleCheck,Download,Eye,Paperclip,Pencil,Plus,Printer,Search,TriangleAlert,RotateCw,Check} from "lucide-react";
+import {FilePlus2,CircleCheck,Download,Eye,Paperclip,Pencil,Plus,Printer,Search,TriangleAlert,RotateCw,Check} from "lucide-react";
 import {Dw16} from "../../drawn/Dw16";
 import {Dw17} from "../../drawn/Dw17";
 import {shellClass} from "../../drawn-work/DrawnWork";
@@ -38,7 +38,7 @@ import {SAID} from "./known-values";
 import {specOf} from "./spec-lookup";
 import {SPEC16} from "./spec16";
 import {SPEC17} from "./spec17";
-import {R,refusedWords} from "./text";
+import {R,UNFIT_WHY,mayStillLeave,refusedWords} from "./text";
 import {attachable,fileHref,listDocs,storeDoc,type DocList} from "./documents";
 import type {ActResult,Bi,Choices,Connector,Extra,Field,Input,Phase,ReadResult,RegRow,RegScreen,RegSpec,Step} from "./types";
 
@@ -64,7 +64,7 @@ function csvDownload(name:string,rows:string[][]){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([body],{type:"text/csv"}));a.download=name+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 
-type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow;/** The answer "not paid" to a step that ran on its press. */refused?:string}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
+type Dialog={kind:"create";fill?:Record<string,string>}|{kind:"act";step:Step;row:RegRow;/** The answer "not paid" to a step that ran on its press. */refused?:string;/** The refusal was about the vehicle, and an emergency may write why it leaves. */unfit?:boolean}|{kind:"correct";row:RegRow}|{kind:"attach";row:RegRow};
 export type Loaded={phase:Phase|"unconnected";rows:RegRow[];ctx?:unknown;warn?:Bi};
 
 const STALE:Bi={en:"The list could not be refreshed. What you see may be old.",fr:"La liste n’a pas pu être actualisée. Elle peut être ancienne."};
@@ -98,7 +98,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const lang=useLang(),r=R[lang],Dw=DW[spec.dw];
  const conn=CONNECTORS[screen.id];
  const {state,reload,refresh}=useRegisterRows(conn);
- const {can,phase:rights}=useCapabilities("operations",[conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
+ const {can,phase:rights}=useCapabilities("operations",[conn?.office?.right,conn?.rights?.create,...Object.values(conn?.rights?.act??{}).flat()]);
  /** Unknown rights leave the step to the service; only a right the person surely lacks hides it. */
  /** A person with reading rights only (the hospital director) sees the register without its steps. */
  const looks=useLooksOnly(LOOKS[AREA_OF[screen.id]]);
@@ -121,7 +121,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const [docTurn,setDocTurn]=useState(0);
  const preview=usePreview(lang);
  const names=usePatientNames(state.rows.map(x=>x.patientRef));
- const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:Extra}|null>(null);
+ const [extra,setExtra]=useState<{key:string;log?:RegRow["log"];extra?:Extra;unread?:Bi}|null>(null);
  const Icon=iconOf(screen.icon);
  const cols=screen.f.slice(0,3);
  /** What the register's create form starts with for this row, when the connector gives it (a donor's bag waiting to be received). */
@@ -142,7 +142,9 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  useEffect(()=>{
   if(!row||!conn?.detail){setExtra(null);return;}
   let live=true;
-  void conn.detail(row).then(d=>{if(live&&d)setExtra({key:row.key,...d});}).catch(()=>{});
+  // A history that was not read is said: "Nothing recorded" would be a statement about the record.
+  const failed=()=>{if(live)setExtra({key:row.key,unread:{en:R.en.historyUnread,fr:R.fr.historyUnread}});};
+  void conn.detail(row).then(d=>{if(live&&d)setExtra({key:row.key,...d});else failed();}).catch(failed);
   return()=>{live=false;};
  },[row?.key,row?.version,conn]); // eslint-disable-line react-hooks/exhaustive-deps -- the row object changes on every read; its key and version are what matter
 
@@ -154,6 +156,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const more=(x:RegRow):[string,string][]=>[...(x.patientRef&&!patientField(screen)?[[r.patient,names(x.patientRef)] as [string,string]]:[]),
   ...(x.facts??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]),
   ...(extra?.key===x.key?(extra.extra??[]).map(([k,v])=>[k[lang],typeof v==="string"?v:v[lang]] as [string,string]):[])];
+ /** Who did a step of the history, after its time. */
+ const byWords=(by?:string|Bi)=>by?" · "+(typeof by==="string"?by:by[lang]):"";
  const text=(x:RegRow)=>[x.id,who(x,screen.f[0]),...screen.f.map(f=>shown(x,f)),spec.states[x.st]?.l[lang]??x.st].join(" ");
  const kinds=useMemo(()=>[...new Set(state.rows.map(x=>x.st))],[state.rows]);
  const list=useMemo(()=>{
@@ -161,7 +165,9 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
   if(sort==="name")a=[...a].sort((x,y)=>text(x).localeCompare(text(y)));
   return a;
  },[state.rows,tab,q,sort,names,lang]); // eslint-disable-line react-hooks/exhaustive-deps -- text() reads the same inputs
- const steps=(x:RegRow)=>ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
+ /** The steps an office takes on a record nobody else can decide: shown also to a person who otherwise only reads. */
+ const byOffice=(x:RegRow)=>conn?.office&&x.officeDecides&&can(conn.office.right)===true?screen.acts.filter(a=>a.from.includes(x.st)&&conn.office?.steps.includes(a.id)):[];
+ const steps=(x:RegRow)=>byOffice(x).length?byOffice(x):ownOnly?[]:screen.acts.filter(a=>a.from.includes(x.st)&&mayStep(a.id)&&!waited?.steps.includes(a.id)&&conn?.offers?.(x,a.id)!==false);
  const open=(x:RegRow|null)=>{
   setNotice(null);
   const next=new URLSearchParams(params.toString());
@@ -184,6 +190,8 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
    if(res.ok){setNotice({ok:true,text:a.l[lang]+": "+r.saved});reload();}
    // Not paid: the form opens, where the reason to go on can be written.
    else if(PAYMENT_REFUSALS[res.error])setDialog({kind:"act",step:a,row:x,refused:refusalText(res,lang)});
+   // The vehicle is not fit and this is an emergency: the form opens, where the reason it leaves anyway can be written.
+   else if(mayStillLeave(res.error))setDialog({kind:"act",step:a,row:x,refused:refusalText(res,lang),unfit:true});
    else{setNotice({ok:false,text:refusalText(res,lang)});if(res.error==="stale_version")reload();}
   }catch{setNotice({ok:false,text:r.notSaved});}
   finally{runningNow.current=false;setRunning("");}
@@ -213,7 +221,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  const printRecord=(x:RegRow)=>preview.open({title:screen.n[lang],sections:[
   {heading:r.details,rows:[[r.docNumber,x.id],...screen.f.map(f=>[f.l[lang],shown(x,f)] as [string,string]),
    ...more(x)]},
-  {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+(l.by?" · "+l.by:""),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string])}]});
+  {heading:r.history,rows:(extra?.key===x.key&&extra.log?extra.log:x.log??[]).map(l=>[(l.at?showTime(l.at):"")+byWords(l.by),l.what[lang]+(l.note?" : "+l.note:"")] as [string,string]).concat(extra?.key===x.key&&extra.unread?[["",extra.unread[lang]] as [string,string]]:[])}]});
 
  const head=(acts:ReactNode)=><div className="cx-head"><div className="cx-title"><span className="cx-mark"><Icon aria-hidden="true"/></span><div><h1>{screen.n[lang]}</h1><p>{screen.sub[lang]}</p></div></div><div className="cx-acts">{acts}</div></div>;
  const phaseLine=state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
@@ -239,6 +247,7 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {classic}
    </>)}
    {notice&&<p className={cx(css.state,!notice.ok&&css.bad)} role="status">{notice.text}</p>}
+   <RowWarning row={row} lang={lang}/>
    <div className="cx-card"><div className="ch"><h2>{r.details}</h2></div>
     <dl className="cx-kv">{[[r.docNumber,row.id] as [string,string],...screen.f.map(f=>[f.l[lang],shown(row,f)] as [string,string]),...more(row)].map(([k,v],i)=><div key={i} style={{display:"contents"}}><dt>{k}</dt><dd>{v||"—"}</dd></div>)}</dl>
    </div>
@@ -246,8 +255,9 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
     {!looks&&attachable(screen.id)&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"attach",row})}><Paperclip aria-hidden="true"/><span>{r.attach}</span></button>}</div>
     <Files screenId={screen.id} rowKey={row.key} turn={docTurn} lang={lang}/></div>
    <div className="cx-card"><div className="ch"><h2>{r.history}</h2></div>
-    {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{l.by?" · "+l.by:""}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
-     :<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.none}</b></div>}</div>
+    {log.length?<ul className="tl">{[...log].reverse().map((l,i)=><li key={i}><b>{l.what[lang]}</b><small>{l.at?showTime(l.at):""}{byWords(l.by)}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
+     :extra?.key===row.key&&extra.unread||conn?.detail&&extra?.key!==row.key?null:<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.none}</b></div>}
+    {extra?.key===row.key&&extra.unread?<p className="note" role="status">{extra.unread[lang]}</p>:conn?.detail&&extra?.key!==row.key&&<p className="note" role="status">…</p>}</div>
   </>;
  }else{
   const create=screen.create;
@@ -294,12 +304,19 @@ function RegisterView({spec,screen,recordKey}:{spec:RegSpec;screen:RegScreen;rec
  </div></Dw>;
 }
 
+/** What to know before the next step, with the page where it is put right. The step itself stays open. */
+function RowWarning({row,lang}:{row:RegRow;lang:Lang}){
+ const w=row.warning;
+ return w?<p className="note" role="note" data-row-warning=""><TriangleAlert aria-hidden="true" size={14}/> {w.text[lang]}{w.link&&<> <Link className="button-secondary b" href={w.link.href}><FilePlus2 aria-hidden="true"/><span>{w.link.l[lang]}</span></Link></>}</p>:null;
+}
+
 /** The codes for a write that was sent and never answered. A list that could not be read before the write is another matter: nothing was sent then. */
 const ANSWER_LOST=/^(?:operations|insurance|referrals?)_(?:upstream_)?unavailable$/;
 /** Why a step or a new record was refused, in plain words. */
 function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
  const r=R[lang],own=refusedWords(res.error,lang);
  if(own)return r.notSaved+own;
+ if(res.error==="blood_bank_answer_lost")return r.answerLost;
  // The answer did not come back: the service may have saved it all the same, so "Not saved" would be a guess and invite a second record.
  if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
  return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
@@ -320,7 +337,9 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
  const refused=dialog.kind==="act"?dialog.refused??"":"";
  const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
- const [unpaid,setUnpaid]=useState(!!refused);
+ const [unpaid,setUnpaid]=useState(!!refused&&!(dialog.kind==="act"&&dialog.unfit));
+ /** The last answer was "this vehicle is not fit", in an emergency: the reason it leaves anyway is then offered. */
+ const [unfit,setUnfit]=useState(dialog.kind==="act"&&!!dialog.unfit);
  /** Another claim holds the same charge: the reason to claim it again is then offered (f9, kept on the record). */
  const [again,setAgain]=useState(false);
  const sending=useRef(false);
@@ -387,6 +406,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    const res=await fn(input);
    if(res.ok){onDone(r.saved);return;}
    if(PAYMENT_REFUSALS[res.error])setUnpaid(true);
+   if(mayStillLeave(res.error))setUnfit(true);
    if(res.error==="bill_already_claimed")setAgain(true);
    setErr(refusalText(res,lang));
   }catch{setErr(r.notSaved);}
@@ -396,6 +416,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
   <div className={css.regForm}><form className="cx-form" noValidate ref={form} onSubmit={submit}>
    {row&&<p><b>{title1||show(row.v[screen.f[0].k],screen.f[0],lang)||row.id}</b></p>}
    {(step?.second&&facts||plain&&facts)&&<dl className="cx-kv">{facts.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+   {step&&row&&<RowWarning row={row} lang={lang}/>}
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
@@ -406,6 +427,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    {tick&&<label className="chk"><input type="checkbox" name="ok"/> {r.checked}</label>}
    {step?.reason&&<label><span>{r.reasonNote} *</span><textarea name="why" rows={3}/></label>}
    {unpaid&&<label><span>{UNPAID_WHY[lang==="fr"?1:0]}</span><textarea name="unpaidWhy" rows={2} maxLength={500}/></label>}
+   {unfit&&<label><span>{UNFIT_WHY[lang]}</span><textarea name="unfitWhy" rows={2} minLength={3} maxLength={500}/></label>}
    {again&&<label><span>{r.againWhy}</span><textarea name="f9" rows={2} minLength={3} maxLength={300}/></label>}
    {dialog.kind==="attach"&&<label><span>{r.file} *</span><input type="file" name="file"/></label>}
    {dialog.kind==="attach"&&fn&&<label><span>{r.reasonNote}</span><textarea name="note" rows={2} maxLength={300}/></label>}

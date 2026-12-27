@@ -6,6 +6,8 @@
  * Discount, Credit or exemption and Check a payment. A posted charge is here at once, as drawn: a row the service calls TO_ISSUE has no invoice yet,
  * and it becomes one when the money is taken. Every amount is the service's; every command is the service's own route.
  */
+import {coverageKinds} from "../../../lib/billing-and-cashier/clearance-now";
+import {facilityInstant} from "../../../lib/facility-profile";
 import {Fragment,useEffect,useMemo,useRef,useState} from "react";
 import {BedMark} from "../../ui/BedMark";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
@@ -24,7 +26,7 @@ import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {search} from "../../../lib/billing-and-cashier/client";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useTenders} from "./data";
+import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useTenders} from "./data";
 import type {Cat,Row} from "./data";
 import {PriceMissing,QuantityMissing,usePriceMissing} from "./BillingGaps";
 import {missingFor} from "../../../lib/billing-and-cashier/price-missing";
@@ -141,6 +143,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
  const setting=(key:string)=>(cfg.data?.settings??[]).find(x=>x.key===key)?.value;
  const reasons=(setting("discount_reasons") as {code:string;en:string;fr:string}[]|undefined)??[];
  const w=useW();const f=useFmt();const flow=useBillingFlow();
+ const refShort=useReferenceShort(w("Enter the full transaction number"));
  const pr=usePrint();const [credKind,setCredKind]=useState("CREDIT");
  const cur=str(r.currency);const due=numv(r.patientDueMinor);const dec=decimalsFor(digits,cur);
  // The lines: those of the issued invoice, or, while none is issued, the posted charges of the account and the charges on its draft.
@@ -166,6 +169,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
  // setting coverage_default_days, never more than the hospital's clearance policy allows, are sent. Without that number both are asked.
  const policies=useGet<Row[]>("config/clearance-policies");
  const maxDays=numv(listOf(policies.data).find(x=>str(x.status)==="ACTIVE")?.max_coverage_days);
+ const coverKinds=coverageKinds(listOf(policies.data)),coverKind=coverKinds.find(k=>k===credKind)??coverKinds[0];
  const setDays=numv(setting("coverage_default_days"));const coverDays=maxDays>0?Math.min(setDays,maxDays):setDays;
  const askCover=numv(setting("coverage_ask_limit_and_end_date"))===1||coverDays<1;
  // What is already asked for on this account or bill, and the deposits held: the drawn lines under the bill.
@@ -216,7 +220,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
     if(!shift)return w("Open a shift first. A drawer already handed over takes no more money.");
     const g=minor(v.got);if(g===null||g<=0||g>=x)return w("The cash part must be less than the amount");
     const second=tenders.active.find(t=>str(t.code)===v.second);if(!second)return w("Fill in:")+" "+w("Rest paid by");
-    if(!second.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
+    if(!second.requiresGateway&&refShort(v.ref))return refShort(v.ref);
     const bill=await billOf();if(bill.error)return bill.error;
     const once=paymentIntent(payParts(bill.id,v,x));
     const res=await call<Row>("POST","payments/batch",{body:{invoiceId:bill.id,businessKey:once.key,legs:[
@@ -232,7 +236,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
     if(once.again){setOpen(null);done(w(PAID_ONCE),str(p.paymentId)||undefined);return "keep";}
     done(w("Saved"),str(p.paymentId)||undefined);return "";
    }
-   if(!isCash&&!tt?.requiresGateway&&(v.ref??"").trim().length<6)return w("Enter the full transaction number");
+   if(!isCash&&!tt?.requiresGateway&&refShort(v.ref))return refShort(v.ref);
    const bill=await billOf();if(bill.error)return bill.error;
    const once=paymentIntent(payParts(bill.id,v,x));
    const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:v.how,amountMinor:x,businessKey:once.key,externalRef:isCash?undefined:((v.ref??"").trim()||undefined),receivedMinor:isCash?minor(v.got):undefined}});
@@ -249,7 +253,7 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
   form:{title:w("Take a deposit"),ok:w("Record and print"),info:noDeposits,disabled:noDeposits,icon:<Printer aria-hidden="true"/>,
    fields:[{k:"amt",label:w("Deposit"),type:"money"},{k:"how",label:w("Way to pay"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)})),def:usual||undefined},{k:"ref",label:w("Transaction number (not for cash)"),type:"text",optional:true}],
    run:async v=>{const t=tenders.active.find(x=>str(x.code)===v.how);const cash=str(t?.kind)==="CASH";const x=minor(v.amt);if(x===null||x<=0)return w("Fill in:")+" "+w("Deposit");
-    if(cash&&!shift)return w("Open a shift first");if(!cash&&(v.ref??"").trim().length<6)return w("Enter the transaction number");
+    if(cash&&!shift)return w("Open a shift first");if(!cash&&refShort(v.ref))return refShort(v.ref);
     const once=moneyIntent(["deposit",accountId,v.how,x,cash?"":v.ref.trim()]);
     const res=await call<{deposit?:Row}>("POST",`folios/${accountId}/deposits`,{body:{amountMinor:x,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});
     once.answered(res);if(!res.ok)return moneyRefusal(w,res,v.ref?.trim());folio.reload();
@@ -265,18 +269,18 @@ function DeskPanel({r,others,openBill,tenders,name,shift,shiftRead,open,setOpen,
     const res=await call("POST",`accounts/${accountId}/discount-requests`,{body:{discountMinor:x,basisRef:v.why.trim(),...(v.rc?{reasonCode:v.rc}:{})}});
     if(!res.ok)return refusal(w,res.code);discReq.reload();done(w("Saved"));return "";}}};
  const cred:Act={id:"cred",label:w("Credit or exemption"),icon:<HeartHandshake aria-hidden="true"/>,
-  disabled:!accountId?w("This bill is not linked to a patient account yet, so credit or exemption cannot be asked for on it."):flow.can("m19:coverage_request")?undefined:w("Your job does not ask for credit or exemption."),
+  disabled:!accountId?w("This bill is not linked to a patient account yet, so credit or exemption cannot be asked for on it."):!flow.can("m19:coverage_request")?w("Your job does not ask for credit or exemption."):coverKinds.length?undefined:w("This hospital accepts neither credit nor exemption."),
   form:{title:w("Credit or exemption"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,
    info:w("A supervisor decides. You cannot approve your own request.")+" "+w("It covers this account only. A patient with another open account needs a request for each."),
    onChange:(key,v)=>{if(key==="t")setCredKind(v);},
-   fields:[{k:"t",label:w("Kind"),type:"select",options:[{v:"CREDIT",l:w("Credit (pay later)")},{v:"EXEMPTION",l:w("Exemption (not to pay)")}],def:"CREDIT"},
-    ...(askCover&&credKind==="CREDIT"?[{k:"lim",label:w("Limit"),type:"money" as const}]:[]),
+   fields:[{k:"t",label:w("Kind"),type:"select",options:coverKinds.map(k=>({v:k,l:w(k==="CREDIT"?"Credit (pay later)":"Exemption (not to pay)")})),def:coverKinds[0]},
+    ...(askCover&&coverKind==="CREDIT"?[{k:"lim",label:w("Limit"),type:"money" as const}]:[]),
     {k:"basis",label:w("Reason and what supports it"),type:"area" as const},...(askCover?[{k:"to",label:w("Valid until"),type:"date" as const}]:[])],
    run:async v=>{let lim:number|undefined;
     if(v.t==="CREDIT"){const m=askCover?minor(v.lim??""):due;if(m===null||m<=0)return w("Fill in:")+" "+w("Limit");lim=m;}
     if(askCover&&!v.to)return w("Fill in:")+" "+w("Valid until");
     // One hour less than the whole days, so a small clock difference never passes the policy's longest period.
-    const until=askCover?new Date(v.to+"T23:59:59"):new Date(Date.now()+coverDays*86400000-3600000);
+    const until=askCover?new Date(facilityInstant(v.to,"23:59")??v.to+"T23:59:59"):new Date(Date.now()+coverDays*86400000-3600000);
     const res=await call("POST",`accounts/${accountId}/coverages`,{body:{kind:v.t,limitMinor:lim,basisRef:v.basis.trim(),validUntil:until.toISOString()}});
     if(!res.ok)return refusal(w,res.code);covReq.reload();done(w("Saved"));return "";}}};
  const verify:Act={id:"verify",label:w("Check a payment"),icon:<Search aria-hidden="true"/>,form:{title:w("Check a mobile money payment"),ok:w("Look up"),icon:<Search aria-hidden="true"/>,
@@ -362,7 +366,7 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
   forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",
   // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
   finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",
-  finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager"};
+  finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager",cashier_settings_off:"A cashier does not change the billing settings here. Ask the billing officer."};
  const said=m[code]??refusalWords(code);
  return w(said??"The billing service refused this")+(said?"":" ("+code+")");
 }
@@ -397,7 +401,7 @@ function DeskExtras({noPrice,rows,reading,allRead,shiftOpen,settleRow,done}:{/**
  // Ready to confirm, as Take payment is: cash until another way is chosen, the exact money unless the cashier types what was given, and the category as the description when none is written.
  const usualWay=str((tenders.active.find(x=>str(x.kind)==="CASH")??(tenders.active.length===1?tenders.active[0]:undefined))?.code)||undefined;
  // A direct payment is kept as a deposit: it needs the same account.
- const noDeposits=useAccountMissing("PATIENT_DEPOSITS");
+ const refShort=useReferenceShort(w("Enter the transaction number"));const noDeposits=useAccountMissing("PATIENT_DEPOSITS");
  const direct:Act={id:"direct",label:w("Direct payment"),icon:<Banknote aria-hidden="true"/>,disabled:flow.can("m19:cashier")?undefined:w("Your job does not take money at a till."),
   form:{title:w("Direct payment (no invoice)"),ok:w("Record payment"),disabled:noDeposits,info:noDeposits??w("Money received before any invoice exists. It is recorded as an advance on the patient's account and applied to a bill later."),
    onChange:(key,v)=>{if(key==="p"){finder.search(v);return;}if(key!=="pre")return;setManPreset(v);lastPick.current=v;const cc=foundCodes.current.get(v);if(!cc)return;setManDesc(str(cc.description)||v);setManAmt("");
@@ -412,7 +416,7 @@ function DeskExtras({noPrice,rows,reading,allRead,shiftOpen,settleRow,done}:{/**
     const dec=decimalsFor(digits,v.cur);const amt=toMinor(v.amt,dec);if(!amt.ok||amt.minor<=0)return w("Fill in:")+" "+w("Amount");
     const tt=tenders.active.find(x=>str(x.code)===v.how);const cash=str(tt?.kind)==="CASH";
     if(cash){if(!shiftOpen)return w("Open a shift first");const g=toMinor((v.got??"").trim()||v.amt,dec);if(!g.ok||g.minor<amt.minor)return w("Not enough cash");}
-    else if((v.ref??"").trim().length<6)return w("Enter the transaction number");
+    else if(refShort(v.ref))return refShort(v.ref);
     const got=cash?toMinor((v.got??"").trim()||v.amt,dec):null;
     const once=moneyIntent(["direct",patientRef,v.cur,v.how,amt.minor,cash?"":(v.ref??"").trim()]);
     const res=await call<Row>("POST","payments/manual",{body:{patientRef,businessKey:once.key,currency:v.cur,amountMinor:amt.minor,tenderCode:v.how,

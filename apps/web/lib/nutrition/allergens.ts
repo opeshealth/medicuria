@@ -73,6 +73,9 @@ export function allergyRefusal(code:string,details:readonly string[],lang:"en"|"
   :"Refused: the patient is allergic and the diet does not leave out: "+allergenNames(details,lang)+". Change the diet, or cancel it and write a new one.";
  if(code==="allergy_words_confirmation_required")return fr
   ?"Pas encore approuvé : lisez les allergies du patient ("+details.join(", ")+"), puis rouvrez l'approbation et confirmez.":"Not approved yet: read the allergies of the patient ("+details.join(", ")+"), then open the approval again and confirm.";
+ // A replacement food is compared by code only: allergies written in words cannot be checked against it.
+ if(code==="substitution_allergen_conflict"&&details.includes("ALLERGY_UNKNOWN"))return fr
+  ?"Refusé : les allergies du patient ne sont pas vérifiées, ou elles sont seulement écrites en mots. Un aliment de remplacement demande des allergies choisies dans la liste.":"Refused: the allergies of the patient are not verified, or they are only written in words. A replacement food needs allergies chosen from the list.";
  if(code==="allergy_reconciliation_required"&&details.includes("ALLERGY_UNKNOWN"))return fr
   ?"Refusé : les allergies du patient ne sont pas vérifiées. Vérifiez-les dans son dossier, puis approuvez.":"Refused: the allergies of the patient are not verified. Verify them in the patient's record, then approve.";
  if(code==="allergy_reconciliation_required"&&details.includes("ALLERGY_OUTDATED"))return fr

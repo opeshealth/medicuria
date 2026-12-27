@@ -4,6 +4,7 @@ import java.util.*;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.stereotype.Service;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.billing.BillingCore.Cmd;
 import org.medicuria.operations.domain.OperationWorkflow;
 
@@ -117,6 +118,30 @@ public class PaymentClearance {
   recalculate(c,core.jdbc.queryForObject("SELECT account_id FROM "+T+"m19_invoices WHERE cell_id=? AND facility_id=? AND invoice_id=?",UUID.class,c.actor().cell(),c.actor().facility(),invoice));
  }
 
+ /** Governed M19 setting: 1 (shipped) = a transfer or mobile payment the cashier recorded lets the visit go on and is checked by a second person afterwards; 0 = the patient waits for that check. */
+ static final String TRANSFER_SETTING="consultation_accepts_unverified_transfer";
+ /**
+  * Only the missing check of a recorded transfer or mobile payment stands between this account and "paid". Money an operator has not confirmed yet
+  * never counts. The answer keeps the state UNVERIFIED_ELECTRONIC, so the payment stays on the list to check. Call inside the scoped transaction.
+  */
+ boolean recordedTransferCovers(OperationWorkflow.Actor a,UUID account,Decision d){
+  if(!"UNVERIFIED_ELECTRONIC".equals(d.state())||d.confirmed()+d.unverified()+d.insured()<d.obligation())return false;
+  Long open=core.jdbc.queryForObject("SELECT count(*) FROM "+T+"m19_payments p JOIN "+T+"m19_invoices i ON i.cell_id=p.cell_id AND i.facility_id=p.facility_id AND i.invoice_id=p.invoice_id "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND i.account_id=? AND p.status NOT IN('CONFIRMED','FAILED')",Long.class,a.cell(),a.facility(),account);
+  return open!=null&&open==0;
+ }
+
+ /** Whether a transfer, a mobile payment or an advance on this bill still waits for its check. Used when services wait for that check. Call inside the scoped transaction. */
+ boolean uncheckedMoney(OperationWorkflow.Actor a,UUID invoice){
+  return Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+T+"m19_payments p JOIN "+T+"m19_tender_types t ON t.cell_id=p.cell_id AND t.facility_id=p.facility_id AND t.code=p.tender_code "+
+   "WHERE p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.invoice_id=i.invoice_id AND p.status='CONFIRMED' AND NOT "+VERIFIED+" "+
+   // A payment taken off the bill (not received, or given back) no longer waits for a check.
+   "AND p.amount_minor>COALESCE((SELECT sum(r.amount_minor) FROM "+T+"m19_refunds r WHERE r.cell_id=p.cell_id AND r.facility_id=p.facility_id AND r.payment_id=p.payment_id AND r.status='SETTLED'),0)) "+
+   "OR EXISTS(SELECT 1 FROM "+T+"m19_deposit_applications x JOIN "+T+"m19_folio_deposits d ON d.cell_id=x.cell_id AND d.facility_id=x.facility_id AND d.deposit_id=x.deposit_id "+
+   "WHERE x.cell_id=i.cell_id AND x.facility_id=i.facility_id AND x.invoice_id=i.invoice_id AND NOT "+DepositService.VERIFIED+") "+
+   "FROM "+T+"m19_invoices i WHERE i.cell_id=? AND i.facility_id=? AND i.invoice_id=?",Boolean.class,a.cell(),a.facility(),invoice));
+ }
+
  // ------------------------------------------------------------------ reads
  /**
   * Minimum necessary answer for the routine queue: no amount, no name. Expired coverage is seen at once because the state is derived now.
@@ -176,7 +201,8 @@ public class PaymentClearance {
    }
    UUID account=(UUID)r.getFirst().get("account_id");Decision d=derive(a,account);
    long version=core.jdbc.queryForObject("SELECT COALESCE(max(version),0) FROM "+T+"m19_clearance_decisions WHERE cell_id=? AND facility_id=? AND account_id=?",Long.class,a.cell(),a.facility(),account);
-   return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",d.cleared(),"decisionRef",account+":"+version);
+   boolean cleared=d.cleared()||recordedTransferCovers(a,account,d)&&org.medicuria.operations.api.FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",TRANSFER_SETTING)==1;
+   return Map.of("visitRef",visitRef.toString(),"state",d.state(),"cleared",cleared,"decisionRef",account+":"+version);
  }
  /** The clearance of one account with its figures, coverages, unverified money and past decisions. Needs m19:read; reads only. */
  public Map<String,Object> account(OperationWorkflow.Actor a,UUID account){
@@ -219,19 +245,31 @@ public class PaymentClearance {
  /**
   * Asks for credit (with a ceiling) or an exemption on an open account. Needs m19:coverage_request and stays inside the hospital's policy
   * (kinds accepted, longest period, highest credit). It counts for nothing until {@link #decideCoverage}.
+  * A limit or an end date that is not sent is filled in here from the hospital's settings: the balance of the account, and coverage_default_days within the
+  * policy. When the hospital asks for both (coverage_ask_limit_and_end_date = 1) the request is still kept, and the answer names what was filled in ("filled").
   */
  public Map<String,Object> requestCoverage(Cmd c,UUID account,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:coverage_request");
   Body b=Body.of(raw,"kind","limitMinor","basisRef","validUntil");
   return core.command(c,BillingCore.fingerprint("coverage.request","id",account,"body",new TreeMap<>(raw)),()->{
-   String kind=b.text("kind",10);Long limit=b.optMinor("limitMinor");var until=b.instant("validUntil");
+   String kind=b.text("kind",10);Long limit=b.optMinor("limitMinor");var until=b.optInstant("validUntil");
    if(!Set.of("CREDIT","EXEMPTION").contains(kind))throw BillingException.bad("invalid_kind");
-   if("CREDIT".equals(kind)?limit==null||limit==0:limit!=null)throw BillingException.bad("invalid_limitMinor");
-   if(!until.isAfter(java.time.Instant.now()))throw BillingException.bad("invalid_validUntil");
+   if("CREDIT".equals(kind)?limit!=null&&limit==0:limit!=null)throw BillingException.bad("invalid_limitMinor");
+   if(until!=null&&!until.isAfter(java.time.Instant.now()))throw BillingException.bad("invalid_validUntil");
    List<String> currency=core.jdbc.queryForList("SELECT currency FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=? AND status='OPEN'",String.class,a.cell(),a.facility(),account);
    if(currency.isEmpty())throw BillingException.notFound("not_found");
    Policy p=policy(a);
    if("CREDIT".equals(kind)?!p.credit():!p.exemption())throw BillingException.conflict("coverage_kind_not_accepted");
+   List<String> filled=new ArrayList<>();
+   if("CREDIT".equals(kind)&&limit==null){
+    Decision now=derive(a,account);limit=now.obligation()-now.confirmed()-now.unverified()-now.insured();filled.add("limitMinor");
+    if(limit<=0)throw BillingException.bad("invalid_limitMinor");
+   }
+   if(until==null){
+    long days=Math.min(p.maxDays(),FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19","coverage_default_days"));
+    until=java.time.Instant.now().plus(java.time.Duration.ofDays(days));filled.add("validUntil");
+   }
+   boolean asks=FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19","coverage_ask_limit_and_end_date")==1;
    if(until.isAfter(java.time.Instant.now().plus(java.time.Duration.ofDays(p.maxDays()))))throw BillingException.conflict("coverage_period_above_policy");
    // a ceiling is never converted: credit in another currency needs its own policy
    if(limit!=null&&p.maxCredit()!=null&&(limit>p.maxCredit()||!p.currency().equals(currency.getFirst())))throw BillingException.conflict("credit_limit_above_policy");
@@ -242,24 +280,27 @@ public class PaymentClearance {
    try{core.jdbc.update("INSERT INTO "+T+"m19_coverages(cell_id,facility_id,coverage_id,account_id,kind,limit_minor,basis_ref,valid_until,requested_by) VALUES(?,?,?,?,?,?,?,?,?)",
      a.cell(),a.facility(),id,account,kind,limit,b.text("basisRef",160),java.sql.Timestamp.from(until),a.actor());}
    catch(DuplicateKeyException e){throw BillingException.conflict("coverage_already_exists");}
-   core.event(c,"COVERAGE",id,"REQUESTED",null,"REQUESTED",null,Map.of("accountId",account.toString(),"kind",kind));
-   return Map.of("coverageId",id.toString(),"status","REQUESTED","version",1);
+   core.event(c,"COVERAGE",id,"REQUESTED",null,"REQUESTED",null,filled.isEmpty()?Map.<String,Object>of("accountId",account.toString(),"kind",kind):Map.<String,Object>of("accountId",account.toString(),"kind",kind,"filled",String.join(",",filled)));
+   Map<String,Object> answer=new LinkedHashMap<>(Map.<String,Object>of("coverageId",id.toString(),"status","REQUESTED","version",1));
+   if(asks&&!filled.isEmpty())answer.put("filled",filled);
+   return answer;
   });
  }
- /** Approves or rejects a request. Needs m19:coverage_approve, never the person who asked. Audited, sent to the outbox, clearance worked out again. */
+ /** Approves or rejects a request. Needs m19:coverage_approve; not the person who asked, unless the hospital lets one person do both. Audited, sent to the outbox, clearance worked out again. */
  public Map<String,Object> decideCoverage(Cmd c,UUID id,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:coverage_approve");
   Body b=Body.of(raw,"decision","note","expectedVersion");
   return core.command(c,BillingCore.fingerprint("coverage.decide","id",id,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> k=lock(a,id,b);
    if(!"REQUESTED".equals(k.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(k.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"credit_exemption_needs_second_person",k.get("requested_by"),"maker_checker_violation");
    String d=b.text("decision",8);
    if(!Set.of("APPROVE","REJECT").contains(d))throw BillingException.bad("invalid_decision");
    String next=d.equals("APPROVE")?"APPROVED":"REJECTED";
    core.jdbc.update("UPDATE "+T+"m19_coverages SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND coverage_id=?",
     next,a.actor(),b.optText("note",240),a.cell(),a.facility(),id);
    core.event(c,"COVERAGE",id,d,"REQUESTED",next,"m19.coverage."+next.toLowerCase(Locale.ROOT),Map.of("accountId",k.get("account_id").toString(),"kind",k.get("kind")));
+   if(alone)core.decidedAlone(c,"COVERAGE",id,next,d);
    Object currency=core.jdbc.queryForObject("SELECT currency FROM "+T+"m19_accounts WHERE cell_id=? AND facility_id=? AND account_id=?",String.class,a.cell(),a.facility(),k.get("account_id"));
    // INSURANCE cover from before the insurance module is decided here too, but nobody asks for it from the approvals page.
    if(!"INSURANCE".equals(k.get("kind")))
@@ -297,7 +338,7 @@ public class PaymentClearance {
  public List<Map<String,Object>> coverageRequests(OperationWorkflow.Actor a,String status){
   a.require("m19:read");
   if(status!=null&&!status.isBlank()&&!List.of("REQUESTED","APPROVED","REJECTED","REVOKED").contains(status))throw BillingException.bad("invalid_status");
-  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.coverage_id AS \"coverageId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.kind,c.limit_minor AS \"limitMinor\",ac.currency,c.basis_ref AS \"basisRef\",c.valid_until AS \"validUntil\",c.status,c.requested_at AS \"requestedAt\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\",c.version,(c.requested_by=?) AS \"requestedByMe\",c.requested_by AS \"requestedBy\" "+
+  return core.scoped(a,()->core.jdbc.queryForList("SELECT c.coverage_id AS \"coverageId\",c.account_id AS \"accountId\",ac.patient_ref AS \"patientRef\",c.kind,c.limit_minor AS \"limitMinor\",ac.currency,c.basis_ref AS \"basisRef\",c.valid_until AS \"validUntil\",c.status,c.requested_at AS \"requestedAt\",c.decided_at AS \"decidedAt\",c.decision_note AS \"decisionNote\",c.version,(c.requested_by=?) AS \"requestedByMe\","+BillingCore.own("c","credit_exemption_needs_second_person")+"c.requested_by AS \"requestedBy\" "+
    "FROM "+T+"m19_coverages c JOIN "+T+"m19_accounts ac ON ac.cell_id=c.cell_id AND ac.facility_id=c.facility_id AND ac.account_id=c.account_id "+
    "WHERE c.cell_id=? AND c.facility_id=? AND (?::text IS NULL OR c.status=?) ORDER BY c.requested_at DESC,c.coverage_id LIMIT 200",a.actor(),a.cell(),a.facility(),status,status));
  }
@@ -311,11 +352,12 @@ public class PaymentClearance {
    if(r.isEmpty())throw BillingException.notFound("not_found");
    Map<String,Object> p=r.getFirst();
    if(!"CONFIRMED".equals(p.get("status"))||"CASH".equals(p.get("kind"))||Boolean.TRUE.equals(p.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
-   if(a.actor().equals(p.get("created_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"transfer_check_needs_second_person",p.get("created_by"),"maker_checker_violation");
    if(!core.jdbc.queryForList("SELECT 1 FROM "+T+"m19_refunds WHERE cell_id=? AND facility_id=? AND payment_id=? AND kind='NOT_RECEIVED'",a.cell(),a.facility(),paymentId).isEmpty())throw BillingException.conflict("payment_marked_not_received");
    try{core.jdbc.update("INSERT INTO "+T+"m19_payment_verifications(cell_id,facility_id,payment_id,evidence_ref,verified_by) VALUES(?,?,?,?,?)",a.cell(),a.facility(),paymentId,b.text("evidenceRef",160),a.actor());}
    catch(DuplicateKeyException e){throw BillingException.conflict("payment_already_verified");}
    core.event(c,"PAYMENT",paymentId,"VERIFIED","CONFIRMED","CONFIRMED","m19.payment.verified",Map.of("invoiceId",p.get("invoice_id").toString()));
+   if(alone)core.decidedAlone(c,"PAYMENT",paymentId,"CONFIRMED","VERIFIED");
    recalculateInvoice(c,(UUID)p.get("invoice_id"));
    return Map.of("paymentId",paymentId.toString(),"verified",true);
   });

@@ -43,6 +43,8 @@ const L = {
     languageLabel: "Language",
     title: "Official Document & QR Code Authenticity Verification",
     subtitle: "Scan a printed Medicuria QR code (camera or image upload) or enter the Document Number and Verification Code to verify authenticity.",
+    // The billing check answers only signed-in staff (contract BillingApi_get_verify): the answer carries what the hospital knows of the paper.
+    staffOnly: "The answer is given to signed-in hospital staff only. Without a staff sign-in, show the paper to the hospital's cashier, who checks it for you.",
     docLabel: "Document Number",
     docPlaceholder: "Document number printed on the paper",
     sigLabel: "Verification Code (optional)",
@@ -75,6 +77,7 @@ const L = {
     languageLabel: "Langue",
     title: "Vérification d'authenticité des documents officiels & QR",
     subtitle: "Scannez le QR code du document imprimé (caméra ou image) ou saisissez le numéro de document et le code de vérification.",
+    staffOnly: "La réponse est donnée seulement au personnel connecté de l’hôpital. Sans connexion, montrez le document à la caisse de l’hôpital, qui le contrôle pour vous.",
     docLabel: "Numéro de document",
     docPlaceholder: "Numéro de document imprimé sur le papier",
     sigLabel: "Code de vérification (facultatif)",
@@ -375,6 +378,7 @@ export function VerifyPanel({publicMode = false, initialDoc = "", initialSig = "
           <div>
             <h2 id="verify-heading">{tx.title}</h2>
             <p className={styles.hint}>{tx.subtitle}</p>
+            {publicMode && <p className={styles.hint}>{tx.staffOnly}</p>}
           </div>
           {publicMode && (
             <div className={styles.row}>

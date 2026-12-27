@@ -35,6 +35,8 @@ export type FormField={k:string;label:string;type:"text"|"area"|"date"|"time"|"n
 export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;icon?:LucideIcon;initial?:Record<string,string>;
  /** Sends the command. Absent: the form is drawn in full and its Save is disabled with `notConnected`. */
  run?:(values:Record<string,string>,key:string)=>Promise<Result<unknown>>;notConnected?:string;note?:string;onDone?:()=>void;
+ /** A further note that has to be read first, for example a value of this hospital. Null: nothing to say, or it could not be read. */
+ noteRead?:()=>Promise<string|null>;
  /** What to say once the service has answered, when "saved" is not the whole truth (for example a change that waits for a second person). */
  said?:(data:unknown)=>string};
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
@@ -105,6 +107,8 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
   // one choice only leaves nothing to choose
   if(c?.length===1)setValues(v=>v[f.k]?v:{...v,[f.k]:c[0][0]});});
   return()=>{on=false;};},[spec]);
+ const [noted,setNoted]=useState<string|null>(null);
+ useEffect(()=>{let on=true;void spec.noteRead?.().then(x=>{if(on)setNoted(x);});return()=>{on=false;};},[spec]);
  // A job is chosen from the hospital's own positions; a hospital that has set up none yet writes it.
  const jobs=jobChoices(org?.positions??[],values.dept);
  const set=(k:string,v:string)=>setValues(x=>({...x,[k]:v}));
@@ -138,6 +142,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
     {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
     {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
+   {noted&&<p className="fnote">{noted}</p>}
    {error&&<p className={styles.err} role="alert">{error}</p>}
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>
    {reason&&<p id={reasonId} className={styles.reason}>{reason}</p>}

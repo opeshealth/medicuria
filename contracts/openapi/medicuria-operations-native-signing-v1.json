@@ -1064,7 +1064,7 @@
      }
     ],
     "x-java-controller": "NativeSigningApi",
-    "x-required-permission": "m31:sign, m14:sign or m31:approve",
+    "x-required-permission": "m31:sign, m14:sign, m31:approve or m31:settings_approve",
     "responses": {
      "200": {
       "description": "Authorized response. Never cached."
@@ -1126,14 +1126,14 @@
    },
    "post": {
     "operationId": "NativeSigningApi_post_M_signing_settings",
-    "summary": "Propose the next version of the signing settings. It counts only after another m31:approve holder approves it.",
+    "summary": "Propose the next version of the signing settings. It counts only after another person with m31:approve or m31:settings_approve approves it.",
     "security": [
      {
       "hospitalWorkforceBearer": []
      }
     ],
     "x-java-controller": "NativeSigningApi",
-    "x-required-permission": "m31:approve",
+    "x-required-permission": "m31:approve or m31:settings_approve",
     "requestBody": {
      "required": true,
      "content": {
@@ -1207,7 +1207,7 @@
   "/api/v1/operations/M31/print-branding": {
    "get": {
     "operationId": "NativeSigningApi_get_M_print_branding",
-    "summary": "Letterhead of the facility.",
+    "summary": "Letterhead of the facility, and the note titles that make a discharge summary (dischargeSummaryTitles).",
     "security": [
      {
       "hospitalWorkforceBearer": []
@@ -1285,7 +1285,7 @@
      }
     ],
     "x-java-controller": "NativeSigningApi",
-    "x-required-permission": "m31:approve",
+    "x-required-permission": "m31:approve or m31:settings_approve",
     "requestBody": {
      "required": true,
      "content": {
@@ -1377,7 +1377,7 @@
      }
     ],
     "x-java-controller": "NativeSigningApi",
-    "x-required-permission": "m31:approve",
+    "x-required-permission": "m31:approve or m31:settings_approve",
     "requestBody": {
      "required": true,
      "content": {

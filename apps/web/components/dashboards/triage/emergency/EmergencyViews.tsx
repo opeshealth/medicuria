@@ -10,6 +10,7 @@
  */
 import {Activity,Download,FileText,Info,Printer,Siren,Tag,UserPlus,ArrowRightLeft,IdCard,Check,Eye} from "lucide-react";
 import {useMemo,useState} from "react";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {CriticalAlert} from "../../kit";
 import {Alerts,Bars,Btn,Card,Crumb,DocTable,Due,Empty,Fnote,Grid,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,Table,Timeline,useDw,useForms,type FormSpec} from "../../dw/dw";
 import {StateMessage} from "../../kit";
@@ -158,6 +159,7 @@ const bd=board&&board!=="denied"?board:null;
 }
 
 function ReportsBody(){
+ const reviewOn=useModuleOn("M33"),statsOn=useModuleOn("M28");
  const ed=useEd();const {t,L,queue,labels,nameOf,labelOf,priorityName,now}=ed;
  const tr=useTrEd();const {doc}=useDw();
  const {lang,today,zone,facility}=useStat();
@@ -202,13 +204,13 @@ function ReportsBody(){
    <Card title={tr("By sex","Par sexe")} id="rp-sex">{bok?<><Bars items={sexBars} empty={tr("No outcome was recorded today.","Aucune issue n’a été enregistrée aujourd’hui.")}/><Fnote>{tr("Outcomes recorded today in the emergency department, by sex.","Issues enregistrées aujourd’hui aux urgences, par sexe.")}</Fnote></>:<NotConnected why={ncOut}/>}</Card></Grid>
   <Card title={tr("Emergency access used","Accès d’urgence utilisés")} id="rp-acc">
    <NcTable cols={[tr("Patient","Patient"),tr("By","Par"),tr("Reason","Motif"),tr("Review","Revue"),""]} why={tr("Not connected: emergency access to a restricted record is reviewed on the access review screen, not listed here.","Non relié : l’accès d’urgence à un dossier restreint est revu sur l’écran de revue des accès, pas listé ici.")}/>
-   <Row><Btn icon={Eye} label={tr("Open the access review","Ouvrir la revue des accès")} href={screenPath("M33-S07")}/></Row></Card>
+   {reviewOn&&<Row><Btn icon={Eye} label={tr("Open the access review","Ouvrir la revue des accès")} href={screenPath("M33-S07")}/></Row>}</Card>
   <Card title={t.reportsTitle} id="em-rep">
    <PeriodPicker id="em-period" value={choice} onChange={setChoice}/>
    {!range?(today?<Nothing message="period.choose"/>:<Busy/>):data.failed.length>0?data.failed.map(f=><Fail key={f.area} failure={f.failure} what={tr("The triage figures could not be read.","Les chiffres du triage n’ont pas pu être lus.")} onRetry={()=>data.retry(f.area)}/>)
     :data.loading?<Busy/>:rows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={rows} caption={t.reportsTitle} showArea={false}/>:<Empty>{tr("The service sent no figure for this period.","Le service n’a envoyé aucun chiffre pour cette période.")}</Empty>}
   </Card>
-  <Due action={<Btn icon={FileText} label={t.openStats} href={screenPath("M28-S22")}/>}><b>{t.docs}</b><small>{t.docsNote}</small></Due>
+  <Due action={statsOn?<Btn icon={FileText} label={t.openStats} href={screenPath("M28-S22")}/>:null}><b>{t.docs}</b><small>{t.docsNote}</small></Due>
  </>;
 }
 export function ReportsView(){return <StatProvider screen="M28-S22"><ReportsBody/></StatProvider>;}

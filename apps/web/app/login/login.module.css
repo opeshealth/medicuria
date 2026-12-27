@@ -1,5 +1,5 @@
 /* Sign-in page. The gate itself (brand panel and form panel) is drawn by the drawing's sheet, loaded by <Dw2>: the class names gbrand, gform,
-   gseal, gsub, gmsg, glang, gnote, gfoot2 and sm are the drawing's. This file holds the page frame and the demo role sign-in panel of the synthetic demo; what the gate itself needs beyond the drawing's sheet is in
+   gseal, gsub, gmsg, glang, gnote, gfoot2 and sm are the drawing's. This file holds the page frame and the job list panel; what the gate itself needs beyond the drawing's sheet is in
    styles/gate.css. No literal colours. */
 .page{
  min-height:100dvh;
@@ -34,47 +34,52 @@
 }
 .panelHead p{margin:0;color:var(--muted);font-size:var(--type-helper);overflow-wrap:anywhere}
 
-/* Demo role sign-in: one labelled native drop-down grouped by drawn dashboard, and one button. Flat, 1px borders, shared tokens. */
-.picker{display:flex;flex-direction:column;gap:var(--space-1);min-width:0;margin:0}
-.pickerLabel{font-size:var(--type-helper);font-weight:600;color:var(--text)}
-.pickerHint{margin:0;font-size:var(--type-helper);color:var(--muted)}
-.pickerRow{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-top:var(--space-1);min-width:0}
-.pickerSelect{
- flex:1 1 280px;
+/* Job list: a search box, then every job under its department, each one button. Nothing is folded away. Flat, 1px borders, shared tokens. */
+.jobs{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
+.search{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.searchLabel{font-size:var(--type-helper);font-weight:600;color:var(--text)}
+.searchHint,.searchFound{margin:0;font-size:var(--type-helper);line-height:var(--lh-helper);color:var(--muted);overflow-wrap:anywhere}
+.searchFound:empty{display:none}
+.searchBox{position:relative;display:flex;align-items:center;margin-top:var(--space-1)}
+.searchBox svg{position:absolute;inset-inline-start:var(--space-3);color:var(--muted);pointer-events:none}
+.searchBox input{
+ width:100%;
  min-width:0;
  min-height:var(--control-height);
- padding:0 var(--space-3);
+ padding:0 var(--space-3) 0 calc(var(--space-3) * 2 + var(--icon-md));
  border:1px solid var(--border-strong);
  border-radius:var(--radius-control);
  background:var(--surface);
  color:var(--text);
  font:inherit;
 }
-.pickerSelect:focus-visible,.pickerSubmit:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.pickerSubmit{
- flex:none;
- display:inline-flex;
- align-items:center;
- justify-content:center;
- gap:var(--space-2);
+.picker{display:flex;flex-direction:column;gap:var(--space-5);min-width:0;margin:0}
+.department{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.department[hidden],.jobList li[hidden]{display:none}
+.department h3{display:flex;align-items:center;gap:var(--space-2);margin:0;font-size:1rem;line-height:var(--lh-body);font-weight:700;color:var(--navy);overflow-wrap:anywhere}
+.jobList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:var(--space-2);margin:0;padding:0;list-style:none}
+.jobList li{display:flex;min-width:0}
+.job{
+ flex:1;
+ min-width:0;
  min-height:var(--control-height);
- padding:0 var(--space-4);
- border:1px solid var(--action);
+ padding:var(--space-2) var(--space-3);
+ border:1px solid var(--border-strong);
  border-radius:var(--radius-control);
- background:var(--action);
- color:var(--on-action);
+ background:var(--surface);
+ color:var(--text);
  font:inherit;
  font-weight:600;
+ text-align:start;
+ overflow-wrap:anywhere;
  cursor:pointer;
 }
-.pickerSubmit:disabled,.pickerSelect:disabled{opacity:.6;cursor:not-allowed}
+.job:hover:not(:disabled){background:var(--surface-hover);border-color:var(--navy)}
+.job:focus-visible,.searchBox input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.job:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:600px){
  /* Phones: every tap target on the sign-in page is at least 48px (AGENTS section 6). */
- .pickerSelect,.pickerSubmit{min-height:48px}
- .pickerSubmit{flex:1 1 100%}
-}
-@media(forced-colors:active){
- .pickerSubmit{border:2px solid ButtonText}
+ .job,.searchBox input{min-height:48px}
 }
 
 /* The hospital's panel and the form's words are centred, with the seal large above the hospital's name (owner, 24 December 2026). Only this page:

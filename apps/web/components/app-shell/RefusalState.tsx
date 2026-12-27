@@ -8,8 +8,8 @@ import {refusalKind,type RefusalKind} from "../../lib/app-shell/module-status.mj
 import styles from "./app-shell.module.css";
 
 const TEXT:Record<RefusalKind,{en:[string,string];fr:[string,string]}>={
- off:{en:["This module is switched off","It stays off on this deployment until it is enabled with a written authorization reference. An administrator must turn it on."],
-  fr:["Ce module est désactivé","Il reste désactivé sur ce déploiement jusqu’à son activation avec une référence d’autorisation écrite. Un administrateur doit l’activer."]},
+ off:{en:["This module is switched off","The hospital has switched it off, so its pages and its work are closed. A hospital administrator can switch it on in the control panel, under Modules. Nothing recorded is lost."],
+  fr:["Ce module est désactivé","L’hôpital l’a désactivé : ses pages et son travail sont fermés. Un administrateur de l’hôpital peut l’activer dans le panneau de contrôle, sous Modules. Rien de ce qui est enregistré n’est perdu."]},
  role:{en:["Your role does not have access","You are signed in, but your role has no permission for this screen. Ask your administrator to grant it, or sign in with an account that has it."],
   fr:["Votre rôle n’a pas accès","Vous êtes connecté, mais votre rôle n’a pas la permission pour cet écran. Demandez-la à votre administrateur ou connectez-vous avec un compte autorisé."]},
  shift:{en:["No active shift for this workspace","Check your shift with the person who manages your roster, then refresh this page."],
@@ -27,8 +27,9 @@ export function refusalTitle(kind:RefusalKind,lang:"en"|"fr"){return TEXT[kind][
 export function RefusalState({kind,status,code,children}:{kind?:RefusalKind;status?:number;code?:string;children?:ReactNode}){
  const [lang]=useShellLanguage();
  const resolved=kind??refusalKind(status,code);
- // What a role may not open, or what is switched off, is simply absent: no notice is shown. The server still refuses.
- if(resolved==="role"||resolved==="off")return null;
+ // What a role may not open is simply absent: no notice is shown. The server still refuses. A module switched off while its screen was open says so:
+ // the menus leave it out, but an empty page would look broken.
+ if(resolved==="role")return null;
  const [title,body]=TEXT[resolved][lang];
  return <div className={styles.refusal} data-refusal={resolved} lang={lang}>
   <h2>{title}</h2><p>{body}</p>{children}

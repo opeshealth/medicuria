@@ -78,6 +78,11 @@ final class MaintenancePgIntegrationTest {
   evidence(w.id(),"VERIFY_WORK",w.version(),"calibration_safe","CAL-WO-1");
   return next(s,w,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1"));
  }
+ /** The choice of a technician holds the people the assignment accepts: on duty, doing maintenance. */
+ @Test void onlyMaintenancePeopleOnDutyCanBeGivenARepair(){
+  ready();techOnShift();grant(UUID.randomUUID(),new String[]{"m23:maintenance"},"-3 hour","-1 hour");grant(UUID.randomUUID(),new String[]{"m23:read"},"-1 hour","1 hour");
+  assertEquals(List.of(TECH.toString()),service(store()).technicians(maker()).stream().map(r->String.valueOf(r.get("actorRef"))).toList());
+ }
  private MaintenanceService.PlanRequest planReq(UUID asset,String type,int interval,Integer cal,LocalDate anchor){
   return new MaintenanceService.PlanRequest(asset,type,interval,cal,"Europe/Paris",anchor.toString(),"09:00","NEXT_WEEKDAY",UUID.randomUUID());
  }
@@ -102,6 +107,7 @@ final class MaintenancePgIntegrationTest {
   @SuppressWarnings("unchecked") Map<String,Object> waiting=(Map<String,Object>)m.policies(maker()).stream().filter(x->"HIGH".equals(x.get("safetyClass"))).findFirst().orElseThrow().get("pending");
   assertEquals(1,((Number)waiting.get("version")).intValue(),"the M23-S03 reviewer sees the proposal waiting for a second person");
   assertEquals(60,((Number)waiting.get("intervalDays")).intValue());
+  denied("maker_checker_denied",()->m.decidePolicy(actor(MAKER,"m23:settings_manage"),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   denied("maker_checker_denied",()->m.decidePolicy(actor(MAKER,"m23:pm_approve"),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   denied("capability_denied",()->m.decidePolicy(maker(),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   m.decidePolicy(checker(),"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID()));
@@ -118,6 +124,17 @@ final class MaintenancePgIntegrationTest {
  }
 
  // ------------------------------------------------------------------ plans, approval and calendar arithmetic
+ /** Where the hospital lets one person do both: the same person proposes and approves, and the history says that nobody else looked. */
+ @Test void onePersonProposesAndApprovesWhereTheHospitalAllowsIt(){
+  ready();var s=store();var m=service(s);var one=actor(MAKER,"m23:pm_propose","m23:pm_approve","m23:read");
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M23','maintenance_plan_needs_second_person','0'::jsonb,?)",CELL,FAC,CHECKER);
+  m.proposePolicy(one,new MaintenanceService.PolicyRequest("HIGH",60,120,12,48,UUID.randomUUID()));
+  m.decidePolicy(one,"HIGH",1,new MaintenanceService.Decision(true,UUID.randomUUID()));
+  UUID plan=UUID.fromString((String)m.proposePlan(one,planReq(offlineAsset(s,"HIGH").id(),"PREVENTIVE",30,null,LocalDate.now())).get("planId"));
+  m.decidePlan(one,plan,1,new MaintenanceService.Decision(true,UUID.randomUUID()));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action IN('PM_POLICY_DECIDED_WITHOUT_SECOND_PERSON','PM_PLAN_DECIDED_WITHOUT_SECOND_PERSON')",CELL));
+ }
+
  @Test void planRequiresSafetyClassPolicyBoundsApprovalAndOneLivePlanPerAsset(){
   ready();var s=store();var m=service(s);
   var noClass=create(s,"ASSET",maker(),data("title","Unclassified device","serial","SN-NOCLASS-1"));
@@ -130,6 +147,8 @@ final class MaintenancePgIntegrationTest {
   var proposed=m.proposePlan(maker(),planReq(asset.id(),"PREVENTIVE_AND_CALIBRATION",30,90,LocalDate.now()));
   UUID plan=UUID.fromString((String)proposed.get("planId"));
   denied("plan_exists_use_new_version",()->m.proposePlan(maker(),planReq(asset.id(),"PREVENTIVE",30,null,LocalDate.now())));
+  // The settings right decides the usual intervals, never a plan.
+  denied("capability_denied",()->m.decidePlan(actor(CHECKER,"m23:settings_manage"),plan,1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   denied("maker_checker_denied",()->m.decidePlan(actor(MAKER,"m23:pm_approve"),plan,1,new MaintenanceService.Decision(true,UUID.randomUUID())));
   m.decidePlan(checker(),plan,1,new MaintenanceService.Decision(true,UUID.randomUUID()));
   denied("decision_already_made",()->m.decidePlan(checker(),plan,1,new MaintenanceService.Decision(true,UUID.randomUUID())));
@@ -301,6 +320,23 @@ final class MaintenancePgIntegrationTest {
   denied("verifier_must_be_independent_of_technician",()->next(s,item,"VERIFY_WORK",tech,Map.of("workOrderRef","WO-1")));
   denied("maker_checker_denied",()->next(s,item,"VERIFY_WORK",actor(MAKER,"m23:return"),Map.of("workOrderRef","WO-1")));
   assertEquals("WORK_VERIFIED",next(s,item,"VERIFY_WORK",checker(),Map.of("workOrderRef","WO-1")).status());
+ }
+ /** Where the hospital lets one person work alone: the technician verifies the repair and who placed a hold releases it; the audit says so. */
+ @Test void onePersonVerifiesARepairAndReleasesAHoldWhereTheHospitalAllowsIt(){
+  ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");
+  for(String key:List.of("repair_check_needs_second_person","safety_hold_needs_second_person"))
+   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M23',?,'0'::jsonb,?)",CELL,FAC,key,CHECKER);
+  var w=assignedWork(s,asset);
+  evidence(w.id(),"COMPLETE_WORK",w.version(),"biomed_inspection","WORK-INSPECT-1");
+  w=next(s,w,"COMPLETE_WORK",actor(TECH,"m23:maintenance"),Map.of("inspectionRef","WORK-INSPECT-1"));
+  evidence(w.id(),"VERIFY_WORK",w.version(),"calibration_safe","CAL-WO-1");
+  var tech=actor(TECH,"m23:return","m23:maintenance");
+  assertEquals(1,m.inspectionQueue(tech,10).size());
+  assertEquals("WORK_VERIFIED",next(s,w,"VERIFY_WORK",tech,Map.of("workOrderRef","WO-1")).status());
+  var one=actor(MAKER,"m23:hold_place","m23:hold_release","m23:read");
+  var hold=UUID.fromString((String)m.placeHold(one,asset.id(),new MaintenanceService.HoldRequest("SAFETY_RECALL","N-9","MANUFACTURER_RECALL",UUID.randomUUID())).get("holdId"));
+  assertEquals("RELEASED",m.releaseHold(one,hold,new MaintenanceService.HoldReleaseRequest("RECALL-CLOSED-9",UUID.randomUUID())).get("state"));
+  assertEquals(2L,count("SELECT count(*) FROM medicuria_operations.audit_events WHERE cell_id=? AND action IN('REPAIR_VERIFIED_WITHOUT_SECOND_PERSON','PM_HOLD_RELEASED_WITHOUT_SECOND_PERSON')",CELL));
  }
  @Test void inspectionQueueListsOnlyWorkTheCallerMayIndependentlyVerifyAndFlagsMissingEvidence(){
   ready();recordsOffice();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");

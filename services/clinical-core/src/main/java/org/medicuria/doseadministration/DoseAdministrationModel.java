@@ -40,6 +40,15 @@ public final class DoseAdministrationModel {
   /** Who the medicine came from (V1240): the hospital, or the family who bought it. */
   static final Set<String> SUPPLIERS=Set.of("HOSPITAL","FAMILY");
  }
+ /** Written by the phone gateway on a dose that a phone sent (V1572). */
+ static final String PHONE="PHONE";
+ private static final Pattern VEIN=Pattern.compile("^(IV($|[^A-Z])|INTRAVEN|47625008$)"),
+  INJECTION=Pattern.compile("^((IM|SC|ID|IO)($|[^A-Z])|INTRAMUSC|SUBCUT|INTRADERM|PARENTER|78421000$|34206005$|372464004$)");
+ /** The place on the body is asked for a drip or an injection when the hospital's list has a place for it. The same rule as the web (route-use.mjs); a route nobody recognises asks nothing. */
+ static boolean siteAsked(Policy p,Coded route){
+  String r=route==null?"":route.code().toUpperCase(Locale.ROOT),use=VEIN.matcher(r).find()?"VEIN":INJECTION.matcher(r).find()?"INJECTION":null;
+  return use!=null&&p.administrationSites().stream().anyMatch(s->s.uses().contains(use));
+ }
  static final int NOTE_MAX=500;
  private static final Pattern EXPIRY=Pattern.compile("^20[0-9]{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$");
  /** Optional typed text: absent, or not blank, within max characters and without control characters. */
@@ -68,6 +77,13 @@ public final class DoseAdministrationModel {
                 long checkValidSeconds,long earlyToleranceSeconds,long lateToleranceSeconds,long lateEntryAfterSeconds,Set<String> witnessRequiredFlags,boolean correctionWitnessRequired,
                 Set<String> requiredPrivilegeCodes,Map<String,Set<String>> reasonCodes,Set<String> escalationRequiredOutcomes,String downtimeProcedureRef){
    this(version,requiredSafetyInputIds,identityMethods,manualIdentityMethods,doseUnitSystems,routeSystems,siteSystems,checkValidSeconds,earlyToleranceSeconds,lateToleranceSeconds,lateEntryAfterSeconds,witnessRequiredFlags,correctionWitnessRequired,requiredPrivilegeCodes,reasonCodes,escalationRequiredOutcomes,downtimeProcedureRef,Map.of(),DEFAULT_SITES,true);
+  }
+  /**
+   * The outcomes for which the nurse must type a message reference and a time. A dose that was not given (OMITTED, for example because the medicine is not there) never
+   * needs them, also under a policy approved earlier that names it: the record itself sends the doctor a report (hospital setting m10.doctorReport.doseNotGiven, on by default).
+   */
+  Set<String> typedReferenceOutcomes(){
+   Set<String> out=new TreeSet<>(escalationRequiredOutcomes);out.remove("OMITTED");return out;
   }
  }
  private static final Set<String> POLICY_KEYS=Set.of("requiredSafetyInputIds","identityMethods","manualIdentityMethods","doseUnitSystems","routeSystems","siteSystems","checkValidSeconds","earlyToleranceSeconds","lateToleranceSeconds","lateEntryAfterSeconds","witnessRequiredFlags","correctionWitnessRequired","requiredPrivilegeCodes","reasonCodes","escalationRequiredOutcomes","downtimeProcedureRef");

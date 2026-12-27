@@ -139,6 +139,21 @@ public final class SignInServer {
         && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), config.redeemSecret().getBytes(StandardCharsets.UTF_8));
   }
 
+  private volatile String modulesReadSecret = "";
+  /** The secret of services that only read the list of switched-off modules (the patient portal). Empty: nobody. Set before start. */
+  public SignInServer withModulesReadSecret(String secret) {
+    String s = secret == null ? "" : secret;
+    if (!s.isEmpty() && (s.length() < 32 || s.equals(config.unlockSecret()) || s.equals(config.redeemSecret())))
+      throw new IllegalArgumentException("the secret for the list of modules must be at least 32 characters and differ from the unlock and redeem secrets");
+    this.modulesReadSecret = s;
+    return this;
+  }
+  /** A reader of /internal/modules-off and of nothing else. */
+  boolean modulesReader(String authorization) {
+    return !modulesReadSecret.isEmpty() && authorization != null && authorization.startsWith("Bearer ")
+        && MessageDigest.isEqual(authorization.substring(7).getBytes(StandardCharsets.UTF_8), modulesReadSecret.getBytes(StandardCharsets.UTF_8));
+  }
+
   // ---- routing (the paths and methods are mapped in SignInController) ------------------------------------------------------
 
   /** One request: the servlet request and response the controller was handed. */
@@ -229,13 +244,14 @@ public final class SignInServer {
       html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"), method == CredentialStore.Method.PIN));
       return;
     }
-    var r = store.signIn(config.cell(), typed, method, secret.toCharArray(), true, clock.instant());
+    var r = store.signIn(config.cell(), typed, method, secret.toCharArray(), true, deviceHash(x), clock.instant());
     switch (r.outcome()) {
       case GRANTED -> finish(x, f, r.staffId(), r.userRef());
       case MUST_SET_PASSWORD_AND_PIN -> { f.stage = Stage.FIRST; f.staffId = r.staffId(); f.userRef = r.userRef();
         html(x, 200, Pages.first(f.lang, f.csrf, pinLength(), Map.of())); }
       case MUST_SET_PIN -> { f.stage = Stage.PIN; f.staffId = r.staffId(); f.userRef = r.userRef();
         html(x, 200, Pages.newPin(f.lang, f.csrf, pinLength(), Map.of())); }
+      case BUSY -> html(x, 429, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "busy"), method == CredentialStore.Method.PIN));
       default -> { event(x, null, typed, false);
         html(x, 401, Pages.signIn(f.lang, f.state, f.csrf, typed, Text.t(f.lang, "refused"), method == CredentialStore.Method.PIN)); }
     }
@@ -296,10 +312,11 @@ public final class SignInServer {
     if (!pin.equals(p.getOrDefault("new_pin2", ""))) errors.put("new_pin2", Text.t(f.lang, "pin.mismatch"));
     int status = 422;
     if (errors.isEmpty()) {
-      var r = store.changePin(config.cell(), typed, p.getOrDefault("current", "").toCharArray(), pin.toCharArray(), clock.instant());
+      var r = store.changePin(config.cell(), typed, p.getOrDefault("current", "").toCharArray(), pin.toCharArray(), deviceHash(x), clock.instant());
       switch (r) {
         case OK -> { flows.remove(f.id); html(x, 200, Pages.done(f.lang, Text.t(f.lang, "change.done.title"), Text.t(f.lang, "change.done.body"))); return; }
         case WRONG_CURRENT_SECRET -> { status = 401; errors.put("current", Text.t(f.lang, "change.refused")); }
+        case BUSY -> { status = 429; errors.put("current", Text.t(f.lang, "busy")); }
         case NOT_EXPECTED -> errors.put("current", Text.t(f.lang, "change.not_expected"));
         default -> errors.put(field(r), Text.t(f.lang, r.name()).replace("{n}", String.valueOf(pinLength())));
       }
@@ -678,7 +695,21 @@ public final class SignInServer {
     catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
   }
 
-  private boolean allow(String address) { return attempts.allow(address, clock.instant()); }
+  private boolean allow(String address) {
+    Instant now = clock.instant();
+    followTries(now);
+    return attempts.allow(address, now);
+  }
+  private volatile Instant triesRead = Instant.EPOCH;
+  /** The hospital's own number of tries a minute (V445), read at most every 15 seconds. When it cannot be read, the number in use stays. */
+  private void followTries(Instant now) {
+    if (Duration.between(triesRead, now).abs().toSeconds() < 15) return;
+    triesRead = now;
+    try {
+      Integer chosen = new AdminSettingsStore(store.connections()).triesPerMinute(cell());
+      attempts.setPerMinute(chosen == null ? config.attemptsPerMinute() : Math.max(chosen, AdminSettingsStore.LEAST_TRIES));
+    } catch (Exception e) { /* the number in use stays */ }
+  }
 
   /** The caller's address for the attempt limit. Behind the hospital's proxy only the last entry counts, because the proxy itself wrote it. */
   private String address(Exchange x) {
@@ -718,8 +749,11 @@ public final class SignInServer {
     };
   }
 
-  private static String lang(String asked, String accept) {
+  /** The language the person asked for, else the hospital's own (its profile), else the browser's. */
+  private static String lang(String asked, String accept) { return lang(asked, HospitalIdentity.current().language(), accept); }
+  static String lang(String asked, String hospital, String accept) {
     if ("fr".equals(asked) || "en".equals(asked)) return asked;
+    if (hospital != null) return hospital;
     return accept != null && accept.toLowerCase().startsWith("fr") ? "fr" : "en";
   }
 

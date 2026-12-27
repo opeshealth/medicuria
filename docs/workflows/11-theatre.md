@@ -51,6 +51,7 @@ flowchart TD
 | `theatre_exception_before_confirmation` | 1 (yes) |
 | `theatre_consent_exception_confirm_hours` | 24 |
 | `theatre_emergency_may_displace` | 1 (yes) |
+| `theatre_operating_doctor_runs_case`: the doctor named as surgeon schedules, starts and cancels their own operation | 1 (yes) |
 | `theatre_team_before_entry`, `theatre_first_count_before_incision`, `theatre_medicine_allergy_tick` | 1 (yes) |
 
 ## Not built

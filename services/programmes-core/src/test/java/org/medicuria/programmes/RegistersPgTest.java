@@ -110,8 +110,16 @@ class RegistersPgTest {
   assertEquals("not_found",code(()->reg.step(other,k(),"community",id(c),"a0",new Registers.RegisterStep(1L,null))));
  }
 
+ /** One person asks, another agrees: the only way to let one person do both steps (V110). */
+ void loosen(String key,long value,String reason){
+  settings.change(maker,k(),key,new FacilitySettings.Change(value,0L,reason));
+  @SuppressWarnings("unchecked") var wish=((List<Map<String,Object>>)settings.proposals(checker).get("items")).stream().filter(w->key.equals(w.get("key"))).findFirst().orElseThrow();
+  UUID id=UUID.fromString(String.valueOf(wish.get("proposalId")));
+  assertEquals("second_person_required",code(()->settings.decide(maker,k(),id,new FacilitySettings.ProposalDecision(true,null,null))));
+  settings.decide(checker,k(),id,new FacilitySettings.ProposalDecision(true,null,null));
+ }
  @Test void singlePersonSettingIsStampedOnTheRow(){
-  settings.change(maker,k(),"register_single_person_verify",new FacilitySettings.Change(1L,0L,"One surveillance officer on site"));
+  loosen("register_single_person_verify",1L,"One surveillance officer on site");
   var c=community(maker);
   assertEquals(Boolean.TRUE,c.get("singlePersonAllowed"));
   reg.step(maker,k(),"community",id(c),"a0",new Registers.RegisterStep(1L,null));

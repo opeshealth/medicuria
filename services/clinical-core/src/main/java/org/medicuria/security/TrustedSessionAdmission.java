@@ -8,8 +8,12 @@ import java.time.Instant;import java.util.*;
  */
 public final class TrustedSessionAdmission {
  public record VerifiedIdentity(String issuer,String audience,UUID actor,UUID tenant,UUID facility,
-                                Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked) {
+                                Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked,ModulesOff modulesOff) {
+  public VerifiedIdentity(String issuer,String audience,UUID actor,UUID tenant,UUID facility,Instant issuedAt,Instant expiresAt,boolean mfa,boolean revoked){
+   this(issuer,audience,actor,tenant,facility,issuedAt,expiresAt,mfa,revoked,ModulesOff.NONE);
+  }
   public VerifiedIdentity {
+   Objects.requireNonNull(modulesOff);
    Objects.requireNonNull(issuer);Objects.requireNonNull(audience);Objects.requireNonNull(actor);
    Objects.requireNonNull(tenant);Objects.requireNonNull(facility);
    Objects.requireNonNull(issuedAt);Objects.requireNonNull(expiresAt);
@@ -35,7 +39,8 @@ public final class TrustedSessionAdmission {
  }
  /**
   * Turns a bearer into the caller's context. Refuses another issuer or audience, a revoked or expired token, one that lives over an hour,
-  * a changed session epoch, and a person without a running grant. Every failure is the same empty answer (HTTP 401).
+  * a changed session epoch, and a person without a running grant: always the same empty answer (HTTP 401).
+  * @throws AdmissionUnavailable when the check itself failed (database, time limit, keys). Nobody is let in, and the handler answers 503.
   */
  public Optional<TrustedAccessContext> admit(String opaqueBearer,Instant serverNow) {
   if(opaqueBearer==null||opaqueBearer.length()<16||opaqueBearer.length()>8192||serverNow==null)return Optional.empty();
@@ -49,7 +54,9 @@ public final class TrustedSessionAdmission {
    if(!epochFence.current(c,serverNow))return Optional.empty();
    var grants=privileges.forVerifiedIdentity(c);
    if(grants==null||grants.isEmpty()||!grants.get().facilityActive()||!grants.get().shiftActive())return Optional.empty();
-   return Optional.of(new TrustedAccessContext(c.tenant(),c.facility(),c.actor(),grants.get().capabilities(),grants.get().patientIds()));
-  } catch(RuntimeException e){return Optional.empty();}
+   return Optional.of(new TrustedAccessContext(c.tenant(),c.facility(),c.actor(),c.modulesOff().left(grants.get().capabilities()),grants.get().patientIds()));
+  } catch(AdmissionUnavailable e){throw e;}
+    // An inner fault says nothing about the session, so it is never turned into "not signed in".
+    catch(RuntimeException e){throw new AdmissionUnavailable("admission",e);}
  }
 }

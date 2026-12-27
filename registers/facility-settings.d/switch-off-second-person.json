@@ -1,0 +1,29 @@
+[
+ {
+  "key": "switch_off_needs_second_person",
+  "module": "M29",
+  "labelEn": "Switching off a rule that asks for a second person takes a reason and a second person (1 = yes, 0 = no: one person may)",
+  "labelFr": "Désactiver une règle qui demande une deuxième personne exige un motif et une deuxième personne (1 = oui, 0 = non : une seule personne peut le faire)",
+  "findEn": "second person rule switch off approval two people administrator director",
+  "findFr": "deuxième personne règle désactiver approbation deux personnes administrateur directeur",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key} (two-person proposal, decision on .../proposals/{id}/decision)",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "A rule that protects patients or money is loosened by two people, never by one. Covers money, purchasing, stock, equipment, transport, theatre, blood bank, mortuary, documents and the hospital profile. Checked by the service and by PostgreSQL (V1666). Values in force before stay as they are.",
+  "helpEn": "On (default): one person asks with a reason, and another, for example the administrator or the director, approves it. Until then the rule stays on. Switching a rule on needs one person. Switching this setting off also takes two people. The clinical rules have the same setting of their own. Off: one person may switch such a rule off, with a reason.",
+  "helpFr": "Activé (défaut) : une personne demande avec un motif, et une autre, par exemple l’administrateur ou le directeur, l’approuve. D’ici là, la règle reste active. Activer une règle ne demande qu’une personne. Désactiver ce réglage exige aussi deux personnes. Les règles cliniques ont leur propre réglage. Désactivé : une seule personne peut désactiver une telle règle, avec un motif."
+ }
+]

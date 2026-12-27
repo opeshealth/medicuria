@@ -16,6 +16,7 @@ import org.medicuria.reliability.LogicalBackupService.ArtifactVerification;
 import org.medicuria.reliability.LogicalBackupService.CreateRequest;
 import org.medicuria.reliability.domain.Domain.Actor;
 import org.medicuria.reliability.domain.Domain.Perm;
+import org.medicuria.reliability.domain.Domain.Violation;
 
 /**
  * Backups that do not wait for a person. For every facility named in the deployment's {@code auto-scopes} secret file, each configured target
@@ -49,10 +50,13 @@ public class AutoBackup {
   int taken=0;
   for(AutoScope s:cfg.autoScopes()){
    Actor recorder=new Actor(RECORDER,s.cell(),s.facility(),Set.of(Perm.BACKUP_CREATE,Perm.BACKUP_READ));
-   Actor verifier=new Actor(VERIFIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_VERIFY,Perm.BACKUP_READ));
    Map<String,Object> settings=db.scoped(recorder,()->FacilitySettings.current(db));
-   if(FacilitySettings.number(settings,"backup_auto_enabled")!=1)continue;
    boolean verify=FacilitySettings.number(settings,"backup_auto_verify")==1;
+   if(FacilitySettings.number(settings,"backup_auto_enabled")!=1){
+    // No automatic backups, but the ones people start by hand are still checked.
+    if(verify)for(String target:cfg.names())try{check(s.cell(),s.facility(),target);}catch(RuntimeException e){log.warn("backup of {} not checked: {}",target,e.getMessage());}
+    continue;
+   }
    for(String target:cfg.names()){
     String key=s.facility()+"|"+target,ref="target/"+target;
     Instant now=db.clock.instant(),failure=failed.get(key);
@@ -69,13 +73,7 @@ public class AutoBackup {
       backups.create(recorder,id("auto-backup|"+key+"|"+any),new CreateRequest(target,s.keyRef()));
       taken++;
      }
-     if(verify)for(Map<String,Object> b:db.scoped(recorder,()->db.rows("SELECT id FROM medicuria_reliability.backups WHERE status='RECORDED' AND recorded_by=? AND database_ref=?",RECORDER,ref)))
-     {
-      UUID backup=UUID.fromString(String.valueOf(b.get("id")));
-      backups.verifyArtifact(verifier,id("auto-verify|"+backup),backup,new ArtifactVerification("automatic verification of the archive"));
-      if(!db.scoped(recorder,()->db.rows("SELECT 1 AS failed FROM medicuria_reliability.backups WHERE id=? AND status='VERIFICATION_FAILED'",backup)).isEmpty())
-       alerts.send(s.facility(),id("auto-backup-notice|checks|"+backup),"Backup of "+target+" failed its checks and cannot be relied on","backup:"+backup);
-     }
+     if(verify)check(s.cell(),s.facility(),target);
      prune(recorder,ref);
      failed.remove(key);
     }catch(RuntimeException e){
@@ -88,6 +86,26 @@ public class AutoBackup {
    if(destinations!=null)destinations.autoCopy(new Actor(COPIER,s.cell(),s.facility(),Set.of(Perm.BACKUP_DESTINATION_MANAGE,Perm.BACKUP_READ)));
   }
   return taken;
+ }
+ /** Checks the waiting backups of one target when the hospital has automatic checking on. */
+ void checkIfWanted(UUID cell,UUID facility,String target){
+  Actor reader=new Actor(VERIFIER,cell,facility,Set.of(Perm.BACKUP_READ));
+  if(FacilitySettings.number(db.scoped(reader,()->FacilitySettings.current(db)),"backup_auto_verify")==1)check(cell,facility,target);
+ }
+ /**
+  * Checks every backup of a target this service took and nobody checked yet: the automatic ones and those started by hand. The checker is a system
+  * identity of its own, so whoever took the backup never checks it. Backups recorded by another tool have no archive here and are left alone.
+  */
+ private void check(UUID cell,UUID facility,String target){
+  Actor verifier=new Actor(VERIFIER,cell,facility,Set.of(Perm.BACKUP_VERIFY,Perm.BACKUP_READ));
+  for(Map<String,Object> b:db.scoped(verifier,()->db.rows("SELECT id FROM medicuria_reliability.backups WHERE status='RECORDED' AND kind='FULL' AND database_ref=? "+
+    "AND (recorded_by=? OR retention_until>?) AND starts_with(object_refs[1],?) ORDER BY finished_at","target/"+target,RECORDER,java.sql.Timestamp.from(db.clock.instant()),target+"-"+facility+"-"))){
+   UUID backup=UUID.fromString(String.valueOf(b.get("id")));
+   try{backups.verifyArtifact(verifier,id("auto-verify|"+backup),backup,new ArtifactVerification("automatic verification of the archive"));}
+   catch(Violation e){if("invalid_transition".equals(e.code()))continue;throw e;}   // a person checked it in the meantime
+   if(!db.scoped(verifier,()->db.rows("SELECT 1 AS failed FROM medicuria_reliability.backups WHERE id=? AND status='VERIFICATION_FAILED'",backup)).isEmpty())
+    alerts.send(facility,id("auto-backup-notice|checks|"+backup),"Backup of "+target+" failed its checks and cannot be relied on","backup:"+backup);
+  }
  }
  /**
   * Removes the archive files of automatic backups nobody can use any more, so the backup disk cannot fill: backups past the facility's

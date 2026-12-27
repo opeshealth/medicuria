@@ -4,6 +4,10 @@
   "module": "M19",
   "labelEn": "Check payment clearance before a routine triage call",
   "labelFr": "Vérifier le règlement avant un appel de triage de routine",
+  "findEn": "pay before consultation",
+  "findFr": "payer avant la consultation",
+  "helpEn": "On: a routine patient is called to triage once payment or cover is in order; an emergency is never checked. Off: patients are called without looking at payment.",
+  "helpFr": "Activé : un patient de routine est appelé au triage une fois le paiement ou la prise en charge en ordre ; une urgence n’est jamais vérifiée. Désactivé : les patients sont appelés sans regarder le paiement.",
   "type": "boolean",
   "default": true,
   "allowed": [
@@ -17,13 +21,23 @@
   "screenId": "M19-S01",
   "permission": "m19:config",
   "effect": "immediate",
-  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it."
+  "basis": "Product decision 1. One clearance policy record holds all these values; a second person with m19:config_approve activates it. Emergency calls never use it.",
+  "web": {
+   "decision": {
+    "path": "/api/billing-and-cashier/proxy/config/clearance-policies/{id}/approve",
+    "idField": "policy_id",
+    "statusField": "status",
+    "statusValue": "DRAFT"
+   }
+  }
  },
  {
   "key": "m19.clearancePolicy.acceptInsurance",
   "module": "M19",
   "labelEn": "Accept insurance cover as clearance",
   "labelFr": "Accepter une assurance comme règlement",
+  "helpEn": "On: a patient covered by an insurer counts as in order. Off: the insurance alone is not enough.",
+  "helpFr": "Activé : un patient couvert par une assurance est considéré en règle. Désactivé : l’assurance seule ne suffit pas.",
   "type": "boolean",
   "default": true,
   "allowed": [
@@ -44,6 +58,8 @@
   "module": "M19",
   "labelEn": "Accept approved credit as clearance",
   "labelFr": "Accepter un crédit approuvé comme règlement",
+  "helpEn": "On: a patient with an approved credit counts as in order. Off: the credit alone is not enough.",
+  "helpFr": "Activé : un patient avec un crédit approuvé est considéré en règle. Désactivé : le crédit seul ne suffit pas.",
   "type": "boolean",
   "default": true,
   "allowed": [
@@ -64,6 +80,8 @@
   "module": "M19",
   "labelEn": "Accept an approved exemption as clearance",
   "labelFr": "Accepter une exonération approuvée comme règlement",
+  "helpEn": "On: a patient with an approved exemption counts as in order. Off: the exemption alone is not enough.",
+  "helpFr": "Activé : un patient avec une exonération approuvée est considéré en règle. Désactivé : l’exonération seule ne suffit pas.",
   "type": "boolean",
   "default": true,
   "allowed": [
@@ -84,6 +102,8 @@
   "module": "M19",
   "labelEn": "Longest validity of a cover decision (days)",
   "labelFr": "Durée maximale d'une décision de prise en charge (jours)",
+  "helpEn": "A decision that somebody else pays, or that the patient pays later, counts for this many days at most.",
+  "helpFr": "Une décision de prise en charge ou de paiement différé est valable au plus ce nombre de jours.",
   "type": "integer",
   "default": 366,
   "min": 1,
@@ -102,9 +122,12 @@
   "module": "M19",
   "labelEn": "Currency of the credit limit",
   "labelFr": "Devise du plafond de crédit",
+  "helpEn": "The credit limit is counted in this currency.",
+  "helpFr": "La limite de crédit est comptée dans cette devise.",
   "type": "code",
   "default": null,
-  "allowed": "three capital letters (ISO 4217), set together with maxCreditMinor",
+  "allowed": "The three letters of a currency, set together with the largest credit",
+  "allowedFr": "Les trois lettres d’une monnaie, à fixer avec le crédit maximal",
   "scope": "facility",
   "ownerService": "operations-core",
   "readApi": "GET /api/v1/operations/M19/billing/config/clearance-policies",
@@ -119,6 +142,8 @@
   "module": "M19",
   "labelEn": "Credit limit per decision (minor units)",
   "labelFr": "Plafond de crédit par décision (unités mineures)",
+  "helpEn": "A single decision cannot give more credit than this amount. A larger amount raises the risk of unpaid bills.",
+  "helpFr": "Une décision ne peut pas accorder plus de crédit que ce montant. Un montant plus grand augmente le risque de factures impayées.",
   "type": "integer",
   "default": null,
   "min": 1,

@@ -3,7 +3,7 @@ import { ApiError } from '../../../api/client';
 import type { Ctx, DocData, FormWire, HomeWire, Outcome, ScreenMap, Tone, WireRow } from '../types';
 import { hospitalToday, join, showDate, showDateTime, stepKey } from '../util';
 import { PAY_REF, bills, payBill } from './bills';
-import { METHOD, NO_PROFILE, PATIENT, REFERENCE, advancesAccount, amount, bill, codeWords, currency, docNo, endOfDay, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
+import { METHOD, NO_PROFILE, PATIENT, REFERENCE, advancesAccount, amount, bill, choice, choiceList, codeWords, currency, docNo, endOfDay, hospitalChoices, missing, money, n, nameOf, nameless, onePatient, pick, rawOf, readable, reference, refusalCode, refuse, rowsOf, s, say, seg, send, short, tenderName, tenderOf, type Money, type Rec } from './kit';
 import { CASH_BOOK, COUNT_SHEET, SHIFT_SLIP, isAdvance, numbered, receiptPath } from './print';
 import { unreadIn } from '../unread';
 
@@ -300,18 +300,25 @@ export const SCREENS: ScreenMap = {
       ...BILL_ACTIONS, 'Hospital invoice': INVOICE_OF_BILL, 'Open full profile': NO_PROFILE,
       'Defer payment': {
         when: hasAccount,
-        note: 'Asks for credit for the whole balance until this date. Another person agrees to it.|Demande un crédit pour tout le solde jusqu’à cette date. Une autre personne l’accorde.',
+        // The end date is asked only when the hospital wants it (M19 coverage_ask_limit_and_end_date); the billing service sets its usual number of days otherwise.
+        fields: [{ l: 'Reason|Motif', ty: 'textarea', req: true }, { l: 'Pay by|Échéance', ty: 'date', req: true, when: () => choice('coverage_ask_limit_and_end_date') !== 0 }],
+        initial: async () => { await hospitalChoices(); return {}; },
+        note: 'Asks for credit for the whole balance. Another person agrees to it.|Demande un crédit pour tout le solde. Une autre personne l’accorde.',
         submit: async ({ values, row, key, ctx }) => {
           const r = rawOf(row);
-          await send(ctx, `accounts/${seg(s(r.accountId))}/coverages`, { kind: 'CREDIT', limitMinor: n(r.patientDueMinor), basisRef: values[0].trim().slice(0, 160), validUntil: endOfDay(values[1]) }, key);
+          await send(ctx, `accounts/${seg(s(r.accountId))}/coverages`, { kind: 'CREDIT', limitMinor: n(r.patientDueMinor), basisRef: values[0].trim().slice(0, 160), validUntil: values[1] ? endOfDay(values[1]) : undefined }, key);
           return { kind: 'sent', message: 'Asked. It waits for approval.|Demandé. En attente d’accord.' };
         },
       },
       'Ask for a discount': {
         when: hasAccount,
+        // The hospital's own list of reasons (M19 discount_reasons), as at the cashier's desk; left out when it has none or it cannot be read.
+        fields: [{ l: 'Amount FCFA|Montant FCFA', ty: 'number', req: true }, { l: 'Reason|Motif', ty: 'textarea', req: true },
+          { l: 'Kind of reason|Type de motif', ty: 'select', req: true, when: () => choiceList('discount_reasons').length > 0, options: async (ctx) => { await hospitalChoices(); return choiceList('discount_reasons').map((x) => ({ value: x.code, label: ctx.lang === 'fr' ? x.fr : x.en })); } }],
+        initial: async () => { await hospitalChoices(); return {}; },
         submit: async ({ values, row, key, ctx }) => {
           const r = rawOf(row);
-          await send(ctx, `accounts/${seg(s(r.accountId))}/discount-requests`, { discountMinor: await amount(ctx, values[0], r.currency), basisRef: values[1].trim().slice(0, 160) }, key);
+          await send(ctx, `accounts/${seg(s(r.accountId))}/discount-requests`, { discountMinor: await amount(ctx, values[0], r.currency), basisRef: values[1].trim().slice(0, 160), reasonCode: values[2] }, key);
           return { kind: 'sent', message: 'Asked. The price changes only when it is approved.|Demandé. Le prix ne change qu’après accord.' };
         },
       },

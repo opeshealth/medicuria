@@ -1,4 +1,5 @@
 /** What every printed or exported list shares: the page of rows on the screen, the file and its name. Pure, so it is unit tested. */
+import {amountText} from "./currency-words.ts";
 export type ListTable={head:string[];rows:string[][]};
 
 /** One page of a list, with the numbers that say which rows of how many it shows. */
@@ -19,5 +20,5 @@ export const separatorFor=(lang:"en"|"fr"):","|";"=>lang==="fr"?";":",";
 export function amountOf(minor:number,currency:string,lang:"en"|"fr"="en"):{text:string;amount:string;currency:string}{
  let dp=0;try{dp=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits??0;}catch{dp=0;}
  const n=minor/10**dp;
- return {text:n.toLocaleString(lang==="fr"?"fr-FR":"en-GB",{minimumFractionDigits:dp,maximumFractionDigits:dp})+(currency?" "+currency:""),amount:n.toFixed(dp),currency};
+ return {text:amountText(minor,currency,lang),amount:n.toFixed(dp),currency};
 }

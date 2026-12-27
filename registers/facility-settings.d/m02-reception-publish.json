@@ -21,8 +21,8 @@
   "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version (V564/V566 trigger) and on slots.reception_block_setting_version and reception_block_slot_version (V567 trigger), each re-checked by the database",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next publish, block or reopen at once.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine publication, au prochain blocage ou à la prochaine réouverture.",
+  "helpEn": "On: reception can open, block and reopen clinic times. Off: only the appointment planner can.",
+  "helpFr": "Activé : l’accueil peut ouvrir, bloquer et rouvrir des créneaux. Désactivé : seul le planificateur des rendez-vous le peut.",
   "web": {
    "read": "/api/scheduling/proxy/reception-publish-settings",
    "valuePath": "mode",
@@ -35,6 +35,7 @@
       "name": "mode",
       "labelEn": "Reception may publish, block and reopen slots",
       "labelFr": "L’accueil peut publier, bloquer et rouvrir des créneaux",
+      "optionLabels": {"OFF": ["Off", "Désactivé"], "ON": ["On", "Activé"]},
       "type": "select",
       "required": true,
       "options": [

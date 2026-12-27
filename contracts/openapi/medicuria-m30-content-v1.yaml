@@ -193,6 +193,23 @@ paths:
       {tags: [Governance], operationId: getGovernanceSettings, summary: 'Longest validity periods of this facility and who approves the rule package (m30:governance_read or m30:governance_settings); revision 0 = documented defaults', parameters: [], responses: {'200': {description: OK, content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}}}
     post:
       {tags: [Governance], operationId: setGovernanceSettings, summary: 'Change them within the ceilings (m30:governance_settings or m30:competency_verify); they apply to new records at once', parameters: [{$ref: '#/components/parameters/IdempotencyKey'}], requestBody: {required: true, content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceSettings'}}}}, responses: {'200': {description: Settings, content: {application/json: {schema: {type: object, additionalProperties: true}}}}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '409': {$ref: '#/components/responses/Conflict'}, '422': {$ref: '#/components/responses/Invalid'}}}
+  /governance/settings/history:
+    get:
+      tags: [Governance]
+      operationId: getGovernanceSettingsHistory
+      summary: Who changed which governance setting (m30:governance_read or m30:governance_settings)
+      description: 'One page, newest first, of who changed which setting (`key`), from which value (`previousValue`, null when the standard value was in force) to which (`value`), when (`occurredAt`), by whom (`actorId`) and why (`reason`). `step` is CHANGED. The settings are saved together, so one save gives one row for each value it changed; no reason is recorded, so `reason` is null. `nextOffset` is null on the last page. 422 invalid_range for a page or a period that cannot be.'
+      parameters:
+        - {name: from, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: to, in: query, required: false, schema: {type: string, format: date-time}}
+        - {name: staff, in: query, required: false, schema: {type: string, format: uuid}}
+        - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0, maximum: 100000, default: 0}}
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: One page of the history, content: {application/json: {schema: {type: object, required: [items, nextOffset], properties: {items: {type: array, items: {type: object, required: [id, key, step, value, actorId, occurredAt], properties: {id: {type: string, format: uuid}, key: {type: string}, step: {type: string, enum: [CHANGED, PROPOSED, APPROVED, REJECTED]}, version: {type: integer}, previousValue: {}, value: {}, reason: {type: [string, 'null']}, actorId: {type: string, format: uuid}, occurredAt: {type: string, format: date-time}}}}, nextOffset: {type: [integer, 'null']}}}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Invalid'}
   /governance/submissions:
     get:
       {tags: [Governance], operationId: listGovernanceSubmissions, summary: 'Submitted versions, newest first (m30:governance_read)', parameters: [{$ref: '#/components/parameters/Page'}, {$ref: '#/components/parameters/Size'}], responses: {'200': {$ref: '#/components/responses/Page'}, '401': {$ref: '#/components/responses/Unauthorized'}, '403': {$ref: '#/components/responses/Forbidden'}, '422': {$ref: '#/components/responses/Invalid'}}}

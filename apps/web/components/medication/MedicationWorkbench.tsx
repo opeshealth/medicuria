@@ -26,6 +26,7 @@ import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "./
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
+import {FirstDoseChoice,useInBed} from "./FirstDoseChoice";
 import {FormularyPicker} from "./FormularyPicker";
 import {TerminologyPicker} from "./TerminologyPicker";
 import {RoutePicker} from "./RoutePicker";
@@ -64,7 +65,7 @@ type Row={orderId:string;patientId:string;status:string;version:number;prescribe
 type Assessment={assessmentId:string;orderVersion:number;kind:string;safetyRevision:number;postRevision:number|null;rulePackageVersion:number;rulePackageHash:string;outcome:string;missingInputIds:string;staleInputIds:string;inputVersions:{inputId:string;entityVersion:number|null;state:string;missing:boolean;stale:boolean}[];findings:{code:string;severity:string;detailRef:string}[];overrideReasonCode:string|null;recordedAt:string;acceptedUnknownInputs?:string[]};
 type Fulfil={ticketId:string;dispenseId:string;quantity:string;unitCode:string;expiresAt:string;decision:string|null;denialCode:string|null;handedOverAt:string|null;handedOverQuantity:string|null;handedOverUnitCode:string|null;stopReason:string|null;stopResolution:string|null};
 type Coding={system:string;code:string};type FhirQty={value:number;system:string;code:string};
-type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;missedDose?:{doseId:string;scheduledAt:string;nextDoseAt:string|null}|null;givenLate?:{doseId:string;scheduledAt:string;givenAt:string;reasonCode:string|null;recordedBy:string;nextDoseAt:string|null}[];unknownInputsAllowed?:boolean;
+type Detail={orderId:string;patientId:string;encounterId:string;status:string;version:number;prescriberId:string;authorizedBy:string|null;currentRevision:number;assessedRevision:number|null;reviewRequired:boolean;highAlert:boolean;independentCheck:string|null;allergiesRead?:StoredReading|null;allergyMatches?:AllergyMatch[];allergyMatchReasonRequired?:boolean;missedDose?:{doseId:string;scheduledAt:string;nextDoseAt:string|null}|null;repeatedEarly?:{doseId:string;askedAt:string;reason:string;askedBy:string}[];givenLate?:{doseId:string;scheduledAt:string;givenAt:string;reasonCode:string|null;recordedBy:string;nextDoseAt:string|null}[];unknownInputsAllowed?:boolean;
  fhir:{medicationReference:{reference:string;display:string};priority:string;dosageInstruction:{asNeededBoolean:boolean;route:{coding:Coding[]};timing:{code:{coding:Coding[]}};doseAndRate:{doseQuantity:FhirQty}[]}[];dispenseRequest?:{quantity?:FhirQty;expectedSupplyDuration?:FhirQty}};
  versions:{version:number;status:string;reasonCode:string|null;effectiveAt:string|null;recordedBy:string;recordedAt:string}[];assessments:Assessment[];fulfilment:Fulfil[];administrations:null};
 type Line={sourceType:string;sourceRef:string;formularyEntryId:string;formularyVersion:string;reportedText:string;doseText:string;lastDoseAt:string;discrepancy:boolean;discrepancyNote:string;disposition:string};
@@ -228,6 +229,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
    .catch(()=>{if(live)setEncDx({encounter:encId,state:"unavailable",rows:[]});});
   return()=>{live=false;};
  },[screen,editor.encounter,dxRetry]);
+ // In a bed the first dose waits for a round unless the prescriber says now, so the time is shown on the form.
+ const inBed=useInBed(uuid.test(editor.encounter)?editor.encounter.toLowerCase():"",screen==="M08-S03");
  // A conflict (someone changed the order or the patient's safety data meanwhile) is its own banner with "Reload", not a generic refusal.
  const [conflict,setConflict]=useState(false);
  const fail=(code:string)=>{if(isRefusalCode(code)){setRefusal(code);setStatus("");return;}setConflict(["stale_version","stale_revision","conflict","illegal_state"].includes(code));setError(refusalText(lang,code,serverMessage));setStatus("");};
@@ -469,6 +472,7 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      <RoutePicker id="e-r" lang={lang} entry={editor.entry} version={editor.entryVersion} system={editor.routeSystem} code={editor.routeCode} onChange={(sys,c)=>setEditor(x=>({...x,routeSystem:sys,routeCode:c}))}/>
      <TerminologyPicker kind="frequency" id="e-f2" lang={lang} required systemLabel={t("freqSystem")} codeLabel={t("freqCode")} system={editor.freqSystem} code={editor.freqCode} onChange={(sys,c)=>setEditor(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      <CheckField id="e-an" lang={lang} label={t("asNeeded")} checked={editor.asNeeded} onChange={v=>setEditor(x=>({...x,asNeeded:v}))}/></FormSection>
+    {inBed!==false&&!editor.asNeeded&&<FirstDoseChoice id="e-first" lang={lang} frequency={editor.freqCode} priority={editor.priority} onPriority={set("priority")}/>}
     <FormSection legend={t("supplyLegend")} columns={2} note={t("tripleHint")}>
      <Field id="e-du" lang={lang} numeric wide label={t("duration")} value={editor.duration} onChange={set("duration")}/><TerminologyPicker kind="duration" id="e-du2" lang={lang} systemLabel={t("durationSystem")} codeLabel={t("durationUnit")} system={editor.durationSystem} code={editor.durationUnit} onChange={(sys,c)=>setEditor(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <Field id="e-q" lang={lang} numeric wide label={(editor.dispenseUnit===""||editor.dispenseUnit===PACK_UNIT)&&packFieldLabel(formulation,lang)||t("dispenseQty")} value={editor.dispense} onChange={set("dispense")}/><TerminologyPicker kind="unit" id="e-q2" lang={lang} preset={editor.dispense.trim()?PACK_UNIT:undefined} systemLabel={t("dispenseSystem")} codeLabel={t("dispenseUnit")} system={editor.dispenseSystem} code={editor.dispenseUnit} onChange={(sys,c)=>setEditor(x=>({...x,dispenseSystem:sys,dispenseUnit:c}))}/>
@@ -523,6 +527,8 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
      return <li key={late.doseId}><Badge tone="warning">{t("givenLate")}</Badge> {t("givenLateLine").replace("{due}",showTime(late.scheduledAt)).replace("{at}",showTime(late.givenAt)).replace("{why}",late.reasonCode?stateLabel(late.reasonCode,lang):"-")} {who(late.recordedBy)}
       {i===0&&late.nextDoseAt&&<p role="status"><CircleAlert aria-hidden="true"/> <strong>{gap===null?t("givenLatePast").replace("{next}",showTime(late.nextDoseAt))
        :t("givenLateGap").replace("{gap}",gapWords(gap,lang==="fr")).replace("{next}",showTime(late.nextDoseAt)).replace("{plan}",gapWords(gapMinutes(late.scheduledAt,late.nextDoseAt)??0,lang==="fr"))}</strong></p>}</li>;})}</ul>}
+   {/* As needed, given out again before the prescribed interval ended: the nurse was warned and wrote why. */}
+   {!!detail.repeatedEarly?.length&&<ul data-repeated-early="">{detail.repeatedEarly.map(x=><li key={x.doseId}><Badge tone="warning">{t("repeatedEarly")}</Badge> {t("repeatedEarlyLine").replace("{at}",showTime(x.askedAt)).replace("{why}",x.reason)} {who(x.askedBy)}</li>)}</ul>}
    {detail.status==="AUTHORIZED"&&detail.missedDose&&<form className="form-stack" noValidate aria-labelledby="md-missed-h" onSubmit={e=>{e.preventDefault();
      const missed=detail.missedDose,iso=newTime?facilityInputToIso(newTime):null;
      if(!missed||!iso){setError(t("needTimes"));return;}

@@ -173,8 +173,8 @@ export type ImagingRole="reception"|"radiographer"|"sonographer"|"radiologist"|"
 export const imagingRole=(profile:string|null|undefined):ImagingRole=>profile==="JOB-RADIOLOGIST-2"?"head":profile==="R19"||profile==="JOB-RADIOLOGIST"?"radiologist":profile==="R17"?"sonographer":profile==="R18"||profile==="JOB-RADIOGRAPHER"?"radiographer":"reception";
 
 type Step={label:string;icon:Icon;href?:string;screen?:"M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S06"|"M12-S07";why?:string};
-/** The one drawn next step of an order for this role. A step opens its page with this order chosen: its form is open there at once. */
-function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRequired=true):Step|null{
+/** The one drawn next step of an order for this role, under the hospital's settings. A step opens its page with this order chosen: its form is open there at once. */
+function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRequired=true,walkIns=true,sonographerReports=true):Step|null{
  const rad=role==="radiologist"||role==="head";
  if(o.crit==="Not communicated"&&rad)return {label:t.recordCall,icon:Phone,href:imagingHref("critical-findings")};
  // A held patient waits for the radiologist; nobody else is offered the scan.
@@ -182,12 +182,15 @@ function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRe
  if(o.st==="New"&&rad)return {label:t.vetOrder,icon:ClipboardCheck,href:imagingHref("request-queue")};
  if((o.st==="To schedule"||o.st==="New"||o.st==="No show")&&(role==="reception"||role==="head"))return {label:t.schedule,icon:CalendarPlus,screen:"M12-S03"};
  if(o.st==="Scheduled"&&(role==="reception"||role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"))return {label:t.checkIn,icon:DoorOpen,href:imagingHref("arrival-queue")};
+ // By appointment only: the scan room books the patient first.
+ if(!walkIns&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired)&&(role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"))return {label:t.schedule,icon:CalendarPlus,screen:"M12-S03"};
  // A patient without a booking is checked in too, once no radiologist has to accept the order first and the cashier does not hold it.
  if((o.st==="To schedule"||o.st==="New"&&!vettingRequired)&&!o.paymentHolds&&(role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"))return {label:t.checkIn,icon:DoorOpen,href:imagingHref("arrival-queue")};
  if(o.st==="Arrived"&&!isHeld(o)&&(role==="radiographer"&&o.mod!=="US"||role==="sonographer"&&o.mod==="US"||role==="head"))return {label:t.recordScan,icon:ScanLine,screen:"M12-S04"};
- if(o.st==="To report"&&(rad||role==="sonographer"&&o.mod==="US"))return {label:role==="sonographer"?t.measureDraft:t.writeReport,icon:FilePen,screen:"M12-S06"};
- // An amendment in progress keeps the order "Verified"; for its author the next step is to finish it.
- if((o.st==="Draft"||o.reportOpen&&o.reportByMe)&&(rad||role==="sonographer"&&o.mod==="US"))return {label:t.finishReport,icon:FilePen,screen:"M12-S06"};
+ if(o.st==="To report"&&(rad||role==="sonographer"&&sonographerReports&&o.mod==="US"))return {label:role==="sonographer"?t.measureDraft:t.writeReport,icon:FilePen,screen:"M12-S06"};
+ // An amendment in progress keeps the order "Verified"; for its author the next step is to finish it. Where only the radiologist writes ultrasound
+ // reports, the sonographer still finishes a draft of their own; one sent back would need a new version, which the service refuses.
+ if((o.st==="Draft"||o.reportOpen&&o.reportByMe)&&(rad||role==="sonographer"&&o.mod==="US"&&(sonographerReports||!!o.reportByMe&&!o.returnReason)))return {label:t.finishReport,icon:FilePen,screen:"M12-S06"};
  if(o.st==="To verify"&&rad)return {label:t.verify,icon:Signature,screen:"M12-S07"};
  if(o.st==="Verified"&&o.crit!=="Not communicated"&&(role==="reception"||rad))return {label:t.release,icon:Send,href:imagingHref("results-to-release")};
  return null;
@@ -247,7 +250,7 @@ const CUT:Record<Lang,string>={en:"Only 200 lines are shown, the work still to d
 const HELD:Record<Lang,string>={en:"Held: safety answer needed",fr:"Suspendu : avis de sécurité"};
 
 function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
- const {vettingRequired}=useImagingSettings();
+ const {vettingRequired,imagingWalkIn,sonographerPreliminaryReports}=useImagingSettings();
  const {lang,t}=useWords();const def=QUEUES[page]!;const [title,sub]=TITLES[lang][page];
  const {lists,gate,load,reading}=useImaging(def.source);
  const rows=useMemo(()=>{const r=def.rows(lists);return r&&byPriority(r);},[def,lists]);
@@ -276,8 +279,8 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const picked=shown.find(o=>rowOf(o)===sel)??shown.find(o=>o.id===sel)??shown[0];
  // The scanning queue holds orders cleared for acquisition: its drawn action records the scan on the acquisition screen.
  // A patient without a booking is checked in here. An order no radiologist has accepted yet waits for that only where the hospital asks for it.
- const walkIn=(o:Ord)=>page==="arrival-queue"&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired);
- const step=(o:Ord):Step|null=>page==="scanning-queue"&&role!=="reception"?{label:t.recordScan,icon:ScanLine,screen:"M12-S04"}:nextStep(o,role,t,t.notBuilt);
+ const walkIn=(o:Ord)=>page==="arrival-queue"&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired)&&imagingWalkIn;
+ const step=(o:Ord):Step|null=>page==="scanning-queue"&&role!=="reception"?{label:t.recordScan,icon:ScanLine,screen:"M12-S04"}:nextStep(o,role,t,t.notBuilt,vettingRequired||imagingWalkIn,imagingWalkIn,sonographerPreliminaryReports);
  // The scan room asks the safety questions once the patient is here; no answer yet is null, a list that does not say is undefined.
  const asksSafety=(o:Ord)=>role!=="reception"&&role!=="radiologist"&&o.arrival===null&&(page==="scanning-queue"||page==="arrival-queue"&&o.st==="Arrived");
   // The drawn steps that live on this page (vet, check in, release, record a critical call) select the row: the form is in the side panel.
@@ -298,6 +301,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
    if(page==="request-queue"&&o.st==="Returned")return <ResendForm requestId={o.id} lang={lang} t={t} onDone={()=>void load()}/>;
    // A walk-in without a booking is checked in here too; the service refuses it when the hospital does not take walk-ins.
    if(walkIn(o))return <CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
+   if(page==="arrival-queue"&&!imagingWalkIn&&(o.st==="To schedule"||o.st==="New"&&!vettingRequired))return <p>{lang==="fr"?"Cet hôpital fait les examens sur rendez-vous : programmez d’abord cet examen.":"This hospital scans by appointment: book this examination first."}</p>;
    if(page==="arrival-queue"&&o.st==="New")return <p>{lang==="fr"?"Un radiologue accepte d'abord cette demande ; le patient est ensuite enregistré ici.":"A radiologist accepts this order first; the patient is then checked in here."}</p>;
    if(page==="arrival-queue"&&o.st==="Scheduled")return <><CheckInForm requestId={o.id} payment={o} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/><NoShowForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/></>;
    if(asksSafety(o))return <SafetyQuestionsForm requestId={o.id} expectedVersion={o.version} lang={lang} t={t} onDone={()=>void load()}/>;
@@ -876,7 +880,7 @@ function PaymentPage(){
 }
 
 // ---------------- approvals, audit trail, settings ----------------
-type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedName?:string|null;draftedByMe?:boolean;approvedBy?:string|null};
+type ConfigRowT={configId:string;configKind:string;configKey:string;version:number;status:string;draftedBy?:string|null;draftedName?:string|null;draftedByMe?:boolean;ownProposalAllowed?:boolean;approvedBy?:string|null};
 /** Imaging settings of every kind that wait for a decision. A kind that could not be read is counted and said. */
 function ApprovalsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].approvals;
@@ -914,7 +918,7 @@ function ApprovalsPage(){
       <Pill key="s" tone={x.status==="ACTIVE"?"ok":x.status==="DRAFT"?"warn":"rou"}>{stateLabel(x.status,lang)}</Pill>,
       (x.draftedName||staffName(staff,x.draftedBy,lang)),
       <span key="a" className={css.actions}>
-       {x.status==="DRAFT"&&!x.draftedByMe&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
+       {x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed===true)&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
        {x.status!=="RETIRED"&&pickButton(t.retireBtn,Archive,()=>void act(x,"retire"),"re")}
       </span>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
@@ -947,7 +951,7 @@ function AuditPage(){
   </div>
  </ImagingShell>;
 }
-type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string};
+type SettingsView={version:number;ackMinutes:number;escalateToRoleCode:string|null;vettingRequired:boolean;changedBy?:string|null;changedAt?:string|null;reasonCode?:string|null;imagingWalkIn?:boolean;riskyScreeningSecondPerson?:boolean;onlyOrderingDoctorAcknowledges?:boolean;paymentBeforeScan?:boolean;sonographerPreliminaryReports?:boolean;scanAfterArrival?:boolean;arrivalQuestionsRequired?:boolean;machineRequired?:boolean;dateLocale?:string;unreportedAlertMinutes?:number};
 function SettingsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].settings;
  const staff=useStaffNames();
@@ -1260,13 +1264,14 @@ const ROLE_TITLE:Record<Lang,Record<ImagingRole,string>>={en:{reception:"Imaging
 
 export function ImagingHome({user,profile}:{user:string|null;profile:string|null}){
  const seal=useHomeSeal();
- const {lang,t}=useWords();const role=imagingRole(profile),{dateLocale,vettingRequired}=useImagingSettings();
+ const {lang,t}=useWords();const role=imagingRole(profile),{dateLocale,vettingRequired,imagingWalkIn,sonographerPreliminaryReports}=useImagingSettings();
+ const stepOf=useCallback((o:Ord)=>nextStep(o,role,t,t.notBuilt,vettingRequired,imagingWalkIn,sonographerPreliminaryReports),[role,t,vettingRequired,imagingWalkIn,sonographerPreliminaryReports]);
  const {lists,gate,load,reading}=useImaging(["requests","screening","acquisition","verification","alerts","audit"]);
  const mayAudit=useMayRead("imagingAudit");
  const [totals,setTotals]=useState<Record<string,number>|null>(null);
  useEffect(()=>{let live=true;void imaging<{items:{queue:string;count:number}[]}>("GET","worklists/summary").then(r=>{if(live)setTotals(r.ok&&Array.isArray(r.data?.items)?Object.fromEntries(r.data.items.map(x=>[x.queue.replace(/[A-Z]/g,c=>"_"+c.toLowerCase()),x.count])):null);});return()=>{live=false;};},[lists]);
  const orders=useMemo(()=>lists.requests?withAlerts(lists.requests.map(fromRow),lists):null,[lists]);
- const work=useMemo(()=>orders?byPriority(orders.filter(o=>nextStep(o,role,t,t.notBuilt,vettingRequired))).sort((a,b)=>Number(b.crit==="Not communicated")-Number(a.crit==="Not communicated")):null,[orders,role,t,vettingRequired]);
+ const work=useMemo(()=>orders?byPriority(orders.filter(o=>stepOf(o))).sort((a,b)=>Number(b.crit==="Not communicated")-Number(a.crit==="Not communicated")):null,[orders,stepOf]);
  const identities=usePatientIdentities((orders??[]).map(o=>o.patientId));
  // Drawn "Find a patient or order": the orders this session may read, matched on name, patient number, order number or examination.
  const [findOpen,setFindOpen]=useState(false),[found,setFound]=useState<{q:string;hits:Ord[]}|null>(null);
@@ -1285,7 +1290,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const of=(...q:string[])=>totals&&q.every(x=>typeof totals[x]==="number")?q.reduce((n,x)=>n+totals[x],0):undefined;
  const counts:Partial<Record<ImagingPage,number|null>>={...counted,"request-queue":of("to_vet","returned_orders")??counted["request-queue"],"screening-review":of("screening")??counted["screening-review"],
   "verification-queue":of("verification")??counted["verification-queue"],"results-to-release":of("to_release")??counted["results-to-release"]};
- const first=work?.[0];const firstStep=first?nextStep(first,role,t,t.notBuilt,vettingRequired):null;
+ const first=work?.[0];const firstStep=first?stepOf(first):null;
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","Draft","To verify","Verified","Released"];
  return <div className={seal.on?glassClass:undefined} style={seal.style}><ImagingShell><div data-imaging-home={role}>
@@ -1314,7 +1319,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    <Card flush id="home-queue" icon={ClipboardCheck} title={t.myQueue}>
     {work===null?unreadLine(lang,t,()=>void load(),lists.requests===undefined)
      :work.length===0?<Empty>{t.nothingForYou}</Empty>
-     :<Table caption={t.myQueue} cols={[t.patient,t.exam,t.priority,t.status,t.nextStep]} rows={work.slice(0,10).map(o=>{const s=nextStep(o,role,t,t.notBuilt,vettingRequired)!;return {key:o.id,cells:[
+     :<Table caption={t.myQueue} cols={[t.patient,t.exam,t.priority,t.status,t.nextStep]} rows={work.slice(0,10).map(o=>{const s=stepOf(o)!;return {key:o.id,cells:[
       <Who key="w" o={o} who={identities[o.patientId]} lang={lang}/>,<span key="e">{o.exam}<small className={css.sub}>{o.acc}</small></span>,
       <Pill key="p" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,<Pill key="s" tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>,<StepButton key="n" row step={s} o={o}/>]};})}/>}
    </Card>
@@ -1327,6 +1332,6 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    <Card id="home-mod" icon={ChartColumn} title={t.ordersByModality}>{orders?(orders.length?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>):<Line>{lists.requests===undefined?t.loading:lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
    <Card id="home-latest" icon={History} title={t.latest}>{lists.audit?lists.audit.length===0?<Line>{lang==="fr"?"Rien d’enregistré pour l’instant.":"Nothing recorded yet."}</Line>:<ul className={css.timeline}>{lists.audit.slice(0,5).map((a,i)=><li key={String(a.seq)+i}><b>{stateLabel(a.eventType,lang)}</b><small>{when(a.occurredAt)}{a.accessionNumber?" · "+a.accessionNumber:""}</small></li>)}</ul>:<Line>{lists.audit===undefined?t.loading:!mayAudit?(lang==="fr"?"Le journal n’est pas montré à votre poste.":"The history is not shown to your job."):lang==="fr"?"Non lu.":"Not read."}</Line>}</Card>
   </div>
-  <HomeExtras lang={lang} reports={role==="radiologist"||role==="sonographer"||role==="head"} money={role==="reception"}/>
+  <HomeExtras lang={lang} reports={role==="radiologist"||role==="sonographer"&&sonographerPreliminaryReports||role==="head"} money={role==="reception"}/>
    </div></ImagingShell></div>;
 }

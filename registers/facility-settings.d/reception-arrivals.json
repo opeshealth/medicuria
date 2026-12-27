@@ -4,6 +4,8 @@
   "module": "M03",
   "labelEn": "Check-in point of each appointment service",
   "labelFr": "Point d'accueil de chaque service de rendez-vous",
+  "helpEn": "A patient who comes for an appointment gets a number at the check-in point named here for that service.",
+  "helpFr": "Un patient venu pour un rendez-vous reçoit un numéro au point d’accueil indiqué ici pour ce service.",
   "type": "list",
   "default": [],
   "scope": "facility",
@@ -27,8 +29,12 @@
     "fields": [
      {
       "name": "appointmentPoints",
-      "labelEn": "Service and point codes, for example CARDIOLOGY=ROOM_3, separated by commas (empty: reception chooses)",
-      "labelFr": "Codes de service et de point, par exemple CARDIOLOGIE=SALLE_3, séparés par des virgules (vide : l'accueil choisit)",
+      "labelEn": "Check-in point of each service (empty: reception chooses)",
+      "labelFr": "Point d’accueil de chaque service (vide : l’accueil choisit)",
+      "rows": "pairs",
+      "columnsEn": ["Service code", "Check-in point code"],
+      "columnsFr": ["Code du service", "Code du point d’accueil"],
+      "columnsFrom": [{"path": "/api/scheduling/proxy/resources?limit=100", "value": "resource_code", "labelEn": ["name_en"], "labelFr": ["name_fr"], "only": {"status": "ACTIVE"}}, {"path": "/api/clinical/triage/queue-calls/points", "list": "points", "value": "code", "labelEn": ["nameEn"], "labelFr": ["nameFr"], "only": {"active": true}}],
       "type": "list",
       "required": false
      },
@@ -57,6 +63,8 @@
   "module": "M03",
   "labelEn": "Check-in point team: list only staff on duty today",
   "labelFr": "Équipe d'un point d'accueil : ne lister que le personnel de service aujourd'hui",
+  "helpEn": "On: only the staff on today's published roster can be chosen for a check-in point; without a roster everybody is listed. Off: everybody of the job is listed, on duty or not.",
+  "helpFr": "Activé : seul le personnel du planning publié du jour peut être choisi pour un point d’accueil ; sans planning, tout le monde est proposé. Désactivé : tout le personnel du métier est proposé, de service ou non.",
   "type": "boolean",
   "default": true,
   "scope": "facility",

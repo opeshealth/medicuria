@@ -30,14 +30,14 @@ test("all stock: categories, French names and accents, unknown value left empty,
  assert.deepEqual(heads(en),["Code","Item","Unit","Quantity","Reserved","On hold","Available","Location","Value of available stock","State"]);
  assert.deepEqual(en.sections.map(s=>s.title),["General supplies","Stationery"]);assert.deepEqual(fr.sections.map(s=>s.title),["Fournitures générales","Papeterie"]);
  assert.deepEqual(en.sections[0].rows.map(r=>r[1]),["Bucket","Éponge","Zinc plate"]);
- assert.deepEqual(row(en,1),["GEN-001","Paper A4","piece",50,5,0,"45","Main store: A-01","112,500 XAF","In stock"]);
+ assert.deepEqual(row(en,1),["GEN-001","Paper A4","piece",50,5,0,"45","Main store: A-01","112\u202f500\u00a0XAF","In stock"]);
  assert.deepEqual(row(en,0,1).slice(6),["0",null,null,"Out of stock"]);assert.equal(text(fr.sections[0].rows[0][9]),"Stock bas");
- assert.equal(fr.sections[1].rows[0][1],"Papier A4");assert.equal(fact(en,"Value of available stock"),"112,500 XAF");
+ assert.equal(fr.sections[1].rows[0][1],"Papier A4");assert.equal(fact(en,"Value of available stock"),"112\u202f500\u00a0XAF");
  assert.ok(en.notes.some(x=>x.includes("not in the total value: 2 item(s)")));assert.ok(en.notes.some(x=>x.includes("not printed: 1")));
  const bare=L.stockSheet(items.map(r=>({...r,weightedAvgMinor:null,costCurrency:null})),null,null,"en",clock);
  assert.ok(!heads(bare).includes("Value of available stock"));assert.ok(bare.notes.some(x=>x.includes("locations could not be read")));
  const two=L.stockSheet([items[0],item(6,{available:1,weightedAvgMinor:"150",costCurrency:"EUR",stockValueMinor:"150"})],[],[],"en",clock);
- assert.equal(fact(two,"Value of available stock"),"1.50 EUR · 112,500 XAF","currencies are never added together");
+ assert.equal(fact(two,"Value of available stock"),"1.50\u00a0EUR · 112\u202f500\u00a0XAF","currencies are never added together");
 });
 test("batches: only those in stock, expiry against the hospital's day and warning period",()=>{
  const en=L.batchSheet(balances,items,bins,30,"en",clock);
@@ -59,8 +59,8 @@ test("expired first, then expiring; the value is the recorded unit cost times th
  const x=(k,d,o={})=>({itemId:ID(k),sku:"GEN-00"+k,title:items[k-1].title,stockClass:"LINEN",lot:"L"+k,bin:"A-01",onHand:4,reserved:0,held:1,expiryDate:d,status:"EXPIRING",daysToExpiry:0,unitCostMinor:250.5,costCurrency:"XAF",...o});
  const en=L.expirySheet([x(3,"2027-01-02",{unitCostMinor:null,costCurrency:null}),x(1,"2026-12-20"),x(2,"2026-12-23")],items,90,"en",clock);
  assert.deepEqual(en.sections.map(s=>[s.title,s.rows.length]),[["Expired",1],["Expiring within 90 days",2]]);
- assert.deepEqual(row(en,0),["GEN-001","Paper A4","L1","A-01","20/12/2026","Expired (3 d)","piece",4,1,"1,002 XAF"]);
- assert.deepEqual(en.sections[1].rows.map(r=>[text(r[5]),r[9]]),[["Today","1,002 XAF"],["In 10 d",null]]);assert.equal(fact(en,"Value at risk"),"2,004 XAF");
+ assert.deepEqual(row(en,0),["GEN-001","Paper A4","L1","A-01","20/12/2026","Expired (3 d)","piece",4,1,"1\u202f002\u00a0XAF"]);
+ assert.deepEqual(en.sections[1].rows.map(r=>[text(r[5]),r[9]]),[["Today","1\u202f002\u00a0XAF"],["In 10 d",null]]);assert.equal(fact(en,"Value at risk"),"2\u202f004\u00a0XAF");
  assert.deepEqual(L.periodOptions(90,"fr").map(o=>o.value),["90","30","60","180","365"]);assert.equal(L.periodOptions(null,"en")[0].value,"30");
 });
 test("count sheet: chosen store and category, blank columns, and never the system quantity",()=>{
@@ -110,7 +110,7 @@ test("open orders: refused, cancelled and closed ones are out; late and part rec
  const o=(ref,x={})=>({itemId:ID(1),purchaseRef:ref,title:"Paper",supplierRef:"S",supplierTitle:"Zeta",state:"ORDERED",amountMinor:1000,currency:"XAF",orderedAt:"2026-12-01 08:00:00+00",decision:"ORDER_APPROVAL",dueDeliveryOn:null,firstReceivedAt:null,...x});
  const en=L.orderSheet([o("P1"),o("P2",{dueDeliveryOn:"2026-12-20"}),o("P3",{dueDeliveryOn:"2026-12-10",firstReceivedAt:"2026-12-11 08:00:00+00"}),o("P4",{decision:"ORDER_CANCEL"}),o("P5",{state:"CLOSED"}),o("P6",{decision:"ORDER_REJECTION"})],"en",clock);
  assert.deepEqual(en.sections[0].rows.map(r=>[r[0],text(r[5])]),[["P3","Part received"],["P2","Late"],["P1","Awaited"]]);
- assert.deepEqual(row(en,0,2),["P1","01/12/2026","Zeta","Paper",null,"Awaited","1,000 XAF"]);assert.equal(fact(en,"Total amount"),"3,000 XAF");
+ assert.deepEqual(row(en,0,2),["P1","01/12/2026","Zeta","Paper",null,"Awaited","1\u202f000\u00a0XAF"]);assert.equal(fact(en,"Total amount"),"3\u202f000\u00a0XAF");
 });
 test("requests waiting: by step, most urgent first, department names or the code in plain words",()=>{
  const r=(no,status,o={})=>({requestNo:no,unitCode:"WARD_A",status,priority:"ROUTINE",neededBy:"2026-12-30",requestedBy:ID(1),createdAt:"2026-12-20 08:00:00+00",submittedAt:"2026-12-20 08:00:00+00",firstTitle:"Paper",lineCount:3,backOrderQuantity:0,...o});

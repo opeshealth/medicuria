@@ -6,6 +6,7 @@ import {OPS_COOKIE,opsConfig} from "./lib/operations-auth";
 import {fetchIssuerJwks} from "./lib/verified-oidc-session.mjs";
 import {verifiedClaims} from "./lib/app-shell/verified-claims.mjs";
 import {sessionRefused} from "./lib/session-renewal.mjs";
+import {modulesOff,switchedOffModule} from "./lib/modules-off.mjs";
 import {LAST_PERSON_COOKIE,RETURN_PAGE_COOKIE,RETURN_PAGE_SECONDS,returnAddress} from "./lib/app-shell/return-page.mjs";
 import {LOCKED_MARKER} from "./components/app-shell/screen-lock.mjs";
 
@@ -61,6 +62,12 @@ export async function proxy(request: NextRequest) {
     const back=to==="/login"&&request.cookies.get(LAST_PERSON_COOKIE)?.value?returnAddress(request.nextUrl.pathname,request.nextUrl.searchParams):null;
     const response=new NextResponse(null,{status:307,headers:{Location:new URL(back?to+"?ended=1":to,request.url).toString(),"Cache-Control":"private, no-store"}});
     if(back&&request.headers.get("sec-purpose")===null)response.cookies.set(RETURN_PAGE_COOKIE,back,{secure:true,httpOnly:true,path:"/",sameSite:"lax",maxAge:RETURN_PAGE_SECONDS});
+    return response;
+  }
+  // A page of a module the hospital switched off is not opened: the person reads that on their own work. The list comes from memory.
+  if((request.method==="GET"||request.method==="HEAD")&&STAFF_PAGES.test(request.nextUrl.pathname)&&switchedOffModule(request.nextUrl.pathname,(await modulesOff()).off,request.nextUrl.searchParams)){
+    const response=NextResponse.redirect(new URL("/workforce?refused=off",request.url),307);
+    response.headers.set("Cache-Control","private, no-store");
     return response;
   }
   const language = queryLanguage(request.nextUrl.searchParams);

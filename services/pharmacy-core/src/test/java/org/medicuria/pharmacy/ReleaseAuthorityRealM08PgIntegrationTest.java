@@ -41,7 +41,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Engineering evidence only: no clinical, security or operational acceptance is implied.
  */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,ReleaseAuthorityRealM08PgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,ReleaseAuthorityRealM08PgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class ReleaseAuthorityRealM08PgIntegrationTest {
  static final String ISSUER="https://issuer.synthetic.test",M08_AUD="medicuria-clinical-core",CLIENT="medicuria-pharmacy-exchange",SECRET="synthetic-exchange-secret-0001",KID="m13-release-test-key";
@@ -281,7 +281,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   var app=new AnnotationConfigApplicationContext();
   org.springframework.test.context.support.TestPropertySourceUtils.addInlinedPropertiesToEnvironment(app,
    "medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC");
-  app.register(Cfg.class,Db.class,DispenseService.class,ExceptionService.class);
+  app.register(Cfg.class,Db.class,SecondPersonService.class,DispenseService.class,ExceptionService.class);
   app.refresh();
   return app;
  }

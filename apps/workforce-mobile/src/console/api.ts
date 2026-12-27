@@ -148,6 +148,12 @@ export async function recordPayment(number: string, method: 'cash' | 'insurance'
   const p = await sendPayment(amount === undefined ? 'full' : String(amount), { invoiceId: inv.invoiceId, tenderCode: tender.code, amountMinor, receivedMinor: amountMinor, externalRef: reference || undefined });
   return toPayment(p, cur(p.currency), inv.invoiceNumber || inv.invoiceId);
 }
+/** The hospital's shortest transaction number (M19 transaction_number_min_length); the registered 6 while it cannot be read. The service checks it again. */
+async function shortestTransactionNumber(): Promise<number> {
+  const read = await mx.get<{ settings?: { key?: string; value?: unknown }[] }>('operations', 'operations/M19/facility-settings').catch(() => null);
+  const set = Number(read?.settings?.find((x) => x.key === 'transaction_number_min_length')?.value);
+  return Number.isInteger(set) && set >= 1 && set <= 40 ? set : 6;
+}
 /**
  * POST payments for the full patient balance, with the active mobile money way of paying of the chosen operator. Where the operator is
  * connected (requires_gateway) the phone number is sent and the patient approves; where it is not, the service records the payment at once,
@@ -162,7 +168,7 @@ export async function requestMobileMoney(number: string, msisdn: string, provide
   const tender = (chosen && active.find((r) => names(r, chosen))) || active.find((r) => !chosen || !['mtn', 'orange'].some((o) => names(r, o)))
     || refuse('This operator is not set up at this hospital. Choose another way of paying.', 'Cet opérateur n’est pas configuré dans cet hôpital. Choisissez un autre mode de paiement.');
   const typed = transaction?.trim() ?? '';
-  if (!tender.requires_gateway && typed.length < 6) return refuse('This hospital records mobile money by hand. Write the full transaction number of the operator.', 'Cet hôpital enregistre le mobile money à la main. Écrivez le numéro de transaction complet de l’opérateur.');
+  if (!tender.requires_gateway && typed.length < await shortestTransactionNumber()) return refuse('This hospital records mobile money by hand. Write the full transaction number of the operator.', 'Cet hôpital enregistre le mobile money à la main. Écrivez le numéro de transaction complet de l’opérateur.');
   if (tender.requires_gateway && !msisdn) return refuse('Write the patient’s phone number.', 'Écrivez le numéro de téléphone du patient.');
   const p = await sendPayment('full', { invoiceId: inv.invoiceId, tenderCode: tender.code, amountMinor: inv.patientDueMinor, externalRef: tender.requires_gateway ? msisdn : typed });
   return toIntent(p, inv.invoiceNumber || inv.invoiceId, msisdn);

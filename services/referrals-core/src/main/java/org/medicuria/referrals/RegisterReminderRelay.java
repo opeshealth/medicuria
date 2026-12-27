@@ -14,8 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 import static org.medicuria.referrals.ReferralApplication.*;
 
 /**
- * Drawing 17: the urgent_referral_answer_hours reminders. Each round, for every configured facility, the register store records the cases that waited longer than the
- * setting in force (one reminder per case version, with its audit and outbox rows), then this relay hands each pending reminder to the M37
+ * Drawing 17: the urgent_referral_answer_hours reminders. Each round, for every configured facility, the register store records the urgent cases and referrals that waited longer than the
+ * setting in force (one reminder per version, with its audit and outbox rows), then this relay hands each pending reminder to the M37
  * inbox of role:REFERRAL_COORDINATOR through M37's MESSAGE workflow (POST /api/v1/operations/M37/items), the path the clinical reminders use. The message
  * carries a fixed title and the case reference only. The reminder id is the M37 command id and Idempotency-Key, so a retry after a lost answer
  * finds the same message. No HTTP call runs inside a database transaction. Off unless medicuria.referrals.reminders.base-url is set (env MEDICURIA_REFERRALS_REMINDERS_*).
@@ -32,7 +32,8 @@ public final class RegisterReminderRelay{
   /** The transport desk's request register (contract medicuria-operations-m25-registers-v1). Null: this deployment has no such connection. */
   default Answer transportRequest(UUID facility,Map<String,Object> body,UUID key)throws IOException{return null;}
  }
- private record Work(UUID id,UUID caseId,int attempts,UUID lease){}
+ /** caseId: the register case, or the referral when {@code referral} is true (V570). */
+ private record Work(UUID id,UUID caseId,boolean referral,int attempts,UUID lease){}
  private static final System.Logger LOG=System.getLogger(RegisterReminderRelay.class.getName());
  private final ReferralStore store;private final ReferralRegisterStore registers;private final JdbcTemplate jdbc;private final Inbox inbox;private final Settings settings;private final Clock clock;private final RegisterFaults faults;
  public RegisterReminderRelay(ReferralStore store,ReferralRegisterStore registers,JdbcTemplate jdbc,Inbox inbox,Settings settings,Duration late,Clock clock){
@@ -42,9 +43,10 @@ public final class RegisterReminderRelay{
  private Actor actor(Scope s){return new Actor(settings.serviceActor(),s.cell(),s.facility(),Set.of());}
  private static Timestamp ts(Instant i){return Timestamp.from(i);}
  /** The M37 MESSAGE for one reminder: fixed title, role recipient, the case reference only. */
- static Map<String,Object> message(UUID id,UUID caseId){
-  return Map.of("recordType","MESSAGE","commandId",id.toString(),"fields",Map.of("title","Referral waiting for an answer / R\u00e9f\u00e9rence en attente de r\u00e9ponse","recipientRef","role:REFERRAL_COORDINATOR",
-   "templateRef",TEMPLATE,"channel","internal","severity","NORMAL","escalationRef","m16:register/"+caseId));
+ static Map<String,Object> message(UUID id,UUID caseId){return message(id,"m16:register/"+caseId);}
+ static Map<String,Object> message(UUID id,String about){
+  return Map.of("recordType","MESSAGE","commandId",id.toString(),"fields",Map.of("title","Referral waiting for an answer / Orientation en attente de r\u00e9ponse","recipientRef","role:REFERRAL_COORDINATOR",
+   "templateRef",TEMPLATE,"channel","internal","severity","NORMAL","escalationRef",about));
  }
  /**
   * True for an answer that says no to this request. No right yet (401, 403), too slow (408) or too many (429) says nothing about the request: it is tried
@@ -69,7 +71,7 @@ public final class RegisterReminderRelay{
   try{work=lease(s);}catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"m16 reminders not read for facility "+s.facility()+": "+e.getClass().getSimpleName());return 0;}
   for(Work w:work){
    Answer a;
-   try{a=inbox.post(s.facility(),message(w.id(),w.caseId()),w.id());}catch(IOException|RuntimeException e){a=null;}
+   try{a=inbox.post(s.facility(),message(w.id(),(w.referral()?"m16:referral/":"m16:register/")+w.caseId()),w.id());}catch(IOException|RuntimeException e){a=null;}
    if(a!=null&&(a.status()==201||a.status()==200||(a.status()==409&&"idempotency_result_superseded".equals(a.error())))){if(finish(s,w,"DELIVERED",null))delivered++;continue;}
    boolean refused=refused(a);
    String code=a!=null&&a.status()>=400&&a.status()<500?"M37_REFUSED_"+a.status():"M37_UNAVAILABLE";
@@ -82,13 +84,13 @@ public final class RegisterReminderRelay{
  private List<Work> lease(Scope s){
   Instant now=clock.instant();
   return store.scoped(actor(s),()->{
-   var due=jdbc.queryForList("SELECT id,case_id,attempts FROM medicuria_referral.register_reminders WHERE cell_id=? AND facility_id=? AND state='PENDING' AND next_attempt_at<=? "+
+   var due=jdbc.queryForList("SELECT id,COALESCE(case_id,referral_id) AS about,referral_id IS NOT NULL AS referral,attempts FROM medicuria_referral.register_reminders WHERE cell_id=? AND facility_id=? AND state='PENDING' AND next_attempt_at<=? "+
     "AND (lease_until IS NULL OR lease_until<=?) ORDER BY created_at,id LIMIT ? FOR UPDATE SKIP LOCKED",s.cell(),s.facility(),ts(now),ts(now),settings.batch());
    List<Work> out=new ArrayList<>();
    for(var r:due){
     UUID id=(UUID)r.get("id"),lease=UUID.randomUUID();
     jdbc.update("UPDATE medicuria_referral.register_reminders SET lease_id=?,lease_until=? WHERE cell_id=? AND facility_id=? AND id=?",lease,ts(now.plus(settings.lease())),s.cell(),s.facility(),id);
-    out.add(new Work(id,(UUID)r.get("case_id"),((Number)r.get("attempts")).intValue(),lease));
+    out.add(new Work(id,(UUID)r.get("about"),Boolean.TRUE.equals(r.get("referral")),((Number)r.get("attempts")).intValue(),lease));
    }
    return out;
   });

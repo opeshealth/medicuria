@@ -24,7 +24,7 @@
    "valuePath": "observation_policy_second_person",
    "write": {
     "path": "/api/hospital-settings/proxy/workflow-rules",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "observation_policy_second_person_waits",
     "command": true,
     "fields": [
      {

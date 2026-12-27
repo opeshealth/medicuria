@@ -38,8 +38,12 @@ final class ApprovalsTwoSignaturesPgTest {
  }
  /** Switches two signatures on for this facility, as an administrator would in the settings panel. */
  private void limit(long minor){
-  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','two_signatures_above_minor',?::jsonb,?)",
+  // Written as the installation does, with no hospital named: in the service this limit is changed by two people (V1666).
+  var a=admin();
+  a.queryForObject("SELECT set_config('medicuria.cell','',false)",String.class);
+  a.update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','two_signatures_above_minor',?::jsonb,?)",
    cell,fac,String.valueOf(minor),UUID.randomUUID());
+  a.queryForObject("SELECT set_config('medicuria.cell',?,false)",String.class,cell.toString());
  }
  private UUID requisition(long amount){
   UUID id=UUID.randomUUID();
@@ -106,5 +110,28 @@ final class ApprovalsTwoSignaturesPgTest {
   assertTrue(items(as(first,UUID.randomUUID(),"m21:approve")).isEmpty(),"another facility sees nothing");
   assertEquals(1_000_000L,((Number)two().policy(as(first,fac,"gov:read")).get("twoSignaturesAboveMinor")).longValue());
   denied("capability_denied",()->two().policy(as(first,fac)));
+ }
+
+ /** The hospital's choice, written as the deployment does: this connection names no hospital, so V1666 asks for no proposal. */
+ private void onePerson(String key){
+  new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")))
+   .update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21',?,'0'::jsonb,?)",cell,fac,key,UUID.randomUUID());
+ }
+ /** Settings requisition_approval_needs_second_person (V1730) and two_signatures_need_second_person (V1731): both signatures are still given. */
+ @Test void onePersonAsksAndSignsTwiceOnlyByTheHospitalsChoices(){
+  ready();limit(1_000_000);UUID id=requisition(2_500_000);var me=as(requester,fac,"m21:approve");var j=new JdbcTemplate(ds);
+  onePerson("requisition_approval_needs_second_person");
+  assertEquals("FIRST_SIGNATURE",find(me,id).get("stage"));
+  two().firstSignature(me,id,Map.<String,Object>of("commandId",UUID.randomUUID()));
+  assertNull(find(me,id),"the second signature is another person's");
+  var mine=new OperationWorkflow.Item(id,cell,fac,"M21","REQUISITION","APPROVED",3,requester,requester,Map.<String,Object>of("amountMinor",2_500_000L,"currency","XAF"));
+  denied("same_person_cannot_sign_twice",()->store().scoped(as(requester,fac),()->{ProcurementGuards.requireTwoSignatures(j,mine);return null;}));
+  onePerson("two_signatures_need_second_person");
+  assertEquals("SECOND_SIGNATURE",find(me,id).get("stage"));
+  var policy=two().policy(me);assertEquals(true,policy.get("selfApprovalAllowed"));assertEquals(true,policy.get("onePersonSignsTwice"));
+  store().scoped(as(requester,fac),()->{ProcurementGuards.requireTwoSignatures(j,mine);return Boolean.TRUE;});
+  assertEquals(true,admin().queryForObject("SELECT single_person_allowed FROM medicuria_operations.m21_approval_stamps WHERE item_id=?",Boolean.class,id));
+  for(String action:List.of("PURCHASE_REQUEST_SIGNED","PURCHASE_SIGNED_TWICE"))
+   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action=?",Long.class,id,action+"_WITHOUT_SECOND_PERSON"),action);
  }
 }

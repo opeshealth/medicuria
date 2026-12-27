@@ -44,10 +44,123 @@ paths:
           $ref: '#/components/responses/Invalid'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /facility-settings/counting:
+    get:
+      operationId: settingsCounting
+      summary: Settings counting
+      description: Requires a read permission checked in the service.
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /facility-settings/history:
+    get:
+      operationId: settingsHistory
+      summary: Settings history
+      description: Requires a read permission checked in the service.
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: staff
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 200
+      x-permission: null
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /facility-settings/{settingKey}:
     post:
       operationId: settingsChange
       summary: Settings change
+      description: Requires `m28:source_manage`.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: settingKey
+        in: path
+        required: true
+        schema:
+          type: string
+      x-permission: m28:source_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '202':
+          $ref: '#/components/responses/QueuedResult'
+        '200':
+          $ref: '#/components/responses/Result'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '400':
+          $ref: '#/components/responses/Malformed'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Change'
+  /facility-settings/{settingKey}/decision:
+    post:
+      operationId: settingsDecide
+      summary: Settings decide
       description: Requires `m28:source_manage`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -79,7 +192,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Change'
+              $ref: '#/components/schemas/SettingDecision'
   /sources:
     get:
       operationId: sources
@@ -3079,6 +3192,17 @@ components:
         expectedVersion:
           type: integer
         reason:
+          type: string
+    SettingDecision:
+      type: object
+      additionalProperties: false
+      properties:
+        proposalId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+        note:
           type: string
     CreateRequest:
       type: object

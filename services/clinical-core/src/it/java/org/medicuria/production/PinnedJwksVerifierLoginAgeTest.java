@@ -8,6 +8,7 @@ import java.time.*;
 import java.util.*;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.medicuria.security.AdmissionUnavailable;
 import org.medicuria.security.OidcTemporalFence;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,10 +32,11 @@ class PinnedJwksVerifierLoginAgeTest {
   verifier=new PinnedJwksVerifier(ISSUER,AUDIENCE,URI.create(ISSUER+"/jwks"),Map.of(KID,thumb),u->jwks,Clock.fixed(NOW,ZoneOffset.UTC),LIMIT);
   verifier.refresh();
  }
- private static String token(long iatOffset,long expOffset,long authOffset)throws Exception{
+ private static String token(long iatOffset,long expOffset,long authOffset)throws Exception{return token(iatOffset,expOffset,authOffset,"");}
+ private static String token(long iatOffset,long expOffset,long authOffset,String more)throws Exception{
   long now=NOW.getEpochSecond();
   String claims="{\"iss\":\""+ISSUER+"\",\"aud\":\""+AUDIENCE+"\",\"sub\":\""+UUID.randomUUID()+"\",\"tenant_id\":\""+UUID.randomUUID()+"\",\"facility_id\":\""+UUID.randomUUID()
-   +"\",\"jti\":\""+UUID.randomUUID().toString().replace("-","")+"\",\"iat\":"+(now+iatOffset)+",\"nbf\":"+(now+iatOffset)+",\"exp\":"+(now+expOffset)+",\"auth_time\":"+(now+authOffset)+",\"mfa\":true}";
+   +"\",\"jti\":\""+UUID.randomUUID().toString().replace("-","")+"\",\"iat\":"+(now+iatOffset)+",\"nbf\":"+(now+iatOffset)+",\"exp\":"+(now+expOffset)+",\"auth_time\":"+(now+authOffset)+",\"mfa\":true"+more+"}";
   String header="{\"alg\":\"RS256\",\"typ\":\"at+jwt\",\"kid\":\""+KID+"\"}";
   String input=b64(header.getBytes(StandardCharsets.UTF_8))+"."+b64(claims.getBytes(StandardCharsets.UTF_8));
   var sig=Signature.getInstance("SHA256withRSA");sig.initSign(key.getPrivate());sig.update(input.getBytes(StandardCharsets.US_ASCII));
@@ -52,6 +54,20 @@ class PinnedJwksVerifierLoginAgeTest {
  @Test void aLoginPastTheLimitIsRefused()throws Exception{
   assertFalse(admitted(0,600,-3601));
   assertFalse(admitted(0,600,-86400));
+ }
+ @Test void theListOfSwitchedOffModulesIsReadFromTheToken()throws Exception{
+  assertEquals(org.medicuria.security.ModulesOff.NONE,verifier.verifyOpaqueBearer(token(0,600,0)).orElseThrow().modulesOff());
+  var off=verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_modules_off\":\"medication: !medication:administer\"")).orElseThrow().modulesOff();
+  assertEquals(Set.of("medication:administer","bed:read"),off.left(Set.of("medication:administer","medication:prescribe","bed:read")));
+  assertTrue(verifier.verifyOpaqueBearer(token(0,600,0,",\"medicuria_modules_off\":\"*\"")).isEmpty());
+ }
+ /** No keys, or keys that have run out, say nothing about the token: 503 and not "signed out". A bad token is still refused once there are keys. */
+ @Test void withoutValidKeysNoTokenIsJudged()throws Exception{
+  String token=token(0,600,0);
+  var none=new PinnedJwksVerifier(ISSUER,AUDIENCE,URI.create(ISSUER+"/jwks"),Map.of(KID,"pin"),u->{throw new java.io.IOException("issuer down");},Clock.fixed(NOW,ZoneOffset.UTC),LIMIT);
+  assertThrows(java.io.IOException.class,none::refresh);
+  assertThrows(AdmissionUnavailable.class,()->none.verifyOpaqueBearer(token));
+  assertTrue(verifier.verifyOpaqueBearer("not-a-token-but-long-enough").isEmpty());
  }
  @Test void aFutureAuthTimeIsRefused()throws Exception{
   assertFalse(admitted(0,600,1),"after now and after iat");

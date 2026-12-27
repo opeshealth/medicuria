@@ -1,6 +1,7 @@
 [
  {
   "key": "lab.samePersonMayReceive",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "The person who collected a sample may receive it in the laboratory",
   "labelFr": "La personne qui a prélevé un échantillon peut le réceptionner au laboratoire",
@@ -15,18 +16,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Owner rule of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): a small laboratory has one person on duty, so the default is 1 (on). 0 asks for a second person and refuses the collector with self_receipt_refused. Laboratory staff only (lab:facility). The label read-back and the condition check at receipt stay in both cases. Stored on lab_settings_versions.same_person_receipt_allowed (V1221); the database stamps the value in force on the sample at receipt and checks it (lab_specimens_receipt_two_people). Whether one person may validate the result they entered is another setting (lab.ownResultValidationAllowed, off by default).",
+  "basis": "Owner rule of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): a small laboratory has one person on duty, so the default is 1 (on). 0 asks for a second person and refuses the collector with self_receipt_refused. Laboratory staff only (lab:facility). The label read-back and the condition check at receipt stay in both cases. Stored on lab_settings_versions.same_person_receipt_allowed (V1221); the database stamps the value in force on the sample at receipt and checks it (lab_specimens_receipt_two_people). Whether one person may validate the result they entered is another setting (lab.ownResultValidationAllowed, off by default). Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: one laboratory person may do both. Off: another person must receive the sample.",
+  "helpFr": "Activé : une même personne du laboratoire peut faire les deux. Désactivé : une autre personne doit recevoir l’échantillon.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "samePersonMayReceive",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "samePersonMayReceive_waits",
     "command": true,
     "fields": [
      {
@@ -67,6 +68,7 @@
  },
  {
   "key": "lab.managerMayApproveOwnProposal",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "The laboratory manager may approve their own proposal",
   "labelFr": "Le responsable du laboratoire peut approuver sa propre proposition",
@@ -81,18 +83,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Owner rule of 22 December 2026 (who approves is a setting; the default is the option that works): a laboratory with one manager could otherwise never put a test, a normal or critical limit, a reason or the escalation timer in force, so the default is 1 (on). 0 asks for another person (self_review_refused). Only the laboratory manager job (lab:config_propose with lab:config_review). Proposal and approval stay two audited commands. Stored on lab_settings_versions.self_review_allowed (V1221); the database stamps the value in force on the reviewed row and checks it (lab_config_versions_two_people, lab_config_retirements_two_people).",
+  "basis": "Owner rule of 22 December 2026 (who approves is a setting; the default is the option that works): a laboratory with one manager could otherwise never put a test, a normal or critical limit, a reason or the escalation timer in force, so the default is 1 (on). 0 asks for another person (self_review_refused). Only the laboratory manager job (lab:config_propose with lab:config_review). Proposal and approval stay two audited commands. Stored on lab_settings_versions.self_review_allowed (V1221); the database stamps the value in force on the reviewed row and checks it (lab_config_versions_two_people, lab_config_retirements_two_people). Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: the manager may propose and approve a change of the test catalogue; both steps are recorded. Off: another person must approve it.",
+  "helpFr": "Activé : le responsable peut proposer et approuver une modification du catalogue ; les deux étapes sont enregistrées. Désactivé : une autre personne doit l’approuver.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "managerMayApproveOwnProposal",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "managerMayApproveOwnProposal_waits",
     "command": true,
     "fields": [
      {
@@ -133,6 +135,7 @@
  },
  {
   "key": "lab.paperRequestCallSecondPerson",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "Another person must record the call to the doctor of a paper request",
   "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier",
@@ -147,18 +150,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Owner rules of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): one technician may be alone at night and must be able to tell the doctor about a critical result, so the default is 0 (off): the person who entered the paper request may also record the call and the read-back. 1 asks for another person (separation_of_duties). Only for the outside doctor of a paper request, who has no account; nobody records telling themselves otherwise. The read-back stays needed, and the record names who entered the request and who made the call. Stored on lab_settings_versions.paper_call_second_person (V1252); the database stamps the value in force on the call and on the acknowledgement and checks it (lab_critical_attempts_two_people, lab_critical_notifications_channel_check).",
+  "basis": "Owner rules of 10 and 22 December 2026 (shortest real path by default; who does a step is a setting): one technician may be alone at night and must be able to tell the doctor about a critical result, so the default is 0 (off): the person who entered the paper request may also record the call and the read-back. 1 asks for another person (separation_of_duties). Only for the outside doctor of a paper request, who has no account; nobody records telling themselves otherwise. The read-back stays needed, and the record names who entered the request and who made the call. Stored on lab_settings_versions.paper_call_second_person (V1252); the database stamps the value in force on the call and on the acknowledgement and checks it (lab_critical_attempts_two_people, lab_critical_notifications_channel_check). Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: somebody other than the person who entered the paper request records the call. Off: the same person may record it; the doctor still reads the result back.",
+  "helpFr": "Activé : une autre personne que celle qui a saisi la demande papier enregistre l’appel. Désactivé : la même personne peut l’enregistrer ; le médecin relit toujours le résultat.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "paperRequestCallSecondPerson",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "paperRequestCallSecondPerson_waits",
     "command": true,
     "fields": [
      {
@@ -178,6 +181,73 @@
       "name": "paperRequestCallSecondPerson",
       "labelEn": "Another person must record the call to the doctor of a paper request (tick = on)",
       "labelFr": "Une autre personne doit enregistrer l'appel au médecin d'une demande papier (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "versionFrom": "version"
+   }
+  }
+ },
+ {
+  "key": "lab.outsideLabSecondPerson",
+  "approval": "two-person",
+  "module": "M11",
+  "labelEn": "Another person must approve an outside laboratory",
+  "labelFr": "Une autre personne doit approuver un laboratoire extérieur",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/lab/lab-settings",
+  "writeApi": "POST /api/v1/clinical/lab/lab-settings",
+  "screenId": "M29-S01",
+  "permission": "lab:config_propose",
+  "effect": "immediate",
+  "basis": "Rule in force since the register of outside laboratories exists (V620); the owner's rule of 22 December 2026 makes who approves a setting. Default 1 (on): somebody other than the person who added the laboratory approves it. 0 lets the same person approve, with the right to approve laboratory settings, for a laboratory with one responsible person. Stored on lab_settings_versions.outside_lab_second_person (V1550); the database stamps the value in force on the laboratory at its approval and checks it (lab_outside_laboratories_two_people). Taking this check away waits for a second person (V1590); adding it does not.",
+  "table": "lab_settings_versions",
+  "state": "working",
+  "clinical": true,
+  "helpEn": "On: somebody other than the person who added the outside laboratory approves it before tests can be sent there. Off: the same person may approve it.",
+  "helpFr": "Activé : une autre personne que celle qui a ajouté le laboratoire extérieur l’approuve avant tout envoi d’analyses. Désactivé : la même personne peut l’approuver.",
+  "web": {
+   "read": "/api/lab/proxy/lab-settings",
+   "valuePath": "outsideLabSecondPerson",
+   "write": {
+    "path": "/api/lab/proxy/lab-settings",
+    "secondPerson": false, "secondPersonFrom": "outsideLabSecondPerson_waits",
+    "command": true,
+    "fields": [
+     {
+      "name": "statTurnaroundMinutes",
+      "labelEn": "STAT turnaround target (minutes, 1 to 1440)",
+      "labelFr": "Délai cible STAT (minutes, de 1 à 1440)",
+      "type": "integer",
+      "required": true
+     },
+     {
+      "name": "qcStopOnFail",
+      "labelEn": "Stop patient results on an analyzer whose control failed (tick = on)",
+      "labelFr": "Bloquer les résultats des patients sur un analyseur dont le contrôle a échoué (coché = activé)",
+      "type": "boolean"
+     },
+     {
+      "name": "outsideLabSecondPerson",
+      "labelEn": "Another person must approve an outside laboratory (tick = on)",
+      "labelFr": "Une autre personne doit approuver un laboratoire extérieur (coché = activé)",
       "type": "boolean"
      },
      {

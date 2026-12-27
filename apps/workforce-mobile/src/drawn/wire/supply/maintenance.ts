@@ -6,7 +6,7 @@ import type { Ctx, DocData, DocWire, FormWire, Lang, Option, ScreenMap, ScreenWi
 import { hospitalInstant, hospitalToday, isoDate, join, showDate, showDateTime, stepKey, typedDate, wireZone } from '../util';
 import { explain, refusalCode } from '../money/kit';
 import { SCREENS as LAB } from '../lab';
-import { S, codeOptions, createItem, get, post, quantityAt, reasonAt, refAt, refFrom, say, seg, sent, state, text, tick, transitionItem, whole, type Rec, type Words } from './common';
+import { S, codeOptions, createItem, get, post, quantityAt, reasonAt, refAt, refFrom, say, seg, sent, state, text, tick, transitionItem, whole, ruleNumber, type Rec, type Words } from './common';
 
 const M = 'operations/M23/maintenance';
 const f = (i: OpsItem | undefined, k: string) => text(i?.fields as Rec | undefined, k);
@@ -57,6 +57,8 @@ const register: DocWire = {
 const KIND: Record<string, Bi> = { PREVENTIVE: 'Maintenance|Entretien', CALIBRATION: 'Calibration|Étalonnage', INSPECTION: 'Inspection|Contrôle', MAINTENANCE: 'Maintenance|Entretien' };
 const days = (iso: string, n: number) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const calendar = (from: number, to: number) => { const t = hospitalToday(); return get(`${M}/calendar`, { from: hospitalInstant(typedDate(days(t, from)), '00:00')!, to: hospitalInstant(typedDate(days(t, to)), '00:00')!, limit: 200 }); };
+/** As far ahead as the hospital plans its maintenance (planner_horizon_days); the usual window when that could not be read. */
+const planAhead = (usual: number): Promise<number> => get<{ settings?: { key?: string; value?: unknown }[] }>('operations/M23/facility-settings').then((v) => ruleNumber((v.settings ?? null) as Parameters<typeof ruleNumber>[0], 'planner_horizon_days') ?? usual, () => usual);
 const kind = (r: Rec, lang: Lang) => say(KIND[text(r, 'kind')] ?? 'Maintenance|Entretien', lang);
 const done = (r: Rec) => text(r, 'state') === 'COMPLETED';
 /** The plan is kept in the hospital's own time zone, a setting of the hospital. */
@@ -240,16 +242,16 @@ export const MAINTENANCE: ScreenMap = {
   },
   'w-bio-plan': {
     list: {
-      load: async (ctx) => (await calendar(-30, 180)).filter((r) => !done(r)).map((r) => {
+      load: async (ctx) => (await calendar(-30, await planAhead(180))).filter((r) => !done(r)).map((r) => {
         const late = Date.parse(text(r, 'dueAt')) < Date.now();
         return { id: text(r, 'occurrenceId') || `${text(r, 'planId')}-${text(r, 'dueAt')}`, title: text(r, 'assetTitle'), sub: join(kind(r, ctx.lang), showDate(text(r, 'dueAt'), ctx.lang)), raw: r, status: late ? { label: 'Late|En retard', tone: 'bad' as const } : r.state === 'WORK_LINKED' ? { label: 'Work started|Travail lancé', tone: 'info' as const } : { label: 'Planned|Prévu', tone: 'plain' as const },
           facts: [['Place|Lieu', text(r, 'locationRef')], ['Risk class|Classe de risque', say(SEVERITY[text(r, 'safetyClass')] ?? '|', ctx.lang)]] };
-      }), empty: 'Nothing is due in the next six months.|Rien à faire dans les six prochains mois.',
+      }), empty: 'Nothing is due in the days ahead that your hospital plans.|Rien à faire dans les jours que votre hôpital planifie.',
     },
     actions: {
       'Plan maintenance': {
         fields: [{ l: 'Equipment|Équipement', ty: 'select', req: true, options: assetOptions(inUse) }, { l: 'Next date|Prochaine date', ty: 'date', req: true }, { l: 'Every|Tous les', ty: 'select', req: true, o: ['1 month|1 mois', '3 months|3 mois', '6 months|6 mois', '12 months|12 mois'] }],
-        check: (v) => ((isoDate(v[1]) ?? '') < hospitalToday() ? ['This date is in the past.|Cette date est passée.'] : []), note: 'Another person approves the plan before it starts.|Une autre personne approuve le plan avant qu’il commence.',
+        check: (v) => ((isoDate(v[1]) ?? '') < hospitalToday() ? ['This date is in the past.|Cette date est passée.'] : []), note: 'The plan starts once it is approved.|Le plan commence une fois approuvé.',
         submit: async ({ values: v, key }) => {
           await post(`${M}/plans`, { assetId: v[0], serviceType: 'PREVENTIVE', intervalDays: EVERY[v[2]], timezone: await hospitalZone(), anchorDate: isoDate(v[1]), localTime: '08:00', calendarRule: 'EXACT_DAY' }, key);
           return sent('The plan is sent for approval.|Le plan est envoyé pour accord.');
@@ -264,7 +266,7 @@ export const MAINTENANCE: ScreenMap = {
           return sent('The request is sent to the store.|La demande est envoyée au magasin.');
         },
       },
-      'Print what is due': { kind: 'doc', load: async (ctx) => ({ facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], lines: (await calendar(-30, 90)).filter((r) => !done(r)).map((r) => [join(text(r, 'assetTitle'), text(r, 'locationRef')), showDate(text(r, 'dueAt'), ctx.lang), kind(r, ctx.lang)]) }) },
+      'Print what is due': { kind: 'doc', load: async (ctx) => ({ facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], lines: (await calendar(-30, await planAhead(90))).filter((r) => !done(r)).map((r) => [join(text(r, 'assetTitle'), text(r, 'locationRef')), showDate(text(r, 'dueAt'), ctx.lang), kind(r, ctx.lang)]) }) },
       'Print maintenance record': { kind: 'doc', load: async (ctx) => ({ lines: (await calendar(-365, 1)).filter(done).map((r) => [showDate(text(r, 'dueAt'), ctx.lang), text(r, 'assetTitle'), kind(r, ctx.lang), '']) }) },
     },
   },

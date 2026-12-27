@@ -236,10 +236,12 @@ public class ChargeCaptureService {
   });
  }
  /** Charges not yet on an invoice. */
- public Map<String,Object> uninvoiced(OperationWorkflow.Actor a,int offset,int limit){
-  return page(a,offset,limit,"UNINVOICED_CHARGES",
+ public Map<String,Object> uninvoiced(OperationWorkflow.Actor a,int offset,int limit){return uninvoiced(a,null,offset,limit);}
+ /** The same list; {@code q} finds the patient's name as billing keeps it, or the item, and total then counts what was found. */
+ public Map<String,Object> uninvoiced(OperationWorkflow.Actor a,String q,int offset,int limit){
+  return page(a,q,offset,limit,"UNINVOICED_CHARGES",
    "FROM medicuria_operations.m19_charges c JOIN medicuria_operations.m19_accounts a ON a.cell_id=c.cell_id AND a.facility_id=c.facility_id AND a.account_id=c.account_id "+NAME_JOIN.formatted("a")+
-   "WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED')",
+   "WHERE c.cell_id=? AND c.facility_id=? AND c.status IN('CALCULATED','POSTED') AND (?::text IS NULL OR strpos(lower(concat_ws(' ',l.display_name,c.description)),?)>0)",
    "SELECT c.charge_id AS \"chargeId\",c.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",c.description,c.quantity,c.currency,(c.net_minor+c.tax_minor) AS \"amountMinor\",c.status,c.created_at AS \"createdAt\" ",
    "ORDER BY c.created_at,c.charge_id");
  }
@@ -250,30 +252,33 @@ public class ChargeCaptureService {
   */
  public Map<String,Object> patientDebt(OperationWorkflow.Actor a,boolean unclearedOnly,int offset,int limit){
   String c="WHERE x.cell_id=a.cell_id AND x.facility_id=a.facility_id AND x.account_id=a.account_id ";
-  return page(a,offset,limit,"PATIENT_DEBT",
+  return page(a,null,offset,limit,"PATIENT_DEBT",
    "FROM medicuria_operations.m19_accounts a CROSS JOIN LATERAL (SELECT "+
     "(SELECT COALESCE(sum(x.net_minor+x.tax_minor),0) FROM medicuria_operations.m19_charges x "+c+"AND x.status IN('CALCULATED','POSTED')) AS wip,"+
     "(SELECT COALESCE(sum(x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor),0) FROM medicuria_operations.m19_invoices x "+c+"AND x.status='ISSUED') AS due) d "+
    NAME_JOIN.formatted("a")+
-   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":""),
+   "WHERE a.cell_id=? AND a.facility_id=? AND a.status='OPEN'"+(unclearedOnly?" AND d.wip+d.due>0":"")+" AND (?::text IS NULL OR strpos(lower(l.display_name),?)>0)",
    "SELECT a.account_id AS \"accountId\",a.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",a.encounter_ref AS \"encounterRef\",a.currency,a.created_at AS \"openedAt\","+
    "d.wip AS \"unbilledWipMinor\",d.due AS \"billedDueMinor\",(d.wip+d.due) AS \"outstandingDebtMinor\",(d.wip+d.due=0) AS cleared ",
    "ORDER BY (d.wip+d.due) DESC,a.created_at,a.account_id");
  }
  /** Services that could not be priced. */
  public Map<String,Object> unpriced(OperationWorkflow.Actor a,int offset,int limit){
-  return page(a,offset,limit,"UNPRICED_ITEMS",
-   "FROM medicuria_operations.m19_billable_items b "+NAME_JOIN.formatted("b")+"WHERE b.cell_id=? AND b.facility_id=? AND b.status='UNPRICED'",
+  return page(a,null,offset,limit,"UNPRICED_ITEMS",
+   "FROM medicuria_operations.m19_billable_items b "+NAME_JOIN.formatted("b")+"WHERE b.cell_id=? AND b.facility_id=? AND b.status='UNPRICED' AND (?::text IS NULL OR strpos(lower(concat_ws(' ',l.display_name,b.source_label)),?)>0)",
    "SELECT b.source_kind AS \"sourceKind\",b.source_ref AS \"sourceRef\",b.source_code AS \"sourceCode\",b.source_label AS \"sourceLabel\",b.patient_ref AS \"patientRef\",l.display_name AS \"patientName\",b.quantity,b.reason,b.occurred_at AS \"occurredAt\" ",
    "ORDER BY b.occurred_at,b.source_ref");
  }
- /** One page of a cashier list with its full count. Needs m19:read; the patient names shown are audited as a disclosure. */
- private Map<String,Object> page(OperationWorkflow.Actor a,int offset,int limit,String list,String from,String select,String order){
-  a.require("m19:read");
+ /**
+  * One page of a cashier list with its full count. Needs m19:read; the patient names shown are audited as a disclosure. {@code from} takes the cell, the
+  * facility and twice the words looked for (null: everything), in this order.
+  */
+ private Map<String,Object> page(OperationWorkflow.Actor a,String q,int offset,int limit,String list,String from,String select,String order){
+  a.require("m19:read");String find=BillingService.search(q);
   if(offset<0||limit<1||limit>200)throw BillingException.bad("invalid_limit");
   return core.scoped(a,()->{
-   long total=core.jdbc.queryForObject("SELECT count(*) "+from,Long.class,a.cell(),a.facility());
-   List<Map<String,Object>> items=core.jdbc.queryForList(select+from+" "+order+" LIMIT ? OFFSET ?",a.cell(),a.facility(),limit,offset);
+   long total=core.jdbc.queryForObject("SELECT count(*) "+from,Long.class,a.cell(),a.facility(),find,find);
+   List<Map<String,Object>> items=core.jdbc.queryForList(select+from+" "+order+" LIMIT ? OFFSET ?",a.cell(),a.facility(),find,find,limit,offset);
    disclosed(a,list,items);
    return Map.of("total",total,"offset",offset,"items",items);
   });

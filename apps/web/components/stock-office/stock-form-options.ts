@@ -29,6 +29,21 @@ export const OPTION_SOURCES:Record<string,{path:string;map:(r:Row,fr?:boolean)=>
  "supplier-categories":{path:BUY+"supplier-categories?limit=100",map:(r,fr)=>s(r.categoryId)?[s(r.categoryId),s(fr?r.nameFr:r.nameEn)||s(r.nameEn)]:null},
 };
 
+/** The papers of a supplier as drawn, by their word on the page, and the register kind each is kept under (stock-form-wiring DOC_KIND). */
+const DRAWN_PAPERS:[string,string,string][]=[["Business registration","Registre du commerce","REGISTRATION"],["Tax clearance","Attestation de non-redevance","TAX"],
+ ["Product authorisation","Autorisation de mise sur le marché","QUALIFICATION"],["Quality certificate","Certificat qualité","QUALIFICATION"]];
+/** Lists the hospital keeps in its control panel (M21 facility settings): the setting behind each. */
+export const SETTING_SOURCES:Record<string,string>={"return-reasons":"return_reasons","document-kinds":"supplier_document_kinds"};
+/** The choices of such a list, or null when it could not be read: the form then keeps its drawn choices. A drawn paper is offered while its kind is in the list. */
+export function settingOptions(source:string,settings:unknown,fr=false):Opt[]|null{
+ const found=Array.isArray(settings)?settings.find(x=>x&&typeof x==="object"&&(x as Row).key===SETTING_SOURCES[source]) as Row|undefined:undefined;
+ if(!Array.isArray(found?.value))return null;
+ const list=(found.value as Row[]).filter(x=>x&&s(x.code)).map(x=>[s(x.code),s(fr?x.fr:x.en)||s(x.en)||s(x.code)] as Opt);
+ if(source!=="document-kinds")return list;
+ const drawn=DRAWN_PAPERS.filter(p=>list.some(x=>x[0]===p[2]));
+ return [...drawn.map(p=>[p[0],fr?p[1]:p[0]] as Opt),...list.filter(x=>!drawn.some(p=>p[2]===x[0]))];
+}
+
 /** Unique options from rows, first label wins. */
 export function toOptions(source:string,rows:unknown,withRetired=false,/** Names in French where the record has them. */fr=false):Opt[]{
  const src=OPTION_SOURCES[source];if(!src||!Array.isArray(rows))return [];

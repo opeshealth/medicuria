@@ -26,6 +26,7 @@ final class StatisticsAreasSettingsTest {
   assertEquals("CALENDAR_YEAR",d.newVisitRule());assertEquals(24,d.leftBeforeSeenHours());
   assertEquals(24,d.earlyDeathHours());assertEquals(48,d.lateDeathHours());assertEquals("ICD-10",d.diagnosisCodeSystem());
   assertEquals(List.of("O80","O81","O82","O83","O84"),d.deliveryCodePrefixes());assertEquals(List.of("O","A34"),d.obstetricCodePrefixes());
+  assertEquals("EXACT_TIME",d.censusMethod());
  }
 
  @Test void everyRuleCanBeSetAndTheOthersKeepTheirDefault(){
@@ -33,6 +34,7 @@ final class StatisticsAreasSettingsTest {
    "deliveryCodePrefixes","JB20, JB21","obstetricCodePrefixes","-");
   assertEquals("EVER",s.newVisitRule());assertEquals(12,s.leftBeforeSeenHours());assertEquals(6,s.earlyDeathHours());assertEquals(72,s.lateDeathHours());
   assertEquals("ICD-11",s.diagnosisCodeSystem());assertEquals(List.of("JB20","JB21"),s.deliveryCodePrefixes());assertEquals(List.of(),s.obstetricCodePrefixes(),"\"-\" is an empty list");
+  assertEquals("MIDNIGHT",read("censusMethod","MIDNIGHT").censusMethod());
   var one=read("leftBeforeSeenHours","4");
   assertEquals(4,one.leftBeforeSeenHours());assertEquals(StatisticsAreas.DEFAULTS.newVisitRule(),one.newVisitRule());assertEquals(StatisticsAreas.DEFAULTS.deliveryCodePrefixes(),one.deliveryCodePrefixes());
  }
@@ -47,7 +49,7 @@ final class StatisticsAreasSettingsTest {
  @Test void aPresentButInvalidValueIsRefusedAndNamed(){
   String[][] bad={{"newVisitRule","FIRST_EVER"},{"newVisitRule","calendar_year"},{"leftBeforeSeenHours","0"},{"leftBeforeSeenHours","169"},{"leftBeforeSeenHours","1.5"},
    {"leftBeforeSeenHours","-3"},{"leftBeforeSeenHours","99999"},{"earlyDeathHours","0"},{"lateDeathHours","721"},{"diagnosisCodeSystem","ICD-9"},
-   {"deliveryCodePrefixes","O80,,O81"},{"deliveryCodePrefixes","O8%"},{"deliveryCodePrefixes","O80' OR '1"},{"obstetricCodePrefixes","O,O"}};
+   {"deliveryCodePrefixes","O80,,O81"},{"deliveryCodePrefixes","O8%"},{"deliveryCodePrefixes","O80' OR '1"},{"obstetricCodePrefixes","O,O"},{"censusMethod","NOON"}};
   for(String[] b:bad){
    var e=assertThrows(IllegalArgumentException.class,()->read(b[0],b[1]),b[0]+"="+b[1]);
    assertTrue(e.getMessage().contains(b[0]),e.getMessage());

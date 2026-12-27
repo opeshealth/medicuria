@@ -62,6 +62,9 @@ import org.medicuria.security.TrustedAccessContext;
  String FEE_NOT_CONFIGURED="FEE_NOT_CONFIGURED";
  /** M19's emergency pay-later decision (V1277, charge point RECEPTION). Cleared only when M19 answers cleared=true. */
  String PAY_LATER="PAY_LATER";
+ /** A transfer or mobile payment the cashier recorded and nobody has checked yet. Cleared only when M19 answers cleared=true, which its setting
+  *  consultation_accepts_unverified_transfer decides. The state is kept on the case, so everybody sees that the check is still to be done. */
+ String UNCHECKED_TRANSFER="UNVERIFIED_ELECTRONIC";
  Answer current(TrustedAccessContext actor,UUID patient,UUID caseId);
 
  TriagePaymentClearance UNCONFIGURED=(a,p,c)->Answer.UNAVAILABLE;
@@ -95,8 +98,8 @@ import org.medicuria.security.TrustedAccessContext;
        ||!caseId.toString().equals(m.get("visitRef"))||!(m.get("state") instanceof String state)||!Answer.M19_STATES.contains(state)||!(m.get("cleared") instanceof Boolean cleared))return Answer.UNAVAILABLE;
     String ref=m.get("decisionRef") instanceof String r?r:null;
     if(cleared&&ref==null)return Answer.UNAVAILABLE;
-    // M19's cleared flag is authoritative for its own pay-later decision and for a fee nobody set; every other state must also be listed in the facility policy.
-    return new Answer(state,cleared&&(policy.clearedStates().contains(state)||PAY_LATER.equals(state)||FEE_NOT_CONFIGURED.equals(state)),ref);
+    // M19's cleared flag is authoritative for its own pay-later decision, for a fee nobody set and for a recorded transfer not checked yet (its own settings decide); every other state must also be listed in the facility policy.
+    return new Answer(state,cleared&&(policy.clearedStates().contains(state)||PAY_LATER.equals(state)||FEE_NOT_CONFIGURED.equals(state)||UNCHECKED_TRANSFER.equals(state)),ref);
    }catch(RuntimeException refused){System.getLogger("m03.clearance").log(System.Logger.Level.WARNING,"payment clearance read refused: "+refused.getClass().getSimpleName()+" "+String.valueOf(refused.getMessage()));return Answer.UNAVAILABLE;}
   };
  }

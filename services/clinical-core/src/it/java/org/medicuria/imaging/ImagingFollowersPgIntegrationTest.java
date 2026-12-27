@@ -60,6 +60,25 @@ final class ImagingFollowersPgIntegrationTest {
   assertTrue(told.isEmpty());
  }
 
+ /** V1535: a scan without a report is told once, after the time of the setting; a report sent meanwhile, or the setting 0, tells nobody. */
+ @Test void aScanWithoutAReportIsToldOnce()throws Exception{
+  Assumptions.assumeTrue("1".equals(ImagingPgSupport.env("MEDICURIA_CC_PG_TEST")));
+  s.fixtures();s.seedConfiguration("DX");
+  UUID request=s.acquiredRequest("DX",s.patient());
+  var sweep=s.who(UUID.randomUUID(),Set.of(ImagingEscalationWorker.CAPABILITY));
+  String count="SELECT count(*)::text FROM clinical_outbox WHERE event_type='imaging.images_unreported' AND aggregate_id=?";
+  s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(59*60));assertEquals("0",s.str(count,request),"not before the time of the setting");
+  s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(61*60));s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(62*60));
+  assertEquals("1",s.str(count,request),"told once");
+  var event=new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,1,ImagingAlertRelay.UNREPORTED,1,UUID.randomUUID(),s.str("SELECT payload::text FROM clinical_outbox WHERE event_type='imaging.images_unreported' AND aggregate_id=?",request),1);
+  new ImagingAlertRelay(m37,s::scoped,Clock.systemUTC()).publish(event);
+  assertEquals(List.of(s.requester.toString()),List.copyOf(told.values()));
+  UUID other=s.acquiredRequest("DX",s.patient());
+  var admin=s.who(s.checker,ImagingPgSupport.CONFIG_CHECKER);
+  s.svc(admin).changeImagingSettings(admin,UUID.randomUUID(),30,null,false,"SYN_NO_MESSAGE",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,false,"",0),s.now);
+  s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(90*60));assertEquals("0",s.str(count,other),"switched off");
+ }
+
  /** The price request of imaging reaches finance with what was asked, once, also when the reason was pasted with a tab. One from long before the first start is not announced;
   * one that was tried before is, however long the messages did not answer. */
  @Test void aPriceRequestReachesFinance()throws Exception{

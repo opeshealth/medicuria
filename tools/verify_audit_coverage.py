@@ -48,6 +48,7 @@ def check(found, sources, register, feeds=None):
             problems.append(f'source table not found: {table}')
             continue
         columns = [s['eventId'], s['actor'], s.get('action'), s.get('subject'), s['occurredAt'], s.get('outcome')]
+        columns += [s.get('setting', {}).get(part) for part in ('column', 'when', 'module')]
         for column in [c for c in columns if c] + s.get('scopeColumns', defaults['scopeColumns']):
             if not re.search(r'(^|[\s,(.])' + re.escape(column) + r'(\s|,)', found.get(table) or feeds[table], re.M):
                 problems.append(f'source column not found: {table}.{column}')

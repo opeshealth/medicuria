@@ -10,7 +10,8 @@
     "VITALS"
    ]
   },
-  "allowed": "Map of '*' (every patient on the round) or 'SYSTEM:CODE' (ICD-10, ICD-11, SNOMED-CT, LOCAL; a stay's active diagnosis code starting with CODE) to up to 10 checks among VITALS, PAIN, OXYGEN, BLOOD_SUGAR, FLUIDS, WOUND, DRIP_LINE, FALLS_SKIN, INCIDENT, DOCTOR_REVIEW; at most 100 keys",
+  "allowed": "Up to 100 diagnoses, or every patient, each with up to 10 checks",
+  "allowedFr": "Jusqu’à 100 diagnostics, ou tous les patients, chacun avec 10 contrôles au plus",
   "scope": "facility",
   "ownerService": "clinical-core",
   "readApi": "GET /api/v1/clinical/nursing/ward-round-settings",
@@ -137,7 +138,8 @@
     "reason": "INCIDENT_REPORTED"
    }
   ],
-  "allowed": "Up to 60 rules, each for WOUND, DRIP_LINE, FALLS_SKIN or INCIDENT, with a reason code and exactly one of: anyOf (choice values of one field), atLeast (a number for a numeric field) or always",
+  "allowed": "Up to 60 rules",
+  "allowedFr": "Jusqu’à 60 règles",
   "scope": "facility",
   "ownerService": "clinical-core",
   "readApi": "GET /api/v1/clinical/nursing/ward-round-settings",

@@ -4,6 +4,8 @@
   "module": "M24",
   "labelEn": "A second person must approve a new head of department or assistant (1 = yes, 0 = no)",
   "labelFr": "Une seconde personne doit approuver un nouveau chef de service ou adjoint (1 = oui, 0 = non)",
+  "helpEn": "On: the new head or assistant starts after another person approves. Off: the choice applies at once. A change of this setting needs a reason and a second person.",
+  "helpFr": "Activé : le nouveau chef ou adjoint prend ses fonctions après l’accord d’une autre personne. Désactivé : le choix s’applique aussitôt. Changer ce réglage demande un motif et une seconde personne.",
   "type": "INTEGER",
   "default": 0,
   "min": 0,
@@ -13,8 +15,9 @@
   "readApi": "GET /api/v1/hr/facility-settings",
   "writeApi": "POST /api/v1/hr/facility-settings/{key}",
   "screenId": "M24-S03",
-  "permission": "m24:roster_manage",
+  "permission": "m24:rules_manage",
   "effect": "immediate",
+  "approval": "two-person",
   "clinical": false,
   "basis": "Shortest real path (AGENTS §4): the director names the head and it applies; a hospital that wants a second signature switches it on. Self-approval is refused either way (database check V1520)."
  }

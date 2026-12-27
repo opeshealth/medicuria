@@ -14,7 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Two-person issuer of independent authority evidence, through a dedicated database login that the runtime cannot use.
- * One person records a claim (the evidence row without its id and approver), a different person issues it. Issuing writes the evidence row,
+ * One person records a claim (the evidence row without its id and approver), a different person issues it, unless the hospital chose otherwise (V013). Issuing writes the evidence row,
  * signs it with the key from the secret store, and writes the audit and outbox rows, all in one transaction. The database refuses an issuer-login
  * insert that does not match a pending request of another person. Revocation is the only later change.
  * The accepted issuers and the longest validity are facility settings that need a proposer and a different approver. Until both are approved,
@@ -76,6 +76,8 @@ public final class AuthorityEvidenceIssuer {
   catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
  }
  private String table(String name){return spec.schema()+"."+name;}
+ /** The hospital lets one person do both steps of this rule. The issuer login reads it (R004); the triggers read the same one. */
+ private boolean oneMay(Who who,String rule){return PersonRules.oneMay(db.jdbc(),who.cell(),who.facility(),rule);}
  private String permission(String verb){return spec.module().toLowerCase(Locale.ROOT)+":evidence_"+verb;}
  private void require(Who who,String verb){if(!who.permissions().contains(permission(verb)))throw refuse("permission_denied");}
  private String canonical(Map<String,Object> columns){return json.writeValueAsString(new TreeMap<>(columns));}
@@ -185,7 +187,7 @@ public final class AuthorityEvidenceIssuer {
   return UUID.nameUUIDFromBytes((spec.module()+"|"+who.cell()+"|"+who.facility()+"|"+key).getBytes(StandardCharsets.UTF_8));
  }
  /**
-  * Approves or rejects a proposed rule. Needs the "configure" right and never the person who proposed it. The same decision sent again gets the same
+  * Approves or rejects a proposed rule. Needs the "configure" right and, unless the hospital chose otherwise, not the person who proposed it. The same decision sent again gets the same
   * answer.
   */
  public Map<String,Object> decideSetting(Who who,String key,long version,Decision d){
@@ -199,7 +201,8 @@ public final class AuthorityEvidenceIssuer {
     " WHERE setting_key=? AND version=? FOR UPDATE",key,version);
    if(rows.size()!=1)throw refuse("not_found");
    var r=rows.getFirst();
-   if(who.id().equals(r.get("proposed_by")))throw refuse("independent_checker_required");
+   boolean alone=who.id().equals(r.get("proposed_by"));
+   if(alone&&!oneMay(who,PersonRules.EVIDENCE_RULES))throw refuse("independent_checker_required");
    if(!"PROPOSED".equals(r.get("state"))){
     if(d.commandId().equals(r.get("decide_command"))&&who.id().equals(r.get("decided_by"))&&(approve?"APPROVED":"REJECTED").equals(r.get("state")))
      return settings(who);
@@ -209,6 +212,7 @@ public final class AuthorityEvidenceIssuer {
     "WHERE setting_key=? AND version=?",approve?"APPROVED":"REJECTED",who.id(),d.commandId(),key,version);
    spec.audit().write(db.jdbc(),who,settingAggregate(who,key),approve?"EVIDENCE_SETTING_APPROVED":"EVIDENCE_SETTING_REJECTED",d.commandId(),
     sha(key+"|"+version+"|"+approve),Map.of());
+   if(alone)spec.audit().write(db.jdbc(),who,settingAggregate(who,key),"EVIDENCE_RULE_DECIDED_WITHOUT_SECOND_PERSON",d.commandId(),sha(key+"|"+version+"|alone"),Map.of());
    return settings(who);
   });
  }
@@ -262,7 +266,7 @@ public final class AuthorityEvidenceIssuer {
   return rows.getFirst();
  }
  /**
-  * Issues or refuses a requested proof. Needs the "issue" right and never the person who asked. The claim is checked again and must still have the same
+  * Issues or refuses a requested proof. Needs the "issue" right and, unless the hospital chose otherwise, not the person who asked. The claim is checked again and must still have the same
   * fingerprint, then the proof is written, signed and audited in one transaction. Without a signing key nothing can be issued.
   */
  public Map<String,Object> decide(Who who,UUID requestId,Decision d){
@@ -274,7 +278,8 @@ public final class AuthorityEvidenceIssuer {
   if(issue&&signer==null)throw refuse("evidence_signing_not_configured");
   return db.scoped(who,()->{
    var r=locked(requestId);
-   if(who.id().equals(r.get("requested_by")))throw refuse("independent_checker_required");
+   boolean alone=who.id().equals(r.get("requested_by"));
+   if(alone&&!oneMay(who,PersonRules.EVIDENCE))throw refuse("independent_checker_required");
    if(!"PENDING".equals(r.get("state"))){
     if(d.commandId().equals(r.get("decision_command"))&&who.id().equals(r.get("decided_by"))
        &&(issue?Set.of("ISSUED","REVOKED"):Set.of("REJECTED")).contains(r.get("state")))return row(requestId);
@@ -284,6 +289,7 @@ public final class AuthorityEvidenceIssuer {
     db.jdbc().update("UPDATE "+table(spec.requestsTable())+" SET state='REJECTED',decided_by=?,decision_command=?,decided_at=clock_timestamp(),"+
      "decision_reason=? WHERE request_id=?",who.id(),d.commandId(),why,requestId);
     spec.audit().write(db.jdbc(),who,requestId,"EVIDENCE_REJECTED",d.commandId(),sha(requestId+"|REJECTED|"+why),decode((String)r.get("claim")));
+    if(alone)spec.audit().write(db.jdbc(),who,requestId,"EVIDENCE_DECIDED_WITHOUT_SECOND_PERSON",d.commandId(),sha(requestId+"|alone"),Map.of());
     return row(requestId);
    }
    Claim c=checked(who,decode((String)r.get("claim")));
@@ -303,6 +309,7 @@ public final class AuthorityEvidenceIssuer {
     "decision_reason=?,proof_id=?,signature_key_id=?,signature=? WHERE request_id=?",
     who.id(),d.commandId(),why,proof,signed.keyId(),signed.signature(),requestId);
    spec.audit().write(db.jdbc(),who,requestId,"EVIDENCE_ISSUED",d.commandId(),sha(signed.signature()),c.columns());
+   if(alone)spec.audit().write(db.jdbc(),who,requestId,"EVIDENCE_DECIDED_WITHOUT_SECOND_PERSON",d.commandId(),sha(requestId+"|alone"),Map.of());
    return row(requestId);
   });
  }

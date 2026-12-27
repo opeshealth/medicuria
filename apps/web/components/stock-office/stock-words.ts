@@ -29,7 +29,7 @@ const WORDS:Record<string,[string,string]>={
  ADJUST:["Adjusted","Ajustement"],TRANSFER_OUT:["Transfer out","Transfert, départ"],TRANSFER_IN:["Transfer in","Transfert, arrivée"],
  RETURN_RESTOCKED:["Return put back in stock","Retour remis en stock"],RETURN_DISPOSED:["Return destroyed","Retour détruit"],
  INCREASE:["Added","Ajout"],DECREASE:["Removed","Retrait"],
- COUNT_VARIANCE:["Count variance","Écart d’inventaire"],DAMAGE:["Damaged","Endommagé"],LOSS:["Loss","Perte"],FOUND:["Found","Retrouvé"],EXPIRED_WRITE_OFF:["Expired, written off","Périmé, sorti du stock"],
+ COUNT_VARIANCE:["Count variance","Écart d’inventaire"],DAMAGE:["Damaged","Endommagé"],LOSS:["Loss","Perte"],LOST:["Lost","Perdu"],FOUND:["Found","Retrouvé"],DATA_CORRECTION:["Data correction","Correction de données"],EXPIRED_WRITE_OFF:["Expired, written off","Périmé, sorti du stock"],
  // suppliers, contracts, documents, urgency
  SUPPLIER_DRAFT:["Waiting for approval","En attente d’approbation"],SUPPLIER_QUALIFIED:["Approved","Approuvé"],SUPPLIER_SUSPENDED:["Suspended","Suspendu"],
  RUNNING:["Running","En cours"],ENDING_SOON:["Ending soon","Bientôt échu"],ENDED:["Ended","Terminé"],EXPIRING_SOON:["Expires soon","Expire bientôt"],VALID:["Valid","Valide"],
@@ -98,3 +98,7 @@ export function batchChips(r:Fact):number[]{
  if(r.status!=="EXPIRED"&&r.hold!=="RECALLED"&&Number(r.onHand)>Number(r.held??0))at.push(5);
  return at;
 }
+/** Where a supplier invoice stands: WAITING, MATCHED or DIFFERENCE, as the service decided it. */
+export const matchStateOf=(r:Fact):string=>String(r.matchState??r.matchstate??"");
+/** The drawn chips of an invoice: 1 to match, 2 matched, 3 does not match. The service compares the amounts with the hospital's tolerance: they are not compared again here. */
+export const invoiceChips=(r:Fact):number[]=>[matchStateOf(r)==="MATCHED"?2:matchStateOf(r)==="DIFFERENCE"?3:1];

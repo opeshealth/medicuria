@@ -18,8 +18,8 @@
   "table": "medicuria_schedule.doctor_appointment_settings (V570), version history in doctor_appointment_setting_versions; checked FOR SHARE in the command transaction",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied at once.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement.",
+  "helpEn": "On: doctors can do this in their own diary. Off: only reception and the appointment desk can.",
+  "helpFr": "Activé : les médecins peuvent le faire dans leur propre agenda. Désactivé : seuls l’accueil et le bureau des rendez-vous le peuvent.",
   "web": {
    "read": "/api/scheduling/proxy/doctor-appointment-settings",
    "valuePath": "mode",
@@ -32,6 +32,7 @@
       "name": "mode",
       "labelEn": "Doctors may manage appointments",
       "labelFr": "Les médecins peuvent gérer les rendez-vous",
+      "optionLabels": {"OFF": ["Off", "Désactivé"], "ON": ["On", "Activé"]},
       "type": "select",
       "required": true,
       "options": [

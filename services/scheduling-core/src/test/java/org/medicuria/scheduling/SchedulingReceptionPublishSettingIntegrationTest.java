@@ -45,7 +45,7 @@ class SchedulingReceptionPublishSettingIntegrationTest{
    "THEN CREATE ROLE medicuria_schedule_dispatcher LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm02-dispatch-ci';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_schedule CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
-   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().replaceAll("^[VR](\\d+).*","$1")))).toList())s.execute(Files.readString(file));}
   }
   var rt=ds("medicuria_schedule_runtime","m02-ci-only");
   runtime=new JdbcTemplate(rt);
@@ -56,6 +56,15 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   return id(store.resource(new Actor(ADMIN,CELL,facility,Set.of("m02:resource_write")),key(),new Resource("R_"+key().toString().substring(0,8).toUpperCase(),"CLINIC")));
  }
  private Slot slotIn(UUID res,long hours){return new Slot(res,Instant.now().plusSeconds(hours*3600),Instant.now().plusSeconds(hours*3600+1800));}
+
+ /** The administrator's settings right reads the settings of this service, and no appointment or follow-up. */
+ @Test void theSettingsRightAloneReadsTheSettingsAndNoAppointment(){
+  Actor only=new Actor(ADMIN,CELL,FAC,Set.of("m02:facility_settings"));
+  assertEquals("ON",store.receptionPublish(only).get("mode"));assertEquals("ON",store.doctorAppointments(only).get("mode"));
+  assertNotNull(store.facility(only));assertNotNull(store.staffResources(only));
+  code("permission_denied",()->store.history(only,UUID.randomUUID(),10));
+  code("permission_denied",()->store.receptionPublish(new Actor(ADMIN,CELL,FAC,Set.of("m02:waitlist"))));
+ }
 
  @Test void onByDefaultThenOnAllowsAndStampsThenOffRefusesAndOtherFacilityIsUnaffected(){
   UUID res=resource(FAC),otherRes=resource(OTHER_FAC);

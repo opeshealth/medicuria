@@ -95,7 +95,7 @@ public class PayRegisters {
    return new Reply(201,layout(id));
   });
  }
- /** Put into use (approve) or refuse, by someone other than the proposer. */
+ /** Put into use (approve) or refuse, by someone other than the proposer unless pay_second_person_required was off (V1565). */
  public Reply decideLayout(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   if(d==null)throw new Violation("malformed_request");
@@ -105,12 +105,12 @@ public class PayRegisters {
    Map<String,Object> l=rows.getFirst();
    if(((Number)l.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(l.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(l.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,"bank_file_layouts",l,l.get("requestedBy"),"approver_must_be_independent");
    String n=note(d.note(),!d.approve());
    if(d.approve()&&Boolean.TRUE.equals(l.get("requiresBankTest"))&&!Boolean.TRUE.equals(l.get("testedWithBank")))throw new Violation("invalid_transition",List.of("NOT_TESTED_WITH_BANK"));
    String to=d.approve()?"ACTIVE":"REJECTED";
    db.jdbc.update("UPDATE medicuria_hr.bank_file_layouts SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
-   db.audit(a,cmd,"BANKLAYOUT",id,d.approve()?"PUT_IN_USE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"BANKLAYOUT",id,d.approve()?"PUT_IN_USE":"REJECT","PROPOSED",to,d.expectedVersion()+1,alone?m("singlePerson",true):m());
    return new Reply(200,layout(id));
   });
  }
@@ -265,7 +265,7 @@ public class PayRegisters {
    Map<String,Object> g=rows.getFirst();
    if(((Number)g.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(g.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(g.get("requestedBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,"pay_grades",g,g.get("requestedBy"),"approver_must_be_independent");
    String n=note(d.note(),!d.approve());
    String to=d.approve()?"APPROVED":"REJECTED";
    Object old=g.get("supersedesId");
@@ -276,7 +276,7 @@ public class PayRegisters {
     db.audit(a,cmd,"PAYGRADE",UUID.fromString(old.toString()),"SUPERSEDE","APPROVED","SUPERSEDED",((Number)prev.getFirst().get("version")).longValue()+1,m("by",id.toString()));
    }
    db.jdbc.update("UPDATE medicuria_hr.pay_grades SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
-   db.audit(a,cmd,"PAYGRADE",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"PAYGRADE",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,alone?m("singlePerson",true):m());
    return new Reply(200,grade(id));
   });
  }
@@ -326,7 +326,7 @@ public class PayRegisters {
    return new Reply(201,assignment(id));
   });
  }
- /** Decided by neither the proposer nor the person concerned. Refused when the person's grade changed since the proposal. */
+ /** Never decided by the person concerned, nor by the proposer unless pay_second_person_required was off (V1565). Refused when the person's grade changed since the proposal. */
  public Reply decideGradeAssignment(Actor a,UUID cmd,UUID id,Decision d){
   a.require(Perm.PAYROLL_APPROVE);
   if(d==null)throw new Violation("malformed_request");
@@ -336,7 +336,8 @@ public class PayRegisters {
    Map<String,Object> g=rows.getFirst();
    if(((Number)g.get("version")).longValue()!=d.expectedVersion())throw new Violation("stale_version");
    if(!"PROPOSED".equals(g.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(g.get("requestedBy"))||a.id().equals(g.get("userRef")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(g.get("userRef")))throw new Violation("approver_must_be_independent");
+   boolean alone=HrLimits.alone(db,a,"staff_grade_assignments",g,g.get("requestedBy"),"approver_must_be_independent");
    String n=note(d.note(),!d.approve());
    String to=d.approve()?"APPROVED":"REJECTED";
    if(d.approve()){
@@ -349,7 +350,7 @@ public class PayRegisters {
     }
    }
    db.jdbc.update("UPDATE medicuria_hr.staff_grade_assignments SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE id=?",to,a.id(),n,id);
-   db.audit(a,cmd,"GRADE_ASSIGNMENT",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,m());
+   db.audit(a,cmd,"GRADE_ASSIGNMENT",id,d.approve()?"APPROVE":"REJECT","PROPOSED",to,d.expectedVersion()+1,alone?m("singlePerson",true):m());
    return new Reply(200,assignment(id));
   });
  }

@@ -13,6 +13,9 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Layout
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
+import {useBilling} from "../ui";
+import {unreadAmount} from "../../../lib/billing-and-cashier/amount";
+import {AMOUNT_WORDS} from "../../../lib/typed-amount";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 
 export const cx=(...names:(string|false|null|undefined)[])=>names.filter(Boolean).join(" ");
@@ -108,7 +111,7 @@ function FindField({f,id,value,onChange,disabled,why,describedBy}:{f:Field;id:st
   <small id={id+"-said"} role="status">{said}</small>{why}</div>;
 }
 export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(msg:string)=>void}){
- const w=useW();
+ const w=useW();const {digits,lang}=useBilling();
  const init=()=>Object.fromEntries(d.fields.map(f=>[f.k,f.def??""]));
  const [v,setV]=useState<Record<string,string>>(init);
  const [busy,setBusy]=useState(false);const [err,setErr]=useState("");
@@ -120,8 +123,10 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
   setV(o=>{const n={...o};for(const f of d.fields){const same=was[f.k]!==undefined&&o[f.k]===was[f.k];if(f.def!==undefined?(o[f.k]===""||o[f.k]===undefined||same):same)n[f.k]=f.def??"";}return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
  const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n,o);return n;});};
  const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
- const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required();if(miss){setErr(miss);return;}setBusy(true);
-  try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
+ /** A filled amount that cannot be read says how to write it, on every form: "Fill in: Amount" told nobody what was wrong with "25.000". */
+ const amountSaid=(refused?:string)=>{const fill=w("Fill in:")+" ",label=unreadAmount(d.fields,v,digits,refused?.startsWith(fill)?refused.slice(fill.length):undefined);return label===null?"":label+": "+AMOUNT_WORDS[lang==="fr"?"fr":"en"];};
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required()||amountSaid();if(miss){setErr(miss);return;}setBusy(true);
+  try{const r=await d.run(v);if(r==="keep"){setBusy(false);return;}if(r){setErr(amountSaid(r)||r);setBusy(false);return;}setBusy(false);onDone(w("Saved"));}catch{setBusy(false);setErr(w("The billing service is not answering"));}};
  const id=(k:string)=>"f_"+k;
  return <form className="cx-form" onSubmit={submit} noValidate>
   <h3>{d.title}</h3>{d.info&&<Note>{d.info}</Note>}
@@ -180,13 +185,16 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  /** Rows that must be seen before anything routine (stored urgency, e.g. an emergency patient): a thin, even red edge, no side strip. */
  rowUrgent?:(r:T)=>boolean;
  /** Server paging: rows already read are shown 12 a page; "Next" on the last page reads the next server page, so every record stays reachable. */
- more?:{has:boolean;load:()=>void;busy?:boolean};label:string;server?:ServerList}){
+ more?:{has:boolean;load:()=>void;all?:()=>void;busy?:boolean;failed?:boolean};label:string;server?:ServerList}){
  const w=useW();
  const [ownQ,setOwnQ]=useState("");const [ownChip,setOwnChip]=useState("All");const [ownSort,setOwnSort]=useState(0);const [page,setPage]=useState(0);
  useEffect(()=>{if(startChip)setOwnChip(startChip);},[startChip]);
  const q=server?server.q:ownQ,chip=server?server.chip:ownChip,sort=server?server.sort:ownSort;
  const setQ=server?server.onQ:(v:string)=>{setOwnQ(v);seek?.onQ(v);},setChip=server?server.onChip:setOwnChip,setSort=server?server.onSort:setOwnSort;
  const searched=useMemo(()=>rows.filter(r=>server||!q||!!seek&&seek.q===q.trim()&&seek.hit(r)||search(r).toLowerCase().includes(q.toLowerCase())),[rows,q,search,server,seek]);
+ // A list the service does not search: typing reads the older rows too, so that a search never answers from the first page alone.
+ const readAll=!server&&!seek&&q.trim().length>1&&more?.has?more.all:undefined,wants=!!readAll;
+ useEffect(()=>{if(wants)readAll?.();},[wants]); // eslint-disable-line react-hooks/exhaustive-deps
  if(seek&&q.trim().length>1)more=seek.q===q.trim()?seek.more:undefined;
  const counted=useMemo(()=>chips&&!server?Object.fromEntries([["All",searched.length],...chips.map(ch=>[ch.key,searched.filter(r=>(chipOf?.(r)??[]).includes(ch.key)).length])]):{},[chips,chipOf,searched,server]);const counts=server?.counts??counted;
  let shown=!server&&chips&&chip!=="All"?searched.filter(r=>(chipOf?.(r)??[]).includes(chip)):searched;
@@ -197,12 +205,13 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
   <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span></div>
+  {wants&&!more?.busy&&<Note tone="warn">{w("The oldest records are not searched. Choose a period, or press Next on the last page to read more.")}</Note>}
   {seek?.failed&&q&&<Note tone="warn">{w("The search did not reach the older records. Only the list below is searched.")}</Note>}
   {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
-   :server?.busy||(q&&seek?.busy)||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
+   :server?.busy||(q&&seek?.busy)||(wants&&more?.busy)||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
    :q||chip!=="All"?<Empty icon={<Meh aria-hidden="true"/>} title={rows.length||server?w("Nothing matches"):empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>
    /* Nobody searched or filtered: the list is simply empty, so it does not ask for another search. */
    :<Empty icon={<Meh aria-hidden="true"/>} title={empty||w("Nothing here")}/>}

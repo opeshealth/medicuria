@@ -1,0 +1,768 @@
+[
+ {
+  "key": "m03.queueDisplay.callShownMinutes",
+  "module": "M03",
+  "labelEn": "Minutes a call stays on the waiting-room screen",
+  "labelFr": "Durée en minutes pendant laquelle un appel reste à l’écran de la salle d’attente",
+  "findEn": "waiting time queue television TV",
+  "findFr": "temps d’attente file télévision",
+  "unitEn": "min",
+  "unitFr": "min",
+  "type": "integer",
+  "default": 15,
+  "min": 1,
+  "max": 120,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "15 minutes, as the service always did. The same minutes hold for the patient's live status on the phone, for the laboratory's calls on the screen, and for the SMS or push message, which is not sent when it is older.",
+  "helpEn": "15 (default). A large hospital with long corridors may choose more; a small one less.",
+  "helpFr": "15 (défaut). Un grand hôpital aux longs couloirs peut choisir plus ; un petit, moins.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "callShownMinutes",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Minutes a call stays on the waiting-room screen",
+      "labelFr": "Durée en minutes pendant laquelle un appel reste à l’écran de la salle d’attente",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 120
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "CALL_SHOWN_MINUTES"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.registration.merge_second_person",
+  "module": "M01",
+  "labelEn": "Another person decides whether two patient records are joined",
+  "labelFr": "Une autre personne décide si deux dossiers patients sont réunis",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/registration.merge_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked: joining the records of two different people mixes their care. A hospital with one records clerk could never join a double record, so it is a setting. Never a setting: a joining is asked for with its evidence, is never automatic, and taking it back needs another person. Enforced by the service and by the database, which stamps the rule on the decision (V1540). The history of the record says when one person asked and decided. Changing this rule is audited.",
+  "table": "clinical_workflow_rules; patient_merge_requests",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who asked cannot decide. Off: the same person may, when they hold the right to decide, and the history says so.",
+  "helpFr": "Activé (défaut) : la personne qui a fait la demande ne peut pas décider. Désactivé : elle le peut si elle en a le droit, et l’historique l’indique.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "registration_merge_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "registration_merge_second_person_waits",
+    "fixed": {
+     "key": "registration.merge_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "discount_needs_second_person",
+  "module": "M19",
+  "labelEn": "A discount is decided by another person than the one who asked for it or recorded the charge (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une remise est décidée par une autre personne que celle qui l'a demandée ou qui a saisi l'acte (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. A hospital with one person at the billing office sets 0. Refunds always need another person. The rule in force is stamped on the row and PostgreSQL checks it (V1660). A decision by one person writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person with the right to approve discounts may ask and decide.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne ayant le droit d’approuver les remises peut demander et décider.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=discount_needs_second_person.value"
+  }
+ },
+ {
+  "key": "price_needs_second_person",
+  "module": "M19",
+  "labelEn": "A new price is approved by another person than the one who proposed it (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Un nouveau prix est approuvé par une autre personne que celle qui l'a proposé (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. Prices only: charge codes, tenders and services have billing_setup_needs_second_person; accounts, taxes and payment rules always need another person. The rule in force is stamped on the row and PostgreSQL checks it (V1661). A decision by one person writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person with the right to approve prices may propose and approve.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne ayant le droit d’approuver les prix peut proposer et approuver.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=price_needs_second_person.value"
+  }
+ },
+ {
+  "key": "adjustment_needs_second_person",
+  "module": "M22",
+  "labelEn": "A stock adjustment is decided by another person than the one who asked for it or counted (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Un ajustement de stock est décidé par une autre personne que celle qui l'a demandé ou qui a compté (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. A store with one keeper sets 0, or its stock could never be corrected. The review of a signed counting sheet is another step and is not changed. The rule in force is stamped on the row and PostgreSQL checks it (V1662). A decision by one person writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person with the right to decide adjustments may ask and decide.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne ayant le droit de décider des ajustements peut demander et décider.",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=adjustment_needs_second_person.value"
+  }
+ },
+ {
+  "key": "medicine_request_needs_second_person",
+  "module": "M22",
+  "labelEn": "A pharmacy request to the stores is answered by another person than the one who asked (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une demande de la pharmacie au magasin reçoit la réponse d'une autre personne que le demandeur (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. In a small hospital one person keeps the pharmacy and the stores. The rule in force is stamped on the row and PostgreSQL checks it (V1663). A decision by one person writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person who keeps both the pharmacy and the stores may ask and answer.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne qui tient la pharmacie et le magasin peut demander et répondre.",
+  "web": {
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=medicine_request_needs_second_person.value"
+  }
+ },
+ {
+  "key": "invoice_issue_needs_second_person",
+  "module": "M19",
+  "labelEn": "An invoice is issued by another person than the one who drafted it (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Une facture est émise par une autre personne que celle qui l'a préparée (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. A hospital with one person at the billing office sets 0, or its invoices could never be issued. Cancelling an issued invoice, giving money back and credit notes are not in this setting. The rule in force is stamped on the row and PostgreSQL checks it (V1664). An invoice issued by its drafter writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person with the right to issue invoices may draft and issue.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne ayant le droit d’émettre les factures peut préparer et émettre.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=invoice_issue_needs_second_person.value"
+  }
+ },
+ {
+  "key": "billing_setup_needs_second_person",
+  "module": "M19",
+  "labelEn": "Tariff items, ways to pay, automatic services and paper wording are approved by another person than the one who proposed them (1 = yes, 0 = no: the same person may)",
+  "labelFr": "Les articles du tarif, moyens de paiement, services automatiques et textes des documents sont approuvés par une autre personne que celle qui les a proposés (1 = oui, 0 = non : la même personne peut le faire)",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Ships 1, as the service always asked. Prices have their own setting. Accounts, currencies, taxes and the payment rules with the credit limit always need another person: they decide where money is booked and who may leave without paying. The rule in force is stamped on the row and PostgreSQL checks it (V1665). A decision by one person writes its own line in the audit log.",
+  "helpEn": "On (default): two people. Off: one person with the right to approve may propose and approve. Accounts, taxes and payment rules always need two.",
+  "helpFr": "Activé (défaut) : deux personnes. Désactivé : une seule personne ayant le droit d’approuver peut proposer et approuver. Comptes, taxes et règles de paiement en exigent toujours deux.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=billing_setup_needs_second_person.value"
+  }
+ },
+ {
+  "key": "workflowRules.registration.identity_second_person",
+  "module": "M01",
+  "labelEn": "Another person than the registrar verifies the patient’s identity",
+  "labelFr": "Une autre personne que celle qui a enregistré le patient vérifie son identité",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/registration.identity_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A reception with one person could never verify an identity, so it is a setting. Never a setting: a verification names its evidence. A proof of identity for another service names a second person only when there was one; otherwise it is a provisional proof. Enforced by the service and by the database, which reads who registered the patient (V1543). The history of the record and the audit log say when one person did both.",
+  "table": "clinical_workflow_rules; patient_identity_events",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who registered the patient cannot verify. Off: the same person may, with the document in hand, and the history says so.",
+  "helpFr": "Activé (défaut) : la personne qui a enregistré le patient ne peut pas vérifier. Désactivé : elle le peut, document en main, et l’historique l’indique.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "registration_identity_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "registration_identity_second_person_waits",
+    "fixed": {
+     "key": "registration.identity_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.triage.priority_policy_second_person",
+  "module": "M03",
+  "labelEn": "Another person approves the triage priorities",
+  "labelFr": "Une autre personne approuve les priorités du triage",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/triage.priority_policy_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A hospital with one person in charge of triage could never put its priorities in force, so it is a setting. Never a setting: the priorities cite their source and a decided version never changes. The database stamps the rule on the decision (V1542). A decision by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; triage_acuity_policy_versions",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed cannot decide. Off: the same person may, when they hold the right to decide.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé ne peut pas décider. Désactivé : elle le peut si elle en a le droit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "triage_priority_policy_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "triage_priority_policy_second_person_waits",
+    "fixed": {
+     "key": "triage.priority_policy_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.medication.lists_second_person",
+  "module": "M08",
+  "labelEn": "Another person approves the prescribing rules and the interaction list",
+  "labelFr": "Une autre personne approuve les règles de prescription et la liste des interactions",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/medication.lists_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A hospital with one pharmacist could never put a list in force, so it is a setting. The allergy, interaction and dose checks themselves are not changed. The database stamps the rule on the approval (V1541). An approval by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; medication_governed_config",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who proposed a version cannot approve it. Off: the same person may, when they hold the right to approve.",
+  "helpFr": "Activé (défaut) : la personne qui a proposé une version ne peut pas l’approuver. Désactivé : elle le peut si elle en a le droit.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "medication_lists_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "medication_lists_second_person_waits",
+    "fixed": {
+     "key": "medication.lists_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "workflowRules.imaging.lists_second_person",
+  "module": "M12",
+  "labelEn": "Another person approves the lists of the imaging department (safety questions, report forms, critical findings, rooms)",
+  "labelFr": "Une autre personne approuve les listes du service d’imagerie (questions de sécurité, modèles de compte rendu, résultats critiques, salles)",
+  "type": "boolean",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/workflow-rules",
+  "writeApi": "POST /api/v1/clinical/workflow-rules/imaging.lists_second_person",
+  "screenId": "M29-S01",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "basis": "Default on, as the service always asked. A department with one manager could never put a list in force, so it is a setting. The connection to the image archive has its own rule (imaging.archive_second_person). The database stamps the rule on the approval (V1541). An approval by one person writes its own line in the audit log.",
+  "table": "clinical_workflow_rules; imaging_config_items",
+  "state": "form_here",
+  "clinical": true,
+  "helpEn": "On (default): the person who prepared a version cannot approve it. Off: the same person may. The connection to the image archive has its own setting.",
+  "helpFr": "Activé (défaut) : la personne qui a préparé une version ne peut pas l’approuver. Désactivé : elle le peut. La connexion à l’archive d’images a son propre réglage.",
+  "web": {
+   "read": "/api/hospital-settings/proxy/workflow-rules",
+   "valuePath": "imaging_lists_second_person",
+   "write": {
+    "path": "/api/hospital-settings/proxy/workflow-rules",
+    "command": true,
+    "fields": [
+     {
+      "name": "enabled",
+      "labelEn": "On (tick) or off",
+      "labelFr": "Activé (coché) ou désactivé",
+      "type": "boolean"
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "secondPerson": false, "secondPersonFrom": "imaging_lists_second_person_waits",
+    "fixed": {
+     "key": "imaging.lists_second_person"
+    }
+   }
+  }
+ },
+ {
+  "key": "m03.consultation.visitReuseHours",
+  "module": "M03",
+  "labelEn": "Hours an open visit is continued when the patient sees a doctor again",
+  "labelFr": "Heures pendant lesquelles une visite ouverte est reprise quand le patient revoit un médecin",
+  "unitEn": "h",
+  "unitFr": "h",
+  "type": "integer",
+  "default": null,
+  "min": 0,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "Empty until the hospital sets it: the installation's own value (MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS, 24 hours) then applies. A stay in hospital is never continued as a consultation.",
+  "helpEn": "24 at installation. 0 always opens a new visit.",
+  "helpFr": "24 à l’installation. 0 ouvre toujours une nouvelle visite.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "visitReuseHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours an open visit is continued when the patient sees a doctor again",
+      "labelFr": "Heures pendant lesquelles une visite ouverte est reprise quand le patient revoit un médecin",
+      "type": "integer",
+      "required": true,
+      "min": 0,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "VISIT_REUSE_HOURS"
+    }
+   }
+  }
+ },
+ {
+  "key": "statistics.outcomeLateHours",
+  "module": "M28",
+  "labelEn": "Hours after which a proposed outcome of a stay counts as waiting too long",
+  "labelFr": "Heures après lesquelles l’issue proposée d’un séjour compte comme en attente depuis trop longtemps",
+  "unitEn": "h",
+  "unitFr": "h",
+  "type": "integer",
+  "default": 48,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "48 hours, as the statistics always counted. Only the count and its list change; no record does. Kept with the reception and triage settings (consultation_arrival_settings), which the clinical service versions.",
+  "helpEn": "48 (default). Used by the quality figures of the statistics.",
+  "helpFr": "48 (défaut). Utilisé par les chiffres de qualité des statistiques.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "outcomeLateHours",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Hours after which a proposed outcome of a stay counts as waiting too long",
+      "labelFr": "Heures après lesquelles l’issue proposée d’un séjour compte comme en attente depuis trop longtemps",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 720
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "OUTCOME_LATE_HOURS"
+    }
+   }
+  }
+ },
+ {
+  "key": "statistics.orderOverdueDays",
+  "module": "M28",
+  "labelEn": "Days after which a test or a scan without its result counts as overdue",
+  "labelFr": "Jours après lesquels une analyse ou un examen d’imagerie sans résultat compte comme en retard",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "integer",
+  "default": 7,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "7 days, as the statistics always counted. Only the count and its list change; no order does. Kept with the reception and triage settings (consultation_arrival_settings), which the clinical service versions.",
+  "helpEn": "7 (default). Used by the laboratory and imaging figures of the statistics.",
+  "helpFr": "7 (défaut). Utilisé par les chiffres de laboratoire et d’imagerie des statistiques.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "orderOverdueDays",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Days after which a test or a scan without its result counts as overdue",
+      "labelFr": "Jours après lesquels une analyse ou un examen d’imagerie sans résultat compte comme en retard",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 365
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "ORDER_OVERDUE_DAYS"
+    }
+   }
+  }
+ },
+ {
+  "key": "m04.wards.shiftPlanDays",
+  "module": "M04",
+  "labelEn": "Days ahead a nurse may be assigned to a ward or a bed",
+  "labelFr": "Jours à l’avance pour affecter un infirmier à un service ou à un lit",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "type": "integer",
+  "default": 14,
+  "min": 1,
+  "max": 90,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/clinical/adt/ward-list-settings",
+  "writeApi": "POST /api/v1/clinical/adt/ward-list-settings",
+  "screenId": "M04-S04",
+  "permission": "clinical:workflow_rules",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "adt_ward_list_settings (V660, V1544)",
+  "basis": "14 days, as the service always allowed: two weeks of shifts. One assignment still covers at most 24 hours.",
+  "helpEn": "14 (default). A hospital that plans its month ahead chooses 31 or more.",
+  "helpFr": "14 (défaut). Un hôpital qui planifie le mois à l’avance choisit 31 ou plus.",
+  "web": {
+   "read": "/api/beds/proxy/ward-list-settings",
+   "valuePath": "shiftPlanDays",
+   "write": {
+    "path": "/api/beds/proxy/ward-list-settings",
+    "command": true,
+    "versionFrom": "version",
+    "versionName": "version",
+    "fields": [
+     {
+      "name": "shiftPlanDays",
+      "labelEn": "Days ahead a nurse may be assigned to a ward or a bed",
+      "labelFr": "Jours à l’avance pour affecter un infirmier à un service ou à un lit",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 90
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ {
+  "key": "visitor_pass_max_hours",
+  "module": "M24",
+  "labelEn": "Longest validity of a visitor pass, in hours",
+  "labelFr": "Durée maximale de validité d’un laissez-passer visiteur, en heures",
+  "helpEn": "24 (default). A longer pass suits a relative who stays with a patient.",
+  "helpFr": "24 (défaut). Un laissez-passer plus long convient à un proche qui reste avec un patient.",
+  "unitEn": "h",
+  "unitFr": "h",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 720,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "clinical": false,
+  "basis": "24 hours, as the service and the table always held. The hours in force are stamped on each pass when it is issued (V1562); a later change touches no pass already given."
+ }
+]

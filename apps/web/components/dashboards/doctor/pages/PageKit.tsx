@@ -84,10 +84,10 @@ export function Pill({tone,children}:{tone:Tone;children:ReactNode}){return <spa
 /** A tile figure with no read behind it: the words in place of the figure, never a zero. */
 export function NoFigure({lang}:{lang:Lang}){return <span className={drawn.notYet}>{lang==="fr"?"Pas encore de chiffre":"No count yet"}</span>;}
 
-/** What the page's reads came to: loading while all are on the way, then one line per failed or refused read (never "nothing"). */
+/** What the page's reads came to: loading while any of them is on the way (a list that is not whole yet is never just empty), one line per failed or refused read (never "nothing"). */
 export function ReadLines({reads,lang}:{reads:readonly (readonly [string,ReadPhase])[];lang:Lang}){
  const failed=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],denied=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
- const loading=reads.length>0&&reads.every(([,p])=>p==="reading");
+ const loading=reads.some(([,p])=>p==="reading");
  return <div aria-live="polite" data-drawn-reads="">
   {loading&&<StateMessage kind="loading" message={lang==="fr"?"Lecture…":"Reading…"}/>}
   {failed.length>0&&<StateMessage kind="unavailable" message={(lang==="fr"?"Lecture impossible, cela ne signifie pas qu’il n’y a rien : ":"Could not be read, which does not mean there is nothing: ")+failed.join(", ")+"."}/>}

@@ -58,6 +58,20 @@ async function asked(file,name,props,answer){
 }
 const often=(count,part)=>[...count].filter(([u])=>u.includes(part)).reduce((n,[,c])=>n+c,0);
 
+test("the laboratory home shows the value in force and says when a correction of it waits",async()=>{
+ const order=n=>({orderId:id(n),patientId:id(n),status:"VERIFIED",priority:"ROUTINE",testCodes:["T"],testNames:["Test"],requestedAt:"2026-12-22T08:0"+n+":00Z",releasedAt:"2026-12-22T09:00:00Z"});
+ const value=(n,x,beingCorrected)=>({orderId:id(n),valueNumeric:x,unit:"mmol/L",status:"VERIFIED",beingCorrected});
+ for(const [lang,word] of [["en","Being corrected"],["fr","En cours de correction"]]){
+  const {text}=await asked("components/dashboards/diagnostics/DiagnosticsDashboard.tsx","DiagnosticsDashboard",{role:"laboratory",lang,sessionKey:"s",user:"Test"},
+   u=>u.includes("/orders/status/VERIFIED")?{orders:[1,2].map(order)}:u.includes("results/first/")?{results:[value(1,"5.2",false),value(2,"6.1",true)]}:u.includes("day-figures")?{today:{},previousDay:{},late:0}:u.includes("/api/lab/")?{orders:[],results:[],analyzers:[]}:undefined);
+  assert.ok(text.includes("5.2 mmol/L"));assert.ok(text.includes("6.1 mmol/L"+word));assert.equal(text.split(word).length-1,1);
+ }
+});
+test("tests in progress count the samples of the worklist the tile opens",()=>{
+ const java=readFileSync(path.join(root,"services/clinical-core/src/main/java/org/medicuria/laboratory/LabAggregateService.java"),"utf8");
+ assert.match(java,/s\.status='RECEIVED' AND o\.status<>'CANCELLED' AND \(o\.status<>'VERIFIED' OR EXISTS/);
+ assert.match(readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8"),/figure\("inProgress",known\(benchPhase\)\?v\.bench\.length:null\)/);
+});
 test("the laboratory home asks for the day's figures once, and for the latest results in one call",async()=>{
  const order=n=>({orderId:id(n),patientId:id(n),status:"VERIFIED",priority:"ROUTINE",testCodes:["T"],testNames:["Test"],requestedAt:"2026-12-22T08:0"+n+":00Z",releasedAt:"2026-12-22T09:00:00Z"});
  const {count}=await asked("components/dashboards/diagnostics/DiagnosticsDashboard.tsx","DiagnosticsDashboard",{role:"laboratory",lang:"en",sessionKey:"s",user:"Test"},
@@ -108,7 +122,7 @@ test("a long item list is read to its last page, a growing one by its latest pag
 test("the gate home shows visitors, takes one step per press and says when a list is not in the job",async()=>{
  const pass=(n,status)=>({id:id(n),code:"ABCD-"+n,visitorName:"Visitor "+n,phone:null,wardLabel:"Ward A",validFrom:"2026-12-01T08:00:00Z",validUntil:"2099-12-22T18:00:00Z",status,checkedInAt:"2026-12-22T08:00:00Z"});
  const {count,text}=await asked("components/gate/GateHome.tsx","GateHome",{user:"Test"},
-  u=>u.includes("visitors/on-site")?{items:[pass(2,"CHECKED_IN")]}:u.includes("visitors/passes")?{items:[pass(1,"ISSUED"),pass(2,"CHECKED_IN")]}:u.includes("visitors/blocked")?{items:[]}:undefined);
+  u=>u.includes("visitors/on-site")?{items:[pass(2,"CHECKED_IN")]}:u.includes("visitors/passes")?{items:[pass(1,"ISSUED"),pass(2,"CHECKED_IN")],maxHours:3}:u.includes("visitors/blocked")?{items:[]}:undefined);
  for(const x of ["passes","on-site","blocked"])assert.equal(often(count,"visitors/"+x),1,x);
  assert.match(text,/Visitor 1/);assert.match(text,/Check out/);assert.equal(text.match(/Visitor 2/g).length,1,"a visitor inside is listed once");
  assert.doesNotMatch(text,/payroll|leave|Today's arrivals|could not be read/i);

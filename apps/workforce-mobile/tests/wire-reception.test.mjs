@@ -207,6 +207,9 @@ test('visitors: pass then entry; without the gate right the guard lets them in; 
   let calls = hospital(ok);
   await w.actions['Sign a visitor in'].submit({ values, row: null, key: KEY, ctx: desk });
   await w.actions['Sign a visitor in'].submit({ values, row: null, key: KEY, ctx: desk });
+  // The longest validity is read once per entry (gate-pass-hours.test.mjs); what is sent is the same twice.
+  assert.equal(calls.filter((c) => c.method === 'GET').length, 1);
+  calls = calls.filter((c) => c.method !== 'GET');
   assert.deepEqual(calls.slice(0, 2), calls.slice(2));
   assert.deepEqual({ ...calls[0].body, validUntil: '' }, { visitorName: 'Test Visitor', phone: null, patientRef: 'Test Person', wardLabel: 'Ward A', validFrom: null, validUntil: '' });
   assert.equal(calls[1].key, stepKey(KEY, 1));
@@ -417,6 +420,14 @@ test('emergency: when the reason cannot be stored the visit still goes on as an 
   assert.deepEqual(sent(calls).map((c) => [c.body.visitType, c.body.payLaterReason]), [['EMERGENCY', 'Bleeding'], ['EMERGENCY', undefined]]);
   assert.match(r.message, /reason was not kept/);
 });
+test('emergency: when the session could not be read, nothing is sent again without its reason', async () => {
+  const w = SCREENS.arrivals.rowActions['Emergency: skip payment'], [row] = await rows('arrivals');
+  for (const body of [{ error: 'identity_unavailable' }, { code: 'identity_unavailable' }, { code: 'service_unavailable' }]) {
+    const calls = hospital({ ...base, [`POST ${ARR}/${A1}/identify`]: [503, body], [`GET ${PAT}/names`]: { items: [person(P1)] } });
+    await assert.rejects(w.submit({ values: { 0: P1, 4: 'Bleeding' }, row, key: stepKey(KEY, 84), ctx: desk }), status(503));
+    assert.deepEqual([...new Set(sent(calls).map((c) => c.body.payLaterReason))], ['Bleeding']);
+  }
+});
 test('confirm arrival: a second ticket for the same patient is explained', async () => {
   const w = SCREENS.arrivals.rowActions['Confirm arrival'], [row] = await rows('arrivals');
   hospital({ ...base, [`POST ${ARR}/${A1}/identify`]: [409, { code: 'already_arrived' }] });
@@ -517,4 +528,44 @@ test('visitors at the gate: the drawn question about the identity card is asked,
 test('records office: a tab the system can never fill is left out, and an empty page says why', () => {
   assert.deepEqual(SCREENS['w-rec-documents'].list.noTabs, ['To file']);
   assert.match(SCREENS['w-rec-release'].noList, /\w.*\|\w/);
+});
+test('register: starts with the hospital’s own language and document rule; unread settings change nothing', async () => {
+  const w = SCREENS['reception:register'].actions.Register, S = `GET ${PAT}/reception-settings`, set = (language, doc) => ({ [S]: { settings: [{ key: 'm01.reception.defaultRegistrationLanguage', value: language }, { key: 'm01.reception.identityDocumentType', value: doc }] } });
+  hospital(set('fr', 'OPTIONAL'));
+  assert.deepEqual(await w.initial(desk, null), { 9: 'French', 6: 'No document presented' });
+  hospital(set('en', 'REQUIRED'));
+  assert.deepEqual(await w.initial(desk, null), { 9: 'English' });
+  hospital({ [S]: [403, {}] });
+  assert.deepEqual(await w.initial(desk, null), {});
+});
+test('no answer: the button stands on a called ticket only where the hospital shows it', async () => {
+  const called = { ...base, [`GET ${QUEUE}`]: { entries: [{ ...entry, state: 'CALLED', calledCount: 1, calledAt: '2026-12-24T09:00:00Z' }] } };
+  const w = SCREENS.arrivals.rowActions['No answer|Pas de réponse'];
+  const shown = async (settings) => w.when((await rows('arrivals', { ...called, ...(settings ? { [`GET ${PAT}/reception-settings`]: { settings } } : {}) })).find((r) => r.id === A2));
+  const key = 'm01.reception.noAnswerButton';
+  assert.equal(await shown([{ key, value: 'SHOWN' }]), true);
+  assert.equal(await shown([{ key, value: 'HIDDEN' }]), false);
+  assert.equal(await shown(null), false);
+});
+test('clinic times: the button goes where the hospital does not let this job open them', async () => {
+  const w = SCREENS['w-appointments'], open = w.actions['Open clinic times|Ouvrir des créneaux'], S = 'scheduling/scheduling';
+  const load = async (answer) => { hospital({ ...base, [`GET ${S}/appointments/day`]: { items: [] }, [`GET ${S}/reception-publish-settings`]: answer }); await w.list.load(desk); return open.offered(); };
+  assert.equal(await load({ viewerMayPublish: false }), false);
+  assert.equal(await load({ viewerMayPublish: true }), true);
+  assert.equal(await load([503, {}]), true); // not read: the service decides
+});
+test('identity documents: the hospital’s own list with its words, else the built-in one', async () => {
+  const f = SCREENS['reception:register'].actions.Register.fields, doc = f[6], issuer = f[18];
+  const code = (c, en, fr, x) => ({ codeId: c, codeKind: 'IDENTIFIER_SYSTEM', code: c, labelEn: en, labelFr: fr, issuerRequired: false, status: 'ACTIVE', ...x });
+  const ask = async (answer) => { hospital({ ...base, [`GET ${PAT}/attribute-codes`]: answer }); return doc.options(desk, null); };
+  const own = await ask({ items: [code('PASSPORT', 'Travel passport', 'Passeport'), code('REFUGEE_CARD', 'Refugee card', 'Carte de réfugié', { issuerRequired: true }), code('OLD', 'Old', 'Ancien', { status: 'PROPOSED' }), code('PHONE', 'Phone', 'Téléphone', { codeKind: 'CONTACT_USE' })] });
+  assert.deepEqual(own.map((o) => [o.value, o.label]), [['Passport', 'Travel passport'], ['REFUGEE_CARD', 'Refugee card'], ['No document presented', 'No document presented']]);
+  assert.equal(issuer.when({ 6: 'REFUGEE_CARD' }), true);
+  assert.equal(issuer.when({ 6: 'Passport' }), false);
+  const calls = hospital({ ...base, [`POST ${PAT}/search`]: { items: [] }, [`POST ${PAT}`]: [201, { patientId: P2 }] });
+  await SCREENS['reception:register'].actions.Register.submit({ values: { ...newPerson, 6: 'REFUGEE_CARD', 7: 'R-1', 18: 'UNHCR' }, row: null, key: stepKey(KEY, 91), ctx: desk });
+  const made = sent(calls).find((c) => c.path === PAT).body;
+  assert.deepEqual([made.identityDocumentType, made.identityDocumentNumber, made.identityDocumentIssuer], ['REFUGEE_CARD', 'R-1', 'UNHCR']);
+  for (const none of [[403, {}], { items: [] }]) assert.equal((await ask(none)).length, 6);
+  assert.equal(issuer.when({ 6: 'REFUGEE_CARD' }), false);
 });

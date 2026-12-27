@@ -69,6 +69,19 @@ export function ownHomeArea(profile,statuses){
 }
 
 /**
+ * True when the person's own home cannot be chosen because the rights were not read: the service of their home area did not answer, or no service said
+ * who they are. The page then says so and tries again, instead of showing a general home without the person's tools. A refusal or a module that is off
+ * is an answer and is not "unread".
+ */
+export function homeUnread(profile,statuses){
+ const area=profileHome(profile);
+ if(area)return !BOARD_AREAS.includes(area)&&statuses?.[area]==="unreachable";
+ if(isProfile(profile))return false;
+ const all=Object.values(statuses??{});
+ return all.includes("unreachable")&&!all.includes("available");
+}
+
+/**
  * Menu entries this session can be sure it cannot use: role-nav "permissions" maps a screen id or an address prefix to
  * [service, any-of permissions]. An entry is hidden only when that service answered with its permission list and none is held;
  * an unknown answer hides nothing (the page itself still refuses).

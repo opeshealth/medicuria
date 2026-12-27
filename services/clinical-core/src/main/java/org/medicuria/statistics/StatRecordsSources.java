@@ -1,6 +1,7 @@
 package org.medicuria.statistics;
 
 import java.util.*;
+import org.medicuria.triage.api.ArrivalSettingReads;
 
 /**
  * The row-level source of each statistics indicator that has one: the SAME tables, joins and predicates as the area that counts it, written as a
@@ -251,7 +252,7 @@ final class StatRecordsSources {
    +" o.status='CONFIRMED' AND o.outcome<>'ADMISSION_CANCELLED' AND o.confirmed_at>=p.s AND o.confirmed_at<p.e AND NOT EXISTS (SELECT 1 FROM encounter_diagnoses d"
    +" WHERE d.tenant_id=o.tenant_id AND d.facility_id=o.facility_id AND d.encounter_id=o.encounter_id AND d.status='ACTIVE' AND d.diagnosis_role='PRIMARY')");
   add("quality.diagnoses_with_local_code","diagnosis","",String.format(DIAGNOSIS,"d.recorded_at")+"WHERE d.status='ACTIVE' AND d.code_system='LOCAL' AND d.recorded_at>=p.s AND d.recorded_at<p.e");
-  add("quality.outcomes_awaiting_confirmation_48h","encounter_outcome","",String.format(OUTCOME,"o.proposed_at")+" o.status='PROPOSED' AND o.proposed_at<p.cut-interval '48 hours'");
+  add("quality.outcomes_awaiting_confirmation_48h","encounter_outcome","",String.format(OUTCOME,"o.proposed_at")+" o.status='PROPOSED' AND o.proposed_at<p.cut-make_interval(hours=>"+ArrivalSettingReads.OUTCOME_LATE_HOURS+")");
   add("quality.newborn_without_mother_link","patient","",
    "SELECT r.tenant_id,r.patient_id::text AS record_id,r.recorded_at AS occurred_at,r.patient_id,NULL::text AS place,NULL::text AS status FROM patient_provisional_reasons r CROSS JOIN p"
    +" WHERE r.reason='NEWBORN' AND r.mother_patient_id IS NULL AND r.recorded_at>=p.s AND r.recorded_at<p.e");
@@ -283,7 +284,7 @@ final class StatRecordsSources {
    "SELECT r.tenant_id,r.result_id::text AS record_id,r.verified_at AS occurred_at,r.patient_id,NULL::text AS place,r.status AS status FROM lab_results r"
    +" JOIN lab_specimens s ON (s.tenant_id,s.facility_id,s.specimen_id)=(r.tenant_id,r.facility_id,r.specimen_id) CROSS JOIN p"
    +" WHERE r.status IN ('VERIFIED','AMENDED') AND r.verified_at>=p.s AND r.verified_at<p.e AND s.collected_at IS NULL");
-  add("laboratory.orders_open_over_7_days","lab_order","",String.format(ORDER,"requested_at")+"o.requested_at<p.cut-interval '7 days' AND o.status NOT IN ('VERIFIED','CANCELLED')");
+  add("laboratory.orders_open_over_7_days","lab_order","",String.format(ORDER,"requested_at")+"o.requested_at<p.cut-make_interval(days=>"+ArrivalSettingReads.ORDER_OVERDUE_DAYS+") AND o.status NOT IN ('VERIFIED','CANCELLED')");
 
   // ---- imaging: one record is one examination request, one acquisition, or one report version.
   add("imaging.examinations_requested","imaging_request","modality,code,codeSystem",String.format(EXAM,"created_at")+"q.created_at>=p.s AND q.created_at<p.e");
@@ -307,7 +308,7 @@ final class StatRecordsSources {
   add("imaging.verified_before_performed_time","imaging_report","",FIRST_REPORT+" AND rv.verified_at<a.performed_at");
   add("imaging.acquired_over_7_days_without_verified_report","imaging_acquisition","",
    "SELECT a.tenant_id,a.acquisition_id::text AS record_id,a.performed_at AS occurred_at,q.patient_id,NULL::text AS place,a.outcome AS status FROM imaging_acquisitions a"
-   +REQUEST+"(a.tenant_id,a.facility_id,a.request_id) CROSS JOIN p WHERE a.performed_at<p.cut-interval '7 days' AND NOT EXISTS (SELECT 1 FROM imaging_report_versions v"
+   +REQUEST+"(a.tenant_id,a.facility_id,a.request_id) CROSS JOIN p WHERE a.performed_at<p.cut-make_interval(days=>"+ArrivalSettingReads.ORDER_OVERDUE_DAYS+") AND NOT EXISTS (SELECT 1 FROM imaging_report_versions v"
    +" WHERE (v.tenant_id,v.facility_id,v.request_id)=(a.tenant_id,a.facility_id,a.request_id) AND v.status='VERIFIED')");
  }
 }

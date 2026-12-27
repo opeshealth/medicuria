@@ -16,8 +16,8 @@ export const RULE_SETTINGS:Rule[]=[
  {field:"requestApproval",module:"M22",key:"request_office_approval_required",toField:yes,toValue:f=>on(f)?1:0},
  {field:"inspection",module:"M22",key:"receipt_quarantine_on_receipt",toField:yes,toValue:f=>on(f)?1:0},
  {field:"hodApproval",module:"M22",key:"request_head_approval_required",toField:yes,toValue:f=>on(f)?1:0},
- /** A second person counts / signs = one person may NOT do both. */
- {field:"secondCount",module:"M22",key:"stock_forms_single_person_allowed",toField:v=>Number(v)===1?"":"1",toValue:f=>on(f)?0:1},
+ /** The correction after a count: the same setting as on the control panel (V1662). Who signs the stock forms is another setting. */
+ {field:"secondCount",module:"M22",key:"adjustment_needs_second_person",toField:yes,toValue:f=>on(f)?1:0},
 ];
 /** Settings whose value the form changed, with the version read when the dialog opened; a bad number refuses the whole form. */
 export function ruleChanges(v:Record<string,string>,current:Record<string,RuleSetting>):{module:"M21"|"M22";key:string;value:number|string;version:number}[]|string{

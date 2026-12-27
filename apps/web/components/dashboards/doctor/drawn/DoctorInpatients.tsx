@@ -11,6 +11,7 @@
  * come from /doctor-rounds (a saved ward round note, or a doctor's round recorded at the bed, on the hospital's day); a reserved bed carries the
  * visit it is held for, and Release ends that reservation (encounter.release_bed_proposal). Discharge keeps asking who authorises it: a rule.
  */
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {DateInput} from "../../../ui/DateInput";
 import {BedMark} from "../../../ui/BedMark";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -27,6 +28,7 @@ import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
 import {StayOpenWork} from "../../../encounters/StayOpenWork";
 import {latestReading,vitalsLine,type VitalRead} from "../../../../lib/clinical/vitals-line.mjs";
+import {fewAtOnce} from "../../../../lib/clinical/few-at-once.mjs";
 import {dischargePlan,dischargeSummaryRoom,leftWords,tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {commandIds,directedTaskRequest,refusal} from "../../../../lib/nursing/task-direction";
@@ -429,14 +431,14 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
     <td><span data-row-actions=""><Btn primary icon={ArrowRight} onClick={()=>{setSub(0);setDrawer({kind:"bed",ward:w.name||w.ward,b:x});}}>{t.open}</Btn></span></td></tr>)}),
  };
  // Read before the early return below: a hook that is sometimes skipped makes the page fail when Admission or Transfer is opened.
- const dx=useStayDiagnoses(visits.map(v=>v.encounterId));
+ const dx=useStayDiagnoses(visits.map(v=>v.encounterId)),theatreOn=useModuleOn("M14");
  if(sub>0)return <Page data-drawn-doctor="inpatients-other"><GenericDrawn item={{en:"Inpatients",fr:"Hospitalisés"}} icon={Bed} screens={INPATIENT_SCREENS} sub={sub} onSub={setSub} lang={lang} wired={wired}>{sub===3?<AdmissionAssessmentDrawn lang={lang}/>:sub===4?<TransferCoordinationDrawn lang={lang}/>:undefined}</GenericDrawn><div className={cx.end}/></Page>;
  const dxText=(id:string)=>{const d=dx[id];return d===undefined||d==="reading"?"…":d==="unread"?<span className={cx.why}>{t.dxUnread}</span>:d.length?d.join("; "):t.dxNone;};
  const BEDWORD={occupied:t.occupied,free:t.free,reserved:t.reserved,cleaning:t.cleaning,out:t.out},BEDLINE={free:t.readyFor,reserved:t.heldFor,cleaning:t.beingCleaned,out:t.outLine,occupied:""};
  return <Page data-drawn-doctor="inpatients">
   {/* Page actions belong in the heading row, one size, the main one last at the right. */}
   <Head icon={Bed} title={t.title} line={t.line} id="ip-title" actions={<>
-   <Btn icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn><Btn icon={Scissors} href={screenPath("M14-S01")}>{t.theatre}</Btn><Btn icon={FileBadge} onClick={()=>setDrawer({kind:"death"})}>{t.death}</Btn>
+   <Btn icon={BedDouble} href={screenPath("M04-S08")}>{t.wardRound}</Btn>{theatreOn&&<Btn icon={Scissors} href={screenPath("M14-S01")}>{t.theatre}</Btn>}<Btn icon={FileBadge} onClick={()=>setDrawer({kind:"death"})}>{t.death}</Btn>
    <Btn icon={Bed} onClick={()=>setSub(3)}>{t.admitTransfer}</Btn><Btn icon={LogOut} onClick={()=>setTab("discharges")}>{t.discharge}</Btn>
    <Btn primary icon={Bed} onClick={()=>setDrawer({kind:"admit"})}>{t.admit}</Btn>
    <PageMore lang={lang} items={[{key:"transfer",icon:ArrowRightLeft,label:t.transferPatient,onClick:()=>setSub(4)},{key:"assignments",icon:Users,label:t.assignments,onClick:()=>setSub(1)},{key:"beds",icon:Bed,label:t.bedBoard,onClick:()=>setSub(2)}]}/></>}/>
@@ -655,14 +657,20 @@ export default DoctorInpatients;
 /** The latest vital signs of a stay, each measure read to its newest value from the longitudinal record (the chart's own read): "—" when none is recorded, words when a read failed. */
 // Oxygen is written as "on room air" or "on oxygen"; the newer of the two is shown.
 const VITAL_CODES=[["BP_SYSTOLIC"],["BP_DIASTOLIC"],["HEART_RATE"],["BODY_TEMPERATURE"],["SPO2","SPO2_ROOM_AIR","SPO2_ON_OXYGEN"]] as const;
+/** At most this many reads at once for the whole list: each patient takes seven, and a long list used to ask them all in the same second. Software limit, not a hospital choice. */
+const readVitals=fewAtOnce(4);
+/** What was just read for a stay, so opening its drawer does not read the same seven again. Only complete answers are kept, and for a short time. */
+const JUST_READ_MS=20_000,justRead=new Map<string,{at:number;reads:VitalRead[]}>();
 function LatestVitals({patientId,encounterId,lang}:{patientId:string;encounterId:string;lang:Lang}){
  const [line,setLine]=useState<string|null>(null);
  useEffect(()=>{
   const c=new AbortController();
   const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId)+"/"+encodeURIComponent(encounterId);
-  const get=(address:string):Promise<unknown>=>fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal}).then(r=>r.ok?r.json():null);
+  const kept=justRead.get(base);
+  if(kept&&Date.now()-kept.at<JUST_READ_MS){setLine(vitalsLine(kept.reads,lang));return;}
+  const get=(address:string):Promise<unknown>=>readVitals(()=>fetch(address,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:c.signal}).then(r=>r.ok?r.json():null));
   void Promise.all(VITAL_CODES.map(codes=>latestReading(base,codes,get).catch(():VitalRead=>({ok:false}))))
-   .then(v=>{if(!c.signal.aborted)setLine(vitalsLine(v,lang));});
+   .then(v=>{if(c.signal.aborted)return;if(v.every(r=>r.ok))justRead.set(base,{at:Date.now(),reads:v});setLine(vitalsLine(v,lang));});
   return()=>c.abort();
  },[patientId,encounterId,lang]);
  return <>{line??"…"}</>;

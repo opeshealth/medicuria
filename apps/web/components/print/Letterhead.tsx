@@ -42,8 +42,8 @@ export function PrintSigns({paper="a4",lang}:{paper?:Paper;lang:PrintLang}){retu
 export function PrintDeskFooter({model,paper="a4",words,printedAt,printedBy,copyNumber,pages}:{model:LetterheadModel;paper?:Paper;words:DeskFootWords;printedAt:string;printedBy?:string|null;copyNumber?:number|null;pages?:number|null}){
  return toReact(deskFootNode(model,paper,words,{printedAt,printedBy,copyNumber,pages}));
 }
-export function PrintFooter({model,paper="a4",lang,printedAt,printedBy,copyNumber,checkCode,verifyUrl}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null}){
+export function PrintFooter({model,paper="a4",lang,printedAt,printedBy,copyNumber,checkCode,verifyUrl,business}:{model:LetterheadModel;paper?:Paper;lang:PrintLang;printedAt?:string|null;printedBy?:string|null;copyNumber?:number|null;checkCode?:string|null;verifyUrl?:string|null;business?:boolean}){
  // A paper printed through printWithRelease shows the copy number and QR the release service gave, unless the caller passed its own.
  const rel=useSyncExternalStore(subscribePrintRelease,currentPrintRelease,()=>null);
- return toReact(footNode(model,paper,lang,{printedAt,printedBy,copyNumber:copyNumber??rel?.copyNumber??null,checkCode:checkCode??rel?.verificationCode??null,verifyUrl:verifyUrl??verifyUrlOf(rel)}));
+ return toReact(footNode(model,paper,lang,{printedAt,printedBy,copyNumber:copyNumber??rel?.copyNumber??null,checkCode:checkCode??rel?.verificationCode??null,verifyUrl:verifyUrl??verifyUrlOf(rel),business}));
 }

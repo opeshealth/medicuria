@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 import { createFileKv } from '../offline/fileKv';
 import { MEDICURIA } from '../medicuria/config';
+import { followHospitalDisplay } from './display';
 import { followHospitalZone } from './zone';
 import { NO_IDENTITY, parseIdentity, type HospitalIdentity } from './parse';
 
@@ -46,5 +47,5 @@ export function refreshHospitalIdentity(): Promise<void> {
 }
 export const getHospitalIdentity = () => current;
 export function useHospitalIdentity(): HospitalIdentity {
-  return useSyncExternalStore((l) => { listeners.add(l); void refreshHospitalIdentity(); void followHospitalZone(); return () => { listeners.delete(l); }; }, getHospitalIdentity, getHospitalIdentity);
+  return useSyncExternalStore((l) => { listeners.add(l); void refreshHospitalIdentity(); void followHospitalZone(); void followHospitalDisplay(); return () => { listeners.delete(l); }; }, getHospitalIdentity, getHospitalIdentity);
 }

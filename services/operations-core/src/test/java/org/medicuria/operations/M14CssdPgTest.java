@@ -79,6 +79,15 @@ final class M14CssdPgTest {
   assertEquals(LocalDate.now(java.time.ZoneId.of(System.getenv().getOrDefault("MEDICURIA_OPERATIONS_FACILITY_ZONE","Africa/Douala"))).plusDays(30).toString(),after.get("sterileUntil"),"shipped shelf life setting, hospital day");
   assertEquals(e.count("m14_audit_events","subject LIKE 'cycle:%'"),e.count("m14_outbox o","EXISTS(SELECT 1 FROM medicuria_operations.m14_audit_events a WHERE a.event_id=o.event_id AND a.subject LIKE 'cycle:%')"));
  }
+ /** Setting cssd_release_needs_second_person = 0 (V1673): the person who started the cycle may release it, and the audit says so. */
+ @Test void onePersonReleasesOnceTheHospitalSaysSo(){
+  ready();var e=new Env();String m=e.machine(),set=e.packedSet();String cycle=e.startedCycle(m,set);
+  e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M14','cssd_release_needs_second_person','0'::jsonb,?)",e.A().cell(),e.A().facility(),e.B().actor());
+  e.s.decideCycle(e.A(),UUID.fromString(cycle),cmd("decision","RELEASE"));
+  assertEquals("STERILE",e.set(set).get("state"));
+  assertEquals(1L,e.count("m14_audit_events","action='CSSD_CYCLE_DECIDED_WITHOUT_SECOND_PERSON' AND subject='cycle:"+cycle+"'"));
+ }
  @Test void theDatabaseRefusesAReleaseByTheStarterWhateverTheService(){
   ready();var e=new Env();String m=e.machine(),set=e.packedSet();String cycle=e.startedCycle(m,set);
   e.s.recordValues(e.A(),UUID.fromString(cycle),cmd("temperatureC",134,"pressureBar",2,"holdingMinutes",4,"indicator","PASS"));

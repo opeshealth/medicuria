@@ -25,6 +25,7 @@ import {OpsLangProvider,OpsLangSwitch,Tx,codeLabel,columnLabel,useOpsLang,type T
 import {lookup,type Key,type Lang} from "../lib/ops-lang/i18n";
 import styles from "../app/workforce/operations/operations.module.css";
 import screenFlows from "../lib/operations-screen-flows.json";
+import {useFacilityLists} from "../lib/settings/use-facility-codes";
 import {EvidencePanel,EVIDENCE_MODULES} from "./EvidencePanel";
 import {RequiredNote} from "./dashboards/kit/Form";
 import {Badge,FacilityDateTimeInput,StateMessage,TabList,TabPanel,confirmAccessible} from "./dashboards/kit";
@@ -76,8 +77,8 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("safetyClass","Biomedical safety class"),D("assetRef","Asset ID"),D("technicianRef","Assigned technician (workforce member ID on shift)"),
   D("workOrderRef","Work order reference"),D("inspectionRef","Independent inspection"),D("conditionCode","Condition"),
   D("dueAt","Maintenance due date","datetime"),D("description","Maintenance notes"),
-  D("requestCategory","Facility category (code of the hospital list, see Hospital settings)"),
-  D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method (code of the hospital list, see Hospital settings)")]},
+  D("requestCategory","Kind of problem"),
+  D("disposalRef","Disposal evidence reference"),D("disposalMethod","Disposal method")]},
  M25:{recordTypes:["TRIP","VEHICLE"],fields:[
   D("title","Transport request / vehicle","text",true),D("vehicleRef","Qualified vehicle ID"),
   D("driverRef","Driver identifier"),D("originRef","Origin facility/location"),
@@ -86,7 +87,7 @@ const SHAPES:Record<string,{recordTypes:string[];fields:Field[]}>={
   D("inspectionRef","Vehicle safety certificate"),D("vehicleType","Ambulance / transport type"),
   D("transferKind","PATIENT or NON_PATIENT (set at assignment; undeclared = PATIENT)"),D("consentRef","Patient transfer consent proof reference"),
   D("receivingFacilityRef","Receiving facility acceptance proof reference"),
-  D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),
+  D("requesterRef","Requester reference"),D("neededAt","Time needed","datetime"),D("crewRef","Crew reference"),D("routeRef","Route reference"),D("equipmentCheckRef","Equipment check reference"),D("departedAt","Departure time","datetime"),D("arrivedAt","Arrival time","datetime"),D("receiverRef","Receiver reference"),D("delayReason","Delay reason"),D("cancellationReason","Cancellation reason"),D("vehicleOverrideReason","Emergency: why it leaves anyway"),
   D("capacity","Passenger capacity","number"),D("description","Route notes")]},
  M29:{recordTypes:["CONFIGURATION","SERVICE"],fields:[
   D("title","Department / service","text",true),D("locationRef","Place"),
@@ -113,6 +114,8 @@ const CHOICES:Record<string,string[]>={
  "M23.severity":["LOW","MEDIUM","HIGH","CRITICAL"],"M23.safetyClass":["LOW","MEDIUM","HIGH","CRITICAL"],
  "M25.transferKind":["PATIENT","NON_PATIENT"],"M31.language":["en","fr"],"M37.channel":["internal","email","sms","push"]
 };
+/** Fields chosen from a list of the control panel, with the hospital's words. While a list cannot be read the field stays free, and the service checks it. */
+const HOSPITAL_LISTS:Record<string,string>={"M23.requestCategory":"facility_categories","M23.disposalMethod":"disposal_methods"};
 /** Fields that hold the identifier of another record of the same module: chosen by its title from the loaded records. */
 const RECORD_REFS:Record<string,string>={
  "M21.supplierRef":"SUPPLIER","M23.assetRef":"ASSET","M23.workOrderRef":"WORK_ORDER","M25.vehicleRef":"VEHICLE","M31.templateRef":"TEMPLATE"
@@ -272,6 +275,7 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   "M37-S01","M37-S03"]).has(screenId);
  const {lang,change:changeLang}=useOpsLang();
  const t:TFn=(k,vars)=>lookup(lang,k,vars).text;
+ const hospitalLists=useFacilityLists(moduleId==="M23"?"/api/operations/proxy/M23/facility-settings":null,lang);
  const fieldLabel=(f:Field)=>t(("wbf."+moduleId+"."+f.key) as Key);
  const [moduleSpec,setSpec]=useState<Module|null>(null);
  const [items,setItems]=useState<Item[]>([]);
@@ -703,7 +707,8 @@ export function OperationsWorkbench({moduleId,screenId,name,nameFr,children}:Pro
   const refType=RECORD_REFS[moduleId+"."+field.key];
   const records=refType?items.filter(item=>item.recordType===refType):[];
   // A truncated list must not hide a record, so a full page of results keeps free entry.
-  const options=choices?choices.map(v=>({value:v,label:field.key==="language"?(v==="fr"?"Français":"English"):codeLabel(t,v)}))
+  const own=hospitalLists[HOSPITAL_LISTS[moduleId+"."+field.key]??""];
+  const options=own?own.map(o=>({value:o.code,label:o.label})):choices?choices.map(v=>({value:v,label:field.key==="language"?(v==="fr"?"Français":"English"):codeLabel(t,v)}))
    :records.length&&items.length<50?records.map(item=>({value:item.id,label:String(item.fields.title||item.id.slice(0,8))+" · "+codeLabel(t,item.status)})):null;
   if(options){
    return <label className={styles.opsField} htmlFor={id} key={field.key}>

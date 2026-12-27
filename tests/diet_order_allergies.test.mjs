@@ -40,6 +40,9 @@ test("the refusal names the allergy in both languages",()=>{
  assert.match(allergyRefusal("allergen_not_excluded",["PEANUT"],"fr"),/Arachide/);
  assert.match(allergyRefusal("allergy_reconciliation_required",["ALLERGY_UNKNOWN"],"en"),/not verified/);
  assert.equal(allergyRefusal("stale_version",[],"en"),null);
+ // A replacement food refused because the allergies have no code does not say that it contains one of them.
+ assert.match(allergyRefusal("substitution_allergen_conflict",["ALLERGY_UNKNOWN"],"en"),/only written in words/);assert.match(allergyRefusal("substitution_allergen_conflict",["ALLERGY_UNKNOWN"],"fr"),/seulement écrites en mots/);
+ assert.equal(allergyRefusal("substitution_allergen_conflict",["PEANUT"],"en"),null);
 });
 test("the drawn diet form ticks the meals, asks no code and carries the service's details to the refusal",()=>{
  const c=readFileSync("apps/web/components/support-clinics/connections-18.ts","utf8"),f=c.slice(c.indexOf("const orders:Conn"),c.indexOf("const production:Conn"));

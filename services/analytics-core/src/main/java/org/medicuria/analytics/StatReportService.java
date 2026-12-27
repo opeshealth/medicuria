@@ -249,28 +249,32 @@ public class StatReportService {
    return new Reply(200,summary(id));
   });
  }
- /** The signature. The signer is never the person who last wrote the figures. Signing a revision is the moment the copy it replaces becomes SUPERSEDED. */
+ /** How the patients of a report were counted: what is stored with its figures. A report without it was counted by exact time, the only way there was. */
+ private static String countedBy(Object content){return content instanceof Map<?,?> c&&"MIDNIGHT".equals(c.get("censusMethod"))?"MIDNIGHT":"EXACT_TIME";}
+ /** The signature. The signer is not the person who last wrote the figures, unless the hospital allows it (stat_report_needs_second_person). Signing a revision is the moment the copy it replaces becomes SUPERSEDED. */
  public Reply decide(Actor a,UUID cmd,UUID id,Decision r){
   a.require(Perm.STAT_APPROVE);
   return db.command(a,cmd,"STAT_REPORT_DECIDE|"+id,r,()->{
    Map<String,Object> x=locked(id,r.expectedVersion());
    if(r.approve()==null)throw new Violation("malformed_request");
    if(!"READY".equals(x.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(x.get("preparedBy")))throw new Violation("approver_must_be_independent");
+   if(a.id().equals(x.get("preparedBy"))&&!FacilitySettings.onePersonAllowed(db,"stat_report_needs_second_person"))throw new Violation("approver_must_be_independent");
    String note=text(r.note(),500,"invalid_note");
    Map<String,Object> facts=facts(x,(String)x.get("contentSha256"));
    if(!r.approve()){
     if(note==null)throw new Violation("reason_required");
     db.jdbc.update("UPDATE "+T+"stat_reports SET status='RETURNED',approval_note=?,version=version+1 WHERE id=?",note,id);
     db.audit(a,cmd,"STAT_REPORT",id,"RETURN","READY","RETURNED",r.expectedVersion()+1,facts);
+    if(a.id().equals(x.get("preparedBy")))db.auditAlone(a,cmd,"STAT_REPORT",id,"READY","RETURNED",r.expectedVersion()+1);
     return new Reply(200,summary(id));
    }
    // the facility identity in force at the signature is written into the report once; a later change of a setting never alters it
    Instant signedAt=db.clock.instant();
-   Map<String,Object> identity=FacilitySettings.identity(FacilitySettings.current(db));identity.put("snapshotAt",signedAt.toString());
+   Map<String,Object> identity=FacilitySettings.identity(FacilitySettings.current(db));identity.put("censusMethod",countedBy(contentOf(id)));identity.put("snapshotAt",signedAt.toString());
    db.jdbc.update("UPDATE "+T+"stat_reports SET status='APPROVED',approved_by=?,approved_at=?,approval_note=?,identity=?::jsonb,version=version+1 WHERE id=?",
     a.id(),Timestamp.from(signedAt),note,db.encode(identity),id);
    db.audit(a,cmd,"STAT_REPORT",id,"APPROVE","READY","APPROVED",r.expectedVersion()+1,facts);
+   if(a.id().equals(x.get("preparedBy")))db.auditAlone(a,cmd,"STAT_REPORT",id,"READY","APPROVED",r.expectedVersion()+1);
    if(x.get("supersedesId") instanceof UUID oldId){
     Map<String,Object> old=db.one("SELECT id,status,version FROM "+T+"stat_reports WHERE id=? FOR UPDATE",oldId);
     db.jdbc.update("UPDATE "+T+"stat_reports SET status='SUPERSEDED',version=version+1 WHERE id=?",oldId);
@@ -463,7 +467,7 @@ public class StatReportService {
    return new Reply(201,manual(id));
   });
  }
- /** Another person accepts or refuses a figure counted by hand. A refusal needs a note. */
+ /** Another person accepts or refuses a figure counted by hand, or the same one where the hospital allows it. A refusal needs a note. */
  public Reply reviewManual(Actor a,UUID cmd,UUID id,Review r){
   a.require(Perm.STAT_MANUAL_REVIEW);
   return db.command(a,cmd,"STAT_MANUAL_REVIEW|"+id,r,()->{
@@ -471,12 +475,14 @@ public class StatReportService {
    if(rows.isEmpty())throw new Violation("not_found");
    if(r.approve()==null)throw new Violation("malformed_request");
    if(!"ENTERED".equals(rows.getFirst().get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(rows.getFirst().get("enteredBy")))throw new Violation("reviewer_must_be_independent");
+   boolean alone=a.id().equals(rows.getFirst().get("enteredBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"paper_total_needs_second_person"))throw new Violation("reviewer_must_be_independent");
    String note=text(r.note(),500,"invalid_note");
    if(!r.approve()&&note==null)throw new Violation("reason_required");
    String to=r.approve()?"REVIEWED":"REJECTED";
    db.jdbc.update("UPDATE "+T+"stat_manual_entries SET status=?,reviewed_by=?,reviewed_at=?,review_note=? WHERE id=?",to,a.id(),Timestamp.from(db.clock.instant()),note,id);
    db.audit(a,cmd,"STAT_MANUAL_ENTRY",id,r.approve()?"REVIEW":"REJECT","ENTERED",to,2,m());
+   if(alone)db.auditAlone(a,cmd,"STAT_MANUAL_ENTRY",id,"ENTERED",to,2);
    return new Reply(200,manual(id));
   });
  }

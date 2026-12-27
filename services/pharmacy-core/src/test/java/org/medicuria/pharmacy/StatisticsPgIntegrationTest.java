@@ -18,7 +18,7 @@ import org.medicuria.pharmacy.StatisticsReport.Refusal;
  * Hospital statistician figures against PostgreSQL as the restricted runtime role with FORCE RLS. SYNTHETIC data only; the M08 authority is the labelled TEST DOUBLE of
  * PharmacyPgIntegrationTest. The ledger is append-only and stamped by the database clock, so the periods here are "today onwards" and the cutoff is moved forward instead.
  */
-@SpringBootTest(classes={Db.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,StatisticsService.class,PharmacyPgIntegrationTest.Cfg.class},
+@SpringBootTest(classes={Db.class,SecondPersonService.class,ConfigService.class,StockService.class,DispenseService.class,ExceptionService.class,StatisticsService.class,PharmacyPgIntegrationTest.Cfg.class},
  webEnvironment=SpringBootTest.WebEnvironment.NONE,properties={"medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC"})
 class StatisticsPgIntegrationTest {
  static final PgFixture.GateEnv ENV=PharmacyPgIntegrationTest.ENV;

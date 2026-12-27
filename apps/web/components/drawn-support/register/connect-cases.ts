@@ -62,7 +62,7 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   act[id]=async(row,input,ctx)=>{
    const more=isCase(row)?opts?.more?.(id,input)??{}:{};
    if("error" in more)return {ok:false,error:String(more.error),status:400};
-   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:opts?.note?.(id,input)??(str(input.why).trim()||null),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{}),...more}));
+   if(isCase(row))return done(await io.step(row.key,{expectedVersion:row.version,step:id,note:opts?.note?.(id,input)??(str(input.why).trim()||null),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{}),...(str(input.unfitWhy).trim()?{vehicleOverrideReason:str(input.unfitWhy).trim()}:{}),...more}));
    if(own)return own(row,input,ctx);
    return {ok:false,error:"use_working_screen",status:409};
   };
@@ -85,7 +85,7 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   return base??{phase:"unavailable"};
  };
  const detail=async(row:RegRow)=>{
-  if(!isCase(row))return conn.detail?conn.detail(row):null;
+  if(!isCase(row))return conn.detail?conn.detail(row):{};
   // The history names the person who did the step; the short reference stands only where this job may not read the staff names.
   const [r,extra,names]=await Promise.all([io.steps(row.key),opts?.facts?.(row),staffNames().catch(()=>new Map<string,string>())]);
   if(!r.ok||!Array.isArray(r.data))return extra?{extra}:null;
@@ -99,7 +99,7 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   };
   // A step one person took on their own work, as the hospital allows, is said in the history (self_approved, worked out by the database).
   const own=(s:Rec):Bi=>{const w=what(s);return s.self_approved===true?{en:w.en+" (no second person)",fr:w.fr+" (sans seconde personne)"}:w;};
-  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:own(s),note:str(s.note)||undefined}))};
+  return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:own(s),note:[str(s.note),str(s.vehicle_override_reason)].filter(Boolean).join(" · ")||undefined}))};
  };
  return {...conn,read,act,create,detail};
 }

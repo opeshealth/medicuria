@@ -126,7 +126,7 @@
       "post": {
         "operationId": "scheduleM14Case",
         "summary": "Book a room and time",
-        "description": "The room is refused when another case in it overlaps once theatre_turnover_minutes is kept free after each case (m14_room_turnover_conflict, 409); the minutes are stamped on the case. Permission: m14:schedule. V1331: a case already checked may change room or time and keeps its state. displace=true with displaceReason lets an EMERGENCY take the room of planned cases (setting theatre_emergency_may_displace; else m14_displace_not_allowed 409); a planned case then keeps its state, shows displacedAt and cannot start until it has a new time (m14_case_waits_for_a_new_time 409). An operation under way or another emergency is never displaced (m14_room_turnover_conflict). The reply counts displacedCases.",
+        "description": "The room is refused when another case in it overlaps once theatre_turnover_minutes is kept free after each case (m14_room_turnover_conflict, 409); the minutes are stamped on the case. Permission: m14:schedule, or m14:read for the doctor named as surgeon of this case (setting theatre_operating_doctor_runs_case, default 1); cancel (m14:cancel) and start (m14:perform) take the same rule. V1331: a case already checked may change room or time and keeps its state. displace=true with displaceReason lets an EMERGENCY take the room of planned cases (setting theatre_emergency_may_displace; else m14_displace_not_allowed 409); a planned case then keeps its state, shows displacedAt and cannot start until it has a new time (m14_case_waits_for_a_new_time 409). An operation under way or another emergency is never displaced (m14_room_turnover_conflict). The reply counts displacedCases.",
         "security": [
           {
             "staffBearer": []
@@ -608,7 +608,7 @@
       "post": {
         "operationId": "proposeM14Config",
         "summary": "Propose a configuration entry",
-        "description": "PROCEDURE entries may carry usualMinutes (1 to 1440, 'Usual minutes'), fixed once proposed; it proposes a booking's end time. Maker-checker unchanged. Permission: m14:configure.",
+        "description": "PROCEDURE entries may carry usualMinutes (1 to 1440, 'Usual minutes'), fixed once proposed; it proposes a booking's end time. Maker-checker unchanged. Permission: m14:configure or m14:settings_manage.",
         "security": [
           {
             "staffBearer": []

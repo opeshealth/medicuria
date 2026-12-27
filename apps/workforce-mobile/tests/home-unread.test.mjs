@@ -38,3 +38,19 @@ test('every desk: when any one list is down, the home does not come back empty',
   } finally { globalThis.fetch = real; }
   assert.ok(tried > 60, String(tried)); assert.deepEqual(silent, []);
 });
+test('human resources: when the number of days cannot be read, the pages of certificates and contracts say so; a job that may not read it sees no notice', async () => {
+  const { SCREENS } = await app('src/drawn/wire/index.ts'), real = globalThis.fetch;
+  const cert = { id: 'c1', staffId: 's1', kind: 'LICENCE', title: 'Licence', expiresOn: '2027-01-15', givenName: 'A', familyName: 'B' };
+  const answer = (status) => { globalThis.fetch = async (url) => {
+    const at = String(url).split('?')[0], settings = at.endsWith('/hr/facility-settings');
+    return new Response(JSON.stringify(settings ? { error: 'x' } : { items: at.endsWith('/hr/credentials') ? [cert] : [], total: 0 }), { status: settings ? status : 200, headers: { 'content-type': 'application/json' } });
+  }; };
+  try {
+    for (const [status, notices] of [[503, 1], [403, 0]]) {
+      answer(status);
+      for (const page of ['w-expiring-certificates', 'w-hr-contracts']) assert.equal((await SCREENS[page].list.load(ctx('hr'))).filter((r) => r.notice).length, notices, `${page} ${status}`);
+      const lines = await HOME.hr(ctx('hr'));
+      assert.deepEqual([lines.filter((l) => l === FAILED).length, lines.find((l) => l.screen === 'w-expiring-certificates')?.count], [notices, 1], String(status));
+    }
+  } finally { globalThis.fetch = real; }
+});

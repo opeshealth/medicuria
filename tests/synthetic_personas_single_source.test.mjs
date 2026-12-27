@@ -121,7 +121,15 @@ test("grants that must stay split or narrow",()=>{
  // A payer authorization: who drafts the request never records the payer's decision.
  // The finance manager records it (24 December 2026). The service also refuses whoever drafted or submitted that very request.
  for(const [k,p] of personas)assert.ok(!(p.permissions.has("m20:auth_request")&&p.permissions.has("m20:auth_record")),k+": payer request and decision");
- assert.match(read("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java"),/if\(a\.id\(\)\.equals\(au\.get\("submitted_by"\)\)\|\|a\.id\(\)\.equals\(au\.get\("created_by"\)\)\)throw new Problem\("independent_checker_required"\);/);
+ // Since 27 December 2026 a hospital may decide otherwise for its own staff (insurer_agreement_second_person). It ships with two people, and without an
+ // approved decision both the service and the database refuse the person who drafted or submitted the request.
+ const insurer=read("services/insurance-core/src/main/java/org/medicuria/insurance/InsuranceStore.java"),v1301=read("services/insurance-core/db/migration/V1301__m20_insurance_pages_follow_the_one_person_settings.sql");
+ assert.match(insurer,/AGREEMENT="insurer_agreement_second_person"/);assert.match(insurer,/alone\(a,AGREEMENT,au\.get\("submitted_by"\),au\.get\("created_by"\)\);/);
+ assert.match(insurer,/if\(!Arrays\.asList\(first\)\.contains\(a\.id\(\)\)\)return false;\s*if\(!onePerson\(a,setting\)\)throw new Problem\("independent_checker_required"\);/);
+ assert.match(v1301,/SELECT COALESCE\(\(SELECT NOT c\.value [\s\S]*?c\.setting_key=setting AND c\.status='APPROVED' ORDER BY c\.decided_at DESC LIMIT 1\),false\)/);
+ for(const first of ["submitted_by","created_by"])assert.match(v1301,new RegExp("decided_by<>"+first+" OR single_person_allowed"),first);
+ const choice=JSON.parse(read("registers/facility-settings.d/money-second-person.json")).find(s=>s.key==="insurer_agreement_second_person");
+ assert.equal(choice.default,true,"ships with two people");assert.equal(choice.approval,"two-person","and one person alone cannot change that");
  // The same for every job, and one job can record the decision. The head of insurance (members after the semicolon) also decides for colleagues.
  const jobs=read("deploy/synthetic/init/job-accounts.catalog").split("\n").filter(l=>/^job/.test(l)).map(l=>l.split("|")).map(l=>[l[0],l[2].split(";")[0].split(",")]);
  const holds=(members,x)=>members.some(k=>personas.get(k)?.permissions.has(x));

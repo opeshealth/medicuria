@@ -14,7 +14,13 @@ final class MedicineCodes {
  private static final Pattern ID=Pattern.compile("^[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}$");
 
  /** One entry of the medicines list. id and code in capitals, as the pharmacy stores them. inForceOnce: approved now, or approved before it was replaced or withdrawn. */
- record Entry(String id,String key,String code,String form,String route,boolean approved,boolean inForceOnce){
+ record Entry(String id,String key,String code,String form,String route,boolean approved,boolean inForceOnce,String name,String nameFr){
+  /** An entry whose name was not read: only its codes are used. */
+  Entry(String id,String key,String code,String form,String route,boolean approved,boolean inForceOnce){this(id,key,code,form,route,approved,inForceOnce,null,null);}
+  /** As a prescription writes a medicine: its name and its form. Null when the name was not read. */
+  String display(){return name==null||name.isBlank()?null:(name.strip()+" "+form).strip();}
+  /** The English and the French name are both compared with the fixed list. */
+  boolean controlledName(){return ControlledNames.has(name)||ControlledNames.has(nameFr);}
   boolean sameMedicine(Entry o){return key.equals(o.key)&&form.equalsIgnoreCase(o.form)&&route.equals(o.route);}
  }
  /**
@@ -46,6 +52,20 @@ final class MedicineCodes {
   codes.add(code);codes.add(product);
   same.stream().map(Entry::id).sorted().forEach(codes::add);
   return new Match(List.copyOf(codes),null,List.of(),true);
+ }
+
+ /** The medicine a code names, or null when the list was not read, does not hold it, or the code names two medicines. */
+ static Entry named(List<Entry> list,String code){
+  if(list==null)return null;
+  Match m=match(list,code);
+  if(m.ambiguous()&&!isEntryId(code))return null;
+  return list.stream().filter(e->isEntryId(code)?e.id().equals(code):e.inForceOnce()&&e.code().equals(code)).findFirst().orElse(null);
+ }
+ /** Every code of the medicines whose name is on the fixed controlled list. Empty when the list was not read. */
+ static Set<String> controlledByName(List<Entry> list){
+  Set<String> out=new TreeSet<>();
+  if(list!=null)for(Entry e:list)if(e.inForceOnce()&&e.controlledName())out.addAll(match(list,e.id()).codes());
+  return out;
  }
 
  /**

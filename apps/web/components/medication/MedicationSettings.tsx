@@ -1,6 +1,6 @@
 "use client";
 /** Prescribing rules, interaction list and release policy, inside the prescribing workbench. Calls the medicine service through lib/medication/client,
- * which refuses the proposer as approver. */
+ * which refuses the proposer as approver where the hospital asks for a second person. */
 import {Archive,Check,Send} from "lucide-react";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
@@ -11,20 +11,22 @@ import actions from "../shared-pickers/actions.module.css";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 /**
  * M08-S04 medication content settings: the governed rule package, the drug interaction list and the authorization ticket policy. Each is a versioned proposal with an evidence
- * reference; it is used only after a DIFFERENT person approves it (clinical-core refuses the proposer). No rule, input or reason code is suggested here:
+ * reference; it is used only after it is approved, by a different person unless the hospital switched the rule medication.lists_second_person off (clinical-core decides). No rule, input or reason code is suggested here:
  * the rule package is the hospital's reviewed content, pasted as it was approved.
  */
-type Row={kind:string;version:number;status:string;payloadHash:string;evidenceRef:string;proposedBy:string;approvedBy:string|null};
+type Row={kind:string;version:number;status:string;payloadHash:string;evidenceRef:string;proposedBy:string;approvedBy:string|null;proposedByMe?:boolean;ownProposalAllowed?:boolean};
+/** May this reader approve the row? Their own only where the hospital allows one person; the service checks it again. */
+const mayApprove=(r:Row)=>r.status==="DRAFT"&&(r.proposedByMe!==true||r.ownProposalAllowed===true);
 const text={
- en:{title:"Medication content settings",intro:"A new version is used only after another authorised person approves it. Clinical content comes from the hospital's reviewed source; none is provided here.",
+ en:{title:"Medication content settings",intro:"A new version is used only after it is approved. Clinical content comes from the hospital's reviewed source; none is provided here.",
   kind:"Setting",rules:"Rule package (reviewed content)",interactions:"Drug interaction list (reviewed content)",pairs:"Interaction pairs, pasted exactly as approved (each pair lists the formulary entries on each side, the severity, the code and the action)",ixReasons:"Reasons allowed for overriding an interaction, separated by commas (may be empty)",policy:"Release request validity",ttl:"How long a release request stays valid (seconds, 1 to 86400)",inputs:"Safety information required, separated by commas",
   ruleJson:"Rules, pasted exactly as approved",reasons:"Reasons allowed for overriding a warning, separated by commas (may be empty)",evidence:"Evidence reference (committee decision, document)",
-  propose:"Propose",proposedBy:"Proposed by",approvedBy:"Approved by",checkerNote:"Waiting versions are listed first. Only a person other than the one who proposed a version can approve it.",approve:"Approve",retire:"Retire",version:"Version",status:"Status",none:"Nothing has been proposed yet.",ok:"Saved.",invalid:"Check the values and the evidence reference.",
+  propose:"Propose",proposedBy:"Proposed by",approvedBy:"Approved by",checkerNote:"Waiting versions are listed first. Only a person other than the one who proposed a version can approve it.",ownNote:"Waiting versions are listed first. Your hospital lets the person who proposed a version approve it.",approve:"Approve",retire:"Retire",version:"Version",status:"Status",none:"Nothing has been proposed yet.",ok:"Saved.",invalid:"Check the values and the evidence reference.",
   states:{DRAFT:"Waiting for approval",ACTIVE:"In use",RETIRED:"Retired"} as Record<string,string>},
- fr:{title:"Paramètres du contenu médicamenteux",intro:"Une nouvelle version n'est utilisée qu'après l'approbation d'une autre personne autorisée. Le contenu clinique vient de la source revue de l'hôpital ; aucun n'est fourni ici.",
+ fr:{title:"Paramètres du contenu médicamenteux",intro:"Une nouvelle version n'est utilisée qu'après son approbation. Le contenu clinique vient de la source revue de l'hôpital ; aucun n'est fourni ici.",
   kind:"Paramètre",rules:"Ensemble de règles (contenu revu)",interactions:"Liste des interactions médicamenteuses (contenu revu)",pairs:"Paires d'interactions, collées exactement telles qu'approuvées (chaque paire indique les entrées du formulaire de chaque côté, la gravité, le code et l'action)",ixReasons:"Motifs admis pour déroger à une interaction, séparés par des virgules (peut être vide)",policy:"Validité des demandes de libération",ttl:"Durée de validité d'une demande de libération (secondes, 1 à 86400)",inputs:"Données requises, séparées par des virgules",
   ruleJson:"Règles, collées exactement telles qu'approuvées",reasons:"Motifs admis pour déroger à un avertissement, séparés par des virgules (peut être vide)",evidence:"Référence de la preuve (décision du comité, document)",
-  propose:"Proposer",proposedBy:"Proposée par",approvedBy:"Approuvée par",checkerNote:"Les versions en attente sont listées en premier. Seule une personne autre que celle qui a proposé une version peut l'approuver.",approve:"Approuver",retire:"Retirer",version:"Version",status:"État",none:"Rien n'a encore été proposé.",ok:"Enregistré.",invalid:"Vérifiez les valeurs et la référence de la preuve.",
+  propose:"Proposer",proposedBy:"Proposée par",approvedBy:"Approuvée par",checkerNote:"Les versions en attente sont listées en premier. Seule une personne autre que celle qui a proposé une version peut l'approuver.",ownNote:"Les versions en attente sont listées en premier. Votre hôpital permet à la personne qui a proposé une version de l'approuver.",approve:"Approuver",retire:"Retirer",version:"Version",status:"État",none:"Rien n'a encore été proposé.",ok:"Enregistré.",invalid:"Vérifiez les valeurs et la référence de la preuve.",
   states:{DRAFT:"En attente d'approbation",ACTIVE:"En vigueur",RETIRED:"Retirée"} as Record<string,string>},
 };
 const subject=(r:Row)=>(r.kind==="M08_RULE_PACKAGE"?"rules-":r.kind==="M08_INTERACTION_CONTENT"?"interactions-":"policy-")+r.version;
@@ -68,9 +70,9 @@ export function MedicationSettings({lang}:{lang:"en"|"fr"}){
    </FormSection>
    <FormActions primary={t.propose} primaryClassName={actions.secondary} icon={<Send aria-hidden="true"/>} busy={busy}/>
   </form>
-  {rows.length===0?<p>{t.none}</p>:<><p className={styles.muted}>{t.checkerNote}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.approvedBy}</th><th scope="col"></th></tr></thead>
+  {rows.length===0?<p>{t.none}</p>:<><p className={styles.muted}>{rows.some(r=>r.ownProposalAllowed===true)?t.ownNote:t.checkerNote}</p><div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.kind}</th><th scope="col">{t.version}</th><th scope="col">{t.status}</th><th scope="col">{t.evidence}</th><th scope="col">{t.proposedBy}</th><th scope="col">{t.approvedBy}</th><th scope="col"></th></tr></thead>
    <tbody>{[...rows].sort((a,b)=>Number(b.status==="DRAFT")-Number(a.status==="DRAFT")).map(r=><tr key={r.kind+r.version}><td>{kindName(r.kind)}</td><td>{r.version}</td><td>{t.states[r.status]??stateLabel(r.status,lang)}</td><td>{r.evidenceRef}</td><td>{who(r.proposedBy)}</td><td>{who(r.approvedBy)}</td>
-    <td>{r.status==="DRAFT"&&<button className="button" type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}><Check aria-hidden="true"/>{t.approve}</button>}
+    <td>{mayApprove(r)&&<button className="button" type="button" disabled={busy} onClick={()=>void post("configApprove/"+subject(r),{})}><Check aria-hidden="true"/>{t.approve}</button>}
      {r.status==="ACTIVE"&&<button className="button" type="button" disabled={busy} onClick={()=>void post("configRetire/"+subject(r),{})}><Archive aria-hidden="true"/>{t.retire}</button>}</td></tr>)}</tbody></table></div></>}
  </section>;
 }

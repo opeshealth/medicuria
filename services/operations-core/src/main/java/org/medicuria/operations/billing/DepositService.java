@@ -30,7 +30,7 @@ public class DepositService {
 
  static final String REFUND_SQL="SELECT r.refund_id AS \"refundId\",r.deposit_id AS \"depositId\",r.account_id AS \"accountId\",d.receipt_number AS \"depositReceiptNumber\","+
   "r.amount_minor AS \"amountMinor\",r.currency,r.reason,r.status,r.requested_at AS \"requestedAt\",r.decided_at AS \"decidedAt\",r.decision_note AS \"decisionNote\","+
-  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.kind,r.version,(r.requested_by=?) AS \"requestedByMe\",r.requested_by AS \"requestedBy\","+
+  "r.settled_at AS \"settledAt\",r.settlement_ref AS \"settlementRef\",r.journal_id AS \"journalId\",r.kind,r.version,(r.requested_by=?) AS \"requestedByMe\","+BillingCore.own("r","refund_needs_second_person")+"r.requested_by AS \"requestedBy\","+
   "(SELECT ac.patient_ref FROM "+S+"m19_accounts ac WHERE ac.cell_id=r.cell_id AND ac.facility_id=r.facility_id AND ac.account_id=r.account_id) AS \"patientRef\" "+
   "FROM "+S+"m19_deposit_refunds r JOIN "+S+"m19_folio_deposits d ON d.cell_id=r.cell_id AND d.facility_id=r.facility_id AND d.deposit_id=r.deposit_id ";
 
@@ -66,11 +66,12 @@ public class DepositService {
    Map<String,Object> d=lockDeposit(a,depositId);
    if(Boolean.TRUE.equals(core.jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=? AND (kind='CASH' OR requires_gateway))",Boolean.class,a.cell(),a.facility(),d.get("tender_code"))))
     throw BillingException.conflict("verification_not_applicable");
-   if(a.actor().equals(d.get("received_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"transfer_check_needs_second_person",d.get("received_by"),"maker_checker_violation");
    if(!core.jdbc.queryForList("SELECT 1 FROM "+S+"m19_deposit_refunds WHERE cell_id=? AND facility_id=? AND deposit_id=? AND kind='NOT_RECEIVED'",a.cell(),a.facility(),depositId).isEmpty())throw BillingException.conflict("payment_marked_not_received");
    try{core.jdbc.update("INSERT INTO "+S+"m19_deposit_verifications(cell_id,facility_id,deposit_id,evidence_ref,verified_by) VALUES(?,?,?,?,?)",a.cell(),a.facility(),depositId,evidence,a.actor());}
    catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("deposit_already_verified");}
    core.event(c,"DEPOSIT",depositId,"VERIFIED","HELD","HELD","m19.deposit.verified",Map.of("accountId",d.get("account_id").toString()));
+   if(alone)core.decidedAlone(c,"DEPOSIT",depositId,"HELD","VERIFIED");
    billing.clearance.recalculate(c,(UUID)d.get("account_id"));
    return Map.of("depositId",depositId.toString(),"verified",true);
   });
@@ -87,7 +88,7 @@ public class DepositService {
    Map<String,Object> d=lockDeposit(a,depositId);
    Map<String,Object> t=core.jdbc.queryForMap("SELECT kind,requires_gateway,ledger_account_code FROM "+S+"m19_tender_types WHERE cell_id=? AND facility_id=? AND code=?",a.cell(),a.facility(),d.get("tender_code"));
    if("CASH".equals(t.get("kind"))||Boolean.TRUE.equals(t.get("requires_gateway")))throw BillingException.conflict("verification_not_applicable");
-   if(a.actor().equals(d.get("received_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"transfer_check_needs_second_person",d.get("received_by"),"maker_checker_violation");
    if(!core.jdbc.queryForList("SELECT 1 FROM "+S+"m19_deposit_verifications WHERE cell_id=? AND facility_id=? AND deposit_id=?",a.cell(),a.facility(),depositId).isEmpty())throw BillingException.conflict("deposit_already_verified");
    long amount=n(d.get("amount_minor"));
    if(held(a,d)!=amount)throw BillingException.conflict("deposit_already_used");
@@ -101,6 +102,7 @@ public class DepositService {
     a.actor(),journal,a.cell(),a.facility(),id);
    core.jdbc.update("UPDATE "+S+"m19_folio_deposits SET refunded_minor=refunded_minor+? WHERE cell_id=? AND facility_id=? AND deposit_id=?",amount,a.cell(),a.facility(),depositId);
    core.event(c,"DEPOSIT",depositId,"NOT_RECEIVED","HELD","HELD","m19.deposit.not_received",Map.of("accountId",d.get("account_id").toString(),"amountMinor",amount,"reversalId",id.toString()));
+   if(alone)core.decidedAlone(c,"DEPOSIT",depositId,"HELD","NOT_RECEIVED");
    billing.clearance.recalculate(c,(UUID)d.get("account_id"));
    return Map.of("depositId",depositId.toString(),"status","NOT_RECEIVED","amountMinor",amount);
   });
@@ -162,7 +164,7 @@ public class DepositService {
    return Map.of("refundId",id.toString(),"status","REQUESTED","version",1);
   });
  }
- /** POST deposit-refunds/{id}/decision {decision: APPROVE|REJECT, note?, expectedVersion?}: never by the person who asked. */
+ /** POST deposit-refunds/{id}/decision {decision: APPROVE|REJECT, note?, expectedVersion?}: not by the person who asked, unless the hospital lets one person do both. */
  public Map<String,Object> decideRefund(Cmd c,UUID refundId,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:refund_approve");
   Body b=Body.of(raw,"decision","note","expectedVersion");
@@ -173,11 +175,12 @@ public class DepositService {
   return core.command(c,BillingCore.fingerprint("deposit.refund.decide","id",refundId,"body",new TreeMap<>(raw)),()->{
    Map<String,Object> r=lockRefund(a,refundId);expected(b,r);
    if(!"REQUESTED".equals(r.get("status")))throw BillingException.conflict("invalid_state");
-   if(a.actor().equals(r.get("requested_by")))throw BillingException.denied("maker_checker_violation");
+   boolean alone=core.alone(a,"refund_needs_second_person",r.get("requested_by"),"maker_checker_violation");
    String next=d.equals("APPROVE")?"APPROVED":"REJECTED";
    core.jdbc.update("UPDATE "+S+"m19_deposit_refunds SET status=?,decided_by=?,decided_at=clock_timestamp(),decision_note=?,version=version+1 WHERE cell_id=? AND facility_id=? AND refund_id=?",
     next,a.actor(),note,a.cell(),a.facility(),refundId);
    core.event(c,"DEPOSIT_REFUND",refundId,d,"REQUESTED",next,"m19.deposit_refund."+next.toLowerCase(Locale.ROOT),Map.of("depositId",r.get("deposit_id").toString()));
+   if(alone)core.decidedAlone(c,"DEPOSIT_REFUND",refundId,next,d);
    AskerNotice.tell(core,c,r.get("requested_by"),AskerNotice.Subject.DEPOSIT_REFUND,next.equals("APPROVED"),null,r.get("amount_minor"),r.get("currency"),note);
    return Map.of("refundId",refundId.toString(),"status",next,"version",n(r.get("version"))+1);
   });

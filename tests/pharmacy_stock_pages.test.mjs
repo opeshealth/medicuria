@@ -141,3 +141,12 @@ test("asking the stores for a medicine first reads the person's own units, so th
   calls.length=0;await api.listMedicineRequests("queue");assert.equal(calls.some(c=>c.endsWith("request-units")),false,"the stock office reads every request without it");
  }finally{globalThis.fetch=before;}
 });
+
+test("the units that may ask for medicines are the hospital's, and another department asks on its Stock requests page",()=>{
+ const {medicineUnits}=load("apps/web/lib/stock-requests/api.ts"),u=(unitCode,mayRequestMedicines)=>({unitCode,en:unitCode,fr:unitCode,roles:["REQUESTER"],mayRequestMedicines});
+ assert.deepEqual(medicineUnits([u("PHARMACY",true),u("NURSING_WARD",false)]).map(x=>x.unitCode),["PHARMACY"]);
+ assert.deepEqual(medicineUnits([u("PHARMACY",false),u("NURSING_WARD",true)]).map(x=>x.unitCode),["NURSING_WARD"]);
+ assert.deepEqual(medicineUnits([u("PHARMACY"),u("NURSING_WARD")]).map(x=>x.unitCode),["PHARMACY"],"an older service: the pharmacy only");
+ for(const f of ["stores/PharmacyMedicineRequests.tsx","pharmacy/drawn/PharmacyDrawnPages.tsx"])assert.doesNotMatch(read("apps/web/components/"+f),/unitCode:PHARMACY_UNIT/,f);
+ assert.match(read("apps/web/components/stock-requests/StockRequestList.tsx"),/forMedicines\.length>0&&!refused&&stockOn&&<DepartmentMedicineRequests/);
+});

@@ -79,7 +79,7 @@ const WHAT:Record<string,Bi>={RECORDED:b("Recorded","Enregistré"),RECEIVE:b("Bo
  CHECK:b("Documents checked","Pièces vérifiées"),AUTHORISE:b("Release authorised by a second person","Sortie autorisée par une seconde personne"),SIGN:b("Handover signed","Remise signée")};
 /** Details and history of a register record. When they cannot be read nothing is shown for them, and the record itself stays. */
 const detail=async(row:RegRow)=>{
- if(!isReg(row))return null;
+ if(!isReg(row))return {};
  try{const res=await fetch(PROXY+"registers/"+row.key+"/history",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
   if(!res.ok)return null;
   const l=await res.json() as Rec[],names=await staffNames();
@@ -118,7 +118,7 @@ const intakeMap=(r:Rec)=>regRow(r,upper(r.status),{f0:f(r,"name"),f1:SEX[f(r,"se
 const moveMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"from"),f2:f(r,"to"),f3:f(r,"sealNumber"),f4:f(r,"condition")}),onePerson:r.secondPersonRequired===false});
 /** Release of a body nobody could identify: only by this reason, which the second person reads before they authorise. */
 const UNIDENTIFIED:Field={k:"unidentifiedReason",l:b("Body not identified: why it may leave (only then)","Corps non identifié : pourquoi il peut sortir (dans ce cas seulement)"),t:"area",r:false};
-const releaseMap=(r:Rec):RegRow=>({...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
+const releaseMap=(r:Rec):RegRow=>({officeDecides:r.directorDecides===true,onePerson:r.secondPersonRequired===false,...regRow(r,upper(r.status),{f0:f(r,"name"),f1:f(r,"claimant"),f2:f(r,"relationship"),f3:f(r,"claimantDocument"),f4:f(r,"deathCertificateNumber"),
  f5:f(r,"policeClearance"),f6:f(r,"feesReceipt")}),
  ...(f(r,"unidentifiedReason")?{mark:b("Not identified","Non identifié")}:{}),
  facts:[...(str(r.intakeRef)?[[b("Mortuary number","Numéro de morgue"),str(r.intakeRef)] as [Bi,string]]:[]),
@@ -226,6 +226,8 @@ export const MORTUARY:Connectors={
   }},
  release:{reasonAct:WHY,classic:base+"decedent-release-review?classic=1",detail,one:oneWith(releaseMap),
   rights:{create:"m27:review",act:{a0:"m27:review",a1:"m27:authorize",a2:"m27:authorize"}},
+  // Nobody may authorise this release: the hospital director, who otherwise only reads here, decides it. The service says so for each release.
+  office:{right:"gov:director",steps:["a1","a2"]},
   createFields:[UNIDENTIFIED],
   act:{a0:step("CHECK"),a1:step("AUTHORISE"),a2:step("REFUSE")},
   create:async(i:Input)=>{

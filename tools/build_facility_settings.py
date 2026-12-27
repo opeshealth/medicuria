@@ -13,9 +13,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = "apps/web/lib/facility-configuration/facility-settings.json"
+INDEX = "apps/web/lib/facility-configuration/settings-index.json"
+DECIDED = "apps/web/lib/facility-configuration/settings-decided.json"
+RULE_NAMES = "apps/web/lib/facility-configuration/rule-names.json"
 REQUIRED = ("key", "module", "labelEn", "labelFr", "type", "scope", "ownerService", "readApi", "writeApi", "screenId", "permission", "effect", "basis")
 STATES = {"working", "form_here", "gap", "installation"}
 FORMS = "registers/facility-settings-forms.json"
+TOPICS = "registers/facility-settings-topics.json"
 # Dedicated BFF routes allowed as web read/write paths: each checks origin and CSRF on its write and forwards only this path.
 DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings",  # lib/queue-calls/queue-calls.mjs (M03 V1154)
                  "/api/clinical/triage/arrivals/settings",  # lib/consultation/arrivals-bff.mjs (M03 V1157)
@@ -24,8 +28,8 @@ DEDICATED_BFF = {"/api/clinical/triage/queue-calls/display-settings",  # lib/que
                  "/api/clinical/observation-governance/settings", "/api/clinical/observation-governance/device-verification",
                  "/api/clinical/observation-governance/device-verification/mode",  # M06 observation governance
                  "/api/identity-and-access/workforce/settings", "/api/identity-and-access/workforce/settings/proposals"}  # staff sign-in service (M33)
-# Entries whose own form is part of the settings area: ReceptionSettingsForm, ProfileSection, GovernanceSettingsForm.
-OWN_FORMS = {"POST /api/v1/clinical/patients/reception-settings": "reception", "PUT /api/v1/operations/M29/facility-profile": "profile",
+# Entries whose own form is part of the settings area: ProfileSection, GovernanceSettingsForm.
+OWN_FORMS = {"PUT /api/v1/operations/M29/facility-profile": "profile",
              "POST /api/v1/content/governance/settings": "governance"}
 # Service API prefix -> browser proxy. Longest first.
 PROXIES = [
@@ -69,7 +73,7 @@ def screens_of(forms):
     return out, twice
 
 
-def give_screen(entry, web, declared, safety):
+def give_screen(entry, web, declared, forms):
     """Adds the way this setting is changed (web.screen). Returns False when there is none."""
     kind, how = declared.get(entry["key"], (None, None))
     module = module_settings(entry)
@@ -95,9 +99,39 @@ def give_screen(entry, web, declared, safety):
     web["screen"] = kind
     entry.pop("gapEn", None)
     entry.pop("gapFr", None)
-    if entry["key"] in safety:
+    if entry["key"] in forms["safety"]:
         entry["safety"] = True
+    # The other way round: switching it on lets one person, or a missing check, through.
+    if entry["key"] in forms.get("safetyWhenOn", []):
+        entry["safetyWhenOn"] = True
     return True
+
+
+def mark_fields(merged, mark):
+    """Puts the safety mark of a setting on its own yes-or-no field."""
+    marked = set()
+    for item in merged:
+        write = item["web"].get("write")
+        if item.get(mark) and write:
+            yes_no = [f["name"] for f in write["fields"] if f["type"] == "boolean"]
+            last = (item["web"].get("valuePath") or "").split(".")[-1]
+            marked |= {(write["path"], json.dumps(write.get("fixed")), n) for n in yes_no if len(yes_no) == 1 or n.split(".")[-1] == last}
+    for item in merged:
+        write = item["web"].get("write")
+        if write:
+            item["web"]["write"] = {**write, "fields": [{**f, mark: True} if (write["path"], json.dumps(write.get("fixed")), f["name"]) in marked else f for f in write["fields"]]}
+
+
+def give_topics(merged, topics, errors):
+    """Writes the sub-heading of a long module into each of its settings: English, French and its place in the list."""
+    modules = {entry["module"] for entry in merged}
+    errors += [f"{TOPICS}: {module} has no setting" for module in topics if module not in modules]
+    for entry in merged:
+        short = re.sub(r"^m\d\d\.", "", entry["key"])
+        for place, topic in enumerate(topics.get(entry["module"], [])):
+            if re.search(topic["match"], short):
+                entry["topic"] = [topic["en"], topic["fr"], place]
+                break
 
 
 # Joins the setting files into one register and collects every error first, so that one run shows them all.
@@ -145,10 +179,10 @@ def build(root: Path):
             if entry["type"] == "secret" and (web.get("write") or entry.get("default")):
                 errors.append(f"{where}: a secret shows only set or not set")
             if forms and state != "gap" or entry["key"] in declared:
-                if not give_screen(entry, web, declared, forms["safety"]):
+                if not give_screen(entry, web, declared, forms):
                     errors.append(f"{where}: no screen changes it. Declare its form, page or place in {FORMS}")
             elif forms and module_settings(entry):
-                give_screen(entry, web, declared, forms["safety"])
+                give_screen(entry, web, declared, forms)
             for target in [web.get("read"), (web.get("write") or {}).get("path"), (web.get("decision") or {}).get("path")]:
                 # A browser proxy path, or one of the few dedicated BFF routes that guard their own writes (origin + CSRF).
                 if target and not (re.fullmatch(r"/api/[a-z0-9-]+/proxy/[A-Za-z0-9/_{}-]+", target) or target in DEDICATED_BFF):
@@ -157,35 +191,52 @@ def build(root: Path):
                 web["read"] = proxy_path(entry["readApi"])
             entry["web"] = web
             merged.append(entry)
-    errors += [f"{FORMS}: {key} is not a registered setting" for key in [*declared, *(forms or {"safety": []})["safety"]] if key not in seen]
+    errors += [f"{FORMS}: {key} is not a registered setting" for key in [*declared, *(forms or {"safety": []})["safety"], *(forms or {}).get("safetyWhenOn", [])] if key not in seen]
     # A field that switches an automatic safety check off is marked in every form that carries it.
-    marked = set()
-    for item in merged:
-        write = item["web"].get("write")
-        if item.get("safety") and write:
-            yes_no = [f["name"] for f in write["fields"] if f["type"] == "boolean"]
-            last = (item["web"].get("valuePath") or "").split(".")[-1]
-            marked |= {(write["path"], json.dumps(write.get("fixed")), n) for n in yes_no if len(yes_no) == 1 or n.split(".")[-1] == last}
-    for item in merged:
-        write = item["web"].get("write")
-        if write:
-            item["web"]["write"] = {**write, "fields": [{**f, "safety": True} if (write["path"], json.dumps(write.get("fixed")), f["name"]) in marked else f for f in write["fields"]]}
+    for mark in ("safety", "safetyWhenOn"):
+        mark_fields(merged, mark)
+    if (root / TOPICS).exists():
+        give_topics(merged, json.loads((root / TOPICS).read_text(encoding="utf-8"))["topics"], errors)
     merged.sort(key=lambda item: item["module"])
     return errors, json.dumps(merged, ensure_ascii=False, indent=1) + "\n"
 
 
+def parts(text):
+    """The small files the settings page opens with, so that the whole register is read only when a list of settings or a search opens:
+    what the menu counts by, the settings whose proposals wait on that page for a second person,
+    and the names of the clinical rules, for the list of rules being switched off (switch-off.ts)."""
+    rows = json.loads(text)
+    index = [{"key": s["key"], "module": s["module"], "web": {k: s["web"][k] for k in (("screen", "module") if "module" in s["web"] else ("screen", "read", "valuePath")) if k in s["web"]}} for s in rows]
+    decided = [s for s in rows if s["web"].get("decision") and s["web"]["read"] and not s.get("clinical")]
+    lines = ",\n".join(json.dumps(s, ensure_ascii=False, separators=(",", ":")) for s in index)
+    names = {m[1]: [s["labelEn"], s["labelFr"]] for s in rows if (m := re.match(r"POST /api/v1/clinical/workflow-rules/([a-z0-9_.]+)", s["writeApi"]))}
+    # Choices of a department that wait in the same list (V1590 clinical_second_person_flags).
+    names.update({s["key"]: [s["labelEn"], s["labelFr"]] for s in rows if s["ownerService"] == "clinical-core" and s.get("approval") == "two-person" and s["key"] not in names})
+    # Settings that wait in the list of their own service: the key which that service sends stands in the fixed values of the save address.
+    for s in rows:
+        write = s["web"].get("write") or {}
+        path = write.get("path", "")
+        if path.endswith("/register-setting-propose"):
+            names[f'{s["module"]}:{write["fixed"]["key"]}'] = [s["labelEn"], s["labelFr"]]
+        elif path.endswith("/admin/settings/changes") or "/evidence/settings/" in path or "/authority-evidence/settings/" in path or path.endswith(("/procurement/policy", "/signing-settings")):
+            names[s["key"]] = [s["labelEn"], s["labelFr"]]
+    return {RULE_NAMES: json.dumps(names, ensure_ascii=False, indent=0) + "\n", INDEX: f"[\n{lines}\n]\n", DECIDED: json.dumps(decided, ensure_ascii=False, indent=1) + "\n"}
+
+
 def main() -> int:
     errors, text = build(ROOT)
-    out = ROOT / OUT
-    if not errors and "--check" in sys.argv:
-        if not out.is_file() or out.read_text(encoding="utf-8") != text:
-            errors.append(f"{OUT} is out of date. Run python tools/build_facility_settings.py")
+    files = {} if errors else {OUT: text, **parts(text)}
+    if "--check" in sys.argv:
+        for name, wanted in files.items():
+            if not (ROOT / name).is_file() or (ROOT / name).read_text(encoding="utf-8") != wanted:
+                errors.append(f"{name} is out of date. Run python tools/build_facility_settings.py")
     for error in errors:
         print("FAIL", error)
     if errors:
         return 1
     if "--check" not in sys.argv:
-        out.write_text(text, encoding="utf-8", newline="\n")
+        for name, wanted in files.items():
+            (ROOT / name).write_text(wanted, encoding="utf-8", newline="\n")
     print(f"PASS {len(json.loads(text))} facility settings")
     return 0
 

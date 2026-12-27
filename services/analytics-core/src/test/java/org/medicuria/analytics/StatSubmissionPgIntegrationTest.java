@@ -131,8 +131,53 @@ class StatSubmissionPgIntegrationTest {
  Map<String,Object> setting(String key){
   return list(settings.view(p.administrator),"settings").stream().filter(s->key.equals(s.get("key"))).findFirst().orElseThrow();
  }
+ /** The same figures, read while the hospital counted the patients present at midnight. */
+ static Map<String,Object> counted(Map<String,Object> content){Map<String,Object> m=new LinkedHashMap<>(content);m.put("censusMethod","MIDNIGHT");return m;}
+ /** Setting stat_report_needs_second_person: 1 (shipped) refuses the preparer in the service and in PostgreSQL; 0 lets them sign, and the stamp says so. */
+ @Test void thePreparerSignsOnlyWhereTheHospitalAllowsIt(){
+  Actor alone=new Actor(p.preparer.id(),p.preparer.cell(),p.preparer.facility(),Set.of(Perm.STAT_APPROVE));
+  Map<String,Object> d=body(ok(stats.create(p.preparer,k(),new CreateRequest("DAILY_CENSUS",OCT1,OCT1,"census","1",null,figures("1")))));
+  Map<String,Object> r=body(ok(stats.ready(p.preparer,k(),id(d),new ReadyRequest(ver(d)))));
+  assertEquals("approver_must_be_independent",code(()->stats.decide(alone,k(),id(d),new Decision(ver(r),true,null))));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE "+S+"stat_reports SET status='APPROVED',approved_by=prepared_by,approved_at=now(),identity='{}'::jsonb,single_person_allowed=true,version=version+1 WHERE id=?",id(d)));
+  set("stat_report_needs_second_person",0);
+  assertEquals("APPROVED",body(ok(stats.decide(alone,k(),id(d),new Decision(ver(r),true,null)))).get("status"));
+  assertEquals(true,admin.queryForObject("SELECT single_person_allowed FROM "+S+"stat_reports WHERE id=?",Boolean.class,id(d)));
+  // switched back on: the signed report stays signed and can still be recorded as sent
+  set("stat_report_needs_second_person",1);
+  assertEquals("SUBMITTED",body(ok(stats.submit(p.submitter,k(),id(d),new Submission(ver(r)+1,"EMAIL","District",null)))).get("status"));
+ }
+ /** Every person of the hospital may read how the patients are counted. */
+ @Test void theWayPatientsAreCountedIsReadWithoutARight(){
+  Actor any=new Actor(UUID.randomUUID(),p.preparer.cell(),p.preparer.facility(),Set.of());
+  assertEquals(Map.of("censusMethod","EXACT_TIME","paperWards",List.of()),settings.counting(any));
+  set("stat_census_method","MIDNIGHT");
+  assertEquals(Map.of("censusMethod","MIDNIGHT","paperWards",List.of()),settings.counting(any));
+ }
  void set(String key,Object value){
-  ok(settings.change(p.administrator,k(),key,new FacilitySettings.Change(value,ver(setting(key)),"Synthetic hospital configuration")));
+  Reply r=ok(settings.change(p.administrator,k(),key,new FacilitySettings.Change(value,ver(setting(key)),"Synthetic hospital configuration")));
+  // Switching off a second person takes effect only when another administrator agrees (V017).
+  if(r.status()==202)ok(settings.decide(p.actor(Perm.SOURCE_MANAGE),k(),key,new FacilitySettings.SettingDecision(open(key),"APPROVE",null)));
+ }
+ @SuppressWarnings("unchecked") UUID open(String key){return UUID.fromString(String.valueOf(((Map<String,Object>)setting(key).get("proposal")).get("proposalId")));}
+ /** V017: a rule that asks for a second person is switched off by two people, in the service and in PostgreSQL; switched on by one. */
+ @Test void switchingOffASecondPersonTakesTwoPeople(){
+  String key="paper_total_needs_second_person";
+  var off=new FacilitySettings.Change(0,0L,"One statistician works alone");
+  assertEquals(202,ok(settings.change(p.administrator,k(),key,off)).status());
+  assertEquals(1L,((Number)setting(key).get("value")).longValue(),"still on until another person agrees");
+  assertEquals("setting_proposal_open",code(()->settings.change(p.administrator,k(),key,off)));
+  UUID asked=open(key);
+  assertEquals("approver_must_be_independent",code(()->settings.decide(p.administrator,k(),key,new FacilitySettings.SettingDecision(asked,"APPROVE",null))));
+  Actor other=p.actor(Perm.SOURCE_MANAGE,Perm.REPORT_READ);
+  assertEquals("invalid_setting_value",code(()->settings.decide(other,k(),key,new FacilitySettings.SettingDecision(asked,"REJECT",null))));
+  ok(settings.decide(other,k(),key,new FacilitySettings.SettingDecision(asked,"REJECT","Two people work here")));
+  assertEquals(1L,((Number)setting(key).get("value")).longValue());assertNull(setting(key).get("proposal"));
+  ok(settings.change(p.administrator,k(),key,off));
+  ok(settings.decide(other,k(),key,new FacilitySettings.SettingDecision(open(key),"APPROVE",null)));
+  assertEquals(0L,((Number)setting(key).get("value")).longValue());
+  assertEquals(200,ok(settings.change(p.administrator,k(),key,new FacilitySettings.Change(1,ver(setting(key)),"A second person arrived"))).status());
+  assertEquals(1L,((Number)setting(key).get("value")).longValue());
  }
  Map<String,Object> draft(String type,LocalDate start,LocalDate end,UUID template,Map<String,Object> content){
   return body(ok(stats.create(p.preparer,k(),new CreateRequest(type,start,end,null,null,null,content,template))));
@@ -252,7 +297,7 @@ class StatSubmissionPgIntegrationTest {
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+S+"stat_reports SET identity='{}'::jsonb,version=version+1 WHERE id=?",id(d)));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+S+"stat_reports SET template_id=?,version=version+1 WHERE id=?",two,id(d)));
   // a revision keeps the form of the report it corrects, and is given the identity in force at its own signature
-  Map<String,Object> rev=body(ok(stats.revise(p.reopener,k(),id(d),new RevisionRequest(ver(a),"Late discharge recorded after closing",figures("1"),null))));
+  Map<String,Object> rev=body(ok(stats.revise(p.reopener,k(),id(d),new RevisionRequest(ver(a),"Late discharge recorded after closing",counted(figures("1")),null))));
   assertEquals(one,rev.get("templateId"));
   Map<String,Object> revReady=body(ok(stats.ready(p.preparer,k(),id(rev),new ReadyRequest(ver(rev)))));
   ok(stats.decide(p.approver,k(),id(rev),new Decision(ver(revReady),true,null)));

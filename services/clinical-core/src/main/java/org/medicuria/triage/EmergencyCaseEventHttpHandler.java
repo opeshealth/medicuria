@@ -25,7 +25,7 @@ import org.medicuria.security.TrustedAccessContext;
  *   GET  /api/v1/triage/emergency/patients/{patientId}/events  the emergency events of one patient over every case, for the record's timeline (triage:read)
  *   POST /api/v1/triage/emergency/cases/{caseId}/events    {commandId,patientId,kind,code,note,party,sealNumber,dueMinutes} (triage:assess); the case must be open
  *                                                          for the patient, or already have emergency steps recorded (handed over to the doctor)
- *   GET  /api/v1/triage/emergency/settings                 observation beds, arrival modes, common concerns in force (triage:read)
+ *   GET  /api/v1/triage/emergency/settings                 observation beds, arrival modes, common concerns in force (triage:read or clinical:workflow_rules)
  *   POST /api/v1/triage/emergency/settings                 {commandId,expectedVersion,observationBeds,arrivalModes,commonConcerns,reason}, lists one value per line (clinical:workflow_rules)
  * Writes answer 201 (200 for a replay of the same command).
  */
@@ -66,6 +66,8 @@ public final class EmergencyCaseEventHttpHandler {
   var proof=evidence.resolve(a,patient,READ,now);
   return proof!=null&&proof.isPresent();
  }
+ /** The emergency settings and their waiting changes name no patient: whoever may change them (clinical:workflow_rules) reads them without triage:read. */
+ private static void needSettings(TrustedAccessContext a){if(!a.capabilities().contains(EmergencySettings.CHANGE))need(a,READ);}
  private static void need(TrustedAccessContext a,String cap){if(!a.capabilities().contains(cap))throw new ConsultationJdbc.Refused("permission_denied");}
  /** The HTTP status of a refusal code. A code that is not listed is an outage (503). */
  static int status(String code){
@@ -170,7 +172,7 @@ public final class EmergencyCaseEventHttpHandler {
      var st=settings.apply(a);
      if(isProposals){
       // V844 second-person approval: list waiting proposals (triage:read), decide one (clinical:workflow_rules, never the author).
-      if(!write){if(proposalText!=null){refuse(x,405,"method_not_allowed",rid);return;}need(a,READ);
+      if(!write){if(proposalText!=null){refuse(x,405,"method_not_allowed",rid);return;}needSettings(a);
        var rows=new ArrayList<Map<String,Object>>();for(var p:st.pending())rows.add(view(p));send(x,200,Map.of("proposals",rows),rid);return;}
       if(proposalText==null){refuse(x,405,"method_not_allowed",rid);return;}
       need(a,EmergencySettings.CHANGE);
@@ -178,7 +180,7 @@ public final class EmergencyCaseEventHttpHandler {
       var o=st.decide(a,uuid(b.get("commandId")),UUID.fromString(proposalText),opt(b,"decision"),now);
       send(x,200,outcome(o),rid);return;
      }
-     if(!write){need(a,READ);send(x,200,Map.of("settings",view(st.read())),rid);return;}
+     if(!write){needSettings(a);var shown=view(st.read());shown.put("outcomeSecondPerson",st.outcomeSecondPerson(a));send(x,200,Map.of("settings",shown),rid);return;}
      need(a,EmergencySettings.CHANGE);
      var keys=new HashSet<>(b.keySet());keys.remove("preAlertMaxMinutes");keys.remove("twoPerson");keys.remove("observationReviewMinutes");
      if(!keys.equals(Set.of("commandId","expectedVersion","observationBeds","arrivalModes","commonConcerns","reason")))throw new IllegalArgumentException("fields");

@@ -53,7 +53,9 @@ Main pages:
 | `backup_night_minute` | Start of the nightly backup (minutes after midnight, 120 = 02:00) | `120` | on a page |
 | `backup_retention_days` | Days a full backup is kept | `30` | on a page |
 | `certificate_warn_days` | Days before the server certificate ends to start warning | `30` | on a page |
+| `backup_policy_needs_second_person` | The backup objectives are approved by another person than the one who wrote them (1 = yes, 0 = no) | `1` | on a page |
 | `disk_warn_free_pct` | Disk warning when less than this share is free (%) | `20` | on a page |
+| `incident_check_needs_second_person` | A solved incident is confirmed by another person than the one who handled it (1 = yes, 0 = no) | `1` | on a page |
 | `error_rate_crit_pct` | Error rate critical level (%) | `5` | on a page |
 | `error_rate_warn_pct` | Error rate warning level (%) | `1` | on a page |
 | `failover_max_lag_kb` | Most data (KB) the standby may be behind and still take over | `1024` | on a page |

@@ -17,11 +17,29 @@ import { gcm } from '@noble/ciphers/aes';
 import { createFileKv } from '../offline/fileKv';
 import type { WireRow } from './wire/types';
 
-/** Facility setting `mobile.pausedForm.ttlHours` (registers/facility-settings.d/mobile.json). The phone app has no general
- *  facility-settings read yet, so this default (12 hours, one shift) is the fallback until it exists. */
+/** Facility setting `mobile.pausedForm.ttlHours`, read with the hospital profile (hospital/display.ts). The last number read is kept on the phone, so a
+ *  form is neither lost nor kept too long when the app opens without a network. 12 hours, one shift, until a first answer. */
 export const PAUSED_FORM_TTL_HOURS_DEFAULT = 12;
 let ttlHours = PAUSED_FORM_TTL_HOURS_DEFAULT;
 
+const HOURS_KEY = 'medicuria.pausedForm.hours';
+let hoursKnown = false;
+const wholeHours = (n: number) => Number.isInteger(n) && n >= 1 && n <= 72;
+/** The hospital's number of hours; anything outside 1 to 72 is not taken. */
+export async function setPausedFormHours(hours: number): Promise<void> {
+  if (!wholeHours(hours)) return;
+  const changed = hours !== ttlHours;
+  ttlHours = hours; hoursKnown = true;
+  if (changed) emit();
+  await SecureStore.setItemAsync(HOURS_KEY, String(hours)).catch(() => undefined);
+}
+/** The number kept from the last time, before any form is judged too old. */
+async function knowHours(): Promise<void> {
+  if (hoursKnown) return;
+  const kept = Number(await SecureStore.getItemAsync(HOURS_KEY).catch(() => null));
+  if (!hoursKnown && wholeHours(kept)) ttlHours = kept;
+  hoursKnown = true;
+}
 const ttlMs = () => ttlHours * 60 * 60 * 1000;
 
 export type PausedForm = {
@@ -84,6 +102,7 @@ const live = (f: PausedForm) => Date.now() - f.pausedAt <= ttlMs();
 
 async function load(user: string): Promise<PausedForm[]> {
   if (!kv) return [];
+  await knowHours();
   try {
     const raw = await kv.getItem(slot(user));
     if (!raw) return [];

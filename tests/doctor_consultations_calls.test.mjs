@@ -69,7 +69,9 @@ test("30 open consultations: one read for the steps, one for the names, and neve
  assert.equal(asked.filter(p=>/view=progress/.test(p)).length,1);
  assert.equal(asked.filter(p=>/registry\/proxy\/names/.test(p)).length,1,asked.join(" "));
  for(const each of [/note-index/,/lineage/,/lab\/proxy\/patients/,/registry\/proxy\/read/,/imaging/])assert.ok(!asked.some(p=>each.test(p)),each+" is not asked per row");
- assert.ok(asked.length<=6,"at most 6 reads for the whole page: "+asked.join(" "));
+ // The hospital's limits (home-rules.ts) are read once and kept for five minutes; they are not part of the page's own reads.
+ const limits=asked.filter(p=>/home-settings/.test(p)).length;assert.ok(limits<=1,asked.join(" "));
+ assert.ok(asked.length-limits<=6,"at most 6 reads for the whole page: "+asked.join(" "));
  assert.match(page.host.textContent,/Synthetic 07/);assert.match(page.host.textContent,/Tests sent ✓/);assert.doesNotMatch(page.host.textContent,/Some steps could not be read/);
  await page.close();
 });

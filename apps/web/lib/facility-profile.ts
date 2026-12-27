@@ -29,6 +29,18 @@ function load():void{
   take(p);
  });
 }
+/** Reads the profile again, so a page that stays open all shift follows a change made in the hospital settings. A failed read keeps what is shown, and an
+ * answer that says the same draws nothing again. */
+export async function refreshFacilityProfile():Promise<void>{
+ const p=await readFacilityProfile();
+ if(p!==NEUTRAL_PROFILE&&JSON.stringify(p)!==JSON.stringify(current))take(p);
+}
+/** The clock and date format of the page being made. The server keeps no profile, so a date written there followed the server's own clock: between midnight
+ * and one o'clock in Douala it still wrote yesterday, and the browser another day (React error 418). FacilitySeedProvider gives them before any screen is
+ * drawn, on the server and in the browser's first picture alike. Nothing about a person: one installation is one hospital with one time zone. */
+let seeded:{timeZone:string|null;values:{dateFormat:string;timeFormat:string}}|null=null;
+export function seedFacilityClock(p:Profile|null):void{if(p?.timeZone)seeded={timeZone:p.timeZone,values:{dateFormat:p.values.dateFormat,timeFormat:p.values.timeFormat}};}
+const clock=()=>current===NEUTRAL_PROFILE&&seeded?seeded:current;
 const subscribe=(f:()=>void)=>{listeners.add(f);return ()=>{listeners.delete(f);};};
 /** What the server already knew when it made the page (name, address, seal: the public hospital identity), so the first picture carries the
  * hospital's own seal and name instead of the default ones. It is used only until the full profile is read. */
@@ -41,18 +53,18 @@ export function useFacilityProfile():Profile{
 }
 /** Date and time in the hospital's format and on the hospital's clock. style.part gives the date alone, or the time alone. Staff pages do not name the
  * time zone; a printed document, an export and the activity log ask for it with style.zone (it is written when this device's clock differs). */
-export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,current.values,{...style,noZone:style.noZone??!style.zone},current.timeZone);}
+export function showTime(value:string|number|Date,style:DateStyle={}):string{return showDateTime(value,clock().values,{...style,noZone:style.noZone??!style.zone},clock().timeZone);}
 /** The same on a home page: always the hospital's clock, without the name of its time zone. */
 export function homeTime(value:string|number|Date,style:DateStyle={}):string{return showTime(value,{...style,noZone:true});}
 /** The hospital's currency code from its profile, or null when the profile has none (never guessed). */
 export function facilityCurrencyCode():string|null{return current.values.defaultCurrency;}
-/** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. Text drawn with the page itself gives the zone of
- * useFacilityProfile(): the server does not keep the profile, so without it the server writes its own day and the browser another one around midnight. */
-export function facilityToday(zone:string|null=current.timeZone??null):string{return facilityDay(Date.now(),zone);}
+/** Today (YYYY-MM-DD) at the hospital: for "not after today" on a date field, and for an age. Text drawn with the page itself has the
+ * same day on the server and in the browser (seedFacilityClock). */
+export function facilityToday(zone:string|null=clock().timeZone??null):string{return facilityDay(Date.now(),zone);}
 /** The hospital's day of a moment in words, in the reader's language: for printed documents. */
-export function showDate(value:string|number|Date,lang:"en"|"fr",zone:string|null=current.timeZone??null):string{return showLongDate(value,lang,zone);}
+export function showDate(value:string|number|Date,lang:"en"|"fr",zone:string|null=clock().timeZone??null):string{return showLongDate(value,lang,zone);}
 /** The hospital time zone from the M29 profile (its default is chosen at installation); null until the profile is read. Never guessed. */
-export function facilityZone():string|null{return current.timeZone||null;}
+export function facilityZone():string|null{return clock().timeZone||null;}
 /** The hospital day (YYYY-MM-DD) of a moment, or null without the hospital time zone. */
 export function facilityDayOf(value:string|number|Date):string|null{const z=facilityZone();return z?facilityDay(new Date(value).getTime(),z):null;}
 /** "HH:MM" of a moment on the hospital clock, for time inputs ("" without the hospital time zone). */

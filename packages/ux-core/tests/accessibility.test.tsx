@@ -396,7 +396,7 @@ describe('Core UI components — WCAG 2.1 AA compliance (axe-core)', () => {
           locale="en"
           available
           groups={DRAWN_SIGN_IN_GROUPS.map(({ drawing, en, fr, roles }) => ({ drawing, en, fr, roles: roles.map(({ id, en, fr }) => ({ id, en, fr })) }))}
-          labels={{ select: LOGIN_TEXT.en.demoSelect, hint: LOGIN_TEXT.en.demoHint, submit: LOGIN_TEXT.en.demoSubmit }}
+          labels={{ search: LOGIN_TEXT.en.demoSearch, hint: LOGIN_TEXT.en.demoHint, none: LOGIN_TEXT.en.demoNone, one: LOGIN_TEXT.en.demoOne, many: LOGIN_TEXT.en.demoMany }}
         />
       </>,
     );

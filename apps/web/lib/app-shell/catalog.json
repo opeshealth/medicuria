@@ -669,7 +669,8 @@
      "originEnv": "MEDICURIA_CLINICAL_API_ORIGIN",
      "gated": true,
      "permissionPrefixes": [
-      "nursing_"
+      "nursing_",
+      "maternity:"
      ],
      "screens": [
       {

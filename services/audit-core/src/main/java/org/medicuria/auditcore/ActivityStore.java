@@ -24,7 +24,23 @@ public class ActivityStore{
  static final int EXPORT_ROWS=10_000,MAX_STAFF=20_000,MAX_PEOPLE=200;
  private static final String OWN_SOURCE="m34.audit";
 
- public record Query(Instant from,Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source){
+ /** Codes that say by themselves that a setting, a rule or a configuration was changed or proposed; reading one is not a change. */
+ static final String SETTING_ACTION="(^|_)(SETTINGS?|CONFIG|CONFIGURE|POLICY|RULES?)(_|$)",ONLY_READ="_(READ|VIEWED|OPENED)$";
+ /** Settings whose code says less ("CHANGE"), named with their source: the whole source, or only these codes of it. */
+ private static final String WHOLE_SOURCE="^(m29[.]facility-profile|m37[.]settings|ops[.]facility-settings|m23[.]procurement-policy|m21[.]procurement-codes)[|]";
+ private static final String SETTING_SOURCE="("+WHOLE_SOURCE+"|^("+
+  "(m24[.]hr|m26[.]nutrition|m28[.]analytics|m30[.]content|m35[.]integration|m38[.]offline|m40[.]reliability|programmes[.]exchange)[|]CHANGED?$"+
+  "|m32[.]privacy[|]SET$|m18[.]portal[|]APPLY$|m33[.]signin[|]MODULE_SWITCHED$|m07[.]safety-command[|]AUTHORITY_WORK_BY_JOB_CHANGE$"+
+  "|m02[.]schedule[|](TIME_ZONE_SET$|RECEPTION_PUBLISH_|DOCTOR_APPOINTMENTS_)))";
+ /** Every code named in SETTING_SOURCE. V011 holds an index with exactly these words, and one with those of SETTING_ACTION and ONLY_READ. */
+ static final String SETTING_CODE="^((CHANGED?|SET|APPLY|MODULE_SWITCHED|AUTHORITY_WORK_BY_JOB_CHANGE|TIME_ZONE_SET)$|RECEPTION_PUBLISH_|DOCTOR_APPOINTMENTS_)";
+ private static final String BY_NAME="(e.action ~ '"+SETTING_ACTION+"' AND e.action !~ '"+ONLY_READ+"')";
+ /** The three ways a record is a change of settings; each is read by its own index. No record is found by two of them. */
+ private enum Settings{BY_CODE,WHOLE,NAMED}
+
+ /** settings: only the changes of settings and of the modules switched on or off. */
+ public record Query(Instant from,Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source,boolean settings){
+  public Query(Instant from,Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source){this(from,to,staff,patient,department,action,outcome,source,false);}
   public Query{
    if(from!=null&&to!=null&&!to.isAfter(from))throw new Problem("invalid_period");
    if(department!=null&&!department.matches("[A-Z0-9][A-Z0-9_-]{0,63}"))throw new Problem("invalid_department");
@@ -47,6 +63,39 @@ public class ActivityStore{
  public ActivityStore(AuditStore store,JdbcTemplate jdbc,@Value("${medicuria.audit.department-max-age-hours:24}")int maxAgeHours){
   if(maxAgeHours<1||maxAgeHours>720)throw new IllegalStateException("audit_department_max_age_hours_out_of_range");
   this.store=store;this.jdbc=jdbc;this.maxAgeHours=maxAgeHours;
+ }
+
+ // ---------------------------------------------------------------- the hospital's own setting (V010)
+ public record SettingsChange(Integer departmentMaxAgeHours,Integer expectedVersion,String reason){}
+ /** The hours in force: the newest choice of the hospital, otherwise the number of the installation. Called inside a scoped transaction. */
+ private Map<String,Object> inForce(Actor actor){
+  var rows=jdbc.queryForList("SELECT version,department_max_age_hours AS hours FROM medicuria_audit.activity_settings WHERE cell_id=? AND facility_id=? "+
+   "ORDER BY version DESC LIMIT 1",actor.cell(),actor.facility());
+  int hours=rows.isEmpty()?maxAgeHours:((Number)rows.getFirst().get("hours")).intValue(),version=rows.isEmpty()?0:((Number)rows.getFirst().get("version")).intValue();
+  return Map.of("departmentMaxAgeHours",hours,"version",version);
+ }
+ /** The value and its version, for the settings page. */
+ public Map<String,Object> settings(Actor actor){
+  actor.require(ALL);
+  return store.scoped(actor,()->inForce(actor));
+ }
+ /**
+  * Changes the hours, with a reason. Only people who read the whole log may: the hours decide what a head of department still sees, so a head cannot
+  * keep their own view open with it.
+  */
+ public AuditStore.Reply changeSettings(Actor actor,UUID key,SettingsChange change){
+  actor.require(ALL);
+  if(change==null||change.departmentMaxAgeHours()==null||change.departmentMaxAgeHours()<1||change.departmentMaxAgeHours()>720)throw new Problem("invalid_department_max_age_hours");
+  String reason=change.reason()==null?"":change.reason().strip();
+  if(reason.length()<5||reason.length()>300)throw new Problem("reason_required");
+  return store.command(actor,key,"ACTIVITY_SETTINGS",change,()->{
+   int version=(Integer)inForce(actor).get("version");
+   if(change.expectedVersion()==null||change.expectedVersion()!=version)throw new Problem("stale_version");
+   if(jdbc.update("INSERT INTO medicuria_audit.activity_settings(cell_id,facility_id,version,department_max_age_hours,changed_by,reason) VALUES(?,?,?,?,?,?) "+
+     "ON CONFLICT DO NOTHING",actor.cell(),actor.facility(),version+1,change.departmentMaxAgeHours(),actor.id(),reason)!=1)throw new Problem("stale_version");
+   store.log(actor,key,"activity",LOG,"SETTINGS_CHANGED",version+1);
+   return new AuditStore.Reply(200,inForce(actor));
+  });
  }
 
  // ---------------------------------------------------------------- reading
@@ -73,7 +122,7 @@ public class ActivityStore{
   */
  private View view(Actor actor,Query q){
   var snapshots=jdbc.queryForList("SELECT id,confirmed_at>clock_timestamp()-make_interval(hours=>?) AS current FROM medicuria_audit.department_snapshots "+
-   "WHERE cell_id=? AND facility_id=? ORDER BY received_at DESC,id DESC LIMIT 1",maxAgeHours,actor.cell(),actor.facility());
+   "WHERE cell_id=? AND facility_id=? ORDER BY received_at DESC,id DESC LIMIT 1",inForce(actor).get("departmentMaxAgeHours"),actor.cell(),actor.facility());
   UUID snapshot=snapshots.isEmpty()?null:(UUID)snapshots.getFirst().get("id");
   boolean current=!snapshots.isEmpty()&&Boolean.TRUE.equals(snapshots.getFirst().get("current"));
   if(actor.permissions().contains(ALL))return new View(snapshot,q.department()==null?null:List.of(q.department()),current);
@@ -97,7 +146,8 @@ public class ActivityStore{
   * Builds the query for one of the two sources (events of all modules, and the audit service's own). With departments, a record counts only for the time
   * its author belonged to that department.
   */
- private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args){
+ private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args){return part(p,actor,v,q,after,rows,args,null);}
+ private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args,Settings only){
   String at="e."+p.at(),id="e."+p.id(),by="e."+p.actor();
   StringBuilder w=new StringBuilder(" WHERE e.cell_id=? AND e.facility_id=?").append(p.only());
   List<Object> a=new ArrayList<>(List.of(actor.cell(),actor.facility()));
@@ -111,6 +161,16 @@ public class ActivityStore{
   if(q.source()!=null&&p==EVENTS){
    w.append(" AND e.source_id=(SELECT r.source_id FROM medicuria_audit.relay_sources r WHERE r.cell_id=? AND r.facility_id=? AND r.source_key=?)");
    a.add(actor.cell());a.add(actor.facility());a.add(q.source());
+  }
+  if(only==Settings.BY_CODE)w.append(" AND ").append(BY_NAME);
+  else if(only==Settings.WHOLE)w.append(" AND NOT ").append(BY_NAME).append(" AND e.source_id=r.source_id");
+  else if(only==Settings.NAMED){
+   w.append(" AND NOT ").append(BY_NAME).append(" AND e.source_id=r.source_id AND e.action ~ '").append(SETTING_CODE).append("' AND r.source_key||'|'||e.action ~ ?");
+   a.add(SETTING_SOURCE);
+  }else if(q.settings()&&p==EVENTS){
+   w.append(" AND (").append(BY_NAME).append(" OR EXISTS(SELECT 1 FROM medicuria_audit.relay_sources r WHERE r.cell_id=e.cell_id AND r.facility_id=e.facility_id "+
+    "AND r.source_id=e.source_id AND r.source_key||'|'||e.action ~ ?))");
+   a.add(SETTING_SOURCE);
   }
   String columns=id+" AS event_id,"+at+" AS at,"+by+" AS actor_ref,"+p.action()+"::text AS action,"+p.outcome()+"::text AS outcome,"+p.subject()+" AS subject_ref,"+
    p.source()+" AS source,"+p.sourceEvent()+" AS source_event_id";
@@ -127,12 +187,21 @@ public class ActivityStore{
    "AND department_code=ANY(string_to_array(?,','))) d CROSS JOIN LATERAL (SELECT "+columns+" FROM "+p.table()+" e"+w+" AND "+by+"=d.staff_ref AND (d.valid_from IS NULL OR "+at+">=d.valid_from) "+
    "AND (d.valid_to IS NULL OR "+at+"<d.valid_to)"+order+") x ORDER BY x.at DESC,x.event_id DESC LIMIT "+rows+")";
  }
- /** Reads both sources as one list, newest first. The audit service's own records name no patient, so they are left out when a patient is searched. */
+ /** Reads both sources as one list, newest first. The audit service's own records name no patient, so they are left out when a patient or the settings are searched. */
  private List<Map<String,Object>> rows(Actor actor,View v,Query q,Cursor after,int rows){
   if(v.codes()!=null&&(v.codes().isEmpty()||v.snapshot()==null))return List.of();
   List<Object> args=new ArrayList<>();List<String> parts=new ArrayList<>();
-  if(!OWN_SOURCE.equals(q.source()))parts.add(part(EVENTS,actor,v,q,after,rows,args));
-  if((q.source()==null||OWN_SOURCE.equals(q.source()))&&q.patient()==null)parts.add(part(OWN,actor,v,q,after,rows,args));
+  if(OWN_SOURCE.equals(q.source())){/* none of the events */}
+  else if(q.settings()&&v.codes()==null){
+   parts.add(part(EVENTS,actor,v,q,after,rows,args,Settings.BY_CODE));
+   for(var only:List.of(Settings.WHOLE,Settings.NAMED)){
+    // The newest of each source on its own, then the newest of them all (rows() sorts and cuts).
+    parts.add("(SELECT x.* FROM medicuria_audit.relay_sources r CROSS JOIN LATERAL "+part(EVENTS,actor,v,q,after,rows,args,only)+" x WHERE r.cell_id=? AND r.facility_id=? "+
+     "AND (r.source_key||'|' ~ ?)=?)");
+    args.add(actor.cell());args.add(actor.facility());args.add(WHOLE_SOURCE);args.add(only==Settings.WHOLE);
+   }
+  }else parts.add(part(EVENTS,actor,v,q,after,rows,args));
+  if((q.source()==null||OWN_SOURCE.equals(q.source()))&&q.patient()==null&&!q.settings())parts.add(part(OWN,actor,v,q,after,rows,args));
   if(parts.isEmpty())return List.of();
   return jdbc.query("SELECT * FROM ("+String.join(" UNION ALL ",parts)+") z ORDER BY z.at DESC,z.event_id DESC LIMIT "+rows,(r,n)->{
    Map<String,Object> m=new LinkedHashMap<>();

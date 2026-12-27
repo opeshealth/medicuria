@@ -17,15 +17,20 @@ import {StockStepButton} from "./StockStepActions";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
 import {useCapabilities} from "../ui/ActionButton";
-import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,wireFor,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
-import {OPTION_SOURCES,toOptions,type Opt} from "./stock-form-options";
-import {listRows} from "./stock-lists";
+import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,UNREAD,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
+import {OPTION_SOURCES,SETTING_SOURCES,settingOptions,toOptions,type Opt} from "./stock-form-options";
+import {askOnce,listRows} from "./stock-lists";
 import {payingDepartments} from "./OrderSentButton";
 import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 import {getRequestUnits} from "../../lib/stock-requests/api";
 import {STOCK_CLASSES,supplierNeedsRegistration,supplierOmit,supplierStatusStep} from "./stock-lifecycle";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {RULE_SETTINGS,ruleChanges,type RuleSetting} from "./stock-rules";
+import {useStockRuleOff,useStockSettings} from "./StockOfficeShared";
+import {coldLimits,reasonChoices,storageWords} from "./stock-settings";
+import {amountText,useCurrencyNames} from "../../lib/currency-names";
+import {numberUnread} from "../../lib/typed-amount";
 
 type Lang="en"|"fr";
 /** Page forms the page already records through its connected register form (StockDrawnPages FORMS): kept there, not repeated. */
@@ -37,7 +42,8 @@ const CONNECTED:Record<string,readonly string[]>={"cold-chain":["temp"],donation
  "period-close":["pclose","psign"],"ward-par-levels":["wcount"],returns:["inspret"]};
 const SOURCE:Record<string,[string,string]>={items:["items","articles"],batches:["batches","lots"],orders:["purchase orders","bons de commande"],staff:["staff","personnel"],
  departments:["departments","services"],stores:["stores","magasins"],bins:["bins","casiers"],categories:["categories","catégories"],suppliers:["suppliers","fournisseurs"],
- "supplier-categories":["supplier categories","catégories de fournisseurs"],kits:["kits","kits"]};
+ "supplier-categories":["supplier categories","catégories de fournisseurs"],kits:["kits","kits"],
+ "return-reasons":["reasons","motifs"],"document-kinds":["document types","types de documents"]};
 /** The drawing's own icons first (7-stock-office.html: truck-return, lock, alert-octagon, list-check, arrows-move, arrow-back-up, x, bolt), then by the first word. */
 const iconOf=(en:string):LucideIcon=>/^Return to supplier/.test(en)?Truck:/^Return stock/.test(en)?Undo2:/^Quarantine/.test(en)?Lock:/^Recall/.test(en)?OctagonAlert:/balance check/.test(en)?ListChecks
  :/^Move/.test(en)?Move:/^Inspection failed/.test(en)?X:/^Urgent/.test(en)?Zap:/^Plan/.test(en)?Plus:/^Reason/.test(en)?SquarePen:/^(Approve|Accept|Confirm)/.test(en)?Check:/^(Reject|Refuse|Cancel|Suspend|End)/.test(en)?Ban:/^Edit/.test(en)?Pencil
@@ -50,12 +56,14 @@ export function stockForms(page:string,record:boolean):DrawnForm[]{
 
 /** Options hook for the drawn selects read from the service: each source is read once per opened dialog (facility-scoped by the service). */
 export function useSourceOptions(sources:string[],withRetired=false,fr=false):Record<string,Opt[]>{
- const key=[...new Set(sources)].filter(s=>OPTION_SOURCES[s]).sort().join(",");
+ const key=[...new Set(sources)].filter(s=>OPTION_SOURCES[s]||SETTING_SOURCES[s]).sort().join(",");
  const [opts,setOpts]=useState<Record<string,Opt[]>>({});
  useEffect(()=>{
   let live=true;
   for(const src of key?key.split(","):[])
-   void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
+   // A list of the control panel that cannot be read leaves the drawn choices as they are.
+   if(SETTING_SOURCES[src])void askOnce<{settings:unknown}>("M21/facility-settings").then(d=>{const o=settingOptions(src,d.settings,fr);if(live&&o)setOpts(x=>({...x,[src]:o}));},()=>undefined);
+   else void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
   return ()=>{live=false;};
  },[key,withRetired,fr]);
  return opts;
@@ -63,15 +71,19 @@ export function useSourceOptions(sources:string[],withRetired=false,fr=false):Re
 /** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
 function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
  const extra=FORM_FIELDS[page+"/"+drawnForm.id];
- const form=extra?{...drawnForm,fields:(extra.replace??[...(extra.first??[]),...drawnForm.fields]) as DrawnForm["fields"]}:drawnForm;
+ const form=extra?{...drawnForm,fields:(extra.replace??[...(extra.first??[]),...drawnForm.fields.map(f=>extra.lists?.[f.k]?{...f,source:extra.lists[f.k]}:f),...(extra.last??[])]) as DrawnForm["fields"]}:drawnForm;
  const currency=useCurrencyCode();
  /** One command id per opened dialog: a retry after a lost reply is recognised by the service, never recorded twice. */
  const [commandId]=useState(uuidV4);
  /** The version a step was sent with, kept while its answer is unknown: the repeat must be the same command, or the service refuses it. */
  const unanswered=useRef<number|undefined>(undefined);
- const wire=wireFor(page,form.id);const wid=wire?wireId(wire,row):null;
+ /** Who may not record a return to the supplier asks for it instead (stock-form-wiring wireForPerson). */
+ const mayReturn=useCapabilities("operations",[isSupplierReturn(page,form.id)?RETURN_RIGHT:null]);
+ const wire=wireForPerson(page,form.id,mayReturn.can(isSupplierReturn(page,form.id)?RETURN_RIGHT:null));const wid=wire?wireId(wire,row):null;
  const fr=lang==="fr";const fill=(s:string)=>s.replace(/\{ref\}/g,refText).replace(/\{currency\}/g,currency||"");
  const rules=page==="settings"&&form.id==="rules";
+ /** The reasons and the cold limits of the hospital: the drawn choices stand while it kept the shipped ones. */
+ const hospital=useStockSettings(),reasons=reasonChoices(page+"/"+form.id,hospital,fr),cold=coldLimits(hospital),reasonKey=form.id==="countok"?"code":"why";
  const loaded=useSourceOptions(wire&&wid!==null?form.fields.flatMap(f=>f.source?[String(f.source)]:[]):[],false,fr);
  /** New item: the class comes from the fixed list the service accepts; an item of the same name asks for one more tick. */
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
@@ -97,15 +109,18 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   value:prefill[f.k],
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),
-  options:f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
+  options:reasons&&f.k===reasonKey?reasons:page==="items"&&f.k==="cond"?f.opts?.map(([en,frw])=>[en,/°C/.test(en)?storageWords(en,cold,fr):fr?frw:en] as [string,string]):f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
   hint:f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined}));
  if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
+ // The service cannot tell from a reason of the hospital whether the stock goes up or down: the person says it.
+ if(reasons&&form.id==="newadj")fields.push({name:"dir",label:fr?"Le stock":"The stock",type:"select",required:true,options:[["DECREASE",fr?"Diminue":"Goes down"],["INCREASE",fr?"Augmente":"Goes up"]]});
  if(payers?.length)fields.push({name:"centre",label:fr?"Service qui paie":"Department that pays",type:"select",required:true,options:payers});
  const sources=[...new Set(form.fields.map(f=>f.source).filter(Boolean))] as string[];
  const why=fr?"ce formulaire ne peut pas encore être enregistré"+(sources.length?" ; listes non lues : "+sources.map(s=>SOURCE[s][1]).join(", "):"")+"."
   :"this form cannot be saved yet"+(sources.length?"; lists not read: "+sources.map(s=>SOURCE[s][0]).join(", "):"")+".";
  /** The drawn line under the pop-up's title, then any note among the fields. */
- const notes=[fr?form.introFr??form.intro:form.intro,extra?.note?.[fr?1:0],...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter(Boolean);
+ const notes=[fr?form.introFr??form.intro:form.intro,extra?.note?.[fr?1:0],
+  form.id==="countok"&&row?.recountSuggested===true&&(fr?"Écart important : un nouveau comptage est conseillé avant d’approuver.":"Large difference: a recount is suggested before you approve."),...form.fields.filter(f=>f.type==="note").map(f=>fill(fr?f.fr:f.en))].filter((x):x is string=>!!x);
  const okWord=form.ok?(fr?form.ok[1]:form.ok[0]):(fr?"Enregistrer":"Save");
  if(rules){
   /** Change rules writes the hospital's facility settings (M22/M21), only the values changed, each with its current version; the service audits each. */
@@ -128,6 +143,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
     /** Picked list labels travel too ("$label:<field>"), for forms that keep the name of what was picked (supplier category coverage). */
     const labels=Object.fromEntries(fields.filter(f=>f.options).map(f=>["$label:"+f.name,f.options!.find(o=>o[0]===v[f.name])?.[1]??""]));
     const req=wireRequest(wire,wid,{...v,...labels,"$currency":currency||""},row??{},commandId,version);
+    // A number that cannot be read is named, with the way to write it.
+    if(typeof req==="string"&&req.startsWith(UNREAD))return numberUnread(lang,fields.find(f=>UNREAD+f.name===req)?.label??"",true);
     if(typeof req==="string")return wireSay(req,fr);
     // Sent on its own line: inside "wire.after?.( … )" the save was skipped for every form without an "after", and the window closed as if it had worked.
     sent=true;const answer=await call<WireRow>(req.path,{method:"POST",body:req.body});unanswered.current=undefined;const left=wire.after?.(answer);
@@ -152,6 +169,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],
  capability_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
  permission_denied:["You do not have permission for this step.","Vous n’avez pas la permission pour cette étape."],
+ already_matched:["This invoice is already matched. There is nothing more to do here.","Cette facture est déjà rapprochée. Il n’y a plus rien à faire ici."],
  second_person_required:["Another person must approve this.","Une autre personne doit approuver."],
  level_order:["Keep the minimum, the reorder point and the maximum in that order.","Respectez l’ordre minimum, seuil de commande, maximum."],
  item_code_exists:["This code already belongs to an item.","Ce code appartient déjà à un article."],
@@ -169,7 +187,7 @@ const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the
  recall_already_open:["This batch is already held.","Ce lot est déjà bloqué."],subject_required:["Pick the record from the list.","Choisissez l’élément dans la liste."],
  witness_required:["Pick the witness from the staff list.","Choisissez le témoin dans la liste du personnel."],witness_not_staff:["The witness must be staff of this facility.","Le témoin doit faire partie du personnel de cet établissement."],
  fields_required:["Fill in the required fields.","Renseignez les champs obligatoires."],select_row_first:["Select a row in the list first.","Sélectionnez d’abord une ligne de la liste."],answer_unread:["We could not read the answer. Press again, it is saved once.","Nous n’avons pas pu lire la réponse. Appuyez à nouveau, l’enregistrement ne se fait qu’une fois."],operations_unavailable:["The service could not be reached. Nothing was saved.","Le service est injoignable. Rien n’a été enregistré."]};
-const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};
+const wireSay=(c:string,fr:boolean)=>{const m=WIRE_MSG[c];return m?(fr?m[1]:m[0]):officeRefusal(fr?"fr":"en",c);};
 
 /** Drawn page buttons that open no form in the drawing; each runs its service step (StockStepActions). */
 const PAGE_STEPS:Record<string,[string,string][]>={"ward-par-levels":[["Request what is below par","Demander ce qui est sous le niveau"]],reorder:[["Create requisition for all","Créer une demande d’achat pour tout"]],
@@ -185,7 +203,8 @@ export function StockFormBar({page,lang,refText,record=false,row,omit,onSaved,st
  const list=stockForms(page,record).filter(f=>may.can(FORM_RIGHT[page+"/"+f.id])!==false&&!(record&&page==="quotations"&&f.id==="choose")&&!omit?.includes(f.id));const [open,setOpen]=useState<DrawnForm|null>(()=>start?list.find(f=>f.id===start)??null:null);
  const quotes=record&&page==="quotations"&&typeof row?.itemId==="string"?<QuoteRows itemId={row.itemId} lang={lang} row={row}/>:null;
  const steps=record||omit?.includes("steps")?[]:PAGE_STEPS[page]??[];
- if(!list.length&&!steps.length&&!quotes)return null;
+ // A form still open stays, for what it has to say after the save, even when its button is no longer offered.
+ if(!list.length&&!steps.length&&!quotes&&!open)return null;
  const fr=lang==="fr";const ref=refText??"";
  return <Dw7><div className="cx-acts" role="group" aria-label={fr?"Formulaires":"Forms"}>
   {list.map(f=>{const I=iconOf(f.en);const t=(fr?f.fr:f.en).replace(/\{ref\}/g,ref).replace(/\{currency\}/g,"").trim();
@@ -208,13 +227,15 @@ export function StockFormButton({page,id,lang,label,primary,row,refText,onSaved,
 
 /** Steps of one supplier that fit its state (drawing 7): approve, confirm or refuse, edit, documents, and suspension or reinstatement on request. */
 export function SupplierSteps({row,lang,onSaved}:{row:WireRow;lang:Lang;onSaved?:()=>void}){
+ /** The hospital lets one person ask for and confirm a supplier decision: no other person is announced. */
+ const alone=useStockRuleOff("supplier_approval_needs_second_person","M21"),by=alone?(lang==="fr"?"à confirmer":"still to be confirmed"):lang==="fr"?"à confirmer par une autre personne":"another person must confirm";
  const fr=lang==="fr",name=String(row.title??""),step=supplierStatusStep(row),unregistered=supplierNeedsRegistration(row),orders=Number(row.openOrders??0);
  const ask=step==="reinstate"?(fr?"Demander la réintégration":"Request reinstatement"):(fr?"Demander la suspension":"Request suspension");
- return <>{row.statusRequested?<p role="status">{(row.statusRequested==="SUPPLIER_SUSPENDED"?(fr?"Suspension demandée, à confirmer par une autre personne. Motif : ":"Suspension requested, another person must confirm. Reason: ")
-   :(fr?"Réintégration demandée, à confirmer par une autre personne. Motif : ":"Reinstatement requested, another person must confirm. Reason: "))+String(row.statusReason??"")}</p>
+ return <>{row.statusRequested?<p role="status">{(row.statusRequested==="SUPPLIER_SUSPENDED"?(fr?"Suspension demandée, ":"Suspension requested, ")+by+(fr?". Motif : ":". Reason: ")
+   :(fr?"Réintégration demandée, ":"Reinstatement requested, ")+by+(fr?". Motif : ":". Reason: "))+String(row.statusReason??"")}</p>
    :row.status==="SUPPLIER_SUSPENDED"&&row.statusReason?<p>{(fr?"Suspendu. Motif : ":"Suspended. Reason: ")+String(row.statusReason)}</p>:null}
   {step==="suspend"&&orders>0&&<p>{fr?`${orders} commande(s) en cours chez ce fournisseur : elles restent à recevoir ou à annuler.`:`${orders} open order(s) with this supplier: still to be received or cancelled.`}</p>}
-  {unregistered&&<><p>{fr?"Pas encore enregistré : enregistrez ce fournisseur, puis une autre personne l’approuve. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then another person approves it. After that it can be ordered from."}</p>
+  {unregistered&&<><p>{alone?(fr?"Pas encore enregistré : enregistrez ce fournisseur, puis approuvez-le. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then approve it. After that it can be ordered from."):fr?"Pas encore enregistré : enregistrez ce fournisseur, puis une autre personne l’approuve. Ensuite on peut lui commander.":"Not registered yet: register this supplier, then another person approves it. After that it can be ordered from."}</p>
    <Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="listedsup" lang={lang} primary label={fr?"Enregistrer ce fournisseur":"Register this supplier"} title={(fr?"Enregistrer : ":"Register: ")+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7></>}
   <StockFormBar page="suppliers" lang={lang} record row={row} refText={name} omit={supplierOmit(row)} onSaved={onSaved}/>
   {step&&<Dw7><div className="cx-acts"><StockFormButton page="suppliers" id="supst" lang={lang} label={ask} title={ask+" : "+name} row={row} refText={name} onSaved={onSaved}/></div></Dw7>}</>;
@@ -237,7 +258,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
  const form=(STOCK_FORMS.quotations??[]).find(f=>f.id==="choose");
  if(!rows||!form||asked===undefined)return null;
  // The amount the order must keep stands beside every price, so nobody learns only at "Mark sent" that a quotation cannot be ordered.
- const money=(n:number|null,c?:unknown)=>n===null?"—":n.toLocaleString(fr?"fr-FR":"en-GB")+" "+String(c??"").trim(),limit=askedAmount(asked);
+ const money=(n:number|null,c?:unknown)=>amountText(n,c,fr?"fr":"en"),limit=askedAmount(asked);
  const verdicts=rows.map(q=>whyNotOrdered(q,asked)),noneFits=rows.length>0&&verdicts.every(v=>v!==null&&v!==""),otherPrice=verdicts.includes("amount");
  const amountName=asked?.status==="DRAFT"||asked?.status==="SUBMITTED"?(fr?"Montant demandé":"Requested amount"):(fr?"Montant approuvé":"Approved amount");
  return <section aria-label={fr?"Comparaison des devis":"Quotation comparison"}>
@@ -245,7 +266,7 @@ function QuoteRows({itemId,lang,row}:{itemId:string;lang:Lang;row:WireRow}){
   <table className="list-rows"><caption>{fr?"Comparaison des devis":"Quotation comparison"}</caption>
    <thead><tr><th scope="col">{fr?"Fournisseur":"Supplier"}</th><th scope="col">{fr?"Total":"Total"}</th>{limit!==null&&<th scope="col">{amountName}</th>}<th scope="col">{fr?"Valable jusqu’au":"Valid until"}</th><th scope="col"><span className="visually-hidden">{fr?"Action":"Action"}</span></th></tr></thead>
    <tbody>{rows.map(q=>{const sup=String(q.supplier_ref??"");return <tr key={sup+String(q.quote_ref??"")}>
-    <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{typeof q.amount_minor==="number"?q.amount_minor.toLocaleString(fr?"fr-FR":"en-GB")+" "+(q.currency??""):"—"}</td>
+    <td>{names[sup]??(fr?"Fournisseur non nommé":"Supplier not named")}</td><td>{money(typeof q.amount_minor==="number"?q.amount_minor:null,q.currency)}</td>
     {limit!==null&&<td>{money(limit,asked?.fields?.currency)}</td>}
     <td>{dayWords(q.valid_until,fr)}</td>
     <td>{quoteWords(q,asked,fr)&&<p style={{margin:"0 0 4px"}}>{quoteWords(q,asked,fr)}</p>}<button type="button" className="button-secondary b" disabled={q.expired===true||!!whyNotOrdered(q,asked)} onClick={()=>setPick(sup)}><Check aria-hidden="true" strokeWidth={2}/>{/* The supplier stands in the same row: the button says the act alone, never the "{ref}" of the drawing. */}<span>{(fr?form.fr:form.en).replace("{ref}","").trim()}</span></button></td></tr>;})}</tbody>

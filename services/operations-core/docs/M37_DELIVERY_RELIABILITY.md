@@ -154,3 +154,6 @@ transport (ISO 27799 availability, IEC 80001-1 risk management of clinical netwo
 
 ## A call for help never comes back to the caller
 `POST .../M37/compose` takes `raisedBy`: the staff member whose call a service passes on, for example a ward's report to the doctor. That person is left out of the receivers of the role. When the role has nobody else, the jobs of the second call (`escalationJobs`, or management) are told at once. The caller gets a message, once, when nobody received the call, when only the second call did, and when nobody answered in time.
+
+## An unanswered critical alert is called again
+Until somebody acknowledges it, the sweep repeats an internal CRITICAL message every `m37.criticalRepeatMinutes` (10 by default, 5 to 60, V1645). It stays one message: `last_called_at` moves, the bell of every reader brings it to the front again, and once it is escalated the present holders of the second-call jobs are told as well. Each repeat is audited (`M37_CALLED_AGAIN`). Management's copy, announcements, and alerts older than one day when V1645 was applied are not repeated. It runs in the sweep, which is on unless `MEDICURIA_OPS_M37_SWEEP_ENABLED=false`.

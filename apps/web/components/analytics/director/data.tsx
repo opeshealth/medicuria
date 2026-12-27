@@ -43,7 +43,6 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const [choice,setChoice]=useState<PeriodChoice>({preset:"thisMonth",from:"",to:""});
  const [dlg,setDlg]=useState<{title:string;body:ReactNode}|null>(null);
  const [form,setForm]=useState<FormSpec|null>(null);
- const [tabAt,setTabAt]=useState("prof");
  const cmdRef=useRef("");
  const [tick,setTick]=useState(0);
  const reread=()=>setTick(t=>t+1);
@@ -80,7 +79,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const accountOf=useRead("/api/hr/proxy/staff-directory",view==="departments",
   b=>{const l=listOf(b);
    return l?new Map(l.filter(r=>r.id&&either(r,"userRef","user_ref")).map(r=>[String(r.id),either(r,"userRef","user_ref")])):null;});
- const staffFig=useRead("/api/hr/proxy/staff-figures?expiringWithinDays=90",view==="staff"||view==="reports"||view==="departments",
+ const staffFig=useRead("/api/hr/proxy/staff-figures",view==="staff"||view==="reports"||view==="departments",
   b=>b&&typeof b==="object"&&Array.isArray((b as DRow).byDepartment)?b as DRow:null);
  /** Every department: from HR with its head, or, for a job that may not read the heads, from the HR figures. */
  const depList:DRow[]|null|"unread"=heads&&typeof heads==="object"?heads.items
@@ -206,18 +205,17 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const emergency=useRead("/api/identity-and-access/emergency-access-overview",view==="quality"||view==="home",
   b=>b&&typeof b==="object"&&Array.isArray((b as {items?:unknown}).items)
    ?{items:(b as {items:DRow[]}).items,pending:nOf((b as DRow).pendingReview),overdue:nOf((b as DRow).overdue)}:null,tick);
- /* Hospital settings: the two-signature limit (0 = off) and the price list in force, read-only. */
- const twoSig=useRead("/api/operations/proxy/governance/approvals-policy",view==="settings"||view==="approvals",
+ /* The two-signature limit (0 = off), read-only. The control panel shows it too, with the main fees (control-panel/DirectorExtras.tsx). */
+ const twoSig=useRead("/api/operations/proxy/governance/approvals-policy",view==="approvals",
   b=>b&&typeof b==="object"&&typeof (b as {twoSignaturesAboveMinor?:unknown}).twoSignaturesAboveMinor==="number"
    ?(b as {twoSignaturesAboveMinor:number}).twoSignaturesAboveMinor:null);
- const fees=useRead("/api/billing-and-cashier/proxy/director-fees",view==="settings",listOf);
  /* A home left open stays true. Not while a form or a panel is open: nothing changes under what the person is reading or typing. */
  useAutoRefresh(reread,view==="home"&&!form&&!dlg,60_000);
- return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,tabAt,setTabAt,
+ return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,
   cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,sheet,docTitle,docNode,doc,day,range,period,month,dayRows,
   perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
   belowPar,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
   alertLevel,waiting,rostersWaiting,
-  inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig,fees};
+  inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig};
 }
 export type DirectorData=ReturnType<typeof useDirectorData>;

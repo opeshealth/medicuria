@@ -14,7 +14,7 @@ import {loadArea} from "../../lib/statistics/client";
 import {displayValue} from "../../lib/statistics/table.mjs";
 import {dictionaries as statWords} from "../statistics/i18n";
 import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../lib/facility-profile";
-import {readSettings} from "../../lib/settings/client";
+import {codesFrom,readSettings} from "../../lib/settings/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {equipmentState,faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
 import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
@@ -53,11 +53,11 @@ const trim=(v:string|undefined)=>(v??"").trim();
 const instant=(d:string|undefined,t="00:00")=>{const at=/^\d{4}-\d{2}-\d{2}$/.test(d??"")?facilityInstant(d!,/^\d{2}:\d{2}/.test(t)?t.slice(0,5):"00:00"):null;if(at)return at;const x=new Date((d??"")+"T"+(t||"00:00"));return Number.isNaN(x.getTime())?"":x.toISOString();};
 /** People of the staff directory who have an account, by the label shown in a choice. */
 const staffPick=new Map<string,string>();
-async function staffChoices(signal?:AbortSignal):Promise<(readonly [string,string])[]|null>{
+async function staffChoices(signal?:AbortSignal,only?:ReadonlySet<string>):Promise<(readonly [string,string])[]|null>{
  const r=await hr<{items:{userRef:string|null;displayName:string;role:string}[]}>("GET","staff-directory",{signal});
  if(!r.ok||!Array.isArray(r.data?.items))return null;
  staffPick.clear();
- for(const x of r.data.items)if(x.userRef)staffPick.set([x.displayName,x.role].filter(Boolean).join(" · "),x.userRef);
+ for(const x of r.data.items)if(x.userRef&&(!only||only.has(x.userRef)))staffPick.set([x.displayName,x.role].filter(Boolean).join(" · "),x.userRef);
  return [...staffPick.keys()].map(x=>[x,x] as const);
 }
 
@@ -197,7 +197,10 @@ async function allergiesOf(patient:string,signal?:AbortSignal):Promise<Recorded|
 }
 /** The version of the allergies in words that the approval form showed last, by order: approving confirms exactly what was read. */
 const wordsShown=new Map<string,number>();
+/** The hospital lets the author approve their own diet order (diet_order_people = 1). Not read: another person is asked for, as drawn. */
+export const dietOrderAlone=async():Promise<boolean>=>{const r=await readSettings("/api/nutrition/proxy/facility-settings");return r.ok&&r.view.settings.find(x=>x.key==="diet_order_people")?.value===1;};
 const orders:Conn={
+ alone:{a0:dietOrderAlone},
  settled:["ACTIVE"],
  why:NUT_WHY,link:detailed("M26-S02"),
  /** The prescriber is the person signed in: the service records them, so the form does not ask. A new order gets a new instruction
@@ -403,7 +406,10 @@ type Subst={id:string;mealServiceId:string;originalItemCode:string;substituteIte
 /** The allergens of each proposed replacement, for the person who decides. */
 const substAllergens=new Map<string,string[]>();
 const SUBST_STATE:Record<string,string>={PROPOSED:"PENDING",APPROVED:"OK",REJECTED:"REJECTED"};
+/** The hospital lets the person who proposed a replacement decide it (substitution_people = 1). Not read: another person is asked for, as drawn. */
+const substitutionAlone=async():Promise<boolean>=>{const r=await readSettings("/api/nutrition/proxy/facility-settings");return r.ok&&r.view.settings.find(x=>x.key==="substitution_people")?.value===1;};
 const subst:Conn={
+ alone:{a0:substitutionAlone},
  // Proposed by the kitchen, decided by the dietitian.
  jobs:{},
  why:b("The nutrition service did not give the meal substitutions.","Le service de nutrition n'a pas fourni les remplacements de repas."),
@@ -500,6 +506,13 @@ async function items(signal?:AbortSignal):Promise<{ok:true;items:Item[]}|{ok:fal
  opsAll=all;
  return {ok:true,items:all};
 }
+/** Who can be given a repair now: the maintenance people on duty, as the service accepts them. When that list cannot be read, everyone is offered and
+ *  the service decides. */
+async function technicianChoices(signal?:AbortSignal){
+ const r=await http<unknown>("GET","/api/operations/proxy/M23/maintenance/technicians",{signal}),l=r.ok?itemsOf(r.data):null;
+ return staffChoices(signal,l?new Set(l.map(x=>str(x.actorRef))):undefined);
+}
+const NO_TECH=b("No maintenance person is on duty now.","Aucune personne de la maintenance n'est en service.");
 /** The last equipment list read, for the choices of a form and the facts a step needs (the asset of a work order, its technician). */
 let opsAll:Item[]=[];
 /** The service keeps a place, an inspection and a disposal as one code without spaces or accents. Staff write words: they are joined when sent and
@@ -532,6 +545,12 @@ async function opsChoices(filter:(i:Item)=>boolean,label:(i:Item)=>string,signal
 const HOLD_KINDS=["OUT_OF_SERVICE_HOLD","SAFETY_RECALL"] as const;
 const HOLD_REASONS=["SUSPECTED_FAULT","FAILED_SAFETY_TEST","INTERNAL_SAFETY_CONCERN","MANUFACTURER_RECALL","REGULATOR_NOTICE"] as const;
 const DISPOSAL=["SCRAP","RECYCLE","DONATE","RETURN_TO_SUPPLIER","TRANSFER"] as const;
+/** A choice from the hospital's own list (M23 hold_reasons, disposal_methods), with the hospital's words; the usual list when it cannot be read.
+ *  The form sends the code itself. */
+async function hospitalChoice(key:string,usualCodes:readonly string[],f:FieldDef):Promise<FieldDef>{
+ const r=await readSettings("/api/operations/proxy/M23/facility-settings"),list=codesFrom(r.ok?r.view:null,key,usualCodes);
+ return {...f,opts:list.map(x=>[x.en??codeWords(x.code),x.fr??pairOf("equipment",x.code)[1]] as const),vals:list.map(x=>x.code)};
+}
 const WORK_SEVERITY:Record<string,string>={Low:"LOW",High:"HIGH",Unsafe:"CRITICAL"};
 const REF=b("Inspection or test reference","Référence d'inspection ou d'essai");
 const opsList=(pick:(all:Item[],signal?:AbortSignal)=>Row[])=>async({signal}:{signal?:AbortSignal}):Promise<ListResult>=>{
@@ -539,25 +558,27 @@ const opsList=(pick:(all:Item[],signal?:AbortSignal)=>Row[])=>async({signal}:{si
  return r.ok?{ok:true,rows:pick(r.items)}:r.res;
 };
 const assetName=(all:Item[],id:string)=>{const a=all.find(x=>x.id===id);return a?F(a,"title"):"";};
+/** The equipment and which of it is unsafe. Without every open safety hold no list is shown: it would call unsafe equipment accepted. The service gives
+ *  100 at most. */
+const equipmentList=(pick:(all:Item[],unsafe:ReadonlySet<string>)=>Row[])=>async({signal}:{signal?:AbortSignal}):Promise<ListResult>=>{
+ const [r,h]=await Promise.all([items(signal),http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100",{signal})]);
+ if(!r.ok)return r.res;
+ if(!h.ok)return failed(h);
+ const held=itemsOf(h.data);
+ if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
+ return {ok:true,rows:pick(r.items,new Set(held.map(x=>str(x.assetRef))))};
+};
 const assets:Conn={
  settled:["OK"],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S01"),
- // Without every open safety hold the list is not shown: it would call unsafe equipment accepted. The service gives 100 at most.
- list:async({signal})=>{
-  const [r,h]=await Promise.all([items(signal),http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100",{signal})]);
-  if(!r.ok)return r.res;
-  if(!h.ok)return failed(h);
-  const held=itemsOf(h.data);
-  if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
-  const unsafe=new Set(held.map(x=>str(x.assetRef)));
-  return {ok:true,rows:r.items.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
-   values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))};
- },
+ list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
+   values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))),
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:v.f1,serial:v.f2,locationRef:v.f3}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
- actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment")),fd("reasonCode","Why it is unsafe","Motif","select",true,words(HOLD_REASONS,"equipment"))]},
+ actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment"))]},
+ actCheck:{a0:async()=>({notes:[],fields:[await hospitalChoice("hold_reasons",HOLD_REASONS,fd("reasonCode","Why it is unsafe","Motif","select"))]})},
  acts:{
   /** An unsafe asset gets a safety hold (the service blocks its use until the hold is released); the reason written is the hold's notice. */
-  a0:async(row,v,key)=>opsPost("maintenance/assets/"+row.id+"/holds",{kind:back(v.kind,HOLD_KINDS),reasonCode:back(v.reasonCode,HOLD_REASONS),noticeRef:trim(v.why).slice(0,160)},key),
+  a0:async(row,v,key)=>opsPost("maintenance/assets/"+row.id+"/holds",{kind:back(v.kind,HOLD_KINDS),reasonCode:trim(v.reasonCode),noticeRef:trim(v.why).slice(0,160)},key),
   /** Made safe releases every active hold on the asset, each with its own derived key. */
   a1:async(row,v,key)=>{
    const r=await http<Record<string,unknown>[]>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100");
@@ -572,9 +593,13 @@ const assets:Conn={
   },
  },
 };
+/** Accepting equipment is a decision of the person in charge of it (m23:activate); the technician who tested it is not offered a refused step. */
+const COMMISSION_RIGHTS={a0:"m23:commission",a1:"m23:activate",a2:"m23:commission"};
 const commissioning:Conn={
+ rights:COMMISSION_RIGHTS,
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S02"),
- list:opsList(all=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:COMM_STATE[i.status]??"NEW",version:i.version,
+ // Unsafe equipment is shown as in the register; its own steps stay (it can still be refused, and the service accepts none that is unsafe).
+ list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(COMM_STATE[i.status]??"NEW",i.id,unsafe),stepsOf:COMM_STATE[i.status]??"NEW",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"supplierName"),f2:day(F(i,"warrantyExpiresOn")),f3:day(F(i,"installedOn")),f4:F(i,"inspectionRef")}}))),
  /** Commissioning registers the delivered asset with its supplier, warranty, installation and the reference of its acceptance tests. */
  create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:clean({title:v.f0,supplierName:v.f1,warrantyExpiresOn:v.f2,installedOn:v.f3,inspectionRef:trim(v.f4).slice(0,160)})},key):bad("invalid_asset"),
@@ -597,14 +622,14 @@ const work:Conn={
   values:{f0:assetName(all,F(i,"assetRef"))||F(i,"title"),f1:faultOf(F(i,"title"),F(i,"description"),assetName(all,F(i,"assetRef")),["WORK_COMPLETE_PENDING_VERIFICATION","WORK_VERIFIED"].includes(i.status)),f2:said("severity",F(i,"severity")),f3:colleague(F(i,"technicianRef")),f4:day(F(i,"dueAt"))}}))),
  createFields:async env=>{
   const assetsIn=await opsChoices(i=>i.recordType==="ASSET"&&i.status!=="RETIRED",assetLabel,env.signal);
-  const techs=await staffChoices(env.signal);
+  const techs=await technicianChoices(env.signal);
   if(!assetsIn)return null;
   return [
    fd("f0","Asset","Équipement","select",true,assetsIn),
    fd("f1","Fault","Panne","area",true),
    fd("f2","Severity","Gravité","select",true,[["Low","Faible"],["High","Élevée"],["Unsafe","Dangereux"]]),
    usual(fd("f4","Due","Échéance","date",true),facilityToday),
-   later(techs?fd("f3","Technician","Technicien","select",false,techs):fd("f3","Technician","Technicien","text",false)),
+   later(techs?{...fd("f3","Technician","Technicien","select",false,techs),none:NO_TECH}:fd("f3","Technician","Technicien","text",false)),
   ];
  },
  create:async(v,key)=>{
@@ -617,10 +642,10 @@ const work:Conn={
   a0:async(row,lang)=>{
   const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
   // A fault reported without a technician is given to one here; before, the step was refused and the person sent back.
-  const techs=opsItem(row.id)&&!F(opsItem(row.id)!,"technicianRef")?await staffChoices():null;
+  const techs=opsItem(row.id)&&!F(opsItem(row.id)!,"technicianRef")?await technicianChoices():null;
   // Usually the person who presses Start does the work; a name outside maintenance is refused by the service.
-  const me=techs?.length?await myChoice():"";
-  return {fields:techs?.length?[usual(fd("tech","Technician","Technicien","select",true,techs),me)]:[],
+  const mine=techs?.length?await myChoice():"",me=techs?.some(x=>x[0]===mine)?mine:"";
+  return {fields:techs?[{...usual(fd("tech","Technician","Technicien","select",true,techs),me),none:NO_TECH}]:[],
    notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{
@@ -676,13 +701,14 @@ const execution:Conn={
   return move({id:w.id,state:"",values:{},version:w.version},"COMPLETE_WORK",clean({inspectionRef:v.f3,description:text}),key);
  },
  /** Signing is the independent verification: a person other than the technician, against a calibration the service holds as safe. */
- acts:{a0:async(row,v,key)=>move(row,"VERIFY_WORK",{workOrderRef:row.id},key)},
+ acts:{a0:async(row,v,key)=>{const r=await move(row,"VERIFY_WORK",{workOrderRef:row.id},key);return !r.ok&&r.error==="maker_checker_denied"?{...r,error:"another_person_must_sign"}:r;}},
 };
 /** The latest repair of an asset that a second person has verified. */
 const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(-1);
 const returns:Conn={
  /** The inspection written on the verified repair is shown ready; the person who returns the machine reads it, and may change it. */
- actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};}},
+ actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};},
+  a1:async()=>({notes:[],fields:[await hospitalChoice("disposal_methods",DISPOSAL,fd("method","Disposal","Élimination","select")),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)]})},
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S05"),
  list:opsList(all=>all.filter(i=>i.recordType==="ASSET"&&["MAINTENANCE","OUT_OF_SERVICE_HOLD","RETIRED"].includes(i.status)).map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:i.status==="RETIRED"?"CLOSED":"PENDING",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"inspectionRef"),f2:codeWords(F(i,"conditionCode"))||F(i,"description"),f3:F(i,"disposalRef")}}))),
@@ -703,9 +729,6 @@ const returns:Conn={
   const text=[trim(v.f1),v.f2?"Restrictions: "+trim(v.f2):""].filter(Boolean).join(" | ").slice(0,2000);
   return move({id:a.id,state:"",values:{},version:a.version},"TAKE_OFFLINE",clean({description:text,disposalRef:v.f3}),key);
  },
- actFields:{
-  a1:[fd("method","Disposal","Élimination","select",true,words(DISPOSAL,"equipment")),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)],
- },
  acts:{
   /** Return to service names the verified work order of this asset (the latest one) and the inspection; a second person approves. */
   a0:async(row,v,key)=>{
@@ -713,7 +736,7 @@ const returns:Conn={
    if(!w)return bad("maintenance_clearance_not_verified");
    return move(row,"RETURN_TO_SERVICE",{workOrderRef:w.id,inspectionRef:trim(v.ref)},key);
   },
-  a1:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"RETIRE",clean({disposalMethod:back(v.method,DISPOSAL),disposalRef:v.disposal||(i?F(i,"disposalRef"):"")}),key);},
+  a1:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"RETIRE",clean({disposalMethod:v.method,disposalRef:v.disposal||(i?F(i,"disposalRef"):"")}),key);},
  },
 };
 

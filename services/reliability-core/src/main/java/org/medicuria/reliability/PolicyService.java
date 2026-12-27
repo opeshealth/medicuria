@@ -39,15 +39,16 @@ public class PolicyService {
    return new Reply(201,db.one(SEL+" WHERE id=?",id));
   });
  }
- /** Puts a draft in force. Needs the approve right and never its author. */
+ /** Puts a draft in force. Needs the approve right, and another person than its author unless the hospital allows one (setting backup_policy_needs_second_person). */
  public Reply approve(Actor a,UUID cmd,UUID id,Transition t){
   a.require(Perm.POLICY_APPROVE);ObservabilityService.req(t);
   return db.command(a,cmd,"POLICY_APPROVE|"+id,t,()->{
    Map<String,Object> p=lock(id,t.expectedVersion());
    if(!"DRAFT".equals(p.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(p.get("createdBy")))throw new Violation("approver_must_be_independent");
+   boolean alone=a.id().equals(p.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"backup_policy_needs_second_person"))throw new Violation("approver_must_be_independent");
    db.jdbc.update("UPDATE medicuria_reliability.backup_policies SET status='ACTIVE',approved_by=?,version=version+1,updated_at=clock_timestamp() WHERE id=?",a.id(),id);
-   db.audit(a,cmd,"BACKUP_POLICY",id,"APPROVE","DRAFT","ACTIVE",t.expectedVersion()+1,m());
+   db.audit(a,cmd,"BACKUP_POLICY",id,alone?"APPROVE_WITHOUT_SECOND_PERSON":"APPROVE","DRAFT","ACTIVE",t.expectedVersion()+1,m());
    return new Reply(200,db.one(SEL+" WHERE id=?",id));
   });
  }

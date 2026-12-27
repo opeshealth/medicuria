@@ -36,6 +36,12 @@ components:
     Action: {name: action, in: query, required: false, schema: {type: string, pattern: '^[A-Z][A-Z0-9_]{1,63}$'}}
     Outcome: {name: outcome, in: query, required: false, schema: {type: string, enum: [SUCCESS, DENIED, ERROR]}}
     Source: {name: source, in: query, required: false, schema: {type: string, pattern: '^[a-z0-9][a-z0-9.-]{1,79}$'}}
+    Settings:
+      name: settings
+      in: query
+      required: false
+      description: True keeps only the changes of settings, rules and configuration and of the modules switched on or off, whichever service recorded them.
+      schema: {type: boolean, default: false}
     Cursor: {name: cursor, in: query, required: false, description: The nextCursor of the page before., schema: {type: string, maxLength: 200}}
     Offset:
       name: offset
@@ -166,6 +172,21 @@ components:
       properties:
         facilityId: {type: string, format: uuid}
         refs: {type: array, maxItems: 200, items: {type: string, format: uuid}}
+    ActivitySettings:
+      type: object
+      additionalProperties: false
+      required: [departmentMaxAgeHours, version]
+      properties:
+        departmentMaxAgeHours: {type: integer, minimum: 1, maximum: 720}
+        version: {type: integer, minimum: 0, description: 0 while the number of the installation is in force.}
+    ActivitySettingsChange:
+      type: object
+      additionalProperties: false
+      required: [departmentMaxAgeHours, expectedVersion, reason]
+      properties:
+        departmentMaxAgeHours: {type: integer, minimum: 1, maximum: 720}
+        expectedVersion: {type: integer, minimum: 0}
+        reason: {type: string, minLength: 5, maxLength: 300}
     SourceHealth:
       type: object
       additionalProperties: false
@@ -363,6 +384,7 @@ paths:
         - {$ref: '#/components/parameters/Action'}
         - {$ref: '#/components/parameters/Outcome'}
         - {$ref: '#/components/parameters/Source'}
+        - {$ref: '#/components/parameters/Settings'}
         - {$ref: '#/components/parameters/Cursor'}
         - {$ref: '#/components/parameters/Limit'}
       responses:
@@ -389,6 +411,7 @@ paths:
         - {$ref: '#/components/parameters/Action'}
         - {$ref: '#/components/parameters/Outcome'}
         - {$ref: '#/components/parameters/Source'}
+        - {$ref: '#/components/parameters/Settings'}
       responses:
         '200':
           description: The matching records, newest first.
@@ -418,6 +441,40 @@ paths:
         '400': {$ref: '#/components/responses/BadRequest'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/audit/settings:
+    get:
+      operationId: readActivitySettings
+      summary: The setting of the activity log
+      description: Hours after which a list of departments that was not confirmed no longer opens the log to a head of department (m34.audit.departmentMaxAgeHours).
+      x-permission: m34:activity_all
+      responses:
+        '200':
+          description: The value in force.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivitySettings'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/InvalidInput'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    post:
+      operationId: changeActivitySettings
+      summary: Change the setting of the activity log
+      description: In force at once and written in the audit log. A repeat with the same key changes nothing.
+      x-permission: m34:activity_all
+      parameters: [{$ref: '#/components/parameters/Idempotency'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ActivitySettingsChange'}}}
+      responses:
+        '200':
+          description: The value now in force.
+          content: {application/json: {schema: {$ref: '#/components/schemas/ActivitySettings'}}}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/InvalidInput'}
         '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/audit/health/sources:

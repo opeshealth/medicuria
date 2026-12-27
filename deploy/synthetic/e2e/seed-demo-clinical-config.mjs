@@ -257,6 +257,9 @@ const pharmacyItems = [
   ["RELEASE_TIMING", "DEFAULT", {unconfirmedExceptionSeconds: 3600, escalationSeconds: 7200}],
 ];
 const productControl = body => ({controlled: false, witnessRequired: false, maxDispenseQuantity: "100", unit: "UNIT", ...body});
+// The reasons the pharmacy itself writes when a count is approved (CountsCounsellingService): they must be in the list word for word, or the approval
+// is refused with reason_not_configured. The first demo set-up had only SYNTHETIC_COUNT_GAIN and SYNTHETIC_COUNT_LOSS.
+const WRITTEN_BY_COUNTS = ["COUNT_GAIN", "COUNT_LOSS"];
 /** The reasons of each kind of stock movement: the hospital's own stay first, the ordinary ones that are missing are added in a new version two people decide. */
 async function stockReasons() {
   const maker = await signIn("pharmtech"), checker = await signIn("pharmacychecker"), base = "/api/pharmacy/proxy/";
@@ -264,8 +267,8 @@ async function stockReasons() {
     await step(`pharmacy ${kind} ${key}`, async () => {
       const same = must(await maker.get(base + "config/" + kind), "list").filter(x => x.configKey === key);
       const inForce = same.find(x => x.status === "ACTIVE") ?? {}, waiting = same.find(x => x.status === "PROPOSED");
-      // A code of an earlier set-up stays; it reads as the ordinary one, so that one is not added a second time.
-      const own = inForce.body?.codes ?? [], codes = [...new Set([...own, ...body.codes.filter(c => !own.includes("SYNTHETIC_" + c))])];
+      // A code of an earlier set-up stays; it reads as the ordinary one, so that one is not added a second time, except the two a count needs.
+      const own = inForce.body?.codes ?? [], codes = [...new Set([...own, ...body.codes.filter(c => WRITTEN_BY_COUNTS.includes(c) || !own.includes("SYNTHETIC_" + c))])];
       if (inForce.configId && codes.length === inForce.body.codes.length) return "already in force";
       const complete = waiting && codes.every(c => waiting.body?.codes?.includes(c));
       const id = complete ? waiting.configId : must(await maker.post(base + "config/" + kind, {key, body: {codes}, sourceCitation: SOURCE}), "propose").configId;
@@ -298,7 +301,10 @@ async function pharmacy() {
       if (row && Number(row.onHand) > 0) return "already in stock";
       const batchId = row?.batchId ?? must(await maker.post(base + "batches", {productCode: p.code, batchNo, expiryDate: "2028-12-31", unit: "UNIT"}), "batch").batchId;
       let movement = must(await maker.get(base + "movements"), "movements").find(x => x.batchId === batchId && x.status === "PROPOSED")?.movementId;
-      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "OPENING_STOCK"}), "movement").movementId;
+      // An earlier set-up holds this reason under its older code (see stockReasons).
+      const reasons = must(await maker.get(base + "config/MOVEMENT_REASONS"), "reasons").find(x => x.configKey === "RECEIPT" && x.status === "ACTIVE")?.body?.codes ?? [];
+      const reasonCode = reasons.includes("OPENING_STOCK") ? "OPENING_STOCK" : "SYNTHETIC_OPENING_STOCK";
+      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode}), "movement").movementId;
       must(await checker.post(`${base}movements/${movement}/decision`, {approve: true, note: null}), "decision");
       return "received 500";
     });

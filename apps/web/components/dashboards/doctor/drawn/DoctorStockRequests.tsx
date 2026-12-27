@@ -13,6 +13,7 @@ import Link from "next/link";
 import {ArrowLeft,ArrowRight,CalendarDays,Hash,ListChecks,MousePointerClick,Package,Plus,Tag} from "lucide-react";
 import {serviceWords} from "../../../../lib/service-words";
 import {failure,listRequests,type RequestStatus,type StockRequestSummary} from "../../../../lib/stock-requests/api";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {Btn,Head,Page,RowActs,Table,cx,matches,useLang,type Lang} from "./Kit";
 
 const STATES={en:["All","Draft","Submitted","Approved","Picking","Issued","Part issued","Received","Rejected","Cancelled"],fr:["Toutes","Brouillon","Envoyée","Approuvée","En préparation","Délivrée","Délivrée en partie","Reçue","Refusée","Annulée"]};
@@ -39,9 +40,9 @@ export function DoctorStockRequests({lang:asked}:{lang?:Lang}){
  const count=(i:number)=>{const want=CHIP_STATUS[i];return want?read.rows.filter(r=>want.includes(r.status)).length:read.rows.length;};
  const shown=useMemo(()=>{const want=CHIP_STATUS[state];return read.rows.filter(r=>(!want||want.includes(r.status))&&matches(q,r.requestNo,r.unitCode,r.requestedByName));},[read.rows,state,q]);
  const stateWord=(st:RequestStatus)=>{const i=CHIP_STATUS.findIndex(c=>c?.includes(st));return i>0?STATES[lang][i]:st;};
- const ready=read.phase==="ready";
+ const ready=read.phase==="ready",stockOn=useModuleOn("M22");
  return <Page data-drawn-doctor="stock-requests">
-  <Head icon={Package} title={t.title} line={t.line} id="sr-title" actions={<><Btn icon={ArrowLeft} href="/workforce">{t.back}</Btn><Btn primary icon={Plus} href={DEPT_BASE+"/new"}>{t.add}</Btn></>}/>
+  <Head icon={Package} title={t.title} line={t.line} id="sr-title" actions={<><Btn icon={ArrowLeft} href="/workforce">{t.back}</Btn>{stockOn&&<Btn primary icon={Plus} href={DEPT_BASE+"/new"}>{t.add}</Btn>}</>}/>
   <div className={cx.tabs+" "+cx.chips} role="group" aria-label={t.states}>{STATES[lang].map((w,i)=><button key={w} type="button" className={cx.tab} aria-pressed={i===state} onClick={()=>setState(i)}>{w} <b aria-hidden={ready?undefined:"true"}>{ready?count(i):"—"}</b></button>)}</div>
   <input className={cx.in} type="search" aria-label={t.search} placeholder={t.search} value={q} onChange={e=>setQ(e.target.value)} disabled={!ready} aria-describedby={ready?undefined:"sr-why"}/>
   <div className={cx.gap10}/>

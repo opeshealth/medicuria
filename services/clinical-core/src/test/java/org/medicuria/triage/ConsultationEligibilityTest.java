@@ -96,6 +96,10 @@ public final class ConsultationEligibilityTest {
   var noFee=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("FEE_NOT_CONFIGURED",true,"no-fee-set:1"),(a,p)->{throw new AssertionError("triage asked");},null);
   ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,noFee);
   ok("FEE_NOT_CONFIGURED".equals(ps)&&!noFee.owed(arrival,patient)&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"no fee set: said, and not at the cashier");
+  // The hospital does not ask for payment before the consultation: reception reads so, and says "triage", never "cashier".
+  var ruleOff=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("NOT_REQUIRED",true,"rule-off:triage.payment_before_consultation"),(a,p)->{throw new AssertionError("triage asked");},null);
+  ps=ConsultationArrivals.paymentState("REGISTERED",arrival,patient,null,null,false,ruleOff);
+  ok("NOT_REQUIRED".equals(ps)&&!ruleOff.owed(arrival,patient)&&"WAITING".equals(ConsultationArrivals.stepOf("REGISTERED","AWAITING_TRIAGE",null,ps)),"payment rule off: said, and not at the cashier");
   // Charged on the triage case instead (NO_ACCOUNT by arrival): the triage desk's answer decides.
   var onCase=ConsultationArrivals.ReceptionFee.over((a,p,v)->new TriagePaymentClearance.Answer("NO_ACCOUNT",false,null),(a,p)->true,null);
   ok("AWAITING_PAYMENT".equals(onCase.shown(arrival,patient)),"fee on the triage case still owed");

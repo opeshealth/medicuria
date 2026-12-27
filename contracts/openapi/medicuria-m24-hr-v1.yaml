@@ -48,8 +48,60 @@ paths:
     get:
       operationId: settingsView
       summary: Settings view
-      description: Requires `m24:roster_read`.
-      x-permission: m24:roster_read
+      description: Requires `m24:roster_read` or `m24:settings_manage`.
+      x-permission:
+      - m24:roster_read
+      - m24:settings_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Invalid'
+  /facility-settings/history:
+    get:
+      operationId: settingsHistory
+      summary: Settings history
+      description: Who changed which setting, from which value to which, and why; newest first. Requires `m24:roster_read` or `m24:settings_manage`.
+      parameters:
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: staff
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 0
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          default: 50
+      x-permission:
+      - m24:roster_read
+      - m24:settings_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -65,7 +117,9 @@ paths:
     post:
       operationId: settingsChange
       summary: Settings change
-      description: Requires `m24:roster_manage`.
+      description: 'Human Resources, the hospital director or the hospital administrator: any one of `m24:settings_manage`, `m24:rules_manage`,
+        `m24:rules_approve`, `m24:staff_approve`, `m24:department_head_manage`, or `m24:staff_manage` together with `m24:leave_request` and `m24:roster_manage`.
+        A person never approves a change they proposed.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: settingKey
@@ -73,7 +127,13 @@ paths:
         required: true
         schema:
           type: string
-      x-permission: m24:roster_manage
+      x-permission:
+      - m24:settings_manage
+      - m24:rules_manage
+      - m24:rules_approve
+      - m24:staff_approve
+      - m24:department_head_manage
+      - m24:staff_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -99,7 +159,9 @@ paths:
     post:
       operationId: settingsDecide
       summary: Settings decide
-      description: Requires `m24:roster_manage`.
+      description: 'Human Resources, the hospital director or the hospital administrator: any one of `m24:settings_manage`, `m24:rules_manage`,
+        `m24:rules_approve`, `m24:staff_approve`, `m24:department_head_manage`, or `m24:staff_manage` together with `m24:leave_request` and `m24:roster_manage`.
+        A person never approves a change they proposed.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: settingKey
@@ -107,7 +169,13 @@ paths:
         required: true
         schema:
           type: string
-      x-permission: m24:roster_manage
+      x-permission:
+      - m24:settings_manage
+      - m24:rules_manage
+      - m24:rules_approve
+      - m24:staff_approve
+      - m24:department_head_manage
+      - m24:staff_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -660,7 +728,9 @@ paths:
       summary: Headcount decide
       description: 'Requires `m24:recruitment_decide`. Who decides recruitment is the setting `recruitment_approver`: DIRECTOR (default, `m24:recruitment_decide`),
         HR (`m24:staff_approve`) or EITHER; anybody else gets `403 permission_denied` with the detail `RECRUITMENT_APPROVER_<setting>`. Never
-        the person who asked (`403 decider_must_be_independent`). The asker gets a message.'
+        the person who asked (`403 decider_must_be_independent`). The asker gets a message. Not the one who made it (403) unless the setting `people_second_person_required`
+        was off when it was made; then `403 decider_is_subject` when it concerns the caller''s own pay or file, and `403 second_person_no_account`
+        when a staff file without a linked account leaves that open.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -825,7 +895,7 @@ paths:
     post:
       operationId: onboard
       summary: Onboard
-      description: Requires `m24:staff_manage`.
+      description: Requires `m24:staff_manage`. The hire date may be at most `staff_date_max_days_ahead` days ahead (setting, 366 by default).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:staff_manage
@@ -917,6 +987,7 @@ paths:
       operationId: changes
       summary: Changes
       description: Requires `m24:staff_read`. `reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.
+        Each item carries `canDecide` and `singlePersonAllowed`.
       parameters:
       - name: status
         in: query
@@ -958,7 +1029,11 @@ paths:
     post:
       operationId: changeDecision
       summary: Change decision
-      description: Requires `m24:staff_approve`.
+      description: 'Requires `m24:staff_approve`. Never the person the change is about (`403 decider_is_subject`), and not the one who asked (`403
+        approver_must_be_independent`) unless the setting of that kind was off when the change was asked for (`singlePersonAllowed`, stamped by
+        the database): `start_work_second_person_required` (ACTIVATE, REHIRE), `transfer_second_person_required` or `suspension_second_person_required`
+        (SUSPEND, REINSTATE). One person alone also needs a linked account on both staff files (`403 second_person_no_account`). A leaving has
+        its own path.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1051,7 +1126,9 @@ paths:
     post:
       operationId: contractDecision
       summary: Contract decision
-      description: Requires `m24:contract_approve`.
+      description: Requires `m24:contract_approve`. Never the person the contract is about, and not the one who wrote it (`403 approver_must_be_independent`)
+        unless the setting `contract_second_person_required` was off when the row was made (`singlePersonAllowed`, stamped by the database) and
+        both staff files have a linked account (`403 second_person_no_account`).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1465,7 +1542,9 @@ paths:
     post:
       operationId: domainStepDecide
       summary: Domain step decide
-      description: Requires `m24:contract_approve` (CONTRACT_END), `m24:staff_approve` (other kinds).
+      description: Requires `m24:contract_approve` (CONTRACT_END), `m24:staff_approve` (other kinds). Not the one who made it (403) unless the
+        setting `people_second_person_required` was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay
+        or file, and `403 second_person_no_account` when a staff file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1503,7 +1582,7 @@ paths:
     post:
       operationId: templateRetire
       summary: Template retire
-      description: Requires `m24:roster_manage`.
+      description: The shift templates are a hospital setting. Requires `m24:roster_manage` or `m24:settings_manage`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1512,7 +1591,9 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:roster_manage
+      x-permission:
+      - m24:roster_manage
+      - m24:settings_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1538,7 +1619,7 @@ paths:
     post:
       operationId: templateActivate
       summary: Template activate
-      description: Requires `m24:roster_manage`.
+      description: The shift templates are a hospital setting. Requires `m24:roster_manage` or `m24:settings_manage`.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -1547,7 +1628,9 @@ paths:
         schema:
           type: string
           format: uuid
-      x-permission: m24:roster_manage
+      x-permission:
+      - m24:roster_manage
+      - m24:settings_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -1730,7 +1813,9 @@ paths:
     post:
       operationId: onboardingStep
       summary: Onboarding step
-      description: Requires `m24:staff_approve` (activate), `m24:staff_manage` (other actions).
+      description: Requires `m24:staff_approve` (activate), `m24:staff_manage` (other actions). Not the one who made it (403) unless the setting
+        `people_second_person_required` was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file,
+        and `403 second_person_no_account` when a staff file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2552,7 +2637,8 @@ paths:
     get:
       operationId: myLeave
       summary: My leave
-      description: Requires `staff:self_profile`. `balance` is null while the hire date is not known yet.
+      description: Requires `staff:self_profile`. `balance` is null while the hire date is not known yet. `noticeDays` is the notice the hospital
+        asks for before leave (setting `leave_notice_days`); a later request is not refused.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -2632,27 +2718,53 @@ paths:
   /shift-templates:
     get:
       operationId: templates
-      summary: Templates
-      description: Requires `m24:roster_read`. The head and the assistant of any department may read it too.
+      summary: Shift templates
+      description: Requires `m24:roster_read`. The head and the assistant of any department may read it too. Retired templates are listed and
+        marked; they are offered for no new shift.
       x-permission: m24:roster_read
       responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - id
+                  - code
+                  - startTime
+                  - durationMinutes
+                  - retired
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    code:
+                      type: string
+                    startTime:
+                      type: string
+                    durationMinutes:
+                      type: integer
+                      minimum: 15
+                      maximum: 1440
+                    retired:
+                      type: boolean
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/Invalid'
     post:
       operationId: template
       summary: Template
-      description: Requires `m24:roster_manage`.
+      description: The shift templates are a hospital setting. Requires `m24:roster_manage` or `m24:settings_manage`. The length must be within
+        the settings `shift_min_minutes` and `shift_max_minutes` (30 and 960 by default).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
-      x-permission: m24:roster_manage
+      x-permission:
+      - m24:roster_manage
+      - m24:settings_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -2752,7 +2864,7 @@ paths:
       summary: Roster
       description: Requires `m24:roster_manage`. The head of the department may do this for the own department without that permission; so may
         the assistant (setting `department_assistant_prepares_roster`, or while acting for an absent head). Any other department answers `403
-        permission_denied`.
+        permission_denied`. At most `roster_max_days` days (setting, 63 by default).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:roster_manage
@@ -3035,7 +3147,9 @@ paths:
       description: 'Requires `m24:department_head_manage`. Who may decide is the setting `department_roster_approver`: DIRECTOR (default, holder
         of `m24:department_head_manage`), REVIEWER (`m24:roster_review`) or EITHER; anybody else gets `403 permission_denied` with the detail
         `ROSTER_APPROVER_<setting>`. Never a person who opened, filled, changed or submitted the roster (`403 reviewer_must_be_independent`, repeated
-        by the database). Returning it needs a note (`422 reason_required`).'
+        by the database). Returning it needs a note (`422 reason_required`). Not the one who made it (403) unless the setting `roster_second_person_required`
+        was off when it was made; then `403 decider_is_subject` when it concerns the caller''s own pay or file, and `403 second_person_no_account`
+        when a staff file without a linked account leaves that open.'
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3330,8 +3444,9 @@ paths:
       operationId: staffFigures
       summary: Staff figures for the director overview
       description: 'Requires `m24:on_duty_read`. Counts only, no names: active staff by department, verified credentials expiring within expiringWithinDays
-        (1 to 365, default 90) by kind, approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved
-        leave on the hospital''s day. The read is audited (aggregate STAFF_FIGURES, action READ) in the same transaction.
+        (1 to 365; without it the hospital setting hr_expiry_warning_days, up to 3650 days, and withinDays in the answer says which) by kind,
+        approved leave overlapping the current month (staff and days), and `onLeaveToday`, the people on approved leave on the hospital''s day.
+        The read is audited (aggregate STAFF_FIGURES, action READ) in the same transaction.
 
         '
       x-permission: m24:on_duty_read
@@ -3343,7 +3458,6 @@ paths:
           type: integer
           minimum: 1
           maximum: 365
-          default: 90
       responses:
         '200':
           description: OK
@@ -3429,7 +3543,7 @@ paths:
       operationId: onDutyNow
       summary: On duty now
       description: 'Requires `m24:on_duty_read`. Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last
-        24 hours.'
+        hours (setting `on_duty_window_hours`, 24 by default).'
       x-permission: m24:on_duty_read
       responses:
         '401':
@@ -3563,7 +3677,9 @@ paths:
       operationId: attDecision
       summary: Att decision
       description: Requires `m24:attendance_review`. Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor
-        hours they entered (`403 reviewer_must_be_independent`).
+        hours they entered (`403 reviewer_must_be_independent`). Not the one who made it (403) unless the setting `roster_second_person_required`
+        was off when it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account`
+        when a staff file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -3851,8 +3967,12 @@ paths:
     get:
       operationId: ruleSets
       summary: Rule sets
-      description: Requires `m24:payroll_read`.
-      x-permission: m24:payroll_read
+      description: Requires `m24:payroll_read`, `m24:rules_manage`, `m24:rules_approve` or `m24:settings_manage`.
+      x-permission:
+      - m24:payroll_read
+      - m24:rules_manage
+      - m24:rules_approve
+      - m24:settings_manage
       responses:
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -4450,7 +4570,9 @@ paths:
     post:
       operationId: confirm
       summary: Confirm
-      description: Requires `m24:payment_confirm`.
+      description: Requires `m24:payment_confirm`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when
+        it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -4868,7 +4990,8 @@ paths:
     post:
       operationId: issueVisitorPass
       summary: Issue visitor pass
-      description: Requires `m24:visitor_issue`.
+      description: Requires `m24:visitor_issue`. Validity at most `visitor_pass_max_hours`; the start at most `visitor_pass_max_hours_back` hours
+        ago and `visitor_pass_max_days_ahead` days ahead (settings).
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       x-permission: m24:visitor_issue
@@ -4896,7 +5019,8 @@ paths:
     get:
       operationId: visitorPasses
       summary: Visitor passes
-      description: Requires a read permission checked in the service.
+      description: Requires a read permission checked in the service. Answers items, maxHours, the longest validity of a pass in this hospital
+        (setting visitor_pass_max_hours), and maxHoursBack, how many hours ago a pass may start (setting visitor_pass_max_hours_back).
       x-permission: null
       responses:
         '401':
@@ -5433,7 +5557,9 @@ paths:
     post:
       operationId: bankLayoutDecide
       summary: Bank layout decide
-      description: Requires `m24:payroll_approve`.
+      description: Requires `m24:payroll_approve`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when
+        it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5704,7 +5830,9 @@ paths:
     post:
       operationId: payGradeDecide
       summary: Pay grade decide
-      description: Requires `m24:payroll_approve`.
+      description: Requires `m24:payroll_approve`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when
+        it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -5797,7 +5925,9 @@ paths:
     post:
       operationId: gradeAssignmentDecide
       summary: Grade assignment decide
-      description: Requires `m24:payroll_approve`.
+      description: Requires `m24:payroll_approve`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when
+        it was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -6650,7 +6780,9 @@ paths:
     post:
       operationId: allowanceTypeDecide
       summary: Allowance type decide
-      description: Requires `m24:rules_approve`.
+      description: Requires `m24:rules_approve`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when it
+        was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -6774,7 +6906,9 @@ paths:
     post:
       operationId: overtimeRateDecide
       summary: Overtime rate decide
-      description: Requires `m24:rules_approve`.
+      description: Requires `m24:rules_approve`. Not the one who made it (403) unless the setting `pay_second_person_required` was off when it
+        was made; then `403 decider_is_subject` when it concerns the caller's own pay or file, and `403 second_person_no_account` when a staff
+        file without a linked account leaves that open.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -9899,6 +10033,7 @@ x-permissions:
   - m24:self_gate_scan
   - m24:self_request_decide
   - m24:self_workday_read
+  - m24:settings_manage
   - m24:shift_authority_read
   - m24:staff_approve
   - m24:staff_manage

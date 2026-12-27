@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/reliability-core/src/main/java/org/medicuria/reliability"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings", "LogicalBackupService", "FailoverService", "ServerHealth", "BackupDestinations", "InterruptionService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("ObservabilityService", "IncidentService", "BackupService", "RecoveryService", "PolicyService", "PostureService", "FacilitySettings", "SettingHistory", "LogicalBackupService", "BackupRuns", "FailoverService", "ServerHealth", "BackupDestinations", "InterruptionService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m40:[a-z_]+)"', perm_src))
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*(?:a\.require|boolean \w+=a\.has)\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "logical": "LogicalBackupService", "failover": "FailoverService", "serverHealth": "ServerHealth", "destinations": "BackupDestinations", "interruptions": "InterruptionService"}
+FIELD_TO_SERVICE = {"obs": "ObservabilityService", "incidents": "IncidentService", "backups": "BackupService", "recoveries": "RecoveryService", "policies": "PolicyService", "posture": "PostureService", "settings": "FacilitySettings", "settingHistory": "SettingHistory", "logical": "LogicalBackupService", "runs": "BackupRuns", "failover": "FailoverService", "serverHealth": "ServerHealth", "destinations": "BackupDestinations", "interruptions": "InterruptionService"}
 
 paths = {}
 op_ids = set()
@@ -95,10 +95,25 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
     desc = f"Requires `{perm}`." if perm else "Requires a read permission checked in the service."
     if op == "serverHealth":
         desc += (" `certificate` holds `expiresAt` and `daysLeft` of the certificate the server answers with, both null when it cannot be read; "
-                 "`host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`).")
+                 "`host.disks` names the backup disk (`backups`) and the disk the database lies on (`server`). "
+                 "Answers 200 while the database is down too, with `database.reachable` false and null counts in `errors`. Each entry of `services` holds `lastUpAt`, "
+                 "the last good answer seen since this service started, null when none was seen. `automaticRestart` (boolean) is there only when the installation gives "
+                 "the restart rule of the containers.")
     if op == "backupSchedule":
         desc += (" `keyRef` names the key the automatic backups of this facility use (never the key itself), so a backup by hand can use the same one; "
-                 "it is null when automatic backups are not set up.")
+                 "it is null when automatic backups are not set up. `runs` holds the newest run started by hand of each database, as in GET /backup-runs/{id}.")
+    if op == "backupRun":
+        desc += (" With `background` true the answer is the run itself (`id`, `status` WAITING) and the server takes the backup; read it at GET /backup-runs/{id}. "
+                 "One run at a time for each database: another one is 409 backup_already_running, and the same Idempotency-Key gives the same run again. "
+                 "Without `background` the backup is taken before the answer, which is then the backup.")
+    if op == "backupRunState":
+        desc += (" `status` is WAITING, RUNNING, DONE (with `backupId`) or FAILED (with `failure`, and `reasonEn` and `reasonFr` in words). "
+                 "A run cut off by a restart of the service is FAILED with `failure` interrupted.")
+    if op == "destinationList":
+        desc += (" `nightly` is the backup the server makes of itself: `state` FOUND, NONE or UNKNOWN (its folder cannot be read), `set` and `at` of the newest one, "
+                 "and `outsideCopy` OK, FAILED, NONE, NOT_WANTED or null when nothing was written down.")
+    if op == "destinationChoose":
+        desc += " `reason` (5 to 300 characters) is kept in the audit record and is compulsory when a place is switched off (422 reason_required without it)."
     if op == "recoveryAbort":
         desc += (" A holder of `m40:recovery_authorize` may refuse a recovery that is still PLANNED and that somebody else planned, with a reason; "
                  "it is then ABORTED and the audit names the action REFUSE.")
@@ -149,7 +164,7 @@ doc = {
             "Unauthorized": {"description": "identity_denied or grant_expired", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Forbidden": {"description": "permission_denied, grant_denied or an independence rule (*_must_be_independent)", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "NotFound": {"description": "Absent or outside the caller's cell/facility", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
-            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, backup_not_verified, wal_gap, restore_target_mismatch, objects_unreconciled, effects_unreconciled, fencing_not_confirmed, validation_incomplete, target_out_of_range, duplicate_record", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+            "Conflict": {"description": "stale_version, idempotency_collision, invalid_transition, backup_not_verified, wal_gap, restore_target_mismatch, objects_unreconciled, effects_unreconciled, fencing_not_confirmed, validation_incomplete, target_out_of_range, duplicate_record, backup_already_running", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
             "Invalid": {"description": "Semantic validation failure", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
         },
         "schemas": {"Error": {"type": "object", "required": ["error", "details"], "properties": {"error": {"type": "string"}, "details": {"type": "array", "items": {"type": "string"}}}}, **schemas},

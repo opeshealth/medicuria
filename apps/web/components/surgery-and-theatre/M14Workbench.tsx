@@ -17,6 +17,7 @@ import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {identityShown,usePatientCards} from "./usePatientCards";
 import {M14ConfigPanel} from "./M14ConfigPanel";
 import {NowInput} from "./NowInput";
+import {ListStartInput} from "./ListStartInput";
 import {Ban,CalendarCheck,CalendarPlus,Check,CheckCheck,ClipboardCheck,FileText,FolderOpen,History,LayoutDashboard,Play,Plus,Printer,Scissors,Send,Settings,ShieldAlert,ShieldCheck,Activity,BedDouble,X,Bed,Calendar,ChartLine,Users,FlaskConical,Syringe} from "lucide-react";
 import type {FormEvent,ReactNode} from "react";
 import {FacilityDateTimeInput,StaffPicker,StateMessage,useInFrontAwareConfirm,facilityInputToIso,getFacilityZoneLabel} from "../dashboards/kit";
@@ -162,6 +163,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const [eventKind,setEventKind]=useState("COUNT"),[scope,setScope]=useState("CONSENT"),[identity,setIdentity]=useState<Record<string,boolean>>({});
  const [receiverOnly,setReceiverOnly]=useState(false);
  const [bookOpen,setBookOpen]=useState(false);
+ /** What the booking form holds, for the proposed start: a room the person chose, and the priority. Forgotten when the form closes. */
+ const [roomChosen,setRoomChosen]=useState(""),[bookPriority,setBookPriority]=useState("");
+ useEffect(()=>{if(!bookOpen){setRoomChosen("");setBookPriority("");}},[bookOpen]);
  /** The booking was opened from a call for an emergency caesarean: "emergency" is then chosen beforehand. Every other booking leaves the priority to the person. */
  const [fromCall,setFromCall]=useState(false);
  useEffect(()=>{if(!bookOpen)setFromCall(false);},[bookOpen]);
@@ -195,7 +199,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);
    }
    if(screen==="M14-S06"){
-    const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
+    // Who hands over may also be the receiver, where the hospital lets one person do both: their own list is read too.
+    const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")||mayRead("theatreReceivers")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
     mine=inbox;setIncoming(inbox??[]);setReceivers(staff);
    }
    if(!record){setReceiverOnly(!!mine);setPhase(mine?"ready":"forbidden");return;}
@@ -623,14 +628,15 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {fields(<>
     {F(t.procedure+" *",<select name="procedureCode" required>{choose}{procs.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>)}
     {F(t.laterality+" *",<select name="laterality" required>{choose}{LATERALITY.map(l2=><option key={l2} value={l2}>{state(l2)}</option>)}</select>)}
-    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon|chirurgien"
+    <StaffPicker id="m14-surgeon" label={x.surgeon} value={surgeonId} onChange={setSurgeonId} accountOnly lang={locale} required roleFilter="surgeon|chirurgien|doctor|médecin|medecin"
      nobodyHint={locale==="fr"?"Aucun chirurgien n’a encore de compte : demandez aux ressources humaines. Vous pouvez choisir un autre collègue de la liste.":"No surgeon has an account yet: ask human resources. You can choose another colleague from the list."}/>
-    {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
+    {F(t.priority+" *",<select name="priority" required defaultValue={fromCall?"EMERGENCY":""} onChange={e=>setBookPriority(e.target.value)}>{choose}{PRIORITY.map(p=><option key={p} value={p}>{state(p)}</option>)}</select>)}
     {F(t.resources,<textarea name="resourceNeeds" maxLength={2000} rows={3}/>,true)}</>)}
    <h3>{w("Room and time")}</h3>
    {fields(<>
-    {F(t.room,<select name="room" defaultValue={rooms.length===1?rooms[0].code:""}>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
-    <FacilityDateTimeInput name="start" label={t.start} lang={locale}/>
+    {F(t.room,<select name="room" defaultValue={rooms.length===1?rooms[0].code:""} onChange={e=>setRoomChosen(e.target.value)}>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
+    {/* Choosing a room offers the next list start; without a room the case still waits, as the line below says. */}
+    <ListStartInput name="start" label={t.start} lang={locale} required={false} offered={!!roomChosen&&(bookPriority||(fromCall?"EMERGENCY":""))!=="EMERGENCY"}/>
     <FacilityDateTimeInput name="end" label={t.end} lang={locale}/></>,locale==="fr"?"Sans heure, l’acte est enregistré et attend une salle. Sans fin, la durée habituelle de l’acte est prise.":"Without a time the case is booked and waits for a room. Without an end the usual duration of the procedure is taken.")}
    {inFront}
    {submit(t.submitBooking,<CalendarPlus aria-hidden="true"/>,disabled)}
@@ -696,7 +702,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       <h3>{caseRow.state!=="PROPOSED"?(locale==="fr"?"Reprogrammer":"Reschedule"):t.schedule}</h3>
       {fields(<>
        {F(t.room+" *",<select name="room" required defaultValue={caseRow.roomCode??(rooms.length===1?rooms[0].code:"")}>{choose}{rooms.map(c=><option key={c.code} value={c.code}>{opt(c)}</option>)}</select>,true)}
-       <FacilityDateTimeInput name="start" label={t.start} lang={locale} required/>
+       {/* A case that has no time is offered the next list start of the hospital; a booked one is changed by hand. */}
+       <ListStartInput name="start" label={t.start} lang={locale} offered={caseRow.priority!=="EMERGENCY"&&(!caseRow.scheduledStart||!!details.case.displacedAt)}/>
        <FacilityDateTimeInput name="end" label={t.end} lang={locale}/>
        {caseRow.priority==="EMERGENCY"&&details.emergencyMayDisplace===true&&<>
         <label className="chk w"><input type="checkbox" name="displace"/> {locale==="fr"?"Prendre la salle même si une opération programmée la tient":"Take the room even if a planned operation holds it"}</label>

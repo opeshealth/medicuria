@@ -15,12 +15,12 @@ const WARD=/^[A-Za-z0-9._-]{1,40}$/;
 const MAX_WARDS=100;
 
 /**
- * The ward codes of the setting, from the answer of `GET facility-settings`. A list that is absent or unreadable gives no ward.
+ * The ward codes of the setting, from the answer of `GET facility-settings` or of `GET facility-settings/counting` (paperWards). A list that is absent or unreadable gives no ward.
  * @param {unknown} view @returns {string[]}
  */
 export function paperWardCodes(view){
  const settings=/** @type {any} */(view)?.settings;
- const setting=Array.isArray(settings)?settings.find(s=>s&&s.key===PAPER_WARDS_SETTING):null;
+ const setting=Array.isArray(settings)?settings.find(s=>s&&s.key===PAPER_WARDS_SETTING):{value:/** @type {any} */(view)?.paperWards};
  /** @type {string[]} */
  const out=[];
  for(const item of Array.isArray(setting?.value)?setting.value:[]){

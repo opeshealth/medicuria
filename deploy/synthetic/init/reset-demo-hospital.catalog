@@ -46,7 +46,7 @@ nutrition|*|clear||diet orders, patient context and message positions
 offline|audit_events contracts *facility_setting*|keep||audit history, contracts and settings
 offline|*|clear||devices, offline records and repeat-protection
 pharmacy|audit_events audit_chain_heads|keep||audit history: one unbroken chain
-pharmacy|governed_config_versions medicine_reference medicine_relations|keep||medicine list and governed settings
+pharmacy|governed_config_versions second_person_rules second_person_requests control_rule_retirements medicine_code_checks medicine_reference medicine_relations|keep||medicine list and governed settings
 pharmacy|feed_relay_cursors|keep||time-based position
 pharmacy|*|clear||prescriptions, dispensing, stock batches, balances and movements
 portal|audit_events config_values setting_changes|keep||audit history and settings
@@ -59,6 +59,7 @@ referrals|audit_events *_settings register_screens register_transitions register
 referrals|*|clear||referrals, proofs and message queues
 reliability|posture_alarms recoveries|orphans||alarms and recoveries of the removed incidents
 reliability|incidents incident_timeline support_requests restore_requests|clear||incidents and requests of the old demo
+reliability|backup_runs|keep||backups started by hand: each done one names its backup, and the backups are kept
 reliability|*|keep||the real backup history of this installation
 scheduling|audit_events facility_settings reception_publish_setting* doctor_appointment_setting*|keep||audit history and settings
 scheduling|resources|where|resource_code NOT LIKE 'SYN\_%'|clinics and rooms; the four message-routing resources stay

@@ -44,14 +44,17 @@ export function decimalsFor(map: DecimalsMap | null | undefined, currency: strin
  return validDecimals(d) ? d : null;
 }
 
+/** Takes the spaces out only where they separate thousands ("25 000", any kind of space); "2 5" stays as written and is refused. */
+export const joinThousands = (text: string): string => { const s = text.trim(); return /^\d{1,3}(\s\d{3})+([.,]\d+)?$/.test(s) ? s.replace(/\s/g, "") : s; };
+
 /**
- * Converts a typed amount ("5000", "12.50", "12,5") to the smallest currency unit.
+ * Converts a typed amount ("5000", "25 000", "12.50", "12,5") to the smallest currency unit.
  * Refuses, with a reason, when the decimal places are not known, when the text is not a plain amount, when it has more
  * decimal places than the currency allows (no rounding), or when it is above what the service accepts.
  */
 export function toMinor(input: string, decimals: number | null | undefined): AmountResult {
  if (!validDecimals(decimals)) return { ok: false, reason: "unknown_decimals" };
- const s = typeof input === "string" ? input.trim() : "";
+ const s = typeof input === "string" ? joinThousands(input) : "";
  if (s === "") return { ok: false, reason: "empty" };
  const m = /^(\d+)(?:[.,](\d+))?$/.exec(s);
  if (!m) return { ok: false, reason: "format" };
@@ -60,6 +63,21 @@ export function toMinor(input: string, decimals: number | null | undefined): Amo
  const digits = (m[1] + frac.padEnd(decimals, "0")).replace(/^0+(?=\d)/, "");
  if (digits.length > MAX_MINOR_TEXT.length || (digits.length === MAX_MINOR_TEXT.length && digits > MAX_MINOR_TEXT)) return { ok: false, reason: "too_large" };
  return { ok: true, minor: Number(digits), decimals };   // at most 10^15, so the number is exact
+}
+
+/**
+ * The name of the first amount of a form that no currency of the hospital can read ("25.000" where nothing has three decimal places), or that the form
+ * itself refused with "Fill in" although it is filled; null when the amounts are not the problem. The caller then says how to write an amount.
+ */
+export function unreadAmount(fields: readonly { k: string; label: string; type: string }[], typed: Record<string, string>, map: DecimalsMap, refusedLabel?: string): string | null {
+ const most = Math.max(-1, ...Object.values(map));
+ for (const f of fields) {
+  const text = (typed[f.k] ?? "").trim();
+  if (f.type !== "money" || text === "") continue;
+  if (most >= 0 && !toMinor(text, most).ok) return f.label;
+  if (f.label === refusedLabel && !/^\d+$/.test(joinThousands(text))) return f.label;
+ }
+ return null;
 }
 
 /** The smallest-unit value to send, or null when nothing may be sent. */

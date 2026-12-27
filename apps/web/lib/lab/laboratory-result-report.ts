@@ -43,9 +43,9 @@ export async function loadP04(reference:string|null,read:Read):Promise<Loaded>{
 
 const WORDS:Record<Locale,Record<string,string>>={
  en:{report:"Report version",released:"Released",amended:"Amended",reason:"reason",acknowledged:"Clinically reviewed",notReviewed:"Not yet clinically reviewed",order:"Laboratory order",
-  notReported:"Not reported",samePerson:"entered and validated by the same person",range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
+  notReported:"Not reported",toFollow:"To follow",closedLine:"Closed, no value here",samePerson:"entered and validated by the same person",range:"range",received:"received",readBack:"read back confirmed",noReadBack:"waiting for acknowledgement",escalated:"escalated",noCritical:"No critical result was raised for this order"},
  fr:{report:"Version du rapport",released:"Validé",amended:"Rectifié",reason:"motif",acknowledged:"Revu cliniquement",notReviewed:"Pas encore revu cliniquement",order:"Demande de laboratoire",
-  notReported:"Non rendu",samePerson:"saisi et validé par la même personne",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
+  notReported:"Non rendu",toFollow:"À suivre",closedLine:"Clos, sans valeur ici",samePerson:"saisi et validé par la même personne",range:"intervalle",received:"reçu",readBack:"relecture confirmée",noReadBack:"en attente d’accusé de réception",escalated:"escaladé",noCritical:"Aucun résultat critique pour cette demande"},
 };
 
 /** Turns the latest released report into the fields of the printed laboratory result. Tests without a result are named as not reported. */
@@ -67,7 +67,7 @@ export function presentP04(records:Record<string,unknown>,locale:Locale,zone="UT
   +(s(r.interpretation)?" ("+s(r.interpretation)+")":"")+(r.referenceLower!=null||r.referenceUpper!=null?" ["+w.range+" "+s(r.referenceLower??"…")+" – "+s(r.referenceUpper??"…")+(populationText(r,locale,["referenceSex","referenceAgeFromDays","referenceAgeToDays"])?", "+populationText(r,locale,["referenceSex","referenceAgeFromDays","referenceAgeToDays"]):"")+"]":"")
   +(r.validatedBySamePerson===true?" ("+w.samePerson+")":""))
   // Lines the released report has no value for are named, never left out (V1213).
-  .concat(list(latest.notReported).map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+w.notReported)).join("\n"));
+  .concat(list(latest.notReported).map(r=>[s(r.testCode),s(r.analyteCode)].filter(Boolean).join(" ")+": "+(r.state==="TO_FOLLOW"?w.toFollow:r.state==="CLOSED"?w.closedLine:w.notReported))).join("\n"));
  fields.labResults_2=cell(list(order.specimens).filter(x=>s(x.accessionNo)).map(x=>s(x.accessionNo)+(s(x.receivedAt)?" / "+w.received+" "+stamp(x.receivedAt,zone):"")).join("; "));
  fields.labResults_3={gap:"notRecorded"};
  // Specimen section, shared with P03 (lib/lab/print-specimens.ts): the order's own specimens only.

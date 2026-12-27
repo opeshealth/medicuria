@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "services/analytics-core/src/main/java/org/medicuria/analytics"
 api = (SRC / "Api.java").read_text(encoding="utf-8")
-services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings", "ProgrammeIndicatorService", "StatReportService")}
+services = {n: (SRC / f"{n}.java").read_text(encoding="utf-8") for n in ("IngestService", "MetricService", "ReportService", "FacilitySettings", "SettingHistory", "ProgrammeIndicatorService", "StatReportService")}
 perm_src = (SRC / "domain/Domain.java").read_text(encoding="utf-8")
 
 PERM_CONST = dict(re.findall(r'\b([A-Z_]+)="(m28:[a-z_]+)"', perm_src))
@@ -65,7 +65,7 @@ perm_by_method = {}
 for sname, body in services.items():
     for m in re.finditer(r"public (?:Reply|Map<String,Object>|List<Map<String,Object>>) (\w+)\(([^)]*)\)\{\s*a\.require\(Perm\.([A-Z_]+)\);", body):
         perm_by_method[(sname, m.group(1))] = PERM_CONST[m.group(3)]
-FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings", "programmes": "ProgrammeIndicatorService", "stats": "StatReportService"}
+FIELD_TO_SERVICE = {"ingest": "IngestService", "metrics": "MetricService", "reports": "ReportService", "settings": "FacilitySettings", "settingHistory": "SettingHistory", "programmes": "ProgrammeIndicatorService", "stats": "StatReportService"}
 method_source = {
     (service, match.group(1)): match.group(2)
     for service, source in services.items()
@@ -134,6 +134,9 @@ for m in re.finditer(r'@(Get|Post)Mapping\("([^"]+)"\)\s*public ResponseEntity<(
         del operation["parameters"]
     if verb == "Post":
         success = set(re.findall(r"return new Reply\((2\d\d),", implementation))
+        if success == {"200", "202"}:  # done at once, or waiting for a second person
+            operation["responses"]["202"] = {"$ref": "#/components/responses/QueuedResult"}
+            success.discard("202")
         if len(success) != 1:
             sys.exit(f"expected one successful response code for {op}: {sorted(success)}")
         code = success.pop()

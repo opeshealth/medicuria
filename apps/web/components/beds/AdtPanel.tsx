@@ -24,6 +24,7 @@ import {PaymentWait} from "./PaymentWait";
 import {isDischargeWait,stayPaymentWords,type DischargeWaitCode,type StayPayment} from "../../lib/beds/discharge-payment.mjs";
 import {DetailPanel} from "../ui/DetailPanel";
 import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 type Locale="en"|"fr";
 type Ward={wardId:string;ward:string;name:string;bedsInService:number;bedsOutOfService:number;occupied:number;free:number;occupancyPercent:number;longestStayHours:number;averageStayHours:number};
 type Census={asOf:string;wards:Ward[];facility:{bedsInService:number;occupied:number;free:number;occupancyPercent:number}};
@@ -133,6 +134,7 @@ const OUTCOME_REFUSED:Record<string,{en:string;fr:string}>={
 const EMPTY_WORDS={outcome:"DISCHARGED" as typeof OUTCOMES[number],reason:"",seen:"",told:"",destination:"",evidence:""};
 /** Outcome (discharged / left against advice / deceased / admission cancelled) and admission-consent evidence (M04-S05). The record service refuses the proposer only when the hospital asks for a second person (rule encounter.outcome_second_person). */
 export function DispositionPanel({lang}:{lang:Locale}){
+ const billingOn=useModuleOn("M19");   // no folio to open when billing is switched off
  const profile=useFacilityProfile();
  const t=dict[lang];
  // The hospital's name for the currency (M19 setting); the ISO code when the setting cannot be read.
@@ -237,7 +239,7 @@ export function DispositionPanel({lang}:{lang:Locale}){
      {current.clearance.cleared?<ShieldCheck size={16} aria-hidden="true"/>:<AlertTriangle size={16} aria-hidden="true"/>}
      <strong>{current.clearance.cleared?t.cleared:`${t.folioDue}: ${new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB",{maximumFractionDigits:0}).format(current.clearance.netPayableMinor)} ${currencyName(current.clearance.currency)}`}</strong>
     </div>
-    <Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>
+    {billingOn&&<Link className="button-secondary b" href={`${screenPath("M19-S01")}?tab=folios&patientId=${f.patient.toLowerCase()}${current.clearance.accountId?`&accountId=${current.clearance.accountId}`:""}`}><Wallet size={14} aria-hidden="true"/>{t.openFolio}</Link>}
    </div>}
    {clearanceBlockedOutcome&&<PaymentWait lang={lang} code={clearanceBlockedOutcome.code} busy={busy} patientId={uuid.test(f.patient)?f.patient:null} transfer={current?.outcome==="TRANSFERRED_OUT"}
     onRetry={()=>{void run(clearanceBlockedOutcome.route,{}).then(ok=>{if(ok)void readOutcome(f.encounter);});}} onGoOn={g=>{void run(clearanceBlockedOutcome.route,{withoutPayment:g}).then(ok=>{if(ok)void readOutcome(f.encounter);});}}/>}

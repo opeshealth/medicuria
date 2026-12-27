@@ -35,8 +35,8 @@ export type Receiver = { receiverId: string; shiftUntil: string };
 export type UnitState = 'RECEIVED' | 'QUARANTINED' | 'AVAILABLE' | 'RESERVED' | 'ISSUED' | 'ADMINISTERED' | 'RETURNED' | 'DISCARDED';
 
 export type LabRecord =
-  | { kind: 'GROUPING'; patientRef: string; groupCode: string; sampleRef: string; validUntil: string }
-  | { kind: 'CROSSMATCH'; patientRef: string; unitId: string; resultCode: string; sampleRef: string; validUntil: string };
+  | { kind: 'GROUPING'; patientRef: string; groupCode: string; sampleRef: string; validUntil: string; pastValidityReason?: string }
+  | { kind: 'CROSSMATCH'; patientRef: string; unitId: string; resultCode: string; sampleRef: string; validUntil: string; pastValidityReason?: string };
 export type LabDecision = { decision: 'VERIFY' } | { decision: 'REJECT'; note: string } | { decision: 'REVOKE'; reasonCode: string; note: string | null };
 
 export type UnitAction =

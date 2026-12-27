@@ -19,7 +19,7 @@ import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
 import {THEATRE_ROUTES,cyclePath,setPath} from "./theatre-routes";
 import {csv,dash,useTheatreCases,type Phase} from "./theatre-data";
-import {cssdError,newCommand,post,useCssd,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type Machines,type Programme,type SetDetails} from "./cssd-data";
+import {cssdError,newCommand,post,useCssd,useM14Setting,type BioTests,type CssdCycle,type CssdHistory,type CssdSet,type CycleDetails,type Machines,type Programme,type SetDetails} from "./cssd-data";
 
 export type CssdView="sets"|"cycles"|"sterilisers";
 
@@ -53,6 +53,12 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const openCases=useTheatreCases();
+ // Hospital setting cssd_set_max_pieces; 500 is the hard ceiling of the database.
+ const maxPieces=useM14Setting<number>("cssd_set_max_pieces")??500;
+ // Hospital setting cssd_release_needs_second_person; null while it is not read: the page then says both.
+ const releaseTwo=useM14Setting<number>("cssd_release_needs_second_person");
+ const cyclesSub=releaseTwo===null?pick(l,"Load, run, record the values and indicators, then release: a second person does it, unless your hospital lets one person do both.","Charger, contrôler, puis libérer : une seconde personne le fait, sauf si votre hôpital laisse une seule personne faire les deux.")
+  :releaseTwo===0?pick(l,"Load, run, record the values and indicators, then release. The same person may release.","Charger, contrôler, puis libérer. La même personne peut libérer."):w("Load, run, record the values and indicators, then a second person releases.");
  const staffNames=useStaffNames();
  const staffName=(id:string|null)=>id?colleague(staffNames,id)?.displayName??"—":"—";
 
@@ -77,7 +83,7 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
   const t=form?.target??"";
   switch(k){
    case "newSet":return {title:w("New set"),ok:w("Save"),fields:[{name:"name",label:w("Name"),required:true},{name:"pieces",label:w("Number of pieces"),type:"number",required:true,min:1}],
-    onSubmit:submit("cssd/sets",v=>{const n=Number(v.pieces);return Number.isInteger(n)&&n>=1&&n<=500?{name:v.name,pieces:n}:pick(l,"Number of pieces: 1 to 500.","Nombre de pièces : 1 à 500.");})};
+    onSubmit:submit("cssd/sets",v=>{const n=Number(v.pieces);return Number.isInteger(n)&&n>=1&&n<=maxPieces?{name:v.name,pieces:n}:pick(l,"Number of pieces: 1 to "+maxPieces+".","Nombre de pièces : 1 à "+maxPieces+".");})};
    case "startCycle":{
     const packed=(sets.data?.items??[]).filter(s=>s.state==="PACKED");
     return {title:w("Start a cycle"),ok:w("Start"),fields:[{name:"steriliser",label:w("Steriliser"),type:"select",required:true,options:machineOptions.filter(([mid])=>machines.data?.items.find(m=>m.sterilizerId===mid)?.state==="IN_SERVICE")},
@@ -165,7 +171,7 @@ export function TheatreCssdScreen({view,id}:{view:CssdView|"set"|"cycle";id?:str
   const head=[w("Cycle"),w("Steriliser"),w("Sets"),w("State")];
   const off=cycles.phase!=="ready";
   return frame(<>
-   <Head variant="stock" icon={Flame} title={w("Steriliser cycles")} sub={w("Load, run, record the values and indicators, then a second person releases.")} actions={open("startCycle",w("Start a cycle"),PlayCircle,true,undefined,off?pick(l,"Not available yet.","Pas encore disponible."):undefined)}/>
+   <Head variant="stock" icon={Flame} title={w("Steriliser cycles")} sub={cyclesSub} actions={open("startCycle",w("Start a cycle"),PlayCircle,true,undefined,off?pick(l,"Not available yet.","Pas encore disponible."):undefined)}/>
    {gate(cycles.phase,()=>void cycles.reload())??<ListShell {...q} onChip={q.setChip} onQuery={q.setQuery} onSort={q.setSort} chips={counted} chipsLabel={w("Steriliser cycles")} disabled={off} shown={shown.length} total={all.length} labels={labels}
     tools={<>{toolBtn(w("Export"),Download,()=>csv("steriliser-cycles.csv",head,shown.map(c=>[c.code,c.sterilizerName,String(c.setIds.length),cycleWord(c.state)])),off||!shown.length)}{toolBtn(w("Print list"),Printer,()=>window.print(),off)}</>}>
     {cycles.phase==="loading"?loading:shown.length===0?nothing:<Table caption={w("Steriliser cycles")} cols={[...head,""]} numeric={[2]} rows={shown.map(c=>({key:c.cycleId,urgent:c.state==="RECALLED",cells:[

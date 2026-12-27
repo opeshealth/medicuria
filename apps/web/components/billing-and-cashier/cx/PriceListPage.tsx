@@ -22,7 +22,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {PriceListPrint} from "../PriceListPrint";
 import {Actions,Amount,Badge,Btn,Chart,Grid2,HBars,Head,KV,List,Note,Page,Row,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CATS,CAT_ICON,catOf,listOf,numv,stateWord,str,useCursorList,useFmt,useGet,useStartView} from "./data";
+import {CATS,CAT_ICON,catOf,isClosed,listOf,numv,stateWord,str,useCursorList,useFmt,useGet,useStartView} from "./data";
 import type {Cat,Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {WithoutPrice} from "./BillingGaps";
@@ -51,11 +51,13 @@ export function PriceListPage(){
  // The two charts describe the whole list, whatever is searched above: the counts of the service, no rows.
  const whole=useGet<Paged<PriceItem>>("price-list",{limit:1},[tick]).data;
  const ledger=useGet<R[]>("config/ledger-accounts");const currencies=useGet<R[]>("config/currencies");
- const cfg=useGet<{settings?:{key?:string;value?:unknown}[]}>("settings");const dir=useStaffDirectory();const [newCat,setNewCat]=useState("");
+ const cfg=useGet<{settings?:{key?:string;value?:unknown}[];closedToYou?:string[]}>("settings");const dir=useStaffDirectory();const [newCat,setNewCat]=useState("");
  // What the service would give a new item of the chosen category: its income account is asked only when the hospital's own set-up does not settle it.
  const fresh=useGet<NewItem>(newCat?"price-list/new-item":null,{group:groupOf(newCat)},[tick]);
  // M19 setting, default 0: a new item is drawn without an approved tariff reference; the service then records "New item" as the basis.
  const askBasis=numv((cfg.data?.settings??[]).find(x=>x.key==="tariff_basis_reference_required")?.value)===1;
+ // One person may decide a price (M19 price_needs_second_person = 0): the form does not speak of a second person.
+ const oneDecides=(cfg.data?.settings??[]).some(x=>x.key==="price_needs_second_person"&&numv(x.value)===0);
  const nm=(r:PriceItem)=>itemName(r,lang)||r.chargeCode||"—";
  const cat=(r:PriceItem):Cat=>catOf(r.group);
  const unit=(r:PriceItem)=>{const kept=UNITS.find(u=>u[0]===r.unit);return kept?w(kept[1]):"—";};
@@ -70,8 +72,9 @@ export function PriceListPage(){
   {t:w("Item"),f:r=><Who n={nm(r)} sub={w(cat(r))} sq icon={CAT_ICON[cat(r)]}/>,sort:r=>nm(r)},{t:w("Unit"),f:unit},
   {t:w("Price"),num:true,f:r=><b>{price(r)}</b>,sort:r=>numv(r.unitPriceMinor)},{t:w("Insurance"),f:()=>coverWord},{t:w("State"),f:r=><Badge s={st(r)}/>,sort:r=>st(r)}];
  const canConfig=flow.can("m19:config"),cashier=reportJob(flow.can,useSidebarRoutes())==="C";
+ const noPropose=!canConfig?w("Your job does not change prices."):isClosed(cfg.data,"finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):undefined;
  const income=listOf(ledger.data).filter(x=>str(x.status)==="ACTIVE"&&str(x.account_type)==="REVENUE");const curs=listOf(currencies.data).filter(x=>str(x.status)==="ACTIVE");
- const newItem:Act={id:"newp",label:w("New item"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
+ const newItem:Act={id:"newp",label:w("New item"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:noPropose,
   form:{title:w("New item"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,onChange:(k,v)=>{if(k==="c")setNewCat(v);},
    fields:[{k:"n",label:w("Name"),type:"text"},{k:"c",label:w("Category"),type:"select",options:CATS.map(c=>({v:c,l:w(c)}))},{k:"p",label:w("Price"),type:"money"},
     {k:"u",label:w("Unit"),type:"select",options:UNITS.map(([v,l])=>({v,l:w(l)})),def:"EACH"},
@@ -109,14 +112,16 @@ export function PriceListPage(){
  // "This item is the consultation fee": the consultation points are read when an item in use is open, for a job that may propose it.
  const feeSetup=useGet<FeeSetup>(canConfig&&chosen&&priceStands(chosen)?"consultation-fees/setup":null,undefined,[tick]).data??null;
  const fee=useFeeAct({chargeCode:chosen?.chargeCode,setup:feeSetup,done});
- /** The second person's two buttons for a proposed price. */
- const decide=(r:PriceItem)=><Row><Btn kind="p" label={w("Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={r.proposedByMe===true||!flow.can("m19:config_approve")} reason={r.proposedByMe===true?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
-  <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row>;
+ /** The two buttons for a proposed price: the second person's, or the proposer's own where the hospital allows one person. The price of a new item also
+  *  approves the item, which has its own setting (ownItemAllowed). */
+ const decide=(r:PriceItem)=>{const alone=r.proposedByMe===true&&r.ownDecisionAllowed===true&&(r.chargeCodeStatus!=="DRAFT"||r.ownItemAllowed===true);const barred=r.proposedByMe===true&&!alone;
+  return <>{alone&&flow.can("m19:config_approve")&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}<Row><Btn kind="p" label={w(alone?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} disabled={barred||!flow.can("m19:config_approve")} reason={barred?w("You proposed it: another person approves"):w("Your job does not approve prices.")} onClick={()=>void step(r,"approve")}/>
+  <Btn label={w("Refuse")} icon={<X aria-hidden="true"/>} disabled={!flow.can("m19:config_approve")} reason={w("Your job does not approve prices.")} onClick={()=>void step(r,"retire")}/></Row></>;};
  const panel=(r:PriceItem)=>{const active=priceStands(r);const prop=r.status==="DRAFT";
   const next=active&&waiting?.chargeCode===r.chargeCode?waiting:undefined;
   const by=next?.proposedByMe===true?w("You"):dir.find(str(next?.createdBy))?.displayName?.trim()||w("Another person");
-  const change:Act={id:"price",label:w("Change price"),icon:<Pencil aria-hidden="true"/>,kind:"p",disabled:canConfig?undefined:w("Your job does not change prices."),
-   form:{title:w("Propose a new price"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w("The old price stays in use until a second person approves."),
+  const change:Act={id:"price",label:w("Change price"),icon:<Pencil aria-hidden="true"/>,kind:"p",disabled:noPropose,
+   form:{title:w("Propose a new price"),ok:w("Send for approval"),icon:<Send aria-hidden="true"/>,info:w(oneDecides?"The old price stays in use until the new one is approved.":"The old price stays in use until a second person approves."),
     fields:[{k:"p",label:w("New price"),type:"money"},{k:"from",label:w("Starts on"),type:"date",def:facilityToday()},{k:"why",label:w("Reason"),type:"area"}],
     run:async v=>{if(v.from<facilityToday())return w("The start date has passed");return propose(r,v.p,startOf(v.from),v.why);}}};
   const retire:Act={id:"retire",label:w("Retire"),icon:<Archive aria-hidden="true"/>,disabled:flow.can("m19:config_approve")?undefined:w("Your job does not approve prices."),

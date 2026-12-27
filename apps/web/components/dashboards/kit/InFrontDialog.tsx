@@ -125,7 +125,8 @@ export function InFrontDialog({
  },[open]); // eslint-disable-line react-hooks/exhaustive-deps -- open is the only trigger; refs are read at that moment
 
  // Unmounted while open (the caller stops rendering it, or a route change): never leave the page inert, and give focus back.
- useEffect(()=>()=>{if(ref.current?.open){ref.current.close();restoreRef.current();}},[]);
+ // The element is kept here: React empties `ref` before this runs. Somewhere else already chosen by the page keeps the focus.
+ useEffect(()=>{const dialog=ref.current;return()=>{if(!dialog?.open)return;if(typeof dialog.close==="function")dialog.close();else dialog.removeAttribute("open");if(!document.activeElement||document.activeElement===document.body||dialog.contains(document.activeElement))restoreRef.current();};},[]);
 
  useEffect(()=>{if(asking||question)keepRef.current?.focus();},[asking,question]);
  useEffect(()=>{if(saved)forgetTyped();},[saved,forgetTyped]);

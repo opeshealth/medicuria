@@ -1,5 +1,6 @@
 "use client";
 /** Imaging outside the request flow: examinations the scanner has not confirmed, and the settings of the image archive. */
+import {ARCHIVE_NUMBERS,archiveProposal,stationsOf} from "../../lib/facility-configuration/medicine-settings";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {commandIds,imaging,uuid} from "../../lib/imaging/client";
@@ -13,7 +14,9 @@ const I={size:20,"aria-hidden":true};
 /** Imaging parts outside the request flow: the examinations a scanner has not confirmed (shown to radiographers on S03 and S04)
  * and the administrator settings (PACS patient numbers and the PACS connection), which are kept apart from the clinical screens. */
 type Waiting={requestId:string;accessionNumber:string;procedureDisplay:string;wanted:string;attempts:number;lastReason:string|null;updatedAt:string};
-type Mapping={mappingId:string;patientId:string;issuer:string;externalId:string;status:string;proposedBy:string;approvedBy:string|null;proposedByMe?:boolean};
+type Mapping={mappingId:string;patientId:string;issuer:string;externalId:string;status:string;proposedBy:string;approvedBy:string|null;proposedByMe?:boolean;
+ /** The hospital lets the person who proposed the number approve it too (rule imaging archive second person off). */
+ ownProposalAllowed?:boolean};
 const dict={
  en:{worklist:"Not yet confirmed on the scanner",worklistNote:"The booking is saved. Until the scanner confirms these examinations, check the patient by hand at the scanner.",
   sync:"Send again",show:"To show on the scanner",remove:"To remove from the scanner",attempts:"Attempts",noReason:"Waiting",
@@ -91,29 +94,28 @@ function PacsPatientNumbers({lang}:{lang:Lang}){
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {!list.items?<StateMessage {...unread(lang,list.failure,list.load)}/>:!list.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{list.items.map(x=><li key={x.mappingId}>
    <span>{patientLabel(identities[x.patientId],lang)} · {x.issuer} · {x.externalId}<Badge tone={x.status==="ACTIVE"?"good":x.status==="PROPOSED"?"info":undefined}>{text(t.status,x.status,lang)}</Badge> · {t.proposedBy} {x.proposedByMe?t.you:t.staff}</span>
-   <span className={"row "+styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&!x.proposedByMe&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+   <span className={"row "+styles.actions}>{x.status==="PROPOSED"&&x.proposedByMe&&!x.ownProposalAllowed&&<span className={styles.helper}>{t.ownProposal}</span>}{x.status==="PROPOSED"&&(!x.proposedByMe||x.ownProposalAllowed)&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void send("patient-identifiers/"+x.mappingId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
    {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={list.busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}
   {dialog}</Panel>;
 }
-type Version={configId:string;version:number;status:string;content:Record<string,string|number>;draftedByMe?:boolean};
+type Version={configId:string;version:number;status:string;content:Record<string,string|number>;draftedByMe?:boolean;ownProposalAllowed?:boolean};
 type Connections={items:Version[];credentials:Record<string,boolean>};
 const GROUPS={viewer:["viewerUrl","dicomwebUrl","patientIdIssuer","launchSeconds","sessionSeconds"],worklist:["worklistUrl","worklistZone"]} as const;
-const FIELDS=[...GROUPS.viewer,...GROUPS.worklist];
-const NUMBERS:Record<string,[number,number]>={launchSeconds:[30,300],sessionSeconds:[60,900]};
+type ConnectionField=(typeof GROUPS)[keyof typeof GROUPS][number];
 const connection={
  en:{title:"PACS and scanner connection",note:"A second person approves each change, which then applies at once. An approved version replaces all connection settings; a field left empty is off.",
   viewer:"Image viewer",worklist:"Scanner worklist",keys:"Access keys",versions:"Saved versions",
   draft:"Save as draft",approve:"Approve",retire:"Retire",none:"No version is saved: the installation settings apply.",invalid:"Check the entered values.",ok:"Saved.",denied:"Not done: ",set:"Set",missing:"Not set",
   ownDraft:"Your draft: another person approves it.",draftedBy:"Drafted by",you:"you",staff:"another staff member",
   retireTitle:"Retire this version?",retireBody:"Version {version} of the PACS and scanner connection will stop applying.",
-  fields:{viewerUrl:"Viewer address (https)",dicomwebUrl:"Image archive address (https)",patientIdIssuer:"Issuer of patient numbers",launchSeconds:"Time to open the viewer, seconds (30 to 300, default 120)",sessionSeconds:"Viewer session, seconds (60 to 900, default 900)",worklistUrl:"DICOM worklist address",worklistZone:"Time zone of the scanners (for example Africa/Douala)"},
+  fields:{viewerUrl:"Viewer address (https)",dicomwebUrl:"Image archive address (https)",patientIdIssuer:"Issuer of patient numbers",launchSeconds:"Time to open the viewer, seconds (30 to 300, default 120)",sessionSeconds:"Viewer session, seconds (60 to 900, default 900)",worklistUrl:"DICOM worklist address",worklistZone:"Time zone of the scanners (for example Africa/Douala)",worklistStationAeTitles:"Scanner name for each room"},
   status:{DRAFT:"Draft",ACTIVE:"Active",RETIRED:"Retired"},credentials:{archiveToken:"Image archive access key",launchKey:"Viewer signing key",worklistToken:"Scanner worklist access key"}},
  fr:{title:"Connexion au PACS et au scanner",note:"Une deuxième personne approuve chaque changement, qui s'applique alors aussitôt. Une version approuvée remplace tous les réglages de connexion ; un champ vide est désactivé.",
   viewer:"Visionneuse d'images",worklist:"Liste de travail du scanner",keys:"Clés d'accès",versions:"Versions enregistrées",
   draft:"Enregistrer le brouillon",approve:"Approuver",retire:"Retirer",none:"Aucune version enregistrée : les réglages de l'installation s'appliquent.",invalid:"Vérifiez les valeurs saisies.",ok:"Enregistré.",denied:"Non effectué : ",set:"Définie",missing:"Non définie",
   ownDraft:"Votre brouillon : une autre personne l'approuve.",draftedBy:"Rédigé par",you:"vous",staff:"un autre membre du personnel",
   retireTitle:"Retirer cette version ?",retireBody:"La version {version} de la connexion au PACS et au scanner ne s'appliquera plus.",
-  fields:{viewerUrl:"Adresse de la visionneuse (https)",dicomwebUrl:"Adresse de l'archive d'images (https)",patientIdIssuer:"Émetteur des numéros de patient",launchSeconds:"Délai d'ouverture de la visionneuse, secondes (30 à 300, 120 par défaut)",sessionSeconds:"Session de la visionneuse, secondes (60 à 900, 900 par défaut)",worklistUrl:"Adresse de la liste de travail DICOM",worklistZone:"Fuseau horaire des scanners (par exemple Africa/Douala)"},
+  fields:{viewerUrl:"Adresse de la visionneuse (https)",dicomwebUrl:"Adresse de l'archive d'images (https)",patientIdIssuer:"Émetteur des numéros de patient",launchSeconds:"Délai d'ouverture de la visionneuse, secondes (30 à 300, 120 par défaut)",sessionSeconds:"Session de la visionneuse, secondes (60 à 900, 900 par défaut)",worklistUrl:"Adresse de la liste de travail DICOM",worklistZone:"Fuseau horaire des scanners (par exemple Africa/Douala)",worklistStationAeTitles:"Nom du scanner de chaque salle"},
   status:{DRAFT:"Brouillon",ACTIVE:"Active",RETIRED:"Retirée"},credentials:{archiveToken:"Clé d'accès à l'archive d'images",launchKey:"Clé de signature de la visionneuse",worklistToken:"Clé d'accès à la liste de travail du scanner"}}
 } as const;
 const readConnections=()=>imaging<Connections>("GET","config/pacs-connections");
@@ -133,13 +135,12 @@ function PacsConnection({lang}:{lang:Lang}){
  useEffect(()=>{void load();},[]);
  const intents=useRef(commandIds());
  const send=async(route:string,body:Record<string,unknown>)=>{if(busy)return;setBusy(true);setNotice("");const intent=route+" "+JSON.stringify(body);const r=await imaging<Record<string,unknown>>("POST",route,Object.keys(body).length?{commandId:intents.current.id(intent),...body}:{});intents.current.settle(intent,r.status);setBusy(false);setNotice(r.ok?t.ok:t.denied+serverMessage(r.error,lang));if(r.ok)await load();};
- const draft=()=>{const content:Record<string,string|number>={};
-  for(const f of FIELDS){const v=(values[f]??"").trim(),range=NUMBERS[f];if(!v)continue;const n=Number(v);
-   if(range?!Number.isInteger(n)||n<range[0]||n>range[1]:f.endsWith("Url")&&!v.startsWith("https://")){setNotice(t.invalid);return;}content[f]=range?n:v;}
-  if(!Object.keys(content).length||!content.viewerUrl!==!content.dicomwebUrl||!content.worklistUrl!==!content.worklistZone){setNotice(t.invalid);return;}
-  void send("config",{kind:"PACS_CONNECTION",key:"default",content});};
+ // An approved version replaces the whole connection, so the scanner names of the version in force go with it. They belong to the worklist: without its address they go too.
+ const draft=()=>{const made=archiveProposal(values,(values.worklistUrl??"").trim()?stationsOf(values.worklistStationAeTitles):[]);
+  if("bad" in made){setNotice(t.invalid);return;}
+  void send("config",made.body);};
  const retire=async(x:Version)=>{if(await ask({title:t.retireTitle,message:t.retireBody.replace("{version}",String(x.version)),confirmLabel:t.retire,tone:"danger"}))void send("config/"+x.configId+"/retire",{});};
- const input=(f:(typeof FIELDS)[number])=><Field key={f} label={t.fields[f]} lang={lang}><input id={"im-c-"+f} type={NUMBERS[f]?"number":f.endsWith("Url")?"url":"text"} value={values[f]??""} maxLength={500} spellCheck={false} autoComplete="off" onChange={e=>setValues({...values,[f]:e.target.value})}/></Field>;
+ const input=(f:ConnectionField)=><Field key={f} label={t.fields[f]} lang={lang}><input id={"im-c-"+f} type={ARCHIVE_NUMBERS[f]?"number":f.endsWith("Url")?"url":"text"} value={values[f]??""} maxLength={500} spellCheck={false} autoComplete="off" onChange={e=>setValues({...values,[f]:e.target.value})}/></Field>;
  return <Panel title={t.title} description={t.note}>
   <form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();draft();}}>
    <FormSection legend={t.viewer} columns={2}>{GROUPS.viewer.map(input)}</FormSection>
@@ -152,7 +153,7 @@ function PacsConnection({lang}:{lang:Lang}){
    <h3>{t.versions}</h3>
    {!data.items.length?<StateMessage kind="empty" message={t.none}/>:<ul className={styles.list}>{data.items.map(x=><li key={x.configId}>
     <span><Badge tone={x.status==="ACTIVE"?"good":x.status==="DRAFT"?"info":undefined}>{x.version} · {text(t.status,x.status,lang)}</Badge>{Object.entries(x.content).map(([k,v])=>text(t.fields,k,lang)+": "+v).join(" · ")} · {t.draftedBy} {x.draftedByMe?t.you:t.staff}</span>
-    <span className={"row "+styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&!x.draftedByMe&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
+    <span className={"row "+styles.actions}>{x.status==="DRAFT"&&x.draftedByMe&&!x.ownProposalAllowed&&<span className={styles.helper}>{t.ownDraft}</span>}{x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed)&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void send("config/"+x.configId+"/approve",{})}><Check {...I}/>{t.approve}</button>}
     {x.status!=="RETIRED"&&<button type="button" className="button button-secondary" disabled={busy} onClick={()=>void retire(x)}><Archive {...I}/>{t.retire}</button>}</span></li>)}</ul>}</>}
   {dialog}</Panel>;
 }

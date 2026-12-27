@@ -633,6 +633,35 @@ class StaffAccountPgTest {
     assertEquals("SECOND_ADMINISTRATOR true", owner("SELECT account_approver||' '||director_reviews_emergency FROM medicuria_identity.administration_settings WHERE cell_id=?", cell));
   }
 
+  /** V445: the page starts with what is in force, a change needs its second person, and the identity database then has it. */
+  @Test void theJobsAndHoursOfEmergencyAccessStartWithWhatIsInForce() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    owner("INSERT INTO medicuria_identity.bg_review_delays(cell_id,facility_id,review_hours) VALUES(?,?,36)", cell, fac);
+    var values = new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell));
+    var settings = new AdminSettingsController(() -> cell, values, lifecycle);
+    var sync = new AdministrationSettingsSync(() -> cell, lifecycle, store);
+    assertNull(values.emergencyAccess(cell).get("erh"), "nobody chose yet");
+    sync.run();
+    assertEquals("36", values.emergencyAccess(cell).get("erh")); assertTrue(values.emergencyAccess(cell).get("ejobs").contains("JOB_"));
+    assertFalse(sync.run(), "nothing new");
+    for (String[] bad : new String[][] {{"erh", "0"}, {"erh", "721"}, {"ejobs", ""}, {"ejobs", "DOCTOR"}, {"tpm", "19"}, {"tpm", "301"}})
+      refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, bad[0], bad[1])));
+    // Of the jobs of this test only the nurse may ask at the start. The same list again is no change; one more job is.
+    assertEquals("JOB_NURSE", values.emergencyAccess(cell).get("ejobs"));
+    refusal(422, "nothing_changed", settings.propose("Bearer web", proposal(maker, "ejobs", "JOB_NURSE")));
+    String job = "JOB_CASHIER,JOB_NURSE";
+    for (String[] change : new String[][] {{"erh", "12"}, {"ejobs", job}, {"tpm", "60"}, {"wit", "jobnurse,jobpharmacist"}}) {
+      ok(settings.propose("Bearer web", proposal(maker, change[0], change[1])));
+      String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+      refusal(403, "maker_checker_required", settings.decide("Bearer web", id, maker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+      ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+    }
+    assertEquals(60, values.triesPerMinute(cell)); assertEquals("jobnurse,jobpharmacist", values.witnessJobs(cell));
+    assertTrue(sync.run()); assertFalse(sync.run(), "nothing new");
+    assertEquals("12", owner("SELECT review_hours::text FROM medicuria_identity.bg_review_delays WHERE cell_id=? AND facility_id=?", cell, fac));
+    assertEquals(job, owner("SELECT string_agg(DISTINCT profile_code,',' ORDER BY profile_code) FROM medicuria_identity.job_access WHERE cell_id=? AND may_ask_emergency_access", cell));
+  }
+
   /** The screen lock, recovery code, PIN before emergency access and second person of the settings: changed like the others, never a wrong role. */
   @Test void theRecoveryAndLockSettingsAreChangedByTwoPeople() throws Exception {
     owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
@@ -647,6 +676,17 @@ class StaffAccountPgTest {
     String now = ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "");
     for (String part : List.of("\"unl\":\"5\"", "\"rcm\":\"20\"", "\"rcs\":\"false\"", "\"rci\":\"true\"", "\"epr\":\"false\"", "\"sp\":\"false\""))
       assertTrue(now.contains(part), part + " in " + now);
+  }
+
+  /** Every number of tries the page offers is taken: the old limit for administrators, which acts on nothing, moves along. */
+  @Test void theTriesOfARecoveryCodeGoUpToTwenty() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, "try", "21")));
+    ok(settings.propose("Bearer web", proposal(maker, "try", "20")));
+    String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null));
+    assertTrue(ok(settings.read("Bearer web", maker.toString(), fac.toString())).getBody().replace(" ", "").contains("\"try\":\"20\""));
   }
 
   /** The drawing-15 settings: reached through the running service (AdminSettingsController is imported), read, proposed and approved. */
@@ -670,6 +710,26 @@ class StaffAccountPgTest {
     assertEquals(StaffId.format("PPH", 1), n[2]);
     Instant end = Instant.parse(field(ok(api.oneTimePassword(form(maker, UUID.randomUUID()), n[0])), "expires_at"));
     assertTrue(end.isBefore(Instant.now().plus(Duration.ofHours(49))) && end.isAfter(Instant.now().plus(Duration.ofHours(47))));
+  }
+  /** The settings page also opens with the right of a job, without a row of the identity database; that right opens nothing else, and nobody opens an access for themselves. */
+  @Test void theSettingsPageOpensWithTheRightOfTheJob() throws Exception {
+    owner("UPDATE medicuria_identity.m33_authorities SET can_onboard=true WHERE admin_id=?", checker);
+    var settings = new AdminSettingsController(() -> cell, new AdminSettingsStore(CredentialStore.scoped(this::signIn, cell)), lifecycle);
+    var job = Set.of(StaffAdminController.SETTINGS_RIGHT);
+    var director = Set.of(StaffAdminController.SETTINGS_RIGHT, AdminSettingsController.DIRECTOR_OVERVIEW);
+    refusal(403, "authority_denied", settings.read("Bearer web", stranger.toString(), fac.toString(), Set.of("m33:read")));
+    ok(settings.read("Bearer web", stranger.toString(), fac.toString(), job));
+    assertEquals(401, settings.read("Bearer other", stranger.toString(), fac.toString(), job).getStatusCode().value());
+    refusal(403, "own_access_forbidden", settings.propose("Bearer web", proposal(stranger, "drv", "true"), director));
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(stranger, "otp", "50"), director)), "status"));
+    String id = field(settings.read("Bearer web", stranger.toString(), fac.toString(), director), "proposalId");
+    refusal(403, "maker_checker_required", settings.decide("Bearer web", id, stranger.toString(), fac.toString(), UUID.randomUUID().toString(), true, null, director));
+    assertEquals("APPROVED", field(ok(settings.decide("Bearer web", id, checker.toString(), fac.toString(), UUID.randomUUID().toString(), true, null)), "status"));
+    // Proposed by the administrator, the director's own reviewing is not the director's to approve; refusing it is.
+    assertEquals("PENDING", field(ok(settings.propose("Bearer web", proposal(maker, "drv", "true"))), "status"));
+    id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
+    refusal(403, "own_access_forbidden", settings.decide("Bearer web", id, stranger.toString(), fac.toString(), UUID.randomUUID().toString(), true, null, director));
+    assertEquals("REFUSED", field(ok(settings.decide("Bearer web", id, stranger.toString(), fac.toString(), UUID.randomUUID().toString(), false, "Not now", director)), "status"));
   }
   private Map<String, String> proposal(UUID who, String... values) {
     var m = new HashMap<>(Map.of("actor_ref", who.toString(), "facility_id", fac.toString(), "command_id", UUID.randomUUID().toString(), "reason", "Décision de l'hôpital"));

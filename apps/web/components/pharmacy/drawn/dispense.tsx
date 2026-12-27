@@ -16,6 +16,8 @@ import {AlertTriangle,Banknote,CircleCheck,CircleSlash,FileText,Info,MessageCirc
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords,allergyWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {medicationCall} from "../../../lib/medication/client";
+import {newDoseWords} from "../../../lib/pharmacy/changed-medicine.mjs";
+import {isControlledName} from "../../../lib/pharmacy/controlled-names.mjs";
 import {INTERACTION_ACK,type InteractionScreen} from "../../medication/InteractionPanel";
 import {stateLabel,serverMessage} from "../../../lib/clinical/server-message";
 import {uuidV4} from "../../../lib/uuid";
@@ -94,6 +96,8 @@ const OWN:Record<string,[string,string]>={...WITNESS_WORDS,...PAYMENT_REFUSALS,
  stop_requested:["The doctor asked to stop this prescription. It cannot be handed over.","Le médecin a demandé l’arrêt de cette ordonnance. Elle ne peut pas être remise."],
  medicine_code_ambiguous:["This product code names more than one medicine. Choose the exact medicine. For stock already saved with this code, ask the pharmacist to check the box and register it again under the exact medicine.","Ce code produit désigne plusieurs médicaments. Choisissez le médicament exact. Pour un stock déjà enregistré sous ce code, demandez au pharmacien de vérifier la boîte et de l’enregistrer à nouveau sous le médicament exact."],
  medicines_list_unavailable:["The medicines list could not be read, so the medicine of an older batch could not be checked. Try again in a moment.","La liste des médicaments n’a pas pu être lue ; le médicament d’un ancien lot n’a pas pu être vérifié. Réessayez dans un instant."],
+ substitution_dose_required:["The dose and the quantity of the new medicine are missing. Open Change medicine and propose it again with both.","La dose et la quantité du nouveau médicament manquent. Ouvrez Changer de médicament et proposez-le de nouveau avec les deux."],
+ controlled_by_name:["This medicine is always controlled. It cannot be written as not controlled.","Ce médicament est toujours contrôlé. Il ne peut pas être noté comme non contrôlé."],
  substitution_same_product:["This is the prescribed medicine. Choose a different one.","C’est le médicament prescrit. Choisissez-en un autre."],
  patient_deceased:["This patient is recorded as deceased. Nothing is released or handed over.","Ce patient est enregistré comme décédé. Rien n’est délivré ni remis."],
  order_not_active:["The doctor stopped or changed this prescription. Reload the queue.","Le médecin a arrêté ou modifié cette ordonnance. Rechargez la file."],
@@ -164,7 +168,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const [err,setErr]=useState("");
  const [allergyWhy,setAllergyWhy]=useState("");const allergyNoted=useRef("");
  // A part may have been given before: what is asked now is the rest.
- const owed=stage==="To verify"?stillToGive(row.quantity,row.suppliedQuantity):num(row.quantity);
+ // For an approved change it is the rest of the quantity written with the new medicine, never the prescribed number.
+ const owed=stage==="To verify"?(swapId?stillToGive(row.approvedQuantity,row.approvedSuppliedQuantity):stillToGive(row.quantity,row.suppliedQuantity)):num(row.quantity);
+ const changedDose=stage==="To verify"?newDoseWords(swapId?row:null,lang):newDoseWords(disp,lang);
  const [qty,setQty]=useState(num(owed)),[picked,setPicked]=useState<string[]>([]),[ackInt,setAckInt]=useState(false),[reason,setReason]=useState("");
  const [who,setWho]=useState(""),[phone,setPhone]=useState("");
  const [toChosen,setTo]=useState<string|null>(null),[idc,setIdc]=useState(""),[wit,setWit]=useState(""),[ack,setAck]=useState(false),[c2,setC2]=useState(false);
@@ -199,7 +205,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const techOff=technician&&!ruleOf(rules,"TECHNICIAN_MAY_DISPENSE",true);
  // Whether a second person must check: the medicine's own rule, the hospital's scope, or what the service stamped on the dispense.
  const control=Array.isArray(controls)?controls.find(r=>r.status==="ACTIVE"&&r.configKey===product)?.body:undefined;
- const controlBodyOf=(()=>{try{return typeof control==="string"?JSON.parse(control) as Row:control as Row|undefined;}catch{return undefined;}})(),controlled=controlBodyOf?.controlled===true;
+ const controlBodyOf=(()=>{try{return typeof control==="string"?JSON.parse(control) as Row:control as Row|undefined;}catch{return undefined;}})(),controlled=controlBodyOf?.controlled===true||isControlledName(med(product));
  // The rule counts this medicine in another unit than the prescription: the service refuses every batch, so the page names the prescription and not the stock.
  const ruleUnit=s(controlBodyOf?.unit),otherRule=!sameUnit(ruleUnit,row.unit);
  const noStock=otherRule?otherRuleWords(s(row.unit),ruleUnit,lang):otherUnit?otherUnitWords(s(otherUnit.batchNo),s(otherUnit.unit),s(row.unit),lang):onlyExpired?say("Expired stock only. Do not give it.","Stock périmé seulement. Ne le remettez pas."):say("No usable batch in stock","Aucun lot utilisable en stock");
@@ -215,7 +221,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
    :allergy.status==="none"?<Note tone="ok" icon={CircleCheck}>{say("Allergy check: nothing found.","Contrôle des allergies : rien trouvé.")}</Note>
    :<Note tone="warn" icon={AlertTriangle}>{allergyGapWords(allergy.why,lang)+(lang==="fr"?". Vérifiez-les avec le patient avant la remise.":". Check them with the patient before giving.")}</Note>}
   {allergyTick&&<Check label={say("I checked the allergies myself with the patient","J’ai vérifié les allergies moi-même avec le patient")} checked={allergyAsked} onChange={on=>{setAllergyAsked(on);setErr("");}}/>}
-  {product!==prescribed&&<Note tone="warn" icon={Replace}><b>{say("Changed medicine: ","Médicament changé : ")}{med(prescribed)} → {med(product)}.</b> </Note>}
+  {product!==prescribed&&<Note tone="warn" icon={Replace}><b>{say("Changed medicine: ","Médicament changé : ")}{med(prescribed)} → {med(product)}.</b> {changedDose?say("Dose of the new medicine: ","Dose du nouveau médicament : ")+changedDose+".":say("The dose of the new medicine was not written: propose the change again with its dose.","La dose du nouveau médicament n’a pas été écrite : proposez de nouveau le changement avec sa dose.")}</Note>}
   {changeId&&subCheck==="failed"&&<Note tone="warn" icon={AlertTriangle}>{say("The check of the new medicine could not be read. It cannot be given until it is read. Trying again…","Le contrôle du nouveau médicament n’a pas pu être lu. Il ne peut pas être remis avant sa lecture. Nouvel essai en cours…")}</Note>}
   {sub?.allergyState==="HAS_ALLERGIES"&&<Note tone="danger" icon={AlertTriangle}>{say("This patient has an allergy on record. Read it against the new medicine.","Une allergie est enregistrée pour ce patient. Comparez-la avec le nouveau médicament.")}</Note>}
   {sub?.status==="CLEAR"&&<Note tone="ok" icon={CircleCheck}>{say("New medicine: no interaction found with the patient’s other prescriptions.","Nouveau médicament : aucune interaction trouvée avec les autres ordonnances du patient.")}</Note>}

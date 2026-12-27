@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {randomBytes} from "node:crypto";
 import {sealStaffSession,STAFF_COOKIE} from "../apps/web/lib/clinical-session.mjs";
-import {handleMedicationRequest,moduleAuthorized,parseBody,VERBS,VOCABULARY} from "../apps/web/lib/medication/medication-bff.mjs";
+import {bodyLimit,handleMedicationRequest,MAX_BODY,moduleAuthorized,parseBody,VERBS,VOCABULARY} from "../apps/web/lib/medication/medication-bff.mjs";
 import {dict,errorText,label,detectLang} from "../apps/web/components/medication/medication-i18n.ts";
 
 const read=p=>readFileSync(p,"utf8");
@@ -45,7 +45,7 @@ test("the proxy route refuses first, and release routes are not exposed",()=>{
 });
 test("every verb maps to a contract path with the same method and capability",()=>{
  for(const [verb,spec] of Object.entries(VERBS)){
-  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.subject==="entryVersion"?spec.path(order+"-7").replace(order,"{entryId}").replace("/7/","/{version}/"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
+  const path=spec.subject==="configVersion"?spec.path("{kind}/{version}"):spec.subject==="entryVersion"?spec.path(order+"-7").replace(order,"{entryId}").replace("/7/","/{version}/"):spec.subject==="frequency"?spec.path("{frequency}"):spec.path("{id}").replace("{id}",spec.subject==="patient"?"{patientId}":spec.subject==="order"?"{orderId}":"{reconciliationId}");
   const op=SPEC.paths[path]?.[spec.method.toLowerCase()];
   assert.ok(op,verb+" "+path);assert.equal(op["x-capability"],spec.cap,verb);
  }
@@ -66,6 +66,16 @@ test("closed bodies accept the valid shape and refuse extras and bad values",()=
  assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["2026-12-06T08:00:00Z","2026-12-06T08:00:00.000Z"]}),null,"duplicate time");
  assert.equal(parseBody("doses",{...bodies.doses,scheduledTimes:["tomorrow"]}),null,"not an instant");
  assert.equal(parseBody("unknown",{}),null);
+});
+test("a long interaction list reaches the service; another long proposal is refused here",async()=>{
+ const sent=[],fetcher=async(url,o)=>{if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});sent.push(o.body.length);return json({kind:"M08_INTERACTION_CONTENT",version:1,status:"DRAFT"},201);};
+ const env=base,evidenceRef="PT-COMMITTEE-2026-11",pair={a:[order],b:[patient],severity:"MAJOR",code:"SYNTH_PAIR",action:"BLOCK"};
+ const c=cookie(env);
+ const send=v=>{const text=JSON.stringify(v);return handleMedicationRequest(req("POST",{cookie:c,origin:WEB,"content-type":"application/json"},text),"configPropose",null,text,{env,fetcher});};
+ const ok=await send({kind:"M08_INTERACTION_CONTENT",payload:{pairs:Array(5000).fill(pair),overrideReasonCodes:[]},evidenceRef});
+ assert.equal(ok.status,201,JSON.stringify(await ok.json()));assert.ok(sent[0]>MAX_BODY);
+ const long=await send({kind:"M08_RULE_PACKAGE",payload:{requiredInputIds:["patient.weight"],rules:Array(2000).fill({id:"rule"}),overrideReasonCodes:[]},evidenceRef});
+ assert.equal(long.status,400);assert.equal(sent.length,1);
 });
 test("the routes of a medicine are asked by entry and version, and only a full digest confirms the allergies",async()=>{
  const c=cookie(base);let seen;const fetcher=async url=>{if(url.endsWith("/api/v1/facility/context"))return json({facilityId:facility,revision:2});seen=url;return json({choices:[]});};
@@ -145,10 +155,14 @@ test("M08-S04 settings: governed rule package and ticket policy go through close
  assert.ok(parseBody("configPropose",{kind:"M08_RULE_PACKAGE",payload:{requiredInputIds:["patient.weight"],rules:[{id:"r1"}],overrideReasonCodes:[]},evidenceRef:"PT-COMMITTEE-2026-11"}));
  assert.equal(parseBody("configPropose",{kind:"M08_RULE_PACKAGE",payload:{requiredInputIds:[],rules:[{id:"r1"}],overrideReasonCodes:[]},evidenceRef:"PT-COMMITTEE-2026-11"}),null);
  assert.equal(parseBody("configPropose",{kind:"OTHER",payload:{},evidenceRef:"PT-COMMITTEE-2026-11"}),null);
+ // Only the interaction list may be long: 5,000 pairs. Every other body keeps the 16 KB limit.
+ assert.equal(bodyLimit("configPropose"),1500000);for(const v of Object.keys(VERBS))if(v!=="configPropose")assert.equal(bodyLimit(v),MAX_BODY,v);
  assert.ok(parseBody("configApprove",{}));assert.equal(parseBody("configApprove",{x:1}),null);
  const ui=read("apps/web/components/medication/MedicationSettings.tsx");
  assert.ok(read("apps/web/components/medication/MedicationWorkbench.tsx").includes("<MedicationSettings"));
  for(const s of ["Medication content settings","Paramètres du contenu médicamenteux","configPropose","configApprove/","configRetire/"])assert.ok(ui.includes(s),s);
+ // The page follows the hospital's rule medication.lists_second_person as the service sends it: words and button.
+ assert.match(ui,/r\.proposedByMe!==true\|\|r\.ownProposalAllowed===true/);assert.match(ui,/\{mayApprove\(r\)&&<button/);assert.match(ui,/ownProposalAllowed===true\)\?t\.ownNote:t\.checkerNote/);
 });
 
 test("both prescribing screens let the prescriber choose the route and make them read the allergies before signing",()=>{

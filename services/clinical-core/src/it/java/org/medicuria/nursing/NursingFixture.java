@@ -99,9 +99,13 @@ final class NursingFixture {
  /** Sets the rule nursing.handover_withdrawn_by_colleague (on at installation) for this hospital. */
  void handoverWithdrawnByColleague(boolean allowed)throws SQLException{rule(org.medicuria.workflowrules.WorkflowRule.NURSING_HANDOVER_WITHDRAWN_BY_COLLEAGUE,allowed);}
  private void rule(org.medicuria.workflowrules.WorkflowRule rule,boolean on)throws SQLException{
-  var admin=who(Set.of("clinical:workflow_rules"));
-  try(Connection c=scoped(admin).open()){
-   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule.key(),null,on,"HOSPITAL_POLICY",now);c.commit();
+  // A rule that asks for a second person is switched off by two administrators (V1590): the second request is sent only when the first one waits.
+  for(int n=0;n<2;n++){
+   var admin=who(Set.of("clinical:workflow_rules"));
+   try(Connection c=scoped(admin).open()){
+    var o=org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule.key(),null,on,"HOSPITAL_POLICY",now);c.commit();
+    if(!o.waiting())return;
+   }
   }
  }
  CarePlanJdbc.Result publishByOther(UUID plan,long version){var b=who();return plans(b).publish(b,UUID.randomUUID(),plan,version,now);}

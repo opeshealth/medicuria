@@ -22,7 +22,10 @@ import {officeRefusal} from "../../lib/stock-requests/labels";
 import {useDates,useStockText} from "../stock-requests/shared";
 import {Chips,Empty,Head,SearchBox,Table,cx,drawnCss as css} from "../drawn-work/DrawnWork";
 import {StockShell} from "../stock-office/StockShell";
-import {stockMoney} from "../stock-office/StockOfficeShared";
+import {stockMoney,useStockRuleOff,useStockSettings,useStockUnitNames} from "../stock-office/StockOfficeShared";
+import {ownReasons} from "../stock-office/stock-settings";
+import {codeWord} from "../stock-office/stock-words";
+import {useCurrencyNames} from "../../lib/currency-names";
 import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_BASE} from "./StockRequestQueue";
@@ -37,10 +40,10 @@ type Kind="ALL"|"REQUEST"|"REQUISITION"|"ADJUSTMENT"|"COUNT"|"DISPOSAL";
 const KINDS:Kind[]=["ALL","REQUEST","REQUISITION","ADJUSTMENT","COUNT","DISPOSAL"];
 const PER_PAGE=8;
 const WORDS={
- en:{title:"Approval queue",sub:"Everything waiting for your decision. Never your own records",kinds:{ALL:"All",REQUEST:"Request",REQUISITION:"Purchase requisition",ADJUSTMENT:"Adjustment",COUNT:"Stock count",DISPOSAL:"Disposal",ORDER:"Purchase order",INSPECTION:"Delivery inspection"},
+ en:{title:"Approval queue",sub:"Everything waiting for your decision. Never your own records",subAlone:"Everything waiting for your decision. Your own records are listed where one person may decide",kinds:{ALL:"All",REQUEST:"Request",REQUISITION:"Purchase requisition",ADJUSTMENT:"Adjustment",COUNT:"Stock count",DISPOSAL:"Disposal",ORDER:"Purchase order",INSPECTION:"Delivery inspection"},
   cols:["Record","What","Asked by","Value",""],lines:(n:number)=>`${n} ${n===1?"line":"lines"}`,review:"Review",approve:"Approve",nothing:"Nothing waits for you",
   unread:"These records could not be read. This does not mean there are none.",someone:"Staff member",done:"Approved.",open:"Open"},
- fr:{title:"File d’approbation",sub:"Tout ce qui attend votre décision. Jamais vos propres dossiers",kinds:{ALL:"Tout",REQUEST:"Demande",REQUISITION:"Demande d’achat",ADJUSTMENT:"Ajustement",COUNT:"Inventaire",DISPOSAL:"Élimination",ORDER:"Bon de commande",INSPECTION:"Contrôle de livraison"},
+ fr:{title:"File d’approbation",sub:"Tout ce qui attend votre décision. Jamais vos propres dossiers",subAlone:"Tout ce qui attend votre décision. Vos propres dossiers y figurent là où une seule personne peut décider",kinds:{ALL:"Tout",REQUEST:"Demande",REQUISITION:"Demande d’achat",ADJUSTMENT:"Ajustement",COUNT:"Inventaire",DISPOSAL:"Élimination",ORDER:"Bon de commande",INSPECTION:"Contrôle de livraison"},
   cols:["Dossier","Objet","Demandé par","Valeur",""],lines:(n:number)=>`${n} ${n===1?"ligne":"lignes"}`,review:"Examiner",approve:"Approuver",nothing:"Rien n’attend votre décision",
   unread:"Ces dossiers n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas.",someone:"Membre du personnel",done:"Approuvé.",open:"Ouvrir"},
 };
@@ -58,7 +61,11 @@ const decisionPath=(kind:ReadKind,id:string)=>kind==="ADJUSTMENT"?"M22/stores/ad
 
 /** Everything in the stores that waits for an approval, in one list. */
 export function StockApprovalQueue(){
+ useCurrencyNames();
  const {lang,t}=useStockText();const w=WORDS[lang];const {when}=useDates();const staff=useStaffNames();
+ /** Where the hospital lets the person who asked also decide, the service lists their own records here too. */
+ const ownRules=[useStockRuleOff("adjustment_needs_second_person"),useStockRuleOff("stock_count_needs_second_person"),useStockRuleOff("stock_exit_needs_second_person"),
+  useStockRuleOff("stock_request_needs_second_person"),useStockRuleOff("stock_check_needs_second_person")],ownListed=ownRules.includes(true);
  const [rows,setRows]=useState<{state:"loading"}|{state:"failed"}|{state:"ok";value:Row[]}>({state:"loading"});
  const [kind,setKind]=useState<Kind>("ALL"),[q,setQ]=useState(""),[page,setPage]=useState(1);
  const [busy,setBusy]=useState<string|null>(null),[note,setNote]=useState<{key:string;text:string;bad:boolean}|null>(null);
@@ -69,11 +76,14 @@ export function StockApprovalQueue(){
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  const name=useCallback((id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName??w.someone;},[staff,w]);
+ const unitName=useStockUnitNames(true,lang),settings=useStockSettings();
+ /** The reason in words: the hospital's own words first, then the shipped ones. The reason of a disposal is a sentence somebody wrote: it stays as written. */
+ const reasonOf=useCallback((k:ReadKind,v:string)=>!v||k==="DISPOSAL"?v:(k==="ADJUSTMENT"?ownReasons(settings,lang==="fr")?.find(o=>o[0]===v)?.[1]:undefined)??codeWord(v,lang),[settings,lang]);
  const all=useMemo(()=>rows.state==="ok"?rows.value:[],[rows]);
  const items=useMemo<Item[]>(()=>all.map((r,i)=>{const k=s(r.kind) as ReadKind,id=s(r.id),ref=!NAMED_BY_PLACE.has(k)&&s(r.reference)||stockRecordName(r,s(r.since)?when(s(r.since)):"");
-  const what=[s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",s(r.reason)].filter(Boolean).join(" · ");
+  const what=[k==="REQUEST"?unitName(s(r.what)):s(r.what),k==="REQUEST"&&r.lines!=null?w.lines(Number(r.lines)||0):"",s(r.lot),r.quantity!=null?s(r.quantity):"",reasonOf(k,s(r.reason))].filter(Boolean).join(" · ");
   return {key:k+id+i,kind:k,id,no:ref,what:what||"—",byId:s(r.askedBy),at:s(r.since),href:hrefOf(k,id,ref),urgent:r.urgent===true,
-   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang,when]);
+   value:r.valueMinor!=null&&s(r.valueMinor)!==""?stockMoney(Number(r.valueMinor),s(r.currency)||null,lang):"—"};}),[all,w,lang,when,unitName,reasonOf]);
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();return items.filter(i=>(kind==="ALL"||i.kind===kind)&&(!n||[i.no,i.what,name(i.byId)].join(" ").toLowerCase().includes(n)));},[items,kind,q,name]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const chips=KINDS.map(k=>({key:k,label:w.kinds[k],count:rows.state==="ok"?(k==="ALL"?items.length:items.filter(i=>i.kind===k).length):undefined}));
@@ -87,7 +97,7 @@ export function StockApprovalQueue(){
   catch(e){setNote({key:i.key,text:officeRefusal(lang,e instanceof OperationsError?e.message:"operations_unavailable"),bad:true});}
   finally{setBusy(null);}};
  return <StockShell>
-  <Head variant="stock" icon={SquareCheck} title={w.title} sub={w.sub}/>
+  <Head variant="stock" icon={SquareCheck} title={w.title} sub={ownListed?w.subAlone:w.sub}/>
   {rows.state==="failed"?<StateMessage kind="unavailable" lang={lang} message={w.unread} onRetry={load}/>:
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}><SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/><span className={css.count} aria-live="polite">{t.of(shown.length,items.length)}</span></div>

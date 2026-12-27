@@ -1,6 +1,7 @@
 "use client";
 /** Specialty episodes: enrol, assess, treat, follow up and close. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
+import {moduleOn,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {DateInput} from "../ui/DateInput";
 import {Archive,Ban,CalendarPlus,Check,FolderOpen,Link2,Pause,Play,Plus,RefreshCw,RotateCw,Save,Send,UserPlus,X} from "lucide-react";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -94,6 +95,7 @@ export function SpecialtyWorkbench({screen}:{screen:Screen}){return <SpecialtyWo
 function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=dictionary[lang];
+ const referrals=useModuleOn("M16"); // referrals switched off: an episode is started without one
  const {ask,dialog}=useConfirmDialog(lang);
  const [rows,setRows]=useState<Row[]>([]);
  const [state,setState]=useState<"loading"|"ready"|"signin"|"forbidden"|"error">("loading");
@@ -279,7 +281,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
        <option value="">—</option>{approvedPaths.map(p=><option key={p.id} value={p.id}>{lang==="fr"?p.label_fr:p.label_en} v{p.pathway_version}</option>)}</select></Field>
       <StaffPicker id="m17-clinician" accountOnly label={t.clinician} value={f.clinician} onChange={set("clinician")} lang={lang} required error={badId(f.clinician)}/>
       <Text lang={lang} label={t.start} type="date" value={f.start} onChange={set("start")} required error={missing(!f.start)}/>
-      <ReferralPicker id="m17-referral" patient={f.patient} value={f.referral} onChange={set("referral")} lang={lang} label={t.referral}/>
+      {referrals&&<ReferralPicker id="m17-referral" patient={f.patient} value={f.referral} onChange={set("referral")} lang={lang} label={t.referral}/>}
       <Field label={t.team} lang={lang} wide><textarea rows={3} maxLength={240} value={f.team} onChange={e=>set("team")(e.target.value)}/></Field>
      </FormSection>
      <FormActions primary={t.enrol} icon={<UserPlus aria-hidden="true"/>} busy={busy}/>
@@ -357,7 +359,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
       <Field label={t.linkKind} lang={lang} required><select value={f.linkKind} onChange={e=>setF(v=>({...v,linkKind:e.target.value,ext:""}))}>
        {Object.entries(LINK_KINDS).map(([k,v])=><option key={k} value={k}>{v[lang==="fr"?1:0]}</option>)}</select></Field>
       <Field label={t.ownerModule} lang={lang} required><select value={f.owner} onChange={e=>setF(v=>({...v,owner:e.target.value,ext:""}))}>
-       <option value="">—</option>{OWNERS.map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
+       <option value="">—</option>{OWNERS.filter(o=>o[0]===f.owner||moduleOn(o[0])).map(o=><option key={o[0]} value={o[0]}>{o[lang==="fr"?2:1]}</option>)}</select></Field>
       <OwnerRecordPicker id="m17-link-record" owner={f.owner} kind={f.linkKind} patient={detail.patient_ref} value={f.ext} onChange={set("ext")} lang={lang} label={t.extRef}/></FormSection>
      <FormActions primary={t.link} icon={<Link2 aria-hidden="true"/>} busy={busy} primaryClassName={secondary}/></form>}
     <h2>{t.history}</h2>

@@ -218,6 +218,13 @@ public final class OperationsStore {
   if(count==null||count<1)throw new WorkflowViolation("trusted_evidence_required");
   return new OperationWorkflow.TrustedEvidence(Set.of(step.evidence()));
  }
+ /** Whether the hospital lets the person who wrote a template or a keeping period also decide it (V1671; the database reads the same setting). */
+ static boolean ownDecisionAllowed(JdbcTemplate jdbc,OperationWorkflow.Actor a,String module,String type){
+  if("M23".equals(module)&&"WORK_ORDER".equals(type))return FacilitySettings.number(jdbc,a.cell(),a.facility(),"M23",MaintenanceGuards.REPAIR_PEOPLE)==0;
+  if(!"M31".equals(module))return false;
+  String key=switch(type){case "TEMPLATE"->"template_needs_second_person";case "RETENTION_CODE"->"retention_needs_second_person";default->null;};
+  return key!=null&&FacilitySettings.number(jdbc,a.cell(),a.facility(),"M31",key)==0;
+ }
  public OperationWorkflow.Item transition(OperationWorkflow.Actor actor,String module,
                                           UUID id,OperationsApi.TransitionItem req){
   ModuleCatalog.require(module);
@@ -229,10 +236,15 @@ public final class OperationsStore {
    jdbc.queryForObject("SELECT set_config('medicuria.command',?,true)",String.class,String.valueOf(req.commandId()));
    OperationWorkflow.Item before=getLocked(module,id,true);
    ModuleCatalog.Step required=ModuleCatalog.require(module).transition(before.status(),req.action());
-   OperationWorkflow.authorize(before,required,actor);
+   // The match of a supplier's invoice (V1741, V1794): may the person who asked for the purchase or recorded the invoice take it?
+   boolean ownMatch="M21".equals(module)&&"MATCH".equals(req.action())&&SecondPerson.oneMay(jdbc,actor,"M21",SecondPerson.INVOICE);
+   // A purchase request (V1730): may the person who asked decide it too?
+   boolean ownRequest=ProcurementDecisions.decides(module,req.action())&&"REQUISITION".equals(before.recordType())&&SecondPerson.oneMay(jdbc,actor,"M21",SecondPerson.APPROVAL);
+   boolean own=ownMatch||ownRequest||ownDecisionAllowed(jdbc,actor,before.module(),before.recordType());
+   OperationWorkflow.authorize(before,required,actor,own);
    OperationWorkflow.TrustedEvidence admitted=authoritativeEvidence(actor,before,required,req.fields());
    var change=OperationWorkflow.advance(before,req.action(),req.expectedVersion(),actor,
-    admitted,req.fields());
+    admitted,req.fields(),own);
    var next=change.item();
    int changed;
    try{
@@ -244,12 +256,17 @@ public final class OperationsStore {
     String m=String.valueOf(e.getMessage());
     if(m.contains("m21_conflict_of_interest"))throw new WorkflowViolation("conflict_of_interest_declared");
     if(m.contains("records_office_proof_missing")||m.contains("m29_impact_proof_missing"))throw new WorkflowViolation("trusted_evidence_required");
-    if(m.contains("m21_maker_checker")||m.contains("m29_maker_checker"))throw new WorkflowViolation("maker_checker_denied");
+    if(m.contains("m21_maker_checker")||m.contains("m29_maker_checker")||m.contains("m31_maker_checker"))throw new WorkflowViolation("maker_checker_denied");
     throw e;
    }
    if(changed!=1)throw new WorkflowViolation("stale_version");
    OperationsDomainEffects.onTransition(jdbc,before,next,change.step().action());
    recordChange(actor,req.commandId(),next,change.step().action(),before.status());
+   // Allowed by the hospital (V1671): the audit says that the person who wrote it also decided it.
+   if(own&&"M31".equals(module)&&required.makerChecker()&&actor.actor().equals(before.createdBy()))SecondPerson.audit(jdbc,actor,module,id,
+    ("TEMPLATE".equals(before.recordType())?"DOCUMENT_TEMPLATE":"KEEPING_PERIOD")+"_DECIDED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
+   if(ownRequest&&actor.actor().equals(before.createdBy()))SecondPerson.audit(jdbc,actor,"M21",id,"PURCHASE_REQUEST_DECIDED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
+   if(ownMatch&&(actor.actor().equals(before.createdBy())||ProcurementGuards.ownInvoice(jdbc,next)))SecondPerson.audit(jdbc,actor,"M21",id,"INVOICE_MATCHED_WITHOUT_SECOND_PERSON",req.commandId(),id+"|"+next.version());
    completeCommand(actor,req.commandId(),next);
    return next;
   });

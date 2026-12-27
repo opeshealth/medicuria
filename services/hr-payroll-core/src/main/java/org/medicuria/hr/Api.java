@@ -1,6 +1,7 @@
 package org.medicuria.hr;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -35,6 +36,9 @@ public class Api {
 
  // ---- hospital settings
  @GetMapping("/facility-settings") public ResponseEntity<Map<String,Object>> settingsView(@AuthenticationPrincipal Jwt j){return ok(settings.view(actor(j)));}
+ @org.springframework.beans.factory.annotation.Autowired private SettingHistory settingHistory;
+ /** Who changed which setting, from which value to which, and why; newest first. */
+ @GetMapping("/facility-settings/history") public ResponseEntity<Map<String,Object>> settingsHistory(@RequestParam(required=false)Instant from,@RequestParam(required=false)Instant to,@RequestParam(required=false)UUID staff,@RequestParam(defaultValue="0")int offset,@RequestParam(defaultValue="50")int limit,@AuthenticationPrincipal Jwt j){return ok(settingHistory.list(actor(j),from,to,staff,offset,limit));}
  @PostMapping("/facility-settings/{settingKey}") public ResponseEntity<Object> settingsChange(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Change b,@AuthenticationPrincipal Jwt j){return out(settings.change(actor(j),key(k),settingKey,req(b)));}
  /** Second-person decision on a governed setting proposal: APPROVE puts it in force, REJECT closes it. */
  @PostMapping("/facility-settings/{settingKey}/decision") public ResponseEntity<Object> settingsDecide(@PathVariable String settingKey,@RequestHeader(value="Idempotency-Key",required=false)String k,@RequestBody FacilitySettings.Decision b,@AuthenticationPrincipal Jwt j){return out(settings.decide(actor(j),key(k),settingKey,req(b)));}
@@ -177,7 +181,7 @@ public class Api {
  @GetMapping("/attendance") public ResponseEntity<Map<String,Object>> attendance(@RequestParam(required=false)UUID staffId,@RequestParam(required=false)String status,
    @RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate from,@RequestParam(required=false)@DateTimeFormat(iso=DateTimeFormat.ISO.DATE)LocalDate to,
    @RequestParam(defaultValue="0")int page,@RequestParam(defaultValue="25")int size,@AuthenticationPrincipal Jwt j){return ok(time.listAttendance(actor(j),staffId,status,from,to,page,size));}
- @GetMapping("/staff-figures") public ResponseEntity<Map<String,Object>> staffFigures(@RequestParam(name="expiringWithinDays",defaultValue="90") int withinDays,@AuthenticationPrincipal Jwt j){return ok(time.staffFigures(actor(j),withinDays));}
+ @GetMapping("/staff-figures") public ResponseEntity<Map<String,Object>> staffFigures(@RequestParam(name="expiringWithinDays",required=false) Integer withinDays,@AuthenticationPrincipal Jwt j){return ok(time.staffFigures(actor(j),withinDays));}
  @GetMapping("/on-duty/now") public ResponseEntity<Map<String,Object>> onDutyNow(@AuthenticationPrincipal Jwt j){return ok(time.onDutyNow(actor(j)));}
  @GetMapping("/attendance/overlaps") public ResponseEntity<Map<String,Object>> attendanceOverlaps(@AuthenticationPrincipal Jwt j){return ok(time.attendanceOverlaps(actor(j)));}
  @PostMapping("/attendance") public ResponseEntity<Object> capture(@RequestHeader(value=K,required=false)String k,@RequestBody TimeService.AttendanceRequest b,@AuthenticationPrincipal Jwt j){return out(time.capture(actor(j),key(k),req(b)));}

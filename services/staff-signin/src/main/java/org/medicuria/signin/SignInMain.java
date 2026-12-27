@@ -43,10 +43,11 @@ public final class SignInMain {
         // The web server's back-channel secret for the screen lock; unset leaves the lock-screen addresses off.
         System.getenv().getOrDefault("MEDICURIA_SIGNIN_UNLOCK_SECRET", ""));
     var server = new SignInServer(store, config, Clock.systemUTC());
-    server.withWitnessJobs(WitnessJobs.fromEnvironment(new StaffAdminController(server), server::cell));
+    server.withWitnessJobs(WitnessJobs.fromEnvironment(new StaffAdminController(server), server::cell).chosenBy(() -> new AdminSettingsStore(store.connections()).witnessJobs(server.cell())));
     var staffTokens = StaffTokenVerifier.fromEnvironment(System.getenv());
     if (staffTokens == null) System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "staff administration is off: MEDICURIA_SIGNIN_STAFF_ISSUER and _STAFF_AUDIENCE are not set");
     server.withStaffTokens(staffTokens);
+    server.withModulesReadSecret(System.getenv("MEDICURIA_SIGNIN_MODULES_READ_SECRET"));
     int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
     StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);

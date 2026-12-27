@@ -6,7 +6,7 @@
  */
 import {createContext,useContext} from "react";
 
-export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"statistics"|"opsStatistics"|"pharmacyStatistics"|"patients"|"patientNames"|"patientSearch"|"duplicates"|"allergies"|"arrivals"|"emergencyIntake"|"triageEntry"|"bedOutcomes"|"maternity"|"maternityForms"|"labOrder"|"nursingRecord"|"stayWrite"|"imagingAudit"|"imagingDraft"|"imagingApprove"|"imagingBook"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
+export type ReadName="statPrepare"|"statApprove"|"statSubmit"|"statReopen"|"staffNames"|"statistics"|"opsStatistics"|"pharmacyStatistics"|"patients"|"patientNames"|"patientSearch"|"duplicates"|"allergies"|"arrivals"|"emergencyIntake"|"triageEntry"|"bedOutcomes"|"maternity"|"maternityForms"|"labOrder"|"nursingRecord"|"stayWrite"|"imagingAudit"|"imagingDraft"|"imagingApprove"|"imagingBook"|"imagingVerify"|"specialty"|"restrictedSpecialty"|"theatre"|"theatreIncoming"|"theatreReceivers"|"theatreAnaesthesiaEntry"|"theatreMedicineEntry"|"theatreSettingsPropose"|"theatreSettingsApprove"
  |"transportRequests"|"bloodRequests"|"billing"|"medicinePrices"|"insurerAnswer"|"claimAnswer"|"claimSend"|"stockRequests"|"stockItems"|"stockCount"|"stockReceive"|"hospitalIncidents"|"accessRequests"|"adminSteps"|"recordTrail"|"documentCreate"|"documentSign"|"accessReviewSteps"|"inbox"|"hospitalSettings"|"backupSettings"|"offlineSettings"|"programmeCoverage"|"healthIds"|"patientCover"|"insurers"|"insurerAdd"|"insurerActivate"|"programmeFollowUp"|"programmeFinance"|"hrStaff"|"hrRosters"|"hrAttendance"|"hrAttendanceImports"|"hrProfileReviews"|"hrVisitors"|"operationsList"|"competencies"|"privacyOffice"|"consentCreate"|"consentList"|"referrals"|"transport"|"rulesInForce";
 type Statuses=Readonly<Record<string,string>>;
 
@@ -20,6 +20,13 @@ export function useMayRead(read:ReadName):boolean{return allowed(useContext(View
 /** May this person change the settings behind that right? Only a right the service said is missing answers no; null (not a known right) is left to the service. */
 export function useMayChange(right:string|null):boolean{const statuses=useContext(ViewerAccess);return !right||statuses?.["set."+right]!=="role";}
 
+/**
+ * Is this module switched on ("M25", "PROGRAMMES")? Any page asks here before it shows a card, a button or a link of ANOTHER module: hide it, or
+ * say that the module is switched off. No only when the hospital switched it off; a missing right is another question (useMayRead).
+ */
+export function useModuleOn(id:string):boolean{return isOn(useContext(ViewerAccess),id);}
+const isOn=(statuses:Statuses|null,id:string)=>statuses?.[id==="PROGRAMMES"?"programmes":id]!=="off";
+
 /** The parts whose steps can be told apart from reading (module-status.mjs, ACTS). */
 export type ActsName="M15"|"M16"|"M17"|"M18"|"M20"|"M23"|"M25"|"M26"|"M27"|"M36"|"M38"|"terminology"|"formulary"|"programmes.surveillance"|"programmes.coverage"|"programmes.finance"|"programmes.exchange"|"programmes.feedback";
 /** Does this person only look at this part? True only when the service listed nothing but reading rights; the page then leaves its steps out. */
@@ -30,3 +37,5 @@ let current:Statuses|null=null;
 /** Called by the shell. Never kept on the server, where one process serves many people. */
 export function setViewerAccess(statuses:Statuses|null):void{if(typeof window!=="undefined")current=statuses;}
 export function mayRead(read:ReadName):boolean{return allowed(current,read);}
+/** The same answer as useModuleOn, for loaders that are not components. */
+export function moduleOn(id:string):boolean{return isOn(current,id);}

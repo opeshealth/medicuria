@@ -115,7 +115,7 @@ export const FR13:Record<string,string>={
  "Choose a file.":"Choisissez un fichier.",
  "Choose at least one packed set.":"Choisissez une boîte emballée.",
  "Choose what you receive. Changes apply at once.":"Choisissez ce que vous recevez. Effet immédiat.",
- "Chosen at installation; a change needs a second person.":"Choisis à l’installation ; un changement exige une seconde personne.",
+ "Chosen at installation. A change applies at once, unless the setting asks for a second person.":"Choisis à l’installation. Un changement s’applique aussitôt, sauf si le réglage demande une seconde personne.",
  "Chosen at installation; changed here afterwards. A second person approves.":"Choisis à l’installation ; modifiables ici avec approbation.",
  "CIRC":"Circumcision",
  "Circulating nurse":"Circulant",

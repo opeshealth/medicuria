@@ -4,7 +4,7 @@
   "labelEn": "Hours between nursing rounds",
   "labelFr": "Heures entre les tournées",
   "type": "integer",
-  "default": 4,
+  "default": null,
   "min": 1,
   "max": 24,
   "basis": "Common ward practice: 4-hourly observations for a stable inpatient (NICE CG50).",
@@ -22,15 +22,15 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Nothing is in force until a version is approved: no round is then marked late. 4 hours is usual.",
+  "helpFr": "Rien n’est en vigueur tant qu’aucune version n’est approuvée : aucune tournée n’est alors signalée en retard. 4 heures est l’usage."
  },
  {
   "key": "m04.wards.taskLateMinutes",
   "labelEn": "A nursing task is late after (minutes)",
   "labelFr": "Une tâche est en retard après (minutes)",
   "type": "integer",
-  "default": 30,
+  "default": null,
   "min": 5,
   "max": 240,
   "basis": "Common ward practice: a scheduled task is late 30 minutes after its time.",
@@ -48,13 +48,15 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Nothing is in force until a version is approved: the nursing task rules alone then decide. 30 minutes is usual.",
+  "helpFr": "Rien n’est en vigueur tant qu’aucune version n’est approuvée : les règles de tâches infirmières décident alors seules. 30 minutes est l’usage."
  },
  {
   "key": "m04.wards.feverTenthsC",
   "labelEn": "Fever from (tenths of °C, 380 = 38.0 °C)",
   "labelFr": "Fièvre à partir de (dixièmes de °C)",
+  "findEn": "temperature high",
+  "findFr": "température élevée",
   "type": "integer",
   "default": 380,
   "min": 370,
@@ -74,13 +76,15 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.lowSpo2",
   "labelEn": "Low oxygen below (%)",
   "labelFr": "Oxygène bas sous (%)",
+  "findEn": "saturation",
+  "findFr": "saturation",
   "type": "integer",
   "default": 94,
   "min": 85,
@@ -100,8 +104,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.slowPulse",
@@ -126,8 +130,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.fastPulse",
@@ -152,8 +156,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.fastBreathing",
@@ -178,8 +182,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "Another administrator approves the change, unless your hospital lets one person do both. Each version keeps author, time and reason.",
+  "helpFr": "Un autre administrateur approuve la modification, sauf si votre hôpital laisse une seule personne faire les deux. Chaque version garde auteur, date et motif."
  },
  {
   "key": "m04.wards.cleanBeforeReuse",
@@ -202,8 +206,8 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "On: a freed bed shows as To clean and is given again after cleaning. Off: a freed bed can be given at once.",
+  "helpFr": "Activé : un lit libéré est affiché À nettoyer et redonné après le nettoyage. Désactivé : un lit libéré peut être donné aussitôt."
  },
  {
   "key": "m04.wards.isolationWarning",
@@ -226,7 +230,7 @@
   "web": {
    "read": "/api/beds/proxy/ward-observation-settings"
   },
-  "helpEn": "Proposed by one administrator and approved by another; each version keeps author, time and reason.",
-  "helpFr": "Proposé par un administrateur et approuvé par un autre ; chaque version garde auteur, date et motif."
+  "helpEn": "On: the nurse is asked to confirm before a patient leaves an isolation bed for an ordinary bed. Off: no question is asked.",
+  "helpFr": "Activé : l’infirmier doit confirmer avant qu’un patient quitte un lit d’isolement pour un lit ordinaire. Désactivé : aucune question."
  }
 ]

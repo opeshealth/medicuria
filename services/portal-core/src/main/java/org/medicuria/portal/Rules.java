@@ -43,11 +43,14 @@ public final class Rules {
    if(revision<1)throw new Problem("invalid_version");
   }
  }
- public record Version(long expectedVersion){
+ /** notOwnAccess: the person states that the access they decide is not their own. Asked of whoever decides an access alone (V1575). */
+ public record Version(long expectedVersion,Boolean notOwnAccess){
+  public Version(long expectedVersion){this(expectedVersion,null);}
   public Version{if(expectedVersion<1)throw new Problem("invalid_version");}
  }
  /** Evidence is a reference to proof held by the identity / registration authority, never the proof itself. */
- public record Verification(long expectedVersion,String evidenceRef){
+ public record Verification(long expectedVersion,String evidenceRef,Boolean notOwnAccess){
+  public Verification(long expectedVersion,String evidenceRef){this(expectedVersion,evidenceRef,null);}
   public Verification{
    if(expectedVersion<1)throw new Problem("invalid_version");
    evidenceRef=ref(evidenceRef);

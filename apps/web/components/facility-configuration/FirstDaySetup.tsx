@@ -1,6 +1,7 @@
 "use client";
 /** First-day clinical set-up: what each ward still needs before it can work, read from the content, clinical and other services. It uses their ordinary
  * commands, so the second person and every other check still apply. */
+import {isControlledName} from "../../lib/pharmacy/controlled-names.mjs";
 import {ArrowRight,Check,CheckCheck,Clock,Eye,RefreshCw,Send,TriangleAlert,X} from "lucide-react";
 import Link from "next/link";
 import {useCallback,useContext,useEffect,useMemo,useState,type ReactNode} from "react";
@@ -23,7 +24,7 @@ import styles from "./facility-configuration.module.css";
 type Lang="en"|"fr";
 type Answer={ok:boolean;status:number;data:unknown;code:string};
 const TEXT={
- en:{title:"First-day clinical set-up",lead:"The rules that must be in force before staff can record allergies, prescribe, dispense, give medicines and request imaging. One person proposes, another approves. Nothing applies before it is approved.",
+ en:{title:"First-day clinical set-up",lead:"The rules that must be in force before staff can record allergies, prescribe, dispense, give medicines and request imaging. One person proposes, another approves, unless your hospital lets one person do both. Nothing applies before it is approved.",
   refresh:"Refresh",loading:"Reading the current state...",done:"{n} of {m} in force",missing:"Missing",waiting:"Waiting for approval by: {who}",inForce:"In force",unread:"Your job cannot read this state",failed:"The state could not be read. Refresh to try again.",
   stops:"Stopped until it is in force",proposes:"Proposed by",approves:"Approved by",propose:"Propose the standard starting set",review:"Read and decide",view:"Read the content",send:"Send for approval",approve:"Approve",refuse:"Refuse",cancel:"Close",
   sent:"Sent. It now waits for approval by: {who}.",approved:"Approved. It is in force.",refused:"Refused. It was not put in force.",own:"You proposed this. Another person must decide.",noRefuse:"This rule has no refusal step: if you do not agree, do not approve it, and ask for a corrected proposal.",
@@ -35,7 +36,7 @@ const TEXT={
   drafts:"{n} waiting to be sent to the medical director",sendDrafts:"Send up to 25 for approval",submitted:"{n} waiting for the medical director",openList:"Open the hospital’s list",noRoute:"{n} approved medicines cannot be prescribed by any doctor: their route is not in the prescribing rules in force",noRule:"{n} approved with no dispensing rule",ruleWait:"{n} dispensing rules waiting for another pharmacist",
   qty:"Largest quantity per dispense, in units, for the medicines ticked",qtyHint:"The hospital decides this number; none is suggested.",controlled:"Controlled",include:"Include",medicine:"Medicine",form:"Form and route",sendRules:"Propose for the ticked medicines",controlledHint:"Tick “Controlled” for every narcotic or controlled medicine. A controlled medicine always needs a witness.",
   sentCount:"{n} sent, {f} not sent.",none:"Nothing is waiting here.",tests:"Laboratory tests, reference ranges and critical limits come from your laboratory. None is suggested; the laboratory manager enters them.",openLab:"Open laboratory settings"},
- fr:{title:"Mise en service clinique",lead:"Les règles qui doivent être en vigueur avant que le personnel puisse enregistrer les allergies, prescrire, délivrer, administrer les médicaments et demander des examens d’imagerie. Une personne propose, une autre approuve. Rien ne s’applique avant l’approbation.",
+ fr:{title:"Mise en service clinique",lead:"Les règles qui doivent être en vigueur avant que le personnel puisse enregistrer les allergies, prescrire, délivrer, administrer les médicaments et demander des examens d’imagerie. Une personne propose, une autre approuve, sauf si votre hôpital permet à une seule personne de faire les deux. Rien ne s’applique avant l’approbation.",
   refresh:"Actualiser",loading:"Lecture de l’état actuel...",done:"{n} sur {m} en vigueur",missing:"Manquant",waiting:"En attente d’approbation par : {who}",inForce:"En vigueur",unread:"Votre poste ne permet pas de lire cet état",failed:"L’état n’a pas pu être lu. Actualisez pour réessayer.",
   stops:"Bloqué tant que ce n’est pas en vigueur",proposes:"Proposé par",approves:"Approuvé par",propose:"Proposer le jeu de départ standard",review:"Lire et décider",view:"Lire le contenu",send:"Envoyer pour approbation",approve:"Approuver",refuse:"Refuser",cancel:"Fermer",
   sent:"Envoyé. En attente d’approbation par : {who}.",approved:"Approuvé. C’est en vigueur.",refused:"Refusé. Ce n’est pas entré en vigueur.",own:"Vous avez fait cette proposition. Une autre personne doit décider.",noRefuse:"Cette règle n’a pas d’étape de refus : si vous n’êtes pas d’accord, ne l’approuvez pas et demandez une proposition corrigée.",
@@ -206,7 +207,7 @@ function Medicines({lang,proposes,reviews,rulesKey,turn,onReview}:{lang:Lang;pro
   {proposes&&shown.length>0&&<><p className={styles.note}>{t.controlledHint}</p>
    <div className={styles.tableWrap}><table className={styles.table}><thead><tr><th scope="col">{t.include}</th><th scope="col">{t.medicine}</th><th scope="col">{t.form}</th><th scope="col">{t.controlled}</th></tr></thead>
     <tbody>{shown.map(e=><tr key={e.id}><td data-label={t.include}><input type="checkbox" aria-label={t.include+": "+name(e)} checked={chosen[e.id]===true} onChange={x=>setChosen(c=>({...c,[e.id]:x.target.checked}))}/></td><td data-label={t.medicine}>{name(e)}</td><td data-label={t.form}>{e.formulation} · {e.route}</td>
-     <td data-label={t.controlled}><input type="checkbox" aria-label={t.controlled+": "+name(e)} checked={controlled[e.id]===true} onChange={x=>setControlled(c=>({...c,[e.id]:x.target.checked}))}/></td></tr>)}</tbody></table></div>
+     <td data-label={t.controlled}><input type="checkbox" aria-label={t.controlled+": "+name(e)} checked={controlled[e.id]===true||isControlledName(e.productDisplayEn,e.productDisplayFr)} disabled={isControlledName(e.productDisplayEn,e.productDisplayFr)} onChange={x=>setControlled(c=>({...c,[e.id]:x.target.checked}))}/></td></tr>)}</tbody></table></div>
    <Field label={t.qty} hint={t.qtyHint} lang={lang} required><input inputMode="decimal" autoComplete="off" value={qty} onChange={e=>setQty(e.target.value)}/></Field>
    <div className={styles.rowActions}><button type="button" className="button" disabled={busy} onClick={sendRules}><Send aria-hidden="true"/>{t.sendRules}</button></div></>}
   {reviews&&waiting.length>0&&<ul className={styles.list}>{waiting.slice(0,BATCH).map(c=><li key={c.configId} className={styles.rowActions}><span>{nameOf(c.configKey)}</span><button type="button" className="button-secondary" onClick={()=>{const title={en:nameOf(c.configKey),fr:nameOf(c.configKey)};const v=versionsOf({...control,key:c.configKey},[c])?.[0];if(v)onReview({...control,title},v);}}><Eye aria-hidden="true"/>{t.review}</button></li>)}</ul>}

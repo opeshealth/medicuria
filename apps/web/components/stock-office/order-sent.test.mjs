@@ -82,6 +82,6 @@ test("a quotation says before it is chosen whether the order can follow it, by t
  assert.equal(whyNotOrdered(q,{...ask,fields:{...ask.fields,supplierRef:"0a1b2c3d-0000-4000-8000-000000000002"}}),"supplier");
  // An amount that could not be read, or an order already sent, is never judged here.
  for(const none of [null,{},{status:"APPROVED",fields:{}},{...ask,status:"ORDERED"}])assert.equal(whyNotOrdered(q,none),null);
- assert.match(quoteWords({...q,amount_minor:13000},ask,false),/500 XAF above the approved amount/);assert.match(quoteWords({...q,amount_minor:12000},ask,true),/500 XAF de moins que le montant approuvé/);
- assert.match(quoteWords({...q,amount_minor:12000},{...ask,status:"SUBMITTED"},false),/500 XAF below the requested amount/);
+ assert.match(quoteWords({...q,amount_minor:13000},ask,false),/500\sXAF above the approved amount/);assert.match(quoteWords({...q,amount_minor:12000},ask,true),/500\sXAF de moins que le montant approuvé/);
+ assert.match(quoteWords({...q,amount_minor:12000},{...ask,status:"SUBMITTED"},false),/500\sXAF below the requested amount/);
 });

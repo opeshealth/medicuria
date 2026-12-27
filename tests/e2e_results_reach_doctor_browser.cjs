@@ -256,6 +256,7 @@ async function emergencyAtFirstLook(at) {
   must(!sent.length, `opening the card already sent ${sent.join(", ")}`);
   // Not paid yet: the card asks for the danger signs first, and one opens the whole card at once.
   await card.locator("#nt-ds").selectOption("bleeding");
+  await card.locator("#nt-arr").selectOption("0");
   await card.locator("#nt-cc").fill("SYNTHETIC heavy bleeding from the arm");
   await card.locator("#nt-al").selectOption("none");
   if (await card.locator("#nt-pg option").count() > 1) await card.locator("#nt-pg").selectOption("no");

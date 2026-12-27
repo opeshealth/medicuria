@@ -68,6 +68,8 @@ Quarantine is for a doubt: departments are not asked, and closing it puts the st
 | `procurement_forms_single_person_allowed` | 0 (no) |
 | `order_needs_budget` | 0 (no) |
 | `two_signatures_above_minor` | 0 (off) |
+| `requisition_approval_needs_second_person`, `two_signatures_need_second_person` | 1 (yes) |
+| `stock_excursion_needs_second_person`, `stock_month_needs_second_person` | 1 (yes) |
 | `cold_chain_min_celsius`, `cold_chain_max_celsius` | 2, 8 |
 
 ## Not built

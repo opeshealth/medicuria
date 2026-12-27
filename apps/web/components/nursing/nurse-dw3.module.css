@@ -38,6 +38,13 @@
 .root.root :global(.cx-tile),.root.root :global(.cx-q){min-height:var(--control-height)}
 @media(max-width:767px){
  .root.root :global(.page) :global(.cx-tb) td :is(button,a),.root.root :global(.cx-search) input,.root.root :global(.cx-chips) button,.root.root :global(.cx-tabs) button{min-height:var(--control-height-bedside)}
+ /* As strong as the 32px desktop rule above, which otherwise also wins on a phone. */
+ .root.root :global(.page) :global(.cx-tb) td :is(button,a):not(:global(.cx-q)),.root.root :global(.cx-pages) button{min-height:var(--control-height-bedside)}
+ /* The drawing keeps a name on one line: on a phone card a long name takes a second line instead of being cut. */
+ .root.root :global(.cx-tb) td b{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .root.root :global(.cx-pages){flex-wrap:wrap;gap:8px}
+ .root.root :global(.cx-pages) button{padding-inline:12px}
+ .root.root :global(.cx-pages)>span{white-space:nowrap}
 }
 
 /* A thin, even red edge on an urgent row (COLOURS.md); the row says so with data-urgent. */

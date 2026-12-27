@@ -8,10 +8,11 @@ import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {TEXT} from "../../lib/facility-configuration/facility-settings";
 import type {Profile,ProfileChange,ProfileValues} from "../../lib/facility-configuration/facility-settings";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
-import {showTime} from "../../lib/facility-profile";
+import {refreshFacilityProfile,showTime} from "../../lib/facility-profile";
 import {Seal} from "../brand/Brand";
 import {Badge,CheckField,ConfirmDialog,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage} from "../dashboards/kit";
 import {AREA,PROFILE_FIELDS,fieldWord,fill,person,type Locale,type SectionKey} from "./text";
+import {FieldHelp} from "./Explain";
 import styles from "./facility-configuration.module.css";
 
 type ProfileSectionKey="profile"|"billing"|"documents";
@@ -28,7 +29,8 @@ export type ProfileStore=ReturnType<typeof useHospitalProfile>;
 /** The reason the installation script stored with the first version. The record itself is never changed; only its words on screen are. */
 const FIRST_SETUP=new Set(["Hospital profile for the demonstration stack"]);
 /** Reads the hospital profile, holds the edited copy and saves it with the version read. */
-export function useHospitalProfile(){
+/** `wanted`: a form of the profile is open. Until then nothing is read. */
+export function useHospitalProfile(wanted=true){
  const [profile,setProfile]=useState<Profile|null>(null);
  const [draft,setDraft]=useState<ProfileValues|null>(null);
  const [history,setHistory]=useState<ProfileChange[]|null>(null);
@@ -43,7 +45,8 @@ export function useHospitalProfile(){
   }catch(e){const status=e instanceof OperationsError?e.status:0;setProblem(status===401||status===403?"denied":"failed");return;}
   try{setHistory(await call<ProfileChange[]>("M29/facility-profile/history"));}catch{setHistory(null);}
  },[]);
- useEffect(()=>{void load();},[load]);
+ const asked=useRef(false);
+ useEffect(()=>{if(wanted&&!asked.current){asked.current=true;void load();}},[wanted,load]);
  const dirty=(section:ProfileSectionKey)=>!profile||!draft?[]:fieldsOf(section).filter(name=>!same(draft[name],profile.values[name]));
  const set=(patch:Partial<ProfileValues>)=>setDraft(old=>old&&{...old,...patch});
  const reset=(section:ProfileSectionKey)=>{if(profile)set(Object.fromEntries(fieldsOf(section).map(name=>[name,profile.values[name]])) as Partial<ProfileValues>);};
@@ -58,7 +61,7 @@ export function useHospitalProfile(){
   const others=profile.configured?(["profile","billing","documents"] as ProfileSectionKey[]).filter(s=>s!==section).flatMap(dirty):[];
   try{
    await call<Profile>("M29/facility-profile",{method:"PUT",body:{expectedVersion:profile.version,commandId:command.current.id,reason,values}});
-   await load(others);return "saved";
+   await load(others);void refreshFacilityProfile();return "saved";
   }catch(e){
    if(e instanceof OperationsError&&e.message==="stale_version"){await load();return "stale";}
    const status=e instanceof OperationsError?e.status:0;
@@ -124,34 +127,35 @@ export function ProfileSection({section,locale,store}:{section:ProfileSectionKey
  };
  const label=(name:Name)=>words[name as keyof typeof words]??fieldWord(name,locale);
  const errorOf=(name:Name)=>!tried?null:name==="hospitalName"?nameError:name==="defaultCurrency"?currencyError:null;
- const legend=section==="profile"?t.profileLegend:section==="billing"?t.currencyLegend:t.printLegend;
+ // The area already has these words as its heading; the logo and seal area has two groups, each with its own.
+ const legend=section==="documents"?t.printLegend:t.details;
  return <>
   <form className="form-stack" noValidate onSubmit={submit}>
    <p className={styles.note}>{profile.configured?fill(t.lastChange,{who:person(profile.changedBy,t)||t.staff,when:profile.changedAt?showTime(profile.changedAt):"—"}):t.firstSetup}</p>
    {mayChange?<RequiredNote lang={locale}/>:<p className={styles.note} role="note">{t.profileReadOnly}</p>}
    <fieldset className={styles.plainSet} disabled={!mayChange}>
    <FormSection legend={legend} columns={2}>
-    {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"||name==="confidentialityLine"} error={errorOf(name)}>
+    {TEXT_FIELDS[section].map(name=><Field key={name} lang={locale} label={label(name)} help={name in CHOICES||name==="defaultCurrency"?<FieldHelp id={name} name={label(name)} locale={locale}/>:undefined} required={name==="hospitalName"||name==="defaultCurrency"} wide={name==="address"||name==="confidentialityLine"} error={errorOf(name)}>
      {CHOICES[name]?<select value={String(draft[name]??"")} onChange={e=>text(name,e.target.value)}>{CHOICES[name]!.map(o=><option key={o} value={o}>{name==="defaultLanguage"?(o==="fr"?"Français":"English"):o}</option>)}</select>:
       <input value={String(draft[name]??"")} maxLength={LENGTH[name]} autoComplete="off" type={name==="email"?"email":"text"} onChange={e=>text(name,e.target.value)}/>}
     </Field>)}
    </FormSection>
    {section==="documents"&&<FormSection legend={t.brandLegend} columns={2}>
     <div className="field">
-     <Field lang={locale} label={words.logo}><input type="file" accept="image/png,image/jpeg" onChange={e=>void pick("logo",e.target.files?.[0])}/></Field>
+     <Field lang={locale} label={words.logo} help={<FieldHelp id="logo" name={words.logo} locale={locale}/>}><input type="file" accept="image/png,image/jpeg" onChange={e=>void pick("logo",e.target.files?.[0])}/></Field>
      {draft.logoBase64&&draft.logoMediaType&&<>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={styles.preview} src={"data:"+draft.logoMediaType+";base64,"+draft.logoBase64} alt={t.logoCurrent}/>
       <button type="button" className="button-secondary" onClick={()=>edit({logoMediaType:null,logoBase64:null})}><Trash2 aria-hidden="true"/>{words.removeLogo}</button></>}
     </div>
     <div className="field">
-     <Field lang={locale} label={words.seal}><input type="file" accept="image/png" onChange={e=>void pick("seal",e.target.files?.[0])}/></Field>
+     <Field lang={locale} label={words.seal} help={<FieldHelp id="seal" name={words.seal} locale={locale}/>}><input type="file" accept="image/png" onChange={e=>void pick("seal",e.target.files?.[0])}/></Field>
      <div data-seal-preview={draft.sealBase64?"uploaded":"default"}>
       <p className={styles.note}>{draft.sealBase64?words.sealPreview:words.sealDefault}</p>
       <Seal hospitalName={draft.hospitalName} city={draft.city} sealMediaType={draft.sealMediaType} sealBase64={draft.sealBase64} size={132} id="settings-seal"/>
      </div>
      {draft.sealBase64&&<button type="button" className="button-secondary" onClick={()=>edit({sealMediaType:null,sealBase64:null})}><Trash2 aria-hidden="true"/>{words.removeSeal}</button>}
-     <CheckField lang={locale} label={fieldWord("sealWatermark",locale)} checked={draft.sealWatermark!==false} onChange={checked=>edit({sealWatermark:checked})}/>
+     <CheckField lang={locale} label={fieldWord("sealWatermark",locale)} help={<FieldHelp id="sealWatermark" name={fieldWord("sealWatermark",locale)} locale={locale}/>} checked={draft.sealWatermark!==false} onChange={checked=>edit({sealWatermark:checked})}/>
     </div>
    </FormSection>}
    </fieldset>

@@ -21,6 +21,20 @@ public enum ArrivalOption {
  EMERGENCY_PAYS_LATER_HOURS("emergencyPaysLaterHours",1,720,72),
  /** Hours after the doctor finished the consultation until an emergency patient pays first again, unless the emergency file still has the patient (V1395 holds the same default). */
  EMERGENCY_ENDS_AFTER_FINISH_HOURS("emergencyEndsAfterFinishHours",1,720,12),
+ /** Minutes a call stays on the waiting-room screen, in the patient's live status and as a message worth sending (15, as {@link QueueCalls#SHOWN}). */
+ CALL_SHOWN_MINUTES("callShownMinutes",1,120,15),
+ /** Hours an open visit is continued by a new consultation of the same patient; no default here: the installation's value then applies. */
+ VISIT_REUSE_HOURS("visitReuseHours",0,720,null),
+ /** Statistics: hours after which a proposed outcome of a stay counts as waiting too long ({@link org.medicuria.triage.api.ArrivalSettingReads} holds the same default). */
+ OUTCOME_LATE_HOURS("outcomeLateHours",1,720,48),
+ /** Statistics: days after which a laboratory order or an examination without its result counts as overdue ({@link org.medicuria.triage.api.ArrivalSettingReads} holds the same default). */
+ ORDER_OVERDUE_DAYS("orderOverdueDays",1,365,7),
+ /** Hours a waiting ticket must be old, besides being of an earlier hospital day, to be passed over by "next patient". */
+ OLD_TICKET_HOURS("oldTicketHours",1,72,6),
+ /** Days the doctor's home and own report look back for the reason of a follow-up. */
+ REASON_LOOKBACK_DAYS("reasonLookbackDays",7,365,90),
+ /** Days the Missed and Done lists of the doctor's follow-ups go back. */
+ FOLLOW_UP_LOOKBACK_DAYS("followUpLookbackDays",30,1095,365),
  /** Whether an emergency arrival sends the escalation message at once. */
  EMERGENCY_ARRIVAL_ALERT("emergencyArrivalAlert",true),
  /** Whether the triage nurses are told when the reassessment time of the hospital's own acuity policy has passed. */
@@ -75,7 +89,7 @@ public enum ArrivalOption {
   return Collections.unmodifiableMap(out);
  }
  /** The value in force for the facility of this connection. */
- Object in(Connection c)throws SQLException{
+ public Object in(Connection c)throws SQLException{
   var stored=SafetySqlText.latestOptions(c);
   return withDefaults(stored).get(field);
  }

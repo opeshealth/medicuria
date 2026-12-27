@@ -70,7 +70,7 @@ async function proxy(request:NextRequest,context:Context,method:"GET"|"POST"){
  try{
   const response=await fetch(endpoint,{method,headers,body,redirect:"error",
    cache:"no-store",signal:AbortSignal.timeout(9000)});
-  if(![200,201,400,401,403,404,409,415,422,503].includes(response.status))
+  if(![200,201,202,400,401,403,404,409,415,422,503].includes(response.status))
    return send("privacy_upstream_unavailable",503);
   const raw=await response.text();
   if(raw.length>1048576)return send("response_too_large",503);

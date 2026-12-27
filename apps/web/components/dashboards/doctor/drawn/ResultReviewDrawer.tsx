@@ -20,25 +20,26 @@ import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {showTime} from "../../../../lib/facility-profile";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
+import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {usePatientAllergyStatus} from "../../../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../../../lib/allergies/allergy-reading.mjs";
 import type {PatientIdentity} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {CALL_ANSWERS,callRecord,type CallAnswer} from "../../../../lib/patient-call-record.mjs";
-import {notReported,type EmptyLine} from "../../../lab/lab-workflow";
+import {emptyLineWord,notReported,type EmptyLine} from "../../../lab/lab-workflow";
 import {printElement} from "../../../consultation/print-document";
 import {fill,text,type Desk,type ResultItem} from "../desk";
 import {Acts,Btn,Drawer,Field,Ic,PatientWho,Pill,cx,type Lang,type Tone} from "./Kit";
 
 const TEXT={
- en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",critical:"Critical: {v}. Act and record what you did.",notValidated:"Not yet validated by the laboratory. You can act now; the same alert will show when it is validated.",replaced:"The laboratory replaced or withdrew this value. Read the order again.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
+ en:{title:"Result · {n}",mrn:"MRN",allergy:"Allergy: ",noAllergy:"No known allergy",critical:"Critical: {v}. Act and record what you did.",notValidated:"Not yet validated by the laboratory. You can act now; the same alert will show when it is validated.",notReleased:"Not released yet",replaced:"The laboratory replaced or withdrew this value. Read the order again.",reading:"Reading the result…",failed:"The result could not be read here. Open the full result.",
   test:"Test",result:"Result",range:"Normal range",unit:"Unit",flag:"Flag",below:"Below {v}",above:"Above {v}",report:"Report",detail:"Detail",findings:"Findings",conclusion:"Conclusion",compared:"Compared with",earlier:"Earlier: ",noEarlier:"No earlier result",
   unverified:"{n} value(s) are not verified yet and are not shown.",none:"No verified value is recorded.",notEvaluated:"No range set",normal:"Normal",high:"High",low:"Low",outside:"Out of range",did:"What did you do?",choose:"Choose an action…",readBack:"I read this critical result back and confirm it.",
   ack:"Acknowledge and record, then next",mark:"Mark reviewed, then next",needAction:"Choose what you did before acknowledging.",needRead:"Confirm that you read the critical result back.",notYours:"Only the doctor who was told, a doctor caring for this patient, or the escalation can acknowledge this result.",
   notKept:"The result is acknowledged, but it could not be added to your Reviewed list: ",retry:"Add to Reviewed",next:"Next result",reviewed:"Reviewed by you",
   rx:"Prescribe",repeat:"Repeat test",call:"Call patient",admit:"Admit",follow:"Follow-up",record:"Full record",print:"Print",full:"Open full result",grouping:"Blood group",crossmatch:"Cross-match",
   phone:"Phone",message:"Message",saveCall:"Record the call",callNot:"Write what you told the patient.",callDone:"Call recorded.",callHow:"What happened?",calls:{REACHED:"The patient was reached",NO_ANSWER:"No answer",MESSAGE_LEFT:"Message left",WRONG_NUMBER:"Wrong number"},callBad:"The number must be digits, with + ( ) . - or spaces.",refused:"Not recorded: "},
- fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",notValidated:"Pas encore validé par le laboratoire. Vous pouvez agir dès maintenant ; la même alerte indiquera la validation.",replaced:"Le laboratoire a remplacé ou retiré cette valeur. Relisez la demande.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
+ fr:{title:"Résultat · {n}",mrn:"N° de dossier",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",critical:"Critique : {v}. Agissez et notez ce que vous avez fait.",notValidated:"Pas encore validé par le laboratoire. Vous pouvez agir dès maintenant ; la même alerte indiquera la validation.",notReleased:"Pas encore libéré",replaced:"Le laboratoire a remplacé ou retiré cette valeur. Relisez la demande.",reading:"Lecture du résultat…",failed:"Le résultat n’a pas pu être lu ici. Ouvrez le résultat complet.",
   test:"Examen",result:"Résultat",range:"Valeurs normales",unit:"Unité",flag:"Alerte",below:"Moins de {v}",above:"Plus de {v}",report:"Compte rendu",detail:"Détail",findings:"Description",conclusion:"Conclusion",compared:"Comparé à",earlier:"Avant : ",noEarlier:"Aucun résultat antérieur",
   unverified:"{n} valeur(s) ne sont pas encore validées et ne sont pas affichées.",none:"Aucune valeur validée n’est enregistrée.",notEvaluated:"Aucune norme définie",normal:"Normal",high:"Élevé",low:"Bas",outside:"Hors norme",did:"Qu’avez-vous fait ?",choose:"Choisir une action…",readBack:"J’ai relu ce résultat critique et je le confirme.",
   ack:"Accuser réception et noter, puis suivant",mark:"Marquer comme lu, puis suivant",needAction:"Choisissez ce que vous avez fait avant d’accuser réception.",needRead:"Confirmez que vous avez relu le résultat critique.",notYours:"Seul le médecin prévenu, un médecin qui suit ce patient, ou le relais peut accuser réception de ce résultat.",
@@ -48,8 +49,8 @@ const TEXT={
 } as const;
 type Row=Record<string,unknown>;
 type Alert={id:string;version:number;may:boolean};
-type Loaded={values:Row[];unverified:number;/** The verified values a correction replaced, by result id. */corrected:Record<string,Row>;/** Lines the released report has no value for. */notReported:EmptyLine[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
-const EMPTY:Loaded={values:[],unverified:0,corrected:{},notReported:[],report:null,study:null,alerts:[]};
+type Loaded={values:Row[];unverified:number;/** The verified values a correction replaced, by result id. */corrected:Record<string,Row>;/** Lines the released report has no value for. */notReported:EmptyLine[];/** Reviewed answers of outside laboratories on this order. */outside:Row[];/** The laboratory's latest released report, and whether it is already acknowledged. */report:{id:string;acknowledged:boolean}|null;study:Row|null;alerts:Alert[]};
+const EMPTY:Loaded={values:[],unverified:0,corrected:{},notReported:[],outside:[],report:null,study:null,alerts:[]};
 const rowsOf=(b:unknown,k:string)=>Array.isArray((b as Row|null)?.[k])?(b as Record<string,Row[]>)[k]:[];
 const show=(num:unknown,words:unknown)=>num!==null&&num!==undefined&&num!==""?String(num):text(words);
 
@@ -67,12 +68,12 @@ async function load(item:ResultItem):Promise<Loaded|null>{
  const [values,reports]=await Promise.all([bff<Row>("lab","GET","orders/"+item.sourceId+"/results"),bff<Row>("lab","GET","orders/"+item.sourceId+"/reports")]);
  if(!values.ok||!reports.ok)return null;
  const all=rowsOf(values.data,"results"),last=rowsOf(reports.data,"reports").sort((a,b)=>Number(b.reportVersion)-Number(a.reportVersion))[0];
- return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,corrected:Object.fromEntries(all.filter(v=>v.status==="AMENDED").map(v=>[String(v.resultId),v])),notReported:notReported(last),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
+ return {...EMPTY,values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,corrected:Object.fromEntries(all.filter(v=>v.status==="AMENDED").map(v=>[String(v.resultId),v])),notReported:notReported(last),outside:rowsOf(values.data,"outsideResults"),report:last?{id:String(last.reportId).toLowerCase(),acknowledged:!!last.acknowledgedAt}:null};
 }
 
 export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:{lang:Lang;item:ResultItem;who:PatientIdentity|undefined;desk:Desk;/** Set when it is opened from Reviewed. */done?:{action:string|null}|null;
  onClose:()=>void;onReviewed:(item:ResultItem)=>void}){
- const t=TEXT[lang];
+ const t=TEXT[lang],booking=useModuleOn("M02");
  const [data,setData]=useState<Loaded|null>(null),[phase,setPhase]=useState<"reading"|"ready"|"failed">("reading");
  const [did,setDid]=useState(""),[readBack,setReadBack]=useState(false),[busy,setBusy]=useState(false),[err,setErr]=useState(""),[owned,setOwned]=useState(false),[calling,setCalling]=useState(false);
  const ids=useRef(intentIds()),paper=useRef<HTMLDivElement>(null);
@@ -119,8 +120,8 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    if(refused){setErr(serverMessage(refused,lang));setBusy(false);return;}
    setOwned(true);
   }
-  // The version that was read: a corrected report is another version and comes back to the list.
-  const version=item.source==="LAB"?data?.report?.id??null:item.versionRef;
+  // The version that was listed: a result that arrived since, or a corrected report, is another version and comes back to the list.
+  const version=item.versionRef;
   const kept=await send("result-reviews",{source:item.source,sourceId:item.sourceId,...(version?{versionRef:version}:{}),patientId:item.patientId,resultName:item.name.slice(0,200),critical:item.critical,...(did?{actionCode:did}:{})},
    (route,body,id)=>bff<unknown>("beds","POST",route,{body,idempotencyKey:id}));
   setBusy(false);
@@ -133,7 +134,10 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  const flagWord=(r:Row,flag:string|null)=>!flag||flag==="NOT_EVALUATED"?t.notEvaluated:flag==="WITHIN_REFERENCE"?t.normal:flag!=="OUTSIDE_REFERENCE"?plainCode(flag,lang)
   :r.referenceUpper!=null&&Number(r.valueNumeric)>Number(r.referenceUpper)?t.high:r.referenceLower!=null&&Number(r.valueNumeric)<Number(r.referenceLower)?t.low:t.outside;
  const before=(data?.values??[]).flatMap(r=>{const v=show(r.previousValueNumeric,r.previousValueText);return v?[stateLabel(r.analyteCode,lang)+" "+v+(text(r.previousUnit)?" "+r.previousUnit:"")+(text(r.previousObservedAt)?", "+showTime(String(r.previousObservedAt)):"")]:[];});
- const table=(head:string[],rows:ReactNode[][])=><table className={cx.dl}><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
+ // More than two columns do not fit a phone: there each line becomes a block with the column name beside each value (data-stack). The roles keep it a table for a screen reader.
+ const table=(head:string[],rows:ReactNode[][])=><table className={cx.dl} role="table" data-stack={head.length>2?"":undefined}><thead role="rowgroup"><tr role="row">{head.map(h=><th key={h} scope="col" role="columnheader">{h}</th>)}</tr></thead><tbody role="rowgroup">{rows.map((r,i)=><tr key={i} role="row">{r.map((c,j)=><td key={j} role="cell" data-label={head[j]}>{c}</td>)}</tr>)}</tbody></table>;
+ // Validated values the laboratory has not released: the doctor sees them, and is told so.
+ const unreleased=item.unreleased||(item.source==="LAB"||item.source==="LAB_CRITICAL")&&!!data&&!data.report&&data.values.some(v=>v.status==="VERIFIED");
  const screen=item.source==="IMAGING"?"M12-S01":item.source==="LAB_CRITICAL"?"M11-S08":"M11-S09";
  return <Drawer title={fill(t.title,{n:patient})} onClose={onClose} width={860} lang={lang}>
   <div ref={paper}>
@@ -143,18 +147,21 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {item.critical&&<p><Pill tone="urg" icon={AlertTriangle}>{fill(t.critical,{v:item.value??item.name})}</Pill></p>}
    {item.state==="NOT_VALIDATED"&&<p className={cx.note}><Ic icon={AlertTriangle}/> {t.notValidated}</p>}
    {item.state==="REPLACED"&&<p className={cx.note} role="alert"><Ic icon={AlertTriangle}/> {t.replaced}</p>}
+   {unreleased&&<p><Pill tone="warn" icon={AlertTriangle}>{t.notReleased}</Pill></p>}
    {phase==="reading"&&<p role="status">{t.reading}</p>}
    {phase==="failed"&&<p role="alert">{t.failed}</p>}
    {data&&item.blood&&table([t.test,t.result],[[item.blood.kind==="GROUPING"?t.grouping:t.crossmatch,item.blood.value]])}
    {data?.study&&table([t.report,t.detail],[[t.findings,text(data.study.findings)??"—"],[t.conclusion,text(data.study.impression)??"—"],...(text(data.study.comparison)?[[t.compared,text(data.study.comparison)]]:[])])}
    {data&&(item.source==="LAB"||item.source==="LAB_CRITICAL")&&<>
     {data.values.length?table([t.test,t.result,t.range,t.unit,t.flag],data.values.map(r=>{const flag=text(r.interpretation);return [text(r.analyteName)??stateLabel(r.analyteCode,lang),<b key="v">{show(r.valueNumeric,r.valueText)??stateLabel(r.valueKind,lang)}</b>,range(r),text(r.unit)??"—",
-     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)+(early(r)?" · "+(lang==="fr"?"pas encore validé":"not yet validated"):"")}</Pill>];})):<p>{t.none}</p>}
+     <Pill key="f" tone={tone(flag)}>{flagWord(r,flag)+(early(r)?" · "+(lang==="fr"?"pas encore validé":"not yet validated"):"")}</Pill>];})):data.outside.length?null:<p>{t.none}</p>}
+    {/* The answer of an outside laboratory, in their words: no range of this hospital was compared with it. */}
+    {data.outside.map(r=><p key={String(r.sendoutId)} className={cx.note} data-outside-result=""><b>{(text(r.testText)??"—")+": "}</b>{text(r.resultText)??"—"}<br/><small>{[(lang==="fr"?"Laboratoire extérieur : ":"Outside laboratory: ")+(text(r.outsideLabName)??"—"),text(r.theirReportNo)?(lang==="fr"?"compte rendu ":"report ")+r.theirReportNo:"",text(r.reviewedAt)?showTime(String(r.reviewedAt)):"",text(r.comment)??""].filter(Boolean).join(" · ")}</small></p>)}
     {/* A corrected value names the value it replaced: the doctor may already have been told, or have acted on, the first one. */}
     {data.values.filter(r=>r.status==="VERIFIED"&&r.amendsResultId).map(r=>{const old=data.corrected[String(r.amendsResultId)],was=old?show(old.valueNumeric,old.valueText):null;return <p key={"c"+String(r.resultId)} className={cx.note}><Ic icon={AlertTriangle}/> {(lang==="fr"?"Corrigé par le laboratoire : ":"Corrected by the laboratory: ")+(text(r.analyteName)??stateLabel(r.analyteCode,lang))+(was?(lang==="fr"?", valeur rendue avant : ":", value reported before: ")+was+(text(old?.unit)?" "+old?.unit:""):"")}</p>;})}
     {/* Values no critical limit was compared with: no alert would have been raised for them. */}
     {data.values.map(r=>({r,g:criticalGap(r,lang)})).filter(x=>x.g).map(({r,g})=><p key={String(r.resultId)} className={cx.note}>{g!.warn&&<><Ic icon={AlertTriangle}/>{" "}</>}{(text(r.analyteName)??stateLabel(r.analyteCode,lang))+": "+g!.words}</p>)}
-    {data.notReported.length>0&&<p className={cx.note}>{(lang==="fr"?"Non rendu : ":"Not reported: ")+data.notReported.map(l=>stateLabel(l.analyteCode,lang)).join(", ")}</p>}
+    {data.notReported.length>0&&<p className={cx.note}>{[...new Set(data.notReported.map(l=>emptyLineWord(l,lang)))].map(w=>w+(lang==="fr"?" : ":": ")+data.notReported.filter(l=>emptyLineWord(l,lang)===w).map(l=>stateLabel(l.analyteCode,lang)).join(", ")).join(". ")}</p>}
     {data.unverified>0&&<p className={cx.note}>{fill(t.unverified,{n:data.unverified})}</p>}
     <small>{t.earlier+(before.length?before.join("; "):t.noEarlier)}</small></>}
   </div>
@@ -173,7 +180,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    <PatientTaskLink screen={item.source==="IMAGING"?"M12-S02":"M11-S02"} patient={item.patientId} className={cx.sm}><Ic icon={Repeat}/>{t.repeat}</PatientTaskLink>
    <Btn icon={Phone} onClick={()=>setCalling(v=>!v)}>{t.call}</Btn>
    <PatientTaskLink screen="M04-S03" patient={item.patientId} className={cx.sm}><Ic icon={Bed}/>{t.admit}</PatientTaskLink>
-   <PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>
+   {booking&&<PatientTaskLink screen="M02-S04" patient={item.patientId} query={{view:"book"}} className={cx.sm}><Ic icon={CalendarPlus}/>{t.follow}</PatientTaskLink>}
    <PatientTaskLink screen="M01-S03" patient={item.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {phase==="ready"&&<Btn icon={Printer} onClick={()=>{if(paper.current)printElement(paper.current,fill(t.title,{n:patient}),lang);}}>{t.print}</Btn>}
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>

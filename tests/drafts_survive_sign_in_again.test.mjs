@@ -212,6 +212,7 @@ test("after a new sign-in in this browser the page is covered until the server s
 /** One open tab with the keeper and a page that holds typed text. */
 async function keptTab(mark){
  const {SessionKeeper}=load("apps/web/components/app-shell/SessionKeeper.tsx");signIn(ME,mark);
+ document.getElementById("app-content")?.remove(); // left by a test that failed: the keeper would cover that one
  const main=document.createElement("main");main.id="app-content";main.innerHTML="<textarea>Typed by A</textarea>";document.body.append(main);
  const p=await mount(h(SessionKeeper,{lang:"en",person:ME,tag:"t",idleMs:null,locked:false}));
  let resets=0;const count=()=>resets++;window.addEventListener("medicuria:session-reset",count);
@@ -239,9 +240,12 @@ test("a slow answer asked before the change names the person of before and opens
  answer=session;const tab=await keptTab("S1");
  answer=url=>session(url)?{hold:true,body:{state:"active",person:ME,tag:"t",expiresIn:900}}:null;
  await act(async()=>{window.dispatchEvent(new dom.window.Event("medicuria:sign-in-ended"));});assert.equal(held.length,1);
- signIn(OTHER,"S2");await letGo();
- assert.ok(tab.covered());assert.equal(tab.resets(),0);
- answer=session;await tab.retry();assert.ok(tab.covered());assert.equal(tab.resets(),1);
+ // In the background the tab covers itself but asks nothing. In front it looks five times a second, and on a slow computer its own next question was held
+ // here too, for ever: the button then rightly waited for that answer.
+ Object.defineProperty(document,"visibilityState",{value:"hidden",configurable:true});
+ try{signIn(OTHER,"S2");await letGo();assert.ok(tab.covered());assert.equal(tab.resets(),0);answer=session;}
+ finally{Object.defineProperty(document,"visibilityState",{value:"visible",configurable:true});}
+ await tab.retry();assert.ok(tab.covered());assert.equal(tab.resets(),1);
  await tab.end();
 });
 test("two tabs: a tab in the background covers itself when somebody signs in in the other one, before it is seen, also in a browser that does not report cookies",async()=>{

@@ -24,7 +24,9 @@ import {notificationHref} from "../../../lib/notification-links";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
 import {HomeUrgentAlerts,own} from "../../notifications/HomeUrgentAlerts";
 import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow,type ModuleRow,type SettingsChange,type SettingsRead} from "../../../lib/identity-and-access/admin-it/settings";
+import {Unsaved} from "../../facility-configuration/under-settings";
 import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
+import {FieldHelp} from "../../facility-configuration/Explain";
 import css from "./admin-it.module.css";
 
 /** My work: only what this person can really do, for every part of the job (`profile`), and the way to each record. `job` is the job's own title; without it the drawing's words stand. */
@@ -173,11 +175,12 @@ export function HelpPage({role,profile}:{role:RoleKey;profile?:string|null}){
  * authority and refuses an approval by the proposer. The backup and offline rows are read from and changed in the services they rule
  * (readModuleRows): they apply at once, with the same reason. A row the store does not keep (the second sign-in step) stays read-only with "—".
  */
-export function SettingsPage({role}:{role:RoleKey}){
+/* `only`: one section inside the hospital's settings page, which has the heading and the menu of categories. */
+export function SettingsPage({role,only}:{role:RoleKey;only?:string}){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
  const fr=lang==="fr";
- const [at,setAt]=useState(SPEC.settings[0].id);
+ const [at,setAt]=useState(only??SPEC.settings[0].id);
  const can=SPEC.setters.includes(role);
  const unit=(u:SettingUnit)=>unitWord(u,lang);
  const store=useSettingsStore();
@@ -196,6 +199,9 @@ export function SettingsPage({role}:{role:RoleKey}){
  const pending=stored?.pending??null;
  const readOnly=!can||!stored||!!pending||busy;
  const n=Object.keys(draft).length;
+ // The page around asks before it moves away from changes that are not saved.
+ const unsaved=useContext(Unsaved);
+ useEffect(()=>{const open=unsaved?.current;if(!open||!n)return;open.add("sign-in");return ()=>{open.delete("sign-in");};},[unsaved,n]);
  const allRows=sections.flatMap(x=>x.rows);
  const label=(k:string)=>settingLabel(k,lang),shown=(k:string,v:string|undefined)=>settingValue(k,v,lang);
  const inForce=(k:string)=>k in MODULE_ROWS?store.rows[k]?.value:stored?.values[k];
@@ -238,7 +244,7 @@ export function SettingsPage({role}:{role:RoleKey}){
  };
  const lines=(c:SettingsChange)=>Object.entries(c.changes).map(([k,x])=>[label(k),shown(k,x.from),shown(k,x.to)] as const);
  const when=(iso?:string)=>iso?showDate(iso,lang)+" "+showTime(iso,{part:"time"}):"";
- const head=<Head icon="settings" title={t.settings} sub={t.settingsSub}/>;
+ const head=only?null:<Head icon="settings" title={t.settings} sub={t.settingsSub}/>;
  // Refused: no row could show a value, so none is drawn. The hospital's other settings are below on the same page.
  if(store.phase==="error"&&(store.code==="forbidden"||store.code==="authority_denied"))return <Dw15 className={css.root}>{head}
   <p className="note" role="note">{fr?"Les réglages de connexion et d’accès sont lus et modifiés par l’administrateur informatique.":"The sign-in and access settings are read and changed by the IT administrator."}</p></Dw15>;
@@ -252,25 +258,25 @@ export function SettingsPage({role}:{role:RoleKey}){
    <ul>{lines(pending).map(l=><li key={l[0]}>{l[0]}: <s>{l[1]}</s> → <b>{l[2]}</b></li>)}</ul></div>
    {can&&mine&&<span>{words("maker_checker_required")}</span>}
    {can&&!mine&&<><Btn primary label={fr?"Approuver":"Approve"} icon="check" disabled={busy} onClick={()=>void decide(true)}/><Btn label={fr?"Refuser":"Refuse"} icon="x" disabled={busy} onClick={()=>void decide(false)}/></>}</div>}
-  <div className="su"><nav className="su-nav" aria-label={t.sectionsLabel}>
+  <div className={only?css.oneSection+" su":"su"}>{!only&&<nav className="su-nav" aria-label={t.sectionsLabel}>
    {sections.map(x=><button key={x.id} type="button" aria-current={x.id===sec.id} onClick={()=>setAt(x.id)}><Ico name={x.icon}/><span>{bi(x.name,lang)}</span></button>)}
-  </nav>
-  <div className="su-body"><section className="cx-card su-panel"><header><h2>{bi(sec.name,lang)}</h2></header>
+  </nav>}
+  <div className="su-body"><section className="cx-card su-panel" aria-label={bi(sec.name,lang)}>{!only&&<header><h2>{bi(sec.name,lang)}</h2></header>}
    {!can&&<p className="su-note"><Ico name="eye"/>{fr?"Lecture seule : votre poste ne permet pas de les modifier.":"You can read these settings. Your job cannot change them."}</p>}
    {sec.rows.map(r=>{
     const name=bi(r.label,lang),other=sharedRow(r.k);
     if(other){
      const at=shared[r.k];
-     return <div key={r.k} className="su-row"><div><b>{name}</b><small>{bi(other.note,lang)}</small></div>
+     return <div key={r.k} className="su-row"><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{bi(other.note,lang)}</small></div>
       <div className={css.sharedValue}><b>{at.refused?(fr?"Votre poste ne permet pas de le lire.":"Your job cannot read it."):settingValue(r.k,at.value,lang)}</b><Link href={at.href}>{bi(other.link,lang)}</Link></div></div>;
     }
     // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
     const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
     const v=kept?valueOf(r.k):undefined;
     const dis=readOnly||!kept||(own&&!store.rows[r.k]?.canEdit);
-    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><b>{name}</b><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
+    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
-      :r.type==="toggle"?<label className="su-sw"><input type="checkbox" disabled checked={false} aria-label={name}/><span/><em>—</em></label>
+      :r.type==="toggle"?<span className={cx("pill",css.off)}>{fr?"Pas encore disponible":"Not available yet"}</span>
       :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>
       :<div className="su-in"><input type={r.type==="number"?"number":r.type==="time"?"time":"text"} step={r.k==="off"?"any":undefined} disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}/>{unit(r.unit)&&<b>{unit(r.unit)}</b>}</div>}
     </div>;})}
@@ -300,4 +306,4 @@ function useSettingsStore(){
  return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */
-const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv"];
+const SETTING_KEYS=["lock","try","len","ema","rev","lang","tz","otp","pfx","appr","hrs","unl","rcm","rcs","rci","epr","sp","drv","tpm","ejobs","erh","wit"];

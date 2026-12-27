@@ -227,6 +227,39 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   assertEquals(2,visitsOf(patient));
  }
 
+ /** Setting m03.consultation.visitReuseHours of one facility. */
+ private void reuseHours(UUID facility,int hours)throws Exception{
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO consultation_arrival_settings(tenant_id,facility_id,version,command_id,reason_code,changed_by,changed_at,options) VALUES(?,?,1,?,'HOSPITAL_POLICY',?,now(),jsonb_build_object('visitReuseHours',?::integer))",
+    f.tenant,facility,UUID.randomUUID(),doctor.actorId(),hours);
+  }
+ }
+ private UUID visitOf25HoursAgo()throws Exception{
+  UUID old=activeVisit();
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"UPDATE encounter_worklist_index SET updated_at=updated_at-interval '25 hours' WHERE encounter_id=?",old);
+  }
+  return old;
+ }
+ @Test void theHospitalsOwnHoursContinueAnOlderVisit()throws Exception{
+  UUID old=visitOf25HoursAgo();
+  reuseHours(f.fac,48);
+  assertEquals(old,opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick()));
+  assertEquals(1,visitsOf(patient));
+ }
+ @Test void theHoursOfAnotherFacilityChangeNothingHere()throws Exception{
+  UUID old=visitOf25HoursAgo();
+  reuseHours(f.fac2,48);
+  assertNotEquals(old,opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick()));
+  assertEquals(2,visitsOf(patient));
+ }
+ @Test void aHospitalThatChoosesZeroHoursAlwaysOpensANewVisit()throws Exception{
+  UUID earlier=activeVisit();
+  reuseHours(f.fac,0);
+  assertNotEquals(earlier,opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick()));
+  assertEquals(2,visitsOf(patient));
+ }
+
  @Test void aClosedVisitOnTheTicketIsNeverReopened()throws Exception{
   UUID closed=activeVisit();
   command(closed,"encounter.assign_clinician",Map.of("clinicianId",doctor.actorId().toString()));

@@ -4,6 +4,8 @@
   "module": "M10",
   "labelEn": "Minutes before a task is due that its assignee is reminded",
   "labelFr": "Minutes avant l’échéance d’une tâche où la personne chargée reçoit un rappel",
+  "helpEn": "The nurse who has the task is reminded this long before its time. A larger number leaves more time to reach the patient.",
+  "helpFr": "L’infirmier chargé de la tâche reçoit un rappel avec cette avance. Un nombre plus grand laisse plus de temps pour rejoindre le patient.",
   "type": "integer",
   "default": 15,
   "min": 1,
@@ -21,9 +23,7 @@
   "clinical": false,
   "web": {
    "read": "/api/nursing/proxy/task-reminder-settings"
-  },
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, used by the next reminder sweep.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, utilisée au prochain passage des rappels."
+  }
  },
  {
   "key": "m10.tasks.overdueAlertHours",
@@ -48,7 +48,7 @@
   "web": {
    "read": "/api/nursing/proxy/task-reminder-settings"
   },
-  "helpEn": "Default 24. A critical task that is overdue for longer sends no new alert; it stays on the list as overdue. Each change is a new version with author, time and reason.",
-  "helpFr": "24 par défaut. Une tâche critique en retard depuis plus longtemps n’envoie plus d’alerte ; elle reste dans la liste, en retard. Chaque modification est une nouvelle version avec auteur, date et motif."
+  "helpEn": "Default 24. A critical task that is overdue for longer sends no new alert; it stays on the list as overdue.",
+  "helpFr": "24 par défaut. Une tâche critique en retard depuis plus longtemps n’envoie plus d’alerte ; elle reste dans la liste, en retard."
  }
 ]

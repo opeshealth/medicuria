@@ -4,7 +4,7 @@ import type { Bi } from '../../spec';
 import type { Ctx, DocWire, FormWire, Lang, ScreenMap, WireRow } from '../types';
 import { hospitalToday, isoDate, isoMonth, join, num, showAs, showDate, showDateTime } from '../util';
 import {
-  PO, S, SO, amount, batchLabel, batchOf, batchOptions, batchValue, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, paperOf, post, quantityAt, reasonAt, rec, refAt, refFrom, say, seg, sent, state, step,
+  ONE_PERSON, PO, S, SO, amount, batchLabel, batchOf, batchOptions, batchValue, batches, binOptions, codeOptions, get, itemNames, itemOptions, missing, money, onePersonMay, paperOf, personNote, post, quantityAt, reasonAt, rec, refAt, refFrom, ruleNumber, say, seg, sent, state, step, storeRules,
   supplierStatement, text, tick, unitNames, unitOptions, whole, witnessOptions, type Rec, type Words,
 } from './common';
 import { OVERVIEW } from './buying';
@@ -73,7 +73,7 @@ const donation: FormWire = {
   submit: async ({ values: v, key, ctx }) => {
     const itemTitle = (await itemNames(ctx.lang))(v[3]);
     await post(`${SO}/donations`, { donor: v[0], itemId: v[3], itemTitle, quantity: whole(v[1]), restriction: v[6] || null, expiryDate: isoDate(v[2]), lot: v[4], bin: v[5] }, key);
-    return sent('Recorded. Another person accepts it before it goes into stock.|Enregistré. Une autre personne l’accepte avant l’entrée en stock.');
+    return sent('Recorded. It is checked and accepted before it goes into stock.|Enregistré. Il est contrôlé et accepté avant l’entrée en stock.');
   },
 };
 const complaint: FormWire = {
@@ -198,7 +198,7 @@ export const STORES: ScreenMap = {
       }, empty: 'No return is waiting for a decision.|Aucun retour n’attend de décision.',
     },
     rowActions: {
-      'Accept into stock': { ...settle('RESTOCK', 'Back in stock.|Remis en stock.', 'The whole quantity goes back. Another person than the one who returned it decides.|Toute la quantité revient. Une autre personne que celle du retour décide.'), when: mayRestock },
+      'Accept into stock': { ...settle('RESTOCK', 'Back in stock.|Remis en stock.', 'The whole quantity goes back.|Toute la quantité revient.'), noteRead: personNote('M22', 'Another person than the one who returned it decides|Une autre personne que celle du retour décide', 'stock_check_needs_second_person'), when: mayRestock },
       'Record the condition|Noter l’état': {
         when: (row) => !inspected(row), fields: [{ l: 'Condition|État', ty: 'select', req: true, o: Object.values(CONDITION) }, { l: 'Returned by department|Service qui retourne', ty: 'select', req: true, options: unitOptions }, { l: 'Note|Note', ty: 'textarea' }],
         initial: async (_ctx, row) => ({ 1: text(rec(row), 'unitRef') }),
@@ -330,7 +330,7 @@ export const STORES: ScreenMap = {
       },
       'Record donation': donation,
       'Accept or refuse|Accepter ou refuser': {
-        when: is('status', 'RECEIVED'), fields: [{ l: 'Decision|Décision', ty: 'select', req: true, o: ['Accept|Accepter', 'Refuse|Refuser'] }], note: 'Another person than the one who received it decides.|Une autre personne que celle qui l’a reçu décide.',
+        when: is('status', 'RECEIVED'), fields: [{ l: 'Decision|Décision', ty: 'select', req: true, o: ['Accept|Accepter', 'Refuse|Refuser'] }], noteRead: personNote('M22', 'Another person than the one who received it decides|Une autre personne que celle qui l’a reçu décide', 'stock_exit_needs_second_person'),
         submit: async ({ values: v, row, key }) => { const accept = v[0] === 'Accept'; await post(`${SO}/donations/${seg(text(rec(row), 'donationId'))}/decision`, { accept }, key); return sent(accept ? 'Accepted into stock.|Accepté en stock.' : 'Refused.|Refusé.'); },
       },
     },
@@ -347,7 +347,7 @@ export const STORES: ScreenMap = {
     },
     rowActions: {
       'Stock count sheet': countSheet,
-      'Approve adjustment': { ...step((r) => `${S}/adjustments/${seg(text(r, 'adjustmentId'))}/decision`, () => ({ accept: true }), 'Approved. The stock is corrected.|Approuvé. Le stock est corrigé.', { note: 'Another person than the one who asked approves.|Une autre personne que le demandeur approuve.' }), when: is('state', 'PENDING') },
+      'Approve adjustment': { ...step((r) => `${S}/adjustments/${seg(text(r, 'adjustmentId'))}/decision`, () => ({ accept: true }), 'Approved. The stock is corrected.|Approuvé. Le stock est corrigé.', { note: 'The person who asked may approve only where the hospital allows it.|Le demandeur ne peut approuver que si l’hôpital le permet.' }), when: is('state', 'PENDING') },
       'Refuse adjustment|Refuser l’ajustement': { ...step((r) => `${S}/adjustments/${seg(text(r, 'adjustmentId'))}/decision`, () => ({ accept: false }), 'Refused. The stock does not change.|Refusé. Le stock ne change pas.'), when: is('state', 'PENDING') },
     },
   },
@@ -366,7 +366,7 @@ export const STORES: ScreenMap = {
     actions: { 'Trace and block|Tracer et bloquer': block },
     rowActions: {
       'Trace and block': block,
-      'Close recall': { ...step((r) => `${SO}/recalls/${seg(text(r, 'recallId'))}/close`, () => ({}), 'Closed.|Clos.', { fields: [tick('Every department has answered and the batch is dealt with|Tous les services ont répondu et le lot est traité')], note: 'Another person than the one who started it.|Une autre personne que celle qui l’a lancé.' }), when: (row) => text(rec(row), 'status') !== 'CLOSED' },
+      'Close recall': { ...step((r) => `${SO}/recalls/${seg(text(r, 'recallId'))}/close`, () => ({}), 'Closed.|Clos.', { fields: [tick('Every department has answered and the batch is dealt with|Tous les services ont répondu et le lot est traité')], noteRead: personNote('M22', 'Another person than the one who started it|Une autre personne que celle qui l’a lancé', 'stock_hold_needs_second_person', 'stock_excursion_needs_second_person') }), when: (row) => text(rec(row), 'status') !== 'CLOSED' },
     },
   },
   'w-disposal': {
@@ -496,7 +496,10 @@ export const STORES: ScreenMap = {
         submit: async ({ values: v, key }) => {
           const b = batchOf(v[0]);
           await post(`${S}/items/${seg(b.itemId)}/adjustments`, { lot: b.lot, bin: b.bin, direction: v[1] === 'More' ? 'INCREASE' : 'DECREASE', quantity: whole(v[2]), reasonCode: v[3], narrative: v[4] }, key);
-          return sent('Sent. A second person approves it before the stock changes.|Envoyé. Une seconde personne l’approuve avant tout changement.');
+          // Who may approve is the hospital's choice (adjustment_needs_second_person); when it cannot be read, no person is named.
+          const people = ruleNumber(await storeRules(), 'adjustment_needs_second_person');
+          return sent(people === 1 ? 'Sent. A second person approves it before the stock changes.|Envoyé. Une seconde personne l’approuve avant tout changement.'
+            : 'Sent. The stock changes once it is approved, on the page “Adjustments”.|Envoyé. Le stock change après l’approbation, à la page « Ajustements ».');
         },
       },
       'Report damaged or expired stock': {
@@ -505,7 +508,7 @@ export const STORES: ScreenMap = {
         submit: async ({ values: v, key }) => {
           const b = batchOf(v[0]);
           await post(`${SO}/disposals`, { itemId: b.itemId, lot: b.lot, bin: b.bin, quantity: whole(v[1]), reason: v[2], method: codeFor(METHOD, v[3]) }, key);
-          return sent('Reported. A second person decides under “Disposal”.|Signalé. Une seconde personne décide sous « Destruction ».');
+          return sent('Reported. It is decided under “Disposal”.|Signalé. La décision se prend sous « Destruction ».');
         },
       },
       'Print count sheet': sheetOfAll, 'Print bin labels': binLabels,
@@ -522,10 +525,10 @@ export const STORES: ScreenMap = {
     actions: {
       'Close the month': {
         fields: [monthField, tick('Counts signed|Inventaires signés'), tick('Adjustments decided|Ajustements décidés')], check: (v) => (isoMonth(v[0]) ? [] : [badMonth]), note: 'It is refused while a count or an adjustment of the month is waiting.|C’est refusé tant qu’un inventaire ou un ajustement du mois attend.',
-        submit: async ({ values: v, key }) => { await post(`${SO}/periods/close`, { month: `${isoMonth(v[0])}-01` }, key); return sent('The month is closed. Another person signs it.|Le mois est clos. Une autre personne le signe.'); },
+        submit: async ({ values: v, key }) => { await post(`${SO}/periods/close`, { month: `${isoMonth(v[0])}-01` }, key); return sent(await onePersonMay('M22', 'stock_month_needs_second_person') === true ? 'The month is closed. It can now be signed.|Le mois est clos. Il peut maintenant être signé.' : 'The month is closed. Another person signs it.|Le mois est clos. Une autre personne le signe.'); },
       },
       'Sign a closed month|Signer un mois clos': {
-        fields: [{ l: 'Month|Mois', ty: 'select', req: true, options: async (ctx) => (await get(`${SO}/periods`)).filter((p) => p.state === 'CLOSED').map((p) => ({ value: text(p, 'month'), label: monthWords(text(p, 'month'), ctx.lang) })) }], note: 'Another person than the one who closed it.|Une autre personne que celle qui l’a clos.',
+        fields: [{ l: 'Month|Mois', ty: 'select', req: true, options: async (ctx) => (await get(`${SO}/periods`)).filter((p) => p.state === 'CLOSED').map((p) => ({ value: text(p, 'month'), label: monthWords(text(p, 'month'), ctx.lang) })) }], noteRead: async () => (await onePersonMay('M22', 'stock_month_needs_second_person') === true ? ONE_PERSON : 'Another person than the one who closed it.|Une autre personne que celle qui l’a clos.'),
         submit: async ({ values: v, key }) => { await post(`${SO}/periods/sign`, { month: v[0] }, key); return sent('The month is signed.|Le mois est signé.'); },
       },
       'Print stock card': paperOf('w-items', 'Print stock card', 'Article|Article', () => STOCK['w-items']),

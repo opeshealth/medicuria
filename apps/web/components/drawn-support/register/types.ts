@@ -32,7 +32,7 @@ export type RegRow={
  /** Who recorded it, and when. */
  by?:string;at?:string|null;
  version?:number;
- log?:{at:string|null;by?:string;what:Bi;note?:string}[];
+ log?:{at:string|null;by?:string|Bi;what:Bi;note?:string}[];
  raw?:unknown;
  /** The patient the row is about, when the server gives one: the engine shows the name, never the id. */
  patientRef?:string;
@@ -40,8 +40,12 @@ export type RegRow={
  facts?:Extra;
  /** A second tag beside the state, when something else holds the record (not paid yet). */
  mark?:Bi;
+ /** What the person should know before the next step of this row. It stops nothing. `link`: the page where it is put right. */
+ warning?:{text:Bi;link?:{l:Bi;href:string}};
  /** The hospital lets one person finish this row: the drawn "Another person must do this" is not said. */
  onePerson?:boolean;
+ /** The holder of the connector's office right decides this record, because nobody with the ordinary right can. */
+ officeDecides?:boolean;
 };
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
@@ -71,13 +75,16 @@ export type Connector={
  /** The right the service asks for each step and for the create form. A step whose right the person lacks is not offered. */
  /** act: the right a step needs; several names: one of them is enough. */
  rights?:{create?:string;act?:Record<string,string|readonly string[]>};
+ /** An office that takes these steps on a record nobody with the ordinary right can decide (RegRow.officeDecides). */
+ office?:{right:string;steps:readonly string[]};
  /** Steps that belong to another job: a person without that right reads who is waited for, and is offered no button. create: the create form belongs to it too. */
  /** ask: which job the hospital chose for these steps, and whether this person has it; no answer = the right above decides. */
  waits?:{may:ReadName;steps:readonly string[];create?:boolean;who:Bi;ask?:()=>Promise<{may:boolean;who:Bi}|null>};
  /** Why the screen's list, or its steps, are not connected. */
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
  /** More about one open record: its history and extra details (read when a record is opened). */
- detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra}|null>;
+ /** null: the record could not be read. unread: why its history cannot be shown (not read, or not this job's). */
+ detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra;unread?:Bi}|null>;
  /** One record by its key, for an address that names a record the list did not carry. */
  one?:(key:string)=>Promise<RegRow|null>;
  /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */

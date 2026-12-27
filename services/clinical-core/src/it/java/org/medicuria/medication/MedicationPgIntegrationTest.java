@@ -57,6 +57,20 @@ final class MedicationPgIntegrationTest {
   assertEquals(0,n("SELECT count(*) FROM medication_safety_assessments WHERE order_id=?",o));
  }
 
+ /** Every permitted change of the review setting and of the governed configuration is in the audit once; a retry adds nothing. */
+ @Test void changesOfSettingsAndConfigurationAreInTheAudit()throws Exception{
+  ready();s.fx.base();var admin=s.fx.who(Set.of("medication:read","clinical:workflow_rules"));UUID cmd=UUID.randomUUID();
+  assertEquals(false,s.svc(admin).changeReviewSettings(admin,cmd,0L,true,48,"WARD_PRACTICE",s.now()).get("replay"));
+  assertEquals(true,s.svc(admin).changeReviewSettings(admin,cmd,0L,true,48,"WARD_PRACTICE",s.now()).get("replay"));
+  assertEquals(1,n("SELECT count(*) FROM safety_command_audit WHERE command_id=? AND actor_id=? AND module='M08' AND operation='medication.review_setting.change' AND outcome='OK' AND detail_code='ward_practice'",cmd,admin.actorId()));
+  var maker=s.fx.who(CAPS);var checker=s.fx.who(CAPS);
+  int v=((Long)s.svc(maker).proposeConfig(maker,MedicationConfig.RULE_PACKAGE,rules(),"SYNTHETIC-EVIDENCE-0001",s.now()).get("version")).intValue();
+  s.svc(checker).approveConfig(checker,MedicationConfig.RULE_PACKAGE,v,s.now());s.svc(checker).retireConfig(checker,MedicationConfig.RULE_PACKAGE,v,s.now());
+  String row="SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation=? AND outcome='OK' AND detail_code=?",kind=MedicationConfig.RULE_PACKAGE.toLowerCase(Locale.ROOT);
+  assertEquals(1,n(row,s.fx.tenant,maker.actorId(),"medication.config.propose",kind));
+  for(String step:List.of("approve","retire"))assertEquals(1,n(row,s.fx.tenant,checker.actorId(),"medication.config."+step,kind),step);
+ }
+
  @Test void configurationIsMakerCheckerAndValidated()throws Exception{
   ready();s.fx.base();var a=s.fx.who(CAPS);
   int v=s.fx.inTx(a,c->MedicationConfig.propose(c,a,MedicationConfig.RULE_PACKAGE,rules(),"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()));
@@ -65,6 +79,69 @@ final class MedicationPgIntegrationTest {
   refused("invalid_config",()->MedicationConfig.validate(MedicationConfig.RULE_PACKAGE,SafetyJson.parseObject("{\"requiredInputIds\":[],\"rules\":[{}],\"overrideReasonCodes\":[]}")));
   refused("invalid_config",()->MedicationConfig.validate(MedicationConfig.RULE_PACKAGE,SafetyJson.parseObject("{\"requiredInputIds\":[\"m07.allergy_status\"],\"rules\":[],\"overrideReasonCodes\":[]}")));
   refused("invalid_config",()->MedicationConfig.validate(MedicationConfig.RELEASE_POLICY,SafetyJson.parseObject("{\"ticketTtlSeconds\":0}")));
+ }
+
+ /** The hospital's own choice for one rule, in one facility: two administrators, because switching off a second-person rule takes both. */
+ private void onePersonAllowed(UUID facility,String rule)throws Exception{
+  for(var admin:List.of(s.fx.who(s.fx.tenant,facility,Set.of("clinical:workflow_rules")),s.fx.who(s.fx.tenant,facility,Set.of("clinical:workflow_rules"))))try(Connection c=s.fx.scoped(admin).open()){
+   org.medicuria.workflowrules.WorkflowRules.change(c,admin,UUID.randomUUID(),rule,null,false,"STAFFING",s.now());c.commit();}
+ }
+
+ /** Rule medication.lists_second_person (V1541): on until the hospital chooses; off, one person proposes and approves, and the row and the audit say so. */
+ @Test void onePersonMayApproveAListOnlyWhenTheHospitalAllowsIt()throws Exception{
+  ready();s.fx.base();var me=s.fx.who(CAPS);String kind=MedicationConfig.RULE_PACKAGE;
+  int v=((Long)s.svc(me).proposeConfig(me,kind,rules(),"SYNTHETIC-EVIDENCE-0001",s.now()).get("version")).intValue();
+  String forged="UPDATE medication_governed_config SET status='ACTIVE',approved_by=proposed_by,approved_at=now(),single_person_allowed=true WHERE tenant_id=?";
+  // While the rule is on the database refuses it too, even when the writer claims the stamp.
+  assertEquals("23514",txSqlState(()->{try(Connection c=admin()){exec(c,forged,s.fx.tenant);}}));
+  // The list belongs to the institution, the rule to the facility of the approver: the choice of another facility changes nothing here.
+  onePersonAllowed(s.fx.fac2,"medication.lists_second_person");
+  refused("maker_checker_violation",()->s.svc(me).approveConfig(me,kind,v,s.now()));
+  onePersonAllowed(s.fx.fac,"medication.lists_second_person");
+  // A writer that names no facility never gets the stamp.
+  assertEquals("23514",txSqlState(()->{try(Connection c=admin()){exec(c,forged,s.fx.tenant);}}));
+  s.svc(me).approveConfig(me,kind,v,s.now());
+  assertEquals(1,n("SELECT count(*) FROM medication_governed_config WHERE tenant_id=? AND status='ACTIVE' AND approved_by=proposed_by AND single_person_allowed",s.fx.tenant));
+  assertEquals(1,n("SELECT count(*) FROM safety_command_audit WHERE tenant_id=? AND actor_id=? AND operation='medication.config.one_person'",s.fx.tenant,me.actorId()));
+ }
+
+ /** The approver reads the pairs of the list that waits; a reader without a configuration right does not, and the list in force keeps its own read. */
+ @Test void theWaitingInteractionListIsReadByItsApprover()throws Exception{
+  ready();s.fx.base();var maker=s.fx.who(CAPS);var checker=s.fx.who(CAPS);var reader=s.fx.who(Set.of("medication:read"));String kind=MedicationInteractions.KIND;
+  var content=SafetyJson.parseObject("{\"pairs\":[{\"a\":[\""+UUID.randomUUID()+"\"],\"b\":[\""+UUID.randomUUID()+"\"],\"severity\":\"MAJOR\",\"code\":\"SYNTH_PAIR\",\"action\":\"BLOCK\"}],\"overrideReasonCodes\":[]}");
+  int v=s.fx.inTx(maker,c->MedicationConfig.propose(c,maker,kind,content,"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()));
+  var waiting=s.fx.inTx(checker,c->MedicationConfig.list(c,checker)).getFirst();
+  assertEquals("DRAFT",waiting.get("status"));assertEquals(false,waiting.get("proposedByMe"));assertEquals(content,waiting.get("payload"));
+  assertEquals(true,s.fx.inTx(maker,c->MedicationConfig.list(c,maker)).getFirst().get("proposedByMe"));
+  assertFalse(s.fx.inTx(reader,c->MedicationConfig.list(c,reader)).getFirst().containsKey("payload"));
+  s.fx.inTx(checker,c->{MedicationConfig.approve(c,checker,kind,v,s.now());return null;});
+  assertFalse(s.fx.inTx(checker,c->MedicationConfig.list(c,checker)).getFirst().containsKey("payload"),"the list in force has its own read");
+ }
+
+ /** n synthetic pairs, each with a code of the longest length. */
+ private static Map<String,Object> pairs(int n){
+  List<Object> out=new ArrayList<>();
+  for(int i=0;i<n;i++)out.add(new LinkedHashMap<>(Map.of("a",List.of(UUID.randomUUID().toString()),"b",List.of(UUID.randomUUID().toString()),"severity","CONTRAINDICATED","code","SYNTH_"+"X".repeat(58),"action","OVERRIDE_REQUIRED")));
+  return new LinkedHashMap<>(Map.of("pairs",out,"overrideReasonCodes",List.of()));
+ }
+ @Test void aListOfFiveThousandPairsIsProposedReadApprovedAndScreened()throws Exception{
+  ready();s.fx.base();var maker=s.fx.who(CAPS);var checker=s.fx.who(CAPS);String kind=MedicationInteractions.KIND;var content=pairs(5000);
+  int first=s.fx.inTx(maker,c->MedicationConfig.propose(c,maker,kind,content,"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()));
+  int v=s.fx.inTx(maker,c->MedicationConfig.propose(c,maker,kind,content,"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()));
+  var waiting=s.fx.inTx(checker,c->MedicationConfig.list(c,checker));
+  assertEquals((long)v,waiting.get(0).get("version"));assertEquals(content,waiting.get(0).get("payload"));
+  assertEquals((long)first,waiting.get(1).get("version"));assertFalse(waiting.get(1).containsKey("payload"),"two long lists do not fit in one answer");
+  s.fx.inTx(checker,c->{MedicationConfig.approve(c,checker,kind,v,s.now());return null;});
+  assertEquals(5000,s.fx.inTx(checker,c->MedicationInteractions.active(c,checker.tenantId())).orElseThrow().pairs().size());
+  assertEquals("invalid_config",assertThrows(SafetyRefused.class,()->s.fx.inTx(maker,c->MedicationConfig.propose(c,maker,kind,pairs(5001),"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()))).code());
+ }
+ @Test void aVersionThatCannotBeReadBackIsNotKept()throws Exception{
+  ready();s.fx.base();var maker=s.fx.who(CAPS);
+  // The rules of a package are opaque: more items than the reader takes pass the shape check, and only the read-back refuses them.
+  List<Object> rules=new ArrayList<>();for(int i=0;i<300;i++)rules.add(Map.of("id","r"+i));
+  Map<String,Object> tooMany=Map.of("requiredInputIds",List.of(REQUIRED),"rules",rules,"overrideReasonCodes",List.of());
+  assertEquals("config_not_readable",assertThrows(SafetyRefused.class,()->s.fx.inTx(maker,c->MedicationConfig.propose(c,maker,MedicationConfig.RULE_PACKAGE,tooMany,"SYNTHETIC-EVIDENCE-0001",AUTH,s.now()))).code());
+  assertTrue(s.fx.inTx(maker,c->MedicationConfig.list(c,maker)).isEmpty());
  }
 
  @Test void incompleteSnapshotRoutesToReviewAndCannotBeAuthorized()throws Exception{
@@ -648,6 +725,20 @@ final class MedicationPgIntegrationTest {
   s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),i.patient(),allergy("A2"),s.now());
   assertEquals("SAFETY_REVISION_ADVANCED",str("SELECT reason_code FROM medication_release_stops WHERE ticket_id=?",j.ticket()),"raised in the writer's own transaction by the database");
   assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested'",j.ticket()));
+ }
+ /** V1516: the new check passes, so the stop ends by itself and the pharmacy is told; the next change of the safety data stops the same release again. */
+ @Test void aPassedNewCheckLiftsTheStopAndANewChangeStopsAgain()throws Exception{
+  ready();s.configured();var i=issued();var a=s.prescriber();var ph=s.pharmacy();consume(i,UUID.randomUUID(),s.now());
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),i.patient(),allergy("A5"),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  s.verdict=Verdict.REVIEW_REQUIRED;s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"),"a check that does not pass lifts nothing");
+  s.verdict=Verdict.PASS;s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());
+  assertNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  assertEquals(1,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested' AND payload->>'lifted'='true'",i.ticket()));
+  s.allergies(s.fx.scoped(a)).record(a,UUID.randomUUID(),i.patient(),allergy("A6"),s.now());
+  assertNotNull(s.rel(ph).byDispense(ph,i.dispense()).get("stop"));
+  assertEquals(3,n("SELECT count(*) FROM clinical_outbox WHERE aggregate_id=? AND event_type='medication.release.stop_requested'",i.ticket()));
  }
  private Issued issuedAfterReassess(Issued i)throws Exception{
   var a=s.prescriber();var ph=s.pharmacy();s.svc(a).reassess(a,UUID.randomUUID(),i.order().order(),s.now());UUID d=UUID.randomUUID();

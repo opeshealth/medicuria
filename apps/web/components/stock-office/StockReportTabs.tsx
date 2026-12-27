@@ -11,6 +11,7 @@ import {Bars,Card,Chips,Cols,Kpis,Line,drawnCss as css,type Kpi,type Lang} from 
 import {ask,askOnce,HOME_WAIT,unreadWords,type Unread} from "./stock-lists";
 import {StockRing,stockClassName,stockMoney,useStockUnitNames} from "./StockOfficeShared";
 import {barsOf,barMoney,sumLines,type ReportRow} from "./stock-report";
+import {useCurrencyNames} from "../../lib/currency-names";
 
 type Answer=Record<string,unknown>;
 export const REPORT_TABS=["stock","usage","expiry","requests","buying"] as const;
@@ -22,6 +23,7 @@ const rowsOf=(v:unknown):ReportRow[]=>Array.isArray(v)?v as ReportRow[]:[];
 
 /** Stock reports in tabs. */
 export function StockReportTabs({lang}:{lang:Lang}){
+ useCurrencyNames();
  const fr=lang==="fr",t=(en:string,f:string)=>fr?f:en;
  const [tab,setTab]=useState<Tab>("stock");const unitName=useStockUnitNames(true,lang);
  const [got,setGot]=useState<{tab:Tab;value:Answer|null;why:Unread|null}|null>(null);

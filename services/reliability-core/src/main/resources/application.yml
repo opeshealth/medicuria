@@ -49,6 +49,10 @@ medicuria:
     backup:
       archive-dir: ${MEDICURIA_RELIABILITY_BACKUP_ARCHIVE_DIR:}
       secrets-dir: ${MEDICURIA_RELIABILITY_BACKUP_SECRETS_DIR:}
+    # The restart rule the containers run with (always, unless-stopped, on-failure or no), given by the installation so the control panel can
+    # say whether a stopped service comes back by itself. Empty: the panel says it cannot tell.
+    server-health:
+      restart-policy: ${MEDICURIA_RELIABILITY_RESTART_POLICY:}
     # Database failover set. Comma-separated control addresses of its nodes (Patroni REST); empty means the deployment has no such set.
     # The password for changing its configuration is the secret file failover-api-password in backup.secrets-dir.
     failover:

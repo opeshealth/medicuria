@@ -111,7 +111,8 @@
         "x-required-capabilities": {
           "anyOf": [
             "triage:read",
-            "consultation:manage"
+            "consultation:manage",
+            "consultation:settings_manage"
           ]
         },
         "responses": {
@@ -175,8 +176,9 @@
         "summary": "Write a new version of the settings",
         "description": "The settings row and its audit row are written in one transaction. The same commandId with the same values answers `replayed: true` and writes nothing.",
         "x-required-capabilities": {
-          "allOf": [
-            "consultation:manage"
+          "anyOf": [
+            "consultation:manage",
+            "consultation:settings_manage"
           ]
         },
         "requestBody": {
@@ -579,6 +581,27 @@
           "reasonCode"
         ],
         "properties": {
+          "oldTicketHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 72,
+            "default": 6,
+            "description": "Hours a waiting ticket of an earlier hospital day must be old to be passed over. Read only here; changed with the arrival settings (OLD_TICKET_HOURS)."
+          },
+          "reasonLookbackDays": {
+            "type": "integer",
+            "minimum": 7,
+            "maximum": 365,
+            "default": 90,
+            "description": "Days the home and the own report look back for the reason of a follow-up. Read only here; changed with the arrival settings (REASON_LOOKBACK_DAYS)."
+          },
+          "followUpLookbackDays": {
+            "type": "integer",
+            "minimum": 30,
+            "maximum": 1095,
+            "default": 365,
+            "description": "Days the Missed and Done lists of the follow-ups go back. Read only here; changed with the arrival settings (FOLLOW_UP_LOOKBACK_DAYS)."
+          },
           "showAllWorkflows": {
             "type": "boolean",
             "default": false

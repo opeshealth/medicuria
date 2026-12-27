@@ -4,6 +4,7 @@ import {Plus,RefreshCw,Save,Settings,Trash2,UsersRound} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {checkedPayers,checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNumbers,payerProblem,readSettings,saveSetting,showCodes,showPayers,showWholeNumbers,
  type Code,type PayerCategory,type Setting,type SettingsView,type Value} from "../../lib/settings/client";
+import {nameAndWords,numberControl,offMeans} from "../../lib/facility-configuration/setting-view";
 import {Badge,ConfirmDialog,Field,FormActions,FormError,FormSection,InFrontDisclosure,StateMessage,useInFrontConfirm} from "../dashboards/kit";
 import styles from "./settings.module.css";
 /** Plain EN/FR words for CHOICE option codes; an unknown code is shown as itself. M19 consultation_fee_charge_point: TRIAGE | RECEPTION. */
@@ -32,24 +33,24 @@ export function choicesOf(s:Setting):string[]{
 
 type Lang="en"|"fr";
 const TEXT={
- en:{safetyOff:"Warning: this switches off an automatic safety check that protects patients.",title:"Hospital settings",intro:"Each change is recorded with your name and reason. Most settings apply to this hospital at once; a setting marked “Needs a second person” applies only after a second, independent person approves it.",governed:"Needs a second person",proposed:"Proposed. It applies after a second, independent person approves it.",confirmGoverned:"{name}: {from} → {to}. This is a proposal: it applies to this hospital only after a second, independent person approves it. It is recorded with your name and reason.",loading:"Loading settings",
+ en:{yes:"Yes",no:"No",withoutCheck:"Warning: with this, work goes on without a check that protects patients.",safetyOff:"Warning: this switches off an automatic safety check that protects patients.",title:"Hospital settings",intro:"Each change is recorded with your name and reason. Most settings apply to this hospital at once; a setting marked “Needs a second person” applies only after a second, independent person approves it.",governed:"Needs a second person",proposed:"Proposed. It applies after a second, independent person approves it.",confirmGoverned:"{name}: {from} → {to}. This is a proposal: it applies to this hospital only after a second, independent person approves it. It is recorded with your name and reason.",loading:"Loading settings",
   retry:"Try again",unavailable:"Settings are not available now.",denied:"Your role cannot view these settings.",readOnly:"Your role can view these settings, not change them.",
   shipped:"Default",range:"Allowed",list:"Codes use capital letters, digits and underscores. Both names are required.",locked:"These codes must stay",code:"Code",en:"Name in English",fr:"Name in French",add:"Add entry",remove:"Remove",entry:"Entry",
   badCode:"Use capital letters, digits or underscores, starting with a letter, with no duplicate.",badName:"Enter a name without the | sign.",badNumber:"Enter a whole number in the allowed range.",badReason:"Give a reason of at least 5 characters.",reason:"Reason for the change (5 to 300 characters)",
   save:"Save",saved:"Saved.",changed:"Changed, not saved",confirm:"Save this change?",confirmBody:"{name}: {from} → {to}. It applies to this hospital at once and is recorded with your name and reason.",cancel:"Cancel",invalid:"Check the value and the reason.",stale:"Another person changed this setting. The latest value is shown; check it and save again.",
-  order:"The warning or first value must not be higher than the critical or longest value.",failed:"Not saved. You can try again.",
+  order:"The warning, first or lowest value must stay below the critical, longest or highest value.",failed:"Not saved. You can try again.",
   ownCodes:"Codes as the hospital writes them: letters, digits, dots, underscores or hyphens. Both names are required.",badOwnCode:"Use the allowed characters only, with no duplicate.",
   badText:"Use at most {max} characters, in the form shown.",textRule:"At most {max} characters. Leave empty if not used.",textRequired:"Required: {min} to {max} characters, in the form shown.",badChoice:"Choose one of the options.",choose:"Choose",empty:"Not set",
   numbersRule:"1 to {n} whole numbers from {min} to {max}, each larger than the one before, separated by commas.",
   amountsRule:"1 to {n} different amounts in the smallest currency unit (for example cents), from {min} to {max}, separated by commas. Not set until the hospital enters its own.",badAmounts:"Enter 1 to {n} different whole amounts in the allowed range, separated by commas.",badNumbers:"Enter 1 to {n} whole numbers in the allowed range, each larger than the one before.",
   payersRule:"One entry per third-party payer: the payer reference and the hospital's category code (capital letters, digits and underscores). Not allowed as a category: {reserved}. With no entry, every payer is shown as not mapped.",
   payer:"Payer reference",category:"Category code",badPayer:"Enter the payer reference once, without the | sign (at most 120 characters).",badCategory:"Use capital letters, digits or underscores, starting with a letter, not a reserved name."},
- fr:{safetyOff:"Attention : ceci désactive un contrôle de sécurité automatique qui protège les patients.",title:"Paramètres de l'hôpital",intro:"Chaque modification est enregistrée avec votre nom et le motif. La plupart des paramètres s'appliquent aussitôt à cet hôpital ; un paramètre marqué « Nécessite une seconde personne » ne s'applique qu'après l'approbation d'une seconde personne, indépendante.",governed:"Nécessite une seconde personne",proposed:"Proposé. Il s'applique après l'approbation d'une seconde personne, indépendante.",confirmGoverned:"{name} : {from} → {to}. Il s'agit d'une proposition : elle ne s'applique à cet hôpital qu'après l'approbation d'une seconde personne, indépendante. Elle est enregistrée avec votre nom et le motif.",loading:"Chargement des paramètres",
+ fr:{yes:"Oui",no:"Non",withoutCheck:"Attention : avec ce choix, le travail continue sans un contrôle qui protège les patients.",safetyOff:"Attention : ceci désactive un contrôle de sécurité automatique qui protège les patients.",title:"Paramètres de l'hôpital",intro:"Chaque modification est enregistrée avec votre nom et le motif. La plupart des paramètres s'appliquent aussitôt à cet hôpital ; un paramètre marqué « Nécessite une seconde personne » ne s'applique qu'après l'approbation d'une seconde personne, indépendante.",governed:"Nécessite une seconde personne",proposed:"Proposé. Il s'applique après l'approbation d'une seconde personne, indépendante.",confirmGoverned:"{name} : {from} → {to}. Il s'agit d'une proposition : elle ne s'applique à cet hôpital qu'après l'approbation d'une seconde personne, indépendante. Elle est enregistrée avec votre nom et le motif.",loading:"Chargement des paramètres",
   retry:"Réessayer",unavailable:"Les paramètres ne sont pas disponibles.",denied:"Votre rôle ne permet pas de voir ces paramètres.",readOnly:"Votre rôle permet de voir ces paramètres, pas de les modifier.",
   shipped:"Valeur par défaut",range:"Autorisé",list:"Les codes utilisent des majuscules, des chiffres et le tiret bas. Les deux noms sont obligatoires.",locked:"Ces codes doivent rester",code:"Code",en:"Nom en anglais",fr:"Nom en français",add:"Ajouter une entrée",remove:"Retirer",entry:"Entrée",
   badCode:"Utilisez des majuscules, des chiffres ou le tiret bas, en commençant par une lettre, sans doublon.",badName:"Saisissez un nom sans le signe |.",badNumber:"Saisissez un nombre entier dans la plage autorisée.",badReason:"Indiquez un motif d’au moins 5 caractères.",reason:"Motif de la modification (5 à 300 caractères)",
   save:"Enregistrer",saved:"Enregistré.",changed:"Modifié, non enregistré",confirm:"Enregistrer cette modification ?",confirmBody:"{name} : {from} → {to}. Elle s'applique aussitôt à cet hôpital et est enregistrée avec votre nom et le motif.",cancel:"Annuler",invalid:"Vérifiez la valeur et le motif.",stale:"Une autre personne a modifié ce paramètre. La dernière valeur est affichée ; vérifiez-la puis enregistrez.",
-  order:"La valeur d'alerte ou la première valeur ne doit pas dépasser la valeur critique ou maximale.",failed:"Non enregistré. Vous pouvez réessayer.",
+  order:"La valeur d'alerte, la première ou la plus basse doit rester sous la valeur critique, maximale ou la plus haute.",failed:"Non enregistré. Vous pouvez réessayer.",
   ownCodes:"Codes tels que l'hôpital les écrit : lettres, chiffres, points, tirets bas ou tirets. Les deux noms sont obligatoires.",badOwnCode:"Utilisez uniquement les caractères autorisés, sans doublon.",
   badText:"Utilisez au plus {max} caractères, dans la forme indiquée.",textRule:"Au plus {max} caractères. Laissez vide si non utilisé.",textRequired:"Obligatoire : {min} à {max} caractères, dans la forme indiquée.",badChoice:"Choisissez une des options.",choose:"Choisir",empty:"Non défini",
   numbersRule:"De 1 à {n} nombres entiers de {min} à {max}, chacun plus grand que le précédent, séparés par des virgules.",
@@ -81,6 +82,14 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
   </>}
  </InFrontDisclosure>;
 }
+/** Why a module setting was not saved, in words. */
+export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed;};
+/** The words of a number that only means yes or no, or whose numbers have names; empty when it is an ordinary number. */
+export function numberAnswers(s:{type?:string;min?:number;max?:number;labelEn?:string;labelFr?:string},lang:Lang):{value:string;label:string}[]{
+ if(s.type!=="INTEGER")return [];
+ const {words}=nameAndWords((lang==="fr"?s.labelFr:s.labelEn)??""),control=numberControl(s.min,s.max,words),off=offMeans(words);
+ return control.kind==="switch"?[{value:"1",label:TEXT[lang].yes},{value:"0",label:TEXT[lang].no+(off?": "+off:"")}]:control.kind==="select"?control.options:[];
+}
 /** One line for a value of a module setting. */
 export function shown(value:Value,lang:Lang,choice=false){
  if(value===null||value===undefined)return TEXT[lang].empty;
@@ -92,7 +101,7 @@ export function shown(value:Value,lang:Lang,choice=false){
  return "payer" in first?showPayers(value as PayerCategory[]):(value as Code[]).map(x=>x[lang]).join(", ");
 }
 /** The editor of one setting. The hospital settings page opens it for a single setting; `safety` marks an automatic safety check (1 = on, 0 = off). */
-export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,setNotice,safety=false}:{safety?:boolean;base:string;lang:Lang;setting:Setting;canEdit:boolean;onView:(v:SettingsView)=>void;reload:()=>Promise<void>;notice:string;setNotice:(n:string)=>void}){
+export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,setNotice,safety=false,safetyWhenOn=false}:{safety?:boolean;/** Switching it on takes a check away. */safetyWhenOn?:boolean;base:string;lang:Lang;setting:Setting;canEdit:boolean;onView:(v:SettingsView)=>void;reload:()=>Promise<void>;notice:string;setNotice:(n:string)=>void}){
  const t=TEXT[lang];
  const list=s.type==="CODES",payers=s.type==="PAYER_CATEGORIES",amounts=s.type==="AMOUNTS",numbers=s.type==="WHOLE_NUMBERS"||amounts;
  // A hospital's own list (its ward codes, for example) is written as the hospital writes it; a list of capital-letter codes is typed in capitals.
@@ -103,7 +112,10 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const [reason,setReason]=useState("");
  const [busy,setBusy]=useState(false);const [tried,setTried]=useState(false);const [asking,setAsking]=useState(false);
  const attempt=useRef<{content:string;id:string}|null>(null);
- const label=lang==="fr"?s.labelFr:s.labelEn;
+ // A number that only means yes or no, or whose numbers have names (1 = Monday), is chosen by its words; the service still receives the number.
+ const answers=numberAnswers(s,lang),label=answers.length?nameAndWords(lang==="fr"?s.labelFr:s.labelEn).name:lang==="fr"?s.labelFr:s.labelEn;
+ // A single named number (0 = midnight) stays in the hint: the box is still a number.
+ const say=(v:Value)=>answers.find(o=>o.value===String(v))?.label??shown(v,lang,choice);
  const choices=choicesOf(s),choice=s.type==="CHOICE"||choices.length>0;
  // A governed setting (two-person rule) carries its open proposal, or null: saving only proposes the change.
  const governed="proposal" in s;
@@ -120,7 +132,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const changePair=(i:number,part:Partial<PayerCategory>)=>setPairs(old=>old.map((x,n)=>n===i?{...x,...part}:x));
  // Inside the in-front settings dialog the question is asked in that dialog's own bar, so no second modal stacks on it.
  const inFrontConfirm=useInFrontConfirm();
- const question=()=>(safety&&s.value!==0&&value===0?t.safetyOff+" ":"")+(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",shown(s.value,lang,choice)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:shown(value,lang,choice));
+ const question=()=>(safety&&typeof value==="number"&&value<Number(s.value)?t.safetyOff+" ":safetyWhenOn&&typeof value==="number"&&value>Number(s.value)?t.withoutCheck+" ":"")+(governed?t.confirmGoverned:t.confirmBody).replace("{name}",label).replace("{from}",say(s.value)).replace("{to}",list?shown(entries,lang):payers?shown(pairs,lang):value===null||(Array.isArray(value)&&!numbers)?number:say(value));
  const ask=()=>{
   setTried(true);
   if(value===null||!valueOk||!reasonOk){setNotice(t.invalid);return;}
@@ -145,12 +157,14 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
  const numbersRule=(amounts?t.amountsRule:t.numbersRule).replace("{n}",String(most)).replace("{min}",String(s.min)).replace("{max}",String(s.max));
  const rules=list?(own?t.ownCodes:t.list)+(s.locked.length?" "+t.locked+": "+s.locked.join(", ")+".":""):choice?t.range+": "+choices.map(o=>choiceWord(o,lang)).join(", ")+".":s.type==="TEXT"?textRule:
   numbers?numbersRule:payers?t.payersRule.replace("{reserved}",reserved.join(", ")):t.range+": "+s.min+" – "+s.max+".";
- const standard=t.shipped+": "+shown(s.default,lang,choice)+". "+rules;
+ const standard=t.shipped+": "+say(s.default)+"."+(answers.length?"":" "+rules);
  const saved=notice===t.saved||notice===t.proposed||notice===t.stale;
  return <form className={"form-stack "+styles.row} noValidate onSubmit={e=>{e.preventDefault();ask();}}>
   <FormSection legend={label} note={standard}>
    {governed&&<Badge tone="info" icon={UsersRound}>{t.governed}</Badge>}
-   {s.type==="INTEGER"&&<Field label={label} lang={lang} required hint={t.range+": "+s.min+" – "+s.max} error={tried&&!valueOk?t.badNumber:null}>
+   {answers.length>0&&<Field label={label} lang={lang} required error={tried&&!valueOk?t.badChoice:null}>
+    <select value={number} disabled={off} onChange={e=>setNumber(e.target.value)}>{!answers.some(o=>o.value===number)&&<option value="">{t.choose}</option>}{answers.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>}
+   {s.type==="INTEGER"&&!answers.length&&<Field label={label} lang={lang} required hint={t.range+": "+s.min+" – "+s.max} error={tried&&!valueOk?t.badNumber:null}>
     <input type="text" inputMode="numeric" autoComplete="off" value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}
    {numbers&&<Field label={label} lang={lang} required hint={numbersRule} error={tried&&!valueOk?(amounts?t.badAmounts:t.badNumbers).replace("{n}",String(most)):null}>
     <input type="text" inputMode="numeric" autoComplete="off" spellCheck={false} value={number} disabled={off} onChange={e=>setNumber(e.target.value)}/></Field>}

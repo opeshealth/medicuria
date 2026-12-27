@@ -6,11 +6,13 @@
  */
 import {isPatientNumber,patientNumberSearch,samePatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
-import {allUnits,api,type LabResult,type Result,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
+import {allUnits,api,type LabResult,type Result,type Trace,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
+import {pastValidity,readBloodOptions,reasonMissing,type BloodProduct} from "../../../lib/blood-bank/options";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
 import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
-import {nameOf,staffNames} from "./staff-names";
+import {nameOf,personOf,staffNames} from "./staff-names";
 import {PATIENT_KEY} from "./patient-lookup";
+import {requestLog,unitLog} from "../../../lib/blood-bank/unit-history.mjs";
 import {coded} from "../../blood-bank/unit-handoff";
 import {findPatients} from "../../../lib/registry/find-patients";
 import {paymentWords} from "../../../lib/payment-state";
@@ -21,9 +23,12 @@ import type {ActResult,Bi,Choices,Connector,Connectors,Field,Input,RegRow} from 
 const base="/workforce/blood-bank";
 const WHY_CODED:Bi=b("the blood bank service takes a coded reason (letters, digits and . _ : / -) and the unit's version, not a free note, and some steps also need a scanned bag or a named person. Use the working screen.",
  "le service de la banque de sang attend un motif codé (lettres, chiffres et . _ : / -) et la version de l’unité, pas une note libre ; certaines étapes demandent aussi un sac scanné ou une personne nommée. Utilisez l’écran de travail.");
+/** The bag is kept longer than the hospital's reservation time: said on the line; a person of the blood bank frees it. */
+const HOLD_ENDED:Bi=b("Reservation ended","Réservation terminée");
 const unitRow=(u:Unit,st:string,v:Record<string,string>):RegRow=>({id:u.unitRef,key:u.unitId,st,version:u.version,raw:u,patientRef:u.reservation?.patientRef,
  // Reserved and not paid: said on the list, so the patient goes to the cashier before the bag is asked for.
  ...(u.paymentHolds===true?{mark:b(paymentWords(u,"lab",false),paymentWords(u,"lab",true))}:{}),
+ ...(u.reservation?.holdEnded===true?{mark:HOLD_ENDED}:{}),
  v:{...v},at:u.receivedAt,log:[]});
 /** The hospital day of a moment, so a bag collected or expiring near midnight shows the right day. */
 const day=(v:unknown)=>str(v)?facilityDayOf(str(v))??utcDay(v):"";
@@ -47,7 +52,7 @@ const TX_WHAT:Record<string,Bi>={START:b("Transfusion started","Transfusion dém
 const timeline=async(row:RegRow)=>{
  const [r,names]=await Promise.all([api<TxEvent[]>("GET","transfusion/"+row.key),staffNames()]);
  if(!r.ok)return null;
- return {log:r.data.map(e=>({at:e.recordedAt,by:nameOf(names,e.actorId),what:e.observationCode==="ESCALATED_TO_DOCTOR"?b("Doctor told","Médecin prévenu"):TX_WHAT[e.kind]??b(words(e.kind),words(e.kind)),
+ return {log:r.data.map(e=>({at:e.recordedAt,by:personOf(names,e.actorId),what:e.observationCode==="ESCALATED_TO_DOCTOR"?b("Doctor told","Médecin prévenu"):TX_WHAT[e.kind]??b(words(e.kind),words(e.kind)),
   note:[e.note??"",e.volumeMl!=null?e.volumeMl+" mL":""].filter(Boolean).join(" · ")||undefined}))};
 };
 
@@ -55,6 +60,13 @@ const timeline=async(row:RegRow)=>{
  * a unit is found by its exact number, a patient by the exact patient reference, a carrier among the staff on shift who may receive
  * custody. Grouping, crossmatch, compatibility, the independent receiver and the two bedside checks stay the service's checks. */
 const fail=(error:string,status=400):ActResult=>({ok:false,error,status});
+/** The history of a bag: the service's own trace of it. Only some jobs may read it, because it names patients; the others read that, never "nothing recorded". */
+const unitHistory=async(row:RegRow)=>{
+ const u=row.raw as Partial<Unit>|undefined;if(!u?.unitId)return {};
+ const [r,names]=await Promise.all([api<Trace[]>("GET","trace/"+u.unitId),staffNames()]);
+ if(!r.ok)return r.status===403?{unread:b("The history of a bag is shown only to the people who may read the blood bank's trace.","L’historique d’une poche n’est montré qu’aux personnes autorisées à lire la traçabilité de la banque de sang.")}:null;
+ return {log:unitLog(r.data,id=>personOf(names,id))};
+};
 /** What the person wrote, or null when it is longer than the service keeps (500): then it is refused with a sentence, never cut. */
 const words500=(v:unknown):string|null=>{const x=str(v).trim();return x.length>500?null:x;};
 const done=(r:{ok:true}|{ok:false;error:string;status:number}):ActResult=>r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
@@ -137,15 +149,30 @@ const testsOf=(rules:Rule[]|null|undefined,product:string)=>{
  for(const x of rules??[]){const m=x.kind==="SCREENING"?/^(.+) · (.+) = (.+)$/.exec(x.label):null;if(m&&m[1]===product&&!out.has(m[2]))out.set(m[2],m[3]);}
  return out;
 };
+/** The tests asked for a bag: those of its screening rules and those the hospital requires (blood_screening_tests_required), because the service holds
+ * the bag for either. A required test without a rule is asked as negative or positive. A product without any rule asks nothing: it needs its rules first. */
+const testsAsked=(rules:Rule[]|null|undefined,required:readonly BloodProduct[]|undefined,product:string)=>{
+ const out=testsOf(rules,product);
+ if(out.size)for(const x of required??[])if(!out.has(x.code))out.set(x.code,"NEGATIVE");
+ return out;
+};
+/** Said above the list: a required test that no screening rule names. Not a stop. */
+const unruledTests=(rules:Rule[]|null,required:readonly BloodProduct[]|undefined):{warn?:Bi}=>{
+ const products=[...new Set((rules??[]).flatMap(x=>{const m=x.kind==="SCREENING"?/^(.+) · .+ = .+$/.exec(x.label):null;return m?[m[1]]:[];}))];
+ const left=(required??[]).flatMap(x=>{const on=products.filter(p=>!testsOf(rules,p).has(x.code));return on.length?[{x,on}]:[];});
+ return left.length?{warn:b("No screening rule says which result is good for: "+left.map(({x,on})=>x.en+" ("+on.map(productWord).join(", ")+")").join("; ")+". A positive result holds the bag. Add the rule in the working screen, tab Blood bank rules.",
+  "Aucune règle de dépistage ne dit quel résultat est bon pour : "+left.map(({x,on})=>x.fr+" ("+on.map(p=>PRODUCT_FR[p]??p).join(", ")+")").join(" ; ")+". Un résultat positif retient la poche. Ajoutez la règle dans l’écran de travail, onglet Règles de la banque de sang.")}:{};
+};
 /** The other answer of a test: anything the hospital does not accept sends the bag to quarantine at the second check (service rule). */
 const OPPOSITE:Record<string,string>={NEGATIVE:"POSITIVE",NEG:"POS",NON_REACTIVE:"REACTIVE","NON-REACTIVE":"REACTIVE",NOT_DETECTED:"DETECTED",ABSENT:"PRESENT"};
 const RESULT:Record<string,Bi>={NEGATIVE:b("Negative","Négatif"),NEG:b("Negative","Négatif"),POSITIVE:b("Positive","Positif"),POS:b("Positive","Positif"),NON_REACTIVE:b("Non-reactive","Non réactif"),
  "NON-REACTIVE":b("Non-reactive","Non réactif"),REACTIVE:b("Reactive","Réactif"),NOT_DETECTED:b("Not detected","Non détecté"),DETECTED:b("Detected","Détecté"),ABSENT:b("Absent","Absent"),PRESENT:b("Present","Présent"),
  NOT_ACCEPTED:b("Any other result","Tout autre résultat")};
 const TEST:Record<string,Bi>={HIV:b("HIV","VIH"),HBSAG:b("Hepatitis B (HBsAg)","Hépatite B (AgHBs)"),HCV:b("Hepatitis C","Hépatite C"),SYPHILIS:b("Syphilis","Syphilis"),MALARIA:b("Malaria","Paludisme")};
-const testField=([test,accepted]:[string,string]):Field=>{
+const testField=([test,accepted]:[string,string],required?:readonly BloodProduct[]):Field=>{
+ const own=required?.find(x=>x.code===test);
  const other=OPPOSITE[upper(accepted)]??"NOT_ACCEPTED";
- return {k:"test:"+test,l:TEST[upper(test)]??b(words(test),words(test)),t:"select",r:true,o:[accepted,other].map(v=>({v,l:RESULT[upper(v)]??b(words(v),words(v))}))};
+ return {k:"test:"+test,l:TEST[upper(test)]??(own?b(own.en,own.fr):b(words(test),words(test))),t:"select",r:true,o:[accepted,other].map(v=>({v,l:RESULT[upper(v)]??b(words(v),words(v))}))};
 };
 
 /* ---------- Keeping a bag for its patient. ---------- */
@@ -200,6 +227,7 @@ const withReason=async(input:Input,go:(reasonCode:string)=>ReturnType<typeof uni
  return code?done(await go(code)):fail("reason_required");
 };
 const units:Connector={
+ detail:unitHistory,
  read:async()=>{
   const [all,rules]=await Promise.all([allUnits(),rulesInForce()]);
   const r=fromClient(all,list=>list.map(u=>{
@@ -234,7 +262,7 @@ const units:Connector={
 const intakeState=(u:Unit)=>upper(u.state)==="QUARANTINED"?"REJECTED":(u.screeningResults??0)>0?"PENDING":"HELD";
 const intake:Connector={
  read:async()=>{
-  const [open,bags,rules]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce()]);
+  const [open,bags,rules,options]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce(),readBloodOptions()]);
   const r=fromClient(open,list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
    unitRow(u,intakeState(u),{f0:str(u.originRef)&&u.originRef!=="NOT_RECORDED"?str(u.originRef):u.unitRef,f1:day(u.collectedAt),f2:productWord(u.productCode),f3:u.groupCode,f4:str(u.storageCode)||str(u.intakeStorageCode)})));
   if(r.phase!=="ready")return r;
@@ -242,14 +270,14 @@ const intake:Connector={
   // the bag number and the collection day are not typed again; the blood group and the place are never guessed.
   const fromDonors:RegRow[]=(bags.ok?bags.data:[]).map(x=>({id:str(x.bagRef),key:x.donorId,st:"NEW",raw:x,at:x.updatedAt??null,log:[],
    v:{f0:str(x.bagRef),f1:x.updatedAt?facilityDayOf(x.updatedAt)??day(x.updatedAt):"",f2:"Whole blood",f3:"",f4:""}}));
-  return {phase:"ready",...missingRules(rules),rows:[...fromDonors,...r.rows],ctx:{rules,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
+  return {phase:"ready",...unruledTests(rules,options.screeningTests),...missingRules(rules),rows:[...fromDonors,...r.rows],ctx:{rules,required:options.screeningTests,choices:{f4:placeChoice(rules)},start:onePlace(rules),fill:Object.fromEntries(fromDonors.map(x=>[x.key,Object.fromEntries(Object.entries(x.v).filter(([,v])=>v))]))}};
  },
  // Release to stock (second person): goes to the place written at intake. The service checks the results against the hospital's rules, the
  // place, the expiry and that this is another person; a unit with an unaccepted result is quarantined instead and then reads Refused.
  act:{
-  // Record screening results: one answer for each test the hospital's rules ask for this product. The person who writes them cannot release the bag (service rule).
+  // Record screening results: one answer for each test the hospital's rules or its list of required tests ask for this product. The person who writes them cannot release the bag (service rule).
   a0:async(row,input,ctx)=>{
-   const u=row.raw as Unit,tests=testsOf((ctx as {rules?:Rule[]|null}|null|undefined)?.rules,u.productCode);
+   const u=row.raw as Unit,c=ctx as {rules?:Rule[]|null;required?:readonly BloodProduct[]}|null|undefined,tests=testsAsked(c?.rules,c?.required,u.productCode);
    if(!tests.size)return fail("screening_policy_not_configured",409);
    return done(await unitStep(u,"RECORD_SCREENING",{results:[...tests.keys()].map(testCode=>({testCode,resultCode:str(input["test:"+testCode])}))}));
   },
@@ -262,8 +290,8 @@ const intake:Connector={
   a2:async(row,input)=>withReason(input,reasonCode=>unitStep(row.raw as Unit,"QUARANTINE",{reasonCode})),
  },
  actFields:(row,step,ctx)=>{
-  const u=row.raw as Unit,rules=(ctx as {rules?:Rule[]|null}|null|undefined)?.rules;
-  return step==="a0"?[...testsOf(rules,u.productCode)].map(testField):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
+  const u=row.raw as Unit,c=ctx as {rules?:Rule[]|null;required?:readonly BloodProduct[]}|null|undefined,rules=c?.rules;
+  return step==="a0"?[...testsAsked(rules,c?.required,u.productCode)].map(x=>testField(x,c?.required)):step==="a1"&&!str(u.intakeStorageCode)?[placeField(rules)]:[];
  },
  // Receive a unit (V1260): the service gives the local unit number and the expiry from the facility's shelf life for the product.
  // Release: the service takes the second-check right or the screening-review right (BloodStore.requireChecker); a reject needs the review right.
@@ -280,9 +308,10 @@ const MATCH:Record<string,string>={COMPATIBLE:"Compatible",INCOMPATIBLE:"Not com
 const labRow=(x:LabResult,all:LabResult[],names:Map<string,string>):RegRow=>({id:x.sampleRef,key:x.resultId,version:x.version,raw:x,patientRef:x.patientRef,at:x.recordedAt,
  st:x.status==="RECORDED"?"PENDING":x.status==="VERIFIED"?"OK":x.status==="REJECTED"?"REJECTED":"CLOSED",
  v:{f0:"",f1:x.sampleRef,f2:patientGroupOf(x,all),f3:str(x.unitRef),f4:MATCH[str(x.resultCode)]??str(x.resultCode),f5:day(x.validUntil)},
- log:[{at:x.recordedAt,by:nameOf(names,x.recordedBy),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
-  ...(x.decidedAt?[{at:x.decidedAt,by:nameOf(names,x.decidedBy),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
-  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:nameOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
+ log:[{at:x.recordedAt,by:personOf(names,x.recordedBy),what:(x.kind==="GROUPING"?b("Blood group recorded","Groupe sanguin saisi"):b("Cross-match recorded","Épreuve de compatibilité saisie"))},
+  ...(x.pastValidity===true?[{at:x.recordedAt,by:personOf(names,x.recordedBy),what:b("Sample used longer than the hospital's days. Reason: "+(x.pastValidityReason||"not given"),"Échantillon utilisé au-delà des jours prévus. Motif : "+(x.pastValidityReason||"non indiqué"))}]:[]),
+  ...(x.decidedAt?[{at:x.decidedAt,by:personOf(names,x.decidedBy),what:(x.status==="VERIFIED"?x.singlePerson?b("Verified by the same person","Validé par la même personne"):b("Verified by a second person","Validé par une deuxième personne"):b("Decided","Décidé"))}]:[]),
+  ...(x.secondCheckedAt?[{at:x.secondCheckedAt,by:personOf(names,x.secondCheckedBy),what:b("Second check done afterwards","Second contrôle fait après")}]:[])]});
 /** Verifies or refuses a laboratory result at the version read; the service decides who may. */
 const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
  if(input.answer==="WRONG"&&str(input.note).trim().length>300)return fail("text_over_300");
@@ -294,11 +323,11 @@ const verify=async(row:RegRow,input:Input):Promise<ActResult>=>{
 };
 const compat:Connector={
  read:async()=>{
-  const [list,names,open,asked]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),staffNames(),allUnits({open:"true"}),allPages<BloodReq>("requests")]);
+  const [list,names,open,asked,options]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),staffNames(),allUnits({open:"true"}),allPages<BloodReq>("requests"),readBloodOptions()]);
   const bags=open.ok?open.data:[];
   const r=fromClient(list,l=>l.map(x=>{
-   const kept=x.kind==="CROSSMATCH"&&bags.some(u=>u.unitId===x.unitId&&upper(u.state)==="RESERVED"&&u.reservation?.patientRef===x.patientRef);
-   return {...labRow(x,l,names),raw:{...x,kept},...(kept?{facts:[[b("Kept for the patient","Gardée pour le patient"),str(x.unitRef)]] as [Bi,string][]}:{})};
+   const bag=x.kind!=="CROSSMATCH"?undefined:bags.find(u=>u.unitId===x.unitId&&upper(u.state)==="RESERVED"&&u.reservation?.patientRef===x.patientRef),kept=!!bag;
+   return {...labRow(x,l,names),raw:{...x,kept},...(bag?.reservation?.holdEnded===true?{mark:HOLD_ENDED}:{}),...(kept?{facts:[[b("Kept for the patient","Gardée pour le patient"),str(x.unitRef)]] as [Bi,string][]}:{})};
   }));
   if(r.phase!=="ready"||!list.ok)return r;
   // Requests that no cross-match answers yet come first, as New: the form then opens with their patient, who is not searched a second time.
@@ -308,9 +337,12 @@ const compat:Connector={
   const free=bags.filter(u=>upper(u.state)==="AVAILABLE"&&!expired(u)).sort((x,y)=>str(x.expiresAt).localeCompare(str(y.expiresAt)));
   const choices:Choices={f3:{list:open.ok?free.map(u=>({v:u.unitRef,l:b([u.groupCode,productWord(u.productCode),day(u.expiresAt)].join(" · "),[u.groupCode,PRODUCT_FR[u.productCode]??u.productCode,day(u.expiresAt)].join(" · "))})):null,
    other:b("No free bag has this number.","Aucune poche libre ne porte ce numéro."),unread:b("The free bags could not be read. Write the number on the bag.","Les poches libres n’ont pas pu être lues. Écrivez le numéro de la poche.")}};
-  return {...r,rows:[...waiting,...r.rows],ctx:{choices,fill:Object.fromEntries(waiting.map(x=>[x.key,{[PATIENT_KEY]:x.patientRef}]))}};
+  return {...r,rows:[...waiting,...r.rows],ctx:{choices,
+   // The last day the sample may be used, from the hospital's setting; an earlier day can be chosen.
+   start:{f5:facilityDayOf(new Date(Date.now()+options.sampleValidityDays*86_400_000).toISOString())??""},fill:Object.fromEntries(waiting.map(x=>[x.key,{[PATIENT_KEY]:x.patientRef}]))}};
  },
  patientField:"f0",
+ createFields:[{k:"longer",l:b("Why the sample can still be used, only when its end is later than the hospital's days","Pourquoi l’échantillon peut encore servir, seulement si sa fin dépasse les jours prévus par l’hôpital"),t:"text",r:false}],
  // Only a bag that is kept now can be freed.
  offers:(row,step)=>step!=="a1"||(row.raw as {kept?:boolean}).kept===true,
  act:{a0:verify,
@@ -325,18 +357,22 @@ const compat:Connector={
   const patientRef=await patientOf(input[PATIENT_KEY]||input.f0),validUntil=dayEnd(input.f5),sampleRef=codeOf(input.f1);
   if(!patientRef)return fail("patient_not_found_exactly");
   if(!validUntil||!sampleRef)return fail("invalid_blood_reference");
+  // Past the hospital's days the reason goes with the results; the service refuses only where the hospital chose that, never for an emergency.
+  const options=await readBloodOptions(),longer=str(input.longer).trim().slice(0,300);
+  if(await reasonMissing(patientRef,validUntil,longer,options))return fail("blood_sample_reason_needed",409);
+  const why=longer.length>=3&&pastValidity(validUntil,options.sampleValidityDays)?{pastValidityReason:longer}:{};
   const u=await unitByNumber(input.f3);if(!isUnit(u))return u;
   // The group of this sample is recorded once: a second bag, or a retry after the cross-match failed, does not write it again for another check.
   const before=await api<LabResult[]>("GET","lab-results",{query:{limit:200}});
   const known=before.ok&&before.data.some(x=>x.kind==="GROUPING"&&(x.status==="RECORDED"||x.status==="VERIFIED")&&x.patientRef.toLowerCase()===patientRef.toLowerCase()
    &&x.sampleRef===sampleRef&&x.groupCode===str(input.f2)&&Date.parse(x.validUntil)>=Date.parse(validUntil));
   if(!known){
-   const g=await sendOnce("lab-results",{kind:"GROUPING",patientRef,groupCode:str(input.f2),sampleRef,validUntil});
+   const g=await sendOnce("lab-results",{kind:"GROUPING",patientRef,groupCode:str(input.f2),sampleRef,validUntil,...why});
    if(!g.ok)return done(g);
   }
   // "Compatible" is written with the word the hospital's own rule accepts, when it has one word for it.
   const accepted=[...new Set((await rulesInForce()??[]).map(x=>x.crossmatchAcceptedResult).filter((x):x is string=>!!x))];
-  return done(await sendOnce("lab-results",{kind:"CROSSMATCH",patientRef,unitId:u.unitId,resultCode:str(input.f4)!=="Compatible"?"INCOMPATIBLE":accepted.length===1?accepted[0]:"COMPATIBLE",sampleRef,validUntil}));
+  return done(await sendOnce("lab-results",{kind:"CROSSMATCH",patientRef,unitId:u.unitId,resultCode:str(input.f4)!=="Compatible"?"INCOMPATIBLE":accepted.length===1?accepted[0]:"COMPATIBLE",sampleRef,validUntil,...why}));
  },
  classic:base+"/compatibility-and-reservation?classic=1",
 };
@@ -367,13 +403,14 @@ const giveOut=async(input:Input):Promise<ActResult>=>{
   return done(await unitStep(u,"ISSUE",{receiverId:who[0].receiverId,transportRef:codeOf(input.f4),...(str(input.unpaidWhy).trim()?{paymentOverrideReason:str(input.unpaidWhy).trim()}:{})}));
  };
 const issue:Connector={
+ detail:unitHistory,
  read:async()=>{
   const [open,names,on,rules]=await Promise.all([allUnits({open:"true"}),staffNames(),api<{receiverId:string}[]>("GET","custody-receivers"),rulesInForce()]);
   const carriers=on.ok?on.data.map(x=>({v:x.receiverId.toLowerCase(),n:names.get(x.receiverId.toLowerCase())??""})).filter(x=>x.n).sort((x,y)=>x.n.localeCompare(y.n)):null;
   const r=fromClient(open,list=>list.filter(u=>["RESERVED","ISSUED","RETURNED"].includes(upper(u.state))).map(u=>{
    const s=upper(u.state),x=u.reservation;
    const row=unitRow(u,s==="RESERVED"?"NEW":s==="ISSUED"?(x?.wardReceivedAt?"DONE":"SENT"):"HELD",{f0:u.unitRef,f1:"",f2:nameOf(names,x?.issueReceiver),f3:x?.issuedAt?showTime(x.issuedAt,{part:"time"}):"",f4:""});
-   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:nameOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
+   return {...row,log:x?.wardReceivedAt?[{at:x.wardReceivedAt,by:personOf(names,x.wardReceivedBy),what:b("Received on the ward","Réceptionnée dans le service")}]:[]};
   }));
   // The colleagues on shift who may take the bag are offered by name; one alone is written already.
   const choices:Choices={f2:{list:carriers?.map(x=>({v:x.n,l:b(x.n,x.n)}))??null,other:b("Nobody on shift who may take blood has this name.","Personne de service habilité à prendre le sang ne porte ce nom."),
@@ -411,6 +448,7 @@ const issue:Connector={
  classic:base+"/blood-unit-issue-and-return?classic=1",
 };
 const verifyScreen:Connector={
+ detail:unitHistory,
  read:async()=>fromClient(await allUnits({state:"ISSUED"}),list=>list.filter(u=>upper(u.state)==="ISSUED").map(u=>
   unitRow(u,(u.reservation?.bedsideChecksPassed??0)>=2?"OK":"PENDING",{f0:"",f1:u.unitRef,f2:"",f3:""}))),
  // The witness scans the bag and the wristband like the first nurse; the service refuses the same person twice.
@@ -474,7 +512,7 @@ const reactions:Connector={
  read:async()=>{const [list,names]=await Promise.all([api<OpenReaction[]>("GET","open-reactions"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.unitRef,key:x.unitId,version:x.version,raw:x,patientRef:x.patientRef,at:x.reportedAt,
   // Reported means under investigation: the doctors were told at once, so there is no separate step to start it. What is left is the doctor's conclusion.
   st:"PROGRESS",v:{f0:"",f1:x.unitRef,f2:[x.category?words(x.category):"",x.severity?words(x.severity):""].filter(Boolean).join(" · "),f3:""},
-  log:x.reportedAt?[{at:x.reportedAt,by:nameOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
+  log:x.reportedAt?[{at:x.reportedAt,by:personOf(names,x.reportedBy),what:b("Reaction reported","Réaction signalée")}]:[]})));},
  detail:timeline,
  // Conclude: the review by a doctor who is not the one who reported it (service rule). The reason written is the conclusion.
  act:{a1:async(row,input)=>{const x=row.raw as OpenReaction,note=words500(input.why);if(note===null)return fail("text_over_500");return done(await sendOnce("action/"+x.unitId,{action:"REVIEW_REACTION",expectedVersion:x.version,
@@ -550,14 +588,14 @@ const donors:Connector={
   "l’aptitude est vérifiée par le service selon les limites d’âge et d’hémoglobine de l’hôpital ; le prélèvement utilise le numéro de poche saisi à l’enregistrement du donneur, ou le demande."),
 };
 /** Ward and doctor blood requests (V600/V630, GET/POST M15/requests through the blood bank proxy). */
-type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null;refusalReason?:string|null;
+type BloodReq={requestId:string;patientRef:string;product:string;units:number;urgency:string;indication:string;status:string;version:number;requestedBy?:string;createdAt?:string;decidedAt?:string|null;decidedBy?:string|null;refusalReason?:string|null;
  haemoglobin?:number|null;consentRecorded?:boolean;requiredBy?:string|null;
  /** V1334: a doctor signed that the blood is given before the group and cross-match are known. */
  emergencyReason?:string|null;emergencySignedBy?:string|null;emergencySignedAt?:string|null;emergencyReviewedBy?:string|null;emergencyReviewedAt?:string|null;emergencyReviewOutcome?:string|null};
 /** The emergency release of a request, as lines of its history. */
 const releaseLog=(x:BloodReq,names:Map<string,string>)=>[
- ...(x.emergencySignedAt?[{at:x.emergencySignedAt,by:nameOf(names,x.emergencySignedBy),what:b("Emergency release signed","Délivrance en urgence vitale signée"),note:x.emergencyReason??undefined}]:[]),
- ...(x.emergencyReviewedAt?[{at:x.emergencyReviewedAt,by:nameOf(names,x.emergencyReviewedBy),what:x.emergencyReviewOutcome==="JUSTIFIED"?b("Emergency release reviewed: justified","Délivrance en urgence revue : justifiée"):b("Emergency release reviewed: not justified","Délivrance en urgence revue : non justifiée")}]:[])];
+ ...(x.emergencySignedAt?[{at:x.emergencySignedAt,by:personOf(names,x.emergencySignedBy),what:b("Emergency release signed","Délivrance en urgence vitale signée"),note:x.emergencyReason??undefined}]:[]),
+ ...(x.emergencyReviewedAt?[{at:x.emergencyReviewedAt,by:personOf(names,x.emergencyReviewedBy),what:x.emergencyReviewOutcome==="JUSTIFIED"?b("Emergency release reviewed: justified","Délivrance en urgence revue : justifiée"):b("Emergency release reviewed: not justified","Délivrance en urgence revue : non justifiée")}]:[])];
 /** "Ward: ..." and "Prescriber: ..." as the drawn request form writes them under the indication (create below). */
 const lineOf=(text:string,label:string)=>text.split("\n").find(l=>l.startsWith(label+": "))?.slice(label.length+2).trim()??"";
 const indicationOf=(text:string)=>text.split("\n").filter(l=>!/^(Ward|Prescriber): /.test(l)).join("\n").trim();
@@ -570,7 +608,7 @@ const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|bo
 };
 const requests:Connector={
  read:async()=>{const [list,names]=await Promise.all([allPages<BloodReq>("requests"),staffNames()]);return fromClient(list,l=>l.map(x=>({id:x.requestId.slice(0,8).toUpperCase(),key:x.requestId,st:REQ_ST[upper(x.status)]??"NEW",
-  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:[...releaseLog(x,names),...(x.refusalReason?[{at:x.decidedAt??null,what:b("Cannot supply","Indisponible"),note:x.refusalReason}]:[])],
+  version:x.version,raw:x,patientRef:x.patientRef,at:x.createdAt??null,log:requestLog(x,id=>personOf(names,id),releaseLog(x,names)),
   v:{f0:"",f1:lineOf(x.indication,"Ward"),f2:productWord(x.product),f3:String(x.units),f4:Object.keys(URGENCY).find(k=>URGENCY[k]===x.urgency)??words(x.urgency),f5:indicationOf(x.indication),
    f6:lineOf(x.indication,"Prescriber")||nameOf(names,x.requestedBy),f7:String(x.consentRecorded===true)}})));},
  // What the doctor's form also sends and the drawn columns do not carry: the technician reads it on the opened request.

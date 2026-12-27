@@ -5,7 +5,7 @@
 // m38:device_manage, hospital scope, idempotency and the audit trail, and the UI offers it only after a verified identity.
 const uuid = "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[1-8][a-fA-F0-9]{3}-[89aAbB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}";
 const re = (p: string) => new RegExp("^" + p + "$");
-const GET_ROUTES = [`devices/${uuid}/cursor`, "devices/pending-erasures", `sync/batches/${uuid}/receipt`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations", "facility-settings"].map(re);
+const GET_ROUTES = [`devices/${uuid}/cursor`, "devices/pending-erasures", `sync/batches/${uuid}/receipt`, "status", "devices", "heads", "contracts", "commands", `commands/${uuid}`, "conflicts", `conflicts/${uuid}`, "transfers", "reconciliations", "facility-settings", "facility-settings/history"].map(re);
 const POST_ROUTES = [
  "devices", "sync/batches", `devices/${uuid}/revocation`, `devices/${uuid}/enrollment-verification`, `devices/${uuid}/enrollment-reissue`, `conflicts/${uuid}/resolution`, "transfers", `transfers/${uuid}/freeze`, `transfers/${uuid}/fence`,
  `transfers/${uuid}/decision`, `transfers/${uuid}/completion`, `transfers/${uuid}/abort`,
@@ -20,7 +20,10 @@ export function isSafeSegments(parts: unknown): parts is string[] {
  return Array.isArray(parts) && parts.length >= 1 && parts.length <= 3 &&
   parts.every(p => typeof p === "string" && p.length > 0 && p.length <= 80 && !p.includes("%") && !p.includes(".."));
 }
-const QUERY_KEYS = new Set(["status", "deviceId", "outcome", "page", "size"]);
+const QUERY_KEYS = new Set(["status", "deviceId", "outcome", "page", "size",
+ // The history of the settings: a period, a person and a page.
+ "from", "to", "staff", "offset", "limit"
+]);
 export function safeQuery(search: URLSearchParams): URLSearchParams | null {
  const out = new URLSearchParams();
  for (const [k, v] of search.entries()) {

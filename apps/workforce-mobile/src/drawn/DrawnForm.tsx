@@ -66,6 +66,14 @@ export function DrawnForm({ wire, fields, title, submitLabel, sub, ctx, row, hre
     return () => clearTimeout(h);
   }, [values, touched, done, busy]);
 
+  // A note with a value of this hospital. When it cannot be read the form works without it.
+  const [noted, setNoted] = useState<Bi | null>(null);
+  useEffect(() => {
+    let on = true;
+    wire.noteRead?.().then((x) => { if (on) setNoted(x); }, () => undefined);
+    return () => { on = false; };
+  }, [wire]);
+
   const guard = useLeaveGuard(touched && !done, () => latestKeep.current(), () => discardPausedForm(href));
   const set = (i: number, v: string) => {
     setTouched(true); setError(null);
@@ -127,6 +135,7 @@ export function DrawnForm({ wire, fields, title, submitLabel, sub, ctx, row, hre
       ) : (
         <Card>
           {wire.note ? <Note tone="info" text={tr(wire.note, ctx.lang)} /> : null}
+          {noted ? <Note tone="info" text={tr(noted, ctx.lang)} /> : null}
           {fields.map((f, i) => (shown(f, values) ? (
             <Field key={i} f={f} i={i} ctx={ctx} row={row} value={values[i] ?? ''} onChange={(v) => set(i, v)} disabled={busy || unknown}
               problem={problems.missing.includes(i) ? 'missing' : problems.wrong.includes(i) ? 'wrong' : null} />

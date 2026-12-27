@@ -7,6 +7,7 @@ import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {operationsRefusalText} from "../../lib/operations/refusals.mjs";
 import {intentKey} from "../../lib/operations/intent-call.mjs";
 import {StateMessage} from "../dashboards/kit";
+import {numberAnswers} from "../settings/ModuleSettingsPanel";
 import styles from "../settings/settings.module.css";
 
 /**
@@ -16,7 +17,7 @@ import styles from "../settings/settings.module.css";
  */
 type Lang="en"|"fr";
 type Proposal={proposalId:string;value:unknown;baseVersion:number;reason:string;proposedBy:string;proposedAt:string;canDecide:boolean};
-type Setting={key:string;labelEn:string;labelFr:string;value:unknown;version:number;source?:string;proposal?:Proposal|null};
+type Setting={key:string;labelEn:string;labelFr:string;type?:string;min?:number;max?:number;value:unknown;version:number;source?:string;proposal?:Proposal|null};
 const TEXT={
  en:{title:"Setting changes waiting for a decision",intro:"A change to a governed setting applies only after a second authorised person approves it. The person who proposed it cannot decide it.",
   none:"No setting change is waiting.",loading:"Loading proposals",denied:"Your role cannot view these settings.",unavailable:"The settings are not available now.",retry:"Try again",refresh:"Refresh",
@@ -87,11 +88,11 @@ export function SettingProposals({base,lang}:{base:string;lang:Lang}){
   {problem==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
   {problem==="unavailable"&&<StateMessage kind="error" message={t.unavailable} action={<button type="button" className="button-secondary" onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>}
   {!problem&&!settings&&<StateMessage kind="loading" message={t.loading+"…"}/>}
-  {!problem&&settings&&(waiting.length===0?<p>{t.none}</p>:<ul>{waiting.map(s=>{const p=s.proposal!;const label=lang==="fr"?s.labelFr:s.labelEn;
+  {!problem&&settings&&(waiting.length===0?<p>{t.none}</p>:<ul>{waiting.map(s=>{const p=s.proposal!;const label=lang==="fr"?s.labelFr:s.labelEn,said=(v:unknown)=>numberAnswers(s,lang).find(o=>o.value===String(v))?.label??settingValueText(v,lang,t.notSet);
    return <li key={s.key+p.proposalId}><h4>{label}</h4>
     <dl>
-     <div><dt>{t.current}</dt><dd>{settingValueText(s.value,lang,t.notSet)}</dd></div>
-     <div><dt>{t.proposed}</dt><dd><strong>{settingValueText(p.value,lang,t.notSet)}</strong></dd></div>
+     <div><dt>{t.current}</dt><dd>{said(s.value)}</dd></div>
+     <div><dt>{t.proposed}</dt><dd><strong>{said(p.value)}</strong></dd></div>
      <div><dt>{t.reason}</dt><dd>{p.reason}</dd></div>
      <div><dt>{t.by}</dt><dd>{directory.find(p.proposedBy)?.displayName??t.unknown}</dd></div>
      <div><dt>{t.at}</dt><dd>{p.proposedAt?showTime(p.proposedAt):"—"}</dd></div>

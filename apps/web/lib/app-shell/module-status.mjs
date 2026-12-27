@@ -14,8 +14,11 @@ export const STATUS=Object.freeze({AVAILABLE:"available",OFF:"off",SETUP:"setup"
  * @param env deployment environment
  * @param session {signedIn:boolean,identityReady:boolean}
  * @param exchange map of service -> {ok:boolean,status?:number,permissions?:string[]|null}
+ * @param switchedOff ids of the modules the hospital switched off (lib/modules-off.mjs)
  */
-export function moduleStatus(module,env,session,exchange){
+export function moduleStatus(module,env,session,exchange,switchedOff=[]){
+ // First: the rights of a switched-off module are missing from every token, which would read as "not part of your role".
+ if(switchedOff.includes(module.id))return STATUS.OFF;
  if(module.gated&&!moduleAuthorized(module.id,env))return STATUS.OFF;
  const answer=session.signedIn&&module.service?exchange?.[module.service]:null;
  // A role without the permission is told apart first, so an unconfigured module is not offered (or opened) by someone who could never use it.
@@ -66,6 +69,8 @@ const FEATURES=Object.freeze({
  "M06.limits":["clinical",["observation:policy_review"]],
  "M18.read":["portal",["m18:read"]],
  "M25.request":["operations",["m25:request","m25:read"]],
+ // Asking the stores for goods from the billing menu: the page refuses a job without the right, so its line is not offered either.
+ "M22.request":["operations",["m22:request"]],
  "M23.report":["operations",["m23:create"]],
  // The deputy confirms or refuses what the director recorded in the account: the rights the service asks for.
  "gov.confirmEntry":["operations",["gov:budget_manage","gov:account_confirm"]],
@@ -114,6 +119,8 @@ const READS=Object.freeze({
  // Rights to record: adding a machine or a stock item, and changing a machine's state or entering a badge. Others see the lists without these forms.
  "read.imagingDraft":["clinical",["imaging:config-draft"]],
  "read.imagingApprove":["clinical",["imaging:config-approve"]],
+ // Verifying a report: the radiologist. Where the hospital keeps ultrasound reports to them, nobody else is offered a new one.
+ "read.imagingVerify":["clinical",["imaging:verify"]],
  // Booking a room time from the imaging schedule: without it the form links an appointment made at the reception.
  "read.imagingBook":["scheduling",["m02:book"]],
  "read.specialty":["specialty",["m17:read"]],
@@ -123,7 +130,7 @@ const READS=Object.freeze({
  // The four below are rights to record, not to read: a job without them has the same page to look at, and its forms are not offered.
  "read.theatreAnaesthesiaEntry":["operations",["m14:anaesthesia"]],
  "read.theatreMedicineEntry":["operations",["m14:anaesthesia","m14:recovery"]],
- "read.theatreSettingsPropose":["operations",["m14:configure"]],
+ "read.theatreSettingsPropose":["operations",["m14:configure","m14:settings_manage"]],
  "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  "read.billing":["operations",["m19:read"]],
@@ -204,11 +211,11 @@ function homeStatuses(exchange){
   return [id,held.includes(mark)&&held.every(p=>side.includes(p))?STATUS.ROLE:STATUS.CHECK];
  }));
 }
-/** "set.<right>": may this person change the settings behind that right? The exact right, since m19:config is not m19:config_read. Unknown stays "check". */
+/** "set.<right>": may this person change the settings behind that right? The exact right, since m19:config is not m19:config_read. A setting with an approver names both rights, and either one will do. Unknown stays "check". */
 function settingStatuses(exchange){
- return Object.fromEntries(Object.entries(SETTING_RIGHTS).map(([right,[service]])=>{
+ return Object.fromEntries(Object.entries(SETTING_RIGHTS).map(([right,[service,,,anyOf=[right]]])=>{
   const result=exchange?.[service];
-  if(result?.ok&&Array.isArray(result.permissions))return ["set."+right,result.permissions.includes(right)?STATUS.AVAILABLE:STATUS.ROLE];
+  if(result?.ok&&Array.isArray(result.permissions))return ["set."+right,anyOf.some(r=>result.permissions.includes(r))?STATUS.AVAILABLE:STATUS.ROLE];
   return ["set."+right,result?.status===403?STATUS.ROLE:STATUS.CHECK];
  }));
 }
@@ -226,7 +233,7 @@ const ACTS=Object.freeze({
  // The answers of the national platform are decided with rights of their own, which a director's job may hold.
  "programmes.feedback":["programmes",["programmes:inbox:","programmes:exceptions:"]],
 });
-const READS_ONLY=/[:_](?:read|audit|read_patient)$/;
+const READS_ONLY=/[:_](?:read|audit|read_patient)$|:(?:configure|configure_approve|config_manage|settings_manage|settings_approve|settings_decide|settings:manage|portal_settings|portal_settings_approve|policy_propose|policy_approve|policy_decide|pm_propose|pm_approve|payer_activate|approve_config|evidence_configure|contract_manage|contract_approve)$/;
 const DIRECTORS=["gov:director","gov:acting"];
 function actStatuses(exchange){
  const governs=exchange?.operations?.ok&&Array.isArray(exchange.operations.permissions)&&DIRECTORS.some(p=>exchange.operations.permissions.includes(p));
@@ -236,13 +243,15 @@ function actStatuses(exchange){
  }));
 }
 /** "available" only when the service's token carries the permission; anything else is "role" (not offered). The reads above may also be "check". */
-export function featureStatuses(exchange){
+export function featureStatuses(exchange,switchedOff=[]){
  const answer=([service,prefixes],unknown)=>{
   const result=exchange?.[service];
   if(result?.ok&&Array.isArray(result.permissions))return holds(result.permissions,prefixes)?STATUS.AVAILABLE:STATUS.ROLE;
   return result?.status===403?STATUS.ROLE:unknown;
  };
- return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(actStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)])]);
+ return Object.fromEntries([...Object.entries(homeStatuses(exchange)),...Object.entries(actStatuses(exchange)),...Object.entries(settingStatuses(exchange)),...Object.entries(workStatuses(exchange)),...Object.entries(FEATURES).map(([id,rule])=>[id,answer(rule,STATUS.ROLE)]),...Object.entries(READS).map(([id,rule])=>[id,answer(rule,STATUS.CHECK)]),
+  // The health programmes are switched like a module but have no entry in the catalogue.
+  ...(switchedOff.includes("PROGRAMMES")?[["programmes",STATUS.OFF]]:[])]);
 }
 
 /**

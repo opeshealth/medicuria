@@ -14,7 +14,7 @@ import {StateMessage} from "../dashboards/kit";
 import {getRequestUnits,OperationsError,createBackOrder,failure,getUnitDirectory,listRequests,newCommandId,type StockRequestSummary,type UnitDirectoryEntry} from "../../lib/stock-requests/api";
 import {call} from "../../lib/facility-configuration/api";
 import {listRows} from "../stock-office/stock-lists";
-import {facilityToday} from "../../lib/facility-profile";
+import {facilityDayOf,facilityToday,useFacilityProfile} from "../../lib/facility-profile";
 import {OFFICE_CHIPS,OFFICE_CHIP_LABEL,OFFICE_STATUS,officeRefusal,type OfficeChip} from "../../lib/stock-requests/labels";
 import {NoUnit,ActionProblem,LoadProblem,useCommand,useDates,useStockText,type Loaded} from "../stock-requests/shared";
 import {OfficePriorityTag,OfficeStatusTag,OfficeTag} from "./OfficeTags";
@@ -86,11 +86,14 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const units=useMemo(()=>[...new Set(base.map(r=>r.unitCode))].sort(),[base]);
  const cats=useMemo(()=>[...new Set(base.flatMap(r=>r.stockClasses??[]))].sort(),[base]);
  const test=(r:StockRequestSummary,c:string)=>c==="HEAD_APPROVAL"?r.status==="HEAD_APPROVAL":view==="picking"?inPick(r,c as PickChip):inChip(r,c as OfficeChip);
+ // The two dates of the filter are days of the hospital.
+ const zone=useFacilityProfile().timeZone;
+ const dayOf=(r:StockRequestSummary)=>{const x=r.submittedAt??r.createdAt;return facilityDayOf(x)??x.slice(0,10);};
  const shown=useMemo(()=>{const n=q.trim().toLowerCase();
-  return base.filter(r=>test(r,chip)&&(!unit||r.unitCode===unit)&&(!cat||(r.stockClasses??[]).includes(cat))&&(!from||(r.submittedAt??r.createdAt).slice(0,10)>=from)&&(!to||(r.submittedAt??r.createdAt).slice(0,10)<=to)
+  return base.filter(r=>test(r,chip)&&(!unit||r.unitCode===unit)&&(!cat||(r.stockClasses??[]).includes(cat))&&(!from||dayOf(r)>=from)&&(!to||dayOf(r)<=to)
    &&(!n||[r.requestNo,r.unitCode,r.requestedByName??""].join(" ").toLowerCase().includes(n)||unitLabel(r.unitCode).toLowerCase().includes(n)));
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[base,chip,q,unit,cat,from,to,view,unitLabel]);
+ },[base,chip,q,unit,cat,from,to,view,unitLabel,zone]);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(page,pages);
  const href=(r:StockRequestSummary)=>(office?OFFICE_BASE:DEPT_BASE)+"/"+r.requestNo;
  // A row button that names a step opens the form of that step; "Open" and the request number show the record.

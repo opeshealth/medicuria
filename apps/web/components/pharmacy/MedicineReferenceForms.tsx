@@ -11,6 +11,8 @@ import {Archive,CheckCheck,Plus,X as XIcon} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
+import Link from "next/link";
+import {interactionListHref} from "./detail-links";
 import {css} from "./drawn/dw-classes";
 
 type Lang="en"|"fr";type Row=Record<string,unknown>;
@@ -27,7 +29,7 @@ export function MedicineReferenceForms({lang,productCode,data,names,choices,onDo
  const [err,setErr]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false);
  const [open,setOpen]=useState<""|"ref"|"rel">("");
  const [brands,setBrands]=useState(""),[strength,setStrength]=useState(""),[dose,setDose]=useState(""),[caution,setCaution]=useState(""),[reorder,setReorder]=useState(""),[source,setSource]=useState("");
- const [kind,setKind]=useState("INTERACTION"),[other,setOther]=useState(""),[severity,setSeverity]=useState(""),[action,setAction]=useState(""),[advice,setAdvice]=useState(""),[relSource,setRelSource]=useState("");
+ const [other,setOther]=useState(""),[advice,setAdvice]=useState(""),[relSource,setRelSource]=useState("");
  const [why,setWhy]=useState("");
  const post=async(route:string,body:Record<string,unknown>,done:string)=>{
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());
@@ -62,11 +64,13 @@ export function MedicineReferenceForms({lang,productCode,data,names,choices,onDo
   {pending&&<div className={css.line}><span><b>{say("Waiting for approval","En attente d’approbation")}</b> · {[s(pending.strength),s(pending.usualAdultDose),s(pending.caution)].filter(Boolean).join(" · ")||"—"} · {say("source","source")} {s(pending.source)}</span>
    <span className={css.bar}>{btn(CheckCheck,say("Approve","Approuver"),()=>decide("reference",s(pending.referenceId),true),true)}{btn(XIcon,say("Reject","Rejeter"),()=>decide("reference",s(pending.referenceId),false))}</span></div>}
   {ref&&<div className={css.line}><span>{say("Approved reference","Référence approuvée")} · {say("source","source")} {s(ref.source)}</span><span>{btn(Archive,say("Retire","Retirer"),()=>retire("reference",s(ref.referenceId)))}</span></div>}
+  {/* One interaction list only: the approved list that the safety check reads. Interactions written here before stay visible, and are said not to be used. */}
+  <p className={css.g}>{say("Interactions are kept in one place: the hospital’s interaction list. ","Les interactions sont tenues à un seul endroit : la liste des interactions de l’hôpital. ")}{relations.some(r=>s(r.kind)==="INTERACTION")&&<b>{say("The interactions below were written here before and the safety check does not use them. Add them to that list. ","Les interactions ci-dessous ont été écrites ici auparavant et le contrôle de sécurité ne les utilise pas. Ajoutez-les à cette liste. ")}</b>}<Link className={css.blue} href={interactionListHref()}>{say("Open the interaction list","Ouvrir la liste des interactions")}</Link></p>
   {relations.map(r=><div key={s(r.relationId)} className={css.line}><span>{s(r.kind)==="INTERACTION"?say("Interaction","Interaction"):say("Substitute","Substitut")} · {names(r.otherCode)} · {s(r.status)==="PROPOSED"?say("waiting for approval","en attente d’approbation"):say("approved","approuvé")}</span>
-   <span className={css.bar}>{s(r.status)==="PROPOSED"?<>{btn(CheckCheck,say("Approve","Approuver"),()=>decide("relations",s(r.relationId),true),true)}{btn(XIcon,say("Reject","Rejeter"),()=>decide("relations",s(r.relationId),false))}</>:btn(Archive,say("Retire","Retirer"),()=>retire("relations",s(r.relationId)))}</span></div>)}
+   <span className={css.bar}>{s(r.status)==="PROPOSED"?<>{s(r.kind)!=="INTERACTION"&&btn(CheckCheck,say("Approve","Approuver"),()=>decide("relations",s(r.relationId),true),true)}{btn(XIcon,say("Reject","Rejeter"),()=>decide("relations",s(r.relationId),false))}</>:btn(Archive,say("Retire","Retirer"),()=>retire("relations",s(r.relationId)))}</span></div>)}
   <div className={css.bar} style={{marginTop:10}}>
    {!pending&&btn(Plus,say("Propose reference text","Proposer la référence"),()=>setOpen(open==="ref"?"":"ref"))}
-   {btn(Plus,say("Propose an interaction or substitute","Proposer une interaction ou un substitut"),()=>setOpen(open==="rel"?"":"rel"))}
+   {btn(Plus,say("Propose a substitute","Proposer un substitut"),()=>setOpen(open==="rel"?"":"rel"))}
   </div>
   {open==="ref"&&<div>
    {field(say("Brand names (comma between)","Marques (séparées par des virgules)"),<input className={css.q} value={brands} onChange={e=>setBrands(e.target.value)}/>)}
@@ -83,15 +87,12 @@ export function MedicineReferenceForms({lang,productCode,data,names,choices,onDo
    },true)}</div>
   </div>}
   {open==="rel"&&<div>
-   {field(say("Kind","Type"),<select className={css.q} value={kind} onChange={e=>setKind(e.target.value)}><option value="INTERACTION">{say("Interaction","Interaction")}</option><option value="SUBSTITUTE">{say("Substitute","Substitut")}</option></select>)}
    {field(say("Other medicine","Autre médicament"),<select className={css.q} value={other} onChange={e=>setOther(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{choices.filter(c=>CODE.test(c.code)&&c.code!==productCode).map(c=><option key={c.code} value={c.code}>{c.name}</option>)}</select>)}
-   {kind==="INTERACTION"&&<>{field(say("Severity","Gravité"),<select className={css.q} value={severity} onChange={e=>setSeverity(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option><option value="MAJOR">{say("Major","Majeure")}</option><option value="MODERATE">{say("Moderate","Modérée")}</option><option value="MINOR">{say("Minor","Mineure")}</option></select>)}
-    {field(say("Action","Action"),<input className={css.q} value={action} onChange={e=>setAction(e.target.value)}/>)}</>}
    {field(say("Advice","Conseil"),<textarea className={css.q} style={{width:"100%"}} rows={2} value={advice} onChange={e=>setAdvice(e.target.value)}/>)}
    {field(say("Source (approved list or decision)","Source (liste approuvée ou décision)"),<input className={css.q} value={relSource} onChange={e=>setRelSource(e.target.value)}/>)}
    <div className={css.bar} style={{marginTop:8}}>{btn(Plus,say("Propose","Proposer"),()=>{
-    if(!other||relSource.trim().length<3||(kind==="INTERACTION"&&(!severity||!action.trim())))return setErr(say("Choose the medicine, write the source, and for an interaction the severity and action.","Choisissez le médicament, écrivez la source et, pour une interaction, la gravité et l’action."));
-    void post("medicines/"+productCode+"/relations",{kind,otherCode:other,severity:kind==="INTERACTION"?severity:null,action:kind==="INTERACTION"?action.trim():null,advice:advice.trim()||null,source:relSource.trim()},say("Proposed. A different person approves it.","Proposé. Une autre personne l’approuve."));
+    if(!other||relSource.trim().length<3)return setErr(say("Choose the medicine and write the source.","Choisissez le médicament et écrivez la source."));
+    void post("medicines/"+productCode+"/relations",{kind:"SUBSTITUTE",otherCode:other,severity:null,action:null,advice:advice.trim()||null,source:relSource.trim()},say("Proposed. A different person approves it.","Proposé. Une autre personne l’approuve."));
    },true)}</div>
   </div>}
  </section>;

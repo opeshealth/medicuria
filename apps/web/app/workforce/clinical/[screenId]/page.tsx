@@ -96,10 +96,11 @@ function adminItProfile(profile:string|null|undefined):string|null{
  return null;
 }
 /** The registers of the drawing that the director opens too (configuration changes, access reviews, erasure, competency, exports, retention, recovery,
- * incidents). Every other page of these screens stays as it is for them: home, settings and notifications are in their own workspace. */
+ * incidents), and the control panel, the same page as the administrators' (27 December 2026). Every other page of these screens stays as it is for them:
+ * home and notifications are in their own workspace. */
 function directorRegister(profile:string|null|undefined,page:string|null):string|null{
  const p=[profile,dashboardProfile(profile)].find(x=>roleForProfile(x)==="director");
- return p&&page&&isRegister(page)&&canOpen("director",page)?p:null;
+ return p&&page&&(isRegister(page)||page==="settings")&&canOpen("director",page)?p:null;
 }
 /** The title of the person's job as the bar shows it, in both languages; null, when it has no French, leaves the words of the drawing. */
 function jobTitle(profile:string|null|undefined):readonly [string,string]|null{

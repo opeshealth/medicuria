@@ -1087,9 +1087,14 @@ public class PatientStore {
   String br=u.contains("Edg/")?"Edge":u.contains("OPR/")?"Opera":u.contains("Chrome/")?"Chrome":u.contains("Firefox/")?"Firefox":u.contains("Safari/")?"Safari":"Browser";
   return br+" · "+os;
  }
- /** Records the session on each request and refuses one the patient signed out, and everybody while the hospital has closed the portal. Runs in its own scoped transaction. */
+ private volatile PortalModuleSwitch.Source module=PortalModuleSwitch.Source.NOT_CONNECTED;
+ @org.springframework.beans.factory.annotation.Autowired(required=false)
+ public void moduleSwitch(PortalModuleSwitch.Source source){if(source!=null)this.module=source;}
+ /** Records the session on each request and refuses one the patient signed out, and everybody while the hospital has closed the portal or switched M18
+  * off. The switch is asked before the transaction, so no database connection waits for the sign-in service. Runs in its own scoped transaction. */
  public void touchSession(PatientSession s,String hash,String device){
   Actor a=actor(s);
+  if(module.off())throw new Problem("portal_closed");
   store.scoped(a,()->{
    if(!Boolean.TRUE.equals(store.setting(a,"m18.portalOpen")))throw new Problem("portal_closed");
    var ended=jdbc.queryForList("SELECT 1 FROM medicuria_portal.patient_sessions WHERE cell_id=? AND facility_id=? AND account_id=? AND session_hash=? AND ended_at IS NOT NULL",

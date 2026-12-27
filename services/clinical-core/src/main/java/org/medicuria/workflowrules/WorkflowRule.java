@@ -18,9 +18,10 @@ public enum WorkflowRule {
  TRIAGE_SIGNED_ASSESSMENT_BEFORE_CONSULTATION("triage.signed_assessment_before_consultation",true),
  /** The person who sent an emergency handover may also accept it (V1231). On by default (owner, 22 December 2026): one person may be alone on duty. Off: somebody else accepts it. */
  TRIAGE_EMERGENCY_HANDOVER_SAME_PERSON("triage.emergency_handover_same_person",true),
- /** Standard M01 registration records the patient's sex (male or female) (V505). Off: it may be left not recorded and completed later. Emergency intake
-  *  never needs it, whatever this says. */
- REGISTRATION_SEX_REQUIRED("registration.sex_required",true),
+ // registration.sex_required (V505) is no longer a rule (owner decision): standard registration always records male or female. Stored values are not read.
+ /** Joining two records of one patient is decided by somebody other than the person who asked (V1540). On by default. Off: the person who asked may also decide, when they hold that
+  *  right; the record names them both times and says that one person decided. Taking a joining back always needs another person. The database stamps the rule on the decision. */
+ REGISTRATION_MERGE_SECOND_PERSON("registration.merge_second_person",true),
  /** A clinician's note needs a second person's review before it can be signed (V513). Off by default (owner, 13 Dec 2026): the
   *  author signs alone, but only when the author holds the separate "note.single_sign" capability; trainees and students, who
   *  do not hold it, still need a senior. The decision is stamped on the note at creation, so a later change never rewrites a note. */
@@ -96,6 +97,40 @@ public enum WorkflowRule {
  MEDICATION_DOSE_BATCH_AND_EXPIRY("medication.dose_batch_and_expiry",true),
  /** A second reader verifies an imaging report. Off: the radiologist who wrote it may verify it. */
  IMAGING_REPORT_SECOND_READER("imaging.report_second_reader",false),
+ /** Somebody else puts a proposed list of the medicines in force: the prescribing rules, the interaction list, the release policy (V1541). On by default. */
+ MEDICATION_LISTS_SECOND_PERSON("medication.lists_second_person",true),
+ /** Somebody else puts a proposed list of the imaging department in force (V1541). On by default. The connection to the image archive has its own rule. */
+ IMAGING_LISTS_SECOND_PERSON("imaging.lists_second_person",true),
+ /** Somebody else decides about the triage priorities a person proposed (V1542). On by default. */
+ TRIAGE_PRIORITY_POLICY_SECOND_PERSON("triage.priority_policy_second_person",true),
+ /** M04 (V1571): somebody else confirms the hours between rounds that a person proposed for a ward. On by default. */
+ WARD_ROUND_HOURS_SECOND_PERSON("ward.round_hours_second_person",true),
+ /** M04 (V1571): somebody else approves the ward settings a person proposed (rounds, warning limits, bed rules). On by default. */
+ WARD_LIMITS_SECOND_PERSON("ward.limits_second_person",true),
+ /** M10 (V1571): somebody else decides about a nursing task rule a person proposed. On by default. */
+ NURSING_TASK_RULES_SECOND_PERSON("nursing.task_rules_second_person",true),
+ /** Somebody other than the registrar verifies the identity of a patient (V1543). On by default. */
+ REGISTRATION_IDENTITY_SECOND_PERSON("registration.identity_second_person",true),
+ // V1590: the last checks by a second person that were fixed in code. All on by default. Like every rule that asks for a second person, only a
+ // second administrator can finish switching one off (isProtected, WorkflowRules.change; the database checks it again).
+ /** Somebody else decides that a joining of two records is taken back, and confirms whose record each one is afterwards. */
+ REGISTRATION_UNMERGE_SECOND_PERSON("registration.unmerge_second_person",true),
+ /** Somebody else puts the hospital's own codes for identifiers and contacts in force, and takes them out again. */
+ REGISTRATION_CODES_SECOND_PERSON("registration.codes_second_person",true),
+ /** Somebody else approves the connection to the image archive, and the number a patient has there. */
+ IMAGING_ARCHIVE_SECOND_PERSON("imaging.archive_second_person",true),
+ /** Somebody else releases or discards a measurement that was held back as not plausible. */
+ OBSERVATION_HELD_SECOND_PERSON("observation.held_second_person",true),
+ /** Somebody other than the person who recorded a professional's licence checks it. Nobody ever checks their own licence, whatever this rule says. */
+ PRACTITIONER_CREDENTIAL_SECOND_PERSON("practitioner.credential_second_person",true),
+ /** Somebody other than the reporter closes an incident report. */
+ INCIDENT_CLOSE_SECOND_PERSON("incident.close_second_person",true),
+ /** Switching off a rule that asks for a second person takes a second administrator. Off: one is enough for the others; this rule itself always takes two. */
+ SETTINGS_SWITCH_OFF_SECOND_PERSON("settings.switch_off_second_person",true),
+ /** M09 (V1610): somebody other than the author puts the rules for giving medicines in force. Protected. Rules with fewer witnesses or identity checks always take two people. */
+ MEDICATION_POLICY_SECOND_PERSON("medication.policy_second_person",true),
+ /** M09 (V1610): somebody other than the person who corrected a dose countersigns it. Protected. A dose that needed a witness, as a controlled medicine does, always keeps it. */
+ MEDICATION_CORRECTION_SECOND_PERSON("medication.correction_second_person",true),
  /** The hospital director may read the signed notes of a patient (V1453). Closed by default (owner, 24 December 2026). Open: reading only, never a confidential note, and every
   *  opening is in the audit log. Only an administrator who is not the director changes it. An unreadable rule is closed. */
  NOTE_DIRECTOR_READS("note.director_reads",false);
@@ -104,6 +139,14 @@ public enum WorkflowRule {
  WorkflowRule(String key,boolean defaultOn){this.key=key;this.defaultOn=defaultOn;}
  public String key(){return key;}
  public boolean defaultOn(){return defaultOn;}
+ private static final java.util.regex.Pattern PROTECTED=java.util.regex.Pattern.compile("(second_person|second_check|second_reader|second_review_required)$");
+ /**
+  * A rule that asks for a second person: one administrator asks for it to be switched off and another one does it. Read from the name, so that a new rule is
+  * covered without a line here; the same pattern as clinical_workflow_rule_protected (V1590).
+  */
+ public boolean isProtected(){return PROTECTED.matcher(key).find()||looseValue();}
+ /** The value that lets one person do both steps: off, except for the two rules that weaken a protection when they are on (clinical_workflow_rule_loose, V1590). */
+ public boolean looseValue(){return "triage.emergency_handover_same_person".equals(key)||"prescription.unknown_inputs_doctor_may_proceed".equals(key);}
 
  private static final Map<String,WorkflowRule> BY_KEY;
  static{Map<String,WorkflowRule> m=new LinkedHashMap<>();for(WorkflowRule r:values())m.put(r.key,r);BY_KEY=Collections.unmodifiableMap(m);}

@@ -104,3 +104,15 @@ test("the doctor, the nurse and the theatre nurse may ask for stock; no other jo
  assert.deepEqual(held("JOB_SURGEON"),plus("JOB_SURGEON",["m21:read","patient:search"]));
  assert.deepEqual(held("JOB_CASHIER"),["m21:read"]);
 });
+// The undo of version 4 (26 December 2026) takes back what version 4 gave, and nothing an administrator had given before or gave afterwards.
+test("taking version 4 back leaves the rights an administrator gave before it and after it",async()=>{
+ const {readFileSync}=await import("node:fs"),file=p=>readFileSync(new URL("../services/identity/"+p,import.meta.url),"utf8");
+ const held=()=>run(`SELECT array_to_string(permissions,',') FROM medicuria_identity.role_profiles WHERE cell_id='${cell}' AND profile_code='JOB_IT_ADMINISTRATOR';`).split(",").sort();
+ const add=right=>{run(`INSERT INTO medicuria_identity.permission_catalog(cell_id,permission) VALUES('${cell}','${right}') ON CONFLICT(cell_id,permission) DO NOTHING;`);
+  run(`UPDATE medicuria_identity.role_profiles SET permissions=permissions||ARRAY['${right}'],version=version+1,updated_by='${maker}' WHERE cell_id='${cell}' AND profile_code='JOB_IT_ADMINISTRATOR';`);};
+ install([job("JOB_IT_ADMINISTRATOR",false,"operations","m33:read")]);add("m25:configure");add("m27:configure");
+ run(file("db/job_roles_added_rights_v4.sql"));assert.ok(held().includes("m31:settings_approve"));add("m21:read");
+ const undo=file("undo/U_job_roles_added_rights_v4_2026-12-26.sql");
+ run(undo);assert.deepEqual(held(),["m21:read","m25:configure","m27:configure","m33:read"]);
+ run(undo);assert.deepEqual(held(),["m21:read","m25:configure","m27:configure","m33:read"],"a second undo changes nothing");
+});

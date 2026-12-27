@@ -1,11 +1,12 @@
 /** Orders and prescriptions, and referrals. */
+import { offerNow, readOffer } from '../../../bloodBank/options';
 import { labCatalogue, orderLabTests } from '../../../consult/orders';
 import { mx, seg } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, FormWire, Option, ScreenMap, Tone, WireField, WireRow } from '../types';
 import { join, showDate, showDateTime, stepKey } from '../util';
 import { doc, int, missing, opens, PATIENT, people, profile, rawOf, readOnce, refuse, rows, say, sent, status, str, told, visitPicked, VISIT, words, YES_NO, type Raw } from './common';
-import { orderSearch, type OrderKind } from './clinic';
+import { lookBack, orderSearch, type OrderKind } from './clinic';
 import { productName, quiet } from './ward';
 
 const STATES: Record<string, [Bi, Tone]> = {
@@ -35,7 +36,7 @@ const answerPharmacy: FormWire & { when: (r: WireRow) => boolean } = {
   },
 };
 async function orderRows(ctx: Ctx): Promise<WireRow[]> {
-  const read = (kind: OrderKind) => orderSearch(kind, 30);
+  const days = await lookBack(), read = (kind: OrderKind) => orderSearch(kind, days);
   const [meds, labs, images, blood] = await Promise.all([read('medication'), quiet(read('lab'), []), quiet(read('imaging'), []), quiet(bloodRequests(), [])]);
   const all = [
     ...[...meds, ...labs, ...images].map((r) => ({ ...r, kind: str(r.kind) as Kind, id: str(r.orderId), patientId: r.patientId, at: str(r.orderedAt), name: str(r.display) || words(r.code) })),
@@ -59,17 +60,18 @@ const labOrder: FormWire = {
     return sent('Order sent to the laboratory.|Demande envoyée au laboratoire.');
   },
 };
+/** Forms paused before the list came from the hospital's settings carry these words. */
 const COMPONENT: Record<string, string> = { 'Red cells': 'PACKED_RED_CELLS', Plasma: 'PLASMA', Platelets: 'PLATELETS' };
 const bloodOrder: FormWire = {
   fields: [
-    PATIENT, { l: 'Component|Produit', ty: 'select', req: true, o: ['Red cells|Globules rouges', 'Plasma|Plasma', 'Platelets|Plaquettes'] }, { l: 'Units|Poches', ty: 'number', req: true },
+    PATIENT, { l: 'Component|Produit', ty: 'select', req: true, options: async (ctx) => (await readOffer()).products.map((p) => ({ value: p.code, label: ctx.lang === 'fr' ? p.fr : p.en })) }, { l: 'Units|Poches', ty: 'number', req: true },
     { l: 'Priority|Priorité', ty: 'select', req: true, o: ['Routine|Normale', 'Urgent|Urgente', 'Emergency|Urgence vitale'] }, { l: 'Why|Indication', ty: 'textarea', req: true }, { l: 'Consent obtained|Consentement obtenu', ty: 'select', req: true, o: YES_NO },
     { l: 'Why it cannot wait|Pourquoi cela ne peut pas attendre', ty: 'text', req: true, when: (v) => v[3] === 'Emergency' },
   ],
-  check: (v) => { const n = Number(v[2]); return Number.isInteger(n) && n >= 1 && n <= 20 ? [] : ['Give between 1 and 20 units.|Indiquez entre 1 et 20 poches.']; },
+  check: (v) => { const n = Number(v[2]); const most = offerNow().maxUnits; return Number.isInteger(n) && n >= 1 && n <= most ? [] : [`Give between 1 and ${most} units.|Indiquez entre 1 et ${most} poches.`]; },
   async submit({ values, key, ctx }) {
     await told(ctx, () => mx.command('operations', 'POST', 'operations/M15/requests', {
-      commandId: key, patientRef: values[0], product: COMPONENT[values[1]], units: Number(values[2]), urgency: values[3].toUpperCase(), indication: values[4].trim(), consentRecorded: values[5] === 'Yes', ...(values[6]?.trim() ? { emergencyReason: values[6].trim() } : {}),
+      commandId: key, patientRef: values[0], product: COMPONENT[values[1]] ?? values[1], units: Number(values[2]), urgency: values[3].toUpperCase(), indication: values[4].trim(), consentRecorded: values[5] === 'Yes', ...(values[6]?.trim() ? { emergencyReason: values[6].trim() } : {}),
     }, key));
     return sent('Request sent to the blood bank.|Demande envoyée à la banque de sang.');
   },
@@ -133,7 +135,8 @@ async function referralRows(ctx: Ctx): Promise<WireRow[]> {
   return [
     ...forms.map((r): WireRow => { const f = fieldsOf(r); return {
       id: str(r.id), title: r.patient_ref ? who(r.patient_ref).name : str(f.f0), sub: join(str(f.f1), str(f.f2)), status: status(REF, r.status),
-      facts: [['To|Vers', str(f.f1)], ['Reason|Motif', str(f.f2)], ['Summary|Résumé', str(f.f3)], ['Current treatment|Traitement en cours', str(f.f4)], ['Written|Rédigée le', showDateTime(str(r.created_at), ctx.lang)]], raw: { ...r, form: f },
+      facts: [['To|Vers', str(f.f1)], ['Reason|Motif', str(f.f2)], ['Summary|Résumé', str(f.f3)], ['Current treatment|Traitement en cours', str(f.f4)], ['Written|Rédigée le', showDateTime(str(r.created_at), ctx.lang)],
+        ...(r.consent_missing === true ? [['Consent|Consentement', say('No recorded consent for this hospital: have it recorded, or go on.|Aucun consentement enregistré pour cet hôpital : faites-le enregistrer, ou continuez.', ctx)] as [Bi, string]] : [])], raw: { ...r, form: f },
     }; }),
     ...sentOn.map((r): WireRow => ({
       id: str(r.id), title: who(r.patient_ref).name, sub: join(place(r.recipient_facility), words(r.reason_code)), status: status(REF, r.status),
@@ -181,7 +184,7 @@ const letter = doc(async (ctx, row) => {
 
 export const ORDERS: ScreenMap = {
   'w-orders-prescriptions': {
-    list: { load: orderRows, empty: 'No order in the last 30 days.|Aucune demande ces 30 derniers jours.' },
+    list: { load: orderRows, empty: 'No recent order.|Aucune demande récente.' },
     actions: {
       'New laboratory order': labOrder,
       // Each safety question of the examination needs the doctor's own answer: the consultation asks them one by one.

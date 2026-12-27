@@ -130,7 +130,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m28-analytics-v1.yaml`](../../contracts/openapi/medicuria-m28-analytics-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-casualty-history-v1.yaml`](../../contracts/openapi/medicuria-m29-casualty-history-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m29-emergency-status-v1.yaml`](../../contracts/openapi/medicuria-m29-emergency-status-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m29-public-hospital-identity-v1.yaml`](../../contracts/openapi/medicuria-m29-public-hospital-identity-v1.yaml) | 3.1.0 | 1.2.0 |
 | [`medicuria-m30-content-v1.yaml`](../../contracts/openapi/medicuria-m30-content-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m31-portal-documents-v1.yaml`](../../contracts/openapi/medicuria-m31-portal-documents-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m32-privacy-v1.yaml`](../../contracts/openapi/medicuria-m32-privacy-v1.yaml) | 3.1.0 | 1.0.0 |
@@ -149,10 +149,10 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-operations-controller-routes-v1.json`](../../contracts/openapi/medicuria-operations-controller-routes-v1.json) | 3.1.0 | 0.1.0-route-parity |
 | [`medicuria-operations-document-store-v1.yaml`](../../contracts/openapi/medicuria-operations-document-store-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-evidence-issuance-v1.json`](../../contracts/openapi/medicuria-operations-evidence-issuance-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-operations-facility-settings-v1.json`](../../contracts/openapi/medicuria-operations-facility-settings-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-operations-facility-settings-v1.json`](../../contracts/openapi/medicuria-operations-facility-settings-v1.json) | 3.1.0 | 1.2.0 |
 | [`medicuria-operations-former-records-v1.json`](../../contracts/openapi/medicuria-operations-former-records-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m15-blood-donors-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-donors-v1.yaml) | 3.1.0 | 1.1.0 |
-| [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.3.0 |
+| [`medicuria-operations-m15-blood-requests-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-requests-v1.yaml) | 3.1.0 | 1.4.0 |
 | [`medicuria-operations-m15-blood-units-v1.yaml`](../../contracts/openapi/medicuria-operations-m15-blood-units-v1.yaml) | 3.1.0 | 1.3.0 |
 | [`medicuria-operations-m19-batch-cost-v1.yaml`](../../contracts/openapi/medicuria-operations-m19-batch-cost-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-operations-m19-billing-v1.json`](../../contracts/openapi/medicuria-operations-m19-billing-v1.json) | 3.1.0 | 1.0.0 |

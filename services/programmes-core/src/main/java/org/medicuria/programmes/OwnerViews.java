@@ -19,6 +19,7 @@ public class OwnerViews {
  static final String M13_STOCK="/api/v1/pharmacy/stock",M22_REORDER="/api/v1/operations/M22/stores/reports/reorder?limit=200";
  static final String M19_ISSUED="/api/v1/operations/M19/billing/invoices?status=ISSUED&limit=200",M19_ALLOCATIONS="/api/v1/operations/M19/billing/ledger/invoices/%s/allocations";
  /** The page size each owner answers with at most; an answer of that size may be cut, so it counts as incomplete. */
+ static final String M19_SETTINGS="/api/v1/operations/M19/facility-settings";
  static final int M13_PAGE=500,M22_PAGE=200,M19_PAGE=200,M20_PAGE=100;
  static final String M20_AUTHORIZATIONS="/api/v1/insurance/authorizations?limit=100";
  private final Db db;private final OwnerReads reads;
@@ -100,15 +101,36 @@ public class OwnerViews {
 
  // ================================================================== FIN-F-P08
  /**
+  * The age bands of debts are the hospital's own list in billing (statistics_ageing_days), so this page and the billing pages show the same bands. A hospital
+  * that chose its own days here (ageing_bucket_days) keeps them until somebody changes the list in billing (its version is then above 0); they also serve
+  * when billing does not give its list: three bands of that length, then an open one.
+  */
+ private Ages ageLimits(Actor a){
+  Map<String,Object> own=db.scoped(a,()->m("days",FacilitySettings.current(db).get("ageing_bucket_days"),
+   "chosen",!db.rows("SELECT 1 AS one FROM "+S+"facility_settings WHERE setting_key='ageing_bucket_days'").isEmpty()));
+  long band=((Number)own.get("days")).longValue();Ages here=new Ages(List.of(band,2*band,3*band),"PROGRAMMES");
+  if(reads.read(a,"M19",M19_SETTINGS).orElse(null) instanceof Map<?,?> view&&view.get("settings") instanceof List<?> all)
+   for(Object x:all)if(x instanceof Map<?,?> s&&"statistics_ageing_days".equals(s.get("key"))&&s.get("value") instanceof List<?> days){
+    Long version=num(s.get("version"));
+    if(Boolean.TRUE.equals(own.get("chosen"))&&(version==null||version==0))return here;
+    List<Long> out=new ArrayList<>();
+    for(Object d:days){Long n=num(d);if(n==null||n<1||!out.isEmpty()&&n<=out.getLast()){out.clear();break;}out.add(n);}
+    if(!out.isEmpty())return new Ages(out,"BILLING");
+   }
+  return here;
+ }
+ /** The upper limits of the bands and whose setting they come from: BILLING or PROGRAMMES. */
+ private record Ages(List<Long> limits,String from){}
+ /**
   * Open payer allocations (ALLOCATED, not settled or released) of issued M19 invoices, by payer and currency, in four age bands counted from the issue
   * date: 0 to N days, N+1 to 2N, 2N+1 to 3N, and older; N is the facility setting. Settled and released allocations are not receivables. The read covers
   * the M19 page of issued invoices; a full page cannot prove it holds them all, so the page then shows no total.
   */
  public Map<String,Object> payerAgeing(Actor a){
   a.require(Perm.FINANCE_READ);
-  long band=db.scoped(a,()->FacilitySettings.current(db).get("ageing_bucket_days"));
+  Ages ages=ageLimits(a);List<Long> limits=ages.limits();long band=limits.getFirst();
   Instant asked=db.clock.instant();
-  var head=m("askedAt",asked.toString(),"bandDays",band);
+  var head=m("askedAt",asked.toString(),"bandDays",band,"ageLimits",limits,"agesFrom",ages.from());
   var invoices=reads.read(a,"M19",M19_ISSUED).map(OwnerViews::list).orElse(null);
   if(invoices==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,null)),"payers",List.of()));return head;}
   if(invoices.size()>=M19_PAGE){head.putAll(m("state","INCOMPLETE","owners",List.of(owner("M19","INCOMPLETE",null,invoices.size())),"payers",List.of()));return head;}
@@ -124,14 +146,14 @@ public class OwnerViews {
    if(allocations==null){head.putAll(m("state","UNAVAILABLE","owners",List.of(owner("M19","UNAVAILABLE",null,invoices.size())),"payers",List.of()));return head;}
    read++;
    long days=Math.max(0,java.time.temporal.ChronoUnit.DAYS.between(issued,today));
-   int b=(int)Math.min(3,days==0?0:(days-1)/band);
+   int b=0;while(b<limits.size()&&days>limits.get(b))b++;
    for(var al:allocations){
     // Billed = the payer's share of issued invoices (open and settled allocations); received = its settled allocations. Only open ones are aged.
     boolean open="ALLOCATED".equals(al.get("status"));
     if(!open&&!"SETTLED".equals(al.get("status")))continue;
     Long amount=num(al.get("amountMinor"));String payer=str(al.get("payerRef")),cur=str(al.get("currency"));
     if(amount==null||amount<=0||payer==null||cur==null||!cur.matches("[A-Z]{3}"))return failed(head,invoices.size());
-    var p=payers.computeIfAbsent(payer+"|"+cur,x->m("payerRef",payer,"currency",cur,"bands",new long[4],"openMinor",0L,"allocations",0L,"oldestIssued",null,"claimRefsMissing",0L,"billedMinor",0L,"receivedMinor",0L));
+    var p=payers.computeIfAbsent(payer+"|"+cur,x->m("payerRef",payer,"currency",cur,"bands",new long[limits.size()+1],"openMinor",0L,"allocations",0L,"oldestIssued",null,"claimRefsMissing",0L,"billedMinor",0L,"receivedMinor",0L));
     p.put("billedMinor",Math.addExact((Long)p.get("billedMinor"),amount));
     if(!open){p.put("receivedMinor",Math.addExact((Long)p.get("receivedMinor"),amount));continue;}
     ((long[])p.get("bands"))[b]=Math.addExact(((long[])p.get("bands"))[b],amount);
@@ -143,9 +165,10 @@ public class OwnerViews {
   List<Map<String,Object>> out=new ArrayList<>();
   for(var p:payers.values()){
    long[] bs=(long[])p.remove("bands");
-   p.put("bands",List.of(m("fromDay",0L,"toDay",band,"amountMinor",bs[0]),m("fromDay",band+1,"toDay",2*band,"amountMinor",bs[1]),
-    m("fromDay",2*band+1,"toDay",3*band,"amountMinor",bs[2]),m("fromDay",3*band+1,"toDay",null,"amountMinor",bs[3])));
-   p.put("overdueMinor",bs[1]+bs[2]+bs[3]);
+   List<Map<String,Object>> bands=new ArrayList<>();
+   for(int i=0;i<bs.length;i++)bands.add(m("fromDay",i==0?0L:limits.get(i-1)+1,"toDay",i<limits.size()?limits.get(i):null,"amountMinor",bs[i]));
+   p.put("bands",bands);
+   p.put("overdueMinor",Arrays.stream(bs).skip(1).sum());
    out.add(p);
   }
   head.putAll(m("state","READ","owners",List.of(owner("M19","READ",db.clock.instant(),invoices.size())),"invoicesWithPayerShare",read,"payers",out));

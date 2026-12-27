@@ -10,6 +10,7 @@ import {call} from "../../lib/content/client";
 import {errorKey,translate} from "../../lib/content/i18n";
 import {Field,FormActions,FormError,FormSection,Panel,StateMessage} from "../dashboards/kit";
 import type {Locale} from "./text";
+import {FieldHelp} from "./Explain";
 
 type Mode="THREE_JOBS"|"MEDICAL_DIRECTORS";
 type Decider="MEDICAL_DIRECTOR"|"HOSPITAL_DIRECTOR"|"EITHER";
@@ -51,10 +52,10 @@ export function GovernanceSettingsForm({locale}:{locale:Locale}){
  return <Panel title={t.title} description={t.sub}>
   <form className="form-stack" noValidate onSubmit={e=>void submit(e)} data-governance-settings-form>
    <FormSection legend={t.title} columns={2}>
-    <Field lang={locale} label={translate(locale,"gv.rulePackage")} required wide><select id="governance-setting-rule-package" value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value="THREE_JOBS">{translate(locale,"gv.rulePackage.THREE_JOBS")}</option><option value="MEDICAL_DIRECTORS">{translate(locale,"gv.rulePackage.MEDICAL_DIRECTORS")}</option></select></Field>
-    {decider&&<Field lang={locale} label={translate(locale,"gv.decider")} required wide><select id="governance-setting-decider" value={decider} onChange={e=>setDecider(e.target.value as Decider)}><option value="MEDICAL_DIRECTOR">{translate(locale,"gv.decider.MEDICAL_DIRECTOR")}</option><option value="HOSPITAL_DIRECTOR">{translate(locale,"gv.decider.HOSPITAL_DIRECTOR")}</option><option value="EITHER">{translate(locale,"gv.decider.EITHER")}</option></select></Field>}
-    <Field lang={locale} label={translate(locale,"gv.maxApproval")} required><input type="text" inputMode="numeric" maxLength={3} autoComplete="off" value={approval} onChange={e=>setApproval(e.target.value.trim())}/></Field>
-    <Field lang={locale} label={translate(locale,"gv.maxCompetency")} required><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={competency} onChange={e=>setCompetency(e.target.value.trim())}/></Field>
+    <Field lang={locale} label={translate(locale,"gv.rulePackage")} help={<FieldHelp id="rulePackage" name={translate(locale,"gv.rulePackage")} locale={locale}/>} required wide><select id="governance-setting-rule-package" value={mode} onChange={e=>setMode(e.target.value as Mode)}><option value="THREE_JOBS">{translate(locale,"gv.rulePackage.THREE_JOBS")}</option><option value="MEDICAL_DIRECTORS">{translate(locale,"gv.rulePackage.MEDICAL_DIRECTORS")}</option></select></Field>
+    {decider&&<Field lang={locale} label={translate(locale,"gv.decider")} help={<FieldHelp id="decider" name={translate(locale,"gv.decider")} locale={locale}/>} required wide><select id="governance-setting-decider" value={decider} onChange={e=>setDecider(e.target.value as Decider)}><option value="MEDICAL_DIRECTOR">{translate(locale,"gv.decider.MEDICAL_DIRECTOR")}</option><option value="HOSPITAL_DIRECTOR">{translate(locale,"gv.decider.HOSPITAL_DIRECTOR")}</option><option value="EITHER">{translate(locale,"gv.decider.EITHER")}</option></select></Field>}
+    <Field lang={locale} label={translate(locale,"gv.maxApproval")} help={<FieldHelp id="maxApproval" name={translate(locale,"gv.maxApproval")} locale={locale}/>} required><input type="text" inputMode="numeric" maxLength={3} autoComplete="off" value={approval} onChange={e=>setApproval(e.target.value.trim())}/></Field>
+    <Field lang={locale} label={translate(locale,"gv.maxCompetency")} help={<FieldHelp id="maxCompetency" name={translate(locale,"gv.maxCompetency")} locale={locale}/>} required><input type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={competency} onChange={e=>setCompetency(e.target.value.trim())}/></Field>
    </FormSection>
    <FormError message={msg&&!msg.ok?msg.text:null}/>
    <p role="status" aria-live="polite">{msg?.ok?msg.text:""}</p>

@@ -16,7 +16,8 @@ import org.medicuria.security.TrustedAccessContext;
  * alerts use. Fail closed at every step: without MEDICURIA_M03_QUEUE_CALLS_* the events stay pending and nothing is claimed; without
  * MEDICURIA_M03_QUEUE_CALL_CHANNELS no channel is chosen and nothing is sent; M37 itself refuses without the hospital's channel setting, the
  * patient's consent, a reachable M01 contact and an approved template (M03_QUEUE_CALLED).
- * A call is only useful while the patient is waiting: an event older than {@link QueueCalls#SHOWN} is marked done without a message.
+ * A call is only useful while the patient is waiting: an event older than the minutes a call is shown (the hospital's setting, written on
+ * the event when the patient was called) is marked done without a message.
  * The message carries the number and the door only: no name, no clinical content. The recipient is the M37 patient reference of the patient id.
  * The command id is derived from the event id and the channel, so a retry after a lost answer finds the same message.
  */
@@ -70,7 +71,9 @@ public final class QueueCallRelay implements ClinicalOutboxDispatcher.Sink {
   if(!QueueCalls.EVENT.equals(e.eventType()))throw new IllegalStateException("unmapped queue call event");
   var p=ContentJson.object(ContentJson.parse(e.payload().getBytes(StandardCharsets.UTF_8)));
   Instant at=Instant.parse(String.valueOf(p.get("calledAt")));
-  if(at.plus(QueueCalls.SHOWN).isBefore(clock.instant()))return List.of();
+  // An event written before the setting existed carries no minutes: the install default holds.
+  Duration shown=p.get("shownMinutes") instanceof Number m?Duration.ofMinutes(m.longValue()):QueueCalls.SHOWN;
+  if(at.plus(shown).isBefore(clock.instant()))return List.of();
   UUID patient=UUID.fromString(String.valueOf(p.get("patientId"))),call=UUID.fromString(String.valueOf(p.get("callId")));
   Integer number=p.get("queueNumber") instanceof Number n?n.intValue():null;
   String door=p.get("door") instanceof String d?d:null;

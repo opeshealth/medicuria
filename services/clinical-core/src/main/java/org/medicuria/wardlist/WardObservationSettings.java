@@ -6,11 +6,15 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.regex.Pattern;
+import org.medicuria.safety.SafetyAudit;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.workflowrules.WorkflowRule;
+import org.medicuria.workflowrules.WorkflowRules;
 
 /**
  * M04 ward settings (V821/R821): hours between nursing rounds, when a task is late, observation thresholds and two bed rules, facility settings
- * m04.wards.*. One person proposes a version (clinical:workflow_rules); another approves or declines it; the approved version is in force,
+ * m04.wards.*. One person proposes a version (clinical:workflow_rules); another approves or declines it (rule ward.limits_second_person; while the
+ * hospital has switched that rule off, the version applies as soon as it is saved); the approved version is in force,
  * otherwise the install defaults. Append-only, outbox in the same transaction. V821 repeats the bounds and the two-person rule.
  */
 public final class WardObservationSettings {
@@ -80,7 +84,9 @@ public final class WardObservationSettings {
   checkRead(a);
   UUID t=a.tenantId(),f=a.facilityId();
   Map<String,Object> res=new LinkedHashMap<>();
-  res.put("values",defaults());res.put("defaults",defaults());res.put("version",0L);res.put("approvedBy",null);res.put("approvedAt",null);
+  // Two values apply only once the hospital approved a version: until then no round is late and the task's own rule decides. The answer says so instead of showing a default nobody uses.
+  Map<String,Object> now=defaults();now.put("roundHours",null);now.put("taskLateMinutes",null);
+  res.put("values",now);res.put("defaults",defaults());res.put("version",0L);res.put("approvedBy",null);res.put("approvedAt",null);
   List<Map<String,Object>> bounds=new ArrayList<>();
   for(Bound b:NUMBERS){Map<String,Object> m=new LinkedHashMap<>();m.put("name",b.name());m.put("min",b.min());m.put("max",b.max());bounds.add(m);}
   res.put("bounds",bounds);
@@ -95,6 +101,8 @@ public final class WardObservationSettings {
     pending.put("reasonCode",r.getString(n+2));pending.put("proposedBy",r.getString(n+3));pending.put("proposedAt",r.getObject(n+4,OffsetDateTime.class).toInstant().toString());}
   }
   res.put("pending",pending);
+  // Whether a change waits for another person: the pages say it as the hospital decided.
+  res.put("secondPerson",WorkflowRules.on(c,a,WorkflowRule.WARD_LIMITS_SECOND_PERSON));
   return res;
  }
 
@@ -139,7 +147,7 @@ public final class WardObservationSettings {
   }
  }
 
- /** A new proposal; an open one must be decided first (one at a time). */
+ /** A new proposal; an open one must be decided first (one at a time). Applied at once while the hospital lets one person do both. */
  public static Outcome propose(Connection c,TrustedAccessContext a,Proposal p,Instant now)throws SQLException{
   checkPropose(a,p);lock(c,a);
   long old=replay(c,a,p.command(),"PROPOSED",null);if(old>0)return new Outcome(true,old);
@@ -152,10 +160,13 @@ public final class WardObservationSettings {
   binds.addAll(List.of(p.reasonCode(),a.actorId(),a.actorId(),now));
   try(PreparedStatement s=ps(c,"INSERT INTO adt_ward_observation_settings(tenant_id,facility_id,version,command_id,kind,"+cols()+"reason_code,proposed_by,changed_by,changed_at) VALUES(?,?,?,?,'PROPOSED',"+"?,".repeat(NUMBERS.size()+FLAGS.size())+"?,?,?,?)",binds.toArray())){s.executeUpdate();}
   outbox(c,a,v,"ward.settings_proposed",p.command());
+  // One person may do both: the same transaction writes the approval, with its own audit line. Its command id comes from the proposal's, so a retry finds both.
+  if(!WorkflowRules.on(c,a,WorkflowRule.WARD_LIMITS_SECOND_PERSON))
+   decide(c,a,UUID.nameUUIDFromBytes(("ward-settings-applied|"+p.command()).getBytes(java.nio.charset.StandardCharsets.UTF_8)),v,"APPROVE",p.reasonCode(),now);
   return new Outcome(false,v);
  }
 
- /** Another person approves or declines the open proposal {@code proposalVersion}. */
+ /** Another person (or the same one, while the hospital allows it) approves or declines the open proposal {@code proposalVersion}. */
  public static Outcome decide(Connection c,TrustedAccessContext a,UUID command,long proposalVersion,String decision,String reasonCode,Instant now)throws SQLException{
   checkDecide(a,command,decision,reasonCode);lock(c,a);
   String kind="APPROVE".equals(decision)?"APPROVED":"DECLINED";
@@ -167,11 +178,13 @@ public final class WardObservationSettings {
    if(r.getBoolean(2))throw new Refused("stale_revision");
    author=r.getObject(1,UUID.class);
   }
-  if(author.equals(a.actorId()))throw new Refused("self_approval");
+  boolean alone=author.equals(a.actorId());
+  if(alone&&WorkflowRules.on(c,a,WorkflowRule.WARD_LIMITS_SECOND_PERSON))throw new Refused("self_approval");
   long v=next(c,a);
   try(PreparedStatement s=ps(c,"INSERT INTO adt_ward_observation_settings(tenant_id,facility_id,version,command_id,kind,refers_version,reason_code,proposed_by,changed_by,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
     a.tenantId(),a.facilityId(),v,command,kind,proposalVersion,reasonCode,author,a.actorId(),now)){s.executeUpdate();}
   outbox(c,a,v,"APPROVED".equals(kind)?"ward.settings_approved":"ward.settings_declined",command);
+  if(alone)SafetyAudit.record(c,a,null,"M04","settings.ward_limits_one_person",command,"STAFF-JOB-RIGHT","OK",null);
   return new Outcome(false,v);
  }
 }

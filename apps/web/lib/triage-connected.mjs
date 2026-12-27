@@ -18,6 +18,8 @@ export const TRIAGE_ACTIONS=Object.freeze({
  QUEUE_ENQUEUE:{cap:"triage:queue",screens:["M03-S01"],shape:"reference"},
  QUEUE_CALL:{cap:"triage:queue",screens:["M03-S01"],shape:"none"},
  QUEUE_PATIENT_UNAVAILABLE:{cap:"triage:queue",screens:["M03-S01","M03-S05"],shape:"none",rationale:true},
+ // The patient left before being seen: the case, the tickets and the arrival end together. The reason is required; an emergency is refused (it needs an outcome).
+ PATIENT_LEFT:{cap:"triage:queue",screens:["M03-S01"],shape:"none",rationale:true},
  ASSESSMENT_BEGIN:{cap:"triage:assess",screens:["M03-S01","M03-S03"],shape:"none"},
  OBSERVATION_RECORD:{cap:"triage:assess",screens:["M03-S03","M03-S04"],shape:"observation"},
  // One set of vital signs, saved together or not at all.
@@ -197,7 +199,8 @@ export async function readActiveAcuityLabels(request,options={}){
  const labels=[];
  for(const l of a.labels){
   if(!l||typeof l.code!=="string"||l.code.length>64||typeof l.labelEn!=="string"||typeof l.labelFr!=="string"||!Number.isSafeInteger(l.rank))return reject(503,"invalid_source_record");
-  labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr});
+  // How long after an assessment the patient is seen again; null when the hospital's policy gives none.
+  labels.push({code:l.code,rank:l.rank,labelEn:l.labelEn,labelFr:l.labelFr,reassessAfterSeconds:Number.isSafeInteger(l.reassessAfterSeconds)&&l.reassessAfterSeconds>0?l.reassessAfterSeconds:null});
  }
  return ok({active:{policyId:a.policyId,version:a.version,labels}});
 }

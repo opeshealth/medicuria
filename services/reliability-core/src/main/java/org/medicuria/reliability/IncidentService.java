@@ -123,17 +123,18 @@ public class IncidentService {
    return new Reply(200,view(id,db.clock.instant()));
   });
  }
- /** Resolution = recovery verification by someone other than the owner. */
+ /** Resolution = recovery verification by someone other than the owner and the reporter (setting incident_check_needs_second_person). */
  public Reply resolve(Actor a,UUID cmd,UUID id,Resolve r){
   a.require(Perm.INCIDENT_VERIFY);ObservabilityService.req(r);
   if(r.verificationEvidence()==null||r.verificationEvidence().trim().length()<5||r.verificationEvidence().length()>300)throw new Violation("evidence_required");
   return db.command(a,cmd,"INCIDENT_RESOLVE|"+id,r,()->{
    Map<String,Object> i=lock(id,r.expectedVersion());
    if(!"MITIGATED".equals(i.get("status")))throw new Violation("invalid_transition");
-   if(a.id().equals(i.get("ownerId"))||a.id().equals(i.get("createdBy")))throw new Violation("verifier_must_be_independent");
+   boolean alone=a.id().equals(i.get("ownerId"))||a.id().equals(i.get("createdBy"));
+   if(alone&&!FacilitySettings.onePersonAllowed(db,"incident_check_needs_second_person"))throw new Violation("verifier_must_be_independent");
    db.jdbc.update("UPDATE medicuria_reliability.incidents SET status='RESOLVED',verified_by=?,verification_evidence=?,resolved_at=?,version=version+1 WHERE id=?",a.id(),r.verificationEvidence().trim(),Timestamp.from(db.clock.instant()),id);
    line(a,id,"VERIFIED",r.verificationEvidence().trim());
-   db.audit(a,cmd,"INCIDENT",id,"RESOLVE","MITIGATED","RESOLVED",r.expectedVersion()+1,m());
+   db.audit(a,cmd,"INCIDENT",id,alone?"RESOLVE_WITHOUT_SECOND_PERSON":"RESOLVE","MITIGATED","RESOLVED",r.expectedVersion()+1,m());
    return new Reply(200,view(id,db.clock.instant()));
   });
  }

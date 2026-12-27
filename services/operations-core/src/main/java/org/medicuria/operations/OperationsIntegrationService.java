@@ -118,7 +118,7 @@ public final class OperationsIntegrationService {
    return oneCount(count);
   });
  }
- /** Maker-checker review records variance but cannot alter the immutable stock journal. */
+ /** A second person checks the count (the counter where the hospital allows it, stock_count_needs_second_person = 0). The review records variance but cannot alter the immutable stock journal. */
  public StockCount reviewCount(OperationWorkflow.Actor actor,UUID countId,boolean accept){
   permission(actor,"m22:adjust");
   if(countId==null)throw new WorkflowViolation("invalid_stock_count");
@@ -128,16 +128,19 @@ public final class OperationsIntegrationService {
    if(r.size()!=1)throw new WorkflowViolation("not_found");
    var c=r.getFirst();
    if(!"PENDING".equals(c.state()))throw new WorkflowViolation("count_already_reviewed");
-   if(c.requestedBy().equals(actor.actor()))throw new WorkflowViolation("maker_checker_denied");
+   boolean alone=c.requestedBy().equals(actor.actor());
+   if(alone&&!SecondPerson.oneMay(jdbc,actor,"M22",SecondPerson.COUNT))throw new WorkflowViolation("maker_checker_denied");
    Long v=jdbc.queryForObject("SELECT version FROM medicuria_operations.stock_balances "+
     "WHERE cell_id=? AND facility_id=? AND item_id=? AND lot_code=? AND bin_code=?",
     Long.class,actor.cell(),actor.facility(),c.itemId(),c.lot(),c.bin());
-   if(v==null||v!=c.stockVersion())throw new WorkflowViolation("stock_changed_since_count");
+   // Refusing the count (a recount) moves no stock, so it stays possible after the stock moved; otherwise such a count could never be closed.
+   if(accept&&(v==null||v!=c.stockVersion()))throw new WorkflowViolation("stock_changed_since_count");
    // Recorded variance is a finding, NOT authorization to mutate stock.
    jdbc.update("UPDATE medicuria_operations.stock_counts SET state=?,reviewed_by=?,reviewed_at=clock_timestamp() "+
     "WHERE count_id=? AND cell_id=? AND facility_id=? AND state='PENDING'",
     accept?"REVIEWED":"REJECTED",actor.actor(),countId,actor.cell(),actor.facility());
    audit(actor,c.itemId(),accept?"STOCK_COUNT_REVIEWED":"STOCK_COUNT_REJECTED",UUID.randomUUID(),countId+"|"+c.countedOnHand());
+   if(alone)SecondPerson.audit(jdbc,actor,"M22",c.itemId(),"STOCK_COUNT_REVIEWED_WITHOUT_SECOND_PERSON",null,countId+"|"+accept);
    return oneCount(countId);
   });
  }

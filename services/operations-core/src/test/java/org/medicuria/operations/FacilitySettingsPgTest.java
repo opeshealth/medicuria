@@ -54,6 +54,8 @@ final class FacilitySettingsPgTest {
  @Test void aChangeNeedsThePermissionTheCurrentVersionAReasonAndASafeValue(){
   ready();var s=settings();var a=configurer("m22");
   assertEquals("capability_denied",denied(()->s.view(act(facility,"m21:read"),"M22")));
+  for(String m:List.of("M14","M25","M27"))assertEquals(true,s.view(act(facility,m.toLowerCase()+":configure"),m).get("canEdit"),"whoever changes "+m+" reads it");
+  assertEquals("capability_denied",denied(()->s.view(act(facility,"m25:configure"),"M27")),"the right of one module opens no other");
   assertEquals("capability_denied",denied(()->s.change(act(facility,"m22:read"),"M22","expiry_warning_days",ch(60,0))));
   assertEquals("not_found",denied(()->s.view(act(facility,"m24:read"),"M24")));
   assertEquals("not_found",denied(()->s.change(a,"M22","unknown_key",ch(60,0))));
@@ -135,5 +137,27 @@ final class FacilitySettingsPgTest {
  }
  private static OperationsApi.NewItem request(String category){
   return new OperationsApi.NewItem("FACILITY_REQUEST",Map.of("title","Synthetic request","requestCategory",category,"locationRef","ward-3"),UUID.randomUUID());
+ }
+
+ /** What the hospital switched off for the finance manager is said with the settings, so that no form opens for nothing. Other jobs are not affected. */
+ @Test void theFinanceManagerIsToldWhatIsSwitchedOff(){
+  ready();var s=settings();var manager=act(facility,"m19:read","m19:config",FacilitySettings.FINANCE_MANAGER);var officer=act(facility,"m19:read","m19:config");
+  assertEquals(List.of(),s.view(manager,"M19").get("closedToYou"));assertEquals(true,s.view(manager,"M19").get("canEdit"));
+  s.change(officer,"M19","finance_manager_may_create_bill",ch(0,0));s.change(officer,"M19","finance_manager_may_change_settings",ch(0,0));
+  assertEquals(List.of("finance_manager_may_create_bill","finance_manager_may_change_settings"),s.view(manager,"M19").get("closedToYou"));
+  assertEquals(false,s.view(manager,"M19").get("canEdit"));
+  assertEquals(List.of(),s.view(officer,"M19").get("closedToYou"));assertEquals(true,s.view(officer,"M19").get("canEdit"));
+ }
+ /** Who takes the money does not change the rules it is taken by, until the hospital says otherwise. The billing officer works at the till too, and may. */
+ @Test void aCashierChangesNoBillingSettingUntilTheHospitalAllowsIt(){
+  ready();var s=settings();var cashier=act(facility,"m19:read","m19:config","m19:cashier");var officer=act(facility,"m19:read","m19:config","m19:cashier","m19:refund_approve");
+  assertEquals(false,s.view(cashier,"M19").get("canEdit"));assertEquals(List.of("cashier_may_change_settings"),s.view(cashier,"M19").get("closedToYou"));
+  assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
+  assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","cashier_may_change_settings",ch(1,0))),"nor the rule about cashiers itself");
+  assertEquals("cashier_settings_off",denied(()->s.decide(cashier,"M19",UUID.randomUUID(),new FacilitySettings.ProposalDecision(true,null,UUID.randomUUID()))));
+  assertFalse(s.billingSettingsOpen(cashier),"no waiting billing change is offered to a cashier");assertTrue(s.billingSettingsOpen(officer));
+  assertEquals(true,s.view(officer,"M19").get("canEdit"));s.change(officer,"M19","cashier_may_change_settings",ch(1,0));
+  assertEquals(true,s.view(cashier,"M19").get("canEdit"));assertEquals(List.of(),s.view(cashier,"M19").get("closedToYou"));
+  assertEquals("NO_ERROR",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
  }
 }

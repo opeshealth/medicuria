@@ -51,7 +51,7 @@ public final class ApprovalsInbox {
  }
 
  /**
-  * Submitted requisitions the viewer may sign: not their own, not already signed by them, and with no conflict of interest declared by them.
+  * Submitted requisitions the viewer may sign: not their own and not already signed by them (unless the hospital lets one person do both), and with no conflict of interest declared by them.
   * "stage" says whether one approval is enough or which of the two signatures is due.
   */
  private List<Map<String,Object>> requisitions(Actor a){
@@ -65,8 +65,8 @@ public final class ApprovalsInbox {
    "(SELECT b.limit_minor-b.committed_minor+b.released_minor FROM medicuria_operations.procurement_budgets b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id "+
    "AND b.cost_centre=i.fields->>'costCentre' AND b.currency=i.fields->>'currency') AS budget_left "+
    "FROM medicuria_operations.items i LEFT JOIN medicuria_operations.m21_requisition_signatures s ON s.cell_id=i.cell_id AND s.facility_id=i.facility_id AND s.item_id=i.id "+
-   "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION' AND i.status='SUBMITTED' AND i.created_by<>? "+
-   "AND (s.signer IS NULL OR s.signer<>?) AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_conflict_declarations d "+
+   "WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M21' AND i.record_type='REQUISITION' AND i.status='SUBMITTED' AND (i.created_by<>? OR medicuria_operations.hospital_setting(i.cell_id,i.facility_id,'M21','"+SecondPerson.APPROVAL+"',1)=0) "+
+   "AND (s.signer IS NULL OR s.signer<>? OR medicuria_operations.hospital_setting(i.cell_id,i.facility_id,'M21','"+SecondPerson.SIGNATURES+"',1)=0) AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_conflict_declarations d "+
    "WHERE d.cell_id=i.cell_id AND d.facility_id=i.facility_id AND d.item_id=i.id AND d.declarant=? AND d.conflict) "+
    (secondOnly?"AND s.signer IS NOT NULL ":"")+"ORDER BY i.updated_at,i.id LIMIT ?",a.cell(),a.facility(),a.actor(),a.actor(),a.actor(),LIMIT)){
    long amount;try{amount=Long.parseLong(String.valueOf(r.get("amount")));}catch(NumberFormatException e){amount=-1;}

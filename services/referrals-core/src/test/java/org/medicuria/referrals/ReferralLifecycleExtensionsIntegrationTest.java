@@ -153,6 +153,19 @@ class ReferralLifecycleExtensionsIntegrationTest{
   problem("referral_terminal",()->store.escalate(raise,key(),closed,new EscalationRequest("URGENT","CLINICAL_DETERIORATION")));
  }
 
+ /** V570: another person confirms an escalation until the hospital decides that one is enough; the row keeps the rule that was in force. */
+ @Test void theHospitalMayLetTheSamePersonConfirmAnEscalation(){
+  UUID id=sent();var both=actor(NURSE,"m16:escalate","m16:escalation_ack","m16:read");
+  UUID eid=UUID.fromString((String)body(store.escalate(both,key(),id,new EscalationRequest("URGENT","CLINICAL_DETERIORATION"))).get("escalationId"));
+  problem("independent_checker_required",()->store.acknowledgeEscalation(both,key(),eid));
+  assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_referral.referral_escalations SET acknowledged_by=raised_by,acknowledged_at=now(),second_person_required=false WHERE id=?",eid),"the database refuses it too, whatever stamp is sent");
+  UUID change=UUID.randomUUID();
+  admin.update("INSERT INTO medicuria_referral.register_setting_changes(id,cell_id,facility_id,setting_key,value,reason,proposed_by,command_id) VALUES(?,?,?,'referral_escalation_second_person',false,'small hospital',?,?)",change,CELL,FAC,NURSE,UUID.randomUUID());
+  admin.update("UPDATE medicuria_referral.register_setting_changes SET status='APPROVED',decided_by=?,decided_at=clock_timestamp() WHERE id=?",CHARGE,change);
+  assertEquals(200,store.acknowledgeEscalation(both,key(),eid).status());
+  assertEquals(1L,count("SELECT count(*) FROM medicuria_referral.referral_escalations WHERE id=? AND acknowledged_by=raised_by AND second_person_required IS FALSE",eid));
+ }
+
  @Test void otherFacilitiesCannotLinkEscalateOrReadAnotherFacilitysReferral()throws Exception{
   UUID id=sent();var stranger=actorAt(FAC_OTHER,UUID.randomUUID(),"m16:link","m16:escalate","m16:escalation_ack","m16:read");
   problem("not_found",()->store.link(stranger,key(),id,new LinkRequest(UUID.randomUUID(),null)));

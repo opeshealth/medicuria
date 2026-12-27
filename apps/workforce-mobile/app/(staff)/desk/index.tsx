@@ -9,6 +9,7 @@ import { View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { AppText, Screen, StateView } from '../../../src/components';
 import { useA11y } from '../../../src/a11y/A11yProvider';
+import { useModulesOff } from '../../../src/medicuria/modulesOff';
 import { useSession } from '../../../src/shell';
 import { space } from '../../../src/theme';
 import { SPEC, screenOf, sid, tr } from '../../../src/drawn/spec';
@@ -46,6 +47,7 @@ export default function DeskHome() {
   const zone = useHospitalTimeZone();
   const menu = useDeskMenu(desk);
   const maySee = useMaySee(desk);
+  const modulesOff = useModulesOff();
   const attention = urgent.data?.filter((u) => u.screen && maySee(u.screen)), notices = urgent.data?.filter((u) => !u.screen) ?? [];
   const { wide } = useLayout();
   useEffect(() => { void hydratePausedForm(session.id); }, [session.id]);
@@ -130,6 +132,7 @@ export default function DeskHome() {
         </View>
       ) : null}
 
+      {!first && modulesOff.length ? <Note tone="info" text={fr ? 'Les pages de votre poste ne sont pas activées dans cet établissement. Votre profil et vos congés restent dans le menu.' : 'The pages of your desk are not switched on at this hospital. Your profile and leave are still in the menu.'} /> : null}
       {first ? <MainList ctx={ctx!} screen={first} title={titleOf(first)} onOpen={() => open(first)} /> : null}
 
       {/* On a phone the sections are in the side menu, as drawn; a tablet or iPad has the room to show them here too. */}

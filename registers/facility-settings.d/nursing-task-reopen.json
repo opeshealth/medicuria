@@ -4,6 +4,8 @@
   "module": "M10",
   "labelEn": "Who may reopen a nursing task already marked done",
   "labelFr": "Qui peut rouvrir une tâche infirmière déjà marquée comme faite",
+  "helpEn": "It says who can correct a task that was marked done by mistake. The first entry always stays in the history.",
+  "helpFr": "Il indique qui peut corriger une tâche marquée faite par erreur. La première saisie reste toujours dans l’historique.",
   "type": "enum",
   "values": [
    "OUTCOME_AUTHOR_OR_SUPERVISOR",
@@ -23,8 +25,6 @@
   "table": "nursing_task_reopen_settings (V1153); stamped on nursing_tasks.reopen_rule and re-checked by the V1153 guard",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox, applied to the next reopen at once.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi, appliquée immédiatement à la prochaine réouverture.",
   "web": {
    "read": "/api/nursing/proxy/task-reopen-settings",
    "valuePath": "allowedBy",
@@ -37,6 +37,7 @@
       "name": "allowedBy",
       "labelEn": "Who may reopen",
       "labelFr": "Qui peut rouvrir",
+      "optionLabels": {"OUTCOME_AUTHOR_OR_SUPERVISOR": ["The person who marked it done, or a supervisor", "La personne qui l’a marquée faite, ou un responsable"], "OUTCOME_AUTHOR_ONLY": ["Only the person who marked it done", "Seulement la personne qui l’a marquée faite"], "SUPERVISOR_ONLY": ["Only a supervisor", "Seulement un responsable"], "DISABLED": ["Nobody", "Personne"]},
       "type": "select",
       "required": true,
       "options": [

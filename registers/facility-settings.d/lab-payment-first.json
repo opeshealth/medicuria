@@ -4,6 +4,8 @@
   "module": "M11",
   "labelEn": "A laboratory test is paid before the sample is taken",
   "labelFr": "Une analyse est payée avant le prélèvement",
+  "findEn": "pay before laboratory test",
+  "findFr": "payer avant le laboratoire analyse",
   "type": "boolean",
   "default": true,
   "scope": "facility",

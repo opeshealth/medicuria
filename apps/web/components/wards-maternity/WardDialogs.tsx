@@ -196,16 +196,20 @@ export const WARD_DIALOGS={
    {name:"critical",label:["Critical task (escalates)","Tâche critique (escalade)"],type:"checkbox"},{name:"escalate",label:["Minutes overdue before escalation","Minutes avant escalade"],type:"number"},
    {name:"second",label:["A second nurse must verify","Vérification par un second infirmier"],type:"checkbox"},{name:"policy",label:["Hospital policy document","Document de politique"],required:true}],
   why:["ward task rules are not yet stored in the facility settings service.","les règles de tâches ne sont pas encore enregistrées dans le service des paramètres."],
-  // V661: proposed here, applied only once a different person approves it (Ward settings › Task rules).
+  // Written as a nursing task rule, the only rules a task reads. It applies once it is activated (Ward settings › Task rules, or Nursing).
   save:async(v,commandId,l)=>{
    const code=ruleCode(v.code??"");const minutes=Number(v.minutes);const critical=v.critical==="1";
    const esc=v.escalate?Number(v.escalate):null;
    if(!/^[A-Z][A-Z0-9_]{1,39}$/.test(code))return tr(l,["Write the kind of task in words, starting with a letter (40 letters at most).","Écrivez le type de tâche en mots, en commençant par une lettre (40 lettres au plus)."]);
    if(!Number.isInteger(minutes)||minutes<1||minutes>10080||(esc!==null&&(!Number.isInteger(esc)||esc<1||esc>10080)))return tr(l,["Minutes must be whole numbers from 1 to 10080.","Les minutes vont de 1 à 10080."]);
    if(critical&&esc===null)return tr(l,["A critical task needs the minutes before escalation.","Une tâche critique demande les minutes avant alerte."]);
-   const r=await bff("beds","POST","ward-task-rules",{body:{commandId,categoryCode:code,minutesBeforeOverdue:minutes,critical,escalateAfterMinutes:esc,secondNurseVerifies:v.second==="1",policyReference:(v.policy??"").trim()}});
-   if(r.ok){if(typeof window!=="undefined")window.dispatchEvent(new Event("ward-task-rules-changed"));return null;}
-   return r.status===401||r.status===403?tr(l,["Only an administrator may propose a rule.","Seul un administrateur peut proposer une règle."]):tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);
+   // The hospital's own code system, as its other rules name it.
+   const list=await nursingCall("GET","policies");
+   const known=list.ok?((list.data.policies??[]) as {categorySystem?:string;status?:string}[]).find(p=>p.status==="ACTIVE"&&p.categorySystem)?.categorySystem:undefined;
+   const r=await nursingCall("POST","policies",{commandId,categorySystem:known??"urn:hospital:nursing-task-category",categoryCode:code,graceSeconds:minutes*60,critical,requiresVerification:v.second==="1",sourceRef:(v.policy??"").trim(),...(critical?{escalateAfterSeconds:(esc as number)*60}:{})});
+   if(r.ok){if(typeof window!=="undefined")window.dispatchEvent(new Event("nursing-task-rules-changed"));return null;}
+   if(r.status===409)return tr(l,["A rule for this kind of task is already waiting for a decision.","Une règle pour ce type de tâche attend déjà une décision."]);
+   return r.status===401||r.status===403?tr(l,["Your job may not propose a rule.","Votre poste ne permet pas de proposer une règle."]):tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);
   }},
 } satisfies Record<string,Spec>;
 export type WardDialogKey=keyof typeof WARD_DIALOGS;

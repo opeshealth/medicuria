@@ -28,7 +28,7 @@ paths:
         '403': {description: Capability missing}
         '503': {description: Service unavailable; fail closed}
     post:
-      summary: Propose the next policy version (inert until a different person activates it); idempotent by commandId
+      summary: Propose the next policy version (inert until it is activated - by a different person, unless the rule triage.priority_policy_second_person is off); idempotent by commandId
       security:
       - bearerAuth: []
       requestBody:

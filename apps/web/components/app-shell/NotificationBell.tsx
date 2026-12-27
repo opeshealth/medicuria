@@ -5,6 +5,7 @@ import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {noticeKind,noticeRef,noticeSeverity,noticeWhen,ownWords} from "../../lib/app-shell/notice-words";
 import {ArrowRight,Bell,Check,CircleAlert,Clock,ExternalLink,Stethoscope,X} from "lucide-react";
+import {useNoticeRecords} from "../../lib/app-shell/notice-record";
 import {markNoticesRead,noticeFacts} from "../../lib/app-shell/notice-read";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {uuidV4} from "../../lib/uuid";
@@ -22,6 +23,8 @@ type NotificationItem = {
  id: string;
  title: string;
  body?: string;
+ /** The record the notice is about, as the service names it. Never shown as it is: useNoticeRecords gives the words. */
+ reference?: string;
  severity?: string;
  state?: string;
  category?: string;
@@ -30,6 +33,8 @@ type NotificationItem = {
  deepLink?: string;
  ackDeadlineAt?: string;
  createdAt?: string;
+ /** When the service called this unanswered critical alert again. */
+ calledAt?: string;
  templateRef?: string;
  /** Marked read by this person, or acknowledged. */
  read: boolean;
@@ -175,7 +180,8 @@ export function NotificationBell({
     .map((x) => ({
      id: String(x.item_id ?? x.itemId ?? x.notificationId ?? x.id),
      title: words(String(x.title ?? x.subject ?? x.template_ref ?? x.templateKey ?? x.message ?? t.fallbackTitle), x),
-     body: typeof x.summary === "string" ? words(x.summary, x) : typeof x.body === "string" ? words(x.body, x) : typeof x.reference === "string" ? x.reference : undefined,
+     body: typeof x.summary === "string" ? words(x.summary, x) : typeof x.body === "string" ? words(x.body, x) : undefined,
+     reference: typeof x.reference === "string" ? x.reference : undefined,
      severity: typeof x.severity === "string" ? x.severity.toUpperCase() : typeof x.priority === "string" ? x.priority.toUpperCase() : "MEDIUM",
      state: typeof x.state === "string" ? x.state : typeof x.status === "string" ? x.status : "DELIVERED",
      category: typeof x.category === "string" ? x.category : undefined,
@@ -184,6 +190,7 @@ export function NotificationBell({
      deepLink: readableAddress(typeof x.deep_link === "string" ? x.deep_link : typeof x.deepLink === "string" ? x.deepLink : undefined),
      ackDeadlineAt: typeof x.ack_deadline_at === "string" ? x.ack_deadline_at : typeof x.ackDeadlineAt === "string" ? x.ackDeadlineAt : undefined,
      createdAt: typeof x.created_at === "string" ? x.created_at : typeof x.createdAt === "string" ? x.createdAt : undefined,
+     calledAt: typeof x.last_called_at === "string" ? x.last_called_at : undefined,
      templateRef: typeof x.template_ref === "string" ? x.template_ref : typeof x.templateRef === "string" ? x.templateRef : undefined,
      ...noticeFacts(x),
     }));
@@ -252,7 +259,10 @@ export function NotificationBell({
  const unreadCount = items.filter(waiting).length;
  const told = problem ? null : unreadCount;
  useEffect(() => onCount?.(told), [onCount, told]);
- const inFront = items.filter((i) => arrived.has(i.id) && !i.read && !i.acked);
+ // The laboratory is asked for the patient and the test only when somebody looks: the panel, the drawer, or a new critical alert.
+ const recordOf = useNoticeRecords(items.map((i) => (i.body ? null : i.reference)), lang, open || !!selected || arrived.size > 0);
+ const bodyOf = (i: NotificationItem) => i.body || recordOf(i.reference);
+ const inFront = items.filter((i) => arrived.has(i.id) && !i.acked && (!i.read || !!i.calledAt));
 
  // One Idempotency-Key per notification until the service answers definitely, so a retry after a lost answer is a replay.
  const ackKeys = useRef(new Map<string, string>());
@@ -328,7 +338,7 @@ export function NotificationBell({
       <CriticalAlert
        id="new-critical"
        title={inFront.length === 1 ? t.arrivedOne : t.arrivedMany.replace("{n}", String(inFront.length))}
-       detail={[inFront[0].title, inFront[0].patientName, inFront[0].createdAt ? showTime(inFront[0].createdAt) : ""].filter(Boolean).join(" · ")}
+       detail={[inFront[0].title, inFront[0].patientName || (inFront[0].body ? "" : recordOf(inFront[0].reference)), inFront[0].createdAt ? showTime(inFront[0].createdAt) : ""].filter(Boolean).join(" · ")}
        href={inFront.length === 1 ? `${detailPageHref}?item=${encodeURIComponent(inFront[0].id)}` : detailPageHref}
        actionLabel={t.arrivedOpen}
        onNavigate={() => { setArrived(new Set()); onNavigate?.(detailPageHref); }}
@@ -403,9 +413,10 @@ export function NotificationBell({
               <small>{[noticeWhen(item.createdAt, lang), noticeKind(item.templateRef, lang), noticeSeverity(item.severity, lang)].filter(Boolean).join(" · ")}</small>
              ) : (
               <>
-               {item.body && <p>{item.body}</p>}
+               {bodyOf(item) && <p>{bodyOf(item)}</p>}
                <div className={styles.bellMetaRow}>
-                <span className={styles.bellSeverity} data-sev={item.severity}>{item.severity}</span>
+                {noticeSeverity(item.severity, lang) && <span className={styles.bellSeverity} data-sev={item.severity}>{noticeSeverity(item.severity, lang)}</span>}
+                <span>{noticeWhen(item.createdAt, lang)}</span>
                 {item.department && <span>{item.department}</span>}
                </div>
               </>
@@ -458,7 +469,7 @@ export function NotificationBell({
      <aside className={styles.alertDrawer} aria-label={selected.title} data-notification-drawer>
       <div className={styles.alertDrawerHead}>
        <div>
-        <span className={styles.bellSeverity} data-sev={selected.severity}>{selected.severity}</span>
+        {noticeSeverity(selected.severity, lang) && <span className={styles.bellSeverity} data-sev={selected.severity}>{noticeSeverity(selected.severity, lang)}</span>}
         <h2>{selected.title}</h2>
        </div>
        <button type="button" className={styles.searchDialogClose} aria-label={t.close} onClick={() => requestClose("close")}>
@@ -466,7 +477,7 @@ export function NotificationBell({
        </button>
       </div>
       <div className={styles.alertDrawerBody}>
-       <p className={styles.alertDrawerSummary}>{selected.body || selected.title}</p>
+       <p className={styles.alertDrawerSummary}>{bodyOf(selected) || selected.title}</p>
        <dl className={styles.alertDrawerGrid}>
         <div>
          <dt>{t.patient}</dt>

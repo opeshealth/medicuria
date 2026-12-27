@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.api.SystemMessages;
 import org.medicuria.operations.domain.OperationWorkflow;
 import tools.jackson.databind.json.JsonMapper;
@@ -109,6 +110,26 @@ public class BillingCore {
    jdbc.update("INSERT INTO medicuria_operations.m19_outbox(event_id,cell_id,facility_id,entity_type,entity_id,event_type,payload) VALUES(?,?,?,?,?,?,?::jsonb)",
     id,a.cell(),a.facility(),entityType,entityId,eventType,encode(p));
   }
+ }
+
+ /**
+  * Refuses the person who took the first step, unless the hospital's setting lets one person do both (0). True when one person now does both: the caller
+  * then writes {@link #decidedAlone}. PostgreSQL reads the same setting and stamps it on the row (V1740). Call inside the scoped transaction.
+  */
+ boolean alone(OperationWorkflow.Actor a,String setting,Object firstPerson,String refusal){
+  if(!a.actor().equals(firstPerson))return false;
+  if(!oneMay(a,setting))throw BillingException.denied(refusal);
+  return true;
+ }
+ /** Does the hospital let one person take both steps of this M19 decision? */
+ boolean oneMay(OperationWorkflow.Actor a,String setting){return FacilitySettingValues.number(jdbc,a.cell(),a.facility(),"M19",setting)==0;}
+ /** A second audit row, in the transaction of the decision, says that one person took both steps. It is for the audit only: no other service is told. */
+ void decidedAlone(Cmd c,String entityType,UUID id,String status,String step){
+  event(c,entityType,id,"DECIDED_WITHOUT_SECOND_PERSON",status,status,null,Map.of("step",step));
+ }
+ /** {@code ownDecisionAllowed} of a list of requests, read from the setting for the row of this alias. */
+ static String own(String row,String setting){
+  return "(medicuria_operations.hospital_setting("+row+".cell_id,"+row+".facility_id,'M19','"+setting+"',1)=0) AS \"ownDecisionAllowed\",";
  }
 
  /** Who opened a bill (V1392). Call inside the transaction of the read: without the line the bill is not shown. */

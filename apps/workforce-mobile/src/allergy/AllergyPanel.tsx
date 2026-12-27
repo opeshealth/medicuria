@@ -1,6 +1,6 @@
 /**
- * M07 on the phone: the patient's allergy list with record, correct (with reason), "no known allergies" / "unknown", and the two-person
- * reconciliation (prepare, then a different person confirms or rejects). Actions are hidden without the grant; the service still decides.
+ * M07 on the phone: the patient's allergy list with record, correct (with reason), "no known allergies" / "unknown", and the
+ * reconciliation (prepare, then confirm or reject; a second person only where the hospital asks for one, rule allergy.reconciliation_second_person). Actions are hidden without the grant; the service still decides.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';

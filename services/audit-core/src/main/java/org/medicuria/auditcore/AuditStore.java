@@ -62,7 +62,7 @@ public class AuditStore{
  private String encode(Object o){return json.writeValueAsString(o);}
  private Object decode(String s){return json.readValue(s,Object.class);}
  /** Runs a write once per idempotency key, in one transaction. A repeat gets the stored answer; the same key with other content is refused. */
- private Reply command(Actor actor,UUID key,String operation,Object request,Supplier<Reply> op){
+ Reply command(Actor actor,UUID key,String operation,Object request,Supplier<Reply> op){
   if(key==null)throw new Problem("idempotency_key_required");
   String digest=sha(operation+"|"+encode(request));
   return scoped(actor,()->{

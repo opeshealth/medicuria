@@ -40,20 +40,30 @@ function triageService({emergency=false,firstLook=null,late=0,cleared=true,arriv
 }
 const open=async (s,{list=false}={})=>{serve(s.answer);dom.window.history.replaceState(null,"","/workforce/triage/triage-assessment"+(list?"":"?patient="+P+"&case="+C));
  const {NurseTriage}=load("apps/web/components/nursing/NurseTriage.tsx");const p=await mount(h(NurseTriage));await settle();return p;};
-/** What only the nurse can say: danger signs, allergy answer, readings and priority. */
+/** What only the nurse can say: how the patient arrived, danger signs, allergy answer, readings and priority. */
 const fill=async(p,{danger="none",priority="ROUTINE"}={})=>{
- for(const [k,v] of Object.entries({ds:danger,al:"none",t:"37",sys:"120",dia:"80",hr:"76",rr:"16",o2:"98",oxygen:"ROOM_AIR",ac:priority}))await change(p.host.querySelector("#nt-"+k),v);};
+ for(const [k,v] of Object.entries({arr:"1",ds:danger,al:"none",t:"37",sys:"120",dia:"80",hr:"76",rr:"16",o2:"98",oxygen:"ROOM_AIR",ac:priority}))await change(p.host.querySelector("#nt-"+k),v);};
 
 test("from Arrived to signed and in the doctor's queue: one form, one press",async()=>{
  const s=triageService(),p=await open(s);
  assert.ok(p.host.querySelector("[data-nurse-triage-card]"),"the form of this patient is open, not a list: "+p.host.textContent.slice(0,200));
  assert.equal(p.host.querySelector("#nt-cc").value,"Fever since Tuesday","what reception wrote is already in the complaint");
  assert.equal(p.host.querySelector("#nt-ds").value,"","a danger sign is never answered for the nurse");
+ assert.equal(p.host.querySelector("#nt-arr").value,"","how the patient arrived is asked, never assumed");
  await fill(p);await press(p.host.querySelector('[data-nurse-triage-card] button[type="submit"]'));await settle();
  assert.deepEqual(s.refused,[]);assert.deepEqual(s.done.slice(0,5),["FIRST_LOOK","QUEUE_ENQUEUE","QUEUE_CALL","ASSESSMENT_BEGIN","ASSESSMENT_NARRATIVE"]);
- assert.equal(s.doctor,POINT,p.host.textContent);assert.equal(s.stage,"PRIORITIZED");assert.match(s.note,/Fever since Tuesday/);
+ assert.equal(s.doctor,POINT,p.host.textContent);assert.equal(s.stage,"PRIORITIZED");assert.match(s.note,/Fever since Tuesday/);assert.match(s.note,/^Arrived: Wheelchair/);
  assert.equal(s.done.filter(a=>a.startsWith("OBSERVATION")).length,1,"all vital signs go in one command");assert.equal(s.vitals.length,6);
  assert.match(p.host.textContent,/Patient is in the doctor's queue/);
+});
+test("how the patient arrived is asked once; the second press signs without it",async()=>{
+ // The stand-in browser of this test has no animation frames; the page uses one to move to the question.
+ globalThis.requestAnimationFrame??=f=>setTimeout(f,0);
+ const s=triageService(),p=await open(s),sign=()=>p.host.querySelector('[data-nurse-triage-card] button[type="submit"]');
+ await fill(p);await change(p.host.querySelector("#nt-arr"),"");
+ await press(sign());await settle();assert.notEqual(s.doctor,POINT,"the first press asks");
+ await press(sign());await settle();assert.equal(s.doctor,POINT,p.host.textContent);
+ assert.doesNotMatch(s.note,/Arrived/,"the note does not say what nobody chose");await p.close();
 });
 test("a workstation whose clock is days behind or ahead still signs: the readings carry the service's time",async()=>{
  const real=Date.now;

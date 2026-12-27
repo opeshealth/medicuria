@@ -20,7 +20,7 @@ const record=new RegExp("^("+Object.keys(ACTIONS).join("|")+")/"+id+"/([a-z]+)$"
 /** One conversation with its messages (staff read; the service also requires the reply permission). */
 const thread=new RegExp("^threads/"+id+"$");
 /** Portal settings (two-person change) and the installer step log (contracts/openapi/medicuria-m18-portal-admin-v1.yaml). */
-const ADMIN_READ=["admin/settings","admin/installer-steps"];
+const ADMIN_READ=["admin/settings","admin/settings/history","admin/installer-steps"];
 /** Whether one records officer may invite, check the identity and open (contracts/openapi/medicuria-m18-portal-accounts-v1.yaml). */
 const RULE="accounts/opening-rule";
 const ADMIN_CREATE=["admin/settings/changes","admin/installer-steps"];
@@ -38,6 +38,11 @@ export function isAllowed(method:"GET"|"POST",path:string){
 export function safeQuery(path:string,search:URLSearchParams):URLSearchParams|null{
  const copy=new URLSearchParams();
  const keys=[...search.keys()];
+ // The history of the settings: a period, a person and a page.
+ if(path==="admin/settings/history"){
+  for(const [k,v] of search){if(!["from","to","staff","offset","limit"].includes(k)||copy.has(k)||!/^[0-9A-Za-z:.-]{1,40}$/.test(v))return null;copy.set(k,v);}
+  return copy;
+ }
  if(!COLLECTIONS.includes(path))return keys.length?null:copy;
  if(keys.some(k=>k!=="limit")||keys.length>1)return null;
  if(search.has("limit")){

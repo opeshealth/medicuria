@@ -38,7 +38,7 @@ final class AskerNotice {
     core.nested(()->{
      String title=s.en+(approved?": approved":": refused")+" / "+s.fr+(approved?" : demande acceptée":" : demande refusée");
      m.sendToStaff(a,"M19",UUID.nameUUIDFromBytes((c.id()+"|"+who+"|decision").getBytes(StandardCharsets.UTF_8)),who,title,
-      text("en",s.en,approved?"approved":"refused",what,amount(core,a,amountMinor,currency,"en"),note)+"\n"+
+      text("en",s.en,approved?"approved":"refused",what,amount(core,a,amountMinor,currency,"en"),note)+" / "+
       text("fr",s.fr,approved?"acceptée":"refusée",what,amount(core,a,amountMinor,currency,"fr"),note),"en");
     });
    }catch(RuntimeException e){LOG.log(System.Logger.Level.ERROR,"decision_notice_not_delivered command="+c.id()+" "+e.getClass().getSimpleName());}

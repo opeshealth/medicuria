@@ -65,8 +65,9 @@ export function releaseJobs(people:Row[],names:{userRef:string;role:string}[],re
   .map(x=>s(names.find(e=>e.userRef.toLowerCase()===x)?.role)).filter(Boolean).map(title);
  return [...new Set(jobs)].sort().join(", ");
 }
-/** What to say while received goods wait. */
-export function waitsForRelease(jobs:string,fr:boolean):string{
+/** What to say while received goods wait. "own": the hospital lets the person who received them check them too. */
+export function waitsForRelease(jobs:string,fr:boolean,own=false):string{
+ if(own)return fr?"Bloqué jusqu’au contrôle et à la libération.":"Held until it is checked and released.";
  return fr?"Bloqué jusqu’à ce qu’une autre personne le libère"+(jobs?" : "+jobs:"")+".":"Held until another person releases it"+(jobs?": "+jobs:"")+".";
 }
 /** What is still missing before the receipt can be saved, by field name. Stock needs its batch and its bin, as the service asks. */

@@ -21,6 +21,7 @@
       "name": "receiver",
       "labelEn": "Who receives it",
       "labelFr": "Destinataire",
+      "optionLabels": {"ON_DUTY": ["The doctor on duty", "Le médecin de garde"], "PRESCRIBER_FOR_MEDICINES": ["For medicines the doctor who prescribed, otherwise the doctor on duty", "Pour les médicaments le prescripteur, sinon le médecin de garde"]},
       "type": "select",
       "required": true,
       "options": [
@@ -32,6 +33,7 @@
       "name": "doseNotGiven",
       "labelEn": "Doses told to the doctor",
       "labelFr": "Doses signalées au médecin",
+      "optionLabels": {"ALL": ["Every dose not given", "Toute dose non donnée"], "HELD_ONLY": ["Only doses held back", "Seulement les doses suspendues"], "OFF": ["None", "Aucune"]},
       "type": "select",
       "required": true,
       "options": [
@@ -95,14 +97,16 @@
   "table": "nurse_doctor_report_settings (V1166)",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+  "helpEn": "Who gets a nurse's report: the doctor on duty, or for medicines the doctor who prescribed them.",
+  "helpFr": "Qui reçoit le signalement d’un infirmier : le médecin de garde, ou pour les médicaments celui qui les a prescrits."
  },
  {
   "key": "m10.doctorReport.doseNotGiven",
   "module": "M10",
   "labelEn": "Doses not given that are told to the doctor",
   "labelFr": "Doses non administrées signalées au médecin",
+  "helpEn": "It decides which doses that were not given are told to the doctor: all of them, only those the nurse held back, or none. The record of the dose is kept in every case.",
+  "helpFr": "Ce choix décide quelles doses non données sont signalées au médecin : toutes, seulement celles que l’infirmier a retenues, ou aucune. La dose reste enregistrée dans tous les cas.",
   "type": "enum",
   "values": [
    "ALL",
@@ -124,15 +128,15 @@
   "basis": "Drawing 3-nurse.html: Not given, doctor told. HELD_ONLY tells the doctor only when the nurse holds the dose; OFF tells nobody (the dose record is kept in every case).",
   "table": "nurse_doctor_report_settings (V1166)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+  "clinical": false
  },
  {
   "key": "m10.doctorReport.lateLimit",
   "module": "M10",
   "labelEn": "Hours after which an old dose event is no longer sent to the doctor",
   "labelFr": "Heures après lesquelles une ancienne dose n’est plus signalée au médecin",
+  "helpEn": "After a long breakdown, doses missed more than this many hours ago are no longer sent to the doctor as if they were new.",
+  "helpFr": "Après une longue panne, les doses manquées depuis plus de ce nombre d’heures ne sont plus envoyées au médecin comme si elles étaient nouvelles.",
   "type": "integer",
   "min": 1,
   "max": 168,
@@ -151,9 +155,7 @@
   "basis": "One day: after an upgrade or a long outage, yesterday's missed doses must not arrive as if they were new. The server accepts 1 to 168 hours.",
   "table": "nurse_doctor_report_settings (V1166)",
   "state": "working",
-  "clinical": false,
-  "helpEn": "Stored per hospital; each change is a new version with author, time and reason, audited and sent through the outbox.",
-  "helpFr": "Enregistré par hôpital ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi."
+  "clinical": false
  },
  {
   "key": "m10.nurseScreens.homeExtras",
@@ -177,8 +179,8 @@
   "table": "nurse_doctor_report_settings (V1202)",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
-  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
+  "helpEn": "On: both are shown on My work. Off: they are hidden; Medication round and Reports are still in the menu.",
+  "helpFr": "Activé : les deux sont affichés sur Mon travail. Désactivé : ils sont masqués ; Tournée des médicaments et Rapports restent dans le menu."
  },
  {
   "key": "m10.nurseScreens.dayChooser",
@@ -202,8 +204,8 @@
   "table": "nurse_doctor_report_settings (V1202)",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
-  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
+  "helpEn": "On: the nurse can choose another day. Off: only today is shown.",
+  "helpFr": "Activé : l’infirmier peut choisir un autre jour. Désactivé : seul le jour même est affiché."
  },
  {
   "key": "m10.nurseScreens.rowExtras",
@@ -227,7 +229,7 @@
   "table": "nurse_doctor_report_settings (V1202)",
   "state": "working",
   "clinical": false,
-  "helpEn": "Stored per hospital with the nurse report settings; each change is a new version with author, time and reason, audited and sent through the outbox. Changed in the form of m10.doctorReport.receiver.",
-  "helpFr": "Enregistré par hôpital avec les paramètres des signalements infirmiers ; chaque modification est une nouvelle version avec auteur, date et motif, journalisée et transmise par la boîte d’envoi. Modifié dans le formulaire de m10.doctorReport.receiver."
+  "helpEn": "On: each row has these buttons too. Off: each row has one Open button; the record opens from the bedside page.",
+  "helpFr": "Activé : chaque ligne a aussi ces boutons. Désactivé : chaque ligne a un seul bouton Ouvrir ; le dossier s’ouvre depuis la page du lit."
  }
 ]

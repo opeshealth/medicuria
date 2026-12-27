@@ -188,8 +188,15 @@ class LeavingPgIntegrationTest {
  }
  @Test void oneApproverIsEnoughOnlyWhereTheHospitalChoseItAndAnotherHospitalSeesNothing(){
   admin.update("INSERT INTO medicuria_hr.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES (?,?,'leaving_second_person_required','0',?)",cell,facility,k());
-  UUID p=person(UUID.randomUUID(),"STANDARD"),c=started(p,today.plusDays(2),false);
+  // V1566: without a linked account on both files nobody can tell whose leaving it is, so it waits for a second person
+  UUID p=person(UUID.randomUUID(),"STANDARD"),waits=started(p,today.plusDays(2),false);
+  assertEquals("REQUESTED",leaving.get(officer,waits).get("status"));
+  leaving.decide(manager,k(),waits,new Decide(false,"Synthetic refusal"));
+  UUID mine=person(officer.id(),"STANDARD"),bare=person(null,"STANDARD");
+  assertEquals("REQUESTED",leaving.get(officer,started(bare,today.plusDays(2),false)).get("status"));
+  UUID c=started(p,today.plusDays(2),false);
   assertEquals("APPROVED",leaving.get(officer,c).get("status"));
+  refused("decider_is_subject",()->leaving.start(officer,k(),mine,new Start("OTHER","Synthetic reason",today,false)));
   Actor other=new Actor(k(),cell,k(),Set.of(Perm.STAFF_READ,Perm.STAFF_MANAGE,Perm.STAFF_APPROVE));
   refused("not_found",()->leaving.get(other,c));refused("not_found",()->leaving.urgent(other,k(),c,new Why("Synthetic reason")));
   refused("permission_denied",()->leaving.start(a(Perm.STAFF_READ),k(),p,new Start("OTHER","Synthetic reason",today,false)));

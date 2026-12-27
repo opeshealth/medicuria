@@ -75,8 +75,10 @@ test("age in whole years on the hospital's day",()=>{
 
 test("the shared profile reader gives every screen the hospital's zone, and names no zone itself",()=>{
  const shared=readFileSync(new URL("../apps/web/lib/facility-profile.ts",import.meta.url),"utf8"),pure=readFileSync(new URL("../apps/web/lib/facility-format.ts",import.meta.url),"utf8");
- assert.ok(shared.includes("export function facilityToday(zone:string|null=current.timeZone??null):string{return facilityDay(Date.now(),zone);}"));
- assert.ok(shared.includes("export function showDate(value:string|number|Date,lang:\"en\"|\"fr\",zone:string|null=current.timeZone??null):string{return showLongDate(value,lang,zone);}"));
+ // Since 27 December 2026 the zone comes from clock(): the profile once read, before that the one given with the page, so server and browser write the same day.
+ assert.ok(shared.includes("const clock=()=>current===NEUTRAL_PROFILE&&seeded?seeded:current;"));
+ assert.ok(shared.includes("export function facilityToday(zone:string|null=clock().timeZone??null):string{return facilityDay(Date.now(),zone);}"));
+ assert.ok(shared.includes("export function showDate(value:string|number|Date,lang:\"en\"|\"fr\",zone:string|null=clock().timeZone??null):string{return showLongDate(value,lang,zone);}"));
  for(const text of [shared,pure])assert.doesNotMatch(text,/(?:Africa|America|Asia|Europe|Australia|Pacific|Atlantic|Indian)\/[A-Z]/,"no time zone is written in the code");
 });
 

@@ -1,7 +1,9 @@
 "use client";
 /** Appointments: free times, booking, the day's list, the waiting list and resources. The patient's reference is never kept in the page
    address, and a retried booking does not book twice. */
-import {facilityToday} from "../../lib/facility-profile";
+import {facilityToday,useFacilityProfile} from "../../lib/facility-profile";
+import {showDateTime} from "../../lib/facility-format";
+import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
@@ -81,7 +83,7 @@ const dict={
   
   loadMore:"Load more records",extraSlots:"Room, ward or equipment slot to co-book (optional, up to 4)",
   facilityZone:"Facility time zone",facilityZoneHelp:SHARED_ROWS.tz.note[0],
-  zoneNotSet:"Not configured: set the facility time zone before using recurrence rules.",setZone:"Save time zone",
+  zoneNotSet:"Not read yet",setZone:"Save time zone",
   zoneInput:"IANA time zone (for example America/Toronto)",
   alternatives:"This slot is no longer available. Open slots for the same resource in the next 7 days.",noAlternatives:"This slot is no longer available and the resource has no open slots in the next 7 days.",altUnknown:"This slot is no longer available. Select a slot from a resource to see alternatives.",useSlot:"Use this slot",availability:"Open slots for a resource",checkAvailability:"Show open slots",noSlots:"No open slots in this window.",
   windowFrom:"Window start",windowTo:"Window end (at most 31 days)",bookSlot:"Use this slot for booking",
@@ -134,7 +136,7 @@ const dict={
   
   loadMore:"Charger plus d'enregistrements",extraSlots:"Créneau de salle, unité ou équipement à co-réserver (facultatif, 4 au plus)",
   facilityZone:"Fuseau horaire de l'établissement",facilityZoneHelp:SHARED_ROWS.tz.note[1],
-  zoneNotSet:"Non configuré : définissez le fuseau horaire avant d'utiliser les règles de récurrence.",setZone:"Enregistrer le fuseau horaire",
+  zoneNotSet:"Pas encore lu",setZone:"Enregistrer le fuseau horaire",
   zoneInput:"Fuseau horaire IANA (par exemple America/Toronto)",
   alternatives:"Ce créneau n'est plus disponible. Créneaux ouverts de la même ressource dans les 7 prochains jours :",noAlternatives:"Ce créneau n'est plus disponible et la ressource n'a aucun créneau ouvert dans les 7 prochains jours.",altUnknown:"Ce créneau n'est plus disponible. Sélectionnez un créneau d'une ressource pour voir les alternatives.",useSlot:"Utiliser ce créneau",availability:"Créneaux ouverts d'une ressource",checkAvailability:"Afficher les créneaux ouverts",noSlots:"Aucun créneau ouvert dans cette période.",
   windowFrom:"Début de la période",windowTo:"Fin de la période (31 jours au plus)",bookSlot:"Utiliser ce créneau pour la réservation",
@@ -186,7 +188,8 @@ const initial:Form={patientRef:"",proofId:"",resourceId:"",slotId:"",
  priority:"5",prefFrom:"",prefUntil:"",offerExpiry:"",blockReason:"",closureReason:"",
  nameEn:"",nameFr:"",renameEn:"",renameFr:""};
 type Page={items:Row[];nextCursor?:string};
-type Facility={configured:boolean;timeZone?:string;version?:number};
+/** defaultTimeZone: the zone given at installation, in use until the hospital saves its own. */
+type Facility={configured:boolean;timeZone?:string;version?:number;defaultTimeZone?:string};
 type Open={resourceId:string;resourceCode:string;slots:{slotId:string;startsAt:string;endsAt:string}[]};
 type LinkView={encounterRef:string|null;referralRef:string|null;linkedAt:string};
 type HistoryEvent={action:string;version:number;created_at:string;actor_id?:string};
@@ -246,6 +249,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
  const [selected,setSelected]=useState<Row|null>(null);
  const [busy,setBusy]=useState(false);
  const [facility,setFacility]=useState<Facility>({configured:false});
+ const hospital=useFacilityProfile(),arrivals=useModuleOn("M03");
  const [open,setOpen]=useState<Open|null>(null);
  const [alternatives,setAlternatives]=useState<Open|null>(null),[altNote,setAltNote]=useState("");
  const [links,setLinks]=useState<LinkView|null>(null);
@@ -326,13 +330,9 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   const href=e.currentTarget?.getAttribute?.("href");
   void confirmAccessible(t.leave,lang).then(ok=>{if(ok){setDirty(false);if(href)window.location.assign(href);}});
  };
- const zone=facility.configured?facility.timeZone:undefined;
- /** Day first and the 24-hour clock in both languages: plain "en" would write 12/28/2026, 11:40:00 AM. */
- const clockLang=lang==="fr"?"fr-FR":"en-GB",WHEN={day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"} as const;
- const when=(iso:string)=>{
-  try{return new Date(iso).toLocaleString(clockLang,{...WHEN,...(zone?{timeZone:zone}:{})});}
-  catch{return new Date(iso).toLocaleString(clockLang,WHEN);}
- };
+ const zone=facility.configured?facility.timeZone:facility.defaultTimeZone;
+ /** In the date and time format of the hospital profile, on the clock of the diary. */
+ const when=(iso:string)=>showDateTime(iso,hospital.values,{noZone:true},zone??hospital.timeZone);
  const hourOf=(iso:string)=>{
   try{
    const s=new Date(iso).toLocaleTimeString("en-GB",{hour:"2-digit",hour12:false,...(zone?{timeZone:zone}:{})});
@@ -344,10 +344,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{return new Intl.DateTimeFormat("en-CA",{year:"numeric",month:"2-digit",day:"2-digit",...(zone?{timeZone:zone}:{})}).format(new Date(iso));}
   catch{return iso.slice(0,10);}
  };
- const hhmm=(iso:string)=>{
-  try{return new Date(iso).toLocaleTimeString(clockLang,{hour:"2-digit",minute:"2-digit",...(zone?{timeZone:zone}:{})});}
-  catch{return iso.slice(11,16);}
- };
+ const hhmm=(iso:string)=>showDateTime(iso,hospital.values,{noZone:true,part:"time"},zone??hospital.timeZone);
  /** A local day (YYYY-MM-DD) in words, for example "Thu 10 Dec 2026". */
  const dayWords=(isoDay:string)=>{
   try{return new Date(isoDay+"T12:00:00Z").toLocaleDateString(lang,{weekday:"short",day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});}
@@ -873,7 +870,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
     {selected.patient_ref&&["CONFIRMED","ARRIVED","FULFILLED"].includes(selected.status)&&<section className={styles.section} aria-labelledby="ap-next">
      <h3 id="ap-next"><ArrowRight aria-hidden="true"/>{t.nextClinical}</h3>
      <div className={styles.actions}>
-      <Link className="button-secondary" href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Activity aria-hidden="true"/>{t.sendTriage}</Link>
+      {arrivals&&<Link className="button-secondary" href={screenPath("M03-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Activity aria-hidden="true"/>{t.sendTriage}</Link>}
       <Link className="button-secondary" href={screenPath("M04-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><Stethoscope aria-hidden="true"/>{t.openEncounter}</Link>
       <Link className="button-secondary" href={screenPath("M05-S01")} onClick={e=>{guard(e);if(!e.defaultPrevented&&selected.patient_ref)setPatientHandoff(selected.patient_ref);}}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>
      </div>

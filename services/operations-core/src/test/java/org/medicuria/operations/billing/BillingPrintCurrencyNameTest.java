@@ -20,15 +20,15 @@ final class BillingPrintCurrencyNameTest {
  }
  @Test void receiptShowsTheNameInItsLanguage(){
   String fr=BillingPrintService.PrintRender.html("P11","fr",template(),receipt(),1,0,"XAF",BillingPrintService.PrintRender.currencyNames(STORED,"fr"));
-  assertTrue(fr.contains("150000 francs CFA"),fr);
-  assertFalse(fr.contains("150000 XAF"));
+  assertTrue(fr.contains("150\u202f000 francs CFA"),fr);
+  assertFalse(fr.contains("150\u202f000 XAF"));
   String en=BillingPrintService.PrintRender.html("P11","en",template(),receipt(),1,0,"XAF",BillingPrintService.PrintRender.currencyNames(STORED,"en"));
-  assertTrue(en.contains("150000 CFA francs"),en);
+  assertTrue(en.contains("150\u202f000 CFA francs"),en);
  }
  @Test void fallsBackToTheIsoCode(){
   String h=BillingPrintService.PrintRender.html("P11","en",template(),receipt(),1,0,"XAF",Map.of());
-  assertTrue(h.contains("150000 XAF"),h);
-  assertTrue(BillingPrintService.PrintRender.html("P11","en",template(),receipt(),1,0,"XAF").contains("150000 XAF"));
+  assertTrue(h.contains("150\u202f000 XAF"),h);
+  assertTrue(BillingPrintService.PrintRender.html("P11","en",template(),receipt(),1,0,"XAF").contains("150\u202f000 XAF"));
  }
  @Test void dailyReportRowsUseTheNameToo(){
   Map<String,Object> s=new HashMap<>();

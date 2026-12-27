@@ -59,6 +59,14 @@ test("a hospital edits a profile with a version lock, a kept history and no clin
  assert.equal(run(owner()+"SELECT string_agg(version||':'||(content->>'name_en'),',' ORDER BY version) FROM medicuria_identity.role_profile_versions WHERE profile_code='AUDITOR'"),"1:Auditor (audit records only),2:Ward auditor");
  assert.match(run(owner()+"UPDATE medicuria_identity.role_profile_versions SET version=9",{fail:true}),/append-only/);
 });
+test("the rights offered for a profile are the active ones of the catalogue",async()=>{
+ const rights=(await call(checker,"GET",["rights"])).body.items;
+ assert.ok(rights.includes("lab:amend"));
+ run(owner()+"UPDATE medicuria_identity.permission_catalog SET active=false WHERE permission='lab:amend';");
+ assert.ok(!(await call(checker,"GET",["rights"])).body.items.includes("lab:amend"));
+ run(owner()+"UPDATE medicuria_identity.permission_catalog SET active=true WHERE permission='lab:amend';");
+ assert.equal((await call(doctor,"GET",["rights"])).status,403);
+});
 test("a second installation keeps what the hospital changed",()=>{
  run(owner()+"UPDATE medicuria_identity.role_profiles SET active=false,version=version+1 WHERE profile_code='STORES_CLERK';UPDATE medicuria_identity.permission_catalog SET active=false WHERE permission='lab:amend';");
  assert.equal(run(owner()+`SELECT medicuria_identity.install_standard_role_profiles('${cell}','${fac}','${checker}');`),"0");

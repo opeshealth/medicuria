@@ -263,7 +263,7 @@
           "Waiting-room display"
         ],
         "summary": "The waiting-room display of a consultation point",
-        "description": "The numbers being called now (latest first, at most 8, each shown for 15 minutes), the numbers still waiting, and `earlier`: the ticket numbers already called today at this point (drawing 4-reception, \"Earlier · Déjà appelés\"). Today starts at midnight in the hospital's time zone. `earlier` holds the latest real call of each ticket (an unanswered call is left out), newest first, without the numbers on the now-calling list, at most the facility setting m03.queueDisplay.earlierCount (default 6; 0 gives an empty list and the line shows a dash). No name, patient id, subject id or staff id is ever carried. A query string is refused with 400.",
+        "description": "The numbers being called now (latest first, at most 8, each shown for the minutes of the facility setting m03.queueDisplay.callShownMinutes, 15 by default), the numbers still waiting, and `earlier`: the ticket numbers already called today at this point (drawing 4-reception, \"Earlier · Déjà appelés\"). Today starts at midnight in the hospital's time zone. `earlier` holds the latest real call of each ticket (an unanswered call is left out), newest first, without the numbers on the now-calling list, at most the facility setting m03.queueDisplay.earlierCount (default 6; 0 gives an empty list and the line shows a dash). No name, patient id, subject id or staff id is ever carried. A query string is refused with 400.",
         "security": [
           {
             "bearerAuth": []
@@ -374,7 +374,8 @@
         ],
         "x-required-capabilities": {
           "anyOf": [
-            "consultation:manage"
+            "consultation:manage",
+            "consultation:settings_manage"
           ]
         },
         "x-retry": {
@@ -440,7 +441,8 @@
         ],
         "x-required-capabilities": {
           "anyOf": [
-            "consultation:manage"
+            "consultation:manage",
+            "consultation:settings_manage"
           ]
         },
         "x-retry": {

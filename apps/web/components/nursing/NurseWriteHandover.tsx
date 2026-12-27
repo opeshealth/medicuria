@@ -29,6 +29,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
+import {openHandoverLike,sendSurely} from "../../lib/nursing/lost-reply.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {allergyCall} from "../../lib/allergies/client";
@@ -67,7 +68,7 @@ export const WRITE_HANDOVER_TEXT={
   eTo:"Choose who receives it",eNone:"Include at least one patient",eSituation:"Write the situation",eBackground:"Write the background (the handover service needs it)",
   eAssessment:"Write the assessment (the handover service needs it)",eTodo:"Write what to do",eLong:"This part is too long (1000 characters at most)",
   sentAll:"Handover sent to {n}. Nothing is handed over until they accept it.",sentSome:"{k} of {t} patients sent. Press Send handover again for the others: nothing is sent twice.",
-  refused:"Not sent: ",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named",
+  refused:"Not sent: ",answerLost:"The answer did not come back, so it is not known whether this handover was sent. Press Send handover again: nothing is sent twice.",lvLabel:"Condition",todoLabel:"To do",waitLabel:"Waiting for",shiftLabel:"Shift",generalLabel:"General message",someone:"Not named",
   replaceTitle:"Replace the waiting handover?",replace:"{a} already handed {p} over to {b}, who has not accepted it. Yours takes its place; the earlier one is kept as withdrawn, with your name.",replaceYes:"Replace it"},
  fr:{back:"Retour",title:"Écrire la transmission",draft:"Enregistrer le brouillon",draftKept:"Brouillon gardé sur cet écran. Envoyez-le quand il est prêt.",shiftCard:"Équipe et destinataire",shift:"Équipe",
   shifts:["Jour vers nuit","Nuit vers jour","Garde du week-end"],ward:"Service",to:"Transmettre à *",choose:"Choisir…",general:"Message général",include:"Inclure",
@@ -79,7 +80,7 @@ export const WRITE_HANDOVER_TEXT={
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
   sentAll:"Transmission envoyée à {n}. Rien n’est transmis tant qu’elle n’est pas acceptée.",sentSome:"{k} patients sur {t} envoyés. Appuyez de nouveau sur Envoyer la transmission pour les autres : rien n’est envoyé deux fois.",
-  refused:"Non envoyé : ",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé",
+  refused:"Non envoyé : ",answerLost:"La réponse n’est pas revenue : on ne sait pas si cette transmission est partie. Appuyez de nouveau sur Envoyer la transmission : rien n’est envoyé deux fois.",lvLabel:"État",todoLabel:"À faire",waitLabel:"En attente de",shiftLabel:"Équipe",generalLabel:"Message général",someone:"Non nommé",
   replaceTitle:"Remplacer la transmission en attente ?",replace:"{a} a déjà transmis {p} à {b}, qui ne l’a pas acceptée. La vôtre prend sa place ; la précédente est gardée comme retirée, avec votre nom.",replaceYes:"Remplacer"},
 } as const;
 
@@ -194,14 +195,17 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
   try{
    for(const {n,b} of built){
     if(!b.ok||sent.current.has(n.patientId))continue;
-    const put=()=>nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body});
+    // The answer may be lost although the handover was saved: the page looks for it, then repeats the same command, before it says anything.
+    const look=async()=>{const l=await nursingCall("GET","encounters/"+n.encounterId+"/handovers");return l.ok?openHandoverLike(l.data.handovers,b.body):null;};
+    const put=()=>sendSurely(()=>nursingCall("POST","encounters/"+n.encounterId+"/handovers",{commandId:cmds.id("handover",b.body),...b.body}),{look});
     let r=await put();
     if(!r.ok&&r.error==="handover_open_exists"){const why=await replaceOpen(n);if(why){setToast(t.refused+name(n.patientId)+": "+why);return;}r=await put();}
     // Both commands keep their ids until both are kept, so pressing Send again repeats the handover as a replay and not as a second one.
     if(r.ok&&n.lv){const id=str(r.data.handoverId).toLowerCase(),said={handover:id,stability:STABILITY[n.lv]};
-     const k=await nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability});
-     if(!k.ok){setToast(t.levelNotKept+refusal(k.error,L,serverMessage));return;}
+     const k=await sendSurely(()=>nursingCall("POST","handovers/"+id+"/stability",{commandId:cmds.id("stability",said),stability:said.stability}));
+     if(!k.ok){setToast(t.levelNotKept+(k.error==="answer_lost"?"":refusal(k.error,L,serverMessage)));return;}
      cmds.done("stability",said);}
+    if(!r.ok&&r.error==="answer_lost"){setToast(name(n.patientId)+": "+t.answerLost);return;}
     if(!r.ok){setToast((sent.current.size?t.sentSome.replace("{k}",String(sent.current.size)).replace("{t}",String(built.length))+" ":"")+t.refused+name(n.patientId)+": "+(handoverRefusal(r.error,L)||refusal(r.error,L,serverMessage)));return;}
     cmds.done("handover",b.body);sent.current.add(n.patientId);
    }

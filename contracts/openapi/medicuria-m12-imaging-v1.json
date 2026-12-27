@@ -671,7 +671,7 @@
   "/api/v1/imaging/requests/{requestId}/reports": {
    "post": {
     "operationId": "draftReport",
-    "summary": "S06 new report draft, or an amendment draft of the latest verified version V871: an ultrasound draft by a non-radiologist is refused (403) when the sonographer-preliminary-reports setting is off.",
+    "summary": "S06 new report draft, or an amendment draft of the latest verified version V871: an ultrasound draft by a non-radiologist is refused (403 sonographer_reports_off) when the sonographer-preliminary-reports setting is off.",
     "security": [
      {
       "bearerAuth": []
@@ -1254,7 +1254,7 @@
   "/api/v1/imaging/config/{kind}": {
    "get": {
     "operationId": "listConfiguration",
-    "summary": "Governed configuration versions (empty by default). Each carries draftedName, the registered name of the person who drafted it (null when not registered).",
+    "summary": "Governed configuration versions (empty by default; imaging:read, imaging:settings_propose or imaging:settings_approve). Each carries draftedName, the registered name of the person who drafted it (null when not registered).",
     "security": [
      {
       "bearerAuth": []
@@ -1308,7 +1308,7 @@
   "/api/v1/imaging/config": {
    "post": {
     "operationId": "draftConfiguration",
-    "summary": "Draft a governed configuration version (maker); the content is supplied by the clinical authority, never by this build",
+    "summary": "Draft a governed configuration version (maker; imaging:config-draft or imaging:settings_propose); the content is supplied by the clinical authority, never by this build. The key of a SCREENING_PROTOCOL or a REPORT_TEMPLATE is the modality code of the examination (DX, US, CT...); any other key is refused with 422 modality_code_required",
     "security": [
      {
       "bearerAuth": []
@@ -1386,7 +1386,7 @@
   "/api/v1/imaging/config/{configId}/approve": {
    "post": {
     "operationId": "approveConfiguration",
-    "summary": "Checker activates a draft and retires the previous ACTIVE version; the checker is never the maker",
+    "summary": "Checker activates a draft and retires the previous ACTIVE version; the checker is never the maker (imaging:config-approve or imaging:settings_approve)",
     "security": [
      {
       "bearerAuth": []
@@ -1451,7 +1451,7 @@
   "/api/v1/imaging/config/{configId}/retire": {
    "post": {
     "operationId": "retireConfiguration",
-    "summary": "Retire a draft or active configuration version",
+    "summary": "Retire a draft or active configuration version (imaging:config-approve or imaging:settings_approve)",
     "security": [
      {
       "bearerAuth": []
@@ -1986,7 +1986,7 @@
   "/api/v1/imaging/settings": {
    "get": {
     "operationId": "getImagingSettings",
-    "summary": "Imaging settings in force (V509): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale.",
+    "summary": "Imaging settings in force (V509; imaging:read, imaging:settings_propose or imaging:settings_approve): critical-finding acknowledgement minutes and escalation role, whether vetting is required before scheduling, and the order-flow walk-in value. Without a stored row the facility defaults apply. V870: also riskyScreeningSecondPerson, onlyOrderingDoctorAcknowledges, paymentBeforeScan, sonographerPreliminaryReports. V1170: also scanAfterArrival. V1247: also arrivalQuestionsRequired. V1350: also machineRequired and dateLocale. arrivalAnswersKept: this server can store the safety questions asked on arrival (POST requests/{id}/arrival-screening); absent from an earlier service, treat as false.",
     "security": [
      {
       "bearerAuth": []
@@ -2021,7 +2021,7 @@
    },
    "post": {
     "operationId": "changeImagingSettings",
-    "summary": "Store a new imaging settings version (imaging:config-approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force. V870 adds the four drawn workflow rules (optional, all four together).",
+    "summary": "Store a new imaging settings version (imaging:config-approve or imaging:settings_approve). The values stamped on new critical alerts and enforced by the vetting check come from the version in force. V870 adds the four drawn workflow rules (optional, all four together).",
     "security": [
      {
       "bearerAuth": []
@@ -2087,6 +2087,12 @@
           "type": "string",
           "pattern": "^([a-z]{2,3}(-[A-Z]{2})?)?$",
           "description": "V1350: one date format for the imaging screens, as a language tag such as fr-FR (default empty: the hospital's format and the reader's language). Needs the four V870 rules with it; left out, the value in force is kept."
+         },
+         "unreportedAlertMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1440,
+          "description": "V1535: minutes a recorded scan may stand without a report before the doctor who asked is told \"images ready, not reported\" (default 60; 0 tells nobody). Needs the four V870 rules with it; left out, the value in force is kept."
          }
         },
         "additionalProperties": false
@@ -2118,6 +2124,9 @@
      },
      "503": {
       "description": "module_not_authorized while the module flag or authorization reference is missing (every route, before any other check); also unavailable dependencies"
+     },
+     "202": {
+      "description": "Asked for: nothing changed. The change weakens a check, so it waits until another person makes the same change (rule settings.switch_off_second_person). The answer keeps the version in force."
      }
     }
    }
@@ -2326,7 +2335,7 @@
   "/api/v1/imaging/requests/{requestId}/check-in": {
    "post": {
     "operationId": "checkInImagingRequest",
-    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT). V1249: while payment before the scan is on, billing's own state counts: 409 payment_required (not paid) or payment_price_missing (no price yet) unless the examination is settled or covered, the patient is admitted or an emergency, the order is URGENT, ASAP or STAT, or billing does not answer; a receipt number or paymentOverrideReason lets the patient in and is recorded.",
+    "summary": "Arrival and identity check (V509): full name, date of birth or age and examination/side confirmed with the patient, plus preparation followed. Requires imaging:schedule. V871: paymentReceiptRef when payment before the scan is on (never for STAT). V1249: while payment before the scan is on, billing's own state counts: 409 payment_required (not paid) or payment_price_missing (no price yet) unless the examination is settled or covered, the patient is admitted or an emergency, the order is URGENT, ASAP or STAT, or billing does not answer; a receipt number or paymentOverrideReason lets the patient in and is recorded. An examination without a booking: 409 walk_in_not_allowed while the hospital does not take walk-ins (orderFlow.imagingWalkIn), and 409 vetting_required while vetting is required and the order is not vetted.",
     "security": [
      {
       "bearerAuth": []

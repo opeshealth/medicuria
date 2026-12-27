@@ -17,13 +17,14 @@ Engineering evidence only. M14 stays dark behind the Issue #71 gate, and hospita
 | Sign-out completes before recovery handover | WHO Surgical Safety Checklist, sign-out |
 | Four required SBAR parts; the system writes none of the text | SBAR; the same limits as the M10 nursing handover |
 | Identity check, time for questions and read-back recorded on the receipt | Joint Commission NPSG.02.05.01 (now PC.02.02.01) and NPSG.01.01.01 |
-| One named receiver. No current or earlier sender of the case's handover can receive it | Segregation of duties, accountable receiver |
+| One named receiver. No current or earlier sender of the case's handover can receive it, unless the hospital set `recovery_handover_needs_second_person` to 0 | Segregation of duties, accountable receiver |
 | Separate `m14:receive` permission | Least privilege |
 | Reassignment needs a reason and is appended, never edited | Audit integrity |
 
 ## Who can be named
 
 `workforce_grants` is the only source. The receiver needs an active, unexpired row in this cell and facility, a current shift and `m14:receive`.
+Where the hospital set `recovery_handover_needs_second_person` to 0, the sender may name themselves: their `m14:handover` right and current shift are enough (V1790).
 PostgreSQL checks this when the request is made and again at receipt. The runtime role can read the roster and cannot change it.
 The roster holds no staff names, so the sender chooses the identifier and types the name.
 

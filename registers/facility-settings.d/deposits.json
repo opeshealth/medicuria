@@ -4,6 +4,8 @@
   "module": "M19",
   "labelEn": "Refuse to close a patient account while a deposit still holds money (1 = yes, 0 = no)",
   "labelFr": "Refuser de clôturer un compte patient tant qu'un dépôt détient encore de l'argent (1 = oui, 0 = non)",
+  "helpEn": "On: the account stays open until the deposit is used or refunded. Off: it can be closed while a deposit remains.",
+  "helpFr": "Activé : le compte reste ouvert tant que l’acompte n’est pas utilisé ou remboursé. Désactivé : il peut être clos alors qu’il reste un acompte.",
   "type": "INTEGER",
   "default": 1,
   "scope": "facility",
@@ -22,6 +24,7 @@
   },
   "min": 0,
   "max": 1,
-  "allowed": "1 (yes) or 0 (no)"
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non"
  }
 ]

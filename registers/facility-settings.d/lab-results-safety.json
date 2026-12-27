@@ -1,6 +1,7 @@
 [
  {
   "key": "lab.ownResultValidationAllowed",
+  "approval": "two-person",
   "module": "M11",
   "labelEn": "One person may validate the result they entered",
   "labelFr": "Une personne peut valider le résultat qu'elle a saisi",
@@ -15,18 +16,18 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "ISO 15189:2022 (review and release of results by authorised personnel) and common practice: another person validates, so the default is 0. 1 lets a shift with one technician release results. The person still needs the validation right. Stored on lab_settings_versions (V1246); the database stamps the row and checks it, the audit records it, and the report says that the same person entered and validated the result.",
+  "basis": "ISO 15189:2022 (review and release of results by authorised personnel) and common practice: another person validates, so the default is 0. 1 lets a shift with one technician release results. The person still needs the validation right. Stored on lab_settings_versions (V1246); the database stamps the row and checks it, the audit records it, and the report says that the same person entered and validated the result. Taking this check away waits for a second person (V1590); adding it does not.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
+  "helpEn": "On: the person who entered a result may validate it, and the report says so. Off: another person validates it.",
+  "helpFr": "Activé : la personne qui a saisi un résultat peut le valider, et le compte rendu le précise. Désactivé : une autre personne le valide.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "ownResultValidationAllowed",
    "write": {
     "path": "/api/lab/proxy/lab-settings",
-    "secondPerson": false,
+    "secondPerson": false, "secondPersonFrom": "ownResultValidationAllowed_waits",
     "command": true,
     "fields": [
      {
@@ -81,12 +82,12 @@
   "screenId": "M29-S01",
   "permission": "lab:config_propose",
   "effect": "immediate",
-  "basis": "Starting value of 30 minutes, the same as the imaging alerts; it is used only while the laboratory head has not put an escalation timer in force. The hospital sets its own from its critical results policy. Stored on lab_settings_versions (V1246).",
+  "basis": "Starting value of 30 minutes, the same as the imaging alerts. The hospital sets its own from its critical results policy. This is the one value that counts: once it is saved here it applies to every new critical result (V1550). An escalation timer approved earlier in the laboratory's lists gives the minutes only until then, and still names who is told; the service answers which one is in force (criticalEscalationSource). Stored on lab_settings_versions (V1246).",
+  "helpEn": "The number shown is the one in force. If the laboratory approved an escalation timer earlier, its minutes are shown until you save a number here; from then on this number counts.",
+  "helpFr": "Le nombre affiché est celui en vigueur. Si le laboratoire a approuvé auparavant un délai d’escalade, ses minutes sont affichées jusqu’à ce que vous enregistriez un nombre ici ; ensuite, c’est ce nombre qui compte.",
   "table": "lab_settings_versions",
   "state": "working",
   "clinical": true,
-  "helpEn": "Each change is a new version with its author, time and reason; a choice that is not sent keeps its value.",
-  "helpFr": "Chaque modification est une nouvelle version avec auteur, date et motif ; un choix non envoyé garde sa valeur.",
   "web": {
    "read": "/api/lab/proxy/lab-settings",
    "valuePath": "criticalEscalationMinutes",

@@ -34,8 +34,15 @@ test("the missing fields are named; a batch already registered needs no number, 
 test("a pharmacist on a stack built before the right existed is given it",()=>{
  const rights=read("deploy/synthetic/init/pilot-roles.catalog").split("\n").filter(l=>l.startsWith("pharmacist|pharmacy|")).flatMap(l=>l.split("|")[3].split(","));
  assert.ok(rights.includes("pharmacy.stock.propose"));
- // The second person: whoever proposes never approves the same receipt (service and database); no right to skip that exists.
- assert.match(read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/StockService.java"),/a\.id\(\)\.equals\(mv\.get\("proposedBy"\)\)\)throw new Violation\("approver_must_be_independent"\)/);
+ // The second person: whoever proposes does not approve the same receipt, as shipped. Since 27 December 2026 a hospital with one pharmacist may decide
+ // otherwise (V1582), never for a medicine that is or was controlled; no right to skip that exists.
+ const java="services/pharmacy-core/src/main/java/org/medicuria/pharmacy/",people=read(java+"SecondPersonService.java"),sql=read("services/pharmacy-core/db/migration/V1582__m13_second_person_is_a_setting.sql");
+ assert.match(read(java+"StockService.java"),/people\.check\(a,ask,mv\.get\("proposedBy"\),"approver_must_be_independent",\(\)->List\.of\(Db\.uuid\(mv\.get\("batchId"\)\)\)\)/);
+ assert.match(people,/if\(!ask\.alone\(\)\|\|required\(a,ask\.rule\(\)\)\)throw new Violation\(refusal\);[\s\S]*?neverControlled\(a,ask,products\);\s*return true;/);
+ assert.match(people,/ever_controlled\([^\n]*throw new Violation\("controlled_needs_two_people"\)/);
+ assert.match(sql,/ORDER BY s\.version DESC LIMIT 1\),true\)/,"without a decision of the hospital: two people");
+ assert.match(sql,/NEW\.single_person_allowed := NOT controlled AND NOT medicuria_pharmacy\.second_person_required\(/);
+ assert.equal(JSON.parse(read("registers/facility-settings.d/pharmacy-second-person.json")).find(s=>s.key==="m13.secondPerson.stock").default,true);
 });
 test("the set-up gives ordinary reasons, keeps the hospital's own, and each reads in both languages without the set-up marker",()=>{
  const seed=read("deploy/synthetic/e2e/seed-demo-clinical-config.mjs");
@@ -45,5 +52,8 @@ test("the set-up gives ordinary reasons, keeps the hospital's own, and each read
  for(const c of codes)assert.notEqual(stateLabel(c,"en"),stateLabel(c,"fr"),c);
  assert.equal(stateLabel("SUPPLIER_DELIVERY","fr"),"Livraison du fournisseur");
  assert.equal(stateLabel("SYNTHETIC_OPENING_STOCK","en"),"Opening stock");assert.equal(stateLabel("SYNTHETIC_MAIN","en"),"Main");
- assert.match(seed,/\[\.\.\.new Set\(\[\.\.\.own, \.\.\.body\.codes\.filter\(c => !own\.includes\("SYNTHETIC_" \+ c\)\)\]\)\]/);
+ assert.match(seed,/\[\.\.\.new Set\(\[\.\.\.own, \.\.\.body\.codes\.filter\(c => WRITTEN_BY_COUNTS\.includes\(c\) \|\| !own\.includes\("SYNTHETIC_" \+ c\)\)\]\)\]/);
+ // The two reasons an approved count writes are always added word for word: with only the marked ones the approval was refused (reason_not_configured).
+ const written=seed.match(/WRITTEN_BY_COUNTS = \[([^\]]+)\]/)[1].match(/[A-Z_]+/g),service=read("services/pharmacy-core/src/main/java/org/medicuria/pharmacy/CountsCounsellingService.java");
+ for(const c of written){assert.ok(codes.includes(c),c);assert.ok(service.includes('"'+c+'"'),c);}
 });

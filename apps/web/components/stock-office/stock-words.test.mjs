@@ -2,7 +2,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {batchKey,batchValues,codeWord,dueDay,piecesOnShelf,transferNumber} from "./stock-words.ts";
+import {batchKey,batchValues,codeWord,dueDay,invoiceChips,piecesOnShelf,transferNumber} from "./stock-words.ts";
 const file=name=>readFileSync(new URL(name,import.meta.url),"utf8");
 const java=name=>readFileSync(new URL("../../../../services/operations-core/src/main/java/org/medicuria/operations/"+name,import.meta.url),"utf8");
 
@@ -61,4 +61,11 @@ test("batches: held, recalled and just received ones are listed whatever their e
  assert.equal(row("REC").hold,"RECALLED");assert.equal(row("QUA").hold,"QUARANTINE");assert.equal(row("OLD").unitCostMinor,5);assert.equal(row("NONE").daysToExpiry,null);
  // Chips: 1 expired, 2 expiring, 3 quarantine, 4 recalled, 5 available. A batch held only in part is still usable for the rest.
  assert.deepEqual(["NEW","REC","QUA","OLD","SOON"].map(l=>batchChips(row(l))),[[5],[4],[3,5],[1],[2,5]]);
+});
+test("invoices: a difference is under Does not match, and a matched one is not offered to be matched again",()=>{
+ // The match of the drawn form sends no invoiceMinor: a matched invoice is matched all the same.
+ assert.deepEqual(invoiceChips({matchstate:"MATCHED",invoiceMinor:null,acceptedMinor:5000}),[2]);
+ assert.deepEqual(invoiceChips({matchstate:"DIFFERENCE"}),[3]);assert.deepEqual(invoiceChips({matchState:"WAITING"}),[1]);
+ assert.match(file("./StockDrawnPages.tsx"),/matched \? \["match"\]/);
+ assert.match(file("./StockDrawnForms.tsx"),/already_matched:\["This invoice is already matched/);
 });

@@ -144,14 +144,19 @@ public final class FeedRelay {
    try(PreparedStatement p=c.prepareStatement("INSERT INTO "+S+"feed_deliveries(cell_id,facility_id,source_event_id,kind,order_ref,order_version,dispense_id,occurred_at,status,last_error) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING")){
     for(Event e:page){
      boolean stop=STOP_EVENT.equals(e.type());
-     UUID order=null,dispense=null;Long version=null;
+     UUID order=null,dispense=null;Long version=null;boolean lift=false;
      try{
       JsonNode n=JSON.readTree(e.payload());
-      if(stop)dispense=UUID.fromString(n.path("dispenseId").asString(""));
+      if(stop){
+       dispense=UUID.fromString(n.path("dispenseId").asString(""));
+       // The new check of the order passed: this event ends the stop with that number (V1581). An unreadable number is kept as blocked, and the stop stays.
+       lift=n.path("lifted").asBoolean(false);
+       if(lift){if(!n.path("stopNumber").isIntegralNumber())throw new IllegalArgumentException();version=n.path("stopNumber").asLong();}
+      }
       else{order=UUID.fromString(n.path("orderId").asString(""));if(!n.path("version").isIntegralNumber())throw new IllegalArgumentException();version=n.path("version").asLong();}
      }catch(RuntimeException x){order=null;dispense=null;version=null;}
      boolean malformed=stop?dispense==null:order==null;
-     int i=1;p.setObject(i++,s.cell());p.setObject(i++,s.facility());p.setObject(i++,e.id());p.setString(i++,stop?"STOP":"ORDER");p.setObject(i++,order);
+     int i=1;p.setObject(i++,s.cell());p.setObject(i++,s.facility());p.setObject(i++,e.id());p.setString(i++,lift?"LIFT":stop?"STOP":"ORDER");p.setObject(i++,order);
      if(version==null)p.setNull(i++,Types.BIGINT);else p.setLong(i++,version);
      p.setObject(i++,dispense);p.setTimestamp(i++,Timestamp.from(e.at()));
      p.setString(i++,malformed?"BLOCKED":"PENDING");p.setString(i,malformed?"MALFORMED_SOURCE_EVENT":null);
@@ -201,6 +206,7 @@ public final class FeedRelay {
   Outcome o;boolean skipped=false;Map<String,Object> shown=Map.of();
   try{
    if("STOP".equals(r.kind()))o=classifyStop(client.stop(s,r.eventId(),r.dispenseId()));
+   else if("LIFT".equals(r.kind()))o=classifyStop(client.lift(s,r.eventId(),r.dispenseId(),r.orderVersion())); // until its stop has arrived it is sent again
    else{
     Feed feed=source(s,c->loadOrder(c,s,r));
     if(feed.shown()!=null)shown=feed.shown();
@@ -366,6 +372,9 @@ public final class FeedRelay {
   private static String key(String kind,UUID event){return UUID.nameUUIDFromBytes(("medicuria-m13-feed|"+kind+"|"+event).getBytes(StandardCharsets.UTF_8)).toString();}
   Response stop(Scope s,UUID event,UUID dispense){
    return send(s,"POST","/feed/stop-requests",key("stop",event),Map.of("sourceEventId",event,"dispenseId",dispense));
+  }
+  Response lift(Scope s,UUID event,UUID dispense,long stopNumber){
+   return send(s,"POST","/feed/stop-lifts",key("lift",event),Map.of("sourceEventId",event,"dispenseId",dispense,"stopNumber",stopNumber));
   }
   Response order(Scope s,UUID event,UUID order,Map<String,Object> body){
    return send(s,"PUT","/feed/orders/"+order,key("order",event),body);
