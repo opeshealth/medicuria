@@ -31,6 +31,11 @@
  --light-warning:#854D0E;--light-warning-bg:#FFF4D6;--light-warning-border:#B28A48;
  --light-info:#174EA6;--light-info-bg:#EAF2FF;--light-info-border:#759BC6;
  --light-success:#166534;--light-success-bg:#E8F5EC;--light-success-border:#72A483;
+ /* Urgent and an amount below zero have the red of --light-danger, and the grey of what is not live is one grey for screens and papers. A hospital may
+    pick another shade for each meaning in the control panel, for papers and screens together (components/print/screen-colours.ts writes these names). */
+ --light-urgent:#B42318;--light-urgent-bg:#FDECEC;--light-urgent-border:#C47B7B;--light-urgent-hover:#912018;--light-negative:#B42318;
+ --light-off:#475569;--light-off-bg:#EDF1F5;--light-off-border:#8897A8;
+ --critical-on-light:var(--light-danger);--critical-on-light-bg:var(--light-danger-bg);--critical-on-light-border:var(--light-danger-border);--critical-on-light-hover:var(--light-danger-hover);
  /* Text: body, supporting, headings and outlined-button labels, links. */
  --text:#172B4D;--muted:#526174;--navy:var(--light-navy);--link:#0B4AA2;
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
@@ -46,7 +51,9 @@
  --warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
  --info:var(--light-info);--info-bg:var(--light-info-bg);--info-border:var(--light-info-border);
  --success:var(--light-success);--success-bg:var(--light-success-bg);--success-border:var(--light-success-border);
- --neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8;
+ --neutral-fg:var(--light-off);--neutral-bg:var(--light-off-bg);--neutral-border:var(--light-off-border);
+ --urgent:var(--light-urgent);--urgent-bg:var(--light-urgent-bg);--urgent-border:var(--light-urgent-border);--urgent-hover:var(--light-urgent-hover);--negative:var(--light-negative);
+ --critical:var(--danger);--critical-bg:var(--danger-bg);--critical-border:var(--danger-border);--critical-hover:var(--danger-hover);
  /* <total-nurse-2> department stock requests page as drawn (3-nurse.html #ds-root): canvas, text, row rule, neutral pill text, warning pill text, alert text, danger outline */
  --ds-canvas:#F5F7F9;--ds-text:#17212B;--ds-rule:#E5EAEF;--ds-pill-fg:#3D4B5C;--ds-warn-fg:var(--light-warning);--ds-alert-fg:var(--light-danger);--ds-danger-line:var(--light-danger-border);
  /* Type scale: page title, section title, card title, body, helper. Nothing is smaller than helper. */
@@ -455,17 +462,30 @@ html[data-medicuria-theme="dark"]{
 }
 @media print{
  html[data-medicuria-theme="dark"]{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#FFFFFF;--surface-hover:#FFFFFF;--text:#000000;--navy:var(--light-navy);--muted:#475569;--link:#073656;--border:#CBD5E1;--border-strong:#94A3B8;--control-border:#64748B;
-  --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:var(--light-danger);--danger-bg:#FFFFFF;--warning:var(--light-warning);--warning-bg:#FFFFFF;--info:var(--light-info);--info-bg:#FFFFFF;--success:var(--light-success);--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
+  --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:var(--light-danger);--danger-bg:#FFFFFF;--warning:var(--light-warning);--warning-bg:#FFFFFF;--info:var(--light-info);--info-bg:#FFFFFF;--success:var(--light-success);--success-bg:#FFFFFF;--neutral-fg:var(--light-off);--neutral-bg:#FFFFFF}
 }
 
+/* Urgent and below zero in the dark theme; on paper they keep their light colours. */
+@media screen{html[data-medicuria-theme="dark"]{--urgent:#F87171;--urgent-bg:#3A151B;--urgent-border:#991B1B;--urgent-hover:#FCA5A5;--negative:#F87171}}
 /* A document shown on the screen is a sheet of paper: white with dark ink in the dark theme as well (components/print). */
 @media screen{html[data-medicuria-theme="dark"] .mc-lh-paper{color-scheme:light;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--text:#17202A;--muted:#475569;--navy:var(--light-navy);--link:#073656;--border:#D9E0E7;--border-strong:#CBD2D5}
  /* The older sheets (app/documents, app/ui/printables) are paper too, and a meaning keeps its printed colour on every sheet. */
  html[data-medicuria-theme="dark"] :is(.syn-doc-paper,.syn-doc-sheet){color-scheme:light;--text:#172B4D;--navy:var(--light-navy);--canvas:#F7F5F0;--border:#D9E0E7;--focus:#1664D4}
  html[data-medicuria-theme="dark"] :is(.mc-lh-paper,.syn-doc-paper,.syn-doc-sheet){--danger:var(--light-danger);--danger-bg:var(--light-danger-bg);--danger-border:var(--light-danger-border);--on-danger:#FFFFFF;--warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
-  --info:var(--light-info);--info-bg:var(--light-info-bg);--info-border:var(--light-info-border);--success:var(--light-success);--success-bg:var(--light-success-bg);--success-border:var(--light-success-border);--neutral-fg:#475569;--neutral-bg:#EDF1F5;--neutral-border:#8897A8}}
+  --info:var(--light-info);--info-bg:var(--light-info-bg);--info-border:var(--light-info-border);--success:var(--light-success);--success-bg:var(--light-success-bg);--success-border:var(--light-success-border);--neutral-fg:var(--light-off);--neutral-bg:var(--light-off-bg);--neutral-border:var(--light-off-border);
+  --urgent:var(--light-urgent);--urgent-bg:var(--light-urgent-bg);--urgent-border:var(--light-urgent-border);--urgent-hover:var(--light-urgent-hover);--negative:var(--light-negative);
+  --critical:var(--light-danger);--critical-bg:var(--light-danger-bg);--critical-border:var(--light-danger-border);--critical-hover:var(--light-danger-hover)}}
 /* An account or an amount below zero is red, with its minus, on every screen (lib/status-colours.ts belowZero). */
 .amount-below-zero.amount-below-zero{color:var(--danger)}
+.amount-below-zero{--danger:var(--negative)}
+/* Urgent and critical are styled with the same names (--danger). Here urgent takes its own colour, and a critical word inside something urgent keeps the
+   critical one. Both are the same red until the hospital picks another shade. */
+:is(.urg,.Urgent,.STAT,[data-tone="urgent"],[data-tone="urg"],tr[data-state="urgent"]){--danger:var(--urgent);--danger-bg:var(--urgent-bg);--danger-border:var(--urgent-border);--danger-hover:var(--urgent-hover);--danger-fg:var(--urgent);--danger-bg-v3:var(--urgent-bg);
+ --light-danger:var(--light-urgent);--light-danger-bg:var(--light-urgent-bg);--light-danger-border:var(--light-urgent-border);--light-danger-hover:var(--light-urgent-hover)}
+:is(.crit,.Critical,[data-tone="critical"],[data-tone="crit"]){--danger:var(--critical);--danger-bg:var(--critical-bg);--danger-border:var(--critical-border);--danger-hover:var(--critical-hover);--danger-fg:var(--critical);--danger-bg-v3:var(--critical-bg);
+ --light-danger:var(--critical-on-light);--light-danger-bg:var(--critical-on-light-bg);--light-danger-border:var(--critical-on-light-border);--light-danger-hover:var(--critical-on-light-hover)}
+/* The two grey words the drawn sheets of the pharmacy and the laboratory write by hand. */
+:is(.dw-5 .Counselling,.dw-6 .mute)[class]{background:var(--light-off-bg);color:var(--light-off)}
 
 /* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
    outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */

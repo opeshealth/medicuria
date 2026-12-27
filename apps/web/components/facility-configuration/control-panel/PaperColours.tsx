@@ -52,12 +52,12 @@ export function PaperColours({locale}:{locale:Locale}){
    commands.current.delete(id);latest=r.view;
   }
   setView(latest);takePrintSettings(Object.fromEntries(latest.settings.map(s=>[s.key,s.value??s.default])));
-  setPicked({});setReason("");setBusy(false);setDone(tr("Saved. The next papers print in these colours.","Enregistré. Les prochains papiers s’impriment dans ces couleurs."));
+  setPicked({});setReason("");setBusy(false);setDone(tr("Saved. The screens and the next papers have these colours.","Enregistré. Les écrans et les prochains papiers ont ces couleurs."));
  };
  const pick=(n:ColourName,code:ShadeCode)=>{setDone("");setError("");setPicked(p=>({...p,[n]:code}));};
  return <section className={styles.card+" "+css.colours} aria-labelledby="paper-colours">
   <h3 id="paper-colours">{tr("Colours of the papers","Couleurs des papiers")}</h3>
-  <p>{tr("One colour for each meaning, the same on the print, in the preview and on the test page. A word or a sign always stands beside the colour.","Une couleur pour chaque signification, la même à l’impression, dans l’aperçu et sur la page de test. Un mot ou un signe accompagne toujours la couleur.")}</p>
+  <p>{tr("One colour for each meaning, the same on the screens, on the print, in the preview and on the test page. A word or a sign always stands beside the colour.","Une couleur pour chaque signification, la même à l’écran, à l’impression, dans l’aperçu et sur la page de test. Un mot ou un signe accompagne toujours la couleur.")}</p>
   {state==="loading"&&<p role="status">{tr("Reading the colours…","Lecture des couleurs…")}</p>}
   {state==="failed"&&<p className={css.warn} role="alert"><TriangleAlert aria-hidden="true"/><span>{tr("The saved colours could not be read. The standard ones are shown.","Les couleurs enregistrées n’ont pas pu être lues. Les couleurs habituelles sont affichées.")}</span>
    <button type="button" className="button-secondary" onClick={()=>{setState("loading");setAgain(x=>x+1);}}><RotateCcw aria-hidden="true"/>{tr("Try again","Réessayer")}</button></p>}

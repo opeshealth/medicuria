@@ -18,6 +18,7 @@
  * below only choose which drawn fields are shown (site, rate); they decide nothing about the dose.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {sendSave} from "../../lib/answer-lost";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import {BedMark} from "../ui/BedMark";
 import "../drawn/Dw3";
@@ -26,8 +27,7 @@ import {ArrowLeft,ArrowRight,Check,Clock,HelpCircle,Pencil,Phone,Pill,Play,Refre
 import {WordIcon} from "../ui/WordIcon";
 import {intentIds,keptCommands,uuidV4} from "../../lib/uuid";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
-import {csrfHeader} from "../../lib/clinical-bff";
-import {refusedWith,serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage,refusedWith,serverMessage} from "../../lib/clinical/server-message";
 import {DOCTOR_REPORT_TEXT,doseIsReported} from "./nurse-doctor-report";
 import {NurseSheetButton} from "./NursePrintSheet";
 import {medicationCall} from "../../lib/dose-administration/client";
@@ -85,7 +85,7 @@ const NOT_GIVEN=["REFUSED","OMITTED","HELD"] as const;
 /** An answer, although it comes with status 503: the scanned code could not be verified and nothing was recorded. */
 const SCAN_REFUSED="bedside_verification_unavailable";
 /** No answer about this step: the line, the web server or the service was away. Everything else is an answer, also a witness check that is not in use. */
-const noAnswer=(status:number,code:string)=>(status===0||status>=500)&&refusalKind(status,code)==="unreachable"&&code!=="witness_pin_unavailable"&&code!==SCAN_REFUSED&&/^(offline|invalid_response|request_failed|internal_error)$|_unavailable$/.test(code);
+const noAnswer=(status:number,code:string)=>(status===0||status>=500)&&refusalKind(status,code)==="unreachable"&&code!=="witness_pin_unavailable"&&code!==SCAN_REFUSED&&/^(offline|invalid_response|request_failed|internal_error)$|_unavailable$|_answer_lost$/.test(code);
 /** Answers that say nothing about the dose itself (no connection, a busy service, an amount typed wrongly): the nurse may simply press again. */
 const TRY_AGAIN=/^(offline|aborted|wrong_dose|given_in_future|given_before_prescription|invalid_\w+|lock_timeout|request_failed|medication_\w*(unavailable|error|too_large))$/;
 /** Which drawn fields a route needs, from its code: a drip or vein, another injection, neither, or not known (then the fields are offered, not required). */
@@ -471,10 +471,9 @@ export function NurseMedicationRound(){
   const ks=JSON.stringify(payload);if(askKey.current?.k!==ks)askKey.current={k:ks,id:newCommand()};
   setBusy(true);
   try{
-   const res=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":askKey.current.id,...csrfHeader()},credentials:"same-origin",cache:"no-store",body:JSON.stringify({...payload,commandId:askKey.current.id})});
+   const res=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{...payload,commandId:askKey.current.id},key:askKey.current.id});
    if(res.ok){askKey.current=null;if(askOpen){const dose=askOpen,at=nowHHMM();setAsked(a=>({...a,[dose]:at}));}setAskOpen(null);setAskQuestion("");return saved(t("askSent"));}
-   let code="";try{const v=await res.json() as {code?:unknown;error?:unknown};code=String(v.code??v.error??"");}catch{/* unreadable */}
-   toast(t("askRefused")+serverMessage(code||"request_failed",lang as Lang));
+   toast(refusedMessage(t("askRefused"),res.code||"request_failed",lang as Lang));
   }catch{toast(t("askRefused")+serverMessage("operations_unavailable",lang as Lang));}
   finally{setBusy(false);}
  };

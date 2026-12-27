@@ -1,7 +1,7 @@
 // Typed browser client for the M19 proxy. Expected failures are classified, never thrown, so every screen can render
 // loading / empty / error / offline / forbidden / not-configured states explicitly.
 import {uuidV4} from "../uuid.ts";
-import {answerCode} from "../answer-lost.ts";
+import {answerCode,sameCommand} from "../answer-lost.ts";
 import { IntentKeys, intentOf } from "./intent-key.ts";
 import type { SearchedList } from "./proxy-policy.ts";
 export type FailureKind = "unauthorized" | "forbidden" | "notfound" | "conflict" | "invalid" | "notconfigured" | "offline" | "unavailable";
@@ -37,6 +37,8 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
  query?: Record<string, string | number | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal;
 }): Promise<Result<T>> {
  if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, kind: "offline", status: 0, code: "offline" };
+ // Pressed again after a lost answer, it is the first command, also when the form wrote the time of this press (lib/answer-lost.ts).
+ let sent: ReturnType<typeof sameCommand> | null = null;
  try {
   const headers: Record<string, string> = { Accept: "application/json" };
   let intent = "";
@@ -45,17 +47,19 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    // One key per intent (this address and these inputs): a retry reuses it until the server confirms it, so a lost response
    // never runs the command twice; changed inputs or another row are a new intent with a new key.
    intent = intentOf(method, path, opts?.body);
-   headers["Idempotency-Key"] = opts?.key ?? intents.keyFor(intent);
+   sent = sameCommand("billing", method, buildPath(path, opts?.query), opts?.body ?? {}, opts?.key ?? intents.keyFor(intent));
+   headers["Idempotency-Key"] = sent.command.key;
    headers["x-synq-ops-csrf"] = csrf();
   }
   const res = await fetch(buildPath(path, opts?.query), {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
-   body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
+   body: sent ? JSON.stringify(sent.command.body) : undefined
   });
   const answer = lostAnswer(method, path, await answerOf<T>(res));
+  sent?.settle(answer.ok ? null : answer.code);
   if (answer.ok && intent && !opts?.key) intents.settle(intent);
   return answer;
- } catch (e) { return lostAnswer(method, path, noAnswer(e)); }
+ } catch (e) { const answer = lostAnswer<T>(method, path, noAnswer(e)); if (!answer.ok) sent?.settle(answer.code); return answer; }
 }
 /** A save without an answer may be recorded: it gets its own code, so no page says that nothing was changed. */
 const lostAnswer = <T,>(method: string, path: string, r: Result<T>): Result<T> => r.ok || r.kind === "offline" ? r : { ...r, code: answerCode("billing", method, path, r.code) };

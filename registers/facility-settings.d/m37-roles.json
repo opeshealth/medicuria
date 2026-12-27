@@ -235,6 +235,8 @@
  },
  {
   "key": "message_plan_ahead_days",
+  "unitEn": "days",
+  "unitFr": "jours",
   "module": "M29",
   "labelEn": "Days ahead a message may be planned",
   "labelFr": "Nombre de jours à l’avance pour planifier un message",

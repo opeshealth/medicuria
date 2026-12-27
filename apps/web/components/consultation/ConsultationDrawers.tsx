@@ -67,7 +67,7 @@ export type DrawerPatient={
  record?:DrawerRecord;
  patientId:string;
  encounterId:string;
- name:string;
+ name:string;/** The name is still being read: nothing is printed yet. */nameReading?:boolean;
  dob:string|null;
  age:number|null;
  /** The age in words as the pages show it ("7 months", "34 years"). */ageText?:string;
@@ -824,7 +824,7 @@ export function ConsultationDrawers({
       <PaperContent doc={paperDoc()} lang={locale}/>
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
-      <button type="button" className="cvw-primary cvw-inline-btn" disabled={!mayPrint} onClick={()=>printDocument(paperDoc(),locale)}><Printer size={18} aria-hidden="true"/>{fr?"Imprimer / Exporter PDF":"Print / Export PDF"}</button>
+      <button type="button" className="cvw-primary cvw-inline-btn" disabled={!mayPrint||patient.nameReading} onClick={()=>printDocument(paperDoc(),locale)}><Printer size={18} aria-hidden="true"/>{fr?"Imprimer / Exporter PDF":"Print / Export PDF"}</button>
      </div>
     </div>}
    </div>

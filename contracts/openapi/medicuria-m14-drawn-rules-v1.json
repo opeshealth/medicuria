@@ -645,6 +645,23 @@
                   "labelFr": {
                     "type": "string"
                   },
+                  "phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "SIGN_IN",
+                      "TIME_OUT",
+                      "SIGN_OUT",
+                      null
+                    ],
+                    "description": "Step of a safety check the entry belongs to."
+                  },
+                  "requiresLaterality": {
+                    "type": "boolean",
+                    "description": "The side must be marked for this procedure. Absent counts as false."
+                  },
                   "usualMinutes": {
                     "type": [
                       "integer",

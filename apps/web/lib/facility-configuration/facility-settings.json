@@ -3036,12 +3036,12 @@
   "screenId": "M02-S05",
   "permission": "m02:facility_settings",
   "effect": "immediate",
-  "basis": "The approved Reception drawing shows Publish a slot, Block and Unblock, and the owner decided on 20 Dec 2026 that a setting defaults to the drawing. A hospital that wants only the scheduler (m02:slot_publish, m02:slot_block) to publish, block and reopen clinic slots switches this OFF; a scheduler is never affected. Reception means a person holding both m02:book and m02:arrive, so a doctor who only books is not included.",
+  "basis": "The approved Reception drawing shows Publish a slot, Block and Unblock, and the owner decided on 20 Dec 2026 that a setting defaults to the drawing. A hospital that wants only the scheduler (m02:slot_publish, m02:slot_block) to publish, block and reopen clinic slots switches this OFF; a scheduler, and the head of reception (m02:slot_block), are never affected; a receptionist whose job also holds m02:slot_publish follows the setting. Reception means a person holding both m02:book and m02:arrive, so a doctor who only books is not included.",
   "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version (V564/V566 trigger) and on slots.reception_block_setting_version and reception_block_slot_version (V567 trigger), each re-checked by the database",
   "state": "working",
   "clinical": false,
-  "helpEn": "On: reception can open, block and reopen clinic times. Off: only the appointment planner can.",
-  "helpFr": "Activé : l’accueil peut ouvrir, bloquer et rouvrir des créneaux. Désactivé : seul le planificateur des rendez-vous le peut.",
+  "helpEn": "On: reception can open, block and reopen clinic times. Off: only the appointment planner and the head of reception can.",
+  "helpFr": "Activé : l’accueil peut ouvrir, bloquer et rouvrir des créneaux. Désactivé : seuls le planificateur des rendez-vous et le responsable de l’accueil le peuvent.",
   "web": {
    "read": "/api/scheduling/proxy/reception-publish-settings",
    "valuePath": "mode",
@@ -4926,6 +4926,8 @@
  },
  {
   "key": "m03.checkIn.selfPerMinute",
+  "unitEn": "check-ins",
+  "unitFr": "enregistrements",
   "module": "M03",
   "labelEn": "Self check-ins one check-in point takes in a minute",
   "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
@@ -5080,8 +5082,8 @@
   "clinical": true,
   "table": "consultation_arrival_settings (V1157, options V1237)",
   "basis": "60 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
-  "helpEn": "60 (default). The waiting time turns red.",
-  "helpFr": "60 (défaut). Le temps d’attente devient rouge.",
+  "helpEn": "60 (default). The waiting time turns red after this many minutes.",
+  "helpFr": "60 (défaut). Le temps d’attente devient rouge après ce nombre de minutes.",
   "web": {
    "read": "/api/clinical/triage/arrivals/settings",
    "valuePath": "triageWaitLateMinutes",
@@ -40225,6 +40227,8 @@
  },
  {
   "key": "message_plan_ahead_days",
+  "unitEn": "days",
+  "unitFr": "jours",
   "module": "M29",
   "labelEn": "Days ahead a message may be planned",
   "labelFr": "Nombre de jours à l’avance pour planifier un message",
@@ -46125,6 +46129,8 @@
  },
  {
   "key": "delivery_max_attempts",
+  "unitEn": "tries",
+  "unitFr": "essais",
   "module": "M35",
   "labelEn": "Tries before a message stops and waits for a person",
   "labelFr": "Essais avant qu’un message s’arrête et attende une personne",

@@ -113,6 +113,30 @@ class SchedulingReceptionPublishSettingIntegrationTest{
   }
  }
 
+ /** The receptionist's job holds the planner's m02:slot_publish as well: the setting still decides, for one slot, a repeat, and blocking. */
+ @Test void theReceptionistJobWithThePlannersRightFollowsTheSettingAndThePlannerAndTheHeadDoNot(){
+  UUID res=resource(FAC);
+  Set<String> desk=Set.of("m02:read","m02:book","m02:arrive","m02:no_show","m02:fulfil","m02:slot_publish");
+  Actor job=new Actor(REGISTRAR,CELL,FAC,desk);
+  var more=new HashSet<>(desk);more.add("m02:slot_block");Actor head=new Actor(REGISTRAR,CELL,FAC,Set.copyOf(more));
+  Actor planner=new Actor(ADMIN,CELL,FAC,Set.of("m02:read","m02:book","m02:arrive","m02:slot_publish"));
+  // Default ON: as before, and the slot now says that reception published it.
+  UUID slot=id(store.slot(job,key(),slotIn(res,2)));
+  assertEquals(0L,admin.queryForObject("SELECT reception_setting_version FROM medicuria_schedule.slots WHERE id=?",Long.class,slot));
+  assertEquals(true,store.receptionPublish(job).get("viewerMayPublish"));assertEquals(true,store.receptionPublish(job).get("viewerMayBlock"));
+  store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("OFF","HOSPITAL_POLICY",0L));
+  code("permission_denied",()->store.slot(job,key(),slotIn(res,3)));
+  code("permission_denied",()->store.blockSlot(job,key(),slot,new Block(1,"OTHER_ADMINISTRATIVE")));
+  assertEquals(false,store.receptionPublish(job).get("viewerMayPublish"));assertEquals(false,store.receptionPublish(job).get("viewerMayBlock"));
+  assertEquals(1,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.slots WHERE facility_id=?",Integer.class,FAC));
+  // Somebody can still open slots: the planner, and the head of reception.
+  assertEquals(201,store.slot(planner,key(),slotIn(res,4)).status());assertEquals(true,store.receptionPublish(planner).get("viewerMayPublish"));
+  assertEquals(201,store.slot(head,key(),slotIn(res,5)).status());assertEquals(true,store.receptionPublish(head).get("viewerMayPublish"));
+  store.setReceptionPublish(settingsAdmin,key(),new ReceptionPublishSettings("ON","HOSPITAL_POLICY",1L));
+  UUID again=id(store.slot(job,key(),slotIn(res,6)));
+  assertEquals(2L,admin.queryForObject("SELECT reception_setting_version FROM medicuria_schedule.slots WHERE id=?",Long.class,again));
+ }
+
  /** V567: block and reopen follow the same setting as publishing, in Java and in the database. */
  @Test void receptionBlocksAndReopensOnlyWhileTheSettingIsOn(){
   UUID res=resource(FAC);Actor supervisor=new Actor(ADMIN,CELL,FAC,Set.of("m02:slot_block"));

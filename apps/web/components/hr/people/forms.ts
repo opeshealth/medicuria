@@ -81,7 +81,7 @@ function ownSpec(kind:OwnKind,env:Env,onDone?:()=>void):FormSpec{
  const choices=()=>read??(read=readChoices().then(r=>r.ok?r.data:null));   // one read for the whole form
  return {title:ownWord(kind,fr),ok:env.t("Save and send","Enregistrer et envoyer"),onDone,note:env.t("Somebody else decides. You get a message, and the request stays under My requests.","Une autre personne décide. Vous recevez un message, et la demande reste dans Mes demandes."),
   fields:OWN_FIELDS[kind].map(f=>({k:f.k,label:f.l[fr?1:0],type:f.type,req:!f.optional,...(f.type==="select"?{opts:[],noChoice:NO_CHOICE[f.k]?.[fr?1:0],
-   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso)):null;}}:{})})),
+   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso),{fr}):null;}}:{})})),
   run:async(v,key)=>{const c=await choices();
    if(!c)return local(env.t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le."));
    const r=ownRequest(kind,v,c);return r.ok?call("POST",r.path,{key,body:r.body}):local(r.message[fr?1:0]);}};

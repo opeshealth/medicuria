@@ -8,6 +8,8 @@
  *    statistics service for a chosen period; today's arrivals by mode (same service), outcomes and outcomes by sex of today (V710 board) and the deaths register (V518).
  *    Emergency access is reviewed on the access review screen.
  */
+import {LOST_CODE} from "../../../../lib/answer-lost";
+import {answerLostText} from "../../../../lib/clinical/server-message";
 import {Activity,Download,FileText,Info,Printer,Siren,Tag,UserPlus,ArrowRightLeft,IdCard,Check,Eye} from "lucide-react";
 import {useMemo,useState} from "react";
 import {useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
@@ -69,7 +71,7 @@ export function MassCasualtyView({keyId,nav}:{keyId:string|null;nav:(key:string|
  const boss=!!ok?.canDeclare;
  const kinds=KINDS.map(k=>[k,t.kinds[k]] as [string,string]);
  const [told,setTold]=useState("");
- const errText=(r:{status:number;code:string})=>r.code==="incident_closed"?tr("The incident is over: a casualty can only be identified or described now.","L’incident est terminé : une victime peut seulement être identifiée ou décrite."):r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
+ const errText=(r:{status:number;code:string})=>LOST_CODE.test(r.code)?tr(answerLostText("en"),answerLostText("fr")):r.code==="incident_closed"?tr("The incident is over: a casualty can only be identified or described now.","L’incident est terminé : une victime peut seulement être identifiée ou décrite."):r.status===0?tr("The service could not be reached. Nothing was saved; send it again.","Le service n’a pas pu être joint. Rien n’a été enregistré ; renvoyez la demande."):tr("The change was refused ("+r.code+"). Nothing was saved.","Le changement a été refusé ("+r.code+"). Rien n’a été enregistré.");
 
  /** Changes the hospital's emergency status with a reason. The version read is sent, so two people cannot declare over each other; the operations
   * service checks the right. */

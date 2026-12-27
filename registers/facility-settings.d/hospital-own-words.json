@@ -229,6 +229,8 @@
  },
  {
   "key": "m03.checkIn.selfPerMinute",
+  "unitEn": "check-ins",
+  "unitFr": "enregistrements",
   "module": "M03",
   "labelEn": "Self check-ins one check-in point takes in a minute",
   "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
@@ -433,8 +435,8 @@
   "clinical": true,
   "table": "consultation_arrival_settings (V1157, options V1237)",
   "basis": "60 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
-  "helpEn": "60 (default). The waiting time turns red.",
-  "helpFr": "60 (défaut). Le temps d’attente devient rouge.",
+  "helpEn": "60 (default). The waiting time turns red after this many minutes.",
+  "helpFr": "60 (défaut). Le temps d’attente devient rouge après ce nombre de minutes.",
   "web": {
    "read": "/api/clinical/triage/arrivals/settings",
    "valuePath": "triageWaitLateMinutes",

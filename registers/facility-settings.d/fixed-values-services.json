@@ -1,6 +1,8 @@
 [
  {
   "key": "delivery_max_attempts",
+  "unitEn": "tries",
+  "unitFr": "essais",
   "module": "M35",
   "labelEn": "Tries before a message stops and waits for a person",
   "labelFr": "Essais avant qu’un message s’arrête et attende une personne",

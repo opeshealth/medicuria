@@ -89,11 +89,11 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const nav=(k:string|null)=>go(view,{key:k});
  let body:ReactNode;
  if(!allowed)body=<><Head icon={ShieldAlert} title={L==="fr"?"Non autorisé":"Not allowed"} sub={L==="fr"?"Votre poste ne permet pas d’ouvrir cette page.":"Your job cannot open this page."}><Btn primary label={L==="fr"?"Revenir":"Back to work"} onClick={()=>go("home")}/></Head></>;
- else if(caseId)body=<CaseView caseId={caseId}/>;
+ else if(caseId)body=<CaseView key={caseId} caseId={caseId}/>;// A new file per patient: nothing read or typed for one is shown for another.
  else switch(view){
   case "home":body=<HomeView key={inBrowser?"browser":"server"}/>;break;
   case "arrival":body=<ArrivalView/>;break;
-  case "patients":case "resus":case "leaving":body=<ListView kind={view}/>;break;
+  case "patients":case "resus":case "leaving":body=<ListView key={view} kind={view}/>;break;
   case "obs":body=<ObsView/>;break;
   case "handover":body=<HandoverView keyId={key} nav={nav}/>;break;
   case "mass":body=<MassCasualtyView keyId={key} nav={nav}/>;break;

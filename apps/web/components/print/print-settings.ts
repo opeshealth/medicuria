@@ -66,7 +66,8 @@ export function takePrintSettings(sent:unknown):void{known=true;const next=print
 export const printSettings=():PrintSettings=>current;
 /** Has the service been asked? The branding the server puts in a French page carries no printing choices. */
 export const printSettingsKnown=():boolean=>known;
-export function usePrintSettings():PrintSettings{return useSyncExternalStore(f=>{listeners.add(f);return ()=>{listeners.delete(f);};},printSettings,()=>STANDARD_PRINTING);}
+export function subscribePrintSettings(f:()=>void){listeners.add(f);return ()=>{listeners.delete(f);};}
+export function usePrintSettings():PrintSettings{return useSyncExternalStore(subscribePrintSettings,printSettings,()=>STANDARD_PRINTING);}
 
 /** The paper a kind of print comes out on, when neither the paper itself nor the reader asked for another. */
 export function paperFor(kind:PrintKind,s:PrintSettings):PaperSize{

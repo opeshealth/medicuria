@@ -1,4 +1,6 @@
 ﻿import {uuidV4} from "../../../lib/uuid";
+import {LOST_CODE,answerCode,sameCommand,serviceOf} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import {facilityClock,facilityDayOf} from "../../../lib/facility-profile";
 import {dictionaries,type Key} from "../../../lib/nutrition/i18n";
 import {operationsRefusal} from "../../../lib/operations/refusals.mjs";
@@ -18,17 +20,23 @@ export type Http<T>={ok:true;status:number;data:T}|{ok:false;status:number;error
 export async function http<T>(method:"GET"|"POST",url:string,opts?:{body?:unknown;key?:string;signal?:AbortSignal}):Promise<Http<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,error:"offline"};
  const headers:Record<string,string>={Accept:"application/json"};
- if(method==="POST"){headers["Content-Type"]="application/json";headers["Idempotency-Key"]=opts?.key??newKey();headers["x-synq-ops-csrf"]=csrf();}
+ if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ // Pressed again after a lost answer, it is the first command with its own id and its own time (lib/answer-lost.ts).
+ const service=serviceOf(url),sent=method==="POST"?sameCommand(service,method,url,opts?.body??{},opts?.key??newKey()):null;
+ if(sent)headers["Idempotency-Key"]=sent.command.key;
+ const told=(code:string)=>{const c=answerCode(service,method,url,code);sent?.settle(c);return c;};
  try{
-  const res=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",signal:opts?.signal,body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
-  let body:unknown=null;
-  try{body=await res.json();}catch{body=null;}
+  const res=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",signal:opts?.signal,body:sent?JSON.stringify(sent.command.body):undefined});
+  let body:unknown=null,readable=true;
+  try{body=await res.json();}catch{readable=false;}
+  if(res.ok&&!readable&&sent&&res.status!==204)return {ok:false,status:503,error:told("invalid_response")};
+  if(res.ok)sent?.settle(null);
   if(res.ok)return {ok:true,status:res.status,data:body as T};
   const b=body as {error?:unknown;code?:unknown}|null;
-  return {ok:false,status:res.status,error:typeof b?.code==="string"?b.code:typeof b?.error==="string"?b.error:"request_failed"};
+  return {ok:false,status:res.status,error:told(typeof b?.code==="string"?b.code:typeof b?.error==="string"?b.error:sent&&res.status>=500?service+"_unavailable":"request_failed")};
  }catch(e){
   if((e as Error)?.name==="AbortError")return {ok:false,status:0,error:"aborted"};
-  return {ok:false,status:0,error:"unavailable"};
+  return {ok:false,status:0,error:sent?told(service+"_unavailable"):"unavailable"};
  }
 }
 export function phaseOf(status:number,error:string):Phase{
@@ -56,6 +64,7 @@ export const short=(v:unknown):string=>str(v).slice(0,8).toUpperCase();
 
 /** What a failed step says to the person. The code is the service's own; nothing is invented. */
 export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]):string{
+ if(LOST_CODE.test(error))return answerLostText(lang);
  const allergy=allergyRefusal(error,details,lang);
  if(allergy)return allergy;
  const known:Record<string,Both>={

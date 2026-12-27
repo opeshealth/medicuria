@@ -1,5 +1,5 @@
 /**
- * What each colour means on paper: the meanings of the screens (docs/drawings/COLOURS.md), and the shades a hospital may pick for each of them
+ * What each colour means on paper, and on the screens (screen-colours.ts): the meanings of the screens (docs/drawings/COLOURS.md), and the shades a hospital may pick for each of them
  * (Control panel > Documents > Printing). Every shade is dark enough to read: at least 4.5 to 1 on white and on its own pale ground, and white on it.
  *
  * An area says a meaning from the state it has stored, never from a word. The one thing found here by itself is an amount of money below zero.
@@ -22,7 +22,7 @@ export const SHADES={
  AMBER:["#854D0E","#FFF4D6","Amber","Ambre"],ORANGE:["#A8430A","#FFEFE2","Orange","Orange"],OCHRE:["#6B5A00","#FBF5CF","Ochre","Ocre"],BROWN:["#5F3D22","#F5ECE4","Brown","Brun"],
  GREEN:["#166534","#E8F5EC","Green","Vert"],DARK_GREEN:["#12402B","#E6F0EA","Dark green","Vert foncé"],OLIVE:["#4D5C10","#F2F5DF","Olive","Olive"],TEAL:["#0F5E63","#E4F3F4","Teal","Bleu-vert"],
  BLUE:["#174EA6","#EAF2FF","Blue","Bleu"],SKY:["#0B6088","#E5F3FA","Sky blue","Bleu ciel"],INDIGO:["#4338A0","#ECEBFA","Indigo","Indigo"],VIOLET:["#6B3FA0","#F1EAFA","Violet","Violet"],
- GREY:["#526174","#F1F3F5","Grey","Gris"],SLATE:["#3F4C5C","#EDF0F3","Dark grey","Gris foncé"],STONE:["#625B52","#F4F2EE","Warm grey","Gris chaud"],GRAPHITE:["#30363D","#EEEFF0","Graphite","Graphite"],
+ GREY:["#475569","#EDF1F5","Grey","Gris"],SLATE:["#3F4C5C","#EDF0F3","Dark grey","Gris foncé"],STONE:["#625B52","#F4F2EE","Warm grey","Gris chaud"],GRAPHITE:["#30363D","#EEEFF0","Graphite","Graphite"],
  NAVY:["#073656","#E8EEF3","Navy blue","Bleu marine"],PLUM:["#512B58","#F1EAF2","Plum","Prune"],
 } as const satisfies Record<string,Shade>;
 export type ShadeCode=keyof typeof SHADES;

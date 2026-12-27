@@ -34,14 +34,18 @@ import {Explain,Facts} from "./Explain";
 import styles from "./facility-configuration.module.css";
 import {optionWord} from "../../lib/facility-configuration/facility-settings";
 
-export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
+export type Read={state:"loading"|"ready"|"denied"|"failed";/** Failed because this part is not installed on this server: asking again gives the same answer. */off?:boolean;data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
 export type Reads=Record<string,Read>;
 /** The reads under way, by address: two lists that need the same address at the same time share one request. Nothing is kept after the answer. */
 const underWay=new Map<string,Promise<Read>>();
+/** What a service or its web door answers when a part is not installed here (the same codes as control-panel/Links.tsx). */
+const NOT_SET_UP=/_not_configured$|^module_not_authorized$|^cell_not_integrated$/;
+const refusal=async(res:Response)=>{const said=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return String(said?.code??said?.error??"");};
 async function readOnce(url:string):Promise<Read>{
  try{
   const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-  return res.ok?{state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined}:{state:res.status===401||res.status===403?"denied":"failed"};
+  if(!res.ok)return res.status===401||res.status===403?{state:"denied"}:res.status===503&&NOT_SET_UP.test(await refusal(res))?{state:"failed",off:true}:{state:"failed"};
+  return {state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined};
  }catch{return {state:"failed"};}
 }
 /** Reads an address. `again`: after a save or a refresh the answer under way may be older than the change, so the service is asked anew. */
@@ -199,13 +203,13 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
   if(yesNo&&(v==="1"||v===words.yes))return t.on;
   if(yesNo&&(v==="0"||v===words.no))return t.off;
   const said=meaning[v];return said?said.charAt(0).toUpperCase()+said.slice(1):sizeWords(full,v,locale)||v;};
- const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
+ const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.off?t.notSetUp:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):rows.length===1?t.entry1:fill(t.entries,{n:rows.length});
  // The standard value in words; a service that does not know the setting yet (an update under way) is never shown as an empty choice.
  const standard=s.type==="secret"?t.secret:word(own&&own.default!==null?shown(own.default,locale,choicesOf(own).length>0):describe(s.default,{...words,notSet:words.none}));
  const inForce=valueNow(s,read),unread=read?.state==="ready"&&!inline&&!ListForm&&(!!view&&!own||yesNo&&!!s.web.valuePath&&(inForce===undefined||inForce===null));
  // What stands beside the name when there is no control: a short value; a long one is read behind the "?".
- const brief=!s.web.read||read?.state==="denied"||unread?"":current===null?"":current.length>60?current.slice(0,57)+"…":word(current);
+ const brief=!s.web.read||read?.state==="denied"||read?.off||unread?"":current===null?"":current.length>60?current.slice(0,57)+"…":word(current);
  const unit=/^\d+$/.test(brief)?unitFor(s,full,locale):"";
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
  const lock=unused||!s.web.write&&!s.web.module?null:!mayChange&&read?.state==="ready"?(s.web.write?.mayPath?(locale==="fr"?s.web.write.whoFr:s.web.write.whoEn):whoChanges(s.permission,locale)??t.noRight)??t.noRight:null;

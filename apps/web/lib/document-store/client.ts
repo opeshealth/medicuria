@@ -4,6 +4,8 @@
  * type settings, permission and facility, and re-checks the hash on every download. One command id per intent, so a retry after a lost
  * reply stores nothing twice. Nothing is deleted: a retraction is a new document naming the retracted one.
  */
+import {LOST_CODE} from "../answer-lost";
+import {answerLostText} from "../clinical/server-message";
 import {call as operations,OperationsError} from "../facility-configuration/api";
 import {uuidV4} from "../uuid";
 
@@ -52,7 +54,7 @@ export async function storeDocument(owner:DocumentOwner,subject:string,file:File
  }catch(e){
   const code=e instanceof OperationsError?e.message:"unavailable";
   // Keep the command id only when the reply may have been lost, so the retry is the same command.
-  if(!/unavailable|^5/.test(code))intents.delete(intent);
+  if(!/unavailable|answer_lost|^5/.test(code))intents.delete(intent);
   return {ok:false,code};
  }
 }
@@ -64,7 +66,7 @@ export async function retractDocument(owner:DocumentOwner,subject:string,documen
  if(why.length<5)return {ok:false,code:"reason_required"};
  const intent=["retract",owner,subject,documentId,why].join("|");
  try{await operations("documents",{method:"POST",body:{commandId:once(intent),owner,subject,retracts:documentId,note:why.slice(0,300)}});intents.delete(intent);return {ok:true};}
- catch(e){const code=e instanceof OperationsError?e.message:"unavailable";if(!/unavailable|^5/.test(code))intents.delete(intent);return {ok:false,code};}
+ catch(e){const code=e instanceof OperationsError?e.message:"unavailable";if(!/unavailable|answer_lost|^5/.test(code))intents.delete(intent);return {ok:false,code};}
 }
 const WORDS={
  en:{invalid_document:"This file cannot be stored. Choose another file.",document_too_large:"The file is larger than this hospital allows.",
@@ -79,6 +81,7 @@ const WORDS={
   not_found:"Introuvable.",forbidden:"Votre rôle ne permet pas cette action ici.",permission_denied:"Votre rôle ne permet pas cette action ici.",unavailable:"Le stockage des documents est injoignable. Rien n’a été enregistré. Réessayez.",reason_required:"Indiquez pourquoi, en au moins 5 caractères."}
 } as const;
 export function documentError(code:string,lang:"en"|"fr"):string{
+ if(LOST_CODE.test(code))return answerLostText(lang);
  const w=WORDS[lang] as Record<string,string>;
  return w[code]??(/^(4|5)\d\d$|unavailable|upstream/.test(code)?w.unavailable:w.forbidden);
 }

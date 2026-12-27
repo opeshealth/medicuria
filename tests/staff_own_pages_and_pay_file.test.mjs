@@ -24,6 +24,13 @@ test("the letters a person can ask for are the ones Human Resources issues",()=>
  const {OWN_LETTERS}=load("apps/web/lib/hr/own-requests.ts"),{col}=load("apps/web/lib/hr/people/model.ts");
  assert.deepEqual(Object.entries(OWN_LETTERS).map(([k,[en,fr]])=>[k,en,fr]),col("letters").fields.find(f=>f.k==="kind").opts.map(o=>[...o]));
 });
+test("the posts a person can ask to move to, and the posts HR decides on, are named in the reader's language",()=>{
+ const {ownOptions}=load("apps/web/lib/hr/own-requests.ts"),d=U(7);
+ const c={linked:true,departments:[{id:d,name:"Pharmacy"}],positions:[{id:U(8),title:"Pharmacist|Pharmacien",departmentId:d},{id:U(9),title:"Billing officer",departmentId:d}]},names=fr=>ownOptions("post",c,x=>x,{fr}).map(x=>x[1]);
+ assert.deepEqual(names(false),["Pharmacist · Pharmacy","Billing officer · Pharmacy"]);assert.deepEqual(names(true),["Pharmacien · Pharmacie","Agent de facturation · Pharmacie"]);
+ assert.match(read("apps/web/components/hr/people/forms.ts"),/ownOptions\(f\.k,c,iso=>showTime\(iso\),\{fr\}\)/);
+ const decisions=read("apps/web/components/hr/people/Decisions.tsx");assert.doesNotMatch(decisions,/\$\{x\.title\}|\?\.title\?\?/);assert.equal(decisions.match(/jobTitle\(/g).length,3);
+});
 test("the last twelve months go back over the new year",()=>{
  const {lastMonths}=load("apps/web/lib/hr/own-requests.ts"),m=lastMonths("2027-01-03");
  assert.equal(m.length,12);assert.deepEqual([m[0],m[1],m.at(-1)],["2027-01","2026-12","2026-02"]);
@@ -115,7 +122,9 @@ test("a proposed grade is decided in the card of the numbers; allowance and cert
 test("the accounting entry of an approved run opens; the staff card is issued by whoever keeps the staff files",()=>{
  assert.match(read("apps/web/components/hr/pay/Runs.tsx"),/doc\.entry"\)\} icon=\{Notebook\} reason=\{paid\?null/);assert.ok(isAllowed("GET",`runs/${U(1)}/journal`));
  const s=read("apps/web/components/hr/people/StaffFile.tsx");
- assert.match(s,/!own&&s\.status==="ACTIVE"&&p\.caps\.can\(M24\.staffManage\)===true&&<Row><Btn label=\{t\("Issue the staff card"/);assert.ok(isAllowed("POST",`staff/${U(1)}/card`));
+ // The card stands in its own component: the page asks the right, the component never offers a person their own card.
+ assert.match(s,/\{p\.caps\.can\(M24\.staffManage\)===true&&<IssuedStaffCard staffId=\{s\.id\} own=\{own\}/);
+ assert.match(read("apps/web/components/hr/people/IssuedStaffCard.tsx"),/!own&&employment\.status==="ACTIVE"&&<Btn label=\{t\("Issue the staff card"/);assert.ok(isAllowed("POST",`staff/${U(1)}/card`));
 });
 test("a job title is given in the reader's language in the pay file, the certificate, the new accounts and the menu",()=>{
  const pay=read("apps/web/components/hr/pay/Staff.tsx"),add=read("apps/web/components/identity-and-access/admin-it/StaffOnboarding.tsx");

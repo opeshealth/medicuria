@@ -31,26 +31,29 @@ export function usePortalDraft(c:Ctx,dirty:boolean){
  useEffect(()=>{c.registerDraft(token.current,()=>current.current);return()=>c.registerDraft(token.current,null);},[c.registerDraft]);
  return ()=>{current.current=false;};
 }
+/** The hospital has not connected what supplies this: the answer is settled, so the regular refresh does not ask again. Opening the page anew does. */
+const NOT_CONNECTED=new Set(["billing_unavailable","slots_unavailable"]);
 /** Reads one portal resource. reload(true) is the quiet refresh: what is on screen stays there while the new answer is fetched. */
 export function useLoad<D>(route:string,subject:string,query:Record<string,string|undefined>={},enabled=true){
- const onScopeLoss=useContext(ScopeLossContext),generation=useRef(0),shown=useRef(false);
+ const onScopeLoss=useContext(ScopeLossContext),generation=useRef(0),shown=useRef(false),settled=useRef(false);
  const [phase,setPhase]=useState<Phase>(enabled?"loading":"ready");
  const [data,setData]=useState<D|null>(null);
  const [code,setCode]=useState("");
  const qs=JSON.stringify(query);
  const reload=useCallback(async(quiet=false)=>{
-  if(!enabled)return;
+  if(!enabled||(quiet&&settled.current))return;
   const keep=quiet&&shown.current,ticket=++generation.current;
   if(!keep){setData(null);setPhase("loading");}
   const r=await pcall<D>("GET",route,{query:{...JSON.parse(qs) as Record<string,string|undefined>,subject:subject||undefined}});
   if(ticket!==generation.current)return;
+  settled.current=!r.ok&&NOT_CONNECTED.has(r.code);
   if(r.ok){shown.current=true;setData(r.data);setPhase("ready");setCode("");return;}
   const lost=losesScope(r);
   // A quiet refresh that fails for a passing reason leaves the last good answer on screen.
   if(keep&&!lost)return;
   shown.current=false;setData(null);setCode(r.code);setPhase(classify(r));if(lost)onScopeLoss(r.status,r.code);
  },[route,subject,qs,enabled,onScopeLoss]);
- useEffect(()=>{shown.current=false;void reload();return()=>{generation.current++;};},[reload]);
+ useEffect(()=>{shown.current=false;settled.current=false;void reload();return()=>{generation.current++;};},[reload]);
  return {phase,data,code,reload};
 }
 /** The state of a read, in the drawing's words: a loading line, or a red alert with the reason and a retry. */

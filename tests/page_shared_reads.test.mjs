@@ -110,14 +110,14 @@ test("the hospital's profile comes with the page: read with the person's own tok
  try{
   const one=await mod.readHospitalProfile();
   assert.equal(one.profile.values.hospitalName,"Synthetic Hospital");assert.equal(one.profile.timeZone,"Africa/Douala");assert.equal(one.branding,null);
-  assert.deepEqual(state.calls,[["/api/v1/operations/M29/facility-profile/display","Bearer for-session","no-store"]],"English: one read");
+  assert.deepEqual(state.calls,["M29/facility-profile/display","M31/print-branding"].map(p=>["/api/v1/operations/"+p,"Bearer for-session","no-store"]),"the profile, and the colours the hospital picked");assert.deepEqual(one.printing,{});
   name="New name";assert.equal((await mod.readHospitalProfile()).profile.values.hospitalName,"New name","a change shows at the next page load");
   state.lang="fr";state.calls.length=0;const fr=await mod.readHospitalProfile();
   assert.equal(fr.branding.nameFr,"Hôpital synthétique");assert.equal(state.calls.length,2,"French: the French name too");
-  answer=()=>json({},403);assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null},"refused");
+  answer=()=>json({},403);assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null},"refused");
   answer=(u,init)=>new Promise((_,no)=>init.signal.addEventListener("abort",()=>no(new Error("late"))));
-  const from=Date.now();assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null},"late");assert.ok(Date.now()-from<1500,"the page does not wait");
-  state.calls.length=0;state.cookie="";assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null});assert.equal(state.calls.length,0,"no session, no read");
+  const from=Date.now();assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null},"late");assert.ok(Date.now()-from<1500,"the page does not wait");
+  state.calls.length=0;state.cookie="";assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null});assert.equal(state.calls.length,0,"no session, no read");
  }finally{globalThis.fetch=real;}
 });
 

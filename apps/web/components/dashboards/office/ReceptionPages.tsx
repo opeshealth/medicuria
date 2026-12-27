@@ -1,6 +1,7 @@
 "use client";
 /** The drawn reception pages behind /workforce?desk=<page>, such as queue, identify, register, appointments, tasks and handover. Each page calls the
  * service that owns the data. No patient is created before the duplicate search has answered, except in an emergency (RegisterPage). */
+import {LOST_CODE} from "../../../lib/answer-lost";
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {SavedNotice as NoticeBox,useSavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
@@ -49,7 +50,7 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
-import {serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
+import {answerLostText,serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
@@ -127,7 +128,7 @@ const P={
   date:"Date",time:"Time",doctor:"Doctor",noDoctor:"No doctor",openS:"Open",blocked:"Blocked",block:"Block",unblock:"Unblock",noSlots:"No clinic slot",answerBefore:"Answer before",
   queue:"Today's queue",queueSub:"Numbers in order. Calling shows the number and door on the waiting room screen.",screen:"Waiting room screen",printQueue:"Print queue list",
   byService:"Queue by service",byServiceSub:"Waiting or called now",byStateTitle:"Where today's arrivals are",byStateSub:"By step",empty:"Nobody in the queue",
-  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",followFailed:"The follow-ups asked by doctors could not be read.",followCut:"Not every follow-up asked by a doctor is shown.",showMore:"Show more",
+  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",followFailed:"The follow-ups asked by doctors could not be read.",followCut:"Not every follow-up asked by a doctor is shown.",slotsOff:"In this hospital, reception does not publish, block or reopen slots. Ask the appointment planner or the head of reception. An administrator can change this in the settings.",showMore:"Show more",
   phoneNotYet:"Search by phone or record number is not available yet.",phoneReady:"Search also works by phone number or record number.",notRecorded:"Not recorded",healthId:"Health ID",verified:"Verified",provisional:"Provisional",merged:"Merged",linkedOhn:"Linked",proposed:"Proposed",notLinkedOhn:"Not linked",noPatient:"No patient found",
   byRecordState:"Records by state",byRecordSex:"Records by sex",everyRecord:"Every record",town2:"Town",kinShort:"Next of kin",healthIdOhn:"Health ID (OHN)",idDocument:"ID document",
   checkIn:"Check in today",bookFor:"Book appointment",correct:"Correct details",verify:"Verify identity",printCard:"Print patient card",printReg:"Print registration form",
@@ -196,7 +197,7 @@ const P={
   date:"Date",time:"Heure",doctor:"Médecin",noDoctor:"Aucun médecin",openS:"Ouvert",blocked:"Bloqué",block:"Bloquer",unblock:"Débloquer",noSlots:"Aucun créneau",answerBefore:"Réponse avant",
   queue:"File du jour",queueSub:"Numéros dans l’ordre. L’appel affiche le numéro et la porte.",screen:"Écran de la salle d’attente",printQueue:"Imprimer la file",
   byService:"File par service",byServiceSub:"En attente ou appelé",byStateTitle:"Où en sont les arrivées du jour",byStateSub:"Par étape",empty:"Personne dans la file",
-  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",followFailed:"Les suivis demandés par les médecins n’ont pas pu être lus.",followCut:"Tous les suivis demandés par les médecins ne sont pas affichés.",showMore:"Afficher plus",
+  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",followFailed:"Les suivis demandés par les médecins n’ont pas pu être lus.",followCut:"Tous les suivis demandés par les médecins ne sont pas affichés.",slotsOff:"Dans cet hôpital, l’accueil ne publie, ne bloque et ne rouvre pas de créneaux. Adressez-vous au planificateur des rendez-vous ou au responsable de l’accueil. Un administrateur peut changer ce choix dans les paramètres.",showMore:"Afficher plus",
   phoneNotYet:"La recherche par téléphone ou numéro de dossier n’est pas encore disponible.",phoneReady:"La recherche fonctionne aussi par téléphone ou numéro de dossier.",notRecorded:"Non renseigné",healthId:"Identifiant santé",verified:"Vérifié",provisional:"Provisoire",merged:"Fusionné",linkedOhn:"Lié",proposed:"Proposé",notLinkedOhn:"Non lié",noPatient:"Aucun patient trouvé",
   byRecordState:"Dossiers par état",byRecordSex:"Dossiers par sexe",everyRecord:"Tous les dossiers",town2:"Ville",kinShort:"Proche à prévenir",healthIdOhn:"Identifiant santé (OHN)",idDocument:"Pièce d’identité",
   checkIn:"Accueillir aujourd’hui",bookFor:"Prendre rendez-vous",correct:"Corriger les informations",verify:"Vérifier l’identité",printCard:"Imprimer la carte du patient",printReg:"Imprimer la fiche d’enregistrement",
@@ -1310,9 +1311,11 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const slots=useSchedList("slots",tab==="slots",ahead);
  // Publish slot is offered only when the server says this viewer may publish: m02:slot_publish, or the hospital setting
  // m02.reception.mayPublishSlots is ON and the viewer books. The server holds the default and re-checks on save.
- const pub=useRead<{viewerMayPublish:boolean;viewerMayBlock?:boolean}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
-  (v):v is {viewerMayPublish:boolean;viewerMayBlock?:boolean}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
+ const pub=useRead<{viewerMayPublish:boolean;viewerMayBlock?:boolean;mode?:string}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
+  (v):v is {viewerMayPublish:boolean;viewerMayBlock?:boolean;mode?:string}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
  const mayPublish=pub.state.phase==="ready"&&pub.state.data.viewerMayPublish;
+ // The hospital switched it off for reception: the page says why the buttons are gone and who can do it.
+ const slotsOff=pub.state.phase==="ready"&&pub.state.data.mode==="OFF"&&!pub.state.data.viewerMayPublish;
  // Block and Unblock follow the same setting. They stay hidden only when the server says no; the server re-checks every press.
  const mayBlock=pub.state.phase!=="ready"||pub.state.data.viewerMayBlock!==false;
  const cur=tab==="cal"?cal:tab==="wait"?wait:slots;
@@ -1497,6 +1500,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {form==="slotadd"&&tab==="slots"&&mayPublish&&<SlotForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
   <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");setBookAsk(null);}}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
+  {tab==="slots"&&slotsOff&&<Note role="status">{t.slotsOff}</Note>}
   {body}
   {tab==="wait"&&(followUps==="failed"||followUps?.more)&&<Note>{followUps==="failed"?t.followFailed:t.followCut}</Note>}
   {cur.state.phase==="ready"&&cur.more&&<Row><button type="button" className="button-secondary" onClick={()=>void cur.readMore()} data-appointments-more><Plus aria-hidden="true"/><span>{t.showMore}</span></button></Row>}
@@ -1956,7 +1960,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
   setBusy(true);setError("");
   const r=await postJson("/api/operations/proxy/connectors/M37/compose",{...payload,commandId:key.current.id},key.current.id);
   setBusy(false);
-  if(!r.ok){setError(r.status===403?t.forbidden:t.msgRefused+t.unknown);return;}
+  if(!r.ok){setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?answerLostText(ctx.lang):t.msgRefused+t.unknown);return;}
   markSaved();onDone(t.msgSent);
  }
  return <div data-reception-card="compose"><FormCard title={replying?t.reply:t.newMessage} data="compose"
@@ -2083,7 +2087,7 @@ function WorkdayPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const r=await postJson(DAY_PLAN,{commandId,stepTime:at},commandId);
   setBusy("");
   // 409 or 422: the day plan changed meanwhile, so the list is read again.
-  if(!r.ok)setError(t.refused+(r.status===401||r.status===403?t.forbidden:r.status===409||r.status===422?t.stale:t.unknown));
+  if(!r.ok)setError(LOST_CODE.test(r.error)?answerLostText(ctx.lang):t.refused+(r.status===401||r.status===403?t.forbidden:r.status===409||r.status===422?t.stale:t.unknown));
   if(r.ok||r.status===409||r.status===422)await plan.read();
  }
  const date=facilityDay(ctx.now,ctx.timeZone)??"";

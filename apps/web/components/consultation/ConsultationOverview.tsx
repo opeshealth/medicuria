@@ -847,7 +847,7 @@ export default function ConsultationOverview({
   record,
   patientId,
   encounterId,
-  name:patientLabel(identity,locale),
+  name:patientLabel(identity,locale),nameReading:!identity||!!identity.loading,
   dob:null,
   age:identity?.age??null,ageText:identityAge(identity,locale),
   sex:/^m/i.test(identity?.sex??"")?(locale==="fr"?"Masculin":"Male"):/^f/i.test(identity?.sex??"")?(locale==="fr"?"Féminin":"Female"):"—",

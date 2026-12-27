@@ -202,8 +202,8 @@ paths:
       operationId: myProfile
       summary: My profile
       description: Requires `staff:self_profile`. `employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not
-        be shown. `employment.departmentNameFr` is the French name the hospital gave the department, null when it gave none.
-        `identity` is the caller's own birth date, nationality, identity card and marital status.
+        be shown. `employment.departmentNameFr` is the French name the hospital gave the department, null when it gave none. `identity` is the
+        caller's own birth date, nationality, identity card and marital status.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -2320,36 +2320,11 @@ paths:
         '422':
           $ref: '#/components/responses/Invalid'
   /staff/{id}/card:
-    get:
-      operationId: cardOf
-      summary: Card of
-      description: 'Requires `m24:staff_manage`. The state of one person''s identity card: `status` NOT_ISSUED, ACTIVE or REVOKED, `issuedAt`,
-        `revokedAt`, `revision`, and the `token` to print while the card is ACTIVE. No writes.'
-      parameters:
-      - name: id
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      x-permission: m24:staff_manage
-      responses:
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '200':
-          $ref: '#/components/responses/Result'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/Invalid'
     post:
       operationId: issueCard
       summary: Issue card
       description: Requires `m24:staff_manage`. Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed
-        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. Nobody issues their own
-        card (403 decider_must_be_independent). 503 card_signing_not_configured
+        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured
         until the installation key is set.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
@@ -2386,6 +2361,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    get:
+      operationId: cardOf
+      summary: Card of
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
   /staff/{id}/card/revoke:
@@ -4846,8 +4844,7 @@ paths:
     get:
       operationId: badges
       summary: Badges
-      description: Requires `m24:staff_read`. Gate badge and identity card per person (`status` ISSUED while either works, else REVOKED;
-        `active` for the badge alone; `cardStatus` and `cardIssuedAt` for the card; `issuedAt`, `revokedAt` from the badge audit
+      description: Requires `m24:staff_read`. Badge state per person (`status` ISSUED or REVOKED, `issuedAt`, `revokedAt` from the badge audit
         trail, `revision`). The badge code and its hash are never returned. No writes.
       parameters:
       - name: status

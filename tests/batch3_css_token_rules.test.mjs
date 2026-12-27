@@ -75,12 +75,17 @@ test('every token a module stylesheet reads without a fallback is defined in the
 
 test('one colour list: the drawn sheets read the navy and the colours of meaning from globals.css, the same in both themes', () => {
   const globals = withoutComments(readFileSync(join(webRoot, 'app', 'globals.css'), 'utf8'));
-  const list = [...globals.matchAll(/(--light-[a-z-]+)\s*:\s*([^;}]+)/g)];
+  const written = [...globals.matchAll(/(--light-[a-z-]+)\s*:\s*([^;}]+)/g)];
+  // Something urgent, and a critical word in it, take the colour of their own meaning: a reference to the list, never a second value.
+  const list = written.filter((match) => !/^var\(--(?:light-urgent|critical-on-light)/.test(match[2]));
+  assert.equal(written.length - list.length, 8);
   const names = list.map((match) => match[1]);
-  assert.equal(names.length, 14);
-  assert.equal(new Set(names).size, 14, 'each colour of the list is written once: a second value (dark theme) would turn the light drawn pages half dark');
+  assert.equal(names.length, 22);
+  assert.equal(new Set(names).size, 22, 'each colour of the list is written once: a second value (dark theme) would turn the light drawn pages half dark');
   const values = new Set(list.map((match) => match[2].toUpperCase()));
   for (const value of values) assert.match(value, /^#[0-9A-F]{6}$/);
+  // The grey of what is not live is also the colour of plain small words and lines in the drawings.
+  for (const match of list) if (match[1].startsWith('--light-off')) values.delete(match[2].toUpperCase());
   const dir = join(webRoot, 'styles', 'drawn');
   for (const name of readdirSync(dir)) {
     // Sheet 22 and the sign-in gate of sheet 2 are copied by the Java sign-in service (DrawnSheetTest), which has no globals.css.

@@ -82,7 +82,7 @@ const plain=e=>e.textContent.replace(/[\u00a0\u202f]/g," ");
 const press=async(host,words)=>{const b=[...host.querySelectorAll("button")].find(x=>x.textContent.replace(/\d+$/,"")===words);assert.ok(b,words+" is not there: "+[...host.querySelectorAll("button")].map(x=>x.textContent).join(" | "));b.click();await wait(150);};
 const links=host=>[...host.querySelectorAll("a")].map(a=>a.getAttribute("href"));
 const TABS={"Business information":["N-1","Bonanjo","Approved"],Contacts:["Mr Test","600000001"],"Products supplied":["Gloves","1 000 XAF","PO-1"],Quotations:["Q-1","5 000 XAF","Ordered"],"Supply history":["GRN-1","L-1"],"Expected next":["PO-1","Late"],
- "Purchase orders":["PO-1","CT-1","New requisition"],"Balance and payments":["2 500 XAF","CHQ-7","Cheque","Not entered"],Invoices:["INV-1","3 000 XAF","Part paid","Record payment"],Receipts:["RC-7"],"Returns and claims":["RET-1","CN-1","Damaged"],Documents:["Tax clearance","Valid","CT-1"]};
+ "Purchase orders":["PO-1","CT-1","New requisition"],"Balance and payments":["2 500 XAF","CHQ-7","Cheque","Not entered"],Invoices:["INV-1","3 000 XAF","Part paid","Record payment","A credit note was received"],Receipts:["RC-7"],"Returns and claims":["RET-1","CN-1","Damaged"],Documents:["Tax clearance","Valid","CT-1"]};
 test("the supplier's profile shows every part of the record, and each row leads to it",async()=>{
  const {host,close}=await draw(file,"SupplierDetail",{supplierId:id(1)},h=>/Invoices/.test(h.textContent)&&/N-1/.test(h.textContent));
  const all=new Set();
@@ -95,7 +95,7 @@ test("the supplier's profile shows every part of the record, and each row leads 
 });
 test("a payment of an invoice is sent once with its amount, and an amount that cannot be read is refused",async()=>{
  sent.length=0;const {host,close}=await draw(file,"RequisitionDetail",{itemId:id(9),kind:"order"},h=>/Record payment/.test(h.textContent));
- const said=plain(host);for(const x of ["INV-1","3 000 XAF","CHQ-7","RET-1","22 Dec 2026","Change delivery date"])assert.ok(said.includes(x),x+" is not in: "+said.slice(0,1500));
+ const said=plain(host);for(const x of ["INV-1","3 000 XAF","CHQ-7","RET-1","22 Dec 2026","Change delivery date","A credit note was received: it is not taken off here"])assert.ok(said.includes(x),x+" is not in: "+said.slice(0,1500));
  assert.ok(links(host).includes("/workforce/procurement/suppliers/"+id(1)),"the supplier is not a link");
  await press(host,"Record payment");const doc=dom.window.document,set=async(name,v)=>{const e=doc.querySelector(`#box [name="${name}"]`);assert.ok(e,name);Object.getOwnPropertyDescriptor(Object.getPrototypeOf(e),"value").set.call(e,v);e.dispatchEvent(new dom.window.Event(e.tagName==="SELECT"?"change":"input",{bubbles:true}));await wait(30);};
  await set("amount","3.000");await set("method","CASH");await set("day","2026-12-26");await set("ref","PAY-1");const save=async()=>{doc.querySelector("#box button[type=submit]").click();await wait(300);};
@@ -156,5 +156,7 @@ test("a delivery names its goods, and the statement on paper gives the balance o
 test("paid, part paid and not paid come from the two figures of the service; a missing figure claims nothing",()=>{
  const w=load(path.join(web,"components/stock-office/purchase-words.ts"));
  assert.deepEqual([[5000,5000],[5000,1],[5000,0],[5000,undefined]].map(([a,p])=>w.paidWord(w.paidState({amountMinor:a,paidMinor:p}),false)),["Paid","Part paid","Not paid","—"]);
+ for(const [state,said] of [["RECEIVED",true],["REPLACED",false],["EXPECTED",false]])assert.equal(!!w.creditWords([{creditState:state}],false),said,state);
+ assert.match(w.creditWords([{creditState:"RECEIVED"}],true),/^Un avoir a été reçu/);assert.equal(w.creditWords(null,true),undefined);
  assert.equal(w.stillComing({status:"ORDERED",decision:"ORDER_CANCEL"}),false);assert.equal(w.stillComing({status:"ORDERED",decision:"ORDER_APPROVAL"}),true);
 });

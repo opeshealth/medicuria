@@ -104,7 +104,7 @@ test("real React nurse workflow carries context, protects drafts, returns to wor
   await page.getByRole("button",{name:"Keep editing",exact:true}).click();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
   assert.equal(await page.locator("#nw-enc").count(),0);
   fixture.failSave=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();
-  await page.getByText(/Action refused: The service cannot be reached\./).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
+  await page.getByText(/We do not know yet whether it was saved\. Press again: it will not be recorded twice\./).waitFor();assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft");
   fixture.malformed=true;await page.getByRole("button",{name:"Create draft",exact:true}).click();await page.getByText(/The answer could not be read\./).waitFor();
   assert.equal(await page.locator("#nw-title").inputValue(),"Synthetic care draft","malformed acknowledgement retains input");
   fixture.hold=true;await page.getByRole("button",{name:"Create draft",exact:true}).evaluate(element=>{element.click();element.click();});

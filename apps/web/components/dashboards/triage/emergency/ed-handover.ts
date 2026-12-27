@@ -5,7 +5,8 @@
  * the writer). Each command keeps its own commandId until the service answers, so a retry after a lost reply never writes twice.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
-import {csrfHeader} from "../../../../lib/clinical-bff";
+import {LOST_CODE,sendSave} from "../../../../lib/answer-lost";
+import {answerLostText} from "../../../../lib/clinical/server-message";
 import {uuidV4} from "../../../../lib/uuid";
 
 export type Handover={handoverId:string;reference:string;message:string;writtenBy:string;writtenAt:string;status:"WAITING"|"ACCEPTED";
@@ -15,9 +16,14 @@ export type HandoverList=Handover[]|"denied"|"unavailable"|undefined;
 const base="/api/clinical/triage/emergency/handovers";
 type Res<T>={ok:true;data:T}|{ok:false;status:number;code:string};
 async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Promise<Res<T>>{
+ if(method==="POST"){
+  // A lost answer may be saved: it gets its own code, and the next press is the same command with the time of the first one (lib/answer-lost.ts).
+  const r=await sendSave<T>("handover",base+path,{body,key:String((body as {commandId?:unknown}|undefined)?.commandId??""),noKeyHeader:true});
+  return r.ok?{ok:true,data:r.data}:{ok:false,status:r.status,code:r.code};
+ }
  try{
   const res=await fetch(base+path,{method,credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json",...csrfHeader()}:{})},body:method==="POST"?JSON.stringify(body):undefined});
+   headers:{Accept:"application/json"}});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
   if(res.ok)return {ok:true,data:value as T};
   const v=value as {code?:unknown}|null;
@@ -44,6 +50,7 @@ export function useHandovers(enabled:boolean){
 
 /** Words for a refusal, in the reader's language. */
 export function refusalWords(code:string,tr:(en:string,fr:string)=>string){
+ if(LOST_CODE.test(code))return tr(answerLostText("en"),answerLostText("fr"));
  switch(code){
   case "own_handover":return tr("You wrote this handover: somebody else must accept it.","Vous avez rédigé cette relève : une autre personne doit l’accepter.");
   case "already_accepted":return tr("Somebody has already accepted this handover.","Quelqu’un a déjà accepté cette relève.");

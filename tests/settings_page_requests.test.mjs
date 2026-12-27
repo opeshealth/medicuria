@@ -138,3 +138,18 @@ test("in each group what the reader can change stands first, and what is hidden 
   assert.ok(hidden&&usable,hidden+" "+usable);
  }finally{answers=null;}
 });
+test("a setting of a part that is not installed on this server says so; a service that does not answer is still a failed read",async()=>{
+ const row=key=>document.querySelector(`[data-setting-key="${key}"]`);
+ for(const [url,key,area] of [["/api/privacy/proxy/evidence/settings","m32.evidence.issuers","M32"],["/api/referrals/proxy/evidence/settings","m16.evidence.issuers","M16"]]){
+  const section=load(path.join(FC,"text.ts")).SECTION_OF[area];
+  for(const code of ["evidence_issuer_not_configured","database_unavailable"]){
+   answers=u=>u===url?{status:503,body:{error:code}}:null;
+   try{
+    await open(`?section=${section}&area=${area}`);
+    const text=row(key).textContent,alarm=row(key).querySelector("[role=alert]");
+    if(code==="database_unavailable"){assert.match(text,/Not loaded/);assert.ok(alarm);}
+    else{assert.match(text,/Not set up on this server/);assert.doesNotMatch(text,/Not loaded|Try again/);assert.equal(alarm,null);}
+   }finally{answers=null;}
+  }
+ }
+});

@@ -3,6 +3,7 @@
  * proxy, the readers (one small hook per kind of list), and the pure helpers for money, dates and sorting.
  * No page is drawn here, and this file imports none of the other director files.
  */
+import {LOST_CODE,sendSave,serviceOf,type Saved} from "../../../lib/answer-lost";
 import {Activity,ArrowLeftRight,Banknote,Bell,ChartColumn,CircleHelp,ClipboardCheck,Download,Hospital,ListChecks,Megaphone,Package,Paperclip,Settings,Shield,SquareCheck,Users,
  Wallet,type LucideIcon} from "lucide-react";
 import {useEffect,useState} from "react";
@@ -180,15 +181,12 @@ export function opsCsrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** The refusal code of a save, or nothing when saved. A lost answer keeps its own code (lib/answer-lost.ts): it may be saved, and the next press repeats it. */
+const refusedAs=(r:Saved):string|void=>r.ok?undefined:LOST_CODE.test(r.code)?r.code:r.code==="offline"?"unavailable"
+ :typeof r.said?.error==="string"?r.said.error:typeof r.said?.code==="string"?r.said.code:String(r.status);
 /** One change to the governance service: a new command id each time the form is sent; returns the refusal code, or nothing when saved. */
 export async function govPost(path:string,body:Record<string,unknown>,commandId:string=crypto.randomUUID()):Promise<string|void>{
- try{
-  const r=await fetch("/api/operations/proxy/governance/"+path,{method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":opsCsrf()},body:JSON.stringify({commandId,...body})});
-  if(r.ok)return;
-  const b=await r.json().catch(()=>null) as {error?:unknown}|null;
-  return typeof b?.error==="string"?b.error:String(r.status);
- }catch{return "unavailable";}
+ return refusedAs(await sendSave("operations","/api/operations/proxy/governance/"+path,{body:{commandId,...body},key:commandId,noKeyHeader:true,headers:{"x-synq-ops-csrf":opsCsrf()}}));
 }
 /** An amount typed in the currency's main unit, as whole minor units (the currency's own decimals); null when it is not a positive amount. */
 export function toMinor(typed:string,currency:unknown):number|null{
@@ -299,15 +297,8 @@ export function useStaffCount(on:boolean){
 /** One POST through a web proxy with the operations csrf token; the Idempotency-Key header carries the form's command id. Returns the refusal
  *  code; HR sends the precise reason beside a general code, and the precise one is what the person needs to read. */
 export async function proxyPost(url:string,body:Record<string,unknown>,key:string):Promise<string|void>{
- try{
-  const r=await fetch(url,{method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":opsCsrf(),"Idempotency-Key":key},body:JSON.stringify(body)});
-  if(r.ok)return;
-  const b=await r.json().catch(()=>null) as {error?:unknown;code?:unknown;details?:unknown}|null;
-  const exact=Array.isArray(b?.details)?b.details.map(String).find(x=>/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(x)):undefined;
-  if(exact)return exact;
-  return typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:String(r.status);
- }catch{return "unavailable";}
+ const r=await sendSave(serviceOf(url),url,{body,key,headers:{"x-synq-ops-csrf":opsCsrf()}}),details=r.said?.details;
+ return (Array.isArray(details)?details.map(String).find(x=>/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(x)):undefined)??refusedAs(r);
 }
 /** A file chosen in the drawn Attach form, read as base64 with its SHA-256 for the V1240 attachment store. */
 export async function chosenFile(inputId:string):Promise<{fileName:string;contentType:string;contentBase64:string;contentSha256:string}|null>{

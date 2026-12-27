@@ -6406,6 +6406,54 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "apps/web/lib/answer-lost.ts",
+   "kind": "duration",
+   "text": "15*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long a save whose answer was lost keeps its command id; software timing, not a hospital choice."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/CardService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"decider_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "AGENTS.md section 5: nobody issues their own proof of access."
+  },
+  {
+   "file": "services/portal-core/src/main/java/org/medicuria/portal/PatientStore.java",
+   "kind": "duration",
+   "text": "interval '1 minute'",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "The last-seen mark of a session is written once a minute at most, so parallel reads do not wait for one row."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/JdbcSource.java",
+   "kind": "duration",
+   "text": "timeoutSeconds : 10",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait for a new database connection."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/JdbcSource.java",
+   "kind": "duration",
+   "text": "timeoutSeconds : 300",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait for an answer of the database."
+  },
+  {
+   "file": "apps/web/components/app-shell/ScreenColours.tsx",
+   "kind": "duration",
+   "text": "5*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long an open page keeps the picked colours before it reads them again."
   }
  ]
 }

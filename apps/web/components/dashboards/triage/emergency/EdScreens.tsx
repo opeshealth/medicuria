@@ -250,7 +250,9 @@ export function ListView({kind}:{kind:ListKind}){
  const resusWord=(x:ResusRecord|undefined)=>!x?"—":x.running?tr("Running since ","En cours depuis ")+showTime(x.startedAt):(x.result&&RESULT_WORDS[x.result]?RESULT_WORDS[x.result][L==="fr"?1:0]:tr("Ended","Terminée"))+(x.endedAt?" · "+showTime(x.endedAt):"");
  const listRows=shown.map(r=>[ed.nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const byOrder=useOrderNote(shown),orderNote=sort==="urgent"?byOrder:null;
- const printList=()=>printNurse({kind:"list",title:page[L],sections:[...(orderNote?[{type:"text" as const,text:orderNote}]:[]),paperTable(listHead,listRows)]},L);
+ // A paper that holds only part of the list says so, as the page does.
+ const paperGaps=[...(partly?[tr("The patients already triaged were still being read: this list is not complete.","Les patients déjà triés étaient encore en cours de lecture : cette liste n’est pas complète.")]:[]),...(hasRows(ed.loaded.queue)&&ed.loaded.queue!.more?[t.truncated]:[])];
+ const printList=()=>printNurse({kind:"list",title:page[L],warnings:paperGaps.length?paperGaps:undefined,sections:[...(orderNote?[{type:"text" as const,text:orderNote}]:[]),paperTable(listHead,listRows)]},L);
  function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;
  const sub=kind==="patients"?tr("Most urgent first.","Les plus urgents d’abord."):kind==="resus"?tr("Now and earlier today.","En cours et plus tôt."):tr("Decided, to confirm, and gone today.","Décidées, à confirmer, parties.");
@@ -275,7 +277,7 @@ export function ListView({kind}:{kind:ListKind}){
   </div>
   <ListTools>
    <Btn icon={Download} label={t.exportList} disabled={!shown.length} onClick={()=>downloadCsv("emergency-patients",[listHead,...listRows])}/>
-   <Btn icon={Printer} label={t.printList} disabled={!live} onClick={printList}/>
+   <Btn icon={Printer} label={t.printList} disabled={!live||!!queueState} onClick={printList}/>
   </ListTools>
   {kind!=="patients"&&!live&&<NotConnected why={ncWhy}/>}</>;
 }
@@ -311,6 +313,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const [err,setErr]=useState<string|null>(null);
  const cmd=useHandoverCommands(reload,tr);
  const who=(id:string|null)=>staffName(staff,id,L==="fr"?"fr":"en");
+ const hiddenWords=(n:number)=>tr(n+" patient(s) not shown: your role may not see them.",n+" patient(s) non affiché(s) : votre rôle ne peut pas les voir.");
  const statusPill=(h:Handover)=><Pill tone={h.status==="WAITING"?"warn":"ok"}>{h.status==="WAITING"?tr("Waiting","En attente"):tr("Accepted","Acceptée")}</Pill>;
  const where=(caseId:string)=>{const r=queue.find(q=>q.caseId===caseId);return r?(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:""):tr("No longer in the queue","Plus dans la file");};
  const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="error" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")}/>:list==="unavailable"?<StateMessage kind="error" message={unav}/>:null;
@@ -323,7 +326,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
   <Head icon={MessagesSquare} title={t.v_handover+" "+(h?.reference??keyId)} sub={h?who(h.writtenBy)+" · "+showTime(h.writtenAt):"—"}>
-   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>printNurse({title:tr("Shift handover","Relève"),number:h.reference,date:showTime(h.writtenAt),record:{kind:"NURSING_SHEET",ref:"handover:"+h.handoverId},
+   <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>printNurse({title:tr("Shift handover","Relève"),number:h.reference,date:showTime(h.writtenAt),record:{kind:"NURSING_SHEET",ref:"handover:"+h.handoverId},warnings:h.patientsNotShown>0?[hiddenWords(h.patientsNotShown)]:undefined,
     sections:[{type:"text",title:tr("Message","Message"),text:h.message},paperTable([tr("Patient","Patient"),tr("Where","Situation")],h.patients.map(p=>[ed.nameOf(p.patientId),where(p.caseId)]),tr("Patients","Patients"))],
     signs:[{label:tr("Written by","Rédigée par"),name:who(h.writtenBy),at:showTime(h.writtenAt)}]},L):undefined} why={h?undefined:unav}/>
    <Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
@@ -332,7 +335,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   {state??(!h?<Empty>{tr("This handover is not in today’s list.","Cette relève n’est pas dans la liste du jour.")}</Empty>:<>
   <Card title={tr("Message","Message")} id="ho-m"><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p>{statusPill(h)}</Card>
   <Card title={tr("Patients","Patients")} id="ho-p">{patientRows.length?<Table cols={[tr("Patient","Patient"),tr("Where","Situation"),""]} rows={patientRows}/>:<Empty>{tr("No patient was listed.","Aucun patient listé.")}</Empty>}
-   {h.patientsNotShown>0&&<Fnote>{tr(h.patientsNotShown+" patient(s) not shown: your role may not see them.",h.patientsNotShown+" patient(s) non affiché(s) : votre rôle ne peut pas les voir.")}</Fnote>}</Card></>)}
+   {h.patientsNotShown>0&&<Fnote>{hiddenWords(h.patientsNotShown)}</Fnote>}</Card></>)}
   {f.node}</>;
  }
  return <>

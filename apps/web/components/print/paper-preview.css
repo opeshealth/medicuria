@@ -74,7 +74,7 @@
  :root #cx-preview:not(.page) .mcv :is(th,td){padding:9px 8px;border:0;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
  :root #cx-preview:not(.page) .mcv th{background:var(--surface-subtle);color:var(--navy)}
 
- html[data-medicuria-theme="dark"] #cx-preview .pv-paper{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#F3F7F9;--text:#17202A;--muted:#52606D;--navy:#073656;--link:#073656;--border:#D9E0E7;--border-strong:#94A3B8}
+ html[data-medicuria-theme="dark"] #cx-preview .pv-paper{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#F3F7F9;--text:#17202A;--muted:#52606D;--navy:var(--light-navy);--link:#073656;--border:#D9E0E7;--border-strong:#94A3B8}
 }
 @media screen and (max-width:767px){
  :root #cx-preview:not(.page) .pv-bar{gap:8px;padding:8px 10px}

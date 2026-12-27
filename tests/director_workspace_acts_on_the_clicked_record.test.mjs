@@ -263,7 +263,7 @@ test("after a lost reply the second press sends exactly the first command, whate
  try{
   for(const [source,kind] of [["M22","STOCK_REQUEST"],["M21","REQUISITION"],["GOV","OUTGOING_REPORT"],["M19","DISCOUNT"],["M19","EXPENSE"],["M24","LEAVE"],["M24","PAYROLL_RUN"],["M24","VACANCY"],["M24","HEADCOUNT"]]){
    posts.length=0;version=4;answer="lost";const key=crypto.randomUUID(),item=()=>request(31,source,kind,{version});
-   assert.equal(await decideItem(item(),true,"",key),"unavailable",kind);answer="saved";
+   assert.match(await decideItem(item(),true,"",key),/_answer_lost$/,kind);answer="saved";
    assert.equal(await decideItem(item(),true,"",key),undefined,kind);assert.deepEqual(posts[1],posts[0],kind);
   }
   // Somebody else changed it: nothing was saved, so the next press goes with what is read now.

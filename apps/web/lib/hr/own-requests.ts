@@ -6,6 +6,7 @@
  * question about pay to POST /pay-questions, which payroll answers). No rule is held here.
  */
 import {call,type Result} from "./client";
+import {departmentName,jobTitle} from "../service-names.ts";
 
 export type Choices={linked:boolean;staffId?:string;departments?:{id:string;name:string}[];positions?:{id:string;title:string;departmentId:string}[];
  shifts?:{id:string;startsAt:string;endsAt:string;templateCode:string}[];colleagues?:{id:string;givenName:string;familyName:string}[]};
@@ -45,7 +46,7 @@ export function ownOptions(k:OwnFieldKey,c:Choices,when:(iso:string)=>string,mor
  if(k==="month")return more.today?lastMonths(more.today).map(m=>[m,m]):[];
  if(k==="shift")return (c.shifts??[]).map(s=>[s.id,`${when(s.startsAt)} · ${s.templateCode}`]);
  if(k==="with")return (c.colleagues??[]).map(x=>[x.id,`${x.familyName} ${x.givenName}`]);
- if(k==="post")return (c.positions??[]).map(p=>[p.id,`${p.title} · ${(c.departments??[]).find(d=>d.id===p.departmentId)?.name??""}`]);
+ if(k==="post"){const lang=more.fr?"fr":"en";return (c.positions??[]).map(p=>[p.id,[jobTitle(p.title,lang),departmentName((c.departments??[]).find(d=>d.id===p.departmentId)?.name,lang)].filter(Boolean).join(" · ")]);}
  return [];
 }
 export type OwnSend={ok:true;path:string;body:Record<string,unknown>}|{ok:false;message:Pair};

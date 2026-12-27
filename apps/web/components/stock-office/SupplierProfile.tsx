@@ -21,7 +21,7 @@ import {unreadWords,type Asked,listRows} from "./stock-lists";
 import {stepHref} from "./open-step";
 import {RecordPaymentButton} from "./PurchaseActions";
 import {Facts,PaidPill,PurchaseList,To,cutNote,part,rowsOf,str,useAsked,type Row} from "./PurchaseList";
-import {ofSupplier,paidState,payWay,recordHref,stillComing,stoppedWord,supplierFacts} from "./purchase-words";
+import {creditWords,ofSupplier,paidState,payWay,recordHref,stillComing,stoppedWord,supplierFacts} from "./purchase-words";
 
 const BUY="M21/procurement/office/",OFFICE="M22/stores/office/";
 /** The jobs that see money on a supplier: buyers, approvers and those who match invoices. */
@@ -33,6 +33,9 @@ const TABS:[Key,LucideIcon,string,string,boolean?][]=[["info",Building2,"Busines
  ["receipts",ReceiptText,"Receipts","Reçus",true],["claims",Undo2,"Returns and claims","Retours et réclamations"],["docs",Files,"Documents","Documents"]];
 /** What the stores service says is owed, one line per currency. */
 type Balance={currency?:string;invoicedMinor?:unknown;creditedMinor?:unknown;paidMinor?:unknown;owedMinor?:unknown;statementMinor?:unknown;statementAt?:unknown;differenceMinor?:unknown};
+
+/** While the rights are on their way the money is not read: it waits, and is never taken for "nothing is owed". */
+const NOT_ASKED=<T,>()=>new Promise<T>(()=>undefined);
 
 export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string;row:Row;lang:Lang;onSaved:()=>void}){
  useCurrencyNames();useFacilityProfile();
@@ -46,9 +49,9 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
  const [supplied]=useAsked(()=>call<{products?:unknown;quotations?:unknown;batches?:unknown}>(BUY+"suppliers/"+supplierId+"/supplied"),[id]);
  const [orders]=useAsked(()=>listRows(BUY+"orders?limit=200").then(r=>ofSupplier(r,id)),[id]);
  const [received]=useAsked(()=>listRows(BUY+"receipts?limit=200").then(r=>ofSupplier(r,id)),[id]);
- const [invoices,loadInvoices]=useAsked(()=>money?listRows(BUY+"invoices?limit=200").then(r=>ofSupplier(r,id)):Promise.resolve([] as Row[]),[id,money]);
- const [balance,loadBalance]=useAsked<{balances?:Balance[]}>(()=>money?call(OFFICE+"supplier-balance?supplierId="+supplierId):Promise.resolve({}),[id,money],{});
- const [payments,loadPayments]=useAsked<Row[]>(()=>money?call(BUY+"supplier-payments?limit=200&supplierRef="+supplierId):Promise.resolve([]),[id,money]);
+ const [invoices,loadInvoices]=useAsked(()=>money?listRows(BUY+"invoices?limit=200").then(r=>ofSupplier(r,id)):NOT_ASKED<Row[]>(),[id,money]);
+ const [balance,loadBalance]=useAsked<{balances?:Balance[]}>(()=>money?call(OFFICE+"supplier-balance?supplierId="+supplierId):NOT_ASKED<{balances?:Balance[]}>(),[id,money],{});
+ const [payments,loadPayments]=useAsked<Row[]>(()=>money?call(BUY+"supplier-payments?limit=200&supplierRef="+supplierId):NOT_ASKED<Row[]>(),[id,money]);
  const [allBack]=useAsked(()=>call<Row[]>(BUY+"supplier-returns-credit?limit=200").then(rowsOf),[]);
  const [allClaims]=useAsked(()=>call<Row[]>(OFFICE+"complaints?limit=200").then(rowsOf),[]);
  const [allContracts]=useAsked(()=>call<Row[]>(BUY+"contracts?limit=200").then(rowsOf),[]);
@@ -111,7 +114,7 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
     r=>[str(r.paymentRef),day(r.paidOn),str(r.invoiceRef),payWay(r.method,fr),cash(r.amountMinor,r.currency)],["No payment recorded","Aucun paiement enregistré"],{numeric:[4],note:cutNote(payments,lang)})}</>,
   invoices:()=><><Chips label={say("Invoices","Factures")} active={owing} onChange={setOwing} items={[["all","All","Toutes"],["unpaid","To pay","À payer"],["paid","Paid","Payées"]].map(([k,en,f])=>({key:k,label:say(en,f),count:invoices?.value?.filter(r=>k==="all"||(k==="unpaid")===unpaid(r)).length}))}/>
    {list("invoices",["Invoices","Factures"],part(invoices,v=>v.filter(r=>owing==="all"||(owing==="unpaid")===unpaid(r))),[["Invoice","Facture"],["Date","Date"],["Order","Commande"],["Amount","Montant"],["Paid","Payé"],["To pay","À payer"],["State","État"],["",""]],invoiceCells,["No invoice","Aucune facture"],
-    {numeric:[3,4,5],actions:may.can("m21:order")!==false&&<GoButton href={stepHref("/workforce/procurement/invoice-matching","new")} icon={FilePlus} label={say("Enter supplier invoice","Saisir la facture du fournisseur")}/>})}</>,
+    {note:creditWords(sentBack?.value,fr),numeric:[3,4,5],actions:may.can("m21:order")!==false&&<GoButton href={stepHref("/workforce/procurement/invoice-matching","new")} icon={FilePlus} label={say("Enter supplier invoice","Saisir la facture du fournisseur")}/>})}</>,
   receipts:()=>list("receipts",["Payment receipts","Reçus de paiement"],part(payments,v=>v.filter(r=>str(r.receiptRef))),[["Receipt","Reçu"],["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],
    r=>[str(r.receiptRef),str(r.paymentRef),str(r.invoiceRef),day(r.paidOn),cash(r.amountMinor,r.currency)],["No receipt","Aucun reçu"],{numeric:[4],note:cutNote(payments,lang)}),
   claims:()=><>{list("returns",["Returns to this supplier","Retours à ce fournisseur"],sentBack,[["Return","Retour"],["Order","Commande"],["Date","Date"],["Quantity","Quantité"],["Reason","Motif"],["Credit note","Avoir"]],

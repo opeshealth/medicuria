@@ -34,6 +34,9 @@ const PAID:Record<string,Pair>={PAID:["Paid","Payée"],PART:["Part paid","Payée
 export const paidWord=(s:PaidState,fr:boolean)=>PAID[s.key]?.[fr?1:0]??"—";
 export const paidTone=(s:PaidState):"done"|"waiting"|"urgent"|"info"=>s.key==="PAID"?"done":s.key==="PART"?"waiting":s.key==="UNPAID"?"urgent":"info";
 
+/** A credit note that was received lowers what the supplier is owed, not the figures of one invoice: said beside "Still to pay", so nobody pays too much. */
+export const creditWords=(returns:Row[]|null|undefined,fr:boolean)=>(returns??[]).some(r=>text(r.creditState)==="RECEIVED")
+ ?fr?"Un avoir a été reçu : il n’est pas déduit ici. Voyez le solde du fournisseur avant de payer.":"A credit note was received: it is not taken off here. See the balance of the supplier before you pay.":undefined;
 const STOPPED:Record<string,Pair>={ORDER_CANCEL:["Cancelled","Annulé"],ORDER_REJECTION:["Refused","Refusé"]};
 /** An order that was cancelled or refused, in words; empty for any other. Its record keeps the state "ordered": only the decision says it. */
 export const stoppedWord=(o:Row|null|undefined,fr:boolean)=>STOPPED[text(o?.decision)]?.[fr?1:0]??"";

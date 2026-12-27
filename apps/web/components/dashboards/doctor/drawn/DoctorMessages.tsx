@@ -6,6 +6,8 @@
  * Honest limit: the inbox holds messages received; sent messages are not listed back here, so a "conversation" is the received
  * message and its reply thread is the reply you send. Reply is offered only when the sender reference is a staff member.
  */
+import {LOST_CODE,sendSave} from "../../../../lib/answer-lost";
+import {answerLostText} from "../../../../lib/clinical/server-message";
 import {useCallback,useRef,useState} from "react";
 import {ArrowLeft,MessageSquare,MessagesSquare,Send,X} from "lucide-react";
 import {useRouter} from "next/navigation";
@@ -44,11 +46,8 @@ const TEXT={
 
 /** Sends one message through the notifications service; the caller keeps the key, so a retry is the same message. */
 async function postCompose(payload:Record<string,unknown>,key:string):Promise<{ok:boolean;status:number;error:string}>{
- try{
-  const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({...payload,commandId:key})});
-  let error="request_failed";try{const b=await r.json() as {error?:string};if(typeof b.error==="string")error=b.error;}catch{/* generic */}
-  return {ok:r.ok,status:r.status,error};
- }catch{return {ok:false,status:0,error:"unavailable"};}
+ const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{...payload,commandId:key},key});
+ return {ok:r.ok,status:r.status,error:r.code};
 }
 /** The inbox gives the sender as a bare account id, other lists as "staff:<id>". Only the second was understood, so no message had a name or a Reply. */
 const staffRefOf=(ref:string|null)=>ref?ref.replace(/^staff:/,""):null;
@@ -121,7 +120,7 @@ function Compose({lang,to,staff,onClose,onDone}:{lang:Lang;to:string;staff:Retur
   setBusy(true);setError("");
   const r=await postCompose(payload,keys.current.id);
   setBusy(false);
-  if(!r.ok){setError(r.status===403?t.forbidden:t.failed);return;}
+  if(!r.ok){setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?answerLostText(lang):t.failed);return;}
   onDone(t.sent);
  }
  return <Drawer title={t.newMessage} onClose={onClose} lang={lang}>

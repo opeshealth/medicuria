@@ -178,7 +178,7 @@ export function HelpPage({role,profile}:{role:RoleKey;profile?:string|null}){
  * (readModuleRows): they apply at once, with the same reason. A row the store does not keep (the second sign-in step) stays read-only with "—".
  */
 /* `only`: one section inside the hospital's settings page, which has the heading and the menu of categories. */
-export function SettingsPage({role,only}:{role:RoleKey;only?:string}){
+export function SettingsPage({role,only,keyOf={}}:{role:RoleKey;only?:string;/** The registered setting of each row, by drawing key. */keyOf?:Record<string,string>}){
  const data=useAdminData([]);
  const {lang}=data,t=TEXT[lang];
  const fr=lang==="fr";
@@ -269,14 +269,14 @@ export function SettingsPage({role,only}:{role:RoleKey;only?:string}){
     const name=bi(r.label,lang),other=sharedRow(r.k);
     if(other){
      const at=shared[r.k];
-     return <div key={r.k} className="su-row"><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{bi(other.note,lang)}</small></div>
+     return <div key={r.k} data-setting-key={keyOf[r.k]} className="su-row"><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{bi(other.note,lang)}</small></div>
       <div className={css.sharedValue}><b>{at.refused?(fr?"Votre poste ne permet pas de le lire.":"Your job cannot read it."):settingValue(r.k,at.value,lang)}</b><Link href={at.href}>{bi(other.link,lang)}</Link></div></div>;
     }
     // A key the store keeps is editable by a setter; the second sign-in step is not kept yet, so it shows "—" and stays off.
     const own=r.k in MODULE_ROWS,kept=own?!!store.rows[r.k]:SETTING_KEYS.includes(r.k);
     const v=kept?valueOf(r.k):undefined;
     const dis=readOnly||!kept||(own&&!store.rows[r.k]?.canEdit);
-    return <div key={r.k} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
+    return <div key={r.k} data-setting-key={keyOf[r.k]} className={cx("su-row",r.type==="chips"&&"wide_",r.k in draft&&"ch_")}><div><div className={css.nameLine}><b>{name}</b><FieldHelp id={r.k} name={name} locale={lang}/></div><small>{r.help?bi(r.help,lang):own&&!dis?(fr?"S’applique aussitôt enregistré.":"Applies as soon as it is saved."):""}</small></div>
      {r.type==="lock"?<span className="su-lock"><Ico name="lock"/>{t.alwaysOn}</span>
       :r.type==="toggle"?<span className={cx("pill",css.off)}>{fr?"Pas encore disponible":"Not available yet"}</span>
       :r.type==="select"?<select disabled={dis} aria-label={name} value={v??""} onChange={e=>set(r.k,e.target.value)}>{v==null&&<option value="">—</option>}{(r.opts??[]).map(o=><option key={o[0]} value={o[0]}>{fr&&o[2]?o[2]:o[1]}</option>)}</select>

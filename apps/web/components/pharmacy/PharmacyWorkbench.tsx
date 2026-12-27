@@ -9,7 +9,7 @@ import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {OutsideShell,useRefusedScreen} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
@@ -296,7 +296,7 @@ export function PharmacyWorkbench({screen,records=true,approves=true,technician=
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
   if(status===401){setBlocked("signin");return;}
   if(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent")))){setBlocked("forbidden");return;}
-  setNotice(t.denied+refusalText(error,lang));
+  setNotice(refusedWith(t.denied,error,refusalText(error,lang)));
  },[t.denied,lang]);
  const outages=useRef(new Set<string>());
  const get=useMemo(()=>Object.assign(async<X,>(route:string):Promise<X|null>=>{

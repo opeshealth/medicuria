@@ -126,7 +126,7 @@ export function ConsultationRecord({patientId,encounterId,lang,onBack}:{patientI
    <div><h1>{t.title.replace("{d}",date)}</h1><div className="g">{patientLabel(identity,lang)}{facts?" · "+facts:""}</div></div>
    <div className={r.acts}>
     {onBack&&<button type="button" className="sm" onClick={onBack}><ArrowLeft size={16} aria-hidden="true"/>{t.all}</button>}
-    <button type="button" className="sm p" onClick={print}><Printer size={16} aria-hidden="true"/>{t.print}</button>
+    <button type="button" className="sm p" disabled={!identity||!!identity.loading/* never a paper without its patient's name */} onClick={print}><Printer size={16} aria-hidden="true"/>{t.print}</button>
    </div>
   </div>
   <div ref={ref} className={r.mv}>

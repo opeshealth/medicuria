@@ -4,6 +4,8 @@
  * With incidentId it shows that one incident, as the message about it promises. Every list is the reader's own; the services decide what is in it.
  */
 /* Style order matters: the drawing's sheet before the workspace kit, whose overrides must come after it. */
+import {LOST_CODE} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {Dw12} from "../drawn/Dw12";
 import {ArrowLeft,Check,Clock,Eye,Inbox,MessageSquareReply,Plus,ShieldAlert} from "lucide-react";
 import {useState} from "react";
@@ -20,7 +22,7 @@ const INCIDENTS="/api/incidents/proxy/reports?limit=100&scope=";
 const incidentsOf=(b:unknown):DRow[]|null=>{const l=(b as {incidents?:unknown}|null)?.incidents;return Array.isArray(l)?l as DRow[]:null;};
 type Tr=(en:string,fr:string)=>string;
 /** A refused step in words, never as a code. */
-const refusal=(code:string,tr:Tr):string=>({
+const refusal=(code:string,tr:Tr):string=>LOST_CODE.test(code)?tr(answerLostText("en"),answerLostText("fr")):({
  stale_version:tr("Someone changed this meanwhile. Open the page again.","Quelqu’un l’a modifié entre-temps. Rouvrez la page."),
  invalid_state:tr("It is already closed.","C’est déjà clos."),already_decided:tr("The incident is closed.","L’incident est clos."),
  answer_required:tr("Write the answer.","Écrivez la réponse."),invalid_note:tr("Write between 1 and 500 characters.","Écrivez entre 1 et 500 caractères."),

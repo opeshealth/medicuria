@@ -26,7 +26,7 @@ export function RecordPaymentButton({invoiceRef,currency,leftMinor,lang,onSaved}
  const fr=lang==="fr",may=useCapabilities("operations",["m21:match"]),[open,setOpen]=useState(false);
  if(may.can("m21:match")!==true||leftMinor<=0||!invoiceRef)return null;
  const fields:FieldSpec[]=[{name:"amount",label:(fr?"Montant payé":"Amount paid")+" ("+currency+")",required:true,hint:(fr?"Reste à payer : ":"Still to pay: ")+amountText(leftMinor,currency,lang)},
-  {name:"method",label:fr?"Moyen de paiement":"How it was paid",type:"select",required:true,options:[["",fr?"Choisir…":"Choose…"],...Object.entries(PAY_WAYS).map(([k,v])=>[k,v[fr?1:0]] as [string,string])]},
+  {name:"method",label:fr?"Moyen de paiement":"How it was paid",type:"select",required:true,options:Object.entries(PAY_WAYS).map(([k,v])=>[k,v[fr?1:0]] as [string,string])},
   {name:"day",label:fr?"Payé le":"Paid on",type:"date",required:true,value:facilityToday()},
   {name:"ref",label:fr?"Référence du paiement (chèque, virement)":"Payment reference (cheque, transfer)",required:true},
   {name:"receipt",label:fr?"Numéro du reçu du fournisseur (facultatif)":"Receipt number from the supplier (optional)"}];

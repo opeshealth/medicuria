@@ -6,6 +6,8 @@
  * after a lost reply never records twice. Nothing is counted or invented here: the counts are the service's.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
+import {LOST_CODE,sendSave} from "../../../../lib/answer-lost";
+import {answerLostText} from "../../../../lib/clinical/server-message";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {alertOutcome,type AlertOutcome} from "../../../../lib/alert-outcome";
@@ -33,9 +35,14 @@ export type Loaded<T>=T|"denied"|"unavailable"|undefined;
 const base="/api/clinical/triage/emergency/";
 type Res<T>={ok:true;data:T}|{ok:false;status:number;code:string};
 async function call<T>(method:"GET"|"POST",url:string,body?:unknown):Promise<Res<T>>{
+ if(method==="POST"){
+  // A lost answer may be saved: it gets its own code, and the next press is the same command with the time of the first one (lib/answer-lost.ts).
+  const r=await sendSave<T>(url.includes("/pre-alerts")?"pre_alerts":"emergency",url,{body,key:String((body as {commandId?:unknown}|undefined)?.commandId??""),noKeyHeader:true});
+  return r.ok?{ok:true,data:r.data}:{ok:false,status:r.status,code:r.code};
+ }
  try{
   const res=await fetch(url,{method,credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json",...csrfHeader()}:{})},body:method==="POST"?JSON.stringify(body):undefined});
+   headers:{Accept:"application/json"}});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
   if(res.ok)return {ok:true,data:value as T};
   const v=value as {code?:unknown}|null;
@@ -166,6 +173,7 @@ export function refusalText(code:string,fr:boolean):string{
   bed_in_use:["Another patient is in this bed.","Un autre patient occupe ce lit."],not_a_setting:["This value is not in the hospital’s emergency settings.","Cette valeur n’est pas dans les paramètres des urgences."],
   stale_version:["The settings changed meanwhile; reload the page.","Les paramètres ont changé ; rechargez la page."],not_found:["You cannot record this for this patient.","Vous ne pouvez pas enregistrer cela pour ce patient."],
   permission_denied:["Your job may not record this.","Votre poste ne permet pas d’enregistrer cela."],invalid_request:["Check the form and try again.","Vérifiez le formulaire et réessayez."]};
+ if(LOST_CODE.test(code))return answerLostText(fr?"fr":"en");
  return (m[code]??["Not saved: the service could not be reached. Try again; nothing will be recorded twice.","Non enregistré : le service est injoignable. Réessayez ; rien ne sera enregistré deux fois."])[fr?1:0];
 }
 

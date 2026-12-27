@@ -3,6 +3,8 @@
  * Each opened form has one command id (cmdRef): sending the same form again after a lost reply is the same command, never a second one.
  * A form acts on the record that was clicked; the service checks the right and the version again.
  */
+import {LOST_CODE} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import type {ReactNode} from "react";
 import {DocTable,type FormSpec,type Field} from "../../dashboards/dw/dw";
 import {INCIDENT_DESCRIPTION_MAX,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentRefusal,incidentsCall} from "../../../lib/nursing/incidents";
@@ -71,7 +73,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
   not_found:["It is no longer there. Look at the list again.","Il n’existe plus. Revoyez la liste."],
   own_pay_open:["Tick the box, or leave this payroll to another approver.","Cochez la case, ou laissez cette paie à un autre approbateur."],
   unavailable:["The service did not answer. Try again.","Le service n’a pas répondu. Réessayez."]};
- const refusal=(code:string)=>code==="self_delegation_refused"?tr("Nobody names themselves acting director.","Personne ne se désigne soi-même intérimaire.")
+ const refusal=(code:string)=>LOST_CODE.test(code)?answerLostText(L==="fr"?"fr":"en"):code==="self_delegation_refused"?tr("Nobody names themselves acting director.","Personne ne se désigne soi-même intérimaire.")
   :code==="self_approval_refused"?tr("A second, different person confirms.","Une seconde personne, différente, confirme.")
   :code==="invalid_audience"?tr("This audience is not in the hospital’s list.","Ce destinataire n’est pas dans la liste de l’hôpital.")
   :code==="already_corrected"?tr("This entry was already corrected.","Cette écriture a déjà été corrigée.")

@@ -3,7 +3,7 @@
  * Amounts are whole numbers in the smallest unit of the currency. A line that cannot be read is refused, never guessed.
  */
 import {IntentKeys,intentOf} from "../billing-and-cashier/intent-key.ts";
-import {answerCode} from "../answer-lost.ts";
+import {answerCode,sameCommand} from "../answer-lost.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const hex=/^[0-9a-f]{64}$/;
 export const ident=/^[A-Za-z0-9_.-]{1,64}$/;
@@ -47,19 +47,22 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));
  const endpoint="/api/insurance/proxy/"+route+(qs.size?"?"+qs.toString():"");
  const headers:Record<string,string>={"Accept":"application/json"};
- let intent="";
+ let intent="",sent:ReturnType<typeof sameCommand>|null=null;
+ const told=(code:string)=>{const c=answerCode("insurance",method,route,code);sent?.settle(c);return c;};
  if(method==="POST"){
   headers["Content-Type"]="application/json";
   intent=intentOf(method,route,opts?.body);
-  headers["Idempotency-Key"]=intents.keyFor(intent);   // same intent, same key until the server confirms it
+  // Pressed again after a lost answer, it is the first command, also when the form wrote the time of this press (lib/answer-lost.ts).
+  sent=sameCommand("insurance",method,route,opts?.body??{},intents.keyFor(intent));
+  headers["Idempotency-Key"]=sent.command.key;   // same intent, same key until the server confirms it
   headers["x-synq-ops-csrf"]=csrf();
  }
  try{
-  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:sent?JSON.stringify(sent.command.body):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:answerCode("insurance",method,route,"invalid_response")};}
-  if(res.ok){if(intent)intents.settle(intent);return {ok:true,data:value as T,status:res.status};}
+  try{value=await res.json();}catch{return {ok:false,status:503,error:told("invalid_response")};}
+  if(res.ok){if(intent)intents.settle(intent);sent?.settle(null);return {ok:true,data:value as T,status:res.status};}
   const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?answerCode("insurance",method,route,err.error):"request_failed",status:res.status};
- }catch{return {ok:false,error:answerCode("insurance",method,route,"insurance_unavailable"),status:0};}
+  return {ok:false,error:told(typeof err?.error==="string"?err.error:"request_failed"),status:res.status};
+ }catch{return {ok:false,error:told("insurance_unavailable"),status:0};}
 }

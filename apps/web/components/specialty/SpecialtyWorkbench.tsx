@@ -1,5 +1,6 @@
 "use client";
 /** Specialty episodes: enrol, assess, treat, follow up and close. */
+import {refusedWith} from "../../lib/clinical/server-message";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {moduleOn,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {DateInput} from "../ui/DateInput";
@@ -167,7 +168,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
   setNotice("");
   {
    const r=await command.send<{id?:string;status?:string;version?:number}>(route,body);
-   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:t.denied+refusalText(r.error,lang));return r;}
+   if(!r.ok){setNotice(r.error==="patient_identity_unverified"?t.unverified:r.error==="record_owner_unverified"?t.ownerUnavailable:r.error==="referral_already_used"?t.referralUsed:refusedWith(t.denied,r.error,refusalText(r.error,lang)));return r;}
    await refresh();if(selected)await loadDetail(selected);setNotice(t.success);after?.();return r;
   }
  };
@@ -381,7 +382,7 @@ function SpecialtyWorkbenchContent({screen}:{screen:Screen}){
    </>}
   </div>}
   </fieldset>
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setF(v=>({...v,content:"",outcome:"",supersedes:"",due:"",purpose:""}));setNotice(t.success);await refresh();if(selected)await loadDetail(selected);}else setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
   {dialog}
  </section>;

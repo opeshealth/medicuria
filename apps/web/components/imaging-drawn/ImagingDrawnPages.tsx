@@ -39,7 +39,7 @@ import {useStaffNames,staffName} from "../notes/use-staff-names";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {ImagingShell} from "./ImagingShell";
 import stageCss from "./imaging-drawn.module.css";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {ReportBar,ReportFigures,ReportFilter,ReportTable,useReportPeriod} from "../reports/ReportParts";
 import {inPeriod,totalRow,type Range,type ReportDoc} from "../reports/report-model";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
@@ -742,7 +742,7 @@ function BadgesPage(){
  const cols=[lang==="fr"?"Dosimètre":"Badge",t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel,t.action];
  const send=async(b:BadgeRow)=>{if(busyId)return;setBusyId(b.badgeId);setNotice("");
   const r=await post("badges/"+b.badgeId+"/send-for-reading",{});setBusyId("");
-  setNotice(r.ok?t.saved:t.refused+refusalText(r.error,lang));if(r.ok)void load();};
+  setNotice(r.ok?t.saved:refusedWith(t.refused,r.error,refusalText(r.error,lang)));if(r.ok)void load();};
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["staff-dose-badges"]} title={title} sub={sub} actions={<>{mayEnter&&<FormButton primary lang={lang} label={["Enter readings","Saisir les lectures"]} icon={Plus}><BadgeForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>}
    <ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer le relevé":"Print statement"} title={lang==="fr"?"Relevé des dosimètres":"Badge statement"} head={[t.badgeCode,t.wearer,t.periodLabel,t.monthMsv,t.yearMsv,t.stateLabel]} lines={all.map(b=>({key:b.badgeId,cells:[b.badgeCode,(b.wearerName||staffName(staff,b.wearerId,lang)),b.periodLabel,String(b.monthMsv??"—"),String(b.yearMsv??"—"),b.stateCode==="WORN"?t.worn:t.sentForReading]}))}/></>}/>
@@ -839,7 +839,7 @@ function TariffsPage(){
     if(!price.ok&&price.reason==="too_many_decimals")return AMOUNT_WORDS[lang];
     if(!price.ok||!why)return lang==="fr"?"Vérifiez le prix et le motif.":"Check the price and the reason.";
     const r=await postPrice("price-requests",{chargeCode:ask.chargeCode,proposedMinor:price.minor,reason:why.slice(0,1000)});
-    if(!r.ok)return t.refused+refusalText(r.error,lang);
+    if(!r.ok)return refusedWith(t.refused,r.error,refusalText(r.error,lang));
     setAsk(null);return null;}} onClose={()=>setAsk(null)}/>}
  </ImagingShell>;
 }
@@ -938,7 +938,7 @@ function ApprovalsPage(){
  const cols=[t.examCode,t.kindLabel,t.versionWord,t.stateLabel,t.draftedBy,t.action];
  const act=async(x:ConfigRowT,op:"approve"|"retire")=>{if(busyId)return;setBusyId(x.configId);setNotice("");
   const r=await postImagingEmpty("config/"+x.configId+"/"+op);setBusyId("");
-  setNotice(r.ok?t.saved:t.refused+refusalText(r.error,lang));if(r.ok)void load();};
+  setNotice(r.ok?t.saved:refusedWith(t.refused,r.error,refusalText(r.error,lang)));if(r.ok)void load();};
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/>
   <Line>{t.approvalsNote}</Line>

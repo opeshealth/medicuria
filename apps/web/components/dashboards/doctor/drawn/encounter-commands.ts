@@ -56,7 +56,8 @@ export async function postEncounterCommand(patient:string,encounter:string,route
   if(r.status===200&&body&&Number.isSafeInteger(body.revision))return {ok:true,revision:body.revision as number};
   const code=typeof body?.code==="string"?body.code:typeof body?.error==="string"?body.error:"request_failed";
   return {ok:false,status:r.status,code,words:code};
- }catch{return {ok:false,status:0,code:"unavailable",words:"unavailable"};}
+  // Sent and not answered: it may be saved (lib/answer-lost.ts). The ledger keeps the command id, so the next press is the same command.
+ }catch{return {ok:false,status:0,code:"clinical_answer_lost",words:"clinical_answer_lost"};}
 }
 
 /** Reads the summary, then sends one ADT command; the intent key keeps its id until the service answers. */

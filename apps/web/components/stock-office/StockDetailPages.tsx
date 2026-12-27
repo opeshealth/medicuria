@@ -37,7 +37,7 @@ import {StockLinkedRecords} from "./StockLinkedRecords";
 import {SupplierProfile} from "./SupplierProfile";
 import {DeliveryDateButton,RecordPaymentButton} from "./PurchaseActions";
 import {Facts,PaidPill,To,cutNote,part,rowsOf,useAsked} from "./PurchaseList";
-import {ofSupplier,paidState,payWay,recordHref,stoppedWord} from "./purchase-words";
+import {creditWords,ofSupplier,paidState,payWay,recordHref,stoppedWord} from "./purchase-words";
 import {stepHref} from "./open-step";
 import {unreadWords} from "./stock-lists";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
@@ -206,6 +206,7 @@ function OrderMoney({itemId, order, received, lang}: {itemId: string; order: Row
       {received && may.can("m21:order") !== false && <div className={css.actions}><Link className={cx("button-primary", css.btn)} href={stepHref("/workforce/procurement/invoice-matching", "new", itemId)}><FilePlus aria-hidden="true"/>{fr ? "Saisir la facture du fournisseur" : "Enter supplier invoice"}</Link></div>}</>
     : <><Facts rows={[[fr ? "Facture" : "Invoice", str(inv.invoiceRef)], [fr ? "Saisie le" : "Entered on", dayOf(inv.recordedAt, lang)], [fr ? "Montant" : "Amount", money(inv.amountMinor, inv.currency, lang)], [fr ? "Payé" : "Paid", money(state.paid, inv.currency, lang)],
        [fr ? "Reste à payer" : "Still to pay", <b key="l">{money(state.left, inv.currency, lang)}</b>], [fr ? "Paiement" : "Payment", <PaidPill key="p" row={inv} lang={lang}/>], [fr ? "Rapprochement" : "Matching", codeWord(matchStateOf(inv), lang)]]}/>
+      {(state.left ?? 0) > 0 && creditWords(back?.value, fr) && <Line>{creditWords(back?.value, fr)}</Line>}
       <div className={css.actions}>{matchStateOf(inv) !== "MATCHED" && may.can("m21:match") !== false && <Link className={cx("button-secondary", css.btn)} href={stepHref("/workforce/procurement/invoice-matching", "match", itemId)}><Check aria-hidden="true"/>{fr ? "Rapprocher la facture" : "Match the invoice"}</Link>}
        <RecordPaymentButton invoiceRef={str(inv.invoiceRef)} currency={str(inv.currency).trim()} leftMinor={state.left ?? 0} lang={lang} onSaved={() => { loadBill(); loadPaid(); }}/></div>
       {paid?.why ? <Line>{unreadWords(paid.why, fr)}</Line> : pays.length > 0 && <Table caption={fr ? "Paiements" : "Payments"} cols={fr ? ["Paiement", "Date", "Moyen", "Reçu", "Montant"] : ["Payment", "Date", "How", "Receipt", "Amount"]} numeric={[4]}

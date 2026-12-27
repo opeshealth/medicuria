@@ -44,8 +44,9 @@ export function sharedSettings(base:string):Promise<Outcome>{
 }
 /** `attempt` is the identity of one decision: the same value is sent again when the answer was lost. */
 export function saveSetting(base:string,key:string,value:Value,expectedVersion:number,reason:string,attempt:string):Promise<Outcome>{
- // The operations proxy forwards no Idempotency-Key header, so that service reads commandId from the body; the others read the header.
- const inBody=base.startsWith("/api/operations/");
+ // The operations service reads commandId from the body and answers 400 without it; its proxies, the blood bank's among them, forward no
+ // Idempotency-Key header. (The billing proxy writes the header into the body itself.) The other services read the header and refuse an unknown field.
+ const inBody=base.startsWith("/api/operations/")||base.startsWith("/api/blood-bank/");
  return send(base+"/"+key,{method:"POST",
   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),...(inBody?{}:{"Idempotency-Key":attempt})},
   body:JSON.stringify({value,expectedVersion,reason,...(inBody?{commandId:attempt}:{})})});

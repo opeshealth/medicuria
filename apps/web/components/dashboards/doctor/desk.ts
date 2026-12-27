@@ -4,7 +4,7 @@
  * reviewed results (V1172), the drawn steps of each kind of order, and the internal message to a department (M37 compose, never to a patient).
  * The settings and reviews go through the beds proxy; until they can be read the drawing's own defaults apply. Nothing here decides access.
  */
-import {csrfHeader} from "../../../lib/clinical-bff";
+import {sendSave} from "../../../lib/answer-lost";
 import {intentIds} from "../../../lib/uuid";
 import {useJsonRead} from "./DrawnMore";
 
@@ -55,14 +55,10 @@ const messages=intentIds();
  * so a retry does not send the message twice. */
 export async function askDepartment(role:string,title:string,body:string,lang:Lang):Promise<{ok:boolean;error:string}>{
  const intent=JSON.stringify([role,title,body]),key=messages.id(intent);
- try{
-  const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",cache:"no-store",
-   body:JSON.stringify({recipientRef:"role:"+role,title:title.slice(0,150),body:body.slice(0,1000),severity:"MEDIUM",locale:lang,commandId:key})});
-  messages.settle(intent,r.status);
-  if(r.ok)return {ok:true,error:""};
-  const j=await r.json().catch(()=>null) as {error?:unknown;code?:unknown}|null;
-  return {ok:false,error:text(j?.code)??text(j?.error)??"request_failed"};
- }catch{return {ok:false,error:"operations_unavailable"};}
+ const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{key,
+  body:{recipientRef:"role:"+role,title:title.slice(0,150),body:body.slice(0,1000),severity:"MEDIUM",locale:lang,commandId:key}});
+ messages.settle(intent,r.status);
+ return {ok:r.ok,error:r.code};
 }
 
 /** The four drawn steps of each kind (OSTEP). */

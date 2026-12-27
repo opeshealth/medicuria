@@ -51,12 +51,12 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   return()=>c.abort();
  },[headcount,decidesOwn,p.caps.phase]);
  useEffect(()=>load(),[load]);
- const position=(id:string)=>org?.positions.find(x=>x.id===id)?.title??id.slice(0,8);
+ const position=(id:string)=>jobTitle(org?.positions.find(x=>x.id===id)?.title,lang)??t("Position not shown","Poste non affiché");
  const decide=(path:string,version:number,approve:boolean,title:string,detail:string)=>p.openForm({title,/* The case stays in view while it is decided. */intro:detail,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
   fields:[{k:"note",label:t("Note","Note"),type:"area",req:!approve}],onDone:load,
   run:(v,key)=>call("POST",path,{key,body:{expectedVersion:version,approve,note:(v.note??"").trim()||undefined}})});
  const propose=()=>p.openForm({title:t("Propose a headcount","Proposer un effectif"),ok:t("Save and send","Enregistrer et envoyer"),onDone:load,
-  fields:[{k:"position",label:t("Position","Poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.code} · ${x.title}`] as [string,string])},
+  fields:[{k:"position",label:t("Position","Poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.code} · ${jobTitle(x.title,lang)}`] as [string,string])},
    {k:"count",label:t("Approved posts","Postes autorisés"),type:"number",req:true},{k:"reason",label:t("Reason","Motif"),type:"area"}],
   run:(v,key)=>call("POST","establishment/proposals",{key,body:{positionId:v.position,plannedHeadcount:Number(v.count),reason:(v.reason??"").trim()||undefined}})});
  const kindLabel=(k:string)=>k==="CONTRACT_END"?t("End of contract","Fin de contrat"):k==="UNIT_CLOSE"?t("Close a unit","Fermeture d’un service"):k;

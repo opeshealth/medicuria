@@ -1,6 +1,7 @@
 "use client";
 /** Shared parts and reads of the reception pages (4-reception.html): today's arrivals, the hospital's reception settings, list, card, form and print
  * preview. A change to a record is made by the page that uses it. */
+import {sendSave,serviceOf} from "../../../lib/answer-lost";
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
@@ -35,14 +36,9 @@ export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;
 }
 /** A command: CSRF double-submit header and one Idempotency-Key per intent (the caller keeps the key while it retries the same intent). */
 export async function postJson<T>(url:string,body:unknown,key:string=newIntentKey()):Promise<{ok:true;status:number;data:T|null}|{ok:false;status:number;error:string}>{
- try{
-  const res=await fetch(url,{method:"POST",cache:"no-store",credentials:"same-origin",
-   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},body:JSON.stringify(body??{})});
-  let value:unknown=null;try{value=res.status===204?null:await res.json();}catch{value=null;}
-  if(res.ok)return {ok:true,status:res.status,data:value as T|null};
-  const e=value as {code?:unknown;error?:unknown}|null;
-  return {ok:false,status:res.status,error:String(e?.code??e?.error??"")};
- }catch{return {ok:false,status:0,error:""};}
+ // A lost answer comes back as <service>_answer_lost, and the same press again is the same command (lib/answer-lost.ts).
+ const r=await sendSave<T|null>(serviceOf(url),url,{body:body??{},key});
+ return r.ok?{ok:true,status:r.status,data:r.data}:{ok:false,status:r.status,error:r.code};
 }
 /** One read of a same-origin address; null switches it off. Re-read every `every` ms while on. */
 export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v):v is T=>v!==undefined&&v!==null){

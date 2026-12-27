@@ -1,6 +1,6 @@
 "use client";
 /** Delivery settings of M37: which job receives which kind of alert. A route is proposed here and checked again by the notification service. */
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {useCallback,useEffect,useState} from "react";
 import {Check,PencilLine,Send} from "lucide-react";
 import styles from "../../app/workforce/referrals/referrals.module.css";
@@ -75,7 +75,7 @@ export function RoleRoutes({api,lang,onSaved}:{api:NotificationApi;lang:"en"|"fr
  const nameOf=(id:string)=>directory.find(id)?.displayName??colleague(staff,id)?.displayName??t.noName;
  const person=(id:string|null)=>id?nameOf(id):"—";
  const esc=(r:string)=>r.startsWith("role:")?t.escRole+roleWords(r.slice(5)):r.startsWith("staff:")?t.escStaff+nameOf(r.slice(6)):r;
- const refusal=(e:string)=>e==="maker_checker_required"?t.twoPeople:t.refused+serverMessage(e,lang);
+ const refusal=(e:string)=>e==="maker_checker_required"?t.twoPeople:refusedMessage(t.refused,e,lang);
  const propose=async()=>{const body=checkRoleRoute(f.role,f.resources,f.escalation,f.reason);if(!body){setNotice(t.invalid);return;}
   if(busy)return;setBusy(true);setNotice("");
   try{const r=await api<{version:number}>("POST","connectors/M37/role-routes",body);setNotice(r.ok?t.proposed+r.data.version:refusal(r.error));if(r.ok){setF({role:"",resources:"",escalation:"",reason:""});setOther(false);await load();onSaved?.();}}finally{setBusy(false);}};

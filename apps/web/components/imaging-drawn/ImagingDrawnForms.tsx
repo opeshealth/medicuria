@@ -20,7 +20,7 @@ import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs
 import {imagingMessage} from "../../lib/imaging/messages";
 import {departmentDateTime} from "../../lib/imaging/date-format";
 import {facilityZone,showTime} from "../../lib/facility-profile";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {PAYMENT_REFUSALS,isPaymentWait,paymentKind,type PaymentFacts} from "../../lib/payment-state";
 import {call} from "../../lib/billing-and-cashier/client";
 import {everyPage} from "../../lib/billing-and-cashier/price-list";
@@ -83,7 +83,7 @@ export function VetForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang;t:
    ?{decision:"ACCEPT",protocol:protocol.trim(),...(priority?{priority}:{}),...(contrast?{contrastRequired:contrast==="true"}:{})}
    :{decision:"RETURN",reasonCode:code});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -111,7 +111,7 @@ export function ResendForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang
   e.preventDefault();if(busy)return;setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/resend",note.trim()?{note:note.trim().slice(0,500)}:{});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -133,7 +133,7 @@ export function CheckInForm({requestId,payment,expectedVersion,lang,t,onDone}:{r
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/check-in",{expectedVersion,nameConfirmed:true,dobConfirmed:true,examConfirmed:true,preparation:prep,...(rc?{paymentReceiptRef:rc}:{}),...(unpaidWhy.trim()?{paymentOverrideReason:unpaidWhy.trim()}:{})});
   setBusy(false);
-  if(!r.ok){const why=refusalText(r.error,lang),wait=isPaymentWait(why);setNotice({kind:wait?"wait":"err",text:wait?why:t.refused+why});return;}
+  if(!r.ok){const why=refusalText(r.error,lang),wait=isPaymentWait(why);setNotice({kind:wait?"wait":"err",text:wait?why:refusedWith(t.refused,r.error,why)});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -172,7 +172,7 @@ export function SafetyQuestionsForm({requestId,patientId,expectedVersion,lang,t,
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/arrival-screening",body);
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});
   // PATIENT SAFETY: the doctor and the medicine checks read the allergy record, not these answers.
   const told=toldAllergies(a,medicines,known.status==="present"?known.summary:"",lang);
@@ -199,7 +199,7 @@ export function NoShowForm({requestId,expectedVersion,lang,t,onDone}:{requestId:
   e.preventDefault();if(busy)return;setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/no-show",{expectedVersion,reasonCode:code});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -221,7 +221,7 @@ export function ReleaseForm({requestId,expectedVersion,lang,t,onDone}:{requestId
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/release",{expectedVersion,releasedToCode:to,identityChecked:true,...(collector.trim()?{collectorName:collector.trim().slice(0,120)}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -259,7 +259,7 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
   setBusy(true);setNotice(null);
   const r=await post("critical-alerts/"+alert.alertId+"/attempts",{methodCode:method,outcomeCode:outcome,...(outcome==="REACHED"?{reachedStaffId:reached.toLowerCase()}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setOutcome("");setReached("");onDone();
  };
  const ack=async(e:FormEvent)=>{
@@ -268,7 +268,7 @@ export function CriticalActions({alert,lang,t,onDone}:{alert:CriticalAlertLike;l
   setBusy(true);setNotice(null);
   const r=await post("critical-alerts/"+alert.alertId+"/acknowledge",{readBackConfirmed:true,expectedVersion:alert.version,...(note.trim()?{note:note.trim().slice(0,300)}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});onDone();
  };
  return <div className={fcss.form}>
@@ -310,7 +310,7 @@ export function RepeatForm({requestId,lang,t,onDone}:{requestId:string;lang:Lang
   setBusy(true);setNotice(null);
   const r=await post("requests/"+requestId+"/repeat-reject",{reasonCode:code,count:n,...(note.trim()?{note:note.trim().slice(0,500)}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");setCount("1");setNote("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -337,7 +337,7 @@ export function MachineForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>
   const r=await post("machines",{code:v.code.trim(),name:v.name.trim().slice(0,120),room:v.room.trim().slice(0,80),modalityCode:v.modalityCode.trim().toUpperCase(),
    ...(v.model.trim()?{model:v.model.trim()}:{}),...(v.serialNumber.trim()?{serialNumber:v.serialNumber.trim()}:{}),...(v.aeTitle.trim()?{aeTitle:v.aeTitle.trim()}:{}),...(v.nextServiceDate?{nextServiceDate:v.nextServiceDate}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setV({code:"",name:"",room:"",modalityCode:"",model:"",serialNumber:"",aeTitle:"",nextServiceDate:""});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -371,7 +371,7 @@ export function MachineStateForm({machineId,lang,t,onDone}:{machineId:string;lan
   setBusy(true);setNotice(null);
   const r=await post("machines/"+machineId+"/state",{state,reasonCode:code});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -401,7 +401,7 @@ export function MaintenanceForm({machines,chosen="",lang,t,onDone}:{machines:Mac
    ...(v.dueDate?{dueDate:v.dueDate}:{}),...(v.resultValue.trim()?{resultValue:v.resultValue.trim().slice(0,500)}:{}),
    ...(v.note.trim()?{note:v.note.trim().slice(0,1000)}:{}),...(v.machineStateCode?{machineStateCode:v.machineStateCode}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setV({machineId:chosen,kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -439,7 +439,7 @@ export function MaintenanceUpdateForm({recordId,kind,lang,t,onDone}:{recordId:st
   setBusy(true);setNotice(null);
   const r=await post("maintenance/"+recordId+"/update",{state,note:note.trim().slice(0,1000),...(resultValue.trim()?{resultValue:resultValue.trim().slice(0,500)}:{}),...(returns?{returnToService:true}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setNote("");setResultValue("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -468,7 +468,7 @@ export function BadgeForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()=>vo
   setBusy(true);setNotice(null);
   const r=await post("badges",{wearerId:v.wearerId.toLowerCase(),badgeCode:v.badgeCode.trim(),periodLabel:v.periodLabel.trim().slice(0,80),monthMsv:dec(v.monthMsv),yearMsv:dec(v.yearMsv)});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setV({wearerId:"",badgeCode:"",periodLabel:"",monthMsv:"",yearMsv:""});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -500,7 +500,7 @@ export function StockItemForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:()
   setBusy(true);setNotice(null);
   const r=await post("stock-items",{name:v.name.trim().slice(0,160),kind:v.kind,lot:v.lot.trim().slice(0,80),onHand,minimum,...(v.expiryDate?{expiryDate:v.expiryDate}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setV({name:"",kind:"CONTRAST",lot:"",expiryDate:"",onHand:"0",minimum:"0"});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -533,7 +533,7 @@ export function StockMovementForm({itemId,lang,t,onDone}:{itemId:string;lang:Lan
   setBusy(true);setNotice(null);
   const r=await post("stock-items/"+itemId+"/movements",{movementKind:kind,quantity:q,...(ref.trim()?{reference:ref.trim().slice(0,200)}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setQty("1");setRef("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -585,7 +585,7 @@ export function SettingsForm({initial,lang,t,onDone}:{initial:ImagingSettingsLik
   setBusy(true);setNotice(null);
   const r=await post("settings",{ackMinutes:minutes,vettingRequired:vetting,reasonCode:code,...(roleTrim?{escalateToRoleCode:roleTrim}:{}),...(hasRules?Object.fromEntries(shown.map(k=>[k,rules[k]])):{}),...(hasRules&&initial.dateLocale!==undefined?{dateLocale}:{}),...(hasRules&&initial.unreportedAlertMinutes!==undefined?{unreportedAlertMinutes:wait}:{}),...(hasRules&&initial.unreportedLookBackDays!==undefined?{unreportedLookBackDays:days}:{})});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setWords("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
@@ -630,7 +630,7 @@ export function ConfigDraftForm({lang,t,onDone}:{lang:Lang;t:ImagingText;onDone:
   setBusy(true);setNotice(null);
   const r=await post("config",{kind,key:key.trim(),content:parsed as Record<string,unknown>});
   setBusy(false);
-  if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
+  if(!r.ok){setNotice({kind:"err",text:refusedWith(t.refused,r.error,refusalText(r.error,lang))});return;}
   setNotice({kind:"ok",text:t.saved});setKey("");setContent("");onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>

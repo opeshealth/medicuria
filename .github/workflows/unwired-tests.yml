@@ -94,7 +94,7 @@ jobs:
             tests/consultation_admin_web.test.mjs \
             tests/diet_order_allergies.test.mjs tests/hr_and_accounts_one_press.test.mjs tests/one_press_doctor.test.mjs tests/one_press_lab_imaging_blood.test.mjs \
             tests/one_press_support.test.mjs tests/one_press_support_steps.test.mjs tests/one_press_wards.test.mjs tests/nurse_handover_withdraw.test.mjs tests/usual_lists_new_hospital.test.mjs tests/support_known_values.test.mjs \
-            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs tests/ward_walk_repairs.test.mjs tests/save_answer_lost.test.mjs \
+            tests/reception_one_press.test.mjs tests/triage_one_press.test.mjs tests/ward_walk_repairs.test.mjs tests/save_answer_lost.test.mjs tests/save_answer_lost_everywhere.test.mjs tests/settings_read_once.test.mjs \
             tests/access_request_notice_link.test.mjs tests/beds_nothing_carried_over.test.mjs tests/blood_bedside_and_retries.test.mjs tests/document_draft_steps.test.mjs tests/follow_up_drawer_phone.test.mjs \
             tests/blood_first_rules.test.mjs tests/imaging_booking_and_names.test.mjs tests/m18_one_person_opens.test.mjs tests/referral_consent_choice.test.mjs tests/staff_names_and_added_rights.test.mjs \
             tests/m24_hr_forms.test.mjs tests/nurse_handover_carry_over.test.mjs tests/theatre_forms_time_and_refusal.test.mjs tests/ward_record_save_again.test.mjs \
@@ -246,7 +246,7 @@ jobs:
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
             tests/registration_triage_workflow.test.mjs apps/web/lib/emergency-case-events.test.mjs \
-            tests/ui_audit_v2_css_guards.test.mjs tests/dashboard_open_points.test.mjs tests/maternity_imaging_stale_rows.test.mjs tests/nurse_shift_end.test.mjs tests/one_colour_list.test.mjs
+            tests/ui_audit_v2_css_guards.test.mjs tests/dashboard_open_points.test.mjs tests/maternity_imaging_stale_rows.test.mjs tests/imaging_allergy_left_survives_the_page.test.mjs tests/nurse_shift_end.test.mjs tests/one_colour_list.test.mjs tests/screen_colours_follow_the_setting.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
           node --test \
@@ -312,6 +312,7 @@ jobs:
             tests/director_all_registers.test.mjs \
             tests/imaging_arrival_safety.test.mjs \
             tests/m18_portal_opens_what_was_released.test.mjs \
+            tests/portal_not_connected_stays_calm.test.mjs \
             tests/m18_requests_name_the_patient.test.mjs \
             tests/maternity_theatre_day_repairs.test.mjs \
             tests/mortuary_identity_web.test.mjs \
@@ -320,7 +321,7 @@ jobs:
             tests/pharmacy_medicine_totals.test.mjs \
             tests/pharmacy_review_state.test.mjs \
             tests/portal_privacy_statistics_steps.test.mjs \
-            tests/reception_records_day_work.test.mjs \
+            tests/reception_publish_setting_off.test.mjs tests/reception_records_day_work.test.mjs \
             tests/stay_open_work.test.mjs \
             tests/ward_record.test.mjs
       - name: Control panel, module switches, settings page and portal sign-in link (wired 2026-12-26)
@@ -358,6 +359,7 @@ jobs:
             tests/session_not_read.test.mjs \
             tests/setting_search.test.mjs \
             tests/settings_page_requests.test.mjs \
+            tests/settings_requests_match_the_services.test.mjs \
             tests/connect_billing_settings.test.mjs \
             tests/connect_reception_settings.test.mjs \
             tests/hr_expiry_window_setting.test.mjs \
@@ -449,6 +451,7 @@ jobs:
             tests/doctor_home_reads_each_minute.test.mjs \
             tests/document_starts_with_patient.test.mjs \
             tests/emergency_day_round.test.mjs \
+            tests/emergency_second_update_review.test.mjs \
             tests/emergency_most_urgent_and_names.test.mjs \
             tests/nurse_round_states_and_incidents.test.mjs \
             tests/first_dose_and_early_repeat.test.mjs \

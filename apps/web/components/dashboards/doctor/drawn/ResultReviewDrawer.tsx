@@ -9,12 +9,13 @@
  * The result itself, and its paper with the letterhead, are drawn by ResultReport.tsx.
  * The read-back tick is the owners' own rule for critical values: the doctor states it, this page never states it for them.
  */
+import {sendSave} from "../../../../lib/answer-lost";
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,Bed,CalendarPlus,Check,ExternalLink,FlaskConical,Phone,Pill as PillIcon,Printer,Repeat,User} from "lucide-react";
-import {bff,csrfHeader,type Result} from "../../../../lib/clinical-bff";
+import {bff,type Result} from "../../../../lib/clinical-bff";
 import {imaging} from "../../../../lib/imaging/client";
 import {intentIds} from "../../../../lib/uuid";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {refusedMessage,serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {phoneOf} from "../../../../lib/consultation/patient-card.mjs";
@@ -118,7 +119,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
   const kept=await send("result-reviews",{source:item.source,sourceId:item.sourceId,...(version?{versionRef:version}:{}),patientId:item.patientId,resultName:item.name.slice(0,200),critical:item.critical,...(did?{actionCode:did}:{})},
    (route,body,id)=>bff<unknown>("beds","POST",route,{body,idempotencyKey:id}));
   setBusy(false);
-  if(!kept.ok){setErr((item.source==="BLOOD"?t.refused:t.notKept)+serverMessage(kept.error,lang));return;}
+  if(!kept.ok){setErr(refusedMessage(item.source==="BLOOD"?t.refused:t.notKept,kept.error,lang));return;}
   onReviewed(item);
  };
  // Validated values the laboratory has not released, also beside an earlier report: the doctor sees them, and is told so.
@@ -196,11 +197,11 @@ function CallBack({lang,patientId,what}:{lang:Lang;patientId:string;what:string}
   const intent=JSON.stringify(body),commandId=ids.current.id(intent);
   setBusy(true);setErr("");setSaid("");
   try{
-   const r=await fetch("/api/clinical/triage/patient-calls",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},credentials:"same-origin",cache:"no-store",redirect:"error",body:JSON.stringify({commandId,...body})});
+   const r=await sendSave("patient_calls","/api/clinical/triage/patient-calls",{body:{commandId,...body},key:commandId,noKeyHeader:true});
    ids.current.settle(intent,r.status);
    if(r.ok){setMsg("");setSaid(t.callDone);}
-   else{const j=await r.json().catch(()=>null) as {code?:string}|null;setErr(t.refused+serverMessage(j?.code??"request_failed",lang));}
-  }catch{setErr(t.refused+serverMessage("clinical_unavailable",lang));}
+   else setErr(refusedMessage(t.refused,r.code,lang));
+  }
   finally{setBusy(false);}
  };
  return <>

@@ -1,4 +1,5 @@
 /** Browser calls to the referral service through the web app's own address. A write carries the form token; the access token is never seen here. */
+import {answerCode} from "../answer-lost.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const hex=/^[0-9a-f]{64}$/;
@@ -34,13 +35,15 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
   headers["X-Referral-Scope"]=opts.command.scope;
   headers["x-synq-ops-csrf"]=csrf();
  }
+ // A write whose answer was lost may be saved: it gets a code of its own, so no page says "Not saved". Its key is kept by the caller (intents.ts).
+ const refused=(code:string,status:number)=>({ok:false as const,error:answerCode("referrals",method,route,code),status});
  try{
   const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",signal:opts?.signal,
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
   if(res.ok)return {ok:true,data:value as T,status:res.status,commandScope:res.headers.get("X-Referral-Scope")??undefined};
   const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
- }catch{return {ok:false,error:"referrals_unavailable",status:0};}
+  return refused(typeof err?.error==="string"?err.error:"request_failed",res.status);
+ }catch{return refused("referrals_unavailable",0);}
 }

@@ -1,5 +1,7 @@
 "use client";
 /** A complaint of a patient, a relative or a visitor, written down at the desk (governance service). The director's office assigns and answers it. */
+import {LOST_CODE} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import {useRef,useState} from "react";
 import {MessageSquareWarning,Save} from "lucide-react";
 import {govPost} from "../../analytics/director/shared";
@@ -12,7 +14,7 @@ const texts={
   sources:{PATIENT:"Patient",FAMILY:"Famille",VISITOR:"Visiteur",STAFF:"Personnel",OTHER:"Autre"}}
 } as const;
 export function RegisterComplaint({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>void}){
- const t=texts[lang],[open,setOpen]=useState(false),[source,setSource]=useState<keyof typeof t.sources>("PATIENT"),[subject,setSubject]=useState(""),[detail,setDetail]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState<"saved"|"need"|"refused"|"failed"|null>(null);
+ const t=texts[lang],[open,setOpen]=useState(false),[source,setSource]=useState<keyof typeof t.sources>("PATIENT"),[subject,setSubject]=useState(""),[detail,setDetail]=useState(""),[busy,setBusy]=useState(false),[said,setSaid]=useState<"saved"|"need"|"refused"|"failed"|"lost"|null>(null);
  const intent=useRef<{key:string;id:string}|null>(null);
  const save=async()=>{
   if(busy)return;
@@ -21,7 +23,7 @@ export function RegisterComplaint({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>vo
   if(intent.current?.key!==key)intent.current={key,id:uuidV4()};
   setBusy(true);setSaid(null);
   try{const refused=await govPost("complaints",body,intent.current.id);
-   if(refused){setSaid(refused==="permission_denied"||refused==="forbidden"?"refused":"failed");return;}
+   if(refused){setSaid(refused==="permission_denied"||refused==="forbidden"?"refused":LOST_CODE.test(refused)?"lost":"failed");return;}
    intent.current=null;setSubject("");setDetail("");setSaid("saved");onSaved?.();
   }finally{setBusy(false);}
  };
@@ -30,6 +32,6 @@ export function RegisterComplaint({lang,onSaved}:{lang:"en"|"fr";onSaved?:()=>vo
    <label>{t.from}<select value={source} onChange={e=>setSource(e.target.value as keyof typeof t.sources)}>{(Object.keys(t.sources) as (keyof typeof t.sources)[]).map(k=><option key={k} value={k}>{t.sources[k]}</option>)}</select></label>
    <label>{t.subject+" *"}<input value={subject} maxLength={200} aria-required="true" onChange={e=>setSubject(e.target.value)}/></label>
    <label>{t.detail+" *"}<textarea rows={5} value={detail} maxLength={2000} aria-required="true" onChange={e=>setDetail(e.target.value)}/></label>
-   {said&&<p role={said==="saved"?"status":"alert"}>{t[said]}</p>}
+   {said&&<p role={said==="saved"?"status":"alert"}>{said==="lost"?answerLostText(lang):t[said]}</p>}
    <button type="submit" className="button-primary" disabled={busy}><Save aria-hidden="true"/>{busy?t.saving:t.save}</button></form>}</InFrontDialog></>;
 }

@@ -3,6 +3,7 @@
  * The service decides the pathway steps and whether a session must be paid first; the screens show its answer.
  */
 import {uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
@@ -61,14 +62,16 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
   headers["x-csrf-token"]=attempt.session;
   headers["x-synq-ops-csrf"]=attempt.session;
  }
+ // A write whose answer was lost may be saved: it gets a code of its own, so no page says "Not saved". The prepared attempt is what is repeated.
+ const refused=(code:string,status:number)=>({ok:false as const,error:answerCode("specialty",method,route,code),status});
  try{
   const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",
    redirect:"error",signal:opts?.signal,body});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
   if(readSession!==sessionMarker())return {ok:false,error:"session_changed",status:401};
   if(res.ok)return {ok:true,data:value as T,status:res.status};
   const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?err.error:"request_failed",status:res.status};
- }catch{return {ok:false,error:"specialty_unavailable",status:0};}
+  return refused(typeof err?.error==="string"?err.error:"request_failed",res.status);
+ }catch{return refused("specialty_unavailable",0);}
 }

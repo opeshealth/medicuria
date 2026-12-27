@@ -172,7 +172,7 @@ function DrawnSettingProposals({lang,data,load,labelOf}:{lang:Lang;data:Record<s
   if(busy)return;const n=(note[id]??"").trim();
   if(!approve&&n.length<3){setMsg(w.note);return;}
   setBusy(true);setMsg("");
-  try{const r=await SETTINGS_17[k].decide(id,approve,approve?null:n);setMsg(r.ok?w.saved:w.refused+r.error);await load();}finally{setBusy(false);}
+  try{const r=await SETTINGS_17[k].decide(id,approve,approve?null:n);setMsg(r.ok?w.saved:refusedMessage(w.refused,r.error,lang));await load();}finally{setBusy(false);}
  };
  return <section className="cx-card su-panel" aria-labelledby="reg-proposals"><header><h2 id="reg-proposals">{w.title}</h2></header>
   {msg&&<p role="status" className="note">{msg}</p>}

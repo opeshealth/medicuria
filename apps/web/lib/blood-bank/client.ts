@@ -1,5 +1,6 @@
 // What the blood bank screens receive from the blood bank service, and the functions they call it with.
 // The service decides compatibility, release and payment holds; these screens only show its answer.
+import {answerCode,sameCommand} from "../answer-lost.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
@@ -42,15 +43,15 @@ export type OpenReaction={unitId:string;unitRef:string;productCode:string;groupC
  transfusionStopped:boolean|null;onsetAt:string|null;reportedBy:string|null;reportedAt:string|null};
 export type Trace={version:number;action:string;fromState:string|null;toState:string;actorId:string;patientRef:string|null;occurredAt:string};
 export type PolicyStatus={storageLocations:number;screeningRules:number;compatibilityRules:number;/** Units the hospital allows when the group is not known; absent from an older service. */emergencyRules?:number};
-/** Said by the web server or by this client when no usable answer came back from the service. */
-const NO_ANSWER=/^(?:blood_bank_(?:unavailable|upstream_unavailable|protocol_error)|response_too_large|invalid_response)$/;
-/** A write that was sent and never answered may be saved all the same. It gets a code of its own, so no form says "Nothing was saved"; a read keeps its code. */
-const unanswered=(method:"GET"|"POST",error:string)=>method==="POST"&&NO_ANSWER.test(error)?"blood_bank_answer_lost":error;
 function csrf(){
  if(typeof document==="undefined")return "";
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+/**
+ * A write that was sent and never answered may be saved all the same: it comes back as blood_bank_answer_lost, so no form says "Nothing was saved", and the
+ * same press again is the very same command, its first time included (lib/answer-lost.ts). A read keeps its code.
+ */
 export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
@@ -58,14 +59,17 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unkno
  const endpoint="/api/blood-bank/proxy/"+route+(qs.size?"?"+qs.toString():"");
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ const sent=method==="POST"?sameCommand("blood_bank",method,route,opts?.body??{},""):null;
+ const refused=(code:string,status:number)=>{const error=answerCode("blood_bank",method,route,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
-  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
+  const res=await fetch(endpoint,{method,headers,cache:"no-store",credentials:"same-origin",body:sent?JSON.stringify(sent.command.body):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:unanswered(method,"invalid_response")};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
+  if(res.ok)sent?.settle(null);
   if(res.ok)return {ok:true,data:value as T,status:res.status};
   const err=value as {error?:unknown};
-  return {ok:false,error:typeof err?.error==="string"?unanswered(method,err.error):"request_failed",status:res.status};
- }catch{return {ok:false,error:unanswered(method,"blood_bank_unavailable"),status:0};}
+  return refused(typeof err?.error==="string"?err.error:"request_failed",res.status);
+ }catch{return refused("blood_bank_unavailable",0);}
 }
 /** Every unit that matches, read page by page (200 at a time): a list is never cut short without saying so. */
 export async function allUnits(query:Record<string,string>={}):Promise<Result<Unit[]>>{
