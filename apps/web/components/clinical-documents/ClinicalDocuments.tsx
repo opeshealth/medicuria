@@ -21,6 +21,7 @@ import {uuidV4} from "../../lib/uuid";
 import {facilityToday,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {labPrintPath} from "../../lib/lab/events";
+import {imagingPrintPath} from "../../lib/imaging/print";
 import {dischargeSummaryPrintPath,referralLetterPrintPath} from "../../lib/print-bound/source-links";
 import {combineSources,dischargeDoc,documentDetail,documentRows,failureState,filterByType,labOrders,labReportDoc,mergeVisitReads,prescriptionDocs,referralDocs,
  sectionLabel,typeCounts,visitsToRead,MAX_LAB_ORDERS,MAX_REFERRAL_PAGES,MAX_VISITS,REFERRAL_PAGE,TYPES} from "../../lib/clinical-documents/clinical-documents.mjs";
@@ -307,7 +308,7 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
  const listed=nurse?docs.filter(byState):typed;
  const shown=nurse?(needle?listed.filter(r=>(titleOf(r)+" "+kind(r.type)+" "+word(r.status)+" "+(r.at?when(r.at):"")).toLocaleLowerCase(lang).includes(needle)):listed):needle?typed.filter(r=>(titleOf(r)+" "+kind(r.type)+" "+word(r.status)+" "+(r.at?when(r.at):"")).toLocaleLowerCase(lang).includes(needle)):typed;
  const stateCounts={signed:docs.filter(r=>SIGNED_STATES.has(r.status)).length,draft:docs.filter(r=>DRAFT_STATES.has(r.status)).length};
- const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):"";
+ const printForm=(d:Doc)=>d.type==="lab"?labPrintPath(d.id):d.type==="discharge"&&d.encounterId?dischargeSummaryPrintPath(d.encounterId,"CONFIRMED",String(d.data?.outcome??"")):d.type==="referral"?referralLetterPrintPath(d.id,d.status):d.type==="imaging"&&d.status==="VERIFIED"?imagingPrintPath(d.id):"";
  const retry=<button type="button" className="button-secondary" onClick={()=>setReload(n=>n+1)}><RefreshCw className="icon-md" aria-hidden="true"/>{t.retry}</button>;
  const problemText=(p:{type:DocType;state:SourceState})=>p.type==="imaging"&&p.state==="unavailable"?t.src_imaging:t[("src_"+(p.state==="unavailable"?"failed":p.state)) as "src_partial"|"src_limited"|"src_failed"|"src_denied"|"src_login"];
  const problems=(merged?.problems??[]).filter(p=>filter==="all"||p.type===filter);
@@ -336,8 +337,11 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
   </div>
   :<div className={styles.newRow} role="group" aria-label={t.newActions} data-documents-new="">
    <button type="button" className={styles.newButton} aria-expanded={doctorKind==="sick"} onClick={()=>setDoctorKind(k=>k==="sick"?null:"sick")} data-doctor-new-note="sick"><FileBadge aria-hidden="true"/><span className={styles.newText}>{t.newSick}</span></button>
-   <Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
-   <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link>
+   {/* The patient chosen here goes on to the form: nobody is asked for the same patient twice. */}
+   {uuid.test(patient)?<><PatientTaskLink screen="M04-S07" patient={patient} className={styles.newButton}><LogOut aria-hidden="true"/>{t.newDischarge}</PatientTaskLink>
+    <PatientTaskLink screen="M16-S02" patient={patient} className={styles.newButton}><Send aria-hidden="true"/>{t.newReferral}</PatientTaskLink></>
+   :<><Link className={styles.newButton} href={screenPath("M04-S07")}><LogOut aria-hidden="true"/>{t.newDischarge}</Link>
+    <Link className={styles.newButton} href={screenPath("M16-S01")}><Send aria-hidden="true"/>{t.newReferral}</Link></>}
    <button type="button" className={styles.newButton} aria-expanded={doctorKind==="report"} onClick={()=>setDoctorKind(k=>k==="report"?null:"report")} data-doctor-new-note="report"><ClipboardList aria-hidden="true"/><span className={styles.newText}>{t.newReport}</span></button>
   </div>}
   {role==="nurse"&&createKind&&uuid.test(patient)&&<NurseDocumentCreate key={createKind+patient} patientId={patient} kind={createKind} onClose={()=>setCreateKind(null)} onSaved={()=>setReload(n=>n+1)}/>}

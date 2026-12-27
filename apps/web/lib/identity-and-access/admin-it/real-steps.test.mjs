@@ -29,7 +29,7 @@ function app(answers = {}, noted = []) {
     [/facility-profile$/, {showDate: v => String(v).slice(0, 10), showTime: v => String(v), facilityToday: () => "2026-12-24", facilityInstant: (d, t) => d + "T" + t + ":00.000Z", facilityCurrencyCode: () => "XAF"}],
     [/state-words$/, {stateWord: (_l, x) => String(x ?? "")}], [/viewer-access$/, {mayRead: () => true}], [/\/uuid$/, {uuidV4: () => "id-" + ++n}],
     [/billing-and-cashier\/client$/, {call: access}], [/access-people$/, {readPeople: async () => new Map(at("people") ?? [])}],
-    [/\/(audit|privacy|integrations|content|offline|reliability|fleet)[^/]*\/client$|devices|intent-call/, {call: access}],
+    [/\/(audit|privacy|integrations|content|offline|reliability|fleet)[^/]*\/client$|devices|intent-call/, {call: access, api: access}],
   ];
   const cache = new Map();
   const load = file => {
@@ -237,4 +237,54 @@ test("a waiting change of an account or a role names who decides when it is not 
   assert.equal(a.st, "SUBMITTED"); assert.equal(a.decides.ok[0], "Human Resources"); assert.equal(a.change, true);
   const [job, role] = await rows(B.roles);
   assert.equal(job.fixed, true); assert.equal(job.short.can, "2 permissions"); assert.equal(role.decides, undefined);
+});
+
+test("every state of the IT services reads as a state of the drawing and offers the step the service takes from it", async () => {
+  const {B} = app({}), {actsFor} = await import("./model.ts"), {SPEC} = await import("./spec.ts");
+  const offered = (page, raw, role = "it") => actsFor(SPEC.screens[page], B[page].map({id: "x", ...raw}, ctx), role).map(a => a.id);
+  const wanted = [
+    ["recovery", "state", {PLANNED: ["ok", "no"], VALIDATING: ["open"], REOPENED: [], ABORTED: []}, "director"],
+    ["recovery", "state", {AUTHORIZED: ["run"], FENCED: ["run"], DB_RESTORED: ["run"], OBJECTS_RECONCILED: ["run"], AUDIT_RECOVERED: ["run"], EFFECTS_RECONCILED: ["run"], VALIDATING: ["valid"], REOPENED: []}],
+    ["backups", "status", {RECORDED: ["verify"], VERIFIED: [], VERIFICATION_FAILED: []}],
+    ["partners", "status", {PENDING: ["ok", "no"], VERIFIED: ["ok", "no"], ENABLED: ["off"], RETIRED: []}],
+    ["apps", "status", {REQUESTED: ["ok", "no"], APPROVED: ["rotate", "revoke"]}],
+    ["mappings", "status", {DRAFT: ["test"], VALIDATED: ["pub"], APPROVED: ["new"]}],
+    ["integration", "status", {QUARANTINED: ["retry"], ACCEPTED: []}],
+    ["replay", "status", {REQUESTED: ["ok", "no"], APPROVED_PENDING_DELIVERY: [], DENIED: []}],
+    ["transfers", "status", {PROPOSED: ["freeze"], FROZEN: ["fence"], APPROVED: ["move"], FENCED: [], COMPLETED: [], ABORTED: []}],
+    ["associations", "state", {PENDING_VERIFICATION: ["check"], ACTIVE: ["end"], ENDED: []}],
+    ["rollout", "status", {CANARY: ["all", "back"], PROGRESSING: ["all", "back"], STOPPED: []}],
+    ["provisioning", "status", {APPROVED: ["install"], APPLIED: [], ROLLED_BACK: []}],
+    ["fleet", "state", {QUALIFIED: [], ACTIVE: ["qual", "move"]}],
+    ["sync", "status", {APPLIED: [], CONFLICT: []}],
+    ["health", "health", {UNHEALTHY: ["inc", "ok"], HEALTHY: []}],
+  ];
+  for (const [page, field, states, role] of wanted) for (const [state, steps] of Object.entries(states)) {
+    assert.deepEqual(offered(page, {[field]: state}, role), steps, page + " " + state + " " + (role ?? "it"));
+    assert.ok(SPEC.st[B[page].map({id: "x", [field]: state}, ctx).st], page + " " + state + " is a word of the drawing");
+  }
+});
+
+test("a main button whose form is on the page opens it for a person with the right; without it the step stays a note", async () => {
+  const {B} = app({}), {WORK_RIGHTS} = await import("../../app-shell/work-rights.mjs"), {SPEC} = await import("./spec.ts");
+  const named = Object.entries(B).flatMap(([page, b]) => (b.working ?? []).map(step => page + "." + step));
+  for (const page of ["partners", "apps", "mappings", "associations", "transfers", "recovery", "provisioning", "rollout"]) assert.ok(named.includes(page + ".create"), page);
+  for (const id of named) {
+    const [page, step] = id.split(".");
+    assert.ok(WORK_RIGHTS["form." + id], id + " names its right");
+    assert.ok(step === "create" ? SPEC.screens[page].create : SPEC.screens[page].acts.some(a => a.id === step), id);
+    assert.equal((step === "create" ? B[page].create : B[page].acts[step]).recordOnly, true, id + " has no other wire");
+  }
+  const ui = readFileSync(path.join(web, "components/identity-and-access/admin-it/Register.tsx"), "utf8");
+  assert.match(ui, /!row\?\.note&&binding\?\.working\?\.includes\(step\)&&mayForm\("form\."\+page\+"\."\+step\)\?older:null/);
+});
+
+test("Open an incident declares it for the service; Approve approves the application on the version that was read", async () => {
+  const {B, sent} = app({});
+  const h = B.health.map({id: "s1", serviceKey: "clinical-core", name: "Records", health: "UNHEALTHY"}, ctx);
+  assert.equal(B.health.acts.inc.check({why: "no answer"}, ctx), "sev");
+  assert.deepEqual(await B.health.acts.inc.run(h, {sev: "High", why: "no answer"}, ctx), {ok: true});
+  await B.apps.acts.ok.run(B.apps.map({id: "a1", status: "REQUESTED", version: 4}, ctx), {}, ctx);
+  assert.deepEqual(sent.map(x => [x.path, x.body]), [["incidents", {title: "Records", severity: "SEV2", serviceKey: "clinical-core", impact: "no answer"}],
+    ["developer_apps/a1/approve", {expectedVersion: 4, proofId: null}]]);
 });

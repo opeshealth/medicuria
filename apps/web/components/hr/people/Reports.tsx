@@ -13,13 +13,15 @@ import {Bars,Btn,Row} from "./blocks";
 import {usePeople} from "./Frame";
 import {icon} from "./icons";
 import {cellValue,exportCsv,fmtDate,useOrg,useRows,type RowsState} from "./lists";
+import {HrPeriod,type ListState} from "../../office-reports/HrPeriod";
+import type {HrLists} from "../../../lib/office-reports/hr";
 
 export function Reports(){
  const p=usePeople();const {t,lang}=p;
  const org=useOrg();
  const leave=useRows("leave");
- const [staff,setStaff]=useState<{rows:StaffRow[];total:number;sexShown:boolean}|null>(null);
- useEffect(()=>{const c=new AbortController();void loadStaffWithSex(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff({rows:r.data.rows,total:r.data.rows.length,sexShown:r.data.shown});});return()=>c.abort();},[]);
+ const [staff,setStaff]=useState<{rows:StaffRow[];total:number;sexShown:boolean}|null>(null),[staffFailed,setStaffFailed]=useState(false);
+ useEffect(()=>{const c=new AbortController();void loadStaffWithSex(c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setStaff({rows:r.data.rows,total:r.data.rows.length,sexShown:r.data.shown});else setStaffFailed(true);});return()=>c.abort();},[]);
  const absences=useRows("absences"),overtime=useRows("overtime"),training=useRows("training"),licences=useRows("licences"),exits=useRows("exits"),posts=useRows("establishment");
  // The cost is what the latest approved pay run says (GET payroll-reports/summary); a job that may not read pay is told so.
  const [pay,setPay]=useState<PaySummary|"denied"|"failed"|null>(null);
@@ -39,12 +41,21 @@ export function Reports(){
  const deptOf=useMemo(()=>new Map((staff?.rows??[]).map(s=>[s.id,s.departmentCode])),[staff]);
  const inDept=(x:{staffId?:string;f:Record<string,string>})=>{const code=(x.staffId&&deptOf.get(x.staffId))||x.f.dept;return code?dept(code):t("Department not given","Service non indiqué");};
  const year=facilityToday().slice(0,4),moved=movedThisYear((staff?.rows??[]).filter(hireDateKnown).map(s=>s.hireDate),exits.rows.filter(x=>x.status==="CLOSED").map(x=>x.f.last),year);
+ /* The same lists, by day, for the figures of a chosen period. */
+ const lists:HrLists=useMemo(()=>({people:(staff?.rows??[]).map(s=>({dept:dept(s.departmentCode),left:s.status==="TERMINATED",hired:hireDateKnown(s)?s.hireDate:null})),
+  exits:exits.rows.filter(x=>x.status==="CLOSED").map(x=>({dept:inDept(x),day:x.f.last||null,n:1})),
+  leave:leave.rows.filter(x=>["APPROVED","RECALLED","RETURNED"].includes(x.status)).map(x=>({dept:inDept(x),from:x.f.from,to:x.f.to})),
+  absences:absences.rows.map(x=>({dept:inDept(x),day:x.f.date||null,n:1})),
+  overtime:overtime.rows.filter(x=>!["REJECTED","CANCELLED"].includes(x.status)).map(x=>({dept:inDept(x),day:x.f.date||null,n:Number(x.f.hours)||0}))}),[staff,exits.rows,leave.rows,absences.rows,overtime.rows,org,lang]); // eslint-disable-line react-hooks/exhaustive-deps
+ const read=(st:RowsState):ListState=>st.phase==="loading"?"loading":st.phase!=="ready"?"none":st.capped?"cut":"ready";
  const cost=pay&&typeof pay==="object"?staffCost(pay):null;
  const money=(n:number)=>new Intl.NumberFormat(lang==="fr"?"fr-FR":"en-GB").format(n);
  /** A chart of one list, or why it cannot be drawn. */
  const chart=(st:RowsState,rows:[string,number][])=>st.phase==="loading"?<DwEmpty>{t("Loading…","Chargement…")}</DwEmpty>
   :st.phase!=="ready"?<DwEmpty>{st.failure?.kind==="forbidden"?t("Your job does not include this list.","Votre poste ne donne pas accès à cette liste."):t("This list could not be read. This does not mean it is empty.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.")}</DwEmpty>
   :<>{rows.length?<Bars rows={rows}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}{st.capped&&<p className="fnote">{t(`The first ${st.rows.length} of ${st.total} are counted.`,`Les ${st.rows.length} premiers sur ${st.total} sont comptés.`)}</p>}</>;
+ /** The staff list while it is read, or that it could not be read: never "nothing to count". */
+ const missing=(failed:boolean)=><DwEmpty>{failed?t("This list could not be read. This does not mean it is empty.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide."):t("Loading…","Chargement…")}</DwEmpty>;
  const states=(key:string,st:RowsState)=>count(st.rows.map(r=>statusOf(col(key)!,r.status).l[lang==="fr"?1:0]));
  /** The printable register of one list: its drawn columns and its status. */
  const register=(key:string,st:RowsState,no:string,name:[string,string])=>()=>{const c=col(key)!,cols=c.fields.filter(f=>f.col&&f.k!=="staff"),named=c.fields.some(f=>f.k==="staff");
@@ -62,11 +73,12 @@ export function Reports(){
     <Btn label={t("Export staff figures","Exporter les effectifs")} icon={Download} onClick={exportStaff} disabled={!byDept.length} title={t("No figures yet","Pas encore de chiffres")}/>
    </Row>
   </DwCard>
+  <HrPeriod lists={lists} lang={lang==="fr"?"fr":"en"} states={{people:staff?"ready":staffFailed?"none":"loading",exits:read(exits),leave:read(leave),absences:read(absences),overtime:read(overtime)}}/>
   <div className="grid3">
-   <DwCard title={t("Staff by department","Par service")}>{byDept.length?<Bars rows={byDept}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
-   <DwCard title={t("Staff by job","Par poste")}>{byJob.length?<Bars rows={byJob}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
-   <DwCard title={t("Staff by sex","Par sexe")}>{staff&&!staff.sexShown?<p className="fnote">{t("Kept by Human Resources: your job does not show it.","Gardé par les ressources humaines : votre poste ne l’affiche pas.")}</p>:active.length?<Bars rows={bySex(active,lang==="fr")}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
-   <DwCard title={t("Leave by status","Congés par statut")}>{byLeave.length?<Bars rows={byLeave}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
+   <DwCard title={t("Staff by department","Par service")}>{!staff?missing(staffFailed):byDept.length?<Bars rows={byDept}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
+   <DwCard title={t("Staff by job","Par poste")}>{!staff?missing(staffFailed):byJob.length?<Bars rows={byJob}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
+   <DwCard title={t("Staff by sex","Par sexe")}>{staff&&!staff.sexShown?<p className="fnote">{t("Kept by Human Resources: your job does not show it.","Gardé par les ressources humaines : votre poste ne l’affiche pas.")}</p>:!staff?missing(staffFailed):active.length?<Bars rows={bySex(active,lang==="fr")}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
+   <DwCard title={t("Leave by status","Congés par statut")}>{chart(leave,byLeave)}</DwCard>
    <DwCard title={t(`Turnover: joined and left in ${year}`,`Mouvements ${year}`)}>{!staff?<DwEmpty>{t("Loading…","Chargement…")}</DwEmpty>:chart(exits,[[t("Joined","Arrivées"),moved.joined],[t("Left","Départs"),moved.left]])}</DwCard>
    <DwCard title={t("Absences recorded","Absences")}>{chart(absences,count(absences.rows.map(inDept)))}</DwCard>
    <DwCard title={t("Overtime hours","Heures supplémentaires")}>{chart(overtime,hourTotals(overtime.rows.map(r=>[inDept(r),r.f.hours])))}</DwCard>

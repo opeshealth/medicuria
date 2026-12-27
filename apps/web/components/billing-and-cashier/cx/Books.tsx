@@ -239,10 +239,17 @@ export function Ledger(){
   const countSheet=printAct("countsheet","Count sheet",<Calculator aria-hidden="true"/>,o=>"print/billetage/"+o.s,"Count sheet",[{k:"s",label:w("Shift"),type:"select",options:shiftOpts}]);
   const depSlip=printAct("depslip","Deposit slip",<Landmark aria-hidden="true"/>,o=>"print/deposit-slips/"+o.s,"Deposit slip",[{k:"s",label:w("Shift"),type:"select",options:shiftOpts}]);
   const petty=printAct("petty","Petty cash voucher",<FileText aria-hidden="true"/>,o=>"print/petty-cash-vouchers/"+o.t,"Petty cash voucher",[{k:"t",label:w("Transfer"),type:"select",options:trs.filter(x=>str(x.kind)==="PETTY_CASH").map(x=>({v:str(x.transferId),l:str(x.reference)+" · "+f.money(x.amountMinor,x.currency)}))}]);
+  // What was moved, newest first. A slip can be printed again from its row; the petty cash voucher has its own button above.
+  const acName=(c:unknown)=>{const a=accounts.find(x=>str(x.code)===str(c));return [str(c),str(a?.name)].filter(Boolean).join(" ");};
+  const trCols:Col<R>[]=[{t:w("Date"),f:r=>f.day(r.movedAt),sort:r=>str(r.movedAt)},{t:w("Kind"),f:r=>w(({BANK_DEPOSIT:"Deposit to bank",PETTY_CASH:"Petty cash"} as Record<string,string>)[str(r.kind)]??"Internal transfer")},
+   {t:w("From"),f:r=>acName(r.fromAccountCode)},{t:w("To account"),f:r=>acName(r.toAccountCode)},{t:w("Reference"),f:r=>str(r.reference)||"—"},{t:w("Amount"),num:true,f:r=>f.money(r.amountMinor,r.currency),sort:r=>numv(r.amountMinor)},
+   {t:w("Action"),f:r=>str(r.kind)!=="PETTY_CASH"&&<Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/transfer-slips/"+str(r.transferId),w("Transfer slip")).then(e=>{if(e)toast.fail(refusal(w,e));})}/>}];
   // One figure per money account (class 5) of the books; the three totals by way of paying while no such account has an entry.
   const money=tb.filter(r=>r.cls==="5");
   body=<><Kpis items={money.length?money.map(r=>({t:r.name||r.code,v:m(r.x),icon:/^57/.test(r.code)?<Banknote/>:/^55/.test(r.code)?<Smartphone/>:<Building2/>})):[{t:w("Cash"),v:stm.failure?"—":m(numv(t.cashOnHandMinor)),icon:<Banknote/>},{t:w("Bank"),v:stm.failure?"—":m(numv(t.bankMinor)),icon:<Building2/>},{t:w("Mobile money"),v:stm.failure?"—":m(numv(t.mobileMoneyMinor)),icon:<Smartphone/>}]}/>
-   <Card><Actions items={[move,cashbook,countSheet,depSlip,petty]} open={open} setOpen={setOpen} onDone={done}/></Card></>;}
+   <Card><Actions items={[move,cashbook,countSheet,depSlip,petty]} open={open} setOpen={setOpen} onDone={done}/></Card>
+   {transfers.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+   <List label={w("Money moved")} loading={transfers.loading&&transfers.data===undefined} rows={trs} cols={trCols} rowKey={r=>str(r.transferId)} search={r=>str(r.reference)+" "+acName(r.fromAccountCode)+" "+acName(r.toAccountCode)} empty={w("Nothing yet")}/></>;}
  else if(tab==="Months"){const openMonths=periodRows.filter(p=>!isLocked(p)).map(p=>str(p.period));
   // While the service lists only the locked months, the last twelve calendar months that are not locked are offered.
   const [ty,tm]=facilityToday().split("-").map(Number);
@@ -360,7 +367,11 @@ export function Expenses(){
      form:{title:w("Record payment"),ok:w("Record and print voucher"),icon:<Printer aria-hidden="true"/>,fields:[{k:"how",label:w("Paid by"),type:"select",options:tenders.active.map(x=>({v:str(x.code),l:tenders.name(x.code)}))},{k:"ref",label:w("Reference"),type:"text"}],
       run:async o=>{const r=await call("POST","expenses/"+str(e.expenseId)+"/pay",{body:{tenderCode:o.how,paymentRef:o.ref.trim()}});if(!r.ok)return refusal(w,r.code);
        const p=await pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher"));done(p?refusal(w,p):w("Saved"));return "";}}};
-    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),band(e)],[w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>],...(str(e.refusalReason)?[[w("Why"),str(e.refusalReason)] as [string,string]]:[])]}/>
+    return <><h2>{str(e.vendorName)}</h2><KV rows={[[w("Number"),str(e.voucherNumber)||str(e.billNumber)||"—"],[w("For"),str(e.description)],[w("Amount"),f.money(e.totalMinor,e.currency)],[w("Due"),f.day(e.dueDate)||"—"],[w("Age"),band(e)],
+      // What the approver compares with the supplier's paper.
+      ...([[w("Supplier invoice number"),str(e.vendorBillNumber)],[w("Bill date"),f.day(e.billDate)],[w("Expense account"),[str(e.categoryCode),str(e.categoryName)].filter(Boolean).join(" ")],[w("VAT"),numv(e.taxMinor)>0?f.money(e.taxMinor,e.currency):""],
+       [w("Paid by"),str(e.paidTenderCode)?tenders.name(e.paidTenderCode):""],[w("Reference"),str(e.paymentRef)]] as [string,string][]).filter(x=>!!x[1]),
+      [w("Recorded by"),e.recordedByMe===true?w("You"):str(e.createdByName)||w("Another person")],[w("State"),<Badge key="s" s={st(e)}/>],...(str(e.refusalReason)?[[w("Why"),str(e.refusalReason)] as [string,string]]:[])]}/>
      <Actions items={[st(e)==="Draft"&&(e.canSign===true?sign:appr),e.canRefuse===true&&refuse,st(e)==="Approved"&&pay]} open={open} setOpen={setOpen} onDone={done}/>
      {st(e)==="Paid"&&<Row><Btn label={w("Print voucher")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/expenses/"+str(e.expenseId),w("Payment voucher")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Card title={w("What patients and insurers owe, by age")}>{aging.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
@@ -377,7 +388,8 @@ export function Expenses(){
 /* ------------------------------------------------------------------ Bank reconciliation */
 export function BankReconciliation(){
  const closed=useClosedToMe();
- const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const toast=useToast();const setting=useSetting();const wordOf=useJournalWords();
+ const w=useW();const f=useFmt();const {digits}=useBilling();const flow=useBillingFlow();const toast=useToast();const setting=useSetting();const wordOf=useJournalWords();const pr=usePrint();
+ const noPrint=flow.can("m19:print")?undefined:w("Your job does not print these papers.");
  const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null);const [sel,setSel]=useState<string|null>(null);const [acct,setAcct]=useState("");
  const rec=useGet<{items?:R[];ledgerAccounts?:R[]}>("reconciliations",undefined,[tick]);
  const rows=listOf(rec.data);const accts=listOf(rec.data?.ledgerAccounts);
@@ -430,9 +442,10 @@ export function BankReconciliation(){
       run:async o=>{const x=await call("POST","reconciliations/"+str(r.reconciliationId)+"/close",{body:o.n?.trim()?{note:o.n.trim()}:{}});if(!x.ok)return refusal(w,x.code);done(w("Saved"));return "";}}};
     return <><h2>{str(r.accountCode)+" "+str(r.accountName)}</h2><KV rows={[[w("Period ends"),f.day(r.periodEnd)||str(r.periodLabel)],[w("Books"),f.money(r.bookBalanceMinor,cur)],[w("Statement"),r.statementEndingMinor==null?"—":f.money(r.statementEndingMinor,cur)],
      [w("Difference"),r.differenceMinor==null?"—":f.money(r.differenceMinor,cur)],[w("State"),<Badge key="s" s={st(r)}/>],...(r.closeNote?[[w("Note"),str(r.closeNote)] as [string,string]]:[])]}/>
-     <Actions items={[st(r)==="Open"&&(r.statementEndingMinor==null?enter:close)]} open={open} setOpen={setOpen} onDone={done}/></>;}}/>
+     <Actions items={[st(r)==="Open"&&(r.statementEndingMinor==null?enter:close)]} open={open} setOpen={setOpen} onDone={done}/>
+     {st(r)==="Closed"&&<Row><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} disabled={pr.busy||!!noPrint} reason={noPrint??w("Working…")} onClick={()=>void pr.print("print/bank-reconciliation-statements/"+str(r.reconciliationId),w("Bank reconciliation statement")).then(x=>{if(x)toast.fail(refusal(w,x));})}/></Row>}</>;}}/>
   <Grid2 insight><Chart title={w("Book balance by account")} sub={w("Latest period")}><HBars rows={sumBy(rows,r=>str(r.accountName)||str(r.accountCode),r=>numv(r.bookBalanceMinor))} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart>
    <Chart title={w("Reconciliations")} sub={w("Number by state")}><HBars rows={sumBy(rows,r=>w(st(r)),()=>1)} fmt={String} none={w("Nothing yet")}/></Chart></Grid2>
-  {toast.node}
+  {pr.node}{toast.node}
  </Page>;
 }

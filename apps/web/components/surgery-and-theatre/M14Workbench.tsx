@@ -28,7 +28,7 @@ import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import {uuid} from "../../lib/clinical-bff";
-import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import {useNurseSheet} from "../nursing/NursePrintSheet";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
 import {DrawnDialog,Kv,PTabs,Profile,Stack,Timeline,type L} from "../drawn-work/DrawnKit";
@@ -110,6 +110,7 @@ const tone=(st:string):PillTone=>st==="OK"||st==="COMPLETE"?"done":"waiting";
 /** The viewer's job in drawing 13 (13-theatre.html can()): chooses which Summary "Next action" buttons are offered. Offers only; the service still decides. */
 import {theatreViewerRole,type TheatreViewerRole} from "./viewer-role";
 import {CaseSterileSets} from "./CaseSterileSets";
+import {CasePatientSteps} from "./CasePatientSteps";
 import {ListButtons} from "../drawn-support/ListButtons";
 import {CaseImplants,CaseIncidents,CaseTimesCard} from "./CaseIncidentsImplants";
 import {useCssd,useM14Setting} from "./cssd-data";
@@ -132,6 +133,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const {ask:askConfirm,dialog,bridge}=useInFrontAwareConfirm(locale);
  // The surgeon and the theatre nurse read the anaesthesia chart (drawing 13); only the anaesthetist records in it.
  const mayChart=useMayRead("theatreAnaesthesiaEntry"),mayGive=useMayRead("theatreMedicineEntry");
+ // The surgeon orders tests and medicines in the patient's record; the team in theatre asks the blood bank for blood.
+ const mayOrder=useMayRead("labOrder")&&viewerRole==="surgeon",bloodOn=useModuleOn("M15"),mayBlood=useMayRead("bloodRequests")&&bloodOn&&(viewerRole==="surgeon"||viewerRole==="anaes"||viewerRole==="nurse");
  const staffList=useStaffNames();
  const sheetHook=useNurseSheet(locale);
  const [config,setConfig]=useState<ConfigRow[]>([]);
@@ -544,7 +547,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
      {section(w("Team"),tbl(w("Team"),[x.staffMember,t.role],d.intraop.filter(e=>e.eventKind==="TEAM_MEMBER").map(e=>[staff(e.staffId),roleWord(e.value)]),t.none))}<div className="cx-row">{drawnGo("op","Name the team",<Users aria-hidden="true"/>)}</div>
      {(()=>{const miss=[proofs.length===0&&w("Consent"),readinessAsked&&d.readiness.length===0&&wardPrep(d).length===0&&w("Ward readiness check"),Array.isArray(caseSets.data)&&caseSets.data.length===0&&w("Sterile set reserved")].filter(Boolean);
        return caseRow?.state==="BOOKED"&&miss.length?<Line>{locale==="fr"?"Manque : ":"Missing: "}{miss.join(", ")}</Line>:null;})()}
-     {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l}/>)}
+     {section(w("Sterile sets"),<CaseSterileSets caseId={selected} lang={l} canReserve={(may("readiness")||may("intraop"))&&!["COMPLETED","CANCELLED"].includes(String(caseRow?.state))}/>)}
      {section(w("Incidents on this case"),<CaseIncidents caseId={selected} lang={l}/>)}
     </>;}
    case "pre":return <>
@@ -599,6 +602,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    {caseAllergy.status==="unknown"&&<Pill tone="waiting"><ShieldAlert aria-hidden="true"/> {allergyGapWords(caseAllergy.why,locale)}</Pill>}
    <Profile initials={initials} name={who(caseRow.patientRef)} line={(uuid.test(caseRef)?x.record+" "+(identityShown(cards[caseRef])?cards[caseRef].record:shortCode(caseRef)):x.external+" "+s(caseRow.patientRef))+" · "+label("PROCEDURE",caseRow.procedureCode)+" · "+state(caseRow.laterality)+(caseRow.roomCode?" · "+label("ROOM",caseRow.roomCode):"")}>
     <Pill tone={caseRow.priority==="EMERGENCY"?"urgent":caseRow.priority==="URGENT"?"waiting":"idle"}>{state(caseRow.priority)}</Pill> {pill(caseRow.state)}
+    {uuid.test(caseRef)&&<CasePatientSteps key={caseRef} patient={caseRef} name={who(caseRow.patientRef)} lang={l} record={mayOrder} blood={mayBlood&&!["COMPLETED","CANCELLED"].includes(String(caseRow.state))}/>}
    </Profile>
    <PTabs label={x.caseTabs} active={active} onChange={setCtab} tabs={CASE_TABS.map(([k,e,icon])=>({key:k,label:w(e),icon}))}/>
    <div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>

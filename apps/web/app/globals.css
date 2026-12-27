@@ -455,6 +455,9 @@ html[data-medicuria-theme="dark"]{
   --selected-bg:#FFFFFF;--selected-fg:#073656;--danger:#B42318;--danger-bg:#FFFFFF;--warning:#854D0E;--warning-bg:#FFFFFF;--info:#174EA6;--info-bg:#FFFFFF;--success:#166534;--success-bg:#FFFFFF;--neutral-fg:#475569;--neutral-bg:#FFFFFF}
 }
 
+/* A document shown on the screen is a sheet of paper: white with dark ink in the dark theme as well (components/print). */
+@media screen{html[data-medicuria-theme="dark"] .mc-lh-paper{color-scheme:light;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--text:#17202A;--muted:#475569;--navy:#073656;--link:#073656;--border:#D9E0E7;--border-strong:#CBD2D5}}
+
 /* 22 Dec: readable drawn screens (WCAG 2.2 AA). The drawn sheets (styles/drawn) are generated from the drawings and are not edited by hand; here the
    outline of their fields reaches 3:1 against the page and their smallest words are 12px. Printed papers and receipts keep their own sizes. */
 [class*="dw-"][class] :is(.in,.ph-q):not([aria-invalid="true"]),[class*="dw-"][class] :is(.ph-f,.mp-box,.mc-date) :is(input,select,textarea):not([aria-invalid="true"]){border-color:var(--control-border)}

@@ -17,11 +17,13 @@ const SECTION="older-forms";
 /** Brings the form a drawn button promised onto the screen and puts the cursor in it. The forms read their lists first, so the form is waited for, at
  *  most eight seconds; a page without a form shows the top of its section. */
 function toForm(tries=40){
- const box=document.getElementById(SECTION),form=box?.querySelector<HTMLElement>("form");
+ const box=document.getElementById(SECTION),field="input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])";
+ // Some working pages are written without a form element: after two seconds the part around the first field is the form.
+ const form=box?.querySelector<HTMLElement>("form")??(tries<30?box?.querySelector<HTMLElement>(field)?.closest<HTMLElement>("section"):null);
  if(!form&&tries>0){window.setTimeout(()=>toForm(tries-1),200);return;}
  const target=form??box;
  target?.scrollIntoView({block:"start"});
- (form?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])")??box)?.focus({preventScroll:true});
+ (form?.querySelector<HTMLElement>(field)??box)?.focus({preventScroll:true});
 }
 
 /** Around a drawn page that has older forms. */

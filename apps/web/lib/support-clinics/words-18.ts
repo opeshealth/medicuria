@@ -10,6 +10,7 @@ const EQUIPMENT_FR:Record<string,string>={
  OUT_OF_SERVICE_HOLD:"Mis hors service",SAFETY_RECALL:"Rappel de sécurité",
  SUSPECTED_FAULT:"Panne suspectée",FAILED_SAFETY_TEST:"Essai de sécurité échoué",INTERNAL_SAFETY_CONCERN:"Doute sur la sécurité, signalé en interne",
  MANUFACTURER_RECALL:"Rappel du fabricant",REGULATOR_NOTICE:"Avis de l'autorité",
+ SUPPLIER_REPORT:"Rapport du fournisseur",ENGINEER_CERTIFICATE:"Certificat d'ingénieur",MANUFACTURER_BULLETIN:"Bulletin du fabricant",
  SCRAP:"Mise au rebut",RECYCLE:"Recyclage",DONATE:"Don",RETURN_TO_SUPPLIER:"Retour au fournisseur",TRANSFER:"Transfert",
 };
 /**

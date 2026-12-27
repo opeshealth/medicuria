@@ -134,3 +134,16 @@ test("a transfer never received is in no sum of money received, and the daily re
  assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,4);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,4);
  assert.match(j("BillingPrintService.java"),/e\.getValue\(\)\[0\]\+e\.getValue\(\)\[2\]-e\.getValue\(\)\[1\]/);
 });
+test("each waiting thing has its next step: draft an account's invoice, open the bill of a request, print a slip or a closed reconciliation",()=>{
+ const a=cx("Accounts.tsx"),p=cx("Approvals.tsx"),b=cx("Books.tsx");
+ // One form for the draft invoice, on the account and in "Not yet invoiced"; never offered there while a charge still has to be posted.
+ assert.equal(a.split('"/interim-bill"').length-1,1);
+ assert.match(a,/if\(str\(r\.status\)!=="POSTED"\)m\[k\]\.toPost=true;/);
+ assert.match(a,/flow\.can\("m19:invoice"\)&&<td>\{!x\.toPost&&<Actions items=\{\[draft\(/);
+ assert.match(a,/recordPath\("invoice",str\(i\.invoiceId\)\)/);
+ assert.match(p,/r\.kind==="Refund"\?recordPath\("payment",str\(r\.paymentId\)\)/);assert.match(p,/r\.kind==="Credit note"\|\|r\.kind==="Payer share"\?recordPath\("invoice",str\(r\.subjectId\)\)/);
+ // The petty cash voucher keeps its one drawn button; a closed reconciliation and a transfer print with the print right only.
+ assert.match(b,/str\(r\.kind\)!=="PETTY_CASH"&&<Btn label=\{w\("Print"\)\}[^\n]*disabled=\{pr\.busy\|\|!!noPrint\}[^\n]*"print\/transfer-slips\/"/);
+ assert.match(b,/st\(r\)==="Closed"&&<Row><Btn label=\{w\("Print"\)\}[^\n]*disabled=\{pr\.busy\|\|!!noPrint\}[^\n]*"print\/bank-reconciliation-statements\/"/);
+ for(const x of ["vendorBillNumber","billDate","categoryName","paymentRef"])assert.ok(b.includes("e."+x),x);
+});

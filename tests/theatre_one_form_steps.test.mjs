@@ -53,6 +53,7 @@ let service={};const sent=[];
 globalThis.fetch=async(url,init)=>{
  const p=String(url).replace(/^.*\/M14\//,""),reply=(v,status=200)=>({ok:status<400,status,headers:new Headers({"content-type":"application/json"}),json:async()=>v,text:async()=>JSON.stringify(v)});
  if(init?.method==="POST"&&String(url).includes("/M14/")){sent.push([p,JSON.parse(init.body)]);if(service.refuseBody?.(sent.at(-1)[1]))return reply({error:"stale_version"},409);const no=service.refuse?.[p];return no?reply({error:no},409):reply(p==="cases"?{caseId:CASE,state:"PROPOSED",version:1}:{});}
+ if(p.startsWith("cssd/")&&service.cssd)return reply(service.cssd(p));
  if(p==="config")return reply(CONFIG);
  if(p==="config/status")return reply(Object.fromEntries(["ROOM","PROCEDURE","CHECKLIST_SIGN_IN","CHECKLIST_TIME_OUT","CHECKLIST_SIGN_OUT","MONITORING_FIELD","COUNT_ITEM","RECOVERY_CRITERION","DESTINATION"].map(k=>[k,1])));
  if(p.startsWith("cases?"))return reply(service.detail?[service.detail.case]:[row("BOOKED")]);
@@ -250,4 +251,41 @@ test("a job account is known as the theatre job it is drawn as, and the surgeon'
  const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
  await act(async()=>r.render(h(CurrentStaff.Provider,{value:STAFF},h(M14Workbench,{screen:"M14-S02",locale:"en",viewerRole:theatreViewerRole(dashboardProfile("JOB-SURGEON"))}))));await settle();await settle();
  await press(host,"Fill in the booking");await settle();assert.match(host.querySelector("#m14-surgeon").value,/Marie Test/);await act(async()=>r.unmount());
+});
+
+test("from the case the surgeon opens the patient's record, and the team asks for blood; the address carries no patient",async()=>{
+ const steps=async(role,state="IN_PROCEDURE")=>{const p=await page("M14-S05",{detail:detail(state)},{viewerRole:role});
+  const link=[...p.host.querySelectorAll("a")].find(a=>a.textContent.includes("Patient record"));return {p,link,blood:button(p.host,"Request blood")};};
+ for(const [role,record,blood] of [["surgeon",true,true],["anaes",false,true],["nurse",false,true],["recovery",false,false],["ward",false,false]]){
+  const s=await steps(role);assert.equal(!!s.link,record,role+": record");assert.equal(!!s.blood,blood,role+": blood");
+  if(s.link)assert.equal(s.link.getAttribute("href"),"/workforce/patients/record");await s.p.end();}
+ const over=await steps("surgeon","COMPLETED");assert.ok(over.link);assert.equal(over.blood,undefined,"no blood request on an operation that is over");await over.p.end();
+ const open=await steps("nurse");await press(open.p.host,"Request blood");
+ assert.equal(document.querySelector("#txr-pt")?.value,PATIENT,"the form names this patient");await open.p.end();
+});
+
+test("a sterile set is reserved only by a job the service accepts, while the operation is not over",async()=>{
+ for(const [state,may,shown] of [["IN_PROCEDURE",ALL,true],["IN_PROCEDURE",{...ALL,readiness:false,intraop:false},false],["COMPLETED",ALL,false]]){
+  const p=await page("M14-S05",{detail:detail(state,{may})});await press(p.host,"Summary");
+  assert.equal(!!button(p.host,"Reserve a sterile set"),shown,state);await p.end();}
+});
+
+test("sterilisation pages: the test is on its machine, a used set opens its operation, names and words instead of codes",async()=>{
+ const {TheatreCssdScreen}=load("apps/web/components/surgery-and-theatre/TheatreCssd.tsx"),{ViewerAccess}=load("apps/web/lib/app-shell/viewer-access.ts");
+ const use={caseId:CASE,patientRef:PATIENT,procedureCode:"HERNIA",roomCode:"R1",state:"IN_PROCEDURE",scheduledStart:"2030-01-02T08:00:00Z"};
+ const machine={sterilizerId:STAFF,name:"Autoclave A",state:"IN_SERVICE",dailyTestOn:null,dailyTestResult:null,maintenanceDue:"2035-01-01",version:1};
+ const show=async(props,statuses=null)=>{service={cssd:p=>p.startsWith("cssd/sterilisers")?{items:[machine],history:[],today:"2030-01-02"}:p.startsWith("cssd/biological")?{items:[{testId:"t1",sterilizerId:STAFF,sterilizerName:"Autoclave A",at:"2030-01-01T08:00:00Z",by:STAFF,result:"PASS"}]}
+   :p.startsWith("cssd/cycles")?{items:[],programmes:[]}:p.startsWith("cssd/sets/")?{set:{setId:STAFF,code:"SET-1",name:"Hernia set",state:"ISSUED",version:1,pieces:3},cycle:null,usedFor:[use],history:[],today:"2030-01-02"}:{items:[],today:"2030-01-02"}};
+  sent.length=0;const host=document.createElement("div");document.body.append(host);const r=createRoot(host);
+  await act(async()=>r.render(h(ViewerAccess.Provider,{value:statuses},h(TheatreCssdScreen,props))));await settle();await settle();return {host,end:()=>act(async()=>r.unmount())};};
+ let p=await show({view:"sterilisers"});
+ for(const word of ["Daily test","Take out of service","Add a steriliser"])assert.equal([...p.host.querySelectorAll("button")].filter(b=>b.textContent===word).length,1,word+" once");
+ assert.match(p.host.textContent,/Marie Test/);assert.ok(!p.host.textContent.includes(STAFF.slice(0,8)));
+ await press(p.host,"Daily test");const f=formWith(document,"result");await act(async()=>setValue(f.querySelector("[name=result]"),"PASS"));await send(f);
+ assert.deepEqual(sent.map(([to,b])=>[to,b.result]),[["cssd/sterilisers/"+STAFF+"/daily-test","PASS"]]);await p.end();
+ p=await show({view:"sterilisers"},{"read.theatreSettingsPropose":"role"});assert.equal(button(p.host,"Add a steriliser"),undefined);await p.end();
+ p=await show({view:"set",id:STAFF});const open=[...p.host.querySelectorAll("a")].find(a=>a.textContent==="Open");
+ assert.match(open?.getAttribute("href")??"",new RegExp("\\?case="+CASE));
+ assert.match(p.host.textContent,/Hernia repair/);assert.doesNotMatch(p.host.textContent,/HERNIA|IN_PROCEDURE/);await p.end();
+ for(const link of [true,false]){p=await show({view:"cycles",machinesLink:link});assert.equal([...p.host.querySelectorAll("a")].some(a=>a.textContent==="Sterilisers"),link);await p.end();}
 });

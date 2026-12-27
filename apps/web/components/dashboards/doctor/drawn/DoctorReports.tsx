@@ -20,7 +20,9 @@ import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
 import {Bars,Btn,Card,Chart,Charts,Cols,Drawer,Head,Page,Panel,Ring,Table,Tabs,cx,dayWords,fill,matches,useLang,type ChartRow,type Lang} from "./Kit";
 import {OtherPrintout,REPORT_TYPES,ReportSheet,type Figure,type ReportType} from "./ReportSheet";
-import {useReportData,type Period} from "./report-data";
+import {usePeriodBefore,useReportData,type Period} from "./report-data";
+import {ReportTable} from "../../../reports/ReportParts";
+import {changeWords,periodBefore,rangeWords} from "../../../reports/report-model";
 
 type Section="report"|"figures"|"documents";
 type Kind="report"|"orders"|"notes"|"results"|"letters"|"inpatient"|"appointments";
@@ -47,7 +49,7 @@ const TEXT={
   how_noWait:"You called no patient from the queue in this period",how_onTime:"{a} of the {b} laboratory reports you acknowledged, within {t} minutes of their release",how_noReview:"You acknowledged no laboratory report in this period",
   how_rx:"Prescriptions you wrote (drafts not counted)",how_lab:"Laboratory orders you made",how_img:"Imaging requests you made",how_ref:"Referrals you wrote",how_adm:"Patients you placed in a bed",
   document:"Document",language:"French",kind:"Kind",docSearch:"Search a document",kinds:"Kinds of document",k_all:"All",k_report:"Reports",k_orders:"Prescriptions & orders",k_notes:"Notes",k_results:"Results",k_letters:"Certificates & letters",k_inpatient:"Inpatient",k_appointments:"Appointments",
-  noPage:"Your account cannot open the page of this document.",checkLine:"The check code is the SHA-256 of the exported figures: export again and compare to check this sheet.",atLeast:"{n} or more"},
+  noPage:"Your account cannot open the page of this document.",checkLine:"The check code is the SHA-256 of the exported figures: export again and compare to check this sheet.",atLeast:"{n} or more",compared:"Compared with the period before",now:"This period",before:"Period before",change:"Change"},
  fr:{title:"Mes rapports",line:"Votre travail clinique seulement. L’argent et le travail des autres ne sont pas affichés.",print:"Imprimer",export:"Exporter",period:"Période",today:"Aujourd’hui",week:"Cette semaine",month:"Ce mois-ci",
   date:"Date",reportType:"Rapport",views:"Vues du rapport",viewReport:"Rapport",viewFigures:"Chiffres",viewDocuments:"Documents",figures:"Chiffres",seen:"Patients vus",signed:"Consultations signées",
   unsigned:"Notes non signées",waiting:"Attente moyenne",onTime:"Résultats examinés à temps",rx:"Ordonnances",lab:"Demandes de labo",imaging:"Demandes d’imagerie",referrals:"Orientations",admissions:"Admissions",min:"{n} min",
@@ -58,7 +60,7 @@ const TEXT={
   how_noWait:"Vous n’avez appelé aucun patient de la file sur cette période",how_onTime:"{a} des {b} comptes rendus de laboratoire dont vous avez pris connaissance, dans les {t} minutes suivant leur diffusion",how_noReview:"Vous n’avez pris connaissance d’aucun compte rendu de laboratoire sur cette période",
   how_rx:"Ordonnances rédigées (brouillons non comptés)",how_lab:"Demandes de laboratoire faites",how_img:"Demandes d’imagerie faites",how_ref:"Orientations rédigées",how_adm:"Patients que vous avez placés dans un lit",
   document:"Document",language:"Anglais",kind:"Nature",docSearch:"Rechercher un document",kinds:"Natures de document",k_all:"Tout",k_report:"Rapports",k_orders:"Ordonnances et demandes",k_notes:"Notes",k_results:"Résultats",k_letters:"Certificats et lettres",k_inpatient:"Hospitalisation",k_appointments:"Rendez-vous",
-  noPage:"Votre compte ne peut pas ouvrir la page de ce document.",checkLine:"Le code de vérification est le SHA-256 des chiffres exportés : exportez à nouveau et comparez pour vérifier cette feuille.",atLeast:"{n} ou plus"},
+  noPage:"Votre compte ne peut pas ouvrir la page de ce document.",checkLine:"Le code de vérification est le SHA-256 des chiffres exportés : exportez à nouveau et comparez pour vérifier cette feuille.",atLeast:"{n} ou plus",compared:"Comparaison avec la période précédente",now:"Cette période",before:"Période précédente",change:"Évolution"},
 } as const;
 const WEEKDAY={en:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],fr:["dim.","lun.","mar.","mer.","jeu.","ven.","sam."]};
 const KINDS:readonly Kind[]=["orders","notes","results","letters","inpatient","appointments","report"];
@@ -121,6 +123,10 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const kindRows:ChartRow[]=tot?([[t.seen,tot.patientsSeen,"navy"],[t.rx,tot.prescriptions,"blue"],[t.lab,tot.labRequests,"green"],[t.imaging,tot.imagingRequests,"amber"],[t.admissions,tot.admissions,"red"]] as const)
   .map(([label,v,tone])=>({key:label,label,value:v??0,tone})):[];
  // A week is read by its days (Mon, Tue ...); a month by the day and its number.
+ // The numbers of the charts as a table, beside the period before (yesterday, the same days of last week or last month).
+ const range={from:first,to:day},before=periodBefore({preset:period,from:"",to:""},range),was=usePeriodBefore(before,zone);
+ const compared=([["seen","patientsSeen"],["signed","consultationsSigned"],["rx","prescriptions"],["lab","labRequests"],["imaging","imagingRequests"],["admissions","admissions"]] as const).map(([k,key])=>{
+  const n=tot?.[key]??null,b=was?.totals[key]??null;return [t[k],n===null?"—":String(n),b===null?"—":String(b),changeWords(n,b)?.words||"—"];});
  const weekRows:ChartRow[]=(data.totals.data?.seenByDay??[]).map(d=>{const [y,m,n]=d.date.split("-").map(Number),w=WEEKDAY[lang][new Date(Date.UTC(y,m-1,n)).getUTCDay()];
   return {key:d.date,label:period==="month"?w+" "+n:w,value:d.patientsSeen,tone:"navy"};});
  const sheet=(ref?:typeof paper)=>data.reading?<Card icon={FileText} title={t.report} id={ref?"rp-reading-print":"rp-reading"}><p className={cx.empty} role="status">{t.reading}</p></Card>:<><ReportSheet innerRef={ref} input={{data,type:rtype,figures,periodWords,check,number,checkQr}} lang={lang}/><p className={cx.note}>{t.checkLine}</p></>;
@@ -155,6 +161,8 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
      <Chart icon={PieChart} title={t.byKind}>{kindRows.length?<Ring rows={kindRows} word={periodWords} label={t.byKind}/>:NA}</Chart>
      <Chart icon={BarChart3} title={period==="week"?t.seenWeek:t.seen}>{weekRows.length?<Cols rows={weekRows} label={t.seen}/>:NA}</Chart>
     </Charts>
+    <div className={cx.gap10}/>
+    <ReportTable lang={lang} detail={{title:t.compared,head:[t.work,t.now,t.before,t.change],numeric:[1,2,3],rows:compared,note:before?t.before+(lang==="fr"?" : ":": ")+rangeWords(before,lang):undefined}}/>
     <div className={cx.gap10}/>
     <Card icon={ListChecks} title={t.finish} id="rp-finish">
      <Table lang={lang} caption={t.finish} cols={[{icon:ClipboardList,label:t.work},{icon:Hash,label:t.number},{icon:MousePointerClick,label:t.action}]}>

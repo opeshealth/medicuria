@@ -124,6 +124,20 @@ final class SupplierPaymentsDocumentsPgTest {
   assertEquals("HYGIENE",s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"HYGIENE",null,"H-1","2030-01-01",UUID.randomUUID())).get("kind"));
  }
 
+ /** The supplier's profile: the last price of each product, its quotations; nothing of another facility, and nothing without the right to read. */
+ @Test void whatASupplierSuppliedIsReadForItsOwnFacilityOnly(){
+  ready();var s=svc();var f=invoice();var r=actor(payer,"m21:read");UUID supplier=UUID.fromString(f[0]);
+  UUID order=admin().queryForObject("SELECT item_id FROM medicuria_operations.procurement_orders WHERE cell_id=? AND facility_id=? AND supplier_ref=?",UUID.class,cell,facility,f[0]);
+  admin().update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'Dressing pack',10,100,?)",
+   UUID.randomUUID(),cell,facility,order,recorder);
+  var products=(List<?>)s.suppliedBy(r,supplier).get("products");
+  assertEquals(1,products.size());
+  assertEquals(100L,((Number)((Map<?,?>)products.getFirst()).get("lastPriceMinor")).longValue());
+  assertTrue(((List<?>)s.suppliedBy(r,supplier).get("quotations")).isEmpty());
+  assertTrue(((List<?>)s.suppliedBy(new OperationWorkflow.Actor(payer,cell,UUID.randomUUID(),Set.of("m21:read")),supplier).get("products")).isEmpty());
+  assertThrows(WorkflowViolation.class,()->s.suppliedBy(actor(payer,"m22:read"),supplier));
+ }
+
  @Test void paymentAndDocumentRowsAreAppendOnlyEvenForTheAdmin(){
   ready();var s=svc();var f=invoice();
   s.recordSupplierPayment(actor(payer,"m21:match"),pay(f[1],"PX",10,null,UUID.randomUUID()));

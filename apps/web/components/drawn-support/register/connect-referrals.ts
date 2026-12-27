@@ -6,10 +6,12 @@
  */
 import {api,type Detail,type History,type Page,type Row} from "../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../lib/referrals/intents";
-import {hospitalNameOf,parseHospitals} from "../../../lib/referrals/hospitals.mjs";
+import {hospitalName,hospitalNameOf,parseHospitals} from "../../../lib/referrals/hospitals.mjs";
 import {b,day,phaseOf,str,upper,words,short} from "./connect-util";
-import type {ActFn,ActResult,Bi,Connector,Connectors,ReadResult,RegRow} from "./types";
+import {facilityInstant} from "../../../lib/facility-profile";
+import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,ReadResult,RegRow} from "./types";
 import {withCases,type CaseAnswer,type CaseIO} from "./connect-cases";
+import {withFollowers} from "./followed-by";
 import {linkedPatient,withPatient} from "./patient-lookup";
 import {nameOf,staffNames} from "./staff-names";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -46,14 +48,14 @@ type Incoming=Row&{direction:"RECEIVED";from_facility:string;received_at:string|
 const incoming=(row:RegRow)=>(row.raw as {direction?:string}|undefined)?.direction==="RECEIVED";
 const withIncoming=(conn:Connector,state:(r:Incoming)=>string|null,fields:(r:Incoming)=>Record<string,string>):Connector=>{
  const own=conn.read!;
- return {...conn,
+ return {...conn,offers:(row,step)=>incoming(row)&&!!conn.act?.[step],
   read:async()=>{
    const [mine,theirs]=await Promise.all([own(),api<Incoming[]>("GET","received",{query:{limit:100}})]);
    if(mine.phase!=="ready")return mine;
    // An incoming referral that could not be read is never left out in silence: the list says it was not read.
    if(!theirs.ok)return {phase:phaseOf(theirs.status,theirs.error)};
    const rows=theirs.data.flatMap(r=>{const st=state(r);return st?[{...rowOf(r),st,v:fields(r)}]:[];});
-   return {...mine,rows:[...rows,...mine.rows]};
+   return {...mine,rows:[...rows,...mine.rows],...(theirs.data.length>=100?{cut:true}:{})};
   },
   detail:async row=>{
    if(!incoming(row))return conn.detail?conn.detail(row):{};
@@ -69,8 +71,37 @@ const tell=(body:(why:string)=>Record<string,unknown>):ActFn=>async(row,input):P
  const r=await caseWrite("notice/"+row.key,body(str(input.why).trim()));
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
-/** Accepting names the receiving person and the bed or slot, as drawn: "Review a referral" with this referral's number, then Accept there. */
-const acceptIncoming:ActFn=async row=>({ok:false,error:incoming(row)?"review_referral_first":"use_working_screen",status:422});
+/** Accepting an incoming referral names the receiving person and the bed or slot, as drawn, and when the patient is expected: the sending hospital reads all three. */
+const ACCEPT:Field[]=[{k:"person",l:b("Receiving person","Personne qui reçoit"),t:"text",r:true},{k:"place",l:b("Bed or slot","Lit ou créneau"),t:"text",r:true},
+ {k:"day",l:b("Expected on","Attendu le"),t:"date",r:true},{k:"time",l:b("At","À"),t:"time",r:true}];
+const acceptIncoming:ActFn=async(row,input):Promise<ActResult>=>{
+ if(!incoming(row))return {ok:false,error:"use_working_screen",status:422};
+ const at=facilityInstant(str(input.day),str(input.time));
+ if(!at)return {ok:false,error:"facility_time_zone_required",status:422};
+ const r=await caseWrite("notice/"+row.key,{kind:"ACCEPTED",appointmentAt:at,message:str(input.person).trim()+" · "+str(input.place).trim()});
+ return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
+};
+/** The receiving hospital is chosen from the hospital's own list; another name may still be written. */
+const hospitalChoices=(conn:Connector,field:string):Connector=>({...conn,read:async()=>{
+ const [r,h]=await Promise.all([conn.read!(),api<unknown>("GET","hospitals")]);
+ if(r.phase!=="ready")return r;
+ const list=h.ok?parseHospitals(h.data):null;
+ const choices:Choices={[field]:{list:list?list.filter(x=>x.active).map(x=>({v:hospitalName(x),l:b(hospitalName(x),hospitalName(x))})):null,
+  other:b("This hospital is not on your list of receiving hospitals.","Cet hôpital n’est pas sur votre liste d’hôpitaux destinataires."),
+  unread:b("The hospitals could not be read. Write the name carefully.","Les hôpitaux n’ont pas pu être lus. Écrivez le nom avec soin.")}};
+ return {...r,ctx:{...((r.ctx as object|undefined)??{}),choices}};
+}});
+/** A follow-up names a referral that was sent; its number joins the two and brings the patient. */
+const sentChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
+ const [r,forms]=await Promise.all([conn.read!(),io.list("rprep")]);
+ if(r.phase!=="ready")return r;
+ const list=forms.ok&&Array.isArray(forms.data)?(forms.data as Record<string,unknown>[]).filter(x=>upper(x.status)==="SENT").map(x=>{
+  const f=(x.fields??{}) as Record<string,unknown>,l=[str(f.f1),str(f.f2)].filter(Boolean).join(" · ");
+  return {v:short(x.id),l:b(l,l)};}):null;
+ const choices:Choices={f0:{list,other:b("This number is not among the referrals sent: the follow-up will not be joined to one.","Ce numéro n’est pas parmi les références envoyées : le suivi ne sera lié à aucune."),
+  unread:b("The referrals could not be read. Type the number carefully.","Les références n’ont pas pu être lues. Saisissez le numéro avec soin.")}};
+ return {...r,ctx:{...((r.ctx as object|undefined)??{}),choices}};
+}});
 const OWN:Record<string,string>={OUTGOING:"Outgoing",INCOMING:"Incoming",SENDER:"Outgoing",RECIPIENT:"Incoming"};
 function rowOf(x:Row):RegRow{
  return {id:short(x.id),key:x.id,st:x.status,version:x.version,raw:x,patientRef:x.patient_ref,at:x.updated_at,
@@ -166,13 +197,14 @@ const withConsent=(conn:Connector):Connector=>({...conn,read:async()=>{
  return {...r,rows:r.rows.map(x=>lacks(x)?{...x,warning:{text,link}}:x)};
 }});
 export const REFERRALS:Connectors={
- rworklist:{quick:["a0"],...withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
+ rworklist:{may:{create:"referralCreate",act:{a0:"referralReview",a1:"referralClose"}},quick:["a0"],...hospitalChoices(withPatient(withCases(withIncoming({...DRAWN.rworklist,act:{a0:tell(()=>({kind:"RECEIVED"}))}},
   r=>["CLOSED"].includes(upper(r.status))||r.receiver_answer==="DECLINED"?"CLOSED":r.received_at||r.receiver_answer||upper(r.status)!=="SENT"?"PROGRESS":"NEW",
-  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0")},
- rprep:withPatient(withConsent(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient})),"f0"),
- raccept:withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
+  r=>({f0:"",f1:"Incoming",f2:str(r.from_facility),f3:words(str(r.raised_urgency)||str(r.urgency)),f4:day(r.response_deadline)})),"rworklist",io,{patient:linkedPatient}),"f0"),"f2")},
+ // Its page also shows the other hospital's answer and the follow-up.
+ rprep:{...withFollowers(hospitalChoices(withPatient(withConsent(withCases(DRAWN.rprep,"rprep",io,{patient:linkedPatient})),"f0"),"f1"),["raccept","rfollow"],io),may:{create:"referralCreate",act:{a0:"referralSign",a1:"referralSend",a2:"referralCancel"}}},
+ raccept:{may:{create:"referralReview",act:{a0:"referralReview",a1:"referralReview"}},actFields:(row,step)=>step==="a0"&&incoming(row)?ACCEPT:[],...withCases(withIncoming({...DRAWN.raccept,act:{a0:acceptIncoming,a1:tell(why=>({kind:"DECLINED",message:why}))}},
   r=>upper(r.status)==="REJECTED"||r.receiver_answer==="DECLINED"?"REJECTED":r.receiver_answer==="ACCEPTED"||["ACCEPTED","TRANSFERRED","ATTENDED"].includes(upper(r.status))?"OK":upper(r.status)==="SENT"?"PENDING":null,
-  r=>({f0:(short(r.id)+" "+str(r.from_facility)).trim(),f1:"",f2:""})),"raccept",io),
- rhandover:withPatient(withAmbulance(withCases(DRAWN.rhandover,"rhandover",io,{patient:linkedPatient})),"f0"),
- rfollow:withCases(DRAWN.rfollow,"rfollow",io),
+  r=>({f0:(short(r.id)+" "+str(r.from_facility)).trim(),f1:"",f2:""})),"raccept",io)},
+ rhandover:{...withPatient(withAmbulance(withCases(DRAWN.rhandover,"rhandover",io,{patient:linkedPatient})),"f0"),may:{create:"referralTransfer",act:{a0:"referralTransfer",a1:"referralAttend"}}},
+ rfollow:{...sentChoices(withCases(DRAWN.rfollow,"rfollow",io)),may:{create:"referralAttend",act:{a0:"referralAttend",a1:"referralEscalate",a2:"referralAnswer",a3:"referralClose"}}},
 };

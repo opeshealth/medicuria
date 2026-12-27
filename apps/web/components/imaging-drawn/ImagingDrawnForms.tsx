@@ -374,8 +374,8 @@ export function MachineStateForm({machineId,lang,t,onDone}:{machineId:string;lan
 /** Maintenance and QC: report a work order or open a quality check, then update it. */
 export type MachineLike={machineId:string;name:string;code:string;room:string};
 /** Records maintenance or a quality check for a machine. */
-export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[];lang:Lang;t:ImagingText;onDone:()=>void}){
- const post=useImagingPost(),[v,setV]=useState({machineId:"",kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""}),
+export function MaintenanceForm({machines,chosen="",lang,t,onDone}:{machines:MachineLike[];/** The machine the form was opened from. */chosen?:string;lang:Lang;t:ImagingText;onDone:()=>void}){
+ const post=useImagingPost(),[v,setV]=useState({machineId:chosen,kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""}),
   [busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
  const set=(k:keyof typeof v)=>(e:{target:{value:string}})=>setV(p=>({...p,[k]:e.target.value}));
  const submit=async(e:FormEvent)=>{
@@ -387,7 +387,7 @@ export function MaintenanceForm({machines,lang,t,onDone}:{machines:MachineLike[]
    ...(v.note.trim()?{note:v.note.trim().slice(0,1000)}:{}),...(v.machineStateCode?{machineStateCode:v.machineStateCode}:{})});
   setBusy(false);
   if(!r.ok){setNotice({kind:"err",text:t.refused+refusalText(r.error,lang)});return;}
-  setNotice({kind:"ok",text:t.saved});setV({machineId:"",kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""});onDone();
+  setNotice({kind:"ok",text:t.saved});setV({machineId:chosen,kind:"WORK_ORDER",title:"",dueDate:"",resultValue:"",note:"",machineStateCode:""});onDone();
  };
  return <form className={fcss.form} onSubmit={e=>void submit(e)}>
   <h3>{t.reportRecord}</h3>

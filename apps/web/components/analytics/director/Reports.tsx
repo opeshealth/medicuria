@@ -8,10 +8,12 @@ import {whatOf} from "../../../lib/audit/activity";
 import {showTime} from "../../../lib/facility-profile";
 import {displayValue} from "../../../lib/statistics/table.mjs";
 import {Busy} from "../../statistics/ui";
+import {PeriodPicker} from "../../statistics/PeriodPicker";
 import {PAGE,type DRow,dmy,addDays,dayStart,summaryFigure,AttachmentsCard} from "./shared";
 import {listReportTypes,listReports,type StatReport} from "../../../lib/statistics/reports";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {DecideCard} from "./DecideCard";
+import {ReportFigures} from "./ReportFigures";
 import type {Director} from "./context";
 
 /**
@@ -46,7 +48,7 @@ function MonthlyReports({w,quiet}:{w:Director;/** Another list of this card has 
 
 export function reportsPage(w:Director){
  const {sv,outReports,tr,rpOne,doc,today,todaySum,L,m,cur,notRead,inbox,incidents,lowStock,dayRows,key,go,mayDecide,form_,personName,tick,more,periodItem,periodBar,
-  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep}=w;
+  belowPar,figureDoc,perRows,staffReady,staffSummary,range,zone,dialog,kindWord,apTitle,listBar,approvalCols,financeDoc,financeReady,openFor,gov,refusal,reread,rpStep,choice,setChoice}=w;
  /** The last step of a report that was approved here: it has left the hospital. */
  const markSent=(x:DRow)=>openFor({title:tr("Mark sent","Marquer envoyé"),intro:String(x.title??"")+" · "+String(x.destination??""),submit:tr("Save","Enregistrer"),fields:[],
   run:()=>gov("reports/"+String(x.reportId)+"/sent",{expectedVersion:x.version}).then(e=>e?refusal(e):reread())});
@@ -108,7 +110,8 @@ export function reportsPage(w:Director){
    <Head icon={PAGE.reports.icon} title={PAGE.reports[L]}
     sub={tr("Documents first. A report leaves the hospital only after approval.","Un rapport ne sort qu’après approbation.")}>
     {more("reports",[periodItem])}</Head>
-   {periodBar}
+   {/* A report is always about a period: the choice stands open here, not behind "More". */}
+   {periodBar||<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>}
    <Card title={tr("Documents","Documents")} id="rp-docs"><Row>
     <Btn icon={Printer} label={tr("Daily report","Rapport du jour")} onClick={dailyReport}
      disabled={!dayRows.length||todaySum===null||inbox===null||incidents===null||belowPar===null}/>
@@ -150,5 +153,6 @@ export function reportsPage(w:Director){
        cells:[<><b>{String(x.title??"")}</b><small>{String(x.destination??"")}</small></>,"—",<span key="b">{personName(x.createdBy)}</span>,
         <span key="s">{rpState(x)}</span>,<Btn key="o" icon={Eye} label={tr("Review","Examiner")} onClick={()=>go("reports",String(x.reportId))}/>]}))}/>)
      :<NcTable cols={approvalCols} why={tr("The reports could not be read.","Les rapports n’ont pas pu être lus.")}/>}
-    <MonthlyReports w={w} quiet={!Array.isArray(outReports)||outReports.length>0}/></Card></>;
+    <MonthlyReports w={w} quiet={!Array.isArray(outReports)||outReports.length>0}/></Card>
+   <ReportFigures w={w}/></>;
 }

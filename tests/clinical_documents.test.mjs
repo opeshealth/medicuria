@@ -190,3 +190,14 @@ test("a nurse gets the drawn New buttons; other roles keep the doctor set",()=>{
  assert.match(ui,/data-documents-new="nurse"/);
  assert.match(ui,/data-documents-new=""/,"the doctor set is still there");
 });
+test("missing buttons of the doctor: the chosen patient goes on, and a signed prescription is printed after the visit",()=>{
+ const src=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
+ const docs=src("clinical-documents/ClinicalDocuments.tsx"),record=src("encounters/PatientRecord.tsx"),forms=src("dashboards/doctor/drawn/DoctorAdtForms.tsx");
+ assert.match(docs,/<PatientTaskLink screen="M04-S07" patient=\{patient\}/);assert.match(docs,/<PatientTaskLink screen="M16-S02" patient=\{patient\}/);
+ assert.match(docs,/d\.type==="imaging"&&d\.status==="VERIFIED"\?imagingPrintPath/,"only a verified imaging report has a paper");
+ assert.match(forms,/start\?null:takeActivePatient\(\)/,"admission, transfer and discharge do not ask for the patient again");
+ assert.match(record,/go\("M02-S04"\)\} query=\{\{view:"book"\}\}/);
+ assert.doesNotMatch(record,/docsWhy/);assert.match(record,/\?\.confidential===false/,"a confidential or unread document is counted, not listed");
+ const panel=src("dashboards/doctor/drawn/OrderPanel.tsx"),print=src("dashboards/doctor/drawn/OrderForPatient.tsx");
+ assert.match(panel,/rx&&order\.status==="AUTHORIZED"&&<Btn icon=\{Printer\}/);assert.match(print,/"detail\/"\+orderId/);assert.match(print,/kind="print" paperKind="rx"/);
+});

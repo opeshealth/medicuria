@@ -2,6 +2,7 @@
 /** Staff pay files (11-payroll.html): the list with gross and net, and one person's pay file. Read from the staff register and the payroll runs. */
 import {Check,DoorOpen,Eye,FileBadge,IdCard,Layers,Plus,Users,CircleUser,Printer,X} from "lucide-react";
 import Link from "next/link";
+import {useRouter} from "next/navigation";
 import {useState} from "react";
 import {certificateRefusal,hireDateText} from "../../../lib/hr/hire-date";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -11,13 +12,15 @@ import {runState} from "../../../lib/hr/run-steps";
 import {usePreview} from "../../drawn-support/DualPreview";
 import {DwCard,DwEmpty,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
-import {runPeriod,runTone,type AccountChange,type Run,type StaffRow} from "./data";
+import {requestTone,runPeriod,runTone,type AccountChange,type Run,type StaffRow} from "./data";
 import {payslipDoc} from "./docs";
 import {NcForm,type NcKind} from "./forms";
-import {useRunLines} from "./hooks";
-import {Acts,Crumb,Failed,Loading,M24,NotConnected,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
-import {advanceKind} from "./RegisterLive";
+import {useAllAdjustments,useRunLines} from "./hooks";
+import {Acts,Crumb,Failed,Loading,M24,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
+import {GiveAllowance} from "./RegisterData";
+import {advanceKind,LiveRegisterForm} from "./RegisterLive";
 import {payHref} from "./routes";
+import type {PayFile} from "../../../lib/hr/people/source";
 import {itemName} from "../../../lib/hr/pay-items";
 import {certDoc} from "./printouts";
 
@@ -61,10 +64,16 @@ export function StaffList(){
 
 export function StaffRecord({id}:{id:string}){
  const {t,lang,who}=usePay();
+ const router=useRouter();
  const s=useApi<Detail>(`staff/${id}`,undefined,[]);
  const acct=useApi<Page<AccountChange>>("payment-account-changes",{staffId:id,size:20},[]);
  const debts=useApi<Page<{id:string;kind:string;totalAmount:string;leftAmount:string}>>("advances",{staffId:id,status:"APPROVED",size:20},[]);
  const lines=useRunLines(id,6);
+ // The CNPS and tax numbers of the pay file, and the allowances of the last months, asked or approved.
+ const file=useApi<PayFile>(`staff/${id}/pay-file`,undefined,[]);
+ const adj=useAllAdjustments(6);
+ const allowances=adj.items.filter(a=>a.kind==="ALLOWANCE"&&a.staffId===id&&a.status!=="REJECTED");
+ const monthOf=(periodId?:string)=>{const p=adj.periods.find(x=>x.id===periodId);return p?runPeriod(p):"";};
  const prev=usePreview(lang);
  const [form,setForm]=useState<NcKind|null>(null);
  // V737: approved grades for "Change grade or step"; the proposal is approved by another person (never the proposer or the person)
@@ -92,11 +101,11 @@ export function StaffRecord({id}:{id:string}){
  return <>
   <Crumb label={t("staff.title")} href={payHref("staff")} id={d.staffNumber}/>
   <PayHead title={name} sub={`${d.positionTitle} · ${d.departmentCode}`} icon={CircleUser} acts={<>
-   <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.contractManage} onClick={()=>setForm("stepChange")}/>
+   <PayBtn kind={open?"s":"p"} label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
    {open&&<PayBtn kind="p" label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>}
    {open&&<PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/>}
-   <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.contractManage} onClick={()=>setForm("allowanceGive")}/>
-   <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.contractManage} onClick={()=>setForm("finalSettle")}/>
+   <PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setForm("allowanceGive")}/>
+   <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/>
    <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={certificateRefusal(d,lang==="fr")??(lines.items.some(x=>paid(x.run))?null:t("staff.noRun"))}
     onClick={()=>prev.open(certDoc(lang,{name,number:d.staffNumber,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
      lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/></>}/>
@@ -123,17 +132,22 @@ export function StaffRecord({id}:{id:string}){
    <DwCard title={t("staff.numbers")}>
     <DwKv rows={[[t("staff.number"),d.staffNumber],[t("staff.id"),d.staffId??"—"],[t("staff.hired"),hireDateText(d,lang==="fr",fmtDay)],
      [t("staff.contract"),contract?`${showMoney(contract.baseAmount,lang)} ${String(contract.currency).trim()} · ${contract.payBasis}`:t("staff.noContract")],
-     [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",t("c.unknown")]]}/>
+     [t("staff.account"),approved[0]?.accountMask??t("c.unknown")],["CNPS · NIU",file.phase==="ready"?`${file.data?.registration?.cnpsNumber||t("c.unknown")} · ${file.data?.registration?.taxNumber||t("c.unknown")}`:file.phase==="loading"?t("c.loading"):t("c.unknown")]]}/>
     <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>
     <p className="fnote">{t("staff.accountNote")}</p>
    </DwCard>
-   <DwCard title={t("allowances.title")}><NotConnected reason={t("nc.allowances")}/></DwCard>
+   <DwCard title={t("allowances.title")}>{adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:adj.phase==="loading"&&!adj.items.length?<Loading/>:
+    !allowances.length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={allowances.map(a=>[`${a.reason} · ${monthOf(a.periodId)}`,
+     <span key={a.id}>{showMoney(a.amount,lang)} <DwPill tone={requestTone(a.status)}>{enumLabel(lang,"adjst",a.status)}</DwPill></span>])}/>}</DwCard>
    <DwCard title={t("advances.title")}>{debts.phase==="failed"&&debts.failure?<Failed failure={debts.failure} onRetry={debts.reload}/>:debts.phase==="loading"&&!debts.data?<Loading/>:
     !(debts.data?.items??[]).length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={(debts.data?.items??[]).map(x=>[advanceKind(x.kind,lang),
      <Link key={x.id} className="lnk" href={payHref("advances",x.id)}>{`${showMoney(x.leftAmount,lang)} / ${showMoney(x.totalAmount,lang)}`}</Link>])}/>}</DwCard>
    <DwCard title={t("c.history")}><Timeline empty={t("run.nothingRecorded")} items={[...(d.history??[])].reverse().map(h=>({what:h.toStatus?`${h.action} → ${enumLabel(lang,"staff",h.toStatus)}`:h.action,when:fmtTime(lang,h.occurredAt),by:who(h.actorId)}))}/></DwCard>
   </div></div>
-  {form&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)} gradeOptions={form==="stepChange"?gradeOptions:undefined} onSend={form==="stepChange"?proposeGrade:undefined}/>}
+  {form==="stepChange"&&<NcForm kind={form} staffId={d.id} onClose={()=>setForm(null)} gradeOptions={gradeOptions} onSend={proposeGrade}/>}
+  {form==="allowanceGive"&&<GiveAllowance staffId={d.id} onClose={()=>setForm(null)} onDone={adj.reload}/>}
+  {/* A second person checks the settlement on its own page, so the list opens once it is saved. */}
+  {form==="settlementNew"&&<LiveRegisterForm kind="settlementNew" reg="settlement" staffId={d.id} onClose={()=>setForm(null)} onDone={()=>router.push(payHref("settlement"))}/>}
   {prev.node}
  </>;
 }

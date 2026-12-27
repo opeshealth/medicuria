@@ -22,8 +22,8 @@ const pick=(lang:Lang,w:W)=>lang==="fr"?w[1]:w[0];
 export const nc=(lang:Lang,why:W)=>(lang==="fr"?"Non connecté : ":"Not connected: ")+pick(lang,why);
 
 /** A drawn button: opens a page when one does the step, otherwise disabled with its Not connected reason. */
-export function DrawnBtn({lang,label,icon,href,why,primary}:{lang:Lang;label:W;icon:Icon;href?:string;why?:W;primary?:boolean}){
- return href?<GoButton href={href} icon={icon} label={pick(lang,label)} primary={primary}/>:<NotBuilt icon={icon} label={pick(lang,label)} why={nc(lang,why??["no service records this step","aucun service n’enregistre cette étape"])} primary={primary}/>;
+export function DrawnBtn({lang,label,icon,href,why,primary,onGo}:{lang:Lang;label:W;icon:Icon;href?:string;why?:W;primary?:boolean;onGo?:()=>void}){
+ return href?<GoButton href={href} onClick={onGo} icon={icon} label={pick(lang,label)} primary={primary}/>:<NotBuilt icon={icon} label={pick(lang,label)} why={nc(lang,why??["no service records this step","aucun service n’enregistre cette étape"])} primary={primary}/>;
 }
 /** A drawn card whose content no service gives yet. */
 export function NcCard({lang,id,title,icon,why,children}:{lang:Lang;id:string;title:W;icon:Icon;why:W;children?:ReactNode}){
@@ -54,14 +54,14 @@ export function HomeExtras({lang,reports,money}:{lang:Lang;reports:boolean;money
   {money&&<DrawnBtn lang={lang} label={["Send to cashier","Envoyer à la caisse"]} icon={Send} why={["imaging never takes money; the cashier reads the order from billing","l’imagerie n’encaisse jamais ; la caisse lit la demande dans la facturation"]}/>}
  </div>;
 }
-/** Order page: the drawn order actions and the critical-finding card. */
-export function OrderExtras({lang,verified,cancelled}:{lang:Lang;verified:boolean;cancelled:boolean}){
+/** Order page: the drawn order actions and the critical-finding card. Each action is offered to the job that holds its right, and opens its form with this order chosen (onGo). */
+export function OrderExtras({lang,cancel,rebook,amend,orderHref,onGo}:{lang:Lang;cancel:boolean;rebook:boolean;amend:boolean;orderHref:string|null;onGo:()=>void}){
  return <>
   <div className="row">
-   {!cancelled&&<DrawnBtn lang={lang} label={["Cancel order","Annuler la demande"]} icon={Ban} href={screenPath("M12-S03")}/>}
-   {!cancelled&&<DrawnBtn lang={lang} label={["Reschedule","Reprogrammer"]} icon={CalendarClock} href={imagingHref("schedule")}/>}
-   {verified&&<DrawnBtn lang={lang} label={["Add addendum or amendment","Ajouter un addendum ou une rectification"]} icon={FilePlus} href={screenPath("M12-S06")}/>}
-   <DrawnBtn lang={lang} label={["Open order","Ouvrir la demande"]} icon={Eye} href={imagingHref("studies-and-images")}/>
+   {cancel&&<DrawnBtn lang={lang} label={["Cancel order","Annuler la demande"]} icon={Ban} href={screenPath("M12-S03")} onGo={onGo}/>}
+   {rebook&&<DrawnBtn lang={lang} label={["Reschedule","Reprogrammer"]} icon={CalendarClock} href={screenPath("M12-S03")} onGo={onGo}/>}
+   {amend&&<DrawnBtn lang={lang} label={["Add addendum or amendment","Ajouter un addendum ou une rectification"]} icon={FilePlus} href={screenPath("M12-S06")} onGo={onGo}/>}
+   <DrawnBtn lang={lang} label={["Open order","Ouvrir la demande"]} icon={Eye} href={orderHref??imagingHref("studies-and-images")}/>
   </div>
   <Card id="crit-comm" icon={Phone} title={pick(lang,["Critical finding communication","Communication de la découverte critique"])}>
    <div className="row"><GoButton href={imagingHref("critical-findings")} icon={Phone} label={pick(lang,["Critical findings","Découvertes critiques"])}/></div></Card>

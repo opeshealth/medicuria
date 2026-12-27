@@ -20,6 +20,7 @@ import {Crumb,Failed,M24,PayBtn,PayHead,PayList,refusal,useApi,usePay,usePayRole
 import {DeclCell,DeptChart,FilingForm,MethodChart,MonthChart,useDeclarations} from "./Catalogue";
 import {gridDoc,journalDoc,loansDoc,returnDoc,type AdvanceRow,type GradeRow,type JournalData,type ReturnData} from "./printouts";
 import {payHref} from "./routes";
+import {PayMonths} from "../../office-reports/PayMonths";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {whoChanges} from "../../../lib/facility-configuration/setting-rights.mjs";
 import {payslipParts,type MyPayslips} from "../../../lib/hr/my-payslips";
@@ -115,6 +116,7 @@ export function Reports(){
    <PayBtn label={t("reports.loans")} icon={Printer} onClick={()=>void printList<AdvanceRow>("advances",a=>prev.open(loansDoc(lang,a)))}/></div>
    {listFail&&<ActionFailText/>}
    {runs.phase==="failed"&&runs.failure&&<Failed failure={runs.failure} onRetry={runs.reload}/>}</DwCard>
+  <PayMonths/>
   <div className="grid3">
    <DwCard title={t("reports.byDept")}><DeptChart net/></DwCard><DwCard title={t("reports.cost")}><MonthChart/></DwCard><DwCard title={t("reports.methods")}><MethodChart/></DwCard></div>
   {prev.node}

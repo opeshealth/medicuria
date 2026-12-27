@@ -208,3 +208,59 @@ test("\"Nothing waiting\" is not said while somebody in care could not be read, 
   cases=c;const home=await open("home&role=doctor","en");assert.equal(/Nothing (is )?waiting/.test(home.host.textContent),said,JSON.stringify(c));
  }}finally{people=before;cases=[];}
 });
+
+/** The buttons of one emergency file (owner request 27 December 2026): the drawn steps are there, and no button is left that the service refuses. */
+const outcomeRow=(o={})=>({caseId:id(1,"c"),patientId:id(1),arrivalMode:null,stage:null,observationBed:null,outcome:null,outcomeAt:null,lastAt:at(100),...o});
+async function file({role="charge",tab="",one={},step=null,events=[],alone,lang:l="en"}){
+ people=[row(1,one)];cases=step?[outcomeRow(step)]:[];
+ const real=globalThis.fetch,sent=[];
+ globalThis.fetch=async(url,init)=>{const p=new URL(String(url),"https://hospital.test").pathname,json=(b,s=200)=>new Response(JSON.stringify(b),{status:s,headers:{"content-type":"application/json"}});
+  if(init?.method==="POST"){sent.push([p,JSON.parse(init.body)]);return json({ok:true},201);}
+  if(p==="/api/clinical/triage/emergency/settings")return json({settings:{version:1,observationBeds:["OBS 1"],arrivalModes:[],commonConcerns:[],changedBy:null,changedAt:null,outcomeSecondPerson:!alone}});
+  if(p.endsWith("/events"))return json({events,eventsNotShown:0});
+  return real(url,init);};
+ const p=await open("patients&case="+id(1,"c")+"&patient="+id(1)+"&role="+role+(tab?"&tab="+tab:""),l);
+ const words=()=>[...p.host.querySelectorAll(".stack button,.stack a")].map(b=>b.textContent.trim());
+ return {...p,words,sent,press:async t=>{await act(async()=>[...p.host.querySelectorAll("button")].find(b=>b.textContent.trim()===t).click());await settle();},end:()=>{globalThis.fetch=real;}};
+}
+const keep=async body=>{const before=people;try{await body();}finally{people=before;cases=[];}};
+for(const alone of [true,false])test("a patient who left while waiting is recorded on the file, "+(alone?"and confirmed where one person is enough":"and another person confirms"),()=>keep(async()=>{
+ const p=await file({alone});
+ try{
+  await p.press("Left without being seen");
+  const how=p.host.querySelector("#f-how");await act(async()=>{Object.getOwnPropertyDescriptor(dom.window.HTMLTextAreaElement.prototype,"value").set.call(how,"SYNTHETIC looked outside");how.dispatchEvent(new dom.window.Event("input",{bubbles:true}));});
+  await act(async()=>p.host.querySelector("button[type=submit]").click());await settle();
+  const steps=p.sent.filter(([u])=>u.endsWith("/events")).map(([,b])=>[b.kind,b.code]);
+  assert.deepEqual(steps,alone?[["OUTCOME","LEFT_UNSEEN"],["OUTCOME_CONFIRMED","LEFT_UNSEEN"]]:[["OUTCOME","LEFT_UNSEEN"]]);
+  assert.match(p.host.textContent,alone?/The file is closed/:/once the outcome is confirmed/);
+ }finally{p.end();}
+}));
+test("the steps of the file follow the patient: treatment, observation, outcome",()=>keep(async()=>{
+ const has=async(o,yes,no)=>{const p=await file(o);try{const w=p.words();for(const x of yes)assert.ok(w.includes(x),x+" in "+w);for(const x of no)assert.ok(!w.includes(x),x+" not in "+w);}finally{p.end();}};
+ const treated={priorityCode:"P1",stage:"HANDED_OVER"};
+ await has({role:"doctor",one:treated,step:{stage:"TREATMENT"}},["Decide outcome","Move to observation"],["Confirm outcome","Left without being seen","Change bed"]);
+ await has({role:"nurse",one:treated,step:{stage:"OBSERVATION"}},["Change bed","Back to treatment","Escalate"],["Decide outcome","Left without being seen"]);
+ await has({role:"doctor",one:treated,step:{stage:"LEAVING",outcome:"DISCHARGED",outcomeAt:at(90)}},["Confirm outcome"],["Decide outcome","Move to observation","Second opinion on priority"]);
+ await has({role:"doctor",tab:"outcome",one:treated,step:{stage:"TREATMENT"}},["Decide outcome"],["Confirm outcome"]);
+ await has({role:"nurse",tab:"obs",one:treated,step:{stage:"TREATMENT"}},[],["Record review"]);
+ await has({role:"director",one:treated,step:{outcome:"DISCHARGED",outcomeAt:at(90)}},["Confirm outcome"],["Escalate"]);
+ // Somebody who left is not in the triage chip any more.
+ people=[row(1),row(2)];cases=[outcomeRow({outcome:"LEFT_UNSEEN",outcomeAt:at(90)})];
+ const list=await open("patients","en");assert.match([...list.host.querySelectorAll("button")].map(b=>b.textContent).find(x=>/^Waiting for triage/.test(x)),/1\D*$/);
+}));
+test("the paper of a confirmed outcome is on the file; an unsigned death paper is not",()=>keep(async()=>{
+ const ev=(kind,code)=>({eventId:id(kind.length,"e"),caseId:id(1,"c"),patientId:id(1),kind,code,note:"SYNTHETIC summary",recordedBy:id(7,"b"),recordedAt:at(90)});
+ for(const [code,l,title] of [["TRANSFERRED","en","Transfer letter"],["DISCHARGED","fr","Résumé de sortie"],["LEFT_AGAINST_ADVICE","en","Left against advice form"]]){
+  const p=await file({role:"doctor",tab:"documents",lang:l,one:{stage:"HANDED_OVER"},step:{outcome:code,outcomeAt:at(90),outcomeConfirmedAt:at(91),outcomeConfirmedBy:id(8,"b")},events:[ev("OUTCOME",code)]});
+  try{assert.ok(p.words().includes(title),p.words().join());await p.press(title);assert.match(document.body.textContent,/SYNTHETIC summary/);}finally{p.end();}
+ }
+ const d=await file({role:"doctor",tab:"documents",step:{outcome:"DECEASED",outcomeAt:at(90),outcomeConfirmedAt:at(91),mortuarySentAt:at(92)},events:[ev("OUTCOME","DECEASED"),{...ev("MORTUARY_SENT",null),party:"SYNTHETIC receiver",sealNumber:"S 1"}]});
+ try{assert.ok(d.words().includes("Belongings and custody form"),d.words().join());assert.ok(!d.words().some(x=>/Death|summary/.test(x)));}finally{d.end();}
+}));
+test("a request the stock office has served is received in one press; the emergency accesses are read by management only",()=>{
+ const screens=readFileSync(path.join(root,"apps/web/components/dashboards/triage/emergency/EdScreens.tsx"),"utf8"),views=readFileSync(path.join(root,"apps/web/components/dashboards/triage/emergency/EmergencyViews.tsx"),"utf8");
+ assert.match(screens,/quantityIssued>l\.quantityReceived\)\?<Btn primary icon=\{PackageCheck\}[^\n]*stepHref\(requestHref,"receive"\)/);
+ assert.doesNotMatch(screens,/f\.open\("stockCancel"/,"no form that cannot be saved");
+ assert.match(views,/reads=ed\.role==="director",used=useAccessUsed\(reads\)/);
+ assert.match(views,/!detail\.patientId&&mayArrive\?<Btn icon=\{UserPlus\}/);
+});

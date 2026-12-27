@@ -4,8 +4,13 @@
  */
 import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {bff} from "../../lib/clinical-bff";
-import {api as scheduling,type Row as SchedRow} from "../../lib/scheduling/client";
-import {BLOCK_REASONS} from "../../lib/scheduling/reason-codes";
+import {api as scheduling,serviceName,type Row as SchedRow} from "../../lib/scheduling/client";
+import {BLOCK_REASONS,CLOSURE_REASONS} from "../../lib/scheduling/reason-codes";
+import {dayWindow} from "../../lib/dashboards/office.mjs";
+import {facilityClockIn,facilityDay} from "../../lib/facility-format";
+import {clientIntents,requestIntent} from "../../lib/uuid";
+import {proofBody} from "../registry/IdentityProofIssue";
+import {documentTypes,type ProofSettings} from "../registry/IdentityProofSettings";
 import {EVIDENCE_KINDS,MERGE_DECISION_REASONS,describeEvidence,evidenceRef,type Code} from "../../lib/registry/governed-codes";
 import {heldWords,readHeld,workWords} from "../../lib/registry/merge-work";
 import {DISCARD_REASONS,RELEASE_REASONS} from "../../lib/observations/resolution-reasons";
@@ -15,9 +20,11 @@ import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {bi} from "../support-clinics/register/text";
 import {mayRead,moduleOn} from "../../lib/app-shell/viewer-access";
 import {phaseOf,codeWords,day,http,type Http} from "../support-clinics/register/http";
-import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle} from "../support-clinics/register/types";
+import type {ActCheck,ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,Row,SettingToggle,Values} from "../support-clinics/register/types";
 import {showTime,facilityZone} from "../../lib/facility-profile";
-import {printSrc} from "../../lib/forms-and-documents/document-print";
+import {printSrc,type ArchiveDetail} from "../../lib/forms-and-documents/document-print";
+import {inUse,recordItems,sameTemplate} from "../../lib/forms-and-documents/published-templates";
+import {staffNames} from "../drawn-support/register/staff-names";
 import {printAndReturn} from "../print/print-frame";
 
 const b=(en:string,fr:string):Both=>[en,fr];
@@ -116,15 +123,56 @@ async function pages(route:string,{signal,more=1}:Env):Promise<{ok:true;rows:Sch
 const weekday=(iso:string)=>{const d=new Date(iso);if(Number.isNaN(d.getTime()))return "";const timeZone=facilityZone()??"UTC";return bi(d.toLocaleDateString("en",{weekday:"long",timeZone}),d.toLocaleDateString("fr",{weekday:"long",timeZone}));};
 const stopReason:FieldDef={k:"reasonCode",en:"Reason",fr:"Motif",type:"select",req:true,opts:BLOCK_REASONS.map(r=>[r.en,r.fr] as const)};
 const act=(r:{ok:boolean;status:number;error?:string}):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.error??"request_failed"};
+/** The service answers one word when a time is no longer free; which one it is depends on what was asked. */
+const taken=(r:Parameters<typeof act>[0],word:string):ActResult=>act(!r.ok&&(r.error==="database_conflict"||r.error==="booking_conflict")?{...r,error:word}:r);
+/** A moment on the hospital's clock ("2026-12-27", "08:30"), as the service wants it. */
+const instantOf=(date:string,clock:string):string=>{
+ const mins=(x:string)=>Number(x.slice(0,2))*60+Number(x.slice(3,5)),zone=facilityZone(),t=dayWindow(new Date(date+"T12:00:00Z"),zone).start.getTime()+mins(clock)*60000;
+ // On the day the clocks change, the day's start and the wanted hour are not the same distance apart.
+ return new Date(t+(mins(clock)-mins(facilityClockIn(t,zone)))*60000).toISOString();};
+/** A hospital day some days from today; the forms open with it written. */
+const dayFrom=(n:number)=>()=>new Date(Date.parse(facilityDay(new Date(),facilityZone())+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+const nameOfService=(r:Parameters<typeof serviceName>[0])=>bi(serviceName(r,"en"),serviceName(r,"fr"));
+/** The clinics, imaging rooms and doctors that can be booked, by name. A hospital with none of these kinds gets its whole active list, as at reception. */
+async function serviceField(k:string,en:string,fr:string,all=false):Promise<FieldDef|null>{
+ const r=await scheduling<{items:SchedRow[]}>("GET","resources/page",{query:{limit:100}});
+ if(!r.ok||!Array.isArray(r.data?.items))return null;
+ const active=r.data.items.filter(x=>!x.status||x.status==="ACTIVE"),kinds=active.filter(x=>!x.resource_type||x.resource_type==="CLINIC"||x.resource_type==="IMAGING"),list=all||!kinds.length?active:kinds;
+ return {k,en,fr,type:"select",req:true,opts:list.map(x=>[serviceName(x,"en")||"—",serviceName(x,"fr")||"—"] as const),vals:list.map(x=>x.id)};
+}
+/** May this person publish and close slots? The service says so with the hospital's setting. Not known: the buttons stay and the service decides. */
+async function slotRights(signal?:AbortSignal):Promise<{publish?:boolean;block?:boolean}>{
+ const r=await scheduling<{viewerMayPublish?:boolean;viewerMayBlock?:boolean}>("GET","reception-publish-settings",{signal});
+ return r.ok?{publish:r.data?.viewerMayPublish,block:r.data?.viewerMayBlock}:r.status===403?{publish:false,block:false}:{};
+}
 const availability:Conn={
  why:b("The scheduling service did not give the bookable slots.","Le service de rendez-vous n'a pas donné les plages réservables."),link:detailed("M02-S05"),
  actWhy:b("A new slot is made from a registered doctor or room, with its roster; the scheduling workbench does that.","Une plage se crée depuis un médecin ou une salle enregistrés, avec son tour de service ; le poste des rendez-vous le fait."),
- actFields:{a0:[stopReason]},
+ actFields:{a0:[stopReason]},noReason:["a0","a1"],quick:["a1"],
  list:async env=>{
-  const r=await pages("slots/page",env);
+  const [r,may]=await Promise.all([pages("slots/page",env),slotRights(env.signal)]);
   if(!r.ok)return r.res;
-  return {ok:true,cut:r.cut,rows:r.rows.map(s=>({id:s.id,ref:(s.resource_code??"")+" "+(s.starts_at?showTime(s.starts_at):""),state:/BLOCK/.test(s.status)?"OFF":"ACTIVE",version:s.version,at:s.created_at,
-   values:{f0:s.resource_code?codeWords(s.resource_code):"",f1:s.starts_at?weekday(s.starts_at):"",f2:s.starts_at?showTime(s.starts_at):"",f3:s.ends_at?showTime(s.ends_at):"",f4:""}}))};
+  return {ok:true,cut:r.cut,mayCreate:may.publish,rows:r.rows.map(s=>({id:s.id,ref:s.starts_at?showTime(s.starts_at):"",state:/BLOCK/.test(s.status)?"OFF":"ACTIVE",version:s.version,at:s.created_at,
+   // Closing and reopening is another right than reading: without it no button is offered.
+   ...(may.block===false?{stepsOf:"NONE"}:{}),
+   values:{f0:nameOfService(s),f1:s.starts_at?weekday(s.starts_at):"",f2:s.starts_at?showTime(s.starts_at):"",f3:s.ends_at?showTime(s.ends_at):"",f4:""}}))};
+ },
+ // What the service keeps of a slot: who or where, the day, the hours, and a repeat. The other drawn boxes have no place there and are not asked.
+ createFields:async()=>{
+  const who=await serviceField("f0","Doctor or room","Médecin ou salle",true);
+  return who&&[who,{k:"day",en:"Date",fr:"Date",type:"date",req:true,opts:[],init:dayFrom(0)},{k:"f2",en:"From",fr:"De",type:"time",req:true,opts:[]},{k:"f3",en:"To",fr:"À",type:"time",req:true,opts:[]},
+   {k:"repeat",en:"Repeats",fr:"Répétitions",type:"select",req:true,opts:[["Once","Une fois"],["Every week","Chaque semaine"],["Every weekday","Chaque jour ouvré"]],vals:["ONCE","WEEK","WEEKDAYS"],init:"ONCE"},
+   {k:"until",en:"Repeat until (if it repeats)",fr:"Répéter jusqu’au (si répété)",type:"date",req:false,opts:[]}];
+ },
+ create:async(v,key)=>{
+  // The choices could not be read, so the drawn text boxes were shown: free text names no doctor or room.
+  if(!v.day||!v.repeat)return {ok:false,status:503,error:"choices_not_read"};
+  const length=Number(v.f3?.slice(0,2))*60+Number(v.f3?.slice(3,5))-Number(v.f2?.slice(0,2))*60-Number(v.f2?.slice(3,5));
+  if(!(length>0))return {ok:false,status:422,error:"end_after_start"};
+  if(v.repeat==="ONCE")return taken(await scheduling("POST","slots",{body:{resourceId:v.f0,startsAt:instantOf(v.day,v.f2),endsAt:instantOf(v.day,v.f3)},idempotencyKey:key}),"slot_overlaps");
+  if(!v.until||v.until<v.day)return {ok:false,status:422,error:"repeat_until_required"};
+  const r=await scheduling<{slotsCreated?:number}>("POST","recurrence-rules",{body:{resourceId:v.f0,localStart:v.f2,durationMinutes:length,daysOfWeek:v.repeat==="WEEK"?[new Date(v.day+"T00:00:00Z").getUTCDay()||7]:[1,2,3,4,5],validFrom:v.day,validUntil:v.until},idempotencyKey:key});
+  return r.ok&&r.data?.slotsCreated===0?{ok:false,status:422,error:"no_slot_made"}:taken(r,"slot_overlaps");
  },
  acts:{
   a0:async(row,v,key)=>{const code=BLOCK_REASONS.find(r=>r.en===v.reasonCode)?.code;if(!code)return {ok:false,status:422,error:"reason_required"};
@@ -132,18 +180,101 @@ const availability:Conn={
   a1:async(row,v,key)=>act(await scheduling("POST","slots/"+row.id+"/unblock",{body:{expectedVersion:row.version},idempotencyKey:key})),
  },
 };
+/** Adding a patient needs the right to check who they are. undefined when the rights could not be read: the service then decides. */
+async function mayCheckIdentity():Promise<boolean|undefined>{
+ const r=await http<{capabilities?:string[]}>("GET","/api/clinical/my-capabilities");
+ return r.ok&&Array.isArray(r.data?.capabilities)?r.data.capabilities.includes("patient:identity-proof"):undefined;
+}
+/** The service answers at most 31 days of free times at once: one day less, so a change of clocks never refuses the read. */
+const READ_DAYS=30;
+/** What a waiting place asks for, kept while the list is shown: a free time is looked for in this service and between these days. */
+const wanted=new Map<string,{service?:string;from?:string|null;until?:string|null}>();
+/** The service adds a patient only with a check of who they are. The document seen, the person who came with them, or the date of birth they told. */
+const WITH:readonly (readonly [string,string,string])[]=[["MOTHER","Mother","Mère"],["FATHER","Father","Père"],["LEGAL_GUARDIAN","Guardian","Tuteur"],["NEXT_OF_KIN","Next of kin","Proche"]];
+async function identityFields():Promise<FieldDef[]>{
+ const r=await bff<ProofSettings>("registry","GET","identity-proof-settings"),takes=(kind:string)=>!r.ok||!r.data.evidenceKinds||r.data.evidenceKinds.split(",").includes(kind);
+ const seen=[...(takes("DOCUMENT")&&r.ok?documentTypes(r.data.documentTypes??"").map(d=>["DOCUMENT:"+d.code,"Seen: "+d.en,"Vu : "+d.fr] as const):[]),
+  ...(takes("GUARDIAN")?WITH.map(([code,en,fr])=>["GUARDIAN:"+code,"Came with: "+en,"Accompagné par : "+fr] as const):[]),
+  ...(takes("DEMOGRAPHICS")?[["DEMOGRAPHICS:","Date of birth asked","Date de naissance demandée"] as const]:[])];
+ return [{k:"identity",en:"Identity checked with",fr:"Identité contrôlée avec",type:"select",req:true,opts:seen.map(x=>[x[1],x[2]] as const),vals:seen.map(x=>x[0])},
+  {k:"born",en:"Date of birth told by the patient (if asked)",fr:"Date de naissance dite par le patient (si demandée)",type:"date",req:false,opts:[]}];
+}
+/** The check of one press, kept until its waiting place is saved: after a lost answer the same check is sent, so the patient is added once. */
+const checked=new Map<string,string>();
+async function identityCheck(v:Values,key:string):Promise<{ok:true;proofId:string}|{ok:false;res:ActResult}>{
+ const had=checked.get(key);if(had)return {ok:true,proofId:had};
+ const no=(status:number,error:string)=>({ok:false as const,res:{ok:false as const,status,error}});
+ const [kind,code]=(v.identity??"").split(":") as [Parameters<typeof proofBody>[1],string];
+ let name="";
+ if(kind==="DEMOGRAPHICS"){
+  if(!v.born)return no(422,"date_of_birth_required");
+  const d=await bff<{legalName:string|null}>("registry","GET","read/"+v.patient);
+  if(!d.ok||!d.data.legalName)return no(d.ok?422:d.status,d.ok?"evidence_mismatch":d.error);
+  name=d.data.legalName;
+ }
+ const body=proofBody("WAITLIST",kind,{name,dob:v.born??"",code:"",value:"",ref:code?code+":SEEN-AT-DESK":"",relation:kind==="GUARDIAN"?code:"",document:kind==="DOCUMENT"?code:""});
+ if(!body)return no(422,"invalid_evidence");
+ // The same choices keep their command until the registry answers, as at reception.
+ const intent=requestIntent("POST","registry/identity-proof/"+v.patient,body),commandId=clientIntents.id(intent);
+ const p=await bff<{token:string}>("registry","POST","identity-proof/"+v.patient,{body:{...body,commandId},idempotencyKey:commandId});
+ clientIntents.settle(intent,p.status);
+ if(!p.ok)return no(p.status,p.error);
+ const r=await scheduling<{proofId:string;patientRef:string}>("POST","patient-proofs",{body:{token:p.data.token}});
+ if(!r.ok)return no(r.status,r.error);
+ if(r.data.patientRef!==v.patient)return no(422,"evidence_mismatch");
+ checked.set(key,r.data.proofId);
+ return {ok:true,proofId:r.data.proofId};
+}
+const WAIT_STATE:Record<string,string>={WAITING:"NEW",OFFERED:"SENT",BOOKED:"OK",EXPIRED:"CLOSED",CANCELLED:"CLOSED"};
 const waitlist:Conn={
  why:b("The scheduling service did not give the waiting list.","Le service de rendez-vous n'a pas donné la liste d'attente."),link:detailed("M02-S04"),
- actWhy:b("Adding a patient needs a verified patient and a registered service, and giving a slot needs the slot chosen; the waiting-list form of the scheduling workbench does both.","Ajouter un patient demande un patient vérifié et un service enregistré, et attribuer une plage demande de la choisir ; le formulaire de liste d'attente du poste des rendez-vous fait les deux."),
+ actWhy:b("The other steps of the waiting list are taken on the earlier page.","Les autres étapes de la liste d'attente se font sur la page précédente."),
+ settled:["OK"],noReason:["a0","a2"],quick:["accept","expire"],
+ actFields:{a2:[{k:"reasonCode",en:"Reason",fr:"Motif",type:"select",req:true,opts:CLOSURE_REASONS.map(r=>[r.en,r.fr] as const),vals:CLOSURE_REASONS.map(r=>r.code),init:"PATIENT_REQUEST"}]},
+ // A time that was given waits for the patient's answer: the yes makes the appointment.
+ moreActs:[{id:"accept",en:"Patient accepts",fr:"Le patient accepte",icon:"check",from:["SENT"],to:"OK",by:["clerk"],second:false,reason:false,confirm:false},
+  {id:"expire",en:"Offer expired",fr:"Proposition expirée",icon:"hourglass",from:["SENT"],to:"CLOSED",by:["clerk"],second:false,reason:false,confirm:false}],
  list:async env=>{
-  const [w,res]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal})]);
+  const [w,res,mayCreate]=await Promise.all([pages("waitlist/page",env),scheduling<SchedRow[]>("GET","resources",{query:{limit:100},signal:env.signal}),mayCheckIdentity()]);
   if(!w.ok)return w.res;
-  const codes=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x.resource_code??""]));
-  return {ok:true,cut:w.cut,rows:w.rows.map(x=>({id:x.id,ref:x.id.slice(0,8).toUpperCase(),patientRef:x.patient_ref,version:x.version,at:x.created_at,
-   state:/ACCEPT|FULFIL/.test(x.status)?"DONE":/CANCEL|EXPIRE/.test(x.status)?"REJECTED":"NEW",
-   values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:codeWords(x.resource_code||codes.get(x.resource_id??"")||""),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}}))};
+  const named=new Map((res.ok&&Array.isArray(res.data)?res.data:[]).map(x=>[x.id,x]));
+  return {ok:true,cut:w.cut,mayCreate,rows:w.rows.map(x=>{wanted.set(x.id,{service:x.resource_id,from:x.preferred_from,until:x.preferred_until});
+   return {id:x.id,ref:x.created_at?showTime(x.created_at):"",patientRef:x.patient_ref,version:x.version,at:x.created_at,state:WAIT_STATE[x.status]??"NEW",
+    values:{f0:x.patient_ref?recordNumber(x.patient_ref):"",f1:nameOfService(x.resource_code?x:named.get(x.resource_id??"")??x),f2:x.priority!=null?String(x.priority):"",f3:day(x.preferred_from)}};})};
  },
- acts:{a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version},idempotencyKey:key}))},
+ createFields:async()=>{
+  const [service,identity]=await Promise.all([serviceField("f1","Service","Service"),identityFields()]);
+  return service&&[{k:"patient",en:"Patient",fr:"Patient",type:"patient",req:true,opts:[]},...identity,service,
+   {k:"f2",en:"Priority (1 is first)",fr:"Priorité (1 passe en premier)",type:"select",req:true,opts:"123456789".split("").map(n=>[n,n] as const),init:"5"},
+   {k:"f3",en:"Wanted from",fr:"Souhaité à partir du",type:"date",req:true,opts:[],init:dayFrom(3)},{k:"until",en:"Wanted until",fr:"Souhaité jusqu’au",type:"date",req:true,opts:[],init:dayFrom(14)}];
+ },
+ create:async(v,key)=>{
+  if(!v.identity||!v.until)return {ok:false,status:503,error:"choices_not_read"};
+  if(v.until<v.f3)return {ok:false,status:422,error:"invalid_period"};
+  const who=await identityCheck(v,key);
+  if(!who.ok)return who.res;
+  const r=await scheduling("POST","waitlist",{body:{patientRef:v.patient,proofId:who.proofId,resourceId:v.f1,priority:Number(v.f2),preferredFrom:instantOf(v.f3,"00:00"),preferredUntil:instantOf(v.until,"23:59")},idempotencyKey:key});
+  // Kept only while the answer is not known.
+  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))checked.delete(key);
+  return act(r);
+ },
+ // Give a slot: the free times of the wanted service on the wanted days, the only ones the service takes.
+ actCheck:{a0:async(row,lang,{signal})=>{
+  const fr=lang==="fr",w=wanted.get(row.id),now=Date.now(),from=Math.max(now,Date.parse(w?.from??"")||now),until=Math.min(Date.parse(w?.until??"")||Infinity,from+READ_DAYS*86400000);
+  const none={notes:[],stop:fr?"Aucune heure libre dans ce service pour les jours souhaités. Ajoutez une plage dans Disponibilités, ou retirez cette demande et ajoutez-la avec d’autres jours.":"No free time in this service on the wanted days. Add a slot in Doctor and room availability, or remove this request and add it with other days."};
+  if(!w?.service||until<=from)return none;
+  const r=await scheduling<{slots:{slotId:string;startsAt:string}[]}>("GET","resources/"+w.service+"/availability",{query:{from:new Date(from).toISOString(),to:new Date(until).toISOString(),limit:100},signal});
+  if(!r.ok||!Array.isArray(r.data?.slots))return {notes:[],stop:fr?"Les heures libres n’ont pas pu être lues. Fermez ce formulaire et réessayez.":"The free times could not be read. Close this form and try again."};
+  if(!r.data.slots.length)return none;
+  return {notes:[],fields:[{k:"slot",en:"Free time",fr:"Heure libre",type:"select",req:true,opts:r.data.slots.map(s=>[showTime(s.startsAt),showTime(s.startsAt)] as const),vals:r.data.slots.map(s=>s.slotId)},
+   {k:"answer",en:"Patient must answer before",fr:"Le patient doit répondre avant le",type:"date",req:true,opts:[],init:dayFrom(2)}]};
+ }},
+ acts:{
+  a0:async(row,v,key)=>taken(await scheduling("POST","waitlist/"+row.id+"/offer",{body:{expectedVersion:row.version,slotId:v.slot,expiresAt:instantOf(v.answer,"23:59")},idempotencyKey:key}),"slot_not_open"),
+  a2:async(row,v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/cancel",{body:{expectedVersion:row.version,reasonCode:v.reasonCode},idempotencyKey:key})),
+  accept:async(row,_v,key)=>taken(await scheduling("POST","waitlist/"+row.id+"/accept",{body:{expectedVersion:row.version},idempotencyKey:key}),"slot_not_open"),
+  expire:async(row,_v,key)=>act(await scheduling("POST","waitlist/"+row.id+"/expire",{body:{expectedVersion:row.version},idempotencyKey:key})),
+ },
 };
 
 /* ---------- M31 documents: workbench, signing and amendment, archive and print ---------- */
@@ -172,13 +303,12 @@ const m31Link=link("M31-S06");
  * first; the signing step finds nothing to sign before that. */
 const openDoc=(work:"sign"|"fill",steps:string[])=>(row:Row,step?:string)=>m31Link&&(!step||steps.includes(step))?m31Link+"?record="+encodeURIComponent(row.id)+"&do="+(row.state==="DONE"?"fill":work):null;
 /* A new document: the patient, the published template and the language. Its content is written next, on the template's own fields ("Fill"). */
-type M31Item={id:string;recordType:string;status:string;fields:Record<string,unknown>};
 const M31_ITEMS="/api/operations/proxy/M31/items",templateTitles=new Map<string,string>();
 async function documentFields():Promise<readonly FieldDef[]|null>{
- const r=await http<M31Item[]>("GET",M31_ITEMS);
- if(!r.ok||!Array.isArray(r.data))return null;
- const inUse=(type:string)=>r.data.filter(i=>i.recordType===type&&i.status==="PUBLISHED"),word=(v:unknown)=>String(v??"");
- const templates=inUse("TEMPLATE"),kept=inUse("RETENTION_CODE");
+ const items=await recordItems(async path=>{const r=await http<unknown>("GET","/api/operations/proxy/"+path);return r.ok?r.data:null;});
+ if(!items)return null;
+ const word=(v:unknown)=>String(v??"");
+ const templates=inUse(items,"TEMPLATE"),kept=inUse(items,"RETENTION_CODE");
  for(const x of templates)templateTitles.set(x.id,word(x.fields.title));
  const none=templates.length===0;
  return [{k:"patient",en:"Patient",fr:"Patient",type:"patient",req:true,opts:[]},
@@ -189,7 +319,36 @@ async function documentFields():Promise<readonly FieldDef[]|null>{
   ...(kept.length?[{k:"kept",en:"How long it is kept",fr:"Durée de conservation",type:"select" as const,req:true,
    opts:kept.map(x=>[word(x.fields.title),word(x.fields.title)] as const),vals:kept.map(x=>word(x.fields.retentionCode))}]:[])];
 }
+/** A document chosen on another page is named in the address; the form opens with that template chosen when the hospital uses it. */
+const templateNamed=(name:string)=>[...templateTitles].find(([,t])=>sameTemplate(t,name))?.[0];
+/** The rest of a document: its signed versions and its paper copies, with who printed them and why. The text itself is read on the archive's own page. */
+const documentPage:Pick<Conn,"parts"|"history">={
+ parts:async(row,{signal})=>{
+  const [r,names]=await Promise.all([http<ArchiveDetail>("GET",OPS+"/"+row.id,{signal}),staffNames().catch(()=>null)]);
+  if(!r.ok||!r.data)return null;
+  const d=r.data,word=(v:unknown)=>{const x=DOC_WORDS[String(v??"")];return x?words(x):codeWords(String(v??""));};
+  return [
+   {id:"document",title:b("Document","Document"),rows:[[b("Title","Titre"),d.title??""],[b("State","État"),word(d.status)],[b("Language","Langue"),d.language==="fr"?words(b("French","Français")):d.language==="en"?words(b("English","Anglais")):""],
+    [b("Signed on","Signé le"),day(d.signedAt)],[b("Kept until at least","À conserver au moins jusqu’au"),day(d.retentionReviewAt)]]},
+   {id:"versions",title:b("Versions","Versions"),table:{columns:[b("Version","Version"),b("What","Quoi"),b("Recorded on","Enregistré le")],rows:(d.versions??[]).map(v=>[String(v.documentVersion),word(v.disposition),day(v.recordedAt)])},
+    none:b("No version is signed yet.","Aucune version n’est encore signée.")},
+   {id:"prints",title:b("Paper copies","Copies papier"),table:{columns:[b("Printed on","Imprimé le"),b("Kind","Type"),b("Why","Pourquoi"),b("Printed by","Imprimé par")],
+    rows:(d.prints??[]).map(p=>[day(p.printedAt),word(p.printKind),p.purpose,names?.get(p.printedBy.toLowerCase())??""])},none:b("It was never printed.","Il n’a jamais été imprimé.")},
+  ];
+ },
+ history:async(row,{signal})=>{
+  const r=await http<ArchiveDetail>("GET",OPS+"/"+row.id,{signal});
+  if(!r.ok||!r.data)return null;
+  const line=(at:string,what:Both)=>({at,by:"",what:words(what)});
+  return [...(r.data.versions??[]).map(v=>line(v.recordedAt,DOC_WORDS[v.disposition]??b("Version recorded","Version enregistrée"))),...(r.data.prints??[]).map(p=>line(p.printedAt,b("Printed","Imprimé")))].sort((x,y)=>x.at.localeCompare(y.at));
+ },
+};
+/** Both languages in one value; the page shows the reader's. */
+const words=(x:Both)=>bi(x[0],x[1]);
+const DOC_WORDS:Record<string,Both>={DOCUMENT_DRAFT:b("Being written","En rédaction"),DOCUMENT_SIGNED:b("Signed","Signé"),DOCUMENT_AMENDED:b("Amended, waits for a signature","Modifié, en attente de signature"),
+ SIGNED:b("Signed","Signé"),RESIGNED:b("Signed after a change","Signé après modification"),AMENDMENT:b("Changed","Modifié"),ORIGINAL:b("First print","Première impression"),COPY:b("Copy","Copie"),REPRINT:b("Reprint","Réimpression")};
 const workbench:Conn={
+ ...documentPage,createFor:(about):Values=>{const t=templateNamed(about);return t?{template:t}:{};},
  createFields:documentFields,
  create:async(v,key)=>{
   const title=templateTitles.get(v.template??"");
@@ -226,6 +385,7 @@ function printPage(itemId:string,printId:string):Promise<boolean>{
 /** The print command of one press, kept until its paper came out: after a lost answer the very same command is sent, so no copy is counted twice. */
 const printAsked=new Map<string,Record<string,unknown>>();
 const signing:Conn={
+ ...documentPage,
  openAt:openDoc("sign",["a0","a2"]),
  why:b("The document service did not give the documents waiting for a signature.","Le service des documents n'a pas donné les documents en attente de signature."),link:m31Link,
  actWhy:b("Signing needs the signer's credential and the stored content digest, and an amendment needs its new content stored first; the signing panel of the document archive does both. The original signed version is never changed: an amendment is a new version with its reason.","La signature demande l'identifiant du signataire et l'empreinte du contenu enregistré, et un avenant demande d'abord d'enregistrer son nouveau contenu ; le panneau de signature des archives fait les deux. La version signée d'origine n'est jamais modifiée : un avenant est une nouvelle version avec son motif."),
@@ -233,6 +393,7 @@ const signing:Conn={
   return {ok:true,cut:r.cut,rows:r.docs.map(d=>docRow(d,"PENDING",{f0:d.title??"",f1:d.signatureRef?codeWords(d.signatureRef.split(":")[0]):"",f2:""}))};},
 };
 const archive:Conn={
+ ...documentPage,
  why:b("The document service did not give the signed documents.","Le service des documents n'a pas donné les documents signés."),link:m31Link,
  actWhy:b("Releasing a document to the patient is recorded from the document archive, which shows who receives it.","La remise d'un document au patient s'enregistre depuis les archives des documents, qui montrent qui le reçoit."),
  list:async env=>{const r=await m31Docs("DOCUMENT_SIGNED",env);if(!r.ok)return r.res;

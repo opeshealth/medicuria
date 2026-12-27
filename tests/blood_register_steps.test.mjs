@@ -151,3 +151,32 @@ test("the service asks a colleague's release only for the second check, never ag
  assert.match(store,/if\(action==Action\.SCREEN_REVIEW\)requireChecker\(a\);else a\.require\(action\.permission\);/);
  assert.match(store,/if\(action==Action\.SCREEN_REVIEW\)BloodWorkflow\.state\(/);
 });
+
+// 27 December 2026 (owner: no missing way to the next step, and a page shows everything about its record).
+test("the page of a bag shows its screening results, and the second person reads them before releasing it",async()=>{
+ const waiting=bag({state:"RECEIVED",screeningResults:1,originRef:"DON-9",collectedAt:"2026-12-25T08:00:00Z"});
+ begin({units:[waiting],donors:[],"policy-rows":rules,["screening/"+UNIT]:[{testCode:"HIV",resultCode:"NEGATIVE",recordedBy:NURSE,recordedAt:SOON}],["trace/"+UNIT]:[]});
+ const list=await BLOOD.intake.read(),line=list.rows.find(x=>x.key===UNIT);
+ assert.equal(line.st,"PENDING");assert.deepEqual(line.facts.map(([k,v])=>[k.en,v.en]),[["HIV","Negative"]]);
+ const own=await BLOOD.intake.detail(line);assert.deepEqual(own.extra.map(([k])=>k.en),["Collected on","Came from"],"the results are not written twice");
+ for(const id of ["units","discards"]){const d=await BLOOD[id].detail(row(waiting));assert.ok(d.extra.some(([k,v])=>k.en==="HIV"&&v.en==="Negative"),id);assert.deepEqual(d.log,[]);}
+ delete get["screening/"+UNIT];
+ const lost=await BLOOD.units.detail(row(waiting));assert.ok(lost.extra.some(([,v])=>v.en==="Could not be read"),"a failed read is said");
+});
+test("the page of a request leads to the cross-match still to do and to its bags",async()=>{
+ const file=async(o={})=>(await BLOOD.requests.detail({key:REQ,raw:ask(o),v:{}})).related;
+ begin({units:[bag({state:"RESERVED",reservation:{patientRef:PATIENT,requestRef:REQ,status:"ACTIVE"}}),bag({unitId:id(7),unitRef:"BAG-8"})],"lab-results":[lab({recordedAt:"2026-12-24T09:00:00Z"})]});
+ const [matches,bags]=await file();
+ assert.equal(matches.screen,"compat");assert.deepEqual(matches.rows.map(x=>[x.cells[0].en,x.ref]),[["Not done yet",REQ.slice(0,8).toUpperCase()]],"an older cross-match is not this request's");
+ assert.deepEqual(bags.rows.map(x=>x.ref),["BAG-7"]);
+ get["lab-results"]=[lab()];assert.deepEqual((await file())[0].rows.map(x=>x.ref),[id(6)]);
+ get["lab-results"]=[];assert.deepEqual((await file({status:"REFUSED"}))[0].rows,[]);
+ delete get["lab-results"];assert.equal((await file())[0].rows,null,"a list that was not read is not empty");
+});
+test("the page of a donor says why he was refused and leads to the bag that was collected",async()=>{
+ const donor=(o={})=>({key:id(8),raw:{donorId:id(8),status:"COLLECTED",bagRef:"DON-9",createdAt:"2026-12-25T08:00:00Z",registeredBy:NURSE,bagInUnits:false,...o},v:{}});
+ begin({units:[bag({originRef:"DON-9"})]});
+ let d=await BLOOD.donors.detail(donor());assert.deepEqual([d.related[0].screen,d.related[0].rows[0].ref],["intake","DON-9"]);assert.equal(d.log[0].what.en,"Donor registered");
+ d=await BLOOD.donors.detail(donor({bagInUnits:true}));assert.deepEqual([d.related[0].screen,d.related[0].rows[0].ref],["units","BAG-7"]);
+ d=await BLOOD.donors.detail(donor({status:"DEFERRED",deferralReason:"Low haemoglobin"}));assert.deepEqual(d.related,[]);assert.equal(d.extra[0][1],"Low haemoglobin");
+});

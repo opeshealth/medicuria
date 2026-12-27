@@ -340,7 +340,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   {detail&&<DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
-  {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
+  {detail==="batch"&&<BatchExpiryPage records={records} key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="count"&&<StockCountPage lang={lang} get={get} medicine={medicineName}/>}

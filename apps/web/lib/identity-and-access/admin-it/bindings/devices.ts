@@ -47,7 +47,8 @@ export const DEVICES:Binding={
 };
 const devGateway=new Map<string,string>();
 
-export const ENROLMENTS:Binding={
+/** "Enrol a device" opens the working form of the page: an approved model, the serial number, the place and the gateway. */
+export const ENROLMENTS:Binding={forms:true,
  /* Renew credentials: a device speaks through its gateway, so its credential is the gateway's signing key. The new public key is proposed to
     the device service and becomes active only when a second person approves it there (Gateway keys). */
  acts:{cred:{noReason:true,add:[{k:"pub",en:"New gateway public key (Ed25519, base64) — becomes active after a second person approves it",
@@ -59,14 +60,14 @@ export const ENROLMENTS:Binding={
   return {ok:true,items:d.items.map(x=>({...(x as R),_models:m.ok?m.items:[]}))};},
  map:(r,ctx)=>{const model=((r._models as R[])||[]).find(m=>s(m.model_ref)===s(r.model_ref)&&s(m.vendor_ref)===s(r.vendor_ref));
   devGateway.set(s(r.device_id),s(r.gateway_id));
-  return row(s(r.device_id),r.state==="PROPOSED"||r.state==="PENDING"?"SUBMITTED":stateOf(r.state),
+  return row(s(r.device_id),r.state==="PROPOSED"||r.state==="PENDING"?"SUBMITTED":r.state==="ENROLLED"||r.state==="MAPPED"?"DRAFT":stateOf(r.state),
    {serial:s(r.serial_ref),model:s(r.vendor_ref)+" / "+s(r.model_ref),proto:s(model?.protocol_ref),map:""},{title:s(r.serial_ref),at:s(r.last_seen_at)});},
  why:DEVICES_WHY
 };
 
-export const ASSOCIATIONS:Binding={
+export const ASSOCIATIONS:Binding={working:["create"],
  read:()=>dev("associations"),
- map:(r,ctx)=>row(s(r.association_id),stateOf(r.state),
+ map:(r,ctx)=>row(s(r.association_id),/* Waits for the check at the bedside. */r.state==="PENDING_VERIFICATION"?"DRAFT":stateOf(r.state),
   {patient:ctx.patient(r.patient_ref),device:s(r.device_label)||"",loc:s(r.location_ref),start:s(r.starts_at).slice(11,16)},
   {title:s(r.location_ref),at:s(r.starts_at)}),
  patientRefs:r=>[r.patient_ref],why:DEVICES_WHY,
@@ -74,7 +75,7 @@ export const ASSOCIATIONS:Binding={
   end:{noReason:true,run:async row=>devPost("associations/"+row.key+"/actions",{action:"END"})}}
 };
 
-export const QUARANTINE:Binding={
+export const QUARANTINE:Binding={working:["fix"],
  read:()=>dev("readings",{limit:100,status:"QUARANTINED"}),
  map:(r,ctx)=>row(s(r.reading_id??r.id),"HELD",{raw:s(r.source_code),value:s(r.value_num)+" "+s(r.unit),clock:s(r.clock_skew_seconds),
    patient:ctx.patient(r.patient_ref),error:word(ctx.lang,r.quarantine_reason)},{title:s(r.source_code),at:s(r.device_time)}),

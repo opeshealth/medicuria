@@ -87,11 +87,10 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /* The department open on its own page, and its active members: HR accepts nobody else as its head or its assistant head. */
  const openDep=view==="departments"&&key&&Array.isArray(depList)?depList.find(d=>String(d.name??"").toLowerCase()===key.toLowerCase()||String(d.code??"")===key)
   :undefined;
- const depStaff=useRead("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep?.id??""))+"/staff",!!openDep?.id,
-  b=>{const l=listOf(b);
-   return l?l.filter(r=>r.status==="ACTIVE"&&r.role==="MEMBER").map(r=>[String(r.id),String(r.givenName??"")+" "+String(r.familyName??"")
-    +(r.jobTitle?" · "+String(r.jobTitle):"")] as [string,string]):null;},
-  tick);
+ const depPeople=useRead("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep?.id??""))+"/staff",!!openDep?.id,
+  b=>listOf(b)?.filter(r=>r.status==="ACTIVE")??null,tick);
+ const depStaff=useMemo(()=>Array.isArray(depPeople)?depPeople.filter(r=>r.role==="MEMBER").map(r=>[String(r.id),String(r.givenName??"")+" "+String(r.familyName??"")
+    +(r.jobTitle?" · "+String(r.jobTitle):"")] as [string,string]):depPeople,[depPeople]);
  const leadHistory=useRead("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep?.id??""))+"/lead-history",!!openDep?.id,listOf,tick);
  const staffCount=useStaffCount(view==="staff"||view==="reports");
  const complaints=useGovList("complaints",view==="quality"||view==="home",tick);
@@ -213,7 +212,7 @@ export function useDirectorData(state:ShellState,profile:string|null){
  useAutoRefresh(reread,view==="home"&&!form&&!dlg,60_000);
  return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,
   cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,sheet,docTitle,docNode,doc,day,range,period,month,dayRows,
-  perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
+  perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
   belowPar,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,
   alertLevel,waiting,rostersWaiting,
   inbox,decidedOps,decided,askedMore,payRunId,payRun,emergency,twoSig};

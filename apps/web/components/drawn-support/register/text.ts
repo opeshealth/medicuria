@@ -31,6 +31,10 @@ const REFUSED:Record<string,Record<Lang,string>>={
  text_over_1000:{en:"The text is too long: this record keeps 1000 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 1000 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
  reason_required:{en:"Write the reason in a few words (500 letters at most).",fr:"Écrivez le motif en quelques mots (500 lettres au plus)."},
  invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},
+ appointment_required:{en:"Write the day and the time the patient is expected.",fr:"Écrivez le jour et l’heure où le patient est attendu."},
+ invalid_appointment:{en:"The day and time the patient is expected must be in the future.",fr:"Le jour et l’heure où le patient est attendu doivent être à venir."},
+ already_answered:{en:"This hospital has already answered this referral. Reload the list.",fr:"Cet hôpital a déjà répondu à cette référence. Rechargez la liste."},
+ facility_time_zone_required:{en:"The time zone of the hospital could not be read. Reload the page.",fr:"Le fuseau horaire de l’hôpital n’a pas pu être lu. Rechargez la page."},
  use_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
 };
 /** An emergency may go on with a written reason after one of these refusals (setting emergency_leaves_with_reason). */

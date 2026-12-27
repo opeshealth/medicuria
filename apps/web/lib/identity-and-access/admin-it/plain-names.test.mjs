@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createRequire} from "node:module";
 import {partWord, stateWord} from "../../../components/reliability/state-words.ts";
+import {SPEC} from "./spec.ts";
 
 const ts = createRequire(new URL("../../../package.json", import.meta.url))("typescript");
 /** A TypeScript file run with the given stand-ins for what it imports. */
@@ -18,7 +19,7 @@ const shared = {s, plain: s, arr: v => v ?? [], when: s, stateOf: s, versions: n
 const words = {partWord, stateWord};
 const notices = load("../../app-shell/notice-words.ts", {});
 const {DELIVERY} = load("./bindings/messages.ts", {"./shared": shared, "../../../../components/reliability/state-words": words, "../../../app-shell/notice-words": notices});
-const {BACKUPS, RECOVERY} = load("./bindings/reliability.ts", {"./shared": shared, "../../../../components/reliability/state-words": words});
+const {BACKUPS, RECOVERY} = load("./bindings/reliability.ts", {"../spec.ts": {SPEC}, "./shared": shared, "../../../../components/reliability/state-words": words});
 const ctx = lang => ({lang, who: s, patient: s});
 const ID = "7819b580-3c6c-3910-bd68-46d9b28a4514";
 

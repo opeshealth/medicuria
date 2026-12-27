@@ -50,9 +50,10 @@ import {FinancePostingButton} from "./StockFinancePosting";
 import {STOCK_SPEC,stockRecordName,type StockSpecPage} from "./stock-office-text";
 import {STOCK_ICON,stockHref} from "./StockOfficePages";
 import {useStockFilters} from "./StockFilterBar";
-import {showForm,useOpenOnce,useOpenStep} from "./open-step";
+import {showForm,stepHref,useOpenOnce,useOpenStep} from "./open-step";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
 import {NO_BUDGET} from "./order-sent";
+import {paidState,paidWord,recordHref} from "./purchase-words";
 import {batchKey,batchValues,codeWord,dueDay,invoiceChips,matchStateOf,piecesOnShelf,stockDay,transferNumber} from "./stock-words";
 import {heldAfterReceipt,isShortDated,nextReceiptNumber,openLines,receiptDefaults,receiptMissing,receiptToClose,releaseJobs,shortDatedRule,waitsForRelease} from "./receiving";
 import {readStaffNames,type StaffNameEntry} from "../../lib/hr/staff-names";
@@ -301,8 +302,8 @@ const CFG: Partial<Record<StockSpecPage, Cfg>> = {
   knownChips: [0, 1, 2, 3],
   cells: (r, w, lang) => [<span key="v"><b>{str(r.invoiceRef)}</b><small className={css.sub}>{str(r.supplierTitle) || str(r.supplierRef)}</small></span>,
    money(r.orderedMinor, r.currency, lang), money(r.acceptedMinor, r.currency, lang), money(r.amountMinor, r.currency, lang),
-   codePill(matchStateOf(r), matchStateOf(r) === "MATCHED" ? true : null, lang)],
-  detailHref: r => "/workforce/procurement/purchase-orders/" + str(r.itemId)},
+   <span key="m">{codePill(matchStateOf(r), matchStateOf(r) === "MATCHED" ? true : null, lang)}{paidState(r).key && <small className={css.sub}>{paidWord(paidState(r), lang === "fr") + (paidState(r).key === "PART" ? (lang === "fr" ? ", reste " : ", still ") + money(paidState(r).left, r.currency, lang) : "")}</small>}</span>],
+  detailHref: r => recordHref.invoice(r.itemId)},
  "three-way-match": {path: BUY + "three-way?limit=100",
   kpis: rows => [rows.length, rows.filter(r => str(r.state) === "BALANCED").length,
    rows.filter(r => str(r.state) === "DIFFERENCE").length, rows.filter(r => str(r.state) === "WAITING").length],
@@ -372,7 +373,7 @@ const DETAIL_LABELS: Record<string, [string, string]> = {
 };
 const DATE_KEYS = new Set(["dueDate", "dueDeliveryOn", "expiryDate", "receivedAt", "createdAt", "occurredAt", "recordedAt", "validFrom", "validUntil"]);
 /** The numbers by which another page may name a row of a list. */
-const STEP_KEYS = ["transferId", "movementId", "formId", "disposalId", "countId", "parId", "returnId", "adjustmentId", "itemId"];
+const STEP_KEYS = ["transferId", "movementId", "formId", "disposalId", "countId", "parId", "returnId", "adjustmentId", "contractId", "itemId"];
 /** All known facts of a row in the side panel. */
 function DetailPanel({row, lang, w, onClose, children, kind}: {row: Row; lang: Lang; w: Words; onClose: () => void; children?: ReactNode; kind?: string}) {
  const kv = Object.entries(row).filter(([k, v]) => DETAIL_LABELS[k] && v !== null && v !== "" && typeof v !== "object");
@@ -569,6 +570,13 @@ function RegisterForm({page, lang, w, onDone, onClose, start}: {page: StockSpecP
 /** Drawn head button of a page whose words list no action (7-stock-office.html: "New kit", "New disposal", "Set budget"): it opens the page's form. */
 const FORM_BUTTON: Partial<Record<StockSpecPage, [string, string]>> = {kits: ["New kit", "Nouveau kit"], disposal: ["New disposal", "Nouvelle destruction"], budgets: ["Set budget", "Fixer le budget"],
  "ward-par-levels": ["New par level", "Nouvelle dotation"]};
+/** The main step of a page, in its head as drawn (they stood in a bar under the list, or nowhere): form, words. The bar does not repeat them. */
+const HEAD_FORMS: Partial<Record<StockSpecPage, [string, string, string][]>> = {suppliers: [["newsup", "Register supplier", "Enregistrer un fournisseur"]],
+ "purchase-requisitions": [["newpr", "New requisition", "Nouvelle demande d’achat"]], returns: [["newret", "Return stock", "Retour de stock"]], "supplier-returns": [["newsret", "Return to supplier", "Retour au fournisseur"]],
+ "stores-and-bins": [["addbin", "Add bin", "Ajouter un casier"], ["addstore", "Add store", "Ajouter un magasin"]]};
+/** The right the service asks for the form behind a head button. The button is left out when the person is known not to hold it. */
+const HEAD_RIGHT: Partial<Record<StockSpecPage, string>> = {contracts: "m21:qualify", "invoice-matching": "m21:order", budgets: "m21:configure", "supplier-categories": "m21:configure", "cold-chain": "m22:receive", donations: "m22:receive",
+ "store-inspections": "m22:count", disposal: "m22:count", kits: "m22:reorder", "ward-par-levels": "m22:reorder", suppliers: "m21:create", "purchase-orders": "m21:create"};
 /** Icon of the drawn head button of a page; a plus where the drawing adds something. */
 const HEAD_ICON: Partial<Record<StockSpecPage, LucideIcon>> = {"cold-chain": Thermometer, "store-inspections": ClipboardCheck, "quality-complaints": MessageSquareWarning, "recall-and-quarantine": OctagonAlert};
 
@@ -605,6 +613,8 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const [receiving, setReceiving] = useState<string | null>(null);
  const [startWith, setStartWith] = useState<Record<string, string> | undefined>(undefined);
  const [startForm, setStartForm] = useState<string | undefined>(undefined);
+ const [headStart, setHeadStart] = useState(false);
+ const headMay = useCapabilities("operations", [HEAD_RIGHT[page]]), mayHead = headMay.can(HEAD_RIGHT[page]) !== false;
  // Words sent to the service: only for a list longer than what was read (ledger, audit trail); every other list is searched here.
  const [words, setWords] = useState("");
  // Issue notes and issued-vs-received come from the department request service.
@@ -639,7 +649,8 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
  const asked = useOpenStep();
  useOpenOnce(asked, data.state === "ok", ({step, on}) => {
   if (page === "receiving-queue") { if (step === "receive" && on) setReceiving(on); else showForm(document.getElementById("stock-intake")); return; }
-  if (step === "new") { const [itemId = "", bin = "", lot = ""] = on.split("|"); setStartWith({itemId, bin, lot}); setFormOpen(true); return; }
+  if (step === "new" && HEAD_FORMS[page]) { setHeadStart(true); return; }
+  if (step === "new") { const [itemId = "", bin = "", lot = ""] = on.split("|"); setStartWith(page === "contracts" ? {supplierId: itemId} : {itemId, bin, lot}); setFormOpen(true); return; }
   const row = on ? rows.find(r => STEP_KEYS.some(k => str((r as Row)[k]) === on)) : undefined; if (!row) return;
   setStartForm(step === "match" ? "match" : undefined); setSel(row);
  });
@@ -686,15 +697,17 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
   <StockItemsOutput lang={lang} all={rows} shown={shown} ready={data.state === "ok"} more={more}
    filter={shown.length === rows.length && !n ? "" : [q.trim(), chip ? chips[chip]?.label ?? "" : ""].filter(Boolean).join(" · ") || (lang === "fr" ? "filtres de la page" : "page filters")}/></>
   : RECONCILIATION_PAGES.includes(page) && spec.actions?.length === 2 ? <><PrepareForSignOff page={page} title={spec.title} label={spec.actions[0]} lang={lang} onSaved={() => setTick(t => t + 1)}/>{preview(spec.actions[1])}</>
-  : page === "suppliers" && spec.actions?.length ? preview(spec.actions[0])
-  : spec.actions?.length ? spec.actions.map(a => FORMS[page]
+  : HEAD_FORMS[page] ? <>{HEAD_FORMS[page]!.map(([id, en, fr], i) => <StockFormButton key={id + (i === 0 && headStart)} page={page} id={id} lang={lang} label={lang === "fr" ? fr : en} primary={i === 0} start={i === 0 && headStart} onSaved={() => { setSaved(true); setTick(t => t + 1); }}/>)}
+   {page === "suppliers" && spec.actions?.length ? preview(spec.actions[0]) : null}</>
+  : page === "purchase-orders" ? mayHead ? <Link className={cx("button-primary", css.btn)} href={stepHref("/workforce/procurement/purchase-requisitions", "new")}><Plus aria-hidden="true"/>{lang === "fr" ? "Nouvelle demande d’achat" : "New requisition"}</Link> : undefined
+  : spec.actions?.length ? !mayHead && FORMS[page] ? undefined : spec.actions.map(a => FORMS[page]
   ? <button key={a} type="button" className={cx("button-secondary", css.btn)} onClick={() => setFormOpen(true)}><HeadIcon aria-hidden="true"/>{a}</button>
   : <span key={a} className={css.line}>{a}</span>)
   : page === "issue-notes" ? <UrgentIssue lang={lang} onDone={() => setTick(t => t + 1)}/>
   : page === "reports" ? <FinancePostingButton lang={lang} inHead/>
-  : FORM_BUTTON[page] ? <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
+  : FORM_BUTTON[page] ? !mayHead ? undefined : <button type="button" className={cx("button-primary", css.btn)} onClick={() => setFormOpen(true)}><Plus aria-hidden="true"/>{FORM_BUTTON[page]![lang === "fr" ? 1 : 0]}</button> : undefined;
  return <StockShell>
-  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
+  <Head variant="stock" icon={STOCK_ICON[page]} title={spec.title} sub={(page === "cold-chain" ? coldHeading(cold, lang === "fr") : page === "receiving-queue" && straightToStock ? (lang === "fr" ? "Contrôlez à l’arrivée. Les articles acceptés entrent directement en stock" : "Check on arrival. Accepted goods go straight into stock") : page === "receiving-queue" && ownCheck ? (lang === "fr" ? "Les nouveaux articles restent en quarantaine jusqu’à leur contrôle" : "New goods stay in quarantine until they are checked") : page === "suppliers" && headMay.can(HEAD_RIGHT[page]) === true ? (lang === "fr" ? "Enregistrer, approuver et suivre les fournisseurs" : "Register, approve and monitor suppliers") : spec.sub) || undefined} actions={page === "stock-ledger" ? <FinancePostingButton lang={lang} inHead/> : actionButtons}/>
   {saved && !formOpen && <p className={css.line} role="status"><CircleCheck aria-hidden="true"/> {lang === "fr" ? "Enregistré." : "Recorded."}</p>}
   {kpis && <Kpis label={spec.title} items={kpis}/>}
   {page === "cold-chain" && data.state === "ok" && <ColdChainChart rows={rows} lang={lang}/>}
@@ -729,7 +742,7 @@ export function StockDrawnPage({page}: {page: StockSpecPage}) {
      })}/>}
    <StockPager page={at} pages={pages} onPage={setPg} lang={lang}/>
   </section>}
-  <StockFormBar page={page} lang={lang} omit={page === "issue-notes" ? ["urgissue"] : undefined} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
+  <StockFormBar page={page} lang={lang} omit={page === "issue-notes" ? ["urgissue"] : HEAD_FORMS[page]?.map(f => f[0])} row={sel ?? undefined} onSaved={() => setTick(t => t + 1)}/>
   {sel && <DetailPanel row={sel} lang={lang} w={w} kind={spec.title} onClose={() => setSel(null)}>
    {page === "suppliers" ? <SupplierSteps row={sel} lang={lang} onSaved={() => { setSel(null); setTick(t => t + 1); }}/> : <StockFormBar key={rk(sel, 0)} page={page} lang={lang} record start={startForm} omit={page === "issue-notes" && !sel.formId ? ["regular"] : matched ? ["match"] : undefined} row={sel} onSaved={() => { if (page === "issue-notes") setSel(null); setTick(t => t + 1); }} refText={str(sel.requestNo ?? sel.purchaseRef ?? sel.invoiceRef ?? sel.contractRef ?? sel.receiptRef ?? sel.returnRef ?? sel.sku ?? sel.title ?? sel.lot)}/>}
    {page === "items" && sel.retired === true && <p className={css.line} role="status">{(lang === "fr" ? "Article inactif. Motif : " : "Item out of use. Reason: ") + str(sel.retiredReason)}</p>}
@@ -1524,7 +1537,7 @@ function SupplierPerformancePanel({lang}: {lang: Lang}) {
   {rows === null ? <StateMessage kind="loading" lang={lang} message={fr ? "Chargement…" : "Loading…"}/>
    : rows.length === 0 ? <Empty>{fr ? "Aucune commande." : "No orders."}</Empty>
    : <Table caption={L.title} cols={[L.supplier, L.complete, L.quality, L.returns, L.onTime]} rows={rows.map((r, i) => ({key: str(r.supplierRef) + i, cells: [
-    str(r.supplierTitle) || str(r.supplierRef),
+    str(r.supplierTitle) ? <Link key="s" className={css.link} href={recordHref.supplier(r.supplierRef)}>{str(r.supplierTitle)}</Link> : str(r.supplierRef),
     (num(r.received) ?? 0) > 0 ? `${Math.round(((num(r.accepted) ?? 0) / (num(r.received) ?? 1)) * 100)} %` : "—",
     num(r.qualityIssues) ?? "—", num(r.returns) ?? "—", str(r.onTimeBasis) === "NO_DUE_DATE_RECORDED" ? (fr ? "Non enregistré" : "Not recorded") : "—"]}))}/>}
  </section>;

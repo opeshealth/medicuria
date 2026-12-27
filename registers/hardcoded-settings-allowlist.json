@@ -67,6 +67,22 @@
    "reason": "Matches an emergency desk case with reception's registration of the same coming, as sameComing on the triage screen: how records are paired, not a hospital choice."
   },
   {
+   "file": "apps/web/components/records/connections-21.ts",
+   "kind": "duration",
+   "text": "READ_DAYS=30",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The limit of the scheduling service itself: it refuses a reading of more than 31 days. The page only avoids asking for what would be refused."
+  },
+  {
+   "file": "apps/web/lib/office-reports/figures.ts",
+   "kind": "duration",
+   "text": "MONEY_DAYS=366",
+   "count": 1,
+   "category": "validation_bound",
+   "reason": "The limit of the billing service itself: GET payments/totals refuses more than 366 days (CashierService.totals). The page only avoids asking for what would be refused, and says so."
+  },
+  {
    "file": "apps/web/lib/print-lists/pharmacy.ts",
    "kind": "duration",
    "text": "SOON_DAYS=90",

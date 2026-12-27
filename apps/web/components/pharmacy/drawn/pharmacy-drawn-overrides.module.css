@@ -17,6 +17,8 @@
 
 /* Icons: Lucide in the places of the drawing's Tabler icon font, at the icon font's size */
 .host:global(.dw-5) svg{width:1em;height:1em;flex:none}
+/* The drawn ring is a chart, not an icon: it keeps its drawn size. */
+.host:global(.dw-5) :global(.ph-ring)>svg{width:120px;height:120px}
 .host:global(.dw-5) :global(.w)>svg{width:1.4em;height:1.4em}
 
 /* Controls */

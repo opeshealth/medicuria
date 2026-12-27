@@ -29,6 +29,7 @@ import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {cx} from "./Kit";
 import {useW} from "./words";
 import {InertHtml} from "../../print/InertHtml";
+import "../../print/paper-preview.css";
 
 const PAPERS:readonly Paper[]=["A4","A5","80mm"];
 type PrintLang="en"|"fr"|"bi";

@@ -26,7 +26,7 @@ export async function getRows(url:string,map:(rows:Rec[],body:unknown)=>RegRow[]
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(!res.ok)return {phase:phaseOf(res.status,body&&typeof body==="object"&&"error" in body?str((body as Rec).error):"")};
   const rows=asRows(body);
-  return rows?{phase:"ready",rows:map(rows,body)}:{phase:"unavailable"};
+  return rows?{phase:"ready",rows:map(rows,body),...(rows.length>=Number(/[?&]limit=(\d+)/.exec(url)?.[1]??Infinity)?{cut:true}:{})}:{phase:"unavailable"};
  }catch{return {phase:"unavailable"};}
 }
 /** A result of one of the module clients (blood bank, referrals, insurance) as a read result. */

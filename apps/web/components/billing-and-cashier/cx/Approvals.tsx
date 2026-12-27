@@ -21,6 +21,8 @@ import type {Act,Col} from "./Kit";
 import {listOf,numv,receiptNo,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {RecordLink} from "../../record-detail/RecordDetail";
+import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {atLeast} from "../../dashboards/cashier/finance-home";
 import {WrittenOff,useIns} from "./Insurance";
 import {api as insApi} from "../../../lib/insurance/client";
@@ -30,6 +32,9 @@ import {useW} from "./words";
 /** The corrections a hospital may want a second person for, by the service's kind. */
 const CORRECTIONS:Record<string,Req["kind"]>={CREDIT_NOTE:"Credit note",CHARGE_REVERSAL:"Charge reversal",TREASURY_TRANSFER:"Money transfer",PAYER_SHARE:"Payer share"};
 type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption"|"Write-off"|"Credit note"|"Charge reversal"|"Money transfer"|"Payer share";path:string};
+/** The bill or the receipt a request is about, so that it can be read before it is decided. Null when the request names neither. */
+const subjectPath=(r:Req):string|null=>r.kind==="Refund"?recordPath("payment",str(r.paymentId)):r.kind==="Cancellation"?recordPath("invoice",str(r.invoiceId))
+ :r.kind==="Credit note"||r.kind==="Payer share"?recordPath("invoice",str(r.subjectId)):null;
 export function Approvals(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
@@ -94,6 +99,7 @@ export function Approvals(){
    {r.kind==="Write-off"&&st(r)==="Approved"&&<WrittenOff r={r}/>}
    {alone&&!closed&&st(r)==="Waiting"&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}
    <Actions items={[st(r)==="Waiting"&&approve,st(r)==="Waiting"&&refuse,(r.kind==="Credit"||r.kind==="Exemption")&&st(r)==="Approved"&&revoke]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
+   {subjectPath(r)&&<Row><RecordLink href={subjectPath(r)} label={w("Open record")}/></Row>}
   </>;};
  const withN=(label:string,n:number|string|null)=>label+": "+(n===null?"—":n);
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;

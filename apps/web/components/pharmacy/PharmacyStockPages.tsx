@@ -15,7 +15,7 @@ import {SUBSTITUTION_VIEW} from "./drawn/route";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import Link from "next/link";
 import {lazy,Suspense,useEffect,useId,useMemo,useRef,useState,type ReactNode} from "react";
-import {AlertTriangle,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Coins,FileText,LayoutDashboard,MapPin,Pill,Send,Settings,SlidersHorizontal,X,CalendarClock,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardPlus,Clock,EyeOff,FolderOpen,Info,List,Lock,Plus,Printer,Replace,ShoppingCart,Tag as TagIcon,Trash2,Truck,Users} from "lucide-react";
+import {AlertTriangle,ArrowLeft,ArrowLeftRight,ArrowUpCircle,Coins,FileText,LayoutDashboard,MapPin,Pill,Send,Settings,SlidersHorizontal,X,CalendarClock,ChevronLeft,ChevronRight,ClipboardCheck,ClipboardPlus,Clock,EyeOff,FolderOpen,Info,List,Lock,MessageSquareWarning,Plus,Printer,Replace,ShoppingCart,Tag as TagIcon,Trash2,Truck,Users} from "lucide-react";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile,facilityToday} from "../../lib/facility-profile";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -237,7 +237,7 @@ const BATCH_TABS:[BatchTab,typeof MapPin][]=[["over",LayoutDashboard],["where",M
 /** The name of a medicine by its code, and a typed quantity of it in packs. */
 type MedicineWords=((code:unknown)=>string)&{packs:(code:unknown,quantity:unknown)=>string};
 /** One batch: quantity, expiry, movements, who received it, and the steps to hold it back, use it first or remove it. */
-export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:string;lang:Lang;get:PharmacyGet;medicine:MedicineWords;stateWord:(v:unknown)=>string}){
+export function BatchExpiryPage({batchId,lang,get,medicine,stateWord,records=true}:{/** May record movements; the service decides again. */records?:boolean;batchId:string;lang:Lang;get:PharmacyGet;medicine:MedicineWords;stateWord:(v:unknown)=>string}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];const profile=useFacilityProfile();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const batch=useRead<Row>(get,"batches/"+batchId,tick),moves=useRead<Row[]>(get,"movements",tick),batchDisp=useRead<Row[]>(get,"batches/"+batchId+"/dispenses",tick),stockAll=useRead<Row[]>(get,"stock",tick);
@@ -283,7 +283,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   {n!==null&&n<0?<Note tone="r" icon={AlertTriangle}><b>{y.expiredNote}</b></Note>:n!==null&&n<=90?<Note tone="r" icon={Clock}><b>{y.daysLeftNote(n)}</b></Note>:null}
   <div className={css.bar}>
    <Btn x={x} primary icon={Settings} label={y.manageBatch} onClick={show("manage")}/>
-   <Btn x={x} icon={SlidersHorizontal} label={y.adjustStock} onClick={adjust}/>
+   {records&&<Btn x={x} icon={SlidersHorizontal} label={y.adjustStock} onClick={adjust}/>}
    <Btn x={x} icon={Printer} label={y.printExpiryRecall} onClick={()=>setDoc("expiry")}/>
   </div>
   {deliveryGap!==0&&<Note tone="r" icon={AlertTriangle}><b>{y.deliveryGap(String(delivered),takenIn,String(Math.abs(deliveryGap)),deliveryGap>0)}</b></Note>}
@@ -297,7 +297,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
     ...(delivered!==null?[[y.deliveredBySupplier,delivered+(boughtUnit?" "+boughtUnit:"")] as [string,ReactNode],[y.takenInByPharmacy,takenIn+(unit?" "+unit:"")] as [string,ReactNode]]:[]),
     [y.status,batchWord(y,status,usable)],...(s(batch.statusReason)?[[y.reason,s(batch.statusReason)] as [string,ReactNode]]:[])]}/>
     {wait.length>0&&<Card title={y.waiting}>{wait.map(m=><div key={s(m.movementId)} className={css.line}><span>{x.moveType[s(m.movementType)]??s(m.movementType)} × {quantityWords(m.quantity,unit,lang)} · {s(m.reasonCode)?stateLabel(m.reasonCode,lang):s(m.sourceRef)||"—"}<br/><span className={css.g}>{y.proposedBy} {who(m.proposedBy)}</span></span>
-     <span><Link className={css.b+" "+css.row} href={screenPath("M13-S07")}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
+     <span><Link className={css.b+" "+css.row} href={["RETURN","ADJUST_OUT"].includes(s(m.movementType))?screenPath("M13-S07"):screenPath("M13-S06")+"?view=stock&tab=movements"}><Users aria-hidden="true"/><span>{y.approveReject}</span></Link></span></div>)}</Card>}</Card>}/>
   </>}
   {tab==="where"&&<Card title={y.batchTabs.where}><Table caption={y.batchTabs.where} head={y.whereCols} none={x.none} rows={balances.map(b=>[s(b.locationCode)?place(b.locationCode):"—",s(batch.batchNo)||"—",quantityWords(s(b.onHand)||"0",unit,lang),quantityWords(s(b.reserved)||"0",unit,lang),<Tag key="t" tone={batchTone(status,usable)}>{batchWord(y,status,usable)}</Tag>])}/></Card>}
   {(tab==="buy"||tab==="price")&&<><BatchSupplyTabs tab={tab} lang={lang} batchId={batchId} moves={moves||[]} batchNo={s(batch.batchNo)} productCode={s(batch.productCode)} onHand={qty}/>
@@ -305,22 +305,23 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord}:{batchId:s
   </>}
   {tab==="moves"&&<Card title={y.movements}><Table caption={y.movements} head={y.moveCols} none={x.none} rows={ledger.map(l=>[at(l.createdAt,"date"),stateWord(l.entryType),quantityWords(s(l.onHandDelta)||"0",unit,lang),who(l.actorId)])}/></Card>}
   {tab==="disp"&&Array.isArray(batchDisp)&&batchDisp.length>0&&<div className={css.bar}><Btn x={x} icon={Printer} label={lang==="fr"?"Imprimer la liste d’appel":"Print the call list"} onClick={()=>setDoc("calllist")}/></div>}
-  {tab==="disp"&&<Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt,"time"),patientNames(d.patientRef),quantityWords(d.quantity,d.unit,lang),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>}
+  {tab==="disp"&&<Card title={y.dispensedTo}>{batchDisp===false?<p className={css.g+" "+css.note}>{y.traceGap} <NotYet x={x}/></p>:<Table caption={y.dispensedTo} head={y.dispensedCols} none={x.none} rows={list(batchDisp||[]).map(d=>[at(d.handedOverAt??d.reservedAt),prescriptionHref(d.orderRef)?<Link key="p" className={css.med} href={prescriptionHref(d.orderRef)??"#"}>{patientNames(d.patientRef)}</Link>:patientNames(d.patientRef),quantityWords(d.quantity,d.unit,lang),s(d.recipientRef)||"—",s(d.handedOverBy)?who(d.handedOverBy):"—"])}/>}</Card>}
   {doc&&<DocPreview docId={doc} lang={lang} onClose={()=>setDoc(null)} data={{batch:{...batch,locationCode:balances.length===1?s(balances[0].locationCode):locations},dispenses:Array.isArray(batchDisp)?batchDisp:[],stock:Array.isArray(stockAll)?stockAll:[],med:medicine,person:v=>patientNames(v),today}}/>}
   {panel==="manage"&&<SideDrawer y={y} title={y.manageBatch+" · "+(s(batch.batchNo)||"—")} err={formErr} onClose={()=>setPanel("")}>
-   {status==="RECALLED"?<Note tone="r" icon={AlertTriangle}><b>{y.recalledFinal}</b></Note>:<>
+   {status==="RECALLED"?<Note tone="r" icon={AlertTriangle}><b>{y.recalledFinal}</b></Note>:(records||status==="QUARANTINED")&&<>
     <label className={css.f}>{status==="QUARANTINED"?y.releaseWhy:y.reason}<textarea rows={3} value={manWhy} onChange={e=>{setManWhy(e.target.value);setFormErr("");}}/></label>
     <div className={css.bar}>
      {status==="QUARANTINED"?<Btn x={x} primary icon={Lock} label={y.releaseBatch} onClick={act("quarantine-release",{reason:manWhy.trim()},y.releaseBatch)/* the release reason is kept by the server (ReleaseQuarantine.reason) */}/>
       :<Btn x={x} primary icon={Lock} label={y.quarantineWord} onClick={act("quarantine",{reason:manWhy.trim()},y.batchState.QUARANTINED)}/>}
-     <Btn x={x} icon={AlertTriangle} label={y.recallWord} onClick={act("recall",{reason:manWhy.trim()},y.batchState.RECALLED)}/>
+     {records&&<Btn x={x} icon={AlertTriangle} label={y.recallWord} onClick={act("recall",{reason:manWhy.trim()},y.batchState.RECALLED)}/>}
      {status==="ACTIVE"&&(batch.useFirst===true
       ?<Btn x={x} icon={ArrowUpCircle} label={y.removeUseFirst} onClick={()=>void postBatch("batches/"+batchId+"/use-first",{useFirst:false,reason:manWhy.trim()}).then(ok=>{if(ok){setFormNotice(y.useFirstRemoved);setPanel("");setTick(n=>n+1);}})}/>
       :<Btn x={x} icon={ArrowUpCircle} label={y.useFirst} off={!usable} onClick={act("use-first",{useFirst:true,reason:manWhy.trim()},y.markedUseFirst)}/>)}
     </div></>}
    <div className={css.bar}>
-    {status!=="RECALLED"&&<Btn x={x} icon={Truck} label={y.rts} onClick={show("return")} off={!hasStock}/>}
-    <Btn x={x} icon={Trash2} label={y.writeOff} onClick={adjust} off={!hasStock}/>
+    {records&&status!=="RECALLED"&&<Btn x={x} icon={Truck} label={y.rts} onClick={show("return")} off={!hasStock}/>}
+    {records&&<Btn x={x} icon={MessageSquareWarning} label={lang==="fr"?"Enregistrer une réclamation":"Record a claim"} onClick={()=>{setPanel("");setAsk(a=>({n:(a?.n??0)+1,kind:"claim",batch:{batchId,batchNo:batch.batchNo,productCode:batch.productCode},supplier:s(cost?.supplierRef)}));}}/>}
+    {records&&<Btn x={x} icon={Trash2} label={y.writeOff} onClick={adjust} off={!hasStock}/>}
     <Btn x={x} icon={TagIcon} label={y.shelfLabel} onClick={()=>{setPanel("");setDoc("shelf");}}/>
     <Btn x={x} icon={ShoppingCart} label={y.requestStores} onClick={()=>{setPanel("");setAsk(a=>({n:(a?.n??0)+1,kind:"request",code:s(batch.productCode)}));}}/>
    </div>
@@ -394,7 +395,7 @@ export function OutOfStockPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 // ---------------- Stock count ----------------
 const COUNT_STATUS:Record<string,string>={COUNTING:"Counting",NEEDS_REASONS:"Needs reasons",WAITING_APPROVAL:"Waiting approval",APPROVED:"Approved",REJECTED:"Rejected"};
 /** Stock count: start, enter what was counted, give a reason for each difference, decide. The stock changes only through the decision. */
-export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;medicine:MedicineWords}){
+export function StockCountPage({lang,get,medicine,records=true,approve=true}:{/** May count. */records?:boolean;/** May decide on a count. */approve?:boolean;lang:Lang;get:PharmacyGet;medicine:MedicineWords}){
  const x=PHARMACY_DETAIL_TEXT[lang],y=PHARMACY_STOCK_TEXT[lang];
  const [tick,setTick]=useState(0);
  const counts=useRead<Row[]>(get,"counts",tick);
@@ -473,7 +474,7 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
   {notice&&<p role="status">{notice}</p>}
   {counts===false&&<Retry x={x} lang={lang} onRetry={()=>setTick(n=>n+1)}/>}
   {!openId?<>
-  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/><Btn x={x} primary icon={ClipboardPlus} label={y.startCount} onClick={show("start")}/></div>
+  <div className={css.bar}><Back href={screenPath("M13-S06")} label={y.backStock}/>{records&&<Btn x={x} primary icon={ClipboardPlus} label={y.startCount} onClick={show("start")}/>}</div>
   <p className={css.g+" "+css.lead}>{y.countLead} {y.countGap}</p>
   <div className={css.bar}><input className={css.q} type="search" aria-label={y.search} placeholder={y.searchPlaceholder} value={q} onChange={e=>setQ(e.target.value)}/></div>
   <div className={css.bar} role="group" aria-label={y.countFilters}>{y.countChips.map((c,i)=><button key={c} type="button" className={css.b+(chip===i?" "+css.p:"")} aria-pressed={chip===i} onClick={()=>setChip(i)}>{c}{counts?` (${i===0?list(counts).length:list(counts).filter(r=>s(r.status)===["COUNTING","NEEDS_REASONS","WAITING_APPROVAL","APPROVED","REJECTED"][i-1]).length})`:""}</button>)}</div>
@@ -494,11 +495,11 @@ export function StockCountPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
      :[medicine(l.productCode),s(l.batchNo),place(l.locationCode),showDay(l.expiryDate),quantityWords(l.expectedOnHand,"",lang),quantityWords(l.countedOnHand,"",lang),(Number(s(l.variance)||0)>0?"+":"")+quantityWords(l.variance,"",lang),reasonWord(l.reasonCode)])}/>
    {dstatus!=="COUNTING"&&panel===""&&err&&<p className={css.err} role="alert">{err}</p>}
    {dstatus==="COUNTING"&&<div className={css.err} role="alert">{err}</div>}
-   {dstatus==="NEEDS_REASONS"&&<div className={css.bar}><Btn x={x} primary icon={Send} label={y.giveReasons} onClick={show("reasons")}/></div>}
-   {dstatus==="WAITING_APPROVAL"&&(mine?<Note tone="r" icon={Users}>{y.ownCount}</Note>:<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.decideCount} onClick={show("decide")}/></div>)}
+   {records&&dstatus==="NEEDS_REASONS"&&<div className={css.bar}><Btn x={x} primary icon={Send} label={y.giveReasons} onClick={show("reasons")}/></div>}
+   {dstatus==="WAITING_APPROVAL"&&(mine?<Note tone="r" icon={Users}>{y.ownCount}</Note>:!approve?<p className={css.g}>{lang==="fr"?"Le pharmacien approuve.":"The pharmacist approves."}</p>:<div className={css.bar}><Btn x={x} primary icon={ClipboardCheck} label={y.decideCount} onClick={show("decide")}/></div>)}
    {s(detailRow.decidedBy)&&<p className={css.g}>{y.decidedBy} {who(detailRow.decidedBy)} · {statusWord(dstatus)}</p>}
    <div className={css.bar}>
-    {dstatus==="COUNTING"&&<Btn x={x} primary icon={Send} label={y.submitCount} onClick={()=>void submit()}/>}
+    {records&&dstatus==="COUNTING"&&<Btn x={x} primary icon={Send} label={y.submitCount} onClick={()=>void submit()}/>}
     <Btn x={x} icon={Printer} label={y.countSheet} onClick={()=>setDoc("countsheet")}/>
     {dstatus!=="COUNTING"&&<Btn x={x} icon={Printer} label={y.varianceReport} onClick={()=>setDoc("variance")}/>}
    </div></>}

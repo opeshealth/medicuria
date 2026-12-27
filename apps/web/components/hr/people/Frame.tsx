@@ -24,6 +24,7 @@ import {jobChoices,type Lang} from "../../../lib/hr/people/model";
 import {M24} from "../ui";
 import {Btn} from "./blocks";
 import styles from "./people.module.css";
+import "../../print/paper-preview.css";
 
 export type FormField={k:string;label:string;type:"text"|"area"|"date"|"time"|"number"|"select"|"staff"|"dept"|"job"|"file";req?:boolean;opts?:[string,string][];hint?:string;
  /** shown but not editable (a value another path owns, such as the grade) */
@@ -171,13 +172,13 @@ function PreviewDialog({spec,onClose}:{spec:PreviewSpec;onClose:()=>void}){
    <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t("On screen","À l’écran")}</button>
   </div>
   {/* The paper stays mounted while the screen copy shows, so Print prints the paper either way. */}
-  <article ref={paperRef} hidden={view!=="paper"} className={`mc-lh-paper ${styles.paper} ${size==="A5"?styles.paperA5:size==="80mm"?styles.paper80:""}`}>
+  <div className="paper-stage" hidden={view!=="paper"}><article ref={paperRef} data-paper={size==="A5"?"a5":size==="80mm"?"receipt-80mm":"a4"} className={`mc-lh-paper paper-sheet ${styles.paper} ${size==="A5"?styles.paperA5:size==="80mm"?styles.paper80:""}`}>
    <PrintWatermark model={model}/>
    <PrintLetterhead model={model} lang={lang}/>
    <PrintTitle level="h1" lang={lang} title={spec.title} number={spec.no} date={today}/>
    {spec.body}
    <PrintFooter model={model} lang={lang} printedAt={today}/>
-  </article>
+  </article></div>
   {view==="screen"&&<div className={styles.screenCopy}><h3>{spec.title}</h3><p className="fnote">{spec.no} · {today}</p>{spec.body}</div>}
  </dialog>;
 }

@@ -208,3 +208,18 @@ test("the test catalog: scientist proposes, manager approves, and the list print
  assert.match(read(web+"components/print/ListOutput.tsx"),/<PrintLetterhead model=\{model\}/);assert.match(out,/documentKind="LAB_TEST_LIST"/);
  assert.match(out,/\.\.\.\(prices\?\["prices" as const\]:\[\]\)/,"no price column without the billing right");
 });
+
+// 27 December 2026 (owner: a button that is missing is added, and only for the job that may use it).
+test("the laboratory's buttons are complete and follow the rights the service asks for",()=>{
+ const pages=read(web+"components/lab/LabDrawnPages.tsx"),flow=read(web+"components/lab/drawn/LabFlow.tsx"),eq=read(web+"components/lab/drawn/LabQualityEquipment.tsx"),out=read(web+"components/lab/drawn/LabAnalyserSendout.tsx");
+ // The button of the ranges and of the critical limits proposes one of those.
+ assert.match(pages,/tab==="ranges"\?"REFERENCE_INTERVAL":tab==="critical"\?"CRITICAL_LIMIT"/);
+ // The patient's panel registers a paper request for that patient.
+ assert.match(flow,/!office&&mayRegister&&uuid\.test\(id\)&&/);assert.match(flow,/openRegister\(\{patient:id,encounter:null\}\)/);
+ // The daily control plan: offered only when the service says so, and it sends the version that was read.
+ assert.match(eq,/plan\?\.canChangePlan===true&&analyzers\.length/);assert.match(eq,/post\("qc-plan",\{analyzerCode:form\.code,controlLevel:form\.level,daily:form\.daily==="yes",expectedVersion:Number\(line\?\.version\?\?0\)/);
+ const java=n=>read("services/clinical-core/src/main/java/org/medicuria/laboratory/"+n+".java");
+ assert.match(java("LabQcPlanService"),/k\.guard\(a, "lab:config_propose"\)/);
+ for(const right of ["lab:result_enter","lab:config_propose"])assert.ok(eq.includes('may("'+right+'")'),right);
+ for(const right of ["lab:specimen","lab:result_enter","lab:verify","lab:config_review","lab:config_propose"])assert.ok(out.includes('"'+right+'"')&&java("LabSendoutService").includes('"'+right+'"'),right);
+});

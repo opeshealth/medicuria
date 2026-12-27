@@ -45,7 +45,7 @@ const machine=(id,status)=>({id,recordType:"ASSET",status,version:1,fields:{titl
 const holdsUrl="/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100";
 test("Commissioning shows unsafe equipment as unsafe, the same as the register, and keeps its steps",async()=>{
  let holds=[200,[{holdId:"h1",assetRef:"a1"},{holdId:"h2",assetRef:"a2"}]];
- const {conns}=await equipment(url=>url===holdsUrl?holds:url.endsWith("/M23/items")?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
+ const {conns}=await equipment(url=>url===holdsUrl?holds:/\/M23\/items(\?|$)/.test(url)?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
  const read=async k=>conns.CONNS_18[k].list({}),states=r=>Object.fromEntries(r.rows.map(x=>[x.id,x.state]));
  const page=await read("commissioning");
  assert.deepEqual(states(page),{a1:"ALERT",a2:"ALERT",a3:"OK",a4:"PENDING"});

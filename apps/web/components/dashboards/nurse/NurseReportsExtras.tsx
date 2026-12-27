@@ -24,6 +24,7 @@ import {workflowText} from "../office/ReceptionWorkflows";
 import {facilityToday} from "../../../lib/facility-profile";
 import {whyUnread,type Unread} from "../../../lib/dashboards/nurse.mjs";
 import {inDayCount,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
+import {addDays,isDay} from "../../statistics/periods";
 import {MORE_TEXT} from "./NurseMorePages";
 
 type Lang="en"|"fr";
@@ -189,6 +190,19 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
   samples:day!==today?{}:samples===null?{loading:true}:typeof samples==="string"?{failed:true,why:samples}:{value:samples},
   byRoute:doses===null?null:typeof doses==="string"?doses:Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
  };
+}
+
+/** Doses given on each of the seven days up to the chosen one: the same day summary, asked once for each day. null: that day was not read. */
+export function useDosesByDay(day:string,instant:(day:string,hhmm:string)=>string|null,enabled:boolean,again=0):{day:string;given:number|null}[]|null{
+ const [read,setRead]=useState<{key:string;rows:{day:string;given:number|null}[]}|null>(null);
+ // The key changes with the day and with the hospital time zone, and not on every drawing of the page.
+ const days=isDay(day)?Array.from({length:7},(_,i)=>addDays(day,i-6)):[],key=days.map(d=>{const b=dayBounds(d,instant);return d+"|"+(b?.from??"")+"|"+(b?.to??"");}).join(",");
+ useEffect(()=>{if(!enabled||!key)return;let live=true;
+  void Promise.all(key.split(",").map(async x=>{const [d,from,to]=x.split("|");if(!from||!to)return {day:d,given:null};
+   const r=await doseCall<{given?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to));
+   return {day:d,given:r.ok&&typeof r.data.given==="number"?r.data.given:null};})).then(rows=>{if(live)setRead({key,rows});});
+  return()=>{live=false;};},[key,enabled,again]);
+ return read&&read.key===key?read.rows:null;
 }
 
 /** "Doses by route" (Reports > Medicines), from the day figures. */

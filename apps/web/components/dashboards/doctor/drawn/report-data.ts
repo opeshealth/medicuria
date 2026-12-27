@@ -10,7 +10,8 @@ import {stillReading} from "../../../../lib/dashboards/report-reading.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {SOURCES,parsePlacement,resultsToReview,type Placement,type Result} from "../../../../lib/dashboards/doctor.mjs";
 import {QUEUE_API} from "../../../../lib/consultation/queue-client";
-import {myWorkTotalsUrl,parseMyWorkTotals,periodBounds,type MyWorkTotals} from "../../../../lib/dashboards/my-work-totals";
+import type {Range} from "../../../statistics/periods";
+import {MY_WORK_TOTALS_API,myWorkTotalsUrl,parseMyWorkTotals,periodBounds,type MyWorkTotals} from "../../../../lib/dashboards/my-work-totals";
 import {facilityDay} from "../../../../lib/facility-format";
 import {facilityToday} from "../../../../lib/facility-profile";
 import {listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
@@ -40,6 +41,12 @@ export function parseTotals(body:unknown):Totals|null{
   names:Object.fromEntries((Array.isArray(b.topDiagnoses)?b.topDiagnoses.map(obj):[]).filter(x=>s(x.display)).map(x=>[s(x.codeSystem)+s(x.code),s(x.display)])),
   rules:{reviewTargetMinutes:typeof r.reviewTargetMinutes==="number"?r.reviewTargetMinutes:DRAWN.reviewTargetMinutes,criticalResultBy:by("criticalResultBy"),overdueTaskBy:by("overdueTaskBy"),
    unsignedDocumentBy:by("unsignedDocumentBy"),openConsultationBy:by("openConsultationBy"),incidentBy:by("incidentBy")}};
+}
+
+/** The same totals for the period before: yesterday, or the same days of last week or last month. */
+export function usePeriodBefore(range:Range|null,zone:string|null):MyWorkTotals|null{
+ const b=range&&zone?{from:periodBounds("today",range.from,zone).from,to:periodBounds("today",range.to,zone).to,zone}:null;
+ return useJsonRead<MyWorkTotals>(b?MY_WORK_TOTALS_API+"?"+new URLSearchParams(b).toString():null,parseMyWorkTotals).data;
 }
 
 export type QueueRow={patientId:string;encounterId:string|null;state:string;startedBy:string;startedAt:string|null;queuedAt:string|null;reason:string;priorityEn:string;priorityFr:string;priorityCode:string;emergency:boolean};

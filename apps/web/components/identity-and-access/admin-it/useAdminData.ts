@@ -10,7 +10,7 @@ import type {Lang,Row} from "../../../lib/identity-and-access/admin-it/model";
 import {useWho} from "../AccessFrame";
 
 export type Phase="loading"|"ready"|"signin"|"forbidden"|"error"|"offline"|"off"|"none";
-export type Read={phase:Phase;raws:Record<string,unknown>[];stepsUnread?:"forbidden"|"error"};
+export type Read={phase:Phase;raws:Record<string,unknown>[];stepsUnread?:"forbidden"|"error";cut?:boolean};
 type Raws=Record<string,unknown>;
 
 /**
@@ -32,7 +32,7 @@ export function useAdminData(pages:string[]){
    if(!b){setReads(prev=>({...prev,[p]:{phase:"none",raws:[]}}));return;}
    let r;
    try{r=await b.read();}catch{r={ok:false as const,kind:"error" as const,code:"unavailable"};}
-   if(r.ok)setReads(prev=>({...prev,[p]:{phase:"ready",raws:r.items as Raws[],stepsUnread:r.stepsUnread}}));
+   if(r.ok)setReads(prev=>({...prev,[p]:{phase:"ready",raws:r.items as Raws[],stepsUnread:r.stepsUnread,cut:r.cut}}));
    else if(!quiet)setReads(prev=>({...prev,[p]:{phase:r.kind,raws:[]}}));
   }));
  },[key]);

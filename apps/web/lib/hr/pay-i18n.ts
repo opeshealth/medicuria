@@ -265,7 +265,6 @@ const D = {
  "doc.noComponents": ["This run has no lines.", "Cette paie n’a pas de lignes."],
  "doc.code": ["Code", "Code"],
  "doc.entry": ["Accounting entry", "Écriture comptable"],
- "doc.entryOff": ["The accounting entry needs the chart of accounts, which no service holds yet.", "L’écriture comptable exige le plan comptable, qu’aucun service ne tient encore."],
  "doc.year": ["Yearly pay summary", "Récapitulatif annuel"],
  // ---- approvals
  "approvals.title": ["Waiting for approval", "À approuver"],

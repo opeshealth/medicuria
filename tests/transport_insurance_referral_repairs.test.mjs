@@ -357,3 +357,18 @@ test("the claim page names a second person for the insurer's answer and the writ
  assert.match(page,/asked\?\.own_decision_allowed===true\?/);
  for(const x of [...page.matchAll(/two(?:Answer|WriteOff)===(?:true|false)\?("[^"]+")/g),...page.matchAll(/:("[^"]+unless your hospital lets one person do both\.")/g)])assert.ok(words.includes(x[1]+":"),x[1]);
 });
+test("a read as long as its limit is marked as cut, also when only some of its rows stand in the register",async()=>{
+ const {INSURANCE}=await import("../apps/web/components/drawn-support/register/connect-insurance.ts"),kept=globalThis.fetch;
+ const claims=n=>Array.from({length:n},(_,i)=>({id:String(i).padStart(8,"0")+"-1111-4111-8111-111111111111",status:i%3?"SUBMITTED":"DRAFT",total_minor:1}));
+ try{
+  for(const [n,cut] of [[100,true],[99,false]]){
+   globalThis.fetch=async url=>/\/claims(\?|$)/.test(String(url))&&!/registers/.test(String(url))?Response.json(claims(n)):Response.json([]);
+   const r=await INSURANCE.submissions.read();assert.equal(r.phase,"ready");assert.ok(r.rows.length&&r.rows.length<n);assert.equal(!!r.cut,cut);
+  }
+ }finally{globalThis.fetch=kept;}
+ const trips=n=>Array.from({length:n},(_,i)=>({trip_id:String(i),status:i%2?"DISPATCHED":"REQUESTED"}));
+ for(const [n,cut] of [[50,true],[49,false]]){
+  answers={board:{trips:trips(n),vehicles:[]},"registers/trips":[],"registers/assign":[]};
+  assert.equal(!!(await TRANSPORT.trips.read()).cut,cut);
+ }
+});

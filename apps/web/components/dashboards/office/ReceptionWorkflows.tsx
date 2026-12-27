@@ -25,6 +25,7 @@ import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {copiesReleased,recordPrintRelease,releaseRef,type PrintRelease} from "../../print/print-release";
 import {InertHtml} from "../../print/InertHtml";
+import "../../print/paper-preview.css";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:

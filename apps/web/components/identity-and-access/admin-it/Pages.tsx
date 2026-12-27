@@ -27,6 +27,8 @@ import {decideSettings,proposeSettings,readModuleRows,readSettings,saveModuleRow
 import {Unsaved} from "../../facility-configuration/under-settings";
 import {MODULE_ROWS} from "../../../lib/identity-and-access/admin-it/module-rows.mjs";
 import {FieldHelp} from "../../facility-configuration/Explain";
+import {RegisterReport,rowInPeriod,useOfficePeriod} from "../../office-reports/OfficeReports";
+import {OW} from "../../office-reports/words";
 import css from "./admin-it.module.css";
 
 /** My work: only what this person can really do, for every part of the job (`profile`), and the way to each record. `job` is the job's own title; without it the drawing's words stand. */
@@ -104,19 +106,21 @@ export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
  const roles=rolesOf(role,profile),regs=registersOf(roles);
  const data=useRegisters(roles);
  const preview=usePreview(data.lang);
- const {lang}=data,t=TEXT[lang];
+ const {lang}=data,t=TEXT[lang],period=useOfficePeriod("all");
  return <Dw15 className={css.root}>
   <Head icon="chart-bar" title={t.reports} sub={t.reportsSub}/>
+  <RegisterReport period={period} lang={lang} sources={regs.map(p=>({id:p,name:bi(SPEC.screens[p].n,lang),phase:data.reads[p]?.phase,rows:(data.rows[p]??[]).map(r=>({state:stateText(r.st,lang),at:r.at})),cut:data.reads[p]?.cut}))}>
   <div className="grid3">{regs.map(p=>{
-   const s=SPEC.screens[p],ph=data.reads[p]?.phase,rows=data.rows[p]??[];
-   const states=[...new Set(rows.map(r=>r.st))];
+   const s=SPEC.screens[p],ph=data.reads[p]?.phase,rows=data.rows[p]??[],inside=rows.filter(r=>rowInPeriod(r.at,period.range));
+   const states=[...new Set(inside.map(r=>r.st))];
    const name=bi(s.n,lang);
    const cols=s.f.slice(0,3);
    return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
      onClick={()=>preview.open({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}})}/>}>
-    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),rows.filter(r=>r.st===k).length] as [string,number])} empty={t.nothingRecorded}/>
+    {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),inside.filter(r=>r.st===k).length] as [string,number])} empty={period.range?OW[lang].nothing:t.nothingRecorded}/>
      :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
+  </RegisterReport>
   {preview.node}
  </Dw15>;
 }

@@ -6,7 +6,7 @@
  */
 import {isPatientNumber,patientNumberSearch,samePatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {cachedGetJson} from "../../../lib/request-cache.mjs";
-import {allUnits,api,type LabResult,type Result,type Trace,type TxEvent,type OpenReaction,type Unit} from "../../../lib/blood-bank/client";
+import {allUnits,api,type LabResult,type Result,type Trace,type TxEvent,type OpenReaction,type Screening,type Unit} from "../../../lib/blood-bank/client";
 import {pastValidity,readBloodOptions,reasonMissing,type BloodProduct} from "../../../lib/blood-bank/options";
 import {b,day as utcDay,fromClient,str,upper,words} from "./connect-util";
 import {decisionOf,patientGroupOf,REVIEW,SECOND_CHECK} from "./blood-second-check";
@@ -18,7 +18,7 @@ import {findPatients} from "../../../lib/registry/find-patients";
 import {paymentWords} from "../../../lib/payment-state";
 import {clientIntents,keptCommands,requestIntent} from "../../../lib/uuid";
 import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../../lib/facility-profile";
-import type {ActResult,Bi,Choices,Connector,Connectors,Field,Input,RegRow} from "./types";
+import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,RegRow,RelatedList} from "./types";
 
 const base="/workforce/blood-bank";
 const WHY_CODED:Bi=b("the blood bank service takes a coded reason (letters, digits and . _ : / -) and the unit's version, not a free note, and some steps also need a scanned bag or a named person. Use the working screen.",
@@ -67,6 +67,23 @@ const unitHistory=async(row:RegRow)=>{
  if(!r.ok)return r.status===403?{unread:b("The history of a bag is shown only to the people who may read the blood bank's trace.","L’historique d’une poche n’est montré qu’aux personnes autorisées à lire la traçabilité de la banque de sang.")}:null;
  return {log:unitLog(r.data,id=>personOf(names,id))};
 };
+/** The screening results of a bag as lines: the test and its answer, in the words of the forms. null: they could not be read. */
+const screeningLines=async(unitId:string):Promise<Extra|null>=>{
+ const r=await api<Screening[]>("GET","screening/"+unitId);
+ return r.ok&&Array.isArray(r.data)?r.data.map(x=>[TEST[upper(x.testCode)]??b(words(x.testCode),words(x.testCode)),RESULT[upper(x.resultCode)]??b(words(x.resultCode),words(x.resultCode))]):null;
+};
+const RESULTS_UNREAD:[Bi,Bi]=[b("Screening results","Résultats du dépistage"),b("Could not be read","N’ont pas pu être lus")];
+/** The page of a bag: its history, and what the service knows that the drawn columns do not carry (collection, origin, screening results). */
+const unitFile=async(row:RegRow)=>{
+ const u=row.raw as Partial<Unit>|undefined;if(!u?.unitId)return {};
+ // The results already stand on a bag that waits for its second check (row.facts).
+ const [history,tests]=await Promise.all([unitHistory(row),row.facts?Promise.resolve<Extra>([]):screeningLines(u.unitId)]);
+ const extra:Extra=[...(u.collectedAt?[[b("Collected on","Prélevée le"),showTime(u.collectedAt,{part:"date"})] as [Bi,string]]:[]),
+  ...(str(u.originRef)&&u.originRef!=="NOT_RECORDED"?[[b("Came from","Provenance"),str(u.originRef)] as [Bi,string]]:[]),
+  ...(upper(u.state)==="RESERVED"&&u.reservation?.holdUntil?[[b("Kept until","Gardée jusqu’au"),showTime(u.reservation.holdUntil)] as [Bi,string]]:[]),...(tests??[RESULTS_UNREAD])];
+ return {...(history??{unread:HISTORY_UNREAD}),extra};
+};
+const HISTORY_UNREAD:Bi=b("The history could not be read. This does not mean there is none.","L’historique n’a pas pu être lu. Cela ne veut pas dire qu’il n’y en a pas.");
 /** What the person wrote, or null when it is longer than the service keeps (500): then it is refused with a sentence, never cut. */
 const words500=(v:unknown):string|null=>{const x=str(v).trim();return x.length>500?null:x;};
 const done=(r:{ok:true}|{ok:false;error:string;status:number}):ActResult=>r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
@@ -227,7 +244,7 @@ const withReason=async(input:Input,go:(reasonCode:string)=>ReturnType<typeof uni
  return code?done(await go(code)):fail("reason_required");
 };
 const units:Connector={
- detail:unitHistory,
+ detail:unitFile,
  read:async()=>{
   const [all,rules]=await Promise.all([allUnits(),rulesInForce()]);
   const r=fromClient(all,list=>list.map(u=>{
@@ -261,11 +278,14 @@ const units:Connector={
  * on hold: it can only be destroyed (service rule), so it reads Refused and never offers "Release to stock". */
 const intakeState=(u:Unit)=>upper(u.state)==="QUARANTINED"?"REJECTED":(u.screeningResults??0)>0?"PENDING":"HELD";
 const intake:Connector={
+ detail:unitFile,
  read:async()=>{
   const [open,bags,rules,options]=await Promise.all([allUnits({open:"true"}),allPages<Donor>("donors",{awaitingIntake:"true"}),rulesInForce(),readBloodOptions()]);
   const r=fromClient(open,list=>list.filter(u=>["RECEIVED","QUARANTINED"].includes(upper(u.state))).map(u=>
    unitRow(u,intakeState(u),{f0:str(u.originRef)&&u.originRef!=="NOT_RECORDED"?str(u.originRef):u.unitRef,f1:day(u.collectedAt),f2:productWord(u.productCode),f3:u.groupCode,f4:str(u.storageCode)||str(u.intakeStorageCode)})));
   if(r.phase!=="ready")return r;
+  // The person who releases a bag reads its results on the form, not only on another page. The first 40 bags that wait; the page of a bag always shows them.
+  await Promise.all(r.rows.filter(x=>x.st==="PENDING").slice(0,40).map(async x=>{const lines=await screeningLines(x.key);if(lines?.length)x.facts=lines;}));
   // Bags just collected from donors and not received yet come first, as New. "fill" is what the Receive a unit form starts with for that bag:
   // the bag number and the collection day are not typed again; the blood group and the place are never guessed.
   const fromDonors:RegRow[]=(bags.ok?bags.data:[]).map(x=>({id:str(x.bagRef),key:x.donorId,st:"NEW",raw:x,at:x.updatedAt??null,log:[],
@@ -539,6 +559,7 @@ const sendOnce=async(route:string,body:Record<string,unknown>)=>{
  return r;
 };
 const discards:Connector={
+ detail:unitFile,
  read:async()=>fromClient(await allUnits({state:"DISCARDED"}),l=>l.filter(u=>upper(u.state)==="DISCARDED").map(u=>
   unitRow(u,"DONE",{f0:u.unitRef,f1:""}))),
  rights:{create:"m15:discard"},
@@ -551,7 +572,7 @@ const discards:Connector={
  classic:base+"/blood-unit-inventory?classic=1",
 };
 /** Donors and collection (V621, GET/POST M15/donors, POST M15/donors/{id}/step). Eligibility is judged by the service against the facility's donor limits. */
-type Donor={donorId:string;donorRef:string;name:string;sex:string;ageYears:number;telephone?:string|null;screeningAnswers:string;haemoglobinGdl:number;status:string;
+type Donor={donorId:string;donorRef:string;name:string;sex:string;ageYears:number;telephone?:string|null;screeningAnswers:string;haemoglobinGdl:number;status:string;registeredBy?:string|null;
  bagRef?:string|null;deferralReason?:string|null;version:number;createdAt?:string;updatedAt?:string;bagInUnits?:boolean};
 const DONOR_ST:Record<string,string>={REGISTERED:"NEW",ELIGIBLE:"PROGRESS",COLLECTED:"DONE",DEFERRED:"REJECTED"};
 /** One step of a donor's file, sent once per intent, with the reason when one was written. */
@@ -559,7 +580,19 @@ const donorStep=(action:string)=>async(row:RegRow,input:Input):Promise<ActResult
  const r=await sendOnce("donor-step/"+row.key,{expectedVersion:row.version,action,reason:str(input.why).trim()||null,...(codeOf(input.bag)?{bagRef:codeOf(input.bag)}:{})});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
+/** What a donor's page also shows: why the donor was refused, who registered them, and the bag that was collected with the way to it. */
+const donorFile=async(row:RegRow)=>{
+ const x=row.raw as Donor,bag=str(x.bagRef);
+ const [names,units]=await Promise.all([staffNames(),upper(x.status)==="COLLECTED"&&bag&&x.bagInUnits?allUnits():null]);
+ const mine=units?.ok?units.data.filter(u=>u.unitRef===bag||u.originRef===bag):[];
+ const related:RelatedList[]=upper(x.status)!=="COLLECTED"||!bag||units&&!units.ok&&units.status===403?[]:[{id:"bag",screen:x.bagInUnits?"units":"intake",title:b("Bag collected","Poche prélevée"),
+  columns:[b("Bag number","Numéro de poche"),b("State","État")],none:b("This bag is not in the inventory.","Cette poche n’est pas dans l’inventaire."),
+  rows:!x.bagInUnits?[{cells:[bag,b("Not received by the blood bank yet","Pas encore réceptionnée par la banque de sang")],ref:bag}]:units?.ok?mine.map(u=>({cells:[u.unitRef,bagState(u)],ref:u.unitRef})):null}];
+ return {related,extra:str(x.deferralReason)?[[b("Why the donor was refused","Motif du refus"),str(x.deferralReason)]] as Extra:[],
+  log:x.createdAt?[{at:x.createdAt,by:personOf(names,x.registeredBy),what:b("Donor registered","Donneur enregistré")}]:[]};
+};
 const donors:Connector={
+ detail:donorFile,
  read:async()=>fromClient(await allPages<Donor>("donors"),l=>l.map(x=>({id:x.donorRef,key:x.donorId,st:DONOR_ST[upper(x.status)]??"NEW",version:x.version,raw:x,
   at:x.createdAt??null,log:[],v:{f0:x.name,f1:upper(x.sex)==="MALE"?"Male":"Female",f2:String(x.ageYears),f3:str(x.telephone),f4:x.screeningAnswers,f5:String(x.haemoglobinGdl),f6:str(x.bagRef)}}))),
  rights:{create:"m15:intake",act:{a0:"m15:intake",a1:"m15:intake",a2:"m15:intake"}},
@@ -600,6 +633,24 @@ const releaseLog=(x:BloodReq,names:Map<string,string>)=>[
 const lineOf=(text:string,label:string)=>text.split("\n").find(l=>l.startsWith(label+": "))?.slice(label.length+2).trim()??"";
 const indicationOf=(text:string)=>text.split("\n").filter(l=>!/^(Ward|Prescriber): /.test(l)).join("\n").trim();
 const REQ_ST:Record<string,string>={REQUESTED:"NEW",ACKNOWLEDGED:"PROGRESS",CROSSMATCHED:"PROGRESS",RESERVED:"PROGRESS",ISSUED:"PROGRESS",CLOSED:"DONE",CANCELLED:"REJECTED",REFUSED:"REJECTED"};
+/** The state of a bag in words, on the page of a donor or of a request. */
+const BAG_STATE:Record<string,Bi>={RECEIVED:b("Being tested","En cours d’analyse"),QUARANTINED:b("Held: do not use","Bloquée : ne pas utiliser"),AVAILABLE:b("In stock","En stock"),RESERVED:b("Kept for the patient","Gardée pour le patient"),
+ ISSUED:b("Issued","Délivrée"),ADMINISTERED:b("Transfused","Transfusée"),RETURNED:b("Returned: to check","Retournée : à vérifier"),DISCARDED:b("Destroyed","Éliminée")};
+const bagState=(u:Unit):Bi=>BAG_STATE[upper(u.state)]??b(words(u.state),words(u.state));
+const MATCH_STATE:Record<string,Bi>={RECORDED:b("Waiting for a second person","En attente d’une deuxième personne"),VERIFIED:b("Verified","Validée"),REJECTED:b("Refused","Refusée"),REVOKED:b("Withdrawn","Retirée")};
+/** What was done for a request: the cross-matches of the patient since it was asked, and the bags kept or issued for it. A request without a cross-match
+ * leads to the one to do, with the patient already chosen. A list this job may not read is left out. */
+const requestFile=async(x:BloodReq):Promise<RelatedList[]>=>{
+ const [tests,bags]=await Promise.all([api<LabResult[]>("GET","lab-results",{query:{limit:200}}),allUnits()]);
+ const made=tests.ok?tests.data.filter(t=>t.kind==="CROSSMATCH"&&t.patientRef===x.patientRef&&str(t.recordedAt)>=str(x.createdAt)):null;
+ const toDo=["REQUESTED","ACKNOWLEDGED"].includes(upper(x.status))&&!made?.some(t=>t.status==="RECORDED"||t.status==="VERIFIED");
+ const denied=(r:Result<unknown>)=>!r.ok&&r.status===403;
+ return [...(denied(tests)?[]:[{id:"matches",screen:"compat",title:b("Cross-matches","Épreuves de compatibilité"),columns:[b("Sample","Échantillon"),b("Bag","Poche"),b("Result","Résultat"),b("State","État")],none:b("No cross-match since this request.","Aucune épreuve depuis cette demande."),
+   rows:made&&[...(toDo?[{cells:[b("Not done yet","Pas encore faite"),"","",""],ref:x.requestId.slice(0,8).toUpperCase()}]:[]),
+    ...made.map(t=>({cells:[t.sampleRef,str(t.unitRef),t.resultCode==="COMPATIBLE"?b("Compatible","Compatible"):t.resultCode==="INCOMPATIBLE"?b("Not compatible","Non compatible"):words(str(t.resultCode)),MATCH_STATE[t.status]??words(t.status)],ref:t.resultId}))]}]),
+  ...(denied(bags)?[]:[{id:"bags",screen:"units",title:b("Bags for this request","Poches de cette demande"),columns:[b("Bag number","Numéro de poche"),b("Blood group","Groupe sanguin"),b("State","État")],none:b("No bag is kept or issued yet.","Aucune poche réservée ni délivrée."),
+   rows:bags.ok?bags.data.filter(u=>u.reservation?.requestRef===x.requestId&&["RESERVED","ISSUED","ADMINISTERED","RETURNED"].includes(upper(u.state))).map(u=>({cells:[u.unitRef,u.groupCode,bagState(u)],ref:u.unitRef})):null}])];
+};
 /** Decides a blood request; only a refusal carries a reason. */
 const reqDecide=(action:string)=>async(row:RegRow,input?:Record<string,string|boolean>):Promise<ActResult>=>{
  const reason=action==="REFUSE"?str(input?.why).trim():undefined;
@@ -617,7 +668,7 @@ const requests:Connector={
   extra.push([b("Haemoglobin","Hémoglobine"),x.haemoglobin!=null?x.haemoglobin+" g/dL":"—"]);
   if(x.emergencySignedAt)extra.push([b("Emergency release","Délivrance en urgence vitale"),(x.emergencyReason??"")+" · "+showTime(x.emergencySignedAt)]);
   extra.push([b("Needed by","Nécessaire avant"),x.requiredBy?showTime(x.requiredBy):"—"]);
-  return {extra};
+  return {extra,related:await requestFile(x)};
  },
  act:{a0:reqDecide("ACKNOWLEDGE"),a1:reqDecide("CLOSE"),a2:reqDecide("REFUSE")},
  reasonAct:b("a request is closed once its units are issued; only the person who asked can cancel it, from the patient record.","une demande se clôt une fois les poches délivrées ; seul le demandeur peut l’annuler, depuis le dossier du patient."),

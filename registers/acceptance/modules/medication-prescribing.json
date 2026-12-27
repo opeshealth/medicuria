@@ -598,6 +598,7 @@
     "runtimeVerification": "pending"
   },
   "implementationProgress": [
+    "Engineering only, 27 December 2026 (missing buttons, doctor): an order that is signed and in force has Print prescription in its panel on the Orders page, with the paper of the consultation. Test: clinical_documents (node). No requirement status changed; not seen in a browser; not a clinical, legal or production approval.",
     "Engineering only, 23 December 2026 (hospital stay and death mark): V1240: signing a ward order makes its doses at the hospital round times (setting m08 medicine round times); the end of a stay stops the ward orders; an as-needed dose can be given at once. No requirement status changed; unverified: Java not compiled, no PostgreSQL, no browser.",
     "Engineering only, 22 December 2026 (hand-offs): the first Save without a quantity to give warns that the pharmacy will not receive the prescription; the second Save keeps it. Not run: browser.",
     "2026-12-22 engineering only, no requirement status changed (node tests only; no browser or PostgreSQL run): both prescribing screens show the recorded allergies in words with a tick before signing, and offer the routes the approved rules allow for the chosen medicine; none is preselected. An entry written PARENTERAL offers IV, IM or SC once the hospital's clinical lead approves the rule package prepared by deploy/synthetic/import/medicine-routes.mjs; until then such an entry stays refused. The quantity to dispense says what it is in packs.",

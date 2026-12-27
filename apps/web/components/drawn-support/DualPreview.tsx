@@ -11,7 +11,7 @@ import {usePrintLetterhead} from "../print/Letterhead";
 import type {LetterheadModel} from "../print/letterhead-model";
 import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
 import {showTime} from "../../lib/facility-profile";
-import {paperHtml,screenSections,type PaperSection,type PaperTable} from "./print-html";
+import {onScreenPaper,paperHtml,screenSections,type PaperSection,type PaperTable} from "./print-html";
 import {W,type Lang} from "./support-text";
 import css from "./support.module.css";
 import {printFrameWithRelease} from "../print/print-release";
@@ -27,7 +27,7 @@ export function DualPreview({content,lang,onClose}:{content:PreviewContent|null;
  const read=content?screenSections(content):[];
  const close=()=>{setView("paper");onClose();};
  // The paper goes into the frame only after the frame carries its sandbox (set in the markup): the same order as every print frame.
- useEffect(()=>{const f=frame.current;if(f){f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);f.srcdoc=html;}},[html,content]);
+ useEffect(()=>{const f=frame.current;if(f){f.setAttribute("sandbox",PRINT_FRAME_SANDBOX);f.srcdoc=onScreenPaper(html);}},[html,content]);
  return <InFrontDialog open={!!content} onClose={close} title={content?.title??""} icon={Printer} size="wide" lang={lang} initialFocus="close"
   footer={<div className={css.pvActs}>
    <button type="button" className="button-primary" onClick={()=>void printFrameWithRelease(frame.current?.contentWindow,{documentKind:"REGISTER_PRINT",documentRef:"",documentTitle:content?.title??null})}><Printer aria-hidden="true"/>{w.print}</button>

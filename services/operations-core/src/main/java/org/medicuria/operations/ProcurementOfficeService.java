@@ -633,6 +633,40 @@ public final class ProcurementOfficeService {
   return q(a, "SELECT " + DOC_COLS + " FROM medicuria_operations.procurement_supplier_documents WHERE cell_id=? AND facility_id=?"
     + " AND (?::text IS NULL OR supplier_id::text=?) ORDER BY recorded_at DESC LIMIT ?", a.cell(), a.facility(), supplierRef, supplierRef, limit);
  }
+ /** What one supplier supplied: products with their latest order and price, its quotations and the batches received from it. Each list
+  * gives its latest 200 rows. Needs m21:read. */
+ public Map<String, Object> suppliedBy(OperationWorkflow.Actor a, UUID supplierId) {
+  a.require("m21:read");
+  if (supplierId == null) throw new WorkflowViolation("supplier_not_found");
+  return store.scoped(a, () -> {
+   String s = supplierId.toString();
+   Map<String, Object> out = new LinkedHashMap<>();
+   out.put("supplierId", s);
+   // A product is its stock item, or its written description where the order line names no item. One row per currency.
+   out.put("products", jdbc.queryForList("SELECT x.\"stockItemId\",x.description,x.unit,x.quantity AS \"lastQuantity\",x.price AS \"lastPriceMinor\",x.currency,"
+     + "x.\"orderedAt\",x.\"purchaseRef\",x.\"itemId\",x.orders FROM (SELECT l.stock_item_id::text AS \"stockItemId\",l.description,l.unit,l.quantity,"
+     + "l.unit_price_minor AS price,trim(o.currency) AS currency,o.ordered_at::text AS \"orderedAt\",o.ordered_at AS placed_at,o.purchase_ref AS \"purchaseRef\",o.item_id::text AS \"itemId\","
+     + "count(*) OVER (PARTITION BY COALESCE(l.stock_item_id::text,lower(l.description)),o.currency) AS orders,"
+     + "row_number() OVER (PARTITION BY COALESCE(l.stock_item_id::text,lower(l.description)),o.currency ORDER BY o.ordered_at DESC,o.item_id,l.line_no) AS n"
+     + " FROM medicuria_operations.procurement_lines l JOIN medicuria_operations.procurement_orders o"
+     + "  ON o.cell_id=l.cell_id AND o.facility_id=l.facility_id AND o.item_id=l.item_id"
+     + " WHERE l.cell_id=? AND l.facility_id=? AND o.supplier_ref=? AND NOT EXISTS(SELECT 1 FROM medicuria_operations.procurement_office_forms f WHERE f.cell_id=o.cell_id AND f.facility_id=o.facility_id AND f.subject_id=o.item_id AND f.form_kind IN('ORDER_REJECTION','ORDER_CANCEL'))) x WHERE x.n=1 ORDER BY x.placed_at DESC,x.description LIMIT 200", a.cell(), a.facility(), s));
+   out.put("quotations", jdbc.queryForList("SELECT q.item_id::text AS \"itemId\",q.quote_ref AS \"quoteRef\",i.fields->>'title' AS title,q.amount_minor AS \"amountMinor\","
+     + "trim(q.currency) AS currency,q.valid_until::text AS \"validUntil\",q.valid_until<medicuria_operations.hospital_today() AS expired,q.recorded_at::text AS \"recordedAt\","
+     + "EXISTS(SELECT 1 FROM medicuria_operations.procurement_orders o WHERE o.cell_id=q.cell_id AND o.facility_id=q.facility_id AND o.item_id=q.item_id AND o.supplier_ref=q.supplier_ref::text) AS ordered"
+     + " FROM medicuria_operations.procurement_quotations q JOIN medicuria_operations.items i ON i.cell_id=q.cell_id AND i.facility_id=q.facility_id AND i.id=q.item_id"
+     + " WHERE q.cell_id=? AND q.facility_id=? AND q.supplier_ref=? ORDER BY q.recorded_at DESC,q.quote_ref LIMIT 200", a.cell(), a.facility(), supplierId));
+   out.put("batches", jdbc.queryForList("SELECT rl.lot_code AS lot,l.description,rl.stock_item_id::text AS \"stockItemId\",rl.expiry_date::text AS \"expiryDate\","
+     + "rl.quantity_accepted AS accepted,r.receipt_ref AS \"receiptRef\",r.item_id::text AS \"itemId\",r.received_at::text AS \"receivedAt\""
+     + " FROM medicuria_operations.procurement_receipt_lines rl"
+     + " JOIN medicuria_operations.procurement_receipts r ON r.cell_id=rl.cell_id AND r.facility_id=rl.facility_id AND r.receipt_id=rl.receipt_id"
+     + " JOIN medicuria_operations.procurement_orders o ON o.cell_id=r.cell_id AND o.facility_id=r.facility_id AND o.item_id=r.item_id"
+     + " JOIN medicuria_operations.procurement_lines l ON l.cell_id=rl.cell_id AND l.facility_id=rl.facility_id AND l.item_id=rl.item_id AND l.line_no=rl.line_no"
+     + " WHERE rl.cell_id=? AND rl.facility_id=? AND o.supplier_ref=? AND rl.lot_code IS NOT NULL"
+     + " ORDER BY r.received_at DESC,r.receipt_ref,rl.line_no LIMIT 200", a.cell(), a.facility(), s));
+   return out;
+  });
+ }
  private Map<String, Object> supplierCategoryView(UUID id) {
   return jdbc.queryForMap("SELECT c.category_id::text AS \"categoryId\",c.name_en AS \"nameEn\",c.name_fr AS \"nameFr\","
     + "c.item_categories AS \"itemCategories\",c.state,"

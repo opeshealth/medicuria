@@ -1125,6 +1125,8 @@ export const FR:Record<string,string>={
  "Another person must give the second signature.":"Une autre personne doit donner la deuxième signature.","Sign first":"Signer en premier",
  "This amount needs two signatures. Another person approves it after you.":"Ce montant demande deux signatures. Une autre personne l'approuve après vous.",
  "Nothing is booked and nothing will be paid.":"Rien n'est comptabilisé et rien ne sera payé.",
+ "Show all documents":"Afficher tous les documents","Show fewer documents":"Afficher moins de documents",
+ "Only the newest 200 refunds are counted here.":"Seuls les 200 remboursements les plus récents sont comptés ici.","Only the newest 100 claims are counted here.":"Seules les 100 demandes les plus récentes sont comptées ici.",
  "Only the newest movements are listed here.":"Seuls les mouvements les plus récents sont listés ici.",
  "Find an older cover: patient name or number":"Trouver une prise en charge plus ancienne : nom ou numéro du patient",
  "The claim is still being read. Try again.":"La demande est encore en cours de lecture. Réessayez.",
@@ -1134,6 +1136,8 @@ export const FR:Record<string,string>={
  "The claims of the insurance officer could not be read.":"Les demandes de l'agent d'assurance n'ont pas pu être lues.",
  "Money is given back the way it was paid.":"L'argent est rendu par le même moyen que le paiement.",
  "Your open shift is in another currency. Nothing was changed.":"Votre poste ouvert est dans une autre devise. Rien n'a été modifié.",
+ "Money moved":"Argent déplacé",
+ "Bank reconciliation statement":"État de rapprochement bancaire",
 };
 /** The drawn words in the workspace language. */
 export function useW(){

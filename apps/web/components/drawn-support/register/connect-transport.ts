@@ -5,6 +5,9 @@
  * recorded against a trip identifier and coded values the drawn forms do not carry. Fleet, vehicle checks and trip cost decisions use V622.
  */
 import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
+import {withFollowers} from "./followed-by";
+import {ofVehicle,type Read} from "./related";
+import {answerWords,facilityDayText,moneyText,stateWords} from "./record-words";
 import type {ActResult,Bi,Choices,Connector,Connectors,Extra,Field,Input,ReadResult,RegRow} from "./types";
 import {currencyCodeNow} from "../../../lib/facility-currency";
 import {typedMinor} from "../../../lib/typed-amount";
@@ -29,7 +32,7 @@ async function board(map:(b:Board)=>RegRow[]):Promise<ReadResult>{
   const res=await fetch(base+"board?limit=50",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(!res.ok)return {phase:phaseOf(res.status,body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"")};
-  return body&&typeof body==="object"?{phase:"ready",rows:map(body as Board)}:{phase:"unavailable"};
+  return body&&typeof body==="object"?{phase:"ready",rows:map(body as Board),cut:[(body as Board).trips,(body as Board).vehicles].some(x=>(x?.length??0)>=50)}:{phase:"unavailable"};
  }catch{return {phase:"unavailable"};}
 }
 const tripRow=(r:Record<string,unknown>,st:string,v:Record<string,string>):RegRow=>({id:short(r.trip_id),key:str(r.trip_id),st,raw:r,at:null,v,log:[]});
@@ -62,8 +65,10 @@ const resolve=async(row:RegRow,input:Record<string,string|boolean>):Promise<ActR
 };
 const exceptions:Connector={reasonCreate:WHY,reasonAct:b("escalation is raised from the trip with a coded kind; Resolve is connected.","l’escalade se fait depuis la course avec une nature codée ; Résoudre est connecté."),classic:"/workforce/transport/transport-history-and-exceptions",
  act:{a1:resolve},
- read:()=>getRows(base+"exceptions?state=OPEN&limit=50",rows=>rows.map(r=>({id:short(first(r,["exception_id","id"])),key:first(r,["exception_id","id"]),st:upper(r.state)==="ESCALATED"||upper(r.kind)==="ESCALATION"?"ALERT":"OPEN",raw:r,at:str(r.raised_at)||str(r.created_at)||null,log:[],
-  v:{f0:short(r.trip_id),f1:first(r,["detail"])||words(str(r.kind)),f2:str(r.delay_minutes)}})))};
+ read:()=>readExceptions("OPEN",50)};
+/** A delay that was resolved keeps its outcome; it names its trip by trip_ref. */
+const readExceptions=(state:"OPEN"|"ALL",limit:number)=>getRows(base+"exceptions?state="+state+"&limit="+limit,rows=>rows.map(r=>({id:short(first(r,["exception_id","id"])),key:first(r,["exception_id","id"]),st:str(r.outcome)?"CLOSED":upper(r.state)==="ESCALATED"||upper(r.kind)==="ESCALATION"?"ALERT":"OPEN",raw:r,at:str(r.raised_at)||str(r.created_at)||null,log:[],
+  v:{f0:short(r.trip_ref??r.trip_id),f1:first(r,["detail"])||words(str(r.kind)),f2:str(r.delay_minutes)}})));
 /** Fleet, vehicle checks and trip costs (V622): the register lists and their steps, through the operations proxy. */
 async function rows(path:string,map:(r:Record<string,unknown>)=>RegRow):Promise<ReadResult>{
  try{
@@ -268,7 +273,7 @@ const assignWaiting:Connector={...assign,read:async()=>{
  // The crews of the latest assignments can be chosen again. With one vehicle in service, it is already written.
  const crews=[...new Set((given.data as Record<string,unknown>[]).map(r=>str(((r.fields??{}) as Record<string,unknown>).f2).trim()).filter(Boolean))].slice(0,20);
  const choices:Choices={...vehicleChoices(vehicles),...(crews.length?{f2:{list:crews.map(c=>({v:c,l:b("Crew of an earlier trip","Équipage d’une course précédente")})),other:NONE,unread:NONE}}:{})};
- return {...base_,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:oneVehicle(vehicles,"f1")}};
+ return {...base_,cut:!!base_.cut||asked.data.length>=100,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:oneVehicle(vehicles,"f1")}};
 }};
 /** Trips a cost or an incident can be about: the newest first, by the number the trip pages show. */
 async function tripChoices(field:string,other:Bi):Promise<Choices>{
@@ -292,7 +297,7 @@ const tripsToStart=(conn:Connector):Connector=>({...conn,read:async()=>{
   return {id:short(x.id),key:str(x.id),st:"OK",raw:x,at:str(x.updated_at)||null,log:[],patientRef:str(x.patient_ref)||undefined,mark:b("Not started","Pas encore parti"),
    v:{f0:[short(x.id),str(f.f1),str(f.f4)].filter(Boolean).join(" · "),f1:"",f2:"",f3:"",f4:""}};
  });
- return {...r,rows:[...rows_,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows_.map(x=>[x.key,{f0:x.id}]))}};
+ return {...r,cut:!!r.cut||given.data.length>=100,rows:[...rows_,...r.rows],ctx:{...((r.ctx as object|undefined)??{}),fill:Object.fromEntries(rows_.map(x=>[x.key,{f0:x.id}]))}};
 }});
 /** The arrival and the receiver are written by the steps "Arrived" and "Hand over patient": the trip shows them in its own columns, never an empty arrival. */
 export const withArrival=(conn:Connector,clock:(at:number)=>string=facilityClock):Connector=>({...conn,read:async()=>{
@@ -308,11 +313,21 @@ const availability=(value:"BUSY"|"FREE")=>async(row:RegRow,input:Record<string,s
 const boardWired:Connector={...board_,quick:["a0","a1"],act:{a0:availability("BUSY"),a1:availability("FREE"),a2:fleetStep("OUT"),a3:returnToService}};
 /** The rights the service asks for (TransportRegisterService, TransportFleetService): a step of another job is not offered, so nobody presses into a refusal. */
 const DISPATCH="m25:dispatch",CREW="m25:respond",COST="m25:cost";
+/** Every delay, the resolved ones too: the register shows only those still open. */
+const everyDelay=withCases({read:()=>readExceptions("ALL",100)},"exceptions",io);
+/** The page of a vehicle: its trips, checks, costs and delays, from the registers of the same desk. */
+const vehicleFile=async(row:RegRow)=>{
+ const read=async(id:"assign"|"trips"|"checks"|"tripcost"|"exceptions"):Promise<Read>=>{const r=await (id==="exceptions"?everyDelay:TRANSPORT[id]).read!().catch(()=>({phase:"unavailable"} as const));
+  // An amount is read in the hospital's currency; the register shows it with the word "currency" in its heading.
+  return id==="tripcost"&&r.phase==="ready"?{...r,rows:r.rows.map(x=>{const c=(x.raw??{}) as Record<string,unknown>;return {...x,v:{...x.v,amount:moneyText(c.amountMinor,c.currency)}};})}:r;};
+ const [assign_,trips_,checks_,tripcost_,exceptions_]=await Promise.all([read("assign"),read("trips"),read("checks"),read("tripcost"),read("exceptions")]);
+ return {related:ofVehicle(row.v.f0,{assign:assign_,trips:trips_,checks:checks_,tripcost:tripcost_,exceptions:exceptions_},stateWords,answerWords,facilityDayText)};
+};
 export const TRANSPORT:Connectors={board:{...boardWired,rights:{act:{a0:DISPATCH,a1:DISPATCH,a2:DISPATCH,a3:DISPATCH}}},
- trequest:{...askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),rights:{act:{a0:DISPATCH,a1:"m25:cancel"}},quick:["a0"],start:()=>({f4:nowTime()})},
- assign:{...withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),rights:{create:"m25:assign",act:{a0:CREW,a1:DISPATCH}},quick:["a1"]},
+ trequest:{...withFollowers(askers(withPatient(withCases(trequest,"trequest",io,{patient:linkedPatient}),"f0")),["assign"],io),rights:{act:{a0:DISPATCH,a1:"m25:cancel"}},quick:["a0"],start:()=>({f4:nowTime()})},
+ assign:{...withFollowers(withCases(assignWaiting,"assign",io,{facts:assignmentFacts}),["trips"],io),rights:{create:"m25:assign",act:{a0:CREW,a1:DISPATCH}},quick:["a1"]},
  trips:{...tripsToStart(withArrival(withCases(trips,"trips",io,{facts:tripFacts,note:handoverNote}))),rights:{create:CREW,act:{a0:"m25:track",a1:"m25:arrive",a2:"m25:handover"}},quick:["a1"],later:["f2","f3","f4"],start:()=>({f1:nowTime()}),actFields:(_row,step)=>step==="a2"?HANDOVER:[]},
  exceptions:{...offering(withCases(exceptions,"exceptions",io),async()=>({choices:await tripChoices("f0",NONE)})),rights:{create:CREW,act:{a0:"m25:escalate",a1:"m25:resolve"}},later:["f2"]},
- fleet:{...fleet,rights:{create:DISPATCH,act:{a0:DISPATCH,a1:DISPATCH}}},
+ fleet:{...fleet,detail:vehicleFile,rights:{create:DISPATCH,act:{a0:DISPATCH,a1:DISPATCH}}},
  checks:{...offering(checks,async()=>{const v=await rows("vehicles?limit=100",vehicleRow);return {choices:{f0:{...vehicleChoices(v).f1,other:b("This vehicle is not in the fleet: add it there first.","Ce véhicule n’est pas dans le parc : ajoutez-le d’abord.")}},start:oneVehicle(v,"f0")};}),rights:{create:CREW,act:{a0:CREW,a1:CREW,a2:DISPATCH}}},
  tripcost:{...offering(costChecker(tripcost),async()=>({choices:await tripChoices("f0",b("This number is not among the latest trips.","Ce numéro n’est pas parmi les derniers trajets."))})),money:["f2"],rights:{create:COST,act:{a0:COST,a1:COST}}}};

@@ -24,6 +24,7 @@ import {FormDialog,type FormSpec} from "./FormDialog";
 import {LiveHandRuns} from "../../facility-configuration/control-panel/Backups";
 import {OlderFormsButton,useOpenOlderForms} from "./OlderForms";
 import {pageHref} from "./nav";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {UsualTemplates} from "./UsualTemplates";
 import {Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pages,PhaseMessage,Pill,Timeline,Toast,stateText} from "./ui";
 import {useAdminData,type AdminData} from "./useAdminData";
@@ -54,12 +55,20 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
  const base=(title:string,submit:string,x:Partial<FormSpec>):FormSpec=>({title,submit,fields:[],wire:null,why,...x});
  const older=useOpenOlderForms();
  /** The page's working forms, when this register has them and no service takes the drawn form itself. */
- const working=binding?.forms?older:null;
- const create=()=>{const make=binding?.create;if(!make&&working){working();return;}const noteOnly=make?.recordOnly;
+ const working=binding?.forms?older:null,mayForm=useMayWork(),router=useRouter();
+ /** The working form a drawn step opens for this person, or null: then the step is what its wire says. A note kept from an older form has none. */
+ const opens=(step:string,row?:Row)=>older&&!row?.note&&binding?.working?.includes(step)&&mayForm("form."+page+"."+step)?older:null;
+ /** A step that is only written in the history: its button says so. */
+ const noteOnly=(a:ActDef,row:Row)=>!!binding?.acts?.[a.id]?.recordOnly&&!opens(a.id,row);
+ const create=()=>{
+  // A template is written in the designer, which is the working form of its own address.
+  if(page==="templates"&&mayForm("form.templates.create")){router.push(screenPath("M31-S02")+"?forms=open");return;}
+  const form=opens("create");if(form){form();return;}
+  const make=binding?.create;if(!make&&working){working();return;}const noteOnly=make?.recordOnly;
   setDlg(base((lang==="fr"?s.create!.fr:s.create!.en)+(noteOnly?" — "+t.recordOnly:""),t.save,{fields:[...s.f,...(make?.add??[])],load:make?.load,
   intro:noteOnly?[t.createNote,bi(make?.recordOnlyWhy,lang)].filter(Boolean).join(" "):undefined,
   create:make?async(values,c)=>{const bad=make.check?.(values as Values,c);if(bad)return {ok:false as const,code:bad};const r=await make.run(values as Values,c);return r.ok?{ok:true as const,text:noteOnly?t.noted:t.done}:{ok:false as const,code:r.code};}:undefined}));};
- const act=(a:ActDef,row:Row)=>!binding?.acts?.[a.id]&&working?working():setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
+ const act=(a:ActDef,row:Row)=>opens(a.id,row)?opens(a.id,row)!():!binding?.acts?.[a.id]&&working?working():setDlg(base(stepLabel(page,a,lang)+(binding?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:""),stepLabel(page,a,lang),{
   done:binding?.acts?.[a.id]?.recordOnly?t.noted:undefined,
   subject:row.title,fields:a.fields??[],reason:a.reason,confirm:a.confirm,row,wire:binding?.acts?.[a.id]??null,intro:[binding?.acts?.[a.id]?.recordOnly?t.recordOnlyWhy:"",bi(binding?.acts?.[a.id]?.recordOnlyWhy,lang),bi(binding?.acts?.[a.id]?.about,lang),a.second?t.secondPerson:""].filter(Boolean).join(" ")||undefined}));
  /* Record pages (V1240): a correction and an attachment are added to the record's history in the operations service. A correction changes no value,
@@ -91,7 +100,7 @@ function useForms(page:string,s:ScreenDef,role:RoleKey,data:AdminData,items:Reco
   <Toast notice={notice}/>
  </>;
  void role;
- return {create,act,correct,attach,tool,node,say,trailVersion,asked};
+ return {create,act,noteOnly,correct,attach,tool,node,say,trailVersion,asked};
 }
 
 /** Steps the account page above already carries for an account prepared on screen: its approval and its jobs. */
@@ -125,6 +134,7 @@ export function RegisterPage({page,role,record,below,user,under}:{under?:boolean
 
 function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,why,onOpen}:{s:ScreenDef;page:string;role:RoleKey;user?:string|null;rights:Rights;data:AdminData;rows:Row[];phase:string;forms:ReturnType<typeof useForms>;
  preview:ReturnType<typeof usePreview>;name:string;why:string;onOpen:(r:Row)=>void}){
+ const router=useRouter();
  const {lang}=data,t=TEXT[lang];
  const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
  useEffect(()=>{setPage(0);},[page,tab,q,sort]);
@@ -145,6 +155,8 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,preview,name,wh
  const acts=<>
   {/* A person whose job may not read this list is not offered to add to it; asking for access is meant for exactly that person. */}
   {canCreate(s,role)&&(phase!=="forbidden"||page==="requests")&&<Btn primary label={lang==="fr"?s.create!.fr:s.create!.en} icon="plus" haspopup onClick={forms.create}/>}
+  {/* A device is added by enrolling it: that form lives on its own page. */}
+  {page==="devices"&&canCreate(SPEC.screens.enrolments,role)&&<Btn primary label={bi([SPEC.screens.enrolments.create!.en,SPEC.screens.enrolments.create!.fr],lang)} icon="plus" onClick={()=>router.push(pageHref("enrolments"))}/>}
   {s.tools.map(x=><Btn key={x.id} label={lang==="fr"?x.fr:x.en} icon={x.icon} haspopup onClick={()=>forms.tool(x)}/>)}
   <OlderFormsButton lang={lang}/>
  </>;
@@ -219,7 +231,7 @@ function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under
  const print=()=>preview.open({title:name+" · "+title,sections:[
   {heading:t.details,rows:details.map(([k,v])=>[k,typeof v==="string"?v:""] as [string,string])},
   {heading:t.history,rows:log.map(l=>[[l.at,l.by].filter(Boolean).join(" · "),l.what+(l.note?" : "+l.note:"")] as [string,string])}]});
- const buttons=acts.map(a=><Btn key={a.id} label={stepLabel(page,a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+ const buttons=acts.map(a=><Btn key={a.id} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup
   disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>);
  return <>
   {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{buttons}
@@ -228,7 +240,7 @@ function RecordView({s,page,role,user,row,rights,data,forms,preview,onBack,under
   <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
-    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={stepLabel(page,a,lang)+(BINDINGS[page]?.acts?.[a.id]?.recordOnly?" — "+t.recordOnly:"")} icon={a.icon} haspopup
+    {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup
      disabled={secondBlocked(a,row,user)} title={secondBlocked(a,row,user)?anotherPerson(lang):undefined} onClick={()=>forms.act(a,row)}/>)}
     {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}
     <Btn label={t.print} icon="printer" haspopup onClick={print}/>

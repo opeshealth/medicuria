@@ -48,6 +48,21 @@ export function useThroughput(on:boolean,days:number):EdRead<Throughput>{
  return v;
 }
 
+/** The emergency accesses to records and how far their review is (identity service). It names no patient and no reason. */
+export type AccessUsed={grantId:string;actorName?:string;actorRef:string;grantedAt:string;reviewStatus:string;overdue:boolean};
+export function useAccessUsed(on:boolean):EdRead<AccessUsed[]>{
+ const [v,setV]=useState<EdRead<AccessUsed[]>>(null);
+ useEffect(()=>{
+  if(!on)return;let live=true;
+  void fetch("/api/identity-and-access/emergency-access-overview",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
+   const items=r.ok?(await r.json() as {items?:unknown}).items:null;
+   if(live)setV(Array.isArray(items)?items as AccessUsed[]:r.status===404?"denied":phaseOf(r.status));
+  }).catch(()=>{if(live)setV("unavailable");});
+  return()=>{live=false;};
+ },[on]);
+ return v;
+}
+
 /** The first page of provisional identities; total is the server's uncapped count (the page holds at most 200). */
 export function useProvisional(on:boolean):EdRead<Provisional[]&{total?:number}>{
  const [v,setV]=useState<EdRead<Provisional[]&{total?:number}>>(null);

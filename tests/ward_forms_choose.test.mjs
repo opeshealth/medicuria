@@ -91,3 +91,20 @@ test("asking for an admission or a transfer is offered only to a job the service
  const r=read("apps/web/components/wards-maternity/InpatientRecord.tsx");
  assert.match(r,/STAY_WRITE=\["transfer","dcplan","care"\]/);assert.match(r,/MAIN_ACTIONS\.filter\(a=>offered\(a\)/);assert.match(r,/c\.actions\.filter\(offered\)/);
 });
+
+test("each row of the ward's lists opens its next step: the stock request, the result or the patient",()=>{
+ const s=read("apps/web/components/wards-maternity/WardScreens.tsx"),orders=s.slice(s.indexOf("function WardOrders"),s.indexOf('* Drawn "Registers')),stock=s.slice(s.indexOf("function WardStock"),s.indexOf("function WardInpatients"));
+ // Stock requests: the request's own page holds its items, Print, Cancel and Confirm receipt.
+ assert.match(stock,/href=\{"\/workforce\/stock-requests\/"\+r\.requestNo\}/);assert.doesNotMatch(stock,/state\(r\.status\),""\]/);
+ // Orders: "See the result" only where a verified result exists, else the patient; the names stay out of the address.
+ assert.match(orders,/o\.status\.toUpperCase\(\)===HAS_RESULT\?/);assert.match(orders,/r\.result\?<button/);assert.match(orders,/:<WardRecordLink /);
+ assert.match(orders,/"See the result","Voir le résultat"/);assert.match(orders,/"Open patient","Ouvrir le patient"/);
+ assert.match(read("apps/web/components/wards-maternity/WardResult.tsx"),/<ResultPreview /);
+});
+
+test("the ward handover shows the bed and its alerts, and prints on the hospital's paper",()=>{
+ const s=read("apps/web/components/wards-maternity/WardScreens.tsx"),page=s.slice(s.indexOf("function HandoverDetail"),s.indexOf("type WardPatient"));
+ assert.doesNotMatch(page,/window\.print/);assert.match(page,/<DualPreview /);assert.doesNotMatch(page,/cells:\["—"/);
+ // Beds come from the boards; the reason of every stay is not read here.
+ assert.match(page,/useStayFacts\([^\n]*,true,false\)/);
+});

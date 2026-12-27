@@ -8,7 +8,7 @@
  * said in words. "Ask the department" is an internal message to the role the hospital set (doctorDesk.*Role); nothing is ever sent to the patient.
  */
 import {useRef,useState} from "react";
-import {AlertTriangle,Circle,CircleCheck,Eye,ExternalLink,MessageSquare,OctagonX,Repeat,Send,User,X} from "lucide-react";
+import {AlertTriangle,Circle,CircleCheck,Eye,ExternalLink,MessageSquare,OctagonX,Printer,Repeat,Send,User,X} from "lucide-react";
 import {bff} from "../../../../lib/clinical-bff";
 import {imaging} from "../../../../lib/imaging/client";
 import {medicationCall} from "../../../../lib/medication/client";
@@ -33,12 +33,12 @@ export type Order={key:string;kind:Kind;id:string;patientId:string;what:string|n
 const TEXT={
  en:{kinds:{rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood"},title:"{k} · {n}",byYou:"Ordered by you at {t}",byOther:"Ordered at {t}",allergy:"Allergy: ",noAllergy:"No known allergy",
   cancelled:"Cancelled",done:"done",reason:"Reason, needed to cancel",stopReason:"Reason, needed to stop",choose:"Choose…",cancel:"Cancel this order",stop:"Stop this medicine",hold:"Hold this medicine",ask:"Ask the department",
-  message:"Message",send:"Send",sent:"Message sent to the department.",notSent:"The message was not sent: ",askTitle:"Question about an order",again:"Order again",record:"Full record",result:"View result",full:"Open in its own screen",
+  message:"Message",send:"Send",sent:"Message sent to the department.",notSent:"The message was not sent: ",askTitle:"Question about an order",again:"Order again",print:"Print prescription",record:"Full record",result:"View result",full:"Open in its own screen",
   needReason:"Choose the reason first.",needMessage:"Write the message first.",refused:"Not recorded: ",cancelDone:"Order cancelled.",holdDone:"Medicine on hold.",tooLate:"The department has already started, so it can no longer be cancelled here. Ask the department.",
   noReason:"The blood bank keeps no reason with a cancellation.",notYours:"Only the doctor who asked for the blood can cancel it.",why:"Reason: ",elsewhere:"To cancel this order, open it in its own screen."},
  fr:{kinds:{rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang"},title:"{k} · {n}",byYou:"Demandé par vous à {t}",byOther:"Demandé à {t}",allergy:"Allergie : ",noAllergy:"Aucune allergie connue",
   cancelled:"Annulée",done:"fait",reason:"Motif, obligatoire pour annuler",stopReason:"Motif, obligatoire pour arrêter",choose:"Choisir…",cancel:"Annuler cette demande",stop:"Arrêter ce médicament",hold:"Suspendre ce médicament",ask:"Interroger le service",
-  message:"Message",send:"Envoyer",sent:"Message envoyé au service.",notSent:"Le message n’a pas été envoyé : ",askTitle:"Question sur une demande",again:"Demander à nouveau",record:"Dossier complet",result:"Voir le résultat",full:"Ouvrir dans son écran",
+  message:"Message",send:"Envoyer",sent:"Message envoyé au service.",notSent:"Le message n’a pas été envoyé : ",askTitle:"Question sur une demande",again:"Demander à nouveau",print:"Imprimer l’ordonnance",record:"Dossier complet",result:"Voir le résultat",full:"Ouvrir dans son écran",
   needReason:"Choisissez d’abord le motif.",needMessage:"Écrivez d’abord le message.",refused:"Non enregistré : ",cancelDone:"Demande annulée.",holdDone:"Médicament suspendu.",tooLate:"Le service a déjà commencé : la demande ne peut plus être annulée ici. Interrogez le service.",
   noReason:"La banque de sang ne conserve pas de motif d’annulation.",notYours:"Seul le médecin qui a demandé le sang peut annuler la demande.",why:"Motif : ",elsewhere:"Pour annuler cette demande, ouvrez-la dans son écran."},
 } as const;
@@ -47,8 +47,8 @@ const CANCELLABLE:Record<Kind,readonly string[]>={rx:["DRAFT","AUTHORIZED","HELD
 /** The screen each order was opened on before this panel. */
 const SCREEN:Record<Kind,string>={rx:"M08-S05",lab:"M11-S01",img:"M12-S01",blood:"M15-S03"};
 
-export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOrderBlood,onAgain}:{lang:Lang;order:Order;what:string;who:PatientIdentity|undefined;mine:boolean;desk:Desk;
- onClose:()=>void;/** After a recorded change: the list is read again and the words are shown. */onChanged:(message:string)=>void;onOrderBlood:()=>void;/** Opens the ordering form of this patient, filled from this order. */onAgain:()=>void}){
+export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOrderBlood,onAgain,onPrint}:{lang:Lang;order:Order;what:string;who:PatientIdentity|undefined;mine:boolean;desk:Desk;
+ onClose:()=>void;/** After a recorded change: the list is read again and the words are shown. */onChanged:(message:string)=>void;onOrderBlood:()=>void;/** Opens the ordering form of this patient, filled from this order. */onAgain:()=>void;/** Opens the paper of this signed prescription. */onPrint:()=>void}){
  const t=TEXT[lang],kind=order.kind;
  const [why,setWhy]=useState(""),[err,setErr]=useState(""),[said,setSaid]=useState(""),[busy,setBusy]=useState(false),[asking,setAsking]=useState(false),[msg,setMsg]=useState("");
  const ids=useRef(intentIds()),/** The time of one intent: a retry must send the very same command. */times=useRef(new Map<string,string>());
@@ -103,6 +103,7 @@ export function OrderPanel({lang,order,what,who,mine,desk,onClose,onChanged,onOr
    {finished&&kind==="lab"&&<PatientTaskLink screen="M11-S09" patient={order.patientId} order={order.id} className={cx.sm+" "+cx.p}><Ic icon={Eye}/>{t.result}</PatientTaskLink>}
    {finished&&kind==="img"&&<PatientTaskLink screen="M12-S01" patient={order.patientId} className={cx.sm+" "+cx.p}><Ic icon={Eye}/>{t.result}</PatientTaskLink>}
    {!step.stopped&&<Btn icon={MessageSquare} onClick={()=>setAsking(v=>!v)}>{t.ask}</Btn>}
+   {rx&&order.status==="AUTHORIZED"&&<Btn icon={Printer} onClick={onPrint}>{t.print}</Btn>}
    <Btn icon={Repeat} onClick={kind==="blood"?onOrderBlood:onAgain}>{t.again}</Btn>
    <PatientTaskLink screen="M01-S03" patient={order.patientId} className={cx.sm}><Ic icon={User}/>{t.record}</PatientTaskLink>
    {kind==="blood"?<Btn icon={ExternalLink} href={screenPath(SCREEN.blood)}>{t.full}</Btn>

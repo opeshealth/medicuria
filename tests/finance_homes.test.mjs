@@ -239,3 +239,13 @@ test("received today counts deposits, and says what was given back only when mon
  assert.match(cashier({...base,totals:day},"fr"),/252 reçus · rendu\s?: 2\s000\sFCFA/);
  assert.doesNotMatch(cashier(base),/given back/);
 });
+test("cashier home: Resume payment opens the receipts while a payment waits for an answer; without one it is closed and says so",()=>{
+ const src={...cur,...base};
+ const part=html=>html.match(/<(a|button)[^>]*data-finance-action="resume"[^>]*>/)?.[0]??"";
+ const none=part(cashier({...src,payments:R([])}));assert.match(none,/^<button/);assert.match(none,/No payment is waiting for an answer\./);
+ const one=part(cashier({...src,payments:R([{paymentId:"p1",status:"UNKNOWN_PENDING_LOOKUP",amountMinor:1,currency:"XAF",createdAt:NOW.toISOString()}])}));assert.match(one,/^<a/);assert.match(one,/href="\/workforce\/billing\//);
+});
+test("billing officer home: drafts and disputes open the invoices on that filter",()=>{
+ const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:open,now:NOW,src:{uninvoiced:R({items:[]}),drafts:R([{}]),disputes:R([]),debt:R({items:[]})},refresh(){}}));
+ assert.equal(html.split("invoice-review-and-issue?view=draft").length-1,2);assert.ok(html.includes("invoice-review-and-issue?view=disputed"));
+});

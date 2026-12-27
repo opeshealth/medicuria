@@ -52,7 +52,7 @@ const MED_TABS:[MedTab,LucideIcon,[string,string]][]=[["over",LayoutDashboard,["
  ["sup",Building2,["Suppliers","Fournisseurs"]],["buy",FileText,["Orders and receipts","Commandes et réceptions"]],["moves",ArrowLeftRight,["Movements","Mouvements"]],["disp",Pill,["Dispensing","Dispensation"]],["price",Coins,["Price","Prix"]],["safety",ShieldCheck,["Safety and documents","Sécurité et documents"]]];
 import type {DocId} from "./drawn/prints-data";
 import {stashOrder} from "./task-context";
-import {batchHref,interactionListHref,medicineHref} from "./detail-links";
+import {batchHref,interactionListHref,medicineHref,prescriptionHref} from "./detail-links";
 import {css} from "./drawn/dw-classes";
 
 /** The drawn drawers of the queue, read only when somebody opens one. */
@@ -274,7 +274,8 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
  const patientName=order?rowName(order,names,lang):"—";
  const medName=product?medicine(product):"—",medTo=medicineHref(product);
  const events:[string,string,ReactNode][]=[
-  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {quantityWords(d.quantity,d.unit,lang)}{d.batchNo?" · "+s(d.batchNo):""}</>]),
+  ...mine.map((d):[string,string,ReactNode]=>[s(d.reservedAt),at(d.reservedAt),<>{x.dispensed}: {stateWord(d.status)} · {medicine(d.productCode)} × {quantityWords(d.quantity,d.unit,lang)}{d.batchNo?" · "+s(d.batchNo):""}
+   {/* A supply of any day opens here: its label, a return, or a mistake. */["HANDED_OVER","RECONCILED"].includes(s(d.status))&&<> <button type="button" className={css.b+" "+css.row} onClick={()=>setAsk(a=>({n:(a?.n??0)+1,kind:"given",row:{...order,...d,patientRef}}))}><FolderOpen aria-hidden="true"/><span>{lang==="fr"?"Ouvrir la remise":"Open the supply"}</span></button></>}</>]),
   ...ex.map((e):[string,string,ReactNode]=>[s(e.openedAt),at(e.openedAt),<>{x.exception}: {x.exKind[s(e.kind)]??s(e.kind)} · {stateWord(e.status)}</>]),
   ...list(substitutions||[]).map((v):[string,string,ReactNode]=>[s(v.requestedAt),at(v.requestedAt),<>{x.substitution}: {medicine(v.substituteProductCode??v.productCode)} · {stateWord(v.status)}</>]),
   ...list(orderNotes||[]).map((n):[string,string,ReactNode]=>[s(n.recordedAt),at(n.recordedAt),<>{x.noteWord}: {s(n.note)}</>]),
@@ -365,7 +366,7 @@ export function PrescriptionDetailPage({orderRef,lang,get,medicine,stateWord}:{o
 type Entry=Row&{id?:string;productCode?:string;productDisplayEn?:string;productDisplayFr?:string;formulation?:string;status?:string;versionNo?:number};
 /** One medicine: formulary entry, stock by batch, movements and doses given. */
 export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{medicine:string;/** May register batches and record movements; the service decides again. */records?:boolean;lang:Lang;get:PharmacyGet;stateWord:(status:unknown)=>string}){
- const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();
+ const x=PHARMACY_DETAIL_TEXT[lang];const profile=useFacilityProfile();const staff=useStaffNames();
  const [tick,setTick]=useState(0);const retry=()=>setTick(n=>n+1);
  const [entry,setEntry]=useState<Entry|null|false>(null);
  // The formulary entry under the reader's own sign-in, as the medicine record page reads it.
@@ -468,7 +469,7 @@ export function DrugDetailPage({medicine:ref,lang,get,stateWord,records=true}:{m
    <>{x.moveType[s(m.movementType)]??s(m.movementType)}{s(m.status)&&s(m.status)!=="APPROVED"?" ("+(x.moveState[s(m.status)]??s(m.status))+")":""}</>,s(m.batchNo)||"—",s(m.quantity)||"—",s(m.sourceRef)||stateLabel(m.reasonCode,lang)])}/></Card>
   </>}
   {medTab==="disp"&&<>
-  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.reservedAt,"time"),names(d.patientRef),quantityWords(d.quantity,d.unit,lang),notYet("b"),
+  <Card title={x.recent}><Table caption={x.recent} head={x.recentCols} none={given===null?x.loading:x.none} rows={out.map(d=>[at(d.handedOverAt??d.reservedAt),prescriptionHref(d.orderRef)?<Link key="p" className={css.med} href={prescriptionHref(d.orderRef)??"#"}>{names(d.patientRef)}</Link>:names(d.patientRef),quantityWords(d.quantity,d.unit,lang),s(d.handedOverBy)?staffName(staff,s(d.handedOverBy),lang):"—",
    <Tag key="s" tone={["HANDED_OVER","RECONCILED"].includes(s(d.status))?"Given":["DENIED","CONSUME_PENDING"].includes(s(d.status))?"Urgent":"Pending"}>{stateWord(d.status)}</Tag>])}/></Card>
   </>}
   {medTab==="safety"&&<>

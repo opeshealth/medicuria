@@ -70,6 +70,8 @@ const POST_ROUTES = [
  // V801 remaining drawn steps
  `staff/${uuid}/onboarding`, `staff/${uuid}/onboarding/steps`, `roster-swaps/${uuid}/accept`, `shifts/${uuid}/overtime-(?:worked|paid)`, `payments/${uuid}/resend`,
  `changes/${uuid}/apply`, `advances/${uuid}/pay-out`, `contracts/${uuid}/renew`, `credentials/${uuid}/renew`, `periods/${uuid}/lock`, "visitors/passes", `visitors/passes/${uuid}/revoke`, "visitors/passes/[A-Z0-9-]{4,32}/check-(?:in|out)",
+ // The gate's list of people not allowed in (m24:visitor_block).
+ "visitors/blocked", `visitors/blocked/${uuid}/remove`,
  `staff/${uuid}/card`, `staff/${uuid}/card/revoke`, `staff/${uuid}/profile`, "me/workspace", `staff/${uuid}/grade-assignments`, `grade-assignments/${uuid}/decision`,
  // V761 allowance types, overtime rates, declarations
  "allowance-types", `allowance-types/${uuid}/decision`, "overtime-rates", `overtime-rates/${uuid}/decision`, "declarations", `declarations/${uuid}/filing`

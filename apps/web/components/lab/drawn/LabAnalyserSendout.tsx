@@ -24,6 +24,7 @@ import {staffName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {pages as css,f} from "../lab-classes";
+import {useLabRights} from "./LabViewer";
 
 const WORDS={
  en:{later:"Not available yet",
@@ -118,7 +119,7 @@ function ConnectionLog({lang,label,head}:{lang:"en"|"fr";label:string;head:strin
 }
 /** Machine messages whose sample number the laboratory does not know (GET analyser-messages): matched by a person who says how they checked. */
 function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void}){
- const fr=lang==="fr",i=fr?1:0,{post,busy,t:lt}=useLab(),list=useLabList("analyser-messages","messages");
+ const fr=lang==="fr",i=fr?1:0,{post,busy,t:lt}=useLab(),list=useLabList("analyser-messages","messages"),may=useLabRights();
  const [cur,setCur]=useState<Row|null>(null),[sample,setSample]=useState(""),[how,setHow]=useState(""),[err,setErr]=useState("");
  // A message that belongs to no sample is rejected with a reason, never deleted.
  const [rejecting,setRejecting]=useState(false),[why,setWhy]=useState("");
@@ -137,8 +138,8 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
  return <><DrawnTable label={fr?"Résultats sans échantillon":"Unmatched results"} head={fr?["Reçu","Automate","Échantillon","Valeurs","Note","État",""]:["Received","Analyser","Sample","Values","Machine note","State",""]}>{waiting.map(r=><tr key={str(r.messageId)}>
    <td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td><td><b>{str(r.accessionNo)}</b></td><td>{plainCode(str(r.analyteCode),lang)}: {[str(r.value),str(r.unit)].filter(Boolean).join(" ")}</td><td>{str(r.machineNote)||"—"}</td>
    <td><span className={css.pill+" "+css.warn}>{fr?"Non rattaché":"Unmatched"}</span></td>
-   <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(false);setSample("");setHow("");setErr("");}}><Link2 aria-hidden="true"/>{AN_DLG.match!.title[i]}</button>
-    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(true);setWhy("");setErr("");}}><X aria-hidden="true"/>{AN_DLG.reject!.save![i]}</button></td></tr>)}</DrawnTable>
+   <td>{may("lab:result_enter")&&<><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(false);setSample("");setHow("");setErr("");}}><Link2 aria-hidden="true"/>{AN_DLG.match!.title[i]}</button>
+    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setCur(r);setRejecting(true);setWhy("");setErr("");}}><X aria-hidden="true"/>{AN_DLG.reject!.save![i]}</button></>}</td></tr>)}</DrawnTable>
   {cur&&rejecting&&<LiveDialog lang={lang} title={AN_DLG.reject!.title[i]} save={AN_DLG.reject!.save![i]} busy={busy} onSave={()=>void save()} onClose={()=>setCur(null)}>
    <Fld id="an-mr" label={fr?"Motif":"Reason"}><select id="an-mr" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">—</option>{AN_DLG.reject!.fields![0]!.options!.map(o=><option key={o[0]} value={o[0].toUpperCase().replace(/ /g,"_")}>{o[i]}</option>)}</select></Fld>
    {err&&<p role="alert">{err}</p>}</LiveDialog>}
@@ -155,7 +156,7 @@ export function AnalyserResults(){
  const [log,setLog]=useState(false),[pv,setPv]=useState<PreviewContent|null>(null);
  // GET results/submissions (M11): inbound analyser results still ENTERED, waiting for a person to verify them.
  const list=useLabList("results/submissions","submissions");
- const {post,busy,t:lt}=useLab();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
+ const {post,busy,t:lt}=useLab();const may=useLabRights();const i=l==="fr"?1:0;const nameOf=usePaperNames(list.rows??[],l);
  const [cur,setCur]=useState<Row|null>(null),[mode,setMode]=useState<""|"accept"|"reject"|"rerun">(""),[af,setAf]=useState({c:"",why:"",crit:""}),[err,setErr]=useState("");
  const valueOf=(r:Row)=>str(r.valueKind)==="QUANTITY"?[str(r.valueNumeric),str(r.unit)].filter(Boolean).join(" "):str(r.valueText);
  const closeAn=()=>{setCur(null);setMode("");setErr("");setAf({c:"",why:"",crit:""});};
@@ -181,9 +182,9 @@ export function AnalyserResults(){
    <div className={f.acts}>
     {/* Drawn: only a result without a sample offers this. The service matches by sample number before a result is listed here. */}
     {!str(cur.accessionNo)&&<TaskLink screen="M11-S07" icon={Link2}>{AN_DLG.review!.acts![0]![i]}</TaskLink>}
-    <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>setMode("accept")}><Check aria-hidden="true"/>{AN_DLG.review!.acts![1]![i]}</button>
-    <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("rerun")}><RefreshCw aria-hidden="true"/>{AN_DLG.review!.acts![2]![i]}</button>
-    <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("reject")}><X aria-hidden="true"/>{AN_DLG.review!.acts![3]![i]}</button>
+    {(may("lab:result_enter")||may("lab:verify"))&&<button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>setMode("accept")}><Check aria-hidden="true"/>{AN_DLG.review!.acts![1]![i]}</button>}
+    {may("lab:verify")&&<><button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("rerun")}><RefreshCw aria-hidden="true"/>{AN_DLG.review!.acts![2]![i]}</button>
+    <button type="button" className={css.chip} disabled={busy} onClick={()=>setMode("reject")}><X aria-hidden="true"/>{AN_DLG.review!.acts![3]![i]}</button></>}
    </div>
   </LiveDialog>}
   {cur&&mode&&<LiveDialog lang={l} title={AN_DLG[mode]!.title[i]} save={AN_DLG[mode]!.save![i]} busy={busy} onSave={()=>void decide()} onClose={()=>{setMode("");setErr("");}}>
@@ -216,10 +217,10 @@ const lastEvent=(r:Row,kind:string)=>(Array.isArray(r.events)?r.events as Row[]:
 /** The drawn pill colour of each send-out state: work still to do is amber, reviewed is green, on its way or cancelled has no colour. */
 const SO_TONE:Record<string,string>={TO_SEND:css.warn,RESULT_RECEIVED:css.warn,REVIEWED:css.ok};
 /** The drawn next step of a send-out, offered on its own row. */
-const SO_NEXT:Record<string,{dlg:string;label:[string,string];icon:ReactNode}>={
- TO_SEND:{dlg:"courier",label:E("Hand to courier","Remettre au coursier"),icon:<Truck aria-hidden="true"/>},
- SENT:{dlg:"result",label:E("Record the result","Saisir le résultat"),icon:<FileInput aria-hidden="true"/>},
- RESULT_RECEIVED:{dlg:"review",label:E("Review and attach","Vérifier et joindre"),icon:<CheckCheck aria-hidden="true"/>},
+const SO_NEXT:Record<string,{dlg:string;/** The right the service asks for this step. */right:string;label:[string,string];icon:ReactNode}>={
+ TO_SEND:{dlg:"courier",right:"lab:specimen",label:E("Hand to courier","Remettre au coursier"),icon:<Truck aria-hidden="true"/>},
+ SENT:{dlg:"result",right:"lab:result_enter",label:E("Record the result","Saisir le résultat"),icon:<FileInput aria-hidden="true"/>},
+ RESULT_RECEIVED:{dlg:"review",right:"lab:verify",label:E("Review and attach","Vérifier et joindre"),icon:<CheckCheck aria-hidden="true"/>},
 };
 
 /** A working form in the drawing's dialog frame (6-laboratory.html MP.form): the same box, fields and buttons as DrawnDialog, now saving. */
@@ -235,12 +236,12 @@ function LiveDialog({lang,title,onClose,onSave,save,busy,children}:{lang:"en"|"f
 /** One field of a form: the label above its field, as in every other laboratory form (side by side, "Patient" and "Test" were cut in two). */
 function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){return <div><label htmlFor={id}>{label}</label>{children}</div>;}
 
-function SendoutRow({r,lang,onOpen}:{r:Row;lang:"en"|"fr";onOpen:(r:Row,step:string)=>void}){
+function SendoutRow({r,lang,may,onOpen}:{r:Row;lang:"en"|"fr";may:(right:string)=>boolean;onOpen:(r:Row,step:string)=>void}){
  const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;const st=str(r.status),next=SO_NEXT[st];
  return <tr>
   <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
   <td>{whenDay(r.resultDueOn)}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
-  <td>{next&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
+  <td>{next&&may(next.right)&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
  </tr>;
 }
@@ -252,6 +253,7 @@ function OrderOption({o,names}:{o:Row;names:(codes:unknown)=>string}){
 
 /** Samples sent to outside laboratories, and the list of those laboratories. */
 export function SentOutTests(){
+ const may=useLabRights();
  const {lang,post,busy,confirm,t:lt}=useLab();const l=lang==="fr"?"fr":"en";const w=WORDS[l];const i=l==="fr"?1:0;
  const [tab,setTab]=useState(0),[open,setOpen]=useState<""|"new"|"lab">(""),[dlg,setDlg]=useState(""),[cur,setCur]=useState<Row|null>(null),[pv,setPv]=useState<PreviewContent|null>(null);
  const money=useCurrencyCode()??"";
@@ -325,10 +327,10 @@ export function SentOutTests(){
    <dl>{([[0,<PatientName id={cur.patientId}/>],[1,str(cur.testText)],[2,str(cur.outsideLabName)],[3,pick(SO_REASONS,cur.reasonCode,i)],[4,whenDay(cur.resultDueOn)],
     [5,SO_WORD[st]?.[i]??st],[6,str(lastEvent(cur,"RESULT_RECEIVED")?.resultText)||"—"],[7,staffName(people,str(cur.requestedBy)||null,l)]] as [number,ReactNode][]).map(([n,v])=><div key={n}><dt>{SO_DLG.open!.kv![n]![i]}</dt><dd>{v}</dd></div>)}</dl>
    <div className={f.acts}>
-    {st==="TO_SEND"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}
-    {st==="SENT"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("result")}>{SO_DLG.result!.title[i]}</button>}
-    {st==="RESULT_RECEIVED"&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("review")}><Check aria-hidden="true"/>{SO_DLG.review!.title[i]}</button>}
-    {(st==="TO_SEND"||st==="SENT")&&<button type="button" className={css.chip} onClick={()=>setDlg("cancel")}><X aria-hidden="true"/>{SO_DLG.cancel!.title[i]}</button>}
+    {st==="TO_SEND"&&may("lab:specimen")&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("courier")}>{SO_DLG.courier!.title[i]}</button>}
+    {st==="SENT"&&may("lab:result_enter")&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("result")}>{SO_DLG.result!.title[i]}</button>}
+    {st==="RESULT_RECEIVED"&&may("lab:verify")&&<button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setDlg("review")}><Check aria-hidden="true"/>{SO_DLG.review!.title[i]}</button>}
+    {(st==="TO_SEND"||st==="SENT")&&may("lab:specimen")&&<button type="button" className={css.chip} onClick={()=>setDlg("cancel")}><X aria-hidden="true"/>{SO_DLG.cancel!.title[i]}</button>}
     <button type="button" className={css.chip+" "+css.chipPrimary} onClick={()=>setPv(paperOf("form",cur))}><Printer aria-hidden="true"/>{i?"Demande d’examen":"Request form"}</button>
     <button type="button" className={css.chip} onClick={()=>setPv(paperOf("manifest",cur))}><Printer aria-hidden="true"/>{i?"Bordereau d’envoi":"Dispatch list"}</button>
     <button type="button" className={css.chip} onClick={()=>setPv(paperOf("report",cur))}><Printer aria-hidden="true"/>{i?"Compte rendu":"Result report"}</button>
@@ -366,16 +368,16 @@ export function SentOutTests(){
   <div className={css.bar} role="group" aria-label={w.soLabel}>
    {w.soTabs.map((n,k)=><button key={n} type="button" className={css.chip} aria-pressed={tab===k} onClick={()=>setTab(k)}><Filter aria-hidden="true"/>{n} ({count(k)})</button>)}
    <span className={css.spacer}/>
-   <button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>
+   {may("lab:specimen")&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("new");}}><Plus aria-hidden="true"/>{w.soNew}</button>}
   </div>
-  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]} note={!so.rows?<ReadLine inside failed={so.failed} reload={()=>void so.load()} words={w.soFailed}/>:!shown.length&&<EmptyLine inside>{w.soEmpty}</EmptyLine>}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} onOpen={start}/>)}</DrawnTable>
+  <DrawnTable label={w.soLabel} head={[...w.soCols,<span key="a" className="visually-hidden">{SO_DLG.open!.title[i]}</span>]} note={!so.rows?<ReadLine inside failed={so.failed} reload={()=>void so.load()} words={w.soFailed}/>:!shown.length&&<EmptyLine inside>{w.soEmpty}</EmptyLine>}>{shown.map(r=><SendoutRow key={str(r.sendoutId)} r={r} lang={l} may={may} onOpen={start}/>)}</DrawnTable>
   <section className={css.sectionCard} aria-labelledby="so-labs"><h3 id="so-labs" className={css.secTitle}>{w.labsTitle}</h3>
   <DrawnTable label={w.labsTitle} head={[...w.labsCols,<span key="a" className="visually-hidden">{i?"Actions":"Actions"}</span>]} note={!labs.rows?<ReadLine inside failed={labs.failed} reload={()=>void labs.load()} words={w.labsFailed}/>:!labs.rows.length&&<EmptyLine inside>{w.labsEmpty}</EmptyLine>}>{(labs.rows??[]).map(x=><tr key={str(x.outsideLabId)}>
    <td><b>{str(x.name)}</b>{x.status!=="ACTIVE"&&<small> · {SO_WORD[str(x.status)]?.[i]}</small>}</td><td>{str(x.testsDone)||"—"}</td><td>{str(x.telephone)||"—"}</td>
-   <td>{x.status==="PROPOSED"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
-    {x.status!=="INACTIVE"&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
+   <td>{x.status==="PROPOSED"&&may("lab:config_review")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"approve")}><Check aria-hidden="true"/>{i?"Approuver":"Approve"}</button>}
+    {x.status!=="INACTIVE"&&may("lab:config_review")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void labAction(x,"retire")}><X aria-hidden="true"/>{i?"Ne plus utiliser":"Stop using"}</button>}</td>
   </tr>)}</DrawnTable>
-  <div className={css.bar} style={{margin:0}}><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button><span className={css.hint}>{secondForLab?w.labsSecond:w.labsAlone}</span></div></section>
+  <div className={css.bar} style={{margin:0}}>{may("lab:config_propose")&&<button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>{setErr("");setOpen("lab");}}><Plus aria-hidden="true"/>{w.labsAdd}</button>}<span className={css.hint}>{secondForLab?w.labsSecond:w.labsAlone}</span></div></section>
  </div>;
 }
 function PatientName({id}:{id:unknown}){return <>{usePatientLabel(id)||"—"}</>;}

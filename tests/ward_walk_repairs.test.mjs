@@ -82,7 +82,7 @@ test("5: the history of a bag and of a request is shown, and a failed read is sa
  assert.deepEqual(q.map(x=>[x.what.en,x.by,x.note]),[["Requested","p1",undefined],["Cannot supply","p2","None left"]]);
  assert.equal(requestLog({status:"REQUESTED",createdAt:"2026-12-26T08:00:00Z",requestedBy:"p1"},id=>id).length,1);
  const c=read(web+"components/drawn-support/register/connect-blood.ts"),app=read(web+"components/drawn-support/register/RegisterApp.tsx");
- assert.match(c,/"trace\/"\+/);assert.equal(c.match(/detail:unitHistory/g)?.length,3);
+ assert.match(c,/"trace\/"\+/);assert.equal(c.match(/detail:unitHistory/g)?.length,2);assert.equal(c.match(/detail:unitFile/g)?.length,3);
  assert.match(app,/historyUnread/);
 });
 

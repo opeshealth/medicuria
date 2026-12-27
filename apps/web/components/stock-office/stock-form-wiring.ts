@@ -261,6 +261,7 @@ Object.assign(STOCK_WIRES,{
 export const FORM_RIGHT:Record<string,string>={"purchase-requisitions/newpr":"m21:create","purchase-requisitions/prok":"m21:approve","purchase-requisitions/prno":"m21:approve",
  "purchase-orders/pook":"m21:approve","purchase-orders/pono":"m21:approve","purchase-orders/pocancel":"m21:order","quotations/addq":"m21:create","quotations/choose":"m21:order",
  "suppliers/newsup":"m21:create","suppliers/listedsup":"m21:create","suppliers/supedit":"m21:create","suppliers/supapp":"m21:qualify","suppliers/supok":"m21:qualify","suppliers/supno":"m21:qualify",
+ "suppliers/supdoc":"m21:qualify","suppliers/rcenter":"m21:match",
  "contracts/ctext":"m21:configure","contracts/ctend":"m21:configure","invoice-matching/match":"m21:match","stock-counts/countok":"m22:adjust","adjustments/adjok":"m22:adjust","adjustments/adjno":"m22:adjust"};
 
 /** A return to the supplier changes the stock record (m22:adjust), which the storekeeper does not hold. */

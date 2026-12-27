@@ -126,6 +126,11 @@ public final class ProcurementOfficeApi {
    @RequestParam(defaultValue = "100") int limit, @AuthenticationPrincipal Jwt jwt) {
   return service.supplierDocuments(actor(jwt), supplierRef == null || supplierRef.isBlank() ? null : supplierRef.strip(), limit);
  }
+ /** The products, quotations and batches of one supplier, for its profile (m21:read). */
+ @GetMapping("/suppliers/{supplierId}/supplied")
+ public Map<String, Object> suppliedBy(@PathVariable UUID supplierId, @AuthenticationPrincipal Jwt jwt) {
+  return service.suppliedBy(actor(jwt), supplierId);
+ }
  @PostMapping("/supplier-documents") @ResponseStatus(HttpStatus.CREATED)
  public Map<String, Object> recordSupplierDocument(@RequestBody ProcurementOfficeService.SupplierDocumentRequest r, @AuthenticationPrincipal Jwt jwt) {
   return service.recordSupplierDocument(actor(jwt), r);

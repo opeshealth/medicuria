@@ -9,6 +9,7 @@ import {useEffect,useMemo,useState} from "react";
 import {FlaskConical,Pill as PillIcon,Radiation,Stethoscope} from "lucide-react";
 import {bff} from "../../../../lib/clinical-bff";
 import {call} from "../../../../lib/content/client";
+import {medicationCall} from "../../../../lib/medication/client";
 import {imaging} from "../../../../lib/imaging/client";
 import {allergyCall} from "../../../../lib/allergies/client";
 import {allergyGapWords,allergyName,allergyWords,readAllergySummary} from "../../../../lib/allergies/allergy-reading.mjs";
@@ -29,9 +30,11 @@ type Facts={place:{ward:string|null;bed:string|null}|"none"|"unread";allergies:s
 const T={
  en:{title:"New order",again:"Order again",kinds:{rx:"Prescription",lab:"Laboratory",img:"Imaging"},kind:"What to order",patient:"Patient",reading:"Opening the form…",visit:"Which visit is it for?",started:"Started {t}",
   none:"This patient has no open visit, so nothing can be ordered yet. Consult the patient first.",failed:"The patient’s visits could not be read, so nothing can be ordered. Try again.",consult:"Consult",bed:"Bed",outpatient:"Outpatient",
+  printTitle:"Print prescription",printReading:"Reading the prescription…",printFailed:"The prescription could not be read, so nothing can be printed. Close and try again.",
   rxSent:"Prescription saved.",labSent:"Laboratory order sent.",imgSent:"Imaging request sent."},
  fr:{title:"Nouvelle demande",again:"Demander à nouveau",kinds:{rx:"Ordonnance",lab:"Laboratoire",img:"Imagerie"},kind:"Que demander",patient:"Patient",reading:"Ouverture du formulaire…",visit:"Pour quelle consultation\u00a0?",started:"Commencée {t}",
   none:"Ce patient n’a pas de consultation ouverte\u00a0: rien ne peut encore être demandé. Consultez d’abord le patient.",failed:"Les consultations du patient n’ont pas pu être lues\u00a0: rien ne peut être demandé. Réessayez.",consult:"Consulter",bed:"Lit",outpatient:"Ambulatoire",
+  printTitle:"Imprimer l’ordonnance",printReading:"Lecture de l’ordonnance…",printFailed:"L’ordonnance n’a pas pu être lue\u00a0: rien ne peut être imprimé. Fermez et réessayez.",
   rxSent:"Ordonnance enregistrée.",labSent:"Demande de laboratoire envoyée.",imgSent:"Demande d’imagerie envoyée."},
 } as const;
 const text=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
@@ -61,6 +64,33 @@ async function readEarlier(kind:OrderKind,orderId:string,lang:Lang):Promise<Orde
  const [r,list]=await Promise.all([imaging<Record<string,unknown>>("GET","requests/"+orderId),call<{items:OfferedExam[]}>("GET","stock-list/imaging/offered")]);
  const code=r.ok?text(r.data.procedureCode)||text(r.data.procedure_code):"",exam=code&&list.ok?list.data.items.find(x=>x.refCode===code):undefined;
  return {exam:exam?{exam,display:lang==="fr"&&exam.examFr?exam.examFr:exam.examEn}:null};
+}
+
+/** What the ordering form and the paper show of the patient. */
+function drawerPatient(patient:string,encounter:string,who:Parameters<typeof patientLabel>[0],facts:Facts,lang:Lang):DrawerPatient{
+ const t=T[lang],place=facts.place;
+ return {patientId:patient,encounterId:encounter,name:patientLabel(who,lang),dob:null,age:who?.age??null,sex:/^m/i.test(who?.sex??"")?(lang==="fr"?"Homme":"Male"):/^f/i.test(who?.sex??"")?(lang==="fr"?"Femme":"Female"):"—",
+  inBed:typeof place==="object"&&!!place.bed,wardBed:typeof place==="object"?[place.ward,place.bed?t.bed+" "+place.bed:""].filter(Boolean).join(" · "):place==="none"?t.outpatient:"—",
+  weight:facts.weight,weightUnread:facts.weightUnread,allergies:facts.allergies,allergyGap:facts.gap,activeDx:facts.dx};
+}
+
+/** "Print prescription" of the Orders page: the same paper as in the consultation, for the visit the prescription was signed in. It reads only. */
+export function PrescriptionPrint({lang,patient:given,orderId,onClose}:{lang:Lang;patient:string;orderId:string;onClose:()=>void}){
+ const t=T[lang],patient=given.toLowerCase(),who=usePatientIdentities([patient])[patient];
+ const [read,setRead]=useState<{encounter:string;facts:Facts}|"reading"|"failed">("reading"),note=useVisitNote(patient,"",false);
+ useEffect(()=>{
+  let live=true;setRead("reading");
+  void (async()=>{
+   const r=await medicationCall<Record<string,unknown>>("GET","detail/"+orderId),encounter=r.ok?text(r.data?.encounterId).toLowerCase():"";
+   if(!encounter){if(live)setRead("failed");return;}
+   const facts=await readFacts(patient,encounter,lang);
+   if(live)setRead({encounter,facts});
+  })();
+  return()=>{live=false;};
+ },[patient,orderId,lang]);
+ if(typeof read==="string"||!who||who.loading)return <Drawer title={t.printTitle} onClose={onClose} lang={lang}>{read==="failed"?<p role="alert">{t.printFailed}</p>:<p role="status">{t.printReading}</p>}</Drawer>;
+ return <ConsultationDrawers kind="print" paperKind="rx" locale={lang} patient={drawerPatient(patient,read.encounter,who,read.facts,lang)} note={note} onClose={onClose}
+  onNoteSaved={()=>{}} onDxSaved={()=>{}} onRxSaved={()=>{}} onLabSaved={()=>{}} onImgSaved={()=>{}}/>;
 }
 
 export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="",onClose,onSent}:{lang:Lang;kind?:OrderKind;/** "" asks for the patient. */patient?:string;/** The earlier order to fill the form from. */orderId?:string;onClose:()=>void;
@@ -93,10 +123,7 @@ export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="
  // One object for the whole life of the form: the prescribing form fills itself once for each new object.
  const again=useMemo(()=>orderId&&kind==="rx"?{orderId,turn:1}:null,[orderId,kind]);
  if(patient&&encounter&&facts){
-  const place=facts.place,named=patientLabel(who,lang);
-  const shown:DrawerPatient={patientId:patient,encounterId:encounter,name:named,dob:null,age:who?.age??null,sex:/^m/i.test(who?.sex??"")?(lang==="fr"?"Homme":"Male"):/^f/i.test(who?.sex??"")?(lang==="fr"?"Femme":"Female"):"—",
-   inBed:typeof place==="object"&&!!place.bed,wardBed:typeof place==="object"?[place.ward,place.bed?t.bed+" "+place.bed:""].filter(Boolean).join(" · "):place==="none"?t.outpatient:"—",
-   weight:facts.weight,weightUnread:facts.weightUnread,allergies:facts.allergies,allergyGap:facts.gap,activeDx:facts.dx};
+  const shown=drawerPatient(patient,encounter,who,facts,lang);
   return <ConsultationDrawers kind={kind} locale={lang} patient={shown} note={note} again={again} fill={fill} onClose={onClose} onNoteSaved={()=>{}} onDxSaved={()=>{}}
    onRxSaved={()=>onSent(t.rxSent)} onLabSaved={()=>onSent(t.labSent)} onImgSaved={()=>onSent(t.imgSent)}/>;
  }

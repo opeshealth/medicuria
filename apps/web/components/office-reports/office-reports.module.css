@@ -1,0 +1,26 @@
+/* The period bar and the total line of the office reports. Everything else uses the drawn classes of the page. */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin:0;padding:0;border:0;min-inline-size:0}
+.bar>legend{float:inline-start;inline-size:100%;padding:0;margin-block-end:8px;font-weight:600}
+fieldset.bar button[type]{min-block-size:44px;padding-inline:16px;border:1px solid var(--border);border-radius:var(--radius-control,6px);background:var(--surface);color:var(--text);font:inherit;cursor:pointer}
+fieldset.bar button[type][aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:var(--surface);font-weight:600}
+.date{display:grid;gap:4px;min-inline-size:160px}
+.date input{min-block-size:44px}
+.zone{margin:8px 0 0;color:var(--muted)}
+.bad{margin:8px 0 0;color:var(--danger)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+/* Page actions, not row controls: the drawn .b button is 32px. */
+.acts button{min-block-size:44px!important}
+.table td,.table th{font-variant-numeric:tabular-nums}
+.table tr.total td{font-weight:700;border-block-start:2px solid var(--border)}
+.kpi small+b+small{display:block;color:var(--muted)}
+@media(max-width:767px){
+ fieldset.bar button[type],.date input{min-block-size:48px}
+ .acts button{min-block-size:48px!important}
+ .bar button{flex:1 1 40%}
+ .date{flex:1 1 100%}
+}
+/* A chart of many days keeps readable names: it scrolls inside its card instead of squeezing them. */
+.scroll{overflow-x:auto}
+.scroll>*{min-inline-size:calc(var(--columns)*38px)}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-block-end:12px}
+.head h2{margin:0}

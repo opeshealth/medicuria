@@ -353,6 +353,10 @@ test("a closing shows each drawer with the reason of its difference and who clos
  ANSWERS={};await done();
 });
 
+test("the staff list of a department names its head too",async()=>{
+ const page=await open("?view=departments&key=Laboratory"),said=page.host.querySelector("#de-s").closest("section,.cx-card").textContent;
+ assert.match(said,/Ada Example · TechnicianHead/);assert.match(said,/Bea Example/);await page.done();
+});
 test("the new head is chosen among the active staff of the open department, which cannot be changed",async()=>{
  let page=await open("?view=departments&key=Laboratory");
  await click(button(page.host,"Change head"));

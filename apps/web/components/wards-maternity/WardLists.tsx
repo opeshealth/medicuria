@@ -50,7 +50,7 @@ function WardChoice({l,id,wards,value,onChange}:{l:L;id:string;wards:Ward[];valu
 export type StayFacts={bed:string|null;alerts:string[];reason:string|null};
 const ISO:Record<string,Bi>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
 /** Bed and ward of many stays, from the boards of up to 50 wards. */
-export function useStayFacts(l:L,encounters:string[],withBeds=true):Record<string,StayFacts>{
+export function useStayFacts(l:L,encounters:string[],withBeds=true,withReasons=true):Record<string,StayFacts>{
  const [facts,setFacts]=useState<Record<string,StayFacts>>({});
  const key=[...new Set(encounters.map(e=>e.toLowerCase()))].sort().join(",");
  useEffect(()=>{
@@ -68,13 +68,13 @@ export function useStayFacts(l:L,encounters:string[],withBeds=true):Record<strin
     }
    }
    // Four stays at a time; a stay whose details cannot be read keeps "—".
-   for(let i=0;i<ids.length&&live;i+=4)await Promise.all(ids.slice(i,i+4).map(async id=>{
+   if(withReasons)for(let i=0;i<ids.length&&live;i+=4)await Promise.all(ids.slice(i,i+4).map(async id=>{
     const r=await bff<StayReasonRead>("beds","GET","stay-details/"+id);
     if(r.ok)out[id].reason=stayReason(r.data);}));
    if(live)setFacts(out);
   })();
   return()=>{live=false;};
- },[key,l,withBeds]);
+ },[key,l,withBeds,withReasons]);
  return facts;
 }
 

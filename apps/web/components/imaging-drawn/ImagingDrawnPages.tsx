@@ -22,7 +22,7 @@ import {Archive,TriangleAlert,BookOpen,Banknote,CalendarDays,CalendarPlus,ChartC
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {heldAtArrival} from "../../lib/imaging/arrival-safety";
-import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,showDate,useFacilityProfile} from "../../lib/facility-profile";
 import {adoptImagingSettings,imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {wordsLocale} from "../../lib/imaging/date-format";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -32,12 +32,14 @@ import {recordPath} from "../record-detail/detail-routes.mjs";
 import {recordNumber} from "../../lib/registry/patient-search";
 import {usePatientIdentities,type PatientIdentity} from "../shared-pickers/pickers";
 import {StateMessage} from "../dashboards/kit";
-import {carry,takeCarried} from "../imaging/ImagingWorkbench";
+import {carry,lastOpenedRequest,takeCarried} from "../imaging/ImagingWorkbench";
 import {useStaffNames,staffName} from "../notes/use-staff-names";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {ImagingShell} from "./ImagingShell";
 import stageCss from "./imaging-drawn.module.css";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {ReportBar,ReportFigures,ReportFilter,ReportTable,useReportPeriod} from "../reports/ReportParts";
+import {inPeriod,totalRow,type Range,type ReportDoc} from "../reports/report-model";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {decimalsFor,toMinor} from "../../lib/billing-and-cashier/amount";
 import {AMOUNT_WORDS} from "../../lib/typed-amount";
@@ -126,7 +128,7 @@ function GateMessage({gate,lang,onRetry}:{gate:Gate;lang:Lang;onRetry:()=>void})
 
 // ---------------- one order, in the drawing's words ----------------
 type Crit="Not communicated"|"Communicated"|"Acknowledged";
-type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
+export type Ord={id:string;acc:string;patientId:string;exam:string;mod:"XR"|"CT"|"US"|"OTHER";pri:Pri;st:Drawn;question:string;screening:string;at:string|null;
  kind?:string;crit?:Crit;alertId?:string;critFlag?:boolean;version:number;vettingState:string;vettingProtocol:string|null;arrivedAt:string|null;noShowCount?:number;
  releasedAt:string|null;releasedToCode:string|null;releaseCollectorName:string|null;procedureCode:string;requesterId:string;requesterName?:string|null;encounterId:string;reportOpen?:boolean;reportByMe?:boolean;returnReason?:string|null;paymentState?:string;paysLater?:boolean;paymentHolds?:boolean;
  /** Outcome of the safety questions at arrival; undefined when this list does not say. */
@@ -162,6 +164,14 @@ const fromRow=(r:Row):Ord=>({id:r.requestId,acc:r.accessionNumber,patientId:r.pa
  releasedAt:r.releasedAt??null,releasedToCode:r.releasedToCode??null,releaseCollectorName:r.releaseCollectorName??null,procedureCode:r.procedureCode??"",requesterId:r.requesterId??"",requesterName:r.requesterName??null,encounterId:r.encounterId??"",
  reportOpen:!r.cancelledAt&&reportIsOpen(r),reportByMe:r.reportByMe===true,returnReason:r.reportStatus==="RETURNED"?r.reportReturnReasonCode??null:null,
  paymentState:r.paymentState,paysLater:r.paysLater,paymentHolds:r.paymentHolds,arrival:r.arrivalScreeningReview===true?"REVIEW":r.arrivalScreening,requestedByMe:r.requestedByMe});
+/** The request as its own page reads it (GET requests/{id}), as the same row the lists use: the last report, the last safety questions and the open critical finding are taken from its own lists. */
+export function orderOfDetail(r:Record<string,unknown>):Ord{
+ const list=(v:unknown)=>Array.isArray(v)?v as Record<string,unknown>[]:[];
+ const last=[...list(r.reports)].sort((a,b)=>Number(b.versionNo)-Number(a.versionNo))[0],arrival=list(r.arrivalScreenings).at(-1);
+ const alerts=list(r.criticalAlerts) as unknown as AlertRow[],alert=alerts.find(a=>a.status!=="ACKNOWLEDGED")??alerts[0];
+ const o=fromRow({...r,arrivalScreening:arrival?String(arrival.outcome):null,reportKind:last?.kind,reportStatus:last?.status,reportReturnReasonCode:last?.returnReasonCode} as unknown as Row);
+ return alert?{...o,crit:critOf(alert),alertId:alert.alertId}:o;
+}
 /** Not scanned yet, and the safety answers are not cleared. */
 const isHeld=(o:Ord)=>heldAtArrival(o.arrival)&&["New","To schedule","Scheduled","Arrived","No show","Ready"].includes(o.st);
 const critOf=(a:AlertRow):Crit=>a.status==="ACKNOWLEDGED"?"Acknowledged":(a.attempts??[]).some(x=>x.outcomeCode==="REACHED")?"Communicated":"Not communicated";
@@ -174,7 +184,7 @@ export const imagingRole=(profile:string|null|undefined):ImagingRole=>profile===
 
 type Step={label:string;icon:Icon;href?:string;screen?:"M12-S01"|"M12-S02"|"M12-S03"|"M12-S04"|"M12-S06"|"M12-S07";why?:string};
 /** The one drawn next step of an order for this role, under the hospital's settings. A step opens its page with this order chosen: its form is open there at once. */
-function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRequired=true,walkIns=true,sonographerReports=true):Step|null{
+export function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRequired=true,walkIns=true,sonographerReports=true):Step|null{
  const rad=role==="radiologist"||role==="head";
  if(o.crit==="Not communicated"&&rad)return {label:t.recordCall,icon:Phone,href:imagingHref("critical-findings")};
  // A held patient waits for the radiologist; nobody else is offered the scan.
@@ -195,7 +205,7 @@ function nextStep(o:Ord,role:ImagingRole,t:ImagingText,notBuilt:string,vettingRe
  if(o.st==="Verified"&&o.crit!=="Not communicated"&&(role==="reception"||rad))return {label:t.release,icon:Send,href:imagingHref("results-to-release")};
  return null;
 }
-function StepButton({step,o,primary,row}:{step:Step;o:Ord;primary?:boolean;row?:boolean}){
+export function StepButton({step,o,primary,row}:{step:Step;o:Ord;primary?:boolean;row?:boolean}){
  if(step.why)return <NotBuilt row={row} primary={primary} icon={step.icon} label={step.label} why={step.why}/>;
  const href=step.href??screenPath(step.screen!);
  return <GoButton row={row} primary={primary} href={href} icon={step.icon} label={step.label} onClick={()=>carry(o.id)}/>;
@@ -209,7 +219,7 @@ function useWords(){
 }
 /** One meaning per colour (COLOURS.md): crit solid red, urg outlined red, warn amber, ok green, info blue, rou grey. The word stays on the pill. */
 const PILL_TONE:Record<string,"critical"|"urgent"|"waiting"|"done"|"info"|"idle">={crit:"critical",urg:"urgent",warn:"waiting",ok:"done",info:"info",rou:"idle"};
-function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pillClass(PILL_TONE[tone]??"info")}>{children}</span>;}
+export function Pill({tone,children}:{tone:string;children:ReactNode}){return <span className={pillClass(PILL_TONE[tone]??"info")}>{children}</span>;}
 function Who({o,who,lang}:{o:Ord;who:PatientIdentity|undefined;lang:Lang}){
  const t=T[lang];
  const sex=who?.sex==="female"||who?.sex==="F"?t.female:who?.sex==="male"||who?.sex==="M"?t.male:t.notRecorded;
@@ -244,6 +254,14 @@ const QUEUES:Partial<Record<ImagingPage,QueueDef>>={
  "studies-and-images":{source:["requests"],cols:"images",rows:l=>reqs(l,o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"),tabs:t=>[{key:"XR",label:t.xray,test:o=>o.mod==="XR"},{key:"CT",label:t.ct,test:o=>o.mod==="CT"},{key:"US",label:t.ultrasound,test:o=>o.mod==="US"},{key:"ny",label:t.notYetReported,test:o=>o.st==="To report"||o.st==="Draft"}]},
 };
 const PER_PAGE=8;
+/** The booked time of each examination of today, from the room schedule: the order lists do not carry it. Undefined until it was read. */
+function useTodaySlots(on:boolean,rows:unknown){
+ const [slots,setSlots]=useState<Map<string,string>>();
+ useEffect(()=>{if(!on)return;let live=true;
+  void imaging<ScheduleGrid>("GET","schedule?day="+facilityToday()).then(r=>{if(live)setSlots(r.ok&&Array.isArray(r.data?.rooms)?new Map(r.data.rooms.flatMap(x=>x.bookings).flatMap(b=>b.requestId&&b.startsAt?[[b.requestId,b.startsAt] as [string,string]]:[])):undefined);});
+  return()=>{live=false;};},[on,rows]);
+ return slots;
+}
 /** The service gives at most this many lines of a list, the work still to do first. */
 const LIST_CAP=200;
 const CUT:Record<Lang,string>={en:"Only 200 lines are shown, the work still to do first. Older finished orders are not in this list.",fr:"Seules 200 lignes sont affichées, le travail à faire d’abord. Les anciennes demandes terminées ne sont pas dans cette liste."};
@@ -253,6 +271,9 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
  const {vettingRequired,imagingWalkIn,sonographerPreliminaryReports}=useImagingSettings();
  const {lang,t}=useWords();const def=QUEUES[page]!;const [title,sub]=TITLES[lang][page];
  const {lists,gate,load,reading}=useImaging(def.source);
+ const slots=useTodaySlots(page==="arrival-queue",lists.requests);
+ /** Today's hour of a booked examination; a booking that is not in today's schedule is for another day. */
+ const slotOf=(o:Ord)=>!slots||o.st!=="Scheduled"&&o.st!=="Arrived"?"":slots.has(o.id)?clockOf(slots.get(o.id)!):o.st==="Scheduled"?(lang==="fr"?"Un autre jour":"Another day"):"";
  const rows=useMemo(()=>{const r=def.rows(lists);return r&&byPriority(r);},[def,lists]);
  const identities=usePatientIdentities([...new Set((rows??[]).map(o=>o.patientId))]);
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sort,setSort]=useState(""),[sel,setSel]=useState<string|null>(null);
@@ -315,7 +336,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
   <Who key="p" o={o} who={identities[o.patientId]} lang={lang}/>,
   <span key="e">{o.exam}<small className={css.sub}>{MODALITY[lang][o.mod]}</small></span>,
   ...(def.cols==="crit"?[<Pill key="c" tone={o.crit==="Acknowledged"?"ok":o.crit==="Communicated"?"warn":"crit"}>{CRIT[lang][o.crit!]}</Pill>]
-   :def.cols==="images"?["—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,"—"]),
+   :def.cols==="images"?["—"]:[<Pill key="r" tone={PRIORITY_TONE[o.pri]}>{PRIORITY[lang][o.pri]}</Pill>,slotOf(o)||"—"]),
   <span key="s"><Pill tone={STATUS_TONE[o.st]}>{STATUS[lang][o.st]}</Pill>{isHeld(o)&&<> <Pill tone="crit">{HELD[lang]}</Pill></>}{pays&&paymentKind(o)&&<> <Pill tone={payTone(o)}>{paymentWords(o,"imaging",lang==="fr")}</Pill></>}</span>,
   <span key="a" className={css.actions}>{pick}{(!pick||asksSafety(o))&&s&&<StepButton row step={s} o={o}/>}<GoButton row href={openHref(o)} icon={Eye} label={t.open}/></span>];};
  return <ImagingShell>
@@ -331,7 +352,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
      :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(o=>({key:o.id+(o.alertId??""),cells:cells(o)}))}/>}
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
    </div>
-   <aside ref={side} className={cx(css.card,css.side)} aria-label={t.firstInLine}>{picked?<OrderSide o={picked} who={identities[picked.patientId]} lang={lang} step={step(picked)} onPick={setSel} options={[...new Set([picked,...shown.slice((at-1)*PER_PAGE,at*PER_PAGE)])]} form={sideForm(picked)}/>:<p>{t.selectRow}</p>}</aside>
+   <aside ref={side} className={cx(css.card,css.side)} aria-label={t.firstInLine}>{picked?<OrderSide o={picked} who={identities[picked.patientId]} lang={lang} step={step(picked)} slot={slotOf(picked)} onPick={setSel} options={[...new Set([picked,...shown.slice((at-1)*PER_PAGE,at*PER_PAGE)])]} form={sideForm(picked)}/>:<p>{t.selectRow}</p>}</aside>
   </div>
    {def.source.some(s=>(lists[s]?.length??0)>=LIST_CAP)&&<Line>{CUT[lang]}</Line>}
    {rows&&rows.length>0&&<div className={css.grid}>
@@ -343,7 +364,7 @@ function OrderQueue({page,role}:{page:ImagingPage;role:ImagingRole}){
 const count=<T,>(rows:T[],f:(r:T)=>string):[string,number][]=>{const m=new Map<string,number>();rows.forEach(r=>{const k=f(r);m.set(k,(m.get(k)??0)+1);});return [...m];};
 
 /** The drawn side panel of a list: the selected order, its facts and its actions. */
-function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdentity|undefined;lang:Lang;step:Step|null;onPick:(id:string)=>void;options:Ord[];form?:ReactNode}){
+function OrderSide({o,who,lang,step,slot,onPick,options,form}:{o:Ord;who:PatientIdentity|undefined;lang:Lang;step:Step|null;slot?:string;onPick:(id:string)=>void;options:Ord[];form?:ReactNode}){
  const t=T[lang];
  return <div className={css.col}>
   {options.length>1&&<label className={css.filter}><span className="visually-hidden">{t.order}</span><select className={css.select} value={rowOf(o)} onChange={e=>onPick(e.target.value)}>{options.map(x=><option key={rowOf(x)} value={rowOf(x)}>{x.acc}</option>)}</select></label>}
@@ -354,7 +375,7 @@ function OrderSide({o,who,lang,step,onPick,options,form}:{o:Ord;who:PatientIdent
   <dl className={css.kv}>
    <div><dt>{t.question}</dt><dd>{o.question||"—"}</dd></div>
    <div><dt>{t.orderedBy}</dt><dd>{o.requesterName||(lang==="fr"?"Nom non enregistré":"Name not registered")}</dd></div>
-   <div><dt>{t.slot}</dt><dd>{o.st==="To schedule"||o.st==="New"||o.st==="No show"?t.notScheduled:o.st==="Arrived"?when(o.arrivedAt):"—"}</dd></div>
+   <div><dt>{t.slot}</dt><dd>{o.st==="To schedule"||o.st==="New"||o.st==="No show"?t.notScheduled:o.st==="Arrived"?when(o.arrivedAt):slot||"—"}</dd></div>
      {(o.noShowCount??0)>0&&<div><dt>{t.missedCount}</dt><dd>{o.noShowCount}</dd></div>}
     {o.returnReason&&<div><dt>{t.returnedBecause}</dt><dd>{stateLabel(o.returnReason,lang)}</dd></div>}
     {o.vettingProtocol&&<div><dt>{t.protocol}</dt><dd>{o.vettingProtocol}</dd></div>}
@@ -399,7 +420,7 @@ function Schedule(){
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
     :rooms.length===0?<><Table caption={title} cols={[t.time]} rows={[]}/><Empty>{lang==="fr"?"Aucune salle n'est encore configurée pour ce jour.":"No room is configured for this day yet."}</Empty></>
     :hours.length===0?<><Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={[]}/><Empty>{t.nothingWaiting}</Empty></>
-    :<Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={hours.map(h=>({key:h,cells:[h,...rooms.map(room=>{const bs=atHour(room,h);return bs.length?<span key={room.resourceRef}>{bs.map(b=><span key={b.bookingId??b.accessionNumber}><b>{b.accessionNumber??""}</b> {b.procedureDisplay??""}<small className={css.sub}>{b.patientId?(identities[b.patientId]?.name??recordNumber(b.patientId)):""}</small></span>)}</span>:"—";})]}))}/>}
+    :<Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={hours.map(h=>({key:h,cells:[h,...rooms.map(room=>{const bs=atHour(room,h);return bs.length?<span key={room.resourceRef}>{bs.map(b=><span key={b.bookingId??b.accessionNumber}><b>{b.accessionNumber??""}</b> {b.procedureDisplay??""}<small className={css.sub}>{b.patientId?(identities[b.patientId]?.name??recordNumber(b.patientId)):""}</small>{b.requestId&&<GoButton row href={recordPath("imagingRequest",b.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>}</span>)}</span>:"—";})]}))}/>}
   </div>
   <div className={css.grid2}>
    <Card id="sched-wait" title={t.waitingToSchedule}>{waiting===null?<Line>{reading?t.loading:lang==="fr"?"Cette liste n'a pas pu être lue.":"This list could not be read."}</Line>:waiting.length===0?<Line>{t.nothingWaiting}</Line>:
@@ -427,12 +448,16 @@ function Patients(){
  const people=useMemo(()=>{if(!orders)return null;const m=new Map<string,Ord[]>();orders.forEach(o=>m.set(o.patientId,[...(m.get(o.patientId)??[]),o]));return [...m];},[orders]);
  const identities=usePatientIdentities((people??[]).map(([id])=>id));
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sort,setSort]=useState("");
+ /** The patient whose examinations are shown under the list. */
+ const [openId,setOpenId]=useState(""),cards=useRef<HTMLDivElement>(null);
+ useEffect(()=>{if(openId){cards.current?.scrollIntoView({block:"start"});cards.current?.focus();}},[openId]);
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={Users} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const sexOf=(id:string)=>{const s=identities[id]?.sex;return s==="female"||s==="F"?"F":s==="male"||s==="M"?"M":"";};
  const all=people??[];const n=q.trim().toLowerCase();
  const by:SortBy<[string,Ord[]]>=[[t.patient,([id])=>identities[id]?.name??recordNumber(id)],[t.sex,([id])=>sexOf(id)],[t.age,([id])=>identities[id]?.age],[t.orders,([,os])=>os.length]];
  const shown=sorted(tab==="ins"?[]:all.filter(([id])=>(tab==="all"||sexOf(id)===tab)&&(!n||[(identities[id]?.name??""),recordNumber(id)].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
+ const shownPatient=n&&shown.length===1?shown[0]:all.find(([id])=>id===openId);
  return <ImagingShell>
   <Head variant="imaging" icon={Users} title={title} sub={sub}/>
   <Tabs label={t.sex} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:people?all.length:undefined},{key:"F",label:t.female,count:people?all.filter(([id])=>sexOf(id)==="F").length:undefined},{key:"M",label:t.male,count:people?all.filter(([id])=>sexOf(id)==="M").length:undefined},{key:"ins",label:t.insured}]}/>
@@ -443,14 +468,14 @@ function Patients(){
     :shown.length===0?<><Table caption={title} cols={[t.patient,t.sex,t.age,t.cover,t.orders,t.action]} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={[t.patient,t.sex,t.age,t.cover,t.orders,t.action]} numeric={[2,4]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(([id,os])=>({key:id,cells:[
      <span key="n"><b>{identities[id]?.name??"—"}</b><small className={css.sub}>{recordNumber(id)}</small></span>,
-     sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identities[id]?.age??"—","—",os.length,<GoButton key="o" row href={openHref(os[0])} icon={Eye} label={t.open}/>]}))}/>}
+     sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded,identities[id]?.age??"—","—",os.length,pickButton(t.open,Eye,()=>{setOpenId(id);if(openId===id)cards.current?.scrollIntoView({block:"start"});},"o")]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
   {/* Drawing order: the patient list first; the per-patient cards follow it (visual pass 19 Dec). */}
-  <PatientExtras lang={lang} patient={n&&shown.length===1?(()=>{const [id,os]=shown[0];const dose=lists.dose?lists.dose.filter(d=>d.patientId===id):null;
+  <div ref={cards} tabIndex={-1} role="group" aria-label={t.patient}><PatientExtras lang={lang} patient={shownPatient?(()=>{const [id,os]=shownPatient;const dose=lists.dose?lists.dose.filter(d=>d.patientId===id):null;
    return {name:identities[id]?.name??"—",number:recordNumber(id),sexAge:(sexOf(id)==="F"?t.female:sexOf(id)==="M"?t.male:t.notRecorded)+(identities[id]?.age!=null?" · "+identities[id]!.age:""),
     orders:os.map(o=>({id:o.id,acc:o.acc,exam:o.exam,status:STATUS[lang][o.st],at:o.at,href:openHref(o)})),
-    radiating:dose?dose.filter(d=>d.modalityCode!=="US").length:null,ultrasound:dose?dose.filter(d=>d.modalityCode==="US").length:null};})():null}/>
+    radiating:dose?dose.filter(d=>d.modalityCode!=="US").length:null,ultrasound:dose?dose.filter(d=>d.modalityCode==="US").length:null};})():null}/></div>
  </ImagingShell>;
 }
 
@@ -596,7 +621,7 @@ const machineStateTone=(s:string):"ok"|"warn"|"urg"|"rou"=>s==="IN_SERVICE"?"ok"
 const machineStateWord=(s:string,t:ImagingText)=>s==="IN_SERVICE"?t.inService:s==="RESTRICTED"?t.restricted:s==="OUT_OF_SERVICE"?t.outOfService:stateLabel(s,t===T.fr?"fr":"en");
 function MachinesPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang]["rooms-and-machines"];
- const {lists,gate,load,reading}=useImaging(["machines"]);
+ const {lists,gate,load,reading}=useImaging(["machines","maintenance"]);
  const rows=lists.machines??null;
  const [tab,setTab]=useState("all"),[q,setQ]=useState(""),[pg,setPg]=useState(1),[sort,setSort]=useState(""),[sel,setSel]=useState<string|null>(null);
  const {side,choose}=useSidePanel(setSel),mayAdd=useMayRead("imagingDraft"),mayChange=useMayRead("imagingApprove");
@@ -606,6 +631,7 @@ function MachinesPage(){
  const shown=sorted(all.filter(m=>(tab==="all"||m.stateCode===tab)&&(!n||[m.name,m.code,m.room,m.modalityCode].join(" ").toLowerCase().includes(n))),by,sort);
  const pages=Math.max(1,Math.ceil(shown.length/PER_PAGE)),at=Math.min(pg,pages);
  const picked=shown.find(m=>m.machineId===sel)??shown[0];
+ const work=picked&&lists.maintenance?lists.maintenance.filter(r=>r.machineId===picked.machineId&&["OPEN","PLANNED","DUE"].includes(r.stateCode)):null;
  const cols=[t.machineWord,t.roomLabel,"Type",lang==="fr"?"Prochain entretien":"Next service",t.stateLabel,t.action];
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["rooms-and-machines"]} title={title} sub={sub} actions={mayAdd?<FormButton primary lang={lang} label={["Add machine","Ajouter un appareil"]} icon={Plus}><MachineForm lang={lang} t={t} onDone={()=>void load()}/></FormButton>:undefined}/>
@@ -629,10 +655,11 @@ function MachinesPage(){
      <div><dt>{t.modelLabel}</dt><dd>{picked.model||"—"}</dd></div>
      <div><dt>{t.serialLabel}</dt><dd>{picked.serialNumber||"—"}</dd></div>
      <div><dt>{t.nextService}</dt><dd>{picked.nextServiceDate||"—"}</dd></div>
+     <div><dt>{lang==="fr"?"Travaux et contrôles ouverts":"Open work and checks"}</dt><dd>{work===null?(lists.maintenance===undefined?t.loading:t.notRead):work.length===0?(lang==="fr"?"Aucun":"None"):work.map(r=><span key={r.recordId}>{r.title}<small className={css.sub}>{stateLabel(r.stateCode,lang)}{r.dueDate?" · "+r.dueDate:""}</small></span>)}</dd></div>
     </dl>
     {mayChange?<MachineStateForm key={picked.machineId} machineId={picked.machineId} lang={lang} t={t} onDone={()=>void load()}/>
-     :<><p>{lang==="fr"?"Le chef du service change l’état. Une panne se signale dans Maintenance et contrôle qualité, où l’appareil peut être retiré du service aussitôt.":"The head of the department changes the state. Report a fault in Maintenance and QC, where the machine can be withdrawn at once."}</p>
-      <GoButton href={imagingHref("maintenance-and-qc")} icon={CircleAlert} label={TITLES[lang]["maintenance-and-qc"][0]}/></>}
+     :<p>{lang==="fr"?"Le chef du service change l’état. En signalant une panne, l’appareil peut être retiré du service aussitôt.":"The head of the department changes the state. When you report a fault, the machine can be withdrawn at once."}</p>}
+    <FormButton key={"fault"+picked.machineId} lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}><MaintenanceForm chosen={picked.machineId} machines={all.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/></FormButton>
    </>:<p>{t.selectRow}</p>}</aside>
   </div>
  </ImagingShell>;
@@ -1134,22 +1161,36 @@ function Registers(){
 
 /** The report tab each document stands under, in the order of docs (8-imaging.html). */
 const TAB_OF_DOC=[0,0,0,0,1,2,3,4,4];
+/**
+ * Reports of drawing 8. Since 27 December 2026 the page has a period: an order counts on the day it was asked for, a reject, a critical result, a
+ * dose or a quality check on the day it was recorded. The key figures, the charts, the documents and the detail table all follow it, with the
+ * period before beside the figures. The bar, the figures, the table, the print and the export come from components/reports.
+ */
 function Reports(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].reports;
- const {lists,gate,load,reading}=useImaging(["requests","audit","repeats","dose","alerts","screening","maintenance"]);
+ const period=useReportPeriod({start:"month",all:true}),{range,before}=period;const [mod,setMod]=useState("");
+ const {lists:every,gate,load,reading}=useImaging(["requests","audit","repeats","dose","alerts","screening","maintenance"]);
  const staff=useStaffNames();
  const {tariffs}=useTariffs();
  // The place of the tab, not its word: the word changes when the language of the session is known.
  const [tabAt,setTabAt]=useState(0),tab=t.reportTabs[tabAt];
  const [docIdx,setDocIdx]=useState<number|null>(null);
- const orders=lists.requests?lists.requests.map(fromRow):null;
+ const inside=(at:string|null|undefined,p:Range|"all"|null=range)=>inPeriod(at?facilityDayOf(at):null,p);
+ // The service sends at most 200 rows of a list, open work first. A full list may leave out finished work: it is said, and nothing is compared.
+ const full=(rows:unknown[]|null|undefined)=>!!rows&&rows.length>=200;
+ const allOrders=every.requests?every.requests.map(fromRow):null,ofMod=(o:Ord)=>!mod||o.mod===mod;
+ const orders=allOrders?allOrders.filter(o=>ofMod(o)&&inside(o.at)):null,earlier=allOrders&&before&&!full(every.requests)?allOrders.filter(o=>ofMod(o)&&inside(o.at,before)):null;
+ // Every list, cut to the period and the chosen type of examination.
+ const cut=<T extends {modalityCode?:string}>(rows:T[]|null|undefined,at:(r:T)=>string|null|undefined,p:Range|"all"|null=range)=>rows?rows.filter(r=>inside(at(r),p)&&(!mod||(r.modalityCode!==undefined&&modOf(r.modalityCode)===mod))):rows;
+ const mine=new Set((orders??[]).map(o=>o.id));
+ const lists:Lists={...every,repeats:cut(every.repeats,r=>r.recordedAt),alerts:cut(every.alerts,r=>r.raisedAt),dose:cut(every.dose,r=>r.performedAt),screening:every.screening?every.screening.filter(r=>mine.has(r.requestId)):every.screening,
+  maintenance:every.maintenance?every.maintenance.filter(r=>inside(r.reportedAt??r.updatedAt)):every.maintenance};
  const payRows=usePaymentRows(orders,tariffs);
  const identities=usePatientIdentities([...new Set([...(orders??[]).map(o=>o.patientId),...(lists.dose??[]).map(r=>r.patientId),...(lists.repeats??[]).map(r=>r.patientId)])]);
  if(gate!=="open")return <ImagingShell><Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/><GateMessage gate={gate} lang={lang} onRetry={()=>void load()}/></ImagingShell>;
  const nameOf=(id:string)=>identities[id]?.name??recordNumber(id);
- const v=(f:(o:Ord)=>boolean)=>orders?orders.filter(f).length:"—";
- const tiles:Kpi[]=[{key:"o",icon:Inbox,label:t.reportTiles[0],value:orders?orders.length:"—"},{key:"s",icon:ScanLine,label:t.reportTiles[1],value:v(o=>o.st==="To report"||o.st==="Draft"||o.st==="To verify"||o.st==="Verified"||o.st==="Released")},
-  {key:"v",icon:CheckCheck,label:t.reportTiles[2],value:v(o=>o.st==="Verified"||o.st==="Released")},{key:"r",icon:Repeat,label:t.reportTiles[3],value:lists.repeats?lists.repeats.length:"—"}];
+ const SCANNED=["To report","Draft","To verify","Verified","Released"],many=(list:Ord[]|null,...st:string[])=>list?list.filter(o=>!st.length||st.includes(o.st)).length:null;
+ const unreadText=(x:unknown)=>x===undefined?t.loading:lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty.";
  const daily=dailyActivity(orders??[]);
  const monthly=(()=>{const days=new Map<string,{n:number;scans:number;ver:number;rej:number;crit:number}>();
    (orders??[]).forEach(o=>{const d=dayOf(o.at);const r=days.get(d)??{n:0,scans:0,ver:0,rej:0,crit:0};r.n++;if(["To report","Draft","To verify","Verified","Released"].includes(o.st))r.scans++;if(o.st==="Verified"||o.st==="Released")r.ver++;days.set(d,r);});
@@ -1169,15 +1210,29 @@ function Reports(){
   {name:t.docNamesFull[7],head:[t.examCode,t.exam,t.cashPrice,t.insurancePrice],note:t.onePriceNote,lines:tariffs&&tariffs.lines?tariffLines(tariffs,lang,t):[]},
   {name:t.docNamesFull[8],head:[t.date,t.order,t.patient,t.exam,t.priceLabel,t.payment],lines:payRows?paymentLines(payRows,lang,t,nameOf):[]},
  ];
+ const rep=(p:Range|"all"|null)=>cut(every.repeats,r=>r.recordedAt,p)?.length??null,crit=(p:Range|"all"|null)=>cut(every.alerts,r=>r.raisedAt,p)?.length??null;
+ const mods=[...new Map((allOrders??[]).map(o=>[o.mod as string,MODALITY[lang][o.mod]])).entries()];
+ const dayRows=monthly.map(([d,r])=>[d==="—"?d:showDate(d+"T12:00:00Z",lang),String(r.n),String(r.scans),String(r.ver),String(r.rej),String(r.crit)]);
+ const noOrders=orders===null?unreadText(every.requests):undefined;
+ const cutNote=full(every.requests)||full(every.repeats)||full(every.alerts)?lang==="fr"?"La liste lue est pleine (200 lignes) : des examens terminés peuvent manquer, ces chiffres sont donc un minimum et ne sont pas comparés à la période précédente."
+  :"The list that was read is full (200 rows): finished examinations may be missing, so these figures are a minimum and are not compared with the period before.":null;
+ const report:ReportDoc={title:lang==="fr"?"Rapport d’imagerie":"Imaging report",period:period.words+(mod?" · "+(mods.find(x=>x[0]===mod)?.[1]??""):""),before:period.beforeWords,file:"imaging",
+  figures:[{key:"o",label:t.reportTiles[0],value:many(orders),before:many(earlier)},{key:"s",label:t.reportTiles[1],value:many(orders,...SCANNED),before:many(earlier,...SCANNED)},
+   {key:"v",label:t.reportTiles[2],value:many(orders,"Verified","Released"),before:many(earlier,"Verified","Released")},{key:"r",label:t.reportTiles[3],value:rep(range),before:before&&!full(every.repeats)?rep(before):null},{key:"c",label:t.criticalShort,value:crit(range),before:before&&!full(every.alerts)?crit(before):null}],
+  charts:[{key:"exam",title:t.ordersByExam,rows:count(orders??[],o=>o.exam),unread:noOrders},{key:"mod",title:t.ordersByModality,rows:count(orders??[],o=>MODALITY[lang][o.mod]),unread:noOrders},{key:"st",title:t.ordersByStatus,rows:count(orders??[],o=>STATUS[lang][o.st]),unread:noOrders}],
+  detail:{title:t.byDay,head:[t.date,t.orders,t.reportTiles[1],t.verified,t.rejectsWord,t.criticalShort],numeric:[1,2,3,4,5],rows:dayRows,total:dayRows.length?totalRow(dayRows,[1,2,3,4,5],lang):undefined,unread:noOrders},
+  notes:cutNote?[cutNote]:undefined};
  const selDoc=docIdx!==null?docs[docIdx]:null;
  const medScan=median(ta.flatMap(r=>r.scan!==null?[r.scan]:[])),medReport=median(ta.flatMap(r=>r.report!==null?[r.report]:[]));
  return <ImagingShell>
   <Head variant="imaging" icon={ChartColumn} title={title} sub={sub}/>
-  <Tiles label={title} items={tiles}/>
+  <ReportBar lang={lang} period={period} doc={report} off={orders===null}><ReportFilter label={t.modalityLabel} value={mod} onChange={setMod} options={[["",lang==="fr"?"Tous les types":"All types"],...mods]}/></ReportBar>
+  {cutNote&&<Line>{cutNote}</Line>}
+  <ReportFigures lang={lang} figures={report.figures}/>
   <Tabs label={title} active={tab} onChange={k=>{setTabAt(Math.max(0,t.reportTabs.indexOf(k)));setDocIdx(null);}} items={t.reportTabs.map(k=>({key:k,label:k}))}/>
   <Card id="rep-docs" icon={Printer} title={t.documents}><div className="row">{docs.map((d,i)=>TAB_OF_DOC[i]!==t.reportTabs.indexOf(tab)?null:
    <button key={d.name} type="button" className="button-secondary b" aria-pressed={docIdx===i} onClick={()=>setDocIdx(docIdx===i?null:i)}><FileText aria-hidden="true"/><span>{d.name}</span></button>)}</div></Card>
-  {selDoc&&<ImagingPrintDoc key={selDoc.name} lang={lang} label={t.preview} title={selDoc.name} head={selDoc.head} lines={selDoc.lines} note={selDoc.note} startOpen/>}
+  {selDoc&&<ImagingPrintDoc key={selDoc.name+period.words+mod} lang={lang} label={t.preview} title={selDoc.name+" · "+period.words} head={selDoc.head} lines={selDoc.lines} note={selDoc.note} startOpen/>}
   {orders===null?unreadLine(lang,t,()=>void load(),reading)
    :tab===t.reportTabs[1]?<div className={css.grid}>
     <ChartExtras part="turnaround" lang={lang} orders={orders} screening={lists.screening??null} dose={lists.dose??null}/>
@@ -1204,10 +1259,12 @@ function Reports(){
     <Card id="rep-m-tariff" icon={ChartColumn} title={t.tariffsWord}><Line>{tariffs?.lines?tariffs.lines.filter(l=>l.minor!==null).length+" / "+tariffs.lines.length:"—"}</Line></Card>
    </div>
    :<div className={css.grid}>
-    <Card id="rep-exam" icon={ChartColumn} title={t.ordersByExam}>{orders.length?<Bars label={t.ordersByExam} data={count(orders,o=>o.exam)}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
-    <Card id="rep-mod" icon={ChartColumn} title={t.ordersByModality}>{orders.length?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
-    <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}>{orders.length?<div className={stageCss.stage}><Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/></div>:<Line>{lang==="fr"?"Aucune demande pour l’instant.":"No orders yet."}</Line>}</Card>
+    <Card id="rep-exam" icon={ChartColumn} title={t.ordersByExam}>{orders.length?<Bars label={t.ordersByExam} data={count(orders,o=>o.exam)}/>:<Line>{lang==="fr"?"Aucune demande sur cette période.":"No orders in this period."}</Line>}</Card>
+    <Card id="rep-mod" icon={ChartColumn} title={t.ordersByModality}>{orders.length?<Bars label={t.ordersByModality} data={count(orders,o=>MODALITY[lang][o.mod])}/>:<Line>{lang==="fr"?"Aucune demande sur cette période.":"No orders in this period."}</Line>}</Card>
+    <Card id="rep-st" icon={ChartColumn} title={t.ordersByStatus}>{orders.length?<div className={stageCss.stage}><Cols label={t.ordersByStatus} data={count(orders,o=>STATUS[lang][o.st])}/></div>:<Line>{lang==="fr"?"Aucune demande sur cette période.":"No orders in this period."}</Line>}</Card>
    </div>}
+  {/* The same numbers as the charts, day by day, with their total. */}
+  <ReportTable key={report.period} lang={lang} detail={report.detail!}/>
  </ImagingShell>;
 }
 
@@ -1290,6 +1347,7 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
  const of=(...q:string[])=>totals&&q.every(x=>typeof totals[x]==="number")?q.reduce((n,x)=>n+totals[x],0):undefined;
  const counts:Partial<Record<ImagingPage,number|null>>={...counted,"request-queue":of("to_vet","returned_orders")??counted["request-queue"],"screening-review":of("screening")??counted["screening-review"],
   "verification-queue":of("verification")??counted["verification-queue"],"results-to-release":of("to_release")??counted["results-to-release"]};
+ const last=recordPath("imagingRequest",lastOpenedRequest());
  const first=work?.[0];const firstStep=first?stepOf(first):null;
  const critOpen=(lists.alerts??[]).some(a=>a.status!=="ACKNOWLEDGED"&&critOf(a)==="Not communicated");
  const stages:Drawn[]=["New","To schedule","Scheduled","Arrived","To report","Draft","To verify","Verified","Released"];
@@ -1300,7 +1358,8 @@ export function ImagingHome({user,profile}:{user:string|null;profile:string|null
    {first&&firstStep&&!firstStep.why?<Link className={cx("button-primary",css.big)} href={firstStep.href??screenPath(firstStep.screen!)} onClick={()=>carry(first.id)}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</Link>
     :<button type="button" className={cx("button-primary",css.big)} disabled aria-describedby={work?"im-next-why":undefined}><Play aria-hidden="true"/>{role==="reception"?t.attendNext:t.takeNext}</button>}
    <button type="button" className={cx("button-secondary",css.big)} onClick={()=>setFindOpen(true)}><Search aria-hidden="true"/>{t.find}</button>
-   <button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>
+   {last?<Link className={cx("button-secondary",css.big)} href={last}><RotateCcw aria-hidden="true"/>{t.resume}</Link>
+    :<button type="button" className={cx("button-secondary",css.big)} disabled title={lang==="fr"?"Rien à reprendre : ouvrez d'abord un dossier.":"Nothing to resume yet: open a record first."}><RotateCcw aria-hidden="true"/>{t.resume}</button>}
    {work&&!(first&&firstStep&&!firstStep.why)&&<p id="im-next-why" role="status" className={firstStep?.why?undefined:"visually-hidden"}>{firstStep?.why??t.nothingForYou}</p>}
   </div>
   {critOpen&&<div className={css.crit} role="alert"><TriangleAlert aria-hidden="true"/>{t.critWaiting}<GoButton row href={imagingHref("critical-findings")} icon={Eye} label={t.open}/></div>}

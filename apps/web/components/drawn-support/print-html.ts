@@ -26,10 +26,19 @@ export function paperHtml(x:{lang:Lang;title:string;hospital:LetterheadModel;pri
   (x.warning?"<p class=\"warn\" role=\"alert\">"+esc(x.warning)+"</p>":"")+sections+table+lh.foot({printedAt:x.printedAt})+"</body></html>";
 }
 
+/**
+ * How the paper lies in its frame on the screen: its margins are print margins (@page), so without this the content touched the edges of the window
+ * and a phone squeezed the page. The page keeps its real width (A4, or A4 landscape) with the same margins, and is made smaller as a whole when the
+ * frame is narrower. Screen rules only: what is printed does not change.
+ */
+const SCREEN_PAGE="<style data-screen-page=\"\">@media screen{html{background:#E9EEF3}body{--sheet:794px;box-sizing:border-box;width:var(--sheet);min-height:1123px;margin:12px auto!important;padding:14mm;border:1px solid #CBD2D5;background:#fff;zoom:min(1,tan(atan2(100vw - 28px,var(--sheet))))}"+
+ "body:has(>.mc-lh-a4-landscape){--sheet:1123px;min-height:794px}}</style>";
+export const onScreenPaper=(html:string):string=>html.includes("</head>")?html.replace("</head>",()=>SCREEN_PAGE+"</head>"):html;
+
 /** The on-screen reading of the same content: sections of label and value, or one table. Letterhead, marks and footer are left out. */
 export function screenSections(x:{sections?:PaperSection[];table?:PaperTable}):PaperSection[]{
- if(x.sections?.length)return x.sections;
- if(!x.table)return [];
+ if(!x.table)return x.sections??[];
+ // A report has both: its sections first, then the rows of its table.
  const cols=x.table.columns;
- return x.table.rows.map((r,i)=>({heading:String(r[0]??i+1),rows:cols.slice(1).map((c,j)=>[c,r[j+1]] as [string,string|null|undefined])}));
+ return [...(x.sections??[]),...x.table.rows.map((r,i)=>({heading:String(r[0]??i+1),rows:cols.slice(1).map((c,j)=>[c,r[j+1]] as [string,string|null|undefined])}))];
 }

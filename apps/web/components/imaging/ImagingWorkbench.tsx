@@ -6,6 +6,7 @@ import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
 import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
+import {SESSION_RESET,samePersonReset} from "../../lib/ui/forget-on-new-person";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {imagingMessage} from "../../lib/imaging/messages";
 const serverMessage=(code:unknown,lang:string)=>imagingMessage(code,lang)??generalMessage(code,lang);
@@ -80,7 +81,7 @@ const ATTEMPT_METHODS=["PHONE","PAGER","IN_PERSON","SECURE_MESSAGE"],ATTEMPT_OUT
 /** What the scan room heard from the patient, for the radiologist who decides. */
 const ARRIVAL_WORDS:Record<string,[string,string]>={PREGNANCY:["Could be pregnant","Grossesse possible"],IMPLANT_OR_METAL:["Implant or metal in the body","Implant ou métal dans le corps"],KIDNEY_FUNCTION_CHECKED:["Kidney function checked","Fonction rénale vérifiée"],
  Yes:["Yes","Oui"],No:["No","Non"],"Not applicable":["Does not apply","Sans objet"],"Not needed":["Not needed","Non requise"]};
-function ArrivalAnswers({a,by,lang}:{a:ArrivalScreening;by:string;lang:Locale}){
+export function ArrivalAnswers({a,by,lang}:{a:ArrivalScreening;by:string;lang:Locale}){
  const w=(v:unknown)=>ARRIVAL_WORDS[String(v)]?.[lang==="fr"?1:0]??String(v),fr=lang==="fr",yn=(v:boolean|null|undefined)=>w(v?"Yes":"No");
  return <><h3>{fr?"Réponses à l’arrivée":"Answers at arrival"}</h3><p className="form-note">{by}{a.recordedAt?" · "+showTime(a.recordedAt):""}</p><dl className="kv">
   {Object.entries(a.answers??{}).map(([k,v])=><div key={k}><dt>{w(k)}</dt><dd>{w(v)}</dd></div>)}
@@ -215,6 +216,11 @@ const stateKey=(r:Row)=>r.cancelledAt?"CANCELLED":r.lifecycleState;
 let carried:{id:string;expires:number}|null=null;
 export const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
 export const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
+/** The last examination this person opened, for "Resume" on the home page. In memory only, and forgotten when somebody else signs in. */
+let opened="";
+export const rememberOpened=(id:string)=>{opened=id;};
+export const lastOpenedRequest=()=>opened;
+if(typeof window!=="undefined")window.addEventListener(SESSION_RESET,event=>{if(!samePersonReset(event))opened="";});
 const plainClick=(event:ReactMouseEvent)=>!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
 /** Drawing 8 status tabs (.tabs, button.on, "Label n"), keeping the tab roles and arrow keys that the tab panels rely on. */
 function ImTabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly {key:K;label:string;count?:number;icon?:LucideIcon}[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string}){
@@ -242,7 +248,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [protocols,setProtocols]=useState<ConfigRow[]|null>(null),[definitions,setDefinitions]=useState<ConfigRow[]|null>(null),[templates,setTemplates]=useState<ConfigRow[]|null>(null);
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
- const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify");
+ const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify"),mayAcquire=useMayRead("imagingAcquire"),maySchedule=useMayRead("imagingSchedule"),mayReport=useMayRead("imagingReport"),mayView=useMayRead("imagingViewer"),mayRequest=useMayRead("imagingRequest"),mayCancel=useMayRead("imagingCancel");
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
  const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
@@ -602,13 +608,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const handoff=(event:ReactMouseEvent)=>{if(!plainClick(event))return;setPatientHandoff(pid);if(eid)setEncounterContext({patient:pid,encounter:eid});};
   const id=detail.requestId,imaged=["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState);
   return <Panel title={t.next} headingLevel={3}><div className={"row "+styles.actions}>
-   {!screeningDone(detail)&&screen!=="M12-S02"&&stepLink("M12-S02",id,t.reviewScreening,<ClipboardCheck {...I}/>)}
-   {screeningDone(detail)&&!imaged&&!detail.bookings.length&&stepLink("M12-S03",id,t.schedule,<CalendarPlus {...I}/>)}
-   {screeningDone(detail)&&!imaged&&detail.bookings.length>0&&stepLink("M12-S04",id,t.recordAcquisition,<CheckCheck {...I}/>)}
-   {imaged&&screen!=="M12-S05"&&stepLink("M12-S05",id,t.viewImages,<ExternalLink {...I}/>)}
-   {imaged&&detail.lifecycleState!=="VERIFIED"&&screen!=="M12-S06"&&screen!=="M12-S07"&&stepLink("M12-S06",id,t.writeReport,<FilePen {...I}/>)}
+   {mayVerify&&!screeningDone(detail)&&screen!=="M12-S02"&&stepLink("M12-S02",id,t.reviewScreening,<ClipboardCheck {...I}/>)}
+   {maySchedule&&screeningDone(detail)&&!imaged&&!detail.bookings.length&&stepLink("M12-S03",id,t.schedule,<CalendarPlus {...I}/>)}
+   {mayAcquire&&screeningDone(detail)&&!imaged&&detail.bookings.length>0&&stepLink("M12-S04",id,t.recordAcquisition,<CheckCheck {...I}/>)}
+   {mayView&&imaged&&screen!=="M12-S05"&&stepLink("M12-S05",id,t.viewImages,<ExternalLink {...I}/>)}
+   {mayReport&&imaged&&detail.lifecycleState!=="VERIFIED"&&screen!=="M12-S06"&&screen!=="M12-S07"&&stepLink("M12-S06",id,t.writeReport,<FilePen {...I}/>)}
    <Link href={screenPath("M05-S01")} onClick={handoff}><FolderOpen {...I}/>{t.chart}</Link>
-   {screen!=="M12-S02"&&<Link href={screenPath("M12-S02")} onClick={handoff}><Send {...I}/>{t.followUp}</Link>}
+   {mayRequest&&screen!=="M12-S02"&&<Link href={screenPath("M12-S02")} onClick={handoff}><Send {...I}/>{t.followUp}</Link>}
    <Link href={screenPath("M05-S02")} onClick={handoff}><FileText {...I}/>{t.note}</Link></div></Panel>;
  })():null;
  const closeButton=<button type="button" className={secondary} onClick={()=>void closeAsking()}><X {...I}/>{t.close}</button>;
@@ -677,8 +683,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {sheet(screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
     {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"}{/* The room is kept by its scheduling id, which says nothing to a person. */}{uuid.test(b.resourceRef)?"":" · "+b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
-   <OrderExtras lang={lang} verified={detail.reports.some(r=>r.status==="VERIFIED")} cancelled={!!detail.cancelledAt}/>
-   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")} detail={detail as unknown as Record<string,unknown>}/>
+   <OrderExtras lang={lang} onGo={()=>carry(detail.requestId)} orderHref={recordPath("imagingRequest",detail.requestId)}
+    cancel={mayCancel&&!detail.cancelledAt&&!detail.acquisition} rebook={maySchedule&&!detail.cancelledAt&&!detail.acquisition&&detail.lifecycleState==="SCHEDULED"} amend={mayVerify&&detail.reports.some(r=>r.status==="VERIFIED")}/>
+   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={mayView?screenPath("M12-S05"):undefined} onViewer={()=>carry(detail.requestId)} detail={detail as unknown as Record<string,unknown>}/>
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
   {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}

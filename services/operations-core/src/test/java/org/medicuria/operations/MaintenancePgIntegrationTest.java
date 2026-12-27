@@ -452,6 +452,15 @@ final class MaintenancePgIntegrationTest {
   ready();var s=store();var m=service(s);var asset=offlineAsset(s,"HIGH");var w=openWork(s,asset);
   var c=m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(125000L,"XAF","BIOMED-CC-01","PO-REQ-9",UUID.randomUUID()));
   assertEquals(false,c.get("posted"));
+  // The profile of the machine shows the parts, papers and costs of its repairs; the costs only to who records or reviews them.
+  m.addPartUsage(maker(),w.id(),new MaintenanceService.PartUsageRequest("FILTER-9","LOT-1",new java.math.BigDecimal("2"),"PCS",null,UUID.randomUUID()));
+  m.addServiceReference(maker(),w.id(),new MaintenanceService.ServiceReferenceRequest("SUPPLIER_REPORT","SR-COST-1","Supplier Ltd",UUID.randomUUID()));
+  var profile=m.history(maker(),asset.id(),50);
+  assertTrue(String.valueOf(profile.get("costs")).contains("amountMinor=125000"),"the technician reads the cost recorded");
+  assertTrue(String.valueOf(profile.get("parts")).contains("FILTER-9"));assertTrue(String.valueOf(profile.get("serviceDocuments")).contains("SR-COST-1"));
+  assertTrue(m.history(checker(),asset.id(),50).containsKey("costs"),"the reviewer reads the costs");
+  assertFalse(m.history(planner(),asset.id(),50).containsKey("costs"),"a reader without either right is not shown the costs");
+  assertEquals(List.of(),m.history(maker(),offlineAsset(s,"HIGH").id(),50).get("costs"),"another machine does not show them");
   denied("invalid_amount",()->m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(-1L,"XAF","BIOMED-CC-01",null,UUID.randomUUID())));
   denied("invalid_currency",()->m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(5L,"xaf","BIOMED-CC-01",null,UUID.randomUUID())));
   denied("cost_already_recorded",()->m.addCostReference(maker(),w.id(),new MaintenanceService.CostRequest(125000L,"XAF","BIOMED-CC-01","PO-REQ-9",UUID.randomUUID())));

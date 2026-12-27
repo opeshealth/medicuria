@@ -371,13 +371,16 @@ public final class OperationsStore {
   ModuleCatalog.require(module);
   return scoped(actor,()->getLocked(module,itemId,false));
  }
- public List<OperationWorkflow.Item> list(OperationWorkflow.Actor actor,String module,int limit){
+ public List<OperationWorkflow.Item> list(OperationWorkflow.Actor actor,String module,int limit){return list(actor,module,limit,0);}
+ /** The records of a module, newest change first, a page at a time: a hospital has more machines and repairs than one page holds. */
+ public List<OperationWorkflow.Item> list(OperationWorkflow.Actor actor,String module,int limit,int offset){
   actor.require(module.toLowerCase(Locale.ROOT)+":read");
   ModuleCatalog.require(module);
   if(limit<1||limit>100)throw new WorkflowViolation("invalid_limit");
+  if(offset<0||offset>100_000)throw new WorkflowViolation("invalid_range");
   return scoped(actor,()->queryItems(
    "SELECT * FROM medicuria_operations.items WHERE cell_id=? AND facility_id=? AND module_id=? " +
-   "ORDER BY updated_at DESC,id LIMIT ?",actor.cell(),actor.facility(),module,limit));
+   "ORDER BY updated_at DESC,id LIMIT ? OFFSET ?",actor.cell(),actor.facility(),module,limit,offset));
  }
 
  /** The stock balances table is authoritative. Item.fields.quantity is only a request hint. */

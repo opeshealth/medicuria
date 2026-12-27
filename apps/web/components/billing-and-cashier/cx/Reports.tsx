@@ -4,11 +4,12 @@
  * and reprints", then "Charts and figures" with the job's tabs (Cashier: Today, By way of paying, By service, Refunds & cancellations; Billing
  * officer: By service, Money owed, Insurance, Not invoiced; Finance manager: Today, By way of paying, By service, Money owed, Insurance,
  * Refunds & cancellations). Figures come only from the billing service's reads, within one currency; the drawing's "sample history" note is
- * not shown because nothing here is a sample.
+ * not shown because nothing here is a sample. The money of a chosen period opens "Charts and figures"; Export and Print in the head give those
+ * figures (the list of document names is not a report).
  */
 import {shownPatientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useRef,useState} from "react";
-import {Banknote,Calculator,ChartColumn,Clock,Coins,Download,Eye,FileText,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
+import {Banknote,Calculator,ChartColumn,Clock,Coins,Eye,FileText,PiggyBank,Printer,ReceiptText,Siren,TrendingUp,Undo2,Users,X} from "lucide-react";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {api} from "../../../lib/insurance/client";
 import {call} from "../../../lib/billing-and-cashier/client";
@@ -29,6 +30,8 @@ import type {CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
 import {catOf,listOf,numv,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview,usePrint} from "./Preview";
+import {useMoneyPeriod} from "../../office-reports/MoneyPeriod";
+import {SheetActions} from "../../office-reports/OfficeReports";
 import type {Row as R} from "./data";
 import {useW} from "./words";
 
@@ -51,19 +54,20 @@ export function Reports(){
  const [docOpen,setDocOpen]=useState<string|null>(null);const [reprint,setReprint]=useState<{d:PrintedDoc;title:string}|null>(null);
  const issued=useGet<{recent?:unknown[]}>("verify");const recent=listOf((issued.data as {recent?:unknown[]}|undefined)?.recent);
  const recentNames=usePatientNames(recent.map(r=>str(r.patientRef)));
- const csv=()=>{const cell=(v:unknown)=>`"${str(v).replace(/"/g,'""')}"`;
-  const lines=[[w("Code"),w("Document"),w("Paper"),w("In platform")].map(cell).join(","),...docs.map(d=>[d[0],d[1]+" / "+d[2],d[3],d[4]?w("Yes"):w("To build")].map(cell).join(","))];
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download="report-"+new Date().toISOString().slice(0,10)+".csv";a.click();URL.revokeObjectURL(a.href);};
+ const money=useMoneyPeriod();
+ // The list of papers is long: the first ones show, the others open with one button, so that the figures are not far down the page.
+ const [allDocs,setAllDocs]=useState(false);const FIRST=8;
  return <Page>
   <Head icon={<ChartColumn/>} title={w("Reports")} sub={w(SUB[job])+", "+dayWords(new Date(),lang==="fr"?"fr":"en",zone)}>
-   <Btn label={w("Export to Excel")} icon={<Download aria-hidden="true"/>} onClick={csv}/><Btn label={w("Print")} icon={<Printer aria-hidden="true"/>} onClick={()=>window.print()}/>
+   <SheetActions sheet={money.sheet} period={money.period} lang={money.lang}/>
   </Head>
   <section className="cx-card"><h2>{w("Documents to preview and print")}</h2><small>{w("Every paper this job produces. “To be built” means the platform does not print it yet.")}</small>
    <table className={"list-rows cx-tb"}><caption className="sr">{w("Documents to preview and print")}</caption><thead><tr><th scope="col">{w("Code")}</th><th scope="col">{w("Document")}</th><th scope="col">{w("Paper")}</th><th scope="col">{w("In platform")}</th><th scope="col"><span className="sr">{w("Preview")}</span></th></tr></thead>
-    <tbody>{docs.map(([code,en,fr,paper,yes],k)=>{const page=code!=="NEW"?DOC_PAGES[code]:undefined;return <tr key={code+k}><td data-l={w("Code")}><code>{code}</code></td><td data-l={w("Document")}><b>{en}</b><small>{fr}</small></td><td data-l={w("Paper")}>{paper}</td>
+    <tbody>{(allDocs?docs:docs.slice(0,FIRST)).map(([code,en,fr,paper,yes],k)=>{const page=code!=="NEW"?DOC_PAGES[code]:undefined;return <tr key={code+k}><td data-l={w("Code")}><code>{code}</code></td><td data-l={w("Document")}><b>{en}</b><small>{fr}</small></td><td data-l={w("Paper")}>{paper}</td>
      <td data-l={w("In platform")}><span className={"pill "+(yes?"ok":"warn")}>{yes?w("Yes"):w("To build")}</span></td>
      {/* A paper the service makes from a record comes before the catalogue's specimen of it, so every print form stays reachable from its own row. */}
-     <td>{DOC_ACT[code]?<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} onClick={()=>setDocOpen(DOC_ACT[code])}/>:page?<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} onClick={()=>setPaper({page,title:docName(code),code})}/>:<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} disabled reason={w("Not available yet: the platform has no blank copy of this paper.")}/>}</td></tr>;})}</tbody></table></section>
+     <td>{DOC_ACT[code]?<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} onClick={()=>setDocOpen(DOC_ACT[code])}/>:page?<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} onClick={()=>setPaper({page,title:docName(code),code})}/>:<Btn label={w("Preview")} icon={<Eye aria-hidden="true"/>} disabled reason={w("Not available yet: the platform has no blank copy of this paper.")}/>}</td></tr>;})}</tbody></table>
+   {docs.length>FIRST&&<p><button type="button" className="button-secondary" aria-expanded={allDocs} onClick={()=>setAllDocs(x=>!x)}><FileText aria-hidden="true"/>{allDocs?w("Show fewer documents"):w("Show all documents")+" ("+docs.length+")"}</button></p>}</section>
   <DrawnDocActs open={docOpen} setOpen={setDocOpen} shortcuts={shortcuts}/>
   <section className="cx-card"><h2>{w("Issued documents and reprints")}</h2>
    {recent.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Issued documents and reprints")}</caption><thead><tr><th scope="col">{w("Number")}</th><th scope="col">{w("Kind")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("Copies")}</th><th scope="col"><span className="sr">{w("Reprint")}</span></th></tr></thead>
@@ -71,6 +75,7 @@ export function Reports(){
      <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!str(r.documentId)} reason={w("Not available yet: a reprint from this list needs the document's own record, which the verification read does not return.")} onClick={()=>setReprint({d:{documentId:str(r.documentId),docCode:str(r.docCode),copyNo:numv(r.copyNo),duplicate:numv(r.copyNo)>1,locale:str(r.locale)||undefined},title:docName(r.docCode)})}/></td></tr>)}</tbody></table>
    :<p style={{color:"var(--muted)"}}>{issued.failure?w("The billing service is not answering"):w("Nothing yet")}</p>}</section>
   <h2 className="cx-h">{w("Charts and figures")}</h2>
+  {money.node}
   <Tabs label={w("Charts and figures")} items={TABS[job].map(k=>({key:k,label:w(k)}))} value={tab} onChange={setTab}/>
   {tab==="Today"&&<Today/>}{tab==="By way of paying"&&<ByWay/>}{tab==="By service"&&<ByService/>}
   {tab==="Money owed"&&<Owed/>}{tab==="Insurance"&&<InsuranceCharts/>}
@@ -179,10 +184,13 @@ function Refunds(){
  const pays=useGet<R[]>("payments");const patientOf=(r:R)=>str(r.patientRef)||str(listOf(pays.data).find(p=>str(p.paymentId)===str(r.paymentId))?.patientRef);
  const names=usePatientNames(rows.map(patientOf));
  if(refunds.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ // The service gives its newest 200 refunds: with more, the figures cover only those and the page says so.
+ const cut=rows.length>=200;
  const byReason=Object.entries(inCur.reduce<Record<string,number>>((m,r)=>{const k=str(r.reason).split(":")[0].trim()||"—";m[k]=(m[k]??0)+numv(r.amountMinor);return m;},{})).sort((a,b)=>b[1]-a[1]);
  return <>
   <Kpis items={[{t:w("Refunds and cancellations"),v:String(rows.length),icon:<Undo2/>},{t:w("Amount"),v:rows.length?f.money(inCur.reduce((s,r)=>s+numv(r.amountMinor),0),cur):"—",icon:<Coins/>,tone:"warn"},
    {t:w("Waiting approval"),v:String(rows.filter(r=>str(r.status)==="REQUESTED").length),icon:<Clock/>}]}/>
+  {cut&&<Note tone="warn">{w("Only the newest 200 refunds are counted here.")}</Note>}
   <Grid2><Chart wide title={w("By reason")} sub={w("Amount")}><HBars rows={byReason} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart></Grid2>
   <Card>{rows.length?rows.map(r=><Line key={str(r.refundId)} a={["RF-"+str(r.refundId).slice(0,8).toUpperCase(),names(patientOf(r)),w("Refund"),w("asked by")+" "+(dir.find(str(r.requestedBy))?.displayName?.trim()||"—")].join(" · ")}
     b={<>{f.money(r.amountMinor,r.currency)} <Badge s={stateWord(r.status)}/></>}/>):<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Card>
@@ -201,10 +209,10 @@ function InsuranceCharts(){
  const cur=main(claims);const inCur=claims.filter(r=>str(r.currency)===cur);
  const tally=(key:(r:R)=>string):[string,number][]=>Object.entries(inCur.reduce<Record<string,number>>((m,r)=>{const k=key(r);m[k]=(m[k]??0)+numv(r.total_minor);return m;},{})).sort((a,b)=>b[1]-a[1]);
  const none=failure?insuranceRefusal(failure,lang):loading?w("Working…"):w("Nothing yet");
- return <Grid2>
+ return <>{claims.length>=100&&<Note tone="warn">{w("Only the newest 100 claims are counted here.")}</Note>}<Grid2>
   <Chart title={w("Claims by state")} sub={w("Amount")}><HBars rows={tally(r=>insuranceCodeLabel(r.status,lang))} fmt={n=>f.money(n,cur)} none={none}/></Chart>
   <Chart title={w("Claims by insurer")} sub={w("Share")}><Donut rows={tally(r=>payerName(r.payer_id))} label={w("Claims by insurer")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={none}/></Chart>
- </Grid2>;
+ </Grid2></>;
 }
 
 /** The drawn documents that are made from a chosen record: each action calls PrintApi for its copy and shows it in the drawn Preview (Preview is slice S10's; it is called, not edited). A record the service refuses sends its code back to the form.

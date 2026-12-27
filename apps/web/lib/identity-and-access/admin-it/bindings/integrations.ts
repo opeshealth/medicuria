@@ -11,18 +11,25 @@ const INTEG_WHY:Bi=["Partner steps are made on the integration screens with the 
  "Les étapes partenaires se font sur les écrans d’interopérabilité avec les codes du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
 const integ=async(route:string):Promise<ReadResult>=>listOf(await integrations<unknown>("GET",route,{query:{limit:100}}) as unknown as Plain);
 
-export const PARTNERS:Binding={read:()=>integ("partners"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),
+/* The states of the integration service in the words of the drawing. An unknown one is left to stateOf. */
+const PARTNER_STATE:Record<string,string>={VERIFIED:"SUBMITTED",ENABLED:"ACTIVE"};
+const APP_STATE:Record<string,string>={APPROVED:"ACTIVE"};
+const MAPPING_STATE:Record<string,string>={VALIDATED:"CHECKED",APPROVED:"PUBLISHED"};
+const REPLAY_STATE:Record<string,string>={APPROVED_PENDING_DELIVERY:"QUEUED"};
+
+export const PARTNERS:Binding={working:["create","ok","off"],read:()=>integ("partners"),map:(r,ctx)=>row(s(r.id),PARTNER_STATE[s(r.status)]??stateOf(r.status),
   {name:s(r.partner_code),contract:word(ctx.lang,r.partner_type),scope:"",env:"",owner:""},{title:s(r.partner_code),at:s(r.created_at)}),why:INTEG_WHY};
 
-export const APPS:Binding={
+export const APPS:Binding={working:["create","revoke"],
  /* Renew secret (V403): the next credential generation of an approved application, given as the reference of the new secret in the
     hospital's secret store (never the secret); the previous generation is revoked. Never by the person who requested the application. */
- acts:{rotate:{add:[{k:"ref",en:"Reference of the new secret in the secret store (not the secret)",
+ acts:{ok:{noReason:true,run:async row=>integPost("developer_apps/"+row.key+"/approve",{expectedVersion:integVer.get(row.key)??0,proofId:null})},
+  rotate:{add:[{k:"ref",en:"Reference of the new secret in the secret store (not the secret)",
      fr:"Référence du nouveau secret dans le coffre (pas le secret)",type:"text",opts:"",req:true}],
   check:v=>/^[A-Za-z0-9._:/-]{8,160}$/.test(s(v.ref).trim())?(s(v.why).trim().length>=5?null:"reason"):"ref",
   run:async (row,v)=>integPost("developer_apps/"+row.key+"/credentials",{credentialRef:s(v.ref).trim(),reason:s(v.why).trim().slice(0,300)})}},
- read:()=>integ("developer_apps"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),{name:s(r.app_code),env:"",scopes:"",callback:"",expiry:""},
-  {title:s(r.app_code),at:s(r.created_at)}),why:INTEG_WHY};
+ read:()=>integ("developer_apps"),map:r=>(integVer.set(s(r.id),Number(r.version??0)),row(s(r.id),APP_STATE[s(r.status)]??stateOf(r.status),{name:s(r.app_code),env:"",scopes:"",callback:"",expiry:""},
+  {title:s(r.app_code),at:s(r.created_at)})),why:INTEG_WHY};
 const integPost=async(route:string,body:object):Promise<ActResult>=>{
  const r=await integrations<unknown>("POST",route,{body});return r.ok?{ok:true}:refusal(r as {ok:false;status:number;code?:string;error?:string});};
 const integVer=new Map<string,number>();
@@ -33,9 +40,9 @@ export const MESSAGES:Binding={
  acts:{retry:{noReason:true,run:async row=>integPost("replay_requests",{messageId:row.key,reasonCode:"OPERATOR_RETRY"})}},
  read:()=>integ("messages"),map:(r,ctx)=>row(s(r.id),stateOf(r.status),
   {corr:s(r.external_event_id),src:s(r.source_system),dst:s(r.target_system),contract:s(r.event_type),err:word(ctx.lang,r.reason_code)},
-  {title:s(r.event_type),at:s(r.created_at)}),why:INTEG_WHY};
+  {title:s(r.event_type),at:s(r.created_at),/* The service holds a message back before it can be sent again. */...(r.status==="QUARANTINED"?{also:["retry"]}:{})}),why:INTEG_WHY};
 
-export const MAPPINGS:Binding={read:()=>integ("mapping_versions"),map:r=>row(s(r.id),stateOf(r.status),{name:s(r.map_code),fields:"",codes:"",ver:s(r.map_version)},
+export const MAPPINGS:Binding={working:["create","test","pub","new"],read:()=>integ("mapping_versions"),map:r=>row(s(r.id),MAPPING_STATE[s(r.status)]??stateOf(r.status),{name:s(r.map_code),fields:"",codes:"",ver:s(r.map_version)},
   {title:s(r.map_code),at:s(r.created_at)}),why:INTEG_WHY};
 
 export const REPLAY:Binding={
@@ -43,5 +50,5 @@ export const REPLAY:Binding={
  acts:{ok:{noReason:true,run:async row=>integPost("replay_requests/"+row.key+"/review",{expectedVersion:integVer.get(row.key)??0,approve:true})},
   no:{run:async row=>integPost("replay_requests/"+row.key+"/review",{expectedVersion:integVer.get(row.key)??0,approve:false})}},
  read:()=>integ("replay_requests"),map:(r,ctx)=>(integVer.set(s(r.id),Number(r.version??0)),
-  row(s(r.id),stateOf(r.status),{event:"",why:word(ctx.lang,r.reason_code),effect:"",dedup:""},{title:word(ctx.lang,r.reason_code),at:s(r.created_at)})),
+  row(s(r.id),REPLAY_STATE[s(r.status)]??stateOf(r.status),{event:"",why:word(ctx.lang,r.reason_code),effect:"",dedup:""},{title:word(ctx.lang,r.reason_code),at:s(r.created_at)})),
  why:INTEG_WHY};

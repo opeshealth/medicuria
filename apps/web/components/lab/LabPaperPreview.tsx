@@ -8,6 +8,7 @@ import {useEffect,useRef,useState,type ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {Printer,X} from "lucide-react";
 import "./lab-print.css";
+import "../print/paper-preview.css";
 
 export function LabPaperPreview({title,lang,paper,screen,onPrint,onClose,printDisabled}:{title:string;lang:"en"|"fr";paper:ReactNode;screen:ReactNode;onPrint:()=>void;onClose:()=>void;printDisabled?:boolean}){
  const fr=lang==="fr";
@@ -40,7 +41,7 @@ export function LabPaperPreview({title,lang,paper,screen,onPrint,onClose,printDi
     <button type="button" className="lab-preview-btn" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{fr?"À l’écran":"On screen"}</button>
     <button type="button" className="lab-preview-btn" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{fr?"Aperçu avant impression":"Print preview"}</button>
    </div>
-   {view==="screen"?<div className="lab-preview-screen">{screen}</div>:<div className="lab-preview-stage"><article className="lab-preview-paper mc-lh-paper">{paper}</article></div>}
+   {view==="screen"?<div className="lab-preview-screen">{screen}</div>:<div className="lab-preview-stage paper-stage"><article className="lab-preview-paper paper-sheet mc-lh-paper">{paper}</article></div>}
   </div>
  </div>,document.body);
 }

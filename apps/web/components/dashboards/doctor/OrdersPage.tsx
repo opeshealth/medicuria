@@ -41,7 +41,7 @@ import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJs
 import {PageMore,type MoreItem} from "./PageMore";
 import {STEP_WORDS,deskUnreadWords,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
-import {OrderForPatient,type OrderKind} from "./drawn/OrderForPatient";
+import {OrderForPatient,PrescriptionPrint,type OrderKind} from "./drawn/OrderForPatient";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
 import {orderSearch,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
@@ -160,9 +160,11 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  /** The patient of the blood request to make again; "" asks for the patient. */
  const [bloodFor,setBloodFor]=useState("");
  const [toast,say]=useToast(),desk=useDesk(),blood=useModuleOn("M15"),medicines=useModuleOn("M08");
+ /** The signed prescription whose paper is open. */
+ const [printing,setPrinting]=useState<{patient:string;orderId:string}|null>(null);
  const [again,setAgain]=useState(0);
  // Every minute, not every half: this page reads some ten lists. Never behind an open form or order.
- useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering,60_000);
+ useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering&&!printing,60_000);
  const sidebar=useSidebarRoutes();
  const rx=useJsonRead<RxRow[]>(MEDICATION.url(new Date(0)),parseMedication,again);
  const l0=useJsonRead<LabRow[]>(LAB_URLS[0],parseLab,again),l1=useJsonRead<LabRow[]>(LAB_URLS[1],parseLab,again),l2=useJsonRead<LabRow[]>(LAB_URLS[2],parseLab,again),
@@ -238,7 +240,8 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
   {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
    onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setBloodFor(opened.patientId);setChosen(null);setForm("req");}}
-   onAgain={()=>{if(opened.kind==="blood")return;setOrdering({kind:opened.kind,patient:opened.patientId,orderId:opened.id});setChosen(null);}}/>}
+   onAgain={()=>{if(opened.kind==="blood")return;setOrdering({kind:opened.kind,patient:opened.patientId,orderId:opened.id});setChosen(null);}} onPrint={()=>{setPrinting({patient:opened.patientId,orderId:opened.id});setChosen(null);}}/>}
+  {printing&&<PrescriptionPrint lang={lang} patient={printing.patient} orderId={printing.orderId} onClose={()=>setPrinting(null)}/>}
   {ordering&&<OrderForPatient lang={lang} kind={ordering.kind} patient={ordering.patient} orderId={ordering.orderId} onClose={()=>setOrdering(null)} onSent={m=>{say(m);setAgain(n=>n+1);}}/>}
   {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>{setForm(null);setAgain(n=>n+1);}}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}

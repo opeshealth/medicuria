@@ -121,6 +121,13 @@ const READS=Object.freeze({
  "read.imagingApprove":["clinical",["imaging:config-approve"]],
  // Verifying a report: the radiologist. Where the hospital keeps ultrasound reports to them, nobody else is offered a new one.
  "read.imagingVerify":["clinical",["imaging:verify"]],
+ // The steps on one examination: each button is offered only to a job that holds its right.
+ "read.imagingAcquire":["clinical",["imaging:acquire"]],
+ "read.imagingSchedule":["clinical",["imaging:schedule"]],
+ "read.imagingReport":["clinical",["imaging:report"]],
+ "read.imagingViewer":["clinical",["imaging:pacs-launch"]],
+ "read.imagingRequest":["clinical",["imaging:request"]],
+ "read.imagingCancel":["clinical",["imaging:cancel"]],
  // Booking a room time from the imaging schedule: without it the form links an appointment made at the reception.
  "read.imagingBook":["scheduling",["m02:book"]],
  "read.specialty":["specialty",["m17:read"]],
@@ -139,6 +146,9 @@ const READS=Object.freeze({
  "read.claimAnswer":["insurance",["m20:adjudicate"]],
  // Writing, checking and sending a claim or an appeal: the insurance officer's work. The finance manager reads whose turn it is.
  "read.claimSend":["insurance",["m20:claim_submit"]],
+ // Checking a cover and asking the insurer: other jobs that read these lists are offered no button.
+ "read.coverCheck":["insurance",["m20:eligibility"]],
+ "read.insurerRequest":["insurance",["m20:auth_request"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockItems":["operations",["m22:read"]],
  // Rights to record: counting stock and recording a delivered batch. The laboratory's Reagents page offers these steps only to who holds them.
@@ -179,6 +189,17 @@ const READS=Object.freeze({
  "read.hrProfileReviews":["hr",["m24:staff_approve","m24:staff_private_read"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
  "read.referrals":["referrals",["m16:read"]],
+ // The steps on a referral: each button is offered only to a job that holds its right. Whoever writes and sends a form may also sign it.
+ "read.referralCreate":["referrals",["m16:create"]],
+ "read.referralSign":["referrals",["m16:authorize","m16:send"]],
+ "read.referralSend":["referrals",["m16:send"]],
+ "read.referralCancel":["referrals",["m16:cancel"]],
+ "read.referralReview":["referrals",["m16:receiving_review"]],
+ "read.referralTransfer":["referrals",["m16:transfer"]],
+ "read.referralAttend":["referrals",["m16:attend"]],
+ "read.referralEscalate":["referrals",["m16:escalate"]],
+ "read.referralAnswer":["referrals",["m16:escalation_ack"]],
+ "read.referralClose":["referrals",["m16:close"]],
  "read.transport":["operations",["m25:read"]],
  // A ward asks for an ambulance and follows its own requests; the dispatch board stays with the transport desk.
  "read.transportRequests":["operations",["m25:read","m25:request"]],

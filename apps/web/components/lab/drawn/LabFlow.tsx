@@ -914,7 +914,7 @@ function PatientCritical({patient}:{patient:string}){
 /** The drawn patient panel: allergy, this patient's laboratory orders of today and before, each opening on its next step. It is also where a patient
  *  handed over from the chart or a list arrives, so nobody searches for the patient again. */
 export function PatientPanel({id}:{id:string}){
- const {lang,t,get}=useLab();const say=L(lang);const {openOrder}=useSteps();const testNames=useTestNames();const {office}=useLabViewer();
+ const {lang,t,get}=useLab();const say=L(lang);const {openOrder,openRegister}=useSteps();const testNames=useTestNames();const {office}=useLabViewer();const mayRegister=useLabRequestRight();
  const [earlier,setEarlier]=useState<Row[]|null>(null),[earlierFailed,setEarlierFailed]=useState(false);
  useEffect(()=>{let live=true;
   void get<{orders:Row[]}>("patients/"+id+"/orders",true).then(r=>{
@@ -938,6 +938,8 @@ export function PatientPanel({id}:{id:string}){
     return past.length?past.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/><OrderRecord id={r.orderId}/>
      {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>)
     :<p className={pages.empty}>{say("No earlier laboratory order.","Aucune demande de laboratoire antérieure.")}</p>;})()}
+  {/* The laboratory desk registers the paper request of the patient who is open, without a second search; the others have it under the next steps. */}
+  {!office&&mayRegister&&uuid.test(id)&&<div className={f.acts}><Act onClick={()=>openRegister({patient:id,encounter:null})}><Plus aria-hidden="true"/>{say("Register sample","Enregistrer un échantillon")}</Act></div>}
   <NextSteps patientId={id}/></>;
 }
 

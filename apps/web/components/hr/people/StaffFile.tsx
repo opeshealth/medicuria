@@ -1,6 +1,6 @@
 "use client";
 /** A person's staff file (9-hr.html, staffPage() with its 14 tabs, and the weekly summary, owner request of 22 December 2026). Real data where the HR service serves it; the rest is drawn in place with "Not connected". */
-import {Building2,CalendarPlus,Check,DoorOpen,FolderOpen,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
+import {Building2,CalendarPlus,Check,DoorOpen,FolderOpen,IdCard,Pause,Pencil,Plus,Printer,RotateCcw,X} from "lucide-react";
 import {useRouter,useSearchParams} from "next/navigation";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {call,type Failure,type Result} from "../../../lib/hr/client";
@@ -354,7 +354,11 @@ function TabBody({tab,s,id,own,contacts,credentials,work,deptName,env,p,transfer
    <DwCard title={t("Print for this person","Imprimer pour cette personne")}><Row><Btn label={t("Staff card","Fiche individuelle")} icon={Printer} onClick={card}/><Btn label={t("Work certificate","Certificat de travail")} icon={Printer} disabled={!!noLetter} title={noLetter??undefined} onClick={()=>letter("cert")}/><Btn label={t("Employment attestation","Attestation d’emploi")} icon={Printer} disabled={!!noLetter} title={noLetter??undefined} onClick={()=>letter("attest")}/></Row>{noLetter&&<p className="fnote">{noLetter}</p>}</DwCard>
    {rc(t("Document requests and letters","Demandes de pièces et courriers"),["documents","letters","data-requests"])}</>;
   case "access":return <>
-   <DwCard title={t("Identifiers","Identifiants")}><SignInLink staffId={s.id} staffNumber={idOf(s)} old={s.staffNumber} t={t}/></DwCard>
+   <DwCard title={t("Identifiers","Identifiants")}><SignInLink staffId={s.id} staffNumber={idOf(s)} old={s.staffNumber} t={t}/>
+    {/* The card the person prints from My profile: without this step its code cannot be checked. */}
+    {!own&&s.status==="ACTIVE"&&p.caps.can(M24.staffManage)===true&&<Row><Btn label={t("Issue the staff card","Délivrer la carte professionnelle")} icon={IdCard} onClick={()=>p.openForm({title:t("Issue the staff card","Délivrer la carte professionnelle"),
+     ok:t("Issue","Délivrer"),fields:[],note:t("Any earlier card of this person stops working. They print the new one from My profile, Staff ID card.","Toute carte précédente de cette personne cesse de fonctionner. Elle imprime la nouvelle depuis Mon profil, Carte professionnelle."),
+     run:(_v,key)=>call("POST",`staff/${s.id}/card`,{key,body:{}}),said:()=>t("Card issued.","Carte délivrée.")})}/></Row>}</DwCard>
    <AccountCard staffNo={idOf(s)}/>
    {rc(t("Accounts, access, cards, keys and equipment","Comptes, accès, cartes, clés et matériel"),["account-links","access","revocations","id-cards","keys","assets"])}</>;
   default:return <DwCard title={t("Timeline","Chronologie")}>{(s.history??[]).length||(s.changes??[]).length?<Timeline items={timeline().concat([{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang)),note:undefined}])}/>:<Timeline items={[{title:t("Hired","Embauche"),sub:hireDateText(s,lang==="fr",d=>fmtDate(d,lang))}]}/>}</DwCard>;

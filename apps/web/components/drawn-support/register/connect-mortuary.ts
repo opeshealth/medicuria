@@ -11,6 +11,8 @@ import {currencyCodeNow} from "../../../lib/facility-currency";
 import {bff} from "../../../lib/clinical-bff";
 import {facilityDayOf,facilityClock,facilityZone,showTime} from "../../../lib/facility-profile";
 import {nameOf,staffNames} from "./staff-names";
+import {ofBody,type BodyReads} from "./related";
+import {facilityDayText,stateWords} from "./record-words";
 import type {ActFn,ActResult,Bi,Choices,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 
 const PROXY="/api/operations/proxy/M27/";
@@ -58,14 +60,14 @@ async function registers(kind:Kind):Promise<ReadResult>{return getRows(PROXY+"re
 /** The drawn rows of one register first, then the evidence-based cases (read-only). A register that cannot be read hides nothing else. */
 async function both(kind:Kind,map:(r:Rec)=>RegRow|null,cases:((c:Rec,s:string)=>RegRow|null)|null):Promise<ReadResult>{
  const reg=await registers(kind);
- const rows:RegRow[]=[];
+ const rows:RegRow[]=[];let more=reg.phase==="ready"&&!!reg.cut;
  if(reg.phase==="ready")for(const x of reg.rows){const m=map(x.raw as Rec);if(m)rows.push(m);}
  if(cases){
   const c=await getRows(CASES,list=>list.map(x=>cases(x,upper(x.state))).filter((x):x is RegRow=>!!x));
-  if(c.phase==="ready")rows.push(...c.rows);
+  if(c.phase==="ready"){rows.push(...c.rows);more||=!!c.cut;}
   else if(reg.phase!=="ready")return reg;
  }else if(reg.phase!=="ready")return reg;
- return {phase:"ready",rows,...(reg.phase==="ready"&&reg.rows.length>=PAGE?{warn:FULL}:{})};
+ return {phase:"ready",rows,...(reg.phase==="ready"&&reg.rows.length>=PAGE?{warn:FULL}:{}),...(more?{cut:true}:{})};
 }
 const SEX:Record<string,string>={MALE:"Male",FEMALE:"Female"};
 const IDENT=["IDENTIFIED","STORED","RELEASE_REVIEWED","RELEASE_AUTHORIZED","RELEASED"];
@@ -95,6 +97,12 @@ const detail=async(row:RegRow)=>{
   if(str(r.policeNotifiedAt))extra.push([b("Police notified","Police informée"),showTime(str(r.policeNotifiedAt))]);
   return {log:l.map(e=>({at:str(e.occurredAt)||null,by:nameOf(names,str(e.actorId)),what:WHAT[upper(e.action)]??b(str(e.action),str(e.action))})),extra};
  }catch{return null;}
+};
+/** The page of a body also shows its moves, its release and its handover, from the registers this person may read. */
+const bodyDetail=async(row:RegRow)=>{
+ if(!isReg(row))return {};
+ const [own,MOVE,RELEASE,HANDOVER]=await Promise.all([detail(row),...(["MOVE","RELEASE","HANDOVER"] as const).map(registers)] as const);
+ return own&&{...own,related:ofBody(row,{MOVE,RELEASE,HANDOVER} as BodyReads,stateWords,facilityDayText)};
 };
 /**
  * The clinical death confirmation (clinical-core V518, read through the clinical BFF "beds" death-confirmations register, the last 90 days)
@@ -190,7 +198,7 @@ const IDENTITY:Field[]=[{k:"identifiedName",l:b("Name of the deceased","Nom du d
 const identify:ActFn=async(row,input)=>isReg(row)?send("registers/"+row.key+"/step",{expectedVersion:row.version,action:"IDENTIFY",reason:null,
  name:str(input.identifiedName).trim(),identityEvidence:str(input.identityEvidence).trim()}):{ok:false,error:"mortuary_case_uses_working_screen",status:409};
 export const MORTUARY:Connectors={
- register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail,one:oneWith(regMap),
+ register:{reasonAct:WHY,classic:base+"mortuary-register?classic=1",detail:bodyDetail,one:oneWith(regMap),
   rights:{act:{a0:"m27:identify",a1:"m27:review"}},
   act:{a0:identify,a1:step("POLICE_NOTIFIED")},
   actFields:(row,id)=>id==="a0"&&isReg(row)?IDENTITY:[],
@@ -208,7 +216,7 @@ export const MORTUARY:Connectors={
     c=>caseRow(c,"DONE",{f0:"",f1:"",f2:str(c.originatingUnitRef),f3:"",f4:"",f5:"",f6:day(c.receivedAt)}));
    if(all.phase!=="ready")return all;
    const due=await expected(all.rows);
-   return due?{...all,rows:[...due.rows,...all.rows],...(due.more?{warn:EXPECTED_MORE}:{})}:{...all,warn:EXPECTED_UNREAD};
+   return due?{...all,rows:[...due.rows,...all.rows],...(due.more?{warn:EXPECTED_MORE,cut:true}:{})}:{...all,warn:EXPECTED_UNREAD,cut:true};
   }},
  storage:{reasonAct:WHY,classic:base+"storage-and-custody-transfer?classic=1",detail,one:oneWith(moveMap),
   rights:{create:"m27:transfer",act:{a0:"m27:custody_receive"}},

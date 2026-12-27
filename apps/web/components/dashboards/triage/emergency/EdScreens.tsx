@@ -5,7 +5,7 @@
  *  Emergency settings and Help. Real data: the M03 facility queue and the hospital's priority names; the M22 department stock requests.
  *  Everything the drawing shows that no service records yet is drawn in full with a "Not connected" line saying why; its actions are disabled.
  */
-import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
+import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageCheck,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
 import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useDw,useForms,type PillTone,type SetSection} from "../../dw/dw";
@@ -28,6 +28,7 @@ import {staffName,useStaffNames} from "../../../notes/use-staff-names";
 import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
 import {sessionMemory} from "../../../../lib/ui/session-memory";
+import {stepHref} from "../../../stock-office/open-step";
 import {MENUS,PAGE} from "./ed-config";
 import type {EmText} from "./emergency-text";
 
@@ -55,7 +56,7 @@ export function HomeView(){
  useEffect(()=>{setResume(readResume());},[]);
  const {states,board:obsBoard}=ed;
  const inDept=queue.filter(r=>!hasLeft(r,states.get(r.caseId)));
- const toTriage=inDept.filter(r=>TRIAGE_STAGES.has(r.stage));
+ const toTriage=inDept.filter(r=>TRIAGE_STAGES.has(r.stage)&&!states.get(r.caseId)?.outcome);// Somebody who left while waiting is not called again.
  // The triage queue is read; the patients already past triage are still on their way: no empty list and no total is claimed for them yet.
  const laterWaiting=!!loaded.queue?.waiting;
  const forDoctor=doctorList(queue,states,labels,!laterWaiting);
@@ -212,7 +213,8 @@ export function ListView({kind}:{kind:ListKind}){
  const isLeaving=(r:{caseId:string})=>{const c=states.get(r.caseId);return !!c&&(c.stage==="LEAVING"||!!c.outcome);};
  // Drawn "Leaving: to confirm": decided and not yet confirmed (an outcome moves the patient there; no separate step is recorded).
  const leavingToConfirm=(r:{caseId:string})=>toConfirm(states.get(r.caseId))||inStage(r,"LEAVING");
- const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?TRIAGE_STAGES.has(r.stage):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?WAITING_DOCTOR.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
+ const waitsTriage=(r:typeof queue[number])=>TRIAGE_STAGES.has(r.stage)&&!states.get(r.caseId)?.outcome;
+ const inChip=(r:typeof queue[number])=>chip==="all"?(kind!=="leaving"||isLeaving(r)):chip==="triage"?waitsTriage(r):chip==="being"?BEING_STAGES.has(r.stage):chip==="doctor"?WAITING_DOCTOR.has(r.stage):chip==="handed"?r.stage==="HANDED_OVER"
   :chip==="treat"?inStage(r,"TREATMENT"):chip==="obs"?inStage(r,"OBSERVATION"):chip==="leave"||chip==="confirm"?leavingToConfirm(r):false;
  const resus=useResusList(kind==="resus");
  const resusOf=useMemo(()=>new Map<string,ResusRecord>(Array.isArray(resus)?resus.map(x=>[x.caseId,x]):[]),[resus]);
@@ -236,7 +238,7 @@ export function ListView({kind}:{kind:ListKind}){
  const chips=kind==="leaving"
   ?[{id:"all",label:t.cAll,n:b4(queue.filter(isLeaving).length)},{id:"confirm",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}]
   :kind==="resus"?[]:[
-   {id:"all",label:t.cAll,n:q5(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(r=>TRIAGE_STAGES.has(r.stage)).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
+   {id:"all",label:t.cAll,n:q5(queue.length)},{id:"triage",label:t.cTriage,n:q4(queue.filter(waitsTriage).length)},{id:"being",label:t.cBeing,n:q4(queue.filter(r=>BEING_STAGES.has(r.stage)).length)},
    {id:"doctor",label:t.cDoctor,n:q5(queue.filter(r=>WAITING_DOCTOR.has(r.stage)).length)},{id:"handed",label:t.cHanded,n:q5(queue.filter(r=>r.stage==="HANDED_OVER").length)},
    {id:"treat",label:tr("In treatment","En soins"),n:bs("TREATMENT",queue.filter(r=>inStage(r,"TREATMENT")).length)},{id:"obs",label:tr("In observation","En observation"),n:bs("OBSERVATION",queue.filter(r=>inStage(r,"OBSERVATION")).length)},{id:"leave",label:tr("Leaving: to confirm","Sortie à confirmer"),n:bs("LEAVING_TO_CONFIRM",queue.filter(leavingToConfirm).length)}];
  const lastCol=kind==="resus"?tr("Resuscitation","Réanimation"):kind==="leaving"?tr("Outcome","Issue"):t.where;
@@ -313,7 +315,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const writeRun=async(v:Record<string,string>)=>cmd.write(v.text??"",inDept.map(r=>({caseId:r.caseId,patientId:r.patientId})));
  if(keyId){
   const h=Array.isArray(list)?list.find(x=>x.reference===keyId||x.handoverId===keyId):undefined;
-  const patientRows=(h?.patients??[]).map(p=>({key:p.caseId,cells:[ed.nameOf(p.patientId),where(p.caseId),""]}));
+  const patientRows=(h?.patients??[]).map(p=>({key:p.caseId,cells:[ed.nameOf(p.patientId),where(p.caseId),(()=>{const r=queue.find(q=>q.caseId===p.caseId);return r?<OpenCase key="o" r={r}/>:"";})()]}));
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
   <Head icon={MessagesSquare} title={t.v_handover+" "+(h?.reference??keyId)} sub={h?who(h.writtenBy)+" · "+showTime(h.writtenAt):"—"}>
@@ -355,13 +357,15 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
  const prio=(p:string)=>(PRIORITY_WORD[p]??[p,p])[L==="fr"?1:0];
  const problem=fail&&<StateMessage kind={fail.kind==="denied"?"denied":fail.kind==="login"?"login":fail.kind==="notYet"?"unavailable":"error"} message={fail.kind==="denied"?tr("You do not have access to stock requests.","Vous n’avez pas accès aux demandes de stock."):fail.kind==="notYet"?tr("Department stock requests are not available to this session.","Les demandes de stock du service ne sont pas disponibles pour cette session."):tr("Stock requests could not be read. Nothing was changed.","Les demandes de stock n’ont pas pu être lues. Rien n’a été modifié.")} lang={L} onRetry={()=>setTick(n=>n+1)} retryLabel={t.retry}/>;
  if(keyId){
-  const r=one?.requestNo===keyId?one:null;
+  const r=one?.requestNo===keyId?one:null,requestHref="/workforce/stock-requests/"+encodeURIComponent(keyId);
   return <>
    <Crumb items={[{label:t.v_stock,go:()=>nav(null)}]} current={keyId}/>
    <Head icon={PackageOpen} title={keyId} sub={r?showTime(r.createdAt):"—"}>
     {r&&<Pill tone={stockTone(r.status)}>{DEPT_STATUS[L][r.status]}</Pill>}
-    <Btn icon={Eye} label={tr("Open the request","Ouvrir la demande")} href={"/workforce/stock-requests/"+encodeURIComponent(keyId)}/>
-    <Btn icon={Plus} label={tr("Cancel request","Annuler")} onClick={()=>f.open("stockCancel",{stockOpenHref:"/workforce/stock-requests/"+encodeURIComponent(keyId)})} why={r&&["SUBMITTED","APPROVED","DRAFT"].includes(r.status)?undefined:tr("Only a request not yet picked can be cancelled.","Seule une demande non encore préparée peut être annulée.")}/>
+    {/* The receipt and the cancelling are done on the request itself, by the stock service: one link, named after the next step. */}
+    {r&&(r.status==="ISSUED"||r.status==="PART_ISSUED")&&r.lines.some(l=>l.quantityIssued>l.quantityReceived)?<Btn primary icon={PackageCheck} label={tr("Confirm received","Confirmer la réception")} href={stepHref(requestHref,"receive")}/>
+     :r&&["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED"].includes(r.status)?<Btn icon={Eye} label={tr("Open or cancel the request","Ouvrir ou annuler la demande")} href={requestHref}/>
+     :<Btn icon={Eye} label={tr("Open the request","Ouvrir la demande")} href={requestHref}/>}
     <Btn icon={Printer} label={tr("Print requisition","Imprimer le bon")} disabled={!r} onClick={()=>r&&doc(tr("Stock requisition","Bon de demande"),<><p>{r.reason}</p><table><thead><tr><th>{tr("Item","Article")}</th><th>{tr("Asked","Demandé")}</th><th>{tr("Issued","Servi")}</th><th>{tr("Received","Reçu")}</th></tr></thead><tbody>{r.lines.map(l=><tr key={l.lineNo}><td>{l.title}</td><td>{l.quantityRequested}</td><td>{l.quantityIssued}</td><td>{l.quantityReceived}</td></tr>)}</tbody></table></>)}/>
    </Head>
    {problem}

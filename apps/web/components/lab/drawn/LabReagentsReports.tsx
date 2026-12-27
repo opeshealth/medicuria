@@ -31,7 +31,9 @@ import {uuidV4} from "../../../lib/uuid";
 import {useMayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
 import type {LabPageText} from "../lab-pages-text";
-import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,minutes,num,useLabStock,type StockLot} from "../lab-drawn-bits";
+import {ReportChart,ReportFigures} from "../../reports/ReportParts";
+import {countRows,periodBefore,rangeWords,type Breakdown} from "../../reports/report-model";
 import {NO_RANGE,changeDay,periodDays} from "../lab-report-days";
 import {pages as css,f} from "../lab-classes";
 import {SidePanel} from "./SidePanel";
@@ -284,6 +286,12 @@ export function Reports({t}:{t:LabPageText}){
   if(r&&typeof r==="object"){setData(r);setFailed(false);}else{setData(null);setFailed(true);}
  },[get,period,range,ranged]);
  useEffect(()=>{void load();},[load]);
+ // The same totals for the period before: yesterday, the same days of last week or month, or as many days just before the chosen dates.
+ const beforeDays=periodBefore(ranged?{preset:"own",from:range.from,to:range.to}:{preset:period,from:"",to:""},shown),beforeKey=beforeDays?beforeDays.from+"_"+beforeDays.to+(range.sec?"/"+range.sec:""):"";
+ const [earlier,setEarlier]=useState<{key:string;totals:Row}|null>(null);
+ useEffect(()=>{if(!beforeKey)return;let live=true;
+  void get<Row>("reports/range/"+beforeKey,true).then(r=>{if(live)setEarlier(r&&typeof r==="object"&&r.totals?{key:beforeKey,totals:r.totals as Row}:null);});
+  return()=>{live=false;};},[get,beforeKey]);
  // Money (drawn Tests billed, Paid, Free programmes): billing's own narrow read GET lab-money for the same window as the laboratory figures.
  const [money,setMoney]=useState<Row[]|null|"refused">(null);
  useEffect(()=>{
@@ -359,7 +367,10 @@ export function Reports({t}:{t:LabPageText}){
     rows:byTest.map(r=>[testNames(r.testCode),num(r.verified),"—"]),total:byTest.length?[t.repTotal,num(sum(byTest,"verified")),"—"]:undefined};
   }
  };
- const table=build();
+ // The service lists at most 500 lines but counts them all: a shorter list says so, on screen, on paper and in the export.
+ const listed=report===3?rows(data?.rejected).length:report===5?rows(data?.pending).length:0,known=report===3?sum(rows(data?.rejectedReasons),"samples"):report===5?Number(data?.pendingTotal)||0:0;
+ const cutNote=known>listed?(lang==="fr"?`Cette liste montre ${listed} lignes sur ${known}.`:`This list shows ${listed} of ${known} lines.`):"";
+ const built=build(),table=cutNote?{...built,note:cutNote}:built;
  // Reagent use is built from the stores: until they were read there is nothing to show, print or save, and it is never shown as an empty shelf.
  const stockUnread=report===8&&!stock.lots,ready=Boolean(data)&&!stockUnread;
  const nothing=stockUnread?stock.problem==="denied"?<EmptyLine inside kind="denied">{t.rgDenied}</EmptyLine>:<ReadLine inside failed={stock.problem==="failed"} reload={stock.reload} words={t.rgFailedRead}/>
@@ -368,13 +379,21 @@ export function Reports({t}:{t:LabPageText}){
  const origins=rows(data?.byRequestingUnit);
  const origin:ReportTable|null=report===0&&origins.length?{head:[t.repWhereFrom,t.repOrdered,t.repVerified],rows:origins.map(r=>[s(r.requestingUnit)||t.repNotRecorded,num(r.orders),num(r.verified)]),
   total:[t.repTotal,num(sum(origins,"orders")),num(sum(origins,"verified"))]}:null;
+ const words=lang==="fr"?"fr" as const:"en" as const,was=earlier&&earlier.key===beforeKey?earlier.totals:null,count=(x:Row,k:string)=>typeof x[k]==="number"?x[k] as number:null;
+ // Charts of the report on screen, from the rows of the same table: each chart also gives its numbers as a table.
+ const pairs=(list:Row[],name:(r:Row)=>string,key:string)=>list.map(r=>[name(r),Number(r[key])||0] as [string,number]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+ const words2=(en:string,fr:string)=>lang==="fr"?fr:en,typeName=(r:Row)=>plainCode(s(r.specimenTypeCode),lang)||"—";
+ const charts:Breakdown[]=!data?[]:report===0?[{key:"type",title:words2("Requested by type of sample","Demandes par type de prélèvement"),rows:pairs(byType,typeName,"requested")},{key:"unit",title:t.repWhereFrom,rows:pairs(rows(data.byRequestingUnit),r=>s(r.requestingUnit)||t.repNotRecorded,"orders")}]
+  :report===1?[{key:"tests",title:words2("Tests done","Analyses faites"),rows:pairs(byTest,r=>testNames(r.testCode),"verified")},{key:"abn",title:t.repAbnormal,rows:pairs(byTest,r=>testNames(r.testCode),"abnormal")}]
+  :report===3?[{key:"why",title:words2("Rejected samples by reason","Prélèvements rejetés par motif"),rows:pairs(rows(data.rejectedReasons),r=>plainCode(s(r.reasonCode),lang)||"—","samples")}]
+  :report===5?[{key:"step",title:words2("Waiting by step","En attente par étape"),rows:countRows(rows(data.pending),r=>t.steps[s(r.status)]??plainCode(s(r.status),lang)),note:cutNote||undefined}]:[];
  const all=(x:ReportTable)=>x.total?[...x.rows,x.total]:x.rows;
  /** The drawn line under a report, also printed: hospital, laboratory, report, period, who prepared it. */
  const windowWords=ranged?t.from+" "+range.from+" "+t.to.toLowerCase()+" "+range.to+(range.sec?" · "+plainCode(range.sec,lang):""):t.periods[period];
  const signature=[facility.values.hospitalName,t.preparedFor,t.reportNames[report],windowWords,person?t.repPreparedBy.toLowerCase()+" "+person:""].filter(Boolean).join(" · ");
  const csv=()=>{
   const esc=(v:string)=>`"${v.replaceAll('"','""')}"`;
-  const body="\uFEFF"+[table.head,...all(table),...(origin?[[],origin.head,...all(origin)]:[])].map(r=>r.map(esc).join(",")).join("\r\n");
+  const body="\uFEFF"+[table.head,...all(table),...(cutNote?[[cutNote]]:[]),...(origin?[[],origin.head,...all(origin)]:[])].map(r=>r.map(esc).join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([body],{type:"text/csv;charset=utf-8"}));
   const a=document.createElement("a");a.href=url;a.download=`laboratory-${ranged?range.from+"_"+range.to:period}-${report+1}.csv`;a.click();URL.revokeObjectURL(url);
  };
@@ -403,11 +422,15 @@ export function Reports({t}:{t:LabPageText}){
    </select></div>}
   {!data?<ReadLine failed={failed} reload={()=>void load()}/>
    :<>
-    {report===0&&<Tiles values={[[num(totals.requested),t.reportTiles[0]],[num(totals.released),t.reportTiles[1]],[minutes(totals.medianReceiptToReleaseMinutes,lang),t.reportTiles[2]],[num(totals.rejected),t.reportTiles[3]]]} />}
+    {report===0&&<ReportFigures lang={words} figures={[{key:"requested",label:t.reportTiles[0],value:count(totals,"requested"),before:was&&count(was,"requested")},{key:"released",label:t.reportTiles[1],value:count(totals,"released"),before:was&&count(was,"released")},
+     {key:"median",label:t.reportTiles[2],value:minutes(totals.medianReceiptToReleaseMinutes,lang),note:was?(lang==="fr"?"Période précédente : ":"Period before: ")+minutes(was.medianReceiptToReleaseMinutes,lang):undefined},
+     {key:"rejected",label:t.reportTiles[3],value:count(totals,"rejected"),before:was&&count(was,"rejected")}]}/>}
+    {report===0&&beforeDays&&<p className={css.hint}>{(lang==="fr"?"Comparé à : ":"Compared with: ")+rangeWords(beforeDays,words)}</p>}
     <DrawnTable label={t.reportNames[report]} head={table.head} note={nothing}>
      {table.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(table)}
     </DrawnTable>
     {table.note&&<p className={css.hint}>{table.note}</p>}
+    {charts.length>0&&<div data-lab-report-charts="">{charts.map(c=><ReportChart key={c.key} lang={words} chart={c}/>)}</div>}
     {origin&&<DrawnTable label={t.repWhereFrom} head={origin.head}>
      {origin.rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{j===0?<b>{c}</b>:c}</td>)}</tr>)}{totalRow(origin)}
     </DrawnTable>}

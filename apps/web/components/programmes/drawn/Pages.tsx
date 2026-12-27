@@ -26,6 +26,8 @@ import {isPatientField} from "../../../lib/programmes/drawn/hospital-orders.ts";
 import {patientLabel,usePatientIdentities} from "../../shared-pickers/pickers";
 import {sortUnread} from "../../../lib/programmes/drawn/rights.ts";
 import {NEXT,pressHref} from "../../drawn-support/one-press";
+import {RegisterReport,rowInPeriod,useOfficePeriod} from "../../office-reports/OfficeReports";
+import {OW} from "../../office-reports/words";
 import css from "./drawn.module.css";
 import {emptyWords} from "../../../lib/app-shell/empty-chart.mjs";
 
@@ -97,15 +99,18 @@ export function ReportsPage({role}:{role:RoleId}){
  const SPEC=useSpec();
  const mine=menuOf(role),wired=mine.filter(id=>connectorOf(id));
  const {all}=useMultiRead(wired);
- const preview=usePreview(lang);
+ const preview=usePreview(lang),period=useOfficePeriod("all");
  return <Frame area="reports">
   <Head icon="chart-bar" title={w.reports} sub={w.reportsSub}/>
+  <RegisterReport period={period} lang={lang} sources={mine.map(id=>{const r=all[id];return {id,name:pick(SPEC.screens[id].n,lang),phase:connectorOf(id)?r?.phase:"none",
+   rows:(r?.items??[]).map(x=>({state:stateLabel(x.st,lang).text,at:x.at?String(x.at):null})),cut:!!r?.more||(r?.total??0)>(r?.items.length??0)};})}>
   <div className="grid3">{mine.map(id=>{
    const s=SPEC.screens[id],r=all[id],rows:[string,number][]=[];
-   if(r?.phase==="ready"){const m=new Map<string,number>();r.items.forEach(x=>m.set(x.st,(m.get(x.st)??0)+1));m.forEach((n,k)=>rows.push([stateLabel(k,lang).text,n]));}
+   if(r?.phase==="ready"){const m=new Map<string,number>();r.items.filter(x=>rowInPeriod(x.at?String(x.at):null,period.range)).forEach(x=>m.set(x.st,(m.get(x.st)??0)+1));m.forEach((n,k)=>rows.push([stateLabel(k,lang).text,n]));}
    const ok=r?.phase==="ready";
    return <Card key={id} title={pick(s.n,lang)} extra={<button type="button" className="button-secondary b" disabled={!ok||!r.items.length} onClick={()=>r&&preview.open(registerDoc(s,r.items,lang))}><Printer aria-hidden="true"/><span>{w.register}</span></button>}>
-    {!connectorOf(id)?<NotConnected lang={lang} why={lang==="en"?"No service gives this register yet.":"Aucun service ne donne encore ce registre."}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={w.noneRecorded}/>:r.phase==="denied"||r.phase==="off"?<p className={css.busy} role="status">{r.phase==="denied"?w.denied:w.off}</p>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
+    {!connectorOf(id)?<NotConnected lang={lang} why={lang==="en"?"No service gives this register yet.":"Aucun service ne donne encore ce registre."}/>:!r||r.phase==="loading"?<p className={css.busy} role="status">{w.loading}</p>:ok?<Bars rows={rows} empty={period.range?OW[lang].nothing:w.noneRecorded}/>:r.phase==="denied"||r.phase==="off"?<p className={css.busy} role="status">{r.phase==="denied"?w.denied:w.off}</p>:<p className={css.bad} role="status">{w.unread}</p>}</Card>;})}</div>
+  </RegisterReport>
   {preview.node}
  </Frame>;
 }

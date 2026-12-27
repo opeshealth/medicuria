@@ -13,7 +13,7 @@ const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/w
 for(const k of ["window","document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLDialogElement"])globalThis[k]=dom.window[k]??dom.window;
 globalThis.FormData=dom.window.FormData;globalThis.window=dom.window;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
-dom.window.Element.prototype.scrollTo=function(){};
+dom.window.Element.prototype.scrollTo=function(){};for(const k of ["addEventListener","removeEventListener","dispatchEvent"])globalThis[k]=dom.window[k].bind(dom.window);
 dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
 const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
 const cache=new Map();
@@ -285,4 +285,105 @@ test("the desk asks for Health ID links only when the job holds the right",async
  const src=read(web+"components/dashboards/office/ReceptionPages.tsx");
  assert.equal((src.match(/health-id-links\?patientRef=/g)??[]).length,2);
  assert.match(src,/may\?"\/api\/programmes\/proxy\/identity\/health-id-links/);assert.match(src,/if\(!idKey\|\|!mayHid\)return;/);
+});
+test("the waiting list adds a patient once, gives a free time and removes with a reason",async()=>{
+ const service=id(3,1),slot=id(4,1),sent=[];let lost=true;
+ const place=(n,status)=>({id:id(6,n),status,version:2,patient_ref:A.patient,resource_id:service,priority:5,preferred_from:new Date().toISOString(),preferred_until:new Date(Date.now()+9*86400000).toISOString()});
+ answer=(url,init)=>{const w=who(url);if(w)return w;
+  if(init?.method==="POST"){sent.push({url,body:init.body?JSON.parse(init.body):null,key:new Headers(init.headers).get("idempotency-key")});
+   if(url.includes("identity-proof/"))return {body:{token:"t"}};
+   if(url.includes("patient-proofs"))return {body:{proofId:id(7,sent.length),patientRef:A.patient}};
+   if(/waitlist$/.test(url)&&lost){lost=false;return {status:503,body:{error:"unavailable"}};}
+   return {body:{id:id(8,1),status:"WAITING",version:1}};}
+  if(url.includes("my-capabilities"))return {body:{capabilities:["patient:read"]}};
+  if(url.includes("waitlist/page"))return {body:{items:[place(1,"WAITING"),place(2,"OFFERED"),place(3,"BOOKED"),place(4,"CANCELLED")]}};
+  if(url.includes("/availability"))return {body:{slots:[{slotId:slot,startsAt:new Date(Date.now()+86400000).toISOString()}]}};
+  if(url.includes("identity-proof-settings"))return {body:{evidenceKinds:"DOCUMENT,GUARDIAN",documentTypes:"NATIONAL_ID"}};
+  return {body:{items:[]}};};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.waitlist,env={lang:"en",signal:new AbortController().signal},got=await c.list(env);
+ assert.deepEqual(got.rows.map(r=>r.state),["NEW","SENT","OK","CLOSED"],"a booked patient no longer waits");
+ assert.equal(got.mayCreate,false,"no button for a job that may not check who the patient is");
+ const free=await c.actCheck.a0(got.rows[0],"en",env);
+ assert.deepEqual(free.fields.find(f=>f.k==="slot").vals,[slot]);
+ assert.equal((await c.acts.a0(got.rows[0],{slot,answer:"2027-01-05"},id(9,1))).ok,true);
+ assert.deepEqual(sent.at(-1).body,{expectedVersion:2,slotId:slot,expiresAt:"2027-01-05T22:59:00.000Z"});
+ assert.equal((await c.acts.a2(got.rows[0],{reasonCode:"PATIENT_REQUEST"},id(9,2))).ok,true);
+ assert.deepEqual(sent.at(-1).body,{expectedVersion:2,reasonCode:"PATIENT_REQUEST"});
+ sent.length=0;
+ const v={patient:A.patient,identity:"GUARDIAN:MOTHER",f1:service,f2:"5",f3:"2027-01-04",until:"2027-01-10"};
+ assert.equal((await c.create(v,id(9,3))).ok,false,"the answer was lost");
+ assert.equal((await c.create(v,id(9,3))).ok,true);
+ const adds=sent.filter(x=>/waitlist$/.test(x.url));
+ assert.equal(adds.length,2);assert.deepEqual(adds[0],adds[1],"the second try is the same request");
+ assert.equal(sent.filter(x=>x.url.includes("identity-proof/")).length,1,"one check of identity");
+});
+test("a slot is made on the hospital's clock and is not offered without the right",async()=>{
+ const sent=[];
+ answer=(url,init)=>{if(init?.method==="POST"){sent.push({url,body:JSON.parse(init.body)});return url.includes("recurrence")?{body:{slotsCreated:0}}:{body:{id:id(1,1),version:1}};}
+  if(url.includes("reception-publish-settings"))return {body:{viewerMayPublish:false,viewerMayBlock:false}};
+  return {body:{items:[{id:id(6,1),status:"OPEN",version:1,starts_at:"2027-01-04T07:00:00Z",ends_at:"2027-01-04T08:00:00Z"}]}};};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.availability;
+ const got=await c.list({lang:"en",signal:new AbortController().signal});
+ assert.equal(got.mayCreate,false);assert.equal(got.rows[0].stepsOf,"NONE","closing a slot is another right");
+ const v={f0:id(3,1),day:"2027-01-04",f2:"08:00",f3:"09:00",repeat:"ONCE",until:""};
+ assert.equal((await c.create(v,id(9,4))).ok,true);
+ assert.deepEqual(sent[0].body,{resourceId:id(3,1),startsAt:"2027-01-04T07:00:00.000Z",endsAt:"2027-01-04T08:00:00.000Z"});
+ assert.equal((await c.create({...v,f3:"08:00"},id(9,5))).error,"end_after_start");
+ assert.equal((await c.create({...v,repeat:"WEEK",until:"2027-02-01"},id(9,6))).error,"no_slot_made","nothing made is never called saved");
+ assert.deepEqual([sent[1].body.daysOfWeek,sent[1].body.durationMinutes],[[1],60]);
+ assert.equal((await c.create({f0:"Dr"},id(9,7))).error,"choices_not_read");
+});
+test("the patient at the desk is shown with the appointments and visits",async()=>{
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("appointments/page")&&url.includes(A.patient))return {body:{items:[{id:id(5,1),status:"CONFIRMED",version:1,starts_at:"2027-01-04T08:00:00Z",patient_ref:A.patient,resource_code:"GENERAL_MEDICINE"}]}};
+  if(url.includes("earlier-visits"))return {body:{followUpDays:14,visits:[{pointId:id(9,1),endedAt:"2026-12-20T09:00:00Z",paymentState:"PAID"}]}};
+  return {body:{items:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({params:{patient:A.patient}})}));await settle();await settle();
+ const part=p.host.querySelector("[data-reception-visits]");
+ assert.ok(part);assert.match(part.textContent,/04\/01\/2027/);assert.match(part.textContent,/Consultation ended/);
+ await p.close();
+});
+test("the reception gives a visitor pass only with the right, and shows its code",async()=>{
+ for(const allowed of [false,true]){
+  const sent=[];for(const f of [...cache.keys()])if(/ActionButton|ReceptionPages/.test(f))cache.delete(f);// the rights are kept for a minute
+  answer=(url,init)=>{if(url.includes("/api/hr/capabilities"))return {body:{granted:allowed?["m24:visitor_issue"]:[]}};
+   if(url.includes("visitors/passes")){if(init?.method==="POST"){sent.push(JSON.parse(init.body));return {body:{id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",phone:null,wardLabel:"Ward A",validFrom:"2027-01-04T08:00:00Z",validUntil:"2027-01-04T10:00:00Z",status:"ISSUED"}};}
+    return {body:{items:[],maxHours:2}};}
+   return {body:{items:[]}};};
+  const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+  const p=await mount(h(ReceptionPage,{page:"arrivals",ctx:ctx({day:{kind:"ready",day:{arrivals:[],points:[]}}})}));await settle();
+  const open=p.host.querySelector("[data-reception-visitor-pass]");
+  assert.equal(!!open,allowed);
+  if(allowed){await press(open);const form=p.host.querySelector('[data-reception-form="visitor-pass"]');
+   assert.equal(form.querySelector('input[type="number"]').value,"2","never longer than the hospital allows");
+   await change(form.querySelector("input"),"A Visitor");await press(p.host.querySelector("[data-reception-give-pass]"));
+   assert.equal(sent.length,1);assert.equal(sent[0].visitorName,"A Visitor");assert.match(document.body.textContent,/ABCD-1234/);}
+  await p.close();
+ }
+});
+test("the gate cancels a pass and keeps the list of people not allowed in; without the right neither is offered",async()=>{
+ const pass={id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",phone:null,wardLabel:"Ward A",validFrom:"2026-12-01T08:00:00Z",validUntil:"2099-01-04T10:00:00Z",status:"ISSUED"};
+ for(const allowed of [false,true]){
+  const sent=[];for(const f of [...cache.keys()])if(/ActionButton|GateHome/.test(f))cache.delete(f);
+  answer=(url,init)=>{if(url.includes("/api/hr/capabilities"))return {body:{granted:allowed?["m24:visitor_issue","m24:visitor_block"]:[]}};
+   if(init?.method==="POST"){sent.push({url,body:init.body?JSON.parse(init.body):null});return {body:{}};}
+   if(url.includes("visitors/on-site"))return {body:{items:[]}};
+   if(url.includes("visitors/passes"))return {body:{items:[pass],maxHours:3}};
+   if(url.includes("visitors/blocked"))return {body:{items:[{id:id(2,2),name:"Not Allowed",phone:null,reason:"Theft"}]}};
+   return {body:{items:[]}};};
+  const {GateHome}=load(web+"components/gate/GateHome.tsx"),p=await mount(h(GateHome,{user:"Test"}));await settle();
+  await press(button(p.host,/^Open$/));
+  for(const words of [/Cancel pass/,/Add a person/,/^Remove$/])assert.equal(!!button(p.host,words),allowed,String(words));
+  if(allowed){
+   await press(button(p.host,/^Remove$/));assert.equal(sent.length,0,"it asks first");
+   await press([...document.querySelectorAll("[role=dialog] button")].find(b=>/^Remove$/.test(b.textContent)));
+   assert.match(sent.at(-1).url,/visitors\/blocked\/[0-9a-f-]{36}\/remove/);
+   await press(button(p.host,/Cancel pass/));
+   await change(document.querySelector('[role=dialog] [name="reason"]'),"Visit called off");
+   await act(async()=>document.querySelector("[role=dialog] form").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true})));await settle();
+   assert.match(sent.at(-1).url,/passes\/[0-9a-f-]{36}\/revoke/);assert.equal(sent.at(-1).body.reason,"Visit called off");
+  }
+  await p.close();
+ }
 });

@@ -79,7 +79,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  return <HomePage name="cashier">
   <Hero who={who} job={t.cashier} dept={t.cashierDept} day={dayWords(today,lang,zone)} lang={lang} t={t} actions={[
    {key:"next",label:t.takeNext,icon:Play,href:nextPay,primary:true},{key:"find",label:t.findPayment,icon:Search,href:receiptHref},
-   {key:"resume",label:t.resumePayment,icon:History,title:t.resumeSoon}]}/>
+   {key:"resume",label:t.resumePayment,icon:History,href:toCheck?receiptHref:undefined,title:toCheck?undefined:t.nothingToResume}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?patients:null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},

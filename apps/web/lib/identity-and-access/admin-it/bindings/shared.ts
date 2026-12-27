@@ -11,7 +11,7 @@ import {OperationsError} from "../../../facility-configuration/api";
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
 
 /** stepsUnread: the list was read, but not the steps recorded on its records, so a state may be older than shown. */
-export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error"}|{ok:false;kind:Kind;code:string};
+export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error";/** The service may hold more records than these. */cut?:boolean}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
 export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
 export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string};
@@ -43,6 +43,9 @@ export type Binding={
  /** The working forms of this page (behind "Other forms") do what the drawn form cannot carry: a chosen patient, coded reasons, evidence. A drawn button
   * without a service call of its own opens them. Nothing is noted by hand instead, or a request would seem made that no service holds. */
  forms?:boolean;
+ /** Drawn steps ("create" is the main button) that the page's working form really does. The button opens that form for a person who holds its right
+  * (work-rights.mjs, "form.<register>.<step>"); for anybody else it stays the note it was. */
+ working?:readonly string[];
  tools?:Record<string,(items:Record<string,unknown>[],ctx:Ctx,values?:Values)=>Promise<{ok:true;text:string}|{ok:false;code:string}>>;
  /** Fields a tool's service needs that the drawing does not have, shown after the drawn ones. */
  toolAdd?:Record<string,FieldDef[]>;
@@ -110,7 +113,7 @@ export async function allPages(read:(limit:number,offset:number)=>Promise<Plain>
   items.push(...r.items);
   if(r.items.length<100)break;
  }
- return {ok:true,items};
+ return {ok:true,items,cut:items.length>=MAX_PAGES*100};
 }
 export const refusal=(r:{ok:false;status:number;code?:string;error?:string}):ActResult=>({ok:false,code:r.code??r.error??"refused"});
 
@@ -125,7 +128,7 @@ export const why5=(v:Values)=>s(v.why).trim().length>=5?null:"reason";
 /** The row version each step must name (optimistic concurrency); kept from the last read, never invented. Several registers share this map, so each
  * writes its own prefix: o: operations items, f: formulary, p: packages, a: activations, inc: incidents, i: interruptions. */
 export const versions=new Map<string,number>();
-export const pageList=async<T,>(c:Promise<unknown>):Promise<ReadResult>=>listOf(await c as Plain);
+export const pageList=async<T,>(c:Promise<unknown>,/** The size asked for: a page that long may not be the whole list. */size?:number):Promise<ReadResult>=>{const r=listOf(await c as Plain);return r.ok&&size?{...r,cut:r.items.length>=size}:r;};
 export const svcPost=async(call:Promise<{ok:boolean;code?:string}>):Promise<ActResult>=>{const r=await call;return r.ok?{ok:true}:{ok:false,code:r.code??"refused"};};
 export const pick=(v:unknown,opts:string)=>{
  const x=s(v);const hit=opts.split(";").find(o=>o===x||o.split("|").includes(x)||o.split("|")[0].toUpperCase().replace(/ /g,"_")===x);

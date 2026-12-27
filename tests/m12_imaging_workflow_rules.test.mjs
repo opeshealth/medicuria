@@ -125,7 +125,7 @@ test("a chosen date format is written on the hospital's clock; none leaves the h
 
 test("patient cards, payment value chart and QC words come from rows the service returned",()=>{
  assert.match(pages,/useImaging\(\["requests","dose"\]\)/);
- assert.match(pages,/patient=\{n&&shown\.length===1/);
+ assert.match(pages,/const shownPatient=n&&shown\.length===1/);
  assert.ok(pages.includes('id="pay-value"')&&pages.includes('id="rep-qc"'));
  assert.ok(forms.includes('"Passed"')&&forms.includes('"Résultat"'));
 });

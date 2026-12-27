@@ -9,6 +9,7 @@ import {LetterheadStyles,PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,u
 import {PrintPreview,workflowText} from "../dashboards/office/ReceptionWorkflows";
 import {printFrameWithRelease} from "../print/print-release";
 import {openPrintFrame} from "../print/print-frame";
+import {showTime} from "../../lib/facility-profile";
 import {SheetButton,type Paper,type Sheet} from "../dashboards/office/ReceptionOutputs";
 import type {LucideIcon} from "lucide-react";
 
@@ -45,7 +46,7 @@ export function useNurseSheet(lang:Lang){
     <PrintLetterhead model={model} lang={lang}/>
     <PrintTitle title={title} lang={lang}/>
     {children}
-    <PrintFooter model={model} lang={lang} printedAt={new Date().toISOString()}/>
+    <PrintFooter model={model} lang={lang} printedAt={showTime(new Date().toISOString(),{zone:true})}/>
    </div>
   </div>
  </PrintPreview>;

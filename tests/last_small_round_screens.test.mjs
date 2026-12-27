@@ -8,7 +8,7 @@ test("an emergency outcome shown on the page can be confirmed before its history
  assert.match(read("components/dashboards/triage/emergency/EdCase.tsx"),/find\(e=>e\.kind==="OUTCOME"\)\?\.code\?\?state\?\.outcome;if\(!code\)return refusalText\("no_outcome"/);
 });
 test("a corrected laboratory value names the value it replaced, English and French",()=>{
- const s=read("components/dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ const s=read("components/dashboards/doctor/drawn/ResultReport.tsx");
  assert.match(s,/status==="AMENDED"/);assert.match(s,/data\.corrected\[String\(r\.amendsResultId\)\]/);
  assert.match(s,/Corrected by the laboratory: /);assert.match(s,/Corrigé par le laboratoire : /);
 });

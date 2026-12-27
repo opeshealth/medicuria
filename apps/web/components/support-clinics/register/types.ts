@@ -17,7 +17,9 @@ export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly 
  none?:Both;
  /** Optional and seldom used: shown behind "More details". */
  later?:boolean};
-export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean};
+export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean;
+ /** Something that may be added on the record's page; never the work that waits, nor the button of a line. */
+ aside?:boolean};
 export type ScreenDef={
  icon:string;n:Both;sub:Both;pre:string;start:string;
  create:{en:string;fr:string;by:readonly string[]}|null;
@@ -58,7 +60,7 @@ export type Row={
  log?:LogLine[];
 };
 export type Phase="login"|"denied"|"off"|"unavailable";
-export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end";/** How many lines the service says there are. */total?:number}|{ok:false;phase:Phase};
+export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end";/** How many lines the service says there are. */total?:number;/** false: the service says this person may not add one, so the button is not offered. */mayCreate?:boolean}|{ok:false;phase:Phase};
 export type ActResult={ok:true}|{ok:false;status:number;error:string;/** What the service names in its refusal, as codes. */details?:readonly string[]};
 /** A settings row of type "toggle" that a service stores: read the value in force, write a new version with a reason. */
 export type SettingToggle={
@@ -75,6 +77,13 @@ export type SettingToggle={
  note?:Both;
 };
 export type Values=Record<string,string>;
+/** More of a record on its own page, read from the service: label and value, or a table whose lines may open another record. */
+export type Part={id:string;title:Both;rows?:readonly (readonly [Both,string])[];
+ table?:{columns:readonly Both[];rows:readonly (readonly string[])[];go?:readonly ({screen:string;record:string}|null)[]};none?:Both;note?:Both};
+/** A button on a record's page that leads to the form or the record of another register. right: not offered to who is known not to hold it. */
+export type GoTo={label:Both;icon:string;screen:string;record?:string;about?:string;right?:string;
+ /** A page of its own that shows this record in full, in place of a register of the drawing. */
+ href?:string};
 /** more: how many times the usual length the person asked for (1 at first). */
 export type Env={signal?:AbortSignal;more?:number};
 /** What a step shows before it is sent. stop: why it cannot be sent now. */
@@ -83,6 +92,10 @@ export type ActCheck={notes:string[];fields?:readonly FieldDef[];stop?:string;/*
 export type FormAbout=(values:Values,lang:Lang)=>{notes:string[];warn?:string}|null;
 
 export type Conn={
+ /** The rest of the record's file, shown on its page after the drawn details and printed with it. null: it could not be read. */
+ parts?:(row:Row,env:Env)=>Promise<readonly Part[]|null>;
+ /** The next things to do from this record on another register. */
+ goTo?:(row:Row)=>readonly GoTo[];
  /** Reads the register from its service. Absent: the register is drawn but not connected. */
  list?:(env:Env)=>Promise<ListResult>;
  history?:(row:Row,env:Env)=>Promise<LogLine[]|null>;
@@ -121,6 +134,8 @@ export type Conn={
  /** By step id: the right of the operations service a step needs. A step the person is known not to hold is not offered to them; while that is not
   * known it is, and the service decides. */
  rights?:Record<string,string>;
+ /** The jobs offered the new-record button: the others would be refused when they save. Without it, or without a job in the address, it is offered. */
+ createJobs?:readonly string[];
  /** Another page of the same work, always offered on the list. */
  also?:{label:Both;href:string};
  /** Why the register cannot be read yet. */

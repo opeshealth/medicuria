@@ -1,29 +1,25 @@
 "use client";
 /**
- * The drawn 360 tabs of drawing 7 (addon 7-z-360.js): supplier 360, item 360 and batch 360. Tab names, icons and section cards as drawn;
+ * The drawn 360 tabs of drawing 7 (addon 7-z-360.js): item 360 and batch 360 (the supplier's stand in SupplierProfile.tsx). Tab names, icons and section cards as drawn;
  * the tab that the page above already shows says so, every other section keeps its drawn title with one "Not connected" line until a
  * service gives it. Money tabs (Balance and payments, Invoices, Receipts, Price) only when the server page says the viewer holds the money permission (m21:match); the services still enforce.
  */
 import {useEffect,useState,type ReactNode} from "react";
 import {Dw7} from "../drawn/Dw7";
 import {Tabs,Line,Card,Table,drawnCss as css,type Lang} from "../drawn-work/DrawnWork";
+import {call} from "../../lib/facility-configuration/api";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityDayOf,useFacilityProfile} from "../../lib/facility-profile";
 import {toBinStores} from "./stock-filters";
 import {useStockSettings} from "./StockOfficeShared";
+import {amountText,useCurrencyNames} from "../../lib/currency-names";
+import {codeWord,stockDay} from "./stock-words";
+import {listRows,unreadWords} from "./stock-lists";
+import {PurchaseList,To,cutNote,part,rowsOf,useAsked} from "./PurchaseList";
+import {recordHref,stoppedWord} from "./purchase-words";
 import {coldLimits,storageWords,type ColdLimits} from "./stock-settings";
 
 type Tab=[key:string,en:string,fr:string,sections:[string,string][],money?:boolean];
-const SUPPLIER:Tab[]=[["info","Business information","Informations sur l’entreprise",[["Business information","Informations sur l’entreprise"],["Contacts and registration","Contacts et immatriculation"]]],
- ["contacts","Contacts","Contacts",[["Contacts","Contacts"]]],
- ["products","Products supplied","Produits fournis",[["Every product supplied","Tous les produits fournis"],["Last order","Dernière commande"],["Last pack price","Dernier prix du conditionnement"]]],
- ["history","Supply history","Historique des livraisons",[["Goods received notes","Bons de réception"],["Batches from this supplier","Lots de ce fournisseur"],["Performance","Performance"]]],
- ["expected","Expected next","Attendu ensuite",[["Next expected supplies","Prochaines livraisons attendues"],["Still to come","Encore à venir"]]],
- ["orders","Purchase orders","Bons de commande",[["Orders","Commandes"]]],
- ["money","Balance and payments","Solde et paiements",[["Balance","Solde"],["Balance and statement reconciliation","Rapprochement du solde et du relevé"]],true],
- ["invoices","Invoices","Factures",[["Invoices","Factures"]],true],["receipts","Receipts","Reçus",[["Receipts","Reçus"]],true],
- ["claims","Returns and claims","Retours et réclamations",[["Returns to this supplier","Retours à ce fournisseur"],["Quality claims","Réclamations qualité"]]],
- ["docs","Documents","Documents",[["Documents","Documents"],["Contracts","Contrats"]]]];
 const ITEM:Tab[]=[["over","Overview","Vue d’ensemble",[["Stock position","Situation du stock"],["Levels per store","Niveaux par magasin"],["Settings of this item","Paramètres de cet article"]]],
  ["batches","Batches and expiry","Lots et péremption",[["Batches","Lots"]]],["where","Stock by location","Stock par emplacement",[["Stock by location","Stock par emplacement"]]],
  ["sup","Suppliers","Fournisseurs",[["Suppliers of this item","Fournisseurs de cet article"]]],["buy","Orders and receipts","Commandes et réceptions",[["Orders","Commandes"],["Goods received notes","Bons de réception"]]],
@@ -33,7 +29,7 @@ const BATCH:Tab[]=[["over","Overview","Vue d’ensemble",[["Batch","Lot"]]],["wh
  ["supply","Supplier and receipt","Fournisseur et réception",[["Supplier and receipt","Fournisseur et réception"]]],["moves","Movements","Mouvements",[["Batch movements","Mouvements du lot"]]],
  ["issues","Issued to services","Sorties vers les services",[["Issued to services","Sorties vers les services"]]],["claims","Claims and recalls","Réclamations et rappels",[["Recalls","Rappels"],["Quality claims","Réclamations qualité"]]],
  ["price","Price","Prix",[["Price","Prix"]],true]];
-const KINDS={supplier:SUPPLIER,item:ITEM,batch:BATCH};
+const KINDS={item:ITEM,batch:BATCH};
 
 type Row=Record<string,unknown>;
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -87,15 +83,58 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
  if(tab==="price"&&section===(fr?"Coût par lot":"Cost by batch")){
   const lots=(Array.isArray(card.lots)?card.lots:[]) as Row[];
   return lots.length?<Table caption={section} cols={[fr?"Lot":"Batch",fr?"Péremption":"Expiry",fr?"Coût unitaire":"Cost per unit"]}
-   rows={lots.map((l,i)=>({key:str(l.lot)+i,cells:[str(l.lot)||"—",str(l.expiryDate)||"—",l.unitCostMinor==null?"—":str(l.unitCostMinor)+(str(l.currency)?" "+str(l.currency):"")]}))}/>:none;}
+   rows={lots.map((l,i)=>({key:str(l.lot)+i,cells:[str(l.lot)||"—",str(l.expiryDate)||"—",l.unitCostMinor==null?"—":amountText(l.unitCostMinor,l.currency,fr?"fr":"en")]}))}/>:none;}
  // Pack prices ordered: M21 order lines of this item (served with the stock card only to a viewer with the money permission).
  if(tab==="price"&&section===(fr?"Prix par conditionnement commandé":"Pack prices ordered")){
   const ol=(Array.isArray(card.orderPrices)?card.orderPrices:[]) as Row[];
-  return ol.length?<Table caption={section} cols={[fr?"Commande":"Order",fr?"Date":"Date",fr?"Quantité":"Quantity",fr?"Prix du conditionnement":"Pack price",fr?"Reçu":"Received",fr?"Facture de la commande":"Order invoice"]}
+  return ol.length?<>{linesNote(ol,fr)&&<Line>{linesNote(ol,fr)}</Line>}<Table caption={section} cols={[fr?"Commande":"Order",fr?"Date":"Date",fr?"Quantité":"Quantity",fr?"Prix du conditionnement":"Pack price",fr?"Reçu":"Received",fr?"Facture de la commande":"Order invoice"]}
    rows={ol.map((o,i)=>({key:str(o.purchaseRef)+i,cells:[str(o.purchaseRef)||"—",dayOf(o.orderedAt),str(o.quantity)+(str(o.unit)?" "+str(o.unit):""),
-    str(o.unitPriceMinor)+(str(o.currency)?" "+str(o.currency):""),str(o.acceptedQuantity),o.invoiceMinor==null?(fr?"Pas encore facturée":"Not invoiced yet"):str(o.invoiceMinor)+(str(o.currency)?" "+str(o.currency):"")]}))}/>:none;}
+    amountText(o.unitPriceMinor,o.currency,fr?"fr":"en"),str(o.acceptedQuantity),o.invoiceMinor==null?(fr?"Pas encore facturée":"Not invoiced yet"):amountText(o.invoiceMinor,o.currency,fr?"fr":"en")]}))}/></>:none;}
  if(tab==="issues")return moves(mv.filter(m=>/ISSUE/.test(str(m.movement))));
  return undefined;
+}
+/** The stock card gives the newest 50 order lines of an item: a full answer is said, so it is never taken for every order. */
+const LINES_READ=50;
+const linesNote=(lines:Row[],fr:boolean)=>lines.length<LINES_READ?undefined:fr?"Seules les "+LINES_READ+" lignes de commande les plus récentes ont été lues : des commandes plus anciennes peuvent manquer ici.":"Only the newest "+LINES_READ+" order lines were read: older orders may be missing here.";
+/** Who supplies one item, its orders and its deliveries: the order lines of the stock card, joined by their number to the buying lists. */
+function ItemBuying({tab,lines,lang}:{tab:"sup"|"buy";lines:Row[]|undefined;lang:Lang}){
+ const fr=lang==="fr",say=(en:string,f:string)=>fr?f:en,day=(v:unknown)=>stockDay(v,lang,facilityDayOf);
+ const [orders]=useAsked(()=>listRows("M21/procurement/office/orders?limit=200"),[]),[received]=useAsked(()=>listRows("M21/procurement/office/receipts?limit=200"),[]);
+ // The stock card gives these lines only to a job that sees purchase prices.
+ if(!lines)return <Card id={"item-"+tab} title={say("Purchases","Achats")}><Line>{unreadWords("denied",fr)}</Line></Card>;
+ const order=(ref:unknown)=>orders?.value?.find(o=>str(o.purchaseRef)===str(ref));
+ const orderLink=(ref:unknown)=>{const o=order(ref);return o?<To href={recordHref.order(o.itemId)}>{str(ref)}</To>:str(ref)||"—";};
+ if(tab==="sup"){
+  // One row per supplier: its latest order comes first in the list of the service.
+  // An order that was cancelled or refused bought nothing: it gives no price and is not counted.
+  const alive=lines.filter(l=>!stoppedWord(order(l.purchaseRef),fr));
+  const unsure=orders?.why?say("The orders could not be read: a cancelled or refused order may be counted here.","Les commandes n’ont pas pu être lues : une commande annulée ou refusée peut être comptée ici."):undefined;
+  const per=new Map<string,Row&{times:number}>();for(const l of alive){const k=str(l.supplierRef),had=per.get(k);if(had)had.times++;else per.set(k,{...l,times:1});}
+  return <PurchaseList id="item-sup" title={say("Suppliers of this item","Fournisseurs de cet article")} lang={lang} got={orders?{value:[...per.values()]}:undefined} note={[linesNote(lines,fr),unsure].filter(Boolean).join(" ")||undefined} none={lines.length?say("Only cancelled or refused orders","Seulement des commandes annulées ou refusées"):say("Never ordered","Jamais commandé")} numeric={[2,4]}
+   cols={fr?["Fournisseur","Dernière commande","Dernier prix","Date","Fois commandé"]:["Supplier","Last order","Last price","Date","Times ordered"]}
+   cells={l=>{const o=order(l.purchaseRef),name=str(o?.supplierTitle)||say("Supplier not named","Fournisseur non nommé");return [o&&str(o.supplierTitle)?<To key="s" href={recordHref.supplier(l.supplierRef)}>{name}</To>:name,orderLink(l.purchaseRef),amountText(l.unitPriceMinor,l.currency,lang),day(l.orderedAt),str(l.times)];}}/>;
+ }
+ const ids=new Set(lines.map(l=>str(order(l.purchaseRef)?.itemId)).filter(Boolean));
+ return <><PurchaseList id="item-buy" title={say("Orders","Commandes")} lang={lang} got={{value:lines}} note={linesNote(lines,fr)} none={say("No order","Aucune commande")} numeric={[3,4]} cols={fr?["Commande","Date","Fournisseur","Quantité","Reçu","État"]:["Order","Date","Supplier","Quantity","Received","State"]}
+   cells={l=>{const o=order(l.purchaseRef);return [orderLink(l.purchaseRef),day(l.orderedAt),str(o?.supplierTitle)?<To key="s" href={recordHref.supplier(l.supplierRef)}>{str(o?.supplierTitle)}</To>:"—",(str(l.quantity)+" "+str(l.unit)).trim(),str(l.acceptedQuantity),stoppedWord(o,fr)||codeWord(o?.status,lang)];}}/>
+  <PurchaseList id="item-grn" title={say("Goods received notes","Bons de réception")} lang={lang} got={!received||!orders?undefined:received.why?received:orders.why?orders:{value:received.value.filter(r=>ids.has(str(r.itemId)))}} none={say("No delivery yet","Aucune livraison")}
+   cols={fr?["Bon","Commande","Date","Fournisseur"]:["Note","Order","Date","Supplier"]} cells={r=>[<To key="r" href={recordHref.receipt(r.itemId,r.receiptRef)}>{str(r.receiptRef)}</To>,<To key="o" href={recordHref.order(r.itemId)}>{str(r.purchaseRef)}</To>,day(r.receivedAt),str(r.supplierTitle)||"—"]}/></>;
+}
+/** One batch: where it stands now, what left for the services, and the claims about it. */
+function BatchPart({tab,lot,lang}:{tab:string;lot:string;lang:Lang}){
+ const fr=lang==="fr",say=(en:string,f:string)=>fr?f:en,day=(v:unknown)=>stockDay(v,lang,facilityDayOf);
+ const [batches]=useAsked(()=>call<{items?:Row[]}>("M22/stores/office/batches?view=ALL&limit=200&q="+encodeURIComponent(lot)).then(r=>rowsOf(r.items)),[lot]);
+ const [trace]=useAsked(()=>call<{movements?:Row[]}>("M22/stores/lots/"+encodeURIComponent(lot)+"/trace?limit=200").then(r=>rowsOf(r.movements)),[lot]);
+ const [complaints]=useAsked(()=>call<Row[]>("M22/stores/office/complaints?limit=200").then(rowsOf),[]);
+ const here=part(batches,v=>v.filter(b=>str(b.lot)===lot)),claims=part(complaints,v=>v.filter(c=>str(c.lot)===lot));
+ const item=(b:Row)=>str(b.itemId)?<To key="i" href={recordHref.item(b.itemId)}>{str(b.title)||str(b.sku)}</To>:str(b.title)||str(b.sku)||"—";
+ if(tab==="issues")return <PurchaseList id="batch-issues" title={say("Issued to services","Sorties vers les services")} lang={lang} got={part(trace,v=>v.filter(m=>/ISSUE/.test(str(m.movement))))} note={cutNote(trace,lang)} none={say("Nothing issued yet","Aucune sortie")} numeric={[2]}
+  cols={fr?["Date","Casier","Quantité","Référence"]:["Date","Bin","Quantity","Reference"]} cells={m=>[day(m.occurredAt),str(m.bin)||"—",str(m.quantity),str(m.referenceCode)||"—"]}/>;
+ if(tab==="claims")return <PurchaseList id="batch-claims" title={say("Quality claims","Réclamations qualité")} lang={lang} got={claims} note={cutNote(complaints,lang)} none={say("No claim","Aucune réclamation")}
+  cols={fr?["Réclamation","Article","Ce qui a été constaté","État"]:["Claim","Item","What was seen","State"]} cells={c=>[<To key="c" href={recordHref.complaint(c.complaintId)}>{str(c.recordNo)||day(c.createdAt)}</To>,str(c.itemTitle),str(c.description),codeWord(c.status,lang)]}/>;
+ return <PurchaseList id={"batch-"+tab} title={tab==="over"?say("Batch","Lot"):say("Where this batch is","Où se trouve ce lot")} lang={lang} got={here} note={cutNote(batches,lang)} none={say("None of this batch is in stock","Ce lot n’est plus en stock")} numeric={[2,3]}
+  cols={fr?["Article","Casier","En stock","Disponible","Péremption","État"]:["Item","Bin","On hand","Available","Expiry","State"]}
+  cells={b=>[item(b),str(b.bin)||"—",str(b.onHand),str(b.available),str(b.expiryDate)?day(b.expiryDate):"—",str(b.lotState)==="AVAILABLE"?say("Available","Disponible"):codeWord(b.lotState,lang)]}/>;
 }
 /** Drawn "Set store levels": reorder point, reorder quantity and maximum (POST M22/stores/items/{id}/reorder-level, m22:reorder;
  * the server refuses others and checks the version last read). Round 3, 2026-12-19. */
@@ -121,10 +160,10 @@ function SetLevels({itemId,set,fr}:{itemId:string;set:Row;fr:boolean}){
  </div>;
 }
 /** shown: tab keys whose content the page above already renders. money: the viewer may see the money tabs (decided on the server).
- * itemId (item 360): the stock card fills Batches, Stock by location, Movements and Issued to services. */
-export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof KINDS;shown?:string[];money?:boolean;itemId?:string}){
+ * itemId (item 360): the stock card fills every tab, with the buying lists for its suppliers, orders and deliveries. lot (batch 360): its batch. */
+export function Stock360({kind,shown=[],money=false,itemId,lot}:{kind:keyof typeof KINDS;shown?:string[];money?:boolean;itemId?:string;lot?:string}){
  const [raw]=useShellLanguage();const lang:Lang=raw==="fr"?"fr":"en";const fr=lang==="fr";
- useFacilityProfile(); // drawn again when the hospital's time zone arrives
+ useCurrencyNames();useFacilityProfile(); // drawn again when the hospital's time zone arrives
  const tabs=KINDS[kind].filter(t=>money||!t[4]);const [at,setAt]=useState(tabs[0][0]);const tab=tabs.find(t=>t[0]===at)??tabs[0];
  const card=useStockCard(kind==="item"?itemId:undefined);
  const [bins,setBins]=useState<Record<string,string>>({}),cold=coldLimits(useStockSettings());
@@ -132,7 +171,8 @@ export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof K
   .then(r=>{if(live)setBins(toBinStores(r));},()=>{});return ()=>{live=false;};},[kind,itemId]);
  const nc=(en:string,f:string)=><Line>{(fr?"Pas encore disponible : ":"Not available yet: ")+(fr?f.toLowerCase():en.toLowerCase())+"."}</Line>;
  const content=(en:string,f:string)=>{
-  if(kind!=="item"||!itemId||!["batches","where","moves","issues","over","price"].includes(tab[0]))return nc(en,f);
+  if(kind==="batch"&&tab[0]==="supply")return <Line>{fr?"Le fournisseur d’un lot ne peut pas encore être lu ici. Il se trouve sur la fiche du fournisseur, sous Historique des livraisons.":"The supplier of a batch cannot be read here yet. It stands on the supplier’s profile, under Supply history."}</Line>;
+  if(kind!=="item"||!itemId||!["batches","where","moves","issues","over","price","sup","buy"].includes(tab[0]))return nc(en,f);
   if(card===undefined)return <Line>{fr?"Chargement…":"Loading…"}</Line>;
   if(card===null)return <Line>{fr?"La fiche de stock n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"The stock card could not be read. This does not mean it is empty."}</Line>;
   return itemSection(tab[0],fr?f:en,card,fr,bins,cold)??nc(en,f);
@@ -140,6 +180,8 @@ export function Stock360({kind,shown=[],money=false,itemId}:{kind:keyof typeof K
  return <Dw7><section className={css.card} aria-label={fr?"Vue 360":"360 view"}>
   <Tabs label={fr?"Vue 360":"360 view"} items={tabs.map(t=>({key:t[0],label:fr?t[2]:t[1]}))} active={tab[0]} onChange={setAt}/>
   {shown.includes(tab[0])?<Line>{fr?"Affiché plus haut sur cette page.":"Shown above on this page."}</Line>
+   :kind==="item"&&itemId&&card&&(tab[0]==="sup"||tab[0]==="buy")?<div className="g360"><ItemBuying key={tab[0]} tab={tab[0]} lines={Array.isArray(card.orderPrices)?card.orderPrices as Row[]:undefined} lang={lang}/></div>
+   :kind==="batch"&&lot&&["over","where","issues","claims"].includes(tab[0])?<div className="g360"><BatchPart key={tab[0]} tab={tab[0]} lot={lot} lang={lang}/></div>
    :<div className={css.grid}>{tab[3].map(([en,f])=><Card key={en} id={kind+"-"+tab[0]+"-"+en} title={fr?f:en}>{content(en,f)}</Card>)}</div>}
  </section></Dw7>;
 }

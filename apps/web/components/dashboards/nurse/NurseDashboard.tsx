@@ -69,7 +69,7 @@ import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {NEWS_NOT_FOR,newsApplies} from "../../../lib/triage-news.mjs";
 import {MORE_TEXT,MORE_VIEWS,MoreCard,MoreTabs,NurseDocuments,WorkdayShift,moreStyles} from "./NurseMorePages";
 import {IncidentReportForm,IncidentReportsList} from "./NurseIncidents";
-import {CarePlansChart,DosesByRouteChart,NurseDayPicker,OrdersSamplesCharts,PriorityGivenChart,ShiftReportActions,dayText,useNurseDayFigures,type DayFigure,useFluidDay,FluidsInChart,fluidText} from "./NurseReportsExtras";
+import {CarePlansChart,DosesByRouteChart,NurseDayPicker,OrdersSamplesCharts,PriorityGivenChart,ShiftReportActions,dayText,useDosesByDay,useNurseDayFigures,type DayFigure,useFluidDay,FluidsInChart,fluidText} from "./NurseReportsExtras";
 import {NurseTellDoctor} from "../../nursing/NurseTellDoctor";
 import {NursePatientRecord,NursePatientRecordRoute} from "../../nursing/NursePatientRecord";
 import {MyLeave} from "../../hr/MyLeave";
@@ -77,6 +77,8 @@ import {INPATIENT_TEXT,InpatientCarePlans,useStayPlans,useStayReasons} from "../
 import {AskSwapButton,MySwapRequests,ReportDeathButton} from "../../nursing/NurseDrawnForms";
 import {ordersOf,toCheckToday,vitalsDone,vitalsDueCount,vitalsTime} from "../../nursing/ward-round.mjs";
 import {facilityDay} from "../../../lib/facility-format";
+import {ReportChart} from "../../reports/ReportParts";
+import {dayWord} from "../../reports/report-model";
 import {facilityInstant,facilityToday} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
 // <total-nurse-3> begin: the nurse's drawn Record vital signs form, Doctor's orders and Samples (3-nurse.html, 13 Dec 2026)
@@ -832,6 +834,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  const todayDay=facilityToday();
  const fluidDay=useFluidDay(reportDay,facilityInstant,page==="reports",again);
  const dayFigures=useNurseDayFigures(lang,reportDay,todayDay,facilityInstant,hasRows(loaded.triageQueue)?rows<TriageWaiting>("triageQueue"):loaded.triageQueue&&loaded.triageQueue.phase!=="loading"?"failed":null,hasRows(loaded.doses)||loaded.doses?.phase==="empty"?(loaded.doses?.total??doses.length):null,page==="reports",again);
+ const dosesByDay=useDosesByDay(reportDay,facilityInstant,page==="reports",again);
  const dayLabel=(()=>{try{return new Intl.DateTimeFormat(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(new Date(reportDay+"T12:00:00Z"));}catch{return reportDay;}})();
  const dayPicker=(go?:boolean)=><NurseDayPicker lang={lang} day={reportDay} today={todayDay} label={dayLabel} onDay={d=>{setReportDay(d);if(go){setPage("reports");window.scrollTo(0,0);}}}/>;
  const ownJob=state.person?.title||me?.role?.trim(),job=ownJob?(lang==="fr"?frenchRoleTitle(ownJob)??ownJob:ownJob):t.title;
@@ -1218,8 +1221,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    const dayKpi=(key:string,label:string,Icon:typeof Pill,f:DayFigure):KpiProps=>f.value!==undefined?{key,label,Icon,value:f.value}:f.failed?{key,label,Icon,state:stateOf(f.why??"unavailable",t)}:{...pend(key,label,Icon),pending:f.loading?t.loading:w.figureNotYet};
    // Drawn "Doses given": "0 of 7" is the figure, not the label.
    const given=dayFigures.given,dosesKpi:KpiProps={...dayKpi("given",w.dosesGiven,Pill,given),...(given.value!==undefined&&given.of!==undefined?{value:`${given.value} ${dayText(lang).of} ${given.of}`}:{})};
+   const givenBefore=dosesByDay?.[5]?.given??null;
    const reportKpis:KpiProps[]=[dayKpi("arrivals",w.arrivals,Users,dayFigures.arrivals),dayKpi("triaged",w.triaged,ClipboardCheck,dayFigures.triaged),
-       dosesKpi,
+       {...dosesKpi,...(givenBefore!==null&&given.value!==undefined?{note:lang==="fr"?`${givenBefore} la veille`:`${givenBefore} the day before`}:{})},
        {key:"vitals",label:w.vitalsStillDue,Icon:HeartPulse,value:overdueRoundsCount??"—",note:overdueRoundsCount===null?h.noRoundTime:undefined,state:vitalsState} as KpiProps,
        {key:"inpatients",label:w.inpatients,Icon:BedDouble,value:inpatients,state:vitalsState} as KpiProps,
        dayKpi("samples",w.samplesSent,TestTube,dayFigures.samples)];
@@ -1258,6 +1262,9 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {/* 3-nurse.html Reports > Medicines: "Doses by route", doses recorded on the chosen day (M09 day summary) */}
        <ChartCard title={dayText(lang).byRoute} sub={dayLabel}><DosesByRouteChart lang={lang} rows={dayFigures.byRoute} failed={unread}/></ChartCard>
        <ChartCard title={h.dosesTitle} sub={h.dosesSub}>{quiet(dosesState)??<Cols rows={dueRows} label={h.dosesTitle} empty={h.nothingYet}/>}</ChartCard>
+       <ReportChart lang={lang} chart={{key:"given7",title:lang==="fr"?"Doses données, 7 derniers jours":"Doses given, last 7 days",days:true,
+        rows:(dosesByDay??[]).filter(d=>d.given!==null).map(d=>[dayWord(d.day,lang,{day:"numeric",month:"short"}),d.given!] as [string,number]),
+        unread:dosesByDay===null?t.loading:dosesByDay.some(d=>d.given===null)?(lang==="fr"?"Tous les jours n’ont pas pu être lus. Cela ne signifie pas qu’aucune dose n’a été donnée.":"Not every day could be read. This does not mean no dose was given."):undefined}}/>
       </ChartGrid>
      :reportTab==="ward"?<ChartGrid data-nurse-report-charts="ward">
        <ChartCard title={w.warningScore}>{quiet(inpatientsState)??<Bars rows={scoreRows} empty={h.nothingYet}/>}</ChartCard>

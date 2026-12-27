@@ -243,6 +243,12 @@ export const LETTERHEAD_CSS=[
  "@media print{.mc-lh-wm{position:fixed}.mc-lh-screen{display:none}}",
  // A print the service could not record carries no code: the waiting box stays on the screen and is left off the paper.
  "@media print{.mc-lh-qr[data-not-connected]{display:none}}",
+ // On the screen (never in print): a sheet shown on a page is an A4, landscape, A5 or 80 mm page on white with its margins, not a wide card (its
+ // light colours in the dark theme are in globals.css); and the code the print fills in is an empty code box, not a sentence squeezed into it (its words stay for screen readers).
+ "@media screen{.mc-lh-paper .mc-lh-qr[data-not-connected] .mc-lh-qr-box{font-size:0}.mc-lh-paper .mc-lh-qr[data-not-connected] .mc-lh-qr-box::after{content:\"QR\";font-size:13px;font-weight:600;color:var(--navy,#073656)}",
+ "article.mc-lh-paper:has(>.mc-lh-top):not(.pl-paper){box-sizing:border-box;width:100%;max-width:794px;min-height:1123px;margin-inline:auto;padding:40px 48px;background:var(--paper,#FFFFFF);color:var(--print-ink,#17202A);border:1px solid var(--border-strong,#CBD2D5);border-radius:0}",
+ "article.mc-lh-paper:has(>.mc-lh-a4-landscape){max-width:1123px;min-height:794px}article.mc-lh-paper:has(>.mc-lh-a5){max-width:559px;min-height:794px;padding:28px 30px}article.mc-lh-paper:has(>.mc-lh-receipt-80mm){max-width:302px;min-height:0;padding:14px}}",
+ "@media screen and (max-width:600px){article.mc-lh-paper:has(>.mc-lh-top):not(.paper-sheet,.pl-paper){min-height:0;padding:16px}article.mc-lh-paper:not(.paper-sheet,.pl-paper)>.mc-lh :is(.mc-lh-head,.mc-lh-foot){flex-wrap:wrap}article.mc-lh-paper:not(.paper-sheet,.pl-paper)>.mc-lh .mc-lh-ct{align-items:flex-start;text-align:left}article.mc-lh-paper:not(.paper-sheet,.pl-paper)>.mc-lh .mc-lh-ct span{flex-direction:row}article.mc-lh-paper:not(.paper-sheet,.pl-paper)>.mc-lh-title{flex-wrap:wrap}}",
  // Page numbers: the browser numbers each printed page ("Page" is the same word in French). The rule exists only while a document with the
  // letterhead is on the screen, because these styles travel with the letterhead; the document keeps its own page size and margins.
  "@page{@bottom-right{content:\"Page \" counter(page) \" / \" counter(pages);font-family:Inter,sans-serif;font-size:12px;font-weight:600;color:var(--navy,#073656)}}",

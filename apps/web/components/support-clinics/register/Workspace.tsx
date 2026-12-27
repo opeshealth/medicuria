@@ -24,9 +24,11 @@ import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
 import {useLooksOnly,type ActsName} from "../../../lib/app-shell/viewer-access";
-import type {ActCheck,ActDef,Conn,Conns,DrawnSpec,FieldDef,Lang,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
-import {NEW,isQuick,pressDone,pressHref} from "../../drawn-support/one-press";
+import type {ActCheck,ActDef,Conn,Conns,DrawnSpec,FieldDef,GoTo,Lang,Part,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
+import {NEW,isQuick,pressDone,pressFor,pressHref} from "../../drawn-support/one-press";
 import {fullAddress} from "../../../lib/patient-context/plain-address";
+import {RegisterReport,rowInPeriod,useOfficePeriod} from "../../office-reports/OfficeReports";
+import {OW} from "../../office-reports/words";
 import css from "./register.module.css";
 
 const DW:Record<18|21,ComponentType<{children:ReactNode;className?:string}>>={18:Dw18,21:Dw21};
@@ -49,7 +51,7 @@ export type WorkspaceProps={
  /** The part whose rights a register's steps need: a person who only reads it is offered none. */
  looks?:(screen:string)=>ActsName|null;
 };
-type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end";total?:number};
+type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end";total?:number;mayCreate?:boolean};
 const empty:Read={phase:"loading",rows:[]};
 
 /* ---------- reading ---------- */
@@ -61,7 +63,7 @@ function useRead(conn:Conn|undefined){
   if(!conn?.list){setRead({phase:"noconn",rows:[]});return;}
   const ac=new AbortController();
   if(!quiet)setRead(r=>({phase:"loading",rows:r.rows}));
-  void conn.list({signal:ac.signal,more}).then(r=>{if(!ac.signal.aborted)setRead(old=>r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total}:quiet&&old.phase==="ready"&&r.phase!=="denied"&&r.phase!=="login"?old:{phase:r.phase,rows:[]});});
+  void conn.list({signal:ac.signal,more}).then(r=>{if(!ac.signal.aborted)setRead(old=>r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total,mayCreate:r.mayCreate}:quiet&&old.phase==="ready"&&r.phase!=="denied"&&r.phase!=="login"?old:{phase:r.phase,rows:[]});});
   return()=>ac.abort();
  },[conn,turn,more]);
  /** The timed read: the rows stay on screen while it runs and when it fails. */
@@ -137,6 +139,17 @@ function ReadNote({read,w,reason,retry,name}:{read:Read;w:Words;reason:string;re
  return <p className={cx(css.state,css.bad)} role="status">{name?name+": ":""}{phaseWords(read.phase,w)} <button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>;
 }
 
+/** The further parts of a record's file: label and value, or a table that turns into cards on a phone. An empty part says so. */
+function Parts({parts,lang,w,href}:{parts:readonly Part[];lang:Lang;w:Words;href:(screen:string,record?:string)=>string}){
+ return <>{parts.map(x=><Card key={x.id} title={pick(x.title,lang)}>
+  {x.note&&<p className={css.state} role="status">{pick(x.note,lang)}</p>}
+  {x.rows&&<dl className="cx-kv">{x.rows.map(([k,v])=><div key={k[0]} style={{display:"contents"}}><dt>{pick(k,lang)}</dt><dd>{lg(v,lang)||w.notRecorded}</dd></div>)}</dl>}
+  {x.table&&x.table.rows.length>0&&<div className="cx-tb"><table className="list-rows"><thead><tr>{x.table.columns.map(c=><th key={c[0]} scope="col">{pick(c,lang)}</th>)}{x.table.go&&<th scope="col"><span className="visually-hidden">{w.open}</span></th>}</tr></thead>
+   <tbody>{x.table.rows.map((r,i)=>{const to=x.table?.go?.[i];return <tr key={i}>{r.map((v,j)=><td key={j} data-l={pick(x.table!.columns[j],lang)}><div>{lg(v,lang)||"-"}</div></td>)}
+    {x.table?.go&&<td data-l={w.open}><div>{to&&<Btn ic="eye" label={w.open} href={href(to.screen,to.record)}/>}</div></td>}</tr>;})}</tbody></table></div>}
+  {!x.rows&&!x.table?.rows.length&&x.none&&<p className={css.state} role="status">{pick(x.none,lang)}</p>}
+ </Card>)}</>;
+}
 /** The most patients named on one register, asked for fifty at a time. */
 const LIST_NAMES=2000;
 /* ---------- one register: list and record ---------- */
@@ -153,6 +166,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const keys=useRef(new Map<string,string>());
  const preview=usePreview(lang);
  const [history,setHistory]=useState<Row["log"]|null|undefined>(undefined);
+ const [parts,setParts]=useState<readonly Part[]|null|undefined>(undefined);
  const selected=p.recordId?read.rows.find(r=>r.id===p.recordId)??null:null;
  // A line opened by its address may be further down the list: the next pages are read until it is found.
  const seek=!!p.recordId&&!selected&&read.phase==="ready"&&read.cut==="more";
@@ -167,6 +181,14 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
   void conn.history(selected,{signal:ac.signal}).then(h=>{if(!ac.signal.aborted)setHistory(h);});
   return()=>ac.abort();
  },[selected?.id,selected?.version,conn]);// eslint-disable-line react-hooks/exhaustive-deps
+ // The rest of the file is read again after a step (the list is then a new one), without emptying the page meanwhile.
+ useEffect(()=>{setParts(undefined);},[selected?.id,conn]);
+ useEffect(()=>{
+  if(!selected||!conn?.parts)return;
+  const ac=new AbortController();
+  void conn.parts(selected,{signal:ac.signal}).then(x=>{if(!ac.signal.aborted)setParts(x);},()=>{if(!ac.signal.aborted)setParts(null);});
+  return()=>ac.abort();
+ },[selected,conn]);
  const titleOf=(r:Row)=>r.patientRef?names(r.patientRef):lg(r.values[scr.f[0].k]||"",lang)||refOf(r,lang);
  const cols=scr.f.slice(0,3);
  const cell=(f:FieldDef,r:Row)=>r.refs?.[f.k]?names(r.refs[f.k]):show(f,r.values[f.k],lang);
@@ -179,8 +201,10 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const keyFor=(intent:string)=>{let k=keys.current.get(intent);if(!k){k=newKey();keys.current.set(intent,k);}return k;};
  const off=(step?:unknown)=>step?null:conn?.actWhy?pick(conn.actWhy,lang):pick(conn?.why??["",""],lang);
 
+ /** A new record is offered only to a job whose right the service accepts. */
+ const mayMake=read.mayCreate!==false&&(!conn?.createJobs||!p.role||conn.createJobs.includes(p.role));
  const openCreate=(about="")=>{
-  if(!scr.create)return;
+  if(!scr.create||!mayMake)return;
   const label=pick([scr.create.en,scr.create.fr],lang);
   const show=(fields:readonly FieldDef[])=>setForm({title:label,fields,initial:about?conn?.createFor?.(about):undefined,about:conn?.createAbout,submit:w.save,off:off(conn?.create),
    run:async v=>{const r=await conn!.create!(v,keyFor("create|"+id+"|"+JSON.stringify(v)));
@@ -192,8 +216,10 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const asksReason=(a:ActDef)=>a.reason&&!conn?.noReason?.includes(a.id);
  const asksTick=(a:ActDef)=>a.confirm&&!(conn?.plain?.includes(a.id)&&!a.second);
  /** The step a row's own button takes: the first one that works. A step no service takes is never put forward when another one is. */
- const {can}=useCapabilities("operations",Object.values(conn?.rights??{}));
- const mainOf=(row:Row)=>{const l=actsFor(scr,row,conn,p.role,can),works=l.filter(a=>conn?.acts?.[a.id]);
+ const goTo:readonly GoTo[]=selected&&!looks?conn?.goTo?.(selected)??[]:[];
+ const {can}=useCapabilities("operations",[...Object.values(conn?.rights??{}),...goTo.flatMap(g=>g.right??[])]);
+ const goHref=(g:GoTo)=>g.href??(g.about?pressFor(href(g.screen),g.about):href(g.screen,g.record));
+ const mainOf=(row:Row)=>{const l=actsFor(scr,row,conn,p.role,can).filter(a=>!a.aside),works=l.filter(a=>conn?.acts?.[a.id]);
   return works.find(a=>conn?.main?.includes(a.id))??works[0]??l[0];};
  /** Where a step that runs on another screen opens, with this record already chosen there. */
  const elsewhere=(a:ActDef,row:Row)=>conn?.acts?.[a.id]?undefined:conn?.openAt?.(row,a.id)??undefined;
@@ -261,10 +287,12 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
  const recordPreview=(r:Row)=>preview.open({title:pick(scr.n,lang)+" · "+refOf(r,lang),sections:[
   {heading:w.details,rows:scr.f.map((f,i)=>[lang==="fr"?f.fr:f.en,i===0?titleOf(r):cell(f,r)] as [string,string])},
   {heading:w.state,rows:[[w.state,stateName(r.state)]]},
+  ...(parts??[]).map(x=>({heading:pick(x.title,lang),rows:[...(x.note?[["",pick(x.note,lang)] as [string,string]]:[]),...(x.rows?x.rows.map(([k,v])=>[pick(k,lang),lg(v,lang)] as [string,string]):x.table?.rows.length
+   ?x.table.rows.map(c=>[lg(c[0],lang)||"-",c.slice(1).map((v,i)=>v?pick(x.table!.columns[i+1],lang)+": "+lg(v,lang):"").filter(Boolean).join(" · ")] as [string,string]):[[pick(x.title,lang),x.none?pick(x.none,lang):""] as [string,string]])]})),
   ...(history&&history.length?[{heading:w.history,rows:history.map(l=>[[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · "),lg(l.what,lang)+(l.note?" : "+l.note:"")] as [string,string])}]:[])]});
  const exportCsv=()=>csv(id,[[...cols.map(c=>lang==="fr"?c.fr:c.en),w.state],...rows.map(r=>[...cols.map((c,i)=>i?cell(c,r):titleOf(r)),stateName(r.state)])]);
 
- const createBtn=scr.create&&!looks?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={()=>openCreate()} href={conn?.createHref}/>:null;
+ const createBtn=scr.create&&!looks&&mayMake?<Btn kind="p" ic="plus" label={pick([scr.create.en,scr.create.fr],lang)} onClick={()=>openCreate()} href={conn?.createHref}/>:null;
  const dialogs=<>{form&&<FormDialog form={form} lang={lang} onClose={()=>{formTurn.current++;setForm(null);}}/>}{preview.node}<SavedNotice notice={notice} className={css.toast}/></>;
 
  if(p.recordId){
@@ -276,13 +304,16 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    <p className="crumb"><Link className="lnk" href={href(id)}>{pick(scr.n,lang)}</Link> / {refOf(selected,lang)}</p>
    <Head title={titleOf(selected)} sub={refOf(selected,lang)+(selected.by?" · "+w.by+" "+selected.by:"")} ic={scr.icon}
     acts={<><Pill spec={spec} state={selected.state} lang={lang}/>
-     {acts.map((a,i)=><Btn key={a.id} kind={i===0?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} off={busy===selected.id?w.loading:null} href={elsewhere(a,selected)} onClick={()=>void take(a,selected)}/>)}
+     {acts.map((a,i)=><Btn key={a.id} kind={i===0&&!a.aside?"p":"s"} ic={a.icon} label={pick([a.en,a.fr],lang)} off={busy===selected.id?w.loading:null} href={elsewhere(a,selected)} onClick={()=>void take(a,selected)}/>)}
+     {goTo.filter(g=>can(g.right)!==false).map(g=><Btn key={g.label[0]} ic={g.icon} label={pick(g.label,lang)} href={goHref(g)}/>)}
      {/* Only where the service keeps a correction: a form that can never be saved is not offered. */}
      {scr.create&&!looks&&!!conn?.acts?.edit&&<Btn ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}
      <Btn ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/></>}/>
    {acts.some(a=>!conn?.acts?.[a.id]&&!elsewhere(a,selected))&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{off(undefined)}{conn?.link&&<> <Link className="lnk" href={conn.link}>{w.openRecord}</Link></>}</span></div>}
    {selected.waits&&<div className="cx-note" role="status"><span>{pick(selected.waits,lang)}</span></div>}
    <Card title={w.details}><dl className="cx-kv">{scr.f.map((f,i)=><div key={f.k} style={{display:"contents"}}><dt>{lang==="fr"?f.fr:f.en}</dt><dd>{i===0?titleOf(selected):cell(f,selected)}</dd></div>)}</dl></Card>
+   {conn?.parts&&(parts===undefined?<p className={css.state} role="status">{w.loading}</p>:parts===null?<p className={cx(css.state,css.bad)} role="status">{w.partsUnread} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
+    :<Parts parts={parts} lang={lang} w={w} href={href}/>)}
    <Card title={w.history}>{history===undefined?<p className={css.state} role="status">{w.loading}</p>
     :history&&history.length?<ul className="tl">{[...history].reverse().map((l,i)=><li key={i}><b>{lg(l.what,lang)}</b><small>{[showTime(l.at),lg(l.by,lang)].filter(Boolean).join(" · ")}</small>{l.note&&<span>{l.note}</span>}</li>)}</ul>
     :<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{history===null?(lang==="fr"?"Ce service ne fournit pas l'historique de cet enregistrement.":"This service does not give the history of this record."):w.nothingHere}</span></div>}</Card>
@@ -327,7 +358,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?"url(data:"+fp.values.sealMediaType+";base64,"+fp.values.sealBase64+")":null;
  const loading=ids.some(i=>!data[i]||data[i].phase==="loading");
  const {can}=useCapabilities("operations",ids.flatMap(id=>Object.values(conns[id]?.rights??{})));
- const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&!conns[id]?.settled?.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role,can).length).map(r=>({id,r})));
+ const todo=ids.flatMap(id=>(data[id]?.rows??[]).filter(r=>!spec.done.includes(r.state)&&!conns[id]?.settled?.includes(r.state)&&actsFor(spec.screens[id],r,conns[id],p.role,can).some(a=>!a.aside)).map(r=>({id,r})));
  const names=usePatientNames(todo.map(x=>x.r.patientRef));
  /** The form of this very item: on its register, or on the screen where its step runs. */
  const goTo=(id:string,r:Row)=>(conns[id]?.acts?null:conns[id]?.openAt?.(r))??pressHref(href(id),r.id);
@@ -380,7 +411,7 @@ function Reports(p:WorkspaceProps&{lang:Lang;w:Words}){
  const person=spec.people.find(x=>x.id===p.role)??spec.people[0];
  const ids=useMemo(()=>person.menu.filter(m=>spec.screens[m]),[person,spec]);
  const {data,reload}=useMulti(ids,conns);
- const preview=usePreview(lang);
+ const preview=usePreview(lang),period=useOfficePeriod("all");
  const stateName=(s:string)=>pick([spec.st[s]?.[0]??s,spec.st[s]?.[1]??s],lang);
  const doc=(id:string)=>{
   const scr=spec.screens[id],cols=scr.f.slice(0,3),rows=data[id]?.rows??[];
@@ -388,14 +419,17 @@ function Reports(p:WorkspaceProps&{lang:Lang;w:Words}){
  };
  return <>
   <Head title={w.reports} sub={w.reportsSub} ic="chart-bar"/>
+  <RegisterReport period={period} lang={lang} sources={ids.map(id=>{const d=data[id];return {id,name:pick(spec.screens[id].n,lang),phase:d?.phase,rows:(d?.rows??[]).map(r=>({state:stateName(r.state),at:r.at})),
+   cut:!!d?.cut||(d?.total??0)>(d?.rows.length??0)};})}>
   <div className="grid3">{ids.map(id=>{const d=data[id],scr=spec.screens[id];
-   const counts=d?.phase==="ready"?Object.keys(spec.st).map(k=>[stateName(k),d.rows.filter(r=>r.state===k).length] as [string,number]).filter(x=>x[1]):[];
+   const counts=d?.phase==="ready"?Object.keys(spec.st).map(k=>[stateName(k),d.rows.filter(r=>r.state===k&&rowInPeriod(r.at,period.range)).length] as [string,number]).filter(x=>x[1]):[];
    return <Card key={id} title={pick(scr.n,lang)} extra={<Btn ic="printer" label={w.register} onClick={()=>doc(id)} off={d?.phase==="ready"?null:d?.phase==="noconn"?w.notConnected:w.notRead}/>}>
     {!d||d.phase==="loading"?<p className={css.state} role="status">{w.loading}</p>
      :d.phase==="noconn"?<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{pick(conns[id].why,lang)}</span></div>
      :d.phase==="denied"?<p className={css.state} role="status">{w.denied}</p>
      :d.phase!=="ready"?<p className={cx(css.state,css.bad)} role="status">{phaseWords(d.phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
-     :counts.length?<Bars items={counts}/>:<Empty text={w.nothingHere}/>}</Card>;})}</div>
+     :counts.length?<Bars items={counts}/>:<Empty text={period.range?OW[lang].nothing:w.nothingHere}/>}</Card>;})}</div>
+  </RegisterReport>
   {preview.node}
  </>;
 }

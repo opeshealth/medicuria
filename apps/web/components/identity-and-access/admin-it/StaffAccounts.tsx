@@ -19,6 +19,7 @@ import {documentName,notRecorded,type OnboardingIdentity,CLINICAL_STEPS,accountS
  alone,mayPrepare,openedAlone,waitsForPassword,type AccountJob,type Lang,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {onboardingIdentity,askHrLink,personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {loadAccountLink,loadOrg,type Org} from "../../../lib/hr/people/source";
+import {HR_PATH} from "../../../lib/hr/people/routes";
 import {JobRights,StaffRequestDecision} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
 import {OneTimeSlips,type Slip} from "./OneTimeSlips";
@@ -124,7 +125,7 @@ type LinkState="linked"|"waiting"|"none"|"no_file"|"unknown";
 /** One staff account: its jobs, its link to the staff file and the PIN, password and lock actions. */
 function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:StaffJob[];lang:Lang;role:RoleKey;onChange:()=>unknown}){
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter();
+ const router=useRouter(),preview=usePreview(lang);
  const [a,setA]=useState(first),[org,setOrg]=useState<Org|null>(null),[link,setLink]=useState<{state:LinkState;file:string|null}>({state:"unknown",file:null});
  const [dlg,setDlg]=useState<{kind:"add"}|{kind:"end";job:AccountJob}|{kind:"unlock"}|{kind:"pin"}|{kind:"password"}|null>(null),[given,setGiven]=useState<{slips:Slip[];refused:Refused}|null>(null);
  const [busy,setBusy]=useState(false),[failed,setFailed]=useState<Failed|null>(null);
@@ -151,6 +152,11 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
  // A job is ended by whoever prepares accounts or may take access away (staff_administrator_authority_v1.sql).
  const prepares=mayPrepare(useAuthorities()),steps=useGrantSteps(),ends=prepares||!steps||steps.includes("REVOKE");
  const open=a.account_status==="ACTIVE",state=accountState(lang,a.state),cols=[t("Job","Poste"),t("Department","Service"),t("From","Du"),t("Until","Au"),t("State","État")];
+ /** The account on paper: who, which jobs, and the state. Never a password or a PIN. */
+ const print=()=>preview.open({title:t("Staff account","Compte du personnel")+" · "+personOf(a),sections:[
+  {heading:t("Details","Détails"),rows:[[t("Name","Nom"),personOf(a)],[t("Staff ID","Matricule"),a.staff_id],[t("State","État"),state.text],[t("Human Resources file","Dossier RH"),words[link.state]],
+   [t("Prepared by","Préparé par"),[a.created_by_name,a.created_at&&showTime(a.created_at)].filter(Boolean).join(" · ")],[t("Decided by","Décidé par"),[a.decided_by_name,a.decided_at&&showTime(a.decided_at)].filter(Boolean).join(" · ")]]},
+  {heading:t("Jobs","Postes"),rows:a.jobs.map(j=>[jobName(j,lang),[dept(j.department_id),[day(j.starts_at,lang),day(j.ends_at,lang)||t("No end","Sans fin")].filter(Boolean).join(" – "),jobState(lang,j.status).text].filter(x=>x&&x!=="—").join(" · ")] as [string,string])}]});
  const words:Record<LinkState,string>={linked:t("Linked: workday, roster and tasks work","Lié : journée, planning et tâches fonctionnent"),waiting:t("Waiting for Human Resources to accept (Waiting for me, Sign-in account links)","En attente d’acceptation par les ressources humaines (En attente pour moi, Comptes de connexion)"),
   none:t("Not linked yet","Pas encore lié"),no_file:t("No staff file carries this staff ID","Aucun dossier ne porte ce matricule"),unknown:t("Your job cannot read the staff file, or it did not answer","Votre poste ne peut pas lire le dossier, ou il n’a pas répondu")};
  return <>
@@ -161,6 +167,8 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
    {prepares&&canResetPin(a,jobs)&&<Btn label={t("Reset PIN","Réinitialiser le PIN")} icon="key" haspopup onClick={()=>setDlg({kind:"pin"})}/>}
    {prepares&&open&&a.one_time_password==="used"&&a.state!=="no_current_job"&&<Btn label={t("New one-time password","Nouveau mot de passe à usage unique")} icon="key" haspopup onClick={()=>setDlg({kind:"password"})}/>}
    {prepares&&open&&<Btn label={t("Add a job","Ajouter un poste")} icon="plus" haspopup onClick={()=>setDlg({kind:"add"})}/>}
+   {link.file&&identity!=="denied"&&<Btn label={t("Staff file","Dossier du personnel")} icon="user" onClick={()=>router.push(HR_PATH.file(link.file!))}/>}
+   <Btn label={t("Print","Imprimer")} icon="printer" haspopup onClick={print}/>
    {prepares&&a.state==="refused"&&preparesAccounts(role)&&<Btn primary label={t("Correct and prepare again","Corriger et préparer de nouveau")} icon="pencil" onClick={()=>router.push(pageHref("onboarding",a.staff_id))}/>}</>}/>
   {failed&&<PhaseMessage phase={failed} lang={lang} onRetry={()=>void load()}/>}
   {open&&a.sign_in_locked&&<Warn title={t("Locked: this person cannot sign in","Bloqué : cette personne ne peut pas se connecter")}>{t("Check who is asking, then press Unlock.","Vérifiez l’identité de la personne, puis appuyez sur Débloquer.")}</Warn>}
@@ -191,7 +199,7 @@ function AccountRecord({first,jobs,lang,role,onChange}:{first:StaffAccount;jobs:
     send={async why=>{const r=await resetPin(a.account_id,why);if(!r.ok)return r.code;setDlg(null);say(t("PIN reset. The person signs in with their password and chooses a new PIN.","PIN réinitialisé. La personne se connecte avec son mot de passe et choisit un nouveau PIN."));changed();return "";}}/>}
   {dlg?.kind==="password"&&<HelpDialog title={t("New one-time password","Nouveau mot de passe à usage unique")} note={t("The person’s own password and PIN stop working, and they are signed out everywhere. They choose new ones at the next sign-in.","Le mot de passe et le code de la personne ne marchent plus, et elle est déconnectée partout. Elle en choisit de nouveaux à la prochaine connexion.")} a={a} lang={lang} onClose={()=>setDlg(null)}
     send={async why=>{const r=await replacePassword(a.account_id,why);if(!r.ok)return r.code;setDlg(null);setGiven({slips:[{account:a,password:r.data}],refused:[]});changed();return "";}}/>}
-  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}<Toast notice={notice}/>
+  {given&&<OneTimeSlips {...given} lang={lang} onClose={()=>setGiven(null)}/>}{preview.node}<Toast notice={notice}/>
  </>;
 }
 

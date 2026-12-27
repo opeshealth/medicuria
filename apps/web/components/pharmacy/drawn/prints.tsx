@@ -11,6 +11,7 @@ import {PrintFooter,PrintLetterhead,PrintSigns,PrintTitle,usePrintLetterhead} fr
 import {docMeta,docRecord,docReference,docTable,shelfLines,type DocData,type DocId,type DocTable} from "./prints-data";
 import {css} from "./kit";
 import {printWithRelease} from "../../print/print-release";
+import "../../print/paper-preview.css";
 import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {colleague,useStaffNames} from "../../notes/use-staff-names";
 
@@ -80,12 +81,12 @@ export function DocPreview({docId,lang,data:given,onClose}:{docId:DocId;lang:"en
     {shelf?<><p style={{fontSize:20,fontWeight:800}}>{shelf.headline}</p><ShelfFacts lines={shelf.lines}/></>
      :<Content table={table}/>}
    </div>}
-   <div className={`${css.preview} ${view==="screen"?css.paperOff:""}`}>
+   <div className={`paper-stage ${css.preview} ${view==="screen"?css.paperOff:""}`}>
     {meta.paper==="100x75"||meta.paper==="80mm"
      ?<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
         <div className={css.lh}>{model.emblem&&<img src={model.emblem} alt="" style={{width:46,height:46,objectFit:"contain"}}/>}<div><b>{model.name??""}</b><br/>{docLang==="fr"?"Pharmacie":"Pharmacy"}</div></div>
         {body}</article>
-     :<article className={`${css.paper} ${css[size]} mc-lh-paper`} lang={docLang}>
+     :<article className={`${css.paper} ${css[size]} paper-sheet mc-lh-paper`} data-paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}>
         <PrintLetterhead model={model} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
         <PrintTitle title={docLang==="fr"?meta.fr:meta.en} paper={meta.paper==="A5"?"a5":"a4"} lang={docLang}/>
         <p>{heading}</p>

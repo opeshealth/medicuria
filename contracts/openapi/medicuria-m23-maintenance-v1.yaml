@@ -188,6 +188,7 @@ paths:
       tags: [Calendar and history]
       operationId: maintenanceAssetHistory
       summary: Audit events, occurrences and calibration dates; staff identities only with m23:audit_read
+      description: Also parts and serviceDocuments, the lines recorded on the work orders of this asset, newest first. costs (amountMinor, currency, costCentreRef, noteRef) is present only for a caller with m23:pm_record or m23:audit_read.
       x-medicuria-permission: m23:read
       parameters: [{$ref: '#/components/parameters/AssetId'}, {$ref: '#/components/parameters/Limit'}]
       responses:

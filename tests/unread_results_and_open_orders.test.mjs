@@ -33,7 +33,7 @@ test("the validator and the doctor both see it",()=>{
  const flow=read("apps/web/components/lab/drawn/LabFlow.tsx");
  const part=(a,b)=>flow.slice(flow.indexOf(a),flow.indexOf(b));
  for(const [a,b] of [["function Validate(","function Release("],["function Release(","function ReleaseCorrection("],["function ReleaseCorrection(","const AMEND"]])assert.match(part(a,b),/<CriticalGap r=\{r\}\/>/,a);
- for(const f of ["lab/drawn/LabAnalyserSendout","dashboards/doctor/drawn/ResultReviewDrawer","record-detail/LabOrderDetail","encounters/PatientRecord"])assert.match(read("apps/web/components/"+f+".tsx"),/criticalGap\(/,f);
+ for(const f of ["lab/drawn/LabAnalyserSendout","dashboards/doctor/drawn/ResultReport","record-detail/LabOrderDetail","encounters/PatientRecord"])assert.match(read("apps/web/components/"+f+".tsx"),/criticalGap\(/,f);
 });
 test("the laboratory service sends the check with each value",()=>{
  const java=read("services/clinical-core/src/main/java/org/medicuria/laboratory/LabResultService.java");

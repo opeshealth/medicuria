@@ -103,7 +103,8 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
    if(!base.ok)return base;
    // Records noted with an older form stay in the list, also where the form now makes a real one.
    const started=sc?.create?[...latest.values()].map(l=>l[l.length-1]).filter(x=>x.step==="start").map(x=>({_started:x})):[];
-   return {ok:true,items:[...base.items,...started],stepsUnread};
+   // Noted records make the list longer than the page that was read: whether it was cut is judged before they are added.
+   return {ok:true,items:[...base.items,...started],stepsUnread,cut:base.cut??[50,100,200].includes(base.items.length)};
   },
   map:(raw,ctx)=>{
    const st=raw._started as StepRow|undefined;

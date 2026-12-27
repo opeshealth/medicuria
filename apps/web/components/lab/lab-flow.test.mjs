@@ -104,7 +104,7 @@ test("a line can still be entered after the first is validated, until the report
 });
 
 test("the release step, the paper and the doctor's drawer say Not reported in both languages",()=>{
- const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReport.tsx");
  assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,1);
  assert.match(flow,/emptyLineWord\(l,lang\)/);assert.equal(emptyLineWord({},"en"),"Not reported");assert.equal(emptyLineWord({},"fr"),"Non rendu");
  assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);

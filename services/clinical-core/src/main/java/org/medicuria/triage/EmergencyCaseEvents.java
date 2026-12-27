@@ -268,7 +268,11 @@ public final class EmergencyCaseEvents {
      +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code IN ('ADMITTED','TRANSFERRED') AND NOT EXISTS (SELECT 1 FROM emergency_case_events h WHERE h.case_id=x.case_id AND h.kind='HANDOVER_ACCEPTED')) "
      +"OR (x.kind='OUTCOME_CONFIRMED' AND x.code IN ('DECEASED','DEAD_ON_ARRIVAL') AND NOT EXISTS (SELECT 1 FROM emergency_case_events d WHERE d.case_id=x.case_id AND d.kind='MORTUARY_SENT')))) "
      +"ORDER BY e.recorded_at DESC,e.event_id DESC LIMIT 10000) k ORDER BY recorded_at,event_id",EmergencyCaseEvents::event,Timestamp.from(since),Timestamp.from(week));
-   return fold(events,since,sexOf);
+   // Today's arrivals by mode come from the two intake tables: the events do not carry the mode.
+   var b=fold(events,since,sexOf);
+   var modes=new TreeMap<String,Integer>();
+   SafetySql.query(c,"SELECT x.m,count(*) FROM (SELECT arrival_mode m FROM m03_emergency_intakes WHERE created_at>=? UNION ALL SELECT arrival_mode FROM m03_emergency_known_arrivals WHERE recorded_at>=?) x GROUP BY 1",r->modes.put(r.getString(1),r.getInt(2)),Timestamp.from(since),Timestamp.from(since));
+   return new Board(b.cases(),modes,b.outcomesBySex(),b.observationBedsInUse(),b.deaths());
   });
  }
 

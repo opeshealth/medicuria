@@ -168,7 +168,7 @@ export type ConsultationDesk={
 };
 
 export function ConsultationDrawers({
- note,children,kind,locale,patient,again,fill,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
+ note,children,kind,locale,patient,again,fill,paperKind,onClose,onVitalsSaved,onNoteSaved,onDxSaved,onRxSaved,onLabSaved,onImgSaved
 }:{
  /** The doctor's note of this visit, the one the page writes in: the form edits the same note, never a second one. */
  note:VisitNoteDesk;
@@ -181,6 +181,8 @@ export function ConsultationDrawers({
  again?:{orderId:string;turn:number}|null;
  /** "Order again" for the laboratory or imaging; read once, when it arrives. */
  fill?:OrderFill|null;
+ /** Only this paper is offered: the prescription printed again from the Orders page. */
+ paperKind?:"rx";
  onClose:()=>void;
  /** The bedside vitals form (M06-S01) recorded a set for this visit. */
  onVitalsSaved?:()=>void;
@@ -351,7 +353,7 @@ export function ConsultationDrawers({
 
  // Print template state
  // Only documents whose content this drawer actually holds; a certificate or request form needs an approved template (M31) and is not offered here.
- const [docKind,setDocKind]=useState<"summary"|"rx"|"lab">("summary");
+ const [docKind,setDocKind]=useState<"summary"|"rx"|"lab">(paperKind??"summary");
  // What the papers say about medicines is read from the orders themselves when the print drawer opens, never from the chart's short list.
  const staff=useStaffNames();
  const [paper,setPaper]=useState<PrescriptionPaper|"reading"|"failed">("reading"),[paperTurn,setPaperTurn]=useState(0);
@@ -783,7 +785,7 @@ export function ConsultationDrawers({
     </form>}
 
     {kind==="print"&&<div className="cvw-form">
-     <div className="cvw-form-row">
+     {!paperKind&&<div className="cvw-form-row">
       <label>{fr?"Modèle de document hospitalier":"Hospital Document Template"}
        <select value={docKind} onChange={e=>setDocKind(e.target.value as "summary"|"rx"|"lab")}>
         <option value="summary">{fr?"Compte rendu de consultation":"Clinical Consultation Summary"}</option>
@@ -793,7 +795,7 @@ export function ConsultationDrawers({
         <option value="certificate" disabled>{fr?"Certificat médical / Arrêt de travail (à créer dans Documents cliniques)":"Medical Certificate / Sick Leave (create it in Clinical documents)"}</option>
        </select>
       </label>
-     </div>
+     </div>}
      <div className="cvw-doc-views" role="group" aria-label={fr?"Aperçu du document":"Document view"}>
        <button type="button" className="cvw-secondary cvw-inline-btn cvw-doc-view" aria-pressed={docView==="paper"} onClick={()=>setDocView("paper")}><Printer size={16} aria-hidden="true"/>{fr?"Aperçu avant impression":"Print preview"}</button>
        <button type="button" className="cvw-secondary cvw-inline-btn cvw-doc-view" aria-pressed={docView==="screen"} onClick={()=>setDocView("screen")}><Eye size={16} aria-hidden="true"/>{fr?"À l’écran":"On screen"}</button>

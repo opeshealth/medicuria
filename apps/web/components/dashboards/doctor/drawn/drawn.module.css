@@ -290,3 +290,31 @@ html body dialog.box[data-w="860"]:modal{width:860px}html body dialog.box[data-w
 /* 19 Dec measured (drawing 2 Help): the column is 735px of 1128; the how-to buttons stack 6px apart. */
 .helpCol{max-width:735px;min-width:0}
 .helpList{display:grid;gap:6px;margin-top:5px}
+
+/* A result as the doctor reads it (ResultReport.tsx): who asked, sample and times above the values; a value out of its range; written text on its own lines; the paper. */
+.resultFacts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 16px;margin:0 0 12px;padding:10px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.resultFacts dt{font-size:13px;color:var(--muted)}
+.resultFacts dd{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.offRange{color:var(--danger)}
+.asWritten{white-space:pre-line}
+.box [data-result-report] p{margin:8px 0;font-size:14px}
+.box [data-result-report] small{display:block}
+.box [data-result-report] .dl td{overflow-wrap:break-word}
+.box .dl td[data-group]{background:var(--surface-subtle);color:var(--navy)}
+.box [data-result-report] details{margin:8px 0}
+.box [data-result-report] summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--navy)}
+.paperScroll{overflow-x:auto;margin-top:12px}
+.paperScroll>.sheet{min-width:680px}
+.box .paperScroll table{display:table}
+@media screen and (max-width:767px){
+ .resultFacts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .box [data-result-report] summary{min-height:48px}
+ .box .dl[data-stack] td[data-group]{justify-content:flex-start;text-align:left}
+ /* The paper keeps its table on a phone; it scrolls. */
+ .box .paperScroll .dl[data-stack],.box .paperScroll .dl[data-stack] tbody{display:table;width:100%}
+ .box .paperScroll .dl[data-stack] tbody{display:table-row-group}
+ .box .paperScroll .dl[data-stack] thead{position:static;display:table-header-group;width:auto;height:auto;clip-path:none}
+ .box .paperScroll .dl[data-stack] tr{display:table-row}
+ .box .paperScroll .dl[data-stack] td{display:table-cell;text-align:left}
+ .box .paperScroll .dl[data-stack] td::before{content:none}
+}

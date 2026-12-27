@@ -20,6 +20,7 @@ import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useRef,useState} from "react";
 import {BedDouble,Check,ClipboardPlus,LogOut,Send,X} from "lucide-react";
 import {confirmAccessible} from "../../kit";
+import {takeActivePatient} from "../../../../lib/patient-context/active-patient";
 import {BedPicker,EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {Acts,Btn,Field,cx,useLang,type Lang} from "./Kit";
 import {OpenOrdersNotice} from "../../../encounters/OpenOrdersNotice";
@@ -84,6 +85,10 @@ function useEncounterForms(lang:Lang,clear:()=>void,start?:Start){
  const [summaryError,setSummaryError]=useState(""),[consentStops,setConsentStops]=useState(false),[attempt,setAttempt]=useState(0);
  const [message,setMessage]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const ledger=useRef(commandLedger()).current;
+ // Opened with "Admit", "Transfer" or "New discharge summary" of a patient: that patient, and the visit when it is known, is not asked for again.
+ useEffect(()=>{const handed=start?null:takeActivePatient();if(handed){setPatient(handed.patient);setEncounter(handed.encounter);}
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[]);
  useEffect(()=>{setSummary(null);setSummaryError("");setMessage("");setError("");
   if(!patient||!encounter)return;
   let live=true;

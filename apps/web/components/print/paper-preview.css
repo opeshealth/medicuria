@@ -1,0 +1,83 @@
+/*
+ * The one look of every document preview on the screen (0-letterhead.html and the "#cx-preview" window of the drawings). Nothing here prints.
+ *
+ * Why this file exists: the window's rules lived only in the sheets of drawings 1, 3 and 4, each under its own wrapper (.dw-1, .dw-3, .dw-4). The
+ * same window opened from the emergency, theatre, maternity, ward or director pages found no rule at all: it fell to the bottom of the page and its
+ * paper took the narrow look of a till receipt. The values below are the drawn ones, for the window wherever it is opened.
+ * Flat: 1px borders, no shadow, no gradient. The paper is always white, in the dark theme too, because paper is.
+ */
+@media screen{
+ :root #cx-preview:not(.page){position:fixed;inset:0;z-index:var(--layer-modal);display:flex;flex-direction:column;min-width:0;margin:0;padding:0;background:var(--overlay);font-family:var(--font-ui);text-align:left}
+ /* A home page with the seal behind it keeps its own layers: it is lifted while the window is open, or the top bar would cover the window. */
+ [class*="glass"]:has(#cx-preview:not(.page)){z-index:var(--layer-modal)}
+ :root #cx-preview:not(.page) .pv-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;flex:none;padding:10px 16px;background:var(--surface);color:var(--text);border-bottom:1px solid var(--border)}
+ :root #cx-preview:not(.page) .pv-bar>b{color:var(--navy);font-size:15px}
+ :root #cx-preview:not(.page) .pv-tag{margin-right:auto;padding:2px 8px;border:1px solid var(--border);border-radius:4px;font-size:12px}
+ :root #cx-preview:not(.page) label{display:flex;flex-direction:row;align-items:center;gap:6px;width:auto;margin:0;font-size:13px;font-weight:400}
+ :root #cx-preview:not(.page) select{width:auto;min-height:44px;padding:0 8px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--text);font:14px var(--font-ui)}
+ :root #cx-preview:not(.page) :is(.pv-bar,.mcv-bar) button{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;min-height:44px;margin:0;padding:0 14px;border:1px solid var(--control-border);border-radius:6px;background:var(--surface);color:var(--navy);font:600 14px var(--font-ui);cursor:pointer}
+ :root #cx-preview:not(.page) .pv-bar button.button-primary{background:var(--navy);border-color:var(--navy);color:var(--surface)}
+ :root #cx-preview:not(.page) .pv-bar button:disabled{opacity:.55;cursor:default}
+ :root #cx-preview:not(.page) .pv-bar button svg{width:18px;height:18px;flex:none}
+ :root #cx-preview:not(.page) .mcv-bar{display:flex;gap:8px;justify-content:center;width:100%;margin:0 auto 12px}
+ :root #cx-preview:not(.page) .mcv-bar button{min-width:140px;border-color:var(--navy)!important;background:var(--surface)!important;color:var(--navy)!important}
+ :root #cx-preview:not(.page) .mcv-bar button[aria-pressed="true"]{background:var(--navy)!important;color:var(--surface)!important}
+ :root #cx-preview:not(.page) .pv-stage{flex:1;min-height:0;overflow:auto;padding:20px}
+
+ /* The paper: its real size, and made smaller as a whole when the window is narrower, so a phone shows the same page as a computer. */
+ :root #cx-preview:not(.page) .pv-paper{--sheet:794px;box-sizing:border-box;position:relative;width:var(--sheet);max-width:none;min-height:1123px;margin:0 auto;padding:28px;border:1px solid var(--border-strong);border-radius:0;background:var(--paper);color:var(--print-ink);font-size:12.5px;line-height:1.45}
+ :root #cx-preview:not(.page) .pv-paper.pv-A5{--sheet:559px;min-height:794px}
+ :root #cx-preview:not(.page) .pv-paper.pv-80mm{--sheet:302px;min-height:0;padding:12px;font-size:11px}
+ :root #cx-preview:not(.page) .pv-paper.pv-hide{position:absolute!important;inline-size:1px!important;block-size:1px!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+ :root #cx-preview:not(.page) .pv-frame{display:block;width:100%;min-height:1000px;border:0;background:var(--paper)}
+ :root #cx-preview:not(.page) .pv-mark{position:absolute;top:42%;left:0;right:0;text-align:center;transform:rotate(-24deg);font-size:34px;font-weight:800;color:var(--paper-watermark);pointer-events:none}
+ .paper-stage,:root #cx-preview:not(.page) .pv-stage{container-type:inline-size}
+ .paper-stage>.paper-sheet{--sheet:794px;box-sizing:border-box;width:var(--sheet)!important;max-width:none!important;min-height:1123px;margin-inline:auto!important}
+ .paper-stage>.paper-sheet[data-paper="a4-landscape"]{--sheet:1123px;min-height:794px}
+ .paper-stage>.paper-sheet[data-paper="a5"]{--sheet:559px;min-height:794px}
+ .paper-stage>.paper-sheet[data-paper="receipt-80mm"]{--sheet:302px;min-height:0}
+ .paper-stage>.paper-sheet,:root #cx-preview:not(.page) .pv-paper{zoom:min(1,tan(atan2(100cqi,var(--sheet))))}
+
+ /* A list inside a paper is a table with lines on a phone as well, never a stack of cards. */
+ .paper-stage>.paper-sheet table{display:table!important;width:100%;border-collapse:collapse;border-spacing:0}
+ .paper-stage>.paper-sheet thead{display:table-header-group!important;position:static;width:auto;height:auto;clip:auto;clip-path:none}
+ .paper-stage>.paper-sheet tbody{display:table-row-group!important}
+ .paper-stage>.paper-sheet tr{display:table-row!important;margin:0;padding:0;border:0;border-radius:0;background:none}
+ .paper-stage>.paper-sheet :is(th,td){display:table-cell!important;width:auto;border-radius:0}
+ .paper-stage>.paper-sheet td::before{content:none!important}
+
+ /* What a sheet holds: the same lines, sizes and boxes as the rules its print copy carries (printSheet, printSheetOnly). A list printed as a table
+    stays a table on a phone: the paper does not change with the screen. */
+ :root #cx-preview:not(.page) .pv-paper h4{margin:12px 0 4px;color:var(--navy)}
+ :root #cx-preview:not(.page) .pv-paper table{display:table;width:100%;min-width:0;margin:6px 0;border:0;border-collapse:collapse;border-spacing:0;background:none}
+ :root #cx-preview:not(.page) .pv-paper :is(thead,tbody,tr,th,td){position:static;width:auto;height:auto;clip:auto;clip-path:none;border-radius:0;box-shadow:none}
+ :root #cx-preview:not(.page) .pv-paper thead{display:table-header-group!important}
+ :root #cx-preview:not(.page) .pv-paper tbody{display:table-row-group!important}
+ :root #cx-preview:not(.page) .pv-paper tr{display:table-row!important;margin:0;padding:0;border:0;background:none}
+ :root #cx-preview:not(.page) .pv-paper :is(th,td){display:table-cell!important;text-align:left;vertical-align:top;color:inherit;background:none}
+ :root #cx-preview:not(.page) .pv-paper td::before{content:none!important}
+ :root #cx-preview:not(.page) [data-nurse-sheet]{color:var(--print-ink);font-size:10.5pt;line-height:1.45}
+ :root #cx-preview:not(.page) [data-nurse-sheet] :is(th,td){padding:.25em .45em;border:1px solid #999;font-size:inherit}
+ :root #cx-preview:not(.page) [data-nurse-sheet] button{display:none}
+ :root #cx-preview:not(.page) [data-reception-sheet] :is(th,td){padding:4px 6px;border:0;border-bottom:1px solid var(--border)}
+ :root #cx-preview:not(.page) [data-reception-sheet] thead th{border-bottom:2px solid var(--navy)}
+ :root #cx-preview:not(.page) [data-reception-sheet] .cx-items{font-size:12px}
+ :root #cx-preview:not(.page) .pv-80mm [data-reception-sheet] .cx-items{font-size:10px}
+ :root #cx-preview:not(.page) .cx-meta{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin-bottom:8px}
+ :root #cx-preview:not(.page) .cx-meta b{text-align:right}
+ :root #cx-preview:not(.page) .cx-signs{display:flex;flex-wrap:wrap;gap:18px;margin:44px 0 8px}
+ :root #cx-preview:not(.page) .cx-signs>div{flex:1;min-width:110px;padding-top:4px;border-top:1px solid currentColor;text-align:center;font-size:11px}
+
+ /* On screen: the same content to read, without letterhead or footer. */
+ :root #cx-preview:not(.page) .mcv{box-sizing:border-box;width:100%;max-width:640px;margin:0 auto;padding:16px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--text);font-size:15px;line-height:1.45;text-align:left}
+ :root #cx-preview:not(.page) .mcv table{width:100%;margin:10px 0;border-collapse:collapse}
+ :root #cx-preview:not(.page) .mcv :is(th,td){padding:9px 8px;border:0;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+ :root #cx-preview:not(.page) .mcv th{background:var(--surface-subtle);color:var(--navy)}
+
+ html[data-medicuria-theme="dark"] #cx-preview .pv-paper{color-scheme:light;--canvas:#FFFFFF;--surface:#FFFFFF;--surface-subtle:#F3F7F9;--text:#17202A;--muted:#52606D;--navy:#073656;--link:#073656;--border:#D9E0E7;--border-strong:#94A3B8}
+}
+@media screen and (max-width:767px){
+ :root #cx-preview:not(.page) .pv-bar{gap:8px;padding:8px 10px}
+ :root #cx-preview:not(.page) :is(select,button){min-height:48px}
+ :root #cx-preview:not(.page) .pv-stage{padding:10px 8px}
+}

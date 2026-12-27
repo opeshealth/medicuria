@@ -3,7 +3,7 @@
 import type {Field,FormSpec} from "../../dw/dw";
 
 type Tr=(en:string,fr:string)=>string;
-export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend"|"policeCase";
+export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend"|"policeCase"|"leftUnseen";
 export type FormCtx={
  /** Priority levels of the hospital's own policy: code and name. Empty when no policy is active. */
  levels:[string,string][];
@@ -92,6 +92,9 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
    intro:tr("Attach the police request or the certificate under Attached files.","Joignez la réquisition ou le certificat dans les pièces jointes."),
    fields:[F("what",tr("What is recorded","Ce qui est enregistré"),"select",true,{options:[[tr("Police request received","Réquisition de police reçue"),tr("Police request received","Réquisition de police reçue")],[tr("Injury certificate given","Certificat de coups et blessures remis"),tr("Injury certificate given","Certificat de coups et blessures remis")],[tr("Police case, no paper yet","Cas de police, sans document"),tr("Police case, no paper yet","Cas de police, sans document")]]}),
     F("ref",tr("Reference of the request (letters, digits, . / -)","Référence de la réquisition (lettres, chiffres, . / -)")),F("note",tr("Who brought the patient and what happened","Qui a amené le patient et ce qui s’est passé"),"textarea",true,{keep:1900})]};
+  // Drawn "Left without being seen": one line on where the patient was looked for. It is the outcome "Left before being seen".
+  case "leftUnseen":return {title:tr("Left without being seen","Parti sans être vu"),submit:tr("Record the departure","Enregistrer le départ"),off:c.run?.leftUnseen?undefined:R.record,run:c.run?.leftUnseen,
+   fields:[F("how",tr("Where you looked and who you told","Où vous avez cherché et qui est prévenu"),"textarea",true,{keep:2000})]};
   case "mortuarySend":return {title:tr("Send to mortuary","Envoyer à la morgue"),submit:tr("Send to mortuary","Envoyer à la morgue"),off:c.run?.mortuarySend?undefined:R.record,run:c.run?.mortuarySend,
    fields:[F("seal",tr("Seal number","Numéro de scellé"),"text",true,{keep:60}),F("belongings",tr("Belongings","Effets"),"textarea",true,{keep:2000}),F("receiver",tr("Received by","Reçu par"),"text",true,{keep:160})]};
   case "backToTreatment":return {title:tr("Back to treatment","Retour en soins"),submit:tr("Save","Enregistrer"),off:c.run?.backToTreatment?undefined:R.obs,run:c.run?.backToTreatment,fields:[F("why",tr("Why","Motif"),"textarea",true)]};

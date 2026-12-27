@@ -31,18 +31,19 @@ import {recordDoc,registerDoc} from "./docs";
 import {useCasesOf,useRegisterRead} from "./useRead";
 import {useSearchParams} from "next/navigation";
 import {NEW,pressDone,pressFor} from "../../drawn-support/one-press";
+import {hasHistory,historyLines,historyPaths} from "../../../lib/programmes/drawn/history.ts";
+import {staffNames} from "../../drawn-support/register/staff-names";
 import {caseSources,caseWords,formsAfter,isCaseField} from "../../../lib/programmes/drawn/cases.ts";
 import {maternity,refusal as cardRefusal,type ChildVaccines} from "../../../lib/maternity/client";
 import {already,cardAnswer,doseBody} from "../../../lib/programmes/drawn/child-vaccines.ts";
 import {diseaseField,type Disease,type DiseaseAsk} from "../../../lib/programmes/drawn/diseases.ts";
 import {fullAddress} from "../../../lib/patient-context/plain-address";
-import {facilityToday} from "../../../lib/facility-profile";
+import {facilityToday,showTime} from "../../../lib/facility-profile";
 import css from "./drawn.module.css";
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 /** Dates that are usually today when the record is written (a vaccine given, a visit made, a signal seen, a cover checked). They stay free to change. */
 const TODAY:Record<string,string>={vaccine:"f3",events:"f1",signals:"f3",check:"f2"};
-const CASE_SCREENS=["mcase","classify","caselist","notify"];
 
 function useLang():Lang{const [l]=useShellLanguage();return l==="fr"?"fr":"en";}
 
@@ -51,23 +52,23 @@ export function NotAllowed({lang}:{lang:Lang}){
  return <div data-programmes-state="not-allowed"><Head icon="lock" title={w.notAllowedTitle} sub={w.notAllowedLine}><Link className="button-primary b" href="/workforce/programmes"><span>{w.backToWork}</span></Link></Head></div>;
 }
 
-/** Case history from the surveillance service (read only); other records have no history service yet. */
-function useCaseHistory(id:string,item:Item|null){
- const [rows,setRows]=useState<{at:string;what:string;note?:string}[]|null>(null);
- const on=CASE_SCREENS.includes(id)&&!!item;
- const itemId=item?.id;
+type Told={at:string;what:string;note?:string}[];
+/** The history of the open record (read only). undefined: being read; null: it could not be read. */
+function useHistory(id:string,item:Item|null,lang:Lang){
+ const [got,setGot]=useState<{key:string;answers:unknown[]|null;names:Map<string,string>}|null>(null);
+ const paths=item?historyPaths(id,item):[],key=item?[...paths,item.version??"",item.st].join("|"):"";
  useEffect(()=>{
-  if(!on||!itemId){setRows(null);return;}
+  if(!key)return;
   let live=true;
-  void call<{history?:Record<string,unknown>[]}>("GET","sur/cases/"+itemId).then(r=>{
-   if(!live)return;
-   if(!r.ok){setRows(null);return;}
-   const h=Array.isArray(r.data.history)?r.data.history:[];
-   setRows(h.map(x=>({at:String(x.recordedAt??""),what:[x.action,x.state,x.classification].filter(Boolean).map(String).join(" - "),note:x.reason?String(x.reason):undefined})).reverse());
-  });
+  void Promise.all([Promise.all(paths.map(p=>call<unknown>("GET",p))),staffNames().catch(()=>new Map<string,string>())]).then(([all,names])=>{
+   if(live)setGot({key,answers:all.every(r=>r.ok)?all.map(r=>r.ok?r.data:null):null,names});});
   return()=>{live=false;};
- },[on,itemId]);
- return rows;
+ },[key]);// eslint-disable-line react-hooks/exhaustive-deps -- the key names every reading
+ return useMemo(():Told|null|undefined=>{
+  if(!item||got?.key!==key)return undefined;
+  // One of two readings that failed is said as such: half a history is not shown as the history.
+  return got.answers&&historyLines(id,item,got.answers,lang).map(l=>({at:[l.at?showTime(l.at):"",(l.by&&got.names.get(l.by.toLowerCase()))||""].filter(Boolean).join(" · "),what:l.what,note:l.note}));
+ },[got,key,lang]);// eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /**
@@ -100,7 +101,7 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  const seek=!!recordKey&&!item&&read.phase==="ready"&&!!read.more;
  useEffect(()=>{if(seek)source.next();},[seek,read.items.length]);// eslint-disable-line react-hooks/exhaustive-deps
  const total=read.total??read.items.length;
- const history=useCaseHistory(id,item);
+ const history=useHistory(id,item,lang);
  useEffect(()=>{setTab("All");setQ("");setSort("");},[id]);
 
  const cols=s.f.slice(0,3);
@@ -248,9 +249,10 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
    <SavedNotice notice={said} className={css.busy}/>
    <Card title={w.details}><Kv rows={[[w.state,<Pill key="s" st={item.st} lang={lang}/>],...s.f.map(f=>[fieldLabel(f,lang),showValue(f,item.v[f.k],lang,w)] as [string,string]),
     ...(orderKind&&item.src==="register"?[[ORDER_WORDS[orderKind][lang].label,ORDER_WORDS[orderKind][lang][item.raw.ownerRef?"kept":"missing"]] as [string,string]]:[]),...sentRows(item)]}/></Card>
-   <Card title={w.history}>{CASE_SCREENS.includes(id)
-    ?<Timeline items={history??[]} empty={w.noneRecorded}/>
-    :<><NotConnected lang={lang} why={lang==="en"?"No service gives the history of this record yet.":"Aucun service ne donne encore l'historique de cet enregistrement."}/></>}</Card>
+   <Card title={w.history}>{!hasHistory(id,item)
+    ?<NotConnected lang={lang} why={lang==="en"?"No service gives the history of this record yet.":"Aucun service ne donne encore l'historique de cet enregistrement."}/>
+    :history===undefined?<p className={css.busy} role="status">{w.loading}</p>
+    :history?<Timeline items={history} empty={w.noneRecorded}/>:<p className={css.bad} role="status">{w.unread}</p>}</Card>
   </div>{form&&<FormDrawer spec={form} lang={lang} onClose={()=>setForm(null)}/>}{preview.node}</Frame>;
  }
 

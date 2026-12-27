@@ -36,6 +36,8 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
  const byVisit=([[t.outpatient,debt.filter(r=>r.isAdmitted!==true)],[t.inpatient,debt.filter(r=>r.isAdmitted===true)]] as [string,Row[]][])
   .map(([n,l])=>[n,l.reduce((s,r)=>s+num(r.outstandingDebtMinor),0)] as [string,number]).filter(x=>x[1]);
  const claimsHref=screenHref(statuses,"M20-S05"),chargesHref=screenHref(statuses,"M19-S02"),invoicesHref=screenHref(statuses,"M19-S03");
+ /** The invoices, already on the filter the count speaks of. */
+ const invoicesOn=(view:string)=>invoicesHref?invoicesHref+(invoicesHref.includes("?")?"&":"?")+"view="+view:undefined;
 
  return <HomePage name="billing">
   <Hero who={who} job={ins?t.insuranceOfficer:t.billingOfficer} dept="" day={dayWords(now??new Date(),lang,profile?.timeZone)} lang={lang} t={t} actions={ins?[
@@ -46,7 +48,7 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
    {key:"insurers",label:t.withInsurers,value:src.claims?.phase==="ready"?money.sum(withInsurer,"total_minor"):null,sub:t.waitingAnswer,icon:Send,href:claimsHref,why:stateWhy(ph("claims"),t)},
    {key:"denied",label:t.deniedClaims,value:src.claims?.phase==="ready"?denied:null,sub:t.reviseAppeal,icon:AlertTriangle,tone:denied?"urg":"ok",href:screenHref(statuses,"M20-S06"),why:stateWhy(ph("claims"),t)}]:[
    {key:"post",label:t.chargesToPost,value:src.uninvoiced?.phase==="ready"?toPost:null,sub:t.fromDepartments,icon:ListChecks,tone:toPost?"warn":"",href:chargesHref,why:stateWhy(ph("uninvoiced"),t)},
-   {key:"drafts",label:t.draftInvoices,value:src.drafts?.phase==="ready"?atLeast(drafts.length):null,sub:issueNeedsSecond(src.settings)?t.secondPerson:t.toIssue,icon:FileText,href:invoicesHref,why:stateWhy(ph("drafts"),t)}]}/>
+   {key:"drafts",label:t.draftInvoices,value:src.drafts?.phase==="ready"?atLeast(drafts.length):null,sub:issueNeedsSecond(src.settings)?t.secondPerson:t.toIssue,icon:FileText,href:invoicesOn("draft"),why:stateWhy(ph("drafts"),t)}]}/>
   <div className={styles.grid3}>
    {ins&&<Card id="claims" title={t.claimsAction} href={claimsHref} t={t}>
     <ReadState phase={ph("claims")} t={t} onRetry={refresh}/>
@@ -60,8 +62,8 @@ export function BillingOfficerHomeView({job="billing",lang,statuses,who,now,src,
      <Tiles empty={t.allDone} items={ins?[
       {key:"auths",icon:ShieldCheck,title:t.permissions,sub:src.auths?.phase==="ready"?fill(t.nOpen,auths.length):stateWhy(ph("auths"),t),href:screenHref(statuses,"M20-S03")}]:[
       {key:"post",icon:ListChecks,title:t.postCharges,sub:src.uninvoiced?.phase==="ready"?fill(t.nWaiting,toPost):stateWhy(ph("uninvoiced"),t),href:chargesHref,tone:toPost?"urg":"ok"},
-      {key:"issue",icon:FileText,title:t.issueInvoices,sub:src.drafts?.phase==="ready"?fill(t.nDrafts,atLeast(drafts.length)):stateWhy(ph("drafts"),t),href:invoicesHref},
-      {key:"disputes",icon:AlertTriangle,title:t.disputes,sub:src.disputes?.phase==="ready"?fill(t.nOpen,disputes.length):stateWhy(ph("disputes"),t),href:invoicesHref}]}/>
+      {key:"issue",icon:FileText,title:t.issueInvoices,sub:src.drafts?.phase==="ready"?fill(t.nDrafts,atLeast(drafts.length)):stateWhy(ph("drafts"),t),href:invoicesOn("draft")},
+      {key:"disputes",icon:AlertTriangle,title:t.disputes,sub:src.disputes?.phase==="ready"?fill(t.nOpen,disputes.length):stateWhy(ph("disputes"),t),href:invoicesOn("disputed")}]}/>
     </Card>
    </div>
   </div>

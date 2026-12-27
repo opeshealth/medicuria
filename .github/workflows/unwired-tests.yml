@@ -370,6 +370,25 @@ jobs:
             tests/demo_title_accounts.test.mjs \
             tests/portal_signin_link.test.mjs \
             tests/signin_departments.test.mjs
+      - name: Report pages, result report, equipment, vehicle and insurer files (wired 2026-12-27)
+        run: |
+          node --test \
+            tests/doctor_result_report.test.mjs \
+            tests/equipment_whole_file.test.mjs \
+            tests/office_reports.test.mjs \
+            tests/insurance_referral_steps_offered.test.mjs \
+            tests/pharmacy_missing_buttons.test.mjs \
+            tests/staff_own_pages_and_pay_file.test.mjs \
+            tests/support_records_show_their_file.test.mjs \
+            apps/web/components/stock-office/purchase-records.test.mjs \
+            tests/report_pages_care.test.mjs \
+            tests/vehicle_insurer_document_files.test.mjs
+      - name: Document previews in a real browser, English and French, desktop and phone
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/preview-browser" --no-save --package-lock=false --no-audit --no-fund playwright-core@1.48.2
+          PLAYWRIGHT_CORE_PATH="$RUNNER_TEMP/preview-browser/node_modules/playwright-core" node tests/document_preview.browser.mjs
       - name: Unit tests that lie beside the web code (no workflow ran them before 2026-12-24)
         run: |
           node --test \

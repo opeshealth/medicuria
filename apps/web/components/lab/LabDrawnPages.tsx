@@ -342,7 +342,8 @@ function TestCatalog({t}:{t:LabPageText}){
   }
  };
  // The button at the right adds what the open tab lists: a rejection reason had no way in, and a hospital without a timer could not propose its first.
- const newKind:Kind=tab==="reasons"?"REJECTION_REASON":tab==="timer"&&!active("ESCALATION_TIMER").length?"ESCALATION_TIMER":"TEST";
+ // On the ranges and the critical limits it proposes one of those, not a test.
+ const newKind:Kind=tab==="ranges"?"REFERENCE_INTERVAL":tab==="critical"?"CRITICAL_LIMIT":tab==="reasons"?"REJECTION_REASON":tab==="timer"&&!active("ESCALATION_TIMER").length?"ESCALATION_TIMER":"TEST";
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
  const lines=chosen?testLines(chosen,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT")):[];
  const pendingHere=chosen&&(waiting.some(x=>s(x.r.testCode)===s(chosen.testCode))||(retiring??[]).some(r=>s(r.testCode)===s(chosen.testCode)));

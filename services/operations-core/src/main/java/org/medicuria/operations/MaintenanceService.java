@@ -647,10 +647,11 @@ public final class MaintenanceService {
     return out;
    }).toList());
  }
- /** History without staff identities unless the caller also holds m23:audit_read. */
+ /** History without staff identities unless the caller also holds m23:audit_read. The profile of a machine also lists the parts, the papers and the
+  * costs recorded on its repairs; the costs only for who records them (m23:pm_record) or reviews them (m23:audit_read). */
  public Map<String,Object> history(OperationWorkflow.Actor a,UUID assetId,int limit){
   a.require("m23:read");limit(limit,100);need(assetId);
-  boolean identities=a.permissions().contains("m23:audit_read");
+  boolean identities=a.permissions().contains("m23:audit_read"),costs=identities||a.permissions().contains("m23:pm_record");
   return store.scoped(a,()->{
    asset(a,assetId,false);
    List<Map<String,Object>> events=jdbc.queryForList("SELECT e.occurred_at,e.module_id,e.action,e.from_status,e.to_status,e.item_version"+(identities?",e.actor_id":"")+
@@ -660,8 +661,18 @@ public final class MaintenanceService {
     a.cell(),a.facility(),assetId,limit).stream().map(MaintenanceService::clean).toList();
    List<Map<String,Object>> calibrations=jdbc.queryForList("SELECT calibration_id,performed_at,next_due_at FROM medicuria_operations.pm_calibrations WHERE cell_id=? AND facility_id=? AND asset_ref=? ORDER BY performed_at DESC LIMIT ?",
     a.cell(),a.facility(),assetId,limit).stream().map(MaintenanceService::clean).toList();
+   // The lines written on the repairs of this machine. The join keeps them to work orders of this very asset.
+   String ofRepairs=" x JOIN medicuria_operations.maintenance_orders m ON m.cell_id=x.cell_id AND m.facility_id=x.facility_id AND m.item_id=x.work_order_ref "+
+    "WHERE x.cell_id=? AND x.facility_id=? AND m.asset_ref=? ORDER BY x.recorded_at DESC LIMIT ?";
+   List<Map<String,Object>> parts=jdbc.queryForList("SELECT x.usage_id,x.work_order_ref,x.part_ref,x.lot_ref,x.quantity,x.unit,x.recorded_at FROM medicuria_operations.pm_parts_usage"+ofRepairs,
+    a.cell(),a.facility(),assetId,limit).stream().map(MaintenanceService::clean).toList();
+   List<Map<String,Object>> papers=jdbc.queryForList("SELECT x.reference_id,x.work_order_ref,x.kind,x.external_ref,x.issuer_name,x.recorded_at FROM medicuria_operations.pm_service_references"+ofRepairs,
+    a.cell(),a.facility(),assetId,limit).stream().map(MaintenanceService::clean).toList();
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("assetId",assetId.toString());out.put("identitiesIncluded",identities);out.put("events",events);out.put("occurrences",occurrences);out.put("calibrations",calibrations);
+   out.put("parts",parts);out.put("serviceDocuments",papers);
+   if(costs)out.put("costs",jdbc.queryForList("SELECT x.cost_id,x.work_order_ref,x.amount_minor,x.currency,x.cost_centre_ref,x.note_ref,x.recorded_at FROM medicuria_operations.pm_cost_references"+ofRepairs,
+    a.cell(),a.facility(),assetId,limit).stream().map(MaintenanceService::clean).toList());
    return out;
   });
  }

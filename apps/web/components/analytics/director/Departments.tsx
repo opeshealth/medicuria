@@ -17,7 +17,7 @@ import type {ReactNode} from "react";
 import type {Director} from "./context";
 
 export function departmentsPage(w:Director){
- const {perRows,openDep,depStaff,accountOf,staffFig,L,heads,tr,depList,ls,lq,incidents,key,go,giveAction,form_,more,periodItem,periodBar,retryBar,period,choice,incidentCols,incidentRow,
+ const {perRows,openDep,depStaff,depPeople,accountOf,staffFig,L,heads,tr,depList,ls,lq,incidents,key,go,giveAction,form_,more,periodItem,periodBar,retryBar,period,choice,incidentCols,incidentRow,
   leadHistory,part,reread,listBar,exportList,doc,staffLink}=w;
  /* A department's own figures: the statistics rows broken down by this one ward or clinic (the same rows as the Departments table). */
  const isDept=(value:string,d:{code?:unknown;name?:unknown})=>[d.code,d.name].some(x=>!!x&&serviceKey(String(x))===serviceKey(value));
@@ -79,6 +79,13 @@ export function departmentsPage(w:Director){
      [tr("Staff","Personnel"),<span key="s" className="tnum">{openDep?figure(activeIn(openDep)):"—"}</span>],
      [tr("Revenue","Recettes"),tr("Not split by department yet","Pas encore réparties par service")],
      [tr("Open matters","Dossiers ouverts"),<span key="o" className="tnum">{Array.isArray(incidents)?depIncidents.filter(i=>i.status!=="CLOSED").length:"—"}</span>]]}/>}
+  </Card>}
+  {/* Who works here, the head and the assistant included, each with the way to the staff file. */}
+  {openDep&&<Card title={tr("Staff of this department","Personnel de ce service")} id="de-s">
+   {depPeople===null?<Busy/>:!Array.isArray(depPeople)?<NotConnected why={tr("The staff of this department could not be read.","Le personnel de ce service n’a pas pu être lu.")}/>
+    :depPeople.length?<Table cols={[tr("Person","Personne")]} rows={depPeople.map(p=>({key:String(p.id),cells:[<>{staffLink(p.id,[p.givenName,p.familyName].filter(Boolean).join(" ")
+      +(p.jobTitle?" · "+String(p.jobTitle):""))}{p.role==="HEAD"?<small>{tr("Head","Responsable")}</small>:p.role==="ASSISTANT"?<small>{tr("Assistant","Adjoint")}</small>:null}</>]}))}/>
+    :<Empty>{tr("Nobody is placed in this department.","Personne n’est placé dans ce service.")}</Empty>}
   </Card>}
   {(rows=>rows.length>0&&<Card title={tr("Figures","Chiffres")} id="de-f"><FigureTable rows={rows} caption={depTitle} showArea/></Card>)(deptRows(key))}
   <Card title={tr("Incidents","Incidents")} id="de-i">

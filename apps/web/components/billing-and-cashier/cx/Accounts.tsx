@@ -146,6 +146,14 @@ function usePatientVisits(patientRef:string,wanted:boolean){
 }
 /** The chosen patient account or invoice with its steps. Each button is shown with the reason when the job may not use it; the billing service checks
  * the permission, the version and the second person again. */
+/** The draft invoice of one account, used on the account and in the list of charges not yet invoiced. The service refuses a second draft, so a repeat is safe. */
+function interimAct({w,id,can,payers,second,done}:{w:(s:string)=>string;id:string;can:(p:string)=>boolean;payers:ReturnType<typeof usePayers>;second:boolean;done:(m:string)=>void}):Act{
+ return {id:"interim",label:w("Interim bill"),icon:<FileText aria-hidden="true"/>,disabled:can("m19:invoice")?undefined:w("Your job does not draft invoices."),
+  form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w(second?"Posted charges not yet invoiced go on a draft. Another person issues it.":"Posted charges not yet invoiced go on a draft."),
+   fields:[{k:"to",label:w("Bill to"),type:"select",options:[{v:"P",l:w("Patient")},...payers.active],def:"P"},
+    {k:"due",label:w("Due date"),type:"date",optional:true}],
+   run:async o=>{const r=await call("POST","folios/"+id+"/interim-bill",{body:{...(o.to&&o.to!=="P"?{billToPayerRef:o.to}:{}),...(o.due?{dueDate:o.due}:{})}});if(!r.ok)return refusal(w,r.code);done(w("Saved"));return "";}}};
+}
 function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,lang}=useBilling();const flow=useBillingFlow();const tenders=useTenders();const opt=useOptionLabel();const pr=usePrint();const setting=useSetting();
  const [tick,setTick]=useState(0);const id=str(a.accountId);
@@ -182,11 +190,7 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
     const once=moneyIntent(["deposit",id,v.how,m.minor,cash?"":v.ref.trim()]);
     const r=await call<{deposit?:R}>("POST","folios/"+id+"/deposits",{body:{amountMinor:m.minor,tenderCode:v.how,externalRef:cash?undefined:v.ref.trim(),businessKey:once.key}});once.answered(r);if(!r.ok)return moneyRefusal(w,r,v.ref?.trim());
     const depId=str(r.data.deposit?.depositId);ok(w("Saved"));if(depId)void pr.print("print/deposits/"+depId,w("Deposit receipt"));return "";}}};
- const interim:Act={id:"interim",label:w("Interim bill"),icon:<FileText aria-hidden="true"/>,disabled:flow.can("m19:invoice")?undefined:w("Your job does not draft invoices."),
-  form:{title:w("Make an interim bill"),ok:w("Make draft invoice"),icon:<FileText aria-hidden="true"/>,info:w(numv(setting("invoice_issue_needs_second_person"))===1?"Posted charges not yet invoiced go on a draft. Another person issues it.":"Posted charges not yet invoiced go on a draft."),
-   fields:[{k:"to",label:w("Bill to"),type:"select",options:[{v:"P",l:w("Patient")},...payers.active],def:"P"},
-    {k:"due",label:w("Due date"),type:"date",optional:true}],
-   run:async o=>{const r=await call("POST","folios/"+id+"/interim-bill",{body:{...(o.to&&o.to!=="P"?{billToPayerRef:o.to}:{}),...(o.due?{dueDate:o.due}:{})}});if(!r.ok)return refusal(w,r.code);ok(w("Saved"));return "";}}};
+ const interim=interimAct({w,id,can:flow.can,payers,second:numv(setting("invoice_issue_needs_second_person"))===1,done:ok});
  const close:Act={id:"closeac",label:w("Close account"),icon:<Lock aria-hidden="true"/>,
   form:{title:w("Close the account"),ok:w("Close"),info:w("Only when nothing is owed and nothing is left to post."),fields:[{k:"c",label:w("I have checked the statement with the patient"),type:"check"}],
    run:async()=>{if(owed!==null&&owed>0)return bal===0?w("Use the deposit on the bill first"):w("Still owes")+" "+f.money(bal,cur);if(charges.some(x=>str(x.status)==="CALCULATED"))return w("Post or reverse the waiting charges first");const r=await call("POST","accounts/"+id+"/close",{body:{}});if(!r.ok)return depositRefusal(w,r.code);ok(w("Saved"));return "";}}};
@@ -219,6 +223,10 @@ function AccountPanel({a,kind,name,open,setOpen,done}:{a:R;kind:string;name:stri
    <Line a={w("Deposits")} b={folio?"− "+f.money(folio.depositsHeldMinor,cur):"—"}/>
    <Line a={w("Paid")} b={paid===null?"—":"− "+f.money(paid,cur)}/>
   </div>
+  {/* The account's own invoices, each opening its record. */}
+  {listOf(d.invoices).length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Invoices")}</caption><thead><tr><th scope="col">{w("Invoice")}</th><th scope="col">{w("Amount")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
+   <tbody>{listOf(d.invoices).map(i=><tr key={str(i.invoiceId)}><td data-l={w("Invoice")}><b>{str(i.invoiceNumber)||short(i.invoiceId)}</b> <Badge s={invoiceState(i)}/></td><td data-l={w("Amount")}>{f.money(i.totalMinor,i.currency)}</td>
+    <td><RecordLink href={recordPath("invoice",str(i.invoiceId))} label={w("Open record")}/></td></tr>)}</tbody></table>}
   <Actions items={closed?[]:[chg,dep,useDep,refundDep,interim,!linked&&link,close]} open={open} setOpen={setOpen} onDone={ok}/>
   <Row><Btn label={w("Statement")} icon={<Printer aria-hidden="true"/>} onClick={()=>print("print/statements",w("Account statement"),{accountId:id})}/>
    <Btn label={w("Interim bill")} icon={<FileText aria-hidden="true"/>} onClick={()=>print("print/accounts/"+id+"/preview-summary",w("Interim bill"))}/>
@@ -248,7 +256,7 @@ export function Charges(){
   <List label={w("Charges")} loading={list.loading} rows={seen} seek={{onQ:seek.onQ,q:seek.q,hit:r=>seek.items.some(x=>x.chargeId===r.chargeId),busy:seek.busy,failed:!!seek.failure,more:seek.more}} total={Math.max(list.total,seen.length)} cols={cols} rowKey={r=>str(r.chargeId)} search={r=>nameOf(names,r)+" "+str(r.description)} more={list.more}
    chips={["Captured","Posted","Reversed"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}}
    panel={r=><ChargePanel key={str(r.chargeId)} r={r} name={nameOf(names,r)} open={open} setOpen={setOpen} done={m=>{setTick(x=>x+1);toast.show(m);}}/>}/>
-  <ChargeExtras rows={list.items} names={names}/>
+  <ChargeExtras rows={list.items} names={names} done={m=>{setTick(x=>x+1);toast.show(m);}}/>
   <Grid2 insight>
    <Chart title={w("Charges by department")} sub={w("Amount")}><HBars rows={one&&withDept?byDept:[]} fmt={n=>f.money(n,cur)} none={list.items.length&&!withDept?w("Not available yet: a charge keeps no department."):w("Nothing yet")}/></Chart>
    <Chart title={w("Charges by state")} sub={w("Number")}><HBars rows={Object.entries(list.items.reduce<Record<string,number>>((m,r)=>{const k=w(str(r.status)==="CALCULATED"?"Captured":stateWord(r.status));m[k]=(m[k]??0)+1;return m;},{}))} fmt={String} none={w("Nothing yet")}/></Chart>
@@ -472,12 +480,16 @@ function FolioExtras({accounts,chosen,debt,rowName,done}:{accounts:R[];chosen:st
 }
 
 /** EXTRA["Charges"]: Not yet invoiced (by account) and Could not be priced. */
-function ChargeExtras({rows,names}:{rows:R[];names:(id:unknown)=>string}){
+function ChargeExtras({rows,names,done}:{rows:R[];names:(id:unknown)=>string;done:(m:string)=>void}){
+ const flow=useBillingFlow();const payers=usePayers();const setting=useSetting();const [open,setOpen]=useState<string|null>(null);
  const w=useW();const f=useFmt();const unpriced=usePaged("worklists/unpriced");const un2=usePatientNames(unpriced.items.filter(r=>!r.patientName).map(r=>str(r.patientRef)));const opt=useOptionLabel();
- const byAcct=Object.values(rows.reduce<Record<string,{a:R;sum:number}>>((m,r)=>{const k=str(r.accountId);m[k]??={a:r,sum:0};m[k].sum+=numv(r.amountMinor);return m;},{}));
+ const byAcct=Object.values(rows.reduce<Record<string,{a:R;sum:number;toPost:boolean}>>((m,r)=>{const k=str(r.accountId);m[k]??={a:r,sum:0,toPost:false};m[k].sum+=numv(r.amountMinor);if(str(r.status)!=="POSTED")m[k].toPost=true;return m;},{}));
+ // The next step of an account whose charges are all posted. A charge still captured is posted first, in the list above, with its own check.
+ const draft=(acct:string):Act=>({...interimAct({w,id:acct,can:flow.can,payers,second:numv(setting("invoice_issue_needs_second_person"))===1,done}),id:"draft"+acct,label:w("Make draft invoice")});
  return <>
-  <Card title={w("Not yet invoiced")}>{byAcct.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Not yet invoiced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Account")}</th><th scope="col">{w("Amount")}</th></tr></thead>
-   <tbody>{byAcct.map(x=><tr key={str(x.a.accountId)}><td data-l={w("Patient")}><Who n={nameOf(names,x.a)}/></td><td data-l={w("Account")}>{short(x.a.accountId)}</td><td data-l={w("Amount")}>{f.money(x.sum,x.a.currency)}</td></tr>)}</tbody></table>:<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>
+  <Card title={w("Not yet invoiced")}>{byAcct.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Not yet invoiced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Account")}</th><th scope="col">{w("Amount")}</th>{flow.can("m19:invoice")&&<th scope="col"><span className="sr">{w("Action")}</span></th>}</tr></thead>
+   <tbody>{byAcct.map(x=><tr key={str(x.a.accountId)}><td data-l={w("Patient")}><Who n={nameOf(names,x.a)}/></td><td data-l={w("Account")}>{short(x.a.accountId)}</td><td data-l={w("Amount")}>{f.money(x.sum,x.a.currency)}</td>
+     {flow.can("m19:invoice")&&<td>{!x.toPost&&<Actions items={[draft(str(x.a.accountId))]} open={open} setOpen={setOpen} onDone={()=>undefined}/>}</td>}</tr>)}</tbody></table>:<p style={{color:"var(--muted)"}}>{w("Nothing to show.")}</p>}</Card>
   <QuantityMissing/>
   <Card title={w("Could not be priced")}>{unpriced.items.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Could not be priced")}</caption><thead><tr><th scope="col">{w("Patient")}</th><th scope="col">{w("Service")}</th><th scope="col">{w("Reason")}</th></tr></thead>
    <tbody>{unpriced.items.map(r=><tr key={str(r.sourceKind)+str(r.sourceRef)}><td data-l={w("Patient")}><Who n={nameOf(un2,r)}/></td><td data-l={w("Service")}>{str(r.sourceLabel)||opt(str(r.sourceKind))}</td><td data-l={w("Reason")}>{!r.reason?w("No approved price yet"):w("Not in the tariff")}</td></tr>)}</tbody></table>:<p style={{color:"var(--muted)"}}>{unpriced.failure?w("The billing service is not answering"):w("Nothing to show.")}</p>}</Card>
