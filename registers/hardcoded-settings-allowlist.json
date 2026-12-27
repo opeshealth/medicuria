@@ -2093,14 +2093,6 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
    "kind": "duration",
-   "text": "Duration.ofDays(30)",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Upper bound for scheduling or redriving one message, not a delivery target."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
-   "kind": "duration",
    "text": "Duration.ofDays(7)",
    "count": 1,
    "category": "validation_bound",
@@ -2137,14 +2129,6 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "Network timeout, retry delay, lease or clock-skew tolerance inside the software."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
-   "kind": "duration",
-   "text": "interval '24 hours'",
-   "count": 1,
-   "category": "validation_bound",
-   "reason": "Upper bound for scheduling or redriving one message, not a delivery target."
   },
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/NotificationDeliveryService.java",
@@ -3834,14 +3818,6 @@
   {
    "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
    "kind": "duration",
-   "text": "Duration.ofDays(30)",
-   "count": 1,
-   "category": "protocol_constant",
-   "reason": "Threshold is part of the published statistics indicator finance.invoices_unsettled_over_30d, whose code names it; a hospital-specific threshold needs a new indicator key (M19 owner decision), not a silent change of this one."
-  },
-  {
-   "file": "services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
-   "kind": "duration",
    "text": "Duration.ofDays(7)",
    "count": 2,
    "category": "protocol_constant",
@@ -3912,14 +3888,6 @@
    "reason": "Calendar arithmetic (next day, or the start/end of a week, month, quarter or year of a reporting period), not a chosen duration."
   },
   {
-   "file": "services/reliability-core/src/main/java/org/medicuria/reliability/AutoBackup.java",
-   "kind": "duration",
-   "text": "Duration.ofMinutes(15)",
-   "count": 1,
-   "category": "technical_timeout",
-   "reason": "Wait before retrying a failed automatic backup target; the backup interval itself is the setting backup_full_interval_hours."
-  },
-  {
    "file": "services/reliability-core/src/main/java/org/medicuria/reliability/BackupAlerts.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(3)",
@@ -3938,10 +3906,10 @@
   {
    "file": "services/reliability-core/src/main/java/org/medicuria/reliability/BackupDestinations.java",
    "kind": "duration",
-   "text": "Duration.ofHours(1)",
+   "text": "hours=1",
    "count": 1,
-   "category": "technical_timeout",
-   "reason": "Throttle of the automatic copy pass (at most once an hour); which destinations are used is the hospital's choice, and backup frequency is the setting backup_full_interval_hours."
+   "category": "validation_bound",
+   "reason": "Start value of the hospital setting backup_copy_every_hours, used only when that setting cannot be read."
   },
   {
    "file": "services/reliability-core/src/main/java/org/medicuria/reliability/FailoverService.java",

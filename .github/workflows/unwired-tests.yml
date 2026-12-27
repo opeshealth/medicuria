@@ -246,7 +246,7 @@ jobs:
             tests/triage_stations.test.mjs \
             tests/waiting_for_triage.test.mjs \
             tests/registration_triage_workflow.test.mjs apps/web/lib/emergency-case-events.test.mjs \
-            tests/ui_audit_v2_css_guards.test.mjs tests/one_colour_list.test.mjs
+            tests/ui_audit_v2_css_guards.test.mjs tests/dashboard_open_points.test.mjs tests/nurse_shift_end.test.mjs tests/one_colour_list.test.mjs
       - name: Node contract tests wired 2026-12-19 (drawn pages, source and static checks, each run locally first)
         run: |
           node --test \

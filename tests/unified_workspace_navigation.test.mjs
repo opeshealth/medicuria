@@ -608,7 +608,10 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
  for(const profile of ["R01","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);
 });
 test("the critical-results count is read only when its page is on the menu, and a failed read never shows zero",()=>{
- assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open";/);
+ assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open",CRITICAL_IMAGING_API="\/api\/imaging\/proxy\/critical-alerts\?state=open";/);
+ // The page behind the line holds the critical imaging findings too: read only by a session that may open imaging, and a failed read of them leaves the laboratory's count.
+ assert.match(source,/criticalImaging=canOpen\("M12"\)/);
+ assert.match(source,/criticalImaging\?cachedGetJson\(CRITICAL_IMAGING_API,\{[^}]*\}\)\.catch\(\(\)=>null\):null\]/);
  assert.match(source,/if\(!criticalGroup\)\{setCriticalCount\(null\);return;\}/);
  assert.match(source,/\.catch\(\(\)=>\{if\(live\)setCriticalCount\(null\);\}\)/);
  assert.match(source,/count>0&&<b className=\{item\.queue\?styles\.navBadge\+" "\+styles\.navBadgePill:styles\.navBadge\} aria-hidden="true" data-nav-count>/);

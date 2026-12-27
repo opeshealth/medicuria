@@ -45,7 +45,7 @@ WARD_FIELDS = {
     'decideWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'decision'}),
     'retireWardTaskRule': ('WardTaskRules', {'commandId', 'version', 'reason'}),
     'recordWardFluidBalanceEntry': ('FluidBalance', {'commandId', 'direction', 'description', 'volumeMl', 'measuredAt', 'correctsEntryId', 'startedAt', 'endedAt'}),
-    'recordStayDetails': ('StayDetails', {'commandId', 'expectedRevision', 'admissionReason', 'responsibleDoctorId', 'diet', 'allergies', 'resuscitationStatus'}),
+    'recordStayDetails': ('StayDetails', {'commandId', 'expectedRevision', 'admissionReason', 'responsibleDoctorId', 'responsibleDoctorSeenId', 'diet', 'allergies', 'resuscitationStatus'}),
     'proposeWardObservationSettings': ('WardObservationSettings', {'commandId', 'values', 'reasonCode'}),
     'decideWardObservationSettings': ('WardObservationSettings', {'commandId', 'decision', 'reasonCode'}),
     'recordDischargePlan': ('DischargePlan', {'commandId', 'expectedRevision', 'plannedDate', 'goingTo', 'medicines', 'followUp', 'awaitedResults'}),

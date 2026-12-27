@@ -108,10 +108,15 @@ try{
        if(!notice.includes("Financial safeguard"))note(template,width,"financial-safety","Missing financial disclaimer");
     }
     if(template.id==="P01"&&width===1440){
-       await page.evaluate(()=>{window.__medicuriaPrintCount=0;window.print=()=>{window.__medicuriaPrintCount++;};});
        await page.getByRole("button",{name:/Print (blank sample|sample preview)/i}).click();
+       // The button opens the one print preview; its Print sends the sheets of its own frame to the printer, once.
+       const preview=page.locator("[data-print-preview]"),now=preview.locator("[data-print-now]:enabled");await now.waitFor({timeout:30000});
+       await preview.locator("iframe").evaluate(f=>{window.__medicuriaPrintCount=0;f.contentWindow.print=()=>{window.__medicuriaPrintCount++;};});
+       await now.click();
+       await page.waitForFunction(()=>window.__medicuriaPrintCount>0,null,{timeout:15000}).catch(()=>{});
        const calls=await page.evaluate(()=>window.__medicuriaPrintCount);
        if(calls!==1)note(template,width,"print-button",{calls});
+       await preview.getByRole("button",{name:"Close",exact:true}).click();await preview.waitFor({state:"detached"});
        await page.getByRole("button",{name:"About this template"}).click();
        if(!await page.locator(".syn-doc-meta").isVisible())note(template,width,"specification","control failed");
     }

@@ -284,6 +284,7 @@ services:
     build: { context: ../../services/clinical-content-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/clinical-content-core
     environment:
+      MEDICURIA_CONTENT_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       MEDICURIA_CONTENT_JDBC_URL: jdbc:postgresql://postgres:5432/content_synthetic_test
       MEDICURIA_CONTENT_DB_USERNAME: medicuria_content_runtime
       MEDICURIA_CONTENT_OIDC_ISSUER: *issuer
@@ -523,6 +524,7 @@ services:
     build: { context: ../../services/insurance-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/insurance-core
     environment:
+      MEDICURIA_INSURANCE_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       MEDICURIA_INSURANCE_JDBC_URL: jdbc:postgresql://postgres:5432/insurance_synthetic_test
       MEDICURIA_INSURANCE_DB_USERNAME: medicuria_insurance_runtime
       MEDICURIA_INSURANCE_OIDC_ISSUER: *issuer
@@ -537,6 +539,7 @@ services:
     build: { context: ../../services/specialty-core, args: { MEDICURIA_REVISION: "${MEDICURIA_REVISION:-unknown}" } }
     image: medicuria-synthetic/specialty-core
     environment:
+      MEDICURIA_SPECIALTY_FACILITY_ZONE: ${MEDICURIA_FACILITY_TIME_ZONE:-Africa/Douala}
       MEDICURIA_SPECIALTY_JDBC_URL: jdbc:postgresql://postgres:5432/specialty_synthetic_test
       MEDICURIA_SPECIALTY_DB_USERNAME: medicuria_specialty_runtime
       MEDICURIA_SPECIALTY_OIDC_ISSUER: *issuer

@@ -62,7 +62,7 @@ export type PrintDoc={
  warnings?:(Say|Toned)[];
  /** A word under the title box, for example "Working copy"; with a tone when the state has a meaning (cancelled: "off"). */
  status?:Say|Toned|null;
- /** Large pale words across each page: "DUPLICATA · DUPLICATE", "DRAFT". */
+ /** Large pale words across each page, and the same in full ink in its foot: "DUPLICATA · DUPLICATE", "DRAFT". */
  mark?:string|null;
  /** Puts the duplicate mark on the second and later recorded copies. */
  markCopies?:boolean;

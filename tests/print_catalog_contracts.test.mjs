@@ -93,6 +93,8 @@ test("every document that is not validly issued carries the shared repeating pag
  const shared=read("apps/web/components/print-marks/print-marks.css"),mark=read("apps/web/components/print-marks/PrintMark.tsx");
  assert.match(shared,/@media screen\{\.print-mark\{display:none\}\}/,"without the engine the mark still heads the printed page");
  // The print engine writes the mark on every sheet, in both languages, from the button and from the browser's own menu.
+ // The slanted words are faint and cannot be read back from a PDF: the foot of every sheet says the same upright, in full ink.
+ const engine=read("apps/web/components/print/print-engine.ts");assert.match(engine,/mp-foot">\$\{doc\.mark\?`<div class="mp-void">\$\{esc\(doc\.mark\)\}<\/div>`/);assert.match(engine,/\.mp-void\{[^}]*font-weight:700[^}]*color:var\(--print-ink\)/);
  const proof=read("apps/web/app/documents/proof-paper.ts");for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(proof.includes(token),token);assert.match(proof,/mark:mark\[lang\]\+" \/ "\+mark\[other\]/);
  for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(mark.includes(token),token);
  for(const file of ["app/ui/printables/PrintablePreview.tsx","app/documents/DocumentRenderer.tsx","components/print-bound/BoundDocument.tsx","components/patient-portal/M18DocumentView.tsx","components/MortuaryWorkbench.tsx","components/forms-and-documents/TemplatePreview.tsx"]){

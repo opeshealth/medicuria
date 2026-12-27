@@ -36,5 +36,5 @@
   ["M39", "fleet", ["m39:"]],
   ["PROGRAMMES", "programmes", ["programmes:"]]
  ],
- "stays": {"clinical": ["authority:", "safety:", "observation:settings_manage"], "operations": ["m31:read", "m31:create", "m31:amend", "m31:configure", "m19:merge_check"], "scheduling": ["m02:merge_check"], "insurance": ["m20:merge_check"], "pharmacy": ["pharmacy.merge_check"]}
+ "stays": {"clinical": ["authority:", "safety:", "observation:settings_manage"], "operations": ["m31:read", "m31:create", "m31:amend", "m31:configure", "m19:merge_check", "m14:merge_check", "m15:merge_check", "m25:merge_check"], "referrals": ["m16:merge_check"], "scheduling": ["m02:merge_check"], "insurance": ["m20:merge_check"], "pharmacy": ["pharmacy.merge_check"]}
 }

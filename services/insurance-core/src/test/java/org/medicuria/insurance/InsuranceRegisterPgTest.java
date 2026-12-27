@@ -44,6 +44,7 @@ class InsuranceRegisterPgTest{
  /** Needs no database: a screen can only place a moment that names its zone. */
  static class Moments{
  @Test void anAnswerIsDueFromTheHospitalsDay(){
+  var reg=new InsuranceRegisterStore(null,null,null,false);
   reg.zones(FacilityZones.fixed("Africa/Douala"));
   assertEquals(java.time.LocalDate.parse("2026-12-15"),reg.today(who(CLERK),java.time.Instant.parse("2026-12-14T23:30:00Z")));
  }

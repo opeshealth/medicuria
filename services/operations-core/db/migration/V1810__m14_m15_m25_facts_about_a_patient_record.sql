@@ -41,4 +41,6 @@ CREATE FUNCTION medicuria_operations.patient_records(c uuid,f uuid,p uuid) RETUR
  SELECT array_agg(id) FROM records $f$;
 REVOKE ALL ON FUNCTION medicuria_operations.patient_fact_guard(),medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid) TO medicuria_operations_runtime;
+-- The write fence of the hospital cell (M39) covers the new table too.
+SELECT medicuria_operations_fence.m39_attach_cell_write_fence();
 COMMIT;

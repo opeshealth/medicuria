@@ -38,7 +38,7 @@ BEGIN
   EXECUTE format('ALTER TABLE %I DROP CONSTRAINT %I', t.tab, con);
  END LOOP;
  SELECT conname INTO STRICT con FROM pg_constraint
-  WHERE conrelid = 'consultation_arrival_settings'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%12000%';
+  WHERE conrelid = 'consultation_arrival_settings'::regclass AND contype = 'c' AND pg_get_constraintdef(oid) LIKE '%(options)::text%12000%';
  EXECUTE format('ALTER TABLE consultation_arrival_settings DROP CONSTRAINT %I', con);
 END $drop$;
 ALTER TABLE consultation_arrival_settings ADD CONSTRAINT consultation_arrival_settings_options
