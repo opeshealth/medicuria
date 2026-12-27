@@ -77,6 +77,7 @@
   "medicuria_audit.retention_reviews": "M34 own workflow; already recorded in medicuria_audit.audit_actions",
   "medicuria_audit.commands": "M34 idempotency ledger",
   "medicuria_audit.sealing_settings": "Hospital setting of M34 (who seals a record); each version keeps its author, time and reason",
+  "medicuria_audit.activity_settings": "Hospital setting of M34 (how old the list of departments may be); each version keeps its author, time and reason",
   "medicuria_audit.department_snapshots": "Copy of who works where, read from Human Resources and the job assignments by the relay; the changes themselves are forwarded from the audit tables of those two",
   "medicuria_audit.staff_departments": "Lines of medicuria_audit.department_snapshots, which see",
   "medicuria_audit.department_heads": "Lines of medicuria_audit.department_snapshots, which see",

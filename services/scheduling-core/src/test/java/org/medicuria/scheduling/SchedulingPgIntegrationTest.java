@@ -42,7 +42,7 @@ class SchedulingPgIntegrationTest{
    "NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION PASSWORD 'm02-ci-only';END IF;END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_schedule CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
-   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(file));}
+   try(var files=Files.list(Path.of("db","migration"))){for(Path file:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().replaceAll("^[VR](\\d+).*","$1")))).toList())s.execute(Files.readString(file));}
   }
   var runtime=ds("medicuria_schedule_runtime","m02-ci-only");
   store=new SchedulingStore(new JdbcTemplate(runtime),JsonMapper.builder().build(),

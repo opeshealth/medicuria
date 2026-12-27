@@ -36,6 +36,8 @@ ALTER TABLE medication_dose_records ADD COLUMN details_reason text CONSTRAINT me
 COMMENT ON COLUMN medication_dose_records.details_reason IS 'Why the batch, expiry or place was not known, in the words of the nurse (V1610)';
 
 ALTER TABLE medication_admin_policy ADD COLUMN single_person_allowed boolean NOT NULL DEFAULT false;
+-- The default only fills the rows already there. The table keeps no default (V070): the guard below sets the value on every new row.
+ALTER TABLE medication_admin_policy ALTER COLUMN single_person_allowed DROP DEFAULT;
 COMMENT ON COLUMN medication_admin_policy.single_person_allowed IS 'True when the rule medication.policy_second_person was off at the approval (V1610)';
 -- Whether new rules ask for fewer witnesses or fewer identity checks than the rules before them. No rules before: yes, so the first ones take two people.
 CREATE FUNCTION medication_admin_policy_loosens(p_old jsonb, p_new jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE AS $l$

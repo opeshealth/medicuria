@@ -99,7 +99,9 @@ try{
    if(search===""&&queueStatus!==200)return r.fulfill({status:queueStatus,json:{status:queueStatus,code:"consultation_unavailable"}});
    return search===""?r.fulfill({json:page200(own)}):r.fulfill({status:400,json:{status:400,code:"invalid_request"}});
   });
-  await page.route(url=>url.pathname.startsWith(api+"/")&&!url.pathname.endsWith("/triage"),async r=>{
+  // The record also READS the hospital's own numbers for the queue (GET home-settings); that is no command and is answered here.
+  await page.route(url=>url.pathname===api+"/home-settings",r=>r.fulfill({json:{version:0,oldTicketHours:6,reasonLookbackDays:90,followUpLookbackDays:365}}));
+  await page.route(url=>url.pathname.startsWith(api+"/")&&!url.pathname.endsWith("/triage")&&!url.pathname.endsWith("/home-settings"),async r=>{
    const id=new URL(r.request().url()).pathname.split("/").pop(),body=r.request().postDataJSON();sent.push({id,body});
    const known=receipts.get(body.commandId),row=own.find(e=>e.entryId===id);
    let result;

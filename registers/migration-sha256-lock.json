@@ -311,7 +311,7 @@
     "V1507__m08_m09_hospital_witness_list.sql": "8e8239849917ae23a4c5f8f259968bf2b8f684984d849c1fdc6754e7917a3a22",
     "V1535__m12_images_ready_not_reported.sql": "7ae24852882db3cba7dec3f42845de06190951f407fc7647f29cfbe749a203d2",
     "V1530__m10_m12_labour_pays_later.sql": "68e9af341fb315e32e1b28bdf106e5d536b41cd0f6bd96ca688f8375dadc16f8",
-    "V1510__m11_part_ready_orders_and_closed_tests.sql": "96c623abf0e28ee6723f385ce2f4fac11ca5b83ba61e62df4d865b9fc3e66d6d",
+    "V1510__m11_part_ready_orders_and_closed_tests.sql": "dfc84d11c8f580de80e49d398522da8d993dce78304e6583b830421310f70b41",
     "V1515__m08_the_ward_sees_the_medicine_given.sql": "0546a946f1b857945f1f3e23d75f4baaba20a439b2b61366e6eaacc2be6cc694",
     "V1516__m08_stop_lifted_after_the_new_check.sql": "6195585bc86626541e0a577ae55287edded532ebc3c4a29be41cdc5539983e96",
     "V1520__m08_as_needed_dose_again_early.sql": "56945e73874928225071def9d49753b095e2b8790e042cbd77c80d2c19ad9cea",
@@ -325,6 +325,6 @@
     "V1571__m04_m10_ward_rules_by_one_person_are_settings.sql": "889a71e7127e0c44c6c75017384e1805461fe6beda8fd6117026842d62544096",
     "V1572__m09_dose_details_not_given.sql": "3082298914dd6a2b421d9af5892ac492178d4aa8c9657cc142c9e701f9a82a94",
     "V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql": "17385083e69ee79cca7d027b92acf81e6e9acd7fadec75753706e181fb5704e2",
-    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "0ac806d3bb482531d5f542042443749703b2cabb78b047f3ad3e7317843e034a"
+    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "ef0bfc6193c9d48fdde93a3e89f0c264fd3b82f306ad0fe6cc443ce710a67cf7"
   }
 }

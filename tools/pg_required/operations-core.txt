@@ -98,3 +98,7 @@ MergeCheckPgTest
 MoneySearchPgTest
 AdminStepNotesPgTest
 M31UsualTemplatesPgTest
+MedicineRequestPgTest
+MoneySecondPersonPgTest
+StockSecondPersonPgTest
+SwitchOffSecondPersonPgTest

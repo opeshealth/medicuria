@@ -74,6 +74,9 @@ class SpecialtyDefinitionMigrationPgTest {
         admin.execute("GRANT INSERT ON medicuria_specialty.session_handoffs TO "+ROLE);
         admin.execute("CREATE TABLE medicuria_specialty.planned_sessions(id uuid,cell_id uuid,facility_id uuid,episode_id uuid,state text)");
         admin.execute("GRANT SELECT,UPDATE ON medicuria_specialty.planned_sessions TO "+ROLE);
+        // Today's store also asks which specialties are kept apart, in a table that only V113 brings: an empty stand-in means the list of the installation.
+        admin.execute("CREATE TABLE medicuria_specialty.confidential_specialties(cell_id uuid,facility_id uuid,version bigint,status text,codes text)");
+        admin.execute("GRANT SELECT ON medicuria_specialty.confidential_specialties TO "+ROLE);
         for(String pkg:new TreeSet<>(InstalledSpecialtyCodes.VALUES)) {
             UUID activation=id(store.proposeActivation(mk,key(),new ActivationRequest(pkg,"SYNTHETIC-PROTOCOL-REF")));
             store.actOnActivation(ck,key(),activation,"approve",new Action(1));
@@ -90,6 +93,7 @@ class SpecialtyDefinitionMigrationPgTest {
         assertEquals(8,admin.queryForObject("SELECT count(*) FROM medicuria_specialty.session_handoffs",Integer.class));
         admin.execute("DROP TABLE medicuria_specialty.session_handoffs");
         admin.execute("DROP TABLE medicuria_specialty.planned_sessions");
+        admin.execute("DROP TABLE medicuria_specialty.confidential_specialties");
         Map<String,String> before=snapshot(admin,false);
         apply(adminDs,migrations.resolve("V104__m17_legacy_definition_revision.sql"));
         apply(adminDs,migrations.resolve("V105__m17_compiled_install_ledger.sql"));
@@ -112,6 +116,8 @@ class SpecialtyDefinitionMigrationPgTest {
         assertThrows(DataAccessException.class,()->admin.update("INSERT INTO medicuria_specialty.pathways(id,cell_id,facility_id,package_code,pathway_code,pathway_version,label_en,label_fr,protocol_ref,proposed_by) VALUES(?,?,?,'OPHTHALMOLOGY','RESERVED',1,'Draft','Brouillon','SYNTHETIC',?)",key(),cell,facility,maker));
         assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_specialty.assessments SET content='{}'::jsonb WHERE episode_id=?",ep));
         assertEquals(before,snapshot(admin,true),"negative tests must have no effect");
+        // From here today's store works on the upgraded rows, so it needs the real table it reads before it opens a record.
+        apply(adminDs,migrations.resolve("V113__m17_confidential_specialties_are_a_setting.sql"));
         assertEquals("TREATMENT_FOLLOWUP",store.detail(care,ep).get("status"));
         assertEquals("not_found",assertThrows(Problem.class,()->store.detail(new Actor(clin,cell,key(),Set.of("m17:read")),ep)).code);
         UUID retry=key();

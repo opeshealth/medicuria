@@ -5,6 +5,8 @@ import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
 import {fileURLToPath} from "node:url";
+// The hospital's clock: without it the times below would depend on the computer that runs the test.
+process.env.TZ="Africa/Douala";
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");

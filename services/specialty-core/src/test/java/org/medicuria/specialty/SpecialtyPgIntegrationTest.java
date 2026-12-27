@@ -438,8 +438,8 @@ class SpecialtyPgIntegrationTest{
  }
 
  @Test void everyTableForcesRlsAndRuntimeRoleIsRestricted(){
-  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs, V111 the planned sessions and V112 the configuration settings. The full post-migration inventory must force RLS.
-  assertEquals(21,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
+  // V104-V106 add four tables V107 the statistics settings, V110 the session hand-offs, V111 the planned sessions V112 the configuration settings and V114 the confidential specialties. The full post-migration inventory must force RLS.
+  assertEquals(22,admin.queryForObject("SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity",Integer.class));
   for(String name:List.of("package_definitions","compiled_definition_installations","typed_episode_bindings","typed_clinical_records")){
    assertTrue(admin.queryForObject("SELECT EXISTS(SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='medicuria_specialty' AND c.relname=? AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity)",Boolean.class,name));
    assertFalse(admin.queryForObject("SELECT has_table_privilege('medicuria_specialty_runtime',?, 'INSERT')",Boolean.class,"medicuria_specialty."+name));

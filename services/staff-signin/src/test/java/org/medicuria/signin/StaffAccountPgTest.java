@@ -646,7 +646,10 @@ class StaffAccountPgTest {
     assertFalse(sync.run(), "nothing new");
     for (String[] bad : new String[][] {{"erh", "0"}, {"erh", "721"}, {"ejobs", ""}, {"ejobs", "DOCTOR"}, {"tpm", "19"}, {"tpm", "301"}})
       refusal(422, "invalid_value", settings.propose("Bearer web", proposal(maker, bad[0], bad[1])));
-    String job = values.emergencyAccess(cell).get("ejobs").split(",")[0];
+    // Of the jobs of this test only the nurse may ask at the start. The same list again is no change; one more job is.
+    assertEquals("JOB_NURSE", values.emergencyAccess(cell).get("ejobs"));
+    refusal(422, "nothing_changed", settings.propose("Bearer web", proposal(maker, "ejobs", "JOB_NURSE")));
+    String job = "JOB_CASHIER,JOB_NURSE";
     for (String[] change : new String[][] {{"erh", "12"}, {"ejobs", job}, {"tpm", "60"}, {"wit", "jobnurse,jobpharmacist"}}) {
       ok(settings.propose("Bearer web", proposal(maker, change[0], change[1])));
       String id = field(settings.read("Bearer web", maker.toString(), fac.toString()), "proposalId");
@@ -656,7 +659,7 @@ class StaffAccountPgTest {
     assertEquals(60, values.triesPerMinute(cell)); assertEquals("jobnurse,jobpharmacist", values.witnessJobs(cell));
     assertTrue(sync.run()); assertFalse(sync.run(), "nothing new");
     assertEquals("12", owner("SELECT review_hours::text FROM medicuria_identity.bg_review_delays WHERE cell_id=? AND facility_id=?", cell, fac));
-    assertEquals(job, owner("SELECT string_agg(DISTINCT profile_code,',') FROM medicuria_identity.job_access WHERE cell_id=? AND may_ask_emergency_access", cell));
+    assertEquals(job, owner("SELECT string_agg(DISTINCT profile_code,',' ORDER BY profile_code) FROM medicuria_identity.job_access WHERE cell_id=? AND may_ask_emergency_access", cell));
   }
 
   /** The screen lock, recovery code, PIN before emergency access and second person of the settings: changed like the others, never a wrong role. */

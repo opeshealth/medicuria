@@ -3,7 +3,8 @@
 -- 1. lab_test_closures: a test the laboratory no longer waits for, with who, when and why. SAMPLE_NOT_COMING: the awaited sample was closed with a reason.
 --    OUTSIDE_RESULT: the reviewed answer of an outside laboratory stands for the test. Append-only; a closed sample that still comes needs a new request.
 -- 2. lab_sendouts.test_code: which ordered test was sent out (null: an older send-out, or words that name no single test of the order).
--- 3. A report may be released when every test that has a verified value is complete; the tests still missing follow as a new version of the report.
+-- 3. A report may be released when every test that has a verified value is complete; the tests whose sample is still missing follow as a new version of the report.
+--    A test whose sample is in the laboratory holds the first report until it has its own verified line, as before.
 --    Unchanged: only verified values enter a report, every verified value of the order is in it, and a value waiting for validation holds its own test.
 -- 4. An ordered test stays on the doctor's list of awaited results until it is reported or closed, also when another test of the order is reported.
 -- No row is changed. The clinical service from before this file works on this schema as it did.
@@ -112,7 +113,8 @@ CREATE OR REPLACE FUNCTION lab_panel_complete(t uuid,f uuid,o uuid,correction bo
  AND NOT EXISTS (SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id)=(t,f,o) AND r.status='ENTERED')
 $$;
 
--- A report may go out: something is verified, and every test with a verified value is complete.
+-- A report may go out: something is verified, every test with a verified value is complete, and no test without one is left behind while its sample is in the
+-- laboratory. That last check is for the first report only: a correction of a wrong value never waits for another test.
 CREATE FUNCTION lab_order_reportable(t uuid,f uuid,o uuid,correction boolean DEFAULT false) RETURNS boolean LANGUAGE sql STABLE AS $$
  SELECT EXISTS (SELECT FROM lab_orders d WHERE (d.tenant_id,d.facility_id,d.order_id)=(t,f,o) AND d.status NOT IN ('REQUESTED','CANCELLED'))
  AND EXISTS (SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id)=(t,f,o) AND r.status='VERIFIED')
@@ -123,6 +125,12 @@ CREATE FUNCTION lab_order_reportable(t uuid,f uuid,o uuid,correction boolean DEF
    -- A closed test asks for no more lines; only a value of it that waits for validation still holds the report.
    AND (NOT EXISTS (SELECT FROM lab_test_closures x WHERE (x.tenant_id,x.facility_id,x.order_id,x.test_code)=(t,f,o,i.test_code))
     OR EXISTS (SELECT FROM lab_results r WHERE (r.tenant_id,r.facility_id,r.order_id,r.test_code)=(t,f,o,i.test_code) AND r.status='ENTERED')))
+ AND (correction OR NOT EXISTS (
+  SELECT FROM lab_order_items i JOIN lab_config_versions c ON (c.tenant_id,c.facility_id,c.config_id)=(i.tenant_id,i.facility_id,i.test_config_id)
+   JOIN lab_specimens s ON (s.tenant_id,s.facility_id,s.order_id,s.specimen_type_code)=(i.tenant_id,i.facility_id,i.order_id,c.specimen_type_code)
+  WHERE (i.tenant_id,i.facility_id,i.order_id)=(t,f,o) AND s.status='RECEIVED'
+   AND NOT EXISTS (SELECT FROM lab_test_closures x WHERE (x.tenant_id,x.facility_id,x.order_id,x.test_code)=(t,f,o,i.test_code))
+   AND NOT lab_test_complete(t,f,o,i.test_code,false)))
 $$;
 REVOKE ALL ON FUNCTION lab_order_reportable(uuid,uuid,uuid,boolean) FROM PUBLIC;
 

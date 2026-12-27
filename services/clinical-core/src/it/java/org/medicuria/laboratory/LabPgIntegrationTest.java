@@ -420,6 +420,7 @@ final class LabPgIntegrationTest {
  }
  /** Taking a check away takes two people, in the service and in the database; adding one takes one person (V1590). */
  @Test void aCheckIsTakenAwayByTwoPeopleAndAddedByOne() throws Exception {
+  ready(); // the wish names its hospital, so the hospital must exist
   var first = fx.ctx(maker);
   var settings = new LabSettingsService(fx.kernel(first));
   Object version = settings.view(first).get("version");
@@ -612,7 +613,7 @@ final class LabPgIntegrationTest {
   verify(verifier, late);
   UUID report = reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now()).id();
   assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", report));
-  assertEquals(List.of(Map.of("testCode", "SYN-T1", "analyteCode", "SYN-A2")), reports(clinician).forOrder(fx.ctx(clinician), r.order()).get(0).get("notReported"));
+  assertEquals(List.of(Map.of("testCode", "SYN-T1", "analyteCode", "SYN-A2", "state", "NOT_REPORTED")), reports(clinician).forOrder(fx.ctx(clinician), r.order()).get(0).get("notReported"));
   // an unchanged report is not issued again; a line measured after the release goes out in a new version, so it is never lost
   assertEquals("no_verified_amendment", refusal(() -> reports(verifier).amend(fx.ctx(verifier), UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now())));
   verify(verifier, enter(tech, r, "SYN-A2", "2", "SYN-U"));
@@ -643,6 +644,43 @@ final class LabPgIntegrationTest {
   verify(verifier, results(tech).enter(fx.ctx(tech), UUID.randomUUID(), r.specimen(), quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
   assertEquals("PROCESSED", scalar("SELECT status FROM lab_orders WHERE order_id=?", r.order()), "a one-line test still needs its result");
   assertEquals("results_incomplete", refusal(() -> reports(verifier).release(fx.ctx(verifier), UUID.randomUUID(), r.order(), null, Instant.now())));
+ }
+
+ private void collectAndReceive(UUID order, String specimenType) throws SQLException {
+  UUID specimen = UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='" + specimenType + "'", order));
+  String label = scalar("SELECT accession_no FROM lab_specimens WHERE specimen_id=?", specimen);
+  orders(tech).collect(fx.ctx(tech), UUID.randomUUID(), specimen, new LabOrderService.Collection(List.of("NAME", "BIRTH_DATE"), label, "SYN-CONTAINER", Instant.now()), Instant.now());
+  UUID bench = UUID.randomUUID();
+  orders(bench).receive(fx.ctx(bench), UUID.randomUUID(), specimen, label, true, Instant.now());
+ }
+ private UUID specimenOfType(UUID order, String specimenType) throws SQLException {
+  return UUID.fromString(scalar("SELECT specimen_id::text FROM lab_specimens WHERE order_id=? AND specimen_type_code='" + specimenType + "'", order));
+ }
+ /** V1510: a test may follow later only while its sample is missing. Once the sample is in the laboratory, the first report waits for its verified line. */
+ @Test void onlyATestWhoseSampleIsMissingMayFollowLater() throws Exception {
+  ready();
+  setUpTest("SYN-T1");
+  fx.configure(maker, checker, "TEST", LabFixture.test("SYN-T2", "SYN-SPECIMEN-2"));
+  var va = fx.ctx(verifier);
+  for (boolean secondArrives : List.of(false, true)) {
+   var lc = fx.ctx(tech);
+   UUID order = orders(clinician).createOrder(fx.ctx(clinician), UUID.randomUUID(), new LabOrderService.NewOrder(fx.patient(), UUID.randomUUID(), "ROUTINE", List.of("SYN-T1", "SYN-T2"), null, null), Instant.now()).id();
+   orders(tech).accept(lc, UUID.randomUUID(), order, Instant.now());
+   collectAndReceive(order, "SYN-SPECIMEN");
+   verify(verifier, results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN"), quantity("SYN-T1", "SYN-A1", "1", "SYN-U"), Instant.now()).id());
+   if (secondArrives) {
+    collectAndReceive(order, "SYN-SPECIMEN-2");
+    assertEquals(false, orders(clinician).orderDetail(fx.ctx(clinician), order).get("reportable"));
+    assertEquals("results_incomplete", refusal(() -> reports(verifier).release(va, UUID.randomUUID(), order, null, Instant.now())), "the sample is here: its test is not left behind");
+    continue;
+   }
+   UUID report = reports(verifier).release(va, UUID.randomUUID(), order, null, Instant.now()).id();
+   assertEquals(List.of(Map.of("testCode", "SYN-T2", "analyteCode", "SYN-A1", "state", "TO_FOLLOW")), reports(clinician).forOrder(fx.ctx(clinician), order).get(0).get("notReported"), "the report says what is missing");
+   collectAndReceive(order, "SYN-SPECIMEN-2");
+   verify(verifier, results(tech).enter(lc, UUID.randomUUID(), specimenOfType(order, "SYN-SPECIMEN-2"), quantity("SYN-T2", "SYN-A1", "2", "SYN-U"), Instant.now()).id());
+   UUID second = reports(verifier).amend(va, UUID.randomUUID(), report, "SYN_CORRECTION", null, null, Instant.now()).id();
+   assertEquals(2L, count("SELECT count(*) FROM lab_report_results WHERE report_id=?", second));
+  }
  }
 
  @Test void panelReleaseUsesEveryAnalyteOfTheOrderedRevision() throws Exception {

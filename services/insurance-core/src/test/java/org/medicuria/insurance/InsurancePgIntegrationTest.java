@@ -197,7 +197,8 @@ class InsurancePgIntegrationTest{
   var full=store.claim(who(CLERK),claim);
   assertNotNull(full.get("settlement"));assertEquals(1,((List<?>)full.get("versions")).size());
   assertEquals(1,((List<?>)full.get("appeals")).size());
-  long audits=admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events",Long.class);
+  // Every audited step is handed on, except the line that one person did both steps: it is for the audit only.
+  long audits=admin.queryForObject("SELECT count(*) FROM medicuria_insurance.audit_events WHERE action NOT LIKE '%.one_person_decided'",Long.class);
   assertEquals(audits,admin.queryForObject("SELECT count(*) FROM medicuria_insurance.outbox",Long.class));
   assertTrue(audits>=20);
   assertTrue(store.history(who(CLERK),"CLAIM",claim,50).size()>=7);

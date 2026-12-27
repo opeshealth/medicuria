@@ -45,7 +45,7 @@ class ReliabilityPgIntegrationTest {
   DriverManagerDataSource ads=new DriverManagerDataSource(adminUrl,adminUser,adminPassword);admin=new JdbcTemplate(ads);
   admin.execute("DO $$ BEGIN IF NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='medicuria_reliability_runtime') THEN CREATE ROLE medicuria_reliability_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEROLE NOCREATEDB NOREPLICATION NOBYPASSRLS PASSWORD '"+runtimePassword+"'; END IF; END $$");
   admin.execute("DROP SCHEMA IF EXISTS medicuria_reliability CASCADE");
-  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V209__m40_service_interruptions.sql")));}
+  try(Connection c=ads.getConnection();Statement s=c.createStatement()){s.execute(Files.readString(Path.of("db","migration","V001__m40_reliability.sql")));s.execute(Files.readString(Path.of("db","migration","V002__m40_backup_policy.sql")));s.execute(Files.readString(Path.of("db","migration","V003__m40_posture_alarms.sql")));s.execute(Files.readString(Path.of("db","migration","V004__m40_evidenced_recovery_point.sql")));s.execute(Files.readString(Path.of("db","migration","V005__m40_facility_settings.sql")));s.execute(Files.readString(Path.of("db","migration","V209__m40_service_interruptions.sql")));s.execute(Files.readString(Path.of("db","migration","V611__m40_one_person_steps_are_settings.sql")));}
   DriverManagerDataSource rds=new DriverManagerDataSource(url,runtimeUser,runtimePassword);runtimeDs=rds;
   clock=new MutableClock();
   db=new Db(new JdbcTemplate(rds),JsonMapper.builder().build(),new DataSourceTransactionManager(rds),clock,"medicuria_reliability_runtime");
@@ -411,6 +411,7 @@ class ReliabilityPgIntegrationTest {
   assertEquals("verifier_must_be_independent",code(()->inc.resolve(all,k(),id(i),new Resolve(ver(m),"smoke tests green"))));
   assertEquals("approver_must_be_independent",code(()->pol.approve(all,k(),id(p),new PolicyService.Transition(1))));
   // The database refuses too, whatever stamp the writer sends.
+  assertEquals(2L,count("SELECT count(*) FROM information_schema.columns WHERE table_schema='medicuria_reliability' AND column_name='single_person_allowed'"),"V611 is applied");
   assertThrows(DataAccessException.class,()->admin.update("UPDATE medicuria_reliability.backup_policies SET status='ACTIVE',approved_by=created_by,single_person_allowed=true,version=version+1 WHERE id=?",id(p)));
   for(String key:List.of("incident_check_needs_second_person","backup_policy_needs_second_person"))
    ok(fs.change(all,k(),key,new FacilitySettings.Change(0,0L,"One person on duty at night")));

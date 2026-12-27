@@ -507,7 +507,7 @@ final class DoseAdministrationPgIntegrationTest {
  /** V1390: the hospital may do without the second person for a dose given without scanning, never for a medicine that needs a witness anyway. */
  @Test void theSecondPersonForADoseWithoutAScanIsASetting()throws Exception{
   ready();m.setup(false);UUID p=assessed();var a=m.nurse();m.verdict=Verdict.UNKNOWN;
-  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',gen_random_uuid(),now())",fx.tenant,fx.fac);}
+  m.manualDoseByOnePerson();
   var o=m.dose(p,Set.of());var ck=m.svc(a).check(a,UUID.randomUUID(),new CheckInput(o.doseId(),p,1,"SYNTHETIC_MANUAL",null,MED,DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE"),fx.now);
   assertFalse(ck.witnessRequired());
   assertEquals("ADMINISTERED",m.svc(a).administer(a,UUID.randomUUID(),give(o,ck.checkId(),ck.safetyRevision(),null,fx.now),fx.now).outcome());

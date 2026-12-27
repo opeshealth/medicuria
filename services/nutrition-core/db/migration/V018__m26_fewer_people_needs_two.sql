@@ -18,7 +18,7 @@ BEGIN
   -- No saved value: the shipped one applies.
   before_value:=CASE WHEN NEW.setting_key IN('diet_order_people','meal_dispatch_people','allergies_in_words_accepted') THEN 1 ELSE 2 END;
  END IF;
- IF CASE WHEN NEW.setting_key='allergies_in_words_accepted' THEN (NEW.value #>> '{}')::numeric>before_value ELSE (NEW.value #>> '{}')::numeric<before_value END AND NOT EXISTS(SELECT 1 FROM medicuria_nutrition.facility_setting_proposals p
+ IF (CASE WHEN NEW.setting_key='allergies_in_words_accepted' THEN (NEW.value #>> '{}')::numeric>before_value ELSE (NEW.value #>> '{}')::numeric<before_value END) AND NOT EXISTS(SELECT 1 FROM medicuria_nutrition.facility_setting_proposals p
    WHERE p.cell_id=NEW.cell_id AND p.facility_id=NEW.facility_id AND p.setting_key=NEW.setting_key AND p.status='APPROVED'
     AND p.value=NEW.value AND p.base_version=before_version AND p.decided_by=NEW.updated_by) THEN
   RAISE EXCEPTION 'nutrition_setting_needs_second_person: %',NEW.setting_key USING ERRCODE='integrity_constraint_violation';

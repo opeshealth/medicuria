@@ -44,6 +44,8 @@ final class WorkflowRulesPgIntegrationTest {
   try(Connection c=owner();Statement s=c.createStatement();ResultSet r=s.executeQuery("SELECT rule_key,default_on FROM clinical_workflow_rule_catalogue()")){while(r.next())sql.put(r.getString(1),r.getBoolean(2));}
   Map<String,Boolean> java=new TreeMap<>();
   for(WorkflowRule r:WorkflowRule.values())java.put(r.key(),r.defaultOn());
+  // Whether a patient's sex may be left out is no longer a choice (owner): the database keeps the former rule, on, for its old rows and the service has none.
+  assertEquals(Boolean.TRUE,sql.remove("registration.sex_required"));
   assertEquals(java,sql,"WorkflowRule and clinical_workflow_rule_catalogue() must list the same rules with the same defaults");
  }
 
@@ -56,6 +58,7 @@ final class WorkflowRulesPgIntegrationTest {
   try(Connection c=scoped(a)){
    var view=WorkflowRules.view(c,a);
    assertEquals(WorkflowRule.values().length,((List<?>)view.get("rules")).size());
+   assertFalse(view.containsKey("registration_sex_required"),"a former rule has no switch");
    assertEquals(Boolean.TRUE,view.get(WorkflowRule.TRIAGE_PAYMENT_BEFORE_CONSULTATION.key().replace('.','_')),"each value is also under its key with _ for ., as the settings screen reads it");
   }
 

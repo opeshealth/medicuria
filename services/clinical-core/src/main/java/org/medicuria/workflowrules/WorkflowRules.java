@@ -73,6 +73,8 @@ public final class WorkflowRules {
   try(PreparedStatement s=c.prepareStatement("SELECT rule_key,default_on FROM clinical_workflow_rule_catalogue() ORDER BY rule_key")){
    s.setQueryTimeout(5);
    try(ResultSet r=s.executeQuery()){while(r.next()){
+    // A former rule stays in the database for its old rows (registration.sex_required). It decides nothing any more, so no switch is shown for it.
+    if(WorkflowRule.of(r.getString(1)).isEmpty())continue;
     Map<String,Object> m=new LinkedHashMap<>();
     m.put("key",r.getString(1));m.put("enabled",r.getBoolean(2));m.put("defaultOn",r.getBoolean(2));m.put("version",0L);
     m.put("changedAt",null);m.put("changedBy",null);m.put("reasonCode",null);

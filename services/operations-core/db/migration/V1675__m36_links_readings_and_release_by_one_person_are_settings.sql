@@ -31,7 +31,7 @@ BEGIN
   NEW.single_person_allowed:=medicuria_operations.hospital_setting(NEW.cell_id,NEW.facility_id,'M29',rule,1)=0;
   -- A device row names only its author and the last person who acted, so the rule is checked here: activation against the author, release against the last one.
   IF TG_TABLE_NAME='m36_devices' AND NOT NEW.single_person_allowed
-    AND n->>'last_actor'=CASE WHEN o->>'state'='MAPPED' THEN o->>'created_by' ELSE o->>'last_actor' END THEN
+    AND n->>'last_actor'=(CASE WHEN o->>'state'='MAPPED' THEN o->>'created_by' ELSE o->>'last_actor' END) THEN
    RAISE EXCEPTION 'm36_activation_needs_another_person' USING ERRCODE='23000'; END IF;
  END IF;
  RETURN NEW;

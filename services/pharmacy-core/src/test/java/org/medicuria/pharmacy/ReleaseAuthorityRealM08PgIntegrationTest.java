@@ -281,7 +281,7 @@ class ReleaseAuthorityRealM08PgIntegrationTest {
   var app=new AnnotationConfigApplicationContext();
   org.springframework.test.context.support.TestPropertySourceUtils.addInlinedPropertiesToEnvironment(app,
    "medicuria.pharmacy.db-runtime-role=medicuria_pharmacy_runtime","medicuria.pharmacy.facility-zone=UTC");
-  app.register(Cfg.class,Db.class,DispenseService.class,ExceptionService.class);
+  app.register(Cfg.class,Db.class,SecondPersonService.class,DispenseService.class,ExceptionService.class);
   app.refresh();
   return app;
  }

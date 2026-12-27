@@ -2,10 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { app } from './bench.mjs';
-import * as u from '../src/drawn/wire/util.ts';
 import { deskForTitle } from '../src/drawn/deskTitle.ts';
 import { configError, resolveConfig, resolveOffline } from '../src/medicuria/config.ts';
 import { parseIdentity } from '../src/hospital/parse.ts';
+
+/** Through the bench, as every other test: util.ts reads other files of the app. */
+const u = await app('src/drawn/wire/util.ts');
 
 test('typed dates and times are read, impossible ones are refused', () => {
   assert.equal(u.isoDate('24/12/2026'), '2026-12-24');

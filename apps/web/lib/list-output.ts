@@ -1,5 +1,5 @@
 /** What every printed or exported list shares: the page of rows on the screen, the file and its name. Pure, so it is unit tested. */
-import {amountText} from "./currency-names.ts";
+import {amountText} from "./currency-words.ts";
 export type ListTable={head:string[];rows:string[][]};
 
 /** One page of a list, with the numbers that say which rows of how many it shows. */

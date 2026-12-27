@@ -162,7 +162,9 @@ class ReferralRegisterPgTest{
   for(UUID c:List.of(calm,urgent)){take(c,1,"a0");take(c,2,"a1");}
   // Synthetic: written at the time of the test's choice, which no person can do through the service.
   UUID waiting=UUID.randomUUID(),routine=UUID.randomUUID(),received=UUID.randomUUID();
+  admin.execute("ALTER TABLE medicuria_referral.referrals DISABLE TRIGGER USER");
   sentAgo(waiting,FAC,OTHER,"URGENT");sentAgo(routine,FAC,OTHER,"ROUTINE");sentAgo(received,OTHER,FAC,"EMERGENCY");
+  admin.execute("ALTER TABLE medicuria_referral.referrals ENABLE TRIGGER USER");
   admin.execute("ALTER TABLE medicuria_referral.register_cases DISABLE TRIGGER USER");
   admin.update("UPDATE medicuria_referral.register_cases SET updated_at=now()-interval '3 hours'");
   admin.execute("ALTER TABLE medicuria_referral.register_cases ENABLE TRIGGER USER");

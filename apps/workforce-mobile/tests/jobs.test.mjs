@@ -53,6 +53,7 @@ test('a job that works at another job\u2019s desk is called by its own name ther
 });
 test('the ward manager can give a waiting patient a bed; the ward nurse, who may not assign beds, is not offered it', async () => {
   const { SCREENS } = await app('src/drawn/wire/doctor.ts');
-  assert.equal(SCREENS['ward_nurse:w-inpatients'].actions['Give a bed|Donner un lit'].fields.length, 2);
+  // The patient, the bed, and since 27 December 2026 the isolation, which may stay empty.
+  assert.deepEqual(SCREENS['ward_nurse:w-inpatients'].actions['Give a bed|Donner un lit'].fields.map((f) => [f.l.split('|')[0], !!f.req]), [['Patient', true], ['Bed', true], ['Isolation for the patient', false]]);
   assert.ok(raw.jobwardmanager.rights.includes('bed:assign') && !raw.jobnurse.rights.includes('bed:assign'));
 });

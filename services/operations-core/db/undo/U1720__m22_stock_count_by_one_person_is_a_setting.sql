@@ -52,7 +52,7 @@ ALTER TABLE medicuria_operations.stock_counts
  DROP CONSTRAINT stock_counts_review_shape,
  DROP CONSTRAINT stock_counts_sign_consistency;
 ALTER TABLE medicuria_operations.stock_counts
- ADD CONSTRAINT stock_counts_check CHECK((reviewed_by IS NULL AND reviewed_at IS NULL AND state='PENDING')
+ ADD CONSTRAINT stock_counts_other_reviewer CHECK((reviewed_by IS NULL AND reviewed_at IS NULL AND state='PENDING')
   OR (reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL AND state<>'PENDING' AND reviewed_by<>requested_by)) NOT VALID,
  ADD CONSTRAINT stock_counts_sign_consistency CHECK((signed_by IS NULL AND signed_at IS NULL)
   OR (signed_by IS NOT NULL AND signed_at IS NOT NULL AND signed_by<>requested_by)) NOT VALID;

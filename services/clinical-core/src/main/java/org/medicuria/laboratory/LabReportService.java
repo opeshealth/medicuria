@@ -30,7 +30,7 @@ public final class LabReportService {
   return query(c, "SELECT result_id FROM lab_results WHERE order_id = ? AND status = 'VERIFIED' ORDER BY test_code, analyte_code, result_id", r -> r.getObject(1, UUID.class), orderId);
  }
 
- /** Whether a report may go out now (V1510): something is verified and every test with a verified value is complete. The database checks the same at the insert. */
+ /** Whether a report may go out now (V1510): something is verified, every test with a verified value is complete, and no test whose sample is in the laboratory is left without one. The database checks the same at the insert. */
  static boolean reportable(Connection c, TrustedAccessContext a, UUID orderId, boolean correction) throws java.sql.SQLException {
   return Boolean.TRUE.equals(one(c, "SELECT lab_order_reportable(?,?,?,?)", r -> r.getBoolean(1), a.tenantId(), a.facilityId(), orderId, correction));
  }

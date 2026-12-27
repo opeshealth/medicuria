@@ -3,6 +3,7 @@ import { ApiError } from '../../../api/client';
 import { mx } from '../../../medicuria/gateway';
 import type { Bi } from '../../spec';
 import type { Ctx, DocData, DocWire, FormWire, HomeMap, Option, OpenWire, ScreenMap, ScreenWire, Wire, WireRow } from '../types';
+import { FAILED, carry, unreadIn, unreadRows, withUnread } from '../unread';
 import { hospitalToday, isoTime, join, stepKey, typedDate } from '../util';
 import {
   aboveZero, amount, bi, counts, day, departmentNames, departmentOptions, every, field, fullName, iso, items, maybe, missing, money, n, once, opt, own, path, payRules, positionOptions, post, raw, refuse, ruleParts, sent, several, short, staffField, status, t, total, when, word, type Rec, type Words,
@@ -12,12 +13,14 @@ import { decideHours, recordHours } from './hours';
 import { addRecord, moveRecord, readRecords, recordRow, step, valuesOf } from './records';
 
 const STAFF: Words = { ONBOARDING: ['Not started yet|Pas encore en service', 'info'], ACTIVE: ['Active|Actif', 'ok'], SUSPENDED: ['Suspended|Suspendu', 'bad'], TERMINATED: ['Left|Parti'] };
-/** Days ahead that count as "soon": the hospital's setting hr_expiry_warning_days. Its installation value stands in while it cannot be read. */
+/** Days ahead that count as "soon": the hospital's setting hr_expiry_warning_days. Its installation value stands in while it cannot be read, and the page then says that something may be missing. */
 let daysAhead = 90;
 const readDaysAhead = async () => {
-  const v = Number((await mx.get<{ settings?: Rec[] }>('hr', 'hr/facility-settings').catch(() => null))?.settings?.find((s) => s.key === 'hr_expiry_warning_days')?.value);
+  const failed: unknown[] = [];
+  const v = Number((await mx.get<{ settings?: Rec[] }>('hr', 'hr/facility-settings').catch((e: unknown) => { failed.push(e); return null; }))?.settings?.find((s) => s.key === 'hr_expiry_warning_days')?.value);
   if (Number.isInteger(v) && v > 0) daysAhead = v;
-  return daysAhead;
+  // Counted beside the list itself (2), so a job that may not read the setting gets no notice.
+  return withUnread({ days: daysAhead }, failed, 2);
 };
 
 /** A start date the hospital has not confirmed is only a placeholder: it is never shown nor printed. */
@@ -132,11 +135,11 @@ const renewCertificate: FormWire = {
 };
 /** Certificates about to expire. The service keeps a renewed one as history, so it is left out once its renewal is verified. */
 async function expiring(): Promise<Rec[]> {
-  const soonest = await every('hr/credentials', { expiringWithinDays: await readDaysAhead() }, 2);
-  if (!soonest.length) return soonest;
+  const ahead = await readDaysAhead(), soonest = await every('hr/credentials', { expiringWithinDays: ahead.days }, 2);
+  if (!soonest.length) return carry(soonest, ahead);
   const all = await every('hr/credentials', { status: 'VERIFIED' }), same = (r: Rec) => [r.staffId, r.kind, t(r.title).trim().toLowerCase()].map(t).join('|'), last = new Map<string, string>();
   for (const r of all) if (t(r.expiresOn) > (last.get(same(r)) ?? '')) last.set(same(r), t(r.expiresOn));
-  return soonest.filter((r) => (last.get(same(r)) ?? '') <= t(r.expiresOn));
+  return carry(soonest.filter((r) => (last.get(same(r)) ?? '') <= t(r.expiresOn)), ahead);
 }
 const LEAVING_CODE: Record<string, string> = { Resignation: 'RESIGNATION', 'End of contract': 'END_OF_CONTRACT', Dismissal: 'DISMISSAL', Retirement: 'RETIREMENT', Death: 'DEATH' };
 const startLeaving = (ctx: Ctx, id: string, kind: string, reason: string, last: string, key: string) =>
@@ -302,10 +305,10 @@ export const HR_SCREENS: ScreenMap = {
   },
   'w-expiring-certificates': {
     list: {
-      load: async (ctx) => (await expiring()).map((r) => ({
+      load: async (ctx) => { const soonest = await expiring(); return [...unreadRows(soonest, ctx.lang), ...soonest.map((r): WireRow => ({
         id: r.id, title: fullName(r), sub: join(t(r.title), bi(word(CREDENTIAL, r.kind), ctx.lang)), status: { label: `${bi('Expires|Expire le', ctx.lang)} ${day(r.expiresOn, ctx.lang)}`, tone: t(r.expiresOn) < hospitalToday() ? 'bad' as const : 'warn' as const },
         facts: [['Number|Numéro', t(r.number)], ['Issued by|Délivré par', t(r.issuer)], ['Staff number|Matricule', t(r.staffNumber)]], raw: r,
-      })),
+      }))]; },
       empty: 'No certificate expires soon.|Aucun certificat n’expire bientôt.',
     },
     rowActions: { 'Send reminder': missing('The hospital’s system cannot send this reminder to the person from a phone yet.|Le système de l’hôpital ne peut pas encore envoyer ce rappel depuis un téléphone.') },
@@ -340,10 +343,10 @@ export const HR_SCREENS: ScreenMap = {
   }),
   'w-hr-contracts': {
     list: {
-      load: async (ctx) => (await readDaysAhead(), several([
+      load: async (ctx) => { const ahead = await readDaysAhead(); return [...unreadRows(ahead, ctx.lang), ...await several([
         items('hr', 'hr/contracts', { status: 'DRAFT', size: 50 }).then((x) => x.map((r) => contractRow(r, ctx))), items('hr', 'hr/contracts', { status: 'ACTIVE', size: 100 }).then((x) => x.map((r) => contractRow(r, ctx))),
         probations().then((x) => x.map((r) => recordRow(r, ctx, null, ['due'], ['Probation']))),
-      ])),
+      ])]; },
       empty: 'No contract is recorded.|Aucun contrat enregistré.',
     },
     actions: {
@@ -535,10 +538,15 @@ async function balances(staff: Rec[], ctx: Ctx): Promise<WireRow[]> {
 }
 
 export const HR_HOME: HomeMap = {
-  hr: () => counts([
-    { label: 'Leave requests to decide|Demandes de congé à décider', screen: 'w-leave-requests', tone: 'warn', count: () => total('hr', 'hr/leave-requests', { status: 'SUBMITTED' }) },
-    { label: 'Rosters to publish|Plannings à publier', screen: 'w-rosters', tone: 'warn', count: () => total('hr', 'hr/rosters', { status: 'SUBMITTED' }) },
-    { label: 'Certificates expiring soon|Certificats bientôt expirés', screen: 'w-expiring-certificates', tone: 'warn', count: async () => (await expiring()).length },
-    { label: 'Contracts to approve|Contrats à approuver', screen: 'w-hr-contracts', tone: 'info', count: () => total('hr', 'hr/contracts', { status: 'DRAFT' }) },
-  ]),
+  hr: async () => {
+    let certificates: Rec[] = [];
+    const lines = await counts([
+      { label: 'Leave requests to decide|Demandes de congé à décider', screen: 'w-leave-requests', tone: 'warn', count: () => total('hr', 'hr/leave-requests', { status: 'SUBMITTED' }) },
+      { label: 'Rosters to publish|Plannings à publier', screen: 'w-rosters', tone: 'warn', count: () => total('hr', 'hr/rosters', { status: 'SUBMITTED' }) },
+      { label: 'Certificates expiring soon|Certificats bientôt expirés', screen: 'w-expiring-certificates', tone: 'warn', count: async () => (certificates = await expiring()).length },
+      { label: 'Contracts to approve|Contrats à approuver', screen: 'w-hr-contracts', tone: 'info', count: () => total('hr', 'hr/contracts', { status: 'DRAFT' }) },
+    ]);
+    // The number of days could not be read: a certificate may be missing, so the home does not say "nothing urgent".
+    return lines.includes(FAILED) ? lines : [...lines, ...unreadIn(certificates)];
+  },
 };

@@ -402,12 +402,23 @@ public final class PatientAttributeService {
    return out;
   });
  }
+ private record CodeRow(String status,UUID person,UUID command){}
+ /**
+  * The code, locked for a change. Row security (R031) hides a rejected or retired code from FOR UPDATE, so such a code is read without the lock, which it
+  * no longer needs because it never changes again: a retry after a lost reply gets its answer instead of not_found.
+  */
+ private static CodeRow codeForChange(Connection c,UUID codeId,String person,String command)throws SQLException{
+  for(String lock:List.of(" FOR UPDATE",""))
+   try(PreparedStatement s=c.prepareStatement("SELECT status,"+person+","+command+" FROM patient_attribute_codes WHERE code_id=?"+lock)){
+    bind(s,codeId);try(ResultSet r=s.executeQuery()){if(r.next())return new CodeRow(r.getString(1),r.getObject(2,UUID.class),r.getObject(3,UUID.class));}
+   }
+  throw no("not_found");
+ }
  /** Approves or rejects a proposed code. The proposer may decide only where the rule registration.codes_second_person is off. */
  public CodeResult decide(TrustedAccessContext a,UUID command,UUID codeId,boolean approve,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
-   String status;UUID proposer,earlier;
-   try(PreparedStatement s=c.prepareStatement("SELECT status,proposed_by,decide_command FROM patient_attribute_codes WHERE code_id=? FOR UPDATE")){bind(s,codeId);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");status=r.getString(1);proposer=r.getObject(2,UUID.class);earlier=r.getObject(3,UUID.class);}}
+   CodeRow row=codeForChange(c,codeId,"proposed_by","decide_command");String status=row.status();UUID proposer=row.person(),earlier=row.command();
    if(command.equals(earlier))return new CodeResult(codeId,status,true);
    if(!"PROPOSED".equals(status))throw no("already_decided");
    if(a.actorId().equals(proposer)&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_CODES_SECOND_PERSON))throw no("maker_checker_same_person");
@@ -421,8 +432,7 @@ public final class PatientAttributeService {
  public CodeResult retireCode(TrustedAccessContext a,UUID command,UUID codeId,String reasonCode,Instant now){
   need(a,CODE_DECIDE);String why=reason(reasonCode);if(command==null||codeId==null)throw no("invalid_value");
   return tx(c->{
-   String status;UUID decider,earlier;
-   try(PreparedStatement s=c.prepareStatement("SELECT status,decided_by,retire_command FROM patient_attribute_codes WHERE code_id=? FOR UPDATE")){bind(s,codeId);try(ResultSet r=s.executeQuery()){if(!r.next())throw no("not_found");status=r.getString(1);decider=r.getObject(2,UUID.class);earlier=r.getObject(3,UUID.class);}}
+   CodeRow row=codeForChange(c,codeId,"decided_by","retire_command");String status=row.status();UUID decider=row.person(),earlier=row.command();
    if(command.equals(earlier))return new CodeResult(codeId,status,true);
    if(!"ACTIVE".equals(status))throw no("conflict");
    if(a.actorId().equals(decider)&&org.medicuria.workflowrules.WorkflowRules.on(c,a,org.medicuria.workflowrules.WorkflowRule.REGISTRATION_CODES_SECOND_PERSON))throw no("maker_checker_same_person");

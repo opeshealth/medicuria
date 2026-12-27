@@ -178,7 +178,7 @@ final class M08IssuanceToM09RecordPgIntegrationTest {
   var manual=new CheckInput(two,byHand.patient(),byHand.version(),"SYNTHETIC_MANUAL",null,medication(),DOSE,UNIT,ROUTE,"SCANNER_UNAVAILABLE");
   var asked=m09(a).check(a,UUID.randomUUID(),manual,fx.now);
   refused("witness_required",()->m09(a).administer(a,UUID.randomUUID(),give(two,byHand.patient(),byHand.version(),asked,null),fx.now));
-  try(Connection on=admin()){exec(on,"INSERT INTO clinical_workflow_rules(tenant_id,facility_id,rule_key,version,command_id,enabled,reason_code,changed_by,changed_at) VALUES(?,?,'medication.manual_dose_second_person',1,gen_random_uuid(),false,'HOSPITAL_POLICY',?,now())",a.tenantId(),a.facilityId(),UUID.randomUUID());}
+  m.manualDoseByOnePerson();
   var alone=m09(a).check(a,UUID.randomUUID(),manual,fx.now);
   assertFalse(alone.witnessRequired());
   assertEquals("ADMINISTERED",m09(a).administer(a,UUID.randomUUID(),give(two,byHand.patient(),byHand.version(),alone,null),fx.now).outcome());

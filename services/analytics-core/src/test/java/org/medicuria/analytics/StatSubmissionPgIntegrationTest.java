@@ -136,7 +136,7 @@ class StatSubmissionPgIntegrationTest {
  /** Setting stat_report_needs_second_person: 1 (shipped) refuses the preparer in the service and in PostgreSQL; 0 lets them sign, and the stamp says so. */
  @Test void thePreparerSignsOnlyWhereTheHospitalAllowsIt(){
   Actor alone=new Actor(p.preparer.id(),p.preparer.cell(),p.preparer.facility(),Set.of(Perm.STAT_APPROVE));
-  Map<String,Object> d=draft("DAILY_CENSUS",OCT1,OCT1,null,figures("1"));
+  Map<String,Object> d=body(ok(stats.create(p.preparer,k(),new CreateRequest("DAILY_CENSUS",OCT1,OCT1,"census","1",null,figures("1")))));
   Map<String,Object> r=body(ok(stats.ready(p.preparer,k(),id(d),new ReadyRequest(ver(d)))));
   assertEquals("approver_must_be_independent",code(()->stats.decide(alone,k(),id(d),new Decision(ver(r),true,null))));
   assertThrows(DataAccessException.class,()->admin.update("UPDATE "+S+"stat_reports SET status='APPROVED',approved_by=prepared_by,approved_at=now(),identity='{}'::jsonb,single_person_allowed=true,version=version+1 WHERE id=?",id(d)));

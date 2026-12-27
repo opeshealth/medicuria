@@ -33,7 +33,7 @@ final class PgFixture {
   try(Connection c=ds.getConnection();Statement s=c.createStatement()){
    for(String dir:new String[]{"db/migration","db/runtime-authority"})
     try(var files=Files.list(Path.of(dir))){
-     for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted().toList())s.execute(Files.readString(f));
+     for(Path f:files.filter(p->p.toString().endsWith(".sql")).sorted(java.util.Comparator.comparingInt(p->Integer.parseInt(p.getFileName().toString().replaceAll("^[VR](\\d+).*","$1")))).toList())s.execute(Files.readString(f));
     }
   }
  }

@@ -19,9 +19,9 @@ ALTER TABLE medicuria_operations.stock_requests
  DROP CONSTRAINT stock_requests_refuser,
  DROP CONSTRAINT stock_requests_head;
 ALTER TABLE medicuria_operations.stock_requests
- ADD CONSTRAINT stock_requests_check1 CHECK(approved_by IS NULL OR approved_by<>requested_by) NOT VALID,
- ADD CONSTRAINT stock_requests_check2 CHECK(rejected_by IS NULL OR rejected_by<>requested_by) NOT VALID,
- ADD CONSTRAINT stock_requests_check3 CHECK(head_approved_by IS NULL OR head_approved_by<>requested_by) NOT VALID;
+ ADD CONSTRAINT stock_requests_other_approver CHECK(approved_by IS NULL OR approved_by<>requested_by) NOT VALID,
+ ADD CONSTRAINT stock_requests_other_refuser CHECK(rejected_by IS NULL OR rejected_by<>requested_by) NOT VALID,
+ ADD CONSTRAINT stock_requests_other_head CHECK(head_approved_by IS NULL OR head_approved_by<>requested_by) NOT VALID;
 ALTER TABLE medicuria_operations.stock_requests
  DROP COLUMN head_single_person_allowed,
  DROP COLUMN single_person_allowed;
