@@ -126,7 +126,7 @@ export function InFrontDialog({
 
  // Unmounted while open (the caller stops rendering it, or a route change): never leave the page inert, and give focus back.
  // The element is kept here: React empties `ref` before this runs. Somewhere else already chosen by the page keeps the focus.
- useEffect(()=>{const dialog=ref.current;return()=>{if(!dialog?.open)return;dialog.close();if(!document.activeElement||document.activeElement===document.body||dialog.contains(document.activeElement))restoreRef.current();};},[]);
+ useEffect(()=>{const dialog=ref.current;return()=>{if(!dialog?.open)return;if(typeof dialog.close==="function")dialog.close();else dialog.removeAttribute("open");if(!document.activeElement||document.activeElement===document.body||dialog.contains(document.activeElement))restoreRef.current();};},[]);
 
  useEffect(()=>{if(asking||question)keepRef.current?.focus();},[asking,question]);
  useEffect(()=>{if(saved)forgetTyped();},[saved,forgetTyped]);
