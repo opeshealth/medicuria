@@ -325,6 +325,7 @@
     "V1571__m04_m10_ward_rules_by_one_person_are_settings.sql": "889a71e7127e0c44c6c75017384e1805461fe6beda8fd6117026842d62544096",
     "V1572__m09_dose_details_not_given.sql": "3082298914dd6a2b421d9af5892ac492178d4aa8c9657cc142c9e701f9a82a94",
     "V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql": "17385083e69ee79cca7d027b92acf81e6e9acd7fadec75753706e181fb5704e2",
-    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "ef0bfc6193c9d48fdde93a3e89f0c264fd3b82f306ad0fe6cc443ce710a67cf7"
+    "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "ef0bfc6193c9d48fdde93a3e89f0c264fd3b82f306ad0fe6cc443ce710a67cf7",
+    "V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql": "83a1698997de73bbbc8e7ba4467a5886a8887eb8cc2b647f4ca52b5555e55857"
   }
 }

@@ -331,6 +331,7 @@ jobs:
             tests/control_panel_controls_patients.test.mjs \
             tests/control_panel_entry.test.mjs \
             tests/control_panel_history.test.mjs \
+            tests/table_rules_survive_a_restore.test.mjs \
             tests/control_panel_links.test.mjs \
             tests/control_panel_modules.test.mjs \
             tests/control_panel_overview.test.mjs \

@@ -395,6 +395,7 @@ services/clinical-core/db/migration/V158__m39_cell_fence_delivery.sql
 services/clinical-core/db/migration/V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql
 services/clinical-core/db/migration/V160__m06_observation_alerts.sql
 services/clinical-core/db/migration/V1610__m09_unknown_dose_details_and_two_protected_rules.sql
+services/clinical-core/db/migration/V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql
 services/clinical-core/db/migration/V161__m09_controlled_manual_verification.sql
 services/clinical-core/db/migration/V162__m06_m09_facility_safety_settings.sql
 services/clinical-core/db/migration/V172__m01_identity_proof_and_controlled_reversal.sql
@@ -773,6 +774,7 @@ services/clinical-core/db/undo/U1571__m04_m10_ward_rules_by_one_person_are_setti
 services/clinical-core/db/undo/U1572__m09_dose_details_not_given.sql
 services/clinical-core/db/undo/U1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql
 services/clinical-core/db/undo/U1610__m09_unknown_dose_details_and_two_protected_rules.sql
+services/clinical-core/db/undo/U1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql
 services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql
 services/hr-payroll-core/db/migration/V002__m24_db_bound_maker_checker.sql
 services/hr-payroll-core/db/migration/V003__m24_payment_account_maker_checker.sql
