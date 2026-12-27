@@ -92,9 +92,9 @@ export function portalWaiting(data:unknown,names:Names):SwitchOff[]{
  return (Array.isArray(data)?data as Row[]:[]).flatMap(r=>{
   const q=r?.pending as Row|null|undefined,id=word(q?.id);
   if(!q||!UUID.test(id)||typeof q.version!=="number")return [];
-  const path="/api/patient-portal/proxy/admin/settings/changes/"+id.toLowerCase();
+  const change=id.toLowerCase();
   return [{id,name:names(word(r.key)),reason:word(q.reason),by:word(q.requestedBy),at:word(q.requestedAt),now:r.value,asked:q.value,mine:q.mine===true&&r.secondPerson!==false,headerOnly:true,
-   approve:{path:path+"/approve",body:{expectedVersion:q.version}},refuse:{path:path+"/reject",body:{expectedVersion:q.version,reason:refusal}}}];
+   approve:{path:"/api/patient-portal/proxy/admin/settings/changes/"+change+"/approve",body:{expectedVersion:q.version}},refuse:{path:"/api/patient-portal/proxy/admin/settings/changes/"+change+"/reject",body:{expectedVersion:q.version,reason:refusal}}}];
  });
 }
 /** GET {base} of the evidence settings (mortuary, referrals, privacy): one open proposal for each setting; its proposer never decides. */

@@ -181,7 +181,7 @@ export function useApprovals(locale:Locale,now=true,detail=true){
    const value=(v:unknown)=>v===true||v===1?t.on:v===false||v===0?t.off:v===null||v===undefined||v===""?t.notSaid:typeof v==="object"?plain({value:v},locale):String(v);
    const decide=async(step:{path:string;body:Record<string,unknown>})=>{const intent=requestIntent("POST",step.path,step.body),id=clientIntents.id(intent);
     // A referral setting is decided for the scope it was read in.
-    const scope=step.path.startsWith("/api/referrals/proxy/register-")?reads[REFERRAL_SETTINGS]?.scope:undefined;
+    const scope=step.path.startsWith(REFERRAL_SETTINGS.replace(/s$/,"-decision/"))?reads[REFERRAL_SETTINGS]?.scope:undefined;
     const status=await post(step.path,q.headerOnly?step.body:{...step.body,commandId:id},id,"POST",scope?{"X-Referral-Scope":scope}:{}).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
    out.push({key:"setting:"+q.id,what:name+(q.reason?" ("+q.reason+")":""),says:fill(t.waitsSecond,{name}),who:person(q.by,t)||t.notSaid,when:when(q.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
     changes:q.changes?q.changes.map(c=>({field:c.name[locale==="fr"?1:0],old:c.now===null||c.now===undefined?t.nothingBefore:value(c.now),next:value(c.asked)})):[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.elsewhere?q.elsewhere[locale==="fr"?1:0]:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
