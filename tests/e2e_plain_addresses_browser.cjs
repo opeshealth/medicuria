@@ -29,7 +29,12 @@ const calm = page => settle(heard.get(page), 8000);
 const goTo = async (page, address) => {
   const go = () => page.goto(WEB + address, { waitUntil: "domcontentloaded" });
   // The machine changed its network while the page was asked for: that says nothing about the page. Once, and for this error only.
-  await go().catch(e => { if (!/net::ERR_NETWORK_CHANGED/.test(String(e.message))) throw e; return go(); });
+  // Chrome still shows its own error page after the failure, and that would break off a second request sent at once: wait until it stands.
+  await go().catch(async e => {
+    if (!/net::ERR_NETWORK_CHANGED/.test(String(e.message))) throw e;
+    await page.waitForURL(u => u.protocol === "chrome-error:", { waitUntil: "load", timeout: 5000 }).catch(() => {});
+    return go();
+  });
   await calm(page);
 };
 

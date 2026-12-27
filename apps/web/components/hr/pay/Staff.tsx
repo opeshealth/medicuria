@@ -102,7 +102,7 @@ export function StaffRecord({id}:{id:string}){
    <PayBtn label={t("run.payslip")} icon={Printer} reason={paid(run)?null:t("run.afterApproval")} onClick={()=>prev.open(payslipDoc(lang,run,line))}/>]}));
  return <>
   <Crumb label={t("staff.title")} href={payHref("staff")} id={idOf(d)}/>
-  <PayHead title={name} sub={`${d.positionTitle} · ${d.departmentCode}`} icon={CircleUser} acts={<>
+  <PayHead title={name} sub={`${jobTitle(d.positionTitle,lang)} · ${d.departmentCode}`} icon={CircleUser} acts={<>
    <PayBtn kind="p" label={t("staff.changeGrade")} icon={Layers} need={M24.payrollPrepare} onClick={()=>setForm("stepChange")}/>
    <PayBtn label={t("staff.final")} icon={DoorOpen} need={M24.payrollPrepare} onClick={()=>setForm("settlementNew")}/></>}/>
   <div className="stack"><div>
@@ -119,7 +119,7 @@ export function StaffRecord({id}:{id:string}){
      <Link className="lnk" href={payHref("runs",latest.run.id,"line",latest.line.id)}>{t("c.detail")}</Link></>}
    </DwCard>
    <DwCard title={t("staff.payslips")} extra={<PayBtn label={t("staff.certificate")} icon={FileBadge} reason={certificateRefusal(d,lang==="fr")??(lines.items.some(x=>paid(x.run))?null:t("staff.noRun"))}
-    onClick={()=>prev.open(certDoc(lang,{name,staffNumber:d.staffNumber,signInId:d.staffId??null,position:d.positionTitle,hireDate:fmtDay(d.hireDate)},
+    onClick={()=>prev.open(certDoc(lang,{name,staffNumber:d.staffNumber,signInId:d.staffId??null,position:jobTitle(d.positionTitle,lang),hireDate:fmtDay(d.hireDate)},
      lines.items.filter(x=>paid(x.run)).slice(0,3).map(x=>({period:runPeriod(x.run),gross:x.line.gross,net:x.line.net,currency:String(x.line.currency||x.run.currency)}))))}/>}>
     {lines.phase==="ready"&&slipRows.length===0?<DwEmpty>{t("payslips.none")}</DwEmpty>:
      <div className="cx-tb"><table className="list-rows" aria-label={t("staff.payslips")}>

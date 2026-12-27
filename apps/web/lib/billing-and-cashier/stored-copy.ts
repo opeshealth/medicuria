@@ -183,12 +183,12 @@ function issuerOf(root:Element):{issuer:PrintDoc["issuer"];series:[string,string
  return {issuer:{...(name&&official?{name,altName:said(root.querySelector(".lh-alt"))||null}:{}),taxNumber:m?.[1]?.trim()||null,licenceNumber:m?.[2]?.trim()||null,address:contact("pin"),phone:contact("tel"),email:contact("mail")},
   series:at>0?[other.slice(0,at),other.slice(at+2)]:null};
 }
-/** The number and code to check the copy with, who printed it and when, and the notices of its template. */
+/** The number and code to check the copy with, who printed it and when, the notices of its template and its line about medical information. */
 function checkOf(root:Element):{path:string|null;code:string|null;by:string|null;at:string|null;lines:string[]}{
  const box=root.querySelector(".lh-foot>div:not(.lh-m):not(.lh-pg)"),lines=[...root.querySelectorAll(".lh-m p")].map(said),printed=lines.find(x=>/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(x)&&/(Printed by|Imprimé par)/.test(x));
  const m=(box?.textContent??"").match(/\/verify\?doc=([0-9a-f-]{36})&sig=([\w-]+)/i),who=printed?.replace(/^.*?(?:Imprimé par · Printed by|Printed by|Imprimé par)\s*/,"").match(/^(?:(.*) · )?(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/);
  // "Document number: … / Verification code: …", without the address below them, which the check code carries.
  const typed=box?[...box.childNodes].filter(n=>n.nodeType===3).map(n=>(n.textContent??"").trim()).filter(x=>/: /.test(x)):[];
- const notices=lines.filter(x=>x!==printed&&!/^(Confidential: protected medical information\.|Confidentiel : informations médicales protégées\.)$/.test(x));
+ const notices=lines.filter(x=>x!==printed);
  return {path:m?`/verify?doc=${m[1]}&sig=${m[2]}`:null,code:m?.[2]??null,by:who?.[1]??null,at:who?.[2]??null,lines:[...notices,...typed]};
 }

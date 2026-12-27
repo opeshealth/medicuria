@@ -32,11 +32,11 @@ public final class M14StayEndService implements org.medicuria.operations.api.Pat
    return Map.of("items",found.size()>100?found.subList(0,100):found,"truncated",found.size()>100,"mayCancel",a.permissions().contains("m14:cancel"));
   });
  }
- /** The registry says the patient has died: the surgeon, the team and everybody on shift who may cancel are told, for each operation not started. Runs in the caller's scoped transaction. */
+ /** The registry says the patient has died: the surgeon, the team and everybody on shift who may cancel (everybody who may, when none is on shift) are told, for each operation not started, also one booked under a record that was merged. Runs in the caller's scoped transaction. */
  @Override public void patientDied(Actor relay,UUID eventId,UUID patient){
-  for(var c:jdbc.queryForList("SELECT case_id,room_code FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND lower(patient_ref)=? AND state IN ('PROPOSED','BOOKED','PRE_OP_VERIFIED')",
-    relay.cell(),relay.facility(),patient.toString()))
-   theatre.tell(relay,theatre.caseTeamAnd(relay,(UUID)c.get("case_id"),"m14:cancel"),"The patient has died: cancel this operation / Le patient est décédé : annuler cette opération",
+  for(var c:jdbc.queryForList("SELECT case_id,room_code FROM medicuria_operations.m14_cases WHERE cell_id=? AND facility_id=? AND lower(patient_ref)=ANY((SELECT medicuria_operations.patient_person(?,?,?))::text[]) AND state IN ('PROPOSED','BOOKED','PRE_OP_VERIFIED')",
+    relay.cell(),relay.facility(),relay.cell(),relay.facility(),patient))
+   theatre.tell(relay,theatre.caseTeamAndAll(relay,(UUID)c.get("case_id"),"m14:cancel"),"The patient has died: cancel this operation / Le patient est décédé : annuler cette opération",
     "A death is recorded for the patient of a booked operation. Open the case and cancel it."+M14Service.inRoom(c)+" / Un décès est enregistré pour le patient d’une opération programmée. Ouvrez le dossier et annulez-la."+M14Service.inRoom(c));
  }
  /** Tells the surgeon, the team and everybody on shift who may cancel. The case itself does not change. */

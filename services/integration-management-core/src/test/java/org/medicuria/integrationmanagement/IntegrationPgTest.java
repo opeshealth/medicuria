@@ -319,6 +319,37 @@ class IntegrationPgTest{
   store.resolveDeadLetter(actor(APPROVER,"m35:dead_letter_resolve"),key(),letter,new DeadLetterDecision(1,"REPLAY_RECOMMENDED"));
   assertEquals("REQUESTED",body(store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY"))).get("status"));
  }
+ /** The partner was suspended until the deadline: nothing was sent, so the message may be asked for and planned again, and is sent once. */
+ @Test void aMessageWhosePlannedTriesRanOutOfTimeCanBeAskedForAgain(){
+  var calls=new int[1];
+  scheduled(List.of(adapter("AGAIN_ADAPTER",()->{calls[0]++;
+   return new OutboundAdapter.Result(OutboundAdapter.Outcome.DELIVERED,"ACK:7",null);})));
+  UUID[] ids=approvedReplay("LAB_AGAIN","AGAIN_ADAPTER",null);
+  var asker=actor(CREATOR,"m35:replay_request");var op=actor(CHECKER,"m35:replay_dispatch");
+  schedule(ids[1],60L);
+  assertEquals("replay_already_asked",refused(()->store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY"))));
+  clock.advance(61);
+  assertEquals("EXPIRED",results(store.runDue(worker(W1),null)).get(0).get("result"));
+  assertEquals("delivery_not_allowed",refused(()->store.schedule(op,key(),new ScheduleRequest(ids[1],null))));
+  UUID next=id(store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY")));
+  // The earlier request can no longer send beside the new one, and a third is refused.
+  assertEquals("replay_already_asked",refused(()->store.dispatch(op,key(),new Dispatch(ids[1]))));
+  assertEquals("replay_already_asked",refused(()->store.replay(asker,key(),new Replay(ids[0],"OPERATOR_RETRY"))));
+  store.reviewReplay(actor(CHECKER,"m35:replay_review"),key(),next,new Decision(1,true));
+  assertEquals("replay_already_asked",refused(()->store.dispatch(op,key(),new Dispatch(ids[1]))));
+  schedule(next,null);
+  assertEquals("COMPLETED",results(store.runDue(worker(W1),null)).get(0).get("result"));
+  assertEquals(1,calls[0]);
+  assertEquals("replay_already_asked",refused(()->store.dispatch(op,key(),new Dispatch(ids[1]))));
+ }
+ /** Trying the earlier request by hand after its time ran out makes it count again: no second request beside it. */
+ @Test void aRequestTriedByHandAfterItsTimeRanOutCountsAgain(){
+  scheduled(List.of());
+  UUID[] ids=approvedReplay("LAB_HAND",null,null);
+  schedule(ids[1],60L);clock.advance(61);store.runDue(worker(W1),null);
+  store.dispatch(actor(CHECKER,"m35:replay_dispatch"),key(),new Dispatch(ids[1]));
+  assertEquals("replay_already_asked",refused(()->store.replay(actor(CREATOR,"m35:replay_request"),key(),new Replay(ids[0],"OPERATOR_RETRY"))));
+ }
  @Test void contractAdapterDeliversOnlyWithAckAndIsIdempotent(){
   var runtime=ds("medicuria_integration_runtime","m35-ci-only");
   var calls=new int[1];

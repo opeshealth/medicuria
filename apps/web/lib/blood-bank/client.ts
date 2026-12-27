@@ -6,6 +6,8 @@ export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;stat
 export type Reservation={reservationId:string;patientRef:string;requestRef:string;status:string;reactionOpen:boolean;bedsideChecksPassed:number;issueReceiver:string|null;issuedAt:string|null;
  /** V1292: who received the bag on the ward, and when. */
  wardReceivedBy?:string|null;wardReceivedAt?:string|null;
+ /** V1810: the registry says the patient has died; a person of the blood bank releases the bag. */
+ patientDeceased?:boolean;
  /** V1334: reserved on a doctor's signed emergency release, before the group and cross-match were known. */
  emergencyRelease?:boolean;
  /** Of a finished transfusion: until when a reaction to it can still be reported (setting blood_reaction_report_days_after_end); null while it runs. */

@@ -13,6 +13,7 @@ import {DateInput} from "../../ui/DateInput";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {documentName,jobName,noAnswer,noAnswerWords,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
+import {jobTitle} from "../../../lib/service-names";
 import {askHrLink,loadHrStaff,onboardingIdentity,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -60,7 +61,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   const want=staffId.toLowerCase(),one=free.filter(p=>[p.id,p.staffNumber,p.staffId??""].some(x=>x.toLowerCase()===want));
   if(one.length===1)setPicked(new Set([one[0].id]));},[free,staffId]);
  const term=q.trim().toLowerCase();
- const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle].join(" ").toLowerCase().includes(term)));
+ const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle,jobTitle(p.positionTitle,lang)].join(" ").toLowerCase().includes(term)));
  const page=shown.slice(0,limit),jobsOf=(p:HrPerson):Choice[]=>chosen[p.id]??[{code:proposedJob(p.positionTitle,st.jobs),head:false}];
  const department=(p:HrPerson)=>hr.data?.org.departments.find(d=>d.code===p.departmentCode);
  const setJobs=(p:HrPerson,x:Choice[])=>setChosen(old=>({...old,[p.id]:x}));
@@ -68,7 +69,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const people=free.filter(p=>picked.has(p.id)),allPicked=page.length>0&&page.every(p=>picked.has(p.id));
  const name=(p:HrPerson)=>p.givenName+" "+p.familyName;
  /* The file and the paper take everybody found, not only the part on the screen. */
- const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,department(p)?.name??p.departmentCode,p.positionTitle||"—",
+ const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,department(p)?.name??p.departmentCode,jobTitle(p.positionTitle,lang)||"—",
   jobsOf(p).map(j=>st.jobs.find(x=>x.code===j.code)).map(j=>j?jobName(j,lang):"—").join(", ")])});
  const save=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(cols,table().rows)],{type:"text/csv;charset=utf-8"}));a.download="onboarding.csv";a.click();URL.revokeObjectURL(a.href);};
  const send=async()=>{
@@ -113,7 +114,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
       <tbody>{page.map(p=>{const js=jobsOf(p);return <tr key={p.id}>
        <td data-l={t("Select","Sélectionner")}><div><input type="checkbox" aria-label={t("Select ","Sélectionner ")+name(p)} checked={picked.has(p.id)} disabled={busy!==null} onChange={e=>toggle([p.id],e.target.checked)}/></div></td>
        <td data-l={cols[0]}><div><b>{name(p)}</b></div></td><td data-l={cols[1]}><div>{p.staffId??t("Given with the account","Donné avec le compte")}<small>{p.staffNumber}</small></div></td>
-       <td data-l={cols[2]}><div>{department(p)?.name??p.departmentCode}</div></td><td data-l={cols[3]}><div>{p.positionTitle||"—"}</div></td>
+       <td data-l={cols[2]}><div>{department(p)?.name??p.departmentCode}</div></td><td data-l={cols[3]}><div>{jobTitle(p.positionTitle,lang)||"—"}</div></td>
        <td data-l={cols[4]}><div className="cx-form">{js.map((j,i)=>{const job=st.jobs.find(x=>x.code===j.code);const put=(x:Partial<Choice>)=>{setJobs(p,js.map((o,k)=>k===i?{...o,...x}:o));setError("");};return <div key={i}>
         <select aria-label={t("Job of ","Poste de ")+name(p)+(i?" "+(i+1):"")} value={j.code} disabled={busy!==null} onChange={e=>put({code:e.target.value,head:false})}><option value="">{t("Choose a job","Choisir un poste")}</option>
          {st.jobs.filter(x=>x.code===j.code||!js.some(o=>o.code===x.code)).map(x=><option key={x.code} value={x.code}>{jobName(x,lang)}</option>)}</select>

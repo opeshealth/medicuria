@@ -38,6 +38,7 @@ import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {readConsultationPoints,readRecordedAssessment} from "../triage/signed-cases";
 import {useSignedCases} from "../triage/SignedPatients";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
@@ -513,7 +514,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // ---- the triage card ----
  if(sel&&row){
   const mins=minutesSince(row.arrivedAt,now),ident=who[row.patientId];
-  const demo=[ident?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
+  const demo=[ident?.sex?(female?t.female:t.male):"",identityAge(ident,L),patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
   const fld=(id:keyof Form,label:string,Icon:typeof Users,extra:Record<string,string>={})=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;

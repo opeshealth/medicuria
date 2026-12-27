@@ -482,14 +482,23 @@ public class IntegrationStore{
    return reply(200,id,"ACCEPTED",req.expectedVersion()+1);
   });
  }
+ /** A request (q) whose planned tries ran out of time before the first one: nothing was sent, and it cannot be planned again. */
+ private static final String NEVER_TRIED="(EXISTS (SELECT 1 FROM medicuria_integration.delivery_schedules s WHERE s.cell_id=q.cell_id "+
+  "AND s.facility_id=q.facility_id AND s.replay_id=q.id AND s.status='EXPIRED') AND NOT EXISTS (SELECT 1 FROM medicuria_integration.delivery_attempts t "+
+  "WHERE t.cell_id=q.cell_id AND t.facility_id=q.facility_id AND t.replay_id=q.id))";
+ private boolean neverTried(Actor a,UUID replayId){
+  return !jdbc.queryForList("SELECT 1 FROM medicuria_integration.replay_requests q WHERE q.cell_id=? AND q.facility_id=? AND q.id=? AND "+NEVER_TRIED,
+   a.cell(),a.facility(),replayId).isEmpty();
+ }
  /**
   * Is there another request of this message in one of these states? The caller holds the lock on the message, so two requests cannot pass together.
-  * A request whose delivery failed for good no longer counts once a person advised sending the message again.
+  * A request whose delivery failed for good no longer counts once a person advised sending the message again. One that
+  * ran out of time before its first try does not count either.
   */
  private boolean askedElsewhere(Actor a,UUID message,UUID except,String... states){
   for(String state:states)if(!jdbc.queryForList("SELECT 1 FROM medicuria_integration.replay_requests q WHERE q.cell_id=? AND q.facility_id=? AND q.message_id=? "+
     "AND q.status=? AND q.id IS DISTINCT FROM ?::uuid AND NOT EXISTS (SELECT 1 FROM medicuria_integration.dead_letters d WHERE d.cell_id=q.cell_id "+
-    "AND d.facility_id=q.facility_id AND d.replay_id=q.id AND d.resolution='REPLAY_RECOMMENDED')",
+    "AND d.facility_id=q.facility_id AND d.replay_id=q.id AND d.resolution='REPLAY_RECOMMENDED') AND NOT "+NEVER_TRIED,
     a.cell(),a.facility(),message,state,except==null?null:except.toString()).isEmpty())return true;
   return false;
  }
@@ -677,6 +686,9 @@ public class IntegrationStore{
   return command(a,key,"DISPATCH_REPLAY",req,()->{
    var ctx=deliveryContext(a,req.replayId());
    if(scheduled(a,req.replayId()))throw new Problem("delivery_not_allowed");
+   // A newer request may have taken the place of one that ran out of time: only one of them sends the message.
+   if(neverTried(a,req.replayId())&&askedElsewhere(a,(UUID)ctx.message().get("id"),req.replayId(),"REQUESTED","APPROVED_PENDING_DELIVERY"))
+    throw new Problem("replay_already_asked");
    int n=attemptCount(a,req.replayId())+1;
    Rec rec=record(a,key,req.replayId(),ctx,n,invoke(ctx,n),null);
    Map<String,Object> body=new LinkedHashMap<>();

@@ -54,6 +54,14 @@ test("a code of the service is written in words of the paper's language, and not
  assert.equal(codeInWords("WAVE_WALLET","fr"),"Wave wallet");assert.equal(codeInWords("Espèces","fr"),"Espèces");
  assert.ok(read("deposit","en").sections.some(s=>s.title==="Amount in words, in French"));assert.ok(!read("deposit","fr").sections.some(s=>/in French/.test(s.title??"")));
 });
+test("a stored copy prints its own foot, never the hospital's lines of today",async()=>{
+ const {layOut}=await import("../apps/web/components/print/print-engine.ts"),{STANDARD_PRINTING}=await import("../apps/web/components/print/print-settings.ts"),{letterheadModel}=await import("../apps/web/components/print/letterhead-model.ts");
+ const hospital=letterheadModel({values:{hospitalName:"New name",openingHours:"HOURS OF TODAY",confidentialityLine:"LINE OF TODAY"}},{footerEn:"FOOTER OF TODAY"},"en");
+ const paper=doc=>{const d=new JSDOM("<body><div></div></body>").window.document,root=d.querySelector("div");globalThis.Node??=d.defaultView.Node;layOut(d,root,{doc,lang:"en",settings:STANDARD_PRINTING,hospital:{...hospital,...doc.issuer},printedAt:"now"});return root.querySelector(".mp-page").textContent;};
+ const stored=read("invoice","en");
+ assert.doesNotMatch(paper(stored),/OF TODAY/);assert.equal(paper(stored).match(/Confidential: protected medical information\./g)?.length,1,"the stored line, once");
+ assert.match(paper({...stored,record:undefined}),/FOOTER OF TODAY[\s\S]*LINE OF TODAY/,"any other paper keeps them");
+});
 test("a page that is not a stored copy gives no paper",()=>{assert.equal(storedCopyDoc("<html><body>signed out</body></html>",{}),null);});
 test("billing has one way to print",()=>{
  const src=f=>readFileSync(new URL("../apps/web/components/billing-and-cashier/"+f,import.meta.url),"utf8");

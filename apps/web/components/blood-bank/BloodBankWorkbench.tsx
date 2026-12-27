@@ -6,6 +6,7 @@
  */
 // The drawing's own sheet first, so this page's overrides come after it.
 import {DeceasedNote} from "../registry/DeathMark";
+import {PATIENT_DECEASED,saysDeceased} from "../../lib/registry/deceased-words";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import "../drawn/Dw16";
 import "../drawn/Dw17";
@@ -491,6 +492,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const needle=query.trim().toLowerCase(),here=inTab(activeTab);
  const shown=here.filter(u=>!needle||[u.unitRef,productWords(u.productCode,lang),u.groupCode,stateLabel(u.state,lang),u.reservation?patientName(u.reservation.patientRef):""].join(" ").toLowerCase().includes(needle))
   .sort((a,b)=>a.expiresAt.localeCompare(b.expiresAt));
+ const reservedFor=(u:Unit)=>u.reservation?<>{patientName(u.reservation.patientRef)}{saysDeceased(u)&&<> <Badge tone="urgent">{PATIENT_DECEASED[lang]}</Badge></>}</>:"—";
  const columns:Column<Unit>[]=[
   {key:"unit",label:t.unit,render:u=><span className={ui.accession}>{u.unitRef}</span>},
   {key:"product",label:t.product,render:u=>productWords(u.productCode,lang)},
@@ -498,7 +500,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
   {key:"state",label:t.state,render:u=><><Badge tone={stateTone(u.state)}>{stateLabel(u.state,lang)}</Badge>{u.reservation?.holdEnded===true&&<Badge tone="warning">{t.holdEnded}</Badge>}{u.paymentHolds===true&&<Badge tone="warning">{paymentWords(u,"lab",lang==="fr")}</Badge>}</>},
   {key:"expiry",label:t.expiry,render:expiry},
   {key:"storage",label:t.storage,render:u=>u.storageCode??"—"},
-  {key:"patient",label:t.patient,render:u=>u.reservation?patientName(u.reservation.patientRef):"—"},
+  {key:"patient",label:t.patient,render:reservedFor},
   {key:"action",label:t.action,render:u=><button type="button" className="button-open" aria-haspopup="dialog" onClick={()=>pick(u)}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const retry=<button type="button" className={ui.secondary} onClick={()=>void refresh(sel?.unitId)}><RotateCw aria-hidden="true"/>{t.retry}</button>;
@@ -572,7 +574,7 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      <p className="form-note">{t.holdEndedHelp}</p>
      <WorklistTable caption={t.holdEndedTitle} rows={ended} rowKey={u=>u.unitId} clinical columns={[
       {key:"unit",label:t.unit,render:u=><span className={ui.accession}>{u.unitRef}</span>},{key:"product",label:t.product,render:u=>productWords(u.productCode,lang)},{key:"group",label:t.group,render:u=><strong>{u.groupCode}</strong>},
-      {key:"patient",label:t.patient,render:u=>u.reservation?patientName(u.reservation.patientRef):"—"},{key:"until",label:t.keptUntil,render:u=>u.reservation?.holdUntil?showTime(u.reservation.holdUntil):"—"},
+      {key:"patient",label:t.patient,render:reservedFor},{key:"until",label:t.keptUntil,render:u=>u.reservation?.holdUntil?showTime(u.reservation.holdUntil):"—"},
       {key:"action",label:t.action,render:u=><button type="button" className={ui.secondary} disabled={busy} onClick={()=>void free(u)}><Unlock aria-hidden="true"/>{t.freeUnit}</button>}]}/>
     </Panel>}
     <TabList tabs={tabs.map(x=>({...x,count:inTab(x.key).length}))} active={activeTab} onChange={setTab} label={t.tabs} idPrefix="m15-units"/>

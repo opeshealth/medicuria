@@ -128,6 +128,8 @@ export function pharmacyView(reads,now=Date.now(),{zone=null,today=zone?facility
  const outOfStock=[...byMedicine.values()].filter(l=>!l.some(b=>b.status==="ACTIVE"&&!isExpired(b,today)&&(b.available==null||Number(b.available)>0))).map(l=>l[0]);
  const medicines=medicineRows({entries:entries.map(e=>({form:"",...e})),batches:stock,references:rowsOf(reads.references),prices:null,today,expiresSoon:d=>expiresSoon(d,today,soonDays),nameOf:c=>c});
  const lowStock=medicines.filter(m=>m.low),nearExpiry=medicines.filter(m=>m.expiring);
+ // Low without a single batch: outOfStock is read from the batches and cannot name these.
+ const neverHeld=lowStock.filter(m=>m.units.length===0);
  const storeLow=rowsOf(reads.reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint)),storeNear=rowsOf(reads.expiry);
  // Handed over (or reconciled) dispenses by the hospital day they were handed over, not the day they were set aside; a row without that time counts by its reservation.
  const dispenses=rowsOf(reads.dispenses);
@@ -141,7 +143,7 @@ export function pharmacyView(reads,now=Date.now(),{zone=null,today=zone?facility
  const common=countBy(given.filter(d=>d.productCode),"productCode").slice(0,5);
  return {queue,stat:queue.filter(r=>isPriority(r.priority)),toVerify:queue.filter(r=>r.stage==="verify"),inRelease:queue.filter(r=>r.stage==="release"),
   toHandOver:queue.filter(r=>r.stage==="handover"),denied:queue.filter(r=>r.stage==="denied"),
-  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,lowStock,nearExpiry,storeLow,storeNear,
+  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,neverHeld,lowStock,nearExpiry,storeLow,storeNear,
   dispenses,givenToday,givenYesterday,servedToday,servedYesterday,common};
 }
 

@@ -48,4 +48,42 @@ final class PatientFactsPgTest {
   assertEquals(Set.of(kept),records(d,kept));assertEquals(Set.of(one,two),records(d,two));
   assertEquals("invalid_request",code(()->f.receive(a,one.toString(),fact(kept,"MERGED",kept,1,one))));
  }
+ private JdbcTemplate admin(){return new JdbcTemplate(new DriverManagerDataSource(System.getenv("MEDICURIA_OPS_TEST_ADMIN_JDBC_URL"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_USER"),System.getenv("MEDICURIA_OPS_TEST_ADMIN_PASSWORD")));}
+ @Test void aDeathCountsForEveryRecordOfThePersonUntilTheMergeIsUndone(){
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
+  var d=ds();var f=facts(d);var a=actor(facility,"m37:patient_facts");UUID old=UUID.randomUUID(),other=UUID.randomUUID(),kept=UUID.randomUUID(),stranger=UUID.randomUUID();
+  for(var x:List.of(fact(old,"MERGED",kept,1,UUID.randomUUID()),fact(other,"MERGED",kept,1,UUID.randomUUID()),fact(kept,"DECEASED",null,1,UUID.randomUUID())))f.receive(a,x.sourceEventId().toString(),x);
+  for(UUID p:List.of(old,other,kept))assertTrue(dead(d,facility,p),"every record of the person");assertFalse(dead(d,facility,stranger));assertEquals(1,told.size());
+  var undo=fact(old,"UNMERGED",kept,2,UUID.randomUUID());f.receive(a,undo.sourceEventId().toString(),undo);
+  assertFalse(dead(d,facility,old),"the merge was undone");assertTrue(dead(d,facility,other));
+  var back=fact(kept,"DEATH_CORRECTED",null,2,UUID.randomUUID());f.receive(a,back.sourceEventId().toString(),back);assertFalse(dead(d,facility,other));
+ }
+ @Test void aMergeWithADeadRecordTellsOnceAndAMergeOfTheLivingTellsNobody(){
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
+  var d=ds();var f=facts(d);var a=actor(facility,"m37:patient_facts");UUID living=UUID.randomUUID(),kept=UUID.randomUUID(),third=UUID.randomUUID();
+  var alive=fact(third,"MERGED",living,1,UUID.randomUUID());f.receive(a,alive.sourceEventId().toString(),alive);assertEquals(0,told.size());
+  var death=fact(kept,"DECEASED",null,1,UUID.randomUUID());f.receive(a,death.sourceEventId().toString(),death);
+  var merge=fact(living,"MERGED",kept,1,UUID.randomUUID());f.receive(a,merge.sourceEventId().toString(),merge);
+  assertEquals("DUPLICATE",f.receive(a,merge.sourceEventId().toString(),merge).get("status"));
+  assertEquals(List.of(death.sourceEventId(),merge.sourceEventId()),told);
+ }
+ /** A trip asked under the closed record, and nobody on shift: every dispatcher is told; once one is on shift, only that one. */
+ @Test void theTripOfAMergedRecordIsToldEvenWhenNobodyIsOnShift(){
+  Assumptions.assumeTrue("1".equals(System.getenv("MEDICURIA_OPS_PG_TEST")));
+  var d=ds();var jdbc=new JdbcTemplate(d);UUID closed=UUID.randomUUID(),kept=UUID.randomUUID(),off=UUID.randomUUID(),on=UUID.randomUUID();List<UUID> to=new ArrayList<>();
+  var trips=new TransportRegisterService(store(d),jdbc,false);
+  trips.create(new Actor(UUID.randomUUID(),cell,facility,Set.of("m25:read")),new TransportRegisterService.CreateRequest(UUID.randomUUID(),"trequest",Map.of("f1","Ward B","f2","Regional hospital","f3","Oxygen","f4","14:30","f5","Nurse on ward B"),closed));
+  var transport=new TransportPatientDeath(jdbc,(by,module,command,staff,title,body,locale)->{to.add(staff);return UUID.randomUUID();});
+  var f=new PatientFactsApi.Facts(store(d),jdbc,List.of(transport));var a=actor(facility,"m37:patient_facts");
+  dispatcher(off,"now()-interval '2 days'","now()-interval '1 day'");
+  for(var x:List.of(fact(closed,"MERGED",kept,1,UUID.randomUUID()),fact(kept,"DECEASED",null,1,UUID.randomUUID())))f.receive(a,x.sourceEventId().toString(),x);
+  assertEquals(List.of(off),to);
+  dispatcher(on,"now()-interval '1 hour'","now()+interval '8 hours'");to.clear();
+  for(var x:List.of(fact(kept,"DEATH_CORRECTED",null,2,UUID.randomUUID()),fact(kept,"DECEASED",null,3,UUID.randomUUID())))f.receive(a,x.sourceEventId().toString(),x);
+  assertEquals(List.of(on),to);
+ }
+ private void dispatcher(UUID who,String from,String until){
+  admin().update("INSERT INTO medicuria_operations.workforce_grants(cell_id,facility_id,actor_id,grant_revision,permissions,active,shift_from,shift_until,valid_until,approved_by,source_ref) "+
+   "VALUES(?,?,?,1,ARRAY['m25:dispatch'],true,"+from+","+until+",now()+interval '9 days',?,'test')",cell,facility,who,UUID.randomUUID());
+ }
 }

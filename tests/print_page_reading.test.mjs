@@ -1,6 +1,7 @@
 // A paper that a page has drawn becomes the sections of the one print engine (components/print/print-page.ts): nothing it says is lost, nothing of the screen
 // (buttons, icons, hidden words, its own letterhead) is printed, and what must be read first stands in the warnings.
 import {test} from "node:test";
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {JSDOM} from "jsdom";
 const {sectionsOf,readText}=await import("../apps/web/components/print/print-page.ts");
@@ -22,7 +23,19 @@ test("what must be read first goes to the warnings, once; the screen's own parts
 });
 test("a written text keeps its own lines under its name; an empty answer is a dash, never left out",()=>{
  const s=read(`<h2>Note</h2><dl data-as-written=""><dt>History</dt><dd>Line one\nLine two</dd><dt>Plan</dt><dd></dd></dl><h2>Nothing under it</h2>`);
- assert.deepEqual(s,[{type:"text",title:"Note · History",text:"Line one\nLine two"},{type:"text",title:"Plan",text:"—"},{type:"text",title:"Nothing under it",text:"—"}]);
+ assert.deepEqual(s,[{type:"text",title:"Note · History",text:"Line one\nLine two"},{type:"text",title:"Note · Plan",text:"—"},{type:"text",title:"Nothing under it",text:"—"}]);
+});
+test("both the findings and the conclusion of a replaced report say that they were replaced",()=>{
+ const row=(k,v)=>`<tr><td>${k}</td><td><span data-as-written="">${v}</span></td></tr>`;
+ const s=read(`<table><thead><tr><th>Report</th><th>Detail</th></tr></thead><tbody>${row("Conclusion","No fracture")}</tbody></table>
+  <details><summary>Earlier version, replaced · Version 1</summary><table><thead><tr><th>Report</th><th>Detail</th></tr></thead><tbody>${row("Findings","Old findings")}${row("Conclusion","Fracture")}</tbody></table></details>`);
+ assert.deepEqual(s.map(x=>[x.title,x.text]),[["Conclusion","No fracture"],["Earlier version, replaced · Version 1 · Findings","Old findings"],["Earlier version, replaced · Version 1 · Conclusion","Fracture"]]);
+});
+test("a critical result of the complete record is critical on paper too",()=>{
+ const s=read(`<table><thead><tr><th>Test</th><th>Result</th></tr></thead><tbody><tr><td>K</td><td data-critical=""><span>7.1</span></td></tr></tbody></table>`);
+ assert.deepEqual(s[0].rows,[["K",{text:"7.1",tone:"critical"}]]);
+ const record=readFileSync(new URL("../apps/web/components/encounters/PatientRecord.tsx",import.meta.url),"utf8");
+ assert.equal((record.match(/<td data-critical=\{[^}]*\}>\{[^?]*\?<Tag tone="crit"/g)??[]).length,(record.match(/<Tag tone="crit"/g)??[]).length,"every critical value marks its cell");
 });
 test("a drawing is kept without anything that could run; a form control gives its value",()=>{
  const [d]=read(`<svg viewBox="0 0 9 9" onload="x()"><script>x()</script><path d="M0 0"/></svg>`);

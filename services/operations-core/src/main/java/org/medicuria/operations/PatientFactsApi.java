@@ -36,6 +36,9 @@ public final class PatientFactsApi {
    if(f==null||f.patientRef()==null||f.kind()==null||f.sourceEventId()==null||f.revision()==null||f.revision()<1||!f.sourceEventId().toString().equalsIgnoreCase(key)
     ||!(DEATHS.contains(f.kind())&&f.keptRef()==null||MERGES.contains(f.kind())&&f.keptRef()!=null&&!f.keptRef().equals(f.patientRef())))throw new WorkflowViolation("invalid_request");
    return store.scoped(a,()->{
+    // One at a time in a hospital: a death and a merge that arrive together must see each other, or nobody is told about the other record.
+    jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended('patient-facts|'||?::text||'|'||?::text,0))::text",a.cell(),a.facility());
+    boolean merged="MERGED".equals(f.kind()),keptDead=merged&&dead(a,f.keptRef()),closedDead=merged&&dead(a,f.patientRef());
     int added=jdbc.update("INSERT INTO medicuria_operations.patient_facts(event_id,cell_id,facility_id,patient_ref,kind,kept_ref,revision,received_by) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT (event_id) DO NOTHING",
      f.sourceEventId(),a.cell(),a.facility(),f.patientRef(),f.kind(),f.keptRef(),f.revision(),a.actor());
     if(added==0){
@@ -45,10 +48,13 @@ public final class PatientFactsApi {
      return Map.<String,Object>of("status","DUPLICATE");
     }
     // A late DECEASED behind its own correction tells nobody.
-    if("DECEASED".equals(f.kind())&&Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.patient_is_deceased(?,?,?)",Boolean.class,a.cell(),a.facility(),f.patientRef().toString())))
+    // A merge of a dead and a living record tells too: what is booked under the other record was not known at the death.
+    if("DECEASED".equals(f.kind())&&dead(a,f.patientRef())||merged&&keptDead!=closedDead&&dead(a,f.patientRef()))
      for(PatientFactListener l:listeners)l.patientDied(a,f.sourceEventId(),f.patientRef());
     return Map.<String,Object>of("status","RECORDED");
    });
   }
+  /** One record of this person says so (V1810). */
+  private boolean dead(Actor a,UUID patient){return Boolean.TRUE.equals(jdbc.queryForObject("SELECT medicuria_operations.patient_is_deceased(?,?,?)",Boolean.class,a.cell(),a.facility(),patient.toString()));}
  }
 }

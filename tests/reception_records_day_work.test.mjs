@@ -261,7 +261,9 @@ test("before a merge is approved, what the closed record holds is said in number
  const {readHeld,heldWords}=load(web+"lib/registry/merge-work.ts");
  answer=url=>url.includes("billing-and-cashier")?{body:{OPEN_BILL:2,DEPOSIT:0}}:url.includes("scheduling")?{body:{APPOINTMENT:1,WAITING_PLACE:0}}:url.includes("insurance")?{status:403,body:{error:"permission_denied"}}:{body:{}};
  const held=await readHeld(B.patient);
- assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not read: insurance, pharmacy, blood bank, theatre, transport, referrals\.$/);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non lu : assurance, pharmacie, banque de sang, bloc opératoire, transport, références\.$/);
+ assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not checked, because your job may not see these areas: insurance\. Ask these services.*Not read: pharmacy, blood bank, theatre, transport, referrals\.$/);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non vérifié, car votre poste n’y a pas accès : assurance\. Demandez.*Non lu : pharmacie, banque de sang, bloc opératoire, transport, références\.$/);
+ answer=()=>({status:403,body:{error:"capability_denied"}});const refused=heldWords(await readHeld(B.patient),"en");assert.match(refused,/^Not checked, because your job may not see these areas: billing, .*referrals\. Ask/);assert.doesNotMatch(refused,/was found|Not read/);
+ answer=()=>({status:403,body:{error:"workforce_shift_inactive"}});assert.match(heldWords(await readHeld(B.patient),"en"),/^Not read: billing/,"off shift is not a missing right");
  answer=()=>null;const none=heldWords(await readHeld(B.patient),"en");assert.match(none,/^Not read: billing, appointments, insurance, pharmacy, blood bank, theatre, transport, referrals\.$/,"silence is never called nothing");
  answer=url=>who(url)??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:url.includes("billing-and-cashier")?{body:{OPEN_BILL:1,DEPOSIT:1}}:null);
  const p=await mount(h(load(web+"components/records/RecordsScreen.tsx").RecordsScreen,{screen:"merge-approval-and-history",role:"records"}));await settle();

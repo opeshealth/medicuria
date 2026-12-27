@@ -46,9 +46,14 @@ export const MESSAGES:Binding={
  /* A held message stays held after it was asked for, so the open requests are read too: two approved ones would deliver it twice. */
  read:async()=>{
   const r=await integ("messages");if(!r.ok||!r.items.some(m=>s((m as R).status)==="QUARANTINED"))return r;
-  const [asked,dead]=await Promise.all([integ("replay_requests"),integ("dead_letters")]);
+  const [asked,dead,plans,tries]=await Promise.all([integ("replay_requests"),integ("dead_letters"),integ("delivery_schedules"),integ("delivery_attempts")]);
   // An attempt that failed for good frees the message only once a person advised sending it again.
   const freed=new Set(dead.ok?dead.items.filter(d=>s((d as R).resolution)==="REPLAY_RECOMMENDED").map(d=>s((d as R).replay_id)):[]);
+  // Planned tries that ran out of time before the first one sent nothing: the message may be asked for again.
+  if(plans.ok&&tries.ok){
+   const tried=new Set(tries.items.map(t=>s((t as R).replay_id)));
+   for(const p of plans.items)if(s((p as R).status)==="EXPIRED"&&!tried.has(s((p as R).replay_id)))freed.add(s((p as R).replay_id));
+  }
   const open=new Map(asked.ok?asked.items.filter(q=>["REQUESTED","APPROVED_PENDING_DELIVERY"].includes(s((q as R).status))&&!freed.has(s((q as R).id))).map(q=>[s((q as R).message_id),s((q as R).status)]):[]);
   return {...r,items:r.items.map(m=>({...(m as R),_asked:asked.ok?open.get(s((m as R).id))??"":"UNREAD"}))};
  },map:(r,ctx)=>row(s(r.id),stateOf(r.status),

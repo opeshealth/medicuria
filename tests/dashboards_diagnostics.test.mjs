@@ -186,6 +186,16 @@ test("pharmacist: low stock, near expiry and out of stock are counted by medicin
  assert.equal(diag.SOURCES.pharmacy.find(s=>s.id==="stock").cap,undefined,"the service gives the whole stock: a long list is not 'at least'");
  for(const [lang,word] of [["en","Store supplies: Gloves"],["fr","Fournitures du magasin : Gloves"]])assert.ok(view("pharmacy",lang,{...reads,references:ok([])}).includes(word),word);
 });
+test("pharmacist: a medicine with a reorder level and no batch ever received is named in the stock alerts",()=>{
+ const E="0A1B2C3D-0000-4000-8000-00000000000",entries=[{id:E+"1",code:"PARA",name:"Paracetamol"},{id:E+"2",code:"AMOX",name:"Amoxicillin"},{id:E+"3",code:"IBU",name:"Ibuprofen"}];
+ const reads={...pharmacyReads(),references:ok([{productCode:"PARA",reorderLevel:"100"},{productCode:"AMOX",reorderLevel:"20"}]),
+  stock:ok([{batchId:"a1",productCode:"AMOX",status:"ACTIVE",unit:"BOX",onHand:0,reserved:0,available:0,expiryDate:"2027-12-01"}])};
+ const v=diag.pharmacyView(reads,NOW,{today:"2026-12-04",entries,soonDays:90});
+ assert.deepEqual(v.lowStock.map(m=>m.name),["Amoxicillin","Paracetamol"]);
+ assert.deepEqual(v.neverHeld.map(m=>m.name),["Paracetamol"],"no level, no alert; an empty batch already has its own line");
+ assert.deepEqual(v.outOfStock.map(b=>b.batchId),["a1"]);
+ assert.match(readFileSync(path.join(root,"apps/web/components/dashboards/diagnostics/DiagnosticsDashboard.tsx"),"utf8"),/known\(lowPhase\)\?v\.neverHeld:\[\]\)\.map\(m=>\(\{[^}]*units:"0",word:w\("Out","Rupture"\)/);
+});
 test("laboratory: statuses, bench STAT first, overdue critical results; TAT and QC are honestly not connected",()=>{
  const v=diag.labView(labReads(),NOW);
  assert.deepEqual(v.bench.map(s=>s.specimenId),["s2","s1"]);

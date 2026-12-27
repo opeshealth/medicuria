@@ -28,6 +28,7 @@ import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
 import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
+import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
 import {useW} from "./words";
@@ -120,7 +121,8 @@ function ReceiptCharts({rows,tick}:{rows:R[];tick:number}){
 
 /** The drawn QR code of the receipt: the address of the document check with this receipt's number ("RC-" says it is a receipt, "DEP-" a deposit, not an invoice). */
 function ReceiptQr({no,kind="RC"}:{no:string;kind?:"RC"|"DEP"}){
- const src=useMemo(()=>{try{const q=qrcode(0,"M");q.addData(window.location.origin+"/verify?doc="+kind+"-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no,kind]);
+ const [site,setSite]=useState("");useEffect(()=>{let live=true;void readPublicOrigin().then(()=>{if(live)setSite(publicOrigin());});return ()=>{live=false;};},[]);
+ const src=useMemo(()=>{if(!site)return "";try{const q=qrcode(0,"M");q.addData(site+"/verify?doc="+kind+"-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no,kind,site]);
  return src?<img src={src} width={84} height={84} alt={"QR "+kind+"-"+no}/>:null;
 }
 

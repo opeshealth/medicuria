@@ -78,7 +78,7 @@ public final class StayDetails {
   var visitDoctor=VisitDoctorReads.responsible(c,t,f,encounter);
   if(cur!=null&&visitDoctor.isPresent()){
    if(!visitDoctor.get().equals(visitDoctorThen))cur.put("responsibleDoctorId",visitDoctor.get().toString());
-   cur.put("visitDoctorId",visitDoctor.get().toString());
+   if(!visitDoctor.get().toString().equals(cur.get("responsibleDoctorId")))cur.put("visitDoctorId",visitDoctor.get().toString());
   }
   res.put("revision",cur==null?0:cur.get("revision"));
   res.put("details",cur);
@@ -133,7 +133,10 @@ public final class StayDetails {
   try(PreparedStatement s=ps(c,"SELECT revision,encounter_id,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,recorded_by FROM adt_stay_details WHERE tenant_id=? AND facility_id=? AND command_id=?",t,f,ch.command());
       ResultSet r=s.executeQuery()){
    if(r.next()){
-    boolean same=encounter.equals(r.getObject(2,UUID.class))&&reason.equals(r.getString(3))&&Objects.equals(ch.responsibleDoctor(),r.getObject(4,UUID.class))
+    // Saved without a doctor, then repeated after a lost answer: the page now shows the doctor of the visit and sends that one back unchanged.
+    UUID kept=r.getObject(4,UUID.class);
+    boolean doctor=Objects.equals(ch.responsibleDoctor(),kept)||kept==null&&ch.seenSent()&&ch.responsibleDoctor().equals(ch.seenDoctor());
+    boolean same=encounter.equals(r.getObject(2,UUID.class))&&reason.equals(r.getString(3))&&doctor
      &&diet.equals(r.getString(5))&&allergies.equals(r.getString(6))&&ch.resuscitationStatus().equals(r.getString(7))&&a.actorId().equals(r.getObject(8,UUID.class));
     if(!same)throw new Refused("command_id_reused");
     return new Outcome(true,r.getInt(1));
@@ -149,13 +152,14 @@ public final class StayDetails {
   UUID chosen=ch.responsibleDoctor(),beside=null;
   if(visit!=null&&chosen!=null){
    UUID answers=VisitDoctorReads.responsible(c,t,f,encounter).orElse(null),shown=ch.seenSent()?ch.seenDoctor():stored;
-   // The ward's own entry that still stands beside the visit: whoever may assign settles it by saving; nobody else loses it.
+   // The ward's own entry that still stands beside the visit. Saving something else keeps it there and never moves the visit;
+   // the visit moves only when the person names a doctor (the page then says it saw the doctor of the visit).
    boolean standing=chosen.equals(stored)&&answers!=null&&answers.equals(storedVisit);
-   if(!chosen.equals(answers)&&(answers==null||standing||!chosen.equals(shown))){
+   if(!chosen.equals(answers)&&(answers==null||!chosen.equals(shown))){
     boolean changed;
     try{changed=visit.change(a,encounter,patient,chosen,now);}catch(VisitDoctor.NotChanged meanwhile){throw new Refused("visit_doctor_not_changed");}
     if(!changed)beside=answers;
-   }
+   }else if(standing&&!chosen.equals(answers))beside=answers;
   }
   try(PreparedStatement s=ps(c,"INSERT INTO adt_stay_details(tenant_id,facility_id,encounter_id,revision,command_id,patient_id,admission_reason,responsible_doctor_id,diet,allergies,resuscitation_status,author_is_prescriber,recorded_by,recorded_at,visit_doctor_then) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?::uuid)",
     t,f,encounter,rev,ch.command(),patient,reason,ch.responsibleDoctor(),diet,allergies,ch.resuscitationStatus(),prescriber,a.actorId(),now,beside)){s.executeUpdate();}

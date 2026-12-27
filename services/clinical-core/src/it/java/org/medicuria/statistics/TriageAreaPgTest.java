@@ -146,6 +146,25 @@ final class TriageAreaPgTest {
   row(elsewhere,"triage.deaths_on_emergency_visits","","0");
  }
 
+ /** Brought in dead: one figure in both areas, only once confirmed, and not a death of the hospital. */
+ @Test void peopleBroughtInDeadAreCountedTheSameInBothAreas()throws Exception{
+  UUID arrived=patient(f.fac,"male",null),waiting=patient(f.fac,"female",null);
+  UUID one=UUID.randomUUID(),two=UUID.randomUUID();
+  event(arrived,one,"OUTCOME",staff,at("08:00"));event(arrived,one,"OUTCOME_CONFIRMED",UUID.randomUUID(),at("08:10"));
+  event(waiting,two,"OUTCOME",staff,at("09:00"));
+  StatPeriod period=new StatPeriod(DAY,DAY,ZoneOffset.UTC,Instant.now());
+  String mortality=f.inTx(reader,c->new MortalityArea().compute(c,period)).toJson(),json=compute(reader);
+  row(json,"triage.dead_on_arrival","","1");row(mortality,"mortality.brought_in_dead","","1");
+  row(json,"triage.deaths_on_emergency_visits","","0");
+  row(compute(f.who(f.tenant,f.fac2,Set.of("statistics:read"))),"triage.dead_on_arrival","","0");
+ }
+ private void event(UUID patient,UUID caseId,String kind,UUID who,Timestamp when)throws SQLException{
+  try(Connection c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO emergency_case_events(tenant_id,facility_id,event_id,command_id,case_id,patient_id,kind,code,content_digest,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,'DEAD_ON_ARRIVAL',?,?,?)",
+    f.tenant,f.fac,UUID.randomUUID(),UUID.randomUUID(),caseId,patient,kind,DIGEST,who,when);
+  }
+ }
+
  @Test void emergencyRegistrationsQueueEntriesAndWaitForTheBoundFacility()throws Exception{
   UUID er=point("ER");
   UUID walkIn=patient(f.fac,"female",LocalDate.of(2000,3,10)),transfer=patient(f.fac,null,null),routine=patient(f.fac,"male",LocalDate.of(1970,1,1));
@@ -173,7 +192,8 @@ final class TriageAreaPgTest {
   assertEquals(1,quality(json,"triage.emergency_registration_never_queued"));
   assertEquals(0,quality(json,"triage.emergency_completed_without_start"));
   for(String gap:List.of("acuity_of_cases_not_queued","awaiting_triage_assessment"))assertEquals("RESTRICTED_SOURCE",gap(json,"triage."+gap),gap);
-  for(String gap:List.of("dead_on_arrival","referred_from_emergency"))assertEquals("NO_SOURCE_FIELD",gap(json,"triage."+gap),gap);
+  assertEquals("NO_SOURCE_FIELD",gap(json,"triage.referred_from_emergency"));
+  assertNull(gap(json,"triage.dead_on_arrival"));row(json,"triage.dead_on_arrival","","0");
   // Admission and death of emergency visits are counted now, from the encounter linked to the queue entry.
   for(String counted:List.of("emergency_visits_admitted","deaths_on_emergency_visits","queued_cases_by_priority"))assertNull(gap(json,"triage."+counted),counted);
   row(json,"triage.emergency_visits_admitted","","0");

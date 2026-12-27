@@ -470,6 +470,8 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  const storeWord=w("Store supplies: ","Fournitures du magasin : ");
  const alerts:{key:string;name:string;units:string;word:string;cls:string;to:string;href?:string}[]=[...v.expired.map(r=>({key:"x"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Expired","Périmé"),cls:"Urgent",to:g.stock,href:batchHref(r.batchId)??medicineHref(r.productCode)})),
   ...v.outOfStock.map(r=>({key:"o"+show(r.batchId),name:medicine(r.productCode),units:"0",word:w("Out","Rupture"),cls:"Urgent",to:g.stock,href:stockViewHref("out")})),
+  // A medicine with an approved reorder level and no batch ever received is out as well: no batch line can name it.
+  ...(known(lowPhase)?v.neverHeld:[]).map(m=>({key:"h"+m.id,name:m.listed?m.name:medicine(m.code),units:"0",word:w("Out","Rupture"),cls:"Urgent",to:g.stock,href:medicineHref(m.ref)})),
   // Low with nothing left at all already stands as Out.
   ...(known(lowPhase)?v.lowStock.filter(m=>Object.values(m.available).some(x=>x>0)):[]).map(m=>({key:"l"+m.id,name:m.listed?m.name:medicine(m.code),units:quantityText(m.available,m.units.length>1,lang),word:w("Low","Bas"),cls:"Urgent",to:g.stock,href:medicineHref(m.ref)})),
   ...v.nearExpiry.map(m=>({key:"n"+m.id,name:m.listed?m.name:medicine(m.code),units:Math.round((Date.parse(m.nearest)-Date.parse(day??facilityToday()))/864e5)+w(" d"," j"),word:w("Expiring","Expire bientôt"),cls:"Pending",to:g.stock,href:medicineHref(m.ref)})),

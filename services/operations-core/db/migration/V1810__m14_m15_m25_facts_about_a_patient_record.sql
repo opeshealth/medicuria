@@ -29,18 +29,27 @@ CREATE POLICY operations_scoped_patient_facts ON medicuria_operations.patient_fa
  USING (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid)
  WITH CHECK (cell_id=NULLIF(current_setting('medicuria.cell',true),'')::uuid AND facility_id=NULLIF(current_setting('medicuria.facility',true),'')::uuid);
 GRANT SELECT,INSERT ON medicuria_operations.patient_facts TO medicuria_operations_runtime;
--- p is text because a theatre case keeps its patient as text. Runs with the caller's rights, so row-level security applies.
-CREATE FUNCTION medicuria_operations.patient_is_deceased(c uuid,f uuid,p text) RETURNS boolean LANGUAGE sql STABLE AS $f$
- SELECT COALESCE((SELECT x.kind='DECEASED' FROM medicuria_operations.patient_facts x WHERE x.cell_id=c AND x.facility_id=f
-  AND x.patient_ref=CASE WHEN p ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN p::uuid END AND x.kind IN('DECEASED','DEATH_CORRECTED') ORDER BY x.revision DESC LIMIT 1),false) $f$;
 -- The record itself and every record merged into it, also through another merged record. A merge that was undone does not count.
 CREATE FUNCTION medicuria_operations.patient_records(c uuid,f uuid,p uuid) RETURNS uuid[] LANGUAGE sql STABLE AS $f$
  WITH RECURSIVE inforce AS (SELECT DISTINCT ON (x.patient_ref) x.patient_ref,x.kind,x.kept_ref FROM medicuria_operations.patient_facts x
    WHERE x.cell_id=c AND x.facility_id=f AND x.kind IN('MERGED','UNMERGED') ORDER BY x.patient_ref,x.revision DESC),
   records(id) AS (SELECT p UNION SELECT i.patient_ref FROM inforce i JOIN records r ON i.kept_ref=r.id WHERE i.kind='MERGED')
  SELECT array_agg(id) FROM records $f$;
-REVOKE ALL ON FUNCTION medicuria_operations.patient_fact_guard(),medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid) TO medicuria_operations_runtime;
+-- Every record of the same person, in both directions: those merged into this one, the one it was merged into, and the others merged there. A merge that
+-- was undone does not count. The registry's own rule is the same (V1241): a person is dead when one of the records in force together says so.
+CREATE FUNCTION medicuria_operations.patient_person(c uuid,f uuid,p uuid) RETURNS uuid[] LANGUAGE sql STABLE AS $f$
+ WITH RECURSIVE person(id) AS (SELECT p UNION
+  SELECT CASE WHEN x.patient_ref=r.id THEN x.kept_ref ELSE x.patient_ref END FROM person r JOIN medicuria_operations.patient_facts x
+   ON x.cell_id=c AND x.facility_id=f AND x.kind='MERGED' AND (x.patient_ref=r.id OR x.kept_ref=r.id)
+   AND NOT EXISTS(SELECT 1 FROM medicuria_operations.patient_facts y WHERE y.cell_id=c AND y.facility_id=f AND y.patient_ref=x.patient_ref AND y.kind IN('MERGED','UNMERGED') AND y.revision>x.revision))
+ SELECT array_agg(id) FROM person $f$;
+-- p is text because a theatre case keeps its patient as text. Runs with the caller's rights, so row-level security applies.
+CREATE FUNCTION medicuria_operations.patient_is_deceased(c uuid,f uuid,p text) RETURNS boolean LANGUAGE sql STABLE AS $f$
+ SELECT EXISTS(SELECT 1 FROM (SELECT DISTINCT ON (x.patient_ref) x.kind FROM medicuria_operations.patient_facts x WHERE x.cell_id=c AND x.facility_id=f
+  AND x.patient_ref=ANY(medicuria_operations.patient_person(c,f,CASE WHEN p ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN p::uuid END))
+  AND x.kind IN('DECEASED','DEATH_CORRECTED') ORDER BY x.patient_ref,x.revision DESC) latest WHERE latest.kind='DECEASED') $f$;
+REVOKE ALL ON FUNCTION medicuria_operations.patient_fact_guard(),medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid),medicuria_operations.patient_person(uuid,uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION medicuria_operations.patient_is_deceased(uuid,uuid,text),medicuria_operations.patient_records(uuid,uuid,uuid),medicuria_operations.patient_person(uuid,uuid,uuid) TO medicuria_operations_runtime;
 -- The write fence of the hospital cell (M39) covers the new table too.
 SELECT medicuria_operations_fence.m39_attach_cell_write_fence();
 COMMIT;

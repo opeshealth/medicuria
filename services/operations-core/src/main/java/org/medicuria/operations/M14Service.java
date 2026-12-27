@@ -153,6 +153,8 @@ public final class M14Service {
  }
  /** Surgeon and team of the case plus the on-shift holders of these rights. */
  List<UUID> caseTeamAnd(Actor a,UUID caseId,String... rights){List<UUID> all=new ArrayList<>(caseTeam(a,caseId));all.addAll(onShift(a,rights));return all;}
+ /** Surgeon and team of the case plus the holders of this right, on shift or, when nobody is, all of them. */
+ List<UUID> caseTeamAndAll(Actor a,UUID caseId,String right){List<UUID> all=new ArrayList<>(caseTeam(a,caseId));all.addAll(onShiftOrAll(a,right));return all;}
  /** " · Room 2" when the case has a room; it lets the reader find the case without naming the patient. */
  static String inRoom(Map<String,Object> c){return c.get("room_code")==null?"":" · "+c.get("room_code");}
  /** M14 facility setting, stored value or shipped default (call inside the scoped transaction). */

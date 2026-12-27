@@ -24,7 +24,8 @@ import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,StateMessage,type Tone} from "../dashboards/kit";
 import {Save,ShieldCheck,GitMerge,RefreshCw,Check,Printer,UserPlus,PencilLine,Users} from "lucide-react";
 import {identityCardPrintPath} from "../../lib/print-bound/source-links";
-import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
+import {recordNumber,sexLabel,ageOf} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
 import {CHANGE_REASONS,EVIDENCE_KINDS,codeLabel,evidenceRef,inList} from "../../lib/registry/governed-codes";
@@ -166,7 +167,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <dl className={s.facts}><div><dt>{t.name}</dt><dd><strong>{sel.legalName??"—"}</strong></dd></div><div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
-    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth?showDate(sel.dateOfBirth,lang,"UTC"):(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
+    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth?showDate(sel.dateOfBirth,lang,"UTC"):ageLine(ageOf(null,sel.estimatedAgeYears),lang)||"—"}{sel.dateOfBirth&&ageLine(ageOf(sel.dateOfBirth),lang)?" ("+ageLine(ageOf(sel.dateOfBirth),lang)+")":""}</dd></div>
     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl>
    {(()=>{const href=identityCardPrintPath(sel.patientId,sel.identityStatus,sel.mergedInto,sel.legalName);return href?<p><a className={s.secondary} href={href}><Printer size={20} aria-hidden="true"/>{t.printCard}</a></p>:null;})()}</Panel>}
   {screen==="M01-S02"&&<div className={styles.panel}>

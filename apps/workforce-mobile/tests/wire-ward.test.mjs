@@ -362,10 +362,10 @@ test('anaesthesia chart: one note with the readings and their time', async () =>
 });
 test('today’s operations: read by state, so old ones never hide them', async () => {
   const at = new Date().toISOString();
-  const calls = hospital({ ...NAMES, [`GET ${O}/cases`]: ({ query }) => (query.state === 'BOOKED' ? [{ caseId: C, patientRef: P, procedureCode: 'APPENDIX', laterality: 'RIGHT', surgeonId: W, priority: 'URGENT', roomCode: 'OT1', scheduledStart: at, scheduledEnd: at, state: 'BOOKED', version: 2 }] : []), [`GET ${O}/config`]: [{ kind: 'PROCEDURE', code: 'APPENDIX', labelEn: 'Appendix', labelFr: 'Appendice', status: 'ACTIVE' }, { kind: 'X', code: 'Y', labelEn: '', labelFr: '', status: 'ACTIVE' }, { kind: 'X', code: 'Z', labelEn: '', labelFr: '', status: 'ACTIVE' }], 'GET hr/hr/staff-directory': { items: [] } });
+  const calls = hospital({ ...NAMES, [`GET ${O}/cases`]: ({ query }) => (query.state === 'BOOKED' ? [{ caseId: C, patientRef: P, procedureCode: 'APPENDIX', laterality: 'RIGHT', surgeonId: W, priority: 'URGENT', roomCode: 'OT1', scheduledStart: at, scheduledEnd: at, state: 'BOOKED', version: 2, patientDeceased: true }] : []), [`GET ${O}/config`]: [{ kind: 'PROCEDURE', code: 'APPENDIX', labelEn: 'Appendix', labelFr: 'Appendice', status: 'ACTIVE' }, { kind: 'X', code: 'Y', labelEn: '', labelFr: '', status: 'ACTIVE' }, { kind: 'X', code: 'Z', labelEn: '', labelFr: '', status: 'ACTIVE' }], 'GET hr/hr/staff-directory': { items: [] } });
   const [r] = await SCREENS['w-theatre-list'].list.load(ctx('theatre'));
   assert.equal(r.title, 'Test Person');
-  assert.match(r.sub, /Appendix · Right/);
+  assert.match(r.sub, /^Patient deceased · Appendix · Right/);
   assert.ok(calls.filter((c) => c.path === `${O}/cases`).every((c) => c.query.state));
   assert.equal(SCREENS['w-theatre-list'].rowActions['Sign in'].href(r, ctx('theatre')), `/(staff)/theatre/${C}`);
 });

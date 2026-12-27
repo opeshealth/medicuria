@@ -346,6 +346,16 @@ test("the home counts deposits in the cash received, as the cashier does, and sa
   assert.ok(readFileSync(path.join(root,"apps/web/components/analytics/director/"+f+".tsx"),"utf8").includes(fr),fr);
  ANSWERS={};
 });
+test("the reports give the same total received as the money page, and none when the deposits are not known",async()=>{
+ ANSWERS={"money-summary":SUMMARY};
+ let page=await open("?view=reports");
+ const total=()=>[...page.host.querySelectorAll(".cx-kpi")].find(x=>/^Total received/.test(x.textContent));
+ assert.match(words(total()),/127 000 XAF/);
+ assert.match(words(row(page.host,"Payments of bills")),/123 000 XAF/);assert.match(words(row(page.host,"Total received")),/127 000 XAF/);await page.done();
+ ANSWERS={"money-summary":{items:[{currency:"XAF",revenueMinor:123000,invoicedMinor:150000,owedByInsurersMinor:8000}]}};
+ page=await open("?view=reports");assert.match(words(total()),/^Total received—$/);assert.doesNotMatch(words(total()),/123 000/);await page.done();
+ ANSWERS={};
+});
 test("money with an older or silent service: not read or not recorded, never zero",async()=>{
  ANSWERS={"supplier-debts":404,"money-summary":{items:[{currency:"XAF",revenueMinor:123000,invoicedMinor:150000,owedByInsurersMinor:8000}]},
   "proxy/shifts":{items:[{closedAt:"2026-12-22T18:00:00Z",currency:"XAF",countedCashMinor:9000,openingFloatMinor:1000,paidOutMinor:500,varianceMinor:0}]}};

@@ -45,7 +45,7 @@ type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseI
  /** First delivery: when the consultation started and the staff member who started it (null until it is started). */
  startedAt?:string|null;startedBy?:string|null;
  /** Arrival flow 2026-12-09: the day's queue number from registration and the registered age and sex, when the server sends them. */
- queueNumber?:number|string|null;ageYears?:number|null;ageEstimated?:boolean;administrativeSex?:string|null;
+ queueNumber?:number|string|null;ageYears?:number|null;ageMonths?:number|null;ageEstimated?:boolean;administrativeSex?:string|null;
  /** Minutes since the patient was queued, counted by clinical-core when it answered. */
  waitedMinutes?:number|null;
  /** Shown when the server sends them (drawing 2026-12-13): the record number, the reason for the visit with the triage time. */

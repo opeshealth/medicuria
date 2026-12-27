@@ -79,7 +79,7 @@ export function StaffRegister(){
    <DwChips label={t("Status","Statut")} value={status} onChange={s=>{setStatus(s);setPage(0);}} chips={[{key:"",label:t("All","Tous")},...Object.keys(STAFF_STATUS).map(k=>({key:k,label:statusLabel(k)}))]}/>
    <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("Search this list","Chercher dans la liste")} count={state.data?`${rows.length} / ${state.data.total}`:undefined}
     filters={<><DwSelect label={t("Department","Service")} value={dept} onChange={v=>{setDept(v);setPage(0);}}><option value="">{t("All","Tous")}</option>{org?.departments.map(d=><option key={d.id} value={d.id}>{departmentName(d.name,lang)}</option>)}</DwSelect>
-     <DwSelect label={t("Job","Poste")} value={job} onChange={setJob}><option value="">{t("All","Tous")}</option>{jobs.map(j=><option key={j} value={j}>{j}</option>)}</DwSelect></>}/>
+     <DwSelect label={t("Job","Poste")} value={job} onChange={setJob}><option value="">{t("All","Tous")}</option>{jobs.map(j=><option key={j} value={j}>{jobTitle(j,lang)}</option>)}</DwSelect></>}/>
    {state.phase==="loading"&&!state.data?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:rows.length?
     <DwTable cols={header} keys={rows.map(r=>r.id)} label={t("Staff register","Registre du personnel")}
      rows={rows.map(r=>[<DwWho key="w" name={`${r.givenName} ${r.familyName}`} sub={idOf(r)} onOpen={()=>router.push(HR_PATH.file(r.id))}/>,deptName(r.departmentCode),hired(r),

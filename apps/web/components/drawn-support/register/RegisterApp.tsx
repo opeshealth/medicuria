@@ -6,6 +6,7 @@
  * register shows the drawn layout with a "Not connected" line and its steps disabled; a step with no service says why and never changes a row.
  */
 import {DeceasedNote} from "../../registry/DeathMark";
+import {PATIENT_DECEASED,saysDeceased} from "../../../lib/registry/deceased-words";
 import {DateInput} from "../../ui/DateInput";
 import Link from "next/link";
 import {usePathname,useRouter,useSearchParams} from "next/navigation";
@@ -248,7 +249,7 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
   body=<>
    <p className="crumb"><button type="button" className="lnk" onClick={()=>open(null)}>{screen.n[lang]}</button> / {row.id}</p>
    {head(<>
-    <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}{waitsFor(row)&&<span className="pill info">{waitsFor(row)}</span>}
+    <Pill spec={spec} st={row.st} lang={lang}/>{row.mark&&<span className="pill warn">{row.mark[lang]}</span>}{saysDeceased(row.raw)&&<span className="pill urg">{PATIENT_DECEASED[lang]}</span>}{waitsFor(row)&&<span className="pill info">{waitsFor(row)}</span>}
     {acts.map(stepBtn)}
     {screen.create&&mayCreate&&fillOf(row)&&<button type="button" className="button-primary b" onClick={()=>startNew(row)}><Plus aria-hidden="true"/><span>{screen.create.l[lang]}</span></button>}
     {screen.create&&conn?.correct&&!looks&&<button type="button" className="button-secondary b" onClick={()=>setDialog({kind:"correct",row})}><Pencil aria-hidden="true"/><span>{r.correct}</span></button>}
@@ -298,7 +299,7 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
      <tbody>{list.map(x=>{const a=steps(x)[0],A=a?iconOf(a.icon):null,waits=!a&&screen.create&&mayCreate&&!!fillOf(x);const urgent=["urg","crit"].includes(toneOf(spec,x.st));
       return <tr key={x.key} className={urgent?css.rurg:undefined}>
        {cols.map((f,i)=><td key={f.k} data-l={f.l[lang]}><div>{i===0?<><b>{who(x,f)||shown(x,f)||x.id}</b><small>{who(x,f)&&shown(x,f)!==x.id?shown(x,f)+" · "+x.id:x.id}</small></>:shown(x,f)}</div></td>)}
-       <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/>{x.mark&&<span className="pill warn">{x.mark[lang]}</span>}{waitsFor(x)&&<span className="pill info">{waitsFor(x)}</span>}</div></td>
+       <td data-l={r.state}><div><Pill spec={spec} st={x.st} lang={lang}/>{x.mark&&<span className="pill warn">{x.mark[lang]}</span>}{saysDeceased(x.raw)&&<span className="pill urg">{PATIENT_DECEASED[lang]}</span>}{waitsFor(x)&&<span className="pill info">{waitsFor(x)}</span>}</div></td>
        <td data-l={r.open}><div>
         <button type="button" className="button-secondary b" onClick={()=>open(x)}><Eye aria-hidden="true"/><span>{r.open}</span></button>
         {a&&A&&<button type="button" className="button-primary b" disabled={!!running} aria-busy={running===x.key+a.id||undefined} onClick={()=>void take(a,x)}><A aria-hidden="true"/><span>{a.l[lang]}</span></button>}

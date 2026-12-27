@@ -11,8 +11,9 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import q from "./triage-queue.module.css";
-import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {yearsOld} from "../../../lib/facility-format";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {ageOf} from "../../../lib/registry/patient-search";
+import {identityAge} from "../../../lib/consultation/queue-row-words.mjs";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
@@ -101,7 +102,7 @@ export default function TriageQueueWorkspace(){
  useFacilityProfile();
  const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null;dob:string|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null;ageMonths:number|null;ageEstimated:boolean;dob:string|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
  /** Whether a priority or a name of the list shown was refused or not read: said in one line, never left silent (F-08, F-09). */
  const [annUnread,setAnnUnread]=useState(false),[nameUnread,setNameUnread]=useState(false);
  const [arriving,setArriving]=useState<string|null>(null),[arrivingTicket,setArrivingTicket]=useState<string|undefined>(undefined),[arrivalOpen,setArrivalOpen]=useState(false);
@@ -150,8 +151,8 @@ export default function TriageQueueWorkspace(){
     const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
-    const age=dob?yearsOld(dob,facilityToday()):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-    setIdentity(p=>({...p,[patient]:{status,name,age,dob}}));
+    const {ageYears:age,ageMonths,ageEstimated}=ageOf(dob,v.estimatedAgeYears);
+    setIdentity(p=>({...p,[patient]:{status,name,age,ageMonths,ageEstimated,dob}}));
    }catch{unread=true;/* identity stays unknown */}
   }
   if(!controller.signal.aborted)setNameUnread(unread);
@@ -378,7 +379,7 @@ export default function TriageQueueWorkspace(){
  }
  // The drawn row has one button; the name opens the panel above the list with this patient's facts, other steps and links (keyboard too).
  const openPanel=(r:Row)=>{setFocusedCaseId(r.caseId);requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());};
- const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}<SameNameNote is={same.get(r.patientId)} lang={locale==="fr"?"fr":"en"}/></>;
+ const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identityAge(identity[r.patientId],locale)?" · "+identityAge(identity[r.patientId],locale):""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}<SameNameNote is={same.get(r.patientId)} lang={locale==="fr"?"fr":"en"}/></>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
  const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";

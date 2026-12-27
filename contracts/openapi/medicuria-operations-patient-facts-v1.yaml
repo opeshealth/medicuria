@@ -6,6 +6,7 @@ info:
     The patient registry (M01) tells theatre, the blood bank and transport that a patient has died, that this was corrected, that a record was merged into
     another, or that a merge was undone. The caller is the registry's relay with its own principal and m37:patient_facts only. The event id is the
     Idempotency-Key: a repeat records nothing twice and sends no second message. Nothing is cancelled; the lists of M14, M15 and M25 carry patientDeceased.
+    A death counts for every record merged with that one, until the merge is undone; a merge of a dead and a living record tells the same people as a death.
 servers:
   - url: /
 security:

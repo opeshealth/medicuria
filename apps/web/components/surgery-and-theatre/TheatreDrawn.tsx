@@ -26,6 +26,8 @@ import {printNurseList} from "../nursing/NursePrintSheet";
 import type {CaseRow,ConfigRow,Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {Card,Chips,Empty,Head,Kpis,Line,Pill,SearchBox,Table} from "../drawn-work/DrawnWork";
 import {TheatreShell} from "./TheatreShell";
+import {CaseDeceased} from "./CaseDeceased";
+import {nameAndDeath} from "../../lib/registry/deceased-words";
 import {w13} from "../drawn-work/words13";
 import {OPEN_STATES,URGENCY,csv,dash,get,phaseOf,readCases,screenForState,type Phase} from "./theatre-data";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
@@ -144,7 +146,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
    const key=word(d); if(days.has(key))days.set(key,(days.get(key)??0)+1);}
   return [...days.entries()];
  },[openCases,locale]);
- const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",who(c.patientRef),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);
+ const printRows=shown.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",nameAndDeath(who(c.patientRef),c,locale),procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",stateWord(c.state)]);
  if(embedded&&phase!=="ready")return null;
   const frame=(children:React.ReactNode)=><div lang={locale} data-theatre-drawn=""><TheatreShell>{children}</TheatreShell></div>;
   if(phase==="loading")return frame(<StateMessage kind="loading" message={t.loading} lang={locale}/>);
@@ -160,7 +162,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
   /* The drawn schedule: one card for each room, then the week. */
   const schedule=<>
    {byRoom.map(([room,list],n)=><Card key={room} id={"th-room-"+n} title={room}>
-    {list.length===0?<Empty>{t.noRoomCases}</Empty>:<Table caption={room} cols={[t.time,t.patient,t.procedure,t.room,t.state,""]} rows={list.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
+    {list.length===0?<Empty>{t.noRoomCases}</Empty>:<Table caption={room} cols={[t.time,t.patient,t.procedure,t.room,t.state,""]} rows={list.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[c.scheduledStart?showTime(c.scheduledStart):"—",<><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={locale}/></>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
      stateWord(c.state)+(c.priority==="EMERGENCY"?" · "+stateLabel(c.priority,locale):""),openLink(c)]}))}/>}
    </Card>)}
    <Card id="th-week" title={t.week}><Table caption={t.week} cols={[t.day,t.cases]} numeric={[1]} rows={week.map(([d,n])=>({key:d,cells:[d,String(n)]}))}/></Card>
@@ -174,7 +176,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
     {key:"notready",icon:ListChecks,label:t.kNotReady,value:booked.length,tone:booked.length?"urg":undefined}]}/>
 
    {nextCase&&<Card id="th-next" title={t.nextCase+" — "+who(nextCase.patientRef)}>
-    <small>{procLabel(nextCase.procedureCode)} · {stateWord(nextCase.state)}{nextCase.scheduledStart?" · "+showTime(nextCase.scheduledStart):""}</small>
+    <small>{procLabel(nextCase.procedureCode)} · {stateWord(nextCase.state)}{nextCase.scheduledStart?" · "+showTime(nextCase.scheduledStart):""}<CaseDeceased of={nextCase} lang={locale}/></small>
     {nextDetail&&<div className="cx-row" role="group" aria-label={t.who}>
      {(["SIGN_IN","TIME_OUT","SIGN_OUT"] as const).map(ph=>{
       const st=String(nextDetail.phaseStatus?.[ph]??"");
@@ -196,7 +198,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
      <span className="cx-count" role="status">{shown.length} / {openCases.length}</span>
     </div>
     {shown.length===0?<Empty>{t.noCases}</Empty>:<Table caption={t.today} cols={[t.time,t.patient,t.procedure,t.room,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
-     c.scheduledStart?showTime(c.scheduledStart):"—",<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
+     c.scheduledStart?showTime(c.scheduledStart):"—",<><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={locale}/></>,procLabel(c.procedureCode),roomLabel(c.roomCode)??"—",
      stateWord(c.state)+(c.priority==="EMERGENCY"?" · "+stateLabel(c.priority,locale):""),openLink(c)]}))}/>}
     {embedded&&<div className="cx-row">{printBtn}{exportBtn}</div>}
    </section>
@@ -204,7 +206,7 @@ export function TheatreDrawnHome({embedded}:{embedded?:boolean}){
    {!embedded&&schedule}
 
    <Card id="th-missing" title={w13(locale==="fr"?"fr":"en","Booked and not yet done")}>
-    {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<b key="p">{who(c.patientRef)}</b>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
+    {booked.length===0?<Empty>{t.noMissing}</Empty>:<Table caption={t.missing} cols={[t.patient,t.procedure,t.state,""]} rows={booked.map(c=>({key:c.caseId,cells:[<><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={locale}/></>,procLabel(c.procedureCode),t.bookedWord,openLink(c)]}))}/>}
    </Card>
 
    {!embedded&&<div className="cx-grid2">

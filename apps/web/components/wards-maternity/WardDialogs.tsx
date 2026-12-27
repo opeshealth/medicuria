@@ -183,10 +183,10 @@ export const WARD_DIALOGS={
    const asked=await bff("beds","POST","admission-request/"+e,{idempotencyKey:askId(commandId),body:{commandId:askId(commandId),patientId:who,reason:reason.slice(0,500),wardId:v.ward}});
    if(!asked.ok)return tr(l,["Admission requested, but the ward was not kept with it; try again.","Admission demandée, mais le service n’a pas été enregistré avec elle ; réessayez."]);
    // Stay details (V820): found through the bed, or through the open visit when there is no bed yet, so the reason and doctor are written now.
-   const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
+   const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;visitDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null,responsibleDoctorSeenId:d?.responsibleDoctorId??null, // no doctor chosen: the one already responsible stays
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null,responsibleDoctorSeenId:(v.doctor?d?.visitDoctorId:null)??d?.responsibleDoctorId??null, // no doctor chosen: the one already responsible stays; one chosen is compared with the doctor who gets the results
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
     if(!w.ok&&w.error==="visit_doctor_not_changed")return serverMessage(w.error,l);
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);

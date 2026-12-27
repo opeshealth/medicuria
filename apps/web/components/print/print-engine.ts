@@ -199,7 +199,7 @@ function footHtml(job:PrintJob,letter:Paper):string{
  const by=doc.printedBy??job.printedBy,copy=typeof doc.copyNumber==="number"?" · "+esc(own("copy",lang))+" "+doc.copyNumber:stored?"":`<span data-release-slot> · ${esc(own("copy",lang))} <span data-release-copy>—</span></span>`;
  const footer=h.footer?`<p class="mc-lh-line mc-lh-pre">${esc(h.footer)}</p>`:"",band=[h.name,h.address].filter(Boolean).join(" · ");
  const page=s.pageNumbers&&!letter.startsWith("receipt")?`<b><span data-page></span></b>`:"";
- return `<div class="mc-lh mc-lh-${letter} mp-foot">${doc.mark?`<div class="mp-void">${esc(doc.mark)}</div>`:""}<footer class="mc-lh-foot">${code}<div class="mc-lh-m">${code?`<b class="mp-scan">${esc(own(doc.checkCode&&!qr?"code":"scan",lang))}<span data-release-code>${qr&&doc.checkCode&&!(doc.footLines??[]).some(x=>x.includes(doc.checkCode!))?" · "+esc(doc.checkCode):""}</span></b>`:""}${footer}${doc.business?"":m(esc(h.confidentiality??own("confidential",lang)))}${(doc.footLines??[]).map(x=>m(esc(x))).join("")}${s.printedBy?m(esc(by?own("printedBy",lang)+" "+by+" · ":own("printed",lang)+" ")+esc(job.printedAt)+copy):copy?m(copy.replace(" · ","")):""}</div><div class="mc-lh-pg">${page}<span>Medicuria</span></div></footer>${doc.plain||!(band||h.phone)?"":`<div class="mc-lh-band"><span>${esc(band)}</span><span>${esc(h.phone??"")}</span></div>`}</div>`;
+ return `<div class="mc-lh mc-lh-${letter} mp-foot">${doc.mark?`<div class="mp-void">${esc(doc.mark)}</div>`:""}<footer class="mc-lh-foot">${code}<div class="mc-lh-m">${code?`<b class="mp-scan">${esc(own(doc.checkCode&&!qr?"code":"scan",lang))}<span data-release-code>${qr&&doc.checkCode&&!(doc.footLines??[]).some(x=>x.includes(doc.checkCode!))?" · "+esc(doc.checkCode):""}</span></b>`:""}${footer}${doc.business||doc.record==="stored"?"":m(esc(h.confidentiality??own("confidential",lang)))}${(doc.footLines??[]).map(x=>m(esc(x))).join("")}${s.printedBy?m(esc(by?own("printedBy",lang)+" "+by+" · ":own("printed",lang)+" ")+esc(job.printedAt)+copy):copy?m(copy.replace(" · ","")):""}</div><div class="mc-lh-pg">${page}<span>Medicuria</span></div></footer>${doc.plain||!(band||h.phone)?"":`<div class="mc-lh-band"><span>${esc(band)}</span><span>${esc(h.phone??"")}</span></div>`}</div>`;
 }
 /** Head of the second and following sheets: whose hospital, which paper, which patient. */
 function runningHtml({doc,lang,hospital:h}:PrintJob,letter:Paper,withName:boolean):string{
@@ -226,7 +226,9 @@ export function layOut(d:Document,root:HTMLElement,job:PrintJob):Laid{
  return layOnce(d,root,job);
 }
 /** bare: the last sheet is nearly empty. */
-function layOnce(d:Document,root:HTMLElement,job:PrintJob):Laid&{bare?:boolean}{
+function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean}{
+ // A stored copy carries its own lines (doc.footLines): what the hospital wrote in its settings later never stands on it.
+ const job=asked.doc.record==="stored"?{...asked,hospital:{...asked.hospital,hours:null,footer:null}}:asked;
  const {doc,settings:s,lang}=job,paper=paperOf(job),roll=isRoll(paper),label=doc.kind==="label";
  root.className="mp-root";root.lang=lang==="both"?"fr":lang;
  Object.assign(root.dataset,{text:s.textSize,colour:s.colour,lines:s.tableLines,view:root.dataset.view??"paper"});

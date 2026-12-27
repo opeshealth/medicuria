@@ -19,6 +19,7 @@ import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 import {printNurseList} from "../nursing/NursePrintSheet";
 import {Card,Head} from "../drawn-work/DrawnWork";
+import {nameAndDeath} from "../../lib/registry/deceased-words";
 import {pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
@@ -42,7 +43,7 @@ export function TheatreRegisters(){
  const identities=usePatientIdentities([...cases.map(c=>c.patientRef),...(operated??[]).map(c=>c.patientRef),...(implants.data?.items??[]).map(i=>i.patientRef??""),...(incidents.data?.items??[]).map(i=>i.patientRef??"")].filter(Boolean));
  const proc=(code:string)=>{const r=config.find(x=>x.kind==="PROCEDURE"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
  const room=(code:string|null)=>{const r=config.find(x=>x.kind==="ROOM"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
- const rows=useMemo(()=>open.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",patientLabel(identities[c.patientRef],l),proc(c.procedureCode),c.roomCode?room(c.roomCode):"—",stateLabel(c.state,l)]),
+ const rows=useMemo(()=>open.map(c=>[c.scheduledStart?showTime(c.scheduledStart):"—",nameAndDeath(patientLabel(identities[c.patientRef],l),c,l),proc(c.procedureCode),c.roomCode?room(c.roomCode):"—",stateLabel(c.state,l)]),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [open,identities,config,l]);
  const dayOf=(at:string|null|undefined)=>at?facilityDayOf(at):null;

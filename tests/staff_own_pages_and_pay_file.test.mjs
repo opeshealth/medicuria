@@ -117,3 +117,10 @@ test("the accounting entry of an approved run opens; the staff card is issued by
  const s=read("apps/web/components/hr/people/StaffFile.tsx");
  assert.match(s,/!own&&s\.status==="ACTIVE"&&p\.caps\.can\(M24\.staffManage\)===true&&<Row><Btn label=\{t\("Issue the staff card"/);assert.ok(isAllowed("POST",`staff/${U(1)}/card`));
 });
+test("a job title is given in the reader's language in the pay file, the certificate, the new accounts and the menu",()=>{
+ const pay=read("apps/web/components/hr/pay/Staff.tsx"),add=read("apps/web/components/identity-and-access/admin-it/StaffOnboarding.tsx");
+ assert.match(pay,/<PayHead title=\{name\} sub=\{`\$\{jobTitle\(d\.positionTitle,lang\)\}/);assert.match(pay,/position:jobTitle\(d\.positionTitle,lang\)/);
+ assert.doesNotMatch(add,/p\.positionTitle\|\|"—"/);assert.equal(add.match(/jobTitle\(p\.positionTitle,lang\)\|\|"—"/g).length,2);
+ assert.match(read("apps/web/components/app-shell/AppShell.tsx"),/translatedJobTitle\(me\.title,lang\)/);
+ assert.match(read("apps/web/components/hr/people/StaffRegister.tsx"),/value=\{j\}>\{jobTitle\(j,lang\)\}</);assert.match(read("apps/web/components/hr/people/DepartmentDesk.tsx"),/jobTitle\(x\.jobTitle,lang\)/);
+});

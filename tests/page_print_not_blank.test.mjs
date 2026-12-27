@@ -50,6 +50,24 @@ test("Ctrl+P with a preview open presses that preview's Print; without one it pr
  }finally{globalThis.window=keep.window;globalThis.document=keep.document;globalThis.requestAnimationFrame=keep.raf;globalThis.fetch=keep.fetch;}
 });
 
+test("another paper or language after a lost reply is another print; the same one keeps its command",async()=>{
+ const {commandFor}=await import("../apps/web/components/print/print-release.ts"),last={id:"",of:""},a={documentKind:"BILL",documentRef:"x",paper:"A4"};
+ const first=commandFor(last,a);assert.equal(commandFor(last,{...a}),first);
+ const other=commandFor(last,{...a,paper:"A5"});assert.notEqual(other,first);assert.notEqual(commandFor(last,{...a,paper:"A5",language:"fr"}),other);
+});
+test("the check code carries the configured address, and the one of the page only while that is not known",async()=>{
+ const R=await import("../apps/web/components/print/print-release.ts"),keep={window:globalThis.window,fetch:globalThis.fetch},rel={verificationPath:"/verify?doc=1"};
+ globalThis.window={location:{origin:"http://workstation:3999"}};
+ try{
+  globalThis.fetch=async()=>{throw new Error("away");};await R.readPublicOrigin();assert.equal(R.verifyUrlOf(rel),"http://workstation:3999/verify?doc=1");
+  globalThis.fetch=async()=>({ok:true,json:async()=>({origin:"https://hospital.test"})});await R.readPublicOrigin();assert.equal(R.verifyUrlOf(rel),"https://hospital.test/verify?doc=1");
+ }finally{globalThis.window=keep.window;globalThis.fetch=keep.fetch;}
+});
+test("a refused print without the preview opens the window with the reason; a stored copy keeps its code from the browser menu",()=>{
+ const s=read("apps/web/components/print/PrintPreview.tsx");
+ assert.match(s,/if\(refused\)\{setNote\(refused\);return false;\}/);assert.match(s,/if\(done\)\{onClose\(\);return;\}[\s\S]{0,200}setShownAnyway\(true\)/);assert.doesNotMatch(s,/print\(\)\.then\(onClose\)/);
+ assert.match(s,/if\(!numbered\)copy\.classList\.add\("mp-off"\)/);
+});
 test("reception and nursing sheets print through the one print preview, never from a pop-up a browser can block",()=>{
  for(const f of ["apps/web/components/dashboards/office/ReceptionOutputs.tsx","apps/web/components/nursing/NursePrintSheet.tsx"]){
   const s=read(f);assert.doesNotMatch(s,/window\.open\(/,f);assert.match(s,/from "\.\.\/(\.\.\/)?print\/PrintPreview"/,f);assert.doesNotMatch(s,/openPrintFrame|srcdoc|@page/,f);

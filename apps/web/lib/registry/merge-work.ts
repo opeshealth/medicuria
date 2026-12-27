@@ -15,23 +15,29 @@ const HELD:{url:string;part:{en:string;fr:string};kinds:Record<string,{en:string
  {url:"/api/operations/proxy/M25/merge-check/",part:{en:"transport",fr:"transport"},kinds:{TRIP:{en:"transport not finished",fr:"transport non terminé"}}},
  {url:"/api/referrals/proxy/merge-check/",part:{en:"referrals",fr:"références"},kinds:{REFERRAL:{en:"referral not finished",fr:"référence non terminée"}}}];
 
-export type Held={counts:Record<string,number>;unread:number[]};
-/** Reads every part. A part that refuses, is silent or gives no number is "not read", never "nothing". */
+export type Held={counts:Record<string,number>;unread:number[];/** Parts this job has no right to see: nobody looked there. */denied?:number[]};
+/** Reads every part. A part that is refused to this job is "not checked"; one that fails, is silent or gives no number is "not read", never "nothing". */
 export async function readHeld(patientId:string):Promise<Held>{
- const held:Held={counts:{},unread:[]};
+ const held={counts:{} as Record<string,number>,unread:[] as number[],denied:[] as number[]};
  await Promise.all(HELD.map(async(h,i)=>{
   try{
    const r=await fetch(h.url+patientId.toLowerCase(),{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+   if(r.status===403){
+    // A shift that has not started is not a missing right: that part is read once the person is on shift.
+    const why=await r.json().catch(()=>null) as {error?:unknown}|null;
+    (why?.error==="workforce_shift_inactive"?held.unread:held.denied).push(i);return;
+   }
    const d=r.ok?await r.json() as Record<string,unknown>:null,kinds=Object.keys(h.kinds);
    if(!d||!kinds.every(k=>Number.isInteger(d[k])))held.unread.push(i);else for(const k of kinds)held.counts[k]=d[k] as number;
   }catch{held.unread.push(i);}
  }));
- held.unread.sort();return held;
+ held.unread.sort();held.denied.sort();return held;
 }
-/** "Under the record that closes: 1 open bill, 2 appointments …", then what could not be read. */
+/** "Under the record that closes: 1 open bill, 2 appointments …", then what this job may not see, then what could not be read. */
 export function heldWords(held:Held,lang:"en"|"fr"):string{
- const fr=lang==="fr",some=HELD.flatMap(h=>Object.entries(h.kinds)).filter(([k])=>held.counts[k]>0).map(([k,w])=>held.counts[k]+" "+w[lang]);
+ const fr=lang==="fr",denied=held.denied??[],parts=(of:number[])=>of.map(i=>HELD[i].part[lang]).join(", "),some=HELD.flatMap(h=>Object.entries(h.kinds)).filter(([k])=>held.counts[k]>0).map(([k,w])=>held.counts[k]+" "+w[lang]);
  return [some.length?(fr?"Aussi sous le dossier à fermer : ":"Also under the record that closes: ")+some.join(", ")+(fr?". La fusion ne les déplace pas : traitez-les ou reprenez-les sur le dossier conservé.":". The merge does not move these: settle them, or take them up again on the record kept.")
-   :held.unread.length<HELD.length?(fr?"Aucune facture, aucun rendez-vous ni autre élément trouvé sous le dossier à fermer.":"No bill, appointment or other item was found under the record that closes."):"",
-  held.unread.length?(fr?"Non lu : ":"Not read: ")+held.unread.map(i=>HELD[i].part[lang]).join(", ")+".":""].filter(Boolean).join(" ");
+   :held.unread.length+denied.length<HELD.length?(fr?"Aucune facture, aucun rendez-vous ni autre élément trouvé sous le dossier à fermer.":"No bill, appointment or other item was found under the record that closes."):"",
+  denied.length?(fr?"Non vérifié, car votre poste n’y a pas accès : ":"Not checked, because your job may not see these areas: ")+parts(denied)+(fr?". Demandez à ces services si quelque chose reste ouvert.":". Ask these services whether something is still open there."):"",
+  held.unread.length?(fr?"Non lu : ":"Not read: ")+parts(held.unread)+".":""].filter(Boolean).join(" ");
 }

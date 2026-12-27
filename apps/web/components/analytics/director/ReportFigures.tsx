@@ -14,10 +14,10 @@ import {departmentName} from "../../../lib/service-names";
 import {before,change} from "../../../lib/office-reports/figures";
 import {Figures,SheetCard,periodWords,type Figure,type Sheet} from "../../office-reports/OfficeReports";
 import {OW} from "../../office-reports/words";
-import {AREAS,addDays,bucketsOf,dayStart,listOf,num,rowOf,useRead,type DRow} from "./shared";
+import {AREAS,addDays,bucketsOf,dayStart,listOf,num,receivedOf,rowOf,useRead,type DRow} from "./shared";
 import type {Director} from "./context";
 
-const MONEY=[["revenueMinor","Received from patients","Reçu des patients"],["depositsMinor","Deposits received","Acomptes reçus"],["insurersPaidMinor","Paid by insurers","Payé par les assureurs"],
+const MONEY=[["revenueMinor","Payments of bills","Paiements de factures"],["depositsMinor","Deposits received","Acomptes reçus"],["receivedMinor","Total received","Total reçu"],["insurersPaidMinor","Paid by insurers","Payé par les assureurs"],
  ["paidBackMinor","Paid back to patients","Remboursé aux patients"],["invoicedMinor","Invoiced","Facturé"]] as const;
 
 export function ReportFigures({w}:{w:Director}){
@@ -30,14 +30,16 @@ export function ReportFigures({w}:{w:Director}){
  const move=(now:number|null,was:number|null)=>{const c=now===null||was===null?null:change(now,was);return !c||c.pct===null?"—":(c.pct>0?"+":"")+c.pct+" %";};
  /* A currency nothing was received in is left out of an answer: that is zero only when the answer itself was read. */
  const money=Array.isArray(periodSum)?periodSum as DRow[]:[],amount=(rows:unknown,c:string,f:string):number|null=>{if(!Array.isArray(rows))return null;const x=(rows as DRow[]).find(r=>String(r.currency)===c);
+  /* Bills and deposits together, as the cashier counts; unknown when the service does not give the deposits. */
+  if(x&&f==="receivedMinor")return receivedOf(x);
   return x?typeof x[f]==="number"?x[f] as number:null:0;};
  const act:{a:StatArea;k:string;label:string;icon:LucideIcon}[]=[{a:"outpatient",k:"outpatient.consultations_completed",label:tr("Outpatients","Consultants"),icon:Stethoscope},{a:"triage",k:"triage.emergency_registrations",label:tr("Emergencies","Urgences"),icon:Siren},
   {a:"inpatient",k:"inpatient.admissions",label:tr("Admissions","Admissions"),icon:BedDouble},{a:"surgery",k:"surgery.cases_completed",label:tr("Operations","Interventions"),icon:Activity}];
  const seen=act.filter(x=>areaState(period,x.a).kind!=="hide");
  const figures:Figure[]=[
-  ...(periodSum===null?[{icon:Banknote,label:tr("Received from patients","Reçu des patients"),value:"…"}]:!Array.isArray(periodSum)?[{icon:Banknote,label:tr("Received from patients","Reçu des patients"),value:"—",sub:tr("Could not be read","N’a pas pu être lu")}]
-   :money.flatMap(x=>{const c=String(x.currency),show=(n:number)=>m(n,c);return ([["revenueMinor",tr("Received from patients","Reçu des patients"),Banknote],["invoicedMinor",tr("Invoiced","Facturé"),FileText]] as const).map(([f,label,icon])=>{const now=amount(periodSum,c,f);
-    return {icon,label:label+(money.length>1?" · "+c:""),value:now===null?"—":show(now),now:now??undefined,was:now===null?null:amount(oldSum,c,f),show,tone:f==="revenueMinor"?"ok" as const:undefined};});})),
+  ...(periodSum===null?[{icon:Banknote,label:tr("Total received","Total reçu"),value:"…"}]:!Array.isArray(periodSum)?[{icon:Banknote,label:tr("Total received","Total reçu"),value:"—",sub:tr("Could not be read","N’a pas pu être lu")}]
+   :money.flatMap(x=>{const c=String(x.currency),show=(n:number)=>m(n,c);return ([["receivedMinor",tr("Total received","Total reçu"),Banknote],["invoicedMinor",tr("Invoiced","Facturé"),FileText]] as const).map(([f,label,icon])=>{const now=amount(periodSum,c,f);
+    return {icon,label:label+(money.length>1?" · "+c:""),value:now===null?"—":show(now),now:now??undefined,was:now===null?null:amount(oldSum,c,f),show,tone:f==="receivedMinor"?"ok" as const:undefined};});})),
   ...seen.map(x=>{const st=areaState(period,x.a),r=rowOf(perRows,x.k),now=num(r);
    return {icon:x.icon,label:x.label,value:st.kind==="loading"?"…":st.kind==="fail"?"—":r?displayValue(r,L):"—",now:now??undefined,was:now===null||areaState(old,x.a).kind!=="ready"?null:num(rowOf(oldRows,x.k)),sub:st.kind==="fail"?st.text:undefined};})];
  const rows=[...money.flatMap(x=>{const c=String(x.currency);return MONEY.map(([f,en,fr])=>{const now=amount(periodSum,c,f),was=amount(oldSum,c,f);return [tr(en,fr)+(money.length>1?" · "+c:""),now===null?"—":m(now,c),was===null?"—":m(was,c),move(now,was)];});}),

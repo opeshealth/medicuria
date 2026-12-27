@@ -6,7 +6,7 @@
  * vital-sign alerts from M06 observation alerts. Women in labour (midwife) come from the maternity service. Requests
  * waiting for a bed come from M04 adt/admission-requests (V1163): approval first (Open), then Give a bed. A list that cannot be read says so.
  */
-import {stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
+import {RESULTS_GO_TO,resultsDoctor,stayReason,type StayReasonRead} from "../../lib/beds/stay-reason";
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {Bed,BedDouble,Clock,DoorOpen,HeartPulse,NotebookPen,Play,Siren,UserPlus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
@@ -121,16 +121,16 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  /* The drawn Reason column: the admission reason with the responsible doctor under it, from each stay's details (GET beds stay-details, the read
     the ward record uses). Read four at a time; a stay whose details cannot be read keeps "—". */
  const staff=useWardNames();
- const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null}>>({});
+ const [stayWhy,setStayWhy]=useState<Record<string,{reason:string;doctor:string|null;results:string|null}>>({});
  useEffect(()=>{
   let live=true;const ids=occupied.map(b=>b.encounterId).filter((x):x is string=>!!x);
   void (async()=>{
-   const found:Record<string,{reason:string;doctor:string|null}>={};
+   const found:Record<string,{reason:string;doctor:string|null;results:string|null}>={};
    for(let i=0;i<ids.length;i+=4){
     await Promise.all(ids.slice(i,i+4).map(async id=>{
-     const r=await bff<StayReasonRead&{details?:{responsibleDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
+     const r=await bff<StayReasonRead&{details?:{responsibleDoctorId?:string|null;visitDoctorId?:string|null}|null}>("beds","GET","stay-details/"+id.toLowerCase());
      const why=r.ok?stayReason(r.data):null,doctor=r.ok?r.data?.details?.responsibleDoctorId:null;
-     if(why)found[id]={reason:why,doctor:typeof doctor==="string"?doctor:null};
+     if(why)found[id]={reason:why,doctor:typeof doctor==="string"?doctor:null,results:r.ok?resultsDoctor(r.data?.details):null};
     }));
     if(!live)return;
    }
@@ -162,7 +162,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
  // Open goes to the patient's ward record, as drawn; the record needs the patient and the stay to read and save.
  const patientRows=occupied.map(b=>({key:b.bedId,urgent:Boolean(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now),cells:[
   <span key="b"><BedMark/>{b.bed}</span>,<b key="n">{who(b.patientId)}</b>,
-  b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}</small></>}</span>:"—",
+  b.encounterId&&stayWhy[b.encounterId]?.reason?<span key="r">{stayWhy[b.encounterId].reason}{stayWhy[b.encounterId].doctor&&<><br/><small>{staff(stayWhy[b.encounterId].doctor!)}{stayWhy[b.encounterId].results&&" · "+pick(l,...RESULTS_GO_TO)+" "+staff(stayWhy[b.encounterId].results!)}</small></>}</span>:"—",
   b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<now?<Pill key="a" tone="waiting">{pick(l,"Round overdue","Tournée en retard")}</Pill>:b.lastNews2!=null?"NEWS2 "+b.lastNews2:"—",
   <Pill key="s" tone="info">{pick(l,"Admitted","Admis")}</Pill>,
   b.patientId?<Link key="o" className="button-secondary b" style={{whiteSpace:"nowrap"}} href={recordHref(b)}><Play aria-hidden="true"/><span>{w("Open")}</span></Link>:null]}));

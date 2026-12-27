@@ -1,5 +1,7 @@
 "use client";
 import {DeceasedNote} from "../registry/DeathMark";
+import {CaseDeceased} from "./CaseDeceased";
+import {nameAndDeath} from "../../lib/registry/deceased-words";
 import {SIGN_IN_AGAIN,stayOpen} from "../../lib/ui/forget-on-new-person";
 import {shortCode} from "../../lib/registry/patient-number.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -397,10 +399,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   const shown=(active==="all"?inStep:inStep.filter(c=>c.state===active)).sort((p,q)=>URGENCY.indexOf(p.priority)-URGENCY.indexOf(q.priority)||String(p.scheduledStart??"9").localeCompare(String(q.scheduledStart??"9")));
   return <section className="cx-card" aria-label={t.worklist}>
    <div className="ch"><h2>{t.worklist}</h2><div className="cx-row"><ListButtons l={l} file="theatre-cases" title={["Theatre cases","Cas du bloc"]} cols={[["Patient","Patient"],["Procedure","Acte"],["Room","Salle"],["Start","Début"],["Priority","Priorité"],["State","État"]]}
-    rows={shown.map(c=>[who(c.patientRef),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality),c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),state(c.priority),state(c.state)])}/></div></div>
+    rows={shown.map(c=>[nameAndDeath(who(c.patientRef),c,l),label("PROCEDURE",c.procedureCode)+" · "+state(c.laterality),c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),state(c.priority),state(c.state)])}/></div></div>
    <Chips label={t.worklist} items={tabs} active={active} onChange={setTab}/>
    {shown.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={t.worklist} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={shown.map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
-    <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
+    <><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={l}/></>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
     <Pill key="pr" tone={c.priority==="EMERGENCY"?"critical":c.priority==="URGENT"?"urgent":"idle"}>{state(c.priority)}</Pill>,<>{pill(c.state)}{waitsForTime(c.displacedAt)}</>,
     <button key="o" className="button-secondary b" type="button" onClick={()=>screen==="M14-S02"?openOn("M14-S01",c.caseId):setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
   </section>;
@@ -412,7 +414,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   return <section className="cx-card" aria-label={w("Handed over")} data-theatre-handed-over="">
    <div className="ch"><h2>{w("Handed over")}</h2></div>
    {done.length===0?<Empty>{t.noCases}</Empty>:<DTable caption={w("Handed over")} cols={[t.patient,t.procedure,t.room,t.start,t.priority,t.state,""]} rows={done.map(c=>({key:c.caseId,cells:[
-    <b key="p">{who(c.patientRef)}</b>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
+    <><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={l}/></>,<>{label("PROCEDURE",c.procedureCode)} · {state(c.laterality)}</>,c.roomCode?label("ROOM",c.roomCode):"—",when(c.scheduledStart),
     <Pill key="pr" tone={c.priority==="EMERGENCY"?"critical":c.priority==="URGENT"?"urgent":"idle"}>{state(c.priority)}</Pill>,pill(c.state),
     <button key="o" className="button-secondary b" type="button" onClick={()=>setSelected(c.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></button>]}))}/>}
   </section>;

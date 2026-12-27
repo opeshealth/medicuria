@@ -24,7 +24,7 @@ import {screenOffered} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
 import {Seal} from "../brand/Brand";
 import {useHospitalName} from "../../lib/hospital-name";
-import {departmentName} from "../../lib/service-names";
+import {departmentName,jobTitle as translatedJobTitle} from "../../lib/service-names";
 import type {DisplaySize} from "../../lib/app-shell/display-size";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {DrawnReception,DrawnSidebar,OnlyScreens,SidebarRoutes} from "./ShellControls";
@@ -586,7 +586,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const personName=me?.name??staffTitle(state.account??state.user,lang);
  const menuTitle=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.name??null:null;
  const jobTitle=menuTitle?(lang==="fr"?frenchRoleTitle(menuTitle)??JOB_TITLES.find(card=>card.menu===effectiveRoleKey&&card.en===menuTitle)?.fr??staffTitle(menuTitle,"fr"):menuTitle):null;
- const titleLine=jobTitle&&jobTitle!==personName?jobTitle:me?.title&&me.title!==personName?me.title:null;
+ const titleLine=jobTitle&&jobTitle!==personName?jobTitle:me?.title&&me.title!==personName?translatedJobTitle(me.title,lang):null;
  const receptionist=useMemo(()=>reception?{name:personName,job:titleLine}:null,[reception,personName,titleLine]);
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.

@@ -22,6 +22,16 @@ test("a recorded death is said wherever theatre, blood bank, transport and the w
  assert.match(web("components/surgery-and-theatre/usePatientCards.ts"),/deceased:v\.deceased===true/);
  const p=web("components/shared-pickers/pickers.tsx");assert.match(p,/Deceased/);assert.match(p,/Décédé/);
 });
+test("every theatre, blood bank and transport list says that the patient of a line has died, in English and French",async()=>{
+ const {PATIENT_DECEASED,saysDeceased,nameAndDeath}=await import("../apps/web/lib/registry/deceased-words.ts");
+ assert.deepEqual({...PATIENT_DECEASED},{en:"Patient deceased",fr:"Patient décédé"});
+ for(const yes of [{patientDeceased:true},{patient_deceased:true},{reservation:{patientDeceased:true}}])assert.ok(saysDeceased(yes));
+ for(const no of [null,undefined,{},{patientDeceased:false},{patient_deceased:null},{reservation:null}])assert.equal(saysDeceased(no),false);
+ assert.equal(nameAndDeath("A B",{patientDeceased:true},"fr"),"A B · Patient décédé");assert.equal(nameAndDeath("A B",{},"fr"),"A B");
+ for(const [f,n] of [["TheatreHome",1],["TheatreDrawn",4],["M14Workbench",2]])assert.equal(web("components/surgery-and-theatre/"+f+".tsx").match(/<CaseDeceased of=/g)?.length,n,f);
+ assert.match(web("components/drawn-support/register/RegisterApp.tsx"),/saysDeceased\(x\.raw\)&&<span/);
+ assert.equal(web("components/blood-bank/BloodBankWorkbench.tsx").match(/render:reservedFor/g)?.length,2);assert.match(web("components/blood-bank/EmergencyReleases.tsx"),/x\.patientDeceased===true/);
+});
 test("the merge page names a part that did not answer, and counts what theatre holds",()=>{
  const read={counts:{THEATRE_CASE:1},unread:[4,7]};
  assert.match(heldWords(read,"en"),/1 operation not finished.*Not read: blood bank, referrals\.$/);
@@ -64,6 +74,14 @@ test("one age for one patient: months under two years, an estimate says so",()=>
  assert.equal(ageLine(ageOf("2026-05-20",null,now),"en"),"7 months");assert.equal(ageLine(ageOf("2026-05-20",null,now),"fr"),"7 mois");
  assert.equal(ageLine(ageOf("1992-12-27",null,now),"en"),"34 years");assert.match(ageLine(ageOf(null,40,now),"en"),/40 years \(est/);
  assert.match(rowFacts({administrativeSex:"female",ageYears:0,ageMonths:7},"en"),/7 months/);
+});
+test("no page writes the years of a patient by hand: a baby is never 0 years, an estimate says so",()=>{
+ const report=web("components/dashboards/doctor/drawn/ResultReport.tsx"),calls=report.match(/rowFacts\(\{[^}]*\}/g)??[];
+ assert.equal(calls.length,2,"the paper and the preview of a result");
+ for(const c of calls)assert.match(c,/ageMonths:who\.ageMonths,ageEstimated:who\.ageEstimated/);
+ for(const f of ["components/registry/PatientSearch.tsx","components/registry/RegistryWorkbench.tsx","components/nursing/NurseTriage.tsx","components/nursing/NurseTriageAgain.tsx","app/workforce/clinical/TriageQueueWorkspace.tsx"]){
+  const page=web(f);assert.match(page,/(identityAge|ageLine)\(/,f);assert.doesNotMatch(page,/age\+" "\+t\.years|"~"\+sel\.estimatedAgeYears/,f);
+ }
 });
 test("sex and birth date read the same on every page and paper",()=>{
  assert.equal(sexLabel("male","fr"),"Masculin");assert.equal(sexLabel("female","fr"),"Féminin");

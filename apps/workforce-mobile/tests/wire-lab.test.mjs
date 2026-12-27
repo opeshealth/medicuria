@@ -641,6 +641,14 @@ test('blood unit: waiting for payment and an emergency release are said on the u
   assert.equal(b.status.label, 'Set aside|Réservée'); assert.match(fact(b, 'Emergency release'), /not known/);
 });
 
+test('blood unit and blood request: a recorded death is said on the line, in both languages', async () => {
+  const u = { unitId: U1, unitRef: 'B1', state: 'RESERVED', groupCode: 'O-', productCode: 'PACKED_RED_CELLS', version: 2, reservation: { patientRef: P1, patientDeceased: true } };
+  hospital({ ...names, [`GET ${B}/units`]: [u, { ...u, unitId: 'e', reservation: { patientRef: P1, patientDeceased: false } }], [`GET ${B}/requests`]: [{ requestId: 'r', patientRef: P1, product: 'PACKED_RED_CELLS', units: 1, urgency: 'ROUTINE', status: 'REQUESTED', version: 1, patientDeceased: true }] });
+  const [a, b] = await SCREENS['w-bb-units'].list.load(blood); assert.match(a.sub, /^Patient deceased/); assert.doesNotMatch(b.sub, /deceased/);
+  const [fr] = await SCREENS['w-bb-units'].list.load({ ...blood, lang: 'fr' }); assert.match(fr.sub, /^Patient décédé/);
+  const asked = await SCREENS['w-bb-requests'].list.load(blood); assert.match(asked.find((r) => r.id === 'r').sub, /^Patient deceased/);
+});
+
 test('blood home: a tested unit is counted as one to approve, not as one to test', async () => {
   (await app('src/shell/session.ts')).setStaffSession('bloodbank', 'Test', 'staff-1', 'jobbloodbankscientist2');
   const u = { state: 'RECEIVED', groupCode: 'O+', productCode: 'PLASMA' };

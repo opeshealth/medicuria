@@ -16,6 +16,7 @@ import {storedCopyDoc} from "../../../lib/billing-and-cashier/stored-copy";
 import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {PrintPreview} from "../../print/PrintPreview";
 import {readPrintBranding} from "../../print/print-branding";
+import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrintSettings} from "../../print/print-settings";
 import type {PaperLang,PrintDoc} from "../../print/print-doc";
 import {Note} from "./Kit";
@@ -32,8 +33,8 @@ export function Preview({doc,title,onClose,onLanguage}:{doc:PrintedDoc|null;titl
  useEffect(()=>{
   if(!id||!doc){setRead(null);return;}
   let live=true;
-  void Promise.all([fetch(printDocumentSrc(id),{credentials:"same-origin",cache:"no-store"}).then(r=>r.ok?r.text():""),readPrintBranding(true)]).then(([html])=>html,()=>"").then(html=>{
-   if(live)setRead({id,paper:html?storedCopyDoc(html,{...doc,title},{day:dayOf,origin:window.location.origin}):null});
+  void Promise.all([fetch(printDocumentSrc(id),{credentials:"same-origin",cache:"no-store"}).then(r=>r.ok?r.text():""),readPrintBranding(true),readPublicOrigin()]).then(([html])=>html,()=>"").then(html=>{
+   if(live)setRead({id,paper:html?storedCopyDoc(html,{...doc,title},{day:dayOf,origin:publicOrigin()}):null});
   });
   return ()=>{live=false;};
  },[id,doc,title]);

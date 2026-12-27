@@ -212,7 +212,7 @@ export function resultPaper({lang,title,number,date,who,patientId,facts,record,c
  // The values stand under a heading, apart from the box of the patient.
  const sections=!first?[]:[first.type==="table"&&!first.title?{...first,title:lang==="fr"?"Résultats":"Results"}:first,...rest];
  return {kind:"document",title,number,date,sections,warnings,record:{kind:record.kind,ref:record.ref,version:record.version,title:title+" · "+record.name},
-  subject:[[t.patient,who?.name??"—"],[t.mrn,recordNumber(patientId)],[t.sexAge,who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang)||"—":"—"],[t.dob,who?.dob?showDate(who.dob,lang,"UTC"):"—"],...facts]};
+  subject:[[t.patient,who?.name??"—"],[t.mrn,recordNumber(patientId)],[t.sexAge,who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang)||"—":"—"],[t.dob,who?.dob?showDate(who.dob,lang,"UTC"):"—"],...facts]};
 }
 /** The titles and the number of the paper of a result. */
 export function paperHead(lang:Lang,lab:LabData|null,img:ImagingData|null,names:StaffList){
@@ -240,7 +240,7 @@ export function ResultPreview({lang,kind,id,name,who,patientId,open,onClose}:Pap
  const print=()=>printDocument(resultPaper({lang,...head,who,patientId,children:<><p><b>{name}</b></p>{body(true)}</>,
   record:{kind:kind==="lab"?"LAB_RESULT":"IMAGING_REPORT",ref:id,version:Number(data?.lab?.report?.reportVersion??data?.img?.study.versionNo??1)||1,name}}),lang);
  return <Drawer title={title} onClose={onClose} width={860} lang={lang}>
-  <PatientWho who={who} lang={lang} line={[who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"",recordNumber(patientId)].filter(Boolean).join(" · ")}/>
+  <PatientWho who={who} lang={lang} line={[who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"",recordNumber(patientId)].filter(Boolean).join(" · ")}/>
   <p><b>{name}</b></p>
   {phase==="reading"&&<p role="status">{t.reading}</p>}{phase==="failed"&&<p role="alert">{t.failed}</p>}{phase==="none"&&<p>{t.noReport}</p>}
   {data&&<Facts rows={head.facts}/>}{body(false)}

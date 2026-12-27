@@ -13,7 +13,7 @@ import {refusalWords} from "./DepartmentRoleFields";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
 import styles from "./people.module.css";
-import {departmentName} from "../../../lib/service-names";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 type Waiting={id:string;departmentName:string;periodStart:string;periodEnd:string;revision:number;submittedAt:string|null;submittedAs:string|null;submittedByName:string|null;shiftCount:number;vacancies:number;version:number};
 type Shift={id:string;templateCode:string;startsAt:string;endsAt:string;familyName:string|null;staffNumber:string|null};
@@ -91,7 +91,7 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
   const word=post==="head"?t("Name the head of department","Nommer le chef de service"):t("Name the assistant head","Nommer l’adjoint au chef de service");
   p.openForm({title:word,ok:held?t("Replace","Remplacer"):t("Save","Enregistrer"),
    intro:d.name+". "+(held?t("This replaces: ","Ceci remplace : ")+(holder??t("name not shown","nom non affiché"))+". ":"")+t("The post gives rights only inside this department and changes no sign-in access.","La fonction ne donne des droits que dans ce service et ne change aucun accès."),
-   fields:[{k:"who",label:t("Person","Personne"),type:"select",req:true,opts:people.map(x=>[x.id,`${x.givenName} ${x.familyName}${x.jobTitle?" · "+x.jobTitle:""}`] as [string,string])},{k:"why",label:t("Reason (optional)","Motif (facultatif)"),type:"area"}],
+   fields:[{k:"who",label:t("Person","Personne"),type:"select",req:true,opts:people.map(x=>[x.id,`${x.givenName} ${x.familyName}${x.jobTitle?" · "+jobTitle(x.jobTitle,lang):""}`] as [string,string])},{k:"why",label:t("Reason (optional)","Motif (facultatif)"),type:"area"}],
    run:(v,key)=>call("POST",`departments/${d.id}/${post}`,{key,body:{[post==="head"?"headStaffId":"assistantStaffId"]:v.who,reason:v.why?.trim()||undefined}}),
    said:x=>waits(x)?t("Asked for. A second person must confirm it before it takes effect.","Demandé. Une seconde personne doit confirmer avant l’effet."):t("Saved. It is in force now.","Enregistré. En vigueur maintenant."),onDone:done});
  };

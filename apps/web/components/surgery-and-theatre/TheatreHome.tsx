@@ -18,6 +18,7 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn
 import {DueRow,Grid2,Hero,HeroLink,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
+import {CaseDeceased} from "./CaseDeceased";
 import {CaesareanCalls} from "../wards-maternity/CaesareanCalls";
 import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
 import {useCssdHome} from "./TheatreCssd";
@@ -112,7 +113,7 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
   <Stack>
    <Card id="th-today" title={w("Today’s theatre list")}>
     {busy?<Empty icon={false}>{loadingWords}</Empty>:todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
-     when(c),<b key="p">{who(c.patientRef)}</b>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
+     when(c),<><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={l}/></>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
    </Card>
    <Grid2>
     <Card id="th-missing" title={w("Missing before theatre")}>

@@ -39,6 +39,12 @@ test("M35 registry/dead-letter panel uses only the M35 proxy policy and confirms
  for(const p of ["event_types","delivery_attempts","dead_letters","delivery_schedules","deliveries/run-due","activate","resolve"])assert.ok(pol.includes(p),p);
  assert.ok(read(root+"components/integrations/IntegrationWorkbench.tsx").includes("<RegistryPanel"));
 });
+test("the message monitor shows the number of attempts in force, never a number written in the page",()=>{
+ const panel=read(root+"components/integrations/RegistryPanel.tsx");
+ assert.match(panel,/x\.key==="delivery_max_attempts"/);
+ assert.match(panel,/t\.noAdapter\.replace\("\{tries\}",tries\)/);
+ for(const line of panel.split("\n").filter(x=>x.includes("noAdapter:")))assert.doesNotMatch(line,/\d/);
+});
 test("M35 client consumes live APIs and cannot synthesize operational records",()=>{
  const ui=read(root+"components/integrations/IntegrationWorkbench.tsx");
  const client=read(root+"lib/integrations/client.ts");

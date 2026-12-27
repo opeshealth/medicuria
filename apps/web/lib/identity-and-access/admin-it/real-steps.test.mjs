@@ -331,3 +331,14 @@ test("a step on a record opens the list of the working page, a new record its fo
   assert.match(bench, /data-older-form="create">\{models\.state==="ready"[^]*?legend=\{t\.enrol\}/);
   assert.ok(bench.indexOf('legend={t.proposeModel}') < bench.indexOf('data-older-form="create"'));
 });
+
+test("a held message whose planned tries ran out of time before the first one is offered for sending again", async () => {
+  const base = {messages: {items: [{id: "m1", status: "QUARANTINED", event_type: "LAB_RESULT"}]}, dead_letters: {items: []},
+    replay_requests: {items: [{id: "q1", message_id: "m1", status: "APPROVED_PENDING_DELIVERY"}]}};
+  const plan = status => ({items: [{id: "s1", replay_id: "q1", status}]}), none = {items: []};
+  const offered = async more => { const [m] = await rows(app({...base, ...more}).load(path.join(here, "bindings/integrations.ts")).MESSAGES); return !!m.also?.includes("retry"); };
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED"), delivery_attempts: none}), true);
+  assert.equal(await offered({delivery_schedules: plan("PENDING"), delivery_attempts: none}), false);
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED"), delivery_attempts: {items: [{id: "t1", replay_id: "q1"}]}}), false);
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED")}), false, "attempts that could not be read free nothing");
+});

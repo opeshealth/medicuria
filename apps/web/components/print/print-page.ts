@@ -56,9 +56,10 @@ function tableOf(t:HTMLTableElement,title:string|undefined):Section[]{
  const rows=[...t.rows].filter(r=>!r.matches(SKIP)&&r.parentElement!==t.tHead&&r.parentElement!==t.tFoot),head=t.tHead?.rows[t.tHead.rows.length-1];
  if(!head&&rows.every(r=>r.cells.length%2===0&&[...r.cells].every((c,i)=>i%2===1||c.tagName==="TH"||r.cells.length===2)))
   return [{type:"facts",title:name,rows:rows.flatMap(r=>[...r.cells].flatMap((c,i):[string,Cell][]=>i%2?[]:[[line(c),cellOf(r.cells[i+1])]]))}];
- // Names with written text beside them read as headings with their text, which keeps its own lines.
+ // Names with written text beside them read as headings with their text, which keeps its own lines. The name of the table stands in each heading: the
+ // conclusion of an earlier, replaced version must never read like the valid one.
  if(rows.length&&rows.every(r=>r.cells.length===2)&&t.querySelector("[data-as-written]"))
-  return rows.map((r,i):Section=>({type:"text",title:(name&&!i?name+" · ":"")+line(r.cells[0]),text:text(r.cells[1])||"—"}));
+  return rows.map((r):Section=>({type:"text",title:(name?name+" · ":"")+line(r.cells[0]),text:text(r.cells[1])||"—"}));
  const heads=head??rows.shift();
  if(!heads)return [];
  // A column that only holds buttons (or nothing) has no place on paper.
@@ -104,8 +105,8 @@ export function sectionsOf(node:Element,warnings?:(string|Toned)[]):Section[]{
   if(e.tagName==="TABLE"){flush();add(tableOf(e as HTMLTableElement,name()));return;}
   if(e.tagName==="DL"){
    flush();
-   // Written answers under their names: each is text under its own heading.
-   if(e.matches("[data-as-written]")){let first=name();for(const d of e.querySelectorAll("dt")){const v=d.nextElementSibling,own=line(d);out.push({type:"text",title:first?first+" · "+own:own,text:(v?text(v):"")||"—"});first=undefined;}return;}
+   // Written answers under their names: each is text under its own heading, with the heading above them all.
+   if(e.matches("[data-as-written]")){const over=name();for(const d of e.querySelectorAll("dt")){const v=d.nextElementSibling,own=line(d);out.push({type:"text",title:over?over+" · "+own:own,text:(v?text(v):"")||"—"});}return;}
    const rows:[string,Cell][]=[];
    for(const d of e.querySelectorAll("dt,dd"))if(!d.closest(SKIP)){if(d.tagName==="DT")rows.push([line(d),""]);else if(rows.length){const last=rows[rows.length-1],v=cellOf(d);last[1]=last[1]?String(typeof last[1]==="object"&&"text" in last[1]?last[1].text:last[1])+", "+line(d):v;}}
    if(rows.length)add([{type:"facts",title:name(),rows}]);return;

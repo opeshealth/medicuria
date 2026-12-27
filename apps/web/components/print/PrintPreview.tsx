@@ -10,11 +10,10 @@ import {Download,FileDown,Minus,Plus,Printer,StretchHorizontal,X} from "lucide-r
 import {InFrontDialog,type InFrontHostApi} from "../dashboards/kit";
 import {call as hrCall} from "../../lib/hr/client";
 import {facilityProfileRead,showTime} from "../../lib/facility-profile";
-import {uuidV4} from "../../lib/uuid";
 import {PRINT_FRAME_SANDBOX} from "../consultation/print-document";
 import {usePrintLetterhead} from "./Letterhead";
 import {readPrintBranding} from "./print-branding";
-import {isPrintKey,recordPrintRelease,releaseRef,verifyUrlOf,type PrintRelease} from "./print-release";
+import {commandFor,isPrintKey,readPublicOrigin,recordPrintRelease,type PrintReleaseRequest,releaseRef,verifyUrlOf,type PrintRelease} from "./print-release";
 import {printAndReturn} from "./print-frame";
 import {languageFor,usePrintSettings,type PrintSettings} from "./print-settings";
 import {words,type Orientation,type PaperLang,type PaperSize,type PrintDoc} from "./print-doc";
@@ -76,11 +75,13 @@ function Opened({doc,lang,onClose,onPrinted,onExport,onLanguage,beforePrint,hint
  const [view,setView]=useState<"paper"|"read">("paper"),[paper,setPaper]=useState(""),[wanted,setWanted]=useState<PaperLang|null>(null);
  const [room,setRoom]=useState(0),[zoom,setZoom]=useState(0),[at]=useState(()=>new Date().toISOString());
  const spoken=doc.lang??wanted??languageFor(doc,settings,lang);
+ // Printed without the preview, and something has to be said: the window opens after all.
+ const [shownAnyway,setShownAnyway]=useState(false);
  // The command of a print that was not answered is sent again with the next press, so that one paper is never counted twice.
- const command=useRef("");
+ const command=useRef({id:"",of:""});
 
  useEffect(()=>{let live=true;
-  void Promise.all([facilityProfileRead(WAIT_MS),readPrintBranding(true),doc.printedBy===undefined?readPerson().then(n=>{if(live)setWho(n);}):null]).then(()=>{if(live)setReady(true);});
+  void Promise.all([facilityProfileRead(WAIT_MS),readPrintBranding(true),readPublicOrigin(),doc.printedBy===undefined?readPerson().then(n=>{if(live)setWho(n);}):null]).then(()=>{if(live)setReady(true);});
   return ()=>{live=false;};},[doc.printedBy]);
  const [size,turned]=paper?paper.split(" ") as [PaperSize,Orientation]:[undefined,undefined];
  const job=useMemo<PrintJob>(()=>({doc,lang:spoken,settings,hospital:doc.issuer?{...hospital,...doc.issuer}:hospital,printedAt:doc.printedAt??showTime(at,{zone:true}),printedBy:who,paper:size,orientation:turned}),[doc,spoken,settings,hospital,at,who,size,turned]);
@@ -104,23 +105,25 @@ function Opened({doc,lang,onClose,onPrinted,onExport,onLanguage,beforePrint,hint
  },[ready,loaded,job,doc,lang,spoken]);
 
  // The sheet is as wide as the window lets it be, at most a little above its real size; a phone shows the same sheet, smaller.
- useEffect(()=>{const f=frame.current;if(!f)return;const o=new ResizeObserver(()=>setRoom(f.clientWidth));o.observe(f);return ()=>o.disconnect();},[]);
+ useEffect(()=>{const f=frame.current;if(!f)return;const o=new ResizeObserver(()=>setRoom(f.clientWidth));o.observe(f);return ()=>o.disconnect();},[shownAnyway]);
  const width=laid?.width??794,fit=room?Math.min(1.25,Math.max(.2,(room-(room<500?14:48))/(width+2))):1,shown=zoom||fit;
  useEffect(()=>{root.current?.style.setProperty("--zoom",String(shown));if(root.current)root.current.dataset.view=view;},[shown,view,laid]);
 
- const print=useCallback(async(say="")=>{
+ /** true: the paper was sent to the printer. */
+ const print=useCallback(async(say=""):Promise<boolean>=>{
   const win=frame.current?.contentWindow,sheets=root.current;
-  if(!win||!sheets||busy.current)return;
+  if(!win||!sheets||busy.current)return false;
   busy.current=true;setNote(say);
   try{
    const refused=await beforePrint?.();
-   if(refused){setNote(refused);return;}
+   if(refused){setNote(refused);return false;}
    let rel:PrintRelease|null=null;
    if(typeof doc.record!=="string"){
     const r=doc.record??{kind:KIND[doc.kind]},kind=/^[A-Z][A-Z0-9_]{1,47}$/.test(r.kind)?r.kind:"DOCUMENT",on=paperOf(job);
-    rel=await recordPrintRelease({documentKind:kind,documentRef:releaseRef(r.ref,kind),documentVersion:r.version,documentTitle:(r.title??words(doc.title,lang)).slice(0,160)||null,purpose:r.purpose,
-     ...(doc.bilingual?{language:spoken}:{}),...(on==="A4"||on==="A5"?{paper:on}:on==="80mm"?{paper:"THERMAL_80" as const}:on==="58mm"?{paper:"THERMAL_58" as const}:{})},command.current||=uuidV4());
-    if(rel)command.current="";else if(!quiet)setNote(t.unrecorded);
+    const release:PrintReleaseRequest={documentKind:kind,documentRef:releaseRef(r.ref,kind),documentVersion:r.version,documentTitle:(r.title??words(doc.title,lang)).slice(0,160)||null,purpose:r.purpose,
+     ...(doc.bilingual?{language:spoken}:{}),...(on==="A4"||on==="A5"?{paper:on}:on==="80mm"?{paper:"THERMAL_80" as const}:on==="58mm"?{paper:"THERMAL_58" as const}:{})};
+    rel=await recordPrintRelease(release,commandFor(command.current,release));
+    if(rel)command.current={id:"",of:""};else if(!quiet||shownAnyway)setNote(t.unrecorded);
     stampSheets(sheets,rel,verifyUrlOf(rel),own("scan",spoken),doc.markCopies?"DUPLICATA · DUPLICATE":null);
    }
    await Promise.all([...sheets.querySelectorAll("img")].map(i=>i.decode().catch(()=>undefined)));
@@ -129,18 +132,23 @@ function Opened({doc,lang,onClose,onPrinted,onExport,onLanguage,beforePrint,hint
    const title=document.title;document.title=win.document.title;
    printAndReturn(win);
    document.title=title;undo();onPrinted?.(rel);
+   return true;
   }finally{busy.current=false;}
- },[beforePrint,doc,job,lang,onPrinted,quiet,settings.copies,spoken,t.unrecorded]);
+ },[beforePrint,doc,job,lang,onPrinted,quiet,shownAnyway,settings.copies,spoken,t.unrecorded]);
 
- // Without the preview: the sheets are printed as soon as they are laid out. When that fails, the window opens and says so.
- const sent=useRef(false),[shownAnyway,setShownAnyway]=useState(false);
- useEffect(()=>{if(quiet&&laid&&!sent.current){sent.current=true;void print().then(onClose);}},[quiet,laid,print,onClose]);
+ // Without the preview: the sheets are printed as soon as they are laid out. When that fails or is refused, the window opens and says so.
+ const sent=useRef(false);
+ useEffect(()=>{if(quiet&&laid&&!sent.current){sent.current=true;void print().catch(e=>{console.error("print",e);setNote(t.failed);return false;}).then(done=>{
+  if(done){onClose();return;}
+  // The window has a frame of its own: the sheets are laid out again in it.
+  root.current=null;setLoaded(false);setLaid(null);setShownAnyway(true);
+ });}},[quiet,laid,print,onClose,t.failed]);
  useEffect(()=>{if(failed)setShownAnyway(true);},[failed]);
 
  // Keys pressed while the sheets have the focus are heard here: Escape closes, Ctrl+P prints this paper.
  const keys=useRef<(e:KeyboardEvent)=>void>(()=>{});
  const onLoad=()=>{frame.current?.contentDocument?.addEventListener("keydown",e=>keys.current(e));setLoaded(true);};
- useBrowserPrint(root,!quiet,beforePrint?t.useButton:"");
+ useBrowserPrint(root,!quiet||shownAnyway,beforePrint?t.useButton:"",typeof doc.record==="string");
  const sheet=<iframe ref={frame} className={css.frame} title={words(doc.title,lang)} tabIndex={0} sandbox={PRINT_FRAME_SANDBOX} srcDoc={SHELL} onLoad={onLoad}/>;
  if(quiet&&!shownAnyway)return <div className={css.away} aria-hidden="true">{sheet}</div>;
 
@@ -168,8 +176,8 @@ function Opened({doc,lang,onClose,onPrinted,onExport,onLanguage,beforePrint,hint
   </div>;}}</InFrontDialog>;
 }
 /** The browser's own menu can print while the preview is open. The page behind then steps aside for a copy of the sheets, or, when a print must be
- *  written down first, for the words `instead`. */
-function useBrowserPrint(root:{current:HTMLElement|null},on:boolean,instead:string){
+ *  written down first, for the words `instead`. `numbered`: a stored copy keeps the number and the code it was given; any other paper has none yet. */
+function useBrowserPrint(root:{current:HTMLElement|null},on:boolean,instead:string,numbered:boolean){
  useEffect(()=>{
   if(!on)return;
   let host:HTMLElement|null=null,style:HTMLStyleElement|null=null;
@@ -179,14 +187,14 @@ function useBrowserPrint(root:{current:HTMLElement|null},on:boolean,instead:stri
    host=document.createElement("div");host.dataset.printSheets="";
    if(instead){host.textContent=instead;style=document.createElement("style");style.textContent="@media print{body>*:not([data-print-sheets]){display:none!important}}";document.body.append(host);document.head.append(style);return;}
    const shade=host.attachShadow({mode:"open"}),rules=document.createElement("style");rules.textContent=PRINT_CSS;
-   const copy=document.importNode(root.current,true);copy.classList.add("mp-off");
+   const copy=document.importNode(root.current,true);if(!numbered)copy.classList.add("mp-off");
    shade.append(rules,copy);document.body.append(host);
    style=document.createElement("style");style.textContent="@media print{body>*:not([data-print-sheets]){display:none!important}}"+(root.current.querySelector(":scope>style:last-of-type")?.textContent??"");
    document.head.append(style);
   };
   window.addEventListener("beforeprint",before);window.addEventListener("afterprint",clear);
   return ()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",clear);clear();};
- },[on,root,instead]);
+ },[on,root,instead,numbered]);
 }
 
 /**

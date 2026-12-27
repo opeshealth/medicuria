@@ -5,13 +5,14 @@
  */
 import {useCallback,useEffect,useState} from "react";
 import {CircleCheck,CircleX,RotateCw} from "lucide-react";
-import {Field,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
+import {Badge,Field,Panel,StateMessage,WorklistTable} from "../dashboards/kit";
+import {PATIENT_DECEASED} from "../../lib/registry/deceased-words";
 import {clientIntents,requestIntent} from "../../lib/uuid";
 import {refusedMessage,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {api} from "../../lib/blood-bank/client";
 import ui from "../lab/lab-workspace.module.css";
-type Release={requestId:string;patientRef:string;product:string;units:number;emergencyReason:string|null;emergencySignedBy:string|null;emergencySignedAt:string|null;emergencyReviewedAt:string|null};
+type Release={requestId:string;patientRef:string;product:string;units:number;emergencyReason:string|null;emergencySignedBy:string|null;emergencySignedAt:string|null;emergencyReviewedAt:string|null;patientDeceased?:boolean};
 const text={
  en:{title:"Emergency releases to review",none:"No emergency release is waiting for a review.",unread:"The emergency releases could not be loaded. This does not mean there are none.",loading:"Loading…",retry:"Try again",
   request:"Request",patient:"Patient",product:"Product",why:"Reason",signed:"Signed by",action:"Action",justified:"Justified",not:"Not justified",note:"Note (needed when not justified)",need:"Write a note of 3 characters or more first.",saved:"Review recorded.",refused:"Not saved. "},
@@ -53,7 +54,7 @@ export function EmergencyReleases({lang,patientName,staff}:{lang:"en"|"fr";patie
     <Field label={t.note} lang={lang}><input value={note} maxLength={500} autoComplete="off" onChange={e=>setNote(e.target.value)}/></Field>
     <WorklistTable caption={t.title} rows={rows} rowKey={x=>x.requestId} columns={[
      {key:"request",label:t.request,render:x=>x.requestId.slice(0,8).toUpperCase()},
-     {key:"patient",label:t.patient,render:x=>patientName(x.patientRef)},
+     {key:"patient",label:t.patient,render:x=><>{patientName(x.patientRef)}{x.patientDeceased===true&&<> <Badge tone="urgent">{PATIENT_DECEASED[lang]}</Badge></>}</>},
      {key:"product",label:t.product,render:x=>stateLabel(x.product,lang)+" · "+x.units},
      {key:"why",label:t.why,render:x=>x.emergencyReason??"—"},
      {key:"signed",label:t.signed,render:x=><>{x.emergencySignedBy?staff(x.emergencySignedBy):"—"}<br/>{x.emergencySignedAt?showTime(x.emergencySignedAt):""}</>},

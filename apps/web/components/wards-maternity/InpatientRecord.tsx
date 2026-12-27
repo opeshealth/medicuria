@@ -6,7 +6,7 @@
  * Nothing here invents a patient, a reading or a dose.
  */
 import {DeceasedNote} from "../registry/DeathMark";
-import {stayReason} from "../../lib/beds/stay-reason";
+import {RESULTS_GO_TO,resultsDoctor,stayReason} from "../../lib/beds/stay-reason";
 import {readOpenAlerts} from "../../lib/nursing/patient-alerts.mjs";
 import {BedMark} from "../ui/BedMark";
 import {useEffect,useRef,useState} from "react";
@@ -758,7 +758,8 @@ function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,
  const s=stay&&stay!=="none"?stay:null;
  const d=sd&&sd!=="unavailable"?sd.details:null;
  if(j===0)return (sd&&sd!=="unavailable"?stayReason(sd):null)??"—";
- if(j===1)return d?.responsibleDoctorId&&staff?staff(d.responsibleDoctorId):"—";
+ // The ward may name another doctor than the one of the visit: results still go to the doctor of the visit, so both are shown.
+ if(j===1){const other=resultsDoctor(d);return d?.responsibleDoctorId&&staff?staff(d.responsibleDoctorId)+(other?" · "+tr(l,RESULTS_GO_TO)+" "+staff(other):""):"—";}
  if(j===2)return sd&&sd!=="unavailable"&&sd.nurseOnShiftId&&staff?staff(sd.nurseOnShiftId):"—";
  if(j===6)return d?.diet||"—";
  if(j===7)return d?tr(l,d.resuscitationStatus==="LIMITED_TREATMENT"?["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]:["Full treatment","Traitement complet"]):"—";
@@ -767,7 +768,7 @@ function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,
  if(j===5){const iso=s?.bed.meta?.iso;const M:Record<string,[string,string]>={NONE:["None","Aucune"],CONTACT:["Contact","Contact"],DROPLET:["Droplet","Gouttelettes"],AIRBORNE:["Airborne","Aérienne"]};return iso&&M[iso]?tr(l,M[iso]):"—";}
  return "—";
 }
-type StayDetailsRead={revision:number;requestedReason?:string|null;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
+type StayDetailsRead={revision:number;requestedReason?:string|null;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;visitDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
  history:{at:string;kind:string;by:string;detail:string|null}[]}|"unavailable"|null;
 const HISTORY_KIND:Record<string,[string,string]>={DETAILS_CHANGED:["Details changed","Détails modifiés"],BED_ASSIGNED:["Bed assigned","Lit attribué"],BED_RELEASED:["Bed released","Lit libéré"],
  ROUND_RECORDED:["Round recorded","Visite notée"],OUTCOME_PROPOSED:["Outcome proposed","Issue proposée"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],OUTCOME_WITHDRAWN:["Outcome withdrawn","Issue retirée"]};

@@ -247,8 +247,8 @@ test("every print of a statistic is recorded first by the statistics service, wh
  // The preview asks at each print, before the copy is recorded and the sheets are sent; the browser's own menu then prints words, not the figures.
  const send=preview.slice(preview.indexOf("const print=useCallback"));
  assert.ok(send.indexOf("await beforePrint?.()")>0&&send.indexOf("await beforePrint?.()")<send.indexOf("recordPrintRelease(")&&send.indexOf("recordPrintRelease(")<send.indexOf("printAndReturn("));
- assert.match(send,/if\(refused\)\{setNote\(refused\);return;\}/);
- assert.match(preview,/useBrowserPrint\(root,!quiet,beforePrint\?t\.useButton:""\)/);
+ assert.match(send,/if\(refused\)\{setNote\(refused\);return false;\}/);
+ assert.match(preview,/useBrowserPrint\(root,!quiet\|\|shownAnyway,beforePrint\?t\.useButton:"",/);
 });
 
 // ---------- partial data ----------

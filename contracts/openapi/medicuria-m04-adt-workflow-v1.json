@@ -2628,7 +2628,7 @@
            "null"
           ],
           "format": "uuid",
-          "description": "The doctor the page showed. The same doctor again is not a change, so a page opened before a handover does not undo it."
+          "description": "The doctor the page showed. The same doctor again is not a change, so a page opened before a handover does not undo it and an edit of the diet never moves the visit. When the person names a doctor while visitDoctorId is present, send visitDoctorId here: the visit then moves to the named doctor. A repeat of a command saved without a doctor may carry the doctor of the visit in both fields."
          },
          "diet": {
           "type": "string",

@@ -46,6 +46,7 @@ test("employee record: two columns, never pay, identity number, reasons or healt
  const s=employeeRecordSheet(fr,d);clean(s);assert.deepEqual(heads(s,"fr"),["Rubrique","Renseignement"]);
  const all=JSON.stringify(s);for(const x of ["250000","123456789","private reason","699999999","Home","secret/path","maladie","SICK"])assert.ok(!all.includes(x),x);
  const m=new Map(lines(s));assert.equal(m.get("Sexe"),"Masculin");assert.equal(m.get("Chef de service"),"Grace Fon");assert.equal(m.get("Service"),"Soins infirmiers");assert.equal(m.get("Mutation"),"01/02/2024");
+ assert.ok(lines(employeeRecordSheet(fr,{...d,staff:{...d.staff,positionTitle:"Laboratory technician"}})).some(r=>r[0]==="Poste"&&r[1]==="Technicien de laboratoire"),"a job stored in English only is printed in French");
  assert.ok(!m.has("Suspension"));assert.ok(lines(s).some(r=>r[0]==="Congé annuel"&&r[1]==="Jours restants : 12.5"));assert.ok(m.get("Congé").startsWith("01/05/2026"));
  assert.ok(s.notes.some(n=>n.startsWith("Rien n’est enregistré pour : Formations")));
  const plain=employeeRecordSheet(en,{...d,staff:{...staff[1],privateShown:false,identity:null,changes:[]},heads:null,profile:null,balances:null,leave:null});clean(plain);
