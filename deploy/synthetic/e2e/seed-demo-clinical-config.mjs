@@ -301,7 +301,10 @@ async function pharmacy() {
       if (row && Number(row.onHand) > 0) return "already in stock";
       const batchId = row?.batchId ?? must(await maker.post(base + "batches", {productCode: p.code, batchNo, expiryDate: "2028-12-31", unit: "UNIT"}), "batch").batchId;
       let movement = must(await maker.get(base + "movements"), "movements").find(x => x.batchId === batchId && x.status === "PROPOSED")?.movementId;
-      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode: "OPENING_STOCK"}), "movement").movementId;
+      // An earlier set-up holds this reason under its older code (see stockReasons).
+      const reasons = must(await maker.get(base + "config/MOVEMENT_REASONS"), "reasons").find(x => x.configKey === "RECEIPT" && x.status === "ACTIVE")?.body?.codes ?? [];
+      const reasonCode = reasons.includes("OPENING_STOCK") ? "OPENING_STOCK" : "SYNTHETIC_OPENING_STOCK";
+      movement ??= must(await maker.post(base + "movements", {movementType: "RECEIPT", batchId, locationCode: "SYNTHETIC_MAIN", quantity: "500", sourceRef: "Opening stock - invented quantity, count before use", reasonCode}), "movement").movementId;
       must(await checker.post(`${base}movements/${movement}/decision`, {approve: true, note: null}), "decision");
       return "received 500";
     });

@@ -67,6 +67,11 @@ public final class HandoffProbe {
   System.out.println("CLINICAL "+care.contains("permissions")+" "+care.contains("\"exp\":"+soon));
   String filed=new String(Base64.getUrlDecoder().decode(((String)call("mint",m,make.newInstance("k","l","s","t","f","c",Map.of("svc-operations",List.of("m22:read"))),"svc-operations")).split("\\.")[1]));
   System.out.println("FILED "+filed.contains("\"medicuria_grant_revision\":1,"));
+  // How long a token is good for: the rights in it end before the token itself, and the shorter time is told.
+  Class<?>[] text={String.class};long at=java.time.Instant.now().getEpochSecond();
+  UnaryOperator<String> made=claims->"h."+Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes())+".s";
+  long shorter=(Long)call("lasts",text,made.apply("{\"exp\":"+(at+900)+",\"medicuria_grant_expires\":"+(at+600)+"}")),plain=(Long)call("lasts",text,made.apply("{\"exp\":"+(at+900)+"}")),over=(Long)call("lasts",text,made.apply("{\"exp\":"+(at-5)+"}"));
+  System.out.println("LASTS "+(shorter>=598&&shorter<=600)+" "+(plain>=898&&plain<=900)+" "+over);
   // The next token asks again: suspended (no answer), service down, somebody else's line, expired, malformed right, short line.
   StringBuilder out=new StringBuilder();
   for(String bad:new String[]{null,"down",line.replace(nurse,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),line.replace("|"+soon,"|1000"),line.replace("m22:read","*"),line.substring(0,line.lastIndexOf('|')),"{\"error\":\"unavailable\"}"}){
@@ -181,6 +186,9 @@ class StaffSigninHandoff(unittest.TestCase):
         self.assertEqual(self.lines["SESSION"], "true")
         self.assertEqual(self.lines["OPERATIONS"], "true true true true", "permissions, revision, and an end no later than the job's")
         self.assertEqual(self.lines["CLINICAL"], "false true", "the clinical token carries no permission, as for a persona")
+
+    def test_a_service_token_says_how_long_its_rights_last(self):
+        self.assertEqual(self.lines["LASTS"], "true true 0", "the shorter of the token and its rights; never below zero")
 
     def test_no_good_answer_means_no_access_at_the_next_token(self):
         self.assertEqual(self.lines["LATER"], " ".join(["refused"] * 7))

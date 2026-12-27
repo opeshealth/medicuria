@@ -816,7 +816,8 @@ public final class Issuer {
       if (target == null || !service.targetAudiences.contains(target) || !who.entitlements.containsKey(target)) { json(x, 400, "{\"error\":\"invalid_target\"}"); return; }
       long seen = modulesVersion(f);
       ModulesOff now = modules(seen);
-      json(x, 200, "{\"access_token\":" + q(mintForPerson(who, target, signedInOf(f.get("subject_token")), now)) + madeWith(seen, now) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+      String made = mintForPerson(who, target, signedInOf(f.get("subject_token")), now);
+      json(x, 200, "{\"access_token\":" + q(made) + madeWith(seen, now) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":" + lasts(made) + "}");
       return;
     }
     MobileClient mobile = f.get("client_id") == null ? null : mobileClients.get(f.get("client_id"));
@@ -830,6 +831,14 @@ public final class Issuer {
     long seen = mobile == null ? modulesVersion(f) : -1;
     ModulesOff now = modules(seen);
     json(x, 200, "{\"access_token\":" + q(mintForPerson(p, aud, signedInAt(f.get("subject_token"), f.get("client_id")), now)) + madeWith(seen, now) + ",\"issued_token_type\":\"urn:ietf:params:oauth:token-type:access_token\",\"token_type\":\"Bearer\",\"expires_in\":900}");
+  }
+  /** Seconds a service token is good for. The rights in it can end before the token itself; a caller told the longer time is refused for the last minutes. */
+  private static long lasts(String token) {
+    String body = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
+    long end = Long.MAX_VALUE;
+    var m = java.util.regex.Pattern.compile("\"(?:exp|medicuria_grant_expires)\":([0-9]{1,15})").matcher(body);
+    while (m.find()) end = Math.min(end, Long.parseLong(m.group(1)));
+    return Math.max(0, end - Instant.now().getEpochSecond());
   }
   private static void clientCredentials(HttpExchange x, Map<String, String> f) throws Exception {
     String id = f.get("client_id"), secret = f.get("client_secret");
@@ -848,7 +857,7 @@ public final class Issuer {
     String token = client.aud.equals(clinicalAudience)
         ? mint(new Persona(client.id, client.id, sub, client.tenant, client.facility, client.cell, Map.of(client.aud, client.perms), 1, Long.MAX_VALUE), client.aud)
         : platform(client.aud, sub, client.cell, client.facility, client.perms);
-    json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":900}");
+    json(x, 200, "{\"access_token\":" + q(token) + ",\"token_type\":\"Bearer\",\"expires_in\":" + lasts(token) + "}");
   }
   private static void token(HttpExchange x) throws IOException {
     try {

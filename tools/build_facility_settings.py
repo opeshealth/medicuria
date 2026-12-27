@@ -212,6 +212,14 @@ def parts(text):
     names = {m[1]: [s["labelEn"], s["labelFr"]] for s in rows if (m := re.match(r"POST /api/v1/clinical/workflow-rules/([a-z0-9_.]+)", s["writeApi"]))}
     # Choices of a department that wait in the same list (V1590 clinical_second_person_flags).
     names.update({s["key"]: [s["labelEn"], s["labelFr"]] for s in rows if s["ownerService"] == "clinical-core" and s.get("approval") == "two-person" and s["key"] not in names})
+    # Settings that wait in the list of their own service: the key which that service sends stands in the fixed values of the save address.
+    for s in rows:
+        write = s["web"].get("write") or {}
+        path = write.get("path", "")
+        if path.endswith("/register-setting-propose"):
+            names[f'{s["module"]}:{write["fixed"]["key"]}'] = [s["labelEn"], s["labelFr"]]
+        elif path.endswith("/admin/settings/changes") or "/evidence/settings/" in path or "/authority-evidence/settings/" in path or path.endswith(("/procurement/policy", "/signing-settings")):
+            names[s["key"]] = [s["labelEn"], s["labelFr"]]
     return {RULE_NAMES: json.dumps(names, ensure_ascii=False, indent=0) + "\n", INDEX: f"[\n{lines}\n]\n", DECIDED: json.dumps(decided, ensure_ascii=False, indent=1) + "\n"}
 
 

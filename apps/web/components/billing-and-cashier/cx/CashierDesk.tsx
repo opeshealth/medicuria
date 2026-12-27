@@ -366,7 +366,7 @@ export function refusal(w:(s:string)=>string,code:string,number?:string){
   forbidden:"You do not have permission",self_approval:"You cannot approve your own request",offline:"No connection",
   // Owner decision 21 December 2026: the finance manager's money buttons are hospital settings; the service names the one switched off.
   finance_manager_bill_off:"The hospital has switched off New bill for the finance manager",finance_manager_reconcile_off:"The hospital has switched off reconciliation for the finance manager",
-  finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager"};
+  finance_manager_propose_off:"The hospital has switched off Propose new for the finance manager",finance_manager_settings_off:"The hospital has switched off Change settings for the finance manager",cashier_settings_off:"A cashier does not change the billing settings here. Ask the billing officer."};
  const said=m[code]??refusalWords(code);
  return w(said??"The billing service refused this")+(said?"":" ("+code+")");
 }

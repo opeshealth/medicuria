@@ -117,7 +117,8 @@ public class BackupRuns {
     Reply made=logical.create(person,id,new CreateRequest(target,(String)run.get("keyRef")));
     backup=UUID.fromString(String.valueOf(((Map<?,?>)made.body()).get("id")));
    }catch(RuntimeException e){
-    log.warn("backup of {} started by hand failed: {}",target,e.getMessage());
+    // The cause says what to repair (no free place, wrong password, full disk); the message alone is only "backup_failed".
+    log.warn("backup of {} started by hand failed: {}, {}",target,e.getMessage(),e.getCause()==null?"no further cause":e.getCause().toString());
     return end(worker,id,target,version+1,null,e instanceof Violation v?v.code():"backup_failed");
    }
    boolean ended=end(worker,id,target,version+1,backup,null);

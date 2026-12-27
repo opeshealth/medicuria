@@ -274,5 +274,157 @@
 "m12.workflow.riskyScreeningSecondPerson": [
 "A risky screening is reviewed by someone other than the requester",
 "Un dépistage à risque est revu par une autre personne que le demandeur"
+],
+"M16:referral_settings_second_person": [
+"A second person approves a change of the referral settings",
+"Une seconde personne approuve toute modification des réglages des orientations"
+],
+"M16:referral_reply_days_1": [
+"First choice of “answer wanted in” on a referral (days)",
+"Premier choix de « réponse attendue sous » d’une orientation (jours)"
+],
+"M16:referral_reply_days_2": [
+"Second choice of “answer wanted in” on a referral (days)",
+"Deuxième choix de « réponse attendue sous » d’une orientation (jours)"
+],
+"M16:referral_reply_days_3": [
+"Third choice of “answer wanted in” on a referral (days)",
+"Troisième choix de « réponse attendue sous » d’une orientation (jours)"
+],
+"M16:referral_form_consent_required": [
+"Refuse the “New referral” form without the patient’s recorded consent",
+"Refuser le formulaire « Nouvelle référence » sans le consentement enregistré du patient"
+],
+"M16:referral_escalation_second_person": [
+"Another person confirms that an urgent referral alert was seen",
+"Une autre personne confirme que l’alerte d’une orientation urgente a été vue"
+],
+"M16:referral_second_person": [
+"Another person must authorise a referral before it is sent, and close it",
+"Une autre personne doit autoriser une orientation avant son envoi, et la clôturer"
+],
+"M16:referral_consent_required": [
+"A referral needs the recorded consent proof of the patient",
+"Une orientation exige la preuve enregistrée du consentement du patient"
+],
+"M16:register_single_person_allowed": [
+"One person may do both steps of the referral registers",
+"Une seule personne peut faire les deux étapes des registres des références"
+],
+"M16:urgent_referral_answer_hours": [
+"Urgent referral answered within (hours)",
+"Réponse à une référence urgente sous (heures)"
+],
+"M16:referral_letter_on_each_row": [
+"Print letter on each row of the doctor's referral lists",
+"Imprimer la lettre depuis chaque ligne des listes de références du médecin"
+],
+"m16.evidence.issuers": [
+"Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence",
+"Autorités acceptées comme émettrices des preuves de consentement, de décision d'accueil, de remise et de suivi des références"
+],
+"m16.evidence.maxValidityDays": [
+"Longest validity of issued referral consent, receiving decision, handover and follow-up evidence (days)",
+"Validité maximale des preuves de consentement, de décision d'accueil, de remise et de suivi des références émises (jours)"
+],
+"M16:m16.doctor.mayEscalateAnswerClose": [
+"A doctor may make a referral urgent, answer a received referral and close a referral",
+"Le médecin peut rendre une référence urgente, répondre à une référence reçue et clôturer une référence"
+],
+"m18.resultsSecondPerson": [
+"Another person releases a result to the patient and answers a correction request",
+"Une autre personne publie un résultat au patient et répond à une demande de correction"
+],
+"m18.portalOpen": [
+"Patient portal open to patients",
+"Portail ouvert aux patients"
+],
+"m18.resultsReleaseHours": [
+"Release results to patients after (hours)",
+"Publier les résultats aux patients après (heures)"
+],
+"m18.patientAppointmentRequests": [
+"Patients may ask for appointments",
+"Les patients peuvent demander un rendez-vous"
+],
+"m18.onePersonOpensAccount": [
+"One person may check the identity and open a portal account",
+"Une seule personne peut vérifier l’identité et ouvrir un compte du portail"
+],
+"m18.settingsSecondPerson": [
+"A change of a patient portal setting needs a second person",
+"Un changement d’un réglage du portail patient exige une seconde personne"
+],
+"m18.accessSecondPerson": [
+"Another person decides an access to a patient’s portal record",
+"Une autre personne décide d’un accès au dossier d’un patient sur le portail"
+],
+"M20:register_single_person_allowed": [
+"One person may do both steps of the insurance registers",
+"Une seule personne peut faire les deux étapes des registres des assurances"
+],
+"M20:claim_check_second_person": [
+"Another person checks a claim before it is sent",
+"Une autre personne vérifie une demande de remboursement avant son envoi"
+],
+"M20:claim_second_person_required": [
+"A second person approves claims",
+"Une seconde personne approuve les demandes de remboursement"
+],
+"M20:payer_chase_days": [
+"Chase a payer after (days)",
+"Relance d’un payeur après (jours)"
+],
+"M20:insurer_setup_second_person": [
+"Another person approves an insurer, its terms and its rules",
+"Une autre personne approuve un assureur, ses conditions et ses règles"
+],
+"M20:insurer_agreement_second_person": [
+"Another person records the insurer’s agreement",
+"Une autre personne note l’accord de l’assureur"
+],
+"M20:claim_payment_answer_second_person": [
+"Another person confirms the insurer’s payment answer",
+"Une autre personne confirme la réponse de paiement de l’assureur"
+],
+"M20:claim_write_off_second_person": [
+"Another person decides that a refused claim is given up",
+"Une autre personne décide l’abandon d’une demande refusée"
+],
+"M20:insurer_answer_recorder": [
+"Who records the insurer’s answer to a request",
+"Qui enregistre la réponse de l’assureur à une demande"
+],
+"m21.procurementPolicy": [
+"Procurement policy",
+"Politique d'achat"
+],
+"m27.evidence.issuers": [
+"Authorities accepted as issuers of mortuary death, identity, custody and release evidence",
+"Autorités acceptées comme émettrices des preuves de décès, d'identité, de garde et de remise de la morgue"
+],
+"m27.evidence.maxValidityDays": [
+"Longest validity of issued mortuary death, identity, custody and release evidence (days)",
+"Validité maximale des preuves de décès, d'identité, de garde et de remise de la morgue émises (jours)"
+],
+"m31.nativeProvider": [
+"Allow internal signatures",
+"Autoriser les signatures internes"
+],
+"m31.externalProvider": [
+"Allow independently issued signature evidence",
+"Autoriser les preuves de signature émises de façon indépendante"
+],
+"m31.keyDaysMax": [
+"Longest validity of a signing key (days)",
+"Validité maximale d'une clé de signature (jours)"
+],
+"m32.evidence.issuers": [
+"Authorities accepted as issuers of consent and privacy attestations",
+"Autorités acceptées comme émettrices des attestations de consentement et de confidentialité"
+],
+"m32.evidence.maxValidityDays": [
+"Longest validity of issued consent and privacy attestations (days)",
+"Validité maximale des attestations de consentement et de confidentialité émises (jours)"
 ]
 }

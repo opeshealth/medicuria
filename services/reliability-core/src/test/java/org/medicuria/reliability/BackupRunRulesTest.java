@@ -21,6 +21,11 @@ class BackupRunRulesTest {
   }
   assertTrue(BackupRuns.words("interrupted")[0].contains("restarted"));
  }
+ /** A database server without a free place, starting up or not answering is tried again; a refused password or a missing database is not. */
+ @Test void onlyWhatPassesByItselfIsTriedAgain(){
+  for(String s:List.of("53300","57P03","08001","08006"))assertTrue(LogicalBackupService.passes(s),s);
+  for(String s:List.of("28P01","3D000","42501","null"))assertFalse(LogicalBackupService.passes(s),s);
+ }
  @Test void aFolderThatCannotBeReadIsUnknownAndAnEmptyOneIsNone(@TempDir Path dir){
   assertEquals("UNKNOWN",at(dir.resolve("missing")).nightly().get("state"));
   assertEquals("UNKNOWN",new BackupDestinations(null,null,List.of()).nightly().get("state"));

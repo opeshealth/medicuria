@@ -182,10 +182,23 @@ await step("shift templates", async () => {
   return "SYNDEMODAY " + DAY_START + " / SYNDEMOEARLY " + EARLY_START;
 });
 
+/** Who approves a roster is a setting of the hospital (department_roster_approver): the hospital director as shipped, otherwise human resources. */
+async function approve(id, version) {
+  const say = who => who.post(hr + `rosters/${id}/review`, {expectedVersion: version, approve: true, note: "Set-up roster"});
+  const r = await say(approver);
+  must(r.status === 403 ? await say(await signIn("hospitaldirector")) : r, "review");
+}
+
 await step("roster", async () => {
-  const list = must(await officer.get(hr + "rosters?size=100"), "rosters").items.filter(r => r.departmentCode === DEPT.code && r.status === "PUBLISHED");
-  const covered = list.reduce((m, r) => r.periodEnd > m ? r.periodEnd : m, "");
+  const own = must(await officer.get(hr + "rosters?size=100"), "rosters").items.filter(r => r.departmentCode === DEPT.code);
+  // Only the rosters that follow on from today without a gap count: a tester's roster months ahead does not give anybody a shift today.
+  let covered = "";
+  const list = own.filter(r => r.status === "PUBLISHED").sort((x, y) => x.periodStart < y.periodStart ? -1 : 1)
+    .filter(r => { const joins = r.periodStart <= (covered ? addDays(covered, 1) : today) && r.periodEnd >= today; if (joins && r.periodEnd > covered) covered = r.periodEnd; return joins; });
   const target = addDays(today, DAYS_AHEAD);
+  // An earlier run that stopped before the approval left its own roster waiting: it is approved now.
+  const waiting = covered ? null : own.find(r => r.status === "SUBMITTED" && r.revision === 1 && r.periodStart <= today && r.periodEnd >= today);
+  if (waiting) { await approve(waiting.id, waiting.version); return `published ${waiting.periodStart}..${waiting.periodEnd}, prepared by an earlier run`; }
   if (covered >= target) {
     // A person activated after the roster was published (e.g. created by a later run) has no shift: revise the newest roster and add the missing day shifts.
     // Every roster period still running, in its newest revision (not only the last one), so a person added later works from tomorrow on.
@@ -193,6 +206,8 @@ await step("roster", async () => {
     for (const r of list) { const k = r.periodStart + ".." + r.periodEnd, m = periods.get(k); if (!m || r.revision > m.revision) periods.set(k, r); }
     const staff = await staffByNumber(), from = addDays(today, 1), done = [];
     for (const latest of [...periods.values()].filter(r => r.periodEnd >= from).sort((a, b) => a.periodStart < b.periodStart ? -1 : 1)) {
+      // A change of this roster that somebody prepared already waits for its decision: it is left as it is.
+      if (own.some(r => r.periodStart === latest.periodStart && ["DRAFT", "SUBMITTED"].includes(r.status))) { done.push(`${latest.periodStart}: left, a change of it is waiting`); continue; }
       const full = must(await officer.get(hr + `rosters/${latest.id}`), "roster");
       const has = new Set((full.shifts ?? []).map(s => s.staffId));
       const missing = PEOPLE.map(p => staff.get(p.staffNumber)).filter(s => s && s.status === "ACTIVE" && !has.has(s.id));
@@ -204,7 +219,7 @@ await step("roster", async () => {
       }
       let r = must(await officer.get(hr + `rosters/${draft.id}`), "roster");
       r = must(await officer.post(hr + `rosters/${draft.id}/submit`, {expectedVersion: r.version ?? draft.version}), "submit");
-      must(await approver.post(hr + `rosters/${draft.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
+      await approve(draft.id, r.version);
       done.push(`${latest.periodStart}..${latest.periodEnd}: ${added} day shifts for ${missing.length} people`);
     }
     return done.length ? "revised " + done.join("; ") : `already published to ${covered}`;
@@ -236,8 +251,8 @@ await step("roster", async () => {
   }
   let r = must(await officer.get(hr + `rosters/${roster.id}`), "roster");
   r = must(await officer.post(hr + `rosters/${roster.id}/submit`, {expectedVersion: r.version ?? roster.version}), "submit");
-  must(await approver.post(hr + `rosters/${roster.id}/review`, {expectedVersion: r.version, approve: true, note: "Set-up roster"}), "review");
-  return `published ${start}..${end} (${added} shifts, ${skipped} skipped for rest or overlap), drafted by hrofficer, reviewed by hrapprover`;
+  await approve(roster.id, r.version);
+  return `published ${start}..${end} (${added} shifts, ${skipped} skipped for rest or overlap), drafted by hrofficer, approved by a second person`;
 });
 
 console.log(failed ? `${failed} step(s) failed` : "roster seed complete");

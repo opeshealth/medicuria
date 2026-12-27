@@ -415,6 +415,7 @@
 {"key":"finance_manager_may_create_bill","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"finance_manager_may_create_bill"}}},
 {"key":"finance_manager_may_reconcile","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"finance_manager_may_reconcile"}}},
 {"key":"finance_manager_may_propose_price","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"finance_manager_may_propose_price"}}},
+{"key":"cashier_may_change_settings","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"cashier_may_change_settings"}}},
 {"key":"finance_manager_may_change_settings","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"finance_manager_may_change_settings"}}},
 {"key":"shift_close_second_person","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"shift_close_second_person"}}},
 {"key":"credit_note_needs_second_person","module":"M19","web":{"screen":"module","module":{"base":"/api/billing-and-cashier/proxy/settings","key":"credit_note_needs_second_person"}}},

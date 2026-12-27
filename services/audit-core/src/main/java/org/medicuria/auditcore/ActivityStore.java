@@ -25,12 +25,18 @@ public class ActivityStore{
  private static final String OWN_SOURCE="m34.audit";
 
  /** Codes that say by themselves that a setting, a rule or a configuration was changed or proposed; reading one is not a change. */
- private static final String SETTING_ACTION="(^|_)(SETTINGS?|CONFIG|CONFIGURE|POLICY|RULES?)(_|$)",ONLY_READ="_(READ|VIEWED|OPENED)$";
+ static final String SETTING_ACTION="(^|_)(SETTINGS?|CONFIG|CONFIGURE|POLICY|RULES?)(_|$)",ONLY_READ="_(READ|VIEWED|OPENED)$";
  /** Settings whose code says less ("CHANGE"), named with their source: the whole source, or only these codes of it. */
- private static final String SETTING_SOURCE="^((m29[.]facility-profile|m37[.]settings|ops[.]facility-settings|m23[.]procurement-policy|m21[.]procurement-codes)[|]"+
-  "|(m24[.]hr|m26[.]nutrition|m28[.]analytics|m30[.]content|m35[.]integration|m38[.]offline|m40[.]reliability|programmes[.]exchange)[|]CHANGED?$"+
+ private static final String WHOLE_SOURCE="^(m29[.]facility-profile|m37[.]settings|ops[.]facility-settings|m23[.]procurement-policy|m21[.]procurement-codes)[|]";
+ private static final String SETTING_SOURCE="("+WHOLE_SOURCE+"|^("+
+  "(m24[.]hr|m26[.]nutrition|m28[.]analytics|m30[.]content|m35[.]integration|m38[.]offline|m40[.]reliability|programmes[.]exchange)[|]CHANGED?$"+
   "|m32[.]privacy[|]SET$|m18[.]portal[|]APPLY$|m33[.]signin[|]MODULE_SWITCHED$|m07[.]safety-command[|]AUTHORITY_WORK_BY_JOB_CHANGE$"+
-  "|m02[.]schedule[|](TIME_ZONE_SET$|RECEPTION_PUBLISH_|DOCTOR_APPOINTMENTS_))";
+  "|m02[.]schedule[|](TIME_ZONE_SET$|RECEPTION_PUBLISH_|DOCTOR_APPOINTMENTS_)))";
+ /** Every code named in SETTING_SOURCE. V011 holds an index with exactly these words, and one with those of SETTING_ACTION and ONLY_READ. */
+ static final String SETTING_CODE="^((CHANGED?|SET|APPLY|MODULE_SWITCHED|AUTHORITY_WORK_BY_JOB_CHANGE|TIME_ZONE_SET)$|RECEPTION_PUBLISH_|DOCTOR_APPOINTMENTS_)";
+ private static final String BY_NAME="(e.action ~ '"+SETTING_ACTION+"' AND e.action !~ '"+ONLY_READ+"')";
+ /** The three ways a record is a change of settings; each is read by its own index. No record is found by two of them. */
+ private enum Settings{BY_CODE,WHOLE,NAMED}
 
  /** settings: only the changes of settings and of the modules switched on or off. */
  public record Query(Instant from,Instant to,UUID staff,UUID patient,String department,String action,String outcome,String source,boolean settings){
@@ -140,7 +146,8 @@ public class ActivityStore{
   * Builds the query for one of the two sources (events of all modules, and the audit service's own). With departments, a record counts only for the time
   * its author belonged to that department.
   */
- private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args){
+ private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args){return part(p,actor,v,q,after,rows,args,null);}
+ private String part(Place p,Actor actor,View v,Query q,Cursor after,int rows,List<Object> args,Settings only){
   String at="e."+p.at(),id="e."+p.id(),by="e."+p.actor();
   StringBuilder w=new StringBuilder(" WHERE e.cell_id=? AND e.facility_id=?").append(p.only());
   List<Object> a=new ArrayList<>(List.of(actor.cell(),actor.facility()));
@@ -155,10 +162,15 @@ public class ActivityStore{
    w.append(" AND e.source_id=(SELECT r.source_id FROM medicuria_audit.relay_sources r WHERE r.cell_id=? AND r.facility_id=? AND r.source_key=?)");
    a.add(actor.cell());a.add(actor.facility());a.add(q.source());
   }
-  if(q.settings()&&p==EVENTS){
-   w.append(" AND ((e.action ~ ? AND e.action !~ ?) OR EXISTS(SELECT 1 FROM medicuria_audit.relay_sources r WHERE r.cell_id=e.cell_id AND r.facility_id=e.facility_id "+
+  if(only==Settings.BY_CODE)w.append(" AND ").append(BY_NAME);
+  else if(only==Settings.WHOLE)w.append(" AND NOT ").append(BY_NAME).append(" AND e.source_id=r.source_id");
+  else if(only==Settings.NAMED){
+   w.append(" AND NOT ").append(BY_NAME).append(" AND e.source_id=r.source_id AND e.action ~ '").append(SETTING_CODE).append("' AND r.source_key||'|'||e.action ~ ?");
+   a.add(SETTING_SOURCE);
+  }else if(q.settings()&&p==EVENTS){
+   w.append(" AND (").append(BY_NAME).append(" OR EXISTS(SELECT 1 FROM medicuria_audit.relay_sources r WHERE r.cell_id=e.cell_id AND r.facility_id=e.facility_id "+
     "AND r.source_id=e.source_id AND r.source_key||'|'||e.action ~ ?))");
-   a.add(SETTING_ACTION);a.add(ONLY_READ);a.add(SETTING_SOURCE);
+   a.add(SETTING_SOURCE);
   }
   String columns=id+" AS event_id,"+at+" AS at,"+by+" AS actor_ref,"+p.action()+"::text AS action,"+p.outcome()+"::text AS outcome,"+p.subject()+" AS subject_ref,"+
    p.source()+" AS source,"+p.sourceEvent()+" AS source_event_id";
@@ -179,7 +191,16 @@ public class ActivityStore{
  private List<Map<String,Object>> rows(Actor actor,View v,Query q,Cursor after,int rows){
   if(v.codes()!=null&&(v.codes().isEmpty()||v.snapshot()==null))return List.of();
   List<Object> args=new ArrayList<>();List<String> parts=new ArrayList<>();
-  if(!OWN_SOURCE.equals(q.source()))parts.add(part(EVENTS,actor,v,q,after,rows,args));
+  if(OWN_SOURCE.equals(q.source())){/* none of the events */}
+  else if(q.settings()&&v.codes()==null){
+   parts.add(part(EVENTS,actor,v,q,after,rows,args,Settings.BY_CODE));
+   for(var only:List.of(Settings.WHOLE,Settings.NAMED)){
+    // The newest of each source on its own, then the newest of them all (rows() sorts and cuts).
+    parts.add("(SELECT x.* FROM medicuria_audit.relay_sources r CROSS JOIN LATERAL "+part(EVENTS,actor,v,q,after,rows,args,only)+" x WHERE r.cell_id=? AND r.facility_id=? "+
+     "AND (r.source_key||'|' ~ ?)=?)");
+    args.add(actor.cell());args.add(actor.facility());args.add(WHOLE_SOURCE);args.add(only==Settings.WHOLE);
+   }
+  }else parts.add(part(EVENTS,actor,v,q,after,rows,args));
   if((q.source()==null||OWN_SOURCE.equals(q.source()))&&q.patient()==null&&!q.settings())parts.add(part(OWN,actor,v,q,after,rows,args));
   if(parts.isEmpty())return List.of();
   return jdbc.query("SELECT * FROM ("+String.join(" UNION ALL ",parts)+") z ORDER BY z.at DESC,z.event_id DESC LIMIT "+rows,(r,n)->{

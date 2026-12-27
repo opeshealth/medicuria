@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {operationsWaiting,clinicalWaiting,labWaiting,governedWaiting,programmesWaiting} from "../apps/web/lib/facility-configuration/switch-off.ts";
+import {registerWaiting,portalWaiting,evidenceWaiting,buyingWaiting,signingWaiting,operationsWaiting,clinicalWaiting,labWaiting,governedWaiting,programmesWaiting} from "../apps/web/lib/facility-configuration/switch-off.ts";
 import {isAllowed,upstreamPath,isSettingsChange,isSafeSegments} from "../apps/web/lib/billing-and-cashier/proxy-policy.ts";
 import {policy as blood,upstreamRoute as bloodRoute} from "../apps/web/lib/blood-bank/proxy-policy.ts";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
@@ -74,4 +74,45 @@ test("the kitchen goes back from two people to one only with a second person, in
  }
  assert.match(java,/if\(s\.twoPerson\(\)\|\|fewer\(s,now,value\)\)/);assert.match(sql,/p\.decided_by=NEW\.updated_by/);
  assert.match(read("services/nutrition-core/db/undo/U018__m26_fewer_people_needs_two.sql"),/DROP TRIGGER facility_settings_fewer_people/);
+});
+
+test("every setting the control panel saves in its module has an open way to the service",async()=>{
+ const lib=m=>import("../apps/web/lib/"+m+"/proxy-policy.ts"),register=JSON.parse(read("apps/web/lib/facility-configuration/facility-settings.json"));
+ const [hr,nutrition,analytics,reliability,programmes,privacy,integrations,offline]=await Promise.all(["hr","nutrition","analytics","reliability","programmes","privacy","integrations","offline"].map(lib));
+ const route=read("apps/web/app/api/operations/proxy/[...segments]/route.ts");
+ const open={"billing-and-cashier":isAllowed,hr:hr.isAllowed,nutrition:nutrition.isAllowed,analytics:analytics.isAllowed,reliability:reliability.isAllowed,privacy:privacy.isAllowed,offline:offline.isAllowed,
+  programmes:programmes.allowed,integrations:integrations.allowed,"blood-bank":(method,path)=>blood(method,path)&&bloodRoute(path)==="/api/v1/operations/M15/"+path,
+  // The operations route holds its rules itself: a rule for changing a setting that names this module.
+  operations:(_,path)=>route.split("\n").some(l=>/xtraPost\.push|Writes=/.test(l)&&l.includes("facility-settings")&&!l.includes("proposals")&&l.includes(path.slice(1,3)))};
+ const shut=[];let seen=0;
+ for(const s of register){
+  if(!s.web?.module)continue;
+  const [,area,path]=/^\/api\/([a-z-]+)\/proxy\/(.+)$/.exec(s.web.module.base);seen++;
+  assert.ok(open[area],area+": no rule known to this test");
+  if(!open[area]("POST",path+"/"+s.web.module.key))shut.push(s.module+" "+s.key);
+ }
+ assert.ok(seen>400);assert.deepEqual(shut,[]);
+});
+test("every service that keeps its own list of proposals has its reader, its words and an open address",async()=>{
+ const names=JSON.parse(read("apps/web/lib/facility-configuration/rule-names.json")),named=k=>{assert.equal(names[k]?.length,2,k);return names[k];};
+ const referrals=(await import("../apps/web/lib/referrals/proxy-policy.ts")).policy,insurance=(await import("../apps/web/lib/insurance/proxy-policy.ts")).policy,portal=(await import("../apps/web/lib/patient-portal/proxy-policy.ts")).isAllowed;
+ const open=(status,key,o)=>({canEdit:true,settings:[{key,value:true}],proposals:[{proposalId:ID,key,value:false,number:null,reason:"Why",proposedBy:BY,proposedAt:"2026-12-27T08:00:00Z",status}],...o});
+ for(const [module,key,base,allow] of [["M16","referral_settings_second_person","/api/referrals/proxy/",referrals],["M20","claim_check_second_person","/api/insurance/proxy/",insurance]]){
+  const [one]=registerWaiting(module,open("PROPOSED",key),named);
+  assert.deepEqual([one.now,one.asked,one.mine,one.headerOnly],[true,false,null,true]);
+  assert.ok(allow("POST",one.approve.path.replace(base,"")),module);assert.ok(one.refuse.body.note.length>=3);
+  assert.deepEqual(registerWaiting(module,open("REJECTED",key),named),[]);assert.deepEqual(registerWaiting(module,open("PROPOSED",key,{canEdit:false}),named),[]);
+  assert.equal(registerWaiting(module,open("PROPOSED",key,{changesNeedSecond:false}),named)[0].mine,false);
+ }
+ const row={key:"m18.portalOpen",value:true,secondPerson:true,pending:{id:ID,value:false,reason:"Why",requestedBy:BY,requestedAt:"x",version:1,mine:true}};
+ const [asked]=portalWaiting([row,{key:"m18.resultsReleaseHours",value:72,pending:null}],named);
+ assert.equal(asked.mine,true);assert.ok(portal("POST",asked.approve.path.replace("/api/patient-portal/proxy/","")));assert.ok(portal("POST",asked.refuse.path.replace("/api/patient-portal/proxy/","")));
+ const proof={canPropose:true,settings:[{key:"issuers",approved:null,proposal:{version:2,value:["A"],reason:"Why",proposed_by:BY,proposed_at:"x"}},{key:"max_validity_days",approved:null,proposal:null}]};
+ const [issuer]=evidenceWaiting("m16","/api/referrals/proxy/evidence/settings",proof,named);
+ assert.ok(referrals("POST",issuer.approve.path.replace("/api/referrals/proxy/","")));
+ const policy=o=>({minQuotes:null,ownDecisionAllowed:false,versions:[{version:3,min_quotes:2,reason:"Why",proposed_by:BY,proposed_at:"x",activated:false,...o}]});
+ assert.equal(buyingWaiting(policy(),named)[0].approve.path,"/api/operations/proxy/M21/procurement/policy/3/activate");assert.deepEqual(buyingWaiting(policy({activated:true}),named),[]);
+ const [signed]=signingWaiting({canEdit:true,settings:{nativeProvider:true,externalProvider:true,keyDaysMax:365},pending:{version:4,mine:false,proposedBy:BY,proposedAt:"x",settings:{nativeProvider:true,externalProvider:false,keyDaysMax:365}}},named);
+ assert.deepEqual(signed.changes.map(c=>[c.now,c.asked]),[[true,false]]);
+ for(const f of [d=>registerWaiting("M16",d,named),d=>portalWaiting(d,named),d=>evidenceWaiting("m27","x",d,named),d=>buyingWaiting(d,named),d=>signingWaiting(d,named)])for(const bad of [null,{},[],"x"])assert.deepEqual(f(bad),[]);
 });

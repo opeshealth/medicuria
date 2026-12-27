@@ -47,12 +47,14 @@ await writeFile(entry,[
  'function Host(){const [open,setOpen]=useState(false);return <><button type="button" data-open-host onClick={()=>setOpen(true)}>Open drawer</button>',
  ' <InFrontDialog host open={open} onClose={()=>setOpen(false)} title="Drawer" lang={lang}>{({requestClose,bar})=><div data-host-backdrop style={{position:"fixed",inset:0,background:"var(--overlay)"}} onClick={e=>{if(e.target===e.currentTarget)requestClose("backdrop");}}>',
  '  <aside data-host-panel aria-label="Drawer" style={{position:"absolute",right:0,top:0,bottom:0,width:360,background:"var(--surface)"}}><input data-host-field/><button type="button" data-host-close onClick={()=>requestClose("close")}>Close drawer</button>{bar}</aside></div>}</InFrontDialog></>;}',
+ // The caller takes the whole dialog away instead of setting open to false (the switches of the control panel).
+ 'function Gone(){const [open,setOpen]=useState(false);return <><button type="button" data-open-gone onClick={()=>setOpen(true)}>Open and take away</button>{open&&<InFrontDialog open onClose={()=>setOpen(false)} title="Taken away" lang={lang}><input data-gone-field/></InFrontDialog>}</>;}',
  'function App(){const [clicks,setClicks]=useState(0);return <>',
  ' <header data-shell-header style={{position:"sticky",top:0,height:64,background:"var(--surface)",borderBottom:"1px solid var(--border)",display:"flex",alignItems:"center",padding:"0 24px",zIndex:40}}>Medicuria</header>',
  ' <main lang={lang} style={{padding:24,["--nav-top" as string]:"64px"} as React.CSSProperties}><h1>{lang==="fr"?"Page de test":"Test page"}</h1>',
  '  <button type="button" data-behind onClick={()=>setClicks(n=>n+1)}>{lang==="fr"?"Bouton derrière":"Button behind"} {clicks}</button>',
  '  <InFrontDisclosure label={lang==="fr"?"Nouveau brouillon":"New draft"} title={lang==="fr"?"Nouveau brouillon avec un titre assez long pour passer à la ligne sur un téléphone":"New draft with a title long enough to wrap on a phone"} lang={lang} patient={{name:"SYNTHETIC Patient A",detail:"Ward A · Bed 4"}}><Form/></InFrontDisclosure>',
- '  <Host/><div style={{height:2000}}/></main></>;}',
+ '  <Host/><Gone/><div style={{height:2000}}/></main></>;}',
  'document.documentElement.style.setProperty("--nav-top","64px");',
  'createRoot(document.getElementById("root")).render(<App/>);',
 ].join("\n"));
@@ -92,9 +94,11 @@ try{
   await dialog.waitFor();
   assert.ok(await dialog.evaluate(d=>d.matches(":modal")),"opened with showModal");
   assert.ok(await page.evaluate(()=>document.activeElement?.matches("[data-first]")),"focus starts in the first field");
-  // The page behind is inert: a click there does nothing.
-  await page.locator("[data-behind]").click({force:true,timeout:2000}).catch(()=>{});
+  // The page behind is inert: a click there does nothing. On a phone the dialog covers the whole page, so there is nothing to press.
+  if(width>600)await page.locator("[data-behind]").click({force:true,timeout:2000}).catch(()=>{});
   assert.match(await page.locator("[data-behind]").innerText(),/ 0$/,"page behind stays inert");
+  // That press landed beside the dialog, which closes an untouched one: open it again.
+  if(!await dialog.count()){await trigger.focus();await page.keyboard.press("Enter");await dialog.waitFor();}
   // Tab stays inside.
   for(let i=0;i<8;i++){await page.keyboard.press("Tab");assert.ok(await page.evaluate(()=>!!document.activeElement?.closest("dialog[open]")),"Tab stays in the dialog");}
   const box=await dialog.boundingBox();
@@ -117,6 +121,9 @@ try{
   await dialog.waitFor({state:"detached"}).catch(()=>{});
   assert.equal(await page.locator("dialog[data-in-front][open]").count(),0,"Escape closed the clean dialog");
   assert.ok(await trigger.evaluate(b=>b===document.activeElement),"focus returned to the trigger");
+  // Taken away while open: the focus is back on the trigger too, not lost at the top of the page.
+  const gone=page.locator("[data-open-gone]");await gone.focus();await page.keyboard.press("Enter");await page.locator("[data-gone-field]").waitFor();await page.keyboard.press("Escape");
+  await page.locator("[data-gone-field]").waitFor({state:"detached"});assert.ok(await gone.evaluate(b=>b===document.activeElement),"focus returned to the trigger of a dialog that was taken away");
   // Typed input: Escape asks first.
   await trigger.click();await page.locator("dialog[open] [data-first]").fill("draft");
   await page.keyboard.press("Escape");
@@ -147,6 +154,8 @@ try{
  assert.ok(await page.evaluate(()=>document.activeElement?.matches("[data-host-field]")),"focus in the drawer's first field");
  await page.locator("[data-behind]").click({force:true,timeout:2000}).catch(()=>{});
  assert.match(await page.locator("[data-behind]").innerText(),/ 0$/,"page behind the drawer is inert");
+ // That press landed on the backdrop, which closes an untouched drawer: open it again.
+ if(!await host.count()){await page.locator("[data-open-host]").click();await host.waitFor();}
  await page.locator("[data-host-field]").fill("typed");await page.keyboard.press("Escape");
  assert.equal(await page.locator("dialog[open] [role=alert]").count(),1,"the drawer asks before losing input");
  await page.locator("dialog[open] .button-danger").click();

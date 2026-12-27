@@ -15,8 +15,8 @@ const requestStayEnded=new RegExp("^request-stay-ended/"+uuid+"$");
 const requestEmergency=new RegExp("^request-emergency-(release|review)/"+uuid+"$");
 /** Blood donors and collection (V621): list (m15:read), register and step (m15:intake). */
 const donorStep=new RegExp("^donor-step/"+uuid+"$");
-/** M15 facility settings (donor limits): read (m15:read), propose a change (m15:configure), decide by another person (V656). */
-const settingChange=/^setting\/[a-z][a-z0-9_]{2,59}$/;
+/** M15 facility settings (donor limits): read (m15:read), propose a change (m15:configure), decide by another person (V656). The control panel changes every module at facility-settings/<key>. */
+const settingChange=/^(?:facility-settings|setting)\/[a-z][a-z0-9_]{2,59}$/;
 const settingDecision=new RegExp("^setting-decision/"+uuid+"$");
 /** Correct details of a donor (V780): append-only correction with a reason (m15:intake). */
 const donorCorrection=new RegExp("^donor-correction/"+uuid+"$");
@@ -43,7 +43,7 @@ export function upstreamRoute(route:string){
  if(route==="request-options")return base+"/requests/options";
  if(route==="donors")return base+"/donors";
  if(route==="facility-settings")return base+"/facility-settings";
- const sc=route.match(/^setting\/([a-z][a-z0-9_]{2,59})$/);
+ const sc=route.match(/^(?:facility-settings|setting)\/([a-z][a-z0-9_]{2,59})$/);
  if(sc)return base+"/facility-settings/"+sc[1];
  const sd=route.match(new RegExp("^setting-decision/("+uuid+")$"));
  if(sd)return base+"/facility-settings/proposals/"+sd[1]+"/decision";

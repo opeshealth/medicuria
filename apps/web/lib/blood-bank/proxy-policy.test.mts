@@ -38,3 +38,11 @@ test("donor routes (V621) are explicit",()=>{
  assert.equal(upstreamRoute("donors"),"/api/v1/operations/M15/donors");
  assert.equal(upstreamRoute("donor-step/"+id),"/api/v1/operations/M15/donors/"+id+"/step");
 });
+test("a setting is changed at the address of every module (control panel) and at the older one",()=>{
+ for(const route of ["facility-settings/blood_request_max_units","setting/blood_request_max_units"]){
+  assert.equal(policy("POST",route),true);assert.equal(policy("GET",route),false);
+  assert.equal(upstreamRoute(route),"/api/v1/operations/M15/facility-settings/blood_request_max_units");
+ }
+ assert.equal(policy("POST","facility-settings/proposals"),true,"a key like any other: the service answers that it does not exist");
+ assert.equal(policy("POST","facility-settings/Blood"),false);
+});

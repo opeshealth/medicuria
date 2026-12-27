@@ -24,7 +24,7 @@ const ASKED={
  "xray":"m12.config.SCHEDULING_RESOURCE","échographie":"m12.workflow.paymentBeforeScan","blood expiry":"blood_expiry_warning_days","médicaments périmés":"expiry_warning_days","rupture de stock":"m22.reorderLevels","stock minimum":"m22.reorderLevels",
  "two signatures":"two_signatures_above_minor","allergie":"m07.safetyConfig","fever":"m04.wards.feverTenthsC","tension":"m03.triage.vitalRanges","vaccin":"maternity.vaccine_calendar",
  "patient number":"m01.registration.patientNumberPrefix","carte d'identité":"m01.identityProof.documentTypes","morgue":"cold_places","theatre checklist":"m14.config",
- "sauvegarde":"m40.backupPolicies","heure de la sauvegarde":"backup_night_minute","disk full":"disk_warn_free_pct","fuseau horaire":"m02.facilityTimeZone","file size":"admin_attachment_max_bytes","DHIS2":"stat_dhis2_org_unit"};
+ "sauvegarde":"m40.backupPolicies","heure de la sauvegarde":"backup_night_minute","disk full":"disk_warn_free_pct","fuseau horaire":"m02.facilityTimeZone","file size":"admin_attachment_max_bytes","who can give leave":"staff_leave_approver","stock expiry warning":"expiry_warning_days","DHIS2":"stat_dhis2_org_unit"};
 test("everyday questions find their setting among the first six",()=>{
  assert.ok(Object.keys(ASKED).length>=60,String(Object.keys(ASKED).length));
  const lost=Object.entries(ASKED).filter(([q,key])=>!top(q).includes(key)).map(([q,key])=>`${q}: ${key}, not in ${top(q).join(", ")}`);

@@ -70,6 +70,59 @@ export function programmesWaiting(data:unknown):SwitchOff[]{
    approve:{path,body:{approve:true}},refuse:{path,body:{approve:false,note:"Refused in the list of changes waiting for approval"}}}];
  });
 }
+type Names=(key:string)=>[string,string];
+const refusal="Refused in the list of changes waiting for approval";
+/** The settings of the referral or the insurance register (GET {base}/register-settings): the open proposals among the last twenty. The proposer decides
+ * too only where the service says that one person is enough (changesNeedSecond false); the insurance service never does. */
+export function registerWaiting(module:"M16"|"M20",data:unknown,names:Names):SwitchOff[]{
+ const view=data&&typeof data==="object"?data as Row:{};
+ if(view.canEdit!==true)return [];
+ const now=list(view,"settings"),base=module==="M16"?"/api/referrals/proxy":"/api/insurance/proxy";
+ return list(view,"proposals").flatMap(r=>{
+  const id=word(r.proposalId),key=word(r.key);
+  if(r.status!=="PROPOSED"||!UUID.test(id)||!key)return [];
+  const path=base+"/register-setting-decision/"+id.toLowerCase();
+  return [{id,name:names(module+":"+key),reason:word(r.reason),by:word(r.proposedBy),at:word(r.proposedAt),now:now.find(s=>s.key===key)?.value,asked:r.value??r.number??r.choice,mine:view.changesNeedSecond===false?false:null,headerOnly:true,
+   approve:{path,body:{approve:true}},refuse:{path,body:{approve:false,note:refusal}}}];
+ });
+}
+/** GET /api/v1/portal/admin/settings: each setting of the patient portal carries its open request. */
+export function portalWaiting(data:unknown,names:Names):SwitchOff[]{
+ return (Array.isArray(data)?data as Row[]:[]).flatMap(r=>{
+  const q=r?.pending as Row|null|undefined,id=word(q?.id);
+  if(!q||!UUID.test(id)||typeof q.version!=="number")return [];
+  const path="/api/patient-portal/proxy/admin/settings/changes/"+id.toLowerCase();
+  return [{id,name:names(word(r.key)),reason:word(q.reason),by:word(q.requestedBy),at:word(q.requestedAt),now:r.value,asked:q.value,mine:q.mine===true&&r.secondPerson!==false,headerOnly:true,
+   approve:{path:path+"/approve",body:{expectedVersion:q.version}},refuse:{path:path+"/reject",body:{expectedVersion:q.version,reason:refusal}}}];
+ });
+}
+/** GET {base} of the evidence settings (mortuary, referrals, privacy): one open proposal for each setting; its proposer never decides. */
+export function evidenceWaiting(module:"m16"|"m27"|"m32",base:string,data:unknown,names:Names):SwitchOff[]{
+ if((data as Row|null)?.canPropose!==true)return [];
+ return list(data,"settings").flatMap(r=>{
+  const q=r.proposal as Row|null|undefined,key=word(r.key),version=Number(q?.version);
+  if(!q||!["issuers","max_validity_days"].includes(key)||!Number.isInteger(version)||version<1)return [];
+  const path=base+"/"+key+"/"+version+"/decision";
+  return [{id:module+"."+key+":"+version,name:names(module+(key==="issuers"?".evidence.issuers":".evidence.maxValidityDays")),reason:word(q.reason),by:word(q.proposed_by),at:word(q.proposed_at),
+   now:(r.approved as Row|null)?.value,asked:q.value,mine:null,approve:{path,body:{decision:"APPROVE"}},refuse:{path,body:{decision:"REJECT"}}}];
+ });
+}
+/** GET /api/v1/operations/M21/procurement/policy: the newest version, while nobody has put it in force. The service knows no refusal: the policy in force simply stays. */
+export function buyingWaiting(data:unknown,names:Names):SwitchOff[]{
+ const view=data&&typeof data==="object"?data as Row:{},q=list(view,"versions")[0],version=Number(q?.version);
+ if(!q||q.activated===true||!Number.isInteger(version)||version<1)return [];
+ return [{id:"m21.procurementPolicy:"+version,name:names("m21.procurementPolicy"),reason:word(q.reason),by:word(q.proposed_by),at:word(q.proposed_at),now:view.minQuotes,asked:q.min_quotes,mine:view.ownDecisionAllowed===true?false:null,
+  approve:{path:"/api/operations/proxy/M21/procurement/policy/"+version+"/activate",body:{reason:"Agreed in the list of changes waiting for approval"}}}];
+}
+/** GET /api/v1/operations/M31/signing-settings: one open proposal of the whole form; only the values that would change are shown, and the longer lists are read on the page. */
+export function signingWaiting(data:unknown,names:Names):SwitchOff[]{
+ const view=data&&typeof data==="object"?data as Row:{},q=view.pending as Row|null|undefined,version=Number(q?.version);
+ if(view.canEdit!==true||!q||!Number.isInteger(version)||version<1)return [];
+ const now=(view.settings??{}) as Row,asked=(q.settings??{}) as Row,path="/api/operations/proxy/M31/signing-settings/"+version+"/decision";
+ return [{id:"m31.signing:"+version,name:["Settings of electronic signatures","Paramètres des signatures électroniques"],reason:"",by:word(q.proposedBy),at:word(q.proposedAt),now:null,asked:null,mine:q.mine===true,
+  changes:["nativeProvider","externalProvider","keyDaysMax"].filter(k=>asked[k]!==now[k]).map(k=>({name:names("m31."+k),now:now[k],asked:asked[k]})),
+  approve:{path,body:{approve:true}},refuse:{path,body:{approve:false}}}];
+}
 /** GET /api/v1/clinical/lab/lab-settings (V1590): a check of the laboratory that somebody asked to take away. Another person makes the same change on the
  * version in force; the two values that every change carries go along unchanged. `names`: the labels of the register. */
 export function labWaiting(data:unknown,names:(key:string)=>[string,string]):SwitchOff[]{

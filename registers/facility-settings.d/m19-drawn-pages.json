@@ -547,6 +547,34 @@
   }
  },
  {
+  "key": "cashier_may_change_settings",
+  "module": "M19",
+  "labelEn": "A cashier may change the billing settings (Change settings) (1 = yes, 0 = no)",
+  "labelFr": "Un caissier peut modifier les paramètres de facturation (Modifier les paramètres) (1 = oui, 0 = non)",
+  "helpEn": "On: a cashier can change these settings. Off: only the billing officer, the finance manager and the administrators can.",
+  "helpFr": "Activé : un caissier peut modifier ces paramètres. Désactivé : seuls le chargé de facturation, le responsable financier et les administrateurs le peuvent.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M19/facility-settings",
+  "writeApi": "POST /api/v1/operations/M19/facility-settings/{key}",
+  "screenId": "M19-S01",
+  "permission": "m19:config",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "Separation of duties (industry standard, 27 December 2026): who takes the money does not decide the rules it is taken by. At 0 the server refuses a cashier (m19:cashier without a right to approve) even holding the right.",
+  "web": {
+   "read": "/api/billing-and-cashier/proxy/settings",
+   "valuePath": "settings.key=cashier_may_change_settings.value"
+  }
+ },
+ {
   "key": "finance_manager_may_change_settings",
   "module": "M19",
   "labelEn": "The finance manager may change the billing settings (Change settings) (1 = yes, 0 = no)",

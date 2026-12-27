@@ -207,7 +207,7 @@ public class LogicalBackupService {
    if(!Files.exists(file)){
     Files.createDirectories(file.getParent());
     Path tmp=Files.createTempFile(file.getParent(),".part-",".mcbk");
-    try(Connection c=cfg.reader(t)){
+    try(Connection c=reader(t)){
      try(Statement s=c.createStatement();var rs=s.executeQuery("SELECT rolsuper FROM pg_roles WHERE rolname=current_user")){rs.next();if(rs.getBoolean(1))throw new Violation("backup_reader_not_restricted");}
      // Streamed: COPY text -> zip -> segmented AES-256-GCM -> file. A failure leaves only the temporary file, which is removed.
      dump(c,t.schema(),new ArchiveCipher.Writer(new BufferedOutputStream(Files.newOutputStream(tmp),65536),key,aad(a.facility(),r.keyRef()),random,ArchiveCipher.SEGMENT));
@@ -221,6 +221,26 @@ public class LogicalBackupService {
   }catch(IOException|SQLException e){throw new IllegalStateException("backup_failed",e);}
   finally{turn.unlock();}
  }
+
+ private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(LogicalBackupService.class);
+ /** Tries to reach a database that has no free place, or does not answer, are made so often, so long apart. */
+ private static final int TRIES=4;private static final long PAUSE_MS=5_000;
+ /**
+  * Opens the database to be copied. A backup of every service starts many at once, and for a moment the database server may have no free place (SQL state
+  * 53300) or not answer (08...): that passes, so it is tried again. Anything else, such as a refused password, fails at once.
+  */
+ private Connection reader(Target t)throws SQLException{
+  for(int n=1;;n++){
+   try{return cfg.reader(t);}
+   catch(SQLException e){
+    String state=String.valueOf(e.getSQLState());
+    if(n>=TRIES||!passes(state))throw e;
+    log.warn("the database of {} cannot be reached ({}), try {} of {}",t.name(),state,n+1,TRIES);
+    try{Thread.sleep(PAUSE_MS*n);}catch(InterruptedException i){Thread.currentThread().interrupt();throw e;}
+   }
+  }
+ }
+ static boolean passes(String state){return "53300".equals(state)||"57P03".equals(state)||state.startsWith("08");}
 
  /**
   * Verification from the artifact itself by a different person: INVENTORY (file present), INTEGRITY (recomputed digest), ENCRYPTION_KEY

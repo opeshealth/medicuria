@@ -8,6 +8,7 @@ import {dashboardProfile} from "../../../lib/app-shell/role-nav.mjs";
 import {Activity,Calendar,CalendarClock,ChartColumn,ChevronDown,ChevronRight,ChevronsDownUp,ChevronsUpDown,CircleDashed,ClipboardList,Clock,FilePen,FileText,FlaskConical,History,MousePointerClick,NotebookText,Pill,RefreshCw,Scissors,Search,Send,Siren,Stethoscope,TriangleAlert,User,Users,ArrowLeftRight,ArrowRight,X,Bell,type LucideIcon} from "lucide-react";
 import {RulesInForceLink} from "../../facility-configuration/FirstDayLink";
 import catalog from "../../../lib/app-shell/catalog.json";
+import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {moduleLabel} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useFacilityProfile,homeTime} from "../../../lib/facility-profile";
@@ -525,7 +526,7 @@ export function DoctorDashboardView({data,state,lang,workArea,now=new Date(),who
   <LatestActivity lang={lang} t={t} w={w}/>
   {/* The drawing's closing line, without its "Design concept · Synthetic data" note (not true of a hospital system). */}
   {/* Not in the drawing: shown only when the hospital switches it on (m03.doctorHome.showAllWorkflows). The page stays reachable. */}
-  {showAllWorkflows&&routes.get("G-S05")&&<a className={styles.allFlows} href={routes.get("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
+  {showAllWorkflows&&<a className={styles.allFlows} href={screenPath("G-S05")} data-doctor-all-workflows>{lang==="fr"?"Tous les parcours":"All workflows"}</a>}
   <p className={styles.footer}>MEDICURIA – {lang==="fr"?"Système d’information hospitalier intégré (IHIS)":"Integrated Hospital Information System (IHIS)"}</p>
  </section></Dw2>;
 }

@@ -23,7 +23,8 @@ public final class ProcurementTwoSignatures {
 
  /** The limit in force for the viewer's facility. For gov:read, m21:read or m21:approve. */
  public Map<String,Object> policy(Actor a){
-  if(!a.permissions().contains("gov:read")&&!a.permissions().contains("m21:approve"))a.require("m21:read");
+  // Whoever may change the limit in the control panel reads it too.
+  if(!a.permissions().contains("gov:read")&&!a.permissions().contains("m21:approve")&&!FacilitySettings.mayEdit(a.permissions(),"M21"))a.require("m21:read");
   return store.scoped(a,()->{
    Map<String,Object> m=new LinkedHashMap<>();
    m.put("twoSignaturesAboveMinor",FacilitySettings.number(jdbc,a.cell(),a.facility(),"M21",KEY));

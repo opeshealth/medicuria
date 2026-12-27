@@ -193,6 +193,11 @@ const render=(lang,data=fixture(),workArea="M05")=>renderToStaticMarkup(React.cr
 const {DoctorWorklistsView}=load("apps/web/components/dashboards/doctor/DoctorWorklists.tsx");
 const lists=(lang,data=fixture(),workArea="M05",only="lists")=>renderToStaticMarkup(React.createElement(DoctorWorklistsView,{data,state:STATE,lang,workArea,only,now:NOW}));
 
+test("the hospital's switch shows the link to all workflows, in both languages, and nothing without it",()=>{
+ const at=(lang,on)=>renderToStaticMarkup(React.createElement(DoctorDashboardView,{data:fixture(),state:STATE,lang,workArea:"M05",now:NOW,showAllWorkflows:on}));
+ assert.match(at("en",true),/href="\/workforce\/[^"]+" data-doctor-all-workflows="[^"]*">All workflows</);assert.match(at("fr",true),/data-doctor-all-workflows="[^"]*">Tous les parcours</);
+ assert.doesNotMatch(at("en",false),/data-doctor-all-workflows/);
+});
 test("renders real rows with names, location, stay, flags and canonical links; failures are not shown as empty",()=>{
  const html=render("en"),rows=lists("en");
  assert.match(html,/data-doctor-dashboard/);

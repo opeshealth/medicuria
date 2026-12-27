@@ -39,7 +39,7 @@ class ActivityPgIntegrationTest{
   admin.execute("DROP SCHEMA IF EXISTS medicuria_audit CASCADE");
   try(Connection c=root.getConnection();Statement s=c.createStatement()){
    for(String v:List.of("V001__m34_audit_provenance_evidence","V002__m34_attested_envelope_and_chain_guards","V003__m34_evidence_admission_integrity","V004__m34_legal_hold_placement",
-     "V008__m34_local_sealing","V009__m34_activity_log","V010__m34_activity_settings"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
+     "V008__m34_local_sealing","V009__m34_activity_log","V010__m34_activity_settings","V011__m34_settings_changes_index"))s.execute(Files.readString(Path.of("db","migration",v+".sql")));
   }
   var ds=ds("medicuria_audit_runtime","m34-ci-only");runtime=new JdbcTemplate(ds);
   store=new AuditStore(runtime,JsonMapper.builder().build(),new DataSourceTransactionManager(ds),Clock.systemUTC(),"medicuria_audit_runtime");
@@ -133,6 +133,21 @@ class ActivityPgIntegrationTest{
   assertEquals(List.of("MODULE_SWITCHED","CHANGE","LAB_SETTINGS_CHANGE"),items(activity.activity(director,q,null,25)).stream().map(r->r.get("action")).toList());
   assertEquals(3,items(activity.export(director,q)).size());
   assertEquals(List.of(),items(activity.activity(director,new Query(null,null,MOVED,null,null,null,null,null,true),null,25)));
+  // A source where every record is a change of settings: also the ones whose code says so by itself, and each only once. The pages follow each other.
+  UUID messages=UUID.randomUUID(),stream=UUID.randomUUID();
+  activity.sources(relay,UUID.randomUUID(),new SourceReport(List.of(new SourceState(messages,"m37.settings",BASE,0,false,null,BASE))));
+  n=0;for(String action:List.of("APPROVE","SMS_SETTINGS_CHANGE"))
+   store.ingest(relay,UUID.randomUUID(),new Rules.Ingest(stream,messages,UUID.randomUUID(),LAB_STAFF,null,(long)++n,action,"SUCCESS","a".repeat(64),UUID.randomUUID(),BASE.plus(30+n,ChronoUnit.MINUTES)));
+  var all=List.of("SMS_SETTINGS_CHANGE","APPROVE","MODULE_SWITCHED","CHANGE","LAB_SETTINGS_CHANGE");
+  assertEquals(all,items(activity.activity(director,q,null,25)).stream().map(x->x.get("action")).toList());
+  List<Object> paged=new ArrayList<>();String cursor=null;
+  do{var page=activity.activity(director,q,cursor,2);items(page).forEach(x->paged.add(x.get("action")));cursor=(String)page.get("nextCursor");}while(cursor!=null);
+  assertEquals(all,paged);
+ }
+ /** The database uses the index of V011 only while its conditions are, word for word, those of the search. */
+ @Test void theIndexOfSettingsChangesHasTheWordsOfTheSearch()throws Exception{
+  String sql=Files.readString(Path.of("db","migration","V011__m34_settings_changes_index.sql"));
+  for(String words:List.of(ActivityStore.SETTING_ACTION,ActivityStore.ONLY_READ,ActivityStore.SETTING_CODE))assertTrue(sql.contains("'"+words+"'"),words);
  }
  @Test void everyReadingAndExportIsRecordedAndShownInTheLog(){
   activity.activity(director,ANY,null,25);activity.export(director,ANY);activity.health(director);

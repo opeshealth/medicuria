@@ -148,4 +148,15 @@ final class FacilitySettingsPgTest {
   assertEquals(false,s.view(manager,"M19").get("canEdit"));
   assertEquals(List.of(),s.view(officer,"M19").get("closedToYou"));assertEquals(true,s.view(officer,"M19").get("canEdit"));
  }
+ /** Who takes the money does not change the rules it is taken by, until the hospital says otherwise. The billing officer works at the till too, and may. */
+ @Test void aCashierChangesNoBillingSettingUntilTheHospitalAllowsIt(){
+  ready();var s=settings();var cashier=act(facility,"m19:read","m19:config","m19:cashier");var officer=act(facility,"m19:read","m19:config","m19:cashier","m19:refund_approve");
+  assertEquals(false,s.view(cashier,"M19").get("canEdit"));assertEquals(List.of("cashier_may_change_settings"),s.view(cashier,"M19").get("closedToYou"));
+  assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
+  assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","cashier_may_change_settings",ch(1,0))),"nor the rule about cashiers itself");
+  assertEquals("cashier_settings_off",denied(()->s.decide(cashier,"M19",UUID.randomUUID(),new FacilitySettings.ProposalDecision(true,null,UUID.randomUUID()))));
+  assertEquals(true,s.view(officer,"M19").get("canEdit"));s.change(officer,"M19","cashier_may_change_settings",ch(1,0));
+  assertEquals(true,s.view(cashier,"M19").get("canEdit"));assertEquals(List.of(),s.view(cashier,"M19").get("closedToYou"));
+  assertEquals("NO_ERROR",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
+ }
 }

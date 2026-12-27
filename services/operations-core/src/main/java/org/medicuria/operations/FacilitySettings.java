@@ -202,6 +202,8 @@ public final class FacilitySettings {
     "Le responsable financier peut proposer une nouvelle entrée de tarif ou de paramétrage (Proposer)",1,0,1),
    SettingSpec.number("finance_manager_may_change_settings","The finance manager may change the billing settings (Change settings)",
     "Le responsable financier peut modifier les paramètres de facturation (Modifier les paramètres)",1,0,1),
+   SettingSpec.number(CASHIER_SETTINGS,"A cashier may change the billing settings (Change settings)",
+    "Un caissier peut modifier les paramètres de facturation (Modifier les paramètres)",0,0,1),
    // An unpaid inpatient's discharge waits for the cashier (DischargeClearance, V1325; owner decision, 22 December 2026). Whether it waits at all is the
    // ward's rule discharge.payment_before_bed_release (clinical-core V1231).
    SettingSpec.codes("discharge_release_jobs","Jobs that may let a patient who cannot pay leave","Postes pouvant laisser sortir un patient qui ne peut pas payer",48,Set.of(),
@@ -748,6 +750,25 @@ public final class FacilitySettings {
  public static boolean financeManagerRightOff(JdbcTemplate jdbc,OperationWorkflow.Actor a,String key){
   return a.permissions().contains(FINANCE_MANAGER)&&number(jdbc,a.cell(),a.facility(),"M19",key)==0;
  }
+ private static final String CASHIER_SETTINGS="cashier_may_change_settings";
+ /**
+  * True when the caller only works at the till and the hospital does not let cashiers change the billing settings (it ships so: who takes the money does
+  * not decide the rules it is taken by). Whoever also approves refunds or billing setup, or manages the settings, is no such cashier. Call inside the scoped transaction.
+  */
+ private static boolean cashierSettingsOff(JdbcTemplate jdbc,OperationWorkflow.Actor a){
+  Set<String> p=a.permissions();
+  return p.contains("m19:cashier")&&!p.contains("m19:refund_approve")&&!p.contains("m19:config_approve")&&!p.contains(FINANCE_MANAGER)&&!p.contains(settingsPermission("M19"))
+   &&number(jdbc,a.cell(),a.facility(),"M19",CASHIER_SETTINGS)==0;
+ }
+ /**
+  * Refuses a change of a billing setting by somebody the hospital does not let change them. The finance manager's right is an owner decision of
+  * 21 December 2026; another holder of m19:config (billing officer, IT administrator) can always set both back.
+  */
+ private void requireBillingSettingsOpen(OperationWorkflow.Actor a,String module){
+  if(!"M19".equals(module))return;
+  if(store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))throw new WorkflowViolation("finance_manager_settings_off");
+  if(store.scoped(a,()->cashierSettingsOff(jdbc,a)))throw new WorkflowViolation("cashier_settings_off");
+ }
  /** The shipped whole number, whatever the hospital stored. */
  static long shipped(String module,String key){return ((Number)spec(module,key).fallback()).longValue();}
  /** The two cold room limits: the lowest must stay below the highest, otherwise every reading would be an alarm. */
@@ -806,9 +827,10 @@ public final class FacilitySettings {
   Map<String,Object> m=new LinkedHashMap<>();
   m.put("module",module);m.put("settings",out);m.put("canEdit",mayEdit(a.permissions(),module));
   if("M19".equals(module)){
-   List<String> closed=FINANCE_MANAGER_RIGHTS.stream().filter(k->financeManagerRightOff(jdbc,a,k)).toList();
+   List<String> closed=new ArrayList<>(FINANCE_MANAGER_RIGHTS.stream().filter(k->financeManagerRightOff(jdbc,a,k)).toList());
+   if(cashierSettingsOff(jdbc,a))closed.add(CASHIER_SETTINGS);
    m.put("closedToYou",closed);
-   if(closed.contains("finance_manager_may_change_settings"))m.put("canEdit",false);
+   if(closed.contains("finance_manager_may_change_settings")||closed.contains(CASHIER_SETTINGS))m.put("canEdit",false);
   }
   boolean guarded=switchOffGuarded(a)&&SPECS.get(module).stream().anyMatch(s->safeValue(s.key())!=null);
   if(hasTwoPerson(module)||guarded||secondPersonOn(a,module)||hasOpenProposal(a,module)){
@@ -934,8 +956,7 @@ public final class FacilitySettings {
  public Map<String,Object> decide(OperationWorkflow.Actor a,String module,UUID proposalId,ProposalDecision d){
   if(module==null||!SPECS.containsKey(module))throw new WorkflowViolation("not_found");
   a.requireAny(editPermission(module),settingsPermission(module));
-  if("M19".equals(module)&&store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))
-   throw new WorkflowViolation("finance_manager_settings_off");
+  requireBillingSettingsOpen(a,module);
   if(d==null||d.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   if(d.approve()==null)throw new WorkflowViolation("invalid_setting_value");
   String note=d.note()==null?"":d.note().strip();
@@ -976,10 +997,7 @@ public final class FacilitySettings {
  public Map<String,Object> change(OperationWorkflow.Actor a,String module,String key,Change c){
   SettingSpec s=spec(module,key);
   a.requireAny(editPermission(module),settingsPermission(module));
-  // Owner decision 21 December 2026: the finance manager changes billing settings only while finance_manager_may_change_settings is 1.
-  // Another holder of m19:config (billing officer, IT administrator) can always set it back.
-  if("M19".equals(module)&&store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))
-   throw new WorkflowViolation("finance_manager_settings_off");
+  requireBillingSettingsOpen(a,module);
   if(c==null||c.commandId()==null)throw new WorkflowViolation("idempotency_key_required");
   String reason=c.reason()==null?"":c.reason().strip();
   if(c.expectedVersion()==null||c.expectedVersion()<0||reason.length()<5||reason.length()>300||reason.chars().anyMatch(x->x<32))

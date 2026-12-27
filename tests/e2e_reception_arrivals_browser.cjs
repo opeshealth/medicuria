@@ -334,7 +334,8 @@ async function confirmIdentity(page, lang, s) {
   await pg.locator("[data-reception-send-queue]").click();
   const r = await sent; if (!okStatus(r?.status())) throw new Error(`identify ${r?.status()}`);
   s.idCap = await capture(r);
-  await pg.getByText(t.joined, { exact: true }).waitFor({ timeout: 15000 });
+  // The page says it, then goes to the list, which says it again with the ticket number; on a quick stack only the second is still there.
+  await page.getByText(/(^|G-\d+ )(Joined the triage queue\.|Dans la file du triage\.|joined the triage queue|est dans la file du triage)/).first().waitFor({ timeout: 15000 });
   if (sql(CLIN, `SELECT count(*) FROM consultation_arrivals WHERE arrival_id='${s.arrivalId}' AND state='REGISTERED' AND patient_id='${s.patientId}' AND visit_type='NEW_PROBLEM'`) !== "1")
     throw new Error("arrival not REGISTERED for the patient with the visit type in the database");
 }

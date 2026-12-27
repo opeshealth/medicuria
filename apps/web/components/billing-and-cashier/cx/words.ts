@@ -263,6 +263,7 @@ export const FR:Record<string,string>={
  "The hospital has switched off New bill for the finance manager":"L'hôpital a désactivé Nouvelle facture pour le responsable financier",
  "The hospital has switched off reconciliation for the finance manager":"L'hôpital a désactivé le rapprochement pour le responsable financier",
  "The hospital has switched off Propose new for the finance manager":"L'hôpital a désactivé Proposer pour le responsable financier",
+ "A cashier does not change the billing settings here. Ask the billing officer.":"Un caissier ne modifie pas ici les paramètres de facturation. Adressez-vous au chargé de facturation.",
  "The hospital has switched off Change settings for the finance manager":"L'hôpital a désactivé Modifier les paramètres pour le responsable financier",
  "Scan or upload the QR code":"Scanner ou charger le code QR",
  "Scan the receipt code":"Scanner le code du reçu",
