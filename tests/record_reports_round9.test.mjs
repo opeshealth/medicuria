@@ -16,7 +16,12 @@ const load=p=>{const m={exports:{}};new Function("module","exports",ts.transpile
 test("every figure of deaths reads the same list, which holds the signed deaths",()=>{
  const m=read(J+"statistics/MortalityArea.java");
  assert.match(read(J+"facility/api/DeathReads.java"),/UNION ALL SELECT tenant_id,facility_id,confirmation_id[^"]*FROM death_confirmations/);
- assert.match(m,/DeathReads\.DEATHS/);
+ // One list for all: confirmed outcomes, signed deaths and the deaths confirmed in the emergency department.
+ assert.match(m,/String DEATHS=DeathReads\.deaths\(EmergencyDeathReads\.confirmed\("DECEASED"\)\);/);
+ assert.match(m,/String EXITS=DeathReads\.exits\(DEATHS\);/);
+ assert.doesNotMatch(m,/FROM (encounter_outcomes|death_confirmations|emergency_case_events)\b/);
+ assert.match(read(J+"facility/api/DeathReads.java"),/FROM encounter_outcomes WHERE outcome='DECEASED' AND status='CONFIRMED'/);
+ assert.match(read(J+"facility/api/DeathReads.java"),/UNION ALL SELECT e\.tenant_id[^"]*FROM \("\+emergency\+"\) e\) z/);
  assert.match(read(J+"facility/api/DeathReads.java"),/NOT "\+DeathMarks\.correctedSince/);
  for(const f of ["TriageArea","MaternityArea","StatRecordsSources"])assert.match(read(J+"statistics/"+f+".java"),/MortalityArea\.DEATHS/,f);
  assert.doesNotMatch(read(J+"statistics/MaternityArea.java"),/FROM encounter_outcomes o/);

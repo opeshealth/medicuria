@@ -57,8 +57,9 @@ const KINDS = {
     press: (page, r) => page.locator(`.cx-list a[href="/workforce/hr/staff/${r.id}"]`).first().click({ timeout: 30000 }),
     async printed(page) {
       await page.getByRole("button", { name: "Staff card", exact: true }).first().click();
-      const paper = page.locator("dialog[open] article.mc-lh-paper");
-      await paper.waitFor({ timeout: 15000 });
+      // The paper is laid out inside the frame of the one print preview.
+      const paper = page.frameLocator("[data-print-preview] iframe").locator(".mp-root");
+      await paper.locator(".mp-page").first().waitFor({ timeout: 15000 });
       return paper.innerText();
     } },
   invoice: { who: "billing", list: "/workforce/billing/invoice-review-and-issue", record: '[data-record-kind="invoice"]', listed: ".cx-list", link: id => "/workforce/billing/invoices/" + id,

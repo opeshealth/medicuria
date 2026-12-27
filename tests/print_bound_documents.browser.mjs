@@ -59,8 +59,9 @@ try{
  await page.addInitScript(()=>{window.__prints=0;window.print=()=>{window.__prints++;};});
  const ready=()=>page.getByRole("button",{name:/Print preview|Imprimer l'aperçu/});
  const sheets=async name=>{
+  // -raw reads the words in the order they are written: the slanted "NOT VALID" across the sheet must not be mixed into the lines under it.
   const file=path.join(temporary,name+".pdf");await page.pdf({path:file,preferCSSPageSize:true,printBackground:false,format:"A4"});
-  return execFileSync(process.env.PDFTOTEXT||"pdftotext",["-enc","UTF-8",file,"-"],{encoding:"utf8"}).split("\f").slice(0,-1).map(s=>s.replace(/\s+/g," "));
+  return execFileSync(process.env.PDFTOTEXT||"pdftotext",["-raw","-enc","UTF-8",file,"-"],{encoding:"utf8"}).split("\f").slice(0,-1).map(s=>s.replace(/\s+/g," "));
  };
  for(const code of ["P01","P02","P08","P13"]){
   await page.goto(origin+"/"+code);await ready().waitFor();
@@ -75,7 +76,8 @@ try{
     assert.ok(new RegExp("\\b"+code+"\\b").test(text)||text.includes(title),`${code} ${lang} page ${i+1}: identity (${title})`);
     for(const mark of ["NOT VALID","NON VALIDE",R,`Page ${i+1} / ${pages.length}`])assert.ok(text.includes(mark),`${code} ${lang} page ${i+1}: ${mark}`);
    });
-   assert.ok(all.includes("SYNTHETIC PERSON")&&!all.includes("____")&&!/undefined|null|\[object/.test(all),code+" "+lang+" content");
+   assert.ok(all.includes("SYNTHETIC PERSON"),code+" "+lang+" content: the patient's name is missing in: "+all);
+   assert.doesNotMatch(all,/____|undefined|null|\[object/,code+" "+lang+" content");
    assert.ok(all.includes(lang==="en"?"Release status: blocked":"Statut de délivrance : bloqué"));documents++;
   }
   await page.getByRole("button",{name:"English",exact:true}).click();

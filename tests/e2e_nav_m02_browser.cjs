@@ -300,6 +300,7 @@ async function panelConfirmCancel(page, lang, s) {
 // Waiting list tab: the drawn WaitForm (patient found by name, identity, service, priority, wanted dates); read back WAITING.
 async function waitlistAdd(page, lang, s) {
   const t = T[lang];
+  await openDesk(page, lang); // on its own: a window left open by the step before does not stand in the way
   await tab(page, t.waitList);
   await page.locator('[data-reception-form-open="waitadd"]').click();
   const form = page.locator('[data-reception-form="waitadd"]');
@@ -364,12 +365,13 @@ async function printTodayList(page, lang) {
   await openDesk(page, lang);
   await tab(page, t.calendar);
   await page.locator("main [data-reception-print]", { hasText: t.printToday }).first().click();
-  const sheet = page.locator("[role=dialog] [data-reception-sheet], [data-reception-sheet]").first();
-  await sheet.waitFor({ timeout: 15000 }).catch(() => { throw new Error("the print preview did not render"); });
-  await page.evaluate(() => { window.print = () => {}; });
+  const preview = page.locator("[data-print-preview]");
+  await preview.frameLocator("iframe").locator(".mp-page").first().waitFor({ timeout: 15000 }).catch(() => { throw new Error("the print preview did not render"); });
+  // The preview prints its own frame: the print dialog of that frame is the one to silence.
+  await preview.frameLocator("iframe").locator("body").evaluate(() => { window.print = () => {}; });
   const before = printReleases();
   const pr = awaitResponse(page, r => isPost(r, /print-releases/));
-  await page.locator("[role=dialog] button.button-primary").last().click();
+  await preview.locator("[data-print-now]").click();
   const r = await pr;
   if (!r || ![200, 201].includes(r.status())) throw new Error(`print release answered ${r?.status()}`);
   const after = printReleases();
@@ -379,7 +381,8 @@ async function printTodayList(page, lang) {
   const again = await bffPost(page, new URL(r.url()).pathname, r.request().postDataJSON(), key);
   if (![200, 201].includes(again.status)) throw new Error(`replayed print release answered ${again.status}`);
   if (printReleases() !== after) throw new Error("replaying the print release added a row");
-  await page.keyboard.press("Escape").catch(() => {});
+  await page.keyboard.press("Escape");
+  await preview.waitFor({ state: "detached", timeout: 10000 }).catch(() => { throw new Error("Escape did not close the print preview"); });
 }
 
 async function journey(page, lang, vp) {

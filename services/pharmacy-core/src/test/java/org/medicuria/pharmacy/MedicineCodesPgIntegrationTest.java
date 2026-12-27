@@ -184,8 +184,10 @@ class MedicineCodesPgIntegrationTest {
  /** The hospital's days before a batch is called expiring: 90 as shipped, one whole number of days from 1 to 730, counted by the report. */
  @Test void theExpiryWarningFollowsTheHospitalSetting(){
   configure(entry);
-  for(var bad:List.of(Map.<String,Object>of("days",0),Map.<String,Object>of("days",731),Map.<String,Object>of("minutes",30)))
+  for(var bad:List.of(Map.<String,Object>of("days",0),Map.<String,Object>of("days",731)))
    assertEquals("invalid_configuration",refused(()->config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("MEDICINE_EXPIRY_WARNING_DAYS",bad,"synthetic test citation"))));
+  // The shape of another setting is refused as the wrong code, as for every dispensing setting.
+  assertEquals("invalid_code",refused(()->config.propose(maker,k(),"DISPENSING",new ConfigService.Propose("MEDICINE_EXPIRY_WARNING_DAYS",Map.of("minutes",30),"synthetic test citation"))));
   int[] lasts={20,40};
   for(int days:lasts){
    UUID b=id(stock.createBatch(pharm,k(),new StockService.NewBatch(PRODUCT,"EXP-"+days,LocalDate.now(ZoneOffset.UTC).plusDays(days).toString(),UNIT)),"batchId");
