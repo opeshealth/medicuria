@@ -769,6 +769,10 @@ public final class FacilitySettings {
   if(store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")))throw new WorkflowViolation("finance_manager_settings_off");
   if(store.scoped(a,()->cashierSettingsOff(jdbc,a)))throw new WorkflowViolation("cashier_settings_off");
  }
+ /** May this person change the billing settings at all? The list of waiting changes offers no billing change to somebody who would be refused. */
+ boolean billingSettingsOpen(OperationWorkflow.Actor a){
+  return !store.scoped(a,()->financeManagerRightOff(jdbc,a,"finance_manager_may_change_settings")||cashierSettingsOff(jdbc,a));
+ }
  /** The shipped whole number, whatever the hospital stored. */
  static long shipped(String module,String key){return ((Number)spec(module,key).fallback()).longValue();}
  /** The two cold room limits: the lowest must stay below the highest, otherwise every reading would be an alarm. */

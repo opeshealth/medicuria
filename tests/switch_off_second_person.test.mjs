@@ -113,6 +113,10 @@ test("every service that keeps its own list of proposals has its reader, its wor
  const policy=o=>({minQuotes:null,ownDecisionAllowed:false,versions:[{version:3,min_quotes:2,reason:"Why",proposed_by:BY,proposed_at:"x",activated:false,...o}]});
  assert.equal(buyingWaiting(policy(),named)[0].approve.path,"/api/operations/proxy/M21/procurement/policy/3/activate");assert.deepEqual(buyingWaiting(policy({activated:true}),named),[]);
  const [signed]=signingWaiting({canEdit:true,settings:{nativeProvider:true,externalProvider:true,keyDaysMax:365},pending:{version:4,mine:false,proposedBy:BY,proposedAt:"x",settings:{nativeProvider:true,externalProvider:false,keyDaysMax:365}}},named);
- assert.deepEqual(signed.changes.map(c=>[c.now,c.asked]),[[true,false]]);
+ assert.deepEqual(signed.changes.map(c=>[c.now,c.asked]),[[true,false]]);assert.ok(signed.approve);
+ // More than the list shows: never approved here, only on the page that shows it whole.
+ const long=[],rules={nativeProvider:true,externalProvider:true,keyDaysMax:365,documentRules:long};
+ const [whole]=signingWaiting({canEdit:true,settings:rules,pending:{version:5,mine:false,proposedBy:BY,proposedAt:"x",settings:{...rules,documentRules:[{templateRef:null}]}}},named);
+ assert.equal(whole.approve,undefined);assert.equal(whole.elsewhere.length,2);assert.ok(whole.refuse);
  for(const f of [d=>registerWaiting("M16",d,named),d=>portalWaiting(d,named),d=>evidenceWaiting("m27","x",d,named),d=>buyingWaiting(d,named),d=>signingWaiting(d,named)])for(const bad of [null,{},[],"x"])assert.deepEqual(f(bad),[]);
 });

@@ -1,6 +1,7 @@
 /** Rules that ask for a second person and are being switched off: one person asked, another decides. Each service that keeps such rules has one reader
  * here; the list "Waiting for approval" (AwaitingApproval.tsx) shows them all. A new service adds its reader here and its address there. */
 export type SwitchOff={id:string;name:[string,string];reason:string;by:string;at:string;/** On, off, or a plain value. */now:unknown;asked:unknown;/** Several values changed together, each with its own name; shown in place of `now` and `asked`. */changes?:{name:[string,string];now:unknown;asked:unknown}[];/** Asked by the reader: another person decides. */mine:boolean|null;/** The service reads the identity of the command from the header only. */headerOnly?:boolean;
+ /** Said in place of Approve: the change holds more than this list can show, so it is read and approved on its own page. */elsewhere?:[string,string];
  /** Absent where the second person makes the same change on the page of the setting; the list then says so. */approve?:{path:string;body:Record<string,unknown>};/** Absent where the service has no refusal: the rule then simply stays on. */refuse?:{path:string;body:Record<string,unknown>}};
 type Row=Record<string,unknown>;
 const list=(data:unknown,name:string):Row[]=>{const x=data&&typeof data==="object"?(data as Row)[name]:null;return Array.isArray(x)?x.filter((r):r is Row=>!!r&&typeof r==="object"):[];};
@@ -114,14 +115,18 @@ export function buyingWaiting(data:unknown,names:Names):SwitchOff[]{
  return [{id:"m21.procurementPolicy:"+version,name:names("m21.procurementPolicy"),reason:word(q.reason),by:word(q.proposed_by),at:word(q.proposed_at),now:view.minQuotes,asked:q.min_quotes,mine:view.ownDecisionAllowed===true?false:null,
   approve:{path:"/api/operations/proxy/M21/procurement/policy/"+version+"/activate",body:{reason:"Agreed in the list of changes waiting for approval"}}}];
 }
-/** GET /api/v1/operations/M31/signing-settings: one open proposal of the whole form; only the values that would change are shown, and the longer lists are read on the page. */
+/** GET /api/v1/operations/M31/signing-settings: one open proposal of the whole form; only the values that would change are shown. A change of who signs what, or of the reasons, is
+ * longer than one line here: it is never approved unseen, but on the page that shows it whole. */
 export function signingWaiting(data:unknown,names:Names):SwitchOff[]{
  const view=data&&typeof data==="object"?data as Row:{},q=view.pending as Row|null|undefined,version=Number(q?.version);
  if(view.canEdit!==true||!q||!Number.isInteger(version)||version<1)return [];
- const now=(view.settings??{}) as Row,asked=(q.settings??{}) as Row,path="/api/operations/proxy/M31/signing-settings/"+version+"/decision";
+ const now=(view.settings??{}) as Row,asked=(q.settings??{}) as Row,path="/api/operations/proxy/M31/signing-settings/"+version+"/decision",shown=["nativeProvider","externalProvider","keyDaysMax"];
+ // Compared as text: the service writes both from the same record, so the order of the fields is the same; a doubt only sends the person to the page.
+ const hidden=[...new Set([...Object.keys(now),...Object.keys(asked)])].some(k=>!shown.includes(k)&&JSON.stringify(now[k]??null)!==JSON.stringify(asked[k]??null));
  return [{id:"m31.signing:"+version,name:["Settings of electronic signatures","Paramètres des signatures électroniques"],reason:"",by:word(q.proposedBy),at:word(q.proposedAt),now:null,asked:null,mine:q.mine===true,
-  changes:["nativeProvider","externalProvider","keyDaysMax"].filter(k=>asked[k]!==now[k]).map(k=>({name:names("m31."+k),now:now[k],asked:asked[k]})),
-  approve:{path,body:{approve:true}},refuse:{path,body:{approve:false}}}];
+  changes:shown.filter(k=>asked[k]!==now[k]).map(k=>({name:names("m31."+k),now:now[k],asked:asked[k]})),
+  elsewhere:hidden?["Who signs which document, or the reasons, also change: read and approve it under “Who signs and countersigns which document”.","Les signataires des documents ou les motifs changent aussi : à lire et à approuver sous « Qui signe et contresigne quel document »."]:undefined,
+  approve:hidden?undefined:{path,body:{approve:true}},refuse:{path,body:{approve:false}}}];
 }
 /** GET /api/v1/clinical/lab/lab-settings (V1590): a check of the laboratory that somebody asked to take away. Another person makes the same change on the
  * version in force; the two values that every change carries go along unchanged. `names`: the labels of the register. */

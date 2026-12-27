@@ -356,7 +356,7 @@ public class InsuranceRegisterStore{
   boolean value=Boolean.TRUE.equals(r.getFirst().get("value"));
   return CLAIM_KEY.equals(r.getFirst().get("setting_key"))?value:!value;
  }
- /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m20:read. */
+ /** The register settings in force, 20 change proposals (those still open first, then the newest) and whether the caller may change them. Needs m20:read. */
  public Map<String,Object> settings(Actor a){
   a.require("m20:read");
   return store.scoped(a,()->{
@@ -369,7 +369,7 @@ public class InsuranceRegisterStore{
    // The page shows "Record the answer" only to a person who may take the step, and says who it waits for otherwise.
    m.put("mayRecordAnswer",answerSide(a.permissions(),store.answerRule(a))!=null);m.put("canEdit",a.permissions().contains("m20:configure"));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",text_value AS \"choice\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
-    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
+    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY (status='PROPOSED') DESC,proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }

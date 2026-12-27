@@ -273,7 +273,7 @@ public class ReferralRegisterStore{
   return r.isEmpty()?seed:Boolean.TRUE.equals(r.getFirst().get("value"));
  }
  private Map<String,Object> reply(Actor a,int i){return Map.of("key",REPLY_KEYS.get(i),"value",numberNow(a,REPLY_KEYS.get(i)),"max",90);}
- /** The register settings in force, the last 20 change proposals and whether the caller may change them. Needs m16:read. */
+ /** The register settings in force, 20 change proposals (those still open first, then the newest) and whether the caller may change them. Needs m16:read. */
  public Map<String,Object> settings(Actor a){
   // Whoever may change these settings reads them without m16:read, which opens the referred patients.
   if(!a.permissions().contains("m16:evidence_configure"))a.require("m16:read");
@@ -290,7 +290,7 @@ public class ReferralRegisterStore{
    // The same question ReferralStore.requireDoctorRight asks, so the page does not offer a doctor the steps the hospital leaves to the referral office.
    m.put("mayEscalateAnswerClose",!a.permissions().contains("m16:create")||a.permissions().contains("m16:authorize")||yesNoNow(a,ReferralStore.DOCTOR_RIGHTS_KEY,store.doctorRightsSeed));
    m.put("proposals",jdbc.queryForList("SELECT id::text AS \"proposalId\",setting_key AS \"key\",value,int_value AS \"number\",reason,proposed_by::text AS \"proposedBy\",proposed_at::text AS \"proposedAt\",status,"+
-    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY proposed_at DESC LIMIT 20",a.cell(),a.facility()));
+    "decided_by::text AS \"decidedBy\",decision_note AS \"decisionNote\" FROM "+S+"register_setting_changes WHERE cell_id=? AND facility_id=? ORDER BY (status='PROPOSED') DESC,proposed_at DESC LIMIT 20",a.cell(),a.facility()));
    return m;
   });
  }

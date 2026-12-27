@@ -184,7 +184,7 @@ export function useApprovals(locale:Locale,now=true,detail=true){
     const scope=step.path.startsWith("/api/referrals/proxy/register-")?reads[REFERRAL_SETTINGS]?.scope:undefined;
     const status=await post(step.path,q.headerOnly?step.body:{...step.body,commandId:id},id,"POST",scope?{"X-Referral-Scope":scope}:{}).catch(()=>0);clientIntents.settle(intent,status);return status>=200&&status<300;};
    out.push({key:"setting:"+q.id,what:name+(q.reason?" ("+q.reason+")":""),says:fill(t.waitsSecond,{name}),who:person(q.by,t)||t.notSaid,when:when(q.at)||t.notSaid,state:t.awaitingSecond,blockers:[],
-    changes:q.changes?q.changes.map(c=>({field:c.name[locale==="fr"?1:0],old:c.now===null||c.now===undefined?t.nothingBefore:value(c.now),next:value(c.asked)})):[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
+    changes:q.changes?q.changes.map(c=>({field:c.name[locale==="fr"?1:0],old:c.now===null||c.now===undefined?t.nothingBefore:value(c.now),next:value(c.asked)})):[{field:"",old:value(q.now),next:value(q.asked)}],decides:mine?t.otherDecides:q.elsewhere?q.elsewhere[locale==="fr"?1:0]:q.approve?undefined:t.sameChange,approve:mine||!q.approve?undefined:()=>decide(q.approve!),refuse:mine||!q.refuse?undefined:()=>decide(q.refuse!)});
   }
   for(const i of items??[]){
    const impact=impacts[i.id],draft=i.status.endsWith("DRAFT"),action=actionsFor(i.status)[0];

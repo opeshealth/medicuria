@@ -22,7 +22,7 @@ public final class FacilitySettingProposalsApi {
    try{admitted=admission.admit(path,jwt);}
    catch(WorkflowViolation refused){if("grant_denied".equals(refused.getMessage()))continue;throw refused;}
    actor=admitted;
-   for(String module:FacilitySettings.SPECS.keySet())if(FacilitySettings.mayEdit(admitted.permissions(),module))open.add(module);
+   for(String module:FacilitySettings.SPECS.keySet())if(FacilitySettings.mayEdit(admitted.permissions(),module)&&(!"M19".equals(module)||settings.billingSettingsOpen(admitted)))open.add(module);
   }
   if(open.isEmpty())throw new WorkflowViolation("capability_denied");
   return Map.of("items",settings.waiting(actor,List.copyOf(open)));

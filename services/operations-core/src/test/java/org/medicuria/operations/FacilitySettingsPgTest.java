@@ -155,6 +155,7 @@ final class FacilitySettingsPgTest {
   assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
   assertEquals("cashier_settings_off",denied(()->s.change(cashier,"M19","cashier_may_change_settings",ch(1,0))),"nor the rule about cashiers itself");
   assertEquals("cashier_settings_off",denied(()->s.decide(cashier,"M19",UUID.randomUUID(),new FacilitySettings.ProposalDecision(true,null,UUID.randomUUID()))));
+  assertFalse(s.billingSettingsOpen(cashier),"no waiting billing change is offered to a cashier");assertTrue(s.billingSettingsOpen(officer));
   assertEquals(true,s.view(officer,"M19").get("canEdit"));s.change(officer,"M19","cashier_may_change_settings",ch(1,0));
   assertEquals(true,s.view(cashier,"M19").get("canEdit"));assertEquals(List.of(),s.view(cashier,"M19").get("closedToYou"));
   assertEquals("NO_ERROR",denied(()->s.change(cashier,"M19","shift_show_move_money",ch(1,0))));
