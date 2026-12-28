@@ -4,7 +4,8 @@
  *  - the ward asked and the reason of an admission request (V1163), so that "Waiting for a bed" on the admissions desk can show them;
  *  - the proposed outcome of a signed discharge, so that the ward's "To authorise" list shows it and the bed is freed when it is confirmed;
  *    The doctor confirms it at once, unless the hospital asks for a second person (rule encounter.outcome_second_person, V1219);
- *  - the follow-up after a discharge (scheduling V100), so that Follow-ups and reception list it.
+ *  - the follow-up after a discharge (scheduling V100), so that Follow-ups and reception list it; its date is also written in the ward's
+ *    discharge plan (V822), which the person who authorises reads: without it that plan said "Follow-up: —".
  * Nothing is decided here. One command id per intent: it is kept until the service answers, so a retry after a lost reply makes no duplicate.
  */
 import {bff} from "../../../../lib/clinical-bff";
@@ -55,6 +56,27 @@ export async function proposeStayOutcome(stay:Stay,outcome:"DISCHARGED"|"LEFT_AG
   const known=await bff<{outcome?:string}>("beds","GET","outcome/"+encounter);
   if(known.ok&&known.data?.outcome===outcome){ledger.done(key);return {ok:true};}
  }
+ return settle(ledger,key,r);
+}
+
+type WardPlan={plannedDate:string|null;goingTo:string;medicines:string;followUp:string;awaitedResults:string};
+/**
+ * The follow-up date of a signed discharge, written in the ward's discharge plan (the lines the ward reads before it authorises). What the ward
+ * already wrote there (date, destination, medicines, awaited results) is kept; only the follow-up changes. Sent while the patient still holds
+ * the bed. A stay without a bed, or a job that may not write the plan, has no such plan: nothing is sent and the discharge goes on.
+ */
+export async function sendDischargeFollowUp(stay:Stay,followUp:string,ledger:CommandLedger):Promise<HandOff>{
+ const encounter=stay.encounterId.toLowerCase(),follow=followUp.trim().slice(0,1000);
+ if(!follow)return {ok:true};
+ const cur=await bff<{revision?:number;plan?:WardPlan|null}>("beds","GET","discharge-plan/"+encounter);
+ if(!cur.ok)return cur.status===403||cur.status===404?{ok:true}:{ok:false,code:cur.error??"unavailable"};
+ if(typeof cur.data?.revision!=="number")return {ok:false,code:"unavailable"};
+ const plan=cur.data.plan??null;
+ if(plan?.followUp===follow)return {ok:true};
+ const body={expectedRevision:cur.data.revision,plannedDate:plan?.plannedDate??null,goingTo:plan?.goingTo??"",medicines:plan?.medicines??"",followUp:follow,awaitedResults:plan?.awaitedResults??""};
+ const key="discharge-follow-up|"+encounter+"|"+JSON.stringify(body),id=ledger.id(key);
+ const r=await bff("beds","POST","discharge-plan/"+encounter,{body:{commandId:id,...body},idempotencyKey:id});
+ if(!r.ok&&(r.status===403||r.status===404)){ledger.done(key);return {ok:true};}
  return settle(ledger,key,r);
 }
 

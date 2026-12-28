@@ -81,6 +81,7 @@ How settings work: [configuration](../04-configuration.md).
 - A new hospital must approve its rules for giving medicines (how early, how late, which privilege). Until then every dose is refused.
 - Bedside scanning with real scanners is not proven.
 - Automatic tests use invented data; they are not hospital approval.
+- 28 December 2026, written and not yet checked on the demo: the orders worklist says `stayEnded` and the nurse's Doctor's orders leaves out the orders of a visit that is over.
 
 ## For developers
 

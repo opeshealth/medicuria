@@ -48,7 +48,7 @@ import {isDischargeWait,type DischargeWaitCode,type WithoutPayment} from "../../
 import {bedKind} from "../../../../lib/beds/bed-kind";
 import {PaymentWait} from "../../../beds/PaymentWait";
 import {NotARelease} from "../../../beds/NotARelease";
-import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails} from "./ward-handoffs";
+import {askFollowUp,confirmStayOutcome,proposeStayOutcome,sendAdmissionDetails,sendDischargeFollowUp} from "./ward-handoffs";
 import {steady,useJsonRead} from "../DrawnMore";
 import {PageMore} from "../PageMore";
 import {GenericDrawn,type GenericScreen} from "./GenericDrawn";
@@ -291,7 +291,7 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
   const long=tooLong(lang,t.summary,disSummary.trim(),summaryRoom);if(long){setDrawerError(long);document.getElementById("ip-ds")?.focus();return;}
   if(!disAuthority.trim()){setDrawerError(t.needAuthority);return;}
   if(disFollow&&disFollow<facilityToday()){setDrawerError(t.followPast);return;}
-  if(!(await confirmAccessible(t.confirmDischarge,lang,{title:t.discharge,confirmLabel:t.sign,tone:"danger"})))return;
+  if(!(await confirmAccessible(t.confirmDischarge,lang,{title:t.discharge,confirmLabel:t.sign,tone:"primary"})))return;
   setDrawerBusy(true);setDrawerError("");setDrawerMsg("");
   const summary=await readEncounterSummary(v.patientId,v.encounterId);
   if(!("revision" in summary)){setDrawerBusy(false);setDrawerError(t.refused+refusedWords(summary.code,lang));return;}
@@ -309,6 +309,11 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    const r=await adtCommand(v.patientId,v.encounterId,"encounter.authorize_discharge",{authority:disAuthority.trim()},encounters);
    if(!r.ok){setDrawerBusy(false);setDrawerError(refusedWith(t.refused,r.code,refusedWords(r.code,lang)));return;}
   }
+  // The follow-up date goes into the ward's discharge plan, which the person who authorises reads; while the patient still holds the bed.
+  if(disFollow){
+   const noted=await sendDischargeFollowUp(v,disFollow,encounters);
+   if(!noted.ok){setDrawerBusy(false);setDrawerError(refusedWith(t.refused,noted.code,refusedWords(noted.code,lang)));return;}
+  }
   if(!against){
    const told=await proposeStayOutcome(v,"DISCHARGED",why,encounters);
    if(!told.ok){setDrawerBusy(false);setDrawerError(refusedWith(t.wardNotTold,told.code,refusedWords(told.code,lang)));return;}
@@ -322,6 +327,8 @@ export function DoctorInpatients({lang:asked,initialTab="mine",initialSub=0}:{la
    followsBooked.add(v.encounterId);
   }
   setDrawerBusy(false);
+  // The lists behind the form are read again: the stay is no longer "Seen today" but signed, or gone with its bed.
+  freshBoards();
   setDrawerMsg((end.ok?t.dischargedDone:t.discharged)+(!end.ok&&isDischargeWait(end.code)?" "+serverMessage(end.code,lang):"")+(disFollow?" "+t.dischargedFollow:""));};
  const bedBusyRef=useRef(false);
  /** Whether the service holds the bed for another visit now: it may have been reserved since the page was read. Without an answer, as shown. */

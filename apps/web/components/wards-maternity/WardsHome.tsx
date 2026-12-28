@@ -33,7 +33,7 @@ import {WardShell} from "./WardShell";
 import {useWardNames} from "./use-ward-names";
 import {PageMore} from "../dashboards/doctor/PageMore";
 import {askForAttendance} from "../app-shell/HomeOrWorkday";
-import {WARD_ROUTES} from "./ward-routes";
+import {WARD_ROUTES,wardViewPath} from "./ward-routes";
 import {NO_WARDS} from "./ward-words";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 
@@ -181,7 +181,7 @@ export function WardRoleHome({role,user}:{role:WardRole;user?:string|null}){
    {key:"on",icon:Users,label:w("On the wards"),value:count(wards.reduce((n,x)=>n+x.occupied,0)),href:screenPath("M04-S01")},
    {key:"free",icon:Bed,label:w("Free beds"),value:count(freeBeds),tone:"ok",href:screenPath("M04-S04")},
    {key:"wait",icon:Clock,label:w("Waiting for a bed"),value:Array.isArray(requests)?requests.length>=100?"100+":requests.length:"—",tone:"warn",href:screenPath("M04-S03")},
-   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:screenPath("M04-S07")}]}/>
+   m?{key:"lab",icon:HeartPulse,label:w("In labour"),value:Array.isArray(labours)?labours.length:"—",tone:"urg",href:WARD_ROUTES.maternity+"?view=labour"}:{key:"dc",icon:DoorOpen,label:w("Discharges to authorise"),value:toAuthorise??"—",tone:"warn",href:wardViewPath("discharges")}]}/>
   <Stack>
    {m?<Card id="wh-labour" title={w("In labour")}>
      {labours===null?<StateMessage kind="loading" message={pick(l,"Loading…","Chargement…")} lang={l}/>:

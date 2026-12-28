@@ -98,6 +98,7 @@ The ward also keeps its own task rules: when a kind of task is late, who is told
 - Rounds are marked late only once the ward settings are approved.
 - The reason sent with a discharge keeps the first 500 characters of the summary, and the page does not say so. The discharge plan keeps the text.
 - No complete stay has been done by the hospital's own staff.
+- Launch test repairs of 28 December 2026, written and not yet checked on the demo: the follow-up date the doctor signs reaches the ward's discharge plan; names on ward pages are also read from the staff names every member of staff may read; the Discharges row buttons no longer wrap; the tile "Discharges to authorise" opens the Discharges list.
 
 ## Done when
 

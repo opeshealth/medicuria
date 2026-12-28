@@ -32,7 +32,7 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import actions from "../shared-pickers/actions.module.css";
 import {Activity,ChevronRight,Ban,Check,ClipboardCheck,CircleAlert,CircleCheck,Eraser,Eye,FilePen,FileText,History,Inbox,LayoutGrid,ListChecks,MessagesSquare,Pencil,Pill,Plus,Printer,Search,TriangleAlert,Undo2,RefreshCw,Save,Send,Trash2,UserPlus,X} from "lucide-react";
 import styles from "./nursing-workspace.module.css";
-import {cx,ChartCard,ChartGrid,DRAWN_TEXT,DrawnHead,ListTools,NotYet,PrintRow,SortHead,kit,listClass,listIn,matches,printButton,ofText,headAction,ListFoot,usePages} from "./NurseKit";
+import {cx,ChartCard,ChartGrid,DrawnHead,ListTools,NotYet,PrintRow,SortHead,kit,listClass,listIn,matches,printButton,ofText,headAction,ListFoot,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
 import {NursingTaskRules} from "./NursingTaskRules";
@@ -42,6 +42,7 @@ import {NurseWriteHandover} from "./NurseWriteHandover";
 // <total-nurse-3> end
 import {printNurse,printNurseList} from "./NursePrintSheet";
 import {ReceiverOptions} from "./ReceiverOptions";
+import {nursingStaff} from "../../lib/nursing/handover-receivers";
 import {ReportIncident} from "../profile/ReportIncident";
 import {useSidebarRoutes} from "../app-shell/ShellControls";
 import {TaskAssignment} from "./TaskAssignment";
@@ -210,7 +211,8 @@ function StaffSelect(props:StaffProps){
 /** The colleague list itself. "Try again" replaces this whole component, which reads the directory afresh. */
 function StaffSelectRead({receiver,id,lang,label,required,value,onChange,text,retry}:StaffProps&{retry:()=>void}){
  const staff=useStaffDirectory();
- const people=staff.entries.filter(e=>e.userRef);
+ // A task is given to nursing staff; the receiver list makes its own groups from the whole directory.
+ const people=(receiver?staff.entries:nursingStaff(staff.entries)).filter(e=>e.userRef);
  if(staff.phase==="loading")return <StateMessage kind="loading" message={text.loading}/>;
  if(staff.phase==="failed")return <div className={styles.unread}><StateMessage kind="unavailable" message={label+": "+text.staffDown}/><button type="button" className={actions.secondary} onClick={retry}><RefreshCw aria-hidden="true"/>{text.retry}</button></div>;
  if(!people.length)return <StateMessage kind="empty" message={label+": "+text.noStaff}/>;
@@ -231,6 +233,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const [view,setView]=useState<Screen>(nurseView(screen,drawnOnly));
  useEffect(()=>{setView(nurseView(screen,drawnOnly));},[screen,drawnOnly]);
  const [newTask,setNewTask]=useState(drawnOnly&&screen==="M10-S02"),[listRound,setListRound]=useState(0); // NURSE TOTAL REPLACEMENT
+ const [assignRound,setAssignRound]=useState(0); // the one "New task" of the ward worklist opens the task form of TaskAssignment
  useEffect(()=>{const sync=()=>{const id=screenIdForHref(fullAddress().pathname+fullAddress().search+location.hash);if(id&&/^M10-S0[1-5]$/.test(id))setView(nurseView(id as Screen,drawnOnly));};window.addEventListener("popstate",sync);return()=>window.removeEventListener("popstate",sync);},[]);
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  // The list of incidents is not a page of every job here (the ward manager): the report is then written on this page.
@@ -444,11 +447,13 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
  const head=<>
   <DrawnHead icon={view==="M10-S01"?ListChecks:view==="M10-S02"?FileText:view==="M10-S03"?ClipboardCheck:view==="M10-S04"?MessagesSquare:FilePen} title={t[view==="M10-S01"?"s01":view==="M10-S02"?"s02":view==="M10-S03"?"dTasks":view==="M10-S04"?"dHandover":"s05"]} sub={view==="M10-S01"||view==="M10-S03"?t.sub01:view==="M10-S04"?t.sub04:undefined}>
    {(view==="M10-S01"||view==="M10-S03")&&!locked&&(drawnOnly?<button type="button" className={"button-primary "+headAction} aria-expanded={newTask} aria-controls="nt-new-title" data-nurse-new-task-open="" onClick={()=>setNewTask(true)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
+    :view==="M10-S01"?<button type="button" className={"button-primary "+headAction} aria-haspopup="dialog" data-open-task-form="" onClick={()=>setAssignRound(n=>n+1)}><Plus aria-hidden="true"/>{t.newTaskBtn}</button>
     :<a className={"button-primary "+headAction} href={screenPath("M10-S02")}><Plus aria-hidden="true"/>{t.newTaskBtn}</a>)}
    {(view==="M10-S01"||view==="M10-S03")&&incidentsOn&&(reportsHere?<ReportIncident className={"button-secondary "+headAction}/>:<a className={"button-secondary "+headAction} href={drawnOnly?NURSE_INCIDENTS:screenPath("M40-S02")} data-report-incident=""><CircleAlert aria-hidden="true"/>{t.reportIncident}</a>)}
    {view==="M10-S04"&&!locked&&<button type="button" className={"button-primary "+headAction} data-open-new-handover="" aria-haspopup={drawnOnly?undefined:"dialog"} onClick={()=>drawnOnly?(setWritingHandover(true),window.scrollTo(0,0)):setHandoverOpen(true)}>{/* <total-nurse-3>: drawnOnly opens the drawn page */}<Pencil aria-hidden="true"/>{t.writeHandover}</button>}
    <OutsideShell><label className={styles.lang}>{t.language}<select value={lang} onChange={e=>changeLang(e.target.value as Locale)}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></DrawnHead>
-  {!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}
+  {/* The release gate's own sentence: only when the service refused the module, never above a working ward list. */}
+  {state==="gated"&&!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {state==="gated"&&<div role="alert"><RefusalState kind="off"/></div>}
   {state==="integrated"&&<div role="alert"><RefusalState kind="setup"/></div>}
@@ -565,8 +570,8 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
   <dialog onKeyDown={containDialogFocus} ref={dialog} aria-labelledby="nursing-leave-title" onCancel={event=>{event.preventDefault();setConfirmLeave(false);leaveAction.current=null;}}><h2 id="nursing-leave-title">{t.discardTitle}</h2><p>{t.unsaved}</p><div className={styles.actions}><button type="button" onClick={()=>{setConfirmLeave(false);leaveAction.current=null;}}><Pencil aria-hidden="true"/>{t.keep}</button><button type="button" onClick={()=>{const action=leaveAction.current;leaveAction.current=null;clearDrafts();setConfirmLeave(false);action?.();}}><Trash2 aria-hidden="true"/>{t.discard}</button></div></dialog>
   <fieldset disabled={busy} className={styles.work} aria-busy={busy}>
   {view==="M10-S01"&&!locked&&<div className={kit.kpis} data-nursing-kpis="">
-   {([[t.kForMe,source==="mine"&&state==="ready"&&!loading?tasks.length:null,ListChecks,""],[t.kToVerify,toVerify.rows?toVerify.rows.length:null,ClipboardCheck,"warn"],[t.kMissed,state==="ready"&&!loading?tasks.filter(r=>r.overdue===true).length:null,CircleAlert,"urg"],[t.kDone,null,CircleCheck,"ok"]] as const).map(([label,value,Icon,tone])=>
-    <div key={label} className={cx(kit.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span><div><b>{value??"—"}</b><small>{value===null?label+" · "+DRAWN_TEXT[lang].notYet:label}</small></div></div>)}
+   {([[t.kForMe,source==="mine"&&state==="ready"&&!loading?tasks.length:null,ListChecks,""],[t.kToVerify,toVerify.rows?toVerify.rows.length:null,ClipboardCheck,"warn"],[t.kMissed,state==="ready"&&!loading?tasks.filter(r=>r.overdue===true).length:null,CircleAlert,"urg"]] as const).filter(([label])=>label!==t.kToVerify||!toVerify.failure).map(([label,value,Icon,tone])=>
+    <div key={label} className={cx(kit.kpi,tone||undefined)} data-tone={tone||undefined}><span aria-hidden="true"><Icon/></span><div><b>{value??"—"}</b><small>{label}</small></div></div>)}
   </div>}
   {view==="M10-S01"&&!locked&&<div className={styles.panel+" "+kit.listCard} data-drawn-list="">
    <p>{t.start}</p>
@@ -590,7 +595,7 @@ export function NursingWorkbench({screen,drawnOnly=false}:{screen:Screen;drawnOn
     </>}
    </>}
    </TabPanel>
-   <TaskAssignment initialWard={f.ward}/>
+   <TaskAssignment initialWard={f.ward} openRequest={assignRound} ownOpenButton={false}/>
   </div>}
   {view==="M10-S01"&&!locked&&<ChartGrid data-nursing-charts="">
    <ChartCard title={t.byState}><Ring rows={[...tasks.reduce((m,r)=>{const k=display(r.status);m.set(k,(m.get(k)??0)+1);return m;},new Map<string,number>())] as ChartRow[]} label={t.byState} empty={t.empty}/></ChartCard>

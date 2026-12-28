@@ -35,7 +35,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {readBoards} from "../../lib/beds/read-boards";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
-import {facilityToday,facilityZone,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,facilityZone,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import stayList from "./ward-stay-list.module.css";
 import {bedToMoveTo,dayOfTime,readVitals,stayTime,vitalRows,type BoardBed} from "../../lib/beds/ward-record";
 import {facilityInputToIso} from "../dashboards/kit";
 import {allergyCall} from "../../lib/allergies/client";
@@ -204,7 +205,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const t=tryOf(v);
    if(!t.settled){const bad=await settle("outcome-confirm",ground??undefined);if(bad)return bad;t.settled=true;setN(x=>x+1);}
    const follow=(dp.ok?dp.data?.plan?.followUp??"":"").replace(/\s+/g," ").trim();
-   if(!o.ok||o.data?.outcome!=="DISCHARGED"||!follow||NONE_WORDS.test(follow))return done();
+   // A bare date is the one the doctor signed: the doctor's page booked that follow-up itself, so the reception is not asked to book it twice.
+   if(!o.ok||o.data?.outcome!=="DISCHARGED"||!follow||NONE_WORDS.test(follow)||/^\d{4}-\d{2}-\d{2}$/.test(follow))return done();
    const note=await nursingCall("POST","handover-notes",{commandId:uuidV5ish(cmd,902),toRole:"RECEPTION",body:(tr(l,["Follow-up to book after discharge","Rendez-vous de suivi à prendre après la sortie"])+" — "+name+": "+follow).slice(0,1000)});
    return note.ok?done():tr(l,["Discharge authorised, but the reception was NOT told about the follow-up. Tell the reception: ","Sortie autorisée, mais l’accueil n’a PAS été informé du suivi. Prévenez l’accueil : "])+follow;};
   // Sent back: the withdrawal itself keeps no words, so what is missing goes as a note to the person who prepared the discharge.
@@ -586,7 +588,7 @@ export function WardStayList({kind}:{kind:"transfers"|"discharges"}){
    {src===list&&!x.moveDue&&<WardRecordLink patient={x.patientId} encounter={x.encounterId} lang={l==="fr"?"fr":"en"} act={kind==="transfers"?"taccept":"dcok"} icon={Check}
     label={kind==="transfers"?tr(l,["Accept","Accepter"]):tr(l,["Authorise","Autoriser"])}/>}
    {x.moveDue&&<PatientTaskLink screen="M04-S05" patient={x.patientId} encounter={x.encounterId} className="button-primary b"><ArrowLeftRight aria-hidden="true"/>{tr(l,["Give the bed","Attribuer le lit"])}</PatientTaskLink>}</span>]}));
- return <div lang={l} data-ward-view={kind}><WardShell>
+ return <div lang={l} className={stayList.list} data-ward-view={kind}><WardShell>
   <Head variant="stock" icon={kind==="transfers"?ArrowLeftRight:DoorOpen} title={tr(l,kind==="transfers"?["Transfers","Transferts"]:["Discharges","Sorties"])}
    sub={tr(l,kind==="transfers"?["A transfer happens when the receiving ward accepts.","Le transfert a lieu quand le service accepte."]:["Planned here. A second person authorises when the hospital asks for it.","Préparées ici. Une seconde personne autorise si l’hôpital le demande."])}/>
   {(stays==="denied"||stays==="unavailable")&&<NotConnected lang={l} why={readWhy}/>}
@@ -838,6 +840,8 @@ const OUTCOME_WORD:Record<string,[string,string]>={ABSCONDED:["Left without tell
 type TabRead={planRevision?:number;outcome?:Outcome;plans?:PlanMeta[];tasks?:{taskId:string;version:number;label:string}[];connected:boolean;loading:boolean;cards:Record<number,string[][]>;kv?:Record<number,string[]>;why?:[string,string]};
 /** The hospital's clock, never the UTC text the services answer. */
 const hhmm=(iso:unknown)=>stayTime(iso,facilityZone());
+/** A plan line that is only a calendar day (the planned date; the follow-up date a doctor signed) in the hospital's date format; other words as written. */
+const planDay=(v:string|null|undefined)=>v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?showTime(v+"T12:00:00Z",{part:"date"}):v;
 /** One tab's read (also used to build the printed documents). */
 async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
  const fail=(status:number):TabRead=>({connected:false,loading:false,cards:{},why:status===401||status===403||status===404?["your role may not read this part of the record.","votre rôle ne peut pas lire cette partie du dossier."]:["the service did not answer; try again later.","le service n’a pas répondu ; réessayez plus tard."]});
@@ -873,8 +877,8 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
     if(o.status===404&&!plan)return {connected:true,loading:false,cards:{},planRevision:planRev};
     if(o.status!==404&&(!o.ok||!o.data||o.data.patientId?.toLowerCase()!==p))return fail(o.status);
     const od=o.ok?o.data:undefined;
-    return {connected:true,loading:false,cards:{0:[["1"]]},outcome:od,planRevision:planRev,kv:{0:[plan?.plannedDate??(od?hhmm(od.confirmedAt??od.proposedAt):"—"),plan?.goingTo||(od?tr(l,OUTCOME_WORD[od.outcome]??[od.outcome,od.outcome]):"—"),od?.reason??"—",
-     plan?.medicines||"—",plan?.followUp||"—",plan?.awaitedResults||"—",od?.proposedBy??plan?.recordedBy??"—",od?.confirmedBy??(od?tr(l,["Waiting","En attente"]):"—")]}};
+    return {connected:true,loading:false,cards:{0:[["1"]]},outcome:od,planRevision:planRev,kv:{0:[planDay(plan?.plannedDate)??(od?showTime(od.confirmedAt??od.proposedAt):"—"),plan?.goingTo||(od?tr(l,OUTCOME_WORD[od.outcome]??[od.outcome,od.outcome]):"—"),od?.reason??"—",
+     plan?.medicines||"—",planDay(plan?.followUp)||"—",plan?.awaitedResults||"—",od?.proposedBy??plan?.recordedBy??"—",od?.confirmedBy??(od?tr(l,["Waiting","En attente"]):"—")]}};
    }else if(tab==="fluids"){
     // V700 ward fluid balance: entries newest first and the totals of those not marked entered in error.
     const r=await bff<{patientId?:string;inMl?:number;outMl?:number;balanceMl?:number;entries?:{direction:string;description:string;volumeMl:number;measuredAt:string;startedAt?:string;endedAt?:string;enteredInError:boolean}[]}>("beds","GET","fluid-balance/"+e);

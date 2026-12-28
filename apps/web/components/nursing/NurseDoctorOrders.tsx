@@ -33,6 +33,8 @@ import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/medication/client";
 import {commandIds,isId,nurseActions,refusal} from "../../lib/nursing/task-direction";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
+import {useWardStaff} from "./use-ward-staff";
+import {colleague} from "../notes/use-staff-names";
 import {handOffActivePatient} from "../../lib/patient-context/active-patient";
 import {handOff as handOffDose} from "../../lib/dose-administration/task-context";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -129,11 +131,13 @@ export function NurseDoctorOrders(){
  // setToast: what was refused or must be corrected (stays until closed); say: what was saved.
  const notice=useSavedNotice(),setToast=notice.fail,say=notice.say;
  const doctor=useCallback((ref:unknown)=>{const e=staff.find(str(ref));return !!e&&DOCTOR_POSITION.test(e.role);},[staff]);
- const name=(ref:unknown)=>staff.find(str(ref))?.displayName??(staff.phase==="loading"?"…":t.someone);
+ // The prescriber may be known to the practitioner register or the names of the staff and not to the directory: every source is asked.
+ const known=useWardStaff();
+ const name=(ref:unknown)=>staff.find(str(ref))?.displayName??colleague(known,str(ref))?.displayName??(staff.phase==="loading"||known.state==="loading"?"…":t.someone);
  const rows:Row[]=useMemo(()=>{
   const fromTasks=(tasks.rows??[]).filter(x=>str(x.status)==="ASSIGNED"&&doctor(x.assignedBy)).map(x=>({key:"t"+str(x.taskId),kind:"task" as const,patientId:str(x.patientId),
    order:str(x.description)||str(x.categoryDisplay),by:str(x.assignedBy),at:str(x.assignedAt)||str(x.createdAt)||str(x.dueAt),state:"due" as const,note:"",raw:x}));
-  const fromMeds=(meds.rows??[]).filter(x=>str(x.status)==="AUTHORIZED").map(x=>({key:"m"+str(x.orderId),kind:"med" as const,patientId:str(x.patientId),
+  const fromMeds=(meds.rows??[]).filter(x=>str(x.status)==="AUTHORIZED"&&x.stayEnded!==true).map(x=>({key:"m"+str(x.orderId),kind:"med" as const,patientId:str(x.patientId),
    order:str(x.medication),by:str(x.prescriberId),at:str(x.updatedAt),state:"due" as const,note:"",raw:x}));
   const gone=new Set(finished.map(f=>f.key));
   const today=facilityToday(),earlier=doneToday.filter(x=>doctor(x.assignedBy)&&!gone.has("t"+str(x.taskId))&&!!today&&facilityDay(str(x.outcomeAt),zone)===today).map(x=>({key:"t"+str(x.taskId),kind:"task" as const,patientId:str(x.patientId),

@@ -399,7 +399,7 @@ test("an arrival that still waits from an earlier day is never called today's, a
  text=p.host.querySelector("[data-reception-visits]").textContent;
  assert.doesNotMatch(text,/no visit today/);assert.match(text,/Today: /);await p.close();
  p=await mount(h(ReceptionPage,{page:"arrivals",ctx:ctx({day})}));await settle();
- assert.match(p.host.textContent,/Old Ticket/,"the list on the screen keeps who still waits");
+ assert.match(p.host.textContent,/KEPT PERSON/,"the list on the screen keeps who still waits, under the name of the linked record (launch test RA10)");
  await press(p.host.querySelector('[data-reception-print="register"]'));await settle();
  const {createObjectURL,revokeObjectURL}=URL;let file;URL.createObjectURL=x=>{file=x;return "blob:x";};URL.revokeObjectURL=()=>{};
  try{await press(document.querySelector("[data-print-export]"));}finally{Object.assign(URL,{createObjectURL,revokeObjectURL});}

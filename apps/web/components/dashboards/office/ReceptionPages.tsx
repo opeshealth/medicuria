@@ -5,9 +5,9 @@ import {LOST_CODE} from "../../../lib/answer-lost";
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {SavedNotice as NoticeBox,useSavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
-import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {useCallback,useEffect,useId,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {AlertOctagon,RotateCcw,ArrowLeft,ArrowRight,ArrowRightLeft,Banknote,Bell,Calendar,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clock,Download,Eraser,Eye,FileText,Folder,Folders,Hourglass,TicketCheck,IdCard,ListChecks,Lock,LockOpen,MailOpen,MessagesSquare,Pencil,Play,Plus,Printer,Search,Send,ShieldCheck,TriangleAlert,Tv,UserCheck,UserPlus,UserRoundSearch,UserX,Users,UsersRound,X} from "lucide-react";
+import {AlertOctagon,RotateCcw,ArrowLeft,ArrowRight,ArrowRightLeft,Bell,Calendar,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clock,Download,Eraser,Eye,FileText,Folder,Folders,Hourglass,TicketCheck,IdCard,ListChecks,Lock,LockOpen,MailOpen,MessagesSquare,Pencil,Play,Plus,Printer,Search,Send,ShieldCheck,TriangleAlert,Tv,UserCheck,UserPlus,UserRoundSearch,UserX,Users,UsersRound,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {Baby,CornerDownRight,LoaderCircle,QrCode,RefreshCw,ShieldX,WifiOff} from "lucide-react";
 import {bff,newIntentKey} from "../../../lib/clinical-bff";
@@ -55,6 +55,7 @@ import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
+import {useDrawnReception} from "../../app-shell/ShellControls";
 import {GateAttendance} from "../../hr/GateAttendance";
 import {givePass,passSheet,type Pass,type Writing} from "../../gate/visitor-pass";
 import {call as hrCall} from "../../../lib/hr/client";
@@ -67,6 +68,7 @@ import {StockPage} from "./ReceptionStock";
 import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import type {RECEPTION_PAGES} from "./reception-views";
 import {departmentName,jobTitle} from "../../../lib/service-names";
+import {typeDateInput} from "../../../lib/date-input";
 
 /**
  * The reception drawing's own pages (4-reception.html, 13 December 2026), opened from the drawn menu as /workforce?desk=<page>.
@@ -394,7 +396,9 @@ function useQueueDesk(ctx:DeskCtx,t:T){
   if(out.kind==="unreachable"){setError(t.lost);return false;}
   kept.current=null;setError(out.status===403||out.status===404?t.forbidden:t.unknown);return false;
  }
- return {entries,phase:state.phase,busy,error,act,setError,said,setSaid};
+ /** "Refresh payment": the queue and the day are read again now, and the desk is told that it was done. Nothing is written. */
+ async function refresh(a:Arrival){await Promise.all([read(),ctx.read()]);setSaid(fill(DESK_WORD[ctx.lang].payRead,{n:ticketNo(a.queueNumber)}));}
+ return {entries,phase:state.phase,busy,error,act,refresh,setError,said,setSaid};
 }
 type QueueDesk=ReturnType<typeof useQueueDesk>;
 
@@ -436,6 +440,21 @@ const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{doo
 export const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
 /** The drawn step 2 codes (V521), in the drawn words' order (t.visitTypes / t.payments). */
 const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER"];
+/** Words of the desk the drawing did not carry, from the launch test of 28 December 2026 (RA7, RA9). */
+const DESK_WORD:Record<Lang,{refreshPay:string;payRead:string;paidWarn:string;paidConfirm:string;paidNeed:string}>={
+ en:{refreshPay:"Refresh payment",payRead:"Payment state of {n} read again",
+  paidWarn:"This patient has already paid at the cashier. Removing the ticket does not return the money: send the patient to the cashier for a refund or a credit.",
+  paidConfirm:"The patient is told to go to the cashier for the refund or credit",paidNeed:"Tick the box: the cashier must refund or credit this payment"},
+ fr:{refreshPay:"Actualiser le paiement",payRead:"État du paiement de {n} relu",
+  paidWarn:"Ce patient a déjà payé à la caisse. Retirer le ticket ne rend pas l’argent : envoyez le patient à la caisse pour un remboursement ou un avoir.",
+  paidConfirm:"Le patient est informé qu’il doit passer à la caisse pour le remboursement ou l’avoir",paidNeed:"Cochez la case : la caisse doit rembourser ou créditer ce paiement"}};
+/** Money was taken for this ticket: the queue entry, or the arrival's own read (the entry's state once queued), says PAID. Insurance, credit and exemption took no money at the cashier. */
+export const ticketPaid=(a:Arrival,e:DeskEntry|null)=>e?.paymentState==="PAID"||a.paymentState==="PAID";
+/** An arrival linked to a patient record shows the record's name, not the words typed at the desk (RA10); the typed name stays while the registry gives none or may not be read. */
+function useLinkedNames(list:Arrival[],ctx:DeskCtx):Arrival[]{
+ const names=useNames(ctx.can?.("M01")===false?[]:list.filter(a=>a.patientId).map(a=>a.patientId!));
+ return useMemo(()=>list.map(a=>{const n=a.patientId?names[a.patientId]?.trim():"";return n&&n!==a.declaredName?{...a,declaredName:n}:a;}),[list,names]);
+}
 /** Arrival paymentState codes in plain words (arrivals read); an older or unknown code is shown as its own words. */
 const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No consultation fee set",fr:"Aucun tarif de consultation défini"},AWAITING_PAYMENT:{en:"At cashier",fr:"À la caisse"},PAID:{en:"Cashier confirmed",fr:"Caisse confirmée"},INSURED:{en:"Cashier confirmed",fr:"Caisse confirmée"},
  TO_BE_PAID:{en:"To be paid: billing did not answer",fr:"À payer : la facturation n’a pas répondu"},
@@ -446,22 +465,24 @@ const DEFERRED_PAY=new Set(["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"]);
 export const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
  * The drawn "Cashier confirmed" (arrBtns, state pay), as a real read: the queue entry's paymentState is the billing answer the
- * gate holds for this ticket. Cleared shows the drawn confirmed state; anything else stays drawn and switched off, saying what
- * the cashier state is. There is no reception confirm command to invent: the gate re-checks payment itself once billing clears.
+ * gate holds for this ticket. Cleared shows the drawn confirmed state; anything else is said in plain words, with a button that
+ * reads the payment again and is named for that (RA7: a switched-off main button "Cashier confirmed" looked like a way to pass
+ * an unpaid patient). There is no reception confirm command to invent: the gate re-checks payment itself once billing clears.
  */
-function CashierState({paymentState,deferred,t,lang}:{paymentState:string|null|undefined;deferred?:boolean;t:T;lang:Lang}){
+function CashierState({paymentState,deferred,t,lang,onRefresh}:{paymentState:string|null|undefined;deferred?:boolean;t:T;lang:Lang;onRefresh:()=>void}){
  if(paymentState&&CLEARED_PAY.has(paymentState))return <Pill tone="ok">{PAY_WORDS[paymentState]?.[lang]??t.cashierConfirmed}</Pill>;
  // Billing did not answer at the time: the patient went on and still owes the fee.
  if(paymentState==="TO_BE_PAID")return <Pill tone="warn">{payWords("TO_BE_PAID",lang)}</Pill>;
  // Emergency pay-later: the patient goes on and pays afterwards (arrival paymentDeferred, or a deferred code).
  if(deferred||(paymentState&&DEFERRED_PAY.has(paymentState)))return <Pill tone="warn">{payWords("PAY_LATER",lang)}</Pill>;
- const words=paymentState?payWords(paymentState,lang):t.cashierPending;
- return <button type="button" className="button-primary" disabled title={words} data-reception-cashier-state><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
+ const words=paymentState&&paymentState!=="AWAITING_PAYMENT"?payWords(paymentState,lang):t.cashierPending;
+ return <><Pill tone="warn">{words}</Pill><button type="button" className="button-secondary" onClick={onRefresh} data-reception-cashier-state><RefreshCw aria-hidden="true"/><span>{DESK_WORD[lang].refreshPay}</span></button></>;
 }
 /** The panel's Payment line in the drawn words: Insurance, Paid, Later (emergency) or Not chosen. Any other state keeps its own words. */
 const PANEL_PAY:Record<string,{en:string;fr:string}>={PAID:{en:"Paid",fr:"Payé"},INSURED:{en:"Insurance",fr:"Assurance"},LATER:{en:"Later (emergency)",fr:"Plus tard (urgence)"}};
 function panelPay(a:Arrival,e:DeskEntry|null,t:T,lang:Lang):string{
- const s=e?.paymentState;
+ // RA10: the arrival carries the ticket's payment state too; it answers when the desk's queue read has no entry for this arrival.
+ const s=e?.paymentState??a.paymentState;
  if(a.paymentDeferred===true||(s&&DEFERRED_PAY.has(s))||(a.paymentState&&DEFERRED_PAY.has(a.paymentState)))return PANEL_PAY.LATER[lang];
  if(s&&s!=="AWAITING_PAYMENT")return PANEL_PAY[s]?.[lang]??payWords(s,lang);
  if(a.paymentState==="FEE_NOT_CONFIGURED")return payWords(a.paymentState,lang);
@@ -473,13 +494,13 @@ const shownStep=(a:Arrival,entries:DeskEntry[]|null):Step=>{const s=stepOf(a);re
 /** The row buttons of one arrival, as drawn (arrBtns). */
 function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onRemove:(a:Arrival)=>void}){
  const {noAnswerButton}=useReceptionSettings();   // m01.reception.noAnswerButton: the drawing has only Call again and Gone in
- const [again,setAgain]=useState("");
+ const [again,setAgain]=useState(""),whyId=useId();
  const s=shownStep(a,q.entries),canIdentify=ctx.day.kind==="ready"&&ctx.day.day.canIdentify,e=entryOf(a,q.entries);
  const off=!e?(q.phase!=="ready"?t.noQueue:/* sent, but triage has not put the person in the queue of a room yet */a.admission==="AWAITING_TRIAGE"?t.triageFirst:t.queueNotFound):undefined;
  const qb=(action:DeskAction,label:string,icon:LucideIcon,primary?:boolean)=>{const I=icon;
-  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-busy={q.busy===a.arrivalId+action||undefined}
+  return <button type="button" className={primary?"button-primary":"button-secondary"} disabled={!!off||q.busy!==""} title={off} aria-describedby={off?whyId:undefined} aria-busy={q.busy===a.arrivalId+action||undefined}
    onClick={()=>void q.act(a,action)} data-reception-queue={action}><I aria-hidden="true"/><span>{label}</span></button>;};
- return <div className="rc-row-acts">
+ return <><div className="rc-row-acts">
   {/* Nothing to pay at the cashier: the hospital has set no consultation fee, and the patient goes on to triage. */}
   {s==="waiting"&&a.paymentState==="FEE_NOT_CONFIGURED"&&<span data-reception-no-fee=""><Pill tone="warn">{payWords(a.paymentState,ctx.lang)}</Pill></span>}
   {a.admission==="HOLD_EXPIRED"&&!a.queueState&&s==="waiting"?<><button type="button" className="button-primary" disabled={again==="busy"} onClick={()=>{setAgain("busy");
@@ -487,11 +508,13 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
     <button type="button" className="button-secondary" onClick={()=>onRemove(a)}><X aria-hidden="true"/><span>{t.remove}</span></button>{again&&again!=="busy"&&<p className="cx-note urg" role="alert">{again}</p>}</>
    :s==="toConfirm"?(canIdentify?<Go href={deskHref("identify","arrival="+encodeURIComponent(a.arrivalId))} icon={IdCard} primary data="identify">{t.confirm}</Go>
     :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
-   :s==="atCashier"?<CashierState paymentState={a.paymentState??e?.paymentState} deferred={a.paymentDeferred===true} t={t} lang={ctx.lang}/>
+   :s==="atCashier"?<CashierState paymentState={a.paymentState??e?.paymentState} deferred={a.paymentDeferred===true} t={t} lang={ctx.lang} onRefresh={()=>void q.refresh(a)}/>
    :s==="waiting"?<>{qb("CALL",t.call,Bell,true)}<button type="button" className="button-secondary" onClick={()=>onRemove(a)} data-reception-remove><X aria-hidden="true"/><span>{t.remove}</span></button></>
    :s==="called"?<>{qb("CALL_AGAIN",t.callAgain,Bell)}{noAnswerButton&&qb("NO_ANSWER",t.noAnswer,UserX)}{qb("SENT_IN",t.goneIn,Check,true)}</>
    :<TicketButton a={a} label={t.ticket} lang={ctx.lang}/>}
- </div>;
+ </div>
+  {/* RA8: why Call, Call again or Gone in is switched off, in words under the buttons (it was only a hidden title). */}
+  {off&&(s==="waiting"||s==="called")&&<small id={whyId} data-reception-off-why="">{off}</small>}</>;
 }
 /** Why a removed arrival left, in the viewer's language: the desk's reasons (by code, or as an older cancel stored them), else as it was written. */
 function removalWords(a:Arrival,t:T,own:readonly HospitalWord[],fr:boolean):string{
@@ -522,8 +545,11 @@ function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDes
 function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onDone:()=>void}){
  const [why,setWhy]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const ownReasons=useHospitalWords("queueRemoveReasons");
+ // RA9: a paid ticket can still leave the queue, but only after the desk confirms that the patient goes back to the cashier. The money itself is the cashier's work.
+ const paid=ticketPaid(a,entryOf(a,q.entries)),[told,setTold]=useState(false),w=DESK_WORD[ctx.lang];
  async function run(){
   if(!why){setError(t.chooseReason);return;}
+  if(paid&&!told){setError(w.paidNeed);return;}
   const s=stepOf(a);
   if((s==="waiting"||s==="called")&&entryOf(a,q.entries)){if(await q.act(a,"REMOVE",why)){markSaved();onDone();}return;}
   setBusy(true);setError("");
@@ -536,7 +562,10 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
   actions={<><button type="button" className="button-secondary" onClick={onDone}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void run()}><X aria-hidden="true"/><span>{t.remove}</span></button></>}>
   <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}{ownReasons.map(o=><option key={o.code}>{ctx.lang==="fr"?o.fr:o.en}</option>)}</select></Field>
- </FormCard>{(error||q.error)&&<p className="cx-note urg" role="alert">{error||q.error}</p>}</Card>;
+  {paid&&<><p className="cx-note urg w" role="alert" data-reception-remove-paid=""><TriangleAlert aria-hidden="true"/><span>{w.paidWarn}</span></p>
+   <Field wide check label={w.paidConfirm}><input type="checkbox" checked={told} onChange={e=>{setTold(e.target.checked);setError("");}} data-reception-remove-paid-confirm=""/></Field></>}
+  {(error||q.error)&&<p className="cx-note urg w" role="alert">{error||q.error}</p>}
+ </FormCard></Card>;
 }
 
 /* ---------------- Arrivals ---------------- */
@@ -729,14 +758,14 @@ function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts
 /** Everybody who arrived today, with the queue actions of the desk. The emergency mark is a hospital setting, on by default. */
 function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {emergencyMark}=useReceptionSettings();   // m01.reception.emergencyMark: shown by default, a patient-safety cue
- const list=arrivalsOf(ctx.day),lang=ctx.lang,q=useQueueDesk(ctx,t);
+ const list=useLinkedNames(arrivalsOf(ctx.day),ctx),lang=ctx.lang,q=useQueueDesk(ctx,t);
  const canRegister=ctx.day.kind==="ready"&&ctx.day.day.canRegister;
  // A visitor pass is the HR service's: the button shows only to who is known to hold that right. The pass just given opens as a paper.
  const mayPass=useCapabilities("hr",["m24:visitor_issue"]).can("m24:visitor_issue")===true,[visitor,setVisitor]=useState(false),[pass,setPass]=useState<Pass|null>(null);
  const [walk,setWalk]=useState(ctx.params.get("walkin")==="1"),[removing,setRemoving]=useState<Arrival|null>(null),[sel,setSel]=useState<string|null>(null);
  const cols:Col<Arrival>[]=[
   {t:t.number,f:a=><b>{ticketNo(a.queueNumber)}</b>,sort:a=>String(a.queueNumber).padStart(6,"0")},
-  {t:t.person,f:a=><Who name={a.declaredName||"—"} sub={reason(a,lang)}/>,sort:a=>a.declaredName??""},
+  {t:t.person,f:a=><Who name={a.declaredName||"—"} sub={[a.patientId?recordNumber(a.patientId):"",reason(a,lang)].filter(Boolean).join(" · ")}/>,sort:a=>a.declaredName??""},
   {t:t.cameBy,f:a=>t[a.channel]??a.channel,sort:a=>a.channel},
   {t:t.arrived,f:a=><>{time(a.recordedAt)}{ctx.day.kind==="ready"&&earlierDay(a,ctx.day.day,lang)&&<> <Pill tone="warn">{earlierDay(a,ctx.day.day,lang)}</Pill></>}</>,sort:a=>a.recordedAt},
   {t:t.state,f:a=><>{a.admission==="HOLD_EXPIRED"&&!a.queueState?<Pill tone="warn">{t.holdExpired}</Pill>:<Pill tone={toneOf(shownStep(a,q.entries))}>{t[shownStep(a,q.entries)]}</Pill>}{emergencyMark&&a.visitType==="EMERGENCY"&&<> <Pill tone="crit">{t.visitTypes[2]}</Pill></>}</>},
@@ -1177,7 +1206,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
  }
  const text=(k:"fn"|"gn"|"al"|"dob"|"age"|"ph"|"addr"|"kin"|"rel"|"kph"|"old"|"idn"|"iss",label:string,type="text",extra?:{disabled?:boolean})=>
   // A switched-off field says why in visible text, linked with aria-describedby (a title alone is not announced or shown on touch).
-  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} onChange={e=>set(k)(e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
+  <Field label={<>{label}{extra?.disabled&&<small id={"rx-reg-"+k+"-why"} className="g">{t.notYet}</small>}</>}><DateInput id={"rx-reg-"+k} className="in" type={type} value={v[k]} inputMode={k==="dob"?"numeric":undefined} onChange={e=>set(k)(k==="dob"?typeDateInput(v.dob,e.target.value,"date",{}):e.target.value)} autoComplete="off" spellCheck={false} disabled={extra?.disabled} aria-describedby={extra?.disabled?"rx-reg-"+k+"-why":undefined}/></Field>;
  /** The arrival just sent, once the list of the day shows it: its ticket can be printed here. */
  const sentTicket=sent&&arrivalsOf(ctx.day).find(a=>a.arrivalId===sent.id)||null;
  return <UnsavedScope lang={ctx.lang}><div data-reception-register>
@@ -1551,7 +1580,7 @@ function ApptPanel({r,t,lang,acted,staffName,name,badge,when,acts,form}:{r:SRow;
 /* ---------------- Today's queue ---------------- */
 function QueuePage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {emergencyMark}=useReceptionSettings();   // m01.reception.emergencyMark: shown by default, a patient-safety cue
- const lang=ctx.lang,q=useQueueDesk(ctx,t),list=arrivalsOf(ctx.day).filter(a=>["waiting","called","seen","removed"].includes(stepOf(a)));
+ const lang=ctx.lang,q=useQueueDesk(ctx,t),list=useLinkedNames(arrivalsOf(ctx.day),ctx).filter(a=>["waiting","called","seen","removed"].includes(stepOf(a)));
  const [removing,setRemoving]=useState<Arrival|null>(null),[sel,setSel]=useState<string|null>(null);
  // The doors for the printed paper list (the same shared read as the Service cells); read again when the points change.
  const [places,setPlaces]=useState<Map<string,{door:string|null}>|null>(null);
@@ -2365,7 +2394,7 @@ export function oneLineNote(text:string):string{
 type HoNote={noteId:string;toRole:string;senderId:string;body:string;status:string;createdAt:string|null};
 /** Handover notes of reception: read them, acknowledge them, leave one for the next shift. */
 function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
- const staff=useStaffDirectory();
+ const staff=useStaffDirectory(),self=useDrawnReception();
  const [read,setRead]=useState<{rows:HoNote[];mine:Set<string>}|null>(null),[failed,setFailed]=useState<""|"failed"|"denied"|"signedout">("");
  const [busy,setBusy]=useState(""),[error,setError]=useState(""),{said,setSaid,failSaid}=useSaid();
  const [showForm,setShowForm]=useState(false),[noteText,setNoteText]=useState("");
@@ -2386,7 +2415,8 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  useEffect(()=>{void load();},[load]);
  const stateOf=(n:HoNote)=>n.status==="ACKNOWLEDGED"?"read":read?.mine.has(n.noteId)?"toHand":"toRead";
  const wordOf=(n:HoNote,tt:T)=>tt[stateOf(n)];
- const nameOf=(id:string)=>staff.find(id)?.displayName||"—";
+ // RA11: a note the service lists as sent by this person (scope "mine") is signed with the signed-in name when the staff directory does not know the sender.
+ const nameOf=(n:HoNote)=>staff.find(n.senderId)?.displayName||(read?.mine.has(n.noteId)?self?.name:"")||"—";
  /** Acknowledges a handover note; the command id is kept until the service confirms. */
  async function haveRead(n:HoNote){
   const key=ackKeys.current.get(n.noteId)??uuidV4();ackKeys.current.set(n.noteId,key);
@@ -2411,13 +2441,13 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const nowAt=(...s:Step[])=>ctx.day.kind==="ready"?String(arrivalsOf(ctx.day).filter(a=>s.includes(stepOf(a))).length):"—";
  const rows=read?.rows??[];
  const cols:Col<HoNote>[]=[{t:t.time,f:n=>time(n.createdAt),sort:n=>n.createdAt??""},
-  {t:t.note,f:n=>n.body},{t:t.byCol,f:n=>nameOf(n.senderId),sort:n=>nameOf(n.senderId)},
+  {t:t.note,f:n=>n.body},{t:t.byCol,f:n=>nameOf(n),sort:n=>nameOf(n)},
   {t:t.state,f:n=><Pill tone="warn">{wordOf(n,t)}</Pill>},
   {t:t.action,f:n=>stateOf(n)==="toRead"?<button type="button" className="button-primary" disabled={busy===n.noteId} aria-busy={busy===n.noteId||undefined} onClick={()=>void haveRead(n)} data-reception-handover-read><Check aria-hidden="true"/><span>{t.haveRead}</span></button>:"—"}];
  return <>
   <Head icon={ArrowRightLeft} title={t.handover} sub={t.handoverSub} acts={<>
    <button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-handover-add><Plus aria-hidden="true"/><span>{t.addNote}</span></button>
-   <SheetButton label={t.printHandover} lang={ctx.lang} disabled={!read} make={(l):DeskSheet=>{const x=PL(l),head=[x.time,x.noteSheet,x.byCol,x.state],lines=rows.map(n=>[time(n.createdAt),n.body,nameOf(n.senderId),wordOf(n,x)]);
+   <SheetButton label={t.printHandover} lang={ctx.lang} disabled={!read} make={(l):DeskSheet=>{const x=PL(l),head=[x.time,x.noteSheet,x.byCol,x.state],lines=rows.map(n=>[time(n.createdAt),n.body,nameOf(n),wordOf(n,x)]);
     return {title:x.handoverSheet,file:slug("handover"),period:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
      // The drawn sheet prints the table and, under it, the two figures of the desk.
      facts:[[x.waitingDesk,nowAt("toConfirm","atCashier")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
@@ -2429,7 +2459,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</div>}
   {!showForm&&error&&<p className="cx-note urg" role="alert">{error}</p>}
   {failed||!read?<StateCard phase={failed||"loading"} t={t} offline={t.stReadFailed} retry={()=>void load()}/>
-   :<List rows={rows} cols={cols} rowKey={n=>n.noteId} lang={ctx.lang} empty={t.noHandover} data="handover" search={n=>[n.body,nameOf(n.senderId)].join(" ")}
+   :<List rows={rows} cols={cols} rowKey={n=>n.noteId} lang={ctx.lang} empty={t.noHandover} data="handover" search={n=>[n.body,nameOf(n)].join(" ")}
      chips={[["toRead",t.toRead],["read",t.read],["toHand",t.toHand]]} chipOf={stateOf}/>}
   {grid(<StateChart key="s" ctx={ctx} t={t}/>,<div key="p">{ctx.charts.byPoint}</div>)}
  </>;

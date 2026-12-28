@@ -154,7 +154,7 @@ jobs:
             tests/identity_document_required.test.mjs \
             tests/triage_news.test.mjs \
             tests/ward_round.test.mjs \
-            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
+            tests/ward_round_own_ward.test.mjs tests/witness_list_and_round.test.mjs tests/theatre_labour_and_release_rights.test.mjs tests/date_input_typing.test.mjs tests/reception_launch_test_fixes.test.mjs tests/launch_ward_discharge_findings.test.mjs tests/director_attach_and_registers.test.mjs tests/merge_undo_from_kept_record.test.mjs tests/last_small_round_screens.test.mjs \
             tests/consultation_progress.test.mjs \
             tests/consultation_doctor_screens_web.test.mjs \
             tests/consultation_queue_commands.test.mjs \
@@ -271,6 +271,7 @@ jobs:
             tests/hr_hire_dates_and_jobs.test.mjs \
             tests/hr_pages_same_text_on_server_and_browser.test.mjs \
             apps/web/lib/registry/own-patients.test.mts \
+            apps/web/lib/nursing/nurse-desk-launch-fixes.test.mts \
             apps/web/lib/programmes/drawn/rights.test.mts \
             tests/m03_emergency_intake_language.test.mjs \
             tests/m09_day_summary_window.test.mjs \

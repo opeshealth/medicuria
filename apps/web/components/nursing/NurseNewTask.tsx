@@ -28,6 +28,7 @@ import {commandIds,directedTaskRequest,isId,refusal,type DirectedForm} from "../
 import {facilityInputToIso,isoToFacilityInput} from "../dashboards/kit";
 import {bff} from "../../lib/clinical-bff";
 import {startWard} from "../../lib/nursing/my-ward";
+import {nursingStaff} from "../../lib/nursing/handover-receivers";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Json=Record<string,unknown>;
@@ -123,7 +124,7 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
  const bed=(beds.rows??[]).find(r=>r.encounterId===f.encounter);
  const active=policies.rows??[];
  const policy=active.length===1?active[0]:active.find(p=>str(p.policyId)===f.policy);
- const people=staff.entries.filter(e=>e.userRef);
+ const people=nursingStaff(staff.entries).filter(e=>e.userRef);
  // A repeating task: its first time is the due date at the chosen hour; the service makes the next one each time one is done or skipped.
  const repeats=f.often!=="ONCE",total=Number(f.times);
  const dueIso=f.due?facilityInputToIso(repeats?f.due.slice(0,10)+"T"+f.hour+":00":f.due,profile.timeZone||undefined):"";

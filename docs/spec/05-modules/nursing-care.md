@@ -118,6 +118,7 @@ How settings work: [configuration](../04-configuration.md).
 - The maternity pages are not in the side menu. They open from "All my pages".
 - Growth reference curves for children and live monitor readings are not built.
 - Automatic tests on GitHub use fictional data; they are not hospital approval.
+- Launch test repairs of 28 December 2026, written and not yet checked on the demo: "Hand over to" and the task forms list nursing staff only (by job title; everybody when no title names a nursing job); the ward worklist shows the release sentence only when the module is refused; "Vital signs due" opens the list. A receiver "the next shift of this ward" is not built: it needs the published roster.
 
 ## In the code
 
