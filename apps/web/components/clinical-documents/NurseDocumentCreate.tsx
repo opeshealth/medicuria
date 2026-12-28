@@ -3,21 +3,21 @@
  * Create a nursing note, a transfer note or discharge instructions for one patient (Clinical documents,
  * nurse drawing). Written through the visit note service the note editor already uses (M05 longitudinal
  * note commands): create_draft, then title and body, each fenced on the visit revision. The document is
- * saved as a draft note of the visit with its kind in the title; review and signing stay in the note
- * editor (the signing flow needs its reviewer step there). One command id per step per intent: a retry
+ * saved as a note of the visit with its kind in the title. The nurse signs it here, as the doctor signs a certificate on the doctor's form:
+ * the note service decides whether she may (her own note, the hospital's review rule, her signing right). When it refuses, the draft is kept and
+ * the form says so; nobody is sent to the doctor's editor page, which is not a nurse's page. One command id per step per intent: a retry
  * after a lost answer replays the same commands, never a second document.
  */
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useRef,useState} from "react";
-import {Check,PenLine,X} from "lucide-react";
+import {Check,FileSignature,PenLine,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {afterStep,draftFor,type Draft} from "./draft-steps";
-import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
 import styles from "./clinical-documents.module.css";
 
@@ -26,18 +26,20 @@ export type NurseDocumentKind="nursing"|"transfer"|"discharge";
 export const DOCUMENT_CREATE_TEXT={
  en:{nursing:"Nursing note",transfer:"Transfer note",discharge:"Discharge instructions",
   visit:"Visit",chooseVisit:"Choose the visit",title:"Title",body:"Text",destination:"Receiving ward or facility",reason:"Reason for transfer",followUp:"Follow-up (appointment or contact)",
-  save:"Save draft",saving:"Saving…",cancel:"Cancel",close:"Close",
+  save:"Save draft",sign:"Sign",saving:"Saving…",cancel:"Cancel",close:"Close",
   eVisit:"Choose the visit first",eBody:"Write the text",eDestination:"Write where the patient is going",eReason:"Write the reason for the transfer",
-  savedDraft:"Draft saved. Open it in the note editor to review and sign.",openEditor:"Open in the note editor",
+  savedDraft:"Draft saved. It is in the list below; sign it when it is complete.",signedNote:"Signed. Open it in the list below to print it.",
+  signRefused:"The draft is saved, but it was not signed: the hospital asks for a second person's review, or your job has no right to sign. Tell the ward manager.",
   loadFailed:"The visits of this patient could not be read. Try again.",noVisits:"This patient has no visit to write on yet.",
   session:"Your session has ended. Sign in again.",denied:"Your role cannot write this document for this patient.",
   refused:"Not saved: the note service did not accept it. Check the text and try again.",
   lost:"The answer did not arrive. Press Save draft again: nothing is written twice.",conflict:"The visit changed while writing. Press Save draft again."},
  fr:{nursing:"Note infirmière",transfer:"Fiche de transfert",discharge:"Consignes de sortie",
   visit:"Consultation",chooseVisit:"Choisir la consultation",title:"Titre",body:"Texte",destination:"Service ou établissement destinataire",reason:"Motif du transfert",followUp:"Suivi (rendez-vous ou contact)",
-  save:"Enregistrer le brouillon",saving:"Enregistrement…",cancel:"Annuler",close:"Fermer",
+  save:"Enregistrer le brouillon",sign:"Signer",saving:"Enregistrement…",cancel:"Annuler",close:"Fermer",
   eVisit:"Choisissez d’abord la consultation",eBody:"Écrivez le texte",eDestination:"Écrivez la destination du patient",eReason:"Écrivez le motif du transfert",
-  savedDraft:"Brouillon enregistré. Ouvrez-le dans l’éditeur de notes pour relire et signer.",openEditor:"Ouvrir dans l’éditeur de notes",
+  savedDraft:"Brouillon enregistré. Il est dans la liste ci-dessous ; signez-le quand il est complet.",signedNote:"Signé. Ouvrez-le dans la liste ci-dessous pour l’imprimer.",
+  signRefused:"Le brouillon est enregistré, mais il n’a pas été signé : l’hôpital demande la relecture d’une deuxième personne, ou votre poste n’a pas le droit de signer. Prévenez le responsable du service.",
   loadFailed:"Les consultations de ce patient n’ont pas pu être lues. Réessayez.",noVisits:"Ce patient n’a pas encore de consultation où écrire.",
   session:"Votre session a pris fin. Reconnectez-vous.",denied:"Votre rôle ne permet pas d’écrire ce document pour ce patient.",
   refused:"Non enregistré : le service des notes l’a refusé. Vérifiez le texte et réessayez.",
@@ -54,7 +56,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  const [body,setBody]=useState("");
  const [extra1,setExtra1]=useState(""),[extra2,setExtra2]=useState("");
  const [busy,setBusy]=useState(false),[toast,setToast]=useState(""),[bad,setBad]=useState("");
- const [savedNote,setSavedNote]=useState<string|null>(null);
+ const [savedNote,setSavedNote]=useState<string|null>(null),[signed,setSigned]=useState(false);
  const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -85,6 +87,8 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
    body:JSON.stringify({commandId:cmd!.ids[cmd!.next],expectedRevision:cmd!.revision,operation:op,inputs})});
   afterStep(cmd,r.status,uuidV4);
   if(r.status===401){if(alive.current)setToast(t.session);return null;}
+  // The text is saved by now: a refused signature (no right, or a second person must review) keeps the draft and says so.
+  if(op==="note.sign"&&[400,403,404,422].includes(r.status)){if(alive.current){setSavedNote(cmd.noteId);setToast(t.signRefused);}return null;}
   if(r.status===403||r.status===404){if(alive.current)setToast(t.denied);return null;}
   if(r.status===409){if(alive.current)setToast(t.conflict);return null;}
   if(r.status!==200){if(alive.current)setToast(r.status>=500?t.lost:t.refused);return null;}
@@ -92,7 +96,7 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   if(!Number.isSafeInteger(j.revision)||j.revision!==cmd!.revision!+1){if(alive.current)setToast(t.lost);return null;}
   cmd!.revision=j.revision as number;cmd!.next+=1;return j.revision as number;
  }
- async function save(){
+ async function save(sign:boolean){
   if(busy)return;
   if(!encounter){setBad("visit");setToast(t.eVisit);return;}
   if(kind==="transfer"){
@@ -116,15 +120,15 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
     if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.loadFailed);return;}
     cmd.revision=j.data!.revision as number;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}]];
+   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}],...(sign?[["note.sign",{noteId:cmd.noteId}] as [string,Record<string,string>]]:[])];
    for(let i=cmd.next;i<steps.length;i++){
-    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null)return;
+    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null){if(steps[i][0]==="note.sign"){intent.current=null;onSaved?.();}return;}
    }
-   setSavedNote(cmd.noteId);intent.current=null;onSaved?.();
+   setSavedNote(cmd.noteId);setSigned(sign);intent.current=null;onSaved?.();
   }catch{setToast(t.lost);}
   finally{if(alive.current)setBusy(false);}
  }
- return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save();}} data-nurse-document-create={kind}>
+ return <form className={styles.createForm} noValidate onSubmit={e=>{e.preventDefault();void save(true);}} data-nurse-document-create={kind}>
   <h3><PenLine aria-hidden="true"/>{t[kind]}</h3>
   {visits.phase==="failed"?<p role="alert">{t.loadFailed}</p>:visits.phase==="ready"&&!visits.rows.length?<p role="status">{t.noVisits}</p>:null}
   <div className={styles.field}><label htmlFor="ndc-visit">{t.visit}</label>
@@ -145,11 +149,12 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   <PaperSheetLine lang={lang==="fr"?"fr":"en"} onAdd={line=>setBody(v=>withPaperLine(v,line))}/>
   <div className={styles.field}><label htmlFor="ndc-body">{t.body} *</label>
    <textarea id="ndc-body" rows={6} maxLength={8000} value={body} aria-invalid={bad==="body"||undefined} aria-required="true" onChange={e=>setBody(e.target.value)}/></div>
-  {savedNote?<p role="status">{t.savedDraft} <PatientTaskLink screen="M05-S02" patient={patientId} encounter={encounter} note={savedNote} className="button-secondary"><Check aria-hidden="true"/>{t.openEditor}</PatientTaskLink></p>:null}
+  {savedNote&&!toast?<p role="status">{signed?t.signedNote:t.savedDraft}</p>:null}
   <p role="status" aria-live="polite">{toast}</p>
   <div className={styles.createActs}>
    <button type="button" className="button-secondary" onClick={onClose} disabled={busy}><X aria-hidden="true"/>{savedNote?t.close:t.cancel}</button>
-   {!savedNote&&<button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><Check aria-hidden="true"/>{busy?t.saving:t.save}</button>}
+   {!savedNote&&<><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(false)}><Check aria-hidden="true"/>{t.save}</button>
+    <button type="submit" className="button-primary" disabled={busy} aria-busy={busy||undefined}><FileSignature aria-hidden="true"/>{busy?t.saving:t.sign}</button></>}
   </div>
  </form>;
 }
