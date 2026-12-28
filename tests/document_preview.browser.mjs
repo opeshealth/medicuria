@@ -67,7 +67,7 @@ try{
   for(const where of ["dw3","dw10","dw12","dw14","none"]){
    await open(`what=nurse&in=${where}&lang=${lang}`,width,"window-"+where);await sheet().waitFor({timeout:15000});await page.waitForTimeout(250);
    const name=where+" "+width,win=await box("dialog[data-print-preview] div:has(> header):has(iframe)"),paper=await sheet().boundingBox();
-   ok(win.position==="fixed"&&win.left>=0&&win.right<=width&&win.width>=width-40,name+": the window covers the screen "+JSON.stringify(win));
+   ok(win.position==="fixed"&&win.left>=0&&win.right<=width&&win.width>=width-60/* 2 x 16 px edge and a scroll bar of the page */,name+": the window covers the screen "+JSON.stringify(win));
    ok(paper.x>=0&&paper.x+paper.width<=width+1,name+": the paper fits the window "+JSON.stringify(paper));
    ok(width<500?paper.width>330:paper.width>=780,name+": the paper is as wide as A4 or a little more, or as the phone: "+paper.width);
    ok(Math.abs(paper.height/paper.width-1123/794)<.03,name+": the paper has the shape of A4 "+paper.height/paper.width);
