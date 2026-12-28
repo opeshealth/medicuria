@@ -310,6 +310,8 @@ export function detectLang(stored: string | null | undefined, navigatorLang: str
  return navigatorLang?.toLowerCase().startsWith("fr") ? "fr" : "en";
 }
 export function errorKey(code: string): Key {
+ // A save whose answer was lost in another service that these pages use (access requests) has the same words.
+ if (/(?:^|_)answer_lost$/.test(code)) return "err.hr_answer_lost";
  const key = `err.${code}` as Key;
  return key in en ? key : "err.generic";
 }

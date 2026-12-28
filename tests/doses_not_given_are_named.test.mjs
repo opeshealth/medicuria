@@ -18,6 +18,11 @@ test("the report says that none was given, and how many were refused, missed or 
  assert.ok(src.includes("{value:doses.given,"),"the count of given doses stays the service's own");
  assert.ok(web("dashboards/nurse/NurseDashboard.tsx").includes("notGiven={dayFigures.notGiven}"));
 });
+test("the printed shift report names the doses refused, missed or held, in both languages",()=>{
+ const src=web("dashboards/nurse/NurseReportsExtras.tsx");
+ for(const words of ['REFUSED:"Doses refused",OMITTED:"Doses missed",HELD:"Doses held"','REFUSED:"Doses refusées",OMITTED:"Doses manquées",HELD:"Doses suspendues"',"doses.notGiven.map(([k,v])=>({figure:k,value:v}))"])assert.ok(src.includes(words),words);
+ assert.match(web("dashboards/nurse/NurseDashboard.tsx"),/<ShiftReportActions[\s\S]{0,700}\.\.\.dayFigures\.notGivenRows,/);
+});
 test("only a dose that was given has a time given",()=>{
  assert.ok(web("nursing/NurseMedicationRound.tsx").includes('t(out==="ADMINISTERED"?"time":"timeNotGiven")'));
  const words=web("nursing/nurse-medication-round-i18n.ts");

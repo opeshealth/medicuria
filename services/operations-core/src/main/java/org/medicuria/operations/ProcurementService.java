@@ -53,11 +53,14 @@ public final class ProcurementService {
  }
  record Req(String status,long version,UUID createdBy,String currency){}
  /** Loads and locks a requisition, so two people cannot change its receipts or invoice at the same time. */
- Req requisition(OperationWorkflow.Actor actor,UUID itemId){
+ Req requisition(OperationWorkflow.Actor actor,UUID itemId){return requisition(actor,itemId," FOR UPDATE");}
+ /** The same requisition for a page that only shows it: not locked, so readers and writers do not wait for each other. */
+ Req shownRequisition(OperationWorkflow.Actor actor,UUID itemId){return requisition(actor,itemId,"");}
+ private Req requisition(OperationWorkflow.Actor actor,UUID itemId,String lock){
   if(itemId==null)throw new WorkflowViolation("invalid_reference");
   var rows=jdbc.queryForList(
    "SELECT status,version,created_by,fields->>'currency' AS currency FROM medicuria_operations.items "+
-   "WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M21' AND record_type='REQUISITION' FOR UPDATE",
+   "WHERE cell_id=? AND facility_id=? AND id=? AND module_id='M21' AND record_type='REQUISITION'"+lock,
    actor.cell(),actor.facility(),itemId);
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   var r=rows.getFirst();
@@ -420,7 +423,7 @@ public final class ProcurementService {
  /** Read model: lines, receipts, invoice, match preview/result and budget position. */
  public Map<String,Object> read(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
-  return store.scoped(actor,()->{requisition(actor,itemId);return summary(actor,itemId);});
+  return store.scoped(actor,()->{shownRequisition(actor,itemId);return summary(actor,itemId);});
  }
  /**
   * Lines, receipts, invoice, match and budget of one requisition. Amounts are exact minor units, never rounded. "threeWayAgrees" is strict

@@ -181,9 +181,9 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false,switche
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h1>{t.setup}</h1><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h1>{t.signin}</h1><p>{t.signinBody}</p><a className={styles.signin} href="/login"><LogIn aria-hidden="true"/>{t.signInAction}</a></div></section>
    :scope==="workforce"?<>
-    {refused&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
+    {refused&&!state.rightsLate&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
     {switchedOff&&<p className={styles.refusedNotice} role="status" data-switched-off-notice><ShieldCheck aria-hidden="true"/>{t.switchedOff}</p>}
-    {!roleHome&&homeUnread(state.roleProfile,state.statuses)&&<RightsUnread text={t.unread} again={t.tryAgain}/>}
+    {!roleHome&&!state.rightsLate&&homeUnread(state.roleProfile,state.statuses)&&<RightsUnread text={t.unread} again={t.tryAgain}/>}
     {roleHome??<RoleHome lang={lang} role={areaName} actions={actions} onRefresh={roleWork.refresh} attributes={{"data-work-area":workArea}}>
      <RoleAlerts data={roleWork} lang={lang}/>
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}

@@ -71,6 +71,7 @@ for(const l of ["en","fr"])test(l+": the prescriber sees when the first dose is 
   answer=()=>json({nextRoundAt:null,nowAt:null});await act(async()=>r.render(el("WEEKLY","routine")));await settle();
   assert.match(text(),l==="en"?/has no round times/:/n’a pas d’horaires de tournée/);
   answer=()=>json({code:"unavailable"},503);await act(async()=>r.render(el("BID","routine")));await settle();
+  await act(async()=>{await new Promise(x=>setTimeout(x,900));}); // the read is asked once more before the failure is said
   assert.match(text(),l==="en"?/could not be read/:/n’a pas pu être lue/);assert.equal(document.querySelectorAll("input[type=radio]").length,2,"the choice stays");
  });
 });

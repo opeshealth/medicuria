@@ -12,6 +12,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {LOST_CODE} from "../../lib/answer-lost";
 import {showTime} from "../../lib/facility-profile";
 import {StateMessage} from "../dashboards/kit";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -62,16 +63,15 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
  const cycles=useCssd<{items:CssdCycle[];programmes:Programme[]}>(view==="cycles"||view==="sterilisers"?"cssd/cycles?limit=100":null);
  const machines=useCssd<Machines>(view==="sterilisers"||view==="cycles"?"cssd/sterilisers":null);
  const bio=useCssd<BioTests>(view==="sterilisers"?"cssd/biological-tests":null);
- // The equipment register names, only for the people who may link a machine to its record; the service refuses the others.
- const equipment=useCssd<EquipmentRecords>(view==="sterilisers"?"cssd/equipment-records":null);
+ // Only who keeps the theatre settings adds a steriliser or links it to its equipment record; the others are not asked for a list they may not read.
+ const mayAdd=useMayRead("theatreSettingsPropose");
+ const equipment=useCssd<EquipmentRecords>(view==="sterilisers"&&mayAdd?"cssd/equipment-records":null);
  const setDetail=useCssd<SetDetails>(view==="set"&&id?"cssd/sets/"+encodeURIComponent(id):null);
  const cycleDetail=useCssd<CycleDetails>(view==="cycle"&&id?"cssd/cycles/"+encodeURIComponent(id):null);
  const refs=[...(setDetail.data?.usedFor??[]),...(cycleDetail.data?.patients??[])].map(u=>u.patientRef);
  const identities=usePatientIdentities(refs);
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const openCases=useTheatreCases();
- // Only who keeps the theatre settings adds a steriliser; the service refuses the others.
- const mayAdd=useMayRead("theatreSettingsPropose");
  const caseWord=(kind:"PROCEDURE"|"ROOM",code:unknown)=>{const r=openCases.config.find(x=>x.kind===kind&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):stateLabel(code,l);};
  /** The operation a set was used for, opened on the page that works it now. */
  const openCase=(u:{caseId:string;state?:unknown})=><Link key="o" className="button-secondary b" href={screenPath(screenForState(String(u.state??"")))+"?case="+encodeURIComponent(u.caseId)}><FolderOpen aria-hidden="true"/><span>{w("Open")}</span></Link>;
@@ -168,6 +168,8 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
   :phase==="unavailable"?<StateMessage kind="unavailable" message={pick(l,"The records could not be loaded. Nothing was changed.","Les dossiers n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={retry} retryLabel={pick(l,"Try again","Réessayer")}/>:null;
  const loading=<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>;
  const nothing=<Empty>{w("Nothing here.")}</Empty>;
+ const unread=<Empty>{pick(l,"This list could not be read. This does not mean it is empty.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.")}</Empty>;
+ const failed=(p:Phase)=>p!=="loading"&&p!=="ready";
  const toolBtn=(label:string,Icon:typeof Plus,on:()=>void,off:boolean)=><button type="button" className="button-secondary b" style={{minBlockSize:"var(--control-height)"}} disabled={off} onClick={on}><Icon aria-hidden="true"/><span>{label}</span></button>;
  const historyCells=(x:CssdHistory)=>[showTime(x.at),[cssdActionWord(l,x.action??x.kind),x.toState?stateWord(x.toState):x.result?resultWord(x.result):"",x.sterilizerName??""].filter(Boolean).join(" · "),dash(x.note)];
  const historyRows=(h:CssdHistory[])=>h.length===0?nothing:<Table caption={w("History")} cols={[w("Time"),pick(l,"Action","Action"),w("Note")]} rows={h.map((x,i)=>({key:String(i),cells:historyCells(x)}))}/>;
@@ -198,10 +200,18 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
   const shown=filtered(all.filter(c=>!chipStates||chipStates.includes(c.state)),c=>c.code+" "+c.sterilizerName+" "+progWord(c.programme),c=>c.code);
   const head=[w("Cycle"),w("Steriliser"),w("Sets"),w("State")];
   const off=cycles.phase!=="ready";
+  // Why no cycle can start yet, said on the page instead of an empty list in the form.
+  const inService=(machines.data?.items??[]).filter(m=>m.state==="IN_SERVICE"),part=pick(l,"could not be read. Reload the page.","n’ont pas pu être lus. Rechargez la page.");
+  const stop=off||machines.phase==="loading"||sets.phase==="loading"?"":failed(machines.phase)?pick(l,"The sterilisers ","Les stérilisateurs ")+part:failed(sets.phase)?pick(l,"The instrument sets could not be read. Reload the page.","Les boîtes d’instruments n’ont pas pu être lues. Rechargez la page.")
+   :!inService.length?pick(l,"No steriliser is in service. A theatre nurse adds it, or returns it to service, on the page Sterilisers.","Aucun stérilisateur n’est en service. Un infirmier du bloc l’ajoute, ou le remet en service, à la page Stérilisateurs.")
+   :!programmes.length?pick(l,"No steriliser programme is set. The administrator adds the programmes in the hospital settings.","Aucun programme de stérilisation n’est défini. L’administrateur ajoute les programmes dans les réglages de l’hôpital.")
+   :!(sets.data?.items??[]).some(s=>s.state==="PACKED")?pick(l,"No set is packed yet. Clean and pack a set on the page Instrument sets, then start the cycle.","Aucune boîte n’est encore emballée. Nettoyez et emballez une boîte à la page Boîtes d’instruments, puis démarrez le cycle.")
+   :machines.data?.dailyTestRequired&&!inService.some(m=>m.dailyTestOn===machines.data?.today&&m.dailyTestResult==="PASS")?pick(l,"Today’s test is not passed on any steriliser. Record it on the page Sterilisers first.","Le test du jour n’est réussi sur aucun stérilisateur. Notez-le d’abord à la page Stérilisateurs."):"";
   return frame(<>
-   <Head variant="stock" icon={Flame} title={w("Steriliser cycles")} sub={cyclesSub} actions={<>{open("startCycle",w("Start a cycle"),PlayCircle,true,undefined,off?pick(l,"Not available yet.","Pas encore disponible."):undefined)}
+   <Head variant="stock" icon={Flame} title={w("Steriliser cycles")} sub={cyclesSub} actions={<>{open("startCycle",w("Start a cycle"),PlayCircle,true,undefined,off?pick(l,"Not available yet.","Pas encore disponible."):stop||undefined)}
     {/* The daily test is done there, and no cycle starts without it. */}
     {machinesLink&&<Link className="button-secondary b" href={THEATRE_ROUTES.sterilisers}><Wrench aria-hidden="true"/><span>{w("Sterilisers")}</span></Link>}</>}/>
+   {stop&&<p className="fnote" role="status" data-cycle-stop="">{stop}</p>}
    {gate(cycles.phase,()=>void cycles.reload())??<ListShell {...q} onChip={q.setChip} onQuery={q.setQuery} onSort={q.setSort} chips={counted} chipsLabel={w("Steriliser cycles")} disabled={off} shown={shown.length} total={all.length} labels={labels}
     tools={<>{toolBtn(w("Export"),Download,()=>csv("steriliser-cycles.csv",head,shown.map(c=>[c.code,c.sterilizerName,String(c.setIds.length),cycleWord(c.state)])),off||!shown.length)}{toolBtn(w("Print list"),Printer,()=>printNurseList(w("Steriliser cycles"),head,shown.map(c=>[c.code,c.sterilizerName+" · "+progWord(c.programme),c.setIds.length,cycleWord(c.state)]),l),off)}</>}>
     {cycles.phase==="loading"?loading:shown.length===0?nothing:<Table caption={w("Steriliser cycles")} cols={[...head,""]} numeric={[2]} rows={shown.map(c=>({key:c.cycleId,urgent:c.state==="RECALLED",cells:[
@@ -215,14 +225,14 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
    <Head variant="stock" icon={Wrench} title={w("Sterilisers")} sub={w("Daily test before use; maintenance on date.")}/>
    {gate(machines.phase,()=>void machines.reload())??<>
    <Card id="th-machines" title={w("Machines")} actions={mayAdd?open("addMachine",pick(l,"Add a steriliser","Ajouter un stérilisateur"),Plus):undefined}>
-    {machines.phase==="loading"?loading:list.length===0?nothing:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Last cycle"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today,cells:[
+    {machines.phase==="loading"?loading:list.length===0?<Empty>{mayAdd?pick(l,"No steriliser yet. Press Add a steriliser.","Aucun stérilisateur. Appuyez sur Ajouter un stérilisateur."):pick(l,"No steriliser yet. A theatre nurse adds it on this page.","Aucun stérilisateur. Un infirmier du bloc l’ajoute sur cette page.")}</Empty>:<Table caption={w("Machines")} cols={[w("Machine"),w("Daily test"),w("Last cycle"),w("Maintenance due"),w("State"),""]} rows={list.map(m=>({key:m.sterilizerId,urgent:m.state!=="IN_SERVICE"||m.maintenanceDue<today,cells:[
      <b key="n">{m.name}</b>,m.dailyTestOn===today?(m.dailyTestResult==="PASS"?w("Passed today"):resultWord(m.dailyTestResult)):pick(l,"Not done today","Pas fait aujourd'hui"),
-     (()=>{const last=(cycles.data?.items??[]).filter(c=>c.sterilizerId===m.sterilizerId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return last?last.code+" · "+showTime(last.startedAt):w("No cycle.");})(),m.maintenanceDue,
+     (()=>{const last=(cycles.data?.items??[]).filter(c=>c.sterilizerId===m.sterilizerId).sort((a,b)=>b.startedAt.localeCompare(a.startedAt))[0];return last?last.code+" · "+showTime(last.startedAt):failed(cycles.phase)?pick(l,"Could not be read","N’a pas pu être lu"):w("No cycle.");})(),m.maintenanceDue,
      <div key="s" className="cx-row"><Pill tone={m.state==="IN_SERVICE"?"done":"critical"}>{m.state==="IN_SERVICE"?pick(l,"In service","En service"):pick(l,"Out of service","Hors service")}</Pill>{m.heldByMaintenance&&<Pill tone="critical">{pick(l,"Held by maintenance","Bloqué par la maintenance")}</Pill>}</div>,
      <div key="a" className="cx-row">{/* Also out of service: a repaired machine is tested before it goes back into use. */}{open("dailyTest",w("Daily test"),Activity,false,m.sterilizerId)}{open("outOfService",m.state==="IN_SERVICE"?w("Take out of service"):w("Return to service"),Wrench,false,m.sterilizerId)}{equipment.phase==="ready"&&open("equipment",pick(l,"Equipment record","Fiche d'équipement"),Link2,false,m.sterilizerId)}</div>]}))}/>}
    </Card>
    <Card id="th-bio" title={w("Biological tests (weekly)")} actions={open("bioTest",w("Record a test"),CheckCheck,true,undefined,list.length?undefined:pick(l,"No steriliser yet.","Aucun stérilisateur."))}>
-    {bio.phase==="loading"?loading:(bio.data?.items.length??0)===0?nothing:<Table caption={w("Biological tests (weekly)")} cols={[w("Test"),w("Date"),w("Result"),w("By")]} rows={bio.data!.items.map(b=>({key:b.testId,urgent:b.result==="FAIL",cells:[b.sterilizerName,showTime(b.at),<Pill key="r" tone={b.result==="PASS"?"done":"critical"}>{resultWord(b.result)}</Pill>,staffName(b.by)]}))}/>}
+    {bio.phase==="loading"?loading:failed(bio.phase)?unread:(bio.data?.items.length??0)===0?nothing:<Table caption={w("Biological tests (weekly)")} cols={[w("Test"),w("Date"),w("Result"),w("By")]} rows={bio.data!.items.map(b=>({key:b.testId,urgent:b.result==="FAIL",cells:[b.sterilizerName,showTime(b.at),<Pill key="r" tone={b.result==="PASS"?"done":"critical"}>{resultWord(b.result)}</Pill>,staffName(b.by)]}))}/>}
    </Card>
    <Card id="th-sthist" title={w("History")}>{historyRows(machines.data?.history??[])}</Card></>}</>);
  }
@@ -234,7 +244,7 @@ export function TheatreCssdScreen({view,id,machinesLink}:{view:CssdView|"set"|"c
    setIntent({key,command});setStepBusy(true);setStepErr("");
    const err=await post("cssd/sets/"+s.setId+"/advance",{commandId:command,to,expectedVersion:s.version});
    setStepBusy(false);
-   if(err){setStepErr(cssdError(l,err));if(err!=="unavailable")setIntent(null);return;}
+   if(err){setStepErr(cssdError(l,err));/* A lost answer, or no network: the same step keeps its command. */if(!LOST_CODE.test(err)&&err!=="offline")setIntent(null);return;}
    setIntent(null);reloadAll();
   };
   const act=(label:string,Icon:typeof Plus,on:()=>void)=><button type="button" className="button-secondary b" disabled={stepBusy} onClick={on}><Icon aria-hidden="true"/><span>{label}</span></button>;

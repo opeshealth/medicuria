@@ -72,7 +72,7 @@ export function accountPage(w:Director){
     ?<Kv rows={[[tr("Date","Date"),dmy(entry.entryOn)],[tr("Kind","Type"),kindOf(entry.kind)],
      [tr("Amount","Montant"),<span key="a" className="tnum">{amt(entry.amountMinor,entry.currency)}</span>],...noteRows,
      [tr("State","État"),entryState(entry)],...(entry.state==="REFUSED"?[[tr("Reason","Motif"),String(entry.refusalReason??"")] as [string,string]]:[])]}/>
-    :Array.isArray(entries)?<Empty>{tr("This entry could not be found.","Cette écriture est introuvable.")}</Empty>:<NotConnected why={accountWhy}/>}
+    :Array.isArray(entries)?<Empty>{tr("This entry could not be found.","Cette écriture est introuvable.")}</Empty>:<NotConnected title={tr("Not read","Non lu")} why={accountWhy}/>}
   </Card>
   <Card title={tr("History (added to, never edited)","Historique (ajouts seulement)")} id="ac-h">
    <Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")}
@@ -95,7 +95,7 @@ export function accountPage(w:Director){
     {more("account",[periodItem])}</Head>
    {periodBar}
    <Card title={tr("Balance","Solde")+(read?" · "+dmy(read.to):"")} id="ac-bal">
-    {statement===null?<Busy/>:!read?<NotConnected why={tr("The balance could not be read.","Le solde n’a pas pu être lu.")}/>
+    {statement===null?<Busy/>:!read?<NotConnected title={tr("Not read","Non lu")} why={tr("The balance could not be read.","Le solde n’a pas pu être lu.")}/>
      :read.currencies.length===0?<Empty>{tr("No entry recorded.","Aucune écriture enregistrée.")}</Empty>
      :<Kv rows={read.currencies.map(c=>[balance(nOf(c.closingMinor)),<b key="b" className="tnum">{amt(Math.abs(nOf(c.closingMinor)),c.currency)}</b>])}/>}
    </Card>

@@ -31,13 +31,14 @@ import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
 import {alertOutcome} from "../../../lib/alert-outcome";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,NoPointNote,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
 import {unnamedPatients,withPatientNames} from "../../../lib/consultation/arrival-names";
 import {readNamesTogether} from "../../../lib/registry/names-together";
-import {DocWait,ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
+import {CLEARED_PAY,DocWait,ReceptionPage,payWords,useNames,type ReceptionPageId} from "./ReceptionPages";
 import {serviceName} from "../../../lib/scheduling/client";
 import {serviceWords} from "../../../lib/service-words";
 
@@ -112,10 +113,15 @@ type T=(typeof TEXT)[Lang];
 /* The day's arrivals (M03): the same read and the same identify command as the arrivals desk. */
 function useArrivals(on:boolean){
  const [state,setState]=useState<DayState>({kind:on?"loading":"off"});
+ const misses=useRef(0);
  const read=useCallback(async()=>{
   if(!on){setState({kind:"off"});return;}
   const r=await call<Day>("");
-  setState(r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&r.status===401?{kind:"signedout"}:!r.ok&&(r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
+  // A refresh that got no answer keeps the list already on the page, three times at most: one slow answer must not take the desk away. A refusal
+  // still closes it at once, and without a network the page says so at once.
+  misses.current=r.ok?0:misses.current+1;
+  const keep=misses.current<=3&&navigator.onLine!==false;
+  setState(was=>r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&r.status===401?{kind:"signedout"}:!r.ok&&(r.status===403||r.status===404)?{kind:"denied"}:was.kind==="ready"&&keep?was:{kind:"failed"});
  },[on]);
  useEffect(()=>{void read();},[read]);
  useAutoRefresh(()=>void read(),on,15000);
@@ -150,7 +156,8 @@ function usePoints(on:boolean){
  const [state,setState]=useState<PointsState>({kind:on?"loading":"denied"});
  const load=useCallback(async()=>{
   if(!on){setState({kind:"denied"});return;}
-  const r=await request(POINTS_BASE+"/points");
+  // A read without an answer has no status here; it is asked once more by itself.
+  const {r}=await readTwice(async()=>{const r=await request(POINTS_BASE+"/points");return {r,status:r.ok?200:r.status??0};},{stopped:()=>!navigator.onLine});
   const read=r.ok?readPoints(r.data):null;
   setState(read?{kind:"ready",points:read.points,canManage:read.canManage}:!r.ok&&(r.status===401||r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
  },[on]);
@@ -362,7 +369,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
-        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t}/>}</td>
+        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t} lang={lang}/>}</td>
       </tr>)}</tbody></table>}
    </Box>
    <div className="rc-stack">
@@ -381,8 +388,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
     <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
      acts={<Link href={receptionViewHref("points")} className="button-secondary" data-reception-action="points" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("points"))}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
      {points.kind!=="ready"?<Problem text={pointsWhy} retry={points.kind==="failed"?()=>void loadPoints():undefined} t={t}/>
-      :points.points.length===0?<p className="g">{t.noPoints}</p>
-      :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}
+      :points.points.length===0?<NoPointNote lang={lang} canManage={points.canManage}/>
+      :<>{points.points.every(p=>!p.active)&&<NoPointNote lang={lang} canManage={points.canManage}/>}{points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}</>}
     </Box>
    </div>
   </div>
@@ -418,19 +425,17 @@ function Activity({list,entries,t}:{list:Arrival[];entries:QEntry[];t:T}){
  return lines.length===0?<p className="g">{t.nothing}</p>
   :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{homeTime(l.at,{part:"time"})}</b></div>)}</>;
 }
-const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
-const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
  * The drawn "Cashier confirmed" on the home desk, as a real read: the queue entry's paymentState (the
  * billing answer the gate holds) says whether the cashier has cleared this ticket. Cleared shows the drawn
  * confirmed state; anything else stays drawn and switched off, saying what is awaited. No write is invented:
  * the gate re-checks payment itself once billing clears.
  */
-function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
+function CashierConfirmed({a,entries,t,lang}:{a:Arrival;entries:QEntry[]|null;t:T;lang:Lang}){
  const e=entries?.find(x=>x.arrivalId===a.arrivalId)??null;
  const state=e?.paymentState??null;
- if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
- const words=state?payWords(state):t.cashierPending;
+ if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{payWords(state,lang)}</Pill>;
+ const words=state?payWords(state,lang):t.cashierPending;
  return <button type="button" className="button-primary" disabled title={words} data-reception-action="cashier-confirmed"><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
 }
 /** "Alert emergency nurse": one urgent M37 message to alert:emergency; the server resolves the role from the hospital setting m37.emergencyAlertRole, and who forms the role is the

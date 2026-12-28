@@ -12,6 +12,7 @@
  */
 import {DateInput} from "../../../ui/DateInput";
 import {leaveFigure} from "../../../../lib/hr/hire-date";
+import {leaveWords} from "../../../../lib/hr/leave-words";
 import {leaveNotice} from "../../../../lib/hr/leave-notice";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
@@ -182,17 +183,17 @@ export function DrawnLeave({lang,asking,onAsk}:{lang:Lang;asking:boolean;onAsk:(
   {data&&!data.linked&&<p className={p.note}>{t.unlinked}</p>}
   {data?.linked&&<>
    <Table lang={lang} caption={t.leaveTitle} empty={(data.requests??[]).length===0} cols={[{icon:FileText,label:t.type},{icon:CalendarDays,label:t.from},{icon:CalendarDays,label:t.to},{icon:Clock,label:t.days},{icon:BadgeCheck,label:t.state}]}>
-    {(data.requests??[]).map(r=><tr key={r.id}><td>{r.leaveType}{r.decisionNote?<small className={p.small}>{t.note}: {r.decisionNote}</small>:null}</td><td>{day(r.fromDate)}</td><td>{day(r.toDate)}</td><td>{String(r.days)}</td>
+    {(data.requests??[]).map(r=><tr key={r.id}><td>{leaveWords(r.leaveType,lang)}{r.decisionNote?<small className={p.small}>{t.note}: {r.decisionNote}</small>:null}</td><td>{day(r.fromDate)}</td><td>{day(r.toDate)}</td><td>{String(r.days)}</td>
      <td><Pill tone={LEAVE_TONE[r.status]??"grey"}>{enumLabel(lang,"leave",r.status)}</Pill></td></tr>)}
    </Table>
-   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{b.paid&&b.balance===null?`${b.leaveType}: ${leaveFigure(null,lang==="fr")}`:fill(t.daysLeft,{t:b.leaveType,n:b.paid?b.balance??"—":t.unpaid})}</small>)}
+   {(data.balances??[]).map(b=><small key={b.leaveType} className={p.small}>{b.paid&&b.balance===null?`${leaveWords(b.leaveType,lang)}: ${leaveFigure(null,lang==="fr")}`:fill(t.daysLeft,{t:leaveWords(b.leaveType,lang),n:b.paid?b.balance??"—":t.unpaid})}</small>)}
    <small className={p.small}>{t.leaveNote}</small>
   </>}
   {asking&&data?.linked&&<Drawer title={t.requestLeave} onClose={()=>onAsk(false)} lang={lang}>
    <form className={cx.formGrid} noValidate onSubmit={e=>{e.preventDefault();void send();}}>
     {leaveNotice(data.noticeDays,lang==="fr")&&<p className={cx.full}>{leaveNotice(data.noticeDays,lang==="fr")}</p>}
     <div className={cx.full}><Field label={t.leaveType} id="dp-lv-type"><select id="dp-lv-type" className={cx.in} value={form.type} onChange={set("type")} required>
-     <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field></div>
+     <option value="">—</option>{(data.leaveTypes??[]).map(x=><option key={x.id} value={x.id}>{leaveWords(x.code,lang)}</option>)}</select></Field></div>
     <Field label={t.firstDay} id="dp-lv-from"><DateInput id="dp-lv-from" type="date" className={cx.in} value={form.from} onChange={set("from")} required/></Field>
     <Field label={t.lastDay} id="dp-lv-to"><DateInput id="dp-lv-to" type="date" className={cx.in} value={form.to} min={form.from||undefined} onChange={set("to")} required/></Field>
     {msg&&!msg.ok&&<p role="alert" className={cx.full}>{msg.text}</p>}

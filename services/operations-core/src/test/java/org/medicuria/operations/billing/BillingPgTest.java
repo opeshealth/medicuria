@@ -268,7 +268,8 @@ final class BillingPgTest {
  @Test void fullLifecycleChargeToSettledWithBalancedLedgerGapFreeNumbersAndShiftReconciliation(){
   ready();Fx f=new Fx(false).configured();
   UUID acct=f.account();
-  var ch=f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",2,"sourceKind","ORDER","sourceRef","o-1"));
+  var ch=f.billing.capture(f.c(f.clerk),f.m("accountId",acct.toString(),"chargeCode","CC1","quantity",2,"sourceKind","ORDER","sourceRef","o-1","notes"," Asked at the desk "));
+  assertEquals("Asked at the desk",f.billing.charges(f.clerk,acct).getFirst().get("notes"),"the notes written with the charge are kept");
   assertEquals("CALCULATED",ch.get("status"));assertEquals(2000L,((Number)ch.get("netMinor")).longValue());assertEquals(200L,((Number)ch.get("taxMinor")).longValue());
   UUID chId=f.id(ch,"chargeId");
   assertEquals(0,f.count("m19_journals"));

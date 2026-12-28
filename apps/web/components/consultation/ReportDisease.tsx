@@ -7,6 +7,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {BellRing,CheckCircle2} from "lucide-react";
 import {call} from "../../lib/programmes/client";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {conditionFor,conditionForResult,diagnosisSource,resultSource,type Condition} from "../../lib/programmes/notifiable.mjs";
 import {intentIds} from "../../lib/uuid";
 import {InFrontDialog} from "../dashboards/kit";
@@ -24,7 +26,7 @@ const words={
 /** promptOnly: shows only what a result or a diagnosis asks for, without the button for any other disease (the laboratory order). */
 export function ReportDisease({lang,patientId,encounterId,diagnoses=[],results=[],promptOnly=false,box="cvw-allergy-stop"}:{lang:"en"|"fr";patientId:string;encounterId:string|null;diagnoses?:Dx[];results?:ReportableResult[];promptOnly?:boolean;box?:string}){
  const t=words[lang],[conditions,setConditions]=useState<Condition[]|null>(null),[denied,setDenied]=useState(false),[reported,setReported]=useState<Set<string>>(new Set());
- const [open,setOpen]=useState(false),[chosen,setChosen]=useState(""),[busy,setBusy]=useState(false),[state,setState]=useState<"ok"|"failed"|null>(null),keys=useRef(intentIds());
+ const [open,setOpen]=useState(false),[chosen,setChosen]=useState(""),[busy,setBusy]=useState(false),[state,setState]=useState<"ok"|"failed"|"lost"|null>(null),keys=useRef(intentIds());
  const load=useCallback(async()=>{const r=await call<{items:Condition[]}>("GET","sur/conditions");
   if(r.ok){setConditions(r.data.items.filter(x=>x.status==="ACTIVE"));setDenied(false);}else{setConditions(null);setDenied(r.status===401||r.status===403);}
   const s=await call<{items:{sourceRef:string}[]}>("GET","sur/signals?page=0&size=100");if(s.ok)setReported(new Set(s.data.items.map(x=>x.sourceRef)));},[]);
@@ -40,7 +42,8 @@ export function ReportDisease({lang,patientId,encounterId,diagnoses=[],results=[
     observedAt:new Date().toISOString(),signalType:type,evidence:[evidence],synthetic:false},keys.current.id(intent));
    keys.current.settle(intent,r.ok?200:r.status);
    if(r.ok){setReported(s=>new Set([...s,source]));setChosen("");}
-   setState(r.ok?"ok":"failed");
+   // A lost answer may be saved: not called "not sent"; the next press is the same report (lib/answer-lost.ts).
+   setState(r.ok?"ok":mayBeSaved({status:r.status,code:r.code})?"lost":"failed");
   }finally{setBusy(false);}
  };
  return <div className="cvw-noprint">
@@ -49,12 +52,12 @@ export function ReportDisease({lang,patientId,encounterId,diagnoses=[],results=[
    {sent?<p><CheckCircle2 size={18} aria-hidden="true"/> {t.reported}</p>:
     <button type="button" className="button-primary" disabled={busy} onClick={()=>void send(c.code,source,source,type)}><BellRing size={18} aria-hidden="true"/>{busy?t.sending:t.send}</button>}</div>;})}
   {!promptOnly&&encounterId&&<button type="button" className="sm" onClick={()=>{setState(null);setOpen(true);if(!conditions)void load();}}><BellRing size={18} aria-hidden="true"/>{t.open}</button>}
-  {!open&&state&&<p role={state==="ok"?"status":"alert"}>{state==="ok"?t.done:t.failed}</p>}
+  {!open&&state&&<p role={state==="ok"?"status":"alert"}>{state==="ok"?t.done:state==="lost"?answerLostText(lang):t.failed}</p>}
   <InFrontDialog open={open} onClose={()=>setOpen(false)} title={t.title} icon={BellRing} lang={lang} busy={busy} saved={state==="ok"}>{open&&<form className="form-stack" onSubmit={e=>{e.preventDefault();
     if(chosen&&encounterId)void send(chosen,"visit:"+encounterId.toLowerCase(),"encounter:"+encounterId.toLowerCase(),"MANUAL");}}>
    {conditions===null?<p role="alert">{t.unread}</p>:conditions.length===0?<p role="status">{t.none}</p>:<>
     <label>{t.which}<select required value={chosen} onChange={e=>setChosen(e.target.value)}><option value="">{t.choose}</option>{conditions.map(c=><option key={c.id} value={c.code}>{name(c)}</option>)}</select></label>
     <button type="submit" className="button-primary" disabled={busy||!chosen}><BellRing size={18} aria-hidden="true"/>{busy?t.sending:t.send}</button></>}
-   {state&&<p role={state==="ok"?"status":"alert"}>{state==="ok"?t.done:t.failed}</p>}</form>}</InFrontDialog>
+   {state&&<p role={state==="ok"?"status":"alert"}>{state==="ok"?t.done:state==="lost"?answerLostText(lang):t.failed}</p>}</form>}</InFrontDialog>
  </div>;
 }

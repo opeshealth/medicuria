@@ -432,6 +432,9 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   var ward=SafetyPgFixture.seeing(f.who(union(CAPS,"medication:prescribe","nursing_task:read")),patient);
   var nurse=SafetyPgFixture.seeing(f.who(Set.of("nursing_task:perform","nursing_task:read")),patient);
   var visits=new VisitDoctorChange(gateway,(a,p,cap,t)->Optional.of(proof(a,p,t)));
+  // The ward wrote nothing yet: the read names the doctor of the visit beside the empty details.
+  try(var c=f.scoped(ward).open()){var read=org.medicuria.wardlist.StayDetails.read(c,ward,visit,patient,null,tick());c.rollback();
+   assertNull(read.get("details"));assertEquals(0,read.get("revision"));assertEquals(doctor.actorId().toString(),read.get("visitDoctorId"));}
   UUID command=UUID.randomUUID();
   var first=new org.medicuria.wardlist.StayDetails.Change(command,0,"Synthetic",second.actorId(),"","","FULL_TREATMENT",doctor.actorId(),true);
   assertEquals(1,stay(ward,visit,first,visits).revision());assertEquals(1,responsibleFor(visit,second),"results now go to the doctor chosen on the ward");

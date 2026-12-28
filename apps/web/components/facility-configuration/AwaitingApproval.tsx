@@ -24,7 +24,7 @@ import {settingLabel,settingValue} from "../identity-and-access/admin-it/setting
 import {readAuthorities,useMayWork} from "../identity-and-access/admin-it/use-work";
 import {Badge,ConfirmDialog,StateMessage} from "../dashboards/kit";
 import {stateWord} from "../reliability/state-words";
-import {plain,post,settingName,useReads,when} from "./SettingsRegister";
+import {plain,post,settingName,useReads,when,type Read} from "./SettingsRegister";
 import {AREA,fieldWord,fill,isId,person,type Locale} from "./text";
 import styles from "./facility-configuration.module.css";
 
@@ -37,6 +37,8 @@ export type Waiting={key:string;what:string;/** The same in one plain sentence, 
 /** The settings approved on this page (tools/build_facility_settings.py takes them out of the register, so that the page opens without it). */
 const DECIDED=decided as unknown as Setting[];
 const NONE:string[]=[];
+/** A list that did not answer. A part that is not installed here has nothing that waits: that is no failure. */
+const unread=(r?:Read)=>r?.state==="failed"&&!r.off;
 /** Wishes of the pharmacy to work without a second person (V1582): asked only of a person who may decide them. */
 const PHARMACY_RULES="/api/pharmacy/proxy/second-person";
 /** A wish to take a specialty off the confidential list (V113): another person sends the same list, or the list in force to refuse it. */
@@ -223,7 +225,7 @@ export function useApprovals(locale:Locale,now=true,detail=true){
   return out;
  },[reads,items,impacts,signIn,templates,ownTemplates,may,me,locale,t]);
  const pendingReads=DECIDED.some(s=>!reads[s.web.read]||reads[s.web.read].state==="loading");
- const failed=itemsFailed||othersFailed||reads[OPERATIONS_WAITING]?.state==="failed"||reads[CLINICAL_RULES]?.state==="failed"||reads[LAB_SETTINGS]?.state==="failed"||reads[WARD_SETTINGS]?.state==="failed"||reads[DEVICE_READINGS]?.state==="failed"||reads[PHARMACY_RULES]?.state==="failed"||reads[SPECIALTIES]?.state==="failed"||reads[PROGRAMME_MONEY]?.state==="failed"||[...GOVERNED,...OWN_LISTS].some(url=>reads[url]?.state==="failed")||DECIDED.some(s=>reads[s.web.read]?.state==="failed");
+ const failed=itemsFailed||othersFailed||[OPERATIONS_WAITING,CLINICAL_RULES,LAB_SETTINGS,WARD_SETTINGS,DEVICE_READINGS,PHARMACY_RULES,SPECIALTIES,PROGRAMME_MONEY,...GOVERNED,...OWN_LISTS,...DECIDED.map(s=>s.web.read)].some(url=>unread(reads[url]));
  return {rows,loading:(items===null&&!itemsFailed)||pendingReads,failed,reload};
 }
 export type Approvals=ReturnType<typeof useApprovals>;

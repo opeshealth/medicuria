@@ -29,7 +29,8 @@ import {WardShell} from "./WardShell";
 import {heldWords,sendVitalSet,vitalSetDraft,type VitalSetDraft,type VitalSetResult} from "../../lib/observations/vital-set.mjs";
 import {bff,csrfHeader,uuid,type Result} from "../../lib/clinical-bff";
 import {isDischargeWait,stayPaymentWords,withoutPayment,type StayPayment,type WithoutPayment} from "../../lib/beds/discharge-payment.mjs";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {answerLostText,serverMessage} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {nursingCall} from "../../lib/nursing/client";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {readBoards} from "../../lib/beds/read-boards";
@@ -65,7 +66,8 @@ const useL=():L=>{const [lang]=useShellLanguage();return lang==="fr"?"fr":"en";}
  * Record of an inpatient with its drawn tabs and forms: fluids, care plan, discharge. Each open form has one command id, so a repeat after a lost
  * answer is not recorded twice.
  */
-type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;/** The vital signs sent and not yet answered. */vitals?:VitalSetDraft};
+type Attempt={cmd:string;base:string;values:string;at:string;settled:boolean;/** Who prepared the discharge that was sent back. */to?:string;/** The vital signs sent and not yet answered. */vitals?:VitalSetDraft;
+ /** What the first press read and sent, repeated by the next one: the revision of the discharge plan, and the alert that was escalated (null: a message instead). */revision?:number;alert?:{id:string;version:number}|null};
 /** The service takes these from a nurse or a prescriber only. The ward manager uses "Open the bed board" on this page instead, which moves the patient at once. */
 const STAY_WRITE=["transfer","dcplan","care"];
 /** The forms that end the stay: they show what is still open for the patient. */
@@ -112,6 +114,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
  const save=(k:string):((v:Record<string,string>)=>Promise<string|null>)|undefined=>{
   if(!ids)return undefined;
   const refused=(status:number)=>status===401||status===403?tr(l,["Your role may not record this.","Votre rôle ne permet pas cet enregistrement."]):status===404?tr(l,["This patient no longer holds a bed.","Ce patient n’occupe plus de lit."]):status===409?tr(l,["Changed meanwhile; close and open again.","Modifié entre-temps ; fermez et rouvrez."]):status===422||status===400?tr(l,["Check the values.","Vérifiez les valeurs."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]);
+  /** The same for a save that was sent: without a usable answer it may be recorded, and pressing again is the same command (lib/answer-lost.ts). */
+  const unsaved=(r:{status:number;error?:string;code?:string})=>mayBeSaved({status:r.status,code:r.error??r.code??""})?answerLostText(l):refused(r.status);
   const done=()=>{setFormKey(null);setN(x=>x+1);return null;};
   if(k==="fluid")return async v=>{
    const ml=Number(v.ml);if(!Number.isInteger(ml)||ml<1||ml>5000)return tr(l,["Enter 1 to 5000 mL.","Saisissez 1 à 5000 mL."]);
@@ -124,16 +128,16 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     ran={startedAt:from,endedAt:to};}
    const t=tryOf(v);
    const r=await bff("beds","POST","fluid-balance/"+encounter!.toLowerCase(),{body:{commandId:cmd,direction:v.dir==="Out"?"OUT":"IN",description:(v.what??"").trim(),volumeMl:ml,measuredAt:t.at,...ran}});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   if(k==="plan")return async v=>{
    const r=await nursingCall("POST","encounters/"+encounter!.toLowerCase()+"/care-plans",{commandId:cmd,patientId:patientId!.toLowerCase(),content:{title:(v.need??"").trim(),goals:[{description:(v.goal??"").trim()}],activities:[{description:(v.actions??"").trim()}],reviewDate:v.review}});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   // M04 outcomes (same calls as the ADT panel): a proposal is confirmed or withdrawn by the server's rules (another person confirms).
   const e=encounter!.toLowerCase(),p=patientId!.toLowerCase();
   const propose=(outcome:string,reason:(v:Record<string,string>)=>string,more:Record<string,string>={})=>async(v:Record<string,string>)=>{
    const why=reason(v).trim().slice(0,500);if(why.length<3)return tr(l,["Enter a reason of at least 3 characters.","Saisissez un motif d’au moins 3 caractères."]);
    const r=await bff("beds","POST","outcome/"+e,{body:{commandId:cmd,patientId:p,outcome,reason:why,...more},idempotencyKey:cmd});
-   return r.ok?done():r.error==="discharge_not_authorized"?serverMessage(r.error,l==="fr"?"fr":"en"):refused(r.status);};
+   return r.ok?done():r.error==="discharge_not_authorized"?serverMessage(r.error,l==="fr"?"fr":"en"):unsaved(r);};
   /** The form stays open: what follows the decision (a note to somebody) may still fail, and that must be seen. The caller closes it. */
   const settle=async(kind:"outcome-confirm"|"outcome-withdraw",ground?:WithoutPayment):Promise<string|null>=>{
    const o=await bff<{outcomeId?:string}>("beds","GET","outcome/"+e);
@@ -141,14 +145,18 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const r=await bff("beds","POST",kind+"/"+o.data.outcomeId.toLowerCase(),{body:kind==="outcome-confirm"?{commandId:cmd,...(ground?{withoutPayment:ground}:{})}:{},idempotencyKey:cmd});
    // The bed waits for the cashier, or billing is silent: the form says which, and how to go on.
    if(!r.ok&&isDischargeWait(r.error))return serverMessage(r.error,l==="fr"?"fr":"en")+" "+tr(l,["To go on without the cashier, choose why below and write the reason.","Pour continuer sans la caisse, choisissez pourquoi ci-dessous et écrivez le motif."]);
-   return r.ok?null:refused(r.status);};
+   return r.ok?null:unsaved(r);};
   // V822 plan lines first (fixed command id per open form), then the outcome proposal that another person confirms.
   if(k==="dcplan")return async v=>{
-   const cur=await bff<{revision?:number}>("beds","GET","discharge-plan/"+e);
-   if(!cur.ok||typeof cur.data?.revision!=="number")return refused(cur.status);
-   const d=await bff("beds","POST","discharge-plan/"+e,{idempotencyKey:cmd,body:{commandId:cmd,expectedRevision:cur.data.revision,plannedDate:/^\d{4}-\d{2}-\d{2}$/.test(v.when??"")?v.when:null,
+   // The revision read at the first press stays with the command: read again after a lost answer it is a newer one, and the service then refuses the same id.
+   const t=tryOf(v);
+   if(t.revision===undefined){
+    const cur=await bff<{revision?:number}>("beds","GET","discharge-plan/"+e);
+    if(!cur.ok||typeof cur.data?.revision!=="number")return refused(cur.status);
+    t.revision=cur.data.revision;}
+   const d=await bff("beds","POST","discharge-plan/"+e,{idempotencyKey:t.base,body:{commandId:t.base,expectedRevision:t.revision,plannedDate:/^\d{4}-\d{2}-\d{2}$/.test(v.when??"")?v.when:null,
     goingTo:(v.type??"").slice(0,120),medicines:(v.meds??"").trim().slice(0,2000),followUp:(v.followup??"").trim().slice(0,1000),awaitedResults:(v.pending??"").trim().slice(0,1000)}});
-   if(!d.ok)return refused(d.status);
+   if(!d.ok){if(!mayBeSaved({status:d.status,code:d.error}))t.revision=undefined;return unsaved(d);}
    // The visit keeps the plan and the doctor's authority (encounter.discharge.authorize, checked by the server); only then may the outcome be
    //  proposed, which puts the patient under "To authorise" for another person. Each step is skipped when a first try already did it.
    const s0=await readEncounterSummary(p,e);
@@ -158,12 +166,12 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const notDoctor=tr(l,["The plan is saved. Only a doctor can send it to be authorised: ask the doctor to open this record and plan the discharge.","Le plan est enregistré. Seul un médecin peut l’envoyer pour autorisation : demandez au médecin d’ouvrir ce dossier et de préparer la sortie."]);
    if(stage==="ACTIVE"){
     const plan=[(v.summary??"").trim(),[v.when,v.type].filter(Boolean).join(" · "),(v.followup??"").trim()].filter(Boolean).join("\n").slice(0,4096);
-    const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(cmd,900));
-    if(!r.ok)return r.status===403||r.status===404?notDoctor:refused(r.status);
+    const r=await postEncounterCommand(p,e,"adt-commands","encounter.submit_discharge_plan",{plan},rev,uuidV5ish(t.base,900));
+    if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);
     rev=r.revision;stage="DISCHARGE_PLANNED";}
    if(stage==="DISCHARGE_PLANNED"){
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.authorize_discharge",{authority:tr(l,["Discharge planned on the ward","Sortie préparée dans le service"])},rev,uuidV5ish(cmd,901));
-    if(!r.ok)return r.status===403||r.status===404?notDoctor:refused(r.status);}
+    if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);}
    return propose("DISCHARGED",x=>(x.summary??"").trim()||[x.when,x.type].filter(Boolean).join(" · "))(v);};
   if(k==="ama")return propose("LEFT_AGAINST_ADVICE",v=>v.risks??"");
   if(k==="gone")return async v=>{
@@ -174,7 +182,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   if(k==="dcundo")return async v=>{
    const why=(v.why??"").trim().slice(0,500);if(why.length<3)return tr(l,["Enter a reason of at least 3 characters.","Saisissez un motif d’au moins 3 caractères."]);
    const r=await bff("beds","POST","cancel-discharge/"+e,{body:{commandId:cmd,patientId:p,reason:why},idempotencyKey:cmd});
-   return r.ok?done():r.error==="no_discharge_to_cancel"||r.error==="stay_ended"?serverMessage(r.error,l==="fr"?"fr":"en"):refused(r.status);};
+   return r.ok?done():r.error==="no_discharge_to_cancel"||r.error==="stay_ended"?serverMessage(r.error,l==="fr"?"fr":"en"):unsaved(r);};
   // The doctor's signed death confirmation (V518) comes first: it feeds the deaths register and the mortuary's list and frees the bed. The stay's
   //  outcome is then proposed, for a second person to confirm. Both ids are fixed per open form, so a retry makes no second death record.
   if(k==="death")return async v=>{
@@ -182,7 +190,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if((v.witness??"").trim().length<2)return tr(l,["Write the name of the witness.","Écrivez le nom du témoin."]);
    const r=await bff("beds","POST","death-confirmations",{idempotencyKey:cmd,body:{commandId:cmd,patientId:p,encounterId:e,identityConfirmed:true,examined:true,noSignsOfLife:true,
     causeDirect:(v.cause??"").replace(/\s+/g," ").trim().slice(0,500),manner:(v.manner??"").toUpperCase(),familyTold:v.family==="1",witnessName:(v.witness??"").replace(/\s+/g," ").trim().slice(0,160),sentToMortuary:v.mortuary==="1",belongingsListed:false}});
-   if(!r.ok)return r.status===403?tr(l,["Only a doctor certifies a death. Use Report a death to the doctor.","Seul un médecin constate un décès. Utilisez Signaler un décès au médecin."]):refused(r.status);
+   if(!r.ok)return r.status===403?tr(l,["Only a doctor certifies a death. Use Report a death to the doctor.","Seul un médecin constate un décès. Utilisez Signaler un décès au médecin."]):unsaved(r);
    return propose("DECEASED",x=>(x.time??"")+" · "+(x.cause??""))(v);};
   if(k==="dcok")return async v=>{
    // The follow-up written in the plan is read before the stay ends, then left for the reception, which books it.
@@ -227,9 +235,9 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(s0.adt?.transferRequested)return tr(l,["A transfer is already requested for this patient.","Un transfert est déjà demandé pour ce patient."]);
    // The details first: if the request then fails, a retry sends the same details again and the receiving ward never sees a request without them.
    const d=await bff("beds","POST","transfer-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,reason:(to.name+BED_MARK+bed.bed).slice(0,500),careDuringMove:(v.note??"").trim().slice(0,1000),escortNeeded:false,destinationWardId:to.wardId}});
-   if(!d.ok)return refused(d.status);
+   if(!d.ok)return unsaved(d);
    const r=await postEncounterCommand(p,e,"adt-commands","encounter.request_transfer",{destinationId:to.wardId},s0.revision,cmd);
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   // M04 bed isolation marker (same call as the bed board): Precautions; the other drawn fields have no service and are not sent.
   if(k==="care")return async v=>{
    if(!stay||stay==="none")return tr(l,["This patient does not hold a bed.","Ce patient n’occupe pas de lit."]);
@@ -243,10 +251,10 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    // V820: diet, allergies and resuscitation status as a new revision (only a prescriber changes the status; the server refuses others).
    const d=await bff("beds","POST","stay-details/"+e,{idempotencyKey:cmd,body:{commandId:cmd,expectedRevision:sd.revision,admissionReason:cur?.admissionReason??"",responsibleDoctorId:cur?.responsibleDoctorId??null,responsibleDoctorSeenId:cur?.responsibleDoctorId??null,
     diet:(v.diet??"").trim().slice(0,200),allergies:(v.allergy??"").trim().slice(0,300),resuscitationStatus:code}});
-   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change ce statut."]):d.error==="visit_doctor_not_changed"?serverMessage(d.error,l==="fr"?"fr":"en"):refused(d.status);
+   if(!d.ok)return d.status===403&&code!==(cur?.resuscitationStatus??"FULL_TREATMENT")?tr(l,["Only a doctor changes the resuscitation status.","Seul un médecin change ce statut."]):d.error==="visit_doctor_not_changed"?serverMessage(d.error,l==="fr"?"fr":"en"):unsaved(d);
    if((stay.bed.meta?.iso??"NONE")!==iso){
     const r=await bff("beds","POST","bed-meta/"+stay.bed.bedId.toLowerCase(),{body:{expectedRevision:stay.bed.metaRevision??0,...m,iso}});
-    if(!r.ok)return refused(r.status);}
+    if(!r.ok)return unsaved(r);}
    // PATIENT SAFETY: what is typed here also goes on the patient's allergy list (M07), which the prescriber is warned from and the dose check
    //  reads. Unconfirmed until a doctor assesses it. An allergy already on the list is left as it is.
    const typed=(v.allergy??"").trim();
@@ -294,7 +302,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    }
    const sentSet=t.vitals,held=heldWords(sentSet?.held,l);
    if(result==="held"){t.vitals=undefined;return held;}
-   if(result!=="complete"){if(typeof result==="number"&&result<500)t.vitals=undefined;return refused(typeof result==="number"?result:503);}
+   if(result!=="complete"){if(typeof result==="number"&&result<500)t.vitals=undefined;return unsaved({status:typeof result==="number"?result:503});}
    // What the hospital's limits made of these readings: a dangerous value is not closed over in silence.
    const saved=sentSet!.observations.map(o=>o.observationId),note=readings.map(([,value,unit])=>value+" "+unit).join(" · ");
    const reads=await Promise.all(saved.map(async id=>{const r=await fetch("/api/clinical/observation-governance/alerts?observationId="+id,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}).catch(()=>null);
@@ -313,13 +321,13 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(!day)return tr(l,["This time has already passed. Check the time.","Cette heure est déjà passée. Vérifiez l’heure."]);
    const dueAt=inHospital(day+"T"+v.due);if(!dueAt)return tr(l,["Check the time.","Vérifiez l’heure."]);
    const r=await nursingCall("POST","encounters/"+e+"/tasks",{commandId:cmd,patientId:p,categorySystem:String(act.categorySystem),categoryCode:String(act.categoryCode),categoryDisplay:String(act.categoryDisplay??act.categoryCode),description:(v.text??"").trim(),priority:"ROUTINE",dueAt});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   // M10 task result (same calls as the nurse's doctor orders): done, or not done with the drawn reason codes.
   if(k==="taskdone")return async v=>{
    const t=read.tasks?.find(x=>x.taskId===v.task);if(!t)return tr(l,["Choose the task.","Choisissez la tâche."]);
    const r=v.v==="DONE"?await nursingCall("POST","tasks/"+t.taskId+"/perform",{commandId:cmd,expectedVersion:t.version,...((v.n??"").trim()?{note:(v.n??"").trim()}:{})})
     :await nursingCall("POST","tasks/"+t.taskId+"/not-done",{commandId:cmd,expectedVersion:t.version,reasonCode:v.v,...((v.n??"").trim()?{note:(v.n??"").trim()}:{})});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   // Prescribe and Stop open the doctor's Orders screen, Record a dose the nurse's medicines round, for this patient and stay (active-patient
   // hand-off). Those screens take the patient and stay only; the typed words are not carried because neither screen accepts free text.
   if(k==="prescribe"||k==="stop")return async()=>{handOffActivePatient({patient:p,encounter:e,target:screenPath("M08-S01")});router.push(screenPath("M08-S01"));return null;};
@@ -328,16 +336,21 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   // goes to "alert:doctor-on-duty", resolved on the server to the role in m37.doctorOnDutyRole (V641, default DOCTOR).
   if(k==="escalate")return async v=>{
    const why=(v.why??"").trim();if(why.length<3)return tr(l,["Say what worries you.","Dites ce qui vous inquiète."]);
+   // The way chosen at the first press stays: after a lost answer the alert reads as already escalated, and a second, separate message would go out.
+   const t=tryOf(v);
+   if(t.alert===undefined){
    const items=await readOpenAlerts() as {alertId:string;patientId?:string;resolved?:boolean;escalatedAt?:string|null;version:number;raisedAt?:string}[]|null;
    const open=(Array.isArray(items)?items:[]).filter(x=>x.patientId?.toLowerCase()===p&&!x.resolved&&!x.escalatedAt).sort((a,b)=>String(b.raisedAt??"").localeCompare(String(a.raisedAt??"")))[0];
-   if(open){
-    const r=await fetch("/api/clinical/observation-governance/alerts/"+encodeURIComponent(open.alertId)+"/escalate",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:cmd,version:open.version})}).catch(()=>null);
-    return r?.ok?done():refused(r?.status??0);
+   t.alert=open?{id:open.alertId,version:open.version}:null;}
+   const answered=(r:Response|null)=>{if(r?.ok)return done();const status=r?.status??0;if(!mayBeSaved({status,code:""}))t.alert=undefined;return unsaved({status});};
+   if(t.alert){
+    const r=await fetch("/api/clinical/observation-governance/alerts/"+encodeURIComponent(t.alert.id)+"/escalate",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:t.base,version:t.alert.version})}).catch(()=>null);
+    return answered(r);
    }
-   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":cmd,...csrfHeader()},
-    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"HIGH",locale:l,commandId:cmd})}).catch(()=>null);
-   return r?.ok?done():refused(r?.status??0);};
+   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":t.base,...csrfHeader()},
+    body:JSON.stringify({recipientRef:"alert:doctor-on-duty",title:(tr(l,["Urgent: ward patient","Urgent : patient du service"])+" "+name+(bed?" · "+tr(l,["Bed","Lit"])+" "+bed:"")).slice(0,200),body:why.slice(0,2000),severity:"HIGH",locale:l,commandId:t.base})}).catch(()=>null);
+   return answered(r);};
   // Longitudinal ADT transfer, second step: the receiving person accepts a requested transfer (encounter.accept_transfer; the service
   //  refuses anyone without encounter.transfer.accept, and the person who requested it where the hospital asks for a second person).
   if(k==="taccept")return async()=>{
@@ -347,7 +360,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    let rev=s0.revision;
    if(!s0.adt.transferAccepted){
     const r=await postEncounterCommand(p,e,"adt-commands","encounter.accept_transfer",{},rev,cmd);
-    if(!r.ok)return r.status===403?tr(l,["The person who asked for the transfer cannot accept it, or your role may not.","Celui qui a demandé le transfert ne peut pas l’accepter, ou votre rôle ne le permet pas."]):refused(r.status);
+    if(!r.ok)return r.status===403?tr(l,["The person who asked for the transfer cannot accept it, or your role may not.","Celui qui a demandé le transfert ne peut pas l’accepter, ou votre rôle ne le permet pas."]):unsaved(r);
     rev=r.revision;}
    // Accepted: the patient now moves to the bed asked for. When that bed is unknown, taken or not clean, or this person may not move patients,
    //  the acceptance stands and the patient stays under Transfers as "Accepted: bed to give" until somebody does it.
@@ -360,6 +373,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    const bedId=b.ok&&Array.isArray(b.data?.beds)?b.data.beds.find(x=>x.bed.trim().toLowerCase()===code)?.bedId:undefined;
    if(!bedId)return still("the bed could not be read.","le lit n’a pas pu être lu.");
    const moved=await bff("beds","POST","transfer/"+e,{body:{commandId:uuidV5ish(cmd,903),toBedId:bedId.toLowerCase(),reason:"TRANSFERRED"},idempotencyKey:uuidV5ish(cmd,903)});
+   // Sent, and no answer: the patient may be in the new bed already. Accept again sends the same move.
+   if(!moved.ok&&mayBeSaved({status:moved.status,code:moved.error}))return answerLostText(l);
    if(!moved.ok&&moved.error!=="same_bed")return moved.error==="bed_not_clean"?still("the bed is not cleaned yet.","le lit n’est pas encore nettoyé."):moved.error==="bed_occupied"?still("the bed is taken.","le lit est occupé.")
     :moved.status===403?still("your role may not move patients on this ward.","votre rôle ne permet pas de déplacer des patients dans ce service."):still("the bed service refused the move.","le service des lits a refusé le déplacement.");
    const closed=await postEncounterCommand(p,e,"adt-commands","encounter.record_accepted_transfer",{},rev,uuidV5ish(cmd,904));
@@ -371,7 +386,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(!stay||stay==="none")return tr(l,["This patient holds no bed, so the round cannot be recorded here.","Ce patient n’occupe aucun lit ; la visite ne peut pas être notée ici."]);
    const r=await bff("beds","POST","rounds/"+stay.wardId.toLowerCase(),{idempotencyKey:cmd,body:{commandId:cmd,bedId:stay.bed.bedId,encounterId:e,roundType:"MULTIDISCIPLINARY",
     checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:txt.slice(0,1000)}});
-   return r.ok?done():r.error==="bed_occupant_changed"?serverMessage(r.error,l):refused(r.status);};
+   return r.ok?done():r.error==="bed_occupant_changed"?serverMessage(r.error,l):unsaved(r);};
   // M10 care-plan review: "Goal met" completes a published plan (GOALS_MET); "Continue" or "Change the plan" adds the note as an action, as a
   //  draft change or as a proposed revision that another person approves on the care-plan screen (the service enforces it).
   if(k==="planreview")return async v=>{
@@ -380,23 +395,24 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
    if(v.v==="Goal met"){
     if(pm.status!=="ACTIVE")return tr(l,["Only a published plan can be closed as met.","Seul un plan publié peut être clos comme atteint."]);
     const r=await nursingCall("POST","care-plans/"+pm.planId+"/close",{commandId:cmd,expectedVersion:pm.version,outcome:"COMPLETE",reasonCode:"GOALS_MET"});
-    return r.ok?done():refused(r.status);}
+    return r.ok?done():unsaved(r);}
    const acts=Array.isArray(pm.content.activities)?pm.content.activities as unknown[]:[];
    const content={...pm.content,activities:[...acts,{description:(v.v==="Change the plan"?tr(l,["Plan changed: ","Plan modifié : "]):tr(l,["Review: ","Revue : "]))+note.slice(0,480)}]};
    const r=pm.status==="DRAFT"?await nursingCall("POST","care-plans/"+pm.planId+"/draft-revision",{commandId:cmd,expectedVersion:pm.version,content})
     :pm.approvedRevision==null?null:await nursingCall("POST","care-plans/"+pm.planId+"/revisions",{commandId:cmd,expectedVersion:pm.version,baseRevision:pm.approvedRevision,content});
    if(!r)return tr(l,["This plan has no approved version yet.","Ce plan n’a pas encore de version approuvée."]);
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   // M10 death report to the doctor on duty (same call as the nurse's Report a death).
   if(k==="deathReport")return async v=>{
    const inHospital=(x:string)=>facilityInputToIso(x,profile.timeZone||undefined),day=dayOfTime("past",facilityToday(),v.t??"",inHospital);
    const foundAt=day?inHospital(day+"T"+v.t):"";
    if(!foundAt)return tr(l,["The time cannot be in the future.","L’heure ne peut pas être dans le futur."]);
    const r=await nursingCall("POST","death-reports",{commandId:cmd,patientId:p,foundAt,observations:v.o,colleaguePresent:v.w});
-   return r.ok?done():refused(r.status);};
+   return r.ok?done():unsaved(r);};
   return undefined;
  };
- const why=read.why?tr(l,read.why):tr(l,T.why);
+ // The patient has left the bed: said plainly, instead of the reason meant for a record opened without its stay.
+ const why=read.why?tr(l,read.why):stay==="none"&&["summary","notes","history"].includes(T.key)?tr(l,["this patient holds no bed now; this part shows the stay of a patient in a bed.","ce patient n’occupe plus de lit ; cette partie montre le séjour d’un patient alité."]):tr(l,T.why);
  /** Allergies named in the hospital's list or told on the ward; "" when neither names one. */
  const allergyTold=(sd&&sd!=="unavailable"?sd.details?.allergies??"":"").trim();
  const allergyNamed=[...new Set([allergy.status==="present"?allergy.summary:"",savedAllergy,NONE_WORDS.test(allergyTold)?"":allergyTold].filter(Boolean))].join(" · ");
@@ -416,9 +432,10 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   if(key==="admit"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),sec(tr(l,["Admission","Admission"]),kvOf("summary",1,summary))]});return;}
   const tabFor:Record<string,string>={chart:"vitals",mar:"meds",careplan:"plan",transfer:"move",dc:"dc",ama:"dc",death:"dc"};
   const r=await fetchTab(tabFor[key]??"",p,e,l);
-  if(key==="chart"){const t=tableOf("vitals",0,r.cards[0]);t.rows=t.rows.map(x=>x.map((c,j)=>j===6&&c&&uuid.test(c)?staff(c):c));setPreview({title,landscape:true,sections:[sec(tr(l,["Patient","Patient"]),who)],table:t,warning:failed(r)});return;}
-  if(key==="mar"){setPreview({title,landscape:true,sections:[sec(tr(l,["Patient","Patient"]),who)],table:tableOf("meds",0,r.cards[0]),warning:failed(r)});return;}
-  if(key==="careplan"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),...(r.cards[1]??[]).length?[sec(tr(l,["Tasks","Tâches"]),(r.cards[1]??[]).map(x=>[x[0],x[1]+" · "+x[2]] as [string,string]))]:[]],table:tableOf("plan",0,r.cards[0]),warning:failed(r)});return;}
+  // A chart that could not be read prints its warning without a table: an empty table says "Nothing recorded", which nobody knows.
+  if(key==="chart"){const t=tableOf("vitals",0,r.cards[0]);t.rows=t.rows.map(x=>x.map((c,j)=>j===6&&c&&uuid.test(c)?staff(c):c));setPreview({title,landscape:true,sections:[sec(tr(l,["Patient","Patient"]),who)],table:r.connected?t:undefined,warning:failed(r)});return;}
+  if(key==="mar"){setPreview({title,landscape:true,sections:[sec(tr(l,["Patient","Patient"]),who)],table:r.connected?tableOf("meds",0,r.cards[0]):undefined,warning:failed(r)});return;}
+  if(key==="careplan"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),...(r.cards[1]??[]).length?[sec(tr(l,["Tasks","Tâches"]),(r.cards[1]??[]).map(x=>[x[0],x[1]+" · "+x[2]] as [string,string]))]:[]],table:r.connected?tableOf("plan",0,r.cards[0]):undefined,warning:failed(r)});return;}
   if(key==="transfer"){setPreview({title,sections:[sec(tr(l,["Patient","Patient"]),who),sec(tr(l,["Transfer","Transfert"]),kvOf("move",0,r.kv?.[0]))],warning:failed(r)??(r.kv?null:tr(l,["No transfer has been requested.","Aucun transfert n’a été demandé."]))});return;}
   const want=key==="dc"?"DISCHARGED":key==="ama"?"LEFT_AGAINST_ADVICE":"DECEASED";
   const o=r.outcome;
@@ -445,6 +462,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   const pays=form==="dcok"&&!read.loading?stayPaymentWords(read.outcome?.payment,l==="fr"?"fr":"en"):null;
   return <FormDialog key={form+(["taskdone","planreview"].includes(form)&&!read.loading?"-read":"")} title={s.title} intro={s.intro} ok={s.ok} fields={s.fields} lang={l} close={tr(l,["Close","Fermer"])} onSubmit={save(form)} notConnected={save(form)?undefined:why} onClose={()=>setForm(null)}
    notice={about||ENDS_STAY.includes(form)&&patientId&&encounter?<>{about&&(read.loading?<p className="fnote" role="status">{tr(l,["Loading…","Chargement…"])}</p>:<Kv rows={(about.kv??[]).map((k,j)=>[tr(l,k),lineOf(0,j)] as [string,string])}/>)}{pays&&<p className="fnote" role="status">{pays}.</p>}{ENDS_STAY.includes(form)&&patientId&&encounter&&<>{(form==="dcplan"||form==="dcok")&&<OpenOrdersNotice patient={patientId} encounter={encounter} lang={l}/>}<StayOpenWork patient={patientId} encounter={encounter} lang={l}/></>}</>:undefined}/>;})();
+ // Not read is not "None recorded": a refused or silent read never says that a patient has no measures, no medicines and no notes.
+ const unread=ids&&!read.loading&&(["vitals","meds","plan","fluids","move","dc"].includes(T.key)?!read.connected:T.key==="notes"?stay==="none"||notes==="unavailable":T.key==="history"&&(stay==="none"||sd==="unavailable"));
  return <div lang={l} data-ward-view="record"><WardShell>
   <Crumb label={tr(l,["Inpatients","Patients"])} here={name} href={beds.href}/>
   <Profile initials={name.split(/\s+/).map(x=>x[0]).join("").slice(0,2).toUpperCase()} name={name} line={bed?<><BedMark/>{tr(l,["Bed","Lit"])+" "+bed}</>:"—"}/>
@@ -458,7 +477,7 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
   <div className="cx-row" role="group" aria-label={tr(l,["Actions for this patient","Actions pour ce patient"])} data-record-actions="">{MAIN_ACTIONS.filter(a=>offered(a)&&tabOfForm(a.form)!==T.key).map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} aria-haspopup={GOES_STRAIGHT.includes(a.form)?undefined:"dialog"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>
   <PTabs tabs={RECORD_TABS.map(x=>({key:x.key,label:tr(l,x.label),icon:x.icon}))} active={tab} onChange={setTab} label={tr(l,["Inpatient record","Dossier d’hospitalisation"])}/>
   <Stack>
-   {!read.connected&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
+   {!read.connected&&!(T.key==="docs"&&ids)&&!(T.key==="notes"&&Array.isArray(notes))&&!(T.key==="history"&&sd&&sd!=="unavailable")&&!(T.key==="summary"&&stay&&stay!=="none")&&<NotConnected lang={l} why={why}/>}
    {T.key==="summary"&&<div className="cx-row"><WardFormButton k="action" l={l} ctx={{patient:patient||(patientId&&uuid.test(patientId)?patientLabel(idn[patientId],l):undefined)}}/></div>}
    {T.cards.map((c,i)=><Card key={i} id={"rec-"+T.key+"-"+i} title={tr(l,c.title)}
      actions={c.actions&&!(T.key==="docs"&&i===1&&ids)?<div className="cx-row">{c.actions.filter(offered).map(a=><button key={a.form} type="button" className={a.primary?"button-primary b":"button-secondary b"} onClick={()=>press(a.form)}><a.icon aria-hidden="true"/>{tr(l,a.label)}</button>)}</div>:undefined}>
@@ -471,8 +490,8 @@ export function InpatientRecord({patient,bed,patientId,encounter,act}:{patient?:
     {T.key==="notes"&&Array.isArray(notes)&&notes.length>0&&<Kv rows={notes}/>}
     {/* r.attach: files of this stay, kept in the document store on the hospital backup server or drive (operations V1140, owner ward-record). */}
     {T.key==="docs"&&i===1&&ids&&<StoredDocuments owner="ward-record" subject={encounter!.toLowerCase()} lang={l==="fr"?"fr":"en"} label={tr(l,["Attach file","Joindre"])}/>}
-    {T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0&&<Kv rows={sd.history.map(h=>[hhmm(h.at)+" · "+staff(h.by),tr(l,HISTORY_KIND[h.kind]??[h.kind,h.kind])+(h.detail?" · "+h.detail:"")] as [string,string])}/>}
-    {!(read.cards[i]?.length)&&!(T.key==="docs"&&i===1&&ids)&&!(T.key==="vitals"&&i===1&&read.connected&&!read.loading)&&!(T.key==="notes"&&Array.isArray(notes)&&notes.length>0)&&!(T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0)&&<Empty>{read.loading?tr(l,["Loading…","Chargement…"]):tr(l,c.empty)}</Empty>}
+    {T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0&&<Kv rows={sd.history.map(h=>[hhmm(h.at)+" · "+staff(h.by),tr(l,HISTORY_KIND[h.kind]??[h.kind,h.kind])+(h.detail?" · "+historyWords(l,h.detail):"")] as [string,string])}/>}
+    {!(read.cards[i]?.length)&&!(T.key==="docs"&&ids)&&!(T.key==="vitals"&&i===1&&read.connected&&!read.loading)&&!(T.key==="notes"&&Array.isArray(notes)&&notes.length>0)&&!(T.key==="history"&&sd&&sd!=="unavailable"&&sd.history.length>0)&&<Empty>{read.loading?tr(l,["Loading…","Chargement…"]):unread?tr(l,["Could not be read, so nothing is shown here.","Lecture impossible : rien n’est affiché ici."]):tr(l,c.empty)}</Empty>}
    </Card>)}
    {/* What theatre gave and ordered, beside the ward's own medicines; on the Summary only when there is an operation. */}
    {ids&&(T.key==="summary"||T.key==="meds")&&<WardTheatreCard key={T.key} patientId={patientId!} lang={l} quietWhenEmpty={T.key==="summary"}/>}
@@ -609,7 +628,7 @@ export function WardSettings(){
  const refusedWords=(st:number)=>st===403?tr(l,["Another administrator must decide, or your role may not.","Un autre administrateur doit décider, ou votre rôle ne le permet pas."]):st===409?tr(l,["Changed meanwhile, or a proposal is already waiting.","Modifié entre-temps, ou une proposition attend déjà."]):st===422?tr(l,["Check the values.","Vérifiez les valeurs."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]);
  const decide=async(decision:"APPROVE"|"DECLINE")=>{if(!cur?.pending)return;setMsg(null);
   const r=await bff("beds","POST","ward-observation-settings/"+cur.pending.version+"/decision",{body:{commandId:crypto.randomUUID(),decision,reasonCode:decision==="APPROVE"?"SECOND_PERSON_APPROVED":"SECOND_PERSON_DECLINED"}});
-  if(r.ok){setN(x=>x+1);return;}setMsg(refusedWords(r.status));};
+  if(r.ok){setN(x=>x+1);return;}setMsg(mayBeSaved({status:r.status,code:r.error})?answerLostText(l):refusedWords(r.status));};
  const rowsOf=(sec:typeof WARD_SETTINGS[number])=>sec.rows.map(r=>[tr(l,r.label),r.type==="lock"?<span key={r.k}><Lock aria-hidden="true"/> {tr(l,["Always on","Toujours actif"])}</span>
   :r.type==="panel"?tr(l,["Your hospital decides, in the control panel","Votre hôpital décide, au panneau de contrôle"])
   :r.type==="chips"?<span key={r.k}>{wards&&wards.length?wards.join(" · "):"—"}</span>
@@ -647,7 +666,7 @@ export function WardSettings(){
      values[name]=num;}
     const r=await bff("beds","POST","ward-observation-settings",{body:{commandId:cmd,values,reasonCode:f.reason}});
     if(r.ok){setOpen(false);setN(x=>x+1);return null;}
-    return refusedWords(r.status);}}/>}
+    return mayBeSaved({status:r.status,code:r.error})?answerLostText(l):refusedWords(r.status);}}/>}
   <p className="cx-row"><Link className="button-secondary b" href={screenPath("M04-S04")}><ArrowLeft aria-hidden="true"/>{tr(l,["Bed board","Tableau des lits"])}</Link></p>
  </WardShell></div>;
 }
@@ -672,7 +691,7 @@ function LeftListDaysCard({l}:{l:L}){
     const d=Number(f.days);if(!Number.isInteger(d)||d<cur.min||d>cur.max)return tr(l,["Enter a whole number from 1 to 90.","Saisissez un nombre entier de 1 à 90."]);
     const r=await bff("beds","POST","ward-list-settings",{body:{commandId:cmd,leftListDays:d,reasonCode:f.reason,version:cur.version}});
     if(r.ok){setOpen(false);setN(x=>x+1);return null;}
-    return r.status===403||r.status===401?tr(l,["Only an administrator may change this setting.","Seul un administrateur peut modifier ce paramètre."]):r.status===409?tr(l,["Someone changed this meanwhile; close and open again.","Quelqu’un l’a modifié entre-temps ; fermez et rouvrez."]):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]);
+    return r.status===403||r.status===401?tr(l,["Only an administrator may change this setting.","Seul un administrateur peut modifier ce paramètre."]):r.status===409?tr(l,["Someone changed this meanwhile; close and open again.","Quelqu’un l’a modifié entre-temps ; fermez et rouvrez."]):mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["Not saved; try again.","Non enregistré ; réessayez."]);
    }}/>}
  </Card>;
 }
@@ -759,7 +778,7 @@ function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,
  const d=sd&&sd!=="unavailable"?sd.details:null;
  if(j===0)return (sd&&sd!=="unavailable"?stayReason(sd):null)??"—";
  // The ward may name another doctor than the one of the visit: results still go to the doctor of the visit, so both are shown.
- if(j===1){const other=resultsDoctor(d);return d?.responsibleDoctorId&&staff?staff(d.responsibleDoctorId)+(other?" · "+tr(l,RESULTS_GO_TO)+" "+staff(other):""):"—";}
+ if(j===1){const other=resultsDoctor(d);const at=d?d.responsibleDoctorId:sd&&sd!=="unavailable"?sd.visitDoctorId:null;return at&&staff?staff(at)+(other?" · "+tr(l,RESULTS_GO_TO)+" "+staff(other):""):"—";}
  if(j===2)return sd&&sd!=="unavailable"&&sd.nurseOnShiftId&&staff?staff(sd.nurseOnShiftId):"—";
  if(j===6)return d?.diet||"—";
  if(j===7)return d?tr(l,d.resuscitationStatus==="LIMITED_TREATMENT"?["Limited treatment (doctor’s order)","Traitement limité (prescription médicale)"]:["Full treatment","Traitement complet"]):"—";
@@ -768,7 +787,7 @@ function summaryLine(j:number,stay:StayBed|"none"|null,bed:string|undefined,l:L,
  if(j===5){const iso=s?.bed.meta?.iso;const M:Record<string,[string,string]>={NONE:["None","Aucune"],CONTACT:["Contact","Contact"],DROPLET:["Droplet","Gouttelettes"],AIRBORNE:["Airborne","Aérienne"]};return iso&&M[iso]?tr(l,M[iso]):"—";}
  return "—";
 }
-type StayDetailsRead={revision:number;requestedReason?:string|null;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;visitDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
+type StayDetailsRead={revision:number;requestedReason?:string|null;/** The doctor of the visit while the ward wrote nothing. */visitDoctorId?:string|null;nurseOnShiftId?:string|null;details:{admissionReason:string;responsibleDoctorId:string|null;visitDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null;
  history:{at:string;kind:string;by:string;detail:string|null}[]}|"unavailable"|null;
 const HISTORY_KIND:Record<string,[string,string]>={DETAILS_CHANGED:["Details changed","Détails modifiés"],BED_ASSIGNED:["Bed assigned","Lit attribué"],BED_RELEASED:["Bed released","Lit libéré"],
  ROUND_RECORDED:["Round recorded","Visite notée"],OUTCOME_PROPOSED:["Outcome proposed","Issue proposée"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],OUTCOME_WITHDRAWN:["Outcome withdrawn","Issue retirée"]};
@@ -813,6 +832,8 @@ function useRoundNotes(l:L,stay:StayBed|"none"|null,encounter?:string,n=0):[stri
  *  server decides who may see what; a refusal or outage shows the drawn "Not connected" notice with its reason. Tabs without a read keep theirs. */
 type PlanMeta={planId:string;version:number;status:string;approvedRevision:number|null;content:Record<string,unknown>;label:string};
 type Outcome={outcomeId:string;patientId:string;outcome:string;status:string;reason:string;proposedBy:string|null;proposedAt:string;confirmedBy:string|null;confirmedAt:string|null;/** What the bill waits for, while the outcome is still proposed. */payment?:StayPayment};
+/** The history keeps codes ("NURSING_HOURLY", "DISCHARGED"); the page shows their words, and leaves every other detail as it was written. */
+const historyWords=(l:L,detail:string)=>{const known=ROUND_WORD[detail as keyof typeof ROUND_WORD]??OUTCOME_WORD[detail];return known?tr(l,known as [string,string]):detail;};
 const OUTCOME_WORD:Record<string,[string,string]>={ABSCONDED:["Left without telling anyone","Parti sans prévenir"],TRANSFERRED_OUT:["Sent to another hospital","Transféré vers un autre hôpital"],DISCHARGED:["Home or other place (discharged)","Sortie"],LEFT_AGAINST_ADVICE:["Left against advice","Sortie contre avis"],DECEASED:["Deceased","Décédé"],ADMISSION_CANCELLED:["Admission cancelled","Admission annulée"]};
 type TabRead={planRevision?:number;outcome?:Outcome;plans?:PlanMeta[];tasks?:{taskId:string;version:number;label:string}[];connected:boolean;loading:boolean;cards:Record<number,string[][]>;kv?:Record<number,string[]>;why?:[string,string]};
 /** The hospital's clock, never the UTC text the services answer. */
@@ -857,7 +878,7 @@ async function fetchTab(tab:string,p:string,e:string,l:L):Promise<TabRead>{
    }else if(tab==="fluids"){
     // V700 ward fluid balance: entries newest first and the totals of those not marked entered in error.
     const r=await bff<{patientId?:string;inMl?:number;outMl?:number;balanceMl?:number;entries?:{direction:string;description:string;volumeMl:number;measuredAt:string;startedAt?:string;endedAt?:string;enteredInError:boolean}[]}>("beds","GET","fluid-balance/"+e);
-    if(!r.ok){return fail(r.status);}
+    if(!r.ok){return r.status===404?{...fail(404),why:["fluids are counted for a patient who holds a bed.","les liquides sont comptés pour un patient qui occupe un lit."]}:fail(r.status);}
     if(r.data?.patientId!==p||!Array.isArray(r.data.entries)){return fail(503);}
     const way=(d:string):[string,string]=>d==="IN"?["In","Entrée"]:["Out","Sortie"];
     const rows=r.data.entries.map(x=>[hhmm(x.measuredAt),tr(l,way(x.direction)),x.description+(x.startedAt?" ("+hhmm(x.startedAt).slice(11)+" – "+(x.endedAt?hhmm(x.endedAt).slice(11):"…")+")":"")+(x.enteredInError?" ⊘":""),String(x.volumeMl)]);

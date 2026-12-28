@@ -85,3 +85,21 @@ test("the pharmacy papers name their department, and what is critical says so fr
  assert.equal(result.split('data-critical={tone(flag)==="urg"?"":undefined}').length,3,"the value and its flag");assert.match(result,/v\.criticalFinding===true&&<p data-critical="">/);
  assert.match(sheet,/r\.critical\?<span key="f" data-critical="">/);assert.match(theatre,/\{text:w\("WRONG"\),tone:"critical"\}/);assert.match(cssd,/tone:c\.indicator==="FAIL"\?"critical":undefined/);
 });
+
+test("a problem that carries a record instead of words prints its kind, never [object Object]",()=>{
+ const {pharmacyDoc}=use(C+"pharmacy/drawn/prints-doc.ts");
+ const said=JSON.stringify(pharmacyDoc("problems",{...sample.pharmacyData,exceptions:[{exceptionId:"00000000-0000-4000-8000-000000000009",kind:"STOP_REQUESTED",status:"OPEN",evidence:{note:"x",dispenseStatusAtStop:"AUTHORIZED"}}]},0));
+ assert.ok(!said.includes("object Object"));assert.equal(said.match(/Stop requested/g)?.length,2,"as its type and as what happened");
+});
+
+test("an imaging paper says yes or no in words, never a cross that reads as chosen",()=>{
+ const {studyDocLines}=use(C+"imaging-drawn/ReportKit.tsx");
+ const of=(k,d,fr)=>Object.fromEntries(studyDocLines(k,d,fr).map(l=>l.cells));
+ assert.equal(of("request",{contrastRequired:false},false)["Contrast required"],"No");assert.equal(of("request",{contrastRequired:true},true)["Produit de contraste requis"],"Oui");
+ assert.equal(of("consent",{contrastRequired:false,screeningAnswers:{"Kidney disease":false}},false)["Kidney disease"],"No");
+ assert.equal(of("handover",{releasedAt:"2026-12-26T08:00:00Z",releaseIdentityChecked:true},false)["Identity checked"],"Yes");
+});
+
+test("the doctor's report is made only when the doctor's own name is read",()=>{
+ assert.match(read(C+"dashboards/doctor/drawn/ReportSheet.tsx"),/const waits=directory\.phase==="loading"\|\|\[\.\.\.ids/);
+});

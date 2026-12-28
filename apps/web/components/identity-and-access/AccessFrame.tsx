@@ -13,6 +13,7 @@ import type {Tone} from "../dashboards/kit";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {readPeople} from "../../lib/identity-and-access/access-people";
 import {stateWord} from "../reliability/state-words";
+import {unlessLost} from "../../lib/clinical/server-message";
 import styles from "../../app/workforce/access-admin/access-admin.module.css";
 
 const ICONS:Record<string,LucideIcon>={"M33-S01":Users,"M33-S02":UserPlus,"M33-S04":BadgeCheck,"M33-S06":MonitorSmartphone,"M33-S07":ShieldAlert};
@@ -70,7 +71,7 @@ const REFUSALS:Record<string,[string,string]>={
  offline:["You are offline. Try again when the connection returns.","Vous êtes hors ligne. Réessayez au retour de la connexion."]
 };
 /** What a refused action says to staff: plain words, never the refusal code. */
-export function refusal(lang:Locale,code:string):string{return REFUSALS[code]?.[lang==="fr"?1:0]??TEXT[lang].refused;}
+export function refusal(lang:Locale,code:string):string{return REFUSALS[code]?.[lang==="fr"?1:0]??unlessLost(code,lang,TEXT[lang].refused);}
 
 /** Names of staff from the practitioner register and, for whoever works with access, from the staff accounts. A person in neither reads "Name not
  * available", never an identifier. */

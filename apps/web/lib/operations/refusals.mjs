@@ -85,10 +85,13 @@ const M={
  payload_too_large:["The request is too large. Shorten the text and try again.","La demande est trop volumineuse. Raccourcissez le texte et réessayez."]
 };
 const CODE=/^[A-Za-z0-9_.:-]{1,80}$/;
+// A save whose answer was lost (lib/answer-lost.ts) may be saved: never "Nothing was saved". The same words as lib/clinical/server-message.ts.
+const LOST=/(?:^|_)answer_lost$/;
+const LOST_WORDS=["We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois."];
 
 /** The sentence for a refusal code, or null when there is none. */
 export function operationsRefusal(code,lang="en"){
- const m=Object.prototype.hasOwnProperty.call(M,code)?M[code]:null;
+ const m=Object.prototype.hasOwnProperty.call(M,code)?M[code]:typeof code==="string"&&LOST.test(code)?LOST_WORDS:null;
  return m?m[lang==="fr"?1:0]:null;
 }
 /** Always a sentence: a known code's own one, else a safe sentence with the code as a support reference. */

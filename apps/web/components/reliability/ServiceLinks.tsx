@@ -7,6 +7,7 @@
 import {Check,Clock,Link2,Link2Off,MailWarning,Phone,RefreshCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState,type FormEvent} from "react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {eventName,handOffReason,linkName,timerName} from "../../lib/service-links.mjs";
@@ -23,12 +24,14 @@ type Part<T>=T|"hidden"|"failed"|null;
 
 /** One call about hand-offs of the clinical service. */
 async function clinical(method:"GET"|"POST",body?:Record<string,string>,key?:string):Promise<{status:number;data:unknown;error:string}>{
+ // A command without a usable answer may be done: the page says that it is not known yet (lib/answer-lost.ts).
+ const told=(status:number,code:string)=>method==="POST"&&mayBeSaved({status,code})?"hospital_settings_answer_lost":code;
  try{
   const r=await fetch("/api/hospital-settings/proxy/hand-offs",{method,credentials:"same-origin",cache:"no-store",
    headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json","Idempotency-Key":key??"",...csrfHeader()}:{})},body:body?JSON.stringify(body):undefined});
   const data=await r.json() as {code?:unknown;error?:unknown};
-  return {status:r.status,data,error:String(data?.code??data?.error??"request_failed")};
- }catch{return {status:0,data:null,error:"unavailable"};}
+  return {status:r.status,data,error:told(r.status,String(data?.code??data?.error??"request_failed"))};
+ }catch{return {status:0,data:null,error:told(0,"unavailable")};}
 }
 
 /** Links between services, and messages nobody received, with "send again". The command id is kept until a definite answer. */

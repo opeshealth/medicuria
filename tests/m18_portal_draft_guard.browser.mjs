@@ -105,7 +105,7 @@ try{
  const openThread=async index=>{await page.locator("#main table.list-rows tbody tr").nth(index).getByRole("button",{name:"Ouvrir",exact:true}).click();await page.locator("#main").getByRole("button",{name:"Marquer comme lu",exact:true}).waitFor();};
  const reply=()=>page.locator("#main").getByRole("button",{name:"Répondre",exact:true}).click();
  await openThread(0);const read=page.waitForResponse(r=>r.request().method()==="POST"&&new URL(r.url()).pathname.endsWith("/read"));await page.locator("#main").getByRole("button",{name:"Marquer comme lu",exact:true}).click();await (await read).finished();assert.equal(commands().at(-1).path,BASE+"threads/"+THREAD+"/read");
- await reply();await field("Motif ou note").fill("SYNTHETIC UNSENT REPLY");postFailure=503;await submit("Répondre").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Le service est injoignable."}).waitFor();postFailure=0;
+ await reply();await field("Motif ou note").fill("SYNTHETIC UNSENT REPLY");postFailure=503;await submit("Répondre").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Nous ne savons pas encore si"}).waitFor();postFailure=0;
  assert.equal(await field("Motif ou note").inputValue(),"SYNTHETIC UNSENT REPLY");await press(menu("Mon travail"));await leave(false);assert.equal(await field("Motif ou note").inputValue(),"SYNTHETIC UNSENT REPLY");pass();
  await page.keyboard.press("Escape");await page.locator("dialog[open]").getByRole("button",{name:"Abandonner les modifications",exact:true}).click();await page.locator("dialog[open]").waitFor({state:"detached"});
  await page.locator("#main .crumb button").click();await openThread(1);await reply();assert.equal(await field("Motif ou note").inputValue(),"","a reply never moves to another conversation");
@@ -129,7 +129,7 @@ try{
  await press(menu("Messages"));await leave(true);await screen("S05");await write("SYNTHETIC NEWER DRAFT");slotsHold.resolve();const stale=await staleResponse;assert.equal(stale.status(),403);await stale.finished();slotsHold=null;await page.waitForTimeout(80);
  assert.equal(await field("Message").inputValue(),"SYNTHETIC NEWER DRAFT");assert.equal(await page.getByText(forbidden,{exact:true}).count(),0);pass();
  // 9. A failed send keeps the text; sending it again is the same command, so the hospital records one message.
- const before=commands().length;postFailure=503;await submit("Enregistrer").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Le service est injoignable."}).waitFor();
+ const before=commands().length;postFailure=503;await submit("Enregistrer").click();await page.locator("dialog[open]").getByRole("alert").filter({hasText:"Nous ne savons pas encore si"}).waitFor();
  assert.equal(await field("Message").inputValue(),"SYNTHETIC NEWER DRAFT");assert.equal(await menu("Mon travail").isDisabled(),false);
  postFailure=0;await submit("Enregistrer").click();await page.locator("dialog[open]").waitFor({state:"detached"});const [failed,again]=commands().slice(before);assert.equal(commands().length,before+2);assert.ok(failed.key);assert.equal(failed.key,again.key,"the retry reuses the Idempotency-Key");assert.deepEqual(failed.body,again.body);assert.equal(again.body.subject,null);pass();
  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key!=="synq_lang")),[]);assert.ok(!page.url().includes(SUBJECT));pass();

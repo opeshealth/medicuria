@@ -114,12 +114,12 @@ final class BillingPrintPgTest {
   assertTrue(fr.contains("Centre de test"));assertFalse(fr.contains("Test Hospital"));
   assertTrue(en.contains("Test Hospital"));assertFalse(en.contains("Centre de test"));
  }
- /** The closing paper names the cashier, the person who closed and the shift number; without the staff register the short reference stays. */
+ /** The closing paper names the cashier, the person who closed and the shift number; without the staff register the paper says so in words. */
  @Test void aPaperNamesTheStaffAndTheShiftNumber(){
   ready();var f=fx();var s=svc(f);var p=printer(f);template(f,s,"DOC-M19-03","en","Test Hospital");
   UUID shift=f.openShift(f.cashierA,0);f.cashier.closeShift(f.c(f.supervisor),shift,f.m("countedCashMinor",0));
   String plain=(String)s.printShift(f.c(p),shift,"en").get("html");
-  assertTrue(plain.contains("SH-0001"));assertTrue(plain.contains(f.cashierA.actor().toString().substring(0,8)));
+  assertTrue(plain.contains("SH-0001"));assertTrue(plain.contains("name not available"));assertFalse(plain.contains(f.cashierA.actor().toString().substring(0,8)));
   var request=new org.springframework.web.context.request.ServletRequestAttributes(new org.springframework.mock.web.MockHttpServletRequest());
   request.setAttribute(org.medicuria.operations.api.StaffNames.class.getName(),Map.of(f.cashierA.actor(),"Test Cashier",f.supervisor.actor(),"Test Supervisor"),0);
   org.springframework.web.context.request.RequestContextHolder.setRequestAttributes(request);

@@ -159,7 +159,7 @@ export type Hospital={hospitalName:string|null;address:string|null;city?:string|
 const CHOICES:Record<string,Bi>={HIDDEN:["Hidden","Masqué"],SHOWN:["Shown","Affiché"],TRIAGE:["At triage","Au triage"],RECEPTION:["At reception","À l’accueil"],ALL:["All","Toutes"],OWN:["Only their own","Seulement les siennes"],NONE:["None","Aucune"],ON:["On","Activé"],OFF:["Off","Désactivé"],YES:["Yes","Oui"],NO:["No","Non"]};
 const SECRET=/secret|password|passcode|token|credential|private_?key|api_?key/i;
 /** The value of a setting in words, or null when it is not set. "?" = a stored code without a plain name: the sheet says so instead of printing the code. */
-export function settingValue(s:Setting,l:Lang):string|null{
+export function settingValue(s:Setting,l:Lang,departments:Names|null=null):string|null{
  const v=s.value,yes:Bi=["Yes","Oui"],no:Bi=["No","Non"];
  if(v===null||v===undefined||v==="")return null;
  if(typeof v==="boolean")return say(l,v?yes:no);
@@ -169,10 +169,12 @@ export function settingValue(s:Setting,l:Lang):string|null{
   const words=v.map(x=>typeof x==="number"?String(x):x&&typeof x==="object"?text((x as Record<string,unknown>)[l==="fr"?"fr":"en"])??text((x as Record<string,unknown>).payer):null);
   return words.every(Boolean)?words.join(", "):"?";
  }
+ // A list of pairs, "BLOOD_BANK=BLB,DOCTORS=MED" (letters of a staff ID): the department by its name, or its code in ordinary letters when nobody holds that name.
+ if(typeof v==="string"&&/^[A-Z][A-Z0-9_]*=[^,=]+(?:,[A-Z][A-Z0-9_]*=[^,=]+)*$/.test(v))return v.split(",").map(x=>x.split("=")).map(([code,to])=>{const plain=code.replaceAll("_"," ").toLowerCase();return (departments?.get(code)??plain[0].toUpperCase()+plain.slice(1))+": "+to;}).join(", ");
  if(typeof v==="string"){const w=CHOICES[v];return w?say(l,w):s.type==="CHOICE"||/^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/.test(v)?"?":v;}
  return "?";
 }
-export function settingsSheet(h:Hospital|null,zone:string|null,parts:readonly SettingPart[],l:Lang,c:Clock):Sheet{
+export function settingsSheet(h:Hospital|null,zone:string|null,parts:readonly SettingPart[],l:Lang,c:Clock,departments:Names|null=null):Sheet{
  const same=(s:Setting)=>JSON.stringify(s.value)===JSON.stringify(s.default);
  const lang=h?.defaultLanguage==="fr"?say(l,["French","Français"]):say(l,["English","Anglais"]);
  const own:[Bi,string|null|undefined][]=h?[[["Hospital name","Nom de l’hôpital"],h.hospitalName],[["Address","Adresse"],h.address],[["City","Ville"],h.city],[["Telephone","Téléphone"],h.phone],[["E-mail on prints","E-mail sur les impressions"],h.email],[["Opening hours","Heures d’ouverture"],h.openingHours],
@@ -181,7 +183,7 @@ export function settingsSheet(h:Hospital|null,zone:string|null,parts:readonly Se
  let secret=0;const unnamed=say(l,["Set, see the settings page","Défini, voir la page des paramètres"]);
  const sections=[{title:say(l,["The hospital","L’hôpital"]),rows:own.map(([k,v]):Cell[]=>[say(l,k),{text:text(v)??"",bold:true},null])},
   ...parts.filter(p=>p.settings).map(p=>({title:say(l,p.title),rows:p.settings!.filter(s=>{if(SECRET.test(s.key)){secret++;return false;}return true;})
-   .map(s=>({s,name:l==="fr"?s.labelFr:s.labelEn})).sort((a,b)=>byWords(l)(a.name,b.name)).map(({s,name}):Cell[]=>{const v=settingValue(s,l);
+   .map(s=>({s,name:l==="fr"?s.labelFr:s.labelEn})).sort((a,b)=>byWords(l)(a.name,b.name)).map(({s,name}):Cell[]=>{const v=settingValue(s,l,departments);
     return [name,{text:v==="?"?unnamed:v??"",bold:true},s.default===undefined?null:same(s)?say(l,["As installed","Comme à l’installation"]):{text:say(l,["Changed by the hospital","Modifié par l’hôpital"]),tone:"low"}];})}))].filter(s=>s.rows.length);
  const left=parts.filter(p=>!p.settings).map(p=>say(l,p.title));
  return {cols:[{label:["Setting","Paramètre"],width:"52%"},{label:["Value","Valeur"],width:"28%"},{label:["Compared with the installation","Par rapport à l’installation"]}],sections,

@@ -7,6 +7,7 @@ import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
 import {findPatients} from "../../lib/registry/find-patients";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {IfOpen} from "../app-shell/IfOpen";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
@@ -15,6 +16,7 @@ import {Ambulance,ArrowRightLeft,BedDouble,Check,CalendarCheck,CalendarDays,Cale
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import styles from "./EmergencyIntakeWorkbench.module.css";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
 import act from "../shared-pickers/actions.module.css";
 import {StateMessage,useConfirmDialog} from "../dashboards/kit";
 import {setPatientHandoff} from "../encounters/patient-handoff";
@@ -125,7 +127,7 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   })();},300);
   return()=>{clearTimeout(timer);c.abort();};
  },[f.name,embedded,searchAgain]);
- const [concern,setConcern]=useState(""),[concernState,setConcernState]=useState<""|"busy"|"ok"|"fail">("");
+ const [concern,setConcern]=useState(""),[concernState,setConcernState]=useState<""|"busy"|"ok"|"fail"|"lost">("");
  const concernId=useRef<{key:string;id:string}|null>(null);
  const resultRef=useRef<HTMLElement>(null),errorRef=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{if(done)resultRef.current?.focus();else if(notice&&ERRORS.has(notice))errorRef.current?.focus();},[done,notice]);
@@ -219,8 +221,9 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
   try{
    const res=await fetch("/api/clinical/triage/commands/"+done.patientId+"/"+done.caseId,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},cache:"no-store",credentials:"same-origin",redirect:"error",
     body:JSON.stringify({screen:"M03-S02",commandId:concernId.current.id,expectedRevision:done.revision,action:"ARRIVAL_REASON",text})});
-   setConcernState(res.status===200?"ok":"fail");
-  }catch{setConcernState("fail");}
+   setConcernState(res.status===200?"ok":res.status>=500?"lost":"fail");
+   // No answer: it may be saved. The same words keep their command id.
+  }catch{setConcernState("lost");}
  };
  const appendConcern=(preset:string)=>{
   if(concernState==="busy"||concernState==="ok")return;
@@ -303,12 +306,12 @@ export function EmergencyIntakeWorkbench({embedded=false}:{embedded?:boolean}={}
    <label className={styles.field} htmlFor="ei-concern">{t.concern} <span className={styles.hint}>{t.concernHint}</span>
     <textarea id="ei-concern" rows={2} maxLength={500} value={concern} disabled={concernState==="busy"||concernState==="ok"} onChange={e=>{setConcern(e.target.value);setConcernState("");}}/></label>
    {concernState!=="ok"&&<div className={styles.actions}><button className={act.secondary} type="button" disabled={concernState==="busy"||!concern.trim()} onClick={()=>void saveConcern(done)}><Save aria-hidden="true"/>{t.concernSave}</button></div>}
-   <div aria-live="polite">{concernState==="ok"&&<p className={styles.notice}>{t.concernSaved}</p>}{concernState==="fail"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{t.concernFail}</p>}</div>
+   <div aria-live="polite">{concernState==="ok"&&<p className={styles.notice}>{t.concernSaved}</p>}{concernState==="fail"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{t.concernFail}</p>}{concernState==="lost"&&<p className={`${styles.notice} ${styles.error}`} role="alert">{answerLostText(lang)}</p>}</div>
    <p className={styles.hint}>{t.assessHint}</p>
    <div className={styles.actions}>
     <Link className={styles.linkPrimary} href={assessHref(done)} onClick={handoff(done.patientId)}><ClipboardCheck aria-hidden="true"/>{t.assess}</Link>
-    <Link className={styles.linkSecondary} href={bedHref(done)} onClick={handoff(done.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
-    <Link className={styles.linkSecondary} href={chartHref(done)} onClick={handoff(done.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
+    <IfOpen screen="M04-S04"><Link className={styles.linkSecondary} href={bedHref(done)} onClick={handoff(done.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link></IfOpen>
+    <IfOpen screen="M05-S01"><Link className={styles.linkSecondary} href={chartHref(done)} onClick={handoff(done.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link></IfOpen>
     <button className={act.secondary} type="button" onClick={()=>void nextPatient()}><UserPlus aria-hidden="true"/>{t.another}</button>
    </div>
   </section>}

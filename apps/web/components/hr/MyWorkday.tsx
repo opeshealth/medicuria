@@ -21,11 +21,11 @@ type Workday = {date:string; timeZone:string; staffNumber?:string; shifts:Entry[
 const copy = {
  en:{title:"My shifts and attendance",day:"Work date",shifts:"Published shifts",attendance:"Recorded attendance",
   emptyShifts:"No published shifts for this date.",emptyAttendance:"No attendance recorded for this date.",
-  loading:"Loading your workday…",denied:"Your current account cannot read a linked employment record here.",
+  loading:"Loading your workday…",denied:"Your shifts cannot be shown yet. Human Resources links your account to your staff file; if it is linked, the administrator checks your access.",
   error:"Your workday could not be loaded.",retry:"Try again",open:"Clock-out pending",zone:"Facility time zone"},
  fr:{title:"Mes horaires et ma présence",day:"Date de travail",shifts:"Gardes publiées",attendance:"Pointages enregistrés",
   emptyShifts:"Aucune garde publiée pour cette date.",emptyAttendance:"Aucun pointage enregistré pour cette date.",
-  loading:"Chargement de votre journée…",denied:"Votre compte actuel ne peut pas consulter de dossier du personnel associé ici.",
+  loading:"Chargement de votre journée…",denied:"Vos gardes ne peuvent pas encore être affichées. Les ressources humaines associent votre compte à votre dossier ; s’il l’est déjà, l’administrateur vérifie votre accès.",
   error:"Votre journée de travail n’a pas pu être chargée.",retry:"Réessayer",open:"Heure de sortie en attente",zone:"Fuseau horaire de l’établissement"}
 };
 

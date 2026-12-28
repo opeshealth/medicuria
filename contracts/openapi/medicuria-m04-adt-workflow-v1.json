@@ -68,7 +68,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Admissions, discharges, deaths and transfers out per ward in the window"
+      "description": "Admissions, discharges, deaths and transfers out per ward in the window. A bed released as ASSIGNED_IN_ERROR is no admission; it is counted in releasedInError only."
      },
      "400": {
       "description": "Malformed request, unknown field or caller-supplied scope header"
@@ -2493,6 +2493,11 @@
              "format": "date-time"
             }
            }
+          },
+          "visitDoctorId": {
+           "type": "string",
+           "format": "uuid",
+           "description": "The responsible doctor of the visit, only while details is null (the ward has written nothing) and a doctor is named; afterwards details carries the doctor."
           },
           "requestedReason": {
            "type": [

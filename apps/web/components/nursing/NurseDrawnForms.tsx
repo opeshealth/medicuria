@@ -16,7 +16,7 @@ import {facilityDay} from "../../lib/facility-format";
 import {nursingCall} from "../../lib/nursing/client";
 import {uuidV4} from "../../lib/uuid";
 import {dayOfTime} from "../../lib/beds/ward-record";
-import {serverMessage,refusedMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {facilityInputToIso} from "../dashboards/kit";
 import {Check,FileBadge,Repeat} from "lucide-react";
@@ -136,7 +136,7 @@ export function MySwapRequests({lang}:{lang:L}){
   setBusy(id);setProblem("");
   const r=await call("POST","roster-swaps/"+encodeURIComponent(id)+"/accept",{key:keys.current[id]??=newKey(),body:{expectedVersion:Number(x.version)}});
   setBusy("");
-  if(!r.ok){setProblem(t.acceptFailed+serverMessage(r.code,lang));return;}
+  if(!r.ok){setProblem(refusedMessage(t.acceptFailed,r.code,lang));return;}
   delete keys.current[id];setAccepted(s=>new Set([...s,id]));
  };
  useEffect(()=>{let live=true;

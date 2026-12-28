@@ -13,20 +13,20 @@ type Lang="en"|"fr";
  */
 export type Capabilities={phase:"loading"|"known"|"unknown";can:(permission:string|null|undefined)=>boolean|null};
 
-const cache=new Map<string,Promise<string[]|null>>();
+/** Software timing: how long an answer is shared. The time runs on the page's own clock, which a corrected computer clock does not move. */
+const KEPT_MS=60_000;
+const cache=new Map<string,{at:number;answer:Promise<string[]|null>}>();
 /** Asks a service which of these rights the person has. The answer is shared by all buttons for a minute. */
 function ask(service:CapabilityService,names:string[]):Promise<string[]|null>{
  const key=service+"|"+names.join(",");
- let hit=cache.get(key);
- if(!hit){
-  hit=fetch(`/api/${service}/capabilities?p=${encodeURIComponent(names.join(","))}`,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
-   .then(async r=>{const v=await r.json().catch(()=>null) as {granted?:unknown}|null;return r.ok&&v&&Array.isArray(v.granted)?v.granted.filter((x):x is string=>typeof x==="string"):null;})
-   .catch(()=>null);
-  cache.set(key,hit);
-  // A sign-in can change: the answer is reused for one minute only.
-  setTimeout(()=>cache.delete(key),60_000);
- }
- return hit;
+ const kept=cache.get(key);
+ // A sign-in can change: the answer is reused for one minute only. No timer is left running for it.
+ if(kept&&performance.now()-kept.at<KEPT_MS)return kept.answer;
+ const answer=fetch(`/api/${service}/capabilities?p=${encodeURIComponent(names.join(","))}`,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+  .then(async r=>{const v=await r.json().catch(()=>null) as {granted?:unknown}|null;return r.ok&&v&&Array.isArray(v.granted)?v.granted.filter((x):x is string=>typeof x==="string"):null;})
+  .catch(()=>null);
+ cache.set(key,{at:performance.now(),answer});
+ return answer;
 }
 
 /** The rights a page needs for its buttons. They only decide what is shown; the service checks again at every action. */

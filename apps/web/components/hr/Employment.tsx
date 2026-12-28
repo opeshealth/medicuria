@@ -164,7 +164,7 @@ function Inner(){
     return;
    }
    if(!r.data||typeof r.data!=="object"){
-    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_answer_lost",details:[]});
     return;
    }
    const acknowledgement=r.data as {id?:unknown;staffId?:unknown;version?:unknown;status?:unknown;applied?:unknown};
@@ -175,7 +175,8 @@ function Inner(){
      &&typeof acknowledgement.status==="string"&&acknowledgement.status.length>0
      &&(!scope||acknowledgement.staffId===scope);
    if(!acknowledged){
-    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});
+    // Sent, but the answer is not the one expected: it may be saved, and the kept key makes the next press the same command.
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_answer_lost",details:[]});
     return;
    }
    if(activeDecision.current)decisionKeys.current.delete(activeDecision.current);

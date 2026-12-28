@@ -4,11 +4,17 @@
  *  - the refusal gets a code of its own, <service>_answer_lost, and the page says that it is not known yet (lib/clinical/server-message.ts);
  *  - pressing again repeats the very same command, with the same command id, so the service answers what it did the first time.
  */
-/** Said by a proxy after the command was sent (_unavailable, _upstream_unavailable, _protocol_error, response_too_large), or by the browser client itself. */
-const NO_USABLE_ANSWER=/^(?:response_too_large|invalid_response)$|_(?:upstream_unavailable|protocol_error)$/;
+/** Said by a proxy after the command was sent (_unavailable, _upstream_unavailable, _protocol_error, response_too_large, also with the service's name before
+ *  it), by a clinical service whose database did not answer, perhaps at the commit (unavailable), or by the browser client itself. */
+const NO_USABLE_ANSWER=/^(?:unavailable|invalid_response)$|(?:^|_)response_too_large$|_(?:upstream_unavailable|protocol_error)$/;
 /** POST calls that only ask something: a search keeps its own code, because nothing could have been saved. */
 const ASKS_ONLY=/(?:^|\/)(?:search|find|preview)$/;
 export const LOST_CODE=/(?:^|_)answer_lost$/;
+/** Refusals that come with a 5xx status although nothing was done: a part that is not set up, not connected, not approved or switched off, a database login
+ *  that is refused before the first statement, or no token for the service, so that the proxy sent nothing. */
+const NOTHING_DONE=/_not_(?:configured|authorized|integrated|approved)$|^(?:db|database)_role_denied$|^service_token_unavailable$/;
+/** After a save that failed: is it unknown whether the service saved? Where nothing was done, "Not saved" is true. */
+export const mayBeSaved=(r:{status:number;code:string})=>LOST_CODE.test(r.code)||(r.status===0||r.status>=500)&&r.code!=="offline"&&!NOTHING_DONE.test(r.code);
 export const isWrite=(method:string,route:string)=>method!=="GET"&&!ASKS_ONLY.test(route.split("?")[0]);
 
 /** The code to give the page. `service` is the name the proxy uses in its own codes (lab, beds, operations). Any other refusal keeps its code. */

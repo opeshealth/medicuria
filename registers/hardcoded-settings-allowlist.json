@@ -51,6 +51,14 @@
    "reason": "Pause between the two times billing is told of a cancelled clinic session, so that a pricing that was running has ended; not a hospital choice."
   },
   {
+   "file": "services/clinical-core/src/main/java/org/medicuria/medication/MedicationJdbc.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long a saved dose waits for the new check of the patient's other prescriptions before the page is answered; the check itself always runs to its end."
+  },
+  {
    "file": "services/specialty-core/src/main/java/org/medicuria/specialty/SpecialtySessionRelayConfig.java",
    "kind": "duration",
    "text": "Duration.ofSeconds(2)",
@@ -5682,6 +5690,14 @@
   {
    "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
    "kind": "duration",
+   "text": "Duration.ofMinutes(2)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "From when the public keys of the sign-in issuer are read again beside the work. They still count for five minutes only; no hospital choice."
+  },
+  {
+   "file": "services/staff-signin/src/main/java/org/medicuria/signin/StaffTokenVerifier.java",
+   "kind": "duration",
    "text": "Duration.ofSeconds(10)",
    "count": 1,
    "category": "security_ceiling",
@@ -6406,6 +6422,14 @@
    "count": 1,
    "category": "protocol_constant",
    "reason": "Platform default time zone (AGENTS section 4); the installation value MEDICURIA_FACILITY_TIME_ZONE and the hospital zone of M02 win."
+  },
+  {
+   "file": "apps/web/components/dashboards/doctor/drawn/encounter-commands.ts",
+   "kind": "duration",
+   "text": "15*60_000",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "How long a command on a visit whose answer was lost keeps its command id, as in lib/answer-lost.ts; software timing, not a hospital choice."
   },
   {
    "file": "apps/web/lib/answer-lost.ts",

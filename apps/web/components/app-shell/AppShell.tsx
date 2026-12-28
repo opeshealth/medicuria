@@ -42,6 +42,7 @@ import {NotificationBell} from "./NotificationBell";
 import {ScreenLock} from "./ScreenLock";
 import {SessionKeeper,askSession} from "./SessionKeeper";
 import {IdleWarning} from "./IdleWarning";
+import {RightsLate} from "./RightsLate";
 import {answerTabs,hasUnsavedText,leaveForGood,otherTabsUnsaved,watchTyping} from "./unsaved-text.ts";
 import {SignOutQuestion} from "./SignOutQuestion";
 import {OffModuleLinks} from "./OffModuleLinks";
@@ -876,6 +877,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
+    {state.signedIn&&state.rightsLate&&!locked&&<RightsLate lang={lang}/>}
     <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><OnlyScreens.Provider value={state.signedIn&&designed==="R06"?NURSE_SCREENS:null}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></OnlyScreens.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>

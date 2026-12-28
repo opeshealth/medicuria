@@ -23,6 +23,7 @@ import {clearanceStart} from "../../../lib/billing-and-cashier/clearance-now";
 import {overlappingServices} from "../../../lib/billing-and-cashier/overlapping-services";
 import {ConsultationFeeCard} from "./ConsultationFee";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 export const SETUP_TABS=[["currencies","Currencies"],["ledger-accounts","Ledger accounts"],["system-accounts","System accounts"],["tax-rates","Tax rates"],
  ["charge-codes","Charge codes"],["tender-types","Ways to pay"],["clearance-policies","Clearance rules"],["print-templates","Print templates"]] as const;
@@ -71,7 +72,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  const accounts=listOf(chart.data).filter(r=>str(r.status)==="ACTIVE").map(r=>({v:str(r.code),l:str(r.code)+" "+str(r.name)}));
  const rolesLeft=kind==="system-accounts"?(CONFIG_FIELDS["system-accounts"]?.find(x=>x.name==="role")?.options??[]).filter(o=>!rows.some(r=>str(r.role)===o&&str(r.status)==="ACTIVE")):[];
  const label=w(SETUP_TABS.find(t=>t[0]===kind)![1]);
- const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):kind==="clearance-policies"&&(!own||failure)?w("The billing service is not answering"):undefined,// A payment rule is not proposed without the one in force: its other choices would be lost.
+ const add:Act={id:"sadd",label:w("Propose new"),icon:<Plus aria-hidden="true"/>,kind:"p",disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_propose_price")?w("The hospital has switched off Propose new for the finance manager"):kind==="clearance-policies"&&(!own||failure)?w(failure?readFailed(failure):"Working…"):undefined,// A payment rule is not proposed without the one in force: its other choices would be lost.
   form:proposeForm(kind,lang,w,opt,done,w("Propose:")+" "+label.toLowerCase(),accounts,kind==="clearance-policies"?clearanceStart(rows):{})};
  // The drawn "Change settings" (EXTRA["Billing setup"]): the "Cashier settings" form, saved to the M19 facility settings; the other settings stay in the panel below.
  const mod:Act={id:"mod",label:w("Change settings"),icon:<Settings aria-hidden="true"/>,disabled:!flow.can("m19:config")?w("Your job does not change billing setup."):closed("finance_manager_may_change_settings")?w("The hospital has switched off Change settings for the finance manager"):closed("cashier_may_change_settings")?w("A cashier does not change the billing settings here. Ask the billing officer."):undefined,
@@ -109,7 +110,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
  return <Page>
   <Head icon={<Settings aria-hidden="true"/>} title={w("Billing setup")} sub={w("Set once by the hospital. One person proposes, another approves.")}><Actions items={[add]} open={open} setOpen={setOpen} onDone={done}/></Head>
   <Tabs label={w("Billing setup")} items={SETUP_TABS.map(([k,l])=>({key:k,label:w(l)}))} value={kind} onChange={k=>{setKind(k);setOpen(null);setSel(null);}}/>
-  {failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {failure&&<Note tone="urg">{w(readFailed(failure))}</Note>}
   {/* A role without an account stops a step elsewhere (a supplier bill could not be approved): say it here, before it does. */}
   {kind==="system-accounts"&&own&&short.data!==undefined&&rolesLeft.length>0&&<Note tone="warn">{w("No account chosen yet, so the steps that need it are refused:")} {rolesLeft.map(opt).join(", ")}</Note>}
   <List key={kind} loading={!long&&!own} startChip={kind===asked?"Proposed":undefined} label={label} rows={rows} server={long?{q:paged.typed,onQ:paged.setTyped,chip,onChip:setChip,counts:{All:inAll,Active:states.ACTIVE??0,Proposed:states.DRAFT??0,Retired:states.RETIRED??0},sort:0,onSort:()=>undefined,page:paged.page,onPage:paged.onPage,total:paged.total,all:inAll,hasNext:paged.hasNext,busy:paged.busy}:undefined} cols={cols} rowKey={r=>keyOf(kind,r)} search={r=>keyOf(kind,r)+" "+valueOf(kind,r,opt)} chips={["Active","Proposed","Retired"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[stateOf(r)]}
@@ -125,7 +126,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
   <Card title={w("Services charged automatically")}>
    <Actions items={[addAuto]} open={open} setOpen={setOpen} onDone={done}/>
    {overlappingServices(auto.rows).map(([a,b])=><Note key={a} tone="warn">{w("Both of these are priced, so a patient may pay twice for the same thing:")} {opt(a)} · {opt(b)}</Note>)}
-   {auto.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   {auto.failure?<Note tone="urg">{w(readFailed(auto.failure))}</Note>
    :autoRows.length?<table className="list-rows cx-tb"><caption className="sr">{w("Services charged automatically")}</caption><thead><tr><th scope="col">{w("When")}</th><th scope="col">{w("Tariff item")}</th><th scope="col">{w("State")}</th><th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>
     <tbody>{autoRows.map(r=><tr key={str(r.mapping_id)}><td data-l={w("When")}>{opt(str(r.source_kind))}{/* A medicine is linked by a long reference: the price item beside it names it. */ str(r.source_code)&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(str(r.source_code))?" · "+str(r.source_code):""}</td><td data-l={w("Tariff item")}><code>{str(r.charge_code??"—")}</code> {str(r.charge_description)}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td>
      <td>{stateOf(r)==="Proposed"&&<Row><Btn label={w(alone(r)?"Approve":"Second person: approve")} icon={<CheckCheck aria-hidden="true"/>} onClick={()=>void step(r,"approve","service-tariffs")}
@@ -141,7 +142,7 @@ const [tick,setTick]=useState(0);const [open,setOpen]=useState<string|null>(null
     {missing>0&&<Btn label={w("Prepare the missing papers")+" ("+missing+")"} icon={<Plus aria-hidden="true"/>} disabled={papers||!flow.can("m19:config")} reason={papers?undefined:w("Your job does not change billing setup.")} onClick={()=>void allPapers("prepare")}/>}
     {waiting.length>0&&<Btn kind="p" label={w("Second person: approve all")+" ("+waiting.length+")"} icon={<CheckCheck aria-hidden="true"/>} disabled={papers||!flow.can("m19:config_approve")} reason={papers?undefined:w("Your job does not approve billing setup.")} onClick={()=>void allPapers("approve")}/>}
    </Row>}
-   {tpl.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+   {tpl.failure?<Note tone="urg">{w(readFailed(tpl.failure))}</Note>
    :listOf(tpl.data).length?<table className="list-rows cx-tb"><caption className="sr">{w("Receipt and invoice templates")}</caption><thead><tr><th scope="col">{w("Document")}</th><th scope="col">{w("Language")}</th><th scope="col">{w("Issuer")}</th><th scope="col">{w("Tax ID, address, legal notice")}</th><th scope="col">{w("State")}</th></tr></thead>
     <tbody>{listOf(tpl.data).map(r=><tr key={str(r.templateId)}><td data-l={w("Document")}>{opt(str(r.docCode))}</td><td data-l={w("Language")}>{opt(str(r.locale))}</td><td data-l={w("Issuer")}>{str(r.issuerName??"—")}</td>
      <td data-l={w("Tax ID, address, legal notice")}>{r.issuerTaxId||r.issuerAddress||r.legalNoticeText?w("Set by hospital"):"—"}</td><td data-l={w("State")}><Badge s={stateOf(r)}/></td></tr>)}</tbody></table>

@@ -351,7 +351,7 @@ public final class ProductionCompositionRoot {
   // V720: grouped counts for the clinician's Consultations page (diagnoses this month, consultations by day this week), days in the hospital's zone.
   var consultationSummary=new org.medicuria.longitudinal.ConsultationSummaryHttpHandler(bearer,a->scoped.open(a),facilityZone::of,clock).evidence(evidence::resolve);
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"): start, timed entries, end; append-only.
-  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence::resolve,
+  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.open(a)),evidence,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   // V640 emergency shift handover (drawn 10-emergency "Shift handover"): write, accept by somebody else; append-only.
   var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.open(a)),evidence::resolve,
@@ -361,7 +361,7 @@ public final class ProductionCompositionRoot {
   // V843 ambulance pre-alerts (drawn 10-emergency "Ambulance pre-alerts"); append-only, no patient.
   var preAlerts=new org.medicuria.triage.PreAlertHttpHandler(bearer,a->new org.medicuria.triage.PreAlerts(()->scoped.open(a)),facilityZone::of,clock);
   // V710 emergency case events (drawn 10-emergency: stages, observation beds, outcome, documents, timeline, board counts); append-only.
-  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.open(a)),evidence::resolve,
+  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.open(a)),evidence,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
     a->new org.medicuria.triage.EmergencySettings(()->scoped.open(a)),facilityZone::of,clock).closingWith(new org.medicuria.triage.TriageOutcomeClosure(triagePort));
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,

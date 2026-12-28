@@ -124,7 +124,7 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
  const latest=useRef(0),quiet=useRef(false),phase=useRef(state.phase);phase.current=state.phase;
  useEffect(()=>{
   const id=++latest.current;const ctl=new AbortController();
-  const silent=quiet.current&&phase.current==="ready";quiet.current=false;
+  const silent=quiet.current&&phase.current!=="loading";quiet.current=false;
   if(!silent)setState(s=>({phase:"loading",data:s.data}));
   loader(ctl.signal).then(r=>{
    if(id!==latest.current)return;
@@ -135,8 +135,10 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[...deps,tick]);
  const reload=useCallback(()=>setTick(x=>x+1),[]);
+ // A read without an answer is asked again too; a refusal, a missing record and a part that is not set up are answers.
+ const lost=useRef(false);lost.current=state.phase==="failed"&&(state.failure?.kind==="unavailable"||state.failure?.kind==="offline");
  useAutoRefresh(()=>{
-  if(phase.current!=="ready"||document.activeElement?.matches("input,textarea,select"))return;
+  if((phase.current!=="ready"&&!lost.current)||document.activeElement?.matches("input,textarea,select"))return;
   quiet.current=true;setTick(x=>x+1);
  },live);
  return {...state,reload};

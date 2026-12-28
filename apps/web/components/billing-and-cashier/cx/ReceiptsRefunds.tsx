@@ -31,6 +31,7 @@ import {Brand,Items} from "./Paper";
 import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
+import {ReadFailed} from "./ReadFailed";
 import {useW} from "./words";
 
 /** The drawn state of a deposit receipt: its refund that is under way, Refunded once everything was given back, otherwise Paid. */
@@ -74,7 +75,7 @@ export function ReceiptsRefunds(){
   {t:w("State"),f:p=><Badge s={stateOf(p)}/>}];
  return <Page>
   <Head icon={<ReceiptText/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
-  {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
+  <ReadFailed failure={pays.failure} reload={pays.reload}/>
   {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
   <List label={w("Receipts & refunds")} rows={rows} total={pays.more.has||deps.more.has?undefined:read.length} more={both(pays.more,deps.more)}
    seek={{onQ:q=>{paySeek.onQ(q);depSeek.onQ(q);},q:paySeek.q||depSeek.q,hit:p=>foundKeys.has(keyOf(p)),busy:paySeek.busy||depSeek.busy,failed:!!paySeek.failure||!!depSeek.failure,more:both(paySeek.more,depSeek.more)}} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+receiptNo(p.receiptNumber,p.isDeposit===true)+" "+str(p.externalRef)+" "+nameOf(p)}

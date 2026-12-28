@@ -101,3 +101,20 @@ test("the emergency page offers arrivals and triage only to the jobs that may re
  const at=f=>web("components/dashboards/triage/emergency/"+f);
  assert.match(at("EmergencyWorkspace.tsx"),/useMayRead\("arrivals"\)&&/);assert.match(at("EdScreens.tsx"),/useMayRead\("emergencyIntake"\)&&MENUS/);assert.match(at("ed-context.tsx"),/at&&mayTriage&&/);
 });
+
+test("the triage nurse is offered no link that only leads to a refusal, and a failed reading is said as one",()=>{
+ // Chart (M05) and bed board (M04) stand behind IfOpen on every triage page: a job without a right there does not see them.
+ for(const file of ["app/workforce/clinical/TriageQueueWorkspace.tsx","app/workforce/clinical/TriageReassessmentReview.tsx",...["ConsultationAssignStep","EmergencyIntakeWorkbench","TriageAssessmentWorkspace","TriageCommandPanel"].map(f=>`components/triage/${f}.tsx`)]){
+  const s=web(file);
+  for(const [screen,word] of [["M05-S01","toChart"],["M04-S04","toBeds"]])assert.match(s,new RegExp(`<IfOpen screen="${screen}"><Link [^\\n]*${word}\\}</Link></IfOpen>`),file+" "+screen);
+ }
+ assert.match(web("lib/app-shell/viewer-access.ts"),/useModuleOpen[^\n]*!=="role"/);
+ // Only a refusal hides the assessment buttons; a slow or failed answer is asked again.
+ const queue=web("app/workforce/clinical/TriageQueueWorkspace.tsx");
+ assert.match(queue,/if\(r\.status===200\)setCanAssess\(true\);else if\(r\.status===403\|\|r\.status===404\)setCanAssess\(false\);else probed\.current=false;/);
+ assert.match(queue,/stationsState==="error"\?t\.stationsUnread:t\.noStations/);
+ // "Not published" is never said for priority levels that could not be read.
+ const steps=web("components/triage/TriageCommandPanel.tsx");
+ assert.match(steps,/catch\{setLabelsGap\("failed"\);\}/);assert.doesNotMatch(steps,/setLabels\(null\)/);
+ assert.match(web("components/triage/TriagePriorityPanel.tsx"),/may&&labelsFailed\?/);
+});

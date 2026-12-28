@@ -6,6 +6,7 @@
  */
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
+import {readTwice} from "../../lib/read-again.mjs";
 import {theatreCases,type CaseRow,type ConfigRow,type Details} from "../../lib/surgery-and-theatre/theatre-workflow";
 
 export type TheatreRole="nurse"|"surgeon"|"anaesthetist"|"recovery"|"cssd"|"manager";
@@ -29,11 +30,25 @@ export const OPEN_STATES=["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","
 export const URGENCY=["EMERGENCY","URGENT","ELECTIVE"];
 
 const READ_TIMEOUT_MS=20000;
+/** One theatre read, asked once more when the service gave no answer: the first call after a quiet night is slow. Never for a save. A module that is
+ *  switched off has answered, so it is not asked again. */
+export async function fetchTwice(send:()=>Promise<Response>,signal?:AbortSignal):Promise<Response>{
+ let off=false,failed:unknown=null;
+ const last=await readTwice(async()=>{
+  try{
+   const res=await send();
+   off=res.status===503&&typeof res.clone==="function"&&/module|not_authori|disabled/i.test(await res.clone().text().catch(()=>""));
+   return {status:res.status,res};
+  }catch(e){failed=e;return {status:0,res:null};}
+ },{stopped:()=>off||signal?.aborted===true});
+ if(!last.res)throw failed;
+ return last.res;
+}
 export async function get<T>(path:string,signal?:AbortSignal):Promise<{ok:true;data:T}|{ok:false;status:number;error:string}>{
  try{
   // A read that has not answered in 20 s ends as "could not be loaded" with Try again, never "Loading the theatre list…" for ever (W6, 18 Dec).
-  const timed=AbortSignal.timeout(READ_TIMEOUT_MS);
-  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:signal?AbortSignal.any([signal,timed]):timed});
+  const res=await fetchTwice(()=>{const timed=AbortSignal.timeout(READ_TIMEOUT_MS);
+   return fetch(base+path,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:signal?AbortSignal.any([signal,timed]):timed});},signal);
   let value:unknown=null; try{value=await res.json();}catch{/* generic below */}
   if(!res.ok)return {ok:false,status:res.status,error:value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"unavailable"};
   return {ok:true,data:value as T};
@@ -83,18 +98,20 @@ export function useTheatreCases(){
  const [phase,setPhase]=useState<Phase>("loading");
  const [cases,setCases]=useState<CaseRow[]>([]);
  const [config,setConfig]=useState<ConfigRow[]>([]);
+ /** False when the rooms and procedures could not be read: the cases are still shown, and the page says their names are missing. */
+ const [configRead,setConfigRead]=useState(true);
  const load=useCallback(async(signal?:AbortSignal,quiet=false)=>{
   const [c,st]=await Promise.all([get<ConfigRow[]>("config",signal),readCases(signal)]);
   if(signal?.aborted)return;
-  if(!c.ok||!st.ok){const bad=(!c.ok?c:st) as {ok:false;status:number;error:string};
+  if(!st.ok||(!c.ok&&(c.status===401||c.status===403))){const bad=(!st.ok?st:c) as {ok:false;status:number;error:string};
    // A background read that fails for a passing reason keeps the list on screen; a refusal is shown.
    if(!quiet||bad.status===401||bad.status===403)setPhase(phaseOf(bad.status,bad.error));return;}
-  setConfig(Array.isArray(c.data)?c.data:[]);setCases(Array.isArray(st.data)?st.data:[]);setPhase("ready");
+  setConfigRead(c.ok);if(c.ok)setConfig(Array.isArray(c.data)?c.data:[]);setCases(Array.isArray(st.data)?st.data:[]);setPhase("ready");
  },[]);
  useEffect(()=>{const ctl=new AbortController();void load(ctl.signal);return()=>ctl.abort();},[load]);
  useAutoRefresh(()=>load(undefined,true),phase==="ready");
  const open=useMemo(()=>cases.filter(c=>OPEN_STATES.includes(c.state)),[cases]);
- return {phase,setPhase,cases,open,config,load};
+ return {phase,setPhase,cases,open,config,configRead,load};
 }
 /** Counts the database makes for the theatre home (GET M14/cases/summary, exact-theatre 19): never cut at a page of 100. */
 export type TheatreSummary={from:string;to:string;zone:string;byState:Record<string,number>;byRoom:{roomCode:string|null;state:string;count:number}[];

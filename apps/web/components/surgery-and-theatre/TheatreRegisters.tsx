@@ -30,7 +30,7 @@ import {kindWord,type Implant,type Incident} from "./CaseIncidentsImplants";
 /** Registers of the theatre: operations and steriliser cycles, to read and print. */
 export function TheatreRegisters(){
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
- const {phase,open,cases,config}=useTheatreCases();
+ const {phase,setPhase,load,open,cases,config}=useTheatreCases();
  const period=useReportPeriod({start:"month",all:true}),{range,before}=period;const [roomIs,setRoomIs]=useState("");
  const cycles=useCssdPaged<{items:CssdCycle[]}>("cssd/cycles");
  const implants=useCssdPaged<{items:Implant[]}>("registers/implants");
@@ -93,7 +93,7 @@ export function TheatreRegisters(){
   :phase==="dark"?<StateMessage kind="unavailable" message={why("Theatre is not switched on at this hospital. Ask your administrator.","Le bloc opératoire n'est pas activé dans cet hôpital. Adressez-vous à votre administrateur.")} lang={l}/>
   :phase==="denied"?<StateMessage kind="denied" message={why("You do not have access to the theatre records.","Vous n'avez pas accès aux dossiers du bloc.")} lang={l}/>
   :phase==="unauth"?<StateMessage kind="login" message={why("Sign in to continue.","Connectez-vous pour continuer.")} lang={l} action={<a href="/login">{why("Sign in","Se connecter")}</a>}/>
-  :phase==="unavailable"?<StateMessage kind="unavailable" message={why("The records could not be loaded. Nothing was changed.","Les dossiers n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l}/>
+  :phase==="unavailable"?<StateMessage kind="unavailable" message={why("The records could not be loaded. Nothing was changed.","Les dossiers n'ont pas pu être chargés. Rien n'a été modifié.")} lang={l} onRetry={()=>{setPhase("loading");void load();}} retryLabel={why("Try again","Réessayer")}/>
   :<>
    <Card id="tr-docs" title={w("Documents")}>
     <div className="cx-row">
@@ -105,6 +105,7 @@ export function TheatreRegisters(){
    <ReportBar lang={l} period={period} doc={report}><ReportFilter label={w("Room")} value={roomIs} onChange={setRoomIs} options={[["",why("All rooms","Toutes les salles")],...rooms]}/></ReportBar>
    <ReportBody lang={l} doc={report}/>
    <Card id="tr-more" title={w("More registers")}>
+    {[implants.phase,incidents.phase].some(p=>p!=="ready"&&p!=="loading")&&<p className="fnote" role="status">{why("A register whose button is grey could not be read. Reload the page.","Un registre dont le bouton est gris n’a pas pu être lu. Rechargez la page.")}</p>}
     <div className="cx-row">
      <button type="button" className="button-secondary b" disabled={implants.phase!=="ready"} onClick={()=>printPaper("implants")}><Printer aria-hidden="true"/><span>{w("Implant register")}</span></button>
      <button type="button" className="button-secondary b" disabled={incidents.phase!=="ready"} onClick={()=>printPaper("incidents")}><Printer aria-hidden="true"/><span>{w("Incident register")}</span></button>

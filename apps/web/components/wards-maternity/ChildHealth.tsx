@@ -6,7 +6,7 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CircleX,FolderOpen,MessageSquareWarning,Printer,Ruler,Syringe} from "lucide-react";
-import {maternity,refusal,type ChildMeasurement,type ChildVaccine,type ChildVaccines,type Page} from "../../lib/maternity/client";
+import {maternity,readRefusal,refusal,type ChildMeasurement,type ChildVaccine,type ChildVaccines,type Page} from "../../lib/maternity/client";
 import {dosesToGive} from "../../lib/maternity/child-health";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {facilityDayOf,showDate} from "../../lib/facility-profile";
@@ -34,7 +34,7 @@ export function ChildHealth({patientId,lang,first,onSaved}:{patientId:string;lan
  const load=useCallback(async(live:()=>boolean=()=>true)=>{
   const [v,g]=await Promise.all([maternity<ChildVaccines>("GET","children/"+id+"/vaccines"),maternity<Page<ChildMeasurement>>("GET","children/"+id+"/measurements")]);
   if(!live())return;
-  setVaccines(v.ok?v.data:null);setGrowth(g.ok?g.data:null);const bad=[v,g].find(x=>!x.ok);setErr(bad&&!bad.ok?refusal(lang,bad):null);
+  setVaccines(v.ok?v.data:null);setGrowth(g.ok?g.data:null);const bad=[v,g].find(x=>!x.ok);setErr(bad&&!bad.ok?readRefusal(lang,bad):null);
  },[id,lang]);
  useEffect(()=>{let on=true;setVaccines(null);setGrowth(null);setOpen(null);void load(()=>on);return()=>{on=false;};},[load]);
  const today=facilityDayOf(Date.now())??new Date().toISOString().slice(0,10);
@@ -121,11 +121,11 @@ export function ChildVaccinesDue({lang}:{lang:L}){
  const [due,setDue]=useState<Page<ChildVaccine>|null>(null),[err,setErr]=useState<string|null>(null),[child,setChild]=useState("");
  /** The dose of the row that was pressed: its form opens at once. n: a second press on the same row opens it again. */
  const [asked,setAsked]=useState<{vaccine:string;doseNumber:number;n:number}|null>(null),mayAdd=useMayRead("maternityForms"),[saved,setSaved]=useState(0);
- useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:refusal(lang,r));});return()=>{live=false;};},[lang,child,saved]);
+ useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:readRefusal(lang,r));});return()=>{live=false;};},[lang,child,saved]);
  const names=usePatientIdentities((due?.items??[]).map(x=>x.patientId));
  return <><Card id="child-due" title={t("Child vaccines due","Vaccins d’enfants à donner")}>
    <PatientCombobox id="child-pick" value={child} onChange={v=>{setAsked(null);setChild(v);}} lang={lang} label={t("Child","Enfant")}/>
-   {err?<StateMessage kind="unavailable" message={err} lang={lang}/>:due&&(due.items.length===0?<Empty>{t("No child has a dose that is due and not given.","Aucun enfant n’a de dose prévue et non donnée.")}</Empty>:
+   {err?<StateMessage kind="unavailable" message={err} lang={lang} onRetry={()=>setSaved(x=>x+1)} retryLabel={t("Try again","Réessayer")}/>:due&&(due.items.length===0?<Empty>{t("No child has a dose that is due and not given.","Aucun enfant n’a de dose prévue et non donnée.")}</Empty>:
     <Table caption={t("Child vaccines due","Vaccins d’enfants à donner")} cols={[t("Child","Enfant"),t("Last dose","Dernière dose"),t("Next dose was due on","Prochaine dose prévue le"),""]} rows={due.items.map(x=>({key:x.recordId,cells:[<b key="n">{patientLabel(names[x.patientId],lang)}</b>,
      x.vaccine+" · "+x.doseNumber,showDate(x.nextDueOn+"T12:00:00Z",lang),<span key="o" className="cx-row">{mayAdd&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setAsked(a=>({vaccine:x.vaccine,doseNumber:x.doseNumber+1,n:(a?.n??0)+1}));setChild(x.patientId);}}><Syringe aria-hidden="true"/><span>{t("Record a vaccine","Noter un vaccin")}</span></button>}
       <button type="button" className="button-secondary b" aria-pressed={child===x.patientId} onClick={()=>{setAsked(null);setChild(x.patientId);}}><FolderOpen aria-hidden="true"/><span>{t("Open","Ouvrir")}</span></button></span>]}))}/>)}

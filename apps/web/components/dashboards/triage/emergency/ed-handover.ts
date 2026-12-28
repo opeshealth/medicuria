@@ -30,7 +30,8 @@ async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Promise<Re
   return {ok:false,status:res.status,code:typeof v?.code==="string"?v.code:"request_failed"};
  }catch{return {ok:false,status:0,code:"unreachable"};}
 }
-const failed=(r:{status:number})=>r.status===401||r.status===403?"denied" as const:"unavailable" as const;
+// The proxy answers a missing right with 404.
+const failed=(r:{status:number})=>r.status===401||r.status===403||r.status===404?"denied" as const:"unavailable" as const;
 
 /** The department's handovers; reload after a command. */
 export function useHandovers(enabled:boolean){

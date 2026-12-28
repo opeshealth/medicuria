@@ -2,7 +2,7 @@
 
 <!-- GENERATED FILE. Do not edit. Source: contracts/openapi/medicuria-triage-to-consultation-v1.json. Tool: python tools/render_api_reference.py -->
 
-This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.8.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
+This page is generated from the contract [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json) (contract version 1.9.0, OpenAPI 3.1.0). Do not edit it by hand: change the contract, then run `python tools/render_api_reference.py`. `python tools/render_api_reference.py --check` fails when this page and the contract differ.
 
 The front page is [README.md](README.md). How to try the calls on the test stack, and what is not possible today, is in [SANDBOX.md](SANDBOX.md).
 
@@ -935,7 +935,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/patients/$PATIENT_ID/cases/$CASE_ID/asses
 
 **List the triage cases of the patients in the caller's care.** Operation name: `listTriageQueue`.
 
-The nurse's triage board. `view` chooses the list. A patient the caller has no current access to is left out, never shown. At most 1000 cases are returned, oldest arrival first; `truncated` is true when a limit was reached, so a partial list is never presented as the whole list. A result may be up to five seconds old, and up to thirty seconds old while the service is busy.
+The nurse's triage board. `view` chooses the list. A patient the caller has no current access to is left out, never shown. When the consent check gave no answer for some patients, they are left out too and `consentUnanswered` counts them; show that number and offer to read the list again. At most 1000 cases are returned, oldest arrival first; `truncated` is true when a limit was reached, so a partial list is never presented as the whole list. A result may be up to five seconds old, and up to thirty seconds old while the service is busy.
 
 For a routine patient who is still ARRIVED or WAITING in the FACILITY_QUEUE and STATION_QUEUE views, the payment shown is read from billing at the time of the request (`paymentCleared` is then true or false). It is for display only and never allows a call by itself.
 
@@ -986,6 +986,7 @@ This operation takes no body.
 | `items[].visitReason` | no | text or null, at most 200 characters | What the patient came for: the complaint the nurse wrote at triage, else the reason recorded at arrival, else the first line of a note without the form's labels, at most 200 characters; null when none is recorded. How the patient arrived is never given here. |
 | `items[].standing` | no | object or null | Present in the views AWAITING_ASSIGNMENT and AWAITING_PRIORITY only: where the patient stands for the doctor's queue at the time of the request, as readTriageHandoff answers it. Null when it could not be read or the limit of 300 for one request was reached; null never means that the patient was not sent. A list that carries it is never answered from a kept copy. |
 | `truncated` | yes | true or false | True when a limit was reached and the list is not complete. |
+| `consentUnanswered` | no | whole number, at least 1 | Patients of the caller's care with a triage case (an open one, on the lists of open cases) who are left out because the consent check gave no answer. They may or may not belong to this view. Absent when there are none. Never says who they are, and does not count a refusal. |
 
 No other member is sent.
 
@@ -1394,7 +1395,7 @@ curl -sS -X POST "$MEDICURIA_API/triage/consultation-queue" \
 
 Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.
 
-Order: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.
+Order: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them, and `consentUnanswered` says for how many patients the reason is that the consent check gave no answer; show that number and offer to read the list again.
 
 Age, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.
 
@@ -1461,7 +1462,8 @@ This operation takes no body.
 | `entries[].returnTo` | yes | [Uuid](#type-uuid) or null | The clinician who saw the patient and expects them back; null otherwise. |
 | `entries[].returnedAt` | yes | text (date-time) or null | When a paused patient was marked as back; null otherwise. |
 | `assignedPoints` | yes | whole number, at least 0 | How many points the caller is assigned to. Zero explains an empty list. |
-| `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care. |
+| `hidden` | yes | whole number, at least 0 | Tickets not shown because their patient is outside the caller's care or has no current consent, or because the consent check gave no answer. |
+| `consentUnanswered` | yes | whole number, at least 0 | Patients whose tickets are counted in hidden only because the consent check gave no answer. Reading the list again may show them. Never says who they are. |
 | `truncated` | yes | true or false | True when more tickets matched than are returned: more than 100, also with scope=mine-in-consultation. |
 
 No other member is sent.
@@ -1547,6 +1549,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
   ],
   "assignedPoints": 1,
   "hidden": 0,
+  "consentUnanswered": 0,
   "truncated": false
 }
 ```
@@ -1599,6 +1602,7 @@ curl -sS -X GET "$MEDICURIA_API/triage/consultation-queue" \
   ],
   "assignedPoints": 1,
   "hidden": 0,
+  "consentUnanswered": 0,
   "truncated": false
 }
 ```
@@ -3176,6 +3180,10 @@ Every code a refusal can carry, with the HTTP status and the operations that can
 - `x-status: planned-first-delivery`: Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0.
 
 ## Changes by version
+
+### Version 1.9.0
+
+Additive: when the consent check gives no answer, the triage board (listTriageQueue) and the doctor's queue say in consentUnanswered how many patients are missing for that reason, so an outage never looks like an empty list. It is a number only: no patient is named, and a refusal of consent is not reported as one. Consent is applied as before; no member and no problem code was removed.
 
 ### Version 1.8.0
 

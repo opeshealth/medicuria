@@ -6,6 +6,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Eye,EyeOff,LockKeyhole,LockOpen,RefreshCw} from "lucide-react";
 import {csrfHeader,newIntentKey} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {showTime} from "../../lib/facility-profile";
 import {MARK_REASONS,reasonWords,type Lang} from "../../lib/restricted-records/words";
 import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
@@ -69,13 +71,14 @@ export function RestrictedRecords({lang}:{lang:Lang}){
     headers:{"Accept":"application/json","Content-Type":"application/json",...csrfHeader()},body:JSON.stringify({commandId:sent.current.id,restricted,reasonCode,...(text?{note:text}:{})})});
    if(!res.ok){
     const code=(await res.json().catch(()=>null))?.code;
-    if(res.status!==503)sent.current=null;
-    setNotice({ok:false,text:code==="already_restricted"?t.already:code==="not_restricted"?t.notMarked:res.status===403?t.denied:t.saveFailed});
+    // Any answer that did not come from the service itself (502, 503, 504) keeps the key: the change may be written.
+    if(res.status<500)sent.current=null;
+    setNotice({ok:false,text:code==="already_restricted"?t.already:code==="not_restricted"?t.notMarked:res.status===403?t.denied:mayBeSaved({status:res.status,code:String(code??"")})?answerLostText(lang):t.saveFailed});
     if(res.status===409)await refresh();
     return false;
    }
    sent.current=null;setNotice({ok:true,text:t.saved});await refresh();return true;
-  }catch{setNotice({ok:false,text:t.saveFailed});return false;}
+  }catch{setNotice({ok:false,text:answerLostText(lang)});return false;}
   finally{setBusy(false);}
  };
  const add=async()=>{

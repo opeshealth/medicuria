@@ -8,6 +8,7 @@ import {Baby,Banknote,Bone,Brain,Building2,Droplet,Ear,Eye,FlaskConical,HeartPul
 import Link from "next/link";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {call} from "../../../lib/hr/client";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {departmentSlugs} from "../../../lib/hr/people/department-slug";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {idOf,loadAllStaff} from "../../../lib/hr/people/source";
@@ -33,7 +34,8 @@ const ICONS:[RegExp,LucideIcon][]=[[/EMERG|URGENC|TRIAGE/,Siren],[/LAB/,FlaskCon
  [/HOUSEK|CLEAN|ENTRETIEN|STERIL/,Sparkles],[/MAINT|BIOMED|TECHN/,Wrench],[/WARD|HOSPITAL|INPAT/,Hospital],[/OPD|OUTPAT|CLINIC|CONSULT|MEDIC|NURS/,Stethoscope]];
 export const departmentIcon=(d:{code:string;name:string}):LucideIcon=>ICONS.find(([r])=>r.test(serviceKey(d.name))||r.test(serviceKey(d.code)))?.[1]??Building2;
 async function together<A>(items:readonly A[],run:(x:A)=>Promise<void>){for(let i=0;i<items.length;i+=TOGETHER)await Promise.all(items.slice(i,i+TOGETHER).map(run));}
-const members=(d:Dept,signal:AbortSignal)=>call<{items:Member[]}>("GET","departments/"+d.id+"/staff",{signal});
+/** A read that got no answer is asked once more by itself: one slow department would otherwise close the whole list. */
+const members=(d:Dept,signal:AbortSignal)=>readTwice(()=>call<{items:Member[]}>("GET","departments/"+d.id+"/staff",{signal}),{stopped:()=>signal.aborted});
 const personOf=(x:Member,d:Dept):Person=>({id:x.id,name:x.givenName+" "+x.familyName,family:x.familyName+" "+x.givenName,staffId:x.signInId??x.staffNumber,job:x.jobTitle??"",dept:d.code,status:x.status});
 
 export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The department's word in the address. */chosen:string|null;onChoose:(slug:string|null)=>void}){
@@ -46,12 +48,12 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
   const c=new AbortController(),full=mayRead("hrStaff");
   setDepts(null);setPeople(null);setFailed(null);setToday({});asked.current=new Set();
   void (async()=>{
-   const heads=await call<{items:Dept[]}>("GET","departments/heads",{signal:c.signal});
+   const heads=await readTwice(()=>call<{items:Dept[]}>("GET","departments/heads",{signal:c.signal}),{stopped:()=>c.signal.aborted});
    if(c.signal.aborted)return;
    if(!heads.ok){setFailed(heads.kind==="forbidden"?"refused":"failed");return;}
    const list=heads.data.items.map(d=>({id:d.id,code:d.code,name:d.name}));setDepts(list);
    if(full){
-    const r=await loadAllStaff({},c.signal);if(c.signal.aborted)return;
+    const r=await readTwice<Awaited<ReturnType<typeof loadAllStaff>>>(()=>loadAllStaff({},c.signal),{stopped:()=>c.signal.aborted});if(c.signal.aborted)return;
     if(!r.ok&&r.kind!=="forbidden"){setFailed("failed");return;}
     if(r.ok){setPeople(r.data.map(x=>({id:x.id,name:x.givenName+" "+x.familyName,family:x.familyName+" "+x.givenName,staffId:idOf(x),job:x.positionTitle,dept:x.departmentCode,status:x.status})));return;}
     // The staff files are not for this job after all: the people are read department by department.
@@ -130,7 +132,7 @@ export function DepartmentStaff({lang,chosen,onChoose}:{lang:"en"|"fr";/** The d
      <span key="w" className="cx-who"><span className="cx-av" aria-hidden="true">{initials(p)}</span><span><Link className="lnk" href={HR_PATH.file(p.id)}>{p.name}</Link><small className="tnum">{p.staffId}</small></span></span>,
      <span key="j">{jobTitle(p.job,lang)||"—"}{post(p)&&<small>{post(p)}</small>}</span>,nameOf(p),...(phones?[<span key="t" className="tnum">{phones.get(p.id)??"—"}</span>]:[]),<span key="s">{doing(p)}</span>,
      <Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} href={HR_PATH.file(p.id)}/>]}))}/>
-    :<Empty>{words||status?tr("Nobody matches.","Personne ne correspond."):tr("Nobody works in this department yet.","Personne ne travaille encore dans ce service.")}</Empty>}
+    :<Empty>{words||status?tr("Nobody matches.","Personne ne correspond."):active===ALL?tr("No staff recorded yet. Human Resources adds them.","Aucun personnel enregistré pour l’instant. Les Ressources humaines l’ajoutent."):tr("Nobody works in this department yet.","Personne ne travaille encore dans ce service.")}</Empty>}
    {pages>1&&<div className="cx-pages"><Btn icon={ChevronLeft} label={tr("Previous","Précédent")} disabled={at===0} onClick={()=>setPage(at-1)}/><span role="status">{at+1} / {pages}</span><Btn icon={ChevronRight} label={tr("Next","Suivant")} disabled={at+1>=pages} onClick={()=>setPage(at+1)}/></div>}
    <ListTools><Btn icon={Download} label={tr("Export","Exporter")} disabled={!found.length} onClick={()=>exportCsv("staff"+(active===ALL?"":"-"+active),[[tr("Staff ID","Matricule"),...cols.slice(0,phones?4:3),tr("State","État")],
      ...found.map(p=>[p.staffId,p.name,jobTitle(p.job,lang),nameOf(p),...(phones?[phones.get(p.id)??""]:[]),statusWord(p.status)])])}/>

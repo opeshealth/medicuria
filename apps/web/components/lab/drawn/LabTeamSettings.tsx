@@ -25,7 +25,7 @@ import {escalationWords} from "../../../lib/lab/row-words";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
-import {mayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {getRequestUnits,listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
@@ -103,6 +103,8 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
 // ---------------- Team and tasks ----------------
 export function Team({t}:{t:LabPageText}){
  const {lang,t:lt,confirm}=useLab();
+ // The staff roster page opens only for a job that may read rosters; without it the way there would end on a refusal.
+ const mayRoster=useMayRead("hrRosters");
  const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
  const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState<"denied"|"failed"|null>(null);
  // The laboratory's own rows, kept while another tab is open; null until they were read.
@@ -353,7 +355,7 @@ export function Team({t}:{t:LabPageText}){
      <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!shiftTemplate||!shiftDate} onClick={()=>void submitShift()}><Check aria-hidden="true"/>{t.teamSaveShift}</button>
      <button type="button" className={css.chip} onClick={()=>setSettingShift(false)}>{t.cancel}</button></div>
    </div>}
-   {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft} <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></p>}
+   {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft}{mayRoster&&<> <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></>}</p>}
    {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
     :!rosterLoaded?<EmptyLine kind="loading">{lt.loading}</EmptyLine>
     :!grid?<EmptyLine>{deptId?t.teamNoRoster:t.teamAskDept}</EmptyLine>
@@ -539,9 +541,10 @@ export function StockRequests({t}:{t:LabPageText}){
  const {t:lt,lang}=useLab();
  const [tab,setTab]=useState(0),[query,setQuery]=useState("");
  const [list,setList]=useState<StockRequestSummary[]|null>(null),[failed,setFailed]=useState(false);
+ const [asked,setAsked]=useState(0);
  useEffect(()=>{let live=true;
   void listRequests({scope:"mine"}).then(r=>{if(live){setList(r);setFailed(false);}}).catch(()=>{if(live)setFailed(true);});
-  return()=>{live=false;};},[]);
+  return()=>{live=false;};},[asked]);
  // m22.laboratory.mayRequestStock off: no way into a form the service refuses; the earlier requests stay readable.
  const [requestsOff,setRequestsOff]=useState(false),storesOn=useModuleOn("M22");
  useEffect(()=>{let live=true;void getRequestUnits().then(u=>{if(live)setRequestsOff(u.length>0&&u.every(x=>x.requestsOff===true));}).catch(()=>{});return()=>{live=false;};},[]);
@@ -563,7 +566,7 @@ export function StockRequests({t}:{t:LabPageText}){
     onClick={()=>setTab(i)}>{n} ({list?(!statusAt(i)?list.length:list.filter(r=>r.status===statusAt(i)||(statusAt(i)==="DRAFT"&&r.status==="HEAD_APPROVAL")).length):"—"})</button>)}
   </div>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
-  {!list?<EmptyLine kind={failed?"failed":"loading"}>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
+  {!list?<EmptyLine kind={failed?"failed":"loading"} onRetry={failed&&storesOn?()=>{setFailed(false);setAsked(n=>n+1);}:undefined}>{!failed?lt.loading:storesOn?lt.listFailedTitle+". "+t.stockManageNote:lang==="fr"?"Le magasin n’est pas activé dans cet hôpital. L’administrateur peut l’activer.":"The hospital stores are not switched on in this hospital. The administrator can switch them on."}</EmptyLine>
    :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
     <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
     <span key="w">{when(r.createdAt)}</span>,

@@ -11,9 +11,9 @@ import styles from "./steady-reads.module.css";
 
 /** A small note at the foot of the screen while lists are read again. Nothing is shown for a pause that is over at once. */
 export function SteadyReads(){
- const [lang]=useShellLanguage(),{waiting,oldFrom}=useReadingNote();
+ const [lang]=useShellLanguage(),{waiting,slow:late,oldFrom}=useReadingNote();
  const busy=waiting>0,[slow,setSlow]=useState(false);
  useEffect(()=>{if(!busy){setSlow(false);return;}const h=setTimeout(()=>setSlow(true),1000);return()=>clearTimeout(h);},[busy]);
- const text=readingNote(lang,{waiting:slow?waiting:0,oldFrom},at=>showTime(at,{part:"time"}));
+ const text=readingNote(lang,{waiting:slow?waiting:0,slow:late,oldFrom},at=>showTime(at,{part:"time"}));
  return <div role="status" className={styles.holder} lang={lang}>{text&&<p className={styles.note} data-reading-note=""><RotateCw size={20} aria-hidden="true"/>{text}</p>}</div>;
 }

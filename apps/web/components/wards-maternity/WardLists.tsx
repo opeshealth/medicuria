@@ -140,7 +140,7 @@ export function WardAccessCard({l}:{l:L}){
  const [n,setN]=useState(0);const wards=useWards(n);const [chosen,setChosen]=useState("");
  const ward=chosen||(Array.isArray(wards)?wards[0]?.wardId??"":"");
  return <Card id="ws-access" title={w14(l,"Wards, beds and ward access")}>
-  {wards===null?<Empty>{tr(l,["Loading…","Chargement…"])}</Empty>:wards==="failed"?<p className="fnote" role="status">{tr(l,["The wards could not be read for your role.","Les services n’ont pas pu être lus pour votre rôle."])}</p>:<>
+  {wards===null?<Empty>{tr(l,["Loading…","Chargement…"])}</Empty>:wards==="failed"?<p className="fnote" role="status">{tr(l,["The wards could not be read. Open this page again.","Les services n’ont pas pu être lus. Rouvrez cette page."])}</p>:<>
    {wards.length>0&&<WardChoice l={l} id="ws-access-ward" wards={wards} value={ward} onChange={setChosen}/>}
    <WardAdminPanel lang={l} ward={ward} onChanged={async()=>{setN(x=>x+1);}}/></>}
  </Card>;
@@ -180,7 +180,7 @@ export function RegisterButtons({l}:{l:L}){
  const show=async(kind:"admission"|"birth"|"death"|"census",title:Bi)=>{if(kind==="death"){setDeaths(true);return;}setDoc(null);setOpen(title);const d=await readDoc(kind,l);setDoc(d);};
  const items:["admission"|"birth"|"death"|"census",Bi][]=[["admission",["Admission and discharge register","Registre des admissions"]],["birth",["Birth register","Registre des naissances"]],["death",["Death register","Registre des décès"]],["census",["Daily ward census","Recensement journalier"]]];
  const ready=doc&&doc!=="failed"?doc:null;
- const warning=doc===null?tr(l,["Loading…","Chargement…"]):doc==="failed"?tr(l,["This register could not be read for your role. This does not mean that it is empty.","Ce registre n’a pas pu être lu pour votre rôle. Cela ne veut pas dire qu’il est vide."]):ready?.note?tr(l,ready.note):undefined;
+ const warning=doc===null?tr(l,["Loading…","Chargement…"]):doc==="failed"?tr(l,["This register could not be read. This does not mean that it is empty. Close it and open it again.","Ce registre n’a pas pu être lu. Cela ne veut pas dire qu’il est vide. Fermez-le et rouvrez-le."]):ready?.note?tr(l,ready.note):undefined;
  return <>
   {items.map(([k,title])=>{const off=k==="birth"&&!mayMaternity;return <button key={k} type="button" className="button-secondary b" aria-haspopup="dialog" disabled={off} title={off?tr(l,["Your job may not read maternity records.","Votre poste ne peut pas lire les dossiers de maternité."]):undefined} onClick={()=>void show(k,title)}><Printer aria-hidden="true"/><span>{tr(l,title)}</span></button>;})}
   <DeathRegister lang={l} open={deaths} onClose={()=>setDeaths(false)}/>

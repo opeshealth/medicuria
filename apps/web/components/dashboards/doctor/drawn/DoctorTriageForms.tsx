@@ -39,7 +39,7 @@ const TEXT={
   priority:"Priority",urgent:"Urgent",stat:"STAT",priorityWhy:"The priority is set after the signed triage assessment, by a clinician. It is not sent with the arrival.",
   register:"Register arrival",registered:"Arrival registered. The patient is in the triage queue.",alreadyRegistered:"This arrival was already registered; the original result is shown.",
   intakeDenied:"Your role cannot register this arrival, or the patient is not open at this facility.",intakeFailed:"The arrival was not confirmed. Nothing was recorded twice: press the button again to finish it.",
-  needPatient:"Type the patient's name or record number first.",complaintSaved:"The complaint was saved on the case.",complaintFailed:"The arrival is registered, but the complaint was not saved. Record it in the triage assessment.",
+  needPatient:"Type the patient's name or record number first.",complaintSaved:"The complaint was saved on the case.",complaintLost:"The arrival is registered, but it is not confirmed that the complaint was saved. Check it in the triage assessment.",complaintFailed:"The arrival is registered, but the complaint was not saved. Record it in the triage assessment.",
   assessTitle:"Triage assessment",patient:"Patient",temp:"Temperature (°C)",bp:"Blood pressure",bpHint:"Systolic/diastolic, for example 118/76.",pulse:"Pulse",resp:"Respiratory rate",spo2:"SpO₂ (%)",pain:"Pain (0–10)",
   oxygen:"Breathing",oxygenNone:"Select",roomAir:"On room air",onOxygen:"On oxygen",notes:"Triage notes and answers",acuity:"Acuity",signTriage:"Sign triage",
   acuityWhy:"Acuity comes from the hospital's priority policy and is set after signing.",noPolicy:"The hospital has not published its priority levels yet.",
@@ -54,7 +54,7 @@ const TEXT={
   priority:"Priorité",urgent:"Urgent",stat:"STAT",priorityWhy:"La priorité est définie après l’évaluation de triage signée, par un clinicien. Elle n’est pas envoyée avec l’arrivée.",
   register:"Enregistrer l’arrivée",registered:"Arrivée enregistrée. Le patient est dans la file de triage.",alreadyRegistered:"Cette arrivée était déjà enregistrée ; le résultat initial est affiché.",
   intakeDenied:"Votre rôle ne peut pas enregistrer cette arrivée, ou le patient n’est pas ouvert ici.",intakeFailed:"L’arrivée n’a pas été confirmée. Rien n’a été enregistré deux fois : appuyez à nouveau pour terminer.",
-  needPatient:"Saisissez d’abord le nom du patient ou son numéro de dossier.",complaintSaved:"La plainte a été enregistrée sur le dossier.",complaintFailed:"L’arrivée est enregistrée, mais la plainte n’a pas été enregistrée. Notez-la dans l’évaluation de triage.",
+  needPatient:"Saisissez d’abord le nom du patient ou son numéro de dossier.",complaintSaved:"La plainte a été enregistrée sur le dossier.",complaintLost:"L’arrivée est enregistrée, mais rien ne confirme que la plainte l’est. Vérifiez-la dans l’évaluation de triage.",complaintFailed:"L’arrivée est enregistrée, mais la plainte n’a pas été enregistrée. Notez-la dans l’évaluation de triage.",
   assessTitle:"Évaluation de triage",patient:"Patient",temp:"Température (°C)",bp:"Tension artérielle",bpHint:"Systolique/diastolique, par exemple 118/76.",pulse:"Pouls",resp:"Fréquence respiratoire",spo2:"SpO₂ (%)",pain:"Douleur (0–10)",
   oxygen:"Respiration",oxygenNone:"Sélectionner",roomAir:"À l’air ambiant",onOxygen:"Sous oxygène",notes:"Notes et réponses du triage",acuity:"Priorité",signTriage:"Signer le triage",
   acuityWhy:"La gravité vient de la politique de priorité de l’hôpital et se définit après la signature.",noPolicy:"L’hôpital n’a pas encore publié ses niveaux de priorité.",
@@ -143,7 +143,7 @@ export function EmergencyIntakeDrawn({lang:asked}:{lang?:Lang}){
    setDone(replay?t.alreadyRegistered:t.registered);
    if(text&&revision>0){
     const result=await runSteps({patientId,caseId,revision},"M03-S02",[{action:"ARRIVAL_REASON",extra:{text}}],ledger,postFor);
-    setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+t.complaintFailed);
+    setDone(d=>result.kind==="done"?d+" "+t.complaintSaved:d+" "+(result.kind==="unreachable"?t.complaintLost:t.complaintFailed));
    }
   }catch{setError(t.intakeFailed);}
   finally{setBusy(false);}

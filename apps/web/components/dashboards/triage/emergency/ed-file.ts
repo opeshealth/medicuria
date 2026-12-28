@@ -17,8 +17,10 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // The web also answers 404 when the job has no right to a read: a refusal, not a service that failed.
 const failed=(s:number)=>s===401||s===403||s===404?"denied" as const:"unavailable" as const;
 
+// The papers wait for these reads: one that never answers ends as failed, so that no print button stays off for ever.
+const READ_LIMIT_MS=30000;
 async function getJson(url:string):Promise<{status:number;body:unknown}>{
- try{const r=await fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error"});
+ try{const r=await fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(READ_LIMIT_MS)});
   let body:unknown=null;try{body=await r.json();}catch{body=null;}return {status:r.status,body};}
  catch{return {status:0,body:null};}
 }

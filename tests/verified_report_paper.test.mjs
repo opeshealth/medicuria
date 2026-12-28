@@ -67,3 +67,11 @@ test("imaging rules: the words tick their box; without the right the same values
  assert.equal(reads.match(/<input type="checkbox"/g).length,8,"every rule is still shown");
  assert.match(form("check"),/type="submit"/,"an unknown right is left to the service");
 });
+
+test("the patient record names each laboratory request and who asked for it, from the names the service sends",()=>{
+ const {parseLabOrders}=use("components/encounters/record-data.ts"),row={orderId:REQ,encounterId:PAT,status:"VERIFIED",orderingClinicianId:DOC,requestedAt:"2026-12-27T22:05:00Z"};
+ const [named,coded,odd,none]=parseLabOrders({orders:[{...row,testCodes:["GLU","CREA"],testNames:["Blood glucose","Creatinine"]},{...row,testCodes:["GLU"]},{...row,testCodes:["GLU","CREA"],testNames:["Blood glucose"]},row]});
+ assert.equal(named.tests,"Blood glucose, Creatinine");assert.equal(named.by,DOC);
+ // Names that do not match the codes are not used: a wrong name would be worse than a code.
+ assert.ok(coded.tests!=="—"&&!/undefined/.test(coded.tests));assert.doesNotMatch(odd.tests,/Blood glucose/);assert.equal(none.tests,"—");
+});

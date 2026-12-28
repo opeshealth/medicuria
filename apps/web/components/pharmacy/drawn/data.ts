@@ -2,7 +2,7 @@
 /** What the drawn pharmacy pages read from the pharmacy service, in the drawing's words. No sample data: a value the service does not give is "—". */
 import {useEffect,useState} from "react";
 import {uuid} from "../../../lib/clinical-bff";
-import {readTwice} from "../../../lib/read-again.mjs";
+import {asRefresh,readTwice} from "../../../lib/read-again.mjs";
 import {readAllPages} from "../../../lib/pharmacy/formulary-pages.mjs";
 import {medicineLabel,type MedicineListState} from "../../../lib/pharmacy/medicine-names.mjs";
 import {nextReadDelay} from "../../../lib/pharmacy/keep-reading.mjs";
@@ -53,7 +53,7 @@ function useMedicineBook():MedicineRead{
   let live=true,failures=0,timer:ReturnType<typeof setTimeout>|undefined;
   const run=()=>void readMedicines().then(r=>{if(!live)return;
    setBook(old=>r.state==="ready"?r:{state:r.state,names:{...old.names,...r.names},details:{...old.details,...r.details},entries:r.entries.length?r.entries:old.entries});
-   if(r.state==="failed")timer=setTimeout(run,nextReadDelay(failures++));});
+   if(r.state==="failed")timer=setTimeout(()=>asRefresh(run),nextReadDelay(failures++));});
   const onReset=()=>{medicineRead=null;setBook(NOTHING_READ);};
   run();window.addEventListener("medicuria:session-reset",onReset);
   return()=>{live=false;clearTimeout(timer);window.removeEventListener("medicuria:session-reset",onReset);};

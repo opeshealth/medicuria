@@ -102,6 +102,23 @@ final class TriageSignAndSendPgIntegrationTest {
  }
  @AfterEach void stop(){if(server!=null)server.close();}
 
+ /** Sending a patient waits for whoever is saving the case, so the ticket carries that change; reading where the patient stands does not wait. */
+ @Test void sendingWaitsForACaseBeingSavedAndReadingDoesNot()throws Exception{
+  UUID caseId=UUID.randomUUID();
+  coordinator.arrive(nurse,proof(nurse),scope(caseId),command(0),null);
+  assertEquals("AWAITING_VITALS",admit(roomA,"TRIAGE",caseId).state());
+  var pool=Executors.newSingleThreadExecutor();
+  try(var saving=SafetyPgFixture.admin()){
+   saving.setAutoCommit(false);
+   try(var s=saving.prepareStatement("SELECT 1 FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? FOR UPDATE")){s.setObject(1,caseId);assertTrue(s.executeQuery().next());}
+   // A lock that is waited for ends in the stored reason after three seconds, so the time is what tells the two apart.
+   assertTimeout(Duration.ofSeconds(2),()->assertEquals("HELD",eligibility.handoff(nurse,patient,caseId).outcome()));
+   var sending=pool.submit(()->admit(roomA,"TRIAGE",caseId));
+   assertThrows(TimeoutException.class,()->sending.get(700,TimeUnit.MILLISECONDS),"the case is being saved");
+   saving.rollback();
+   assertEquals("AWAITING_VITALS",sending.get(20,TimeUnit.SECONDS).state());
+  }finally{pool.shutdownNow();}
+ }
  // ---- the triage steps before the signature, through the same gateway
  /**
   * Found by the signed-in journey. The board keeps each user's answer for a moment, so that a burst of writes cannot force one read per

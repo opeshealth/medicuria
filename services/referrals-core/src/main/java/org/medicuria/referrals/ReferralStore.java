@@ -307,7 +307,9 @@ public class ReferralStore{
   a.require("m16:read");
   if(limit<1||limit>100)throw new Problem("invalid_limit");
   return scoped(a,()->{
-   row(a,referral);
+   // Only shown, so the referral is not locked: reading its history never waits for a decision, and a decision never waits for a reader.
+   if(jdbc.queryForList("SELECT 1 FROM medicuria_referral.referrals WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),referral).isEmpty())
+    throw new Problem("not_found");
    return jdbc.queryForList("SELECT from_status,to_status,actor_id,version,occurred_at,reason_code "+
     "FROM medicuria_referral.transition_events WHERE cell_id=? AND facility_id=? AND referral_id=? "+
     "ORDER BY version DESC LIMIT ?",a.cell(),a.facility(),referral,limit);

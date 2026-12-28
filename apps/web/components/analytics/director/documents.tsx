@@ -75,7 +75,7 @@ export function directorDocuments(w:DirectorData&DirectorPieces){
   const abs=(f?.absenceThisMonth??null) as DRow|null;
   doc(tr("Staff summary","Synthèse du personnel"),<>
    <DocTable head={[tr("Item","Élément"),tr("Value","Valeur")]}
-    rows={[[tr("Employed","Employés"),n(staffCount)],[tr("On duty now (clocked in)","En service (pointés présents)"),n(onDuty)],[tr("On leave today","En congé"),n(onLeave)],
+    rows={[[tr("Employed, active file","Employés, dossier actif"),n(staffCount)],[tr("On duty now (clocked in)","En service (pointés présents)"),n(onDuty)],[tr("On leave today","En congé"),n(onLeave)],
      [tr("Posts vacant","Postes vacants"),n(vacant)],
      [tr("Staff on leave this month","Personnes en congé ce mois"),abs?String(abs.staff??0):notRead],
      [tr("Days of leave this month","Jours de congé ce mois"),abs?String(abs.days??0):notRead],...(att?attRows(att):[])]}/>

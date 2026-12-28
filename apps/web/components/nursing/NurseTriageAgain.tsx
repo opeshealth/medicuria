@@ -195,7 +195,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
    const lost=p!==null&&p.kind!=="done",checker=p?.kind==="refused"&&p.code==="maker_checker_required";
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
    void saveTriageAllergy({patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,call:allergyCall}).then(r=>{if(r==="todo")onAllergyTodo?.({patientId,said:al});});
-   onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
+   onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?p?.kind==="unreachable"?t.priorityUnsure:a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
   }finally{setBusy(false);}
  }
  /** The drawn "Send to": the doctor's queue really changes. The same command as the triage queue's Move (one live ticket per patient, so a

@@ -22,7 +22,7 @@ public final class TriageAuthenticatedReadGateway {
   bounded(identity,patient,caseIds,trustedNow);
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
   List<TriageCase> seen=new ArrayList<>();
-  Response out=port.transaction(tx->{
+  Response out=port.reading(tx->{
    List<TriageCase> rows=verified(tx,identity,patient,caseIds);
    if(view==View.CASE_SUMMARY||view==View.CASE_HISTORY){if(caseIds.size()!=1||rows.size()!=1)throw new SecurityException("triage resource unavailable");var c=rows.get(0);return view==View.CASE_SUMMARY?new Response(List.of(reader.caseSummary(identity,proof,c,trustedNow)),List.of()):new Response(List.of(),reader.caseHistory(identity,proof,c,trustedNow));}
    List<TriageReadService.Summary> summaries=list(view,identity,proof,rows,trustedNow,stationOrClinician,after);
@@ -43,7 +43,7 @@ public final class TriageAuthenticatedReadGateway {
   bounded(identity,patient,caseIds,trustedNow);
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
   List<TriageCase> seen=new ArrayList<>();
-  Map<View,List<TriageReadService.Summary>> out=port.transaction(tx->{
+  Map<View,List<TriageReadService.Summary>> out=port.reading(tx->{
    var rows=verified(tx,identity,patient,caseIds);seen.addAll(rows);
    var lists=new EnumMap<View,List<TriageReadService.Summary>>(View.class);
    for(var view:OPEN_LISTS)lists.put(view,list(view,identity,proof,rows,trustedNow,null,null));
@@ -95,7 +95,7 @@ public final class TriageAuthenticatedReadGateway {
  public TriageCase readCase(TrustedAccessContext identity,TrustedClinicalAccessEvidence proof,UUID patient,UUID caseId,Instant trustedNow){
   if(identity==null||patient==null||caseId==null||trustedNow==null)throw new SecurityException("triage projection unavailable");
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
-  return port.transaction(tx->{
+  return port.reading(tx->{
    var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));
    if(c==null)throw new SecurityException("triage resource unavailable");
    if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");
@@ -108,7 +108,7 @@ public final class TriageAuthenticatedReadGateway {
   Instant trustedNow,TriageAcuityPolicy policyOrNull,boolean overdueOnly){
   if(identity==null||patient==null||trustedNow==null||caseIds==null||caseIds.isEmpty()||caseIds.size()>50||caseIds.stream().anyMatch(Objects::isNull)||new HashSet<>(caseIds).size()!=caseIds.size())throw new SecurityException("triage projection unavailable");
   TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);
-  return port.transaction(tx->{
+  return port.reading(tx->{
    List<TriageCase> rows=new ArrayList<>();
    for(var caseId:caseIds){var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));if(c!=null){if(!TriageAudit.verify(c))throw new SecurityException("triage audit unavailable");rows.add(c);}}
    return reader.annotations(identity,proof,rows,trustedNow,policyOrNull,overdueOnly);

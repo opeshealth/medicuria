@@ -46,7 +46,7 @@ jobs:
       - name: Node contract tests
         run: |
           node --test             tests/idle_lock_keeps_work.test.mjs tests/session_state.test.mjs tests/pharmacy_selling_unit.test.mjs tests/pharmacy_medicines_list_access.test.mjs tests/stock_recall_and_receiving.test.mjs tests/pharmacy_technician_dispensing.test.mjs tests/pharmacy_release_acknowledgements.test.mjs tests/adt_commands_bff.test.mjs \
-            tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
+            tests/app_shell_web.test.mjs tests/pharmacy_witness_pin.test.mjs tests/pharmacy_dose_line.test.mjs tests/prescribe_again.test.mjs tests/triage_limit_reminder.test.mjs tests/steady_reads.test.mjs tests/reads_repeated_once.test.mjs tests/first_day_setup.test.mjs tests/rule_package_approval_setting.test.mjs \
             tests/clinical_bff_csrf.test.mjs tests/unread_results_and_open_orders.test.mjs tests/results_reach_doctor.test.mjs tests/modules_say_the_same.test.mjs tests/staff_words_same_everywhere.test.mjs tests/hr_staff_card_issue.test.mjs tests/lab_part_results_reach_doctor.test.mjs \
             tests/clinical_admission_same_origin.test.mjs \
             tests/patient_facts_agree_between_modules.test.mjs \
@@ -183,6 +183,7 @@ jobs:
             tests/m01_patient_search_web.test.mjs \
             tests/m02_appointment_detail.test.mjs \
             tests/m02_appointment_status_tabs.test.mjs \
+            tests/consent_unanswered_lists.test.mjs \
             tests/m03_ed_board.test.mjs \
             tests/m03_triage_assessment_web.test.mjs \
             tests/m03_triage_handoff_lib.test.mjs \
@@ -396,7 +397,14 @@ jobs:
             tests/report_pages_care.test.mjs \
             tests/vehicle_insurer_document_files.test.mjs \
             tests/pharmacy_one_stock_rule.test.mjs \
-            tests/stock_figures_one_meaning.test.mjs
+            tests/stock_figures_one_meaning.test.mjs \
+            tests/board_reads_write_nothing.test.mjs \
+            tests/new_pages_words_and_folds.test.mjs \
+            tests/phone_cards_and_wide_dialogs.test.mjs \
+            tests/reception_answer_lost.test.mjs \
+            tests/walk_departments_repairs.test.mjs \
+            tests/lab_pages_open_empty.test.mjs \
+            tests/database_wake_up.test.mjs
       - name: Document previews in a real browser, English and French, desktop and phone
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -442,6 +450,7 @@ jobs:
             tests/amount_with_a_space_and_money_words.test.mjs \
             tests/blood_register_steps.test.mjs \
             tests/department_results.test.mjs \
+            tests/doctor_pages_open_on_a_new_hospital.test.mjs \
             tests/diet_kitchen_equipment_words.test.mjs \
             tests/consultation_reads_when_needed.test.mjs \
             tests/day_round_money.test.mjs \
@@ -451,6 +460,7 @@ jobs:
             tests/doctor_home_reads_each_minute.test.mjs \
             tests/document_starts_with_patient.test.mjs \
             tests/emergency_day_round.test.mjs \
+            tests/emergency_new_hospital.test.mjs \
             tests/emergency_second_update_review.test.mjs \
             tests/emergency_most_urgent_and_names.test.mjs \
             tests/nurse_round_states_and_incidents.test.mjs \
@@ -465,6 +475,16 @@ jobs:
             tests/records_office_one_name.test.mjs \
             tests/service_log_lines.test.mjs \
             tests/finance_manager_finds_what_waits.test.mjs \
+            tests/finance_pages_open_on_a_new_hospital.test.mjs \
+            tests/administrator_pages_open_calmly.test.mjs \
+            tests/cashier_new_hospital.test.mjs \
+            tests/imaging_empty_hospital.test.mjs \
+            tests/maternity_new_hospital.test.mjs \
+            tests/nurse_new_hospital_no_blocks.test.mjs \
+            tests/reception_new_hospital.test.mjs \
+            tests/save_answer_lost_offices.test.mjs \
+            tests/shared_pages_open_on_a_slow_hospital.test.mjs \
+            tests/theatre_blood_open_on_new_hospital.test.mjs \
             tests/maternity_refusals_named.test.mjs \
             tests/mortuary_known_values.test.mjs \
             tests/nurse_bedside_forms.test.mjs \
@@ -484,6 +504,7 @@ jobs:
             tests/cashier_payment_counted_once.test.mjs \
             tests/clear_number.test.mjs \
             tests/consultation_shared_reads.test.mjs \
+            tests/doctor_outpatient_opens_without_block.test.mjs \
             tests/consultation_start_lookup.test.mjs \
             tests/document_draft_survives_step.test.mjs \
             tests/m18_family_rights_are_chosen.test.mjs \

@@ -10,6 +10,7 @@ import {Dw15} from "../../drawn/Dw15";
 import {printRegister} from "../../print/print-register";
 import {csvText} from "../../../lib/identity-and-access/admin-it/model";
 import {DateInput} from "../../ui/DateInput";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {documentName,jobName,noAnswer,noAnswerWords,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
@@ -54,6 +55,8 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const [error,setError]=useState(""),[busy,setBusy]=useState<number|null>(null),[lines,setLines]=useState<Line[]|null>(null);
  const load=useCallback(async()=>{const r=await loadHrStaff();setHr(r.ok?{phase:"ready",data:r.data}:{phase:phaseOf(r),data:null});},[]);
  useEffect(()=>{void load();},[load]);
+ // The staff files did not answer: they are asked again by themselves. A list that was read stays while people are being chosen.
+ useAutoRefresh(load,hr.phase==="error"||hr.phase==="offline");
  const free=useMemo(()=>hr.data&&st.list?withoutAccount(hr.data.people,hr.data.linked,st.list.accounts):[],[hr.data,st.list]);
  /** Opened for one person (from their staff file or a notice): that person is already chosen, once; the choice stays theirs to change. */
  const asked=useRef(false);
@@ -123,7 +126,8 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
         {i>0&&<Btn label={t("Remove this job","Retirer ce poste")} icon="x" disabled={busy!==null} onClick={()=>setJobs(p,js.filter((_,k)=>k!==i))}/>}</div>;})}
         {picked.has(p.id)&&js.length<MAX_JOBS&&js[js.length-1]?.code&&<Btn label={t("Another job","Un autre poste")} icon="plus" disabled={busy!==null} onClick={()=>setJobs(p,[...js,{code:"",head:false}])}/>}</div></td></tr>;})}</tbody></table></div>
      {shown.length>page.length&&<div className="cx-row"><Btn label={t(`Show more (${shown.length-page.length})`,`Afficher plus (${shown.length-page.length})`)} icon="plus" onClick={()=>setLimit(n=>n+SHOWN)}/></div>}
-    </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
+    </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):hr.data&&!hr.data.people.length?t("Human Resources has no staff file yet. Human Resources creates the files first; then accounts are prepared here.","Les ressources humaines n’ont encore aucun dossier. Elles créent d’abord les dossiers ; les comptes se préparent ensuite ici.")
+     :t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
     <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
      <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:t("Staff without an account","Personnel sans compte"),table:table()},lang)}/></div>
     <p className="fnote">{t("Somebody missing? Human Resources must create the staff file first.","Quelqu’un manque ? Les ressources humaines doivent d’abord créer le dossier.")}</p>

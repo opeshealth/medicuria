@@ -136,8 +136,8 @@ test("no page takes its message away with a short timer of its own",()=>{
  assert.deepEqual(short,[]);
 });
 test("screens say Consultation and Not available yet, not Rencontre or Not built yet",()=>{
- // A stored copy of a bill is recognised by the words its service printed on it; those are read there, never said by the page.
- const words=f=>f==="lib/billing-and-cashier/stored-copy.ts"?read(f).replace("|référence de la rencontre|","|"):read(f);
+ // A stored copy of a bill is recognised by the words its service printed on it; those are read there (two patterns), never said by the page.
+ const words=f=>f==="lib/billing-and-cashier/stored-copy.ts"?read(f).replace("|référence de la rencontre|","|").replace("|référence de la rencontre)$/i",")$/i"):read(f);
  const said=sources.filter(f=>/\brencontres?\b|not built yet|pas encore construit/i.test(words(f)));
  assert.deepEqual(said,[]);
 });

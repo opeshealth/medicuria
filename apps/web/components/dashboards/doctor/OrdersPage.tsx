@@ -53,7 +53,7 @@ const TEXT={
   rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imgOpen:"Imaging still open",bloodOpen:"Blood still open",noCount:"No count yet",listFull:"This list is full: {which}. Older orders are not shown, and there are more than counted here. Look in the patient’s record.",
   tabs:"Order lists",all:"All",rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood",list:"Orders",patient:"Patient",order:"Order",ordered:"Ordered",
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
-  failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
+  failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",off:"Not answering, or not switched on in this hospital: {which}.",
   rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",bloodWhat:"Blood request",result:"Result",cancelled:"Cancelled",hold:"Hold or cancel a medicine",check:"Bedside transfusion check",transfuse:"Request a transfusion",toBank:"Send to blood bank",
   pharmacyPart:"How far the pharmacy is could be read for {a} of {n} prescriptions; the others show only that they were sent.",
   charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
@@ -62,7 +62,7 @@ const TEXT={
   rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",listFull:"Cette liste est pleine : {which}. Les demandes plus anciennes ne sont pas affichées, et il y en a plus que le compte indiqué. Regardez dans le dossier du patient.",
   tabs:"Listes de demandes",all:"Toutes",rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang",list:"Demandes",patient:"Patient",order:"Demande",ordered:"Demandée",
   progress:"Progression",action:"Action",open:"Ouvrir",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
-  failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
+  failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",off:"Ne répond pas, ou n’est pas activé dans cet hôpital : {which}.",
   rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",bloodWhat:"Demande de sang",result:"Résultat",cancelled:"Annulée",hold:"Suspendre ou annuler un médicament",check:"Contrôle transfusionnel au lit",transfuse:"Demander une transfusion",toBank:"Envoyer à la banque de sang",
   pharmacyPart:"L’avancement à la pharmacie a pu être lu pour {a} ordonnances sur {n} ; les autres indiquent seulement qu’elles sont envoyées.",
   charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
@@ -213,7 +213,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const shown=!q?local:[...new Map([...found.filter(o=>tab==="all"||o.kind===tab),...local].map(o=>[o.key,o])).values()]
   .sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  const kinds:Kind[]=tab==="all"?[...KINDS]:[tab];
- const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
+ const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"),off=kinds.filter(k=>phase[k]==="off");
  // Laboratory orders come one list per state; one full list is enough to say it.
  const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null,blood:bloodReqs.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":k==="blood"?"blood":"img"));
  const cut=kinds.filter(k=>full.has(k));
@@ -265,7 +265,8 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    <DrawnCard icon={ClipboardList} title={t.list} titleId="ord-list-h">
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
-      {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
+      {failed.length>0&&<StateMessage kind="unavailable" lang={lang} onRetry={()=>setAgain(n=>n+1)} message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
+      {/* A service that is off or silent is not a missing right. */off.length>0&&<StateMessage kind="unavailable" lang={lang} onRetry={()=>setAgain(n=>n+1)} message={fill(t.off,{which:off.map(k=>t[k]).join(", ")})}/>}
       {cut.length>0&&<StateMessage kind="unavailable" message={fill(t.listFull,{which:cut.map(k=>t[k]).join(", ")})}/>}
       {denied.length>0&&<StateMessage kind="unavailable" message={fill(t.denied,{which:denied.map(k=>t[k]).join(", ")})}/>}
      </div>

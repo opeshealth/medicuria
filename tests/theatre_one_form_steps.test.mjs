@@ -240,7 +240,7 @@ test("the printed anaesthesia record holds the medicines given and the times; me
  const given=(entryId,more)=>({entryId,kind:"MEDICINE",name:"Test medicine",dose:"10 mg",route:"IV",givenAt:"2030-01-02T08:10:00Z",givenBy:STAFF,correctsId:null,correctionReason:null,recordedAt:"2030-01-02T08:11:00Z",...more});
  const read=detail("IN_PROCEDURE",{anaesthesia:[{entryKind:"RECORD",fieldCode:"PULSE",value:"82",observedAt:"2030-01-02T08:05:00Z",clinicianId:STAFF}]});
  const paper=async medicines=>{const p=await page("M14-S05",{detail:read,medicines,times:{timesId:"t1",anaesthesiaStart:"2030-01-02T08:00:00Z",incision:"2030-01-02T08:20:00Z",closure:null,anaesthesiaEnd:null}},{viewerRole:"anaes"});
-  await press(p.host,"Documents");await press(p.host,"Anaesthesia record");await settle();const said=JSON.stringify(papers.at(-1));await p.end();return said;};
+  await press(p.host,"Documents");await press(p.host,"Anaesthesia record");await settle();/* a read without an answer is asked once more before the paper says so */if(medicines==="down"){await act(async()=>new Promise(r=>setTimeout(r,1000)));await settle();}const said=JSON.stringify(papers.at(-1));await p.end();return said;};
  const whole=await paper([given("m1"),given("m2",{dose:"20 mg",correctsId:"m1",correctionReason:"Wrong dose written"})]);
  assert.match(whole,/82/);assert.match(whole,/20 mg · Into a vein/);assert.match(whole,/Marie Test/);assert.match(whole,/Wrong dose written/);
  assert.match(whole,/"text":"10 mg[^"]*","note":"corrected","old":true/,"the corrected dose is struck through");

@@ -35,7 +35,7 @@ test("a record key the proxy would refuse is reduced to the safe alphabet, never
 });
 
 test("one command id per intent, kept after a lost reply", () => {
-  assert.match(trail, /if\(!\/unavailable\|\^5\/\.test\(code\)\)intents\.delete\(intent\)/);
+  assert.match(trail, /if\(!\/unavailable\|answer_lost\|\^5\/\.test\(code\)\)intents\.delete\(intent\)/);
 });
 
 test("V1240 is append-only with FORCE RLS and an outbox in the same schema", () => {

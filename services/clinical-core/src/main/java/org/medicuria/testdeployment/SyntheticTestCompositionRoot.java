@@ -122,9 +122,10 @@ public final class SyntheticTestCompositionRoot {
   // Hospital setting MEDICURIA_CLINICAL_CONSENT_CHECK, read as in every other image. On: the privacy service is asked under the purpose agreed for
   // patient.demographics, and a refusal or no answer refuses the request.
   final org.medicuria.production.ConsentEvidencePort consentAnswer=consent;
-  org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource evidence=org.medicuria.production.ClinicalConsentCheck.on(env)
-   ?new org.medicuria.production.ConsentBackedEvidenceSource((a,patient,capability,now)->consentAnswer.evaluate(a,patient,"patient.demographics",now))
-   :roster.evidence(clock);
+  final var rosterEvidence=roster.evidence(clock);
+  org.medicuria.production.ClinicalConsentCheck.Source evidence=org.medicuria.production.ClinicalConsentCheck.on(env)
+   ?new org.medicuria.production.ConsentBackedEvidenceSource(org.medicuria.production.ConsentEvidencePort.asking(consentAnswer,"patient.demographics"))
+   :rosterEvidence::resolve;
   var keys=new SyntheticKeyResolver(cfg);
   var persistence=new LongitudinalJdbcPersistence(ds,keys);
   EncounterAdmissionGateway gateway=new EncounterAdmissionGateway.CaseStateGateway(new PersistenceStateLoader(persistence));
@@ -311,7 +312,7 @@ public final class SyntheticTestCompositionRoot {
   var acuity=new org.medicuria.triage.TriageAcuityPolicyJdbc(a->()->scoped.forActor(a).open());
   var reader=new org.medicuria.triage.TriageAuthenticatedReadGateway(triagePort);
   var clearance=clearance(env,clock);
-  org.medicuria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence::resolve;
+  org.medicuria.triage.TriageCommandHttpHandler.ClinicalEvidenceSource triageEvidence=evidence;
   var eligibility=new org.medicuria.triage.ConsultationEligibility(a->()->scoped.forActor(a).open(),triagePort,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),clearance,acuity,clock,
     org.medicuria.triage.ConsultationEligibility.holdPeriod(optionalSetting(env,"MEDICURIA_CONSULTATION_HOLD_EXPIRY_HOURS")));
@@ -337,7 +338,7 @@ public final class SyntheticTestCompositionRoot {
   // First delivery: starting a consultation opens the visit it is written in (the ticket's, the patient's open one, or a new one).
   var consultationVisits=new ConsultationVisitOpener(new LongitudinalJdbcProvisioning(ds,keys),chart,
     evidence::resolve,livingPatients,a->()->scoped.forActor(a).open(),ConsultationVisitOpener.reuseWindow(optionalSetting(env,"MEDICURIA_CONSULTATION_VISIT_REUSE_HOURS")));
-  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence::resolve,triageGate,acuity,clock).reading(triagePort)
+  var consultationHandler=new org.medicuria.triage.ConsultationHttpHandler(bearer,eligibility::store,evidence,triageGate,acuity,clock).reading(triagePort)
     .opening(new org.medicuria.triage.ConsultationHttpHandler.EncounterOpener(){
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.time.Instant at){return open(a,ticket,java.util.Set.of(),at);}
      @Override public UUID open(TrustedAccessContext a,org.medicuria.triage.ConsultationJdbc.Entry ticket,java.util.Set<UUID> finished,java.time.Instant at){return consultationVisits.open(a,ticket.entryId(),ticket.patient(),ticket.encounterId(),finished,at);}
@@ -386,7 +387,7 @@ public final class SyntheticTestCompositionRoot {
    patientFacts.apply(a).basics(ids,at).forEach((id,b)->{var m=new java.util.HashMap<String,Object>();m.put("administrativeSex",b.administrativeSex());m.put("ageYears",b.ageYears());m.put("ageEstimated",b.ageEstimated());out.put(id,m);});
    return out;});
   // V531 emergency resuscitation record (drawn 10-emergency "Resuscitation"), same handler as production.
-  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.forActor(a).open()),evidence::resolve,
+  var resuscitations=new org.medicuria.triage.ResuscitationHttpHandler(bearer,a->new org.medicuria.triage.Resuscitations(()->scoped.forActor(a).open()),triageEvidence,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),facilityZone::of,clock);
   // V640 emergency shift handover, same handler as production.
   var shiftHandovers=new org.medicuria.triage.ShiftHandoverHttpHandler(bearer,a->new org.medicuria.triage.ShiftHandovers(()->scoped.forActor(a).open()),evidence::resolve,
@@ -394,7 +395,7 @@ public final class SyntheticTestCompositionRoot {
   var patientCalls=new org.medicuria.triage.PatientCallHttpHandler(bearer,a->new org.medicuria.triage.PatientCalls(()->scoped.forActor(a).open()),evidence::resolve,clock);
   var preAlerts=new org.medicuria.triage.PreAlertHttpHandler(bearer,a->new org.medicuria.triage.PreAlerts(()->scoped.forActor(a).open()),facilityZone::of,clock);
   // V710/V711 emergency case events and settings, same handler as production.
-  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.forActor(a).open()),evidence::resolve,
+  var emergencyCaseEvents=new org.medicuria.triage.EmergencyCaseEventHttpHandler(bearer,a->new org.medicuria.triage.EmergencyCaseEvents(()->scoped.forActor(a).open()),triageEvidence,
     (t,f,p)->triagePort.caseIdsByPatient(t,f,List.of(p),50,true).getOrDefault(p,List.of()),patientFacts,
     a->new org.medicuria.triage.EmergencySettings(()->scoped.forActor(a).open()),facilityZone::of,clock).closingWith(new org.medicuria.triage.TriageOutcomeClosure(triagePort)).withStayEnding(stayEnding);
   var consultationPatients=new org.medicuria.triage.ConsultationPatientSummaryHttpHandler(bearer,eligibility::store,patientFacts,identifierStore,evidence::resolve,clock);

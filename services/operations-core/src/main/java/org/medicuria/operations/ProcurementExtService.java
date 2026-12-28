@@ -77,7 +77,7 @@ public final class ProcurementExtService {
  /** The quotations of a requisition. Needs m21:read. */
  public List<Map<String,Object>> listQuotations(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
-  return store.scoped(actor,()->{req(actor,itemId);return quotations(actor,itemId);});
+  return store.scoped(actor,()->{base.shownRequisition(actor,itemId);return quotations(actor,itemId);});
  }
 
  /** Records whether an approver has a conflict of interest on a requisition. */
@@ -115,7 +115,7 @@ public final class ProcurementExtService {
  /** The conflict declarations of a requisition. Needs m21:read. */
  public List<Map<String,Object>> listDeclarations(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
-  return store.scoped(actor,()->{req(actor,itemId);return declarations(actor,itemId);});
+  return store.scoped(actor,()->{base.shownRequisition(actor,itemId);return declarations(actor,itemId);});
  }
 
  /** Records goods sent back to the supplier. */
@@ -169,7 +169,7 @@ public final class ProcurementExtService {
  /** The returns of a requisition. Needs m21:read. */
  public Map<String,Object> listReturns(OperationWorkflow.Actor actor,UUID itemId){
   actor.require("m21:read");
-  return store.scoped(actor,()->{req(actor,itemId);return returns(actor,itemId);});
+  return store.scoped(actor,()->{base.shownRequisition(actor,itemId);return returns(actor,itemId);});
  }
 
  private void requireSupplier(OperationWorkflow.Actor a,UUID id){

@@ -185,6 +185,12 @@ public class SchedulingStore {
     "AND id=? FOR UPDATE",a.cell(),a.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Denied("not_found");}
  }
+ /** The same resource for a page that only shows it: not locked, so a list never waits for a booking and a booking never waits for a list. */
+ private Map<String,Object> shownResource(Actor a,UUID id){
+  try{
+   return jdbc.queryForMap("SELECT * FROM medicuria_schedule.resources WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+  }catch(EmptyResultDataAccessException e){throw new Denied("not_found");}
+ }
  private void v(Map<String,Object> r,long expected){
   if(expected<1||((Number)r.get("version")).longValue()!=expected)throw new Denied("stale_version");
  }
@@ -681,7 +687,7 @@ public class SchedulingStore {
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
   return scoped(a,()->{
-   var resource=row(a,"resources",resourceId);
+   var resource=shownResource(a,resourceId); // booking locks and checks the slot again
    if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
    boolean rosterRequired=Boolean.TRUE.equals(resource.get("roster_required"));
    String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
@@ -1576,7 +1582,7 @@ public class SchedulingStore {
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
   return scoped(a,()->{
-   row(a,"resources",resourceId);
+   shownResource(a,resourceId);
    var rows=jdbc.queryForList("SELECT id,staff_ref,starts_at,ends_at,array_to_string(qualifications,',') AS quals,source FROM medicuria_schedule.roster_shifts "+
     "WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL AND starts_at<? AND ends_at>? ORDER BY starts_at,id LIMIT ?",
     a.cell(),a.facility(),resourceId,Timestamp.from(to),Timestamp.from(from),limit);

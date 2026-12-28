@@ -25,7 +25,7 @@ import {stockRecordName} from "./stock-office-text";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {listRows} from "./stock-lists";
 import {codeWord,dueDay,matchStateOf,stockDay} from "./stock-words";
-import {facilityDayOf,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityDayOf,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useStockDisplay,useStockRuleOff,useStockUnitNames} from "./StockOfficeShared";
 // S370: record heads carry the icon of their page (the drawn menu icons), not an empty circle.
 import {StockFormBar,StockFormButton,SupplierSteps} from "./StockDrawnForms";
@@ -37,7 +37,7 @@ import {StockLinkedRecords} from "./StockLinkedRecords";
 import {SupplierProfile} from "./SupplierProfile";
 import {DeliveryDateButton,RecordPaymentButton} from "./PurchaseActions";
 import {Facts,PaidPill,To,cutNote,part,rowsOf,useAsked} from "./PurchaseList";
-import {creditWords,ofSupplier,paidState,payWay,recordHref,stoppedWord} from "./purchase-words";
+import {creditWords,ofSupplier,orderOmit,paidState,payWay,recordHref,stoppedWord} from "./purchase-words";
 import {stepHref} from "./open-step";
 import {unreadWords} from "./stock-lists";
 import {OrderSentButton,SubmitRequisitionButton} from "./OrderSentButton";
@@ -64,6 +64,8 @@ function useSupplierName(): (ref: unknown) => string {
 }
 const money: (minor: unknown, currency: unknown, lang: Lang) => string = amountText;
 const dayOf = (v: unknown, lang: Lang) => stockDay(v, lang, facilityDayOf);
+/** Day and hour of a record; a moment sent without a time zone is world time, as in stockDay. */
+const momentOf = (v: unknown) => { const at = str(v).replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"); return showTime(/(?:Z|[+-]\d{2}:?\d{2})$/.test(at) ? at : at + "Z"); };
 const W = {
  en: {loading: "Loading…", noRead: "This record could not be read. This does not mean it does not exist.", denied: "Your job does not include this record.", login: "Sign in again to continue.", off: "Stores is not switched on for this hospital.", unsearched: "This record was not found: only the first 100 of the list were searched.", back: "Back", print: "Print", open: "Open", detail: "Detail", lines: "Lines", history: "History", actions: "Actions", today: "Today this work is done on: ", nothing: "Nothing recorded yet.", record: "Recorded.", refuse: "Refuse", approve: "Approve"},
  fr: {loading: "Chargement…", noRead: "Cet enregistrement n’a pas pu être lu. Cela ne signifie pas qu’il n’existe pas.", denied: "Votre fonction ne donne pas accès à cet enregistrement.", login: "Reconnectez-vous pour continuer.", off: "Le magasin n’est pas activé pour cet hôpital.", unsearched: "Cet enregistrement n’a pas été trouvé : seuls les 100 premiers de la liste ont été cherchés.", back: "Retour", print: "Imprimer", open: "Ouvrir", detail: "Détail", lines: "Lignes", history: "Historique", actions: "Actions", today: "Aujourd’hui, ce travail se fait sur : ", nothing: "Rien d’enregistré pour l’instant.", record: "Enregistré.", refuse: "Refuser", approve: "Approuver"},
@@ -137,7 +139,9 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
   const orders = await listRows(BUY + "orders?limit=100").catch(() => [] as Row[]);
   const order = orders.find(o => str(o.itemId) === itemId) ?? null;
   const comparison = kind === "comparison" ? await call<Row>("M21/procurement/" + itemId + "/quotation-comparison").catch(() => null) : null;
-  return {summary, quotes, order, comparison};
+  // The request itself: why it was asked, and its currency while no order exists yet.
+  const asked = kind === "requisition" ? await call<{fields?: Row}>("M21/items/" + itemId).then(r => r?.fields ?? null).catch(() => null) : null;
+  return {summary, quotes, order, comparison, asked};
  }, [itemId, kind]);
  const title = kind === "comparison" ? (lang === "fr" ? "Comparaison des devis" : "Quotation comparison") : kind === "order" ? (lang === "fr" ? "Bon de commande" : "Purchase order") : (lang === "fr" ? "Demande d’achat" : "Purchase requisition");
  const back = kind === "order" ? "/workforce/procurement/purchase-orders" : kind === "comparison" ? "/workforce/procurement/quotations" : "/workforce/procurement/purchase-requisitions";
@@ -148,18 +152,20 @@ export function RequisitionDetail({itemId, kind}: {itemId: string; kind: "requis
    {backBtn(back, w)}</>}/>
   {read.state.state === "loading" ? <StateMessage kind="loading" lang={lang} message={w.loading}/>
    : read.state.state === "failed" ? <Problem state={read.state} lang={lang} w={w} onRetry={read.load}/>
-   : <>{(() => { const {summary, quotes, order, comparison} = read.state.value;
-    const cur = str(order?.currency);
+   : <>{(() => { const {summary, quotes, order, comparison, asked} = read.state.value;
+    const cur = str(order?.currency) || str(asked?.currency);
     return <>
      {/* The decision of this very record, on its own page: approve or reject a requisition that waits, decide or cancel an order, choose a quotation. */}
      {(kind !== "requisition" || summary?.status === "SUBMITTED") && <StockFormBar page={kind === "requisition" ? "purchase-requisitions" : kind === "order" ? "purchase-orders" : "quotations"} lang={lang} record
-      row={{...(order ?? {}), itemId}} refText={str(order?.purchaseRef)} onSaved={read.load}/>}
+      omit={kind === "order" ? orderOmit(order) : undefined} row={{...(order ?? {}), itemId}} refText={str(order?.purchaseRef)} onSaved={read.load}/>}
      {/* Approved: the order goes to the supplier with one press. */}
      {kind === "requisition" && summary?.status === "DRAFT" && <div className={css.actions}><SubmitRequisitionButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      {summary?.status === "APPROVED" && <div className={css.actions}><OrderSentButton itemId={itemId} lang={lang} onSent={read.load}/></div>}
      {order?.withoutBudget === true && <p className={css.line} role="status">{NO_BUDGET[lang === "fr" ? 1 : 0]}</p>}
      <section className={css.card} aria-label={w.detail}><h2 className={css.cardTitle}>{w.detail}</h2>
       <KV rows={[[lang === "fr" ? "État" : "Status", (kind === "order" && stoppedWord(order, lang === "fr")) || codeWord(summary?.status ?? order?.status, lang)], [lang === "fr" ? "Référence commande" : "Purchase reference", str(order?.purchaseRef)], [lang === "fr" ? "Fournisseur" : "Supplier", supplierLink(order?.supplierRef, str(order?.supplierTitle) || supplierName(order?.supplierRef))],
+       /* The person who approves reads the reason here, not only in the list. */
+       [lang === "fr" ? "Motif" : "Reason", str(asked?.description)],
        ...(kind === "order" && order ? [[lang === "fr" ? "Commandé le" : "Ordered on", dayOf(order.orderedAt, lang)], [lang === "fr" ? "Livraison prévue le" : "Delivery due on", dueDay(order) ? dayOf(dueDay(order), lang) : lang === "fr" ? "Aucun jour convenu" : "No day agreed"], [lang === "fr" ? "Première réception" : "First delivery", dayOf(order.firstReceivedAt, lang)]] as [string, ReactNode][] : []),
        [lang === "fr" ? "Commandé" : "Ordered", money(summary?.orderedMinor ?? order?.amountMinor, cur, lang)], [lang === "fr" ? "Accepté" : "Accepted", money(summary?.acceptedMinor, cur, lang)], [lang === "fr" ? "Facture" : "Invoice", summary?.invoice ? summary.invoice.invoice_ref + " · " + money(summary.invoice.amount_minor, summary.invoice.currency, lang) : "—"], [lang === "fr" ? "Rapprochement à trois" : "Three-way match", summary ? (summary.threeWayAgrees ? (lang === "fr" ? "Concordant" : "Agrees") : summary.withinTolerance ? (lang === "fr" ? `Dans la tolérance (${summary.tolerancePercent ?? ""} %)` : `Within tolerance (${summary.tolerancePercent ?? ""}%)`) : (lang === "fr" ? "Non concordant / en attente" : "Does not agree / waiting")) : "—"]]}/>
       <OtherScreen><Link className={css.link} href={screenPath(kind === "order" ? "M21-S04" : "M21-S02")}>{w.today}{lang === "fr" ? "Écran achats existant" : "Existing buying screen"}</Link></OtherScreen>
@@ -477,7 +483,8 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   const readings = rowsOf(d.readings);
   facts = [[fr ? "Relevés" : "Readings", String(readings.length)]];
   cols = [fr ? "Date et heure" : "Date and time", fr ? "Unité" : "Unit", fr ? "Température" : "Temperature", fr ? "Par" : "By", fr ? "Résultat" : "Result"];
-  rows = readings.map(r => [dayOf(r.recordedAt, lang), str(r.unitCode), `${str(r.temperatureCelsius)} °C`, nameOf(r.recordedBy) || "—", codeWord(r.result, lang)]);
+  // A temperature is worth nothing without its hour: the moment is on the hospital's clock.
+  rows = readings.map(r => [str(r.recordedAt) ? momentOf(r.recordedAt) : "—", str(r.unitCode), `${str(r.temperatureCelsius)} °C`, nameOf(r.recordedBy) || "—", codeWord(r.result, lang)]);
   numeric = [2];
   signs = [fr ? "Saisi par" : "Recorded by", fr ? "Contrôlé par" : "Checked by"];
  } else if (kind === "RECALL_NOTICE") {
@@ -517,7 +524,7 @@ export function OfficeDocPrint({kind, docRef, backHref}: {kind: OfficeKind; docR
   numeric = [3];
   signs = [fr ? "Approuvé par" : "Approved by", fr ? "Témoin" : "Witness"];
  }
- return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? str(rowsOf(d.adjustment)[0]?.recordNo) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : docRef} facts={facts} cols={cols} numeric={numeric} rows={rows} signs={signs} backHref={backHref}/>;
+ return <PrintShell lang={lang} title={title} number={kind === "ADJUSTMENT" ? str(rowsOf(d.adjustment)[0]?.recordNo) : /* A recall is known by its batch; its internal reference is too long to read out. */ kind === "RECALL_NOTICE" ? str((d.recall as Row | undefined)?.recordNo) || str((d.recall as Row | undefined)?.lot) : /* The log of the cold room has no number of its own. */ kind === "TEMPERATURE_LOG" ? "" : docRef} facts={facts} cols={cols} numeric={numeric} rows={rows} signs={signs} backHref={backHref}/>;
 }
 /** Purchase request on paper. */
 export function RequisitionPrint({itemId}: {itemId: string}) {

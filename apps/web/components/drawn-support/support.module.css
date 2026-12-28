@@ -33,6 +33,9 @@
 .regForm :global(.cx-form) input[type=file]{min-height:44px;padding:8px}
 /* The fields most records do not need, and the number of a patient the hospital does not know. */
 .regForm :global(.cx-form) summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text);font-weight:600}
+/* The summary is a flex row, which takes the browser's own arrow away: this one says that more can be opened. */
+.regForm :global(.cx-form) summary::before{content:"";flex:none;inline-size:8px;block-size:8px;margin-inline:3px 9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(-45deg)}
+.regForm :global(.cx-form) details[open]>summary::before{transform:rotate(45deg)}
 .regForm :global(.cx-form) summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .regForm :global(.cx-form) details{border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:0 0 8px;margin:4px 0}
 .notConnected:global(.note),.notConnected{background:var(--warning-bg);color:var(--warning);border:1px solid var(--warning-border);border-radius:6px;padding:8px 12px}

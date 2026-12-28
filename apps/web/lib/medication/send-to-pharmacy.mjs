@@ -63,6 +63,8 @@ export async function sendToPharmacy(call,orderId,commandId,allergiesReadDigest,
 export const dispenseUnitNeeded=(doseUnit,dispenseUnit)=>!String(dispenseUnit??"").trim()&&!["","UNIT"].includes(String(doseUnit??"").trim().toUpperCase());
 /** What to tell the prescriber when the order stayed a draft. */
 export function notSentText(reason,fr){
+ // The signing was sent and its answer was lost (lib/answer-lost.ts): the pharmacy may have it, so it is not called a draft. The next press reads the order first.
+ if(/(?:^|_)answer_lost$/.test(String(reason??"")))return fr?"Nous ne savons pas encore si la pharmacie a reçu cette prescription. Envoyez de nouveau : elle ne sera pas envoyée deux fois. Si le formulaire est fermé, ouvrez Ordonnances et prescriptions.":"We do not know yet whether the pharmacy received this prescription. Send again: it will not be sent twice. If the form is closed, open Orders and prescriptions.";
  const text={
   not_permitted:["Saved as a draft. Your account can prescribe but not authorise; someone who can authorise must send it to the pharmacy.","Enregistrée comme brouillon. Votre compte peut prescrire mais pas autoriser ; une personne habilitée doit l’envoyer à la pharmacie."],
   interaction_blocked:["Saved as a draft, not sent: an interaction on the hospital's list stops this prescription.","Enregistrée comme brouillon, non envoyée : une interaction de la liste de l’hôpital arrête cette prescription."],

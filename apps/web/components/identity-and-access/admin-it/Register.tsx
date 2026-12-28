@@ -168,6 +168,7 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
   {ready&&data.reads[page]?.stepsUnread&&<p className="fnote" role="status">{data.reads[page].stepsUnread==="forbidden"
    ?lang==="fr"?"Cette liste montre ce que le service a enregistré. Les suites notées à la main sur un dossier sont lues par l’administrateur informatique : demandez-lui si un dossier a été clos ainsi.":"This list shows what the service recorded. Follow-ups noted by hand on a record are read by the IT administrator: ask them whether a record was closed that way."
    :lang==="fr"?"Les étapes enregistrées sur ces dossiers n’ont pas pu être lues ; un état peut avoir changé depuis.":"The steps recorded on these records could not be read; a state may have changed since."}</p>}
+  {ready&&data.reads[page]?.missing&&<p className="fnote" role="status">{bi(data.reads[page].missing,lang)}</p>}
   {ready&&page==="audit"&&<p className="fnote">{lang==="fr"?"Cette page montre les 100 dernières écritures. Une recherche vide ici ne prouve rien : pour chercher plus loin, ouvrez ":"This page shows the latest 100 entries. Finding nothing here proves nothing: to search further back, open "}
    <Link className="lnk" href="/workforce/activity-log">{lang==="fr"?"le journal d’activité":"the activity log"}</Link>.</p>}
   {ready&&page==="templates"&&<UsualTemplates lang={lang} onDone={()=>void data.reloadAll()}/>}
@@ -237,7 +238,7 @@ function RecordView({s,page,role,user,row,rights,data,forms,onBack,under}:{under
   {under?<Card title={lang==="fr"?"Accès de ce compte":"Access of this account"} extra={<Pill code={row.st} lang={lang}/>}><div className="cx-row">{buttons}
    {mayAdd&&canCreate(s,role)&&<Btn label={t.correct} icon="pencil" haspopup onClick={()=>forms.correct(row)}/>}<Btn label={t.print} icon="printer" haspopup onClick={print}/></div>{whoTakes}</Card>:<>
   <p className="crumb"><button type="button" className="lnk" onClick={onBack}>{name}</button> / {title}</p>
-  <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&row.at.slice(0,10)].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
+  <Head icon={s.icon} title={title} sub={[row.by&&(lang==="fr"?"par ":"by ")+row.by,row.at&&!Number.isNaN(Date.parse(row.at))&&showTime(row.at,{part:"date"})].filter(Boolean).join(" · ")||undefined} id="admin-it-h"
    acts={<>
     <Pill code={row.st} lang={lang}/>
     {acts.map((a,i)=><Btn key={a.id} primary={i===0} label={stepLabel(page,a,lang)+(forms.noteOnly(a,row)?" — "+t.recordOnly:"")} icon={a.icon} haspopup

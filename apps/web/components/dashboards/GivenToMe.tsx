@@ -58,7 +58,8 @@ function Lists({L,tr,tick,open,reread}:PageProps){
   <Head icon={Inbox} title={tr("Given to me","Confié à moi")} sub={tr("Actions, questions and incidents that management asked you to handle.","Actions, questions et incidents que la direction vous a confiés.")}/>
   <Card title={tr("Actions and questions","Actions et questions")} id="gm-act">
    {actions===null?<StateMessage kind="loading" message={tr("Loading…","Chargement…")} lang={L}/>
-    :!Array.isArray(actions)?<StateMessage kind="unavailable" message={tr("The actions given to you could not be read.","Les actions qui vous sont confiées n’ont pas pu être lues.")} lang={L}/>
+    :actions==="denied"?<StateMessage kind="empty" message={tr("Your account has no list of actions from management, so nothing can be given to you here. The administrator can change this.","Votre compte n’a pas de liste d’actions de la direction : rien ne peut vous être confié ici. L’administrateur peut changer cela.")} lang={L}/>
+    :!Array.isArray(actions)?<StateMessage onRetry={reread} kind="unavailable" message={tr("The actions given to you could not be read.","Les actions qui vous sont confiées n’ont pas pu être lues.")} lang={L}/>
     :actions.length===0?<Empty>{tr("Nothing was given to you.","Rien ne vous a été confié.")}</Empty>
     :<Table cols={cols} rows={actions.map(x=>({key:String(x.actionId),urgent:x.late===true,
      cells:[<><b>{String(x.question??x.title??"")}</b>{x.question!=null&&<small>{tr("A question to you","Une question pour vous")}</small>}{x.doneNote!=null&&<small>{String(x.doneNote)}</small>}</>,
@@ -69,7 +70,7 @@ function Lists({L,tr,tick,open,reread}:PageProps){
   {/* A job without the right to incidents has none to follow up: its page says nothing about them. */}
   {incidents!=="denied"&&<Card title={tr("Incidents to follow up","Incidents à suivre")} id="gm-inc">
    {incidents===null?<StateMessage kind="loading" message={tr("Loading…","Chargement…")} lang={L}/>
-    :!Array.isArray(incidents)?<StateMessage kind="unavailable" message={tr("The incidents given to you could not be read.","Les incidents qui vous sont confiés n’ont pas pu être lus.")} lang={L}/>
+    :!Array.isArray(incidents)?<StateMessage onRetry={reread} kind="unavailable" message={tr("The incidents given to you could not be read.","Les incidents qui vous sont confiés n’ont pas pu être lus.")} lang={L}/>
     :incidents.length===0?<Empty>{tr("No incident to follow up.","Aucun incident à suivre.")}</Empty>
     :<Table cols={[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""]} rows={incidents.map(x=>({key:String(x.incidentId),
      cells:[<><b>{String(x.description??"").slice(0,90)}</b>{x.assignmentNote!=null&&<small>{tr("Asked of you: ","Demandé : ")+String(x.assignmentNote)}</small>}</>,word(INCIDENT_SEVERITIES,x.severity,L),
@@ -87,7 +88,7 @@ function OneIncident({id,L,tr,tick,open,reread}:PageProps&{id:string}){
  const back=<Btn icon={ArrowLeft} label={tr("All given to me","Tout ce qui m’est confié")} href="/workforce/given-to-me"/>;
  if(!one)return <><Head icon={ShieldAlert} title={tr("Incident","Incident")} sub="">{back}</Head>
   {lists.includes(null)?<StateMessage kind="loading" message={tr("Loading…","Chargement…")} lang={L}/>
-   :lists.includes("unavailable")?<StateMessage kind="unavailable" message={tr("The incident could not be read. Try again.","L’incident n’a pas pu être lu. Réessayez.")} lang={L}/>
+   :lists.includes("unavailable")?<StateMessage onRetry={reread} kind="unavailable" message={tr("The incident could not be read. Try again.","L’incident n’a pas pu être lu. Réessayez.")} lang={L}/>
    :<StateMessage kind="denied" message={tr("This incident is not one you reported or were asked to follow up.","Cet incident n’est ni signalé par vous ni confié à vous.")} lang={L}/>}</>;
  const tell=()=>{const command=uuidV4();
   open({title:tr("Add information","Ajouter une information"),intro:String(one.description??"").slice(0,160),submit:tr("Save","Enregistrer"),

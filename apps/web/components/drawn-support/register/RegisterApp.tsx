@@ -19,6 +19,7 @@ import {InFrontDialog} from "../../dashboards/kit";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {isKnownServerCode,serverMessage,refusedMessage} from "../../../lib/clinical/server-message";
+import {LOST_CODE} from "../../../lib/answer-lost";
 import {localiseDeep,useCurrencyCode} from "../../../lib/facility-currency";
 import {showTime} from "../../../lib/facility-profile";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
@@ -192,6 +193,8 @@ function RegisterView({spec,screen:drawnScreen,recordKey}:{spec:RegSpec;screen:R
   setNotice(null);
   if(!fn||!isQuick(a,conn?.quick,!!conn?.actFields?.(x,a.id,state.ctx).length)){setDialog({kind:"act",step:a,row:x});return;}
   if(runningNow.current)return;
+  // As in the form: offline before anything is sent, so nothing was saved and "it may be saved" would be wrong.
+  if(navigator.onLine===false){setNotice({ok:false,text:r.offline});return;}
   runningNow.current=true;setRunning(x.key+a.id);
   try{
    const res=await fn(x,{},state.ctx);
@@ -335,10 +338,13 @@ const ANSWER_LOST=/^(?:operations|insurance|referrals?)_(?:upstream_)?unavailabl
 function refusalText(res:Extract<ActResult,{ok:false}>,lang:Lang):string{
  const r=R[lang],own=refusedWords(res.error,lang);
  if(own)return r.notSaved+own;
- if(res.error==="blood_bank_answer_lost")return r.answerLost;
+ // Every service has its own code for a save whose answer was lost: it may be saved, so never "Nothing was saved" (it was said of a vehicle that was saved).
+ if(LOST_CODE.test(res.error))return r.answerLost;
  // The answer did not come back: the service may have saved it all the same, so "Not saved" would be a guess and invite a second record.
  if(ANSWER_LOST.test(res.error)&&(res.status===503||res.status===0&&(typeof navigator==="undefined"||navigator.onLine)))return r.answerLost;
- return res.status===0?r.offline:res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
+ // No status: nothing was sent (a list needed first could not be read). It is "offline" only when the device is; otherwise the refusal says its own reason.
+ if(res.status===0&&(res.error==="offline"||typeof navigator!=="undefined"&&navigator.onLine===false))return r.offline;
+ return res.status===401?r.login:res.status===403&&!isKnownServerCode(res.error)?r.denied:res.error==="stale_version"?r.changed:
   // The mismatch itself was saved: "Not saved" would send the bag back to the bed.
   res.error==="bedside_identity_mismatch"?serverMessage(res.error,lang):refusedMessage(r.notSaved,res.error,lang);
 }
@@ -420,6 +426,8 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
   if(tick&&!input.ok){setErr(r.tickIt);return;}
   if(step?.reason&&!String(input.why??"").trim()){setErr(r.fillIn+r.reasonNote);return;}
   if(!fn)return;
+  // Known to be offline before anything is sent: only then is "Nothing was saved" certain.
+  if(navigator.onLine===false){setErr(r.offline);return;}
   sending.current=true;setBusy(true);setErr("");
   try{
    const res=await fn(input);

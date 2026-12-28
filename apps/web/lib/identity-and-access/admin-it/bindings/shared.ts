@@ -11,7 +11,7 @@ import {OperationsError} from "../../../facility-configuration/api";
 export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
 
 /** stepsUnread: the list was read, but not the steps recorded on its records, so a state may be older than shown. */
-export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error";/** The service may hold more records than these. */cut?:boolean}|{ok:false;kind:Kind;code:string};
+export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error";/** The service may hold more records than these. */cut?:boolean;/** A second list of this page that did not answer: named, so that the page never seems complete. */missing?:Bi}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
 export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
 export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string};
@@ -84,14 +84,18 @@ const GENERIC:Record<string,string>={
 };
 export const stateOf=(code:unknown)=>{const c=s(code).toUpperCase();return GENERIC[c]??(c||"OPEN");};
 
+/** What a service or its web door answers when this part is not switched on or not installed here: no fault, and asking again cannot help. */
+const NOT_HERE=/not_configured|not_enabled|unconfigured|not_deployed|(?:^|_)gated?(?:_|$)|^module_not_authorized$|^cell_not_integrated$/;
+/** No answer is "offline" only when this device has no network; a slow or restarting service is a failed read. */
+const noNetwork=()=>typeof navigator!=="undefined"&&navigator.onLine===false;
 /** A refused or failed read, as the register's page words it. */
 export function fromStatus(status:number,code:string):{ok:false;kind:Kind;code:string}{
- const off=/not_configured|not_enabled|gate|unconfigured/.test(code);
- return {ok:false,code,kind:off?"off":status===401?"signin":status===403?"forbidden":status===0||code==="offline"?"offline":"error"};
+ const off=NOT_HERE.test(code);
+ return {ok:false,code,kind:off?"off":status===401?"signin":status===403?"forbidden":code==="offline"||(status===0&&noNetwork())?"offline":"error"};
 }
 export const fromKind=(f:{kind:string;status:number;code:string}):{ok:false;kind:Kind;code:string}=>({
   ok:false,code:f.code,
-  kind:f.kind==="unauthorized"?"signin":f.kind==="forbidden"?"forbidden":f.kind==="offline"?"offline":f.kind==="notconfigured"?"off":"error"});
+  kind:f.kind==="unauthorized"?"signin":f.kind==="forbidden"?"forbidden":f.kind==="offline"?"offline":f.kind==="notconfigured"||NOT_HERE.test(f.code)?"off":"error"});
 export const fromThrown=(e:unknown):{ok:false;kind:Kind;code:string}=>e instanceof OperationsError?fromStatus(e.status,e.message):fromStatus(0,"unavailable");
 export type Plain={ok:true;status:number;data:unknown}|{ok:false;status:number;code?:string;error?:string;kind?:string};
 

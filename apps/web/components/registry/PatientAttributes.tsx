@@ -109,7 +109,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dirty&&ready&&<p role="status">{copy.dirty}</p>}
-  {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+  {failed&&denied.current?<p className={styles.muted} role="status">{t.unavailable}</p>/* a refusal is not an outage */:failed?<div role="alert"><RefusalState kind="unreachable"/><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{copy.retry}</button></div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
    <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button className={act.secondary} type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.retire}</button></>}</li>)}</ul>)}
   {editable&&!failed&&<fieldset disabled={busy||!ready}>
    <Text id="at-why" label={t.reason} value={ready?why:""} onChange={value=>{setWhy(value);setNotice("");}}/>

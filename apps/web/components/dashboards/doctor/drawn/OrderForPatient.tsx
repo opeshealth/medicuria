@@ -7,7 +7,8 @@
  */
 import {identityAge} from "../../../../lib/consultation/queue-row-words.mjs";
 import {useEffect,useMemo,useState} from "react";
-import {FlaskConical,Pill as PillIcon,Radiation,Stethoscope} from "lucide-react";
+import {FlaskConical,Pill as PillIcon,Radiation,RefreshCw,Stethoscope} from "lucide-react";
+import {fetchTwice} from "../../../../lib/read-again.mjs";
 import {bff} from "../../../../lib/clinical-bff";
 import {call} from "../../../../lib/content/client";
 import {medicationCall} from "../../../../lib/medication/client";
@@ -40,7 +41,8 @@ const T={
 } as const;
 const text=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
 const getJson=async(url:string):Promise<{status:number;body:Record<string,unknown>|null}>=>{
- try{const r=await fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});return {status:r.status,body:r.ok?await r.json() as Record<string,unknown>:null};}catch{return {status:0,body:null};}
+ const r=await fetchTwice(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}}),ok=r.status>=200&&r.status<300;
+ return ok&&r.body===null?{status:0,body:null}:{status:r.status,body:ok?r.body as Record<string,unknown>:null};
 };
 /** What the form shows beside its fields: where the patient is, the allergies, the last weight and the diagnoses. A read that failed is said, never shown as "none". */
 async function readFacts(patient:string,encounter:string,lang:Lang):Promise<Facts>{
@@ -97,7 +99,7 @@ export function PrescriptionPrint({lang,patient:given,orderId,onClose}:{lang:Lan
 export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="",onClose,onSent}:{lang:Lang;kind?:OrderKind;/** "" asks for the patient. */patient?:string;/** The earlier order to fill the form from. */orderId?:string;onClose:()=>void;
  /** After a confirmed order: the list is read again. */onSent:(message:string)=>void}){
  const t=T[lang],[kind,setKind]=useState<OrderKind>(first),[patient,setPatient]=useState(given.toLowerCase());
- const [visits,setVisits]=useState<Visit[]|"reading"|"failed">("reading"),[encounter,setEncounter]=useState("");
+ const [visits,setVisits]=useState<Visit[]|"reading"|"failed">("reading"),[turn,setTurn]=useState(0),[encounter,setEncounter]=useState("");
  const [facts,setFacts]=useState<Facts|null>(null),[fill,setFill]=useState<OrderFill|null>(null);
  const who=usePatientIdentities(patient?[patient]:[])[patient],note=useVisitNote(patient,encounter,false);
  useEffect(()=>{
@@ -111,7 +113,7 @@ export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="
    setVisits(open);if(open.length===1)setEncounter(open[0].encounterId);
   });
   return()=>{live=false;};
- },[patient]);
+ },[patient,turn]);
  useEffect(()=>{
   setFacts(null);setFill(null);
   if(!patient||!encounter)return;
@@ -132,7 +134,7 @@ export function OrderForPatient({lang,kind:first="rx",patient:given="",orderId="
   {!orderId&&<div role="group" aria-label={t.kind} className={cx.acts}>{([["rx",PillIcon],["lab",FlaskConical],["img",Radiation]] as const).map(([key,icon])=>
    <button key={key} type="button" className={cx.sm+(kind===key?" "+cx.p:"")} aria-pressed={kind===key} onClick={()=>setKind(key)}><Ic icon={icon}/>{t.kinds[key]}</button>)}</div>}
   {!given&&<PatientPicker id="no-patient" lang={lang} label={t.patient} value={patient} onChange={v=>setPatient(v.toLowerCase())}/>}
-  {patient&&(visits==="failed"?<p role="alert">{t.failed}</p>
+  {patient&&(visits==="failed"?<><p role="alert">{t.failed}</p><Acts><Btn icon={RefreshCw} onClick={()=>setTurn(n=>n+1)}>{lang==="fr"?"Réessayer":"Try again"}</Btn></Acts></>
    :visits==="reading"||encounter?<p role="status">{t.reading}</p>
    :visits.length===0?<><p role="status">{t.none}</p><Acts><PatientTaskLink screen="M05-S01" query={CONSULT_PRESS} patient={patient} className={cx.sm+" "+cx.p}><Ic icon={Stethoscope}/>{t.consult}</PatientTaskLink></Acts></>
    :<div role="group" aria-label={t.visit}><p><b>{t.visit}</b></p><Acts>{visits.map(v=><Btn key={v.encounterId} icon={Stethoscope} onClick={()=>setEncounter(v.encounterId)}>{t.started.replace("{t}",v.startedAt?showTime(v.startedAt):"—")}</Btn>)}</Acts></div>)}

@@ -1,8 +1,13 @@
 /** Same-origin browser client for the M07 allergies BFF. Never builds scope (tenant, facility, actor): the server derives it from the staff session. */
 import {csrfHeader} from "../clinical-bff";
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice,unanswered} from "../read-again.mjs";
 export type AllergyResult<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-export async function allergyCall<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;ifMatch?:number}):Promise<AllergyResult<T>>{
+/** A service that starts slowly may miss the first question: a read is asked once more by itself, a command never. */
+export function allergyCall<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;ifMatch?:number}):Promise<AllergyResult<T>>{
+ return method==="GET"?readTwice(()=>askOnce<T>(method,route,opts),{again:r=>!r.ok&&unanswered(r)}):askOnce<T>(method,route,opts);
+}
+async function askOnce<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;ifMatch?:number}):Promise<AllergyResult<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());}

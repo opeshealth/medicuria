@@ -33,6 +33,8 @@ import {TabPanel} from "../dashboards/kit/Controls";
 import {queueAcuity} from "../../lib/dashboards/doctor.mjs";
 import {screenRoute} from "../../lib/dashboards/triage.mjs";
 import {FinishConsultationDialog} from "../encounters/OwnConsultations";
+import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import q from "./ConsultationQueue.module.css";
 
 /**
@@ -54,7 +56,7 @@ type Entry={entryId:string;patientId:string;encounterId?:string|null;triageCaseI
  pausedAt?:string|null;returnOf?:string|null;returnTo?:string|null;returnedAt?:string|null};
 /** A row as shown: `gone` marks a patient who left the queue while the list was held in place. */
 type Row=Entry&{gone?:boolean};
-type Data={entries:Entry[];assignedPoints:number;hidden:number;truncated:boolean};
+type Data={entries:Entry[];assignedPoints:number;hidden:number;/** Those of hidden whose consent check gave no answer; absent from an older service. */consentUnanswered?:number;truncated:boolean};
 /** The drawing's five stage tabs. The queue API fills "Waiting" and "In consultation"; "Awaiting investigations", "Results ready" and
  * "Completed" need data the queue does not send yet: their tabs are drawn, carry no count, and say "Not available yet" (never an empty list). */
 type QueueStage="waiting"|"in_consultation"|"investigations"|"results"|"completed";
@@ -326,16 +328,18 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
  const {stages,awaiting,read:readLater}=useStageReads(!onPage&&state!=="loading",reload);
  const investigations=useMemo<Investigations>(()=>({phase:awaiting.phase,count:awaiting.phase==="ready"?awaiting.rows.length:null,partial:awaiting.partial}),[awaiting]);
  /** The open later stage: how its read went, its lines and what may be missing. Null while a stage of the queue itself is open. */
- const laterStage=():{phase:StagePhase;lines:StageLine[];partial:boolean;hidden:number;heading:string;words:string}|null=>{
-  if(stage==="investigations")return {phase:awaiting.phase,partial:awaiting.partial,hidden:stages.data?.hidden??0,heading:t.colWaitingFor,words:t.tabInvestigations.toLocaleLowerCase(),
+ const laterStage=():{phase:StagePhase;lines:StageLine[];partial:boolean;hidden:number;unanswered:number;heading:string;words:string}|null=>{
+  if(stage==="investigations")return {phase:awaiting.phase,partial:awaiting.partial,hidden:stages.data?.hidden??0,unanswered:stages.data?.unanswered??0,heading:t.colWaitingFor,words:t.tabInvestigations.toLocaleLowerCase(),
    lines:awaiting.rows.map((r):StageLine=>({key:r.patientId,patientId:r.patientId,what:<><span>{r.names.join(", ")||t.noTestName}</span>{r.since&&<small className={q.sub}>{t.since} {showTime(r.since)}</small>}</>,tone:"warning",state:t.requested,open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
-  if(stage==="results")return {phase:results?.phase??"denied",partial:false,hidden:0,heading:t.colResult,words:t.stageResults,
+  if(stage==="results")return {phase:results?.phase??"denied",partial:false,hidden:0,unanswered:0,heading:t.colResult,words:t.stageResults,
    lines:(results?.rows??[]).map((r):StageLine=>({key:r.key,patientId:r.patientId,what:<span>{r.what}</span>,tone:r.critical?"critical":"routine",state:r.critical?t.critical:t.newResult,open:{screen:r.screen,order:r.orderId,result:r.result},back:true}))};
-  if(stage==="completed")return {phase:stages.phase,partial:false,hidden:stages.data?.hidden??0,heading:t.colDiagnosis,words:t.stageCompleted,
+  if(stage==="completed")return {phase:stages.phase,partial:false,hidden:stages.data?.hidden??0,unanswered:stages.data?.unanswered??0,heading:t.colDiagnosis,words:t.stageCompleted,
    lines:(stages.data?.completed??[]).map((r):StageLine=>({key:r.entryId,patientId:r.patientId,what:<VisitDiagnosis encounterId={r.encounterId} t={t}/>,tone:"ok",state:t.endedAt.replace("{time}",r.endedAt?showTime(r.endedAt,{part:"time"}):"—"),open:{screen:"M01-S03",encounter:r.encounterId},back:true}))};
   return null;
  };
  const stageView=laterStage();
+ // A patient nobody could check is not "outside your care area": the two reasons are said apart.
+ const unchecked=consentUnanswered(data),outside=Math.max(0,(data?.hidden??0)-unchecked),stageOutside=Math.max(0,(stageView?.hidden??0)-(stageView?.unanswered??0));
  const stagePages=Math.max(1,Math.ceil((stageView?.lines.length??0)/PAGE_SIZE)),stagePage=Math.min(page,stagePages-1),stageAt=stagePage*PAGE_SIZE,stageLines=stageView?.lines.slice(stageAt,stageAt+PAGE_SIZE)??[];
  // Names are read for the queue and for the lines on screen, not for every patient of a long later stage.
  const who=usePatientIdentities([...(data?.entries??[]).map(e=>e.patientId),...(stageView?.lines??[]).map(r=>r.patientId)]);
@@ -527,14 +531,16 @@ export function ConsultationQueue({lang,onRead,reload,headerAction,otherDay=fals
      {stageView.phase==="login"&&<StateMessage kind="login" message={t.session} action={signIn}/>}
      {stageView.phase==="ready"&&<>
       {stageView.partial&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{t.stagePartial}</p>}
-      {stageView.hidden>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{t.stageHidden.replace("{n}",String(stageView.hidden))}</p>}
-      {stageLines.length?<div className={q.zone}><StageTable lines={stageLines} first={stageAt} heading={stageView.heading} names={who} same={same} lang={lang} t={t} onBack={()=>void load()}/></div>:<StateMessage kind="empty" message={t.stageEmpty}/>}
+      {stageOutside>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{t.stageHidden.replace("{n}",String(stageOutside))}</p>}
+      <ConsentCheckNotice count={stageView.unanswered} lang={lang} onRetry={()=>void readLater()}/>
+      {stageLines.length?<div className={q.zone}><StageTable lines={stageLines} first={stageAt} heading={stageView.heading} names={who} same={same} lang={lang} t={t} onBack={()=>void load()}/></div>:!stageView.unanswered&&<StateMessage kind="empty" message={t.stageEmpty}/>}
      </>}
     </div>}
     {readStage&&entries.length===0&&(data.assignedPoints===0?<StateMessage kind="unavailable" message={t.noPoint}/>:
       data.hidden===0&&<StateMessage kind="empty" message={t.empty}/>)}
     {readStage&&entries.length>0&&shown.rows.length===0&&!change&&<StateMessage kind="empty" message={t.stageEmpty}/>}
-    {readStage&&data.hidden>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{data.hidden===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(data.hidden))}</p>}
+    {readStage&&outside>0&&<p className={q.note} role="note"><CircleAlert aria-hidden="true"/>{outside===1?t.hiddenOne:t.hiddenMany.replace("{n}",String(outside))}</p>}
+    {readStage&&<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>void load()}/>}
     {readStage&&data.truncated&&<p className={q.hint} role="note">{t.truncated}</p>}
     {/* Enter held down does not press the next button that takes the focus. */}
     <div ref={zone} className={q.zone} onKeyDown={event=>{if(event.repeat&&event.key==="Enter"&&(event.target as HTMLElement).closest("button,a"))event.preventDefault();}}>

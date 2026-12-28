@@ -1219,6 +1219,7 @@ services/operations-core/db/migration/V181__m31_native_signatures.sql
 services/operations-core/db/migration/V182__m14_operative_summary_versions.sql
 services/operations-core/db/migration/V1830__m14_steriliser_equipment_record.sql
 services/operations-core/db/migration/V183__m31_signing_settings.sql
+services/operations-core/db/migration/V1840__m19_notes_of_a_charge.sql
 services/operations-core/db/migration/V191__m37_provider_account_quota.sql
 services/operations-core/db/migration/V192__m37_local_escalation.sql
 services/operations-core/db/migration/V193__m37_facility_delivery_limits.sql
@@ -1361,6 +1362,7 @@ services/operations-core/db/undo/U1794__m21_the_drawn_match_opens_the_payment_an
 services/operations-core/db/undo/U1810__m14_m15_m25_facts_about_a_patient_record.sql
 services/operations-core/db/undo/U1811__m15_lab_results_of_one_patient.sql
 services/operations-core/db/undo/U1830__m14_steriliser_equipment_record.sql
+services/operations-core/db/undo/U1840__m19_notes_of_a_charge.sql
 services/pharmacy-core/db/migration/V001__m13_foundation_governed_configuration_audit.sql
 services/pharmacy-core/db/migration/V002__m13_medication_stock_ledger.sql
 services/pharmacy-core/db/migration/V003__m13_dispensing_release_handover.sql

@@ -21,7 +21,7 @@ This folder is that starting point. It holds three pages:
 One workflow: a patient arrives at triage, the nurse signs the assessment and sends the patient to a doctor, the patient appears in the doctor's queue, the doctor calls the patient, starts the consultation, writes a note and finishes.
 
 <!-- BEGIN GENERATED: contract -->
-Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.8.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
+Contract file: [`contracts/openapi/medicuria-triage-to-consultation-v1.json`](../../contracts/openapi/medicuria-triage-to-consultation-v1.json). Contract version 1.9.0, OpenAPI 3.1.0, 19 operations. Reference page: [triage-to-consultation.md](triage-to-consultation.md).
 <!-- END GENERATED: contract -->
 
 "Contract-backed" has a precise meaning here:
@@ -69,11 +69,11 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m02-scheduling-v1.yaml`](../../contracts/openapi/medicuria-m02-scheduling-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-acuity-policy-v1.yaml`](../../contracts/openapi/medicuria-m03-acuity-policy-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-arrival-identify-v1.yaml`](../../contracts/openapi/medicuria-m03-arrival-identify-v1.yaml) | 3.1.0 | 1.6.0 |
-| [`medicuria-m03-doctor-home-v1.json`](../../contracts/openapi/medicuria-m03-doctor-home-v1.json) | 3.1.0 | 1.0.0 |
-| [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.2.0 |
+| [`medicuria-m03-doctor-home-v1.json`](../../contracts/openapi/medicuria-m03-doctor-home-v1.json) | 3.1.0 | 1.1.0 |
+| [`medicuria-m03-emergency-case-events-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-case-events-v1.yaml) | 3.1.0 | 1.3.0 |
 | [`medicuria-m03-emergency-intake-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-intake-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-emergency-pre-alerts-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-pre-alerts-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m03-emergency-resuscitation-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-resuscitation-v1.yaml) | 3.1.0 | 1.0.0 |
+| [`medicuria-m03-emergency-resuscitation-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-resuscitation-v1.yaml) | 3.1.0 | 1.1.0 |
 | [`medicuria-m03-emergency-shift-handover-v1.yaml`](../../contracts/openapi/medicuria-m03-emergency-shift-handover-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m03-queue-annotations-v1.yaml`](../../contracts/openapi/medicuria-m03-queue-annotations-v1.yaml) | 3.1.0 | 0.1.0 |
 | [`medicuria-m03-triage-restricted-v1.yaml`](../../contracts/openapi/medicuria-m03-triage-restricted-v1.yaml) | 3.1.0 | 0.58.0 |

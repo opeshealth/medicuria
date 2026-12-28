@@ -36,7 +36,7 @@ import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access"
 import {paperTable,printNurse,type NursePaper} from "../nursing/NursePrintSheet";
 import type {Cell,Section} from "../print/print-doc";
 import {anaesthesiaPart,assessmentPart,consentPart} from "./theatre-papers";
-import {get} from "./theatre-data";
+import {fetchTwice,get} from "./theatre-data";
 import {Card,Chips,Empty,Head,Line,Pill,Table as DTable,type PillTone} from "../drawn-work/DrawnWork";
 import {DrawnDialog,Kv,PTabs,Profile,Stack,Timeline,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
@@ -93,10 +93,10 @@ async function call<T>(path:string,body?:unknown,signal?:AbortSignal):Promise<T>
  // A save whose answer was lost may be saved: the page says that it is not known yet, and the next press is the same command (lib/answer-lost.ts).
  const method=body===undefined?"GET":"POST",sent=body===undefined?null:sameCommand("operations",method,"M14/"+path,body,"");
  const refused=(code:string)=>{const error=answerCode("operations",method,path,code);sent?.settle(error);return error;};
- const asked=fetch(base+path,{method,credentials:"same-origin",cache:"no-store",signal,
+ const send=()=>fetch(base+path,{method,credentials:"same-origin",cache:"no-store",signal,
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
   ...(body===undefined?{}:{body:JSON.stringify(sent?sent.command.body:body)})});
- const res=sent?await asked.catch(()=>{throw Object.assign(new Error(refused("operations_unavailable")),{status:0});}):await asked;
+ const res=sent?await send().catch(()=>{throw Object.assign(new Error(refused("operations_unavailable")),{status:0});}):await fetchTwice(send,signal);
  let value:unknown=null;
  try{value=await res.json();}catch{/* handled below */}
  if(!res.ok){
@@ -160,6 +160,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  const detailFence=useRef(new LoadFence());
  const setSelected=(id:string)=>{carried=id?{id,expires:Date.now()+300_000}:null;if(id!==selectedRef.current){detailFence.current.cancel();setDetails(null);setCtab("");}selectedRef.current=id;setSelectedId(id);};
  const [details,setDetails]=useState<Details|null>(null);
+ // A link inside the app draws this page before the address bar follows, so the first look above can miss the case: it is asked for once more here.
+ useEffect(()=>{const asked=askedCase();if(asked&&asked!==selectedRef.current)setSelected(asked);},[]);// eslint-disable-line react-hooks/exhaustive-deps
  const [notice,setNotice]=useState<{kind:"ok"|"error";text:string}|null>(null);
  const [busy,setBusy]=useState(false);
  /** The case refused as not paid, and the reason to go on. */
@@ -184,6 +186,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  useEffect(()=>{if(!bookOpen)setFromCall(false);},[bookOpen]);
  // M14-S02: patients the emergency department or maternity sent to theatre (13-H4, 13-H11), waiting until the surgeon books the case.
  const [sentIn,setSentIn]=useState<Row[]|null>(null),[sentInMore,setSentInMore]=useState(false);
+ /** Parts of the page that gave no answer: the rest is shown, and the page says what is missing. */
+ const [partUnread,setPartUnread]=useState(false);
+ const mayBook=useMayRead("theatreBook");
  // The request a booking answers; once the case exists the request is ended with it, so it leaves the waiting list.
  const [fromRequest,setFromRequest]=useState<{id:string}|null>(null);
  const [closing,setClosing]=useState<string>("");
@@ -199,7 +204,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
  // A refresh after a command keeps the screen mounted, so a refused or partial step never wipes what was typed elsewhere.
  const loadAll=useCallback(async(quiet?:boolean)=>{
   if(quiet!==true)setPhase("loading");
-  const optional=(path:string)=>call<Row[]>(path).catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
+  let unread=false;
+  // One list that is refused is left out; one that gives no answer is said, and never closes the whole page.
+  const part=(e:unknown)=>{const k=errorKind(e);if(k==="unauthenticated")throw e;if(k!=="forbidden")unread=true;return null;};
+  const optional=(path:string)=>call<Row[]>(path).catch(part);
   let mine:Row[]|null=null;
   try{
    // Only what this job may read is asked. Without the theatre record, a person who receives patients keeps the handovers; anyone else is told.
@@ -207,15 +215,16 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    if(!record&&screen!=="M14-S06"){setPhase("forbidden");return;}
    if(screen==="M14-S02"){
     // Read for anyone allowed to book; refused (no right) leaves the list hidden, never an error on the screen.
-    const waitingRequests=await call<{items:Row[];truncated:boolean}>("theatre-requests").catch((e:unknown)=>{if(errorKind(e)==="forbidden")return null;throw e;});
-    setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);
+    const waitingRequests=mayRead("theatreBook")?await call<{items:Row[];truncated:boolean}>("theatre-requests").catch(part):null;
+    if(waitingRequests||!unread){setSentIn(waitingRequests?waitingRequests.items:null);setSentInMore(waitingRequests?.truncated===true);}
    }
    if(screen==="M14-S06"){
     // Who hands over may also be the receiver, where the hospital lets one person do both: their own list is read too.
     const [inbox,staff]=await Promise.all([mayRead("theatreIncoming")||mayRead("theatreReceivers")?optional("handovers/incoming"):null,mayRead("theatreReceivers")?optional("handovers/receivers"):null]);
-    mine=inbox;setIncoming(inbox??[]);setReceivers(staff);
+    mine=inbox;if(inbox||!unread)setIncoming(inbox??[]);if(staff||!unread)setReceivers(staff);
    }
-   if(!record){setReceiverOnly(!!mine);setPhase(mine?"ready":"forbidden");return;}
+   setPartUnread(unread);
+   if(!record){if(!mine&&unread){if(quiet!==true)setPhase("unavailable");return;}setReceiverOnly(!!mine);setPhase(mine?"ready":"forbidden");return;}
    const [c,st,list]=await Promise.all([call<ConfigRow[]>("config"),call<Record<string,number>>("config/status"),
     theatreCases(path=>call<CaseRow[]>(path))]);
    setConfig(c);setStatus(st);setCases(list);setReceiverOnly(false);setPhase("ready");
@@ -278,7 +287,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
   taken.current=true;
   const handed=takeActivePatient()?.patient,asks=new URLSearchParams(fullAddress().search);
   // "Book a procedure" on the home asks for the form itself, not for this list.
-  if(!handed){if(asks.get("book")==="1")setBookOpen(true);return;}
+  if(!handed){if(asks.get("book")==="1"&&mayBook)setBookOpen(true);return;}
+  if(!mayBook)return;
   const request=(sentIn??[]).find(r=>String(r.patientRef??"").toLowerCase()===handed);
   setPatient(handed);setExternal(false);setExternalRef("");setFromRequest(request?{id:String(request.requestId)}:null);setFromCall(asks.get("urgent")==="1");setBookOpen(true);
  },[screen,phase,sentIn]);
@@ -368,7 +378,10 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
    const step=async(run:()=>Promise<unknown>)=>{try{await run();}catch(e){refused=errorText(e instanceof Error?e.message:"operations_unavailable",locale);}};
    // The request leaves the waiting list with the new case (same patient; the service checks it).
    if(request)await step(()=>send("theatre-requests/"+request+"/close",{caseId}));
-   const before=refused;if(place)await step(()=>send("cases/"+caseId+"/schedule",{...place,expectedVersion:booked.reply?.version??1}));
+   // The booking itself is saved; the room and time may belong to another person.
+   let othersStep=false;
+   const before=refused;if(place)await step(()=>send("cases/"+caseId+"/schedule",{...place,expectedVersion:booked.reply?.version??1}).catch((e:unknown)=>{othersStep=errorKind(e)==="forbidden";throw e;}));
+   if(othersStep)refused=locale==="fr"?"L’opération est enregistrée, sans salle ni heure : c’est le chirurgien de l’opération qui les donne.":"The operation is booked, without a room or a time: the surgeon of the operation gives them.";
    clear();
    saidNext=refused?{kind:"error",text:refused}:{kind:"ok",text:t.done};
    // With its room and time the next step is the consent; without them it is the room and time.
@@ -675,6 +688,9 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" aria-expanded={configOpen} onClick={()=>setConfigOpen(true)}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></button></div></section>}
    {selected===""&&!bookOpen&&!closing&&<div role="status" aria-live="polite">{notice&&(notice.kind==="error"?<StateMessage kind="error" message={notice.text}/>:<Line>{notice.text}</Line>)}</div>}
 
+   {partUnread&&<p className="fnote" role="alert">{screen==="M14-S02"?(locale==="fr"?"Les patients envoyés au bloc n’ont pas pu être lus. Cela ne veut pas dire qu’il n’y en a pas : demandez aux urgences et à la maternité.":"The patients sent to theatre could not be read. This does not mean there is none: ask the emergency department and maternity.")
+    :(locale==="fr"?"Les transmissions en attente ou le personnel de service n’ont pas pu être lus. Le reste de la page est à jour.":"The handovers that wait or the staff on shift could not be read. The rest of the page is up to date.")}</p>}
+
    {screen==="M14-S02"&&selected===""&&<>
     {sentIn&&<Card id="m14-sent-in" title={locale==="fr"?"Patients envoyés au bloc":"Patients sent to theatre"}>
      <p className="fnote">{locale==="fr"?"Envoyés par les urgences ou la maternité. Programmez l’acte ou fermez la demande avec la raison.":"Sent by the emergency department or maternity. Book the procedure or close the request with the reason."}</p>
@@ -701,8 +717,8 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
       {submit(locale==="fr"?"Fermer la demande":"Close the request",<X aria-hidden="true"/>,busy)}
      </form></DrawnDialog>}
     <Card id="m14-booking" title={w("Booking")}>
-     <p className="fnote">{w("The system refuses two cases in one room at the same time.")}</p>
-     <div className="cx-row"><button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled} onClick={()=>{setFromRequest(null);setBookOpen(true);}}><CalendarPlus aria-hidden="true"/><span>{w("Fill in the booking")}</span></button></div>
+     <p className="fnote">{mayBook?w("The system refuses two cases in one room at the same time."):locale==="fr"?"Votre poste ne permet pas de programmer une opération. Demandez au chirurgien ou au responsable du service.":"Your job may not book an operation. Ask the surgeon or the ward manager."}</p>
+     <div className="cx-row"><button type="button" className="button-primary b" aria-haspopup="dialog" disabled={disabled||!mayBook} onClick={()=>{setFromRequest(null);setBookOpen(true);}}><CalendarPlus aria-hidden="true"/><span>{w("Fill in the booking")}</span></button></div>
     </Card>
     {worklist(["PROPOSED","BOOKED","PRE_OP_VERIFIED","IN_PROCEDURE","RECOVERY"])}
    </>}
@@ -715,6 +731,7 @@ export function M14Workbench({screen,locale:initial,viewerRole=null}:{screen:Scr
     {caseDialog(caseRow&&details&&{summary:<>
      {/* Drawn "Reschedule": a BOOKED case takes a new room and time through the same form and the same server checks (V081 allows BOOKED to BOOKED). */}
      {details.case.displacedAt?<Line>{(locale==="fr"?"Une urgence a pris la salle. Donnez une nouvelle heure. Motif : ":"An emergency took the room. Give a new time. Reason: ")+s(details.case.displaceReason)}</Line>:null}
+     {!may("schedule")&&caseRow.state==="PROPOSED"&&<Line>{locale==="fr"?"Il manque la salle et l’heure : c’est le chirurgien de l’opération qui les donne.":"The room and the time are missing: the surgeon of the operation gives them."}</Line>}
      {may("schedule")&&["PROPOSED","BOOKED","PRE_OP_VERIFIED"].includes(String(caseRow.state))&&<form className="cx-form" noValidate onSubmit={form((f)=>{
        const place=slot(f,caseRow.procedureCode,caseRow.priority);
        if("refused" in place){setNotice({kind:"error",text:place.refused});return;}

@@ -10,6 +10,7 @@ import {useCurrentStaff} from "./app-shell/CurrentStaff";
 import {isStill} from "./app-shell/person-now";
 import {DetailPanel} from "./ui/DetailPanel";
 import {uuidV4} from "../lib/uuid";
+import {answerCode,sameCommand} from "../lib/answer-lost";
 import {RecordLink} from "./record-detail/RecordDetail";
 import {DETAIL_TEXT} from "./record-detail/record-detail-text";
 import {recordPath} from "./record-detail/detail-routes.mjs";
@@ -208,21 +209,21 @@ function csrf(){
 }
 /** One call to the operations proxy. A refusal is thrown as an error whose message is the service's code and whose status is the HTTP status. */
 async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
- const res=await fetch(endpoint+path,{
+ // A save whose answer was lost may be saved: it gets a code of its own, and the next press sends the first command again (lib/answer-lost.ts).
+ const method=init?.method||"GET",sent=init?.method?sameCommand("operations",method,path,init.body,""):null;
+ const refused=(code:string,status?:number)=>{const told=answerCode("operations",method,path,code);sent?.settle(told);const error=new Error(told) as Error&{status?:number};error.status=status;return error;};
+ const asked=fetch(endpoint+path,{
   method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?.method?{"Content-Type":"application/json",
    "x-synq-ops-csrf":csrf()}: {})},
-  ...(init?.method?{body:JSON.stringify(init.body)}:{})
+  ...(init?.method?{body:JSON.stringify(sent?sent.command.body:init.body)}:{})
  });
+ const res=sent?await asked.catch(()=>{throw refused("operations_unavailable");}):await asked;
  let value:unknown;
- try{value=await res.json();}catch{throw new Error(RESP_INVALID);}
- if(!res.ok){
-  const code=value&&typeof value==="object"&&"error" in value?
-   String((value as {error:unknown}).error):"operations_unavailable";
-  const error=new Error(code) as Error&{status?:number};
-  error.status=res.status;throw error;
- }
- return value as T;
+ try{value=await res.json();}catch{throw sent?refused("operations_unavailable"):new Error(RESP_INVALID);}
+ if(!res.ok)throw refused(value&&typeof value==="object"&&"error" in value?
+  String((value as {error:unknown}).error):"operations_unavailable",res.status);
+ sent?.settle(null);return value as T;
 }
 /**
  * The typed form as values for the service: whole numbers, times read in the hospital's time zone, empty fields left out. A value that cannot be read

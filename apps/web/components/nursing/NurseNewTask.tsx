@@ -37,7 +37,7 @@ const WARD_KEY="medicuria.nurse.ward";
 
 export const NEW_TASK_TEXT={
  en:{title:"New task",patient:"Patient",what:"What to do",to:"Give to",due:"Due",kind:"Kind of task",choose:"Choose",cancel:"Cancel",save:"Save",
-  bed:"Bed",noWard:"Choose your ward on Inpatients first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on your ward.",
+  bed:"Bed",noWard:"Choose your ward on Inpatients first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on your ward.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",wardsDown:"The wards could not be read. Close and open again.",
   bedsDown:"The ward's beds could not be read. Try again later.",staffDown:"The staff list could not be read. Try again later.",
   noPolicy:"Tasks cannot be given yet: the hospital has no active task category. An administrator sets this up.",policyDown:"The task categories could not be read. Try again later.",
   needPatient:"Choose the patient",needWhat:"Write what to do",needTo:"Choose who does it",needDue:"Enter when it is due",needKind:"Choose the kind of task",
@@ -46,7 +46,7 @@ export const NEW_TASK_TEXT={
    hour:"First time (hour)",times:"Number of times",priority:"Priority",routine:"Routine",urgent:"Urgent",repeatBad:"Choose how many times (2 to 366) and when it is due.",assign:"Assign",
    h2:"Every 2 hours",h4:"Every 4 hours",h8:"Every 8 hours",twice:"Twice a day"},
  fr:{title:"Nouvelle tâche",patient:"Patient",what:"À faire",to:"Attribuer à",due:"Échéance",kind:"Type de tâche",choose:"Choisir",cancel:"Annuler",save:"Enregistrer",
-  bed:"Lit",noWard:"Choisissez d’abord votre service dans Hospitalisés : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans votre service.",
+  bed:"Lit",noWard:"Choisissez d’abord votre service dans Hospitalisés : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans votre service.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",wardsDown:"Les services n’ont pas pu être lus. Fermez et rouvrez.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",
   noPolicy:"Impossible de confier une tâche : l’hôpital n’a pas de type de tâche actif. Un administrateur le configure.",policyDown:"Les types de tâche n’ont pas pu être lus. Réessayez plus tard.",
   needPatient:"Choisissez le patient",needWhat:"Écrivez ce qu’il faut faire",needTo:"Choisissez qui le fait",needDue:"Indiquez l’échéance",needKind:"Choisissez le type de tâche",
@@ -72,10 +72,12 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
  const staff=useStaffDirectory();
  const cmds=useRef(commandIds(uuidV4)).current;
  const [ward,setWard]=useState(isId(initialWard)?initialWard.toLowerCase():"");
+ /** Why no ward could be chosen: none exists yet, or the list was not read. */
+ const [wardGap,setWardGap]=useState<""|"noWards"|"wardsDown">("");
  useEffect(()=>{if(isId(initialWard))return;let live=true;
   // No ward given with the row: the ward the nurse's other pages show, so nobody is sent to Inpatients first to choose it.
   try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w)){setWard(w.toLowerCase());return;}}catch{/* no storage */}
-  void bff<{wards?:unknown}>("beds","GET","occupancy").then(r=>{if(live&&r.ok)setWard(w=>w||startWard(rows(r.data?.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));});
+  void bff<{wards?:unknown}>("beds","GET","occupancy").then(r=>{if(live)setWardGap(!r.ok?"wardsDown":rows(r.data?.wards).length?"":"noWards");if(live&&r.ok)setWard(w=>w||startWard(rows(r.data?.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));});
   return()=>{live=false;};},[initialWard]);
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  useEffect(()=>{
@@ -131,7 +133,7 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
   categoryDisplay:f.what.trim().slice(0,200),description:f.what,instructions:f.ins,priority:f.pri,
   dueAt:dueIso,assignee:f.to,...(repeats?{repeatInterval:f.often,repeatTotal:total}:{})}),[ward,bed,policy,f,dueIso,repeats,total]);
  // The drawing's order of checks: what to do, who, when (the patient is optional).
- const check=()=>!isId(ward)&&!bed?t.noWard:!f.what.trim()?t.needWhat:!isId(f.to)?t.needTo:!f.due?t.needDue:repeats&&!(Number.isInteger(total)&&total>=2&&total<=366)?t.repeatBad:!policy?(active.length>1?t.needKind:policies.failed?t.policyDown:t.noPolicy):"";
+ const check=()=>!isId(ward)&&!bed?t[wardGap||"noWard"]:!f.what.trim()?t.needWhat:!isId(f.to)?t.needTo:!f.due?t.needDue:repeats&&!(Number.isInteger(total)&&total>=2&&total<=366)?t.repeatBad:!policy?(active.length>1?t.needKind:policies.failed?t.policyDown:t.noPolicy):"";
  const save=async()=>{
   const why=check();if(why){setError(why);return;}
   const req=directedTaskRequest(form);
@@ -145,7 +147,7 @@ export function NurseNewTask({onClose,onSaved,initialTo="",initialWard="",initia
   cmds.done("create",req);
   onSaved(t.saved.replace("{n}",staff.find(f.to)?.displayName??"—"));
  };
- const patientWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
+ const patientWhy=!isId(ward)?t[wardGap||"noWard"]:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  const staffWhy=staff.phase==="failed"?t.staffDown:"";
  return <form className="cx-form" aria-labelledby="nt-new-title" noValidate data-nurse-new-task="" onSubmit={e=>{e.preventDefault();void save();}}>
   <h3 id="nt-new-title">{t.title}</h3>

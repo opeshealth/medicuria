@@ -86,15 +86,19 @@ function failureText(lang:Lang,f:Failure){
  return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
+type ChoiceRead="read"|"denied"|"failed";
+const readState=(r:Result<unknown>):ChoiceRead=>r.ok?"read":r.kind==="forbidden"?"denied":"failed";
 function useChoices(need:{staff:boolean;org:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
+ // Why a list has no choices: still read, refused, not answered, or none recorded yet.
+ const [why,setWhy]=useState<{staff?:ChoiceRead;org?:ChoiceRead}>({});
  useEffect(()=>{
   const c=new AbortController();
-  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
-  if(need.org)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
+  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setStaff(r.data);setWhy(x=>({...x,staff:readState(r)}));});
+  if(need.org)void loadOrg(c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setOrg(r.data);setWhy(x=>({...x,org:readState(r)}));});
   return()=>c.abort();
  },[need.staff,need.org]);
- return {staff,org};
+ return {staff,org,why};
 }
 
 /** The one form dialog of the HR pages. Its command key lives as long as the dialog, and the first missing field is named before anything is sent. */
@@ -105,7 +109,17 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const [values,setValues]=useState<Record<string,string>>(spec.initial??{});
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),org:spec.fields.some(f=>f.type==="dept"||f.type==="job")}),[spec]);
- const {staff,org}=useChoices(need);
+ const {staff,org,why}=useChoices(need);
+ /** A required list without choices says why, and who can put it right. */
+ const noChoices=(type:FormField["type"]):string|null=>{
+  const state=type==="staff"?why.staff:type==="dept"?why.org:undefined;
+  if(!state)return null;
+  if(state==="denied")return t("Your job may not read this list. Ask Human Resources to fill in this form.","Votre poste ne permet pas de lire cette liste. Demandez aux ressources humaines de remplir ce formulaire.");
+  if(state==="failed")return t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.");
+  if(type==="staff"&&!staff.length)return t("No member of staff is recorded yet. Human Resources adds them in the staff register.","Aucun employé n’est encore enregistré. Les ressources humaines les ajoutent dans le registre du personnel.");
+  if(type==="dept"&&!org?.departments.length)return t("No department is set up yet. Human Resources adds them.","Aucun service n’est encore créé. Les ressources humaines les ajoutent.");
+  return null;
+ };
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[]);
  const [read,setRead]=useState<Record<string,[string,string][]|null>>({});
  useEffect(()=>{let on=true;for(const f of spec.fields)if(f.choices)void f.choices().then(c=>{if(!on)return;setRead(x=>({...x,[f.k]:c}));
@@ -144,6 +158,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
      <DateInput type={f.type==="date"||f.type==="time"?f.type:f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}
+    {noChoices(f.type)&&<small className={styles.err} role="alert">{noChoices(f.type)}</small>}
     {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
     {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}

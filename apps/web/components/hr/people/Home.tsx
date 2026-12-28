@@ -5,6 +5,7 @@ import {useRouter} from "next/navigation";
 import {useEffect,useMemo,useState} from "react";
 import {leaveFigure} from "../../../lib/hr/hire-date";
 import {call} from "../../../lib/hr/client";
+import {leaveWords} from "../../../lib/hr/leave-words";
 import {readMyWorkday} from "../../../lib/hr/my-workday";
 import {AREAS,ROLE_TITLE,col,listed,pick,statusOf} from "../../../lib/hr/people/model";
 import {COLLECTIONS,type Collection} from "../../../lib/hr/people/catalogue";
@@ -18,6 +19,7 @@ import {M24} from "../ui";
 import {Bars,Btn,Kpi,Kpis,NotConnected,Pill,Timeline} from "./blocks";
 import {createSpec} from "./forms";
 import {usePeople} from "./Frame";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {icon} from "./icons";
 import {AccountRequestsCard} from "./AccountRequests";
 import {DecisionsCard,MyRequestsCard} from "./Decisions";
@@ -71,16 +73,18 @@ export function WorkHome(){
  const org=useOrg(),zone=useFacilityProfile().timeZone??null;
  const [me,setMe]=useState<{name?:string}|null>(null);
  const [staff,setStaff]=useState<{rows:StaffRow[];total:number}|null>(null);
- const [leave,setLeave]=useState<{leaveType:string;balance:string}[]|null>(null);
+ const [leave,setLeave]=useState<{leaveType:string;balance:string}[]|"unlinked"|"failed"|null>(null);
+ const [staffFailed,setStaffFailed]=useState<"denied"|"failed"|null>(null);
  const [day,setDay]=useState<{attendance?:{startsAt:string;endsAt:string|null}[]}|null>(null);
  const [resume,setResume]=useState<{href:string;label:string}|null>(null);
  const mine=role==="self"||role==="health";
+ const seesStaff=useMayRead("hrStaff"); // the end dates are read with the right to the staff files only
  useEffect(()=>{
   const c=new AbortController();
   void call<any>("GET","me/profile",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setMe({name:r.data?.givenName??r.data?.displayName});});
   void readMyWorkday<any>(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setDay(r.data);});
-  if(mine)void call<any>("GET","me/leave",{signal:c.signal}).then(r=>{if(r.ok&&!c.signal.aborted)setLeave(r.data?.balances??[]);});
-  else void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff({rows:r.data.items,total:r.data.total});});
+  if(mine)void call<any>("GET","me/leave",{signal:c.signal}).then(r=>{if(!c.signal.aborted)setLeave(!r.ok?"failed":r.data?.linked===false?"unlinked":r.data?.balances??[]);});
+  else void loadStaffPage({page:0,size:100},c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setStaff({rows:r.data.items,total:r.data.total});else setStaffFailed(r.kind==="forbidden"?"denied":"failed");});
   try{const x=sessionStorage.getItem(RESUME_KEY);if(x)setResume(JSON.parse(x));}catch{/* none */}
   return()=>c.abort();
  },[mine]);
@@ -119,9 +123,11 @@ export function WorkHome(){
     <ActivityCard/>
    </div>
    <div>
-    <ExpiringCard t={t}/>
-    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave?(leave.length?<DwKv rows={leave.map(b=>[b.leaveType,leaveFigure(b.balance,lang==="fr")] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
-     :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
+    {seesStaff&&<ExpiringCard t={t}/>}
+    {mine?<DwCard title={t("My leave balance","Mon solde de congés")}>{leave==="unlinked"?<p className="fnote">{t("Your account is not linked to a staff record yet. Human Resources links it.","Votre compte n’est pas encore associé à un dossier du personnel. Les ressources humaines l’associent.")}</p>
+     :leave==="failed"?<p className="fnote" role="alert">{t("Your leave balance did not answer. Open the page again.","Votre solde de congés n’a pas répondu. Rouvrez la page.")}</p>:leave?(leave.length?<DwKv rows={leave.map(b=>[leaveWords(b.leaveType,lang),leaveFigure(b.balance,lang==="fr")] as [string,string])}/>:<DwEmpty>{t("No balance recorded.","Aucun solde enregistré.")}</DwEmpty>):<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>
+     :<DwCard title={t("Staff by department","Personnel par service")}>{staff?(byDept.length?<><Bars rows={byDept}/>{staff.total>staff.rows.length&&<p className="fnote">{t(`The first ${staff.rows.length} of ${staff.total} are counted.`,`Les ${staff.rows.length} premiers sur ${staff.total} sont comptés.`)}</p>}</>:<DwEmpty>{t("No staff to count.","Aucun employé à compter.")}</DwEmpty>)
+      :staffFailed?<p className="fnote" role={staffFailed==="failed"?"alert":undefined}>{staffFailed==="denied"?t("Your job does not show the list of staff.","Votre poste n’affiche pas la liste du personnel."):t("The list of staff did not answer. Open the page again.","La liste du personnel n’a pas répondu. Rouvrez la page.")}</p>:<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>}</DwCard>}
     <DwCard title={t("My attendance today","Ma présence du jour")}>
      <DwKv rows={[[t("Clocked in","Arrivée"),clock?homeTime(clock.startsAt,{part:"time"}):"—"],[t("Clocked out","Départ"),clock?.endsAt?homeTime(clock.endsAt,{part:"time"}):"—"]]}/>
      <Btn label={clock&&!clock.endsAt?t("Clock out","Pointer le départ"):t("Clock in","Pointer l’arrivée")} icon={LogIn} disabled title={t("Not connected: clocking is done by the gate scan, not from this page.","Non connecté : le pointage se fait au scan de la porte, pas depuis cette page.")}/>
@@ -164,15 +170,15 @@ export function WaitingPage(){
 function ExpiringCard({t}:{t:(en:string,fr:string)=>string}){
  const setting=useFacilityNumber("/api/hr/proxy/facility-settings","hr_expiry_warning_days");
  const days=setting??EXPIRY_FALLBACK_DAYS;
- const [d,setD]=useState<{phase:"loading"}|{phase:"failed"}|{phase:"ready";x:ExpiringCounts}>({phase:"loading"});
+ const [d,setD]=useState<{phase:"loading"}|{phase:"failed";denied?:boolean}|{phase:"ready";x:ExpiringCounts}>({phase:"loading"});
  useEffect(()=>{if(setting!==null)setExpiryWindow(setting);},[setting]);
  // Read again only when the hospital's window differs from the one already counted.
  useEffect(()=>{const ctl=new AbortController();setD({phase:"loading"});
-  void loadExpiring(days,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",x:r.data}:{phase:"failed"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});
+  void loadExpiring(days,ctl.signal).then(r=>{if(!ctl.signal.aborted)setD(r.ok?{phase:"ready",x:r.data}:{phase:"failed",denied:r.kind==="forbidden"});}).catch(()=>{if(!ctl.signal.aborted)setD({phase:"failed"});});
   return()=>ctl.abort();},[days]);
  return <DwCard title={t("Expiring soon","Échéances proches")}>
   {d.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:
-   d.phase==="failed"?<NotConnected reason={t("End dates are not shown: not allowed for your role or not answered.","Les échéances ne sont pas affichées : non autorisé pour votre rôle ou sans réponse.")}/>:
+   d.phase==="failed"?<p className="fnote" role={d.denied?undefined:"alert"}>{d.denied?t("Your job does not show the end dates.","Votre poste n’affiche pas les échéances."):t("The end dates did not answer. Open the page again.","Les échéances n’ont pas répondu. Rouvrez la page.")}</p>:
    <DwKv rows={[[t(`Contracts ending within ${days} days`,`Contrats se terminant sous ${days} jours`),String(d.x.contracts)],[t(`Licences expiring within ${days} days`,`Autorisations expirant sous ${days} jours`),String(d.x.credentials)]]}/>}
  </DwCard>;
 }

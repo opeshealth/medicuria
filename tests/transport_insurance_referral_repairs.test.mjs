@@ -61,6 +61,10 @@ test("a vehicle whose insurance ended or whose service is overdue is warned abou
  answers={board:{trips:[],vehicles:[]},"registers/trequest":[],"registers/assign":[],vehicles:[{registration:"LT 9",status:"ACTIVE",kind:"AMBULANCE",vehicleId:"w",insuranceUntil:"2020-01-01",nextServiceOn:"2099-01-01"}]};
  const c=(await TRANSPORT.assign.read()).ctx.choices.f1.list[0];
  assert.match(c.warn.en,/insurance ended on 01\/01\/2020\.$/);assert.match(c.warn.fr,/assurance a pris fin/);
+ // The page of the vehicle says it too; a vehicle with good dates has no warning.
+ answers.vehicles.push({registration:"LT 10",status:"ACTIVE",kind:"UTILITY",vehicleId:"y",insuranceUntil:"2099-01-01",nextServiceOn:"2099-01-01"});
+ const [old,good]=(await TRANSPORT.fleet.read()).rows;
+ assert.match(old.warning.text.en,/insurance ended on 01\/01\/2020/);assert.match(old.warning.text.fr,/assurance a pris fin/);assert.equal(good.warning,undefined);
 });
 test("a request that waits opens the assignment form filled in, and the vehicle is offered from the fleet",async()=>{
  answers={board:{trips:[],vehicles:[]},"registers/trequest":[request],"registers/assign":[],
@@ -266,6 +270,13 @@ test("a request for transport starts with the signed-in person as requester; a w
  const lost=new RegExp(/ANSWER_LOST=\/(.+)\/;/.exec(app)[1]);
  for(const x of ["operations_upstream_unavailable","operations_unavailable","insurance_unavailable"])assert.ok(lost.test(x),x);
  for(const x of ["vehicles_unavailable","trips_unavailable"])assert.ok(!lost.test(x),x);
+ // The code a save really gets when its answer is lost comes before the words "You are offline. Nothing was saved." (27 December: said of a saved vehicle).
+ const says=app.slice(app.indexOf("function refusalText("),app.indexOf("const patientField"));
+ assert.ok(says.indexOf("LOST_CODE.test(res.error)")>0&&says.indexOf("LOST_CODE.test(res.error)")<says.indexOf("r.offline"));
+ // Offline before the press: nothing is sent, in the form and on a one-press button; a file whose answer was lost may be stored.
+ assert.equal(app.split("if(navigator.onLine===false)").length-1,2);assert.match(says,/res\.error==="offline"\|\|typeof navigator!=="undefined"&&navigator\.onLine===false\)\)return r\.offline/);
+ const cut=globalThis.fetch;globalThis.fetch=async()=>{throw new TypeError("Failed to fetch");};
+ try{assert.equal((await TRANSPORT.fleet.create({f0:"LT 1",f1:"Ambulance",f2:"2099-01-01",f3:"2099-01-01"})).error,"operations_answer_lost");}finally{globalThis.fetch=cut;}
 });
 
 test("the limit of the insurer's answer is shown on the tracking list, and a patient without a readable name keeps the number",()=>{

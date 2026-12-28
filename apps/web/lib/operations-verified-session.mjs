@@ -11,6 +11,21 @@ import {fetchIssuerJwks,verifyOperationsJwt,IdentityDenied} from "./verified-oid
 const REQUIRED_SCOPE_PERMISSIONS = new Set(["m38:sync_read","m38:sync_submit"]);
 const MAX_ISSUER_LENGTH=512, MAX_AUDIENCE_LENGTH=180;
 
+/**
+ * A page that opens several lists at once asked the issuer twice (discovery, then keys) for each of them; on a busy server one slow answer among them made
+ * several lists fail together. Calls that arrive while the keys are being read now wait for the same read. Nothing is kept after it: an issuer that does
+ * not answer still denies the next call.
+ */
+const reading=new Map();
+function keysNow(issuer,fetchImpl){
+ if(fetchImpl!==fetch)return fetchIssuerJwks(issuer,{fetchImpl});
+ const running=reading.get(issuer);
+ if(running)return running;
+ const read=fetchIssuerJwks(issuer).finally(()=>reading.delete(issuer));
+ reading.set(issuer,read);
+ return read;
+}
+
 /** Verified server-side identity and hospital scope, not clinical authorization. */
 export async function verifiedOperationsSession(token,{
  issuer,audience,fetchImpl=fetch,now=Date.now(),requiredPermission=null,
@@ -24,7 +39,7 @@ export async function verifiedOperationsSession(token,{
  // callers from creating unnecessary identity-provider traffic.
  if(typeof token!=="string"||token.length<80||token.length>16000||
     token.split(".").length!==3)throw new IdentityDenied("identity_denied");
- const jwks=await fetchIssuerJwks(issuer,{fetchImpl});
+ const jwks=await keysNow(issuer,fetchImpl);
  const session=verifyOperationsJwt(token,{issuer,audience,jwks,now});
  if(requiredPermission&&!session.grants.includes(requiredPermission))
   throw new IdentityDenied("permission_denied");

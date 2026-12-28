@@ -209,6 +209,8 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
  table.list-rows td:not([data-label]){grid-template-columns:minmax(0,1fr)}
  table.list-rows td:not([data-label])::before{content:none}
  table.list-rows td[data-time],table.list-rows td[data-action]{inline-size:auto;white-space:normal}
+ /* The drawn sheets (.dw-N) keep the button cell at 1% of the row, right for a table and wrong for a card: there the button shrank and its words stood outside it. */
+ table.list-rows.list-rows.list-rows td[data-action]{inline-size:auto;white-space:normal}
  table.list-rows td[data-action] :is(a,button){min-block-size:var(--control-height-touch)}
  /* Everything after the label stands under the first value, never back under the label; a chip keeps its own width. */
  /* The drawn tables name their heading in data-l only: without this the phone card shows a value with no word beside it. */
@@ -241,6 +243,11 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
 .cx-card.cx-list.cx-list>:is(.ch,.fnote,.listtools){margin:var(--space-3) 14px}
 /* On a phone a filter takes the width its longest choice needs ("Working here"), on a line of its own where two do not fit beside each other. */
 @media(max-width:900px){.cx-bar.fil.fil>.fsel{flex:1 1 max-content;max-inline-size:100%}}
+/* On a desktop the word before a filter stays whole ("From", never "Fro|m"). */
+@media(min-width:901px){.cx-bar.fil.fil>.fsel{white-space:nowrap;overflow-wrap:normal}}
+/* Two cards side by side stand under each other on a narrow screen: only the sheets 1, 3 and 4 of the drawings said so, so on a phone the second card
+   (the record of a stock request) ran out of the picture. */
+@media(max-width:900px){.cx-grid3.cx-grid3.cx-grid3{grid-template-columns:minmax(0,1fr)}}
 /* On a phone the filter chips slide sideways; they are never squeezed into each other. */
 .cx-chips.cx-chips>button{flex:none}
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}

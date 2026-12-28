@@ -22,6 +22,8 @@ import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
 import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
+import {consentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
@@ -115,6 +117,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
     {triages&&fromReception.unread&&<p className="note" role="alert">{w.unread}</p>}
     {cut>0&&<p className="note" role="status">{L==="fr"?`Seuls les cas les plus récents sont affichés : ${cut} plus anciens ne sont pas dans cette liste.`:`Only the most recent cases are shown: ${cut} older ones are not in this list.`}</p>}
     {triages&&fromReception.hidden>0&&<p className="note" role="status">{w.hidden.replace("{n}",String(fromReception.hidden))}</p>}
+    <ConsentCheckNotice count={Math.max(loaded.queue?.unanswered??0,consentUnanswered(board.value))} lang={L} onRetry={()=>{value.reload();board.reload();}}/>
     {body}
     {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",homeTime(reads.lastOk)):t.never}</p>}
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}

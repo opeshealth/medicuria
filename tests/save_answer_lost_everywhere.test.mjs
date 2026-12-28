@@ -85,3 +85,13 @@ test("the pages with a call of their own use the same mechanism",()=>{
  for(const f of ["components/imaging-drawn/ImagingDrawnForms.tsx","components/imaging-drawn/ImagingDrawnPages.tsx","components/specialty/SpecialtyWorkbench.tsx","components/specialty/SpecialtyPackageScreen.tsx","components/pharmacy/PharmacyWorkbench.tsx"])
   assert.doesNotMatch(read(f),/t\.(?:refused|denied)\+refusalText\((?:r\.)?error/,f);
 });
+test("settings, colours, evidence rules and the director's profile: Not saved is said only when it is true",async()=>{
+ const {mayBeSaved}=await import("../apps/web/lib/answer-lost.ts");
+ for(const [status,code] of [[0,"settings_unavailable"],[502,"settings_unavailable"],[503,"operations_unavailable"],[409,"operations_answer_lost"]])assert.equal(mayBeSaved({status,code}),true,code);
+ for(const [status,code] of [[0,"offline"],[400,"invalid_setting_value"],[409,"stale_version"],[503,"evidence_issuer_not_configured"],[503,"module_not_authorized"],
+  [503,"cell_not_integrated"],[503,"evidence_settings_not_approved"],[503,"database_role_denied"],[503,"db_role_denied"],[503,"service_token_unavailable"]])assert.equal(mayBeSaved({status,code}),false,code);
+ for(const f of ["components/settings/ModuleSettingsPanel.tsx","components/evidence/EvidenceSettings.tsx","components/evidence/EvidencePanel.tsx","components/facility-configuration/control-panel/DirectorExtras.tsx"])
+  assert.match(read(f),/mayBeSaved\(.*\)\?answerLostText\(/,f);
+ assert.match(read("components/evidence/EvidencePanel.tsx"),/code==="evidence_unavailable"&&mayBeSaved\(\{status,code\}\)\?answerLostText\(lang\):t\.errors/,"no answer is not \"not available\"");
+ assert.match(read("components/settings/ModuleSettingsPanel.tsx"),/setNotice\(refusedWords\(r,lang\)\)/);
+});

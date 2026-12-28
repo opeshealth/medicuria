@@ -3,7 +3,8 @@
 // version, the reason and the limits again; one command id is kept per save intent and renewed only after a success or a change of input.
 import {Eye,MapPin,Pencil,Plus,RefreshCw,Save,Trash2} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {csrfHeader} from "../../lib/clinical-bff";
+import {sendSave} from "../../lib/answer-lost";
+import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {KINDS,MAX_AREAS,codeFromName,firstProblem,readSettings,type Area,type AreaKind} from "../../lib/hospital-areas/areas.mjs";
 import {Badge,Field,StateMessage} from "../dashboards/kit";
@@ -44,7 +45,7 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
  const [loaded,setLoaded]=useState<{phase:"loading"}|{phase:"failed";denied:boolean}|{phase:"ready";version:number;canEdit:boolean;saved:Set<string>}>({phase:"loading"});
  const [draft,setDraft]=useState<Area[]>([]);
  const [reason,setReason]=useState("");
- const [status,setStatus]=useState<{kind:"none"|"saving"|"saved"|"stale"|"refused"|"failed";problem?:string;index?:number}>({kind:"none"});
+ const [status,setStatus]=useState<{kind:"none"|"saving"|"saved"|"stale"|"refused"|"failed";problem?:string;index?:number;said?:string}>({kind:"none"});
  const [dirty,setDirty]=useState(false);
  // The area being edited opens in front of the list, not as a form at the end of it.
  const [openIndex,setOpenIndex]=useState<number|null>(null);
@@ -75,18 +76,15 @@ export function HospitalAreasEditor({locale}:{locale:Lang}){
   const why=reason.trim();
   if(why.length<5||why.length>300){setStatus({kind:"refused",problem:"problem_reason"});return;}
   setStatus({kind:"saving"});
-  try{
-   const res=await fetch(AREAS_PATH,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({areas:draft,expectedVersion:loaded.version,reason:why,commandId:command.current})});
-   const body=await res.json().catch(()=>null);
-   const v=res.ok?readSettings(body):null;
+  // The command id stays until a definite answer. A failed save says so in words of its own (it used to say that the areas could not be loaded),
+  // and a lost answer says that it is not known yet (lib/answer-lost.ts).
+  const res=await sendSave("operations",AREAS_PATH,{body:{areas:draft,expectedVersion:loaded.version,reason:why,commandId:command.current},key:command.current,noKeyHeader:true});
+   const v=res.ok?readSettings(res.data):null;
    if(v){setLoaded({phase:"ready",version:v.version,canEdit:v.canEdit,saved:new Set(v.areas.map(a=>a.code))});setDraft(v.areas);setDirty(false);setReason("");
     command.current=uuidV4();setStatus({kind:"saved"});return;}
-   setStatus({kind:res.status===409?"stale":res.status===400?"refused":"failed"});
-  }catch{setStatus({kind:"failed"});}
+   setStatus({kind:res.status===409?"stale":res.status===400?"refused":"failed",said:res.ok?"operations_answer_lost":res.code});
  };
- const message=status.kind==="saved"?t.saved:status.kind==="stale"?t.stale:status.kind==="refused"?(status.problem?t[status.problem as keyof Text]:t.refused)+(status.index!==undefined&&status.index<draft.length?" ("+t.areaN+" "+(status.index+1)+")":""):status.kind==="failed"?t.failed:status.kind==="saving"?t.saving:"";
+ const message=status.kind==="saved"?t.saved:status.kind==="stale"?t.stale:status.kind==="refused"?(status.problem?t[status.problem as keyof Text]:t.refused)+(status.index!==undefined&&status.index<draft.length?" ("+t.areaN+" "+(status.index+1)+")":""):status.kind==="failed"?serverMessage(status.said,locale):status.kind==="saving"?t.saving:"";
  return <section className={styles.editor} aria-labelledby="areas-editor">
   <div className={styles.blockHead}><h3 id="areas-editor"><MapPin aria-hidden="true"/>{t.editorTitle}</h3>{dirty&&<Badge tone="warning">{t.unsaved}</Badge>}</div>
   <p className={styles.note}>{t.editorNote}</p>

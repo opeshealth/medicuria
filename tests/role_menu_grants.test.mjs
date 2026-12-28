@@ -171,7 +171,10 @@ test("a refused screen returns to My work with the visible notice, never silentl
  const home=read("apps/web/app/workforce/page.tsx");
  assert.ok(home.includes('refused={query.refused==="1"}'),"My work reads ?refused=1");
  const moduleHome=read("apps/web/components/app-shell/ModuleHome.tsx");
- assert.ok(moduleHome.includes("{refused&&<p className={styles.refusedNotice} role=\"status\" data-refused-notice>"),"My work shows the refusal notice");
+ // While a service has not yet named the rights, a refusal is not certain: the shell then says that pages may be missing, on the same address.
+ assert.ok(moduleHome.includes("{refused&&!state.rightsLate&&<p className={styles.refusedNotice} role=\"status\" data-refused-notice>"),"My work shows the refusal notice");
+ assert.ok(read("apps/web/components/app-shell/AppShell.tsx").includes("{state.signedIn&&state.rightsLate&&!locked&&<RightsLate lang={lang}/>}"),"late rights are said by the shell in its place");
+ assert.match(read("apps/web/components/app-shell/RightsLate.tsx"),/<div role="status"[^>]*data-rights-late/,"the shell's notice is visible and announced");
  // The shell's own filter is the one this test models.
  const shell=read("apps/web/components/app-shell/AppShell.tsx");
  assert.ok(shell.includes('const canOpen=(id:string)=>anyConfirmed?state.statuses[id]==="available":isNavigableStatus(state.statuses[id]);'));

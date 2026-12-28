@@ -77,10 +77,21 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   tag_not_checked:["Check the mother and the tag first.","Vérifiez d'abord la mère et le bracelet."],
   already_notified:["This birth was already notified.","Cette naissance a déjà été déclarée."],
   version_conflict:["Someone changed this record meanwhile. Reload and try again.","Quelqu'un a modifié ce dossier entre-temps. Rechargez et réessayez."],
+  csrf_denied:["The page was open too long. Reload it and try again. Nothing was saved.","La page est restée ouverte trop longtemps. Rechargez-la et réessayez. Rien n'a été enregistré."],
+  not_found:["This record is no longer in the list. Reload the page.","Ce dossier n'est plus dans la liste. Rechargez la page."],
+  cell_not_integrated:["The maternity service is not connected on this system. An administrator must connect it.","Le service de maternité n'est pas relié sur ce système. Un administrateur doit le relier."],
   offline:["You are offline. Nothing was saved.","Vous êtes hors ligne. Rien n'a été enregistré."]};
  const x=m[r.error];if(x)return l==="fr"?x[1]:x[0];
  if(LOST_CODE.test(r.error))return answerLostText(l);
  if(r.status===401)return l==="fr"?"Connectez-vous pour continuer.":"Sign in to continue.";
+ if(r.status===403)return l==="fr"?m.permission_denied[1]:m.permission_denied[0];
  if(r.status===400||r.status===422)return l==="fr"?"Vérifiez les valeurs saisies. Rien n'a été enregistré.":"Check the values entered. Nothing was saved.";
  return l==="fr"?"Le service n'a pas répondu. Rien n'a été enregistré.":"The service did not answer. Nothing was saved.";
+}
+/** The same for a list that could not be read: nothing was being saved, so nothing is said about saving. */
+export function readRefusal(l:"en"|"fr",r:{error:string;status:number}):string{
+ if(r.error==="offline")return l==="fr"?"Vous êtes hors ligne. Cette liste n'a pas pu être lue.":"You are offline. This list could not be read.";
+ if(["module_not_authorized","cell_not_integrated"].includes(r.error)||r.status===401)return refusal(l,r);
+ if(r.status===403)return l==="fr"?"Votre poste ne peut pas lire cette liste.":"Your job may not read this list.";
+ return l==="fr"?"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide. Réessayez.":"This list could not be read. This does not mean it is empty. Try again.";
 }

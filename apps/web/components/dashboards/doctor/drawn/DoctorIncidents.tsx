@@ -25,6 +25,8 @@ import {useJsonRead} from "../DrawnMore";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
 import {allReadings} from "../../../../lib/clinical/vitals-line.mjs";
 import {uuidV4} from "../../../../lib/uuid";
+import {answerLostText} from "../../../../lib/clinical/server-message";
+import {mayBeSaved} from "../../../../lib/answer-lost";
 import {documentError,storeDocument} from "../../../../lib/document-store/client";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
 import {showTime} from "../../../../lib/facility-profile";
@@ -337,7 +339,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
     setFiles([]);
     setMsg(t.sent+(stored?" "+t.storedN.replace("{n}",String(stored)):"")+(fail?" "+t.storeFailed+fail:""));
     onSent();}
-   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.failed);} // a switched-off right says so
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||(mayBeSaved({status:r.status,code:r.error})?answerLostText(lang):t.failed));} // a switched-off right says so
   }finally{setBusy(false);}
  };
  return <>

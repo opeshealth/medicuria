@@ -5,6 +5,7 @@
  * with. At most 20 pages are read; when the list is longer `complete` is false and the page says so.
  */
 import {useEffect,useState} from "react";
+import {readTwice} from "../../../../lib/read-again.mjs";
 import type {ReadPhase} from "../DrawnMore";
 
 export type Row=Record<string,unknown>;
@@ -22,7 +23,9 @@ export function useAllPages(url:string|null,rows:string,next:string,param:string
    try{
     for(let page=0;page<PAGES;page++){
      const address:string=cursor?url+(url.includes("?")?"&":"?")+param+"="+encodeURIComponent(cursor):url;
-     const r=await fetch(address,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])});
+     // A page without an answer is asked once more; the time limit starts again with it.
+     const r=await readTwice(()=>fetch(address,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])}).catch(()=>new Response(null,{status:504})),{stopped:()=>c.signal.aborted});
+     if(c.signal.aborted)return;
      // The same words as useJsonRead: a refusal or a failure is said as such, never as an empty list.
      if(!r.ok){setState({phase:r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed",rows:[],complete:false});return;}
      const body=await r.json() as Row|null,part=body?.[rows];

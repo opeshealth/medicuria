@@ -106,7 +106,7 @@ function AccountList({st,lang,role}:{st:ReturnType<typeof useStaffAccounts>;lang
       <td data-l={cols[3]}><div>{a.created_by_name??"—"} · {day(a.created_at,lang)}</div></td><td data-l={cols[4]}><div>{passwordState(lang,a.one_time_password)}</div></td>
       <td data-l={cols[5]}><div><StatePill s={accountState(lang,a.state)}/>{st.changes.filter(c=>c.account_id===a.account_id).map(c=><small key={c.change_id}>{t("Waits for a decision: ","En attente d’une décision : ")+changeText(lang,c,st.jobs)}</small>)}</div></td>
       <td><div><Btn label={t("Open","Ouvrir")} icon="eye" onClick={()=>router.push(pageHref("accounts",a.account_id))}/></div></td></tr>)}</tbody></table></div>
-     :<Empty text={all.length?t("No account matches.","Aucun compte ne correspond."):t("No account prepared yet. Start with New account.","Aucun compte préparé. Commencez par Nouveau compte.")}/>}
+     :<Empty text={all.length?t("No account matches.","Aucun compte ne correspond."):prepares?t("No account prepared yet. Start with New account.","Aucun compte préparé. Commencez par Nouveau compte."):t("No account prepared yet. The administrator prepares them.","Aucun compte préparé. L’administrateur les prépare.")}/>}
     <Pages at={at} total={shown.length} go={setPage} lang={lang}/>
     {st.list&&all.length>=st.list.limit&&<p className="fnote">{t(`The latest ${st.list.limit} accounts are shown.`,`Les ${st.list.limit} derniers comptes sont affichés.`)}</p>}
    </>}

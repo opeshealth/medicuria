@@ -2,6 +2,7 @@
 // loading / empty / error / offline / forbidden / not-configured states explicitly.
 import {uuidV4} from "../uuid.ts";
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice} from "../read-again.mjs";
 import { IntentKeys, intentOf } from "./intent-key.ts";
 import type { SearchedList } from "./proxy-policy.ts";
 export type FailureKind = "unauthorized" | "forbidden" | "notfound" | "conflict" | "invalid" | "notconfigured" | "offline" | "unavailable";
@@ -33,9 +34,13 @@ export function buildPath(path: string, query?: Record<string, string | number |
  const s = q.toString();
  return "/api/billing-and-cashier/proxy/" + path + (s ? "?" + s : "");
 }
-export async function call<T>(method: "GET" | "POST", path: string, opts?: {
- query?: Record<string, string | number | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal;
-}): Promise<Result<T>> {
+type CallOptions = { query?: Record<string, string | number | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal };
+/** One call to the billing service. A read without an answer (the first one after a quiet time is slow) is asked once more by itself; a save never is. */
+export async function call<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
+ if (method !== "GET") return callOnce<T>(method, path, opts);
+ return readTwice(() => callOnce<T>(method, path, opts), { stopped: () => opts?.signal?.aborted === true || (typeof navigator !== "undefined" && navigator.onLine === false) });
+}
+async function callOnce<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
  if (typeof navigator !== "undefined" && navigator.onLine === false) return { ok: false, kind: "offline", status: 0, code: "offline" };
  // Pressed again after a lost answer, it is the first command, also when the form wrote the time of this press (lib/answer-lost.ts).
  let sent: ReturnType<typeof sameCommand> | null = null;

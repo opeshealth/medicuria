@@ -300,7 +300,8 @@ export function PharmacyWorkbench({screen,records=true,approves=true,technician=
  },[t.denied,lang]);
  const outages=useRef(new Set<string>());
  const get=useMemo(()=>Object.assign(async<X,>(route:string):Promise<X|null>=>{
-  const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
+  const requested=screen,r=await track(route,bff<X>("pharmacy","GET",route));
+  // A slow first answer was asked once more by the client itself (lib/clinical-bff.ts): not again here.
   if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);
   if(requestScope.current!==requested||admissionDenied.current)return null;
   if(r.ok){opened.current=true;return r.data;}

@@ -13,6 +13,7 @@ import {codeLabel,columnLabel,type TFn} from "../OpsLang";
 import {hasKey,lookup,type Key} from "../../lib/ops-lang/i18n";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {validRecordId} from "./detail-routes.mjs";
+import {stockClassName} from "../stock-office/StockOfficeShared";
 import {Facts,RecordPage,detailCss,readJson,rows,s,useDetailText,usePart,useRecord,useWhen,useWho,Related,type Read,type Row} from "./RecordDetail";
 
 type Kind="workOrder"|"stockItem";
@@ -53,6 +54,8 @@ export function OperationsItemDetail({kind,itemId}:{kind:Kind;itemId:string}){
   if(!text)return "";
   if(validRecordId(text))return PEOPLE.test(key)?who(text):x.linked;
   if(ISO.test(text))return when(text);
+  // The class of a stock item by its name, not its code.
+  if(key==="stockClass")return stockClassName(text,lang);
   return text;
  };
  const detailRows=details.kind==="ready"?rows(details.data.rows):[];

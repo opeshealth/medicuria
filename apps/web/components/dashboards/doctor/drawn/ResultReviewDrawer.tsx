@@ -17,6 +17,7 @@ import {imaging} from "../../../../lib/imaging/client";
 import {intentIds} from "../../../../lib/uuid";
 import {refusedMessage,serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
 import {rowFacts} from "../../../../lib/consultation/queue-row-words.mjs";
+import {plainCode} from "../../../../lib/dashboards/plain-code";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {phoneOf} from "../../../../lib/consultation/patient-card.mjs";
 import type {AttributeItem} from "../../../../lib/registry/attributes";
@@ -59,7 +60,8 @@ async function load(item:ResultItem):Promise<Loaded|null>{
   const img=await readImaging(item.sourceId,item.versionRef,item.notVerified);
   return img&&img!=="none"?{lab:null,img,report:null,alerts:img.alerts.filter(a=>a.status==="OPEN").map(a=>({id:String(a.alertId),version:Number(a.version),may:a.canAcknowledge===true}))}:null;
  }
- const lab=await readLab(item.sourceId);
+ // A critical alert carries the code of its test only: the hospital's name is read with the result, so no paper is printed with the code.
+ const lab=await readLab(item.sourceId,item.source==="LAB_CRITICAL");
  return lab&&{lab,img:null,report:lab.report?{id:String(lab.report.reportId).toLowerCase(),acknowledged:!!lab.report.acknowledgedAt}:null,alerts:[]};
 }
 
@@ -71,7 +73,9 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  const ids=useRef(intentIds()),names=useStaffNames();
  const allergy=usePatientAllergyStatus(item.patientId,lang);
  // One read per result: the page mounts the drawer again (key) for the next one.
- useEffect(()=>{let live=true;void load(item).then(d=>{if(live){setData(d);setPhase(d?"ready":"failed");}});return()=>{live=false;};},[item]);
+ useEffect(()=>{let live=true;
+  // Each read that got no answer was asked once more by its own client (lib/read-again.mjs): not again here.
+  void load(item).then(d=>{if(live){setData(d);setPhase(d?"ready":"failed");}});return()=>{live=false;};},[item]);
  const patient=who?.name??"—",facts=who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"";
  const action=desk.reviewActions.find(a=>a.code===did),doneAction=done?.action?desk.reviewActions.find(a=>a.code===done.action)?.[lang]??stateLabel(done.action,lang):null;
  const blocked=item.critical&&(item.source==="LAB_CRITICAL"?!item.mayAcknowledge:!!data?.alerts.length&&data.alerts.some(a=>!a.may));
@@ -125,10 +129,13 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
  // Validated values the laboratory has not released, also beside an earlier report: the doctor sees them, and is told so.
  const unreleased=item.unreleased||!!data?.lab?.unreleased.length;
  const screen=item.source==="IMAGING"?"M12-S01":item.source==="LAB_CRITICAL"?"M11-S08":"M11-S09";
+ // The name of the test in words. What is recorded (resultName) keeps the listed one, so a repeated press stays the same command.
+ const alertCode=item.source==="LAB_CRITICAL"?text(data?.lab?.critical?.find(n=>String(n.notificationId).toLowerCase()===item.ownId)?.testCode):null;
+ const itemName=item.source!=="LAB_CRITICAL"?item.name:data?.lab?.tests[alertCode??item.name]??plainCode(item.name,lang);
  const title=fill(t.title,{n:patient}),head=paperHead(lang,data?.lab??null,data?.img??null,names);
  // What the page says about the result, and the result: the same on the screen and on the paper.
  const result=(print:boolean)=><>
-   {item.critical&&<p data-read-first=""><Pill tone="crit" icon={AlertTriangle}>{fill(t.critical,{v:item.value??text(data?.img?.study.impression)??item.name})}</Pill></p>}
+   {item.critical&&<p data-read-first=""><Pill tone="crit" icon={AlertTriangle}>{fill(t.critical,{v:item.value??text(data?.img?.study.impression)??itemName})}</Pill></p>}
    {item.state==="NOT_VALIDATED"&&<p data-not-released="" className={cx.note}><Ic icon={AlertTriangle}/> {t.notValidated}</p>}
    {item.state==="REPLACED"&&<p className={cx.note} role="alert"><Ic icon={AlertTriangle}/> {t.replaced}</p>}
    {reportNote(item,lang)&&<p data-not-verified=""><Pill tone="warn" icon={AlertTriangle}>{reportNote(item,lang)}</Pill></p>}
@@ -139,12 +146,12 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {data?.lab&&<LabReport lang={lang} data={data.lab} names={names} paper={print}/>}</>;
  const allergyLine=allergy.status==="present"?t.allergy+allergy.summary:allergy.status==="none"?t.noAllergy:allergyGapWords(allergy.why,lang);
  // "Print": the paper is shown first, as drawn, with the hospital's letterhead.
- const print=()=>printDocument(resultPaper({lang,...head,who,patientId:item.patientId,children:<><p><b>{item.name}</b> · {item.dept+(item.at?" · "+showTime(item.at):"")}<br/>{allergyLine}</p>{result(true)}</>,
-  record:{kind:item.source==="IMAGING"?"IMAGING_REPORT":item.source==="BLOOD"?"RESULT":"LAB_RESULT",ref:item.sourceId,version:Number(data?.lab?.report?.reportVersion??data?.img?.study.versionNo??1)||1,name:item.name}}),lang);
+ const print=()=>printDocument(resultPaper({lang,...head,who,patientId:item.patientId,children:<><p><b>{itemName}</b> · {item.dept+(item.at?" · "+showTime(item.at):"")}<br/>{allergyLine}</p>{result(true)}</>,
+  record:{kind:item.source==="IMAGING"?"IMAGING_REPORT":item.source==="BLOOD"?"RESULT":"LAB_RESULT",ref:item.sourceId,version:Number(data?.lab?.report?.reportVersion??data?.img?.study.versionNo??1)||1,name:itemName}}),lang);
  return <Drawer title={title} onClose={onClose} width={860} lang={lang}>
    <PatientWho who={who} lang={lang} line={[facts,t.mrn+" "+recordNumber(item.patientId)].filter(Boolean).join(" · ")}/>
    <p><Pill tone={allergy.status==="present"?"urg":allergy.status==="none"?"ok":"warn"} icon={AlertTriangle}>{allergyLine}</Pill></p>
-   <p><b>{item.name}</b><br/><small>{item.dept+(item.at?" · "+showTime(item.at):"")}</small></p>
+   <p><b>{itemName}</b><br/><small>{item.dept+(item.at?" · "+showTime(item.at):"")}</small></p>
    {phase==="reading"&&<p role="status">{t.reading}</p>}
    {phase==="failed"&&<p role="alert">{t.failed}</p>}
    {result(false)}
@@ -169,7 +176,7 @@ export function ResultReviewDrawer({lang,item,who,desk,done,onClose,onReviewed}:
    {item.source==="BLOOD"?<Btn icon={FlaskConical} href={screenPath("M15-S03")}>{t.full}</Btn>
     :<PatientTaskLink screen={screen} patient={item.patientId} order={item.source==="LAB"?item.sourceId:undefined} className={cx.sm}><Ic icon={ExternalLink}/>{t.full}</PatientTaskLink>}
   </Acts>
-  {calling&&<CallBack lang={lang} patientId={item.patientId} what={item.name}/>}
+  {calling&&<CallBack lang={lang} patientId={item.patientId} what={itemName}/>}
  </Drawer>;
 }
 

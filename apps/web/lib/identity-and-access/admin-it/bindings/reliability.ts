@@ -88,6 +88,8 @@ export const INCIDENTS:Binding={
 /** A small backup is told in kB: "0 MB" would look like an empty one. */
 const sizeWord=(n:number)=>n<1048576?Math.ceil(n/1024)+" kB":Math.round(n/1048576)+" MB";
 
+/** What a backup holds, as staff read it. */
+const BACKUP_KIND:Record<string,[string,string]>={FULL:["Full","Complète"],INCREMENTAL:["Changes since the last one","Changements depuis la dernière"],WAL_ARCHIVE:["Running log","Journal continu"]};
 /** A backup is tested once: the service refuses a second test, so a tested one reads Checked. */
 const BACKUP_STATE:Record<string,string>={RECORDED:"DONE",SUCCEEDED:"DONE",COMPLETED:"DONE",VERIFIED:"CHECKED",VERIFICATION_FAILED:"FAILED"};
 
@@ -105,7 +107,7 @@ export const BACKUPS:Binding={
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef,background:true}});if(!r.ok&&r.code!=="backup_already_running")return {ok:false,code:r.code};}
   return {ok:true,text:"started"};}},
  map:(r,ctx)=>row(s(r.id),BACKUP_STATE[s(r.status)]??stateOf(r.status),
-  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
+  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",BACKUP_KIND[s(r.kind)]?.[ctx.lang==="fr"?1:0]??word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };

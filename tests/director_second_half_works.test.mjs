@@ -227,7 +227,7 @@ test("control panel: a proposal without a change or a reason is not sent, and a 
  await fill(reason(),"Moved again");
  const answers=globalThis.fetch;let lost=true;
  globalThis.fetch=async(url,init={})=>{const r=await answers(url,init);if(init.method==="POST"&&lost){lost=false;throw new TypeError("lost");}return r;};
- try{await sendForm();await wait();assert.match(document.body.textContent,/not saved/);await sendForm();await wait();}finally{globalThis.fetch=answers;}
+ try{await sendForm();await wait();assert.match(document.body.textContent,/We do not know yet whether it was saved/);await sendForm();await wait();}finally{globalThis.fetch=answers;}
  assert.equal(sent.length,2);assert.equal(sent[0].body.commandId,sent[1].body.commandId);await page.done();
 });
 test("control panel: the waiting change is approved by another person, refused with a reason, taken back by its author; an outdated one is not approved",async()=>{

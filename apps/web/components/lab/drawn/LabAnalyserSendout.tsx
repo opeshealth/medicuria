@@ -134,6 +134,8 @@ function UnmatchedMessages({lang,onMatched}:{lang:"en"|"fr";onMatched:()=>void})
   if(!sample.trim()||how.trim().length<3){setErr(fr?"Indiquez l’échantillon et comment vous avez vérifié.":"Give the sample and how you checked.");return;}
   if(await post("analyser-messages/"+str(cur.messageId)+"/match",{accessionNo:sample.trim(),checkedHow:how.trim()})){setCur(null);void list.load();onMatched();}else setErr(notSavedText());
  };
+ // Not read is said: a result without its sample may be waiting here.
+ if(!list.rows&&list.failed)return <ReadLine failed reload={()=>void list.load()} words={fr?"Les résultats d’automate sans échantillon n’ont pas pu être lus. Il peut y en avoir.":"The analyser results without a sample could not be read. There may be some."}/>;
  if(!waiting.length)return null;
  return <><DrawnTable label={fr?"Résultats sans échantillon":"Unmatched results"} head={fr?["Reçu","Automate","Échantillon","Valeurs","Note","État",""]:["Received","Analyser","Sample","Values","Machine note","State",""]}>{waiting.map(r=><tr key={str(r.messageId)}>
    <td>{when(r.receivedAt)}</td><td>{str(r.sourceSystem)}</td><td><b>{str(r.accessionNo)}</b></td><td>{plainCode(str(r.analyteCode),lang)}: {[str(r.value),str(r.unit)].filter(Boolean).join(" ")}</td><td>{str(r.machineNote)||"—"}</td>
@@ -238,8 +240,9 @@ function Fld({id,label,children}:{id:string;label:string;children:ReactNode}){re
 
 function SendoutRow({r,lang,may,onOpen}:{r:Row;lang:"en"|"fr";may:(right:string)=>boolean;onOpen:(r:Row,step:string)=>void}){
  const who=usePatientLabel(r.patientId);const i=lang==="fr"?1:0;const st=str(r.status),next=SO_NEXT[st];
+ // Long names fold, so that the second button of the row is not cut off on a small screen.
  return <tr>
-  <td><b>{str(r.sendoutNo)||"—"}</b></td><td>{who||"—"}</td><td>{str(r.testText)||"—"}</td><td>{str(r.outsideLabName)||"—"}</td>
+  <td><b>{str(r.sendoutNo)||"—"}</b></td><td style={{whiteSpace:"normal"}}>{who||"—"}</td><td style={{whiteSpace:"normal"}}>{str(r.testText)||"—"}</td><td style={{whiteSpace:"normal"}}>{str(r.outsideLabName)||"—"}</td>
   <td>{whenDay(r.resultDueOn)}</td><td><span className={css.pill+" "+(SO_TONE[st]??"")}>{SO_WORD[st]?.[i]??plainCode(st,lang)}</span></td>
   <td>{next&&may(next.right)&&<button type="button" className={css.chip+" "+css.chipPrimary} aria-haspopup="dialog" onClick={()=>onOpen(r,next.dlg)}>{next.icon}{next.label[i]}</button>}
    <button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>onOpen(r,"open")}><Eye aria-hidden="true"/>{i?"Ouvrir":"Open"}</button></td>
@@ -354,6 +357,7 @@ export function SentOutTests(){
    <Fld id="so-new-order" label={i?"Patient":"Patient"}><select id="so-new-order" className={f.in} value={nf.order} onChange={e=>pickOrder(e.target.value)}><option value="">—</option>{(orders.rows??[]).filter(o=>o.status!=="CANCELLED").map(o=><OrderOption key={str(o.orderId)} o={o} names={testNames}/>)}</select></Fld>
    <Fld id="so-new-test" label={i?"Examen":"Test"}>{codesOf(nf.order).length>1?<select id="so-new-test" className={f.in} value={nf.code} onChange={e=>pickTest(e.target.value)}><option value="">—</option>{codesOf(nf.order).map(c=><option key={c} value={c}>{testNames([c])}</option>)}</select>:<input id="so-new-test" className={f.in} value={nf.test} onChange={e=>setNf({...nf,test:e.target.value})}/>}</Fld>
    <Fld id="so-new-lab" label={i?"Laboratoire extérieur":"Outside laboratory"}><select id="so-new-lab" className={f.in} value={nf.lab} onChange={e=>setNf({...nf,lab:e.target.value})}><option value="">—</option>{activeLabs.map(x=><option key={str(x.outsideLabId)} value={str(x.outsideLabId)}>{str(x.name)}</option>)}</select></Fld>
+   {!activeLabs.length&&<p className={css.hint} role="status">{!labs.rows?(labs.failed?w.labsFailed:""):i?"Aucun laboratoire extérieur n’est approuvé. Ajoutez-en un sous la liste des envois ; il est approuvé au même endroit avant d’être utilisé.":"No outside laboratory is approved yet. Add one under the list of send-outs; it is approved there before it can be used."}</p>}
    <Fld id="so-new-why" label={i?"Motif":"Reason"}><select id="so-new-why" className={f.in} value={nf.why} onChange={e=>setNf({...nf,why:e.target.value})}><option value="">—</option>{SO_REASONS.map(o=><option key={o[0]} value={o[0]}>{o[i+1]}</option>)}</select></Fld>
    <Fld id="so-new-due" label={i?"Résultat attendu":"Result expected"}><DateInput id="so-new-due" type="date" className={f.in} value={nf.due} onChange={e=>setNf({...nf,due:e.target.value})}/></Fld>
    <Fld id="so-new-cost" label={(i?"Prix annoncé au patient":"Price told to the patient")+(money?` (${money})`:"")}><input id="so-new-cost" type="number" min={0} step="0.01" inputMode="decimal" className={f.in} value={nf.cost} onChange={e=>setNf({...nf,cost:e.target.value})}/></Fld>

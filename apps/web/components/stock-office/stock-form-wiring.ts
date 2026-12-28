@@ -95,7 +95,9 @@ const RC_KEYS=["requestNo","purchaseRef","invoiceRef","sku","lot","unitCode","su
 for(const p of ["count-reconciliation","issued-vs-received","three-way-match","ward-consumption","controlled-register","supplier-statements","stock-and-accounts","batch-trace"])
  STOCK_WIRES[p+"/rcprep"]=reg("RECONCILIATION_PREPARE",p,{confirm:"ok",rowKeys:RC_KEYS});
 for(const p of ["count-reconciliation","ward-consumption"])STOCK_WIRES[p+"/rcwhy"]=reg("RECONCILIATION_REASON",p,{need:["why"]});
-for(const p of ["controlled-register","supplier-statements","stock-and-accounts"])STOCK_WIRES[p+"/rcenter"]=reg("RECONCILIATION_ENTRY",p,{need:["v"]});
+for(const p of ["controlled-register","stock-and-accounts"])STOCK_WIRES[p+"/rcenter"]=reg("RECONCILIATION_ENTRY",p,{need:["v"]});
+/** The total of a supplier's statement belongs to one line of the page (supplier and currency): without its lineKey the service saved a figure that no line showed. */
+STOCK_WIRES["supplier-statements/rcenter"]=reg("RECONCILIATION_ENTRY","supplier-statements",{need:["v"],rowKeys:["lineKey"]});
 /** Drawn adjustment reasons -> the shipped reason codes; a code of the hospital's own list (setting adjustment_reasons) is sent as it is. Found adds stock. */
 const ADJ_REASON:Record<string,string>={"Damaged":"DAMAGED","Lost":"LOST","Theft":"LOST","Found":"FOUND","Data entry error":"DATA_CORRECTION","Expired":"EXPIRED_WRITE_OFF"};
 const flag=(v:unknown)=>v===true||v==="true"?"1":"";
@@ -199,7 +201,7 @@ const supplierDetails=(v:Record<string,string>)=>({kind:t(v.kind)||null,category
 /** Drawn document choice -> V021 document register kind. */
 const DOC_KIND:Record<string,string>={"Business registration":"REGISTRATION","Tax clearance":"TAX_CERTIFICATE","Product authorisation":"LICENCE","Quality certificate":"QUALITY_CERTIFICATE"};
 /** Drawn forms the generator lists as page forms but the drawing opens from one record (batch, supplier, comparison): shown on the record. */
-export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","quotations/addq"]);
+export const RECORD_FORMS:ReadonlySet<string>=new Set(["batches-and-expiry/quar","suppliers/supdoc","suppliers/rcenter","supplier-statements/rcenter","quotations/addq"]);
 /** A match that does not open the payment says who must match next. An older service does not send the field: then nothing is claimed. */
 function matched(a:WireRow):[string,string]|null{
  return a.paymentMayFollow===false?["Saved. You asked for these goods or recorded the invoice, so it cannot be paid yet: another person must also match it on the purchase record.",

@@ -4,7 +4,7 @@
  */
 import {ArrowRight,Check,Clock,Eye,MessageSquareWarning,Plus,Printer,Send,ShieldAlert,UserCog} from "lucide-react";
 import {StateMessage} from "../../dashboards/kit";
-import {Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,NcTable,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
+import {Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,NcTable,NotConnected,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {INCIDENT_CATEGORIES,incidentNo} from "../../../lib/nursing/incidents";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -114,7 +114,8 @@ export function qualityPage(w:Director){
    {cpl
     ?<><p><b>{String(cpl.subject??"")}</b></p><p>{String(cpl.detail??"")}</p>
      {cpl.assignedTo!=null&&<Kv rows={[[tr("Answered by","Qui répond"),personLink(cpl.assignedTo)]]}/>}</>
-    :complaints===null?<Busy/>:<Empty>{tr("This complaint is not in the list read.","Cette réclamation n’est pas dans la liste lue.")}</Empty>}
+    :complaints===null?<Busy/>:!Array.isArray(complaints)?<NotConnected title={tr("Not read","Non lu")} why={tr("The complaints could not be read.","Les réclamations n’ont pas pu être lues.")}/>
+     :<Empty>{tr("This complaint is not in the list read.","Cette réclamation n’est pas dans la liste lue.")}</Empty>}
   </Card>
   <Card title={tr("Answer","Réponse")} id="qu-ca">
    {cpl?.response?<><p>{String(cpl.response)}</p>{cpl.answeredAt!=null&&<p className="fnote">{showTime(String(cpl.answeredAt))}</p>}</>
@@ -143,7 +144,8 @@ export function qualityPage(w:Director){
      ?<Kv rows={[[tr("Category","Catégorie"),categoryWord(one.category)],[tr("Severity","Gravité"),levelWord(one.severity)],[tr("Place","Lieu"),one.place??"—"],
       [tr("Followed up by","Suivi par"),personLink(one.assigneeId)],[tr("What happened","Faits"),one.description],
       [tr("Done at once","Fait aussitôt"),one.immediateAction??"—"],...detailRows(one)]}/>
-     :incidents===null?<Busy/>:<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}
+     :incidents===null?<Busy/>:!Array.isArray(incidents)?<NotConnected title={tr("Not read","Non lu")} why={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")}/>
+      :<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}
    </Card>
    <Card title={tr("History","Historique")} id="qu-h">
     <Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")}

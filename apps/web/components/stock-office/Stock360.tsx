@@ -14,6 +14,7 @@ import {toBinStores} from "./stock-filters";
 import {useStockSettings} from "./StockOfficeShared";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
 import {codeWord,stockDay} from "./stock-words";
+import {officeRefusal} from "../../lib/stock-requests/labels";
 import {listRows,unreadWords} from "./stock-lists";
 import {PurchaseList,To,cutNote,part,rowsOf,useAsked} from "./PurchaseList";
 import {recordHref,stoppedWord} from "./purchase-words";
@@ -60,9 +61,8 @@ function itemSection(tab:string,section:string,card:Row,fr:boolean,bins:Record<s
   return <Table caption={section} cols={[fr?"Casier":"Bin",fr?"Lot":"Batch",fr?"En stock":"On hand",fr?"Réservé":"Reserved",fr?"Disponible":"Available",fr?"État":"Status"]}
   rows={[...bal.map((b,i)=>({key:str(b.bin)+str(b.lot)+i,cells:[str(b.bin)||"—",str(b.lot)||"—",str(b.onHand)||"0",str(b.reserved)||"0",str(b.available)||"0",status(b)]})),
    {key:"total",cells:[fr?"Total en stock":"Total on hand","",tot("onHand"),tot("reserved"),tot("available"),""]}]}/>;}
- const word=(m:string)=>m.replace(/_/g," ").toLowerCase();
  const moves=(rows:Row[])=>rows.length?<Table caption={section} cols={[fr?"Date":"Date",fr?"Mouvement":"Movement",fr?"Lot":"Batch",fr?"Quantité":"Quantity",fr?"Solde":"Balance",fr?"Référence":"Reference"]}
-  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[dayOf(m.occurredAt),word(str(m.movement))||"—",str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
+  rows={rows.map((m,i)=>({key:str(m.movementId)||String(i),cells:[stockDay(m.occurredAt,fr?"fr":"en",facilityDayOf),codeWord(m.movement,fr?"fr":"en"),str(m.lot)||"—",str(m.signed)||str(m.quantity)||"0",str(m.balance)||"—",str(m.referenceCode)||str(m.costCentre)||"—"]}))}/>:none;
  if(tab==="moves")return moves(mv);
  // Overview and Price (round 3): stock position, levels per store, the item's settings, and cost by batch, from the stock card.
  const set=(card.settings&&typeof card.settings==="object"?card.settings:{}) as Row;
@@ -147,7 +147,7 @@ function SetLevels({itemId,set,fr}:{itemId:string;set:Row;fr:boolean}){
   try{const {call}=await import("../../lib/facility-configuration/api");
    await call("M22/stores/items/"+encodeURIComponent(itemId)+"/reorder-level",{method:"POST",body:{reorderPoint:Number(rp),reorderQuantity:Number(rq),maxLevel:mx===""?null:Number(mx),expectedVersion:Number(set.levelVersion??0)||0}});
    setMsg(fr?"Niveaux enregistrés. Rechargez pour voir la nouvelle version.":"Levels saved. Reload to see the new version.");setOpen(false);}
-  catch(e){setMsg(e instanceof Error?e.message:"operations_unavailable");}finally{setBusy(false);}
+  catch(e){setMsg(officeRefusal(fr?"fr":"en",e instanceof Error?e.message:"operations_unavailable"));}finally{setBusy(false);}
  };
  return <div className={css.bar}>
   {!open?<button type="button" className={"button-secondary "+css.btn} onClick={()=>setOpen(true)}>{fr?"Définir les niveaux":"Set store levels"}</button>:<>

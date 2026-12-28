@@ -21,6 +21,7 @@ import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview} from "./Preview";
+import {MoneySetup,ReadFailed} from "./ReadFailed";
 import {useW} from "./words";
 
 /** The hospital's own shift number when the service gives one, otherwise the short reference. */
@@ -111,10 +112,13 @@ export function MyShift(){
  const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,disabled:noPrint,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
   <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
-  {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  <ReadFailed failure={shifts.failure} reload={shifts.reload}/>
+  <MoneySetup tenders={tenders}/>
   {offered.length>1&&<Card title={w("Choose the shift to count")}><Row>{offered.map(s=><Btn key={str(s.shiftId)} label={shiftNo(s)+" · "+who(s)+" · "+w(str(s.status)==="SUBMITTED"?"Handed over":"Open")} icon={<Clock aria-hidden="true"/>}
    pressed={s===current} kind={s===current?"p":""} onClick={()=>{setChosen(str(s.shiftId));setOpen(null);}}/>)}</Row></Card>}
-  {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
+  {/* Until the shifts were read nobody knows whether one is open: the page neither says "no shift" nor offers a second one. */}
+  {!current&&shifts.data===undefined?!shifts.failure&&<Card><p style={{color:"var(--muted)"}}>{w("Loading…")}</p></Card>
+  :!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
    <Line a={w("Opened")} b={f.when(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>

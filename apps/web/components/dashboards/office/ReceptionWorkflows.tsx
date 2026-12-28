@@ -21,6 +21,7 @@ import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
 import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 
 /**
@@ -108,17 +109,27 @@ function Error({text}:{text:string}){return text?<p className="cx-note urg" role
 
 /* ---------------- M02 helpers ---------------- */
 type Resource={id:string;resource_code?:string;resource_type?:string;status?:string;name_en?:string|null;name_fr?:string|null};
-export function useResources(){
- const [list,setList]=useState<Resource[]|null>(null);
- useEffect(()=>{let live=true;void scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}).then(r=>{if(live)setList(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
- return list;
+export function useResources(){return useServices().list;}
+/** The list and whether it could not be read: a list that was not read is never called an empty one. */
+function useServices(){
+ const [list,setList]=useState<Resource[]|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;void readTwice(()=>scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}),{stopped:()=>!live}).then(r=>{if(!live)return;
+  const ok=r.ok&&Array.isArray(r.data?.items);setFailed(!ok);setList(ok&&r.data?r.data.items:[]);});return()=>{live=false;};},[]);
+ return {list,failed};
+}
+/** Why the list of services has nothing to choose: not read, or no appointment service set up yet in this hospital. */
+function NoService({list,failed,lang}:{list:Resource[]|null;failed:boolean;lang:Lang}){
+ if(list===null||!failed&&resourceOptions(list,lang).length)return null;
+ return <div data-reception-no-service={failed?"unread":"none"}><Note tone="warn">{failed?lang==="fr"?"La liste des services n’a pas pu être lue. Fermez ce formulaire et ouvrez-le de nouveau.":"The list of services could not be read. Close this form and open it again."
+  :lang==="fr"?"Aucun service n’accepte encore de rendez-vous. La personne chargée des rendez-vous en crée un dans Rendez-vous, Disponibilité des ressources."
+  :"No service takes appointments yet. The person in charge of appointments creates one in Appointments, Resource availability."}</Note></div>;
 }
 type FreeSlot={slotId:string;startsAt:string};
 /** The free slots of one service on one hospital day, or null when they could not be read: an unread day is never called a full one. */
 async function freeSlots(resourceId:string,date:string,timeZone?:string|null):Promise<FreeSlot[]|null>{
  const noon=Date.parse(date+"T12:00:00Z");if(!Number.isFinite(noon))return null;
  const {from,to}=dayWindow(new Date(noon),timeZone||facilityZone());
- const r=await scheduling<{slots:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:100}});
+ const r=await readTwice(()=>scheduling<{slots:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:100}}));
  return r.ok&&Array.isArray(r.data?.slots)?r.data.slots:null;
 }
 /** The slot that starts at this hospital time, looked up again at sending. */
@@ -145,7 +156,7 @@ function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;la
   {said&&<small role="status">{said}</small>}
   {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
 }
-type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
+type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string;/** No definite answer (none came, or the session ended): an earlier press may be recorded. */lost:boolean};
 /** The drawn words for a 409 of scheduling: a new slot overlaps another one, or the time asked for has just been taken. The database refuses both
  *  as database_conflict, so the route tells them apart; any other conflict (stale_version, a state that moved on) keeps "Someone changed this record". */
 const TAKEN_CODES=["booking_conflict","slot_not_open","companion_slot_unavailable","database_conflict"];
@@ -159,10 +170,19 @@ function useCommand(t:WT){
  return async(route:string,body:object):Promise<Run>=>{
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
+  // An ended session (401) says nothing about the press before it: its command stays the one to repeat after signing in again.
+  const answered=r.ok||(r.status>=400&&r.status<500&&r.status!==401);
+  if(answered)delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
-  return {ok:false,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
+  return {ok:false,lost:!answered,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:t.unknown};
  };
+}
+/** The command whose answer was lost. While the form stays as it was, the next press sends that same command: without this, the time would be looked up
+ *  again (now taken, by this very booking) and a new identity proof would make it another command, recorded a second time. */
+function useLostBody(){
+ const kept=useRef<{form:string;body:object}|null>(null);
+ return {of:(form:unknown)=>kept.current?.form===JSON.stringify(form)?kept.current.body:null,
+  keep:(form:unknown,body:object,x:Run)=>{kept.current=!x.ok&&x.lost?{form:JSON.stringify(form),body}:null;}};
 }
 /** The drawn "Identity checked with": a signed M01 identity proof for this patient and purpose, presented to M02. The four drawn choices are the
  *  service's own checks; the fields a check needs appear under it when it is chosen (the service refuses the proof without them). */
@@ -222,7 +242,7 @@ const plusDays=(d:string,n:number)=>new Date(Date.parse(d+"T00:00:00Z")+n*864000
 
 /** New appointment, as drawn: Patient, Identity checked with, Service, Date, Time, Reason; Book. */
 export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void;/** The new appointment's id, given before onDone: the caller links it to what asked for it. */onBooked?:(appointmentId:string)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  // A hospital with one bookable service is not asked which.
@@ -237,9 +257,13 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
   const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
   setBusy(true);setError("");
   try{
-   const slot=await slotAt(f.as,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
-   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot.id,...(why?{reason:why}:{})});
+   let body=lost.of([f,proof]);
+   if(!body){
+    const slot=await slotAt(f.as,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
+    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
+    body={patientRef:f.an,proofId:p.proofId,slotId:slot.id,...(why?{reason:why}:{})};
+   }
+   const r=await cmd("appointments",body);lost.keep([f,proof],body,r);
    if(!r.ok){setError(r.message);return;}
    if(r.data?.id)onBooked?.(r.data.id);
    markSaved();onDone(true);
@@ -248,7 +272,7 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/>
+  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
   <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
@@ -265,7 +289,7 @@ export function historyReason(t:WT,lang:Lang,action:string,code?:string|null):st
 }
 /** Move, as drawn: New date, New time, Reason for moving; Save. The appointment moves to the open slot of its service at that time. */
 export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const cmd=useCommand(t);
+ const cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone||facilityZone())??"":"",at:r.starts_at?facilityClockIn(r.starts_at,timeZone||facilityZone()):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Moves the appointment to a free time of the same doctor or room. The time is looked up at sending, so one taken meanwhile is refused. */
@@ -274,8 +298,9 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot.id,reasonCode:f.ar});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{let body=lost.of(f);
+   if(!body){const slot=await slotAt(r.resource_id,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}body={expectedVersion:r.version,slotId:slot.id,reasonCode:f.ar};}
+   const x=await cmd("appointments/"+r.id+"/reschedule",body);lost.keep(f,body,x);if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><FreeTimes t={t} label={t.newTime} resourceId={r.resource_id} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
@@ -300,7 +325,7 @@ export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:strin
 /** Add to the waiting list, as drawn: Patient, Service, Priority, Wanted from, Wanted until; Save. The service needs an identity proof
  *  (CONFLICTS: the booking form's "Identity checked with" field is added). */
 export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({an:"",as:"",pri:"",from:plusDays(todayIn(timeZone),3),to:plusDays(todayIn(timeZone),14)}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
@@ -309,21 +334,23 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
   if(miss){setError(t.need+miss[1]);return;}
   if(f.to<f.from){setError(t.endBefore);return;}
   setBusy(true);setError("");
-  try{const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
-   const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:instantAt(f.from,"00:00",timeZone),preferredUntil:instantAt(f.to,"23:59",timeZone)});
+  try{let body=lost.of([f,proof]);
+   if(!body){const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
+    body={patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:instantAt(f.from,"00:00",timeZone),preferredUntil:instantAt(f.to,"23:59",timeZone)};}
+   const x=await cmd("waitlist",body);lost.keep([f,proof],body,x);
    if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
+  <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Sel id="rx-wait-priority" t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
   <Text id="rx-wait-from" label={t.from} type="date" value={f.from} onChange={set("from")}/><Text id="rx-wait-until" label={t.until} type="date" value={f.to} onChange={set("to")}/>
  </FormCard><Error text={error}/></>;
 }
 /** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */
 export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|null};t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const cmd=useCommand(t);
+ const cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({d:r.preferred_from?facilityDay(new Date(r.preferred_from),timeZone||facilityZone()):"",at:"",exp:plusDays(todayIn(timeZone),2)}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Offers a time to a patient on the waiting list, to be answered within 30 days. */
@@ -333,8 +360,9 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
   if(f.exp<today||f.exp>max){setError(t.answer30);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.d,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot.id,expiresAt:instantAt(f.exp,"23:59",timeZone)});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{let body=lost.of(f);
+   if(!body){const slot=await slotAt(r.resource_id,f.d,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}body={expectedVersion:r.version,slotId:slot.id,expiresAt:instantAt(f.exp,"23:59",timeZone)};}
+   const x=await cmd("waitlist/"+r.id+"/offer",body);lost.keep(f,body,x);if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.offerTitle} data="offer" actions={<Actions t={t} ok={t.offer} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><FreeTimes t={t} label={t.time} resourceId={r.resource_id} date={f.d} timeZone={timeZone} value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
@@ -342,7 +370,7 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
 }
 /** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. */
 export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t);
  const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
@@ -359,7 +387,7 @@ export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
    markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.slotTitle} data="slotadd" actions={<Actions t={t} ok={t.publish} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
+  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.slotFrom} type="time" value={f.from} onChange={set("from")}/><Text label={t.slotTo} type="time" value={f.to} onChange={set("to")}/>
   <Sel t={t} label={t.repeats} value={f.rep} onChange={set("rep")} options={t.repeatList.map((x,k)=>[String(k),x] as [string,string])}/>
   {f.rep!=="0"&&f.rep!==""&&<Text label={t.repeatUntil} type="date" value={f.until} onChange={set("until")}/>}

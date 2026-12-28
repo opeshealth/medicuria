@@ -32,6 +32,8 @@ import {transfusionRecordPrintPath} from "../../lib/print-bound/source-links";
 import {crossmatchSections,issueSections,reactionSections,useBloodSlip} from "./BloodBankWorkbenchPrint";
 import {CATALOGUE_REGISTER,DrawnOrClassic} from "../drawn-support/register/DrawnOrClassic";
 import {type Screen} from "../../lib/blood-bank/screens";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
+import {useCapabilities} from "../ui/ActionButton";
 import {BloodPolicySettings} from "./BloodPolicySettings";
 import {EmergencyReleases} from "./EmergencyReleases";
 import {clearUnit,coded,peekUnit} from "./unit-handoff";
@@ -265,13 +267,15 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
  const change=(k:keyof Form)=>(v:string)=>{setForm(s=>({...s,[k]:v}));setFormError("");};
  const explain=(code:string)=>reasons[code]?reasons[code][lang]:serverMessage(code,lang);
  const detailWanted=useRef("");
+ // The history of a bag names patients: not asked for a job that may not read it, and the page says so. Quarantine belongs to the reviewer.
+ const mayTrace=useMayRead("bloodTrace"),{can}=useCapabilities("operations",["m15:screen_review","m15:return_review"]);
  const loadDetail=useCallback(async(id:string)=>{
   detailWanted.current=id;
-  const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),api<Trace[]>("GET","trace/"+id)]);
+  const [s,e,tr]=await Promise.all([api<Screening[]>("GET","screening/"+id),api<TxEvent[]>("GET","transfusion/"+id),mayTrace?api<Trace[]>("GET","trace/"+id):Promise.resolve(null)]);
   // A slow answer for a unit that is no longer open is not shown under the next one.
   if(detailWanted.current!==id)return;
-  setScreening(s.ok?s.data:null);setEvents(e.ok?e.data:null);setTrace(tr.ok?tr.data:null);setDetailFor(id);
- },[]);
+  setScreening(s.ok?s.data:null);setEvents(e.ok?e.data:null);setTrace(tr?.ok?tr.data:null);setDetailFor(id);
+ },[mayTrace]);
  /** Counts every choice of a unit. A refresh or read that began before the last choice never puts the unit before back on the page. */
  const choices=useRef(0);
  /** Reads the units, the hospital's rules and what the open screen needs. A lost sign-in or connection keeps the units on screen, marked as out of date;
@@ -619,11 +623,11 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
       <FormSection legend={t.quarantineSection}>{text(t.reason,"reason")}
        <FormError message={formError}/>
        <div className="form-actions">
-        {["RECEIVED","AVAILABLE"].includes(sel.state)&&<button className={ui.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(reason)){invalid();return;}void act("QUARANTINE",{reasonCode:reason},{label:t.quarantine,question:t.confirmQuarantine,extra:reason,danger:true});}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
+        {can("m15:screen_review")!==false&&["RECEIVED","AVAILABLE"].includes(sel.state)&&<button className={ui.secondary} type="button" disabled={busy} onClick={()=>{if(!ref.test(reason)){invalid();return;}void act("QUARANTINE",{reasonCode:reason},{label:t.quarantine,question:t.confirmQuarantine,extra:reason,danger:true});}}><ShieldAlert aria-hidden="true"/>{t.quarantine}</button>}
         <button className={ui.danger} type="submit" disabled={busy}><Trash2 aria-hidden="true"/>{t.discard}</button>
        </div></FormSection></form>}
      <Panel title={t.trace}>
-      {!loaded?<StateMessage kind="loading" message={t.loading}/>:!trace?<StateMessage kind="unavailable" message={t.failed} action={retry}/>:!trace.length?<StateMessage kind="empty" message={t.noEvents}/>
+      {!mayTrace?<StateMessage kind="denied" message={lang==="fr"?"L’historique d’une poche n’est montré qu’aux personnes autorisées à lire la traçabilité de la banque de sang.":"The history of a bag is shown only to the people who may read the blood bank's trace."}/>:!loaded?<StateMessage kind="loading" message={t.loading}/>:!trace?<StateMessage kind="unavailable" message={t.failed} action={retry}/>:!trace.length?<StateMessage kind="empty" message={t.noEvents}/>
        :<WorklistTable caption={t.trace} rows={trace} rowKey={x=>String(x.version)} columns={[
         {key:"step",label:t.step,render:x=>stateLabel(x.action,lang)},{key:"from",label:t.from,render:x=>x.fromState?stateLabel(x.fromState,lang):"—"},
         {key:"to",label:t.to,render:x=>stateLabel(x.toState,lang)},{key:"time",label:t.time,render:x=>showTime(x.occurredAt,{seconds:true})}]}/>}
@@ -694,7 +698,8 @@ function ClassicBloodBankWorkbench({screen,first="",onLeave}:{screen:Screen;firs
      {sel.state==="ISSUED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(condition)){invalid();return;}void act("RETURN",{conditionCode:condition},{label:t.returnUnit,question:t.confirmReturn,extra:condition});}}>
       <FormSection legend={t.returnSection}>{text(t.condition,"condition")}</FormSection>
       {submit(t.returnUnit,<Undo2 aria-hidden="true"/>)}</form>}
-     {sel.state==="RETURNED"&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
+     {sel.state==="RETURNED"&&can("m15:return_review")===false&&<p className="form-note" role="status">{lang==="fr"?"Une personne autorisée à revoir les retours décide : remise en stock ou élimination. Votre poste ne le permet pas.":"A person who may review returned bags decides: back to stock or destroyed. Your job does not include it."}</p>}
+     {sel.state==="RETURNED"&&can("m15:return_review")!==false&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();if(!ref.test(reason)||(form.disposition==="AVAILABLE"&&!ref.test(form.storage))){invalid();return;}
        void act("RETURN_REVIEW",{reasonCode:reason,disposition:form.disposition,storageCode:form.disposition==="AVAILABLE"?form.storage:null},form.disposition==="DISCARD"?{label:t.discard,question:t.confirmDiscard,extra:reason,danger:true}:undefined);}}>
       <RequiredNote lang={lang}/>
       <FormSection legend={t.returnReview} columns={2}>

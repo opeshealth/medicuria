@@ -11,7 +11,7 @@ import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockRing,stockClassName,stockMoney,useStockUnitNames} from "./StockOfficeShared";
-import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
+import {HOME_WAIT,ask,askOnce,askTogether,listRows,requestsOnce,unreadWords,type Asked,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
 import {stepHref} from "./open-step";
@@ -60,23 +60,25 @@ HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPRO
  1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck,href:r=>stepHref("/workforce/stock-requests/"+s(r.requestNo),"next")},
  2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:(r,unit)=>unit(s(r.unitCode))+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:r=>stepHref("/workforce/stores/ward-par-levels","open",s(r.parId))}};
 
-const rowsOf=async(q:Q):Promise<Row[]>=>q.load?q.load():(await Promise.all(q.paths.map(p=>listRows(p)))).flat();
+const rowsOf=(q:Q):Promise<Asked<Row[]>&{part?:boolean}>=>q.load?ask(q.load()):askTogether(q.paths);
 /** One work queue on the stores home; a queue the person may not read says so. */
 export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  const unitName=useStockUnitNames(true,lang);
- const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [tick,setTick]=useState(0);
+ const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [part,setPart]=useState(false);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setRows(undefined);setDenied(false);if(!q.load&&!q.paths.length){setRows(null);return;}
-  void ask(rowsOf(q)).then(a=>{if(!live)return;setDenied(a.why==="denied");setRows(a.value?a.value.filter(q.keep):null);});return ()=>{live=false;};},[q,tick]);
+  void rowsOf(q).then(a=>{if(!live)return;setDenied(a.why==="denied");setPart(a.part===true);setRows(a.value?a.value.filter(q.keep):null);});return ()=>{live=false;};},[q,tick]);
  const cols=fr?["Dossier","État",""]:["Record","State",""];
  if(rows===undefined)return <StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>;
  if(rows===null&&denied)return <StateMessage kind="denied" lang={lang} message={fr?"Votre fonction ne donne pas accès à cette file.":"Your job does not include this queue."}/>;
  if(rows===null)return <><Table caption={caption} cols={cols} rows={[]}/><StateMessage kind="unavailable" lang={lang} message={q.why?(fr?"Pas encore disponible : ":"Not available yet: ")+q.why[fr?1:0]:fr?"Cette file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This queue could not be read. This does not mean it is empty."} onRetry={()=>setTick(t=>t+1)}/></>;
  // The drawn panel keeps its heading ("Buying queue", 0 waiting) when nothing is in it.
- if(!rows.length)return <><QueueHead caption={caption} n={0} lang={lang}/><Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty></>;
+ // One of the lists of this queue did not answer: the others are shown, and it is said that some work may be missing.
+ const partly=part?<Line>{fr?"Une partie de cette file n’a pas pu être lue : il peut y avoir d’autres dossiers.":"Part of this queue could not be read: there may be more records."}</Line>:null;
+ if(!rows.length)return <><QueueHead caption={caption} n={0} lang={lang}/>{partly}<Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty></>;
  const I=q.icon;
  // S352: the drawn card head "N waiting, urgent first" (queueCard() of the drawing) and its first 10 rows; the count names every row
  // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
- return <><QueueHead caption={caption} n={rows.length} lang={lang}/><Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
+ return <><QueueHead caption={caption} n={rows.length} lang={lang}/>{partly}<Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
   <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r,unitName,lang)}</small></span>,codeWord(q.state(r),lang),
   <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
 }
@@ -170,7 +172,7 @@ export function useQueueCounts(role:keyof typeof HOME_QUEUES):Record<number,numb
  const [n,setN]=useState<Record<number,number|undefined>>({});
  useEffect(()=>{let live=true;
   for(const [k,q] of Object.entries(HOME_QUEUES[role])){if(!q.load&&!q.paths.length)continue;
-   void ask(rowsOf(q)).then(a=>{if(live&&a.value)setN(m=>({...m,[+k]:a.value!.filter(q.keep).length}));});/* unread: no count */}
+   void rowsOf(q).then(a=>{if(live&&a.value&&!a.part)setN(m=>({...m,[+k]:a.value!.filter(q.keep).length}));});/* unread: no count */}
   return ()=>{live=false;};},[role]);
  return n;
 }

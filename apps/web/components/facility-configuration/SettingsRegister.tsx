@@ -2,6 +2,7 @@
 /** Shows and changes registered hospital settings from their description in facility-settings.json: where each is read, written and approved. Each
  * value stays in the service that owns it, which checks the right and the version. */
 import {answerLostText} from "../../lib/clinical/server-message";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Eye,Lock,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
@@ -62,17 +63,20 @@ export function useReads(urls:string[]){
  const key=[...new Set(urls)].sort().join("\n");
  const [reads,setReads]=useState<Reads>({});
  const asked=useRef(new Map<string,number>());
- const load=useCallback(async(url:string,again=true)=>{
+ const load=useCallback(async(url:string,again=true,quiet=false)=>{
   const turn=(asked.current.get(url)??0)+1;
   asked.current.set(url,turn);
   // What was read stays while it is read again: a change started on another setting of the same address is not lost.
-  setReads(old=>old[url]?.state==="ready"?old:{...old,[url]:{state:"loading"}});
+  setReads(old=>quiet||old[url]?.state==="ready"?old:{...old,[url]:{state:"loading"}});
   const next=await readShared(url,again);
   // An older answer that comes late does not replace a newer one.
   if(asked.current.get(url)===turn)setReads(old=>({...old,[url]:next}));
  },[]);
  const reload=useCallback(()=>{if(key)key.split("\n").forEach(url=>void load(url));},[key,load]);
  useEffect(()=>{if(key)key.split("\n").forEach(url=>{if(!asked.current.has(url))void load(url,false);});},[key,load]);
+ // An address that did not answer is asked again by itself, so that one slow first answer does not stay on the screen as an error.
+ const lost=Object.keys(reads).filter(url=>reads[url].state==="failed"&&!reads[url].off&&key.split("\n").includes(url));
+ useAutoRefresh(()=>Promise.all(lost.map(url=>load(url,true,true))),lost.length>0);
  return {reads,load,reload};
 }
 export const when=(v:string)=>!v?"":/^\d{4}-\d{2}-\d{2}T/.test(v)&&!Number.isNaN(Date.parse(v))?showTime(v):v;

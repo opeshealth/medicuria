@@ -80,6 +80,8 @@ public final class StayDetails {
    if(!visitDoctor.get().equals(visitDoctorThen))cur.put("responsibleDoctorId",visitDoctor.get().toString());
    if(!visitDoctor.get().toString().equals(cur.get("responsibleDoctorId")))cur.put("visitDoctorId",visitDoctor.get().toString());
   }
+  // The ward wrote nothing yet: the doctor of the visit is still known, and the ward's pages name that person.
+  if(cur==null&&visitDoctor.isPresent())res.put("visitDoctorId",visitDoctor.get().toString());
   res.put("revision",cur==null?0:cur.get("revision"));
   res.put("details",cur);
   // What the doctor wrote when asking for the admission (V1163), so the ward need not type it again; null when nobody asked.

@@ -64,7 +64,7 @@ export function homePatients(data:Data):Result[][];
 export function attentionItems(data:Data):Urgent[];
 export function queueCounts(rows:QueueTicket[]|undefined):{waiting:number;inConsultation:number};
 /** The stages after the consultation has started (consultation-queue/my-stages). `partial`: the read was cut or imaging may not be read, so patients may be missing. */
-export type Stages={investigations:{patientId:string;encounterId:string|null;orders:{id:string;name:string|null;at:string|null}[]}[];completed:{entryId:string;patientId:string;encounterId:string|null;endedAt:string|null}[];hidden:number;partial:boolean};
+export type Stages={investigations:{patientId:string;encounterId:string|null;orders:{id:string;name:string|null;at:string|null}[]}[];completed:{entryId:string;patientId:string;encounterId:string|null;endedAt:string|null}[];hidden:number;/** Those of hidden whose consent check gave no answer. */unanswered:number;partial:boolean};
 export type Expected={itemId:string;orderId:string;patientId:string;encounterId:string|null;name:string|null};
 export type AwaitingPatient={patientId:string;encounterId:string|null;names:string[];since:string|null};
 export function parseStages(body:unknown):Stages|null;

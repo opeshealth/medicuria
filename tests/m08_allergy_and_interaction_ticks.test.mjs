@@ -92,6 +92,8 @@ test("signing, a stop, a reconciliation and an allergy change assess the other p
  assert.equal((read(j+"doseadministration/DoseAdministrationHttpHandler.java").match(/^      changed\(a,/gm)??[]).length,3,"a dose, a dose not given, a correction");
  for(const root of ["production/ProductionCompositionRoot.java","testdeployment/SyntheticTestCompositionRoot.java"])
   assert.equal((read(j+root).match(/recheckOthers\(a,command,patient,null,now\)/g)??[]).length,3,root+": after an allergy, after a dose and after two records become one or are separated");
+ // 27 December 2026: the nurse waited more than nine seconds for this and read that the refused dose was perhaps not saved. The answer waits two seconds at most.
+ assert.match(m,/start\(\(\)->recheckNow\(a,command,ofPatient,except,now\)\);\s+try\{work\.join\(RECHECK_ANSWER_WAIT\);\}/);assert.match(m,/RECHECK_ANSWER_WAIT=java\.time\.Duration\.ofSeconds\(2\)/);
  // The service's own step: the person needs no right to assess, and the record says that nobody asked.
  assert.match(m,/if\(!automatic\)need\(a,"medication:assess"\)/);assert.match(m,/"medication\.reassess\.automatic"/);
  // A ticket survives only a clearance at the present revision, with the pharmacist's interaction review still complete; the database checks it too.

@@ -6,6 +6,7 @@ import {serviceWords} from "../../lib/service-words";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {serverMessage as generalMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {SESSION_RESET,samePersonReset} from "../../lib/ui/forget-on-new-person";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
@@ -109,7 +110,7 @@ const dict={
   ackTitle:"Confirm receipt of this report?",ackBody:"You confirm that you have read the verified report of {study} for {patient}.",ackCritical:" It reports a critical finding: act on it now.",
   who:"Patient and visit",pickBoth:"Choose the patient and the visit.",exam:"Examination",otherExam:"Examination not in the list",procSystem:"Coding system",procCode:"Examination code",procDisplay:"Examination name",
   indication:"Clinical question",contrast:"Contrast required",yes:"Yes",no:"No",
-  noProtocol:"No safety screening questions are approved for this hospital yet, so a request cannot be sent. Ask the imaging lead.",pickModality:"Choose the modality to see its safety screening questions.",
+  noProtocol:"The safety questions asked before an examination are not in force yet, so a request cannot be sent. A radiologist proposes them and the head radiologist approves them, on First-day clinical set-up.",pickModality:"Choose the modality to see its safety screening questions.",
   screenOutcome:"Screening result",cleared:"Cleared: every answer was checked and no risk was found",referred:"Needs review by a radiologist",notCleared:"Not cleared: a risk was found (review required)",unknownOutcome:"Unknown: an answer could not be obtained (review required)",
   answerEach:"Answer every safety question. Write what the patient or the record says; if it cannot be found out, write that.",chooseOutcome:"Choose the screening result. Nothing is cleared by default.",
   sendRequest:"Send imaging request",
@@ -156,7 +157,7 @@ const dict={
   ackTitle:"Confirmer la réception de ce compte rendu ?",ackBody:"Vous confirmez avoir lu le compte rendu vérifié de {study} pour {patient}.",ackCritical:" Il signale une découverte critique : agissez maintenant.",
   who:"Patient et séjour",pickBoth:"Choisissez le patient et le séjour.",exam:"Examen",otherExam:"Examen absent de la liste",procSystem:"Système de codage",procCode:"Code de l'examen",procDisplay:"Nom de l'examen",
   indication:"Question clinique",contrast:"Produit de contraste requis",yes:"Oui",no:"Non",
-  noProtocol:"Aucune question de dépistage de sécurité n'est encore approuvée pour cet hôpital ; une demande ne peut donc pas être envoyée. Adressez-vous au responsable de l'imagerie.",pickModality:"Choisissez la modalité pour voir ses questions de dépistage de sécurité.",
+  noProtocol:"Les questions de sécurité posées avant un examen ne sont pas encore en vigueur : une demande ne peut pas être envoyée. Un radiologue les propose et le radiologue responsable du service les approuve, sur la page Mise en service clinique.",pickModality:"Choisissez la modalité pour voir ses questions de dépistage de sécurité.",
   screenOutcome:"Résultat du dépistage",cleared:"Validé : chaque réponse a été vérifiée, aucun risque trouvé",referred:"À relire par un radiologue",notCleared:"Non validé : un risque a été trouvé (relecture requise)",unknownOutcome:"Inconnu : une réponse n'a pas pu être obtenue (relecture requise)",
   answerEach:"Répondez à chaque question de sécurité. Notez ce que disent le patient ou le dossier ; si l'information est introuvable, notez-le.",chooseOutcome:"Choisissez le résultat du dépistage. Rien n'est validé par défaut.",
   sendRequest:"Envoyer la demande d'imagerie",
@@ -250,6 +251,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
  const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify"),mayAcquire=useMayRead("imagingAcquire"),maySchedule=useMayRead("imagingSchedule"),mayReport=useMayRead("imagingReport"),mayView=useMayRead("imagingViewer"),mayRequest=useMayRead("imagingRequest"),mayCancel=useMayRead("imagingCancel");
+ const mayPropose=useMayRead("imagingDraft");
+ /** The hospital has no examination list yet: the fields to type one are open. And the type of the examination chosen from the list. */
+ const [typeByHand,setTypeByHand]=useState(false),[pickedType,setPickedType]=useState("");
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
  const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
@@ -442,6 +446,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 ];
  const activeTab=requestTabs.some(x=>x.key===tab)?tab:"all";
  const shown=activeTab==="all"?found:found.filter(r=>stateKey(r)===activeTab);
+ /** The examination chosen is of a type whose safety questions are not in force: said beside it, never sent as another type. */
+ const typeNotReady=!!pickedType&&!!f.procCode&&!!protocols?.length&&!modalities.includes(pickedType)&&(!f.modality||f.modality===pickedType);
+ /** A report is only saved with a template in force for its type: said before the text is written, not after. */
+ const templateMissing=screen==="M12-S06"&&!!detail&&!!templates&&!detail.reports.some(x=>x.status==="DRAFT")&&!templates.some(x=>x.configKey===detail.modalityCode);
  const askWhy=needsPregnancyReason(questions,f.answers,f.screenOutcome);
  const submitRequest=()=>{
   const answers=Object.fromEntries(questions.map(q=>[q.code,(f.answers[q.code]??"").trim()]).filter(([,a])=>a));
@@ -721,10 +729,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {/* No appointment yet: a person who may book takes a free time here; it is booked and put on the examination with one press. */}
     {mayBook&&slots&&!slots.length&&<BookSlot lang={lang} patientId={chosen.patientId.toLowerCase()} modality={chosen.modalityCode} system={chosen.procedureSystem} code={chosen.procedureCode} disabled={busy||!screeningDone(chosen)}
      onBooked={async id=>{await run("requests/"+chosen.requestId+"/book",{appointmentRef:id,expectedVersion:chosen.version},resetTarget);}}/>}
-    <FormSection legend={t.cancel}>
+    {/* Cancelling belongs to the job that asked for the examination. */}
+    {mayCancel&&<FormSection legend={t.cancel}>
      {reasonField("im-rsn",t.reasonText,"cancel",false)}
      <div className={"row "+styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>
-    </FormSection></form></>,resetTarget,chosen)}
+    </FormSection>}</form></>,resetTarget,chosen)}
 
   {sheet(screen==="M12-S04"&&chosen&&<>{banner(chosen,allergy)}
    <form key={chosen.requestId} className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>acquire(chosen))}>
@@ -768,16 +777,19 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
 
   {screen==="M12-S02"&&<>
-   <form className={"cx-form "+styles.form} noValidate onSubmit={submit(submitRequest)}>
+   {/* The imaging room reviews the safety answers here; only a job that may ask for an examination gets the form, which the service would refuse. */}
+   {!mayRequest&&<p className="form-note" role="note">{lang==="fr"?"Un médecin demande les examens depuis la consultation ; votre poste ne les demande pas. Les dépistages à relire sont ci-dessous.":"A doctor asks for examinations from the consultation; your job does not ask for them. The screenings to review are below."}</p>}
+   {mayRequest&&<form className={"cx-form "+styles.form} noValidate onSubmit={submit(submitRequest)}>
     <RequiredNote lang={lang}/>
     {seeded&&<PatientContextBar idPrefix="im" lang={lang} patient={f.patient} encounter={f.encounter} lockVisit={false} disabled={busy}
      onChange={next=>{if(pending.current)return;setF(previous=>({...previous,patient:next.patient,encounter:next.encounter}));}}/>}
     {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
     <FormSection legend={t.exam} columns={2}>
-     <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:modalities.includes(e.modalityCode)?e.modalityCode:previous.modality}))}/>
+     <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>{setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:!protocols||modalities.includes(e.modalityCode)?e.modalityCode:""}));setPickedType(e.modalityCode);}} onNone={()=>setTypeByHand(true)}/>
+     {typeNotReady&&<p className="form-note" role="status">{modalityWord(pickedType,lang)}{lang==="fr"?" : ":": "}{serverMessage("screening_protocol_not_configured",lang)}</p>}
      <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">—</option>{modalities.map(m=><option key={m} value={m}>{modalityWord(m,lang)}{/* CR and DX are both X-ray: the code then tells them apart. */}{modalities.filter(x=>modalityWord(x,lang)===modalityWord(m,lang)).length>1?" ("+m+")":""}</option>)}</select></Field>
      <Field label={t.priority} lang={lang} required><select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{Object.keys(URGENCY).reverse().map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
-     <details className={styles.wide} open={tried==="request"&&(!f.procCode.trim()||!f.procDisplay.trim())}><summary>{t.otherExam}</summary>
+     <details className={styles.wide} open={typeByHand||tried==="request"&&(!f.procCode.trim()||!f.procDisplay.trim())}><summary>{t.otherExam}</summary>
       <div className="form-section" data-columns={2}>
        <Field label={t.procDisplay} lang={lang} required wide error={need("request",!!f.procDisplay.trim())}><input id="im-pd" value={f.procDisplay} maxLength={200} onChange={e=>set("procDisplay")(e.target.value)}/></Field>
        <Field label={t.procSystem} lang={lang} required><select id="im-ps" value={f.procSystem} onChange={e=>set("procSystem")(e.target.value)}>{["LOINC","SNOMED-CT","RADLEX","LOCAL"].map(x=><option key={x}>{x}</option>)}</select></Field>
@@ -787,13 +799,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <CheckField id="im-co" label={t.contrast} lang={lang} checked={f.contrast} onChange={set("contrast")}/>
     </FormSection>
     <FormSection legend={t.screening} columns={2}>
-     {!protocols?<StateMessage {...unread("protocols")}/>:!protocols.length?<StateMessage kind="unavailable" message={t.noProtocol}/>:!f.modality?<p className="form-note">{t.pickModality}</p>:
+     {!protocols?<StateMessage {...unread("protocols")}/>:!protocols.length?<StateMessage kind="empty" message={t.noProtocol}/>:!f.modality?<p className="form-note">{t.pickModality}</p>:
       <>{!!questions.length&&<p className="form-note">{t.answerEach}</p>}{questions.map((q,i)=><Field key={q.code} label={q.label} lang={lang} required error={need("request",!!(f.answers[q.code]??"").trim())}>{asksPregnancy(q)?<select id={"im-q"+i} value={f.answers[q.code]??""} onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}><option value="">{t.notAnswered}</option>{PREGNANCY_ANSWERS.map(([k,en,fr])=><option key={k} value={k}>{lang==="fr"?fr:en}</option>)}</select>:<input id={"im-q"+i} value={f.answers[q.code]??""} maxLength={1000} autoComplete="off" onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}/>}</Field>)}</>}
      <Field label={t.screenOutcome} lang={lang} required hint={t.chooseOutcome} error={need("request",SCREEN_OUTCOMES.includes(f.screenOutcome))}><select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}>
       <option value="">{t.notAnswered}</option><option value="CLEARED">{t.cleared}</option><option value="NOT_CLEARED">{t.notCleared}</option><option value="UNKNOWN">{t.unknownOutcome}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></Field>
      {askWhy&&<Field label={lang==="fr"?"Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte":"Why the examination may go ahead although the patient is or may be pregnant"} lang={lang} required wide error={need("request",f.screenWhy.trim().length>=3)}><input id="im-why" value={f.screenWhy} maxLength={500} autoComplete="off" onChange={e=>set("screenWhy")(e.target.value)}/></Field>}
     </FormSection>
-    <FormActions primary={t.sendRequest} icon={<Send {...I}/>} busy={busy} disabled={!protocols?.length}/></form>
+    <FormActions primary={t.sendRequest} icon={<Send {...I}/>} busy={busy} disabled={!protocols?.length}/></form>}
 
    <Panel title={t.reviewTitle}>
     {!rows?<StateMessage {...unread("rows")}/>:!listed.length?<StateMessage kind="empty" message={t.nothingWaiting}/>:<ul className={styles.list}>{listed.map(r=><li key={r.requestId}><span>{priorityBadge(r.priority)}{who(r.patientId)} · {studyName(r)}</span>
@@ -823,6 +835,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {reasonField("im-to",lang==="fr"?"Motif de la reprise":"Reason for taking over","takeover",true)}
     <button type="button" className="b s" disabled={busy} onClick={()=>{if(!reasonOk){invalid("takeover");return;}void run("reports/"+open1.versionId+"/return",{reasonCode:typedReason,expectedRowVersion:open1.rowVersion},()=>set("reasonText")(""));}}><Undo2 {...I}/>{lang==="fr"?"Reprendre ce brouillon":"Take over this draft"}</button></DrawnSection>}
    <p className="full note">{lang==="fr"?"* Champ obligatoire":"* Required field"}</p>
+   {templateMissing&&<div className="full" role="status"><p className="note"><strong>{serverMessage("report_template_not_configured",lang)}</strong></p>{mayPropose&&<FirstDayLink lang={lang}/>}</div>}
    {!!templates?.length&&<DrawnSection legend={t.template}><DrawnField label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></DrawnField></DrawnSection>}
    <DrawnSection legend={t.comparison}><DrawnField full label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></DrawnField></DrawnSection>
    {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang} requestId={detail.requestId} acquired={!!detail.acquisition} saved={(detail as unknown as {measurements?:StoredMeasurement[]}).measurements} onSaved={()=>void open(detail.requestId,true)}/>:null;})()}

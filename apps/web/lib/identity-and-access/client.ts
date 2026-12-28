@@ -1,5 +1,6 @@
 /** Browser calls to the access administration through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {uuidV4} from "../uuid.ts";
+import {isWrite} from "../answer-lost.ts";
 import {intentKey} from "../operations/intent-call.mjs";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
@@ -11,6 +12,9 @@ function csrf(){
  return cookie?decodeURIComponent(cookie.split("=").slice(1).join("=")):"";
 }
 const intents=new Map<string,string>();
+/** What the access services and their proxies say when no usable answer came. On a write it may be done: the page then says that it is not known yet. */
+const NO_USABLE=/^(?:unavailable|identity_unavailable|grant_admin_unavailable|m33_unavailable|invalid_response)$/;
+const told=(method:string,path:string,code:string)=>isWrite(method,path)&&NO_USABLE.test(code)?"identity_answer_lost":code;
 export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unknown;key?:string;base?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,code:"offline"};
  const headers:Record<string,string>={"Accept":"application/json"};
@@ -28,13 +32,13 @@ export async function call<T>(method:"GET"|"POST",path:string,opts?:{body?:unkno
   const res=await fetch((opts?.base??"/api/identity-and-access/grant-admin/")+path,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
   let body:unknown;
-  try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
+  try{body=await res.json();}catch{return {ok:false,status:503,code:told(method,path,"invalid_response")};}
   if(res.ok){if(intent)intents.delete(intent);return {ok:true,status:res.status,data:body as T};}
   // A definite refusal ends the intent; only a lost answer or a server failure keeps the key for the retry.
   if(intent&&res.status>=400&&res.status<500&&res.status!==401&&res.status!==408&&res.status!==429)intents.delete(intent);
   const e=body as {error?:unknown};
-  return {ok:false,status:res.status,code:typeof e?.error==="string"?e.error:"grant_admin_unavailable"};
- }catch{return {ok:false,status:0,code:"grant_admin_unavailable"};}
+  return {ok:false,status:res.status,code:told(method,path,typeof e?.error==="string"?e.error:"grant_admin_unavailable")};
+ }catch{return {ok:false,status:0,code:told(method,path,"grant_admin_unavailable")};}
 }
 export type RequestRow={request_id:string;actor_id:string;permissions:string[];shift_from:string;shift_until:string;
  valid_until:string;requested_by:string;status:"PENDING"|"APPROVED"|"REJECTED";decided_by:string|null;

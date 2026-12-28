@@ -94,6 +94,8 @@ const READS=Object.freeze({
  "read.statistics":["clinical",["statistics:read"]],
  "read.opsStatistics":["operations",["ops:statistics_read"]],
  "read.pharmacyStatistics":["pharmacy",["pharmacy.statistics_read"]],
+ // The medicines in stock: the printed lists were offered to jobs with another pharmacy right (records staff), and then refused.
+ "read.pharmacyStock":["pharmacy",["pharmacy.read"]],
  // Who the patients of a list are: transport reads the name and the number only.
  "read.patientNames":["clinical",["patient:read","patient:names"]],
  "read.patientSearch":["clinical",["patient:search"]],
@@ -139,20 +141,37 @@ const READS=Object.freeze({
  "read.theatreMedicineEntry":["operations",["m14:anaesthesia","m14:recovery"]],
  "read.theatreSettingsPropose":["operations",["m14:configure","m14:settings_manage"]],
  "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
+ // Booking an operation and reading who was sent to theatre (M14Service.book, M14WardLinkService.waiting): the surgeon and the ward manager.
+ "read.theatreBook":["operations",["m14:book"]],
+ // The history of a bag names patients (BloodStore.trace).
+ "read.bloodTrace":["operations",["m15:audit"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
  // Signing that blood is given before the group is known: a doctor. The theatre nurse asks for blood without this right (BloodRequestStore.emergencyReason).
  "read.bloodEmergencySign":["operations",["m15:reaction_review"]],
  "read.billing":["operations",["m19:read"]],
+ // The insurer shares to check: the cashier's own reports asked for them and were refused.
+ "read.insurerShares":["operations",["m19:coverage_approve"]],
  // The insurer's answer to a request for agreement, and to a claim: rights to record, held by the finance manager. Other jobs read who is waited for.
  "read.insurerAnswer":["insurance",["m20:auth_record"]],
  "read.claimAnswer":["insurance",["m20:adjudicate"]],
  // Writing, checking and sending a claim or an appeal: the insurance officer's work. The finance manager reads whose turn it is.
  "read.claimSend":["insurance",["m20:claim_submit"]],
  // Checking a cover and asking the insurer: other jobs that read these lists are offered no button.
+ // The other steps of a cover, a request and a claim, each with the right the insurance service asks: a job without it sees who does the step, not a refusal.
+ "read.coverAdd":["insurance",["m20:coverage"]],
+ "read.insuranceCancel":["insurance",["m20:cancel"]],
+ "read.claimPrepare":["insurance",["m20:claim_prepare"]],
+ "read.claimCheck":["insurance",["m20:claim_validate"]],
+ "read.claimConfirm":["insurance",["m20:adjudicate_confirm"]],
+ "read.claimMoney":["insurance",["m20:settle"]],
+ "read.claimAppeal":["insurance",["m20:appeal"]],
+ "read.appealAnswer":["insurance",["m20:appeal_record"]],
  "read.coverCheck":["insurance",["m20:eligibility"]],
  "read.insurerRequest":["insurance",["m20:auth_request"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockItems":["operations",["m22:read"]],
+ // The rights that make a caller the stock office (StockRequestService.requireOffice): it sees the requests of every department.
+ "read.stockOffice":["operations",["m22:read","m22:approve","m22:reserve","m22:issue","m22:configure"]],
  // Rights to record: counting stock and recording a delivered batch. The laboratory's Reagents page offers these steps only to who holds them.
  "read.stockCount":["operations",["m22:count"]],
  "read.stockReceive":["operations",["m22:receive"]],
@@ -186,6 +205,7 @@ const READS=Object.freeze({
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
  "read.hrRosters":["hr",["m24:roster_read"]],
+ "read.hrLeave":["hr",["m24:leave_read"]],
  "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture","m24:attendance_read"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve","m24:staff_private_read"]],

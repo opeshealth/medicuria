@@ -3,6 +3,7 @@
  * proxy, the readers (one small hook per kind of list), and the pure helpers for money, dates and sorting.
  * No page is drawn here, and this file imports none of the other director files.
  */
+import {fetchTwice} from "../../../lib/read-again.mjs";
 import {LOST_CODE,sendSave,serviceOf,type Saved} from "../../../lib/answer-lost";
 import {Activity,ArrowLeftRight,Banknote,Bell,ChartColumn,CircleHelp,ClipboardCheck,Download,Hospital,ListChecks,Megaphone,Package,Paperclip,Settings,Shield,SquareCheck,Users,
  Wallet,type LucideIcon} from "lucide-react";
@@ -84,79 +85,45 @@ export type Incident={incidentId:string;number?:number|null;immediateAction?:str
  closedAt?:string|null;closedById?:string|null;
  assignedToMe?:boolean;assignmentNote?:string|null;affectedPerson?:string|null;sequenceOfEvents?:string|null;contributingFactors?:string|null;prevention?:string|null;
  witness?:string|null;whyItHappened?:string|null;reviewDueAt?:string|null};
-export function useIncidents(on:boolean,tick=0){
- const [rows,setRows]=useState<Incident[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/incidents/proxy/reports?scope=unit&limit=100",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as {incidents?:Incident[]}|null;
-   setRows(r.ok&&Array.isArray(b?.incidents)?b!.incidents!:"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[on,tick]);
- return rows;
-}
+const incidentsOf=(b:unknown)=>{const l=(b as {incidents?:unknown}|null)?.incidents;return Array.isArray(l)?l as Incident[]:null;};
+export const useIncidents=(on:boolean,tick=0)=>useRead("/api/incidents/proxy/reports?scope=unit&limit=100",on,incidentsOf,tick);
 /** A list of the director governance service (operations-core V610). The service checks gov:read; a refusal keeps the drawn "Not connected" table. */
 export type GovRow=Record<string,unknown>;
-export function useGovList(path:"complaints"|"actions"|"budgets",on:boolean,tick=0){
- const [rows,setRows]=useState<GovRow[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/operations/proxy/governance/"+path,
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as {items?:GovRow[]}|null;
-   setRows(r.ok&&Array.isArray(b?.items)?b!.items!:"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[path,on,tick]);
- return rows;
-}
+const itemsOf=(b:unknown)=>{const l=(b as {items?:unknown}|null)?.items;return Array.isArray(l)?l as GovRow[]:null;};
+export const useGovList=(path:"complaints"|"actions"|"budgets",on:boolean,tick=0)=>useRead("/api/operations/proxy/governance/"+path,on,itemsOf,tick);
+/** A 503 is a refusal only when the part is switched off or not set up. Any other one is a slow or stopped service, never "you may not". */
+const NOT_IN_USE=/not_authorized|not_configured|not_enabled|not_deployed|not_integrated/;
 /** Latest audit events of this facility (audit service GET /events, m34:search; the service scopes to the viewer's cell and facility).
  * Read only: the director job holds the audit read overview (pilot-roles.catalog). A refusal keeps the drawn "Not connected" table. */
 type AuditRow={id:string;occurred_at?:string;source_actor?:string;action?:string;outcome?:string};
-export function useAuditLatest(on:boolean){
- const [rows,setRows]=useState<AuditRow[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/audit/proxy/events?limit=10",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as unknown;
-   setRows(r.ok&&Array.isArray(b)?(b as AuditRow[]).filter(x=>x&&typeof x.id==="string"):"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[on]);
- return rows;
-}
-/** One read for a director card: the service checks the permission and the facility; 401/403/404/503 keeps the drawn "Not connected" line. */
+const auditOf=(b:unknown)=>Array.isArray(b)?(b as AuditRow[]).filter(x=>x&&typeof x.id==="string"):null;
+export const useAuditLatest=(on:boolean,tick=0)=>useRead("/api/audit/proxy/events?limit=10",on,auditOf,tick);
+/**
+ * One read for a director card; the service checks the permission and the facility. null: still being read; "denied": refused, or the part is not in
+ * use; "unavailable": no answer. A first answer that is slow or lost is asked for once more by itself (reads only, lib/read-again.mjs).
+ */
 export function useRead<T>(url:string,on:boolean,pick:(b:unknown)=>T|null,tick=0,
  /** Rows of one page, for a list that is longer than one answer: the next pages are read too, so nothing is missed. */pageOf=0){
  const [v,setV]=useState<T|null|"denied"|"unavailable">(null);
  // Another address is another record: the answer of the one before is never shown under it.
  const [of,setOf]=useState(url);if(of!==url){setOf(url);setV(null);}
  useEffect(()=>{
+  // A read that failed is forgotten when it is asked again, or when its page is left: the next look starts with "Loading".
+  setV(x=>x==="unavailable"||x==="denied"&&!on?null:x);
   if(!on)return;
   const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setV("denied");return;}
-   let b=await r.json().catch(()=>null) as unknown;
+  const get=(at:string)=>fetchTwice(at,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+  void (async()=>{
+   const r=await get(url),ok=r.status>=200&&r.status<300;if(c.signal.aborted)return;
+   if(r.status===401||r.status===403||r.status===404||r.status===503&&NOT_IN_USE.test(String(r.error??""))){setV("denied");return;}
+   let b=r.body as unknown;
    // At most 5000 rows. A page that fails makes the whole list "not read": a part of it is never shown as all of it.
-   if(r.ok&&pageOf&&Array.isArray(b))for(let last=b.length,at=pageOf;last===pageOf&&at<5000;at+=pageOf){
-    const n=await fetch(url+"&offset="+at,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-    const more=n.ok?await n.json().catch(()=>null) as unknown:null;if(!Array.isArray(more)){setV("unavailable");return;}
+   if(ok&&pageOf&&Array.isArray(b))for(let last=b.length,at=pageOf;last===pageOf&&at<5000;at+=pageOf){
+    const n=await get(url+"&offset="+at),more=n.status===200?n.body as unknown:null;if(c.signal.aborted)return;
+    if(!Array.isArray(more)){setV("unavailable");return;}
     b=[...b as unknown[],...more];last=more.length;}
-   const out=r.ok?pick(b):null;setV(out===null?"unavailable":out);
-  }catch{if(!c.signal.aborted)setV("unavailable");}})();
+   const out=ok?pick(b):null;setV(out===null?"unavailable":out);
+  })().catch(()=>{if(!c.signal.aborted)setV("unavailable");});
   return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[url,on,tick]);
@@ -278,22 +245,8 @@ export function noteParts(note:unknown):{purpose:string;proof:string;why:string}
 }
 export const isUrgent=(x:DRow)=>/^(?:URGENT|EMERGENCY|STAT|CRITICAL)$/.test(String(x.priority??""));
 /** Active staff headcount from the M24 staff register (m24:staff_read, held by the director). The server counts; a refusal leaves the tile "Not connected". */
-export function useStaffCount(on:boolean){
- const [n,setN]=useState<number|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/hr/proxy/staff?status=ACTIVE&size=1",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404){setN("denied");return;}
-   const b=await r.json().catch(()=>null) as {total?:unknown}|null;
-   setN(r.ok&&typeof b?.total==="number"&&Number.isFinite(b.total)?b.total:"unavailable");
-  }catch{if(!c.signal.aborted)setN("unavailable");}})();
-  return()=>c.abort();
- },[on]);
- return n;
-}
+const totalOf=(b:unknown)=>{const n=(b as {total?:unknown}|null)?.total;return typeof n==="number"&&Number.isFinite(n)?n:null;};
+export const useStaffCount=(on:boolean,tick=0)=>useRead("/api/hr/proxy/staff?status=ACTIVE&size=1",on,totalOf,tick);
 /** One POST through a web proxy with the operations csrf token; the Idempotency-Key header carries the form's command id. Returns the refusal
  *  code; HR sends the precise reason beside a general code, and the precise one is what the person needs to read. */
 export async function proxyPost(url:string,body:Record<string,unknown>,key:string):Promise<string|void>{
@@ -327,6 +280,6 @@ export function AttachmentsCard({reg,refId,tick,lang,personName,onAttach}:{reg:D
       <span key="s" className="tnum">{Math.ceil(nOf(x.sizeBytes)/1024)+(lang==="fr"?" Ko":" KB")}</span>,
       <a key="d" href={recordPath(reg,refId!)+"/attachments/"+String(x.attachmentId)} className="button-secondary b"><Download aria-hidden="true"/>
        {tr("Download","Télécharger")}</a>]}))}/>)
-   :<NotConnected why={tr("The attachments could not be read.","Les pièces jointes n’ont pas pu être lues.")}/>}
+   :<NotConnected title={tr("Not read","Non lu")} why={tr("The attachments could not be read.","Les pièces jointes n’ont pas pu être lues.")}/>}
   {ok&&onAttach&&<Row><Btn icon={Paperclip} label={tr("Attach","Joindre")} onClick={onAttach}/></Row>}</Card>;
 }

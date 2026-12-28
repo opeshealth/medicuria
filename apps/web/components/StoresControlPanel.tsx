@@ -1,6 +1,8 @@
 "use client";
 import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
+import {answerCode,sameCommand} from "../lib/answer-lost";
+import {unlessLost} from "../lib/clinical/server-message";
 import {useRef,useState} from "react";
 import {printDocument} from "./print/PrintPreview";
 import {sectionsOf} from "./print/print-page";
@@ -30,17 +32,21 @@ function csrf(){
 }
 /** One call to the operations proxy. A refusal is thrown as an error with the service's code and status. */
 async function rawCall<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
- const res=await fetch(endpoint+path,{
+ // A save whose answer was lost may be saved: it gets a code of its own, and the next press sends the first command again (lib/answer-lost.ts).
+ const method=init?.method||"GET",sent=method==="POST"?sameCommand("operations",method,path,init?.body,""):null;
+ const refused=(code:string,status?:number)=>{const told=answerCode("operations",method,path,code);sent?.settle(told);return Object.assign(new Error(told),{status});};
+ const asked=fetch(endpoint+path,{
   method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
-  ...(init?{body:JSON.stringify(init.body)}:{})
+  ...(init?{body:JSON.stringify(sent?sent.command.body:init.body)}:{})
  });
+ const res=sent?await asked.catch(()=>{throw refused("operations_unavailable");}):await asked;
  let value:unknown;
- try{value=await res.json();}catch{throw new Error(RESP_INVALID);}
+ try{value=await res.json();}catch{throw sent?refused("operations_unavailable"):new Error(RESP_INVALID);}
  if(!res.ok){
-  throw Object.assign(new Error(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable"),{status:res.status});
+  throw refused(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
  }
- return value as T;
+ sent?.settle(null);return value as T;
 }
 function friendly(e:unknown,t:TFn,lang:Lang){return e instanceof Error?(e.message===RESP_INVALID?t("common.responseInvalid"):(m22RefusalMessage(e.message,lang)||codeLabel(t,e.message))):t("common.requestFailed");}
 const REASONS=["DAMAGED","EXPIRED_WRITE_OFF","LOST","FOUND","DATA_CORRECTION","COUNT_VARIANCE"];
@@ -86,7 +92,7 @@ export function StoresControlPanel({screenId,selectedItemId}:Props){
  const {names}=useItems(call,"M22");
  const run=async(op:()=>Promise<unknown>,ok:string)=>{
   setBusy(true);setNotice("");setError("");
-  try{await op();setNotice(ok);}catch(e){setError(t("stores.notCompleted",{detail:friendly(e,t,lang)}));}finally{setBusy(false);}
+  try{await op();setNotice(ok);}catch(e){setError(unlessLost((e as Error)?.message,lang,t("stores.notCompleted",{detail:friendly(e,t,lang)})));}finally{setBusy(false);}
  };
  const icon=(Icon:typeof Check)=><Icon size={20} aria-hidden="true"/>;
  const text=(k:string,label:string,required=true,type="text",wide=false)=><Field label={label} lang={lang} required={required} wide={wide}>

@@ -30,19 +30,26 @@ public class Safety {
   return d.atTime(hour,0).atZone(zone).toInstant();
  }
 
- /** orderId may be null (patient has no order). */
+ /** The check before a step on a meal: the diet and the allergies cannot change until the transaction ends. orderId may be null (patient has no order). */
  public List<String> check(Actor a,UUID patient,UUID orderId,UUID mealServiceId,LocalDate date,MealType meal,boolean skipMealTiming){
+  return check(patient,orderId,mealServiceId,date,meal,skipMealTiming," FOR SHARE");
+ }
+ /** The same rules for a list that only shows the reasons: nothing is locked. Never enough for a step on a meal, which calls {@link #check}. */
+ List<String> shown(UUID patient,UUID orderId,LocalDate date,MealType meal,boolean skipMealTiming){
+  return check(patient,orderId,null,date,meal,skipMealTiming,"");
+ }
+ private List<String> check(UUID patient,UUID orderId,UUID mealServiceId,LocalDate date,MealType meal,boolean skipMealTiming,String lock){
   Instant now=db.clock.instant();
   Map<String,Object> o=null;
   if(orderId!=null){
-   List<Map<String,Object>> r=db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE id=? AND patient_ref=? FOR SHARE",orderId,patient);
+   List<Map<String,Object>> r=db.rows("SELECT * FROM medicuria_nutrition.dietary_orders WHERE id=? AND patient_ref=?"+lock,orderId,patient);
    if(!r.isEmpty())o=r.getFirst();
   }
   UUID current=null;
   List<UUID> cur=db.jdbc.query("SELECT id FROM medicuria_nutrition.dietary_orders WHERE patient_ref=? AND status='APPROVED'",
    (rs,n)->rs.getObject(1,UUID.class),patient);
   if(!cur.isEmpty())current=cur.getFirst();
-  List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND "+READABLE+" FOR SHARE",patient);
+  List<Map<String,Object>> al=db.rows("SELECT * FROM medicuria_nutrition.allergy_snapshots WHERE patient_ref=? AND "+READABLE+lock,patient);
   // Allergies in words count only for the diet a person confirmed against exactly this version; for anything else they are unknown, as before.
   if(!al.isEmpty()&&words(al.getFirst())!=null&&(o==null||o.get("allergyWordsConfirmed")==null||!Objects.equals(o.get("reconciledAllergyVersion"),al.getFirst().get("sourceVersion"))||!acceptsWords(db)))al=List.of();
   List<Fasting> fasting=db.jdbc.query("SELECT status,starts_at,ends_at FROM medicuria_nutrition.fasting_instructions WHERE patient_ref=?",

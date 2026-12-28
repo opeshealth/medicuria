@@ -48,6 +48,8 @@ const rows={
  "office/complaints":[{complaintId:id(3),recordNo:"QC-0001",itemTitle:"Gloves",lot:"G-1",supplierName:"Depot SYNTHETIC",description:"Torn",status:"REPORTED"}],
  "office/supplier-returns-credit":[{returnId:id(4),itemId:id(9),returnRef:"RTS-1",supplierTitle:"Depot SYNTHETIC",title:"Gloves",lineNo:1,quantity:4,creditState:"EXPECTED",returnedAt:"2026-12-24T10:00:00Z"}],
  "office/orders":[{itemId:id(9),purchaseRef:"PO-1",title:"Requisition: Gloves",supplierTitle:"Depot SYNTHETIC",state:"ORDERED",status:"ORDERED",dueDeliveryOn:"2027-01-04",amountMinor:5000,currency:"XAF"}],
+ "reconciliations/supplier-statements":{items:[{lineKey:id(1),supplierId:id(1),title:"Depot SYNTHETIC",a:15000,b:10000,difference:-5000,currency:"XAF",state:"DIFFERENCE"},
+  {lineKey:id(2),supplierId:id(2),title:"New SYNTHETIC",a:0,b:null,difference:null,currency:null,state:"WAITING"}],total:2},
  "office/audit":[{occurredAt:"2026-12-24T10:00:00Z",actor:id(5),action:"DISPOSAL_REQUESTED",itemTitle:"Stock office registers (audit subject)",module:"M22"}],
  "office/ward-consumption":[{unitCode:"NURSING_WARD",kind:"ISSUE",issued:5,returned:0}],
  "office/batch-reconciliation":[{itemId:id(6),title:"Gauze",sku:"GZ",lot:"L-9",bin:"A1",onShelf:7,ledgerNet:7}],
@@ -86,6 +88,12 @@ for(const [page,words] of Object.entries(CASES))test("the page "+page+" shows it
  const list=[...host.querySelectorAll("table")].map(t=>t.textContent).join(" ");
  for(const x of words)assert.ok(list.includes(x),x+" is not in: "+(list||"no list, the page says "+host.textContent).slice(0,300));
  assert.ok(!/PENDING_APPROVAL|INCINERATION|NURSING_WARD|DISPOSAL_REQUESTED|audit subject|0a1b2c3d/.test(list),"a code is shown: "+list.slice(0,300));
+ close();
+});
+test("supplier statements set what we owe against the paper of the supplier, and wait where none was entered",async()=>{
+ const {host,close}=await shown("supplier-statements"),lines=[...host.querySelectorAll("tbody tr")].map(t=>t.textContent.replace(/[\u00a0\u202f]/g," "));
+ assert.match(lines.find(x=>x.includes("Depot"))??"",/15 000.*10 000.*5 000.*Difference/);
+ const none=lines.find(x=>x.includes("New SYNTHETIC"))??"";assert.match(none,/Not entered.*Waiting/);assert.doesNotMatch(none,/Balanced/,"no statement is not a balanced one");
  close();
 });
 test("a disposal is asked for by picking the batch, and only with a chosen method",async()=>{
@@ -201,6 +209,7 @@ test("Batches and expiry lists a recalled and a new batch that expire in years, 
  const rowsOf=()=>[...host.querySelectorAll("table")[0].querySelectorAll("tbody tr")].map(x=>x.textContent);
  assert.ok(host.textContent.includes("Warning starts 45 days before expiry"),"the heading does not follow the setting");
  assert.match(rowsOf().find(x=>x.includes("O8-LOT1"))??"",/Recalled/);assert.match(rowsOf().find(x=>x.includes("NEW-1"))??"",/Available/);
+ assert.ok([...host.querySelectorAll("tbody a")].some(x=>x.getAttribute("href")==="/workforce/stores/batch-trace/O8-LOT1"),"Open leads to the batch itself");
  [...host.querySelectorAll("button")].find(x=>/^Recalled/.test(x.textContent)).click();await wait(100);
  assert.equal(rowsOf().length,1);assert.ok(rowsOf()[0].includes("O8-LOT1"));
  r.unmount();host.remove();globalThis.fetch=dom.window.fetch=before;
@@ -320,4 +329,13 @@ test("a stock paper goes to a supplier: nothing about medical information or a m
  const m=letterheadModel({},{},"en"),plain=JSON.stringify(footNode(m,"a4","en",{business:true})),patient=JSON.stringify(footNode(m,"a4","en"));
  for(const x of ["protected medical information","Not available yet","Scan to verify"]){assert.ok(!plain.includes(x),x);assert.ok(patient.includes(x),x);}
  assert.match(readFileSync(path.join(web,"components/stock-office/StockDetailPages.tsx"),"utf8"),/<PrintPage [^\n]* business: true,/);
+});
+
+test("a new hospital reads what to set up first on an empty list, and no error",async()=>{
+ const kept=rows["office/items-overview"];rows["office/items-overview"]=[];
+ const host=dom.window.document.createElement("div");dom.window.document.body.append(host);const r=createRoot(host);
+ r.render(React.createElement(load(pages).StockDrawnPage,{page:"items"}));
+ for(let n=0;n<80&&!/No item is registered yet/.test(host.textContent);n++)await wait(100);
+ assert.match(host.textContent,/No item is registered yet/);assert.doesNotMatch(host.textContent,/could not be read|not available/i);
+ r.unmount();host.remove();rows["office/items-overview"]=kept;
 });

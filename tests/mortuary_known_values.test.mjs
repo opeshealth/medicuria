@@ -45,3 +45,38 @@ test("a colleague who is in no clinical register is still named, from the names 
   clearRequestCache();hr=false;n=await staffNames();assert.deepEqual([nameOf(n,id),nameOf(n,dr)],["7984DDF6","Dr Ama"]);
   assert.deepEqual([personOf(n,id),personOf(n,dr),personOf(n,null)],[{en:"Name not shown",fr:"Nom non affiché"},"Dr Ama",""],"a history says it in words, never a code");}finally{globalThis.fetch=before;}
 });
+
+test("a release names a death the ward sent: the mortuary's own list is enough, without the right to the full register",async()=>{
+ const before=globalThis.fetch,dc="0a1b2c3d-1111-4222-8333-444455556666",form={f0:"Ana",f1:"Marie",f2:"Sister",f3:"ID 1",f4:"0A1B2C3D",f5:"",f6:""};
+ let sent=200,posted=null;
+ globalThis.fetch=async(url,init)=>{
+  const u=String(url);
+  if(u.includes("sent-to-mortuary"))return sent===200?Response.json({items:[{confirmationId:dc}],notShown:0}):Response.json({error:"beds_unavailable"},{status:sent});
+  if(u.includes("death-confirmations"))return Response.json({error:"access_denied"},{status:403});
+  posted=JSON.parse(init.body);return Response.json({});
+ };
+ try{
+  assert.equal((await MORTUARY.release.create(form)).ok,true);assert.equal(posted.deathConfirmationRef,dc);posted=null;
+  assert.equal((await MORTUARY.release.create({...form,f4:"ffffffff"})).error,"death_confirmation_not_found");
+  sent=503;assert.equal((await MORTUARY.release.create(form)).error,"death_confirmation_unavailable");
+  assert.equal(posted,null,"nothing is saved without the link");
+ }finally{globalThis.fetch=before;}
+});
+test("a part that is not read is said; a read with no answer is asked once more; a list of another job is no fault",async()=>{
+ const before=globalThis.fetch;let asked=0,wake=1,due=403;
+ globalThis.fetch=async url=>{
+  const u=String(url);
+  if(u.includes("/registers"))return ++asked<=wake?Response.json({error:"operations_unavailable"},{status:503}):Response.json([]);
+  if(u.includes("sent-to-mortuary"))return Response.json({error:"access_denied"},{status:due});
+  return Response.json([]);
+ };
+ try{
+  const ok=await MORTUARY.mintake.read();assert.equal(asked,2);assert.equal(ok.phase,"ready");assert.equal(ok.warn,undefined);
+  asked=0;wake=9;const part=await MORTUARY.mintake.read();assert.equal(part.phase,"ready");assert.match(part.warn.fr,/peuvent manquer/);assert.equal(part.cut,true);
+ }finally{globalThis.fetch=before;}
+});
+test("a meal list closed for a missing approval says who puts it right",async()=>{
+ const {setupWords}=await import("../apps/web/lib/support-clinics/setup-words.ts");
+ assert.match(setupWords("setting_not_approved").en,/director or an administrator/);assert.match(setupWords("setting_not_approved").fr,/directeur/);
+ assert.equal(setupWords("nutrition_unavailable"),undefined);
+});

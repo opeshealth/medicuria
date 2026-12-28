@@ -64,6 +64,16 @@ final class TransportPgTest {
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.outbox WHERE item_id=? AND event_type='M25_DISPATCH_REJECTED'",Long.class,rejected));
   assertEquals(1L,admin().queryForObject("SELECT count(*) FROM medicuria_operations.audit_events WHERE item_id=? AND action='DISPATCH_REJECTED'",Long.class,rejected));
  }
+ /** The log and the exceptions of a trip must not wait while somebody changes the trip. */
+ @Test void theLogOfATripIsShownWhileTheTripIsLocked()throws Exception{
+  ready();var s=svc();UUID t=trip("DISPATCHED",driver,"veh-"+UUID.randomUUID());s.recordEvent(drv(),t,ev("PICKUP",t,"pick-1",null,null));
+  try(var writer=admin().getDataSource().getConnection();var lock=writer.prepareStatement("SELECT 1 FROM medicuria_operations.items WHERE id=? FOR UPDATE")){
+   writer.setAutoCommit(false);lock.setObject(1,t);assertTrue(lock.executeQuery().next());
+   assertEquals(1,assertTimeoutPreemptively(Duration.ofSeconds(10),()->s.events(drv(),t,50)).size());
+   assertTrue(assertTimeoutPreemptively(Duration.ofSeconds(10),()->s.exceptions(drv(),t,"ALL",10)).isEmpty());
+   writer.rollback();
+  }
+ }
  @Test void tripEventsAreValidatedDeduplicatedAndLimitedToTheDriverOrADispatcher(){
   ready();var s=svc();UUID t=trip("DISPATCHED",driver,"veh-"+UUID.randomUUID());
   var pos=ev("POSITION",t,"fix-1",new BigDecimal("4.05110"),new BigDecimal("9.76790"));

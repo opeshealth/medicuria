@@ -18,6 +18,7 @@ import {amountText,useCurrencyNames} from "../../../lib/currency-names";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
 import {readBatchCost,showMoney,type BatchCost} from "../../../lib/pharmacy/batch-cost";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {supplierHref} from "../detail-links";
 import {followUpDay,followUpWords} from "../../../lib/pharmacy/supplier-claim";
 import {ClaimForm} from "./SupplierClaims";
@@ -42,8 +43,8 @@ export function TabBar360<K extends string>({lang,label,tabs,active,onChange}:{l
 function Card({title,children}:{title:string;children:ReactNode}){return <section className={css.sec}><h2><span>{title}</span></h2>{children}</section>;}
 function Table({lang,head,rows,none}:{lang:Lang;head:Pair[];rows:ReactNode[][];none:Pair}){
  const say=(p:Pair)=>lang==="fr"?p[1]:p[0];
- return <div className={css.tWrap}><table className={css.t}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
-  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{say(none)}</td></tr>}</tbody></table></div>;
+ return <div className={css.tWrap}><table className={css.t+" "+css.tCards}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]?say(head[j]):undefined}><div>{c}</div></td>)}</tr>):<tr><td colSpan={head.length}>{say(none)}</td></tr>}</tbody></table></div>;
 }
 const gap=(lang:Lang,parts:Pair[])=><NotConnected lang={lang} parts={parts} reason={SUPPLY_REASON}/>;
 const dash=(lang:Lang)=><span className={css.g} title={lang==="fr"?"Non connecté":"Not connected"}>—</span>;
@@ -63,7 +64,7 @@ function Buys({lang,receipts,productCode=""}:{lang:Lang;receipts:Row[];productCo
 /** Cost and margin of each batch, read from the goods-received line that delivered it (operations M21 batch-cost). A refused or
  * failed read (the cost is for the head of pharmacy only, enforced by the server) leaves the row out. */
 export function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
- const key=batchNos.join("|");const [rows,setRows]=useState<BatchCost[]>([]);
+ const may=useMayRead("billing"),key=may?batchNos.join("|"):"";const [rows,setRows]=useState<BatchCost[]>([]);
  useEffect(()=>{let live=true;const nos=key?key.split("|").filter(Boolean):[];setRows([]);if(!nos.length)return;
   Promise.all(nos.map(n=>readBatchCost(n,productCode).catch(()=>null))).then(r=>{if(live)setRows(r.filter((c):c is BatchCost=>Boolean(c&&c.received)));});
   return()=>{live=false;};},[key,productCode]);

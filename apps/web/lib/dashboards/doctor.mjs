@@ -1,5 +1,6 @@
 import {shownPatientNumber} from "../registry/patient-number.mjs";
 import {dayWindow} from "./office.mjs";
+import {consentUnanswered} from "../triage/consent-unanswered.mjs";
 import {FINDING_WORDS,findingState} from "../imaging/finding-state.mjs";
 // Doctor / clinician role home (G-S04, UIUX v1.1 pattern H): urgent exceptions, quick actions, then worklists with real rows.
 // Every row comes from an existing authorised same-origin BFF read; each service re-authorises and limits the answer to the
@@ -370,7 +371,7 @@ export function parseStages(body){
   investigations:waiting.filter(r=>r&&isId(r.patientId)&&Array.isArray(r.orders)).map(r=>({patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,
    orders:r.orders.filter(o=>o&&isId(o.orderId)).map(o=>({id:o.orderId.toLowerCase(),name:longText(o.name),at:time(o.orderedAt)}))})).filter(r=>r.orders.length>0),
   completed:done.filter(r=>r&&isId(r.entryId)&&isId(r.patientId)).map(r=>({entryId:r.entryId.toLowerCase(),patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,endedAt:time(r.endedAt)})),
-  hidden:Number.isInteger(body.hidden)?body.hidden:0,partial:body.truncated===true||(Array.isArray(body.unavailable)&&body.unavailable.includes("imaging"))};
+  hidden:Number.isInteger(body.hidden)?body.hidden:0,unanswered:consentUnanswered(body),partial:body.truncated===true||(Array.isArray(body.unavailable)&&body.unavailable.includes("imaging"))};
 }
 /** One page of the laboratory's expected results (GET expected-results): the tests this doctor ordered or answers for that have no report yet. */
 export function parseExpected(body){

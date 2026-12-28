@@ -37,6 +37,7 @@ import {useMoneyPeriod} from "../../office-reports/MoneyPeriod";
 import {SheetActions} from "../../office-reports/OfficeReports";
 import type {Row as R} from "./data";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 const TABS:Record<"C"|"B"|"F",string[]>={C:["Today","By way of paying","By service","Refunds & cancellations"],B:["By service","Money owed","Insurance","Not invoiced"],
  F:["Today","By way of paying","By service","Money owed","Insurance","Refunds & cancellations"]};
@@ -76,7 +77,7 @@ export function Reports(){
    {recent.length?<table className={"list-rows cx-tb"}><caption className="sr">{w("Issued documents and reprints")}</caption><thead><tr><th scope="col">{w("Number")}</th><th scope="col">{w("Kind")}</th><th scope="col">{w("Patient")}</th><th scope="col">{w("Copies")}</th><th scope="col"><span className="sr">{w("Reprint")}</span></th></tr></thead>
     <tbody>{recent.map((r,k)=><tr key={str(r.documentId)||k}><td data-l={w("Number")}>{str(r.documentNumber)||str(r.documentId).slice(0,8)||"—"}</td><td data-l={w("Kind")}>{docName(r.docCode)}</td><td data-l={w("Patient")}>{str(r.patientRef)?recentNames(r.patientRef):"—"}</td><td data-l={w("Copies")}>{r.copyNo==null?"—":str(r.copyNo)}</td>
      <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!str(r.documentId)} reason={w("Not available yet: a reprint from this list needs the document's own record, which the verification read does not return.")} onClick={()=>setReprint({d:{documentId:str(r.documentId),docCode:str(r.docCode),copyNo:numv(r.copyNo),duplicate:numv(r.copyNo)>1,locale:str(r.locale)||undefined},title:docName(r.docCode)})}/></td></tr>)}</tbody></table>
-   :<p style={{color:"var(--muted)"}}>{issued.failure?w("The billing service is not answering"):w("Nothing yet")}</p>}</section>
+   :<p style={{color:"var(--muted)"}}>{issued.failure?w(readFailed(issued.failure)):w("Nothing yet")}</p>}</section>
   <h2 className="cx-h">{w("Charts and figures")}</h2>
   {money.node}
   <Tabs label={w("Charts and figures")} items={TABS[job].map(k=>({key:k,label:w(k)}))} value={tab} onChange={setTab}/>
@@ -101,7 +102,7 @@ function byCategory(t:CurrencyTotals|undefined,w:(s:string)=>string):[string,num
 const NO_SERVICE="Not available yet: payments do not carry the service they paid for.";
 function ByService(){
  const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays();
- if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ if(pays.failure)return <Note tone="urg">{w(readFailed(pays.failure))}</Note>;
  const cats=byCategory(t,w);const none=w("Nothing yet");const money=(n:number)=>f.money(n,cur);
  return <Grid2><Chart title={w("By department")} sub={w("Today")}><HBars rows={cats} fmt={money} none={none}/></Chart>
   <Chart title={w("Share")} sub={w("Today")}><Donut rows={cats.slice(0,6)} label={w("Share by department")} fmt={money} short={n=>f.short(n,cur)} unit={currencyName(cur)} none={none}/></Chart>
@@ -113,7 +114,7 @@ function usePays(days=1){const pays=useGet<unknown>("payments/totals",{days});co
  const all=Object.keys(digits);return {pays,t,cur:t?.currency??(pays.data&&all.length===1?all[0]:"")};}
 function Today(){
  const w=useW();const f=useFmt();const {currencyName}=useBilling();const {pays,cur,t}=usePays(7);
- if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ if(pays.failure)return <Note tone="urg">{w(readFailed(pays.failure))}</Note>;
  const cats=byCategory(t,w);const days=t?.byDay??[],got=t?.receivedMinor??0,back=t?.givenBackMinor??0,count=t?receiptsToday([t]):0,yest=days.length>1?days[days.length-2].amountMinor:0;
  return <>
   <Kpis items={[{t:w("Money received"),v:f.money(got,cur),sub:back>0?w("Given back")+": "+f.money(back,cur):undefined,icon:<Banknote/>,tone:"ok"},{t:w("Receipts"),v:String(count),icon:<ReceiptText/>},
@@ -127,7 +128,7 @@ function Today(){
 }
 function ByWay(){
  const w=useW();const f=useFmt();const {currencyName}=useBilling();const tenders=useTenders();const {pays,cur,t}=usePays();
- if(pays.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ if(pays.failure)return <Note tone="urg">{w(readFailed(pays.failure))}</Note>;
  // Cash is counted at the till, not checked on a statement: it is left out of the checked chart, as drawn.
  const byWay=t?.byTender??[],outside=byWay.filter(x=>x.kind!=="CASH");
  const checked=([[w("Checked by supervisor"),outside.reduce((s,x)=>s+x.checkedMinor,0)],[w("Waiting to be checked"),outside.reduce((s,x)=>s+x.toCheckMinor,0)]] as [string,number][]).filter(x=>x[1]>0);
@@ -143,7 +144,7 @@ function Owed(){
  const debt=useEvery("worklists/patient-debt",{kind:"UNCLEARED"},"accountId");const held=useGet<{currency?:string;summary?:R}>("worklists/patient-debt",{kind:"ALL",limit:1});
  const aging=useGet<{currency?:string;patientSummary?:R}>("ledger/aging");const {lang}=useBilling();const byAge=owedByAge(aging.data,"patientSummary")??[];
  const ageRows=agesOf(aging.data,lang==="fr").map((l,i)=>[l,byAge[i]??0] as [string,number]);
- if(debt.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ if(debt.failure)return <Note tone="urg">{w(readFailed(debt.failure))}</Note>;
  if(!debt.data)return <p role="status" style={{color:"var(--muted)"}}>{w("Working…")}</p>;
  const owing=debtOf(debt.data);const list=owing.rows;const sum=held.data?.summary??{};const cur=main(list)||str(held.data?.currency)||str(aging.data?.currency);
  const least=(s:string)=>owing.atLeast?w("at least")+" "+s:s;
@@ -160,7 +161,7 @@ function Owed(){
    {t:w("Emergency, not yet paid"),v:saysEmergency?least(f.money(emergency,cur)):"—",icon:<Siren/>,tone:"urg"},{t:w("Deposits held"),v:sum.totalDepositsHeldMinor==null?"—":f.money(sum.totalDepositsHeldMinor,str(held.data?.currency)||cur),icon:<PiggyBank/>,tone:"ok"}]}/>
   {debt.data.complete===false&&<Note tone="warn">{w("Not every account could be read: the charts show only part of the debt.")}</Note>}
   <Grid2><Chart title={w("How old the debt is")} sub={w("Debt by age in days")}>{aging.data?<Cols label={w("Debt by age in days")} rows={ageRows} fmt={n=>f.money(n,str(aging.data?.currency)||cur)} short={n=>f.short(n,str(aging.data?.currency)||cur)}/>
-    :<p style={{color:"var(--muted)"}}>{aging.failure?w("The billing service is not answering"):w("Working…")}</p>}</Chart>
+    :<p style={{color:"var(--muted)"}}>{aging.failure?w(readFailed(aging.failure)):w("Working…")}</p>}</Chart>
    <Chart title={w("Who owes")} sub={w("By kind of visit")}><Donut rows={byVisit} label={w("Debt by visit kind")} fmt={n=>f.money(n,cur)} short={n=>f.short(n,cur)} unit={cur} none={w("Nothing yet")}/></Chart>
    <Chart wide title={w("Largest balances")} sub={w("Name and number only")}><HBars rows={largest} fmt={n=>f.money(n,cur)} none={w("Nothing yet")}/></Chart></Grid2>
  </>;
@@ -170,7 +171,7 @@ function NotInvoiced(){
  const unpriced=useGet<{total?:number;items?:R[]}>("worklists/unpriced",{offset:0,limit:200});
  const rows=listOf(open.data);const cur=main(rows);
  return <Grid2>
-  <Chart wide title={w("Accounts with charges and no invoice")} sub={str(open.data?.total??rows.length)+" "+w("accounts")}><HBars rows={rows.filter(r=>str(r.currency)===cur).map(r=>[str(r.patientName)||str(r.accountNumber)||"—",numv(r.netMinor??r.amountMinor)] as [string,number])} fmt={n=>f.money(n,cur)} none={open.failure?w("The billing service is not answering"):w("None")}/></Chart>
+  <Chart wide title={w("Accounts with charges and no invoice")} sub={str(open.data?.total??rows.length)+" "+w("accounts")}><HBars rows={rows.filter(r=>str(r.currency)===cur).map(r=>[str(r.patientName)||str(r.accountNumber)||"—",numv(r.netMinor??r.amountMinor)] as [string,number])} fmt={n=>f.money(n,cur)} none={open.failure?w(readFailed(open.failure)):w("None")}/></Chart>
   <Chart wide title={w("Items without an approved price")} sub={w("Cannot be billed")}>{listOf(unpriced.data).length?listOf(unpriced.data).map((p,k)=><Line key={k} a={str(p.description??p.sourceCode??p.chargeCode)||"—"} b={<Badge s="Proposed"/>}/>):<p style={{color:"var(--muted)"}}>{w("None")}</p>}</Chart>
  </Grid2>;
 }
@@ -180,7 +181,7 @@ function Refunds(){
  // The refund names its payment, and the payment its patient.
  const pays=useGet<R[]>("payments");const patientOf=(r:R)=>str(r.patientRef)||str(listOf(pays.data).find(p=>str(p.paymentId)===str(r.paymentId))?.patientRef);
  const names=usePatientNames([...rows,...back].map(patientOf));
- if(refunds.failure||ofDeposits.failure)return <Note tone="urg">{w("The billing service is not answering")}</Note>;
+ if(refunds.failure||ofDeposits.failure)return <Note tone="urg">{w(readFailed(refunds.failure??ofDeposits.failure))}</Note>;
  // The service gives its newest 200 refunds: with more, the figures cover only those and the page says so.
  const cut=rows.length>=200||back.length>=200;const all=[...rows.map(r=>({r,deposit:false})),...back.map(r=>({r,deposit:true}))].sort((a,b)=>str(b.r.requestedAt).localeCompare(str(a.r.requestedAt)));
  const read=!!refunds.data&&!!ofDeposits.data,money=(n:number)=>read&&all.length?f.money(n,cur):"—";

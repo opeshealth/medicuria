@@ -33,7 +33,7 @@ test("fixed screens no longer turn server codes into English words",()=>{
  const portal=readFileSync(new URL("../apps/web/components/patient-portal/PatientPortal.tsx",import.meta.url),"utf8");
  assert.ok(!/\.code\.replaceAll\("_"," "\)/.test(portal),"patient portal refusals use serverMessage");
  const roleRoutes=readFileSync(new URL("../apps/web/components/notifications/RoleRoutes.tsx",import.meta.url),"utf8");
- assert.match(roleRoutes,/t\.refused\+serverMessage\(e,lang\)/);
+ assert.match(roleRoutes,/refusedMessage\(t\.refused,e,lang\)/);
 });
 
 test("an unknown refusal code reads as a French sentence on a French screen, with the code kept for support",()=>{

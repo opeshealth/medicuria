@@ -1,12 +1,21 @@
 /** Browser calls to the operations service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readAgain} from "../read-again.mjs";
 export class OperationsError extends Error{status:number;constructor(code:string,status:number){super(code);this.status=status;}}
 export function csrf(){
  if(typeof document==="undefined")return "";
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** A service that has just been started answers its first question late: these two answers mean "too slow or not reached", never a decision. */
+const LATE=new Set(["operations_unavailable","operations_upstream_unavailable"]);
+/** Asks a READ once more by itself when the first answer came too late (lib/read-again.mjs). A save is never repeated here. */
+export {readAgain};
+const lateAnswer=(e:unknown)=>!(e instanceof OperationsError)||[0,502,503,504].includes(e.status)&&LATE.has(e.message);
 export async function call<T>(path:string,init?:{method:"POST"|"PUT";body:unknown}):Promise<T>{
+ return init?once<T>(path,init):readAgain(()=>once<T>(path),lateAnswer);
+}
+async function once<T>(path:string,init?:{method:"POST"|"PUT";body:unknown}):Promise<T>{
  // A save whose answer was lost is refused as operations_answer_lost: it may be saved. Pressed again, it is the same command (lib/answer-lost.ts).
  const method=init?.method??"GET",sent=init&&method!=="GET"?sameCommand("operations",method,path,init.body,""):null;
  const refused=(code:string,status:number)=>{const error=answerCode("operations",method,path,code);sent?.settle(error);return new OperationsError(error,status);};

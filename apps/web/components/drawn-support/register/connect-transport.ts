@@ -5,7 +5,7 @@
  * recorded against a trip identifier and coded values the drawn forms do not carry. Fleet, vehicle checks and trip cost decisions use V622.
  */
 import {answerCode} from "../../../lib/answer-lost";
-import {b,first,getRows,phaseOf,short,str,upper,words} from "./connect-util";
+import {b,first,getRows,getTwice,phaseOf,short,str,upper,words} from "./connect-util";
 import {withFollowers} from "./followed-by";
 import {ofVehicle,type Read} from "./related";
 import {answerWords,facilityDayText,moneyText,stateWords} from "./record-words";
@@ -32,7 +32,7 @@ function csrf(){
 type Board={trips?:Record<string,unknown>[];vehicles?:Record<string,unknown>[]};
 async function board(map:(b:Board)=>RegRow[]):Promise<ReadResult>{
  try{
-  const res=await fetch(base+"board?limit=50",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  const res=await getTwice(base+"board?limit=50");
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(!res.ok)return {phase:phaseOf(res.status,body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"")};
   return body&&typeof body==="object"?{phase:"ready",rows:map(body as Board),cut:[(body as Board).trips,(body as Board).vehicles].some(x=>(x?.length??0)>=50)}:{phase:"unavailable"};
@@ -75,7 +75,7 @@ const readExceptions=(state:"OPEN"|"ALL",limit:number)=>getRows(base+"exceptions
 /** Fleet, vehicle checks and trip costs (V622): the register lists and their steps, through the operations proxy. */
 async function rows(path:string,map:(r:Record<string,unknown>)=>RegRow):Promise<ReadResult>{
  try{
-  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  const res=await getTwice(base+path);
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(!res.ok)return {phase:phaseOf(res.status,body&&typeof body==="object"&&"error" in body?str((body as Record<string,unknown>).error):"")};
   return Array.isArray(body)?{phase:"ready",rows:(body as Record<string,unknown>[]).map(map)}:{phase:"unavailable"};
@@ -100,7 +100,8 @@ const note=(input:Record<string,string|boolean>)=>str(input.why).trim()||null;
 const vehicleRow=(r:Record<string,unknown>):RegRow=>({id:str(r.registration),key:str(r.vehicleId),st:upper(r.status)==="OUT_OF_SERVICE"?"OFF":"OK",version:Number(r.version)||undefined,raw:r,
  at:str(r.createdAt)||null,log:[],v:{f0:str(r.registration),f1:upper(r.kind)==="AMBULANCE"?"Ambulance":"Utility",f2:str(r.insuranceUntil),f3:str(r.nextServiceOn)}});
 const fleet:Connector={classic,
- read:()=>rows("vehicles?limit=100",vehicleRow),
+ // A date that has passed is said on the page of the vehicle too, not only when it is chosen for a trip.
+ read:async()=>{const r=await rows("vehicles?limit=100",vehicleRow);return r.phase==="ready"?{...r,rows:r.rows.map(x=>{const {warn}=vehicleWarning(x.v,facilityToday());return warn?{...x,warning:{text:warn}}:x;})}:r;},
  create:async input=>send("vehicles",{registration:str(input.f0).trim(),kind:str(input.f1)==="Ambulance"?"AMBULANCE":"UTILITY",insuranceUntil:str(input.f2),nextServiceOn:str(input.f3)}),
  act:{a0:async(row,input)=>send("vehicles/"+row.key+"/step",{expectedVersion:row.version,action:"OUT",note:note(input)}),
   a1:async(row,input)=>send("vehicles/"+row.key+"/step",{expectedVersion:row.version,action:"BACK",note:note(input)})}};

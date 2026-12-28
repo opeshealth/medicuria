@@ -417,6 +417,12 @@ final class AdtWorkflowPgIntegrationTest {
   assertEquals(0,new java.math.BigDecimal("4.00").compareTo((java.math.BigDecimal)los.get("medianHours")));
   assertEquals(0,new java.math.BigDecimal("2.00").compareTo((java.math.BigDecimal)los.get("minHours")));
   assertEquals(0,new java.math.BigDecimal("6.00").compareTo((java.math.BigDecimal)los.get("maxHours")));
+  // A bed given in error is no admission, as in the hospital statistics; it is still counted as released in error.
+  UUID p4=patient(mgr);cleaned(mgr,w.b2());
+  var wrong=beds.assign(mgr,UUID.randomUUID(),w.b2(),UUID.randomUUID(),p4,t0.plus(12,ChronoUnit.HOURS));
+  beds.release(mgr,UUID.randomUUID(),wrong.assignmentId(),"ASSIGNED_IN_ERROR",t0.plus(13,ChronoUnit.HOURS));
+  @SuppressWarnings("unchecked") var th2=(Map<String,Object>)s.throughput(mgr,now,2).get("facility");
+  assertEquals(3L,th2.get("admissions"),"a bed given in error is not an admission");assertEquals(1L,th2.get("releasedInError"));
   refused("invalid_input",()->s.throughput(mgr,now,0));refused("invalid_input",()->s.lengthOfStay(mgr,now,91));
   refused("permission_denied",()->adt(who(Set.of("patient:register")),g).census(who(Set.of("patient:register")),now));
   var elsewhere=who(tenant,fac2,MANAGER);

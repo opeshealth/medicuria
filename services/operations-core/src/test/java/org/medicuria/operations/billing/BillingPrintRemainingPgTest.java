@@ -159,7 +159,7 @@ final class BillingPrintRemainingPgTest {
   // approved: the pay-out authorization exists, the credit note does not
   var auth=s.printCashAuthorization(f.c(p),rid,"en");
   String ah=(String)auth.get("html");
-  assertTrue(ah.contains("Cash payment authorization")&&ah.contains("7.00 XTS")&&ah.contains("approved by supervisor")&&ah.contains(f.supervisor.actor().toString().substring(0,8))&&!ah.contains(f.supervisor.actor().toString()));
+  assertTrue(ah.contains("Cash payment authorization")&&ah.contains("7.00 XTS")&&ah.contains("approved by supervisor")&&ah.contains("name not available")&&!ah.contains(f.supervisor.actor().toString().substring(0,8)));
   code("refund_not_printable",()->s.printCreditNote(f.c(p),rid,"en"));
   f.cashier.settleRefund(f.c(f.cashierA),rid,f.m("settlementRef","payout-77"));
   var cn=s.printCreditNote(f.c(p),rid,"en");

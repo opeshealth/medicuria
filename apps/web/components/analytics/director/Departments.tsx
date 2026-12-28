@@ -80,9 +80,10 @@ export function departmentsPage(w:Director){
      [tr("Revenue","Recettes"),tr("Not split by department yet","Pas encore réparties par service")],
      [tr("Open matters","Dossiers ouverts"),<span key="o" className="tnum">{Array.isArray(incidents)?depIncidents.filter(i=>i.status!=="CLOSED").length:"—"}</span>]]}/>}
   </Card>}
+  {depList==="unread"&&<NotConnected title={tr("Not read","Non lu")} why={tr("The departments could not be read.","Les services n’ont pas pu être lus.")}/>}
   {/* Who works here, the head and the assistant included, each with the way to the staff file. */}
   {openDep&&<Card title={tr("Staff of this department","Personnel de ce service")} id="de-s">
-   {depPeople===null?<Busy/>:!Array.isArray(depPeople)?<NotConnected why={tr("The staff of this department could not be read.","Le personnel de ce service n’a pas pu être lu.")}/>
+   {depPeople===null?<Busy/>:!Array.isArray(depPeople)?<NotConnected title={tr("Not read","Non lu")} why={tr("The staff of this department could not be read.","Le personnel de ce service n’a pas pu être lu.")}/>
     :depPeople.length?<Table cols={[tr("Person","Personne")]} rows={depPeople.map(p=>({key:String(p.id),cells:[<>{staffLink(p.id,[p.givenName,p.familyName].filter(Boolean).join(" ")
       +(p.jobTitle?" · "+String(p.jobTitle):""))}{p.role==="HEAD"?<small>{tr("Head","Responsable")}</small>:p.role==="ASSISTANT"?<small>{tr("Assistant","Adjoint")}</small>:null}</>]}))}/>
     :<Empty>{tr("Nobody is placed in this department.","Personne n’est placé dans ce service.")}</Empty>}
@@ -96,7 +97,7 @@ export function departmentsPage(w:Director){
   </Card>
   <Card title={tr("History","Historique")} id="de-h">
    {openDep?.id&&leadHistory===null?<Busy/>
-    :openDep?.id&&!Array.isArray(leadHistory)?<NotConnected why={tr("The history of heads could not be read.","L’historique des responsables n’a pas pu être lu.")}/>
+    :openDep?.id&&!Array.isArray(leadHistory)?<NotConnected title={tr("Not read","Non lu")} why={tr("The history of heads could not be read.","L’historique des responsables n’a pas pu être lu.")}/>
     :<Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")}
      items={(Array.isArray(leadHistory)?leadHistory
       :[]).map((x,i,all)=>({x,newest:!all.slice(0,i).some(y=>y.post===x.post&&y.status===x.status)})).map(({x,newest})=>({key:String(x.id),
@@ -135,6 +136,7 @@ export function departmentsPage(w:Director){
    <div className="cx-card">{listBar("de",depRows.length,depAll.length)}
     {depList===null?<Busy/>
      :depList==="unread"?<NcTable cols={depCols} why={tr("The departments could not be read.","Les services n’ont pas pu être lus.")}/>
+     :depAll.length===0?<Empty>{tr("No department recorded yet. Human Resources adds them.","Aucun service enregistré pour l’instant. Les Ressources humaines les ajoutent.")}</Empty>
      :depRows.length===0?<Empty>{tr("No department matches.","Aucun service ne correspond.")}</Empty>
      :<Table cols={depCols}
       rows={depRows.map(d=>{const I=departmentIcon({code:String(d.code??""),name:String(d.name??"")});

@@ -11,12 +11,13 @@ import {currencyDisplayName,formatMinor} from "../../../lib/billing-and-cashier/
 import {totalsOf,type CurrencyTotals} from "../../../lib/billing-and-cashier/totals";
 import {SOURCES,readPhase,type Reads} from "../../../lib/dashboards/diagnostics.mjs";
 import {facilityDayOf,facilityToday,facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
-import {call} from "../../../lib/hr/client";
+import {call as hrCall} from "../../../lib/hr/client";
 import {AREAS,OWN_AREAS,WORK_MODULE,coverOf,figuresOf,kindOf,lastSevenDays,rostersOf,tasksDone,teamDays,teamNow,waitingOf,type Area,type DayResult,type Duty,type Figure,type Kind,type Waiting} from "../../../lib/hr/department-results";
 import type {MyDepartment,RosterRow} from "../../../lib/hr/my-department";
 import type {DepartmentTask} from "../../../lib/nursing/department-tasks";
-import {nursingCall} from "../../../lib/nursing/client";
-import {loadArea} from "../../../lib/statistics/client";
+import {nursingCall as nursingOnce} from "../../../lib/nursing/client";
+import {isModuleDisabled,loadArea} from "../../../lib/statistics/client";
+import {readTwice} from "../../../lib/read-again.mjs";
 import type {StatArea} from "../../../lib/statistics/types";
 import {DwCard,DwEmpty,DwNote,DwTable} from "../dw/Dw";
 import {Btn,Kpis} from "./blocks";
@@ -28,14 +29,21 @@ type Tasks={open:number;overdue:number;today:Done;week:Done;atLeast:boolean};
 type Money={currency:string;/** Whole smallest units; the page writes them in its language with the hospital's name of the currency. */today:number;week:number;digits:number;names:{en:string;fr:string}};
 export type Results={days:DayResult[];now:ReturnType<typeof teamNow>|null;tasks:Tasks|null;hospital:Figure[];own:Figure[];waiting:Waiting[];money:Money[];
  /** A read that did not answer (not one that was refused): the page is not complete. */
- failed:boolean};
+ failed:boolean;
+ /** Statistics this hospital has not switched on or connected yet: said with who does it, never as a failure. */
+ notSetUp?:boolean};
 /** Finished tasks are read page by page; after this many the count is "at least". */
 const TASK_PAGES=5;
 const refused=(status:number)=>status===401||status===403||status===404||status===422;
 
 /** Every read of the tab. `allowed` says which work lists the person can open; nothing is asked that would be refused. */
 export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolean,signal:AbortSignal):Promise<Results>{
- const today=facilityToday(),days=lastSevenDays(today),kind:Kind=kindOf(d.name);let failed=false;
+ const today=facilityToday(),days=lastSevenDays(today),kind:Kind=kindOf(d.name);let failed=false,notSetUp=false;
+ // Reads only: one that got no answer the first time (a service that has just started) is asked once more.
+ const again={stopped:()=>signal.aborted};
+ const call=<T,>(method:"GET",path:string,opts:{signal:AbortSignal;query?:Record<string,string|number>})=>readTwice(()=>hrCall<T>(method,path,opts),again);
+ const nursingCall=(method:"GET",route:string,body:undefined,query:string)=>readTwice(()=>nursingOnce(method,route,body,query),again);
+ const get1=(address:string)=>readTwice(()=>fetch(address,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal}),again);
  const note=(status:number)=>{if(!refused(status))failed=true;return null;};
  const duty=async(date:string):Promise<Duty[]|null>=>{const r=await call<{items:Duty[]}>("GET","rosters/shifts",{signal,query:{unit:d.code,date}});return r.ok?r.data.items:note(r.status);};
  const cover=async()=>{
@@ -64,7 +72,11 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
   if(typeof n?.open!=="number"||typeof n.overdue!=="number")return null;
   return {open:n.open,overdue:n.overdue,...tasksDone(all,days,facilityDayOf),atLeast:!!after};
  };
- const area=async(name:string,from:string):Promise<Area|null>=>{const r=await loadArea(name as StatArea,{from,to:today,zone:facilityZone()??undefined,signal});return r.ok?r.data as Area:note(r.status===503?403:r.status);};
+ const area=async(name:string,from:string):Promise<Area|null>=>{const r=await readTwice(()=>loadArea(name as StatArea,{from,to:today,zone:facilityZone()??undefined,signal}),again);
+  if(r.ok)return r.data as Area;
+  // Not switched on or not connected is a matter of set-up; a service that gave no answer is a failed read.
+  if(isModuleDisabled(r)||r.kind==="notconfigured"){notSetUp=true;return null;}
+  return note(r.status);};
  // Totals of the whole hospital for this kind of work (one laboratory, one pharmacy); the page says so.
  const rule=AREAS[kind];
  const hospital=async()=>{if(!rule||!mayRead(rule.read))return [];const [a,b]=await Promise.all([area(rule.area,today),area(rule.area,days[0]!)]);return figuresOf(a,b,rule.keys);};
@@ -79,7 +91,7 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
    :kind==="laboratory"?SOURCES.laboratory:kind==="imaging"?SOURCES.imaging:kind==="pharmacy"?SOURCES.pharmacy.filter(s=>s.id==="queue"):SOURCES.bloodbank.filter(s=>s.id==="units-AVAILABLE"||s.id==="units-RESERVED");
   const reads:Reads={};
   await Promise.all(sources.map(async s=>{
-   try{const r=await fetch(s.api,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});const body:unknown=await r.json().catch(()=>null);
+   try{const r=await get1(s.api);const body:unknown=await r.json().catch(()=>null);
     const got=readPhase(r.status,body,s);if(got.phase==="unavailable")failed=true;
     // The triage queue says itself when it is cut.
     reads[s.id]=kind==="emergency"&&(body as {truncated?:boolean}|null)?.truncated?{...got,capped:true}:got;
@@ -88,7 +100,7 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
  };
  const money=async():Promise<Money[]>=>{
   if(kind!=="money"||!mayRead("billing"))return [];
-  const get=async(path:string)=>{try{const r=await fetch("/api/billing-and-cashier/proxy/"+path,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});return r.ok?await r.json() as unknown:note(r.status);}catch{failed=true;return null;}};
+  const get=async(path:string)=>{try{const r=await get1("/api/billing-and-cashier/proxy/"+path);return r.ok?await r.json() as unknown:note(r.status);}catch{failed=true;return null;}};
   const [totals,list,setup]=await Promise.all([get("payments/totals?days=7"),get("config/currencies"),get("settings")]);
   const digits=decimalsFromCurrencyList(list);
   // An amount whose currency has no known number of decimals is left out rather than shown a hundred times too large.
@@ -97,7 +109,7 @@ export async function loadResults(d:MyDepartment,allowed:(module:string)=>boolea
  };
  const [shifts,covered,done,h,o,w,m]=await Promise.all([Promise.all(days.map(duty)),cover(),tasks(),hospital(),own(),waiting(),money()]);
  const last=shifts[shifts.length-1];
- return {days:teamDays(days,shifts,covered,facilityDayOf),now:last?teamNow(last):null,tasks:done,hospital:h,own:o,waiting:w,money:m,failed};
+ return {days:teamDays(days,shifts,covered,facilityDayOf),now:last?teamNow(last):null,tasks:done,hospital:h,own:o,waiting:w,money:m,failed,...(notSetUp?{notSetUp}:{})};
 }
 
 function Tile({icon:Icon,label,value,tone}:{icon:LucideIcon;label:string;value:ReactNode;tone?:"ok"|"warn"}){
@@ -127,8 +139,9 @@ export function ResultsView({r,again}:{r:Results;again:()=>void}){
  return <>
   {r.failed&&<DwNote tone="warn"><p>{t("Some figures could not be read just now, so this page is not complete.","Certains chiffres n’ont pas pu être lus ; cette page n’est pas complète.")}</p>
    <Btn label={t("Try again","Réessayer")} icon={RefreshCw} onClick={again}/></DwNote>}
+  {r.notSetUp&&<DwNote><p>{t("The statistics of this department are not switched on in this hospital yet, so its work figures are not shown. The administrator switches them on.","Les statistiques de ce service ne sont pas encore activées dans cet hôpital : ses chiffres d’activité ne s’affichent pas. L’administrateur les active.")}</p></DwNote>}
   {!!r.days.length&&<DwCard title={t("The team","L’équipe")}>
-   {nobodyPlanned?<DwEmpty>{t("No approved roster in the last 7 days, so there is nothing to compare.","Aucun planning approuvé ces 7 derniers jours : rien à comparer.")}</DwEmpty>:<>
+   {nobodyPlanned?<DwEmpty>{t("No approved roster in the last 7 days, so there is nothing to compare. Prepare the week in the Roster tab; it counts here once it is approved.","Aucun planning approuvé ces 7 derniers jours : rien à comparer. Préparez la semaine dans l’onglet Planning ; elle compte ici une fois approuvée.")}</DwEmpty>:<>
     {r.now&&<Kpis><Tile icon={UserCheck} tone="ok" label={t("At work now","Au travail maintenant")} value={number(r.now.atWork)}/>
      <Tile icon={Clock} tone={r.now.late?"warn":undefined} label={t("Expected, not clocked in","Attendus, pas pointés")} value={number(r.now.late)}/>
      <Tile icon={UserMinus} label={t("On leave today","En congé aujourd’hui")} value={number(r.now.onLeave)}/></Kpis>}
@@ -147,6 +160,6 @@ export function ResultsView({r,again}:{r:Results;again:()=>void}){
    <p className="fnote">{t("Counted over the whole hospital for this kind of work.","Compté sur tout l’hôpital pour ce type de travail.")}</p></DwCard>}
   {!!r.money.length&&<DwCard title={t("Money received","Encaissements")}><DwTable label={t("Money received","Encaissements")} cols={[t("Currency","Devise"),day,week]} keys={r.money.map(x=>x.currency)} rows={r.money.map(x=>[x.names[lang==="fr"?"fr":"en"],...[x.today,x.week].map(n=>formatMinor(n,x.digits,x.names[lang==="fr"?"fr":"en"],lang==="fr"?"fr":"en"))])}/>
    <p className="fnote">{t("Payments and deposits of the whole hospital, before money given back.","Paiements et acomptes de tout l’hôpital, avant remboursements.")}</p></DwCard>}
-  {!r.days.length&&!k&&!r.waiting.length&&!r.own.length&&!r.hospital.length&&!r.money.length&&!r.failed&&<DwEmpty>{t("There are no figures your job may read for this department.","Aucun chiffre de ce service n’est ouvert à votre poste.")}</DwEmpty>}
+  {!r.days.length&&!k&&!r.waiting.length&&!r.own.length&&!r.hospital.length&&!r.money.length&&!r.failed&&!r.notSetUp&&<DwEmpty>{t("There are no figures your job may read for this department.","Aucun chiffre de ce service n’est ouvert à votre poste.")}</DwEmpty>}
  </>;
 }

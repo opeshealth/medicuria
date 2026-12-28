@@ -29,6 +29,7 @@ import Link from "next/link";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/drawn/encounter-commands";
 import {stateLabel} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {facilityClock,facilityDayOf,facilityInstant,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {motherNeedsLook,newbornDetails} from "../../lib/maternity/birth-reading";
@@ -48,7 +49,7 @@ import {Card,Cols,Empty,Head,Kpis,Line,SearchBox,Table,cx,tileGridClass} from ".
 import {FormDialog,Kv,pick} from "../drawn-work/DrawnKit";
 import {w14} from "../drawn-work/words14";
 import {maternityForm,type MaternityFormKey} from "./maternity-forms";
-import {maternity,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type Page,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
+import {maternity,readRefusal,refusal,type Birth,type Labour,type Newborn,type NewbornCare,type NewbornCareItem,type Page,type PostnatalCheck,type Pregnancy,type Reading,type Visit} from "../../lib/maternity/client";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {mayRead,useMayRead,useModuleOn} from "../../lib/app-shell/viewer-access";
 import type {FieldSpec} from "../drawn-work/DrawnKit";
@@ -68,7 +69,7 @@ const T={
   search:"Search this list",noAnc:"No obstetrics episode is registered yet.",nameMissing:"Name not available",
   printList:"Print list",exportList:"Export",
   labour:"Labour ward — maternity beds",labourSub:"Women on the maternity ward, from the bed board. Bed data alone does not say who is in labour.",
-  bed:"Bed",patient:"Patient",state:"State",sinceBed:"Since",occupied:"Occupied",free:"Free",noBeds:"No maternity ward bed is shown.",
+  bed:"Bed",patient:"Patient",state:"State",sinceBed:"Since",occupied:"Occupied",free:"Free",noBeds:"No bed is shown for this ward.",noWard:"No maternity ward is set up yet. A labour can still be recorded: write the bed by hand. An administrator adds the ward and its beds on the bed board.",bedsDenied:"Your job does not read the bed board. The labour records above are complete without it.",
   openBoard:"Open the bed board",openInpatients:"Open inpatients",
   births:"Births and newborns",birthsSub:"A birth is recorded from the woman's row on the Labour ward. The blank forms can be printed here.",
   birthRecord:"Delivery record (assessment & treatment)",birthRecordHint:"Obstetrics treatment screen: delivery summary, blood loss, newborn APGAR and immediate newborn care.",
@@ -86,7 +87,7 @@ const T={
   search:"Rechercher dans cette liste",noAnc:"Aucun épisode d’obstétrique n’est encore enregistré.",nameMissing:"Nom non disponible",
   printList:"Imprimer la liste",exportList:"Exporter",
   labour:"Salle d’accouchement — lits de maternité",labourSub:"Les femmes du service de maternité, d’après le tableau des lits. Le lit seul ne dit pas qui est en travail.",
-  bed:"Lit",patient:"Patiente",state:"État",sinceBed:"Depuis",occupied:"Occupé",free:"Libre",noBeds:"Aucun lit de maternité n’est affiché.",
+  bed:"Lit",patient:"Patiente",state:"État",sinceBed:"Depuis",occupied:"Occupé",free:"Libre",noBeds:"Aucun lit n’est affiché pour ce service.",noWard:"Aucun service de maternité n’est encore créé. Un travail peut déjà être noté : écrivez le lit à la main. Un administrateur ajoute le service et ses lits sur le tableau des lits.",bedsDenied:"Votre poste ne lit pas le tableau des lits. Les dossiers de travail ci-dessus sont complets sans lui.",
   openBoard:"Ouvrir le tableau des lits",openInpatients:"Ouvrir les patients hospitalisés",
   births:"Naissances et nouveau-nés",birthsSub:"Une naissance se note depuis la ligne de la patiente en salle de travail. Les formulaires vierges s’impriment ici.",
   birthRecord:"Dossier d’accouchement (évaluation et traitement)",birthRecordHint:"Écran de traitement obstétrical : résumé de l’accouchement, pertes sanguines, APGAR et soins immédiats du nouveau-né.",
@@ -104,6 +105,10 @@ type MatWard={ward:WardRow;beds:BedRow[]};
 type Phase="loading"|"ready"|"dark"|"denied"|"unauth"|"unavailable";
 /** The reads under one open record. A failed one is said on its card: an empty list would read as "nothing was done". */
 type RecordRead="checks"|"care"|"readings"|"visits"|"after";
+/** The four lists of the maternity service, and the one each page stands on: a list of another page that fails never makes this page red. */
+type MatList="pregnancies"|"labours"|"births"|"newborns";
+const MAT_LISTS:MatList[]=["pregnancies","labours","births","newborns"];
+const LIST_OF:Record<MaternityView,MatList>={anc:"pregnancies",labour:"labours",births:"births",newborn:"newborns"};
 
 function csv(name:string,head:string[],rows:(string|number)[][]){
  const esc=(v:string|number)=>`"${String(v).replaceAll('"','""')}"`;
@@ -123,7 +128,7 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [episodes,setEpisodes]=useState<EpisodeRow[]>([]);
  const [query,setQuery]=useState("");
  const [matWards,setMatWards]=useState<MatWard[]|null>(null);
- const [bedsFailed,setBedsFailed]=useState(false);
+ const [bedsFailed,setBedsFailed]=useState(false),[bedsDenied,setBedsDenied]=useState(false);
  /** The drawn printouts: antenatal card, partograph, birth notification, baby wristband, birth register. */
  type DocKind="anc"|"parto"|"birthcert"|"babyband"|"birthreg";
  const [form,setForm]=useState<MaternityFormKey|null>(null);
@@ -143,9 +148,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [labourSel,setLabourSel]=useState<string|null>(null);
  const [readings,setReadings]=useState<Reading[]>([]);
  const mayMat=useMayRead("maternity");
- const [matErr,setMatErr]=useState<string|null>(null);
- /** The lists were read once: before that, nothing is called empty. */
- const [matRead,setMatRead]=useState(false);
+ /** Why a list could not be read, list by list, and the lists that were read once: before that, nothing is called empty. */
+ const [listErr,setListErr]=useState<Partial<Record<MatList,string>>>({}),[listRead,setListRead]=useState<Partial<Record<MatList,true>>>({});
+ const matErr=listErr[LIST_OF[view]]??(view==="newborn"?listErr.births:undefined)??null,matRead=!!listRead[LIST_OF[view]]&&(view!=="newborn"||!!listRead.births);
  const [mayWrite,setMayWrite]=useState(true);
  const [reads,setReads]=useState<Partial<Record<RecordRead,"loading"|"failed">>>({});
  const [birthSel,setBirthSel]=useState<string|null>(null);
@@ -175,21 +180,23 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  useEffect(()=>{setChecks([]);setCare([]);void loadBirth(birthSel);},[birthSel,loadBirth]);
  const loadMat=useCallback(async(lang:"en"|"fr")=>{
   // A job without the right to read maternity asks for nothing: the page says so, never "no record".
-  if(!mayRead("maternity")){setMatErr(lang==="fr"?"Votre poste ne peut pas lire les dossiers de maternité. L’équipe de maternité les tient.":"Your job may not read the maternity records. The maternity team keeps them.");return;}
+  if(!mayRead("maternity")){const no=lang==="fr"?"Votre poste ne peut pas lire les dossiers de maternité. L’équipe de maternité les tient.":"Your job may not read the maternity records. The maternity team keeps them.";
+   setListErr(Object.fromEntries(MAT_LISTS.map(k=>[k,no])));setMayWrite(false);return;}
   const days:Record<string,string>={};if(period.from)days.from=period.from;if(period.to)days.to=period.to;
   const [a,b,c,d]=await Promise.all([maternity<Page<Pregnancy>>("GET","pregnancies"),maternity<Page<Labour>>("GET","labours"),
    maternity<Page<Birth>>("GET","births",{query:days}),maternity<Page<Newborn>>("GET","newborns",{query:days})]);
-  setCut([a,b,c,d].flatMap((x,i)=>x.ok&&x.data.truncated?[["pregnancies","labours","births","newborns"][i]]:[]));
+  setCut([a,b,c,d].flatMap((x,i)=>x.ok&&x.data.truncated?[MAT_LISTS[i]]:[]));
   if(a.ok)setPreg(a.data.items??[]);if(b.ok)setLabours(b.data.items??[]);if(c.ok)setBirths(c.data.items??[]);if(d.ok)setNewborns(d.data.items??[]);
-  if(a.ok&&b.ok&&c.ok&&d.ok)setMatRead(true);
+  const answers=[a,b,c,d];
+  setListRead(old=>({...old,...Object.fromEntries(MAT_LISTS.filter((_,i)=>answers[i].ok).map(k=>[k,true]))}));
   setMayWrite(![a,b,c,d].some(x=>x.ok&&x.data.mayWrite===false));
-  const bad=[a,b,c,d].find(x=>!x.ok);setMatErr(bad&&!bad.ok?refusal(lang,bad):null);
+  setListErr(Object.fromEntries(answers.flatMap((x,i)=>x.ok?[]:[[MAT_LISTS[i],readRefusal(lang,x)]])));
  },[period]);
  const loadWoman=useCallback(async(patient:string,lang:"en"|"fr")=>{
   if(!patient){setOfWoman(null);return;}
   const r=await maternity<Page<Pregnancy>>("GET","pregnancies",{query:{patientId:patient}});
   if(pregWomanNow.current!==patient)return;
-  if(r.ok)setOfWoman({patient,items:r.data.items??[]});else setMatErr(refusal(lang,r));
+  if(r.ok)setOfWoman({patient,items:r.data.items??[]});else setListErr(e=>({...e,pregnancies:readRefusal(lang,r)}));
  },[]);
  const episodeWoman=view==="anc"&&id&&cut.includes("pregnancies")?episodes.find(x=>x.id===id)?.patient_ref??"":"";
  const askWoman=episodeWoman&&!pregList.some(p=>p.patientId===episodeWoman)?episodeWoman:pregWoman;pregWomanNow.current=askWoman;
@@ -213,9 +220,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
   setAncPhase(r.status===401?stayOpen("ready","unauth"):r.status===403?"denied":r.status===503&&r.error==="module_not_authorized"?"dark":"unavailable");
  },[]);
  const loadBeds=useCallback(async(lang:"en"|"fr")=>{
-  setBedsFailed(false);
+  setBedsFailed(false);setBedsDenied(false);
   const occ=await bff<{wards:WardRow[]}>("beds","GET","occupancy");
-  if(!occ.ok){setBedsFailed(true);setMatWards([]);return;}
+  if(!occ.ok){setBedsFailed(true);setBedsDenied(occ.status===403);setMatWards([]);return;}
   const mats=(occ.data.wards??[]).filter(w=>resolveWardInfo(w,lang).specialty==="MATERNITY");
   const boards=await readBoards(mats.map(w=>w.wardId),id=>bff<{beds:BedRow[]}>("beds","GET","board/"+id));
   if(boards.some(b=>b===null))setBedsFailed(true);
@@ -277,6 +284,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const ancRows=shown.map(e=>[who(e.patient_ref),stateLabel(e.status,locale),e.episode_start?showTime(e.episode_start):"—",e.next_followup_due??"—",String(e.followups_due??0)]);
  const occupiedTotal=(matWards??[]).reduce((n,m)=>n+m.beds.filter(b=>b.assignmentId).length,0);
  const freeTotal=(matWards??[]).reduce((n,m)=>n+m.beds.filter(b=>!b.assignmentId&&b.status!=="OUT_OF_SERVICE").length,0);
+ /** A number that was not read is a dash, never a zero. */
+ const bedCount=(n:number)=>matWards===null?"…":bedsFailed?"—":n;
+ const openPregnancies=pregList.filter(p=>!p.delivered&&!p.closedAt).length;
 
  const printBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} aria-haspopup="dialog" onClick={()=>printNurseList(t.anc,[t.woman,t.status,t.since,t.nextDue,t.followupsDue],ancRows,locale)}><Printer aria-hidden="true"/><span>{t.printList}</span></button>;
  const exportBtn=<button type="button" className="button-secondary b" disabled={ancPhase!=="ready"} onClick={()=>csv("antenatal-care.csv",[t.woman,t.status,t.since,t.nextDue,t.followupsDue],ancRows)}><Download aria-hidden="true"/><span>{t.exportList}</span></button>;
@@ -286,8 +296,8 @@ const w=(s:string)=>w14(locale,s);
   /** Said wherever a list stops at its page, so nobody takes it for the whole register. */
   const cutWords=why("Only the 200 most recent are shown. Older records exist: choose a period.","Seuls les 200 plus récents sont affichés. Il existe des dossiers plus anciens : choisissez une période.");
   const cutNote=(k:string)=>cut.includes(k)?<p className="fnote" role="status">{cutWords}</p>:null;
-  const periodFilter=<div className="cx-bar fil"><label className="fsel" htmlFor="mat-from"><span>{why("From","Du")}</span><DateInput id="mat-from" type="date" value={period.from} max={period.to||undefined} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))}/></label>
-   <label className="fsel" htmlFor="mat-to"><span>{why("To","Au")}</span><DateInput id="mat-to" type="date" value={period.to} min={period.from||undefined} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))}/></label></div>;
+  const periodFilter=<div className="cx-bar fil"><label className="fsel" htmlFor="mat-from"><span style={{whiteSpace:"nowrap",flex:"none"}}>{why("From","Du")}</span><DateInput id="mat-from" type="date" value={period.from} max={period.to||undefined} onChange={e=>setPeriod(p=>({...p,from:e.target.value}))}/></label>
+   <label className="fsel" htmlFor="mat-to"><span style={{whiteSpace:"nowrap",flex:"none"}}>{why("To","Au")}</span><DateInput id="mat-to" type="date" value={period.to} min={period.from||undefined} onChange={e=>setPeriod(p=>({...p,to:e.target.value}))}/></label></div>;
   const notRecorded=why("Not recorded","Non renseigné");
   /** The blood bank's verified group first; what the woman told is marked as told. */
   const groupOf=(p:Pregnancy)=>toldGroupWords(p.bloodGroup,bloodOf(p.patientId),locale,notRecorded);
@@ -351,6 +361,8 @@ const w=(s:string)=>w14(locale,s);
    *  bed is really given and the bed board no longer shows it as free by mistake. Returns words when it could not be done; the labour is kept. */
   const askBed=async(patient:string,choice:{wardId:string;label:string}|undefined):Promise<string|null>=>{
    const lost=(en:string,fr:string)=>why("The labour is saved, but the bed is NOT taken on the bed board: "+en,"Le travail est enregistré, mais le lit n’est PAS pris sur le tableau des lits : "+fr);
+   // Sent, and no usable answer: the bed may be asked for already, so it is not called "not taken".
+   const unsure=why("The labour is saved, but it is not confirmed that the bed was asked for. Tell the admissions desk.","Le travail est enregistré, mais rien ne confirme que le lit a été demandé. Prévenez les admissions.");
    const wl=await bff<{items?:{encounterId:string;stage:string}[]}>("beds","GET","encounter-worklist-patient/"+patient.toLowerCase());
    if(!wl.ok)return lost("her visit could not be read. Tell the admissions desk.","sa visite n’a pas pu être lue. Prévenez les admissions.");
    const open=(wl.data?.items??[]).filter(x=>x.stage==="ACTIVE"&&uuid.test(x.encounterId));
@@ -361,8 +373,10 @@ const w=(s:string)=>w14(locale,s);
    if(!("revision" in s))return lost("her visit could not be read. Tell the admissions desk.","sa visite n’a pas pu être lue. Prévenez les admissions.");
    if(!s.adt?.admissionRequested){
     const r=await postEncounterCommand(patient,enc,"adt-commands","encounter.request_admission",{reason},s.revision,intent);
+    if(!r.ok&&mayBeSaved(r))return unsure;
     if(!r.ok)return lost("the admission could not be requested. Tell the admissions desk.","l’admission n’a pas pu être demandée. Prévenez les admissions.");}
    const d=await bff("beds","POST","admission-request/"+enc,{idempotencyKey:intent,body:{commandId:intent,patientId:patient.toLowerCase(),wardId:choice?.wardId??null,reason}});
+   if(!d.ok&&mayBeSaved({status:d.status,code:d.error}))return unsure;
    return d.ok?null:lost("the ward asked could not be saved. Tell the admissions desk.","le service demandé n’a pas pu être enregistré. Prévenez les admissions.");};
   const submit=async(k:MaternityFormKey,v:Record<string,string>):Promise<string|null>=>{
    const post=(path:string,body:Record<string,unknown>)=>maternity<unknown>("POST",path,{body,commandId:intent});
@@ -413,13 +427,32 @@ const w=(s:string)=>w14(locale,s);
    if(k==="visit"&&ancPreg)await loadVisits(ancPreg.pregnancyId);
    return null;
   };
+  const tab=(k:MaternityView)=>WARD_ROUTES.maternity+"?view="+k;
+  const headFor:Record<MaternityView,{title:string;sub:string;icon:typeof Baby}>={
+   anc:{title:w("Antenatal care"),sub:w("Each pregnancy and its visits."),icon:Baby},
+   labour:{title:w("Labour ward"),sub:w("Women in labour and the partograph."),icon:HeartPulse},
+   births:{title:w("Births and newborns"),sub:w("Every birth, the baby and the mother after birth."),icon:Baby},
+   newborn:{title:w("Newborn records"),sub:w("A record number for each baby, checked against the mother."),icon:Baby}};
+  /** A form whose list of women or babies is empty: why it is empty, and the page of the step that comes first. */
+  const firstStep=(k:MaternityFormKey):ReactNode=>{
+   const say=(from:MatList,en:string,fr:string,to?:MaternityView)=><p className="fnote" role="status">{listErr[from]?why("The list for this form could not be read. Close it and press Try again.","La liste de ce formulaire n’a pas pu être lue. Fermez-le et appuyez sur Réessayer."):!listRead[from]?t.loading:why(en,fr)}
+    {to&&listRead[from]&&to!==view&&<> <Link className="lnk" href={tab(to)} onClick={()=>setForm(null)}>{headFor[to].title}</Link></>}</p>;
+   if(k==="labstart"&&!preg.some(p=>!p.delivered&&!p.closedAt&&!activeLabours.some(x=>x.pregnancyId===p.pregnancyId)))
+    return say("pregnancies","No woman with an open pregnancy can be admitted here yet. Register the pregnancy first, under Antenatal care; this also holds for a woman who arrives in labour.","Aucune patiente avec une grossesse ouverte ne peut encore être admise ici. Enregistrez d’abord la grossesse, sous Soins prénatals ; cela vaut aussi pour une patiente qui arrive en travail.","anc");
+   if(["reading","caesarean","birth"].includes(k)&&!labourOpen&&!(k==="birth"?fieldsFor(k,[])[0]?.options?.length:activeLabours.length))
+    return say("labours","No woman is in labour here yet. Admit her in labour first, on the Labour ward page.","Aucune femme n’est encore en travail ici. Admettez-la d’abord en travail, sur la page Salle de travail.","labour");
+   if(k==="notify"&&!births.some(b=>!b.notified))return say("births","No birth waits for its notification.","Aucune naissance n’attend sa déclaration.");
+   if(k==="pncheck"&&view!=="anc"&&!birthSel&&!births.length)return say("births","No birth is recorded yet: record the birth first.","Aucune naissance n’est encore enregistrée : notez d’abord la naissance.");
+   if(k==="tag"&&!newborns.length)return say("newborns","No newborn record yet. It opens when a live birth is recorded.","Aucun dossier de nouveau-né. Il s'ouvre lorsqu'une naissance vivante est enregistrée.");
+   return undefined;
+  };
   const formDialog=form&&(()=>{const s=maternityForm(form,locale);const off=unconnected[form];
    const intro=form!=="newbornRegister"?undefined:newbornSel?w("Baby record number")+": "+newbornSel.babyRecordNo+" · "+why("issued by the service; confirm or correct the details.","délivré par le service ; confirmez ou corrigez les détails."):
     toConfirm.length===0?why("No record number waits for confirmation: the midwife checks the mother and the tag first.","Aucun numéro n'attend de confirmation : la sage-femme vérifie d'abord la mère et le bracelet."):
     why("The record number is issued by the service; confirm or correct the details.","Le numéro est délivré par le service ; confirmez ou corrigez les détails.");
    return <FormDialog title={s.title} intro={intro} ok={s.ok} fields={fieldsFor(form,s.fields)} lang={locale} close={w("Close")} notConnected={off}
     notice={form==="pregnancy"&&!ancEpisode?<PatientCombobox id="mat-woman" value={pregPatient} onChange={setPregPatient} lang={locale} label={w("Woman")}/>:
-     form==="withdraw"&&labourSelected?.theatreToldAt?<p className="fnote">{why("Theatre already has this request. Call theatre too, so that the team stands down.","Le bloc a déjà reçu cette demande. Appelez aussi le bloc pour que l’équipe soit prévenue.")}</p>:undefined} onSubmit={off?undefined:(v)=>submit(form,v)} onClose={()=>setForm(null)}/>;})();
+     form==="withdraw"&&labourSelected?.theatreToldAt?<p className="fnote">{why("Theatre already has this request. Call theatre too, so that the team stands down.","Le bloc a déjà reçu cette demande. Appelez aussi le bloc pour que l’équipe soit prévenue.")}</p>:firstStep(form)} onSubmit={off?undefined:(v)=>submit(form,v)} onClose={()=>setForm(null)}/>;})();
   const matError=matErr?<StateMessage kind={mayMat?"unavailable":"denied"} message={matErr} lang={locale} onRetry={mayMat?()=>void loadMat(locale):undefined} retryLabel={t.retry}/>:null;
   const checkMother=why("Check the mother now","Voir la mère maintenant");
   const motherAlerts=births.filter(b=>motherNeedsLook(b,Date.now()));
@@ -470,12 +503,6 @@ const w=(s:string)=>w14(locale,s);
    {reads.checks?null:checks.length===0?<Empty>{birthSelected?w("No check yet."):why("Open a birth to see its checks.","Ouvrez une naissance pour voir ses contrôles.")}</Empty>:
     <Table caption={w("Mother and baby after birth")} cols={checkCols} rows={checkRows(checks)}/>}
   </Card>;
-  const tab=(k:MaternityView)=>WARD_ROUTES.maternity+"?view="+k;
-  const headFor:Record<MaternityView,{title:string;sub:string;icon:typeof Baby}>={
-   anc:{title:w("Antenatal care"),sub:w("Each pregnancy and its visits."),icon:Baby},
-   labour:{title:w("Labour ward"),sub:w("Women in labour and the partograph."),icon:HeartPulse},
-   births:{title:w("Births and newborns"),sub:w("Every birth, the baby and the mother after birth."),icon:Baby},
-   newborn:{title:w("Newborn records"),sub:w("A record number for each baby, checked against the mother."),icon:Baby}};
   const hd=headFor[view];
   /** The list is cut and the pregnancy of this address is not in it: nobody may read that as "none registered" and register it twice. */
   const notInList=view==="anc"&&!!id&&!ancPreg&&cut.includes("pregnancies")&&!(ancEpisode&&ofWoman?.patient===ancEpisode.patient_ref);
@@ -485,9 +512,9 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="anc"&&!id&&<>
     <Kpis label={t.anc} items={[
-     {key:"anc",icon:Baby,label:t.anc,value:episodes.length},
-     {key:"occ",icon:HeartPulse,label:t.occupied,value:occupiedTotal,tone:occupiedTotal?"warn":undefined},
-     {key:"free",icon:BedDouble,label:t.free,value:freeTotal}]}/>
+     {key:"anc",icon:Baby,label:t.anc,value:listRead.pregnancies?openPregnancies+(cut.includes("pregnancies")?"+":""):listErr.pregnancies?"—":"…"},
+     {key:"occ",icon:HeartPulse,label:t.occupied,value:bedCount(occupiedTotal),tone:occupiedTotal?"warn":undefined},
+     {key:"free",icon:BedDouble,label:t.free,value:bedCount(freeTotal)}]}/>
     <Card id="mat-preg" title={why("Pregnancies","Grossesses")} actions={formOpener("pregnancy",ClipboardCheck,true)}>
      {matError}{cutNote("pregnancies")}
      <div className="cx-bar fil"><SearchBox value={pregQuery} onChange={setPregQuery} label={t.search}/></div>
@@ -510,7 +537,7 @@ const w=(s:string)=>w14(locale,s);
       {!noEnrolment&&<Link className="button-secondary b" href={screenPath("M17-S02")}><ClipboardCheck aria-hidden="true"/><span>{why("Specialty enrolment","Inscription en spécialité")}</span></Link>}
       {printBtn}{exportBtn}
      </div>
-     <Line>{t.registerHint}</Line>
+     {!noEnrolment&&<Line>{t.registerHint}</Line>}
      {ancPhase==="loading"&&<StateMessage kind="loading" message={t.loading} lang={locale}/>}
      {ancPhase==="unauth"&&<StateMessage kind="login" message={t.signin} lang={locale} action={<a href="/login">{locale==="fr"?"Se connecter":"Sign in"}</a>}/>}
      {ancPhase==="unavailable"&&<StateMessage kind="unavailable" message={t.unavailable} lang={locale} onRetry={()=>void loadAnc()} retryLabel={t.retry}/>}
@@ -531,7 +558,7 @@ const w=(s:string)=>w14(locale,s);
      {matRead&&!ancPreg&&!notInList&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
     </Card>
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
-    <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{!ancPreg?.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
+    <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{ancPreg&&!ancPreg.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
       showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
@@ -545,9 +572,9 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="labour"&&<>
     <Kpis label={t.labour} items={[
-     {key:"lab",icon:HeartPulse,label:w("In labour"),value:activeLabours.length,tone:"urg"},
-     {key:"occ",icon:HeartPulse,label:t.occupied,value:occupiedTotal,tone:occupiedTotal?"warn":undefined},
-     {key:"free",icon:BedDouble,label:t.free,value:freeTotal}]}/>
+     {key:"lab",icon:HeartPulse,label:w("In labour"),value:listRead.labours?activeLabours.length:listErr.labours?"—":"…",tone:"urg"},
+     {key:"occ",icon:HeartPulse,label:t.occupied,value:bedCount(occupiedTotal),tone:occupiedTotal?"warn":undefined},
+     {key:"free",icon:BedDouble,label:t.free,value:bedCount(freeTotal)}]}/>
     <Card id="lab-list" title={w("Labour ward")}>
      {matError}{cutNote("labours")}
      {bedNote&&<p className="fnote" role="status">{bedNote}</p>}
@@ -564,7 +591,7 @@ const w=(s:string)=>w14(locale,s);
     <Card id="lab-rec" title={w("Partograph")} actions={<div className="cx-row">{formOpener("labstart",BedDouble)}{formOpener("reading",HeartPulse,true)}{formOpener("birth",Baby)}{formOpener("caesarean",ClipboardCheck)}{labourSelected?.theatreCalledAt&&formOpener("withdraw",Undo2)}{labourSelected&&formOpener("closure",DoorClosed)}{labourSelected&&printBtnFor("parto",w("Partograph"))}</div>}>
      {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {/* What the birth team must know of the pregnancy, without leaving the partograph. */}
-     {labourSelected&&matRead&&(()=>{const p=preg.find(x=>x.pregnancyId===labourSelected.pregnancyId);
+     {labourSelected&&listRead.pregnancies&&(()=>{const p=preg.find(x=>x.pregnancyId===labourSelected.pregnancyId);
       return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+((p.dueDate?showDate(p.dueDate,locale):notRecorded)),w("Blood group")+": "+groupOf(p).text,w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
@@ -577,13 +604,13 @@ const w=(s:string)=>w14(locale,s);
     </Card>
     <Card id="mat-labour" title={t.labour}>
      <small>{t.labourSub}</small>
-     {matWards===null?<StateMessage kind="loading" message={t.loading} lang={locale}/>:bedsFailed&&matWards.length===0?<StateMessage kind="unavailable" message={t.bedsFailed} lang={locale} onRetry={()=>void loadBeds(locale)} retryLabel={t.retry}/>:
-      matWards.length===0?<Empty>{t.noBeds}</Empty>:matWards.map(m=>{const info=resolveWardInfo(m.ward,locale);
+     {matWards===null?<StateMessage kind="loading" message={t.loading} lang={locale}/>:bedsDenied?<Line>{t.bedsDenied}</Line>:bedsFailed&&matWards.length===0?<StateMessage kind="unavailable" message={t.bedsFailed} lang={locale} onRetry={()=>void loadBeds(locale)} retryLabel={t.retry}/>:
+      matWards.length===0?<Line>{t.noWard}</Line>:<>{bedsFailed&&<StateMessage kind="unavailable" message={t.bedsFailed} lang={locale} onRetry={()=>void loadBeds(locale)} retryLabel={t.retry}/>}{matWards.map(m=>{const info=resolveWardInfo(m.ward,locale);
        return <div key={m.ward.wardId}><h3>{info.Icon&&<info.Icon aria-hidden="true"/>}{m.ward.name||m.ward.ward}</h3>
         {m.beds.length===0?<Empty>{t.noBeds}</Empty>:<div className="tiles">{m.beds.map(b=>{const occ=!!b.assignmentId;
          return <div key={b.bedId} className={cx("tile",b.status==="OUT_OF_SERVICE"&&"od")} data-kind={occ?"occupied":"free"}><BedDouble aria-hidden="true"/><b>{t.bed} {b.bed}</b>
           <small>{occ?t.occupied:b.status==="OUT_OF_SERVICE"?stateLabel(b.status,locale):t.free}{b.assignedAt?" · "+t.sinceBed+" "+showTime(b.assignedAt):""}</small>
-          {occ&&<small>{bedWho(b.patientId)}</small>}</div>;})}</div>}</div>;})}
+          {occ&&<small>{bedWho(b.patientId)}</small>}</div>;})}</div>}</div>;})}</>}
     </Card>
    </>}
 

@@ -15,6 +15,7 @@ import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import Link from "next/link";
 import {CalendarCheck,CalendarClock,ChartColumn,Eye,User,UsersRound,Printer,History,Activity,ArrowLeft,ArrowLeftRight,ArrowRight,BedDouble,BellRing,Building2,Check,ClipboardCheck,ClipboardList,Clock,FileText,HeartPulse,Info,LayoutGrid,List,ListChecks,Lock,MessagesSquare,Pill,Plus,RotateCcw,Search,ShieldAlert,TriangleAlert,Users,FolderOpen,Play,ChevronRight,CircleCheck,CloudOff,TestTube} from "lucide-react";
 import {WordIcon} from "../../ui/WordIcon";
+import {fetchTwice} from "../../../lib/read-again.mjs";
 import {CriticalAlert,CriticalAlerts,Badge,Meter,Panel,PanelAction,PatientBanner,StatTile,StateMessage,TileList,WorklistTable,type AllergyState,type Column,type StateProps} from "../kit/index";
 import {calculateNews2} from "../kit/clinical-scores";
 import {DetailPanel} from "../../ui/DetailPanel";
@@ -47,6 +48,8 @@ import {
 import {readAllergies} from "../../../lib/dashboards/read-allergies";
 import {PageMore,type MoreItem} from "../doctor/PageMore";
 import {askForAttendance} from "../../app-shell/HomeOrWorkday";
+import {ConsentCheckNotice} from "../../triage/ConsentCheckNotice";
+import {consentWords} from "../../../lib/triage/consent-unanswered.mjs";
 import styles from "./nurse.module.css";
 import {Bars,Cols,Ring,type ChartRow} from "./NurseCharts";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,headAction,listClass,matches,usePages} from "../../nursing/NurseKit";
@@ -260,8 +263,8 @@ function withExtraFields(key:string,body:unknown,read:Read<any>):Read<any>{
 async function readList(key:string,url:string,signal:AbortSignal):Promise<Read<any>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
  try{
-  const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
-  let body:unknown=null;try{body=await res.json();}catch{body=null;}
+  const res=await fetchTwice(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});
+  let body:unknown=res.body;
   // The alerts come oldest first, 50 at a time: a new critical one may stand on a later page. When not all were read, the count keeps its "+".
   if(key==="observations"&&res.status===200&&(body as {nextCursor?:unknown}|null)?.nextCursor){const items=await readOpenAlerts((u,i)=>fetch(u,{...i,signal}));if(items)body={items,nextCursor:null};}
   return withExtraFields(key,body,readPhase(res.status,body,parserFor(key)));
@@ -889,6 +892,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     :<p className="cx-note warn" role="status" data-kind={failed[0].phase}><CloudOff aria-hidden="true"/><span><b>{failed.map(f=>t["u_"+f.key]).join(", ")}</b> · {stateOf(failed[0].phase,t).message}</span><HomeRetry lang={lang} onRetry={home.refresh}/></p>)
    /* The bar always ends with one line (an alert, or nothing to attend to): it keeps that line from the start, so the list under it does not move. */
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<p className="cx-note" role="status" aria-busy="true"><Clock aria-hidden="true"/><span>{t.loading}</span></p>
+   :triageRead?.unanswered?<p className="cx-note warn" role="status"><CloudOff aria-hidden="true"/><span>{consentWords(triageRead.unanswered,lang)}</span></p>
    :<p className="cx-note ok" role="status"><CircleCheck aria-hidden="true"/><span>{t.clear}</span></p>}
   </section>
  );
@@ -911,9 +915,10 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
  ];
  // An empty queue is "nothing waiting" only when every list this role may read was read.
  const queueLists=[triageRead,loaded.observations,loaded.doses],allowedLists=queueLists.filter(r=>r?.phase!=="denied"),queueParts=allowedLists.length?allowedLists:queueLists;
- const queueState=queue.length?null:queueParts.every(r=>r&&hasRows(r))?{kind:"empty" as const,message:h.queueEmpty}:stateOf(queueParts.find(r=>!r||!hasRows(r))?.phase,t);
+ const uncheckedTriage=triageRead?.unanswered??0,consentNotice=<ConsentCheckNotice count={uncheckedTriage} lang={lang} onRetry={home.refresh}/>;
+ const queueState=queue.length?null:queueParts.every(r=>r&&hasRows(r))?uncheckedTriage?null:{kind:"empty" as const,message:h.queueEmpty}:stateOf(queueParts.find(r=>!r||!hasRows(r))?.phase,t);
  // The count is given once every list was read; while one is missing the line only says the order.
- const queueSub=(n:number)=>queueParts.every(r=>r&&hasRows(r))?h.queueSub.replace("{n}",String(n)):h.queueSub.split("{n}")[0].trim();
+ const queueSub=(n:number)=>!uncheckedTriage&&queueParts.every(r=>r&&hasRows(r))?h.queueSub.replace("{n}",String(n)):h.queueSub.split("{n}")[0].trim();
  const medsState=!loaded.doses||!hasRows(loaded.doses)?stateOf(loaded.doses?.phase,t):!doses.length?{kind:"empty" as const,message:h.medsEmpty}:null;
  const handoverState=!loaded.handovers||!hasRows(loaded.handovers)?stateOf(loaded.handovers?.phase,t):null;
  const myOpen=hasRows(loaded.myTasks)?rows<Task>("myTasks").length:null;
@@ -966,7 +971,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
   <div className="cx-grid3" data-nurse-work>
    <section className="cx-card" id="nurse-work-queue" aria-labelledby="nurse-queue-title">
     <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{queueSub(queue.length)}</small>
-    {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
+    {consentNotice}
+    {!queue.length&&!queueState?null:queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
      :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
       <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.why}/>{h.why}</th><th scope="col"><WordIcon words={h.since}/>{h.since}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
       <tbody>{queue.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
@@ -1008,7 +1014,8 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
     <div className="cx-grid3" data-nurse-work>
      <section className="cx-card" id="nurse-work-queue" aria-labelledby="nurse-queue-title">
       <h2 id="nurse-queue-title">{h.queueTitle}</h2><small>{queueSub(queue2.length)}</small>
-      {queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
+      {consentNotice}
+    {!queue.length&&!queueState?null:queueState?<div><StateMessage {...queueState} action={canRetry(queueState)?retry:undefined}/></div>
        :<table className={"list-rows cx-tb"} aria-labelledby="nurse-queue-title" data-nurse-triage-list>
         <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.why}/>{h.why}</th><th scope="col"><WordIcon words={h.since}/>{h.since}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>
         <tbody>{queue2.slice(0,QUEUE_ROWS).map(r=><tr key={r.key} data-urgent={r.urgent||undefined}>
@@ -1244,7 +1251,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
        {figure:"arrivals",value:dayFigures.arrivals.value??"—"},
        {figure:"triaged",value:dayFigures.triaged.value??"—"},
        {figure:"given",value:dayFigures.given.value??"—"},
-       {figure:"doses",value:dayFigures.given.of??"—"},
+       {figure:"doses",value:dayFigures.given.of??"—"},...dayFigures.notGivenRows,
        {figure:"vitals",value:vitalsState?"—":overdueRoundsCount??"— ("+h.noRoundTime+")"},
        {figure:"inpatients",value:vitalsState?"—":inpatients},
        {figure:"samples",value:dayFigures.samples.value??"—"},
@@ -1307,7 +1314,7 @@ export function NurseDashboard({state,lang,workArea,page:firstPage="home"}:{stat
    {viewHead(HeartPulse,h.vitalsTitle,h.vitalsSub,id)}
    <section className="cx-card" aria-labelledby={id} data-nurse-vitals>
     {inpatientsState?<div><StateMessage {...inpatientsState} action={canRetry(inpatientsState)?retry:undefined}/></div>
-    :!vitalsRows.length?<p className="g" role="status">{h.vitalsNone}</p>
+    :!vitalsRows.length?<p className="g" role="status">{home.wards.length?h.vitalsNone:t.noWards}</p>
     :<><ListTools lang={lang} query={vitalsQuery} onQuery={setVitalsQuery} shown={vitalsShown.length} total={vitalsRows.length} chips={vitalsChips} chip={vitalsChip} onChip={setVitalsChip} label={h.vitalsTitle}/>
      <Paged rows={vitalsShown} view={vitalsChip+"|"+vitalsQuery} lang={lang}>{part=><table className={listClass} aria-labelledby={id}>
       <thead><tr><th scope="col"><WordIcon words={t.patient}/>{t.patient}</th><th scope="col"><WordIcon words={h.where}/>{h.where}</th><th scope="col"><WordIcon words={h.dueCol}/>{h.dueCol}</th><th scope="col"><WordIcon words={h.state}/>{h.state}</th><th scope="col"><WordIcon words={h.action}/>{h.action}</th></tr></thead>

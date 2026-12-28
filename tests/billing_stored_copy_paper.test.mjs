@@ -72,6 +72,24 @@ test("a bill printed again keeps the image it was made with, not the logo and se
  assert.deepEqual(images("data:,"),[today.emblem,today.seal],"a copy without an image prints as before");
  assert.deepEqual(images("https://elsewhere.test/x.png"),[today.emblem,today.seal],"only an image the copy holds itself");
 });
+test("a person whose name could not be read is said in words, never as the start of an account reference",()=>{
+ for(const [lang,said] of [["en","name not available"],["fr","nom non disponible"],["bi","nom non disponible · name not available"]]){
+  const old=COPIES.receipt(lang).replaceAll("Claire MBAPPE (SYNTHETIC)","e60bf50d"),d=storedCopyDoc(old,{paper:"80mm"});
+  assert.equal(d.printedBy,said);assert.equal(d.printedAt,"2026-12-27 09:32");assert.doesNotMatch(all(d),/e60bf50d/);
+ }
+ assert.equal(read("receipt").printedBy,"Claire MBAPPE (SYNTHETIC)","a name stays as stored");
+ // The service reads the staff register with the names HR writes, and says the same words.
+ const java=f=>readFileSync(new URL("../services/"+f,import.meta.url),"utf8"),hr=java("operations-core/src/main/java/org/medicuria/operations/HrPendingDecisions.java"),print=java("operations-core/src/main/java/org/medicuria/operations/billing/BillingPrintService.java");
+ assert.match(hr,/path\("displayName"\)/);assert.match(hr,/path\("userRef"\)/);assert.doesNotMatch(hr,/"display_name"|"user_ref"/);
+ assert.match(print,/put\("nameUnknown","name not available","nom non disponible"\)/);assert.doesNotMatch(print,/shortRef\(s\.get\("printedByRef"\)\)|shortRef\(r\.get\("cashier_id"\)\)/);
+});
+test("the account of a paper is the short reference of the billing desk, never the long one of the service",()=>{
+ const long="3d51e94f-fbc2-4489-8df2-e91f8fa550a9";
+ for(const lang of ["en","fr","bi"]){
+  const d=storedCopyDoc(COPIES.deposit(lang).replaceAll("ACC-000124",long),{paper:"80mm"});
+  assert.match(all(d),/3D51E94F/,lang);assert.ok(!all(d).includes(long),lang);
+ }
+});
 test("a page that is not a stored copy gives no paper",()=>{assert.equal(storedCopyDoc("<html><body>signed out</body></html>",{}),null);});
 test("billing has one way to print",()=>{
  const src=f=>readFileSync(new URL("../apps/web/components/billing-and-cashier/"+f,import.meta.url),"utf8");

@@ -12,7 +12,7 @@ import {allergyCall} from "../../lib/allergies/client";
 import {allergyChoice,allergyQuestion} from "../../lib/medication/allergy-choice.mjs";
 import {matchLines,matchReasonReady,REASON_MAX,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {Badge,StateMessage} from "../dashboards/kit/Kit";
 import {CheckField} from "../dashboards/kit/Form";
@@ -109,7 +109,7 @@ export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorde
    {!check.statusMustBeRecorded&&<CheckField id={id+"-cannot"} lang={lang} label={t.cannot} checked={ticked} onChange={setTicked}/>}
    <p>{t.has}</p>
    {saving&&<p role="status">{t.saving}</p>}
-   {saveFail&&<p role="alert">{t.notSaved} {refusalText(lang,saveFail,serverMessage)}</p>}
+   {saveFail&&<p role="alert">{refusedWith(t.notSaved+" ",saveFail,refusalText(lang,saveFail,serverMessage))}</p>}
   </>}
   {check&&question==="list"&&<>
    <AllergyList items={check.allergies} lang={lang}/>

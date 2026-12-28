@@ -17797,7 +17797,7 @@
   {
    "key": "print.ui.sourceNote",
    "en": "All sections are proposed; local policy, bilingual terminology and qualified domain review remain pending.",
-   "fr": "Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente. Tout libellé non encore traduit reste en anglais.",
+   "fr": "Traduction française provisoire : relecture par un locuteur natif et validation clinique locale en attente.",
    "source": [
     "apps/web/app/ui/printables/PrintablePreview.tsx"
    ],
@@ -17807,8 +17807,8 @@
   },
   {
    "key": "print.ui.generated",
-   "en": "Prototype template, no issuance date",
-   "fr": "Maquette sans date de délivrance",
+   "en": "Sample without an issue date",
+   "fr": "Modèle sans date de délivrance",
    "source": [
     "apps/web/app/ui/printables/PrintablePreview.tsx"
    ],

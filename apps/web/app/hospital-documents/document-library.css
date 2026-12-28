@@ -6,8 +6,10 @@
 .syn-unified-hero>p{max-width:var(--content-reading-max);margin:0;color:var(--muted)}
 .syn-unified-stats{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 0}
 .syn-unified-stats>div{display:flex;flex:1 1 0;flex-direction:column-reverse;gap:var(--space-1);padding:var(--card-padding-compact);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface-subtle)}
+/* A figure's box is never narrower than its longest word ("Documents", never "Document|s"). */
+.syn-unified-stats>div{min-width:min-content}
 .syn-unified-stats dd{margin:0;color:var(--navy);font-size:var(--type-kpi-dense);line-height:var(--lh-kpi-dense);font-weight:var(--weight-title);font-variant-numeric:tabular-nums}
-.syn-unified-stats dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.syn-unified-stats dt{overflow-wrap:break-word;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .syn-unified-links{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-4) 0}
 .syn-unified-links a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);color:var(--link);font-weight:600;text-decoration:none}
 .syn-unified-warning{padding:var(--space-4);border:1px solid var(--warning-border);border-radius:var(--radius-card);background:var(--warning-bg);color:var(--warning)}

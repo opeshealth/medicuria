@@ -46,7 +46,7 @@ export function moneyPage(w:Director){
   ??[]).flatMap(x=>[[tr("Billed to insurers","Facturé aux assureurs"),m(nOf(x.billedMinor),x.currency)],
    [tr("Paid by insurers","Payé par les assureurs"),m(nOf(x.settledMinor),x.currency)]] as [string,string][]);
  const methodCard=<Card title={tr("By way of payment","Par mode de paiement")} id="mo-method">
-  {dayMethods===null?<Busy/>:!read3?<NotConnected why={tr("The payments of this day could not be read.","Les paiements de ce jour n’ont pas pu être lus.")}/>
+  {dayMethods===null?<Busy/>:!read3?<NotConnected title={tr("Not read","Non lu")} why={tr("The payments of this day could not be read.","Les paiements de ce jour n’ont pas pu être lus.")}/>
    :methodRows.length+insurerRows.length===0?<Empty>{tr("No payment on this day.","Aucun paiement ce jour.")}</Empty>
    :<>
     {methodRows.length>0&&<Table cols={methodCols}
@@ -72,7 +72,7 @@ export function moneyPage(w:Director){
   </Head>
   <Card title={tr("Figures","Chiffres")} id="mo-fig">
    {closings===null?<Busy/>
-    :!Array.isArray(closings)?<NotConnected why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>
+    :!Array.isArray(closings)?<NotConnected title={tr("Not read","Non lu")} why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>
     :dayClosings.length===0?<Empty>{tr("No closing on this day.","Aucune clôture ce jour.")}</Empty>
     :<>
      {dayClosings.map(c=><Kv key={c.currency} rows={till(c).map(([a,b])=>[a,<span key="v" className="tnum">{b}</span>])}/>)}
@@ -166,7 +166,7 @@ export function moneyPage(w:Director){
     <Card title={tr("Budget used","Budget utilisé")} id="mo-bud">
      {budgets===null?<Busy/>
       :Array.isArray(budgets)?<Bars items={percents} empty={tr("No budget set.","Aucun budget défini.")} fmt={v=>v+" %"}/>
-      :<NotConnected why={tr("The budgets could not be read.","Les budgets n’ont pas pu être lus.")}/>}
+      :<NotConnected title={tr("Not read","Non lu")} why={tr("The budgets could not be read.","Les budgets n’ont pas pu être lus.")}/>}
     </Card>
   </Grid></>;
 }

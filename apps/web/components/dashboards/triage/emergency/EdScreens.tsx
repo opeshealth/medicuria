@@ -8,7 +8,7 @@
 import {Activity,Ambulance,BedDouble,CircleHelp,ClipboardList,Download,Eye,HeartPulse,History,Info,MessagesSquare,PackageCheck,PackageOpen,Pencil,Play,Plus,Printer,Search,Settings,ShieldCheck,Siren,UserPlus,Users,Check,X,type LucideIcon} from "lucide-react";
 import {useCallback,useEffect,useMemo,useState} from "react";
 import {CriticalAlert,StateMessage} from "../../kit";
-import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,NotConnected,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useForms,type PillTone,type SetSection} from "../../dw/dw";
+import {Alerts,Banner,Bars,Btn,Card,Chips,Crumb,Empty,Fnote,Head,Kpis,Kv,ListTools,NcTable,Pill,Row,SetupPage,Table,Tile,Tiles,Timeline,dwm,useForms,type PillTone,type SetSection} from "../../dw/dw";
 import {useMayChange,useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
@@ -23,15 +23,19 @@ import {paperTable,printNurse} from "../../../nursing/NursePrintSheet";
 import {edForm,type FormCtx,type FormId} from "./ed-forms";
 import {useMass} from "./ed-m29";
 import {usePendingOutcomes,useProvisional} from "./useEdAdt";
-import {RESULT_WORDS,useResusList,type ResusRecord} from "./ed-resus";
+import {RESULT_WORDS,reloadResusList,useResusList,type ResusRecord} from "./ed-resus";
 import {useHandoverCommands,useHandovers,type Handover} from "./ed-handover";
 import {MODE_WORDS,latestSteps,OUTCOME_WORDS,STAGE_WORDS,refusalText,reviewOverdue,sendEscalationAlert,toConfirm,ownOutcome,useEdSettings,useSaveSettings,usePreAlerts,usePreAlertCommands,type PreAlert,useSettingsProposals,useDecideProposal,word} from "./ed-events";
 import {staffName,useStaffNames} from "../../../notes/use-staff-names";
-import {BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
+import {NotShown,BEING_STAGES,DOCTOR_STAGES,WAITING_DOCTOR,doctorList,hasLeft,inCare,OpenCase,OpenLink,PriorityPill,StagePill,TRIAGE_STAGES,Wait,Who,isUrgentRow,waitingEmergency,BEFORE_CALL,targetOf,useEd,useOrderNote,useTrEd} from "./ed-context";
 import {alertVerdict,listState,UNREAD_ALERTS,type ListState} from "../../../../lib/dashboards/alert-verdict.mjs";
 import {sessionMemory} from "../../../../lib/ui/session-memory";
 import {stepHref} from "../../../stock-office/open-step";
 import {MENUS,PAGE} from "./ed-config";
+import {whoChanges} from "../../../../lib/facility-configuration/setting-rights.mjs";
+import {usePriorityRight} from "../../../../lib/triage/priority-names";
+import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
+import {consentUnanswered,consentWords} from "../../../../lib/triage/consent-unanswered.mjs";
 import type {EmText} from "./emergency-text";
 
 /** The case last opened, for "Resume" on My work. In memory only: it names a patient. */
@@ -85,7 +89,9 @@ export function HomeView(){
  const canArrival=useMayRead("emergencyIntake")&&MENUS[role].includes("arrival"),mayTriage=useMayRead("triageEntry");
  const resumeRow=resume?queue.find(r=>r.caseId===resume[0]):undefined;
  const st=mass.status;
- const outcomes=usePendingOutcomes(role==="director");
+ // The ward-stay outcomes are read by those who propose or confirm them; anybody else sees the emergency outcomes alone.
+ const mayStays=useMayRead("bedOutcomes"),outcomes=usePendingOutcomes(role==="director"&&mayStays);
+ const boardGap=obsBoard.value===undefined?{kind:"loading" as const,message:t.loading,lang:L}:typeof obsBoard.value!=="object"?{kind:"unavailable" as const,message:t.unavailable,lang:L,onRetry:ed.reload,retryLabel:t.retry}:null;
  // The triage nurse sees the figure too, as drawn; the service lets who reads the triage queue read it.
  const resusList=useResusList(clinical||role==="triage");
  const resusRunning=Array.isArray(resusList)?resusList.filter(x=>x.running).length:undefined;
@@ -100,7 +106,7 @@ export function HomeView(){
  const late=clinical?[...states.values()].filter(c=>reviewOverdue(c,now)):[];
  const pre=usePreAlerts();
  // T8: the tick only when every list behind the card was read; the observation board and the resuscitations count for those who act on them.
- const attnStates=[...attentionStates(loaded),...(clinical?[obsBoard.value,resusList].filter(v=>v!=="denied").map(listState):[])];
+ const attnStates=[...attentionStates(loaded),...(clinical?[obsBoard.value,resusList].filter(v=>v!=="denied").map((v):ListState=>consentUnanswered(v)?"unread":listState(v)):[])];
  const clear=(states:ListState[])=>{const v=alertVerdict(states);return v==="clear"?<Empty>{t.nothingUrgent}</Empty>
   :v==="loading"?<StateMessage kind="loading" message={t.loading} lang={L}/>:<StateMessage kind="unavailable" message={UNREAD_ALERTS[L]} lang={L} onRetry={ed.reload} retryLabel={t.retry}/>;};
  const coming=Array.isArray(pre.value)?pre.value.filter(p=>!p.outcome):[];
@@ -127,10 +133,10 @@ export function HomeView(){
    <div>
     <Card title={title} id="em-main">
      {role==="director"&&confirmable.length>0&&confirmTable}
-     {role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?confirmable.length>0?null:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+     {role==="director"&&!mayStays?(confirmable.length>0?null:boardGap?<StateMessage {...boardGap}/>:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>):role==="director"?(Array.isArray(outcomes)?(outcomes.length===0?confirmable.length>0?null:<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,tr("Outcome","Issue"),tr("Proposed","Proposée"),""]} rows={outcomes.slice(0,8).map(o=>({key:o.outcomeId,cells:[ed.nameOf(o.patientId),outWord(o.outcome),homeTime(o.proposedAt),<Btn key="o" icon={Check} label={tr("Confirm","Confirmer")} href={screenRoute("M04-S07")}/>]}))}/>)
       :<NcTable cols={[t.patient,t.priority,t.waiting,""]} why={outcomes===null?t.loading:outcomes==="denied"?tr("Your role may not read the outcomes waiting for confirmation.","Votre rôle ne peut pas lire les issues en attente de confirmation."):tr("The outcomes could not be read. Try again later.","Les issues n’ont pas pu être lues. Réessayez plus tard.")}/>)
-      :queueState?<StateMessage {...queueState}/>:main.length===0&&laterWaiting&&role!=="triage"?<StateMessage kind="loading" message={t.loading} lang={L}/>:main.length===0&&unread?<StateMessage {...unread}/>:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
+      :queueState?<StateMessage {...queueState}/>:main.length===0&&laterWaiting&&role!=="triage"?<StateMessage kind="loading" message={t.loading} lang={L}/>:main.length===0&&unread?<StateMessage {...unread}/>:main.length===0&&(loaded.queue?.unanswered||consentUnanswered(obsBoard.value))?null:main.length===0?<Empty>{tr("Nothing waiting.","Rien en attente.")}</Empty>
       :<Table cols={[t.patient,t.priority,t.waiting,""]} rows={main.slice(0,8).map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,role==="doctor"&&inCare(r,states.get(r.caseId))?<span key="t"><Wait r={r}/> <small>{states.get(r.caseId)?.stage?word(STAGE_WORDS,states.get(r.caseId)!.stage,L==="fr"):t.stHANDED_OVER}</small></span>:<Wait key="t" r={r}/>,<OpenCase key="o" r={r}/>]}))}/>}
      {orderNote&&!queueState&&<p className="note" role="status" data-order-unread="">{orderNote}</p>}
     </Card>
@@ -144,21 +150,21 @@ export function HomeView(){
    <div>
     <Card title={t.attention} id="em-attn">
      {role==="clerk"||role==="director"?<>{(()=>{const list=role==="clerk"?provisional:outcomes;const n=Array.isArray(list)?(role==="clerk"&&provisional!=="denied"&&provisional!=="unavailable"&&provisional?.total!==undefined?provisional.total:list.length+(role==="director"?confirmable.length:0)):role==="director"?confirmable.length:0; // clerk: uncapped total
-      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:typeof list==="string"?null:clear(role==="clerk"?[listState(provisional)]:[listState(outcomes),listState(obsBoard.value)]);})()}
-      {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotConnected why={role==="clerk"?tr("Identities left to complete could not be read for your role.","Les identités à compléter n’ont pas pu être lues pour votre rôle."):tr("Outcomes to confirm could not be read for your role.","Les issues à confirmer n’ont pas pu être lues pour votre rôle.")}/>:null}
-      {role==="director"&&<NotConnected why={tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}/>}</>
+      return n>0?<Alerts label={t.attention}><CriticalAlert id={role==="clerk"?"ed-provisional":"ed-outcomes"} title={role==="clerk"?n+" "+tr("identities to complete","identités à compléter"):n+" "+tr("outcomes to confirm","issues à confirmer")} href={role==="director"&&confirmable.length>0?"/workforce/emergency?view=leaving":screenRoute(role==="clerk"?"M01-S05":"M04-S07")} actionLabel={t.uOpen}/></Alerts>:typeof list==="string"?null:clear(role==="clerk"?[listState(provisional)]:[...(mayStays?[listState(outcomes)]:[]),listState(obsBoard.value)]);})()}
+      {(role==="clerk"?provisional:outcomes)==="denied"||(role==="clerk"?provisional:outcomes)==="unavailable"?<NotShown why={role==="clerk"?provisional==="denied"?tr("Your job may not read the identities left to complete.","Votre poste ne permet pas de lire les identités à compléter."):tr("The identities left to complete could not be read. Try again in a moment.","Les identités à compléter n’ont pas pu être lues. Réessayez dans un instant."):outcomes==="denied"?tr("Your job may not read the outcomes of ward stays.","Votre poste ne permet pas de lire les issues des séjours."):tr("The outcomes of ward stays could not be read. Try again in a moment.","Les issues des séjours n’ont pas pu être lues. Réessayez dans un instant.")}/>:null}
+      {role==="director"&&<Fnote>{tr("Emergency accesses to review are on the access review screen.","Les accès d’urgence à revoir sont sur l’écran de revue des accès.")}</Fnote>}</>
 
       :fview.allLocked?<StateMessage kind="denied" message={t.denied} lang={L}/>:attention.length>0?
        <Alerts label={t.attention}>{attention.map(x=><CriticalAlert key={x.key} id={x.key} title={(x.more?"+":"")+x.count+" "+(x.count===1&&!x.more?t.uOne[attentionKey[x.key]]:t[attentionKey[x.key]])} href={screenRoute(x.screen)} actionLabel={t.uOpen}/>)}</Alerts>
        :late.length>0||(clinical&&(resusRunning??0)>0)?null:queueState&&queueState.kind!=="loading"?<StateMessage {...queueState}/>:clear(attnStates)}
      {/* Some lists gave alerts and another could not be read: said under the alerts, so the card never looks complete. */}
-     {role!=="clerk"&&role!=="director"&&!fview.allLocked&&(attention.length>0||late.length>0||(clinical&&(resusRunning??0)>0))&&alertVerdict(attnStates)==="unread"&&<NotConnected why={UNREAD_ALERTS[L]}/>}
+     {role!=="clerk"&&role!=="director"&&!fview.allLocked&&(attention.length>0||late.length>0||(clinical&&(resusRunning??0)>0))&&alertVerdict(attnStates)==="unread"&&<NotShown why={UNREAD_ALERTS[L]}/>}
      {late.length>0&&<Alerts label={t.attention}>{late.map(c=><CriticalAlert key={c.caseId} id={"obs-"+c.caseId} title={tr("Observation review overdue: ","Revue d’observation en retard : ")+ed.nameOf(c.patientId)} detail={[c.observationBed,tr("Due ","Prévue ")+homeTime(c.reviewDueAt!)].filter(Boolean).join(" · ")} href={"/workforce/emergency?view=patients&case="+c.caseId+"&patient="+c.patientId+"&tab=obs"} actionLabel={t.uOpen}/>)}</Alerts>}
      {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+(resusRunning===1?tr("resuscitation running","réanimation en cours"):tr("resuscitations running","réanimations en cours"))} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>
     <Card title={t.byPriority} id="em-prio">
      {ed2?<Bars items={ed2.segments.map(g=>[g.label,g.value] as [string,number])} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
-     {ed2?.more&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.truncated}</p>}
+     {ed2?.more&&!loaded.queue?.unanswered&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.truncated}</p>}
     </Card>
    </div>
   </div>
@@ -251,7 +257,10 @@ export function ListView({kind}:{kind:ListKind}){
  const listRows=shown.map(r=>[ed.nameOf(r.patientId),waitingEmergency(r)&&!r.priorityCode?t.emergencyWord:ed.priorityName(r.priorityCode)??t.notTriaged,durationText(waitMinutes(r.arrivedAt,now),L),r.concern??"—",kind==="resus"?resusWord(resusOf.get(r.caseId)):kind==="leaving"?outWord(r.caseId):(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:"")]);
  const byOrder=useOrderNote(shown),orderNote=sort==="urgent"?byOrder:null;
  // A paper that holds only part of the list says so, as the page does.
- const paperGaps=[...(partly?[tr("The patients already triaged were still being read: this list is not complete.","Les patients déjà triés étaient encore en cours de lecture : cette liste n’est pas complète.")]:[]),...(hasRows(ed.loaded.queue)&&ed.loaded.queue!.more?[t.truncated]:[])];
+ const paperGaps=[...(partly?[tr("The patients already triaged were still being read: this list is not complete.","Les patients déjà triés étaient encore en cours de lecture : cette liste n’est pas complète.")]:[]),...(hasRows(ed.loaded.queue)&&ed.loaded.queue!.more&&!ed.loaded.queue!.unanswered?[t.truncated]:[])];
+ // Said once at the top of the page; a resuscitation list that alone lacks patients says it in its own place.
+ const unchecked=Math.max(ed.loaded.queue?.unanswered??0,consentUnanswered(board.value)),resusUnchecked=consentUnanswered(resus);
+ if(unchecked||resusUnchecked)paperGaps.push(consentWords(Math.max(unchecked,resusUnchecked),L));
  const printList=()=>printNurse({kind:"list",title:page[L],warnings:paperGaps.length?paperGaps:undefined,sections:[...(orderNote?[{type:"text" as const,text:orderNote}]:[]),paperTable(listHead,listRows)]},L);
  function outWord(caseId:string){const c=states.get(caseId);return c?.outcome?word(OUTCOME_WORDS,c.outcome,L==="fr")+(c.outcomeAt?" · "+showTime(c.outcomeAt):"")+(c.outcomeConfirmedAt?"":" · "+tr("to confirm","à confirmer")):word(STAGE_WORDS,c?.stage,L==="fr");}
  const ncWhy=kind==="leaving"&&(board.value==="denied"||board.value==="unavailable")?t.unavailable:kind==="leaving"&&board.value===undefined?t.loading:kind==="resus"?(resus==="denied"||resus==="unavailable"?t.unavailable:resus===undefined?t.loading:t.nc_resusWhy):t.nc_leavingWhy;
@@ -268,25 +277,26 @@ export function ListView({kind}:{kind:ListKind}){
     <span className="cx-count" role="status">{live?shown.length+" / "+(kind==="resus"?resusOf.size:queue.length):"0 / 0"}</span>
    </div>
    {!live?<NcTable cols={[...listHead,""]} why={ncWhy}/>
-    :queueState?<StateMessage {...queueState}/>:nonChip?<><Empty>{t.nothingHere}</Empty><NotConnected why={board.value===undefined?t.loading:t.unavailable}/></>
-    :shown.length===0?<Empty>{partly?t.loading:queue.length===0?t.empty:t.nothingHere}</Empty>
+    :queueState?<StateMessage {...queueState}/>:nonChip?<><Empty>{t.nothingHere}</Empty><NotShown why={board.value===undefined?t.loading:t.unavailable}/></>
+    :shown.length===0&&unchecked?null:shown.length===0&&resusUnchecked?null:shown.length===0?<Empty>{partly?t.loading:queue.length===0?t.empty:t.nothingHere}</Empty>
     :<Table cols={[...listHead,""]} rows={shown.map(r=>({key:r.caseId,urgent:isUrgentRow(r),cells:[<Who key="w" r={r}/>,<PriorityPill key="p" r={r}/>,<Wait key="t" r={r}/>,r.concern??"—",kind==="resus"?<span key="s">{resusOf.get(r.caseId)?.running?<Pill tone="crit">{resusWord(resusOf.get(r.caseId))}</Pill>:resusWord(resusOf.get(r.caseId))}</span>:kind==="leaving"?<span key="s">{outWord(r.caseId)}</span>:<span key="s"><StagePill r={r}/>{r.consultationPoint&&<small>{r.consultationPoint}</small>}</span>,<OpenCase key="o" r={r}/>]}))}/>}
    {live&&partly&&<p className="note" role="status">{t.loading}</p>}
    {live&&orderNote&&<p className="note" role="status" data-order-unread="">{orderNote}</p>}
-   {live&&hasRows(ed.loaded.queue)&&ed.loaded.queue!.more&&<p className="note" role="status">{t.truncated}</p>}
+   {live&&hasRows(ed.loaded.queue)&&ed.loaded.queue!.more&&!unchecked&&<p className="note" role="status">{t.truncated}</p>}
+   {!unchecked&&<ConsentCheckNotice count={resusUnchecked} lang={L} onRetry={reloadResusList}/>}
   </div>
   <ListTools>
    <Btn icon={Download} label={t.exportList} disabled={!shown.length} onClick={()=>downloadCsv("emergency-patients",[listHead,...listRows])}/>
    <Btn icon={Printer} label={t.printList} disabled={!live||!!queueState} onClick={printList}/>
   </ListTools>
-  {kind!=="patients"&&!live&&<NotConnected why={ncWhy}/>}</>;
+  {kind!=="patients"&&!live&&<NotShown why={ncWhy}/>}</>;
 }
 
 /* ====================================================== Observation beds ====================================================== */
 export function ObsView(){
- const {t,L,nameOf,queue,go,board,now}=useEd();const tr=useTrEd();
+ const {t,L,nameOf,queue,go,board,now,role}=useEd();const tr=useTrEd();
  // V711 beds of the hospital's settings; V710 the open case whose latest bed is each one.
- const settings=useEdSettings();
+ const settings=useEdSettings(),maySet=useMayChange("clinical:workflow_rules")&&MENUS[role].includes("settings");
  const beds=settings.value&&typeof settings.value==="object"?settings.value.observationBeds:null;
  const inBed=new Map((board.value&&typeof board.value==="object"?board.value.cases:[]).filter(c=>!c.outcome&&c.stage==="OBSERVATION"&&c.observationBed).map(c=>[c.observationBed as string,c]));
  const why=settings.value===undefined||board.value===undefined?t.loading:!beds||!(board.value&&typeof board.value==="object")?t.unavailable:null;
@@ -298,7 +308,10 @@ export function ObsView(){
     return <Tile key={b} icon={BedDouble} title={b} tone={overdue?"od":undefined} lines={c?[nameOf(c.patientId),c.reviewDueAt?(overdue?tr("Review overdue since ","Revue en retard depuis "):tr("Next review ","Prochaine revue "))+showTime(c.reviewDueAt):tr("No review time set","Aucune revue prévue"),...(c.observationPlan?[tr("Plan: ","Plan : ")+c.observationPlan]:[])]:[tr("Free","Libre")]}
      onClick={row?()=>go("patients",{case:row.caseId,patient:row.patientId,tab:"obs"}):undefined}/>;})
    :<Tile icon={BedDouble} title={tr("No bed listed","Aucun lit listé")} lines={[why??tr("No observation bed is set for this hospital.","Aucun lit d’observation n’est paramétré.")]}/>}</Tiles>
-  {why&&<NotConnected why={why}/>}
+  {why&&<NotShown why={why}/>}
+  {/* No bed listed is a set-up still to do, not a fault: who does it, and the page for the person who may. */}
+  {!why&&beds?.length===0&&<><Fnote>{maySet?tr("Add the observation beds in the emergency settings. Until then no patient can be placed in one.","Ajoutez les lits d’observation dans les paramètres des urgences. D’ici là, aucun patient ne peut y être placé."):whoChanges("clinical:workflow_rules",L)}</Fnote>
+   {maySet&&<Row><Btn primary icon={Settings} label={t.v_settings} onClick={()=>go("settings")}/></Row>}</>}
   <ListTools><Btn icon={BedDouble} label={t.goBedBoard} href={screenPath("M04-S04")}/></ListTools></>;
 }
 
@@ -311,17 +324,20 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
  const {list,reload}=useHandovers(true);const staff=useStaffNames();
  const unav=tr("The handover service could not be read. Nothing was changed.","Le service des relèves n’a pas pu être lu. Rien n’a été modifié.");
  const [err,setErr]=useState<string|null>(null);
+ const me=useCurrentStaff(),mayWrite=useMayRead("triageEntry");// writing and accepting need the right to do the triage
  const cmd=useHandoverCommands(reload,tr);
  const who=(id:string|null)=>staffName(staff,id,L==="fr"?"fr":"en");
  const hiddenWords=(n:number)=>tr(n+" patient(s) not shown: your role may not see them.",n+" patient(s) non affiché(s) : votre rôle ne peut pas les voir.");
  const statusPill=(h:Handover)=><Pill tone={h.status==="WAITING"?"warn":"ok"}>{h.status==="WAITING"?tr("Waiting","En attente"):tr("Accepted","Acceptée")}</Pill>;
  const where=(caseId:string)=>{const r=queue.find(q=>q.caseId===caseId);return r?(t[("st"+r.stage) as keyof EmText] as string)+(r.consultationPoint?" · "+r.consultationPoint:""):tr("No longer in the queue","Plus dans la file");};
- const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="error" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")}/>:list==="unavailable"?<StateMessage kind="error" message={unav}/>:null;
+ const state=list===undefined?<StateMessage kind="loading" message={t.loading}/>:list==="denied"?<StateMessage kind="denied" message={tr("Your role may not read shift handovers.","Votre rôle ne peut pas lire les relèves.")} lang={L}/>:list==="unavailable"?<StateMessage kind="error" message={unav} onRetry={reload} lang={L}/>:null;
  // Somebody still waiting to be opened from reception has no triage case yet: the service refuses a handover that names one.
  const present=queue.filter(r=>!ed.arrivals.has(r.caseId)&&!hasLeft(r,ed.states.get(r.caseId))),inDept=present.slice(0,HANDOVER_MAX);
  const writeRun=async(v:Record<string,string>)=>cmd.write(v.text??"",inDept.map(r=>({caseId:r.caseId,patientId:r.patientId})));
  if(keyId){
   const h=Array.isArray(list)?list.find(x=>x.reference===keyId||x.handoverId===keyId):undefined;
+  // The service refuses the writer: said before the press, not after it.
+  const own=!!h&&h.status==="WAITING"&&!!me&&h.writtenBy.toLowerCase()===me.toLowerCase(),ownWords=tr("You wrote this handover: somebody else must accept it.","Vous avez rédigé cette relève : une autre personne doit l’accepter.");
   const patientRows=(h?.patients??[]).map(p=>({key:p.caseId,cells:[ed.nameOf(p.patientId),where(p.caseId),(()=>{const r=queue.find(q=>q.caseId===p.caseId);return r?<OpenCase key="o" r={r}/>:"";})()]}));
   return <>
   <Crumb items={[{label:t.v_handover,go:()=>nav(null)}]} current={h?.reference??keyId}/>
@@ -329,8 +345,9 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
    <Btn icon={Printer} label={tr("Print","Imprimer")} onClick={h?()=>printNurse({title:tr("Shift handover","Relève"),number:h.reference,date:showTime(h.writtenAt),record:{kind:"NURSING_SHEET",ref:"handover:"+h.handoverId},warnings:h.patientsNotShown>0?[hiddenWords(h.patientsNotShown)]:undefined,
     sections:[{type:"text",title:tr("Message","Message"),text:h.message},paperTable([tr("Patient","Patient"),tr("Where","Situation")],h.patients.map(p=>[ed.nameOf(p.patientId),where(p.caseId)]),tr("Patients","Patients"))],
     signs:[{label:tr("Written by","Rédigée par"),name:who(h.writtenBy),at:showTime(h.writtenAt)}]},L):undefined} why={h?undefined:unav}/>
-   <Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
-    why={!h?unav:h.status!=="WAITING"?tr("Accepted by ","Acceptée par ")+who(h.acceptedBy)+(h.acceptedAt?" · "+showTime(h.acceptedAt):""):undefined}/></Head>
+   {mayWrite&&<Btn primary icon={Check} label={tr("Accept handover","Accepter la relève")} onClick={h&&h.status==="WAITING"&&!own?()=>void cmd.accept(h.handoverId).then(e=>setErr(e??null)):undefined}
+    why={!h?unav:own?ownWords:h.status!=="WAITING"?tr("Accepted by ","Acceptée par ")+who(h.acceptedBy)+(h.acceptedAt?" · "+showTime(h.acceptedAt):""):undefined}/>}</Head>
+  {own&&<Fnote>{ownWords}</Fnote>}
   {err&&<StateMessage kind="error" message={err}/>}
   {state??(!h?<Empty>{tr("This handover is not in today’s list.","Cette relève n’est pas dans la liste du jour.")}</Empty>:<>
   <Card title={tr("Message","Message")} id="ho-m"><p style={{whiteSpace:"pre-wrap"}}>{h.message}</p>{statusPill(h)}</Card>
@@ -339,7 +356,7 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
   {f.node}</>;
  }
  return <>
-  <Head icon={MessagesSquare} title={t.v_handover} sub={tr("The outgoing person writes; another accepts.","La personne sortante rédige ; une autre accepte.")}><Btn primary icon={Pencil} label={tr("Write handover","Rédiger la relève")} onClick={()=>f.open("handoverWrite",{run:{handoverWrite:writeRun}})}/></Head>
+  <Head icon={MessagesSquare} title={t.v_handover} sub={tr("The outgoing person writes; another accepts.","La personne sortante rédige ; une autre accepte.")}>{mayWrite&&list!=="denied"&&<Btn primary icon={Pencil} label={tr("Write handover","Rédiger la relève")} onClick={()=>f.open("handoverWrite",{run:{handoverWrite:writeRun}})}/>}</Head>
   {err&&<StateMessage kind="error" message={err}/>}
   <div className="cx-card">{state??(Array.isArray(list)&&list.length?<Table cols={[tr("Reference","Référence"),tr("From","De"),tr("Patients","Patients"),tr("Status","Statut"),""]}
    rows={list.map(h=>({key:h.handoverId,urgent:h.status==="WAITING",cells:[h.reference,who(h.writtenBy)+" · "+showTime(h.writtenAt),String(h.patientCount),statusPill(h),<Btn key="o" icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>nav(h.reference)}/>]}))}/>
@@ -353,16 +370,19 @@ export function HandoverView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=
 const PRIORITY_WORD:Record<string,[string,string]>={ROUTINE:["Routine","Routine"],URGENT:["Urgent","Urgent"],EMERGENCY:["Emergency","Urgence"]};
 const stockTone=(s:StockRequest["status"]):PillTone=>{const x=DEPT_TONE[s];return x==="critical"?"crit":x==="good"?"ok":x==="urgent"?"urg":x==="warning"?"warn":x==="info"?"rou":"off";};
 export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>void}){
- const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const stockOn=useModuleOn("M22");
+ const {t,L}=useEd();const tr=useTrEd();const f=useEdForms();const stockOn=useModuleOn("M22"),mayStock=useMayRead("stockRequests");
  const [rows,setRows]=useState<StockRequestSummary[]|null>(null);
  const [one,setOne]=useState<StockRequest|null>(null);
  const [fail,setFail]=useState<Failure|null>(null);
  const [tick,setTick]=useState(0);
  useEffect(()=>{
+  if(!stockOn||!mayStock)return;// nothing is asked that can only be refused
   let live=true;setFail(null);
   (keyId?getRequest(keyId).then(v=>{if(live)setOne(v);}):listRequests({scope:"mine"}).then(v=>{if(live)setRows(v);})).catch(e=>{if(live)setFail(failure(e));});
   return()=>{live=false;};
- },[keyId,tick]);
+ },[keyId,tick,stockOn,mayStock]);
+ if(!stockOn||!mayStock)return <><Head icon={PackageOpen} title={t.v_stock} sub={tr("Asked from the stock office; its answer comes back here.","Demandes au magasin ; la réponse revient ici.")}/>
+  <StateMessage kind={stockOn?"denied":"unavailable"} lang={L} message={stockOn?tr("Your job may not read stock requests. The administrator gives this right.","Votre poste ne permet pas de lire les demandes de stock. L’administrateur donne ce droit."):tr("The stock office is switched off at this hospital. The administrator switches it on.","Le magasin n’est pas activé dans cet hôpital. L’administrateur l’active.")}/></>;
  const prio=(p:string)=>(PRIORITY_WORD[p]??[p,p])[L==="fr"?1:0];
  const problem=fail&&<StateMessage kind={fail.kind==="denied"?"denied":fail.kind==="login"?"login":fail.kind==="notYet"?"unavailable":"error"} message={fail.kind==="denied"?tr("You do not have access to stock requests.","Vous n’avez pas accès aux demandes de stock."):fail.kind==="notYet"?tr("Department stock requests are not available to this session.","Les demandes de stock du service ne sont pas disponibles pour cette session."):tr("Stock requests could not be read. Nothing was changed.","Les demandes de stock n’ont pas pu être lues. Rien n’a été modifié.")} lang={L} onRetry={()=>setTick(n=>n+1)} retryLabel={t.retry}/>;
  if(keyId){
@@ -396,7 +416,7 @@ export function StockView({keyId,nav}:{keyId:string|null;nav:(k:string|null)=>vo
 /* ====================================================== Emergency settings ====================================================== */
 export function SettingsView(){
  const {t,labels,L,role}=useEd();const tr=useTrEd();
- const [at,setAt]=useState("levels");
+ const [at,setAt]=useState("levels"),mayLevels=usePriorityRight()!==false;
  // Offered to the two jobs that keep these settings, when their account holds the right the service asks for.
  const mayChange=useMayChange("clinical:workflow_rules"),boss=(role==="charge"||role==="director")&&mayChange;
  // V711: observation beds, arrival modes and common concerns of this hospital; a change is a new version (author, time, reason), refused by the
@@ -421,7 +441,9 @@ export function SettingsView(){
  const sections:SetSection[]=[
   {id:"levels",name:tr("Priority levels","Niveaux de priorité"),icon:Siren,desc:tr("When a waiting patient is assessed again.","Quand un patient en attente est réévalué."),
    rows:(labels??[]).length?(labels??[]).map(l=>({k:l.code,label:l.code+" · "+(L==="fr"?l.fr:l.en),type:"info" as const,info:<span>{l.reassessMinutes?tr("Assess again after ","Réévaluer après ")+l.reassessMinutes+" min":tr("No time set","Aucun délai fixé")}</span>}))
-    :[{k:"none",label:tr("No active priority policy","Aucune politique de priorité active"),type:"info",info:<span>—</span>}]},
+    :[labels?.length===0?{k:"none",label:tr("No active priority policy","Aucune politique de priorité active"),type:"info",info:<span>{tr("The hospital director or the administrator sets it in the hospital settings.","La direction ou l’administrateur la définit dans les paramètres de l’hôpital.")}</span>}
+     // Not read is not "none": the ward manager may not read the names of the levels.
+     :{k:"none",label:tr("Priority levels","Niveaux de priorité"),type:"info",info:<span>{!mayLevels?tr("Your job may not read the priority levels.","Votre poste ne permet pas de lire les niveaux de priorité."):labels===undefined?t.loading:t.unavailable}</span>}]},
   {id:"beds",name:tr("Observation beds","Lits d’observation"),icon:BedDouble,rows:[{k:"beds",label:tr("Beds","Lits"),type:"chips",value:cur?.observationBeds??[]},{k:"review",label:tr("Next review after","Prochaine revue après"),type:"info",info:<span>{(cur?.observationReviewMinutes??60)+" min"}</span>}]},
   {id:"arr",name:tr("Arrival and outcome","Arrivée et issue"),icon:UserPlus,rows:[{k:"modes",label:tr("Arrival modes","Modes d’arrivée"),type:"chips",value:(cur?.arrivalModes??[]).map(m=>word(MODE_WORDS,m,L==="fr"))},{k:"concerns",label:tr("Common concerns","Motifs courants"),type:"chips",value:cur&&!cur.commonConcerns.length?[tr("Usual list","Liste habituelle")]:cur?.commonConcerns??[]},typeof cur?.outcomeSecondPerson==="boolean"?{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"toggle",value:cur.outcomeSecondPerson}
     :{k:"second",label:tr("A second person confirms an outcome","Seconde personne pour l’issue"),type:"info",info:<span>{tr("Unless your hospital lets one person do both.","Sauf si votre hôpital permet à une seule personne de faire les deux.")}</span>}]},
@@ -445,10 +467,12 @@ export function SettingsView(){
 
 /* ====================================================== Help ====================================================== */
 export function HelpView(){
- const {t,L,go}=useEd();const tr=useTrEd();
- const items:[LucideIcon,string,string,(()=>void)|null,string?][]=[
+ const {t,L,go,role}=useEd();const tr=useTrEd();
+ // Only the tasks this job can do: a button here never opens a page that says "Not allowed".
+ const mayArrive=useMayRead("emergencyIntake")&&MENUS[role].includes("arrival"),mayTriage=useMayRead("triageEntry");
+ const items=([
   [UserPlus,t.h1,t.h1d,()=>go("arrival")],[ClipboardList,t.h2,t.h2d,null,screenRoute(SCREENS.queue)],[Activity,t.h3,t.h3d,null,screenRoute(SCREENS.reassess)],
-  [MessagesSquare,t.h4,t.h4d,null,screenRoute(SCREENS.handover)],[Siren,t.h5,t.h5d,()=>go("mass")]];
+  [MessagesSquare,t.h4,t.h4d,null,screenRoute(SCREENS.handover)],[Siren,t.h5,t.h5d,()=>go("mass")]] as [LucideIcon,string,string,(()=>void)|null,string?][]).filter(([,a])=>a===t.h1?mayArrive:a===t.h5||mayTriage);
  return <>
   <Head icon={CircleHelp} title={t.v_help} sub={tr("How this workspace works.","Fonctionnement.")}/>
   <Card title={t.helpTitle} id="em-help"><Kv rows={items.map(([,a,b])=>[a,b])}/>

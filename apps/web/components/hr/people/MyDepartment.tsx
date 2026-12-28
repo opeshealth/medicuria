@@ -9,6 +9,7 @@ import {useCallback,useContext,useEffect,useState,type ReactNode} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {call,weekDates,type Failure,type Page,type Result} from "../../../lib/hr/client";
 import {enumLabel,safetyLabel} from "../../../lib/hr/i18n";
+import {leaveWords} from "../../../lib/hr/leave-words";
 import {ledDepartments,rosterDays,rosterOfWeek,weekLines,type MyDepartment as Dept,type MyDepartments,type RosterRow,type ShiftRow} from "../../../lib/hr/my-department";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {DwCard,DwChips,DwEmpty,DwField,DwHead,DwKv,DwNote,DwRow,DwSelect,DwTable,DwTools,DwWho} from "../dw/Dw";
@@ -191,7 +192,7 @@ function Requests({d}:{d:Dept}){
    <p className="fnote">{t("Approve or refuse what waits for you. Where there is no button, somebody else decides.","Approuvez ou refusez ce qui vous attend. Sans bouton, une autre personne décide.")}</p>
    {answer.error}
    <Answer d={leave}>{x=>{const rows=x.items.filter(l=>l.departmentId===d.id);return rows.length?<DwTable label={t("Leave","Congés")} cols={[t("Employee","Employé"),t("Leave","Congé"),t("Dates","Dates"),t("Days","Jours"),""]} keys={rows.map(l=>l.id)}
-    rows={rows.map(l=>[<DwWho key="w" name={`${l.givenName??""} ${l.familyName}`.trim()} sub={l.staffNumber}/>,l.leaveType,`${fmtDate(l.fromDate,lang)} → ${fmtDate(l.toDate,lang)}`,String(l.days),
+    rows={rows.map(l=>[<DwWho key="w" name={`${l.givenName??""} ${l.familyName}`.trim()} sub={l.staffNumber}/>,leaveWords(l.leaveType,lang),`${fmtDate(l.fromDate,lang)} → ${fmtDate(l.toDate,lang)}`,String(l.days),
      l.status==="SUBMITTED"&&l.canDecide?<DwRow key="a"><Btn kind="p" label={t("Approve","Approuver")} icon={Check} disabled={answer.busy} onClick={()=>settle(l,true)}/><Btn label={t("Refuse","Refuser")} icon={X} disabled={answer.busy} onClick={()=>{setNo(l);setWhy("");answer.clear();}}/></DwRow>:""])}/>:<DwEmpty>{t("No leave here.","Aucun congé ici.")}</DwEmpty>;}}</Answer>
    {no&&<form className="cx-form" noValidate onSubmit={e=>{e.preventDefault();if(why.trim()&&!answer.busy)settle(no,false);}}>
     <DwField required label={`${t("Reason for refusing","Motif du refus")} · ${no.givenName??""} ${no.familyName}`}><input autoFocus maxLength={300} value={why} onChange={e=>setWhy(e.target.value)}/></DwField>

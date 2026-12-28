@@ -24,6 +24,7 @@ import {useCapabilities} from "../ui/ActionButton";
 import {StockShell} from "../stock-office/StockShell";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {stepHref} from "../stock-office/open-step";
+import {staleWords} from "../stock-office/stock-start";
 import {StockPager,daysWaiting,daysWords,linesWords,stockClassName,useStockSwitch,useStockUnitNames} from "../stock-office/StockOfficeShared";
 import {MedicineRequests} from "./MedicineRequests";
 import {RequestUnitMembers} from "./RequestUnitMembers";
@@ -69,13 +70,16 @@ export function StockRequestQueue({view}:{view:QueueView}){
  const [chip,setChip]=useState<string>("ALL");
  const [q,setQ]=useState(""),[unit,setUnit]=useState(""),[cat,setCat]=useState(""),[from,setFrom]=useState(""),[to,setTo]=useState("");
  const [page,setPage]=useState(1);
- const load=useCallback(()=>{
+ const [older,setOlder]=useState(false);
+ const load=useCallback((again=false)=>{
   setRows(r=>r.state==="ok"?r:{state:"loading"});
-  listRequests({scope:office?"queue":"mine"}).then(value=>setRows({state:"ok",value}),e=>setRows({state:"failed",f:failure(e)}));
+  listRequests({scope:office?"queue":"mine"}).then(value=>{setRows({state:"ok",value});setOlder(false);},e=>{const f=failure(e),keep=again===true&&f.kind==="unavailable";
+   // A later reading that did not come through leaves the list as it was, and the page says so.
+   setOlder(keep);setRows(o=>keep&&o.state==="ok"?o:{state:"failed",f});});
  },[office]);
- useEffect(load,[load]);
+ useEffect(()=>load(),[load]);
  // Queues update: read again every 30 seconds while the page is visible.
- useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
+ useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load(true);},30000);return ()=>clearInterval(id);},[load]);
 
  // The service sends no names: who asked comes from the staff directory, for the list and for its search.
  const staff=useStaffDirectory();
@@ -121,6 +125,7 @@ export function StockRequestQueue({view}:{view:QueueView}){
   <ActionProblem f={problem} lang={lang} t={t} onReload={load}/>
   {!office&&ownUnits===0?<NoUnit lang={lang} t={t} onRetry={()=>{loadUnits();load();}}/>:rows.state==="failed"?<LoadProblem f={rows.f} lang={lang} t={t} onRetry={load}/>:
   <div className={cx(css.card,css.flush)}>
+   {older&&<p className={css.line} role="status">{staleWords(lang==="fr")}</p>}
    <div className={css.bar}>
     <SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/>
     <label className={css.filter}>{w.category}<select className={css.select} value={cat} onChange={e=>{setCat(e.target.value);setPage(1);}}><option value="">{w.all}</option>{cats.map(c=><option key={c} value={c}>{stockClassName(c,lang)}</option>)}</select></label>

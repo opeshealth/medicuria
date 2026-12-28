@@ -597,7 +597,8 @@ public class BillingPrintService {
  public Map<String,Object> printLedgerReport(Cmd c,String view,String loc){return printLedgerReport(c,view,loc,null,null,null,null);}
  /**
   * Prints a ledger view: trial balance, general ledger, balance sheet, income statement or journal. More than 1000 journal lines are cut and
-  * the copy says so.
+  * the copy says so. The other views count the chosen days like the screen does: a balance sheet everything up to the last day, the others the
+  * movements between the two days.
   */
  public Map<String,Object> printLedgerReport(Cmd c,String view,String loc,String currency,String accountCode,java.time.Instant from,java.time.Instant until){
   OperationWorkflow.Actor a=c.actor();a.require("m19:print");String locale=locale(loc);
@@ -618,11 +619,13 @@ public class BillingPrintService {
    UUID snapId=UUID.nameUUIDFromBytes(("ledger-journal|"+a.facility()+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
    return store(c,a,docCode,"LEDGER_SNAPSHOT",snapId,locale,t,s,from==null?null:Timestamp.from(from),until==null?null:Timestamp.from(until),2,"");
    }
+   Timestamp after="bilan".equals(v)||from==null?null:Timestamp.from(from),before=until==null?null:Timestamp.from(until);
    List<Map<String,Object>> rows=withDigits(a,core.jdbc.queryForList("SELECT j.currency,l.account_code,"+LedgerAccountNames.shown("x.name")+" AS name,x.account_type,sum(l.debit_minor) AS debit_minor,sum(l.credit_minor) AS credit_minor "+
     "FROM medicuria_operations.m19_journal_lines l JOIN medicuria_operations.m19_journals j ON j.cell_id=l.cell_id AND j.facility_id=l.facility_id AND j.journal_id=l.journal_id "+
     "JOIN medicuria_operations.m19_ledger_accounts x ON x.cell_id=l.cell_id AND x.facility_id=l.facility_id AND x.code=l.account_code "+
-    "WHERE l.cell_id=? AND l.facility_id=? AND (?::text IS NULL OR j.currency=?) AND (?::text IS NULL OR l.account_code=?) GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
-    a.cell(),a.facility(),currency,currency,accountCode,accountCode));
+    "WHERE l.cell_id=? AND l.facility_id=? AND (?::text IS NULL OR j.currency=?) AND (?::text IS NULL OR l.account_code=?) AND (?::timestamptz IS NULL OR j.posted_at>=?) AND (?::timestamptz IS NULL OR j.posted_at<?) "+
+    "GROUP BY j.currency,l.account_code,x.name,x.account_type ORDER BY j.currency,l.account_code",
+    a.cell(),a.facility(),currency,currency,accountCode,accountCode,after,after,before,before));
    Map<String,long[]> tot=new TreeMap<>();
    for(Map<String,Object> r:rows){long[] x=tot.computeIfAbsent(r.get("currency").toString(),k->new long[2]);x[0]+=((Number)r.get("debit_minor")).longValue();x[1]+=((Number)r.get("credit_minor")).longValue();}
    List<Map<String,Object>> totals=new ArrayList<>();
@@ -632,6 +635,7 @@ public class BillingPrintService {
    }
    Map<String,Object> s=new LinkedHashMap<>();
    s.put("view",v);s.put("accounts",rows);s.put("totalsByCurrency",totals);
+   s.put("periodFrom",after==null?null:from.toString());s.put("periodUntil",before==null?null:until.toString());
    if("bilan".equals(v)||"result".equals(v)){
     if(tot.size()>1)throw BillingException.bad("currency_required");
     List<Map<String,Object>> assets=new ArrayList<>(),passif=new ArrayList<>(),revenues=new ArrayList<>(),expenses=new ArrayList<>();
@@ -659,7 +663,9 @@ public class BillingPrintService {
     if(!rows.isEmpty()){s.put("currency",rows.getFirst().get("currency"));s.put("minorDigits",digits(a,rows.getFirst().get("currency").toString()));}
    }
    UUID snapId=UUID.nameUUIDFromBytes(("ledger|"+a.facility()+"|"+v+"|"+core.encode(s)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-   return store(c,a,docCode,"LEDGER_SNAPSHOT",snapId,locale,t,s,null,null,2,"");
+   // The amounts carry the decimals of the currency in the books: with a fixed two, 873 250 FCFA stood on the balance sheet as 8 732.50.
+   Object cur=s.get("currency");
+   return store(c,a,docCode,"LEDGER_SNAPSHOT",snapId,locale,t,s,after,before,cur==null?0:dgOf(s),cur==null?"":cur.toString().trim());
   });
  }
 
@@ -1366,7 +1372,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    put("payee","Payee","Bénéficiaire");put("expenseAccount","Expense account","Compte de charge");put("accounts","Accounts","Comptes");put("accountCode","Account code","Code du compte");
    put("accountType","Account type","Type de compte");put("debit","Debit","Débit");put("credit","Credit","Crédit");put("balanced","Balanced","Équilibrée");put("unbalanced","NOT BALANCED","NON ÉQUILIBRÉE");
    put("statementDue","Due on listed invoices","Dû sur les factures listées");put("notInvoiced","Not yet invoiced","Pas encore facturé");put("statementTotal","Total owed","Total dû");
-   put("wholeAccount","From the start of the account until today","Du début du compte à ce jour");put("periodStart","start of the account","début du compte");put("periodToday","today","ce jour");
+   put("wholeAccount","From the start of the account until today","Du début du compte à ce jour");put("periodStart","start of the account","début du compte");put("periodToday","today","ce jour");put("booksStart","first entry","première écriture");
    put("st.CALCULATED","Not yet invoiced","Pas encore facturé");put("st.POSTED","Not yet invoiced","Pas encore facturé");put("st.DRAFT","On a draft invoice, not issued yet","Sur une facture en brouillon, pas encore émise");
    put("st.INVOICED","Invoiced","Facturé");put("st.REVERSED","Cancelled","Annulé");put("st.ISSUED","Issued","Émise");put("st.SETTLED","Paid","Payée");
    put("date","Date","Date");put("confirmed","Confirmed","Confirmé");put("disputeOpen","Dispute open","Litige ouvert");
@@ -1376,7 +1382,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     put("scanVerify","Scan to verify","Scannez pour vérifier");put("verificationCode","Verification code","Code de vérification");
     put("documentNo","Document number","Numéro du document");put("copyNo","Copy","Exemplaire");
     put("preparedBy","Prepared by","Établi par");put("signatureStamp","Signature and stamp","Signature et cachet");
-    put("nameSignDate","Name, signature, date","Nom, signature, date");put("printedBy","Printed by","Imprimé par");put("page","Page","Page");
+    put("nameSignDate","Name, signature, date","Nom, signature, date");put("printedBy","Printed by","Imprimé par");put("nameUnknown","name not available","nom non disponible");put("page","Page","Page");
   }
   private static void put(String k,String en,String fr){L.put(k,new String[]{en,fr});}
   static String esc(Object o){
@@ -1391,6 +1397,11 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    String plain=new BigDecimal(java.math.BigInteger.valueOf(((Number)minor).longValue()),digits).toPlainString();
    int dot=plain.indexOf('.');String whole=dot<0?plain:plain.substring(0,dot);
    return whole.replaceAll("(?<=\\d)(?=(\\d{3})+$)","\u202f")+(dot<0?"":plain.substring(dot))+" "+cur;
+  }
+  /** The days a paper of the books covers; an open side is said in words, never as "null". */
+  private static void booksPeriod(StringBuilder h,java.util.function.Function<String,String> l,Map<String,Object> s){
+   h.append("<p><span>").append(l.apply("period")).append("</span>: <span>").append(s.get("periodFrom")==null?l.apply("booksStart"):esc(s.get("periodFrom")))
+    .append(" / ").append(s.get("periodUntil")==null?l.apply("periodToday"):esc(s.get("periodUntil"))).append("</span></p>");
   }
   /** Code to display name in the print's language, from the stored {@code currency_display_names} value; empty when the hospital set none. */
   static Map<String,String> currencyNames(Object stored,String loc){
@@ -1722,7 +1733,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
       h.append("<tr><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(rowMoney(names,r,"paidMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"depositsMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"refundedMinor"))).append("</td><td>").append(esc(rowMoney(names,r,"netMinor"))).append("</td></tr>");
      h.append("</tbody></table></section><section><h2>").append(l.apply("shifts")).append("</h2><table><tbody>");
      for(Map<String,Object> r:rows(s.get("shifts")))
-      h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(esc(shortRef(r.get("cashier_id")))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(names,r,"variance_minor"))).append("</td></tr>");
+      h.append("<tr><td>").append(esc(shortRef(r.get("shift_id")))).append("</td><td>").append(person(l,r.get("cashier_id"))).append("</td><td>").append(esc(r.get("status"))).append("</td><td>").append(esc(rowMoney(names,r,"variance_minor"))).append("</td></tr>");
      h.append("</tbody></table>");
      if(Boolean.TRUE.equals(s.get("shiftsTruncated")))h.append("<p>").append(l.apply("truncated")).append("</p>");
      h.append("</section>");
@@ -1768,6 +1779,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</section>");
     }
     case "DOC-M19-13"->{
+     booksPeriod(h,l,s);
      h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>Cur.</th>");
      for(String k:new String[]{"accountCode","desc","accountType","debit","credit"})h.append("<th>").append(l.apply(k)).append("</th>");
      h.append("</tr></thead><tbody>");
@@ -1804,7 +1816,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      kv(h,l,"note",s.get("closeNote"));
     }
     case "DOC-M19-20","DOC-M19-26"->{
-     kv(h,l,"period",s.get("periodFrom")+" / "+s.get("periodUntil"));kv(h,l,"asOf",s.get("asOf"));
+     booksPeriod(h,l,s);kv(h,l,"asOf",s.get("asOf"));
      h.append("<section><h2>").append(l.apply("accounts")).append("</h2><table><thead><tr><th>").append(l.apply("date")).append("</th><th>Cur.</th><th>").append(l.apply("journal")).append("</th><th>").append(l.apply("accountCode")).append("</th><th>").append(l.apply("debit")).append("</th><th>").append(l.apply("credit")).append("</th></tr></thead><tbody>");
      for(Map<String,Object> r:rows(s.get("accounts")))
       h.append("<tr><td>").append(esc(r.get("posted_at"))).append("</td><td>").append(esc(shown(names,r.get("currency")))).append("</td><td>").append(esc(r.get("kind"))).append("</td><td>").append(esc(r.get("account_code"))).append("</td><td>").append(esc(rowMoney(names,r,"debit_minor"))).append("</td><td>").append(esc(rowMoney(names,r,"credit_minor"))).append("</td></tr>");
@@ -1830,6 +1842,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
      h.append("</tbody></table></section>");
     }
     case "DOC-M19-27","DOC-M19-28","DOC-M19-29"->{
+     booksPeriod(h,l,s);
      // Official SYSCOHADA lines (line reference, French and English wording, amount), then the account detail.
      if(s.get("syscohada") instanceof Map<?,?> sy){
       for(String side:new String[]{"left","right"}){
@@ -1908,7 +1921,7 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
     else footerSection(h,t,primary);
     if(bi)h.append("<p lang=\"en\">").append(esc(L.get("confidential")[0])).append("</p><p lang=\"fr\">").append(esc(L.get("confidential")[1])).append("</p>");
     else h.append("<p>").append(l.apply("confidential")).append("</p>");
-    h.append("<p>").append(l.apply("printedBy")).append(" ").append(s.get("printedByRef")==null?"":esc(shortRef(s.get("printedByRef")))+" · ").append(esc(STAMP.format(Instant.now().atZone(o.zone())))).append(" · ").append(l.apply("copyNo")).append(" ").append(copy).append("</p>");
+    h.append("<p>").append(l.apply("printedBy")).append(" ").append(s.get("printedByRef")==null?"":person(l,s.get("printedByRef"))+" · ").append(esc(STAMP.format(Instant.now().atZone(o.zone())))).append(" · ").append(l.apply("copyNo")).append(" ").append(copy).append("</p>");
     h.append("</div><div class=\"lh-pg\"><b>").append(l.apply("page")).append(" 1 / ").append(approxPages(code,s)).append("</b><br>Medicuria</div></footer>");
     String bandName=lh1.name()==null?"":lh1.name()+(lh1.address()==null?"":" · "+lh1.address());
     if(!bandName.isEmpty()||lh1.phone()!=null)h.append("<div class=\"lh-band\"><span>").append(esc(bandName)).append("</span><span>").append(esc(lh1.phone()==null?"":lh1.phone())).append("</span></div>");
@@ -1921,16 +1934,18 @@ private PrintRender.Letterhead letterhead(OperationWorkflow.Actor a,Map<String,O
    return money(v,((Number)r.get("minorDigits")).intValue(),shown(names,r.get("currency")));
   }
   @SuppressWarnings("unchecked") private static List<Map<String,Object>> rows(Object o){return o==null?List.of():(List<Map<String,Object>>)o;}
-  private static final Set<String> REF_KEYS=Set.of("cashier","closedBy","requestedBy","decidedBy","settledBy","shift","journal");
+  private static final Set<String> REF_KEYS=Set.of("shift","journal"),PERSON_KEYS=Set.of("cashier","closedBy","requestedBy","decidedBy","settledBy");
   private static final java.util.regex.Pattern UUID_RE=java.util.regex.Pattern.compile("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
   static Object shortRef(Object v){String t=String.valueOf(v);return UUID_RE.matcher(t).matches()?t.substring(0,8):v;}
+  /** A person on the paper: the name, or the words that no name could be read; never the reference of the account. */
+  private static String person(java.util.function.Function<String,String> l,Object v){return v!=null&&UUID_RE.matcher(String.valueOf(v)).matches()?l.apply("nameUnknown"):esc(v);}
   /** The state of a charge or an invoice in words; a state without words stays as stored. */
   private static String stateWord(java.util.function.Function<String,String> l,Object state){return L.containsKey("st."+state)?l.apply("st."+state):esc(state);}
   private static void kv(StringBuilder h,java.util.function.Function<String,String> l,String k,Object v){
    if(v==null||"".equals(v))return;   // a figure that does not apply (change on a mobile money payment) is left out, never printed blank
-   // What still is an internal identifier here (the journal; a person or a shift whose name could not be read) is shown as a short reference, never in full.
+   // What still is an internal identifier here (the journal, a shift without its number) is shown as a short reference, never in full.
    if(REF_KEYS.contains(k))v=shortRef(v);
-   h.append("<p><span>").append(l.apply(k)).append("</span>: <span>").append(esc(v)).append("</span></p>");
+   h.append("<p><span>").append(l.apply(k)).append("</span>: <span>").append(PERSON_KEYS.contains(k)?person(l,v):esc(v)).append("</span></p>");
   }
  }
 }

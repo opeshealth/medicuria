@@ -145,7 +145,8 @@ test("the free times of the day are offered; a read that failed is never called 
  assert.deepEqual([...p.host.querySelectorAll('select[aria-label="New time"] option')].map(o=>o.value),["","09:00","09:30"],"hospital time, not UTC");
  assert.equal(Date.parse(seen[0].get("to"))-Date.parse(seen[0].get("from")),86400000,"one hospital day, so 100 slots are enough");
  await p.close();fail=true;
- for(const [lang,words] of [["en",/free times could not be read/i],["fr",/heures libres n’ont pas pu être lues/i]]){const q=await mount(form(lang));assert.match(q.host.textContent,words);assert.ok(q.host.querySelector("[data-times-retry]"));await q.close();}
+ for(const [lang,words] of [["en",/free times could not be read/i],["fr",/heures libres n’ont pas pu être lues/i]]){const q=await mount(form(lang));await new Promise(done=>setTimeout(done,900));await settle();   // the read is asked once more before it is called failed
+ assert.match(q.host.textContent,words);assert.ok(q.host.querySelector("[data-times-retry]"));await q.close();}
 });
 test("a corrected phone replaces the old one, and the newest number is the one shown",async()=>{
  const {phoneOf,isoOf}=load(OFFICE+"ReceptionPages.tsx"),c=(attributeId,code,value)=>({attributeId,kind:"CONTACT",code,fields:{value},createdAt:""});
@@ -209,6 +210,7 @@ test("a merge names both patients and the work still open, and is approved with 
 test("a merge is not approved while one of the two patients cannot be read",async()=>{
  const p=await register("merge-approval-and-history",url=>url.includes(B.patient)&&url.includes("/read/")?{status:503,body:{error:"unavailable"}}:who(url)??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:null));
  await settle();await press(button(p.host.querySelector("tbody"),/Approve/));await settle();
+ await new Promise(done=>setTimeout(done,900));await settle();   // the read is asked once more before it is called failed
  assert.ok(p.host.querySelector('#box button[type="submit"]').disabled);assert.match(p.host.querySelector("#box").textContent,/could not be read/);
  await p.close();
 });

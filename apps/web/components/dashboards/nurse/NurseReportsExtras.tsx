@@ -89,13 +89,14 @@ export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty,failed,
 /** The figures of the drawn "Shift nursing report", in the drawn order, with their words in both languages. */
 const SHIFT_TEXT={
  en:{title:"Shift nursing report",figure:"Figure",value:"Value",nurse:"Nurse",head:"Head of department",
-  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent",
+  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",REFUSED:"Doses refused",OMITTED:"Doses missed",HELD:"Doses held",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent",
   byState:"Arrivals by state",state:"State",patients:"Patients",givenDays:"Doses given, last 7 days",day:"Day",unread:"Not every day could be read. This does not mean no dose was given."},
  fr:{title:"Rapport de service infirmier",figure:"Indicateur",value:"Valeur",nurse:"Infirmier(ère)",head:"Chef de service",
-  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés",
+  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",REFUSED:"Doses refusées",OMITTED:"Doses manquées",HELD:"Doses suspendues",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés",
   byState:"Arrivées par état",state:"État",patients:"Patients",givenDays:"Doses données, 7 derniers jours",day:"Jour",unread:"Tous les jours n’ont pas pu être lus. Cela ne signifie pas qu’aucune dose n’a été donnée."},
 } as const;
-export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples";
+/** The last three are on the paper only when such a dose was recorded: the next shift must know that a patient did not take it. */
+export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples"|"REFUSED"|"OMITTED"|"HELD";
 /** figure: one of the drawn figures, named here in the language of the paper. A row without one keeps the words the page gives it. */
 export type ShiftRow={figure?:ShiftFigure;label?:string;value:string|number};
 /** The report on paper: the period, its seven figures, then the two counts the page draws from the same reads, each with its table, and the two signatures. */
@@ -163,7 +164,7 @@ export function NurseDayPicker({lang,day,today,onDay,label}:{lang:Lang;day:strin
 }
 
 export type DayFigure={value?:number;failed?:boolean;why?:Unread;loading?:boolean};
-export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|Unread;/** Doses recorded as refused, missed or held that day: never counted as given. */notGiven:ChartRow[]};
+export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|Unread;/** Doses recorded as refused, missed or held that day: never counted as given. */notGiven:ChartRow[];/** The same counts as rows of the shift report. */notGivenRows:ShiftRow[]};
 
 /**
  * The four day figures of Reports and the "Doses by route" chart for one hospital day. Doses come from the M09 day summary
@@ -203,6 +204,7 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
   samples:day!==today?{}:samples===null?{loading:true}:typeof samples==="string"?{failed:true,why:samples}:{value:samples},
   byRoute:doses===null?null:typeof doses==="string"?doses:Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
   notGiven:doses===null||typeof doses==="string"?[]:doses.notGiven.map(([k,v])=>[d[k],v] as ChartRow),
+  notGivenRows:doses===null||typeof doses==="string"?[]:doses.notGiven.map(([k,v])=>({figure:k,value:v})),
  };
 }
 

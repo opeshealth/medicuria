@@ -16,7 +16,7 @@ import {requestTone,runPeriod,runTone,type AccountChange,type Run,type StaffRow}
 import {payslipDoc} from "./docs";
 import {NcForm,type NcKind} from "./forms";
 import {useAllAdjustments,useRunLines} from "./hooks";
-import {Acts,Crumb,Failed,Loading,M24,PayBtn,PayHead,PayList,Timeline,useApi,usePay,type Page,type PayRow} from "./kit";
+import {Acts,Crumb,Failed,Loading,M24,PayBtn,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,ActionFail,type Page,type PayRow} from "./kit";
 import {GiveAllowance} from "./RegisterData";
 import {advanceKind,LiveRegisterForm} from "./RegisterLive";
 import {payHref} from "./routes";
@@ -92,12 +92,14 @@ export function StaffRecord({id}:{id:string}){
  const gradeOptions=(grades.data?.items??[]).map(g=>[g.id,`${g.code} · ${lang==="fr"?g.nameFr:g.nameEn}`,g.maxStep] as [string,string,number?]);
  /** Proposes a salary grade and step for this person; it counts only after a second person approves. */
  const proposeGrade=async(v:Record<string,string>)=>{const r=await call("POST",`staff/${id}/grade-assignments`,{body:{gradeId:v.grade,step:Number(v.step)}});
-  if(r.ok){setForm(null);assign.reload();return null;}return r.code;};
+  if(r.ok){setForm(null);assign.reload();return null;}return refusal(lang,r);};
  // the open grade proposal, decided by a second person (never the proposer or the person; refused by the service otherwise)
  const department=useDepartmentWords();
  const assign=useApi<{proposed:{id:string;version:number;gradeCode:string;step:number}|null}>(`staff/${id}/grade-assignments`,undefined,[]);
  const open=assign.data?.proposed??null;
- const decideGrade=async(approve:boolean)=>{if(!open)return;const r=await call("POST",`grade-assignments/${open.id}/decision`,{body:{expectedVersion:open.version,approve,note:approve?undefined:(lang==="fr"?"Refusé à la revue de paie":"Refused at pay review")}});if(r.ok)assign.reload();};
+ const gradeCmd=useCommand();
+ /** A refused decision says why, beside the two buttons. */
+ const decideGrade=async(approve:boolean)=>{if(!open)return;await gradeCmd.run(()=>call("POST",`grade-assignments/${open.id}/decision`,{body:{expectedVersion:open.version,approve,note:approve?undefined:(lang==="fr"?"Refusé à la revue de paie":"Refused at pay review")}}),()=>assign.reload());};
  if(s.phase==="loading"&&!s.data)return <Loading/>;
  if(s.phase==="failed"&&s.failure&&!s.data)return <Failed failure={s.failure} onRetry={s.reload}/>;
  const d=s.data;
@@ -144,9 +146,10 @@ export function StaffRecord({id}:{id:string}){
     <Acts><PayBtn label={t("staff.askAccount")} icon={IdCard} href={`${screenPath("M24-S02")}?staffId=${d.id}`}/></Acts>
     <p className="fnote">{t("staff.accountNote")}</p>
     {/* A grade somebody proposed waits here for the second person; the page head keeps two steps. */}
+    <ActionFail failure={gradeCmd.failure} onReload={()=>{assign.reload();gradeCmd.clear();}}/>
     {open&&<Acts>
-     <PayBtn kind="p" label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>
-     <PayBtn label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/></Acts>}
+     <PayBtn kind="p" busy={gradeCmd.busy} label={`${lang==="fr"?"Approuver le grade":"Approve grade"} ${open.gradeCode} · ${open.step}`} icon={Check} need={M24.payrollApprove} onClick={()=>void decideGrade(true)}/>
+     <PayBtn busy={gradeCmd.busy} label={lang==="fr"?"Refuser le grade":"Refuse grade"} icon={X} need={M24.payrollApprove} onClick={()=>void decideGrade(false)}/></Acts>}
    </DwCard>
    <DwCard title={t("allowances.title")} extra={<PayBtn label={t("staff.addAllowance")} icon={Plus} need={M24.payrollPrepare} onClick={()=>setForm("allowanceGive")}/>}>{adj.phase==="failed"&&adj.failure?<Failed failure={adj.failure} onRetry={adj.reload}/>:adj.phase==="loading"&&!adj.items.length?<Loading/>:
     !allowances.length?<DwEmpty>{t("c.none")}</DwEmpty>:<DwKv rows={allowances.map(a=>[`${a.reason} · ${monthOf(a.periodId)}`,

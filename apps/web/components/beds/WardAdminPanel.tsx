@@ -3,7 +3,8 @@ import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {Building2,Lock,Plus,ShieldCheck,Trash2,UserCheck} from "lucide-react";
 import {FacilityDateTimeInput,StaffPicker} from "../dashboards/kit/SafetyControls";
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {answerLostText,stateLabel} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
 import {showTime} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
@@ -15,7 +16,7 @@ import {WardSetupPanel} from "./WardSetupPanel";
 
 /** M04-S04 ward creation, bed creation and ward privilege/float-pass management. Server stays authoritative for bed:manage. */
 type Locale="en"|"fr";
-type Phase="idle"|"saving"|"done"|"revoked"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
+type Phase="lost"|"idle"|"saving"|"done"|"revoked"|"exists"|"signin"|"denied"|"conflict"|"invalid"|"unavailable";
 /** The rights the service accepts; a stand-in from another ward is one of these with an end time. The first is the default. */
 const PRIVILEGES=["ADMIT","TRANSFER","DISCHARGE"] as const;
 
@@ -76,7 +77,7 @@ const dict={
   denied:"Your role cannot manage this ward.",
   conflict:"Refused: the record is in conflict with the current state.",
   invalid:"Check the entered values.",
-  unavailable:"Ward service unavailable. Nothing was changed.",
+  unavailable:"Ward service unavailable. Nothing was changed.",lost:answerLostText("en"),
   priv_ADMIT:"Admit patients",
   priv_TRANSFER:"Transfer beds",
   priv_DISCHARGE:"Authorize discharge",
@@ -126,7 +127,7 @@ const dict={
   denied:"Votre rôle ne permet pas de gérer ce service.",
   conflict:"Refusé : l'enregistrement est en conflit avec l'état actuel.",
   invalid:"Vérifiez les valeurs saisies.",
-  unavailable:"Service indisponible. Rien n'a été modifié.",
+  unavailable:"Service indisponible. Rien n'a été modifié.",lost:answerLostText("fr"),
   priv_ADMIT:"Admission patients",
   priv_TRANSFER:"Transfert de lits",
   priv_DISCHARGE:"Autorisation de sortie",
@@ -177,7 +178,8 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    await Promise.all([onChanged(),loadGrants()]);
    if(isStale(status,code)){setStale(true);return "idle";}
   }
-  return failure(status);
+  // Sent, and no usable answer: "Nothing was changed" would be a guess. A right, a ward or a bed is not made twice by a second press.
+  return mayBeSaved({status,code:code??""})?"lost":failure(status);
  };
 
  const busy=phase==="saving";
@@ -214,7 +216,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
   const r=await bff<{bedId:string}>("beds","POST","bed/"+ward,{body:{code},idempotencyKey:clientIntents.id(intent)});
   clientIntents.settle(intent,r.status);
   if(!r.ok){setPhase(await refused(r.status,r.error));return;}
-  if(typeof r.data?.bedId!=="string"||!r.data.bedId){setPhase("unavailable");await onChanged();return;}
+  if(typeof r.data?.bedId!=="string"||!r.data.bedId){setPhase("lost");await onChanged();return;}
   setCreated(r.data.bedId);setCode("");setPhase("done");await onChanged();
  };
 
@@ -229,7 +231,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    const nextPhase=r.status===200?"done":r.status===409&&!isStale(409,code)?"exists":await refused(r.status,code);
    setPhase(nextPhase);
    if(r.status===200){setStaff("");setUntil("");await loadGrants();}
-  }catch{setPhase("unavailable");}
+  }catch{setPhase("lost");}
  };
 
  const revoke=async(grantId:string)=>{
@@ -241,7 +243,7 @@ export function WardAdminPanel({lang,ward,wardName:chosenName,onCreated,onChange
    const code=r.ok?null:await r.clone().json().then((b:{error?:unknown;code?:unknown})=>typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:null).catch(()=>null);
    setPhase(r.status===200?"revoked":await refused(r.status,r.status===409?code??"conflict":code));
    if(r.status===200)await loadGrants();
-  }catch{setPhase("unavailable");}
+  }catch{setPhase("lost");}
  };
 
  return <section className={"cx-card "+bb.wardAdmin} aria-label={t.title}>

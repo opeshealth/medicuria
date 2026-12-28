@@ -54,10 +54,14 @@ export function homePage(w:Director){
     href:isNavigableStatus(state.statuses.M28)?screenPath("M28-S23"):undefined}]
    :[]),
  ].filter(a=>!a.view||MENUS[role].includes(a.view)); // as drawn: a job is not shown a matter whose page is not on its menu
- const attnUnread=[lowStock===null&&belowPar!==null?tr("ward cupboards below their level","les armoires de service sous leur seuil"):"",
-  stockShort.stores==="unread"?tr("the store’s low stock","le stock bas du magasin"):"",stockShort.medicines==="unread"?tr("the pharmacy’s low stock","le stock bas de la pharmacie"):"",
-  lateActions===null&&actions!==null?tr("overdue actions","les actions en retard"):"",
-  openComplaints===null&&complaints!==null?tr("open complaints","les réclamations ouvertes"):"",
+ const notCounted=(n:unknown,module:string)=>n==="failed"||n==="unread"&&state.statuses[module]!=="off";
+ /** A job is not told that a list was not read when the page of that list is not on its menu. */
+ const sees=(v:View)=>MENUS[role].includes(v),gone=(v:View,read:unknown)=>read==="denied"&&!sees(v);
+ const attnUnread=[...(!sees("supplies")?[]:[lowStock===null&&belowPar!==null&&!(belowPar==="denied"&&state.statuses.M22==="off")?tr("ward cupboards below their level","les armoires de service sous leur seuil"):"",
+  // A part the hospital does not use has nothing to miss.
+  notCounted(stockShort.stores,"M22")?tr("the store’s low stock","le stock bas du magasin"):"",notCounted(stockShort.medicines,"M13")?tr("the pharmacy’s low stock","le stock bas de la pharmacie"):""]),
+  sees("followup")&&lateActions===null&&actions!==null?tr("overdue actions","les actions en retard"):"",
+  sees("quality")&&openComplaints===null&&complaints!==null?tr("open complaints","les réclamations ouvertes"):"",
   alertLevel==="unavailable"?tr("the emergency level","le niveau d’urgence de l’hôpital"):""].filter(Boolean);
  /* Drawn: one line per matter (.due), its words, the number under them and "Open". */
  const attnBody=<>
@@ -65,7 +69,7 @@ export function homePage(w:Director){
    action={a.view?<Btn icon={Eye} label={tr("Open","Ouvrir")} onClick={()=>go(a.view!,a.key??null,a.key?a.part??null:null)}/>:a.href?<Btn icon={Eye} label={tr("Open","Ouvrir")} href={a.href}/>:undefined}>
    <b>{a.title}</b><small className="tnum">{a.n}</small></Due>)}
   {day.loading||belowPar===null||stockShort.stores===null||stockShort.medicines===null||actions===null||complaints===null?<Busy/>:attnItems.length===0&&attnUnread.length===0&&<Empty>{tr("Nothing.","Rien.")}</Empty>}
-  {attnUnread.length>0&&<NotConnected why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;
+  {attnUnread.length>0&&<NotConnected title={tr("Not read","Non lu")} why={tr("Not read: ","Non lu : ")+attnUnread.join(", ")+"."}/>}</>;
  /** Money given back is said beside the money received, never taken off it. */
  const backOf=(rows:unknown)=>Array.isArray(rows)&&rows.some(x=>Number((x as DRow).paidBackMinor)>0)?" · "+tr("paid back: ","remboursé : ")+summaryFigure(rows,"paidBackMinor",L==="fr"?"fr":"en"):"";
  /** A tile opens its page only when that page is on this job's menu. */
@@ -102,17 +106,17 @@ export function homePage(w:Director){
    inbox!==null&&inbox!=="denied"&&inbox!=="unavailable"
     ?{label:tr("Waiting for you","En attente de vous"),value:String(inbox.items.length+rostersWaiting),icon:SquareCheck,tone:"warn",go:()=>go("approvals")}
     :{label:tr("Waiting for you","En attente de vous"),icon:SquareCheck,...noFigure(inbox),go:()=>go("approvals")},
-   (f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money"),
+   ...(gone("money",yesterdaySum)?[]:[(f=>f?{label:tr("Cash received yesterday","Encaissements d’hier"),value:f,icon:Banknote,tone:"ok",go:goTo("money"),
      hint:tr("Bills and deposits, all ways of payment","Factures et acomptes, tous modes de paiement")+backOf(yesterdaySum)}
     :{label:tr("Cash received yesterday","Encaissements d’hier"),icon:Banknote,...noFigure(yesterdaySum),go:goTo("money")})(summaryFigure(yesterdaySum,
-     "receivedMinor",L==="fr"?"fr":"en")) as Kpi,
+     "receivedMinor",L==="fr"?"fr":"en")) as Kpi]),
    ...shown([kpi(day,dayRows,"inpatient","inpatient.current_inpatients",tr("Beds occupied","Lits occupés"),BedDouble,{go:goTo("activity")})]).map(k=>{
-    const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
-   (Array.isArray(incidents)
+    const b=rowOf(dayRows,"inpatient.beds_in_service");return b&&num(b)!==null&&k.tone!=="off"?{...k,value:<>{k.value} / {displayValue(b,L)}</>}:k;}),
+   ...(gone("quality",incidents)?[]:[(Array.isArray(incidents)
     ?(n=>({label:tr("Open safety matters","Incidents ouverts"),value:String(n),icon:Shield,...(n>0?{tone:"urg" as const}:{}),
      go:goTo("quality")}))(incidents.filter(i=>i.status==="OPEN"||i.status==="REPORTED"||i.status==="ASSIGNED").length
       +(emergency&&typeof emergency==="object"?emergency.pending:0))
-    :{label:tr("Open safety matters","Incidents ouverts"),icon:Shield,...noFigure(incidents),go:goTo("quality")}) as Kpi,
+    :{label:tr("Open safety matters","Incidents ouverts"),icon:Shield,...noFigure(incidents),go:goTo("quality")}) as Kpi]),
   ]}/>
   <div className="home2"><div>
    <Card title={tr("Waiting for your decision","Votre décision")} id="dr-wait" extra={<Btn icon={Eye} label={tr("View all","Tout voir")} onClick={()=>go("approvals")}/>}>
@@ -127,9 +131,9 @@ export function homePage(w:Director){
   </div><div>
     <Card title={tr("Needs attention","À traiter")} id="dr-attn">
      {attnBody}</Card>
-    <Card title={tr("Money, last 5 days","Trésorerie, 5 jours")} id="dr-money5">
+    {!gone("money",closings)&&<Card title={tr("Money, last 5 days","Trésorerie, 5 jours")} id="dr-money5">
      {closings===null?<Busy/>:Array.isArray(closings)?(closingsByDay(closings,zone).length===0?<Empty>{tr("No closed till.","Aucune caisse clôturée.")}</Empty>
       :moneyFive(closingsByDay(closings,zone)))
-      :<NotConnected why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>}</Card>
+      :<NotConnected title={tr("Not read","Non lu")} why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>}</Card>}
  </div></div></>;
 }

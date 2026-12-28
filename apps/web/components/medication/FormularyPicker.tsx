@@ -4,7 +4,8 @@
 import {sellingUnitLabel} from "../../lib/pharmacy/selling-unit.mjs";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {useEffect,useState} from "react";
-import {Field} from "../dashboards/kit";
+import {fetchTwice} from "../../lib/read-again.mjs";
+import {Field,StateMessage} from "../dashboards/kit";
 /** Approved formulary entries from M30, read through the content proxy under the reader's own sign-in. A role or session that may not read the
  * formulary is told so and can still enter the reference by hand; a failed read is never shown as an empty formulary. Nothing is preselected. */
 type Entry={id:string;entryKey:string;versionNo:number;productCode:string;productDisplayEn?:string;formulation:string;route:string};
@@ -14,20 +15,20 @@ const text={
 };
 export function FormularyPicker({id,lang,entry,version,onChange,required,placeholder}:{id:string;lang:"en"|"fr";entry:string;version:string;onChange:(entry:string,version:string,formulation?:string)=>void;required?:boolean;placeholder?:string}){
  const t=text[lang];
- const [q,setQ]=useState("");
+ const [q,setQ]=useState(""),[turn,setTurn]=useState(0);
  const [state,setState]=useState<{rows:Entry[];total:number;kind:"loading"|"ok"|"fail"}>({rows:[],total:0,kind:"loading"});
  useEffect(()=>{
   const controller=new AbortController();
   const timer=setTimeout(()=>{void (async()=>{
-   try{
-    const r=await fetch("/api/content/proxy/formulary?status=APPROVED&size=100"+(q.trim()?"&q="+encodeURIComponent(q.trim()):""),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
-    const v=r.ok?await r.json() as {items?:Entry[];total?:number}:null;
+   {
+    const r=await fetchTwice("/api/content/proxy/formulary?status=APPROVED&size=100"+(q.trim()?"&q="+encodeURIComponent(q.trim()):""),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});
+    const v=r.status===200?r.body as {items?:Entry[];total?:number}|null:null;
     if(controller.signal.aborted)return;
     setState(v&&Array.isArray(v.items)?{rows:v.items,total:Number(v.total??v.items.length),kind:"ok"}:{rows:[],total:0,kind:"fail"});
-   }catch{if(!controller.signal.aborted)setState({rows:[],total:0,kind:"fail"});}
+   }
   })();},q?300:0);
   return()=>{clearTimeout(timer);controller.abort();};
- },[q]);
+ },[q,turn]);
  const listed=state.rows.some(r=>r.id===entry);
  return <>
   {state.kind!=="fail"&&<><Field label={t.search} lang={lang} wide><input id={id+"-q"} type="search" value={q} maxLength={100} autoComplete="off" placeholder={placeholder} onChange={e=>setQ(e.target.value)}/></Field>
@@ -36,7 +37,7 @@ export function FormularyPicker({id,lang,entry,version,onChange,required,placeho
      <option value="">{t.none}</option>{entry&&!listed&&<option value={entry}>{t.kept}</option>}
      {state.rows.map(r=><option key={r.id} value={r.id}>{(r.productDisplayEn??r.productCode)+" · "+sellingUnitLabel(r.formulation,lang)+" · "+routeWords(r.route,lang)+" · v"+r.versionNo}</option>)}
     </select></Field></>}
-  {state.kind==="fail"&&<><p role="status" className="form-note field-wide">{t.fail}</p>
+  {state.kind==="fail"&&<><div className="field-wide"><StateMessage kind="unavailable" lang={lang} message={t.fail} onRetry={()=>{setState({rows:[],total:0,kind:"loading"});setTurn(n=>n+1);}}/></div>
    <Field label={t.ref} lang={lang} required={required}><input id={id} value={entry} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value,version)}/></Field>
    <Field label={t.version} lang={lang} required={required}><input id={id+"-v"} inputMode="numeric" value={version} autoComplete="off" onChange={e=>onChange(entry,e.target.value)}/></Field></>}
  </>;

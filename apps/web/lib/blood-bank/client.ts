@@ -1,6 +1,7 @@
 // What the blood bank screens receive from the blood bank service, and the functions they call it with.
 // The service decides compatibility, release and payment holds; these screens only show its answer.
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice} from "../read-again.mjs";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const ref=/^[A-Za-z0-9_.:/-]{1,160}$/;
 export type Result<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
@@ -48,11 +49,19 @@ function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
+type Asked={body?:unknown;query?:Record<string,number|string>};
 /**
  * A write that was sent and never answered may be saved all the same: it comes back as blood_bank_answer_lost, so no form says "Nothing was saved", and the
  * same press again is the very same command, its first time included (lib/answer-lost.ts). A read keeps its code.
  */
-export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+export async function api<T>(method:"GET"|"POST",route:string,opts?:Asked):Promise<Result<T>>{
+ if(method==="POST")return once<T>(method,route,opts);
+ // A read without an answer is asked once more: the first call after a quiet night is slow. A module that is switched off, or no network, is an answer.
+ let settled=false;
+ return readTwice(async()=>{const r=await once<T>(method,route,opts);settled=!r.ok&&/^offline$|module|not_authori|not_configured|disabled/.test(r.error);return r;},{stopped:()=>settled});
+}
+/** One call, sent one time. */
+async function once<T>(method:"GET"|"POST",route:string,opts?:Asked):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));

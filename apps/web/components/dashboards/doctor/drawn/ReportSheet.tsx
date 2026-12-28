@@ -178,7 +178,8 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
     <span className={"g "+qr.qrLine}>{t.checkCode}: {check?check.slice(0,16):"—"}</span></span></div></>,
  };
  // Names and diagnoses still on their way: a paper is made only when they are here.
- const waits=[...ids,...more].some(id=>UUID.test(id)&&(!names[id]||names[id].loading===true))||(kept.includes("register")||kept.includes("wards"))&&[...d.signedVisits,...d.wards.rows].some(x=>d.diagnoses[x.encounterId.toLowerCase()]===undefined);
+ // The doctor's own name too: the paper said "Prepared by —" when the staff list answered last.
+ const waits=directory.phase==="loading"||[...ids,...more].some(id=>UUID.test(id)&&(!names[id]||names[id].loading===true))||(kept.includes("register")||kept.includes("wards"))&&[...d.signedVisits,...d.wards.rows].some(x=>d.diagnoses[x.encounterId.toLowerCase()]===undefined);
  return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-report-sheet="" data-waits={waits||undefined}>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
   <p data-no-print="">{t.reportNo}: <b>{number}</b></p>

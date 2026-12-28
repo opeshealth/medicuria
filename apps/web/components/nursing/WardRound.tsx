@@ -14,6 +14,7 @@
  *    (M04, V700), read again after each save. The score is NEWS2 through lib/triage-news, from the last complete set of vital signs.
  * A refused or failed read is said in words inside the drawn block; it is never shown as "nothing to do".
  */
+import {fetchTwice} from "../../lib/read-again.mjs";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {handsSince} from "../app-shell/person-now";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
@@ -66,7 +67,7 @@ type T=Readonly<Record<string,string>>;
 export type WardRoundBed={bedId:string;bed:string;room?:string|null;patientId:string|null;encounterId:string|null;assignedAt?:string|null;lastRoundAt?:string|null;lastNews2?:number|null;lastNews2At?:string|null;allergy:AllergyState};
 /** ids: the observations or the entry this save made, so the entry is not listed twice once the chart has been read again. */
 type Saved={at:string;kind:CheckId;line:string;ids?:string[]};
-type Told="idle"|"busy"|"done"|"refused"|"failed"|"reported"|"kept";
+type Told="idle"|"busy"|"done"|"refused"|"failed"|"reported"|"kept"|"unsure";
 type Shown={lines:string[];alerts:Worry|null};
 type Heading="h1"|"h2";
 
@@ -548,8 +549,9 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
     const r=await fetch(`/api/clinical/observation-governance/alerts/${encodeURIComponent(a.alertId)}/escalate`,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
      headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId,version:a.version})});
     if(r.status===401||r.status===403){outcome="refused";break;}
-    if(!r.ok){outcome="failed";break;}
-   }catch{outcome="failed";break;}
+    // No usable answer: the doctor may have been told. The alert keeps its command id for the next press.
+    if(!r.ok){outcome=r.status>=500?"unsure":"failed";break;}
+   }catch{outcome="unsure";break;}
   }
   if(mounted.current)setTold(outcome);
  };
@@ -613,7 +615,7 @@ function Bedside({lang,role,t,bed,left:leftBed,wardId,where,nameOf,heading,plan,
    <div className={cx(styles.pill,allergy.status==="none"?styles.rou:allergy.status==="present"?styles.urg:styles.warn)}><TriangleAlert aria-hidden="true"/>{t.allergy}: {allergy.status==="present"?allergy.summary:allergy.status==="none"?t.allergyNone:allergyGapWords(allergy.why,lang)}</div>
    {worry&&<><div className={cx(styles.pill,styles.urg,styles.worry)} role="alert" data-ward-round-worry><Siren aria-hidden="true"/>{t.worrying}: {worry.lines.join(", ")}</div>{" "}
     <button type="button" className={cx(styles.sm,styles.p)} onClick={()=>void tell()} disabled={told==="busy"||told==="done"||told==="reported"||told==="kept"} aria-describedby="ward-round-tell"><Phone aria-hidden="true"/>{told==="busy"?t.telling:t.tellDoctor}</button>
-    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:""}</small></>}
+    <small id="ward-round-tell" role="status" className={styles.small}>{told==="done"?t.told:told==="refused"?t.tellRefused:told==="failed"?t.tellFailed:told==="reported"?DOCTOR_REPORT_TEXT[lang].delivered:told==="kept"?DOCTOR_REPORT_TEXT[lang].kept:told==="unsure"?DOCTOR_REPORT_TEXT[lang].unsure:""}</small></>}
    {unread&&<small className={styles.small} role="status">{t.alertUnread}</small>}
    <b className={styles.question} id="ward-round-checking">{t.checking}</b>
    <div className={styles.hint}>{!plan?t.loading:ready?(ready.admissionReason?fill(t.planFor,{r:ready.admissionReason}):t.planForStay):t["plan_"+plan.phase]??t.plan_unavailable}</div>
@@ -700,7 +702,7 @@ export function WardRoundScreen({lang,role="nurse",initialWard,heading="h1"}:{la
  },[]);
  const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
   if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
-  try{const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});let body:unknown=null;try{body=await r.json();}catch{body=null;}return readPhase(r.status,body,parserFor(key));}
+  try{const r=await fetchTwice(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});return readPhase(r.status,r.body,parserFor(key));}
   catch{return {phase:"unavailable"};}
  };
  useEffect(()=>{const c=new AbortController();setWards(null);void get(SOURCES.occupancy.url,"occupancy",c.signal).then(r=>{if(c.signal.aborted)return;setWards(r);

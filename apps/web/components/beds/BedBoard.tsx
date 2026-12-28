@@ -27,7 +27,7 @@ import {ConfirmDialog,PatientBanner,StateMessage,useConfirmDialog,type TabItem} 
 import {Field,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import Link from "next/link";
-import {bff,csrfHeader,uuid} from "../../lib/clinical-bff";
+import {bff,uuid} from "../../lib/clinical-bff";
 import {adtCommand,commandLedger,postEncounterCommand,readEncounterSummary,refusedWords} from "../dashboards/doctor/drawn/encounter-commands";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {projectionNotice,readNotice,type BedProjection} from "../../lib/beds/projection-status";
@@ -140,7 +140,7 @@ const dict={
   whoReserves:"Your role cannot reserve a bed or release a reservation. Ask a doctor or the ward manager, then place the patient.",
   placeReleased:"The reservation made for this patient was released again.",placeKept:"The bed is still reserved for this patient. A doctor or the ward manager can release it.",placeUnsure:"The bed stays reserved for this patient. Check the bed on the board, then press again.",reserveFailed:"The reservation could not be checked. Try again.",release:"Release the bed",reason:"Release reason",
   takeOut:"Take out of service",putIn:"Return to service",transfer:"Transfer the patient to this bed",transferReason:"Transfer reason",
-  pick:"Select a bed first.",noWards:"No wards in your facility.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
+  pick:"Select a bed first.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",noBeds:"No beds in this ward.",notCertified:"Bed information is shown as recorded at your hospital.",
   lookup:"Show current bed",found:"Current bed",none:"This stay has no bed at present.",
   all:"All",dirty:"To clean",isolation:"Isolation",filterLabel:"Filter beds by status",searchBeds:"Search bed, bay or occupant",noMatchingBeds:"No beds match the active filter.",
   confirmReleaseTitle:"Confirm bed release",releaseChanged:"Nothing was released: the patient in this bed changed while the question was open. Look at the bed again before you release it.",confirmReleaseAction:"Release bed",loading:"Loading…",confirmFor:"for",yes:"Confirm",chart:"Patient chart",vitals:"Vital signs",mar:"Medication chart",discharge:"Discharge",openFor:"Open for this patient",
@@ -159,7 +159,7 @@ const dict={
   whoReserves:"Votre rôle ne permet pas de réserver un lit ni de libérer une réservation. C’est un médecin ou le responsable du service qui le fait : demandez-lui, puis placez le patient.",
   placeReleased:"La réservation faite pour ce patient a été libérée.",placeKept:"Le lit reste réservé pour ce patient. Un médecin ou le responsable du service peut le libérer.",placeUnsure:"Le lit reste réservé pour ce patient. Vérifiez le lit sur le tableau, puis appuyez de nouveau.",reserveFailed:"La réservation n’a pas pu être vérifiée. Réessayez.",release:"Libérer le lit",reason:"Motif de sortie du lit",
   takeOut:"Mettre hors service",putIn:"Remettre en service",transfer:"Transférer le patient vers ce lit",transferReason:"Motif du transfert",
-  pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service dans votre établissement.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
+  pick:"Sélectionnez d'abord un lit.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",noBeds:"Aucun lit dans ce service.",notCertified:"Les informations de lit sont affichées telles qu'enregistrées dans votre établissement.",
   lookup:"Afficher le lit actuel",found:"Lit actuel",none:"Ce séjour n'a pas de lit pour le moment.",
   all:"Tous",dirty:"À nettoyer",isolation:"Isolement",filterLabel:"Filtrer les lits par état",searchBeds:"Rechercher un lit, secteur ou occupant",noMatchingBeds:"Aucun lit ne correspond au filtre actif.",
   confirmReleaseTitle:"Confirmer la libération du lit",releaseChanged:"Aucun lit n’a été libéré : le patient de ce lit a changé pendant la question. Regardez de nouveau le lit avant de le libérer.",confirmReleaseAction:"Libérer le lit",loading:"Chargement…",confirmFor:"pour",yes:"Confirmer",chart:"Dossier patient",vitals:"Signes vitaux",mar:"Feuille d'administration",discharge:"Sortie",openFor:"Ouvrir pour ce patient",
@@ -410,16 +410,11 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
    if(j.data?.admissionApproved!==true)return {why:t.needApproval};
    if(j.data?.bedProposed===true){setElsewhere(encounter);return {why:t.alreadyReserved+" "+t.releaseOtherHint};}
    const intent=["reserve",encounter,bedId].join("|");
-   const r=await fetch(base+"/adt-commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-    body:JSON.stringify({commandId:commandFor(intent),expectedRevision:j.data!.revision,operation:"encounter.propose_bed",inputs:{bedId}})});
-   if(r.status===200){
-    delete intents.current[intent];
-    const saved=await r.json().catch(()=>null) as {revision?:number}|null;
-    return {why:"",revision:saved?.revision};
-   }
+   // A lost answer is said as "not known yet", and the next press is the same command (postEncounterCommand).
+   const r=await postEncounterCommand(patient,encounter,"adt-commands","encounter.propose_bed",{bedId},j.data!.revision!,commandFor(intent));
+   if(r.ok){delete intents.current[intent];return {why:"",revision:r.revision};}
    if(r.status===403)return {why:t.whoReserves};
-   let code="request_failed";try{const e=await r.json() as {error?:string};if(typeof e.error==="string")code=e.error;}catch{/* keep the generic code */}
-   return {why:refusedMessage(t.denied,code,lang)};
+   return {why:refusedMessage(t.denied,r.code,lang)};
   }catch{return {why:t.reserveFailed};}
  };
  /** End the reservation made at this revision of the visit; "" when done. Without the revision nothing is sent: it could end another one. */
@@ -481,7 +476,7 @@ export function BedBoard({screen,fixedWard}:{screen:Screen;fixedWard?:string}){
   setBusy(true);setNotice("");
   try{
    const r=await adtCommand(patient,encounter,"encounter.release_bed_proposal",{},ledger.current);
-   if(!r.ok){setNotice(r.status===403?t.whoReserves:t.denied+refusedWords(r.code,lang));return;}
+   if(!r.ok){setNotice(r.status===403?t.whoReserves:refusedWith(t.denied,r.code,refusedWords(r.code,lang)));return;}
    setElsewhere("");setNotice(done);
    if(ward)await loadBeds(ward);
   }finally{setBusy(false);}

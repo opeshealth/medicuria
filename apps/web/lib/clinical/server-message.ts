@@ -17,6 +17,8 @@ const OUTAGE=/(_upstream_unavailable|_service_unavailable|_database_unavailable)
 const ANSWER_LOST=p("We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois.");
 const IS_LOST=/(^|_)answer_lost$/;
 export const answerLostText=(lang:string):string=>ANSWER_LOST[lang==="fr"?"fr":"en"];
+/** A page's own sentence for a failed save, for example "Not completed: …". When the answer was lost it would be untrue, so the honest words replace all of it. */
+export const unlessLost=(code:unknown,lang:string,notDone:string):string=>typeof code==="string"&&IS_LOST.test(code)?answerLostText(lang):notDone;
 const NOT_REACHED=p("The service cannot be reached. Try again, and contact support if it continues.","Le service est injoignable. Réessayez et contactez l’assistance si le problème persiste.");
 const NOT_SET_UP=p("This service is not set up on this deployment. An administrator must complete the setup.","Ce service n’est pas configuré sur ce déploiement. Un administrateur doit terminer la configuration.");
 const ROLE=p("Your role does not allow this action.","Votre rôle ne permet pas cette action.");

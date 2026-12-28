@@ -30,6 +30,7 @@ import {rememberStockRecord,stockRecordName} from "../stock-office/stock-office-
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {OFFICE_BASE} from "./StockRequestQueue";
 import {stepHref,useOpenOnce,useOpenStep} from "../stock-office/open-step";
+import {keepShown,staleWords} from "../stock-office/stock-start";
 
 type Row=Record<string,unknown>;
 /** The kinds the approvals read answers with (StockOfficeReadsService.approvals). */
@@ -66,15 +67,15 @@ export function StockApprovalQueue(){
  /** Where the hospital lets the person who asked also decide, the service lists their own records here too. */
  const ownRules=[useStockRuleOff("adjustment_needs_second_person"),useStockRuleOff("stock_count_needs_second_person"),useStockRuleOff("stock_exit_needs_second_person"),
   useStockRuleOff("stock_request_needs_second_person"),useStockRuleOff("stock_check_needs_second_person")],ownListed=ownRules.includes(true);
- const [rows,setRows]=useState<{state:"loading"}|{state:"failed"}|{state:"ok";value:Row[]}>({state:"loading"});
+ const [rows,setRows]=useState<{state:"loading"}|{state:"failed"}|{state:"ok";value:Row[];stale?:boolean}>({state:"loading"});
  const [kind,setKind]=useState<Kind>("ALL"),[q,setQ]=useState(""),[page,setPage]=useState(1);
  const [busy,setBusy]=useState<string|null>(null),[note,setNote]=useState<{key:string;text:string;bad:boolean}|null>(null);
- const load=useCallback(()=>{
+ const load=useCallback((again=false)=>{
   setRows(r=>r.state==="ok"?r:{state:"loading"});
-  call<Row>("M22/stores/office/approvals").then(v=>setRows({state:"ok",value:Array.isArray(v?.items)?v.items as Row[]:[]}),()=>setRows({state:"failed"}));
+  call<Row>("M22/stores/office/approvals").then(v=>setRows({state:"ok",value:Array.isArray(v?.items)?v.items as Row[]:[]}),e=>setRows(o=>{const s=e instanceof OperationsError?e.status:0;return again&&s!==401&&s!==403?keepShown(o,{state:"failed"}):{state:"failed"};}));
  },[]);
- useEffect(load,[load]);
- useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
+ useEffect(()=>load(),[load]);
+ useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load(true);},30000);return ()=>clearInterval(id);},[load]);
  const name=useCallback((id:string)=>{if(!id)return "—";const p=colleague(staff,id);return p?.displayName??w.someone;},[staff,w]);
  const unitName=useStockUnitNames(true,lang),settings=useStockSettings();
  /** The reason in words: the hospital's own words first, then the shipped ones. The reason of a disposal is a sentence somebody wrote: it stays as written. */
@@ -98,11 +99,12 @@ export function StockApprovalQueue(){
   finally{setBusy(null);}};
  return <StockShell>
   <Head variant="stock" icon={SquareCheck} title={w.title} sub={ownListed?w.subAlone:w.sub}/>
-  {rows.state==="failed"?<StateMessage kind="unavailable" lang={lang} message={w.unread} onRetry={load}/>:
+  {rows.state==="failed"?<StateMessage kind="unavailable" lang={lang} message={w.unread} onRetry={()=>load()}/>:
   <div className={cx(css.card,css.flush)}>
    <div className={css.bar}><SearchBox value={q} onChange={v=>{setQ(v);setPage(1);}} label={t.searchList}/><span className={css.count} aria-live="polite">{t.of(shown.length,items.length)}</span></div>
    <Chips label={t.status} items={chips} active={kind} onChange={k=>{setKind(k as Kind);setPage(1);}}/>
    {note&&<p className={note.bad?css.crit:css.line} role={note.bad?"alert":"status"}>{note.text}</p>}
+   {rows.state==="ok"&&rows.stale&&<p className={css.line} role="status">{staleWords(lang==="fr")}</p>}
    {rows.state==="loading"?<StateMessage kind="loading" lang={lang} message={t.loading}/>:
     shown.length===0?<Empty>{w.nothing}</Empty>:
     <Table caption={w.title} cols={w.cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(i=>({key:i.key,cells:[

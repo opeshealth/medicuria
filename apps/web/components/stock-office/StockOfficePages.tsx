@@ -24,6 +24,7 @@ import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,StockAgainstMovements,TA
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_HELP_STEPS,STOCK_SPEC,lastStockRecord,lastStockRole,rememberStockRecord,rememberStockRole,type StockHomeRole,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {stepHref} from "./open-step";
+import {staleWords} from "./stock-start";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
@@ -169,7 +170,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  useEffect(()=>{rememberStockRole(role);setResume(lastStockRecord());},[role]);
  const [finding,setFinding]=useState(false);
  const [rows,setRows]=useState<StockRequestSummary[]|null|undefined>(undefined);
- const load=useCallback(()=>{if(role!=="storekeeper")return;requestsOnce("queue").then(setRows,()=>setRows(null));},[role]);
+ const [older,setOlder]=useState(false);
+ // A list already shown stays when one later reading does not come through, and the page says that it is older; a refusal replaces it.
+ const load=useCallback(()=>{if(role!=="storekeeper")return;requestsOnce("queue").then(v=>{setRows(v);setOlder(false);},(e:unknown)=>{const refused=[401,403].includes(Number((e as {status?:unknown}|null)?.status));setRows(o=>refused?null:o??null);setOlder(!refused);});},[role]);
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  // S344: a requester's title line names their department: the unit of their own requests (stock request service, scope=mine).
@@ -309,6 +312,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>
     <Tabs label={w[role]} items={tabs} active={String(tab)} onChange={k=>setTab(+k)}/>
+    {older&&!!rows&&list!==undefined&&<Line>{staleWords(fr)}</Line>}
     {list===undefined?(HOME_QUEUES[role][tab]?<HomeQueue key={role+tab} q={HOME_QUEUES[role][tab]} lang={lang} caption={w.tabs[role][tab]}/>:<Empty>{w.missing+w.noList}</Empty>)
      :rows===null?<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty."} onRetry={load}/>
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>

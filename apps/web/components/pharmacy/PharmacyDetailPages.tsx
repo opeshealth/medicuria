@@ -150,8 +150,8 @@ export const Card=({title,children}:{title:ReactNode;children:ReactNode})=><sect
 export const Kv=({items}:{items:[string,ReactNode][]})=><>{items.map(([k,v])=><div key={k} className={css.line}><span className={css.g}>{k}</span><b>{v}</b></div>)}</>;
 export const Two=({a,b}:{a:ReactNode;b:ReactNode})=><div className={css.two}><div>{a}</div><div>{b}</div></div>;
 export function Table({head,rows,none,caption}:{head:string[];rows:ReactNode[][];none:ReactNode;caption:string}){
- return <div className={css.tWrap}><table className={css.t} aria-label={caption}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
-  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{none}</td></tr>}</tbody></table></div>;
+ return <div className={css.tWrap}><table className={css.t+" "+css.tCards} aria-label={caption}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]||undefined}><div>{c}</div></td>)}</tr>):<tr><td colSpan={head.length}>{none}</td></tr>}</tbody></table></div>;
 }
 /**
  * A drawn button: a link to the task screen that does the work; disabled with "Not available yet" when no service does it (`href`

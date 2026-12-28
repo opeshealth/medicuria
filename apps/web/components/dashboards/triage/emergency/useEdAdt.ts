@@ -16,7 +16,7 @@ export type PendingOutcome={outcomeId:string;encounterId:string;patientId:string
 export type Throughput={admissions:number|null;discharged:number|null;deceased:number|null;transfersOut:number|null;sentElsewhere:number|null};
 export type Provisional={patientId:string;reason:string;recordedAt:string};
 
-const phaseOf=(status:number)=>status===401||status===403?"denied" as const:"unavailable" as const;
+const phaseOf=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 const int=(v:unknown)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:null;
 
 export function usePendingOutcomes(on:boolean):EdRead<PendingOutcome[]>{
@@ -56,7 +56,7 @@ export function useAccessUsed(on:boolean):EdRead<AccessUsed[]>{
   if(!on)return;let live=true;
   void fetch("/api/identity-and-access/emergency-access-overview",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
    const items=r.ok?(await r.json() as {items?:unknown}).items:null;
-   if(live)setV(Array.isArray(items)?items as AccessUsed[]:r.status===404?"denied":phaseOf(r.status));
+   if(live)setV(Array.isArray(items)?items as AccessUsed[]:phaseOf(r.status));
   }).catch(()=>{if(live)setV("unavailable");});
   return()=>{live=false;};
  },[on]);

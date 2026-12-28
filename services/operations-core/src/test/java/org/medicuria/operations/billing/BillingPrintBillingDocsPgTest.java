@@ -189,6 +189,20 @@ final class BillingPrintBillingDocsPgTest {
   code("not_found",()->os.printDischargeReceipt(o.c(printer(o)),acct,"en"));
  }
 
+ @Test void theBooksArePrintedForTheChosenDaysInTheUnitsOfTheCurrency(){
+  ready();var f=fx();var s=svc(f);var p=printer(f);
+  template(f,s,"DOC-M19-13");template(f,s,"DOC-M19-28");
+  f.issuedInvoice();
+  var longAgo=java.time.Instant.parse("2000-01-01T00:00:00Z");
+  String all=(String)s.printLedgerReport(f.c(p),"trial","en").get("html");
+  assertTrue(all.contains("first entry / today"));assertFalse(all.contains("null / null"));
+  assertFalse(((String)s.printLedgerReport(f.c(p),"trial","en",null,null,null,longAgo).get("html")).contains("A_AR"),"nothing was posted before that day");
+  // The balance sheet shows its official lines and its account detail in the same units.
+  var sheet=s.printLedgerReport(f.c(p),"bilan","en");
+  assertTrue(((String)sheet.get("html")).contains("A_AR"));
+  assertFalse(((String)s.printLedgerReport(f.c(p),"bilan","en",null,null,null,longAgo).get("html")).contains("A_AR"));
+ }
+
  @Test void ledgerTrialBalancePrintsPerCurrencyAndTheStatementsViewIsRefused(){
   ready();var f=fx();var s=svc(f);var p=printer(f);
   template(f,s,"DOC-M19-13");

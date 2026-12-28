@@ -262,16 +262,24 @@ public final class Relay {
  /** Delivers one stream strictly in order while this worker holds it. The first event that fails stops the stream: the chain must not have a gap. */
  private int[] deliver(Evidence.Scope scope,UUID stream)throws SQLException{
   int[] out=new int[4];
+  Instant taken=clock.instant();
   Long fence=lease(scope,stream,null);
   if(fence==null)return out;
   try{
    for(int n=0;n<policy.maxPerStream();n++){
     Head h=head(scope,stream);
     if(h==null)break;
-    if(lease(scope,stream,fence)==null)break;
+    // Renewed once half of it is gone. Renewing it before every event made one more write to the disk of both databases for each audit record; record()
+    // still refuses a worker whose fence is no longer the current one.
+    Instant now=clock.instant();
+    if(!now.isBefore(taken.plusSeconds(policy.leaseSeconds()/2))){
+     if(lease(scope,stream,fence)==null)break;
+     taken=now;
+    }
     long started=System.nanoTime();
     Http.Outcome o=audit.send(scope,h.envelope(),h.keyId(),h.signature());
-    record(scope,stream,fence,h,o);
+    // Nothing written: another worker holds the stream now. Going on would send the same event again and count it as delivered.
+    if(record(scope,stream,fence,h,o)==0)break;
     if(o.result()==Http.Result.DELIVERED){out[0]++;if(!pace(started))break;continue;}
     switch(o.result()){case RETRY->out[1]++;case AWAITING_ATTESTATION->out[2]++;default->{out[3]++;report(null,scope,o.code());}}
     break;
@@ -348,13 +356,13 @@ public final class Relay {
   }catch(SQLException|RuntimeException e){report(null,scope,"DEPARTMENTS_NOT_READ");}
  }
 
- /** Written only by the holder of the current fence, so a worker that lost its lease cannot overwrite a newer result. */
- private void record(Evidence.Scope scope,UUID stream,long fence,Head h,Http.Outcome o)throws SQLException{
+ /** Written only by the holder of the current fence, so a worker that lost its lease cannot overwrite a newer result. Zero when nothing was written. */
+ private int record(Evidence.Scope scope,UUID stream,long fence,Head h,Http.Outcome o)throws SQLException{
   Instant now=clock.instant();
   long factor=1L<<Math.min(20,h.attempts());
   Duration wait=policy.baseBackoff().multipliedBy(factor);if(wait.compareTo(policy.maxBackoff())>0)wait=policy.maxBackoff();
   Instant next=now.plus(wait);
-  relayTx(scope,c->{
+  return relayTx(scope,c->{
    String status=switch(o.result()){case DELIVERED->"DELIVERED";case AWAITING_ATTESTATION->"AWAITING_ATTESTATION";case BLOCKED->"BLOCKED";case RETRY->"PENDING";};
    boolean done=o.result()==Http.Result.DELIVERED;
    try(PreparedStatement p=c.prepareStatement("UPDATE medicuria_audit_relay.deliveries d SET status=?,attempts=attempts+1,last_error=?,next_attempt_at=?,delivered_at=? "+

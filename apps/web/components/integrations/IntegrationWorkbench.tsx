@@ -10,6 +10,7 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useCallback,useEffect,useState} from "react";
 import {api,uuid,code,hex,type Row} from "../../lib/integrations/client";
 import {RegistryPanel} from "./RegistryPanel";
+import {refusedWith} from "../../lib/clinical/server-message";
 import {Badge,Button,Field,FormActions,FormError,FormSection,Panel,RequiredNote,SearchFilterBar,StateMessage,TabList,TabPanel,WorklistTable,useConfirmDialog,type Column} from "../dashboards/kit";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import {messageName,personName,productName,refusal,statusTone,word} from "./labels";
@@ -162,7 +163,7 @@ export function IntegrationWorkbench({screen}:{screen:Screen}){
   setBusy(true);setNotice("");setSaved("");
   try{
    const result=await api<{id:string;status:string;version:number}>("POST",path,{body});
-   if(!result.ok){setNotice(t.error+refusal(result.error,lang));if(result.error==="stale_version")await refresh();return;}
+   if(!result.ok){setNotice(refusedWith(t.error,result.error,refusal(result.error,lang)));if(result.error==="stale_version")await refresh();return;}
    setTried("");setFields(f=>({...initial,partnerType:f.partnerType}));
    await refresh();setSaved(t.done+" ("+word(lang,result.data.status)+")");
   }finally{setBusy(false);}

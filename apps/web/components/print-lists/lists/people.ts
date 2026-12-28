@@ -94,7 +94,7 @@ export const PEOPLE:PrintGroup={id:"people",title:["Human resources","Ressources
    const [env,directory,staff,units]=await Promise.all([envOf(lang,signal),ifAllowed(directoryOf(signal)),ifAllowed(staffOf(signal)),
     param.unit===ALL?organisation(signal).then(d=>each(d,x=>read(x.code))):read(param.unit).then(x=>[x])]);
    return onDutySheet(env,{day,units,directory,staff,chosen:param.unit===ALL?everyDepartment(lang).label:departmentName(units[0].unit.name,lang)??units[0].unit.name});}},
- {id:"leave-list",title:["Leave of the month","Congés du mois"],say:["Who is on leave in a month, by department, with the dates","Qui est en congé pendant un mois, par service, avec les dates"],icon:CalendarOff,ref:"LEAVE",module:"M24",landscape:true,
+ {id:"leave-list",title:["Leave of the month","Congés du mois"],say:["Who is on leave in a month, by department, with the dates","Qui est en congé pendant un mois, par service, avec les dates"],icon:CalendarOff,ref:"LEAVE",module:"M24",read:"hrLeave",landscape:true,
   params:[{key:"month",label:["Month","Mois"],kind:"month"},{key:"state",label:["Leave","Congés"],kind:"choice",options:({lang})=>[{value:"both",label:words(lang,"Approved and waiting","Approuvés et en attente")},{value:"approved",label:words(lang,"Approved only","Approuvés seulement")}]}],
   load:async({lang,param,signal})=>{
    const withWaiting=param.state!=="approved";

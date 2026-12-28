@@ -86,6 +86,8 @@ const NOT_GIVEN=["REFUSED","OMITTED","HELD"] as const;
 const SCAN_REFUSED="bedside_verification_unavailable";
 /** No answer about this step: the line, the web server or the service was away. Everything else is an answer, also a witness check that is not in use. */
 const noAnswer=(status:number,code:string)=>(status===0||status>=500)&&refusalKind(status,code)==="unreachable"&&code!=="witness_pin_unavailable"&&code!==SCAN_REFUSED&&/^(offline|invalid_response|request_failed|internal_error)$|_unavailable$|_answer_lost$/.test(code);
+/** The job may not do this one step: said beside the dose. The round itself stays, for a page that turns empty explains nothing. */
+const stepOnly=(status:number,code:string)=>refusalKind(status,code)==="role";
 /** Answers that say nothing about the dose itself (no connection, a busy service, an amount typed wrongly): the nurse may simply press again. */
 const TRY_AGAIN=/^(offline|aborted|wrong_dose|given_in_future|given_before_prescription|invalid_\w+|lock_timeout|request_failed|medication_\w*(unavailable|error|too_large))$/;
 /** Which drawn fields a route needs, from its code: a drip or vein, another injection, neither, or not known (then the fields are offered, not required). */
@@ -124,6 +126,8 @@ export function NurseMedicationRound(){
  // "Awaiting pharmacy" comes with each dose (pharmacyState). Unknown (null) is never counted.
  const phOf=(d:OnRound)=>d.pharmacyState==="AWAITING";
  const [work,setWork]=useState<Worklist|null>(null),[workFail,setWorkFail]=useState(false),[workStale,setWorkStale]=useState(false);
+ /** The list of doses is not part of this job: said in its place. */
+ const [notMine,setNotMine]=useState(false);
  const [pick,setPick]=useState<{state:"loading"|"ok"|"failed"|"unconfigured";data:PickLists|null}>({state:"loading",data:null});
  const [witnessQ,setWitnessQ]=useState<{state:"loading"|"ok"|"failed"|"hidden";items:WitnessRequest[]}>({state:"loading",items:[]});
  const [query,setQuery]=useState(""),[chip,setChip]=useState("all");
@@ -183,7 +187,7 @@ export function NurseMedicationRound(){
   const lost=noAnswer(r.status,r.error);
   // The step says it beside the identity; the page itself is not refused.
   if(r.error===SCAN_REFUSED)return {ok:false,status:r.status,code:r.error,lost:false};
-  if(!opts?.quiet&&!lost&&isRefusalCode(r.error))setRefusal(r.error);
+  if(!opts?.quiet&&!lost&&isRefusalCode(r.error)&&!stepOnly(r.status,r.error))setRefusal(r.error);
   return {ok:false,status:r.status,code:r.error,lost};
  }
  /** This screen's own words for a refusal first, then the shared ones. */
@@ -195,7 +199,7 @@ export function NurseMedicationRound(){
  async function loadWork(){
   const r=await medicationCall<Worklist>("GET","worklist?page=0&size=100");
   if(r.ok&&Array.isArray(r.data.items)){setWork(r.data);setWorkFail(false);setWorkStale(false);}
-  else if(!r.ok&&!noAnswer(r.status,r.error)&&isRefusalCode(r.error)){setWork(null);setRefusal(r.error);}
+  else if(!r.ok&&!noAnswer(r.status,r.error)&&isRefusalCode(r.error)){setWork(null);if(stepOnly(r.status,r.error))setNotMine(true);else setRefusal(r.error);}
   // Rows already read stay, with a line that they may be out of date.
   else if(work)setWorkStale(true);
   else{setWork(null);setWorkFail(true);}
@@ -203,7 +207,7 @@ export function NurseMedicationRound(){
  async function loadPick(){
   const r=await medicationCall<PickLists>("GET","pickLists");
   if(r.ok&&Array.isArray(r.data.identityMethods))setPick({state:"ok",data:r.data});
-  else setPick({state:!r.ok&&r.error==="policy_unconfigured"?"unconfigured":"failed",data:null});
+  else setPick(p=>!r.ok&&r.error==="policy_unconfigured"?{state:"unconfigured",data:null}:p.state==="ok"?p:{state:"failed",data:null});   // rules already read stay
  }
  async function loadWitnessQueue(){
   const r=await medicationCall<{items:WitnessRequest[]}>("GET","witnessRequests");
@@ -241,6 +245,8 @@ export function NurseMedicationRound(){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
  useAutoRefresh(()=>{void loadWork();void loadWitnessQueue();},!busy&&!refusal&&!cur);
+ // Rules that were not read, not yet in force, or a registration still missing: asked again by itself, so the round opens as soon as it is put right.
+ useAutoRefresh(()=>loadPick(),!busy&&!refusal&&(pick.state==="failed"||pick.state==="unconfigured"||pick.data?.mayRecordDoses===false));
  const labelOf=(code:string)=>pick.data?.labels?.[code]?.[lang as Lang]??code;
  // ---- navigation ----
  const clearPin=()=>{if(pinRef.current)pinRef.current.value="";};
@@ -275,7 +281,7 @@ export function NurseMedicationRound(){
   if(!r.ok&&r.error==="as_needed_too_soon")return setSoon({orderId:o.orderId,why:""});
   if(r.ok&&typeof r.data.doseId==="string"){setSoon(null);if(curNow.current===from)start(o.patientId.toLowerCase(),r.data.doseId);return;}
   if(!r.ok&&noAnswer(r.status,r.error))return toast(t("noAnswer"));
-  if(!r.ok&&isRefusalCode(r.error)){setRefusal(r.error);return;}
+  if(!r.ok&&isRefusalCode(r.error)&&!stepOnly(r.status,r.error)){setRefusal(r.error);return;}
   toast(t("denied")+failText(r.ok?"request_failed":r.error));
  };
  const back=()=>{clearPin();curNow.current=null;setMar(null);setCur(null);setOpen("");setMode("");void loadWork();};
@@ -289,8 +295,10 @@ export function NurseMedicationRound(){
  const batchAsked=pick.data?.batchAndExpiryRequired!==false;
  /** The service would refuse every dose of this person: it is said at the top of the page, with who solves it, and no form is offered. */
  const mayNotRecord=pick.data?.mayRecordDoses===false;
+ /** Why reasons and identity checks cannot be chosen: not in force yet (and who does it), still being read, or not read. These are three different things. */
+ const rulesWhy=pick.state==="unconfigured"?errorText(lang as Lang,"policy_unconfigured"):pick.state==="loading"?t("rulesReading"):t("rulesUnread");
  const beginId=(how:"manual"|"scan")=>{
-  if(pick.state!=="ok")return toast(t("policyMissing"));
+  if(pick.state!=="ok")return toast(rulesWhy);
   const list=how==="manual"?manual:scanning;
   setIdForm({mode:how,method:list.length===1?list[0]:"",scanRef:"",scanReason:""});
  };
@@ -510,7 +518,7 @@ export function NurseMedicationRound(){
  };
  const reasonSelect=(id:string,label:string,value:string,set:(v:string)=>void,codes:string[]|undefined)=>field(id,label,
   pick.state==="ok"&&codes?<select className={css.in} id={id} value={value} onChange={e=>set(e.target.value)}><option value="">{t("chooseReason")}</option>{codes.map(c=><option key={c} value={c}>{labelOf(c)}</option>)}</select>
-  :<select className={css.in} id={id} aria-describedby={id+"-h"}><option value="">{t("chooseReason")}</option></select>,pick.state==="ok"?undefined:t("policyMissing"));
+  :<select className={css.in} id={id} aria-describedby={id+"-h"}><option value="">{t("chooseReason")}</option></select>,pick.state==="ok"?undefined:rulesWhy);
  // ---- the round list (worked out before any return, because its pages are a hook) ----
  const items=(work?.items??[]);
  const todo=items.filter(d=>!given[d.doseId]);
@@ -528,7 +536,10 @@ export function NurseMedicationRound(){
  const paged=usePages(shown,[chip,query,sort.key,sort.dir].join("|"));
 
  if(refusal)return <Dw3Page className={css.page} lang={lang}><div role="alert"><RefusalState code={refusal}/></div></Dw3Page>;
- const mayNotNotice=mayNotRecord&&<CriticalAlerts label={t("mayNotTitle")}><CriticalAlert id="m09-may-not-record" title={t("mayNotTitle")} detail={t("x_no_active_privilege")}/></CriticalAlerts>;
+ const mayNotNotice=mayNotRecord&&<CriticalAlerts label={t("mayNotTitle")}><CriticalAlert id="m09-may-not-record" title={t("mayNotTitle")} detail={t("mayNotWhy")}/></CriticalAlerts>;
+ /** No rules in force: said before the nurse stands at the bed, not at the last step. */
+ const rulesNotice=pick.state==="unconfigured"?<CriticalAlerts label={t("rulesTitle")}><CriticalAlert id="m09-no-rules" title={t("rulesTitle")} detail={rulesWhy}/></CriticalAlerts>
+  :pick.state==="failed"?<StateMessage kind="unavailable" message={t("rulesUnread")} action={btn(t("retry"),()=>void loadPick(),{icon:<RefreshCw aria-hidden="true"/>})}/>:null;
  const toastLine=<SavedNotice notice={notice} className={css.toast}/>;
 
  // ================= patient page =================
@@ -591,7 +602,7 @@ export function NurseMedicationRound(){
     return <>
      {field("mr-why",t("why"),<select className={css.in} id="mr-why" value={form.why} onChange={e=>up("why")(e.target.value)}><option value="">{t("chooseReason")}</option>
       <optgroup label={t("laterGroup")}>{LATER.map(l=><option key={l} value={"later:"+l}>{t(l)}</option>)}</optgroup>
-      <optgroup label={t("notGivenGroup")}>{groups.flatMap(([o,codes])=>codes.map(c=><option key={o+c} value={o+":"+c}>{labelOf(c)}</option>))}</optgroup></select>,pick.state==="ok"?undefined:t("policyMissing"))}
+      <optgroup label={t("notGivenGroup")}>{groups.flatMap(([o,codes])=>codes.map(c=><option key={o+c} value={o+":"+c}>{labelOf(c)}</option>))}</optgroup></select>,pick.state==="ok"?undefined:rulesWhy)}
      <div className={css.row}>{field("mr-later",t("tryAt"),<input className={css.in} id="mr-later" type="time" value={form.tryAt} onChange={e=>up("tryAt")(e.target.value)}/>)}</div>
      <div className={css.row}>{typed("mr-det",t("details"),"det",500)}</div>
      {(pick.data?.escalationRequiredOutcomes??[]).includes(outcome)&&<div className={css.row}>{typed("mr-esc",t("escalation"),"esc",256)}{reviewField}</div>}
@@ -678,7 +689,7 @@ export function NurseMedicationRound(){
     {btn(t("back"),back,{icon:<ArrowLeft aria-hidden="true"/>})}
     {rest&&btn(t("next"),next,{primary:true,icon:<ArrowRight aria-hidden="true"/>})}
    </DrawnHead>
-   {mayNotNotice}
+   {mayNotNotice}{rulesNotice}
    <section className={css.card} aria-label={t("patient")}>
     <div className={css.whoRow}><SquareUser className={css.who} aria-hidden="true"/>
      {facts([[t("ward"),mar?.ward??dash],[t("bed"),mar?.bed??dash],[t("patient"),name(cur)],
@@ -738,10 +749,10 @@ export function NurseMedicationRound(){
   <DrawnHead icon={Pill} title={t("title")} sub={work?fill(t("sub"),{n:todo.length}):undefined}>
    {urgent&&<button type="button" className={"button-primary "+headAction} disabled={busy||inAct} onClick={()=>start(urgent.patientId,urgent.doseId)} data-m09-start-urgent=""><Play aria-hidden="true"/>{t("startUrgent")}</button>}
   </DrawnHead>
-  {mayNotNotice}
+  {mayNotNotice}{rulesNotice}
   <section className={css.card} aria-label={t("title")} data-drawn-list="">
    {workStale&&<StateMessage kind="unavailable" message={t("workStale")} action={retry}/>}
-   {!work?(workFail?<StateMessage kind="error" message={t("workFailed")} action={retry}/>:<StateMessage kind="loading" message={t("loading")}/>):todo.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
+   {!work?(notMine?<StateMessage kind="denied" message={t("notMine")}/>:workFail?<StateMessage kind="error" message={t("workFailed")} action={retry}/>:<StateMessage kind="loading" message={t("loading")}/>):todo.length===0?<StateMessage kind="empty" message={t("noDue")}/>:<>
     <ListTools lang={lang as Lang} query={query} onQuery={setQuery} shown={shown.length} total={todo.length} label={t("search")} chip={chip} onChip={setChip}
      chips={[{id:"all",label:DRAWN_TEXT[lang as Lang].all,count:todo.length},{id:"due",label:t("chipDue"),count:todo.filter(d=>chipOf(d)==="due").length},{id:"soon",label:t("chipTooSoon"),count:todo.filter(d=>chipOf(d)==="soon").length},
       {id:"overdue",label:t("chipOverdue"),count:todo.filter(d=>chipOf(d)==="overdue").length},{id:"allergy",label:t("chipAllergy"),count:todo.filter(d=>chipOf(d)==="stop").length},{id:"pharmacy",label:t("chipPharmacy"),count:todo.filter(d=>chipOf(d)==="pharmacy").length}]}/>

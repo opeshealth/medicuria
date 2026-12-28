@@ -4,7 +4,7 @@
  * Their drawn head, buttons, columns and cards stay in place; no service lists handovers, ward orders or ward registers yet, so each shows one
  * honest "Not available yet" line and its buttons cannot be pressed (SpecPage). Contract sketches: docs/drawings/contracts-needed/14-wards-maternity.yaml.
  */
-import {ORDER_WORD,word} from "./ward-words";
+import {NO_WARDS,ORDER_WORD,word} from "./ward-words";
 import {ArrowLeftRight,ChartColumn,Check,ClipboardList,FileText,FlaskConical,Package,Play,Printer,Plus,Users} from "lucide-react";
 import {BedMark} from "../ui/BedMark";
 import dynamic from "next/dynamic";
@@ -164,7 +164,7 @@ function HandoverDetail({l}:{l:"en"|"fr"}){
  const [paper,setPaper]=useState(false);
  const rows=items.map(h=>({key:h.handoverId,cells:[factsOf(h)?.bed?<span key="b"><BedMark/>{bedOf(h)}</span>:"—",nameOf(h),alertsOf(h),state(h.status),
   <button key="o" type="button" className="button-secondary b" aria-pressed={shown?.handoverId===h.handoverId} onClick={()=>{setMsg(null);setOpen(h.handoverId);}}><FileText aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></button>]}));
- const failed=l==="fr"?"Les relèves n'ont pas pu être lues pour votre rôle.":"Handovers could not be read for your role.";
+ const failed=l==="fr"?"Les relèves n'ont pas pu être lues. Cela ne veut pas dire qu'il n'y en a pas. Rouvrez cette page.":"Handovers could not be read. This does not mean there is none. Open this page again.";
  return <Card id="wh-detail" title={w("Handover detail")} actions={<div className="cx-row">
   {!waitsFor&&<button type="button" className="button-primary b" disabled={!toAccept||busy} title={toAccept?undefined:off} onClick={()=>void accept()}><Check aria-hidden="true"/>{w("Accept")}</button>}
   <button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={!items.length} onClick={()=>setPaper(true)}><Printer aria-hidden="true"/>{w("Print")}</button></div>}>
@@ -354,16 +354,17 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  type Bd={bed:string;status:string;patientId?:string|null;encounterId?:string|null;meta?:{iso?:string;acuity?:string}|null};
  type R={key:string;bed:string;patientId:string;encounterId:string|null;alerts:string[];status:string};
  const [rows,setRows]=useState<R[]|"failed"|null>(null);const [q,setQ]=useState("");
+ const [notRead,setNotRead]=useState<string[]>([]),[noWard,setNoWard]=useState(false);
  const [turn,setTurn]=useState(0);useAutoRefresh(()=>setTurn(x=>x+1),rows!==null);
  const failed=()=>setRows(o=>Array.isArray(o)?o:"failed"); // a failed read keeps the beds shown
  useEffect(()=>{let live=true;void (async()=>{
   const occ=await bff<{wards?:{wardId:string;name:string}[]}>("beds","GET","occupancy");
   if(!occ.ok||!Array.isArray(occ.data?.wards)){if(live)failed();return;}
-  const out:R[]=[];
+  const out:R[]=[],unread:string[]=[];
   const ISO:Record<string,[string,string]>={CONTACT:["Contact isolation","Isolement contact"],DROPLET:["Droplet isolation","Isolement gouttelettes"],AIRBORNE:["Airborne isolation","Isolement air"]};
   const wards=occ.data.wards.slice(0,50),boards=await readBoards(wards.map(w=>w.wardId.toLowerCase()),id=>bff<{beds?:Bd[]}>("beds","GET","board/"+id));
   for(const [i,w] of wards.entries()){
-   const beds=boards[i];if(!beds){if(live)failed();return;}
+   const beds=boards[i];if(!beds){unread.push(w.name);continue;} // one ward that was not read never hides the patients of the others
    for(const x of beds)if(x.patientId){
     const al:string[]=[];
     if(x.meta?.iso&&x.meta.iso!=="NONE")al.push(tw(l,ISO[x.meta.iso]??[x.meta.iso,x.meta.iso]));
@@ -371,7 +372,9 @@ function WardInpatients({l}:{l:"en"|"fr"}){
     out.push({key:w.wardId+x.bed,bed:w.name+" · "+x.bed,patientId:x.patientId.toLowerCase(),encounterId:x.encounterId??null,alerts:al,status:x.status});
    }
   }
-  if(live)setRows(out);
+  if(!live)return;
+  if(wards.length&&unread.length===wards.length){failed();return;}
+  setNotRead(unread);setNoWard(!wards.length);setRows(out);
  })();return()=>{live=false;};},[l,turn]);
  const list=Array.isArray(rows)?rows:[];
  const who=usePatientIdentities(list.map(r=>r.patientId));
@@ -385,13 +388,14 @@ function WardInpatients({l}:{l:"en"|"fr"}){
  const open=(r:R)=>wardViewPath("record")+"?"+new URLSearchParams({patientId:r.patientId,bed:r.bed,...(r.encounterId?{encounter:r.encounterId}:{})}).toString();
  return <>
   <Head variant="stock" icon={Users} title={tw(l,["Inpatients","Patients hospitalisés"])} sub={tw(l,["By bed.","Par lit."])}/>
-  {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."])}</p>}
+  {rows==="failed"&&<p className="fnote" role="status">{tw(l,["The ward boards could not be read. This does not mean that nobody is in a bed. They are read again by themselves.","Les tableaux des services n’ont pas pu être lus. Cela ne veut pas dire qu’aucun lit n’est occupé. Ils sont relus automatiquement."])}</p>}
+  {Array.isArray(rows)&&notRead.length>0&&<p className="fnote" role="status">{tw(l,["These wards could not be read, so their patients are not listed: ","Ces services n’ont pas pu être lus, leurs patients ne sont donc pas listés : "])+notRead.join(", ")}</p>}
   <section className="cx-card cx-list" aria-label={tw(l,["Inpatients","Patients hospitalisés"])}>
    <div className="cx-bar fil"><SearchBox value={q} onChange={setQ} label={tw(l,["Search a bed or a patient","Rechercher un lit ou un patient"])}/>{Array.isArray(rows)&&<span className="cx-count">{shown.length} / {list.length}</span>}</div>
    {shown.length>0&&<Table caption={tw(l,["Inpatients","Patients hospitalisés"])} cols={[...cols.map(c=>tw(l,c)),""]} rows={shown.map(r=>({key:r.key,cells:[
      <span key="b"><BedMark/>{r.bed}</span>,<span key="p"><b>{patientLabel(who[r.patientId],l)}</b><SameNameNote is={same.get(r.patientId)} lang={l}/></span>,why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE),
      <a key="o" className="button-secondary b" href={open(r)}><Play aria-hidden="true"/><span>{tw(l,["Open","Ouvrir"])}</span></a>]}))}/>}
-   {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?<Empty>{w14(l,"Nothing here.")}</Empty>:null}
+   {rows===null?<Empty>{tw(l,["Loading…","Chargement…"])}</Empty>:shown.length===0&&rows!=="failed"?notRead.length?null:<Empty>{noWard?NO_WARDS[l]:w14(l,"Nothing here.")}</Empty>:null}
   </section>
   <div className="cx-row"><ListButtons l={l} file="inpatients" title={["Inpatients","Patients hospitalisés"]} cols={cols} rows={Array.isArray(rows)?shown.map(r=>[r.bed,patientLabel(who[r.patientId],l),why(r),r.alerts.join(" · ")||"—",tw(l,ST[r.status]??ST.IN_SERVICE)]):undefined}/></div>
  </>;

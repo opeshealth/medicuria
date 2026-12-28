@@ -164,7 +164,7 @@ function DispatchResponse(){
   try{
    const r=await call<{decision:string}>("trips/"+trip.trim()+"/dispatch-response",{accept:decision==="ACCEPT",reason:decision==="ACCEPT"?null:reason.trim()});
    // The outcome shown is the one the service recorded; any other answer is not presented as confirmed.
-   if(r?.decision!=="ACCEPTED"&&r?.decision!=="REJECTED")throw new Error("operations_unavailable");
+   if(r?.decision!=="ACCEPTED"&&r?.decision!=="REJECTED")throw new Error("operations_answer_lost");
    setNotice({kind:"ok",text:(r.decision==="ACCEPTED"?L.accept:L.reject)});
   }catch(err){setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
@@ -208,7 +208,7 @@ function TripEvent(){
   try{
    const r=await call<{duplicate:boolean}>("trips/"+trip.trim()+"/events",{type,occurredAt:p.occurredAt,
     latitude:lat===""?null:Number(lat),longitude:lon===""?null:Number(lon),source:"web-console",sourceEventId:p.id});
-   if(typeof r?.duplicate!=="boolean")throw new Error("operations_unavailable");
+   if(typeof r?.duplicate!=="boolean")throw new Error("operations_answer_lost");
    settle(pendingEvent);
    setNotice({kind:"ok",text:r.duplicate?t("trans.alreadyRecorded"):t("trans.recorded")});
   }catch(err){settle(pendingEvent,err);setNotice({kind:"error",text:message(err,t)});}

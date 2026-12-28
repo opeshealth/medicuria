@@ -18,7 +18,7 @@ export function staffPage(w:Director){
  const staffTile=(label:string,icon:LucideIcon,read:unknown,tone?:Kpi["tone"]):Kpi=>typeof read==="number"?{label,value:String(read),icon,tone}
   :read==="unplanned"?{label,value:"—",icon,tone:"off",hint:tr("No posts planned yet","Aucun poste planifié pour l’instant")}:{label,icon,...noFigure(read)};
  const staffCard=(items:[string,number][],empty:string,note?:string)=>staffFig===null?<Busy/>
-  :typeof staffFig!=="object"?<NotConnected why={tr("HR staff figures could not be read.","Les chiffres du personnel n’ont pas pu être lus.")}/>
+  :typeof staffFig!=="object"?<NotConnected title={tr("Not read","Non lu")} why={tr("HR staff figures could not be read.","Les chiffres du personnel n’ont pas pu être lus.")}/>
   :<><Bars items={items} empty={empty}/>{note&&<p className="fnote">{note}</p>}</>;
  /** The jobs behind the number of vacant posts. Posts are planned by Human Resources, so the panel says where. */
  const openPosts=()=>dialog(tr("Posts vacant","Postes vacants"),<>

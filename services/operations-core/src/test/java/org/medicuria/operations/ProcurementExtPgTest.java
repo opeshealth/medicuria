@@ -67,6 +67,20 @@ final class ProcurementExtPgTest {
  }
  private static String ref(String p){return p+"-"+UUID.randomUUID().toString().substring(0,8);}
 
+ /** Opening a requisition must not wait while somebody records a receipt or an invoice on it. */
+ @Test void aRequisitionIsShownWhileItIsLocked()throws Exception{
+  ready();var s=store();var p=new ProcurementService(s,new JdbcTemplate(ds));var x=new ProcurementExtService(s,new JdbcTemplate(ds),p);
+  UUID id=submitted(s,p,supplier(s),"cc-"+UUID.randomUUID()).id();
+  try(var writer=admin().getDataSource().getConnection();var lock=writer.prepareStatement("SELECT 1 FROM medicuria_operations.items WHERE id=? FOR UPDATE")){
+   writer.setAutoCommit(false);lock.setObject(1,id);assertTrue(lock.executeQuery().next());
+   var limit=java.time.Duration.ofSeconds(10);
+   assertEquals("SUBMITTED",assertTimeoutPreemptively(limit,()->p.read(officer(),id)).get("status"));
+   assertTrue(assertTimeoutPreemptively(limit,()->x.listQuotations(officer(),id)).isEmpty());
+   assertTrue(assertTimeoutPreemptively(limit,()->x.listDeclarations(officer(),id)).isEmpty());
+   assertNotNull(assertTimeoutPreemptively(limit,()->x.listReturns(officer(),id)));
+   writer.rollback();
+  }
+ }
  @Test void quotationsConflictDeclarationsAndOrderGate(){
   ready();var s=store();var p=new ProcurementService(s,new JdbcTemplate(ds));var x=new ProcurementExtService(s,new JdbcTemplate(ds),p);
   String centre="cc-"+UUID.randomUUID();

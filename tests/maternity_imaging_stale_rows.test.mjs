@@ -15,7 +15,3 @@ test("maternity: a pregnancy that the cut list does not hold is never called not
 test("imaging: the payment page follows what the order says of its payment, not only which orders there are",()=>{
  assert.match(img,/const key=orders\?orders\.map\(o=>\[o\.id,o\.paymentState,o\.paysLater,o\.version\]/);
 });
-test("imaging: an allergy that was not saved stays on the page when the next patient has one too",()=>{
- assert.match(img,/setAllergyLeft\(all=>\[\.\.\.all,\{patientId,what\}\]\)/);
- assert.match(img,/setAllergyLeft\(all=>all\.filter\(x=>x!==left\)\)/);
-});

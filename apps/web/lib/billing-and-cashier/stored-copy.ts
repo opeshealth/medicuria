@@ -19,6 +19,11 @@ const STAMP=/\b(\d{4}-\d{2}-\d{2})(?=(?: \d{2}:\d{2})?(?:$|\s))/g;
 const MAIN=/^(total|total owed|total dû|total counted|total compté|amount due|montant dû|net payable|net à payer|amount|montant|authorized amount|montant autorisé|amount deposited|montant versé|variance|écart|difference)$/i;
 /** Who or what a paper is about, for the box under its title. */
 const ABOUT=/^(patient reference|référence patient|encounter reference|référence de la rencontre|account|compte|insurer|assureur|claim|demande|till \/ shift|caisse \/ poste|cashier|caissier|invoice number|numéro de facture|receipt number|numéro de reçu)$/i,PATIENT=/^(patient reference|référence patient)$/i;
+/** Who did something. An older stored copy can hold the start of an account reference there: it is shown as words, never as a code. */
+const PERSON=/^(cashier|caissier|closed by|clôturé par|requested by|demandé par|approved by|approuvé par|settled by|réglé par)$/i,ACCOUNT=/^[0-9a-f]{8}(?:-[0-9a-f-]{27})?$/i;
+const personOr=(v:string,lang:PaperLang)=>!ACCOUNT.test(v)?v:lang==="en"?"name not available":lang==="fr"?"nom non disponible":"nom non disponible · name not available";
+/** An account or a visit has no number of its own: the paper says the short reference that the billing desk shows, never the long one of the service. */
+const REFERENCE=/^(account|compte|encounter reference|référence de la rencontre)$/i,LONG_REFERENCE=/^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 /** Values the service writes as a code. */
 const CODED=/^(status|statut|payment method|mode de paiement|account type|type de compte)$/i;
 const CODE=/code|réf|n°|number|numéro|reference|référence|journal/i;
@@ -57,7 +62,7 @@ export function storedCopyDoc(html:string,facts:StoredCopyFacts,{day=x=>x,origin
  const lang:PaperLang=facts.locale==="bi"||/ · /.test(said(root.querySelector(".lh-foot b")))?"both":page.documentElement.lang==="fr"?"fr":"en";
  const say=(k:Word)=>lang==="both"?(W[k][0]===W[k][1]?W[k][0]:W[k][1]+" · "+W[k][0]):W[k][lang==="fr"?1:0];
  const dated=(v:string)=>v.replace(STAMP,(_,d:string)=>day(d));
- const plain=(label:string|undefined,v:string)=>label&&names(CODED,label)?codeInWords(v,lang):v;
+ const plain=(label:string|undefined,v:string)=>label&&names(CODED,label)?codeInWords(v,lang):label&&names(PERSON,label)?personOr(v,lang):label&&names(REFERENCE,label)&&LONG_REFERENCE.test(v)?v.slice(0,8).toUpperCase():v;
  const cellOf=(v:string,strong=false):Cell=>v===BLANK?{blank:true}:strong?{text:dated(v),strong}:dated(v)||null;
 
  const title=said(root.querySelector(".lh-title h1"))||facts.title||code,number=said(root.querySelector(".lh-title p")).replace(/^N°\s*/,"")||null;
@@ -149,7 +154,7 @@ export function storedCopyDoc(html:string,facts:StoredCopyFacts,{day=x=>x,origin
   sections,signs:signs.length?signs:undefined,
   // On a roll the hospital's own width decides; a wide table turns the sheet.
   ...(roll?{}:{paper:(facts.paper==="A5"?"A5":"A4") as PaperSize}),...(wide&&!report?{orientation:"landscape" as const}:{}),
-  record:"stored",copyNumber:copy,checkCode:check.code,verifyUrl:check.path?origin+check.path:null,printedBy:check.by,printedAt:check.at?dated(check.at):null,footLines:check.lines,
+  record:"stored",copyNumber:copy,checkCode:check.code,verifyUrl:check.path?origin+check.path:null,printedBy:check.by&&personOr(check.by,lang),printedAt:check.at?dated(check.at):null,footLines:check.lines,
   file:[title,number].filter(Boolean).join(" ")};
 
  function tableOf(b:Extract<Block,{kind:"table"}>,name:string,heading?:string):Extract<Section,{type:"table"}>{

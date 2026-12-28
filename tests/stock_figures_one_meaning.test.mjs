@@ -39,7 +39,7 @@ test("the director reads cupboards, store and medicines as three figures; what i
  assert.equal(medicinesShort(book,[{productCode:"E1",status:"ACTIVE",onHand:"5",reserved:"0",unit:"BOX",expiryDate:"2028-01-01"}],[{productCode:"PARA",reorderLevel:"5"}],"2026-12-27"),1);
  const home=read("components/analytics/director/Home.tsx"),report=read("components/analytics/director/Reports.tsx");
  for(const src of [home,report])for(const w of ["Ward cupboards below their level","Armoires de service sous leur seuil","Store items at or below their reorder level","Medicines at or below their reorder level"])assert.ok(src.includes(w),w);
- assert.match(home,/stockShort\.medicines==="unread"/);assert.match(report,/typeof stockShort\.stores==="number"\?String\(stockShort\.stores\):notRead/);
+ assert.match(home,/notCounted\(stockShort\.medicines,"M13"\)/);assert.match(report,/typeof stockShort\.stores==="number"\?String\(stockShort\.stores\):notRead/);
 });
 test("the blood register offers, sends and names the products of the hospital",async()=>{
  Object.defineProperty(globalThis,"navigator",{value:{onLine:true},configurable:true});

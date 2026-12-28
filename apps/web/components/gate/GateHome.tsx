@@ -8,6 +8,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,DoorOpen,Eye,LogIn,LogOut,Plus,Search,TicketCheck,Trash2,Users,X} from "lucide-react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {LOST_CODE} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {call,type Failure} from "../../lib/hr/client";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {StateMessage} from "../dashboards/kit";
@@ -53,7 +55,7 @@ async function read<T>(path:string):Promise<Read<T>>{
 export function GateHome({user}:{user:string|null}){
  const [raw]=useShellLanguage();const lang=raw==="fr"?"fr":"en";const w=WORDS[lang];
  const seal=useHomeSeal();const profile=useFacilityProfile();
- const [passes,setPasses]=useState<Read<Pass>>({state:"loading"});const [blocked,setBlocked]=useState<Read<Blocked>>({state:"loading"});
+ const [passes,setPasses]=useState<Read<Pass>>({state:"loading"});const [here,setHere]=useState<Read<Pass>>({state:"loading"});const [blocked,setBlocked]=useState<Read<Blocked>>({state:"loading"});
  const [busy,setBusy]=useState("");const [said,setSaid]=useState<{ok:boolean;text:string}|null>(null);
  const [open,setOpen]=useState<"issue"|"find"|"cancel"|"block"|null>(null);const [unblock,setUnblock]=useState<Blocked|null>(null);
  // Cancelling a pass and the list of people not allowed in are rights of their own: known to be missing, their buttons are not shown.
@@ -62,13 +64,14 @@ export function GateHome({user}:{user:string|null}){
  // Open passes hold both lists: those not used yet and the visitors inside. Someone inside after the visit time comes from the second read.
  const load=useCallback(async()=>{
   const [p,on,b]=await Promise.all([read<Pass>("visitors/passes"),read<Pass>("visitors/on-site"),read<Blocked>("visitors/blocked")]);
-  setPasses(p.state!=="ok"?p:on.state!=="ok"?on:{state:"ok",maxHours:p.maxHours,items:[...p.items.filter(x=>x.status==="ISSUED"),...on.items]});setBlocked(b);},[]);
+  // One list that is not read leaves the other in use: visitors can still be let out while the expected ones are missing.
+  setPasses(p.state!=="ok"?p:{...p,items:p.items.filter(x=>x.status==="ISSUED")});setHere(on);setBlocked(b);},[]);
  useEffect(()=>{void load();const id=setInterval(()=>{if(document.visibilityState==="visible")void load();},30000);return()=>clearInterval(id);},[load]);
  // The hospital's own limit; 24 hours, its default, while the list has not been read.
  const longest=(passes.state==="ok"&&passes.maxHours)||24;
  const today=facilityToday(),items=passes.state==="ok"?passes.items:[];
- const expected=items.filter(p=>p.status==="ISSUED"&&(facilityDayOf(p.validFrom)??"")<=today),inside=items.filter(p=>p.status==="CHECKED_IN");
- const words=(code:string,details:string[]=[])=>code==="invalid_transition"&&details[0]&&w.gate[details[0]]?w.gate[details[0]]:w.errors[code]??w.error;
+ const expected=items.filter(p=>p.status==="ISSUED"&&(facilityDayOf(p.validFrom)??"")<=today),inside=(here.state==="ok"?here.items:[]).filter(p=>p.status==="CHECKED_IN");
+ const words=(code:string,details:string[]=[])=>code==="invalid_transition"&&details[0]&&w.gate[details[0]]?w.gate[details[0]]:w.errors[code]??(LOST_CODE.test(code)?answerLostText(lang):w.error);
  const step=async(p:Pass,way:"check-in"|"check-out")=>{
   setBusy(p.id);setSaid(null);
   const r=await call<Pass>("POST","visitors/passes/"+encodeURIComponent(p.code)+"/"+way);
@@ -100,11 +103,11 @@ export function GateHome({user}:{user:string|null}){
    <div className={css.actions}>{found.gateStatus==="VALID"?button(found,"check-in"):found.gateStatus==="CHECKED_IN"?button(found,"check-out"):null}
     {found.status==="ISSUED"&&(found.gateStatus==="VALID"||found.gateStatus==="NOT_YET_VALID")&&<SheetButton label={w.print} make={passSheet(found)} lang={lang} paper="80mm" doc="visitor-pass"/>}
     {found.status==="ISSUED"&&mayIssue&&<button type="button" className="button-secondary b" onClick={()=>setOpen("cancel")}><X aria-hidden="true"/>{w.cancel}</button>}</div></Card>}
-  <Kpis label={w.role} items={[{key:"e",icon:TicketCheck,label:w.expected,value:n(passes,expected.length),sub:w.passes},{key:"i",icon:DoorOpen,label:w.inside,value:n(passes,inside.length),sub:w.now},
+  <Kpis label={w.role} items={[{key:"e",icon:TicketCheck,label:w.expected,value:n(passes,expected.length),sub:w.passes},{key:"i",icon:DoorOpen,label:w.inside,value:n(here,inside.length),sub:w.now},
    {key:"b",icon:Ban,label:w.blocked,value:n(blocked,blocked.state==="ok"?blocked.items.length:0),sub:w.people}]}/>
   <Card id="gate-expected" title={w.expected} icon={TicketCheck} flush>{passes.state==="loading"?<StateMessage kind="loading" lang={lang} message={w.loading}/>:passes.state==="failed"?problem(passes)
    :expected.length===0?<Empty>{w.noneExpected}</Empty>:<Table caption={w.expected} cols={[w.visitor,w.going,w.until,""]} rows={expected.map(p=>({key:p.id,cells:[who(p),p.wardLabel??"—",showTime(p.validUntil),<span key="a" className={css.actions}><button type="button" className="button-secondary b" onClick={()=>show(p)}><Eye aria-hidden="true"/>{w.open}</button>{button(p,"check-in")}</span>]}))}/>}</Card>
-  <Card id="gate-inside" title={w.inside} icon={Users} flush>{passes.state==="loading"?<StateMessage kind="loading" lang={lang} message={w.loading}/>:passes.state==="failed"?problem(passes)
+  <Card id="gate-inside" title={w.inside} icon={Users} flush>{here.state==="loading"?<StateMessage kind="loading" lang={lang} message={w.loading}/>:here.state==="failed"?problem(here)
    :inside.length===0?<Empty>{w.noneInside}</Empty>:<Table caption={w.inside} cols={[w.visitor,w.going,w.since,""]} rows={inside.map(p=>({key:p.id,cells:[who(p),p.wardLabel??"—",
     <span key="s">{p.checkedInAt?showTime(p.checkedInAt):"—"}{Date.parse(p.validUntil)<Date.now()&&<small>{w.late}</small>}</span>,button(p,"check-out")]}))}/>}</Card>
   <Card id="gate-blocked" title={w.blocked} icon={Ban} flush actions={mayBlock&&blocked.state==="ok"?<button type="button" className="button-secondary b" onClick={()=>setOpen("block")}><Plus aria-hidden="true"/>{w.add}</button>:undefined}>{blocked.state==="loading"?<StateMessage kind="loading" lang={lang} message={w.loading}/>:blocked.state==="failed"?problem(blocked)

@@ -6,6 +6,7 @@
  *    doctor ordered), own blood requests, own referrals, own documents (drafts included), own incidents.
  *  - Of the moment of printing: the queue, the results to review, the doctor's tasks, stays, follow-ups and handovers.
  */
+import {readTwice} from "../../../../lib/read-again.mjs";
 import {stillReading} from "../../../../lib/dashboards/report-reading.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {SOURCES,parsePlacement,resultsToReview,type Placement,type Result} from "../../../../lib/dashboards/doctor.mjs";
@@ -80,7 +81,7 @@ function usePerKey<T>(keys:readonly string[],url:(k:string)=>string,parse:(b:unk
   if(!key)return;const c=new AbortController(),queue=key.split(",");
   const work=async()=>{for(let k=queue.shift();k&&!c.signal.aborted;k=queue.shift()){
    const id=k;let v:T|"unread"="unread";
-   try{const r=await fetch(url(id),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])});
+   try{const r=await readTwice(()=>fetch(url(id),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])}).catch(()=>new Response(null,{status:504})),{stopped:()=>c.signal.aborted});
     if(r.status===404)v=none;else if(r.ok)v=parse(await r.json())??"unread";}catch{/* unread */}
    if(!c.signal.aborted)setFound(p=>({...p,[id]:v}));
   }};
@@ -104,7 +105,8 @@ function useOwnDocuments(from:string|null,to:string|null):{phase:ReadPhase;rows:
   void (async()=>{
    const rows:OwnDocument[]=[];let complete=false;
    try{for(let page=0;page<20&&!complete;page++){
-    const r=await fetch(ownDocumentsUrl({from,to,page,size:100}),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])});
+    const r=await readTwice(()=>fetch(ownDocumentsUrl({from,to,page,size:100}),{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",redirect:"error",signal:AbortSignal.any([c.signal,AbortSignal.timeout(10000)])}).catch(()=>new Response(null,{status:504})),{stopped:()=>c.signal.aborted});
+    if(c.signal.aborted)return;
     const b=r.ok?parseOwnDocuments(await r.json()):null;
     if(!b){setState({phase:r.status===401?"login":r.status===403||r.status===404?"denied":"failed",rows:[],complete:false});return;}
     rows.push(...b.items);complete=rows.length>=b.total||!b.items.length;

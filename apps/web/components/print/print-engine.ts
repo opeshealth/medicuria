@@ -267,7 +267,7 @@ function layOnce(d:Document,root:HTMLElement,asked:PrintJob):Laid&{bare?:boolean
  const turn=(whole=!pages.length)=>{
   const head=whole?first:next,page=element(d,`<section class="mp-page mc-lh-paper${roll?" mp-roll":""}" data-size="${paper}" style="width:${widthMm()}mm;${roll?"":`height:calc(${height/MM}mm - .4px);`}padding:${top}px ${side}px"></section>`);
   if(job.hospital.sealWatermark&&!doc.plain&&!roll)page.append(...markupNodes(d,renderHtml(watermarkNode(job.hospital))));
-  if(doc.mark)page.append(element(d,`<div class="mp-mark" aria-hidden="true">${esc(doc.mark).replace(" · ","<br>")}</div>`));
+  if(doc.mark)page.append(element(d,`<div class="mp-mark" aria-hidden="true">${esc(doc.mark).replace(doc.mark.includes(" / ")?" / ":" · ","<br>")}</div>`));
   page.append(head.cloneNode(true));
   body=page.appendChild(element(d,`<div class="mp-body"></div>`));
   page.append(...[...foot.cloneNode(true).childNodes]);
@@ -417,6 +417,8 @@ function layOutLabel(d:Document,root:HTMLElement,sheets:HTMLElement,rule:HTMLSty
  for(let z=1;z>.45&&(high(fit)>room||fit.scrollWidth>fit.clientWidth+1);z-=.05)fit.style.zoom=String(z);
  }
  rule.textContent=`@page{size:${width}mm ${height}mm;margin:0}${noBrowserPages}`;
+ // "On screen" shows the words of a label too; without this it was an empty window.
+ root.append(readView(d,job));
  return {pages:labels.length,paper:"A4",orientation:width>height?"landscape":"portrait",width:width*MM};
 }
 /** The same words to read on a small screen: no letterhead, no marks, no footer, no page breaks. */

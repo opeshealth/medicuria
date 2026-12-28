@@ -3,7 +3,7 @@
  * the operations service through its proxy. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,unlessLost} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useState} from "react";
 import type {ReactNode} from "react";
@@ -126,7 +126,7 @@ function useAction(onDone:()=>void){
  const run=useCallback(async(op:()=>Promise<unknown>,ok:string)=>{
   setBusy(true);setNotice("");
   try{await op();setNotice(ok);onDone();}
-  catch(e){setNotice(t("asset.notCompleted",{detail:failure(e,t)}));}
+  catch(e){setNotice(unlessLost((e as Error)?.message,langOf(t),t("asset.notCompleted",{detail:failure(e,t)})));}
   finally{setBusy(false);}
  },[onDone,t]);
  return {busy,notice,run};

@@ -4,6 +4,7 @@
  */
 import {IntentKeys,intentOf} from "../billing-and-cashier/intent-key.ts";
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice} from "../read-again.mjs";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const hex=/^[0-9a-f]{64}$/;
 export const ident=/^[A-Za-z0-9_.-]{1,64}$/;
@@ -41,7 +42,12 @@ function csrf(){
 }
 /** Keys for writes the server has not confirmed yet: a retry of the same request reuses its key; new inputs get a new one. */
 const intents=new IntentKeys();
-export async function api<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>}):Promise<Result<T>>{
+type ApiOptions={body?:unknown;query?:Record<string,number|string>};
+/** One call to the insurance service. A read without an answer (the first one after a quiet time is slow) is asked once more by itself; a save never is. */
+export async function api<T>(method:"GET"|"POST",route:string,opts?:ApiOptions):Promise<Result<T>>{
+ return method==="GET"?readTwice(()=>apiOnce<T>(method,route,opts),{stopped:()=>typeof navigator!=="undefined"&&navigator.onLine===false}):apiOnce<T>(method,route,opts);
+}
+async function apiOnce<T>(method:"GET"|"POST",route:string,opts?:ApiOptions):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));

@@ -40,7 +40,7 @@ import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {sendVisit,type VisitJob} from "./visit-job";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
@@ -95,14 +95,14 @@ const P={
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
   cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Pay later needs an emergency visit and a reason",choosePay:"Choose how this visit is paid",chooseService:"Choose the service",sentCashier:"Sent to cashier",joinedQueue:"{n} joined the triage queue",
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
-  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
+  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stUnread:"This page could not be read",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",reasonAtTriage:"The triage nurse asks for the reason. To write it here, the hospital adds a written question to the consultation point.",add:"Add",walkNeed:"Enter the name, service and reason",walkNeedShort:"Enter the name and the service",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
   arriveAt:"Give a queue number",arrivePoint:"This service has no check-in point yet. Choose where the patient waits.",arriveNumber:"{p} marked as arrived. Number {n}",arriveKept:"The appointment is marked Arrived, but no queue number was given. Open it and press Give a queue number.",arriveNotToday:"Only an appointment of today that is marked Arrived gets a queue number.",chooseReason:"Choose a reason",
   noQueue:"The queue cannot be changed from your role.",holdExpired:"Request expired while waiting",sendAgain:"Send again",sentAgain:"{n} was sent to the queue again",hadTicket:"This person already has ticket {n}, still open. No new number was given.",queueNotFound:"This ticket is not in a queue you can change.",triageFirst:"The triage nurse sees this patient first. Then you can call.",
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
-  scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
+  scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",lost:answerLostText("en"),answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
   askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",changeLink:"Change",searchCut:"Only the first 20 records are shown. Add the date of birth to find the others.",
   noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved; what you typed is still here. Wait a moment, then press Save patient again.",searchWaiting:"Many patient searches were made in this minute. Medicuria tries again by itself in a few seconds. Leave this page open; nothing you typed is lost.",changedWhileChecking:"The details changed during the check. Nothing was saved. Press Save patient again.",notChecked:" The check for an existing record could not be made. Look for a second record when there is time.",other:"Search by other details",
@@ -164,14 +164,14 @@ const P={
   arrivals:"Arrivées",arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
   cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Le paiement différé exige une visite d’urgence et un motif",choosePay:"Choisissez comment cette visite est payée",chooseService:"Choisissez le service",sentCashier:"Envoyé à la caisse",joinedQueue:"{n} est dans la file du triage",
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
-  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
+  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stUnread:"Cette page n’a pas pu être lue",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",reasonAtTriage:"L’infirmier du triage demande le motif. Pour l’écrire ici, l’hôpital ajoute une question écrite au point de consultation.",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",walkNeedShort:"Saisissez le nom et le service",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
   arriveAt:"Donner un numéro",arrivePoint:"Ce service n’a pas encore de point d’accueil. Choisissez où le patient attend.",arriveNumber:"{p} noté comme arrivé. Numéro {n}",arriveKept:"Le rendez-vous est noté Arrivé, mais aucun numéro n’a été donné. Ouvrez-le et appuyez sur Donner un numéro.",arriveNotToday:"Seul un rendez-vous du jour noté Arrivé reçoit un numéro.",chooseReason:"Choisissez un motif",
   noQueue:"Votre rôle ne permet pas de modifier la file.",holdExpired:"Demande expirée pendant l’attente",sendAgain:"Renvoyer",sentAgain:"{n} a été renvoyé dans la file",hadTicket:"Cette personne a déjà le ticket {n}, encore ouvert. Aucun nouveau numéro n’a été donné.",queueNotFound:"Ce ticket n’est pas dans une file que vous pouvez modifier.",triageFirst:"L’infirmier du triage voit d’abord ce patient. Vous pourrez ensuite l’appeler.",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
-  scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
+  scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",lost:answerLostText("fr"),answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
   askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",changeLink:"Changer",searchCut:"Seuls les 20 premiers dossiers sont affichés. Ajoutez la date de naissance pour trouver les autres.",
   noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré ; votre saisie est toujours là. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",searchWaiting:"Beaucoup de recherches de patients ont été faites en une minute. Medicuria réessaie automatiquement dans quelques secondes. Laissez cette page ouverte ; votre saisie n’est pas perdue.",changedWhileChecking:"Les informations ont changé pendant la vérification. Rien n’a été enregistré. Appuyez de nouveau sur Enregistrer le patient.",notChecked:" La recherche d’un dossier existant n’a pas pu être faite. Cherchez un éventuel deuxième dossier dès que possible.",other:"Chercher par d’autres informations",
@@ -281,7 +281,8 @@ function RecordCharts({t,canRegistry,canOhn}:{t:T;canRegistry:boolean;canOhn:boo
  </>;
 }
 function refusal(t:T,r:{status:number;error:string}){
- return r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
+ // A lost answer may well be saved: never "Not recorded".
+ return LOST_CODE.test(r.error)?t.lost:r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
   :r.error==="appointment_not_today"||r.error==="appointment_not_arrived"?t.arriveNotToday
   :r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
 }
@@ -300,12 +301,18 @@ const arrivalsOf=(day:DayState)=>day.kind==="ready"?day.day.arrivals:[];
 const usualPoint=(points:(ActivePoint&RoomStaff)[])=>usualRoom(points);
 /** The rooms to choose from, those with a doctor first; the staff of a room is known only where this job may read the consultation points. */
 const pointsOf=(ctx:DeskCtx):(ActivePoint&RoomStaff)[]=>ctx.day.kind==="ready"?doctorRoomsFirst(withRoomStaff(ctx.day.day.points??[],ctx.points.kind==="ready"?ctx.points.points:null)):[];
+/** Said where a consultation must be chosen and none is open. Only when the service named the points: an older one that does not is not "none". */
+function NeedPoint({ctx}:{ctx:DeskCtx}){
+ return ctx.day.kind==="ready"&&ctx.day.day.points?.length===0?<NoPointNote lang={ctx.lang} canManage={ctx.points.kind==="ready"&&ctx.points.canManage===true}/>:null;
+}
 /** Said under the list when no doctor will see the patient in the chosen room. */
 const RoomNote=({rooms,chosen,lang}:{rooms:(ActivePoint&RoomStaff)[];chosen:string;lang:Lang})=>{const said=roomWarning(rooms,chosen,lang);return said?<p className="cx-note urg" role="status" data-room-without-doctor="">{said}</p>:null;};
+/** "No connection" is said only when the computer has no network; a service that did not answer is a page that could not be read. */
+const noNetwork=()=>typeof navigator!=="undefined"&&navigator.onLine===false;
 function DayProblem({ctx,t}:{ctx:DeskCtx;t:T}){
  // The drawing's STATES card: icon, title, sentence, Retry. "signedout" (401) is told from "denied" (403) when the day state carries it.
  const kind:string=ctx.day.kind;
- const [I,title,sub]:[LucideIcon,string,string]=kind==="loading"?[LoaderCircle,t.loading,t.stLoading]:kind==="failed"?[WifiOff,t.stOffline,t.stOfflineSub]
+ const [I,title,sub]:[LucideIcon,string,string]=kind==="loading"?[LoaderCircle,t.loading,t.stLoading]:kind==="failed"?noNetwork()?[WifiOff,t.stOffline,t.stOfflineSub]:[RefreshCw,t.stUnread,t.stReadFailed]
   :kind==="signedout"?[Lock,t.stOut,t.stOutSub]:[ShieldX,t.stDenied,t.stDeniedSub];
  return <div className="cx-card cx-empty" role={kind==="loading"?"status":"alert"} data-reception-day-state={kind}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={()=>void ctx.read()}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
@@ -384,7 +391,7 @@ function useQueueDesk(ctx:DeskCtx,t:T){
    await Promise.all([read(),ctx.read()]);return true;
   }
   if(out.kind==="stale"){kept.current=null;setError(t.stale);await Promise.all([read(),ctx.read()]);return false;}
-  if(out.kind==="unreachable"){setError(t.unknown);return false;}
+  if(out.kind==="unreachable"){setError(t.lost);return false;}
   kept.current=null;setError(out.status===403||out.status===404?t.forbidden:t.unknown);return false;
  }
  return {entries,phase:state.phase,busy,error,act,setError,said,setSaid};
@@ -426,7 +433,7 @@ const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{doo
  signs:["Réception · Reception"]};};
 /** Payment states the queue gate counts as cleared (the same words the triage reads use): paid, insured, approved credit or
  *  exemption, not required by the hospital's rule, or an emergency called without a payment check. */
-const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
+export const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
 /** The drawn step 2 codes (V521), in the drawn words' order (t.visitTypes / t.payments). */
 const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER"];
 /** Arrival paymentState codes in plain words (arrivals read); an older or unknown code is shown as its own words. */
@@ -436,7 +443,7 @@ const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No
  NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"},CREDIT:{en:"On credit",fr:"À crédit"},EXEMPT:{en:"Exempt from payment",fr:"Exonéré de paiement"},
  EMERGENCY_BYPASS:{en:"No payment needed",fr:"Pas de paiement requis"},PAYMENT_NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"}};
 const DEFERRED_PAY=new Set(["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"]);
-const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
+export const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
  * The drawn "Cashier confirmed" (arrBtns, state pay), as a real read: the queue entry's paymentState is the billing answer the
  * gate holds for this ticket. Cleared shows the drawn confirmed state; anything else stays drawn and switched off, saying what
@@ -573,7 +580,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
   <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
   <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
   <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
-  <RoomNote rooms={points} chosen={point} lang={lang}/>
+  <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
   {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
@@ -645,7 +652,7 @@ function VisitFields({ctx,t,visit:v,patient}:{ctx:DeskCtx;t:T;visit:VisitChoice;
    {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service}><select className="in" value={v.point} onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
     {own&&<option value={own.pointId}>{(lang==="fr"?own.pointNameFr:own.pointNameEn)||"—"}</option>}
     {points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>}
-   <RoomNote rooms={points} chosen={v.point} lang={lang}/>
+   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={v.point} lang={lang}/>
    {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
    <Field label={t.visitType}><select className="in" value={v.type} onChange={e=>v.setType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
    <Field label={t.payment}><select className="in" value={v.pay} onChange={e=>v.choosePay(e.target.value)} data-reception-payment-intent>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
@@ -1042,7 +1049,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const job=p.job,r=await sendVisit(job);
    if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,job.pay,r.number,r.to);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
    else{
-    left.push(fill(w.visit,{w:r.reply.status?refusal(t,r.reply):w.noAnswer}));
+    left.push(fill(w.visit,{w:r.reply.status&&!LOST_CODE.test(r.reply.error)?refusal(t,r.reply):w.noAnswer}));
     // Refused before any arrival was made: the corrected choices go with a new command. Without an answer the same command is sent again.
     p.again=r.refused;
    }
@@ -1355,7 +1362,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   let r=confirm?await send("appointments/"+confirm.id+"/confirm",{expectedVersion:confirm.version}):null;
   if(!r||r.ok)r=await send(route,body);
   setBusy("");
-  if(!r.ok)setError(r.status===409?conflictText(w,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:t.unknown);
+  if(!r.ok)setError(r.status===409?conflictText(w,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:LOST_CODE.test(r.error)?t.lost:t.unknown);
   else if(route.endsWith("/reminders"))setSaid(t.reminderSaid);
   else if(route.endsWith("/accept"))setSaid(t.booked);
   setActed(n=>n+1);
@@ -1376,7 +1383,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!r.ok){
    setSel(id);
    if(r.error==="point_required"){setAtPoint("");setAskPoint(id);}
-   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"?refusal(t,r):t.arriveKept);
+   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"||LOST_CODE.test(r.error)?refusal(t,r):t.arriveKept);
    await cur.read();return;
   }
   delete keys.current[key];setAskPoint(null);markSaved();
@@ -1426,7 +1433,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <p className="g">{t.arrivePoint}</p>
   <Field label={t.service}><select className="in" value={atPoint} onChange={e=>setAtPoint(e.target.value)}><option value="">{t.choose}</option>
    {pointsOf(ctx).map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
-  <RoomNote rooms={pointsOf(ctx)} chosen={atPoint} lang={lang}/>
+  <NeedPoint ctx={ctx}/><RoomNote rooms={pointsOf(ctx)} chosen={atPoint} lang={lang}/>
  </FormCard>;
  const apptPanel=(r:SRow)=><ApptPanel key={r.id} r={r} t={t} lang={lang} acted={acted} staffName={id=>staffDir.find(id)?.displayName||""} name={nameOf(r)} badge={badge(r.status)}
   when={r.starts_at?dmy(facilityDay(new Date(r.starts_at),ctx.timeZone))+" "+time(r.starts_at):"—"}
@@ -1980,7 +1987,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
 function StateCard({phase:read,signedOut,t,retry,offline}:{offline?:string;phase:string;signedOut?:boolean;t:T;retry:()=>void}){
  const phase=signedOut?"signedout":read;
  const [I,title,sub]:[LucideIcon,string,string]=phase==="loading"?[LoaderCircle,t.loading,t.stLoading]:phase==="signedout"?[Lock,t.stOut,t.stOutSub]
-  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:[WifiOff,t.stOffline,offline??t.stOfflineSub];
+  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:noNetwork()?[WifiOff,t.stOffline,offline??t.stOfflineSub]:[RefreshCw,t.stUnread,t.stReadFailed];
  return <div className="cx-card cx-empty" role={phase==="loading"?"status":"alert"} data-reception-state={phase}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={retry}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
 }
@@ -2016,7 +2023,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }
   const key=keys.get(m.item_id)??newIntentKey();keys.set(m.item_id,key);
   const r=await postJson("/api/operations/proxy/connectors/M37/"+encodeURIComponent(m.item_id)+"/acknowledge",{},key);
-  if(r.ok)keys.delete(m.item_id);else setError(r.status===403?t.forbidden:t.unknown);
+  if(r.ok)keys.delete(m.item_id);else setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?t.lost:t.unknown);
   await read();
  }
  // A text of the system comes in both languages: the desk sees one. A colleague's message stays as written.
@@ -2280,7 +2287,7 @@ function ConsentFollowups({follow,lang,t,onClosed,timeZone}:{follow:FollowState;
   const intent=f.id+":"+f.version+":"+r0;keys.current[intent]??=uuidV4();
   try{
    const r=await privacyCall("POST","consent-followups/"+f.id+"/close",{key:keys.current[intent],body:{expectedVersion:f.version,reason:r0}});
-   if(!r.ok){setError(t.refused+(r.status===403?t.forbidden:r.status===409||r.code==="stale_revision"?t.stale:t.unknown));return;}
+   if(!r.ok){setError(LOST_CODE.test(r.code)?t.lost:t.refused+(r.status===403?t.forbidden:r.status===409||r.code==="stale_revision"?t.stale:t.unknown));return;}
    setNote(t.followClosed);onClosed();
   }finally{setBusy("");}
  }
@@ -2474,7 +2481,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy(true);setError("");
   const r=await incidentsCall("POST","reports",built.body);
   setBusy(false);
-  if(!r.ok){setError(t.refused+(r.status===403?t.forbidden:t.unknown));return;}
+  if(!r.ok){setError(LOST_CODE.test(r.error)?t.lost:t.refused+(r.status===403?t.forbidden:t.unknown));return;}
   intent.current=null;setKind("");setSev("");setWhat("");setShowForm(false);setSaid(t.incSentMsg);setTick(n=>n+1);
  }
  const rows=read.rows??[];

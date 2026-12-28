@@ -1,6 +1,8 @@
 "use client";
 /** Hospital rules for evidence documents, shown inside EvidencePanel: accepted issuers and longest validity. Calls the evidence service through
  * lib/evidence/client; the proposer cannot approve. */
+import {mayBeSaved} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {Check,RefreshCw,Send,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -57,7 +59,7 @@ export function EvidenceSettings({module,lang}:{module:Module;lang:Lang}){
  const settle=async(intent:string,r:{ok:true;value:View}|{ok:false;status:number;code:string})=>{
   setBusy(false);
   if(r.ok){attempts.current.delete(intent);setView(r.value);setNotice(t.done);return true;}
-  setError(t.errors[r.code]??t.failed);return false;
+  setError(t.errors[r.code]??(mayBeSaved(r)?answerLostText(lang):t.failed));return false;
  };
  const propose=async(key:EvidenceSettingRow["key"])=>{
   const d=drafts[key]??{value:"",reason:""};

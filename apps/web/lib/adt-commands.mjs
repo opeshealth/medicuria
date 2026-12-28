@@ -20,6 +20,9 @@ const OPERATIONS=new Map([
  ["encounter.request_admission",{keys:["reason"],valid:i=>reasonText(i.reason),capabilities:[],or:"maternity:write"}],
  ["encounter.approve_admission",{keys:[],valid:()=>true,capabilities:["encounter.admission.approve"]}],
  ["encounter.assign_clinician",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
+ // An accepted doctor handover: the receiver joins the care team, then answers for the visit.
+ ["encounter.join_team",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:[]}],
+ ["encounter.change_responsible",{keys:["clinicianId"],valid:i=>canonical(i.clinicianId),capabilities:["encounter.assign"]}],
  ["encounter.propose_bed",{keys:["bedId"],valid:i=>canonical(i.bedId),capabilities:[]}],
  ["encounter.release_bed_proposal",{keys:[],valid:()=>true,capabilities:[]}],
  ["encounter.request_transfer",{keys:["destinationId"],valid:i=>canonical(i.destinationId),capabilities:[]}],

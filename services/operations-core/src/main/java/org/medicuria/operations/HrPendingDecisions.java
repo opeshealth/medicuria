@@ -63,9 +63,10 @@ public class HrPendingDecisions {
   return read("/api/v1/hr/staff-directory",hrToken,MAX_DIRECTORY).map(items->{
    Map<UUID,String> out=new HashMap<>();
    for(JsonNode i:items){
-    String name=i.path("display_name").asString("").strip();
-    if(name.isEmpty()||!i.hasNonNull("user_ref"))continue;
-    try{out.put(UUID.fromString(i.path("user_ref").asString()),name);}catch(IllegalArgumentException notAnAccount){/* a person without a sign-in signs no paper */}
+    // HR writes its fields as displayName and userRef (its Db.row), like every other answer read here.
+    String name=i.path("displayName").asString("").strip();
+    if(name.isEmpty()||!i.hasNonNull("userRef"))continue;
+    try{out.put(UUID.fromString(i.path("userRef").asString()),name);}catch(IllegalArgumentException notAnAccount){/* a person without a sign-in signs no paper */}
    }
    return out;
   });

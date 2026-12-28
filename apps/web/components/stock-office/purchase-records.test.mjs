@@ -59,6 +59,7 @@ const rows={
  supplied:{products:[{stockItemId:id(7),description:"Gloves",unit:"box",lastQuantity:5,lastPriceMinor:1000,currency:"XAF",orderedAt:"2026-12-20T08:00:00Z",purchaseRef:"PO-1",itemId:id(9),orders:2}],quotations:[{itemId:id(9),quoteRef:"Q-1",title:"Gloves",amountMinor:5000,currency:"XAF",validUntil:"2027-01-31",expired:false,recordedAt:"2026-12-19",ordered:true}],
   batches:[{lot:"L-1",description:"Gloves",expiryDate:"2028-01-31",accepted:4,receiptRef:"GRN-1",itemId:id(9),receivedAt:"2026-12-23T08:00:00Z"}]},
  ["M21/procurement/"+id(9)]:{status:"ORDERED",lines:[{lineNo:1,description:"Gloves",quantity:5,unitPriceMinor:1000}],orderedMinor:"5000",acceptedMinor:"4000",receipts:[{receipt_ref:"GRN-1",line_no:1,quantity_received:5,quantity_accepted:4,condition_code:"DAMAGED"}],invoice:{invoice_ref:"INV-1",amount_minor:5000,currency:"XAF"},threeWayAgrees:false},
+ ["M21/items/"+id(9)]:{status:"ORDERED",fields:{description:"Ward B has none left",currency:"XAF"}},
  "goods-receipt-document/GRN-1":{purchaseRef:"PO-1",supplierRef:id(1),receivedAt:"2026-12-23T08:00:00Z",lines:[{lineNo:1,quantityReceived:5,quantityAccepted:4,condition:"DAMAGED",stockItemId:id(7),lot:"L-1",expiryDate:"2028-01-31"}]},
  "office/linked-records":{links:[],buyingHidden:false},
 };
@@ -85,6 +86,8 @@ const TABS={"Business information":["N-1","Bonanjo","Approved"],Contacts:["Mr Te
  "Purchase orders":["PO-1","CT-1","New requisition"],"Balance and payments":["2 500 XAF","CHQ-7","Cheque","Not entered"],Invoices:["INV-1","3 000 XAF","Part paid","Record payment","A credit note was received"],Receipts:["RC-7"],"Returns and claims":["RET-1","CN-1","Damaged"],Documents:["Tax clearance","Valid","CT-1"]};
 test("the supplier's profile shows every part of the record, and each row leads to it",async()=>{
  const {host,close}=await draw(file,"SupplierDetail",{supplierId:id(1)},h=>/Invoices/.test(h.textContent)&&/N-1/.test(h.textContent));
+ // The change that waits for its confirmation is said with its new value, above the details that still count.
+ assert.match(plain(host.querySelector("[data-change-waiting]")),/waits to be confirmed.*Address: Not yet/);
  const all=new Set();
  for(const [tab,words] of Object.entries(TABS)){await press(host,tab);const box=host.querySelector("[data-supplier-tab]"),said=plain(box);
   for(const x of words)assert.ok(said.includes(x),tab+": "+x+" is not in: "+said.slice(0,400));
@@ -92,6 +95,10 @@ test("the supplier's profile shows every part of the record, and each row leads 
  for(const x of ["purchase-orders/"+id(9),"purchase-orders/"+id(9)+"#invoice","quotations/"+id(9),"suppliers/"+id(1)+"/statement"])assert.ok(all.has("/workforce/procurement/"+x),x);
  for(const x of ["receiving-queue/"+id(9)+"/GRN-1","items/"+id(7),"batch-trace/L-1"])assert.ok(all.has("/workforce/stores/"+x),x);
  close();
+});
+test("the page of a purchase request says why it was asked",async()=>{
+ const {host,close}=await draw(file,"RequisitionDetail",{itemId:id(9),kind:"requisition"},h=>/Reason/.test(h.textContent));
+ assert.ok(plain(host).includes("Ward B has none left"));assert.match(plain(host),/Ordered5 000 XAF/);close();
 });
 test("a payment of an invoice is sent once with its amount, and an amount that cannot be read is refused",async()=>{
  sent.length=0;const {host,close}=await draw(file,"RequisitionDetail",{itemId:id(9),kind:"order"},h=>/Record payment/.test(h.textContent));
@@ -107,7 +114,7 @@ test("money and its button stay away from a job without the right, and a lost re
  held=["m21:read"];lost.add("supplied");
  const {host,close}=await draw(file,"SupplierDetail",{supplierId:id(1)},h=>/N-1/.test(h.textContent));
  assert.doesNotMatch(host.textContent,/Balance and payments|Record payment|New contract/);
- await press(host,"Products supplied");assert.match(host.querySelector("[data-supplier-tab]").textContent,/could not be read/);close();
+ await press(host,"Products supplied");/* the reading is asked once more by itself first */for(let n=0;n<40&&!/could not be read/.test(host.querySelector("[data-supplier-tab]").textContent);n++)await wait(100);assert.match(host.querySelector("[data-supplier-tab]").textContent,/could not be read/);close();
  const list=await draw(pages,"StockDrawnPage",{page:"suppliers"},h=>h.querySelector("tbody tr"));assert.doesNotMatch(list.host.textContent,/Register supplier/);list.close();
  held=["m21:match","m21:order","m21:create","m21:qualify"];lost.clear();
 });
@@ -158,5 +165,8 @@ test("paid, part paid and not paid come from the two figures of the service; a m
  assert.deepEqual([[5000,5000],[5000,1],[5000,0],[5000,undefined]].map(([a,p])=>w.paidWord(w.paidState({amountMinor:a,paidMinor:p}),false)),["Paid","Part paid","Not paid","—"]);
  for(const [state,said] of [["RECEIVED",true],["REPLACED",false],["EXPECTED",false]])assert.equal(!!w.creditWords([{creditState:state}],false),said,state);
  assert.match(w.creditWords([{creditState:"RECEIVED"}],true),/^Un avoir a été reçu/);assert.equal(w.creditWords(null,true),undefined);
+ // An order that is decided offers no second decision; goods that came cannot be cancelled away.
+ assert.deepEqual(w.orderOmit({status:"ORDERED"}),[]);assert.deepEqual(w.orderOmit({status:"ORDERED",decision:"ORDER_APPROVAL"}),["pook","pono"]);
+ assert.deepEqual(w.orderOmit({status:"ORDERED",decision:"ORDER_CANCEL"}),["pook","pono","pocancel"]);assert.deepEqual(w.orderOmit({status:"RECEIVED",decision:"ORDER_APPROVAL"}),["pook","pono","pocancel"]);
  assert.equal(w.stillComing({status:"ORDERED",decision:"ORDER_CANCEL"}),false);assert.equal(w.stillComing({status:"ORDERED",decision:"ORDER_APPROVAL"}),true);
 });

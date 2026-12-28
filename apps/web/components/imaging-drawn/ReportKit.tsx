@@ -105,6 +105,8 @@ type Rec=Record<string,unknown>;
 const str=(v:unknown)=>v===null||v===undefined||v===""?"":typeof v==="boolean"?(v?"✓":"✗"):String(v);
 const at=(v:unknown)=>{const t=str(v);return t?showTime(t,{zone:true}):"";};
 const answers=(v:unknown):Rec=>{if(typeof v==="string"){try{const o=JSON.parse(v);return o&&typeof o==="object"?o as Rec:{};}catch{return {};}}return v&&typeof v==="object"?v as Rec:{};};
+/** A yes or no in words: a cross alone could be read as "chosen". */
+const yes=(v:unknown,fr:boolean):unknown=>typeof v==="boolean"?v?(fr?"Oui":"Yes"):(fr?"Non":"No"):v;
 /** Rows of one imaging document, read only from the request record the M12 service returned. Empty values are left out; nothing is invented. */
 export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
  const w=(en:string,f:string)=>fr?f:en;
@@ -112,13 +114,13 @@ export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
  const alerts=(d.criticalAlerts??[]) as Rec[];
  const base:[string,unknown][]=[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Modality","Modalité"),d.modalityCode]];
  const rows:Record<string,[string,unknown][]>={
-  request:[...base,[w("Priority","Priorité"),d.priority],[w("Clinical indication","Indication clinique"),d.indication],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],[w("Requested by","Demandé par"),d.requesterId],[w("Requested at","Demandé le"),at(d.createdAt)]],
+  request:[...base,[w("Priority","Priorité"),d.priority],[w("Clinical indication","Indication clinique"),d.indication],[w("Contrast required","Produit de contraste requis"),yes(d.contrastRequired,fr)],[w("Requested by","Demandé par"),d.requesterId],[w("Requested at","Demandé le"),at(d.createdAt)]],
   slip:book?[...base,[w("Appointment starts","Début du rendez-vous"),at(book.startsAt)],[w("Appointment ends","Fin du rendez-vous"),at(book.endsAt)],[w("Room / resource","Salle / ressource"),book.resourceRef],[w("Preparation","Préparation"),d.preparationCode]]:[],
   label:[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Priority","Priorité"),d.priority]],
-  consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],
-   ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,a]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
+  consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),yes(d.contrastRequired,fr)],
+   ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,yes(a,fr)]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
   critrec:alerts.length?[...base,...alerts.flatMap((a,i)=>[[w("Alert","Alerte")+" "+(i+1),a.state??a.status],[w("Raised at","Signalée le"),at(a.raisedAt)],[w("Acknowledged at","Accusée le"),at(a.acknowledgedAt)]] as [string,unknown][])]:[],
-  handover:d.releasedAt?[...base,[w("Released to","Remis à"),d.releasedToCode],[w("Collector","Personne qui récupère"),d.releaseCollectorName],[w("Identity checked","Identité vérifiée"),d.releaseIdentityChecked],[w("Released at","Remis le"),at(d.releasedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
+  handover:d.releasedAt?[...base,[w("Released to","Remis à"),d.releasedToCode],[w("Collector","Personne qui récupère"),d.releaseCollectorName],[w("Identity checked","Identité vérifiée"),yes(d.releaseIdentityChecked,fr)],[w("Released at","Remis le"),at(d.releasedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   cd:acq?[...base,[w("Study instance UID","UID de l’étude"),acq.studyInstanceUid],[w("Series / images","Séries / images"),str(acq.numberOfSeries)+" / "+str(acq.numberOfInstances)],[w("Performed at","Réalisé le"),at(acq.performedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   doserec:acq?[...base,[w("Performed at","Réalisé le"),at(acq.performedAt)],["CTDIvol (mGy)",acq.ctdiVolMgy],["DLP (mGy·cm)",acq.dlpMgyCm],["DAP (Gy·cm²)",acq.dapGyCm2],[w("Fluoroscopy (s)","Scopie (s)"),acq.fluoroSeconds],[w("Contrast agent","Produit de contraste"),acq.contrastAgent],[w("Contrast volume (mL)","Volume de contraste (mL)"),acq.contrastVolumeMl]]:[],
   paynote:[...base,[w("Priority","Priorité"),d.priority],[w("Requested at","Demandé le"),at(d.createdAt)],[w("Amount","Montant"),w("set by the cashier from the price list","fixé par la caisse selon la liste des prix")]],

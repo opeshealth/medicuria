@@ -23,7 +23,8 @@ export const DEVICES:Binding={
  read:async()=>{
   const [d,g]=await Promise.all([dev("devices"),dev("gateways")]);
   if(!d.ok)return d;
-  return {ok:true,items:[...d.items.map(x=>({...(x as R),_kind:"device"})),...(g.ok?g.items.map(x=>({...(x as R),_kind:"gateway"})):[])]};
+  return {ok:true,missing:g.ok?undefined:["The gateways could not be read: only the devices are shown.","Les passerelles n’ont pas pu être lues : seuls les appareils sont affichés."],
+   items:[...d.items.map(x=>({...(x as R),_kind:"device"})),...(g.ok?g.items.map(x=>({...(x as R),_kind:"gateway"})):[])]};
  },
  map:(r,ctx)=>r._kind==="gateway"
   ?row("g:"+s(r.gateway_id??r.gateway_ref),stateOf(r.status_code),

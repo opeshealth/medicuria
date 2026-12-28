@@ -1,5 +1,6 @@
 /** Browser calls to the audit service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
 export type Result<T>=Success<T>|Failure;
@@ -27,14 +28,15 @@ export async function call<T>(method:"GET"|"POST",path:string,opts?:{
  try{
   const res=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
-  if(method==="POST"&&!opts?.key)clientIntents.settle(requestIntent(method,path,opts?.body),res.status);
   let body:unknown;
-  try{body=await res.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
+  // An answer that cannot be read keeps the key: the command may be done, and the next press must be the same one (lib/answer-lost.ts).
+  try{body=await res.json();}catch{return {ok:false,status:503,code:answerCode("audit",method,path,"invalid_response")};}
+  if(method==="POST"&&!opts?.key)clientIntents.settle(requestIntent(method,path,opts?.body),res.status);
   if(res.ok)return {ok:true,status:res.status,data:body as T};
   const e=body as {error?:unknown};
   return {ok:false,status:res.status,
-   code:typeof e?.error==="string"?e.error:"audit_unavailable"};
- }catch{return {ok:false,status:0,code:"audit_unavailable"};}
+   code:answerCode("audit",method,path,typeof e?.error==="string"?e.error:"audit_unavailable")};
+ }catch{return {ok:false,status:0,code:answerCode("audit",method,path,"audit_unavailable")};}
 }
 export type EventRow={id:string;stream_id:string;subject_ref:string|null;action:string;
  outcome:string;sequence:number;payload_sha256:string;event_sha256:string;previous_sha256:string;

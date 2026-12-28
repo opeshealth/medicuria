@@ -26,7 +26,7 @@ export function Coverage({c,patient}:{c:Ctx;patient:string}){
  useEffect(()=>{let live=true;setRows(null);setErr(null);
   void insurance<Row[]>("GET","coverages",{query:{patientRef:patient,limit:25}}).then(r=>{if(!live)return;if(r.ok)setRows(r.data);else setErr(r.error);});
   return()=>{live=false;};},[patient]);
- if(err)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{c.lang==="fr"?"La couverture n'a pas pu être lue ; cela ne signifie pas qu'il n'y en a aucune.":"Coverage could not be read; this does not mean there is none."} ({err})</div>;
+ if(err)return <div className={`${styles.banner} ${styles.bannerWarn}`} role="alert">{c.lang==="fr"?"La couverture n'a pas pu être lue ; cela ne signifie pas qu'il n'y en a aucune.":"Coverage could not be read; this does not mean there is none."}</div>;
  if(!rows)return <StateMessage kind="loading" message={c.w("loading")}/>;
  return <Table c={c} rows={rows} cols={[["payerId","Payer","Payeur"],["policyRef","Policy","Police"],["memberRef","Member","Adhérent"],["coverageFrom","From","Du"],["coverageTo","To","Au"],["status","Status","Statut"]]}/>;
 }

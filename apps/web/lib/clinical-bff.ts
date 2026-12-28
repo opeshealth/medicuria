@@ -2,6 +2,7 @@
 import {invalidateRequests} from "./request-cache.mjs";
 import {uuidV4} from "./uuid.ts";
 import {answerCode,sameCommand} from "./answer-lost.ts";
+import {readTwice,unanswered} from "./read-again.mjs";
 import {rememberPatientNumbers} from "./registry/patient-number.mjs";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const reason=/^[A-Z][A-Z0-9_]{2,63}$/;
@@ -26,7 +27,13 @@ export function newIntentKey():string{return uuidV4();}
  * key is passed or the form made a new one (answer-lost.ts).
  * A successful POST forgets remembered patient reads (request-cache) so the next screen reads the change.
  */
-export async function bff<T>(base:"registry"|"beds"|"diagnoses"|"lab"|"pharmacy",method:"GET"|"POST",route:string,opts?:{body?:unknown;query?:Record<string,number|string>;idempotencyKey?:string}):Promise<Result<T>>{
+export function bff<T>(base:Base,method:"GET"|"POST",route:string,opts?:Options):Promise<Result<T>>{
+ // A service that starts slowly may miss the first question: a read is asked once more by itself, a command never.
+ return method==="GET"?readTwice(()=>askOnce<T>(base,method,route,opts),{again:unanswered}):askOnce<T>(base,method,route,opts);
+}
+type Base="registry"|"beds"|"diagnoses"|"lab"|"pharmacy";
+type Options={body?:unknown;query?:Record<string,number|string>;idempotencyKey?:string};
+async function askOnce<T>(base:Base,method:"GET"|"POST",route:string,opts?:Options):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams();
  Object.entries(opts?.query??{}).forEach(([k,v])=>qs.set(k,String(v)));

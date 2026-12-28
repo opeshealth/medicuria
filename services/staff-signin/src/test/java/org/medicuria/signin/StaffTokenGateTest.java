@@ -70,11 +70,67 @@ class StaffTokenGateTest {
     var clock = new Clock() {
       public java.time.ZoneId getZone() { return ZoneOffset.UTC; } public Clock withZone(java.time.ZoneId z) { return this; } public Instant instant() { return at[0]; }
     };
-    var v = new StaffTokenVerifier(ISSUER, AUDIENCE, () -> { if (asked.incrementAndGet() > 1) throw new java.io.IOException("away"); return read; }, clock);
+    var v = new StaffTokenVerifier(ISSUER, AUDIENCE, () -> { if (asked.incrementAndGet() > 1) throw new java.io.IOException("away"); return read; }, clock, Runnable::run);
     assertNotNull(v.check(good(), CELL)); assertNotNull(v.check(good(), CELL));
     assertEquals(1, asked.get());
-    at[0] = at[0].plus(Duration.ofMinutes(6));
+    // Read again ahead of time: an issuer that is slow now refuses nobody while the keys in hand are good, and is not asked at every call.
+    at[0] = at[0].plus(Duration.ofMinutes(3));
+    assertNotNull(v.check(good(), CELL)); assertNotNull(v.check(good(), CELL));
+    assertEquals(2, asked.get());
+    at[0] = at[0].plus(Duration.ofMinutes(3));
     assertThrows(StaffTokenVerifier.KeysUnavailable.class, () -> v.check(good(), CELL));
+  }
+
+  /** A clock the test moves by hand. */
+  private static final class HandClock extends Clock {
+    private volatile Instant at = Instant.now();
+    void plus(Duration d) { at = at.plus(d); }
+    @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
+    @Override public Clock withZone(java.time.ZoneId z) { return this; }
+    @Override public Instant instant() { return at; }
+  }
+
+  @Test void nobodyWaitsForTheReadingAheadAndAWithdrawnKeyEndsWithIt() throws Exception {
+    var asked = new AtomicInteger(); var clock = new HandClock(); var waiting = new java.util.ArrayList<Runnable>();
+    var v = new StaffTokenVerifier(ISSUER, AUDIENCE, () -> asked.incrementAndGet() == 1 ? Map.of("k1", KEY.getPublic()) : Map.of(), clock, waiting::add);
+    assertNotNull(v.check(good(), CELL));
+    clock.plus(Duration.ofMinutes(3));
+    assertNotNull(v.check(good(), CELL)); assertNotNull(v.check(good(), CELL));
+    assertEquals(1, asked.get(), "the callers did not ask themselves"); assertEquals(1, waiting.size(), "one reading at a time");
+    waiting.getFirst().run();
+    assertEquals(2, asked.get()); assertNull(v.check(good(), CELL), "the issuer has withdrawn the key");
+  }
+  @Test void aWithdrawnKeyIsNeverUsedLongerThanFiveMinutesAlsoWhenTheReadingAheadHangs() throws Exception {
+    var asked = new AtomicInteger(); var clock = new HandClock();
+    var v = new StaffTokenVerifier(ISSUER, AUDIENCE, () -> asked.incrementAndGet() == 1 ? Map.of("k1", KEY.getPublic()) : Map.of(), clock, task -> { });
+    assertNotNull(v.check(good(), CELL));
+    clock.plus(Duration.ofMinutes(5)); assertNotNull(v.check(good(), CELL));
+    clock.plus(Duration.ofSeconds(1)); assertNull(v.check(good(), CELL));
+  }
+  @Test void anUnknownKeyIsNotAskedForAtEveryCallWhileTheIssuerIsAway() throws Exception {
+    var asked = new AtomicInteger(); var clock = new HandClock();
+    var v = new StaffTokenVerifier(ISSUER, AUDIENCE, () -> { if (asked.incrementAndGet() > 1) throw new java.io.IOException("away"); return Map.of("k0", STRANGER.getPublic()); }, clock, Runnable::run);
+    assertNull(v.check(good(), CELL));
+    clock.plus(Duration.ofSeconds(11));
+    for (int i = 0; i < 3; i++) assertThrows(StaffTokenVerifier.KeysUnavailable.class, () -> v.check(good(), CELL));
+    assertEquals(2, asked.get());
+    clock.plus(Duration.ofSeconds(11));
+    assertThrows(StaffTokenVerifier.KeysUnavailable.class, () -> v.check(good(), CELL));
+    assertEquals(3, asked.get());
+  }
+  @Test void callersThatWaitedForAFailedReadingDoNotTryInTurn() throws Exception {
+    var asked = new AtomicInteger(); var refused = new AtomicInteger();
+    var inside = new java.util.concurrent.CountDownLatch(1); var fail = new java.util.concurrent.CountDownLatch(1);
+    var v = verifier(() -> { asked.incrementAndGet(); inside.countDown(); fail.await(); throw new java.io.IOException("away"); });
+    Runnable call = () -> { try { v.check(good(), CELL); } catch (StaffTokenVerifier.KeysUnavailable e) { refused.incrementAndGet(); } };
+    var first = Thread.ofPlatform().daemon().start(call);
+    assertTrue(inside.await(10, java.util.concurrent.TimeUnit.SECONDS));
+    var second = Thread.ofPlatform().daemon().start(call);
+    long until = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+    while (second.getState() != Thread.State.BLOCKED && System.nanoTime() < until) Thread.sleep(5);
+    assertEquals(Thread.State.BLOCKED, second.getState());
+    fail.countDown(); first.join(10_000); second.join(10_000);
+    assertEquals(2, refused.get()); assertEquals(1, asked.get());
   }
 
   private static HttpResponse<String> call(String base, String path, String secret, String token, String form) throws Exception {

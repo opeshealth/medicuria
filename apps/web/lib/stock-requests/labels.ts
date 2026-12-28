@@ -4,7 +4,7 @@
  * the server status is the only truth, a label never decides anything.
  */
 import type {Priority,RefusalCode,RequestStatus} from "./api";
-import {serverMessage} from "../clinical/server-message";
+import {serverMessage,unlessLost} from "../clinical/server-message";
 
 export type Lang="en"|"fr";
 export type Tone="critical"|"neutral"|"info"|"warning"|"good"|"urgent";
@@ -105,7 +105,7 @@ export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csr
   csrf_denied:"La vérification de votre session a échoué. Rechargez la page et réessayez.",
   route_denied:"Pas encore disponible.",unsupported_filter:"Pas encore disponible.",invalid_limit:"Pas encore disponible."},
 };
-export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code;
+export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??unlessLost(code,lang,(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code);
 
 /** Stock office refusals: one plain sentence per code in the screen's language. A text that is not a code (already a sentence) is shown as it is. */
 const OFFICE:Record<string,[string,string]>={

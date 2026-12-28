@@ -4,6 +4,8 @@
  * (contracts/openapi/medicuria-m14-cssd-v1.json). Every write carries a commandId made once per opened form, so a retry after a lost reply
  * replays the first result instead of recording twice. Nothing is made up: an empty list is an empty list.
  */
+import {LOST_CODE,sendSave} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {w13} from "../drawn-work/words13";
 import {plainWords} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {useCallback,useEffect,useState} from "react";
@@ -26,20 +28,10 @@ export type Machines={items:CssdMachine[];history:CssdHistory[];dailyTestRequire
 export type BioTests={items:{testId:string;at:string;result:string;by:string;sterilizerName:string}[]};
 
 const base="/api/operations/proxy/M14/";
-function csrf(){
- if(typeof document==="undefined")return "";
- const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
-}
-/** POST one command. Returns the error code, or null when saved. */
+/** POST one command. Returns the error code, or null when saved; operations_answer_lost when it may be saved (the next press repeats the same command). */
 export async function post(path:string,body:Record<string,unknown>):Promise<string|null>{
- try{
-  const res=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
-  if(res.ok)return null;
-  let v:unknown=null;try{v=await res.json();}catch{/* generic below */}
-  return v&&typeof v==="object"&&"error" in v?String((v as {error:unknown}).error):"unavailable";
- }catch{return "unavailable";}
+ const r=await sendSave("operations",base+path,{body,key:String(body.commandId??newCommand()),noKeyHeader:true});
+ return r.ok?null:r.code;
 }
 export const newCommand=()=>crypto.randomUUID();
 
@@ -81,6 +73,7 @@ const SET_STATES:Record<string,[string,string]>={DIRTY:["To clean","À laver"],C
 export const setStateWord=(lang:"en"|"fr",state:string)=>SET_STATES[state]?.[lang==="fr"?1:0]??"—";
 /** Words for the refusal codes of the service, in the user's language. */
 export function cssdError(lang:"en"|"fr",code:string):string{
+ if(LOST_CODE.test(code))return answerLostText(lang);
  const m:Record<string,[string,string]>={
   m14_cssd_second_person_required:[w13("en","Another person releases."),w13("fr","Another person releases.")],
   m14_cssd_indicator_failed:[w13("en","This load cannot be released: fail it."),w13("fr","This load cannot be released: fail it.")],

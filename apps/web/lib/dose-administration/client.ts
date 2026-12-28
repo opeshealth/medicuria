@@ -1,7 +1,13 @@
 /** Same-origin browser client for the M09 BFF. Never builds scope (tenant, facility, actor): the server derives it from the staff session. */
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice,unanswered} from "../read-again.mjs";
 export type MedicationResult<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-export async function medicationCall<T>(method:"GET"|"POST",route:string,opts?:{body?:unknown;ifMatch?:number;signal?:AbortSignal}):Promise<MedicationResult<T>>{
+type Options={body?:unknown;ifMatch?:number;signal?:AbortSignal};
+/** A read without an answer is asked once more by itself (a service that starts slowly); a command never is. */
+export function medicationCall<T>(method:"GET"|"POST",route:string,opts?:Options):Promise<MedicationResult<T>>{
+ return method==="GET"?readTwice(()=>askOnce<T>(method,route,opts),{again:unanswered,stopped:()=>!!opts?.signal?.aborted}):askOnce<T>(method,route,opts);
+}
+async function askOnce<T>(method:"GET"|"POST",route:string,opts?:Options):Promise<MedicationResult<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST")headers["Content-Type"]="application/json";

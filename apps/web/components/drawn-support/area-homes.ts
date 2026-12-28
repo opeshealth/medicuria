@@ -193,8 +193,8 @@ const INCIDENTS:Source={id:"incidents",url:"/api/nutrition/proxy/incidents?page=
 /** An item or reason code in plain words, as the pages of drawing 18 show it. */
 const words=(v:unknown)=>{const x=str(v).replace(/_/g," ").toLowerCase();return x.charAt(0).toUpperCase()+x.slice(1);};
 const substArea=(role:"diet"|"kitchen"):Area=>({id:"subst",label:b("Meal substitutions","Remplacements de repas"),icon:Replace,target:"/workforce/nutrition/meal-substitutions?role="+role,sources:["substs"],
- pick:d=>d.substs.filter(r=>upper(r.status)==="PROPOSED").map(r=>({key:str(r.id),title:words(r.substitute_item_code)||short(r.id),patientRef:str(r.patient_ref)||undefined,ref:short(r.id),
-  state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs:true,at:str(r.created_at)||null}))});
+ pick:d=>d.substs.filter(r=>upper(r.status)==="PROPOSED").map(r=>({key:str(r.id),title:words(r.substituteItemCode)||short(r.id),patientRef:str(r.patientRef)||undefined,ref:short(r.id),
+  state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs:true,at:str(r.createdAt)||null}))});
 const incidentArea=(role:"diet"|"kitchen"):Area=>({id:"kincident",label:b("Kitchen incidents","Incidents de cuisine"),icon:CircleAlert,target:"/workforce/nutrition/kitchen-incidents?role="+role,sources:["incidents"],
  pick:d=>d.incidents.filter(r=>["OPEN","ESCALATED"].includes(upper(r.status))).map(r=>{const up=upper(r.status)==="ESCALATED";
   return {key:str(r.id),title:str(r.description)||short(r.id),ref:short(r.id),state:up?b("Needs action now","Urgent"):b("Open","Ouvert"),tone:(up?"urg":"warn") as Tone,needs:true,urgent:up,at:str(r.createdAt)||null};})});

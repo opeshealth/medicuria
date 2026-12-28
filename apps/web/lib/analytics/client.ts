@@ -100,7 +100,8 @@ export function showValue(row: { state: string; unit: string; value: string | nu
  if (row.state === "SUPPRESSED" || row.state === "NO_DATA") return "—";
  const v = row.unit === "COUNT" || row.unit === "AMOUNT" || row.unit === "MINUTES" ? (row.value ?? row.numerator) : row.value;
  if (v === null || v === undefined) return "—";
- return row.unit === "PERCENT" || row.unit === "RATIO" ? percentText(v, lang) : plainText(v, lang);
+ // A waiting time says its unit: "21.5" alone could be hours.
+ return row.unit === "PERCENT" || row.unit === "RATIO" ? percentText(v, lang) : plainText(v, lang) + (row.unit === "MINUTES" ? " min" : "");
 }
 /** Series for the chart: the ALL dimension per period, numeric positions only (a chart position is not money). */
 export function seriesPoints(rows: ValueRow[], currency: string | null): { label: string; y: number | null; state: string }[] {

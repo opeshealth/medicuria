@@ -19,6 +19,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {equipmentState,faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
 import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {setupWords} from "../../lib/support-clinics/setup-words";
 import {bi,lg} from "./register/text";
 import {codeWords,day,fail,failed,hhmm,http,itemsOf,short,str} from "./register/http";
 import type {ActDef,ActResult,Both,Conn,Conns,Env,FieldDef,GoTo,ListResult,LogLine,Part,Row,Values} from "./register/types";
@@ -36,7 +37,7 @@ function nFail(r:Extract<NResult<unknown>,{ok:false}>|Extract<AResult<unknown>,{
  if(r.status===401)return {ok:false,phase:"login"};
  if(r.status===403||r.status===404)return {ok:false,phase:"denied"};
  if(r.kind==="notconfigured"||(r.status===503&&/not_authorized|not_enabled|gate/.test(code)))return {ok:false,phase:"off"};
- return {ok:false,phase:"unavailable"};
+ return {ok:false,phase:"unavailable",...(setupWords(code)?{why:[setupWords(code)!.en,setupWords(code)!.fr] as Both}:{})};
 }
 const act=(r:NResult<unknown>|AResult<unknown>):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.code||"request_failed",...("details" in r&&r.details?.length?{details:r.details}:{})};
 /** A refusal decided before anything is sent (a choice that is no longer offered, a missing value). Nothing reaches the service. */

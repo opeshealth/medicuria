@@ -10,6 +10,7 @@ import {StaffPicker} from "./StaffPicker";
 import {WorkforceAttendance} from "./WorkforceAttendance";
 import {AttendanceImport} from "./AttendanceImport";
 import {useRef,useState} from "react";
+import {leaveWords} from "../../lib/hr/leave-words";
 import {leaveFigure} from "../../lib/hr/hire-date";
 import {call,newKey,UUID_RE} from "../../lib/hr/client";
 import type {Failure,Page,Result} from "../../lib/hr/client";
@@ -75,7 +76,8 @@ function Inner(){
     ||(submitted.clockOut===null?row.clockOut!==null:!sameInstant(row.clockOut,submitted.clockOut))
     ||row.source!=="MANUAL"||row.status!=="CAPTURED"
     ||typeof row.version!=="number"||!Number.isSafeInteger(row.version)||row.version<1){
-    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});return;
+    // Sent, but the answer is not the one expected: it may be saved, and the kept key makes the next press the same command.
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_answer_lost",details:[]});return;
    }
    k1.current=newKey();setCap(current=>({...current,inn:"",out:""}));setDone(t("at.capture"));
   }catch{
@@ -102,7 +104,7 @@ function Inner(){
     </div>
     <TabList idPrefix="at-status" label={t("common.status")} active={status} onChange={x=>{setStatus(x);setPage(0);}}
      tabs={[{key:"",label:t("common.any")},...ATT_STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"att",x),count:attCounts[x],urgent:x==="DISPUTED"&&(attCounts[x]??0)>0}))]}/>
-    {att.phase!=="failed"&&overlaps.phase==="failed"&&overlaps.failure&&<FailureView failure={overlaps.failure} onRetry={overlaps.reload}/>}
+    {att.phase!=="failed"&&overlaps.phase==="failed"&&overlaps.failure&&overlaps.failure.kind!=="forbidden"&&<FailureView failure={overlaps.failure} onRetry={overlaps.reload}/>}
     {overlaps.data?.total>0&&overlaps.phase!=="failed"&&<section aria-label={t("at.overlaps")} className={styles.formGrid}>
      <h3>{t("at.overlaps")} ({overlaps.data.total})</h3><p className={styles.hint}>{t("at.overlapHelp")}</p>
      <ul className={styles.list}>{overlaps.data.items.map((x:any)=><li key={x.firstId+x.secondId} className={styles.card}>
@@ -159,7 +161,7 @@ function Inner(){
      {leaves.data&&leaves.data.items.length===0&&leaves.phase!=="failed"&&<Empty/>}
      {leaves.data&&leaves.data.items.length>0&&leaves.phase!=="failed"&&<>
       <ul className={styles.list}>{leaves.data.items.map((x:any)=><li key={x.id} className={styles.card}>
-       <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {x.leaveType}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
+       <Badge tone={toneFor(x.status)}>{enumLabel(lang,"leave",x.status)}</Badge> <strong>{x.familyName}</strong> · {leaveWords(x.leaveType,lang)}{x.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}
        <div>{fmtDay(x.fromDate)} → {fmtDay(x.toDate)} · {t("at.days",{n:x.days})}</div>{x.shortNotice===true&&<div className={styles.hint}>{t("at.shortNotice")}</div>}{x.decisionNote&&<div className={styles.hint}>{x.decisionNote}</div>}{x.endReason&&<div className={styles.hint}>{t("at.endedEarly")}: {x.endReason}</div>}
        <div className={styles.actions}>
         {x.canDecide!==false&&<ActionButton icon={Check} label={t("common.approve")} confirmFor={`${x.familyName} · ${fmtDay(x.fromDate)} → ${fmtDay(x.toDate)}`} busy={busy} reason={x.status==="SUBMITTED"?null:t("disabled.status",{status:enumLabel(lang,"leave",x.status)})} onClick={()=>void run(()=>call("POST",`leave-requests/${x.id}/decision`,{body:{expectedVersion:x.version,approve:true}}),()=>setDone(t("common.approve")))}/>}
@@ -185,7 +187,7 @@ function Inner(){
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("at.leaveNew")} columns={2}>
      <Field id="lv-t" required label={t("at.leaveType")} wide><select id="lv-t" value={lv.type} onChange={e=>{setLv({...lv,type:e.target.value});k2.current=newKey();}}>
-      <option value="">—</option>{(policy.data?.leaveTypes??[]).map((x:any)=><option key={x.id} value={x.id}>{x.code}</option>)}</select></Field>
+      <option value="">—</option>{(policy.data?.leaveTypes??[]).map((x:any)=><option key={x.id} value={x.id}>{leaveWords(x.code,lang)}</option>)}</select></Field>
      <Field id="lv-f" required label={t("at.leaveFrom")}><DateInput id="lv-f" type="date" value={lv.from} onChange={e=>{setLv({...lv,from:e.target.value});k2.current=newKey();}}/></Field>
      <Field id="lv-e" required label={t("at.leaveTo")}><DateInput id="lv-e" type="date" value={lv.to} onChange={e=>{setLv({...lv,to:e.target.value});k2.current=newKey();}}/></Field>
     </FormSection>
@@ -197,7 +199,7 @@ function Inner(){
   <TabPanel idPrefix="at" tabKey="balances" active={tab==="balances"}><div className={styles.cols}>
    <section className={styles.panel} aria-label={t("at.lookup")}>
     <h2>{t("at.lookup")}</h2>
-    {!bal?<p>{t("at.pickStaff")}</p>:balances.phase==="loading"?<Loading/>:balances.phase==="failed"&&balances.failure?<FailureView failure={balances.failure} onRetry={balances.reload}/>:balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType}><dt>{b.leaveType}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{leaveFigure(b.balance,lang==="fr")}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
+    {!bal?<p>{t("at.pickStaff")}</p>:balances.phase==="loading"?<Loading/>:balances.phase==="failed"&&balances.failure?<FailureView failure={balances.failure} onRetry={balances.reload}/>:balances.data&&balances.data.length>0?<dl className={styles.kv}>{balances.data.map((b:any)=><div key={b.leaveType}><dt>{leaveWords(b.leaveType,lang)}{b.paid?"":" ("+t("at.paid")+": "+t("common.none")+")"}</dt><dd>{leaveFigure(b.balance,lang==="fr")}</dd></div>)}</dl>:<p>{t("common.none")}</p>}
     <h3>{t("at.holidays")}</h3>
     {policy.phase==="failed"&&policy.failure&&<FailureView failure={policy.failure} onRetry={policy.reload}/>}
     <ul className={styles.list}>{(policy.data?.holidays??[]).map((h:any)=><li key={h.holidayDate} className={styles.card}>{fmtDay(h.holidayDate)} · {h.name}</li>)}</ul>

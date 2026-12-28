@@ -17,6 +17,7 @@ import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,
 import {SubjectPicker} from "../privacy/SubjectPicker";
 import {RecordOpenings} from "./RecordOpenings";
 import {readPeople,type People} from "../../lib/audit/people";
+import {unlessLost} from "../../lib/clinical/server-message";
 import {numbered} from "../../lib/audit/numbered.mjs";
 import {toCode,usePatientLabel,useStaffLabel} from "../privacy/people";
 
@@ -182,7 +183,7 @@ export function AuditWorkbench({screen}:{screen:Screen}){
  const t=texts[lang];
  const title=screenLabel(screen,lang);
  const change=(field:keyof Fields)=>(v:string)=>setForm(x=>({...x,[field]:v}));
- const fail=(codeValue:string)=>setNotice({kind:"err",text:t.error+codeLabel(codeValue,lang)});
+ const fail=(codeValue:string)=>setNotice({kind:"err",text:unlessLost(codeValue,lang,t.error+codeLabel(codeValue,lang))});
  const collection=screen==="M34-S04"?"exports":screen==="M34-S05"?"retention/reviews":"events";
  const refresh=useCallback(async()=>{
   const result=await call<EventRow[]|RequestRow[]>("GET",collection,{query:{limit:collection==="events"?100:50}});

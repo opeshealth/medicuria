@@ -40,6 +40,11 @@ export const creditWords=(returns:Row[]|null|undefined,fr:boolean)=>(returns??[]
 const STOPPED:Record<string,Pair>={ORDER_CANCEL:["Cancelled","Annulé"],ORDER_REJECTION:["Refused","Refusé"]};
 /** An order that was cancelled or refused, in words; empty for any other. Its record keeps the state "ordered": only the decision says it. */
 export const stoppedWord=(o:Row|null|undefined,fr:boolean)=>STOPPED[text(o?.decision)]?.[fr?1:0]??"";
+/** The steps of an order that no longer fit it (forms of drawing 7): it is approved or refused once, and cancelled only while no goods have come. */
+export function orderOmit(o:Row|null|undefined):string[]{
+ const decided=text(o?.decision),came=!!text(o?.firstReceivedAt)||/^(RECEIVED|MATCHED|CLOSED)$/.test(text(o?.status)||text(o?.state));
+ return [...(decided?["pook","pono"]:[]),...(came||STOPPED[decided]?["pocancel"]:[])];
+}
 /** An order that still waits for goods: sent, not received in full, and not cancelled or refused. */
 export const stillComing=(o:Row)=>text(o.status)==="ORDERED"&&!stoppedWord(o,false);
 const same=(a:unknown,b:string)=>text(a).toLowerCase()===b.toLowerCase();
@@ -57,6 +62,12 @@ export function supplierFacts(forms:Row[]):{facts:Record<string,string>;recorded
   if(text(f.kind)==="SUPPLIER_REGISTRATION"){recordedBy=text(f.recordedBy);signedBy=text(f.signedBy);}
  }
  return {facts,recordedBy,signedBy};
+}
+/** What a change of the supplier's details that still waits for its confirmation would write, or null when none waits. */
+export function supplierChangeWaiting(forms:Row[]):{to:Record<string,string>;by:string}|null{
+ const f=forms.find(x=>text(x.kind)==="SUPPLIER_EDIT"&&text(x.state)==="PENDING");if(!f)return null;
+ let said:Row={};try{said=typeof f.fields==="string"?JSON.parse(f.fields) as Row:(f.fields??{}) as Row;}catch{/* unreadable: the change is still said to wait */}
+ return {to:Object.fromEntries(Object.entries(said).map(([k,v])=>[k,text(v).trim()]).filter(([,v])=>v)),by:text(f.recordedBy)};
 }
 
 const e=encodeURIComponent;

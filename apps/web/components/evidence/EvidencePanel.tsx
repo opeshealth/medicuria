@@ -3,7 +3,8 @@
  * lib/evidence/client. */
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
+import {answerLostText,stateLabel} from "../../lib/clinical/server-message";
 import {Ban,Check,FileCheck2,FileUp,RefreshCw,RotateCw,Send,ShieldCheck,X} from "lucide-react";
 import {useCallback,useEffect,useId,useRef,useState} from "react";
 import {SPECS,STATES,buildClaim,decideEvidence,digestFile,listEvidence,requestEvidence,revokeEvidence,type EvidenceRow,type FieldSpec,type Lang,type Module} from "../../lib/evidence/client";
@@ -78,7 +79,8 @@ export function EvidencePanel({module,lang}:{module:Module;lang:Lang}){
  const identities=usePatientIdentities((rows??[]).slice(0,50).map(subjectOf));
  const attempts=useRef(new Map<string,string>());
  const attempt=(content:string)=>{let a=attempts.current.get(content);if(!a){a=uuidV4();attempts.current.set(content,a);}return a;};
- const explain=(code:string,status:number)=>t.errors[code]??(status===401||status===403?t.errors.permission_denied:t.failed);
+ // evidence_unavailable is also what the client says when no answer came (lib/evidence/client.ts): the step may be saved, so its own words come first.
+ const explain=(code:string,status:number)=>code==="evidence_unavailable"&&mayBeSaved({status,code})?answerLostText(lang):t.errors[code]??(status===401||status===403?t.errors.permission_denied:mayBeSaved({status,code})?answerLostText(lang):t.failed);
  const load=useCallback(async()=>{
   setProblem(null);
   const r=await listEvidence(module,filter||undefined);

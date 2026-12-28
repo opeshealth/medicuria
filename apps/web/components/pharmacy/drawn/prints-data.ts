@@ -8,6 +8,7 @@ import {withMedicineTotals} from "../../../lib/pharmacy/medicine-totals";
 import {isExpired} from "../../../lib/pharmacy/expired-stock.mjs";
 import {rowName} from "../../../lib/pharmacy/patient-name.mjs";
 import {quantityWords} from "../../../lib/pharmacy/quantity-words.mjs";
+import {factText} from "./next-step.ts";
 import {showDay} from "../../record-detail/medicine-links.mjs";
 export type Row=Record<string,unknown>;
 export const s=(v:unknown)=>v==null?"":String(v);
@@ -175,8 +176,9 @@ export function docTable(id:DocId,d:DocData):DocTable{
     note:(typeof d.soonDays==="number"?`Lots périmés, bloqués ou qui périment dans les ${d.soonDays} jours · Batches expired, held or expiring within ${d.soonDays} days.`
      :"Lots périmés ou bloqués seulement : le délai d’alerte de l’hôpital n’a pas pu être lu · Expired or held batches only: the hospital’s warning period could not be read.")+" Les prix ne sont pas enregistrés pour la pharmacie · Prices are not stored for the pharmacy."};}
   case "problems":{
+   // A stop carries a small record instead of words: the paper then says the kind of the problem, as the page does.
    return {head:["N°","Type","Patient","Faits · What","État · State"],
-    rows:(d.exceptions??[]).map(e=>[short(e.exceptionId),bilingual(e.kind),d.person(e.patientRef),s(e.evidence)||bilingual(e.kind),bilingual(e.status)])};}
+    rows:(d.exceptions??[]).map(e=>[short(e.exceptionId),bilingual(e.kind),d.person(e.patientRef),factText(e.evidence)||bilingual(e.kind),bilingual(e.status)])};}
   case "rxsheet":{
    const items=d.rx?.items??[];
    return {head:["Médicament · Medicine","Dose","Voie · Route","Fréquence · Frequency","Durée · Duration","Qté · Qty"],

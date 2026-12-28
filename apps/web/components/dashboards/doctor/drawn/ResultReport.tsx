@@ -63,13 +63,14 @@ const show=(num:unknown,words:unknown)=>num!==null&&num!==undefined&&num!==""?St
 
 /** A critical value the laboratory has entered but not validated: the doctor was alerted about it, so it is shown, marked. */
 const early=(v:Row)=>v.status==="ENTERED"&&String(v.interpretation??"").startsWith("CRITICAL_");
-/** Null when the values or the reports could not be read: a part is never shown as the whole. The request, the calls and the names are extra. */
-export async function readLab(orderId:string):Promise<LabData|null>{
+/** Null when the values or the reports could not be read: a part is never shown as the whole. The request, the calls and the names are extra.
+ * `named`: the names of the tests are wanted although there is one test only, because the page that opens it may know its code only. */
+export async function readLab(orderId:string,named=false):Promise<LabData|null>{
  const [values,reports,order,critical]=await Promise.all([bff<Row>("lab","GET","orders/"+orderId+"/results"),bff<Row>("lab","GET","orders/"+orderId+"/reports"),bff<Row>("lab","GET","orders/"+orderId),bff<Row>("lab","GET","orders/"+orderId+"/critical")]);
  if(!values.ok||!reports.ok)return null;
  const all=rowsOf(values.data,"results"),last=[...rowsOf(reports.data,"reports")].sort((a,b)=>Number(b.reportVersion)-Number(a.reportVersion))[0];
  // One test alone is named by the title of the page; several are named above their own lines.
- const several=new Set(all.map(v=>v.testCode)).size>1,names=several?await bff<Row>("lab","GET","config/TEST"):null;
+ const several=new Set(all.map(v=>v.testCode)).size>1,names=several||named?await bff<Row>("lab","GET","config/TEST"):null;
  return {values:all.filter(v=>v.status==="VERIFIED"||early(v)),unverified:all.filter(v=>v.status==="ENTERED"&&!early(v)).length,corrected:Object.fromEntries(all.filter(v=>v.status==="AMENDED").map(v=>[String(v.resultId),v])),
   correcting:all.filter(v=>v.status==="ENTERED"&&v.amendsResultId).map(v=>String(v.amendsResultId)),notReported:notReported(last),outside:rowsOf(values.data,"outsideResults"),report:last??null,unreleased:unreleasedIds(all,last),
   order:order.ok?order.data:null,critical:critical.ok?rowsOf(critical.data,"notifications"):null,

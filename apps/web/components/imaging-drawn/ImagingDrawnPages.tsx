@@ -24,7 +24,7 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {findingWords,type FindingLike} from "../../lib/imaging/finding-state.mjs";
 import {heldAtArrival} from "../../lib/imaging/arrival-safety";
-import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,showDate,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityToday,showDate,showTime as hospitalTime,useFacilityProfile} from "../../lib/facility-profile";
 import {adoptImagingSettings,imagingTime as showTime,useImagingSettings} from "../../lib/imaging/department-settings";
 import {wordsLocale} from "../../lib/imaging/date-format";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -46,8 +46,8 @@ import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
 import {decimalsFor,toMinor} from "../../lib/billing-and-cashier/amount";
 import {currencyNameNow} from "../../lib/currency-words";
 import {AMOUNT_WORDS} from "../../lib/typed-amount";
-import {configKindWord,MONEY_NOT_FOR_JOB,moneyFailure,BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SafetyQuestionsForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
-import {mayRead,useMayRead} from "../../lib/app-shell/viewer-access";
+import {configKindWord,IMAGING_RULES_RIGHT,MONEY_NOT_FOR_JOB,moneyFailure,BadgeForm,CheckInForm,ConfigDraftForm,CriticalActions,MachineForm,MachineStateForm,MaintenanceForm,MaintenanceUpdateForm,NoShowForm,ReleaseForm,RepeatForm,ResendForm,SafetyQuestionsForm,SettingsForm,StockItemForm,StockMovementForm,VetForm,formatMinor,postImagingEmpty,readBillingAccounts,readClearance,readImagingTariffs,refusalText,useImagingPost,type BillingAccount,type ClearanceRead,type TariffLine,type TariffRead,CONFIG_KINDS} from "./ImagingDrawnForms";
+import {mayRead,useMayChange,useMayRead} from "../../lib/app-shell/viewer-access";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
 import {ChartExtras,FormButton,HomeExtras,SortSelect,sorted,type SortBy,PatientExtras,RegisterExtras,SettingsExtras} from "./DrawnExtras";
 import {Bars,Card,Cols,Empty,GoButton,Head,Line,NotBuilt,Pager,SearchBox,SpecPage,Table,Tabs,Tiles,cx,glassClass,imagingCss as css,pillClass,type Icon,type Kpi,type Lang} from "../drawn-work/DrawnWork";
@@ -421,7 +421,7 @@ function Schedule(){
   <div className={cx(css.card,css.flush)}>
    {grid===undefined?<Line>{t.loading}</Line>
     :grid===null?<StateMessage kind="unavailable" lang={lang} message={t.retryList} onRetry={()=>void loadGrid()}/>
-    :rooms.length===0?<><Table caption={title} cols={[t.time]} rows={[]}/><Empty>{lang==="fr"?"Aucune salle n'est encore configurée pour ce jour.":"No room is configured for this day yet."}</Empty></>
+    :rooms.length===0?<><Table caption={title} cols={[t.time]} rows={[]}/><Empty>{lang==="fr"?"Aucune salle n’est encore ouverte aux rendez-vous. Le chef du service l’ajoute dans Approbations. Un patient présent peut être reçu sans rendez-vous depuis la file des arrivées, si l’hôpital le permet.":"No room is open for bookings yet. The head of the department adds it under Approvals. A patient who is here can be checked in without a booking from the arrival queue, if the hospital allows it."}</Empty></>
     :hours.length===0?<><Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={[]}/><Empty>{t.nothingWaiting}</Empty></>
     :<Table caption={title} cols={[t.time,...rooms.map(roomName)]} rows={hours.map(h=>({key:h,cells:[h,...rooms.map(room=>{const bs=atHour(room,h);return bs.length?<span key={room.resourceRef}>{bs.map(b=><span key={b.bookingId??b.accessionNumber}><b>{b.accessionNumber??""}</b> {b.procedureDisplay??""}<small className={css.sub}>{b.patientId?(identities[b.patientId]?.name??recordNumber(b.patientId)):""}</small>{b.requestId&&<GoButton row href={recordPath("imagingRequest",b.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>}</span>)}</span>:"—";})]}))}/>}
   </div>
@@ -435,11 +435,13 @@ function Schedule(){
 }
 
 function NewOrder(){
- const {lang,t}=useWords();const [title,sub]=TITLES[lang]["new-order"];
+ const {lang,t}=useWords();const [title,sub]=TITLES[lang]["new-order"],mayRequest=useMayRead("imagingRequest");
  return <ImagingShell>
   <Head variant="imaging" icon={FilePlus} title={title} sub={sub}/>
-  <Card id="how-orders" title={t.howOrdersArrive}><p>{t.howOrdersArriveText}</p>
-   <GoButton primary href={screenPath("M12-S02")} icon={FilePlus} label={t.registerOrder}/></Card>
+  <Card id="how-orders" title={t.howOrdersArrive}>{mayRequest?<><p>{t.howOrdersArriveText}</p>
+   <GoButton primary href={screenPath("M12-S02")} icon={FilePlus} label={t.registerOrder}/></>
+    :<><p>{lang==="fr"?"La demande du médecin arrive de la consultation directement dans la file. Votre poste n’enregistre pas de demande : pour une demande papier, adressez-vous à un médecin.":"A doctor's order from the consultation reaches the request queue directly. Your job does not register orders: for a paper request, ask a doctor."}</p>
+   <GoButton href={imagingHref("request-queue")} icon={Inbox} label={TITLES[lang]["request-queue"][0]}/></>}</Card>
  </ImagingShell>;
 }
 
@@ -572,7 +574,7 @@ function DoseLogPage(){
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={cx(css.card,css.flush)}>
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Rien n’est encore enregistré.":"Nothing is recorded yet.")}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.acquisitionId??r.requestId,cells:[
       <span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{when(r.performedAt)}</small></span>,
       <span key="p"><b>{nameOf(r.patientId)}</b><small className={css.sub}>{recordNumber(r.patientId)}</small></span>,r.procedureDisplay,
@@ -606,7 +608,7 @@ function RepeatRejectPage(){
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["repeat-and-reject"]} title={title} sub={sub} actions={<><ImagingPrintDoc lang={lang} label={lang==="fr"?"Imprimer l'analyse":"Print analysis"} title={lang==="fr"?"Analyse des reprises et rejets":"Repeat and reject analysis"} head={[t.date,t.order,t.modalityLabel,t.reasonLabel,t.countLabel,BY[lang]]} lines={printLines}/>
    <FormButton lang={lang} label={["Log repeat or reject","Noter une reprise ou un rejet"]} icon={Repeat}>
-   {acquired===null?<Line>{lists.requests===undefined?t.loading:t.retryList}</Line>:acquired.length===0?<Line>{t.nothingWaiting}</Line>:<>
+   {acquired===null?<Line>{lists.requests===undefined?t.loading:t.retryList}</Line>:acquired.length===0?<Line>{lang==="fr"?"Aucun examen n’a encore été réalisé : il n’y a rien à reprendre.":"No examination has been done yet, so there is nothing to repeat."}</Line>:<>
     <label className={css.filter}>{t.repeatOrder}<select className={css.select} value={chosen} onChange={e=>setSelReq(e.target.value)}>{acquired.map(r=><option key={r.requestId} value={r.requestId}>{r.accessionNumber} · {r.procedureDisplay}</option>)}</select></label>
     {chosen&&<RepeatForm key={chosen} requestId={chosen} lang={lang} t={t} onDone={()=>void load()}/>}
    </>}</FormButton></>}/>
@@ -614,7 +616,7 @@ function RepeatRejectPage(){
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={cx(css.card,css.flush)}>
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Rien n’est encore enregistré.":"Nothing is recorded yet.")}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.repeatId,cells:[
       when(r.recordedAt),<span key="o"><b>{r.accessionNumber}</b><small className={css.sub}>{nameOf(r.patientId)}</small></span>,MODALITY[lang][modOf(r.modalityCode)],
       <span key="r">{stateLabel(r.reasonCode,lang)}<small className={css.sub}>{t.countLabel}: {r.rejectedCount}</small></span>,(r.recordedName||staffName(staff,r.recordedBy,lang)),
@@ -650,10 +652,10 @@ function MachinesPage(){
   <div className={css.split}>
    <div className={cx(css.card,css.flush)}>
     {rows===null?unreadLine(lang,t,()=>void load(),reading)
-     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines.")}</Empty></>
      :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(m=>({key:m.machineId,cells:[
        <span key="m"><b>{m.name}</b><small className={css.sub}>{m.code}{m.model?" · "+m.model:""}</small></span>,m.room,
-       <span key="t">{MODALITY[lang][modOf(m.modalityCode)]}<small className={css.sub}>{m.modalityCode}</small></span>,m.nextServiceDate??"—",
+       <span key="t">{MODALITY[lang][modOf(m.modalityCode)]}<small className={css.sub}>{m.modalityCode}</small></span>,serviceDay(m.nextServiceDate),
        <Pill key="s" tone={machineStateTone(m.stateCode)}>{machineStateWord(m.stateCode,t)}</Pill>,
        pickButton(mayChange?t.changeState:t.open,mayChange?Wrench:Eye,()=>choose(m.machineId),"c")]}))}/>}
     <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
@@ -664,7 +666,7 @@ function MachinesPage(){
      <div><dt>{t.modalityWord}</dt><dd>{picked.modalityCode}</dd></div>
      <div><dt>{t.modelLabel}</dt><dd>{picked.model||"—"}</dd></div>
      <div><dt>{t.serialLabel}</dt><dd>{picked.serialNumber||"—"}</dd></div>
-     <div><dt>{t.nextService}</dt><dd>{picked.nextServiceDate||"—"}</dd></div>
+     <div><dt>{t.nextService}</dt><dd>{serviceDay(picked.nextServiceDate)}</dd></div>
      <div><dt>{lang==="fr"?"Travaux et contrôles ouverts":"Open work and checks"}</dt><dd>{work===null?(lists.maintenance===undefined?t.loading:t.notRead):work.length===0?(lang==="fr"?"Aucun":"None"):work.map(r=><span key={r.recordId}>{r.title}<small className={css.sub}>{stateLabel(r.stateCode,lang)}{r.dueDate?" · "+r.dueDate:""}</small></span>)}</dd></div>
     </dl>
     {mayChange?<MachineStateForm key={picked.machineId} machineId={picked.machineId} lang={lang} t={t} onDone={()=>void load()}/>
@@ -691,7 +693,7 @@ function MaintenancePage(){
  const terminal=(r:MaintRow)=>r.stateCode==="CLOSED"||r.stateCode==="PASSED"||r.stateCode==="FAILED";
  const cols=[lang==="fr"?"Fiche":"Record",t.machineWord,lang==="fr"?"Objet":"What","Date",t.stateLabel,t.action];
  return <ImagingShell>
-  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}><MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/></FormButton>}/>
+  <Head variant="imaging" icon={PAGE_ICON["maintenance-and-qc"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Report a fault","Signaler une panne"]} icon={CircleAlert}>{/* A fault belongs to a registered machine: without one the form could not be sent. */}{!machines.length?<Line>{lists.machines?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):lists.machines===undefined?t.loading:t.retryList}</Line>:<MaintenanceForm machines={machines.map(m=>({machineId:m.machineId,name:m.name,code:m.code,room:m.room}))} lang={lang} t={t} onDone={()=>void load()}/>}</FormButton>}/>
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[
    {key:"all",label:t.all,count:rows?all.length:undefined},
    {key:"open",label:lang==="fr"?"Bons de travail ouverts":"Work orders open",count:rows?all.filter(r=>r.kind==="WORK_ORDER"&&(r.stateCode==="OPEN"||r.stateCode==="PLANNED")).length:undefined},
@@ -702,7 +704,7 @@ function MaintenancePage(){
   <div className={css.split}>
    <div className={cx(css.card,css.flush)}>
     {rows===null?unreadLine(lang,t,()=>void load(),reading)
-     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lists.machines?.length===0?(lang==="fr"?"Aucun appareil n’est encore enregistré. Un radiologue ou le chef du service l’ajoute dans Salles et appareils.":"No machine is registered yet. A radiologist or the head of the department adds it on Rooms and machines."):(lang==="fr"?"Rien n’est encore enregistré.":"Nothing is recorded yet.")}</Empty></>
      :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(r=>({key:r.recordId,cells:[
        <span key="t"><b>{r.kind==="QC_CHECK"?t.qcCheck:t.workOrder}</b><small className={css.sub}>{when(r.reportedAt)}</small></span>,
        <span key="m">{r.machineName??"—"}<small className={css.sub}>{r.machineCode??""}{r.machineRoom?" · "+r.machineRoom:""}</small></span>,
@@ -752,7 +754,7 @@ function BadgesPage(){
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={cx(css.card,css.flush)}>
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Rien n’est encore enregistré.":"Nothing is recorded yet.")}</Empty></>
     :<Table caption={title} cols={cols} numeric={[3,4]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(b=>({key:b.badgeId,cells:[
       <span key="b"><b>{b.badgeCode}</b><small className={css.sub}>{b.periodLabel}</small></span>,(b.wearerName||staffName(staff,b.wearerId,lang)),b.periodLabel,
       b.monthMsv??"—",b.yearMsv??"—",
@@ -781,14 +783,14 @@ function ContrastPage(){
  return <ImagingShell>
   <Head variant="imaging" icon={PAGE_ICON["contrast-and-consumables"]} title={title} sub={sub} actions={<FormButton primary lang={lang} label={["Record use or count","Enregistrer une utilisation ou un comptage"]} icon={Minus}>{picked?<>
     <label className={css.filter}>{t.itemName}<select className={css.select} value={picked.itemId} onChange={e=>{setTab("all");setQ("");setSel(e.target.value);}}>{all.map(s=><option key={s.itemId} value={s.itemId}>{s.name} · {s.lot}</option>)}</select></label>
-    <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{t.nothingHere}</p>}</FormButton>}/>
+    <StockMovementForm key={picked.itemId} itemId={picked.itemId} lang={lang} t={t} onDone={()=>void load()}/></>:<p>{rows?.length===0?(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”."):rows===null&&!reading?t.retryList:rows===null?t.loading:t.noMatch}</p>}</FormButton>}/>
   <Line>{t.movementNote}</Line>
   <Tabs label={t.itemKind} active={tab} onChange={k=>{setTab(k);setPg(1);setSel(null);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"CONTRAST",label:t.contrastAgentWord,count:rows?all.filter(s=>s.kind==="CONTRAST").length:undefined},{key:"CONSUMABLE",label:t.consumableWord,count:rows?all.filter(s=>s.kind==="CONSUMABLE").length:undefined},{key:"LOW",label:t.lowStock,count:rows?all.filter(low).length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/><SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   <div className={css.split}>
    <div className={cx(css.card,css.flush)}>
     {rows===null?unreadLine(lang,t,()=>void load(),reading)
-     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+     :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Aucun article n’est encore enregistré. Un radiologue ou le chef du service l’ajoute avec « Ajouter un article au stock ».":"No item is recorded yet. A radiologist or the head of the department adds it with “Add a stock item”.")}</Empty></>
      :<Table caption={title} cols={cols} numeric={[2,3]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(s=>({key:s.itemId,cells:[
        <span key="i"><b>{s.name}</b><small className={css.sub}>{s.lot}</small></span>,s.kind==="CONTRAST"?t.contrastAgentWord:t.consumableWord,s.onHand,s.minimum,
        <span key="e">{s.lot}{s.expiryDate&&<small className={css.sub}>{s.expiryDate}</small>}</span>,
@@ -827,7 +829,7 @@ function TariffsPage(){
   <div className={cx(css.card,css.flush)}>
    {tariffs===undefined?<Line>{t.loading}</Line>
     :tariffs.lines===null?<StateMessage kind={tariffs.failure===MONEY_NOT_FOR_JOB?"denied":"unavailable"} lang={lang} message={moneyFailure(tariffs.failure,lang,t)} onRetry={tariffs.failure===MONEY_NOT_FOR_JOB?undefined:()=>void load()}/>
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lang==="fr"?"Aucun tarif d'imagerie n'est encore relié aux examens.":"No imaging tariff is linked to an examination yet."}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:lang==="fr"?"Aucun prix n’est encore relié à un examen d’imagerie. Les finances l’ajoutent dans la liste des prix.":"No price is linked to an imaging examination yet. Finance adds it to the price list."}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map((l,i)=>({key:l.chargeCode+"-"+i,cells:[
       <span key="c"><b>{l.sourceCode}</b><small className={css.sub}>{l.chargeCode}</small></span>,l.name,"—",formatMinor(l.minor,l.currency,tariffs.decimals,lang),"—",<button key="a" type="button" className="b s" aria-haspopup="dialog" onClick={()=>setAsk(l)}><MessageSquare aria-hidden="true"/>{lang==="fr"?"Demander un changement aux finances":"Ask finance for a change"}</button>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
@@ -921,7 +923,7 @@ type ConfigRowT={configId:string;configKind:string;configKey:string;version:numb
 /** Imaging settings of every kind that wait for a decision. A kind that could not be read is counted and said. */
 function ApprovalsPage(){
  const {lang,t}=useWords();const [title,sub]=TITLES[lang].approvals;
- const staff=useStaffNames();
+ const staff=useStaffNames(),mayDraft=useMayRead("imagingDraft"),mayDecide=useMayChange(IMAGING_RULES_RIGHT);
  const [rows,setRows]=useState<ConfigRowT[]|null>(null),[failures,setFailures]=useState(0),[dark,setDark]=useState(false),[tab,setTab]=useState("all"),
   [q,setQ]=useState(""),[pg,setPg]=useState(1),[busyId,setBusyId]=useState(""),[notice,setNotice]=useState("");
  const load=useCallback(async()=>{
@@ -943,20 +945,20 @@ function ApprovalsPage(){
   <Head variant="imaging" icon={PAGE_ICON.approvals} title={title} sub={sub}/>
   <Line>{t.approvalsNote}</Line>
   {notice&&<p role="status" className={css.line}>{notice}</p>}
-  {failures>0&&rows!==null&&<Line>{t.refused+failures}</Line>}
+  {failures>0&&rows!==null&&<Line>{lang==="fr"?"Une partie de cette liste n’a pas pu être lue ; le reste est affiché.":"Part of this list could not be read; the rest is shown."}</Line>}
   <Tabs label={t.stateLabel} active={tab} onChange={k=>{setTab(k);setPg(1);}} items={[{key:"all",label:t.all,count:rows?all.length:undefined},{key:"DRAFT",label:lang==="fr"?"En attente d'approbation":"Waiting approval",count:rows?all.filter(x=>x.status==="DRAFT").length:undefined},{key:"ACTIVE",label:lang==="fr"?"Actif":"Active",count:rows?all.filter(x=>x.status==="ACTIVE").length:undefined},{key:"RETIRED",label:lang==="fr"?"Retirées":"Retired",count:rows?all.filter(x=>x.status==="RETIRED").length:undefined}]}/>
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
    {rows===null&&failures===0?<Line>{t.loading}</Line>
     :rows===null?unreadLine(lang,t,()=>void load())
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:failures?t.retryList:(lang==="fr"?"Rien n’est encore préparé : ni questions de sécurité, ni modèle de compte rendu, ni salle. Un radiologue les propose sur la page Mise en service clinique ; le chef du service les approuve.":"Nothing is prepared yet: no safety questions, report template or room. A radiologist proposes them on First-day clinical set-up; the head of the department approves them.")}</Empty>{all.length===0&&!failures&&mayDraft&&<FirstDayLink lang={lang}/>}</>
     :<Table caption={title} cols={cols} numeric={[2]} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(x=>({key:x.configId,cells:[
       <span key="k">{/* The key of a bookings room is a long record number: the kind under it says what it is. */}{!uuid.test(x.configKey)&&<b>{x.configKey}</b>}<small className={css.sub}>{configKindWord(x.configKind,lang)}</small></span>,configKindWord(x.configKind,lang),x.version,
       <Pill key="s" tone={x.status==="ACTIVE"?"ok":"rou"}>{stateLabel(x.status,lang)}</Pill>,
       (x.draftedName||staffName(staff,x.draftedBy,lang)),
       <span key="a" className={css.actions}>
-       {x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed===true)&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
-       {x.status!=="RETIRED"&&pickButton(t.retireBtn,Archive,()=>void act(x,"retire"),"re")}
+       {mayDecide&&x.status==="DRAFT"&&(!x.draftedByMe||x.ownProposalAllowed===true)&&pickButton(t.approveBtn,CheckCheck,()=>void act(x,"approve"),"ap")}
+       {mayDecide&&x.status!=="RETIRED"&&pickButton(t.retireBtn,Archive,()=>void act(x,"retire"),"re")}
       </span>]}))}/>}
    <Pager lang={lang} page={at} pages={pages} total={shown.length} shown={[(at-1)*PER_PAGE+1,Math.min(at*PER_PAGE,shown.length)]} onPage={setPg}/>
   </div>
@@ -980,7 +982,7 @@ function AuditPage(){
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/></div>
   <div className={cx(css.card,css.flush)}>
    {rows===null?unreadLine(lang,t,()=>void load(),reading)
-    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:t.nothingWaiting}</Empty></>
+    :shown.length===0?<><Table caption={title} cols={cols} rows={[]}/><Empty>{n||tab!=="all"?t.noMatch:(lang==="fr"?"Rien n’est encore enregistré.":"Nothing is recorded yet.")}</Empty></>
     :<Table caption={title} cols={cols} rows={shown.slice((at-1)*PER_PAGE,at*PER_PAGE).map(a=>({key:String(a.seq)+a.eventType,cells:[
       when(a.occurredAt),(a.actorName||staffName(staff,a.actorId,lang)),stateLabel(a.eventType,lang),a.accessionNumber??"—",
       a.requestId?<GoButton key="o" row href={recordPath("imagingRequest",a.requestId)??screenPath("M12-S01")} icon={Eye} label={t.open}/>:"—"]}))}/>}
@@ -1043,6 +1045,8 @@ const hoursBetween=(a?:string|null,b?:string|null)=>{if(!a||!b)return null;const
 const fmtHours=(h:number|null)=>h===null?"—":h.toFixed(1);
 const median=(xs:number[])=>{if(!xs.length)return null;const s=[...xs].sort((a,b)=>a-b);const mid=Math.floor(s.length/2);return s.length%2?s[mid]:(s[mid-1]+s[mid])/2;};
 /** The day on the clock of the hospital, not of Greenwich. */
+/** The day of the next service as the hospital writes dates, never "2027-03-01" (noon keeps the day in every time zone). */
+const serviceDay=(v:string|null|undefined)=>v?hospitalTime(v.slice(0,10)+"T12:00:00Z",{part:"date"}):"—";
 const dayOf=(v:string|null|undefined)=>v?facilityDayOf(v)??v.slice(0,10):"—";
 function turnaroundOf(events:AuditRow[]|null|undefined,orders:Ord[]){
  const byReq=new Map<string,{req?:string;acq?:string;ver?:string}>();
@@ -1112,8 +1116,8 @@ function Registers(){
    case 7:{const ms=lists.machines??[];const maint=lists.maintenance??[];
     return {head:[t.machineWord,t.roomLabel,t.modalityWord,t.stateLabel,t.nextService,t.recordsWord,t.openWord],printHead:[t.machineWord,t.roomLabel,t.modalityWord,t.stateLabel,t.nextService,t.recordsWord,t.openWord],
      rows:ms.map(m=>{const recs=maint.filter(x=>x.machineId===m.machineId);const open=recs.filter(x=>["OPEN","PLANNED","DUE"].includes(x.stateCode)).length;
-      return {key:m.machineId,cells:[<span key="m"><b>{m.name}</b><small className={css.sub}>{m.code}</small></span>,m.room,m.modalityCode,<Pill key="s" tone={machineStateTone(m.stateCode)}>{machineStateWord(m.stateCode,t)}</Pill>,m.nextServiceDate||"—",recs.length,open],
-       line:[m.name,m.room,m.modalityCode,machineStateWord(m.stateCode,t),m.nextServiceDate||"—",String(recs.length),String(open)],search:[m.name,m.code,m.room].join(" ").toLowerCase()};})};}
+      return {key:m.machineId,cells:[<span key="m"><b>{m.name}</b><small className={css.sub}>{m.code}</small></span>,m.room,m.modalityCode,<Pill key="s" tone={machineStateTone(m.stateCode)}>{machineStateWord(m.stateCode,t)}</Pill>,serviceDay(m.nextServiceDate),recs.length,open],
+       line:[m.name,m.room,m.modalityCode,machineStateWord(m.stateCode,t),serviceDay(m.nextServiceDate),String(recs.length),String(open)],search:[m.name,m.code,m.room].join(" ").toLowerCase()};})};}
    case 8:{const ds=doseLines(lists.dose??[],nameOf,lang,t);
     return {head:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],printHead:[t.date,t.order,t.patient,t.exam,t.doseLabel,t.contrastAgentWord],
      rows:ds.map((l,i)=>({key:l.key,cells:l.cells,line:l.cells,search:l.cells.join(" ").toLowerCase()}))};}
@@ -1154,7 +1158,7 @@ function Registers(){
    {key:"today",label:t.today,count:orders?all.filter(tests.today).length:undefined},{key:"XR",label:t.xray,count:orders?all.filter(tests.XR).length:undefined},
    {key:"CT",label:t.ct,count:orders?all.filter(tests.CT).length:undefined},{key:"US",label:t.ultrasound,count:orders?all.filter(tests.US).length:undefined}]}/>}
   <div className={css.tools}><SearchBox value={q} onChange={v=>{setQ(v);setPg(1);}} label={t.search}/>
-   <label className={css.filter}>{t.register}<select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
+   <label className={css.filter}><span style={{whiteSpace:"nowrap"}}>{t.register}</span><select className={css.select} value={book} onChange={e=>{setBook(+e.target.value);setPg(1);setQ("");setSort("");}}>{t.registerKindsFull.map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label>
    <SortSelect lang={lang} sort={sort} onSort={s=>{setSort(s);setPg(1);}} labels={by.map(x=>x[0])}/></div>
   {doc?.note&&<Line>{doc.note}</Line>}
   <div className={cx(css.card,css.flush)}>

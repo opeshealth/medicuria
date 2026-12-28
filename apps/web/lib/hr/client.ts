@@ -1,6 +1,7 @@
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
 import {answerCode,sameCommand} from "../answer-lost.ts";
 import {learnFrenchNames} from "../service-names.ts";
+import {readTwice} from "../read-again.mjs";
 // Typed browser client for the M24 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -34,9 +35,15 @@ export function buildPath(path: string, query?: Record<string, string | number |
  return "/api/hr/proxy/" + path + (s ? "?" + s : "");
 }
 
-export async function call<T>(method: "GET" | "POST", path: string, opts?: {
- query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal;
-}): Promise<Result<T>> {
+type CallOptions = { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal };
+/** A service that has just started can miss the time limit of its first answer: a READ is then asked once more by itself. A save never is, and neither is a
+ * refusal, a named reason or a page that was left. */
+export async function call<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
+ if (method !== "GET") return callOnce<T>(method, path, opts);
+ const r = await readTwice(() => callOnce<T>(method, path, opts), { again: x => !x.ok && x.code === "hr_unavailable", stopped: () => !!opts?.signal?.aborted });
+ return !r.ok && opts?.signal?.aborted ? { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] } : r;
+}
+async function callOnce<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
  if (typeof navigator !== "undefined" && navigator.onLine === false)
   return { ok: false, kind: "offline", status: 0, code: "offline", details: [] };
  // Pressed again after a lost answer, it is the first command, also when the form wrote the time of this press (lib/answer-lost.ts).

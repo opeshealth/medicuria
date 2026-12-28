@@ -2,7 +2,7 @@
  * One page of the director's workspace (drawing 12). Supplies: items below their level, purchase orders, and one order opened.
  */
 import {Clock,Eye,Plus,Printer,Send} from "lucide-react";
-import {Btn,Card,Crumb,DocTable,Empty,Head,Kv,NcTable,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
+import {Btn,Card,Crumb,DocTable,Empty,Head,Kv,NcTable,NotConnected,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
 import {showTime} from "../../../lib/facility-profile";
@@ -61,6 +61,7 @@ export function suppliesPage(w:Director){
       ?<Kv rows={[[tr("Request","Demande"),buyTitle(suOne.title??suOne.purchaseRef)],[tr("Supplier","Fournisseur"),String(suOne.supplierTitle??"—")],
        [tr("Amount","Montant"),<span key="a" className="tnum">{amt(suOne.orderAmountMinor??suOne.amountMinor,suOne.currency)}</span>],
        [tr("Asked by","Par"),personName(suOne.askedBy)],...facts(suOne),[tr("State","État"),<span key="s">{orderPill(suOne)}</span>]]}/>
+      :!Array.isArray(orders)?<NotConnected title={tr("Not read","Non lu")} why={tr("The purchases could not be read.","Les achats n’ont pas pu être lus.")}/>
       :<Empty>{tr("This purchase is not in the list read.","Cet achat n’est pas dans la liste lue.")}</Empty>}
     </Card>
    </div>
@@ -81,7 +82,8 @@ export function suppliesPage(w:Director){
    <Head icon={PAGE.supplies.icon} title={PAGE.supplies[L]} sub={tr("What is short and what was ordered.","Ce qui manque et ce qui est commandé.")}>
     {more("supplies")}</Head>
    <Card title={tr("Below the agreed level","Sous le seuil")} id="su-low">
-    {belowPar===null?<Busy/>:Array.isArray(belowPar)?(belowPar.length===0?<Empty>{tr("Nothing below the agreed level.","Rien sous le seuil.")}</Empty>
+    {belowPar===null?<Busy/>:Array.isArray(belowPar)?(belowPar.length===0?<Empty>{"none" in belowPar&&belowPar.none===true?tr("No level is set for a ward cupboard yet. The stores set them.","Aucun seuil n’est encore défini pour une armoire de service. Le magasin les définit.")
+     :tr("Nothing below the agreed level.","Rien sous le seuil.")}</Empty>
      :<Table cols={lowCols}
       rows={belowPar.map(r=>({key:String(r.parId),
        cells:[<><b>{String(r.title??r.sku??"")}</b><small>{tr("Cupboard: ","Armoire : ")}{departmentName(String(r.unitCode??""),L)}</small></>,

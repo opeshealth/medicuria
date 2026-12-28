@@ -234,7 +234,7 @@ test("Admit opened again: a ward that was not told is said, and one press sends 
 test("Admit opened again: a patient in a bed asks for nothing; a list that cannot be read is said and tried again, and nothing can be sent",async()=>{
  const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx"),open=()=>show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
  serve(waiting(()=>({items:[],truncated:false}),{bed:{ward:"MED",bed:"1"}}));let page=await open();await wait();assert.equal(anyButton("Tell the ward"),undefined);assert.match(document.body.textContent,/already requested/);await page.close();
- let answer=503;serve(waiting(()=>answer));page=await open();await wait();assert.match(document.body.textContent,/could not be read/);assert.equal(document.querySelector("#cw-admit-why"),null);
+ let answer=503;serve(waiting(()=>answer));page=await open();await wait(1100)/* the read is asked once more first */;assert.match(document.body.textContent,/could not be read/);assert.equal(document.querySelector("#cw-admit-why"),null);
  answer={items:[],truncated:false};await press(anyButton("Try again"));await wait();assert.ok(anyButton("Tell the ward"));assert.equal(sent.length,0);await page.close();
 });
 test("Admissions page: the same request without its ward message is said, and the button sends only that message",async()=>{

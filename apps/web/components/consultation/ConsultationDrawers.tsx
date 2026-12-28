@@ -6,9 +6,10 @@ import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {orderReason,withPaperLine} from "../../lib/clinical/paper-sheet";
 import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {BedMark} from "../ui/BedMark";
-import {AlertTriangle,CheckCircle2,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,PenLine,Plus,Stethoscope,TestTube2,X} from "lucide-react";
+import {AlertTriangle,CheckCircle2,FilePlus2,HeartPulse,Pill,Printer,ScanLine,ShieldAlert,PenLine,Plus,RefreshCw,Stethoscope,TestTube2,X} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
+import {readTwice} from "../../lib/read-again.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
 import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
@@ -163,7 +164,7 @@ export type ConsultationDesk={
  /** What the last command sent from the page answered; null while a form is open (the form says it itself). */
  said:{ok:boolean;msg:string}|null;
  dx:{code:string;display:string;certainty:string;choose:(code:string,display:string)=>void;setCertainty:(v:string)=>void;send:()=>Promise<boolean>;/** The search in the hospital's ICD-10 list, shared by the page and the form. */list:Icd10Search};
- lab:{catalog:LabTest[]|null|"failed";selected:string[];toggle:(code:string)=>void;send:()=>Promise<boolean>};
+ lab:{catalog:LabTest[]|null|"failed";/** Reads a list that could not be read again. */retry:()=>void;selected:string[];toggle:(code:string)=>void;send:()=>Promise<boolean>};
  img:{exam:{exam:OfferedExam;display:string}|null;choose:(exam:{exam:OfferedExam;display:string}|null)=>void;question:string;setQuestion:(v:string)=>void};
  /** The medicine only: dose, route, allergies and interactions are answered in the prescribing form. */
  rx:{choose:(entry:string,version:string,formulation:string,name?:string)=>void};
@@ -335,7 +336,7 @@ export function ConsultationDrawers({
  useEffect(()=>{
   if((kind!=="lab"&&!onPage)||labCatalog!==null)return;
   let live=true;
-  void cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}).then(r=>{
+  void readTwice(()=>cachedGetJson("/api/lab/proxy/config/TEST",{ttlMs:0,sameMoment:true}),{stopped:()=>!live}).then(r=>{
    if(!live)return;
    const versions=r.status===200?(r.body as {versions?:LabTest[]}|null)?.versions:null;
    setLabCatalog(Array.isArray(versions)?versions.filter(v=>v.status==="ACTIVE"&&Array.isArray(v.requiredAnalytes)&&v.requiredAnalytes.length>0):"failed");
@@ -391,7 +392,7 @@ export function ConsultationDrawers({
 
  const desk:ConsultationDesk={busy,said:kind?null:feedback,
   dx:{code:dxCode,display:dxDisplay,certainty:dxCertainty,choose:(code,display)=>{setDxCode(code);setDxDisplay(display);setFeedback(null);},setCertainty:setDxCertainty,send:()=>recordDx(),list:icd},
-  lab:{catalog:labCatalog,selected:labSelected,toggle:code=>{setFeedback(null);setLabSelected(prev=>prev.includes(code)?prev.filter(x=>x!==code):[...prev,code]);},send:()=>sendLab()},
+  lab:{catalog:labCatalog,retry:()=>setLabCatalog(null),selected:labSelected,toggle:code=>{setFeedback(null);setLabSelected(prev=>prev.includes(code)?prev.filter(x=>x!==code):[...prev,code]);},send:()=>sendLab()},
   img:{exam:imgExam,choose:x=>{setImgExam(x);setScrAnswers({});setScrOutcome("");setScrWhy("");if(!x)setImgQuestion("");},question:imgQuestion,setQuestion:setImgQuestion},
   // Another medicine starts from an empty form: a dose, route or duration written for the one before is never carried over.
   rx:{choose:(entry,version,formulation,name="")=>{setRxName({entry:name?entry:"",name});if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setStopAsk(null);setRuleWhy("");setIxWhy("");setIxTicked(false);
@@ -727,8 +728,8 @@ export function ConsultationDrawers({
 
     {kind==="lab"&&<form className="cvw-form" onSubmit={submitLab}>
      {labCatalog===null?<p role="status">{fr?"Chargement du catalogue d’analyses…":"Loading the test catalogue…"}</p>
-      :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span></p>
-      :!labCatalog.length?<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucune analyse n’est encore approuvée dans le catalogue du laboratoire.":"No test has been approved in the laboratory catalogue yet."}</span></p>
+      :labCatalog==="failed"?<p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Le catalogue d’analyses n’a pas pu être lu ; cela ne signifie pas qu’il est vide.":"The test catalogue could not be read; this does not mean it is empty."}</span><button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>setLabCatalog(null)}><RefreshCw size={18} aria-hidden="true"/>{fr?"Réessayer":"Try again"}</button></p>
+      :!labCatalog.length?<p className="cvw-drawer-err" role="note"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucune analyse n’est encore approuvée dans le catalogue du laboratoire. Demandez au responsable du laboratoire de l’ajouter.":"No test has been approved in the laboratory catalogue yet. Ask the laboratory manager to add it."}</span></p>
       :<fieldset className="cvw-panel-checks">
        <legend>{fr?"Analyses du catalogue de l’hôpital":"Tests from the hospital catalogue"}</legend>
        <input type="search" value={labQuery} maxLength={100} onChange={e=>setLabQuery(e.target.value)} placeholder={fr?"Rechercher des analyses de laboratoire…":"Search laboratory tests…"} aria-label={fr?"Rechercher des analyses de laboratoire":"Search laboratory tests"}/>
@@ -771,7 +772,7 @@ export function ConsultationDrawers({
      <label className="cvw-check"><input type="checkbox" checked={imgContrast} onChange={e=>setImgContrast(e.target.checked)}/>{fr?"Produit de contraste demandé":"Contrast requested"}</label>
      {(()=>{
       if(protocols===null)return <p role="status">{fr?"Chargement des questions de sécurité…":"Loading the safety-screening questions…"}</p>;
-      if(protocols==="failed")return <p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Les questions de sécurité n’ont pas pu être chargées. La demande ne peut pas être envoyée sans elles.":"The safety-screening questions could not be loaded. The request cannot be sent without them."}</span></p>;
+      if(protocols==="failed")return <p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Les questions de sécurité n’ont pas pu être chargées. La demande ne peut pas être envoyée sans elles.":"The safety-screening questions could not be loaded. The request cannot be sent without them."}</span><button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>setProtocols(null)}><RefreshCw size={18} aria-hidden="true"/>{fr?"Réessayer":"Try again"}</button></p>;
       if(!imgExam)return <p className="form-note">{fr?"Choisissez d’abord l’examen : ses questions de sécurité s’afficheront.":"Choose the examination first: its safety questions will appear."}</p>;
       const protocol=protocols.find(p=>p.configKey===imgExam.exam.modalityCode);
       if(!protocol)return <p className="cvw-drawer-err" role="alert"><AlertTriangle size={18} aria-hidden="true"/><span>{fr?"Aucun questionnaire de sécurité approuvé pour cette modalité. Le responsable d’imagerie doit en approuver un avant toute demande.":"No approved safety-screening questionnaire for this modality. The imaging lead must approve one before it can be requested."}</span></p>;

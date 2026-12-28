@@ -28,6 +28,7 @@ import {WrittenOff,useIns} from "./Insurance";
 import {api as insApi} from "../../../lib/insurance/client";
 import {insuranceRefusal} from "../../../lib/insurance/settings";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** The corrections a hospital may want a second person for, by the service's kind. */
 const CORRECTIONS:Record<string,Req["kind"]>={CREDIT_NOTE:"Credit note",CHARGE_REVERSAL:"Charge reversal",TREASURY_TRANSFER:"Money transfer",PAYER_SHARE:"Payer share"};
@@ -120,7 +121,7 @@ export function Approvals(){
     <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices"+(prN?"&view=proposed":"");}}/>
     <Btn label={withN(w("Setup proposals"),setN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup"+(setupAt?"?view="+setupAt:"");}}/>
    </Row>
-  {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w(readFailed(a.failure??b.failure??corr.failure))}</Note>}
   {woFailed&&<Note tone="warn">{w("The write-offs of refused claims could not be read.")}</Note>}
   <List label={w("Approvals")} loading={[a,b,d,cxReq,corr,covR].some(x=>x.loading&&x.data===undefined)} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)==="Settled"?"Approved":st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
@@ -145,7 +146,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
  const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)).filter(Boolean));
  return <Card title={w("Mobile money, card and bank payments to check")}>
   {!pays.failure&&deps.failure&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
-  {pays.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+  {pays.failure?<Note tone="urg">{w(readFailed(pays.failure))}</Note>
    :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>

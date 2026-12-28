@@ -42,3 +42,19 @@ test("no paper of a consultation is printed while the patient's name is still be
  assert.match(read("consultation/ConsultationOverview.tsx"),/nameReading:!identity\|\|!!identity\.loading/);
  assert.match(read("consultation/ConsultationDrawers.tsx"),/disabled=\{!mayPrint\|\|patient\.nameReading\}/);
 });
+test("no emergency paper is made before the triage record and the allergies are read; a failed read is said on it",()=>{
+ // Seen on the demo on 27 December: a triage sheet with dashes for a signed triage and "Reading allergies" printed on it.
+ const wait=(asmt,alg,role="doctor")=>new Function("asmt","alg","role","tr","return "+/const paperWait=(.*);/.exec(file)[1])(asmt,alg,role,e=>e);
+ assert.ok(wait(undefined,"denied"));assert.ok(wait({},undefined));assert.equal(wait({},{}),undefined);assert.equal(wait("unavailable","unavailable"),undefined,"a failed read never blocks the paper");
+ for(const id of ["record","sheet","slip","band","requests","outcome","belongings"])assert.match(file,new RegExp('id:"'+id+'",wait:'),id);
+ assert.equal(file.match(/onClick=\{(?:d|slip|docs\[0\])\.run\}\/>/g),null,"every print button knows why it waits");
+ assert.match(file,/const concernOnPaper=concern\?\?asWhy/);
+});
+test("a file opened while the lists after triage are still read, or failed, never says that the patient is gone",()=>{
+ assert.match(file,/loading=!!list\?\.waiting,partly=!loading&&\(!!list\?\.more\|\|!!list\?\.failed\)/);
+ assert.match(file,/:loading\?<StateMessage kind="loading"[^>]*\/>:<Card title=\{t\.v_patients\} id="cs-gone"><Empty>\{partly/);
+});
+test("a read that never answers ends as failed, so the print buttons of the emergency file come back",()=>{
+ const src=n=>read("dashboards/triage/emergency/"+n);
+ for(const n of ["ed-file.ts","ed-orders.ts","ed-identity.ts"])assert.match(src(n),/AbortSignal\.timeout\(/,n);
+});

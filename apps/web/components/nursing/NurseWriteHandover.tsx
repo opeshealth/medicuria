@@ -30,6 +30,7 @@ import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
+import {fetchTwice} from "../../lib/read-again.mjs";
 import {openHandoverLike,sendSurely} from "../../lib/nursing/lost-reply.mjs";
 import {bff} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/dose-administration/client";
@@ -64,7 +65,7 @@ export const WRITE_HANDOVER_TEXT={
   levels:{Unstable:"Unstable",Watch:"Watch",Stable:"Stable"},condition:"Condition of {n}",chooseLevel:"Choose the condition",eLevel:"Choose the condition",levelNotKept:"The handover was sent, but the condition was not kept. Press Send handover again. ",
   sit:"Situation *",bg:"Background *",as:"Assessment *",todo:"What to do *",list:"To do (one per line)",wait:"Waiting for",
   note:"Notes are pre-filled from the last handover you received. Update what changed.",filled:"Filled in from the patient's records. Check it, add what the next nurse must know and choose the condition.",unread:"Could not be read, so not filled in: ",send:"Send handover",cancel:"Cancel",sending:"Sending…",
-  years:"years",female:"Female",male:"Male",noWard:"Choose your ward first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on this ward.",
+  years:"years",female:"Female",male:"Male",noWard:"Choose your ward first: the patients of that ward are listed here.",noBeds:"No patient holds a bed on this ward.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",
   bedsDown:"The ward's beds could not be read. Try again later.",staffDown:"The staff list could not be read. Try again later.",wardsDown:"The wards could not be read.",
   eTo:"Choose who receives it",eNone:"Include at least one patient",eSituation:"Write the situation",eBackground:"Write the background (the handover service needs it)",
   eAssessment:"Write the assessment (the handover service needs it)",eTodo:"Write what to do",eLong:"This part is too long (1000 characters at most)",
@@ -76,7 +77,7 @@ export const WRITE_HANDOVER_TEXT={
   levels:{Unstable:"Instable",Watch:"À surveiller",Stable:"Stable"},condition:"État de {n}",chooseLevel:"Choisir l’état",eLevel:"Choisissez l’état",levelNotKept:"La transmission est envoyée, mais l’état n’a pas été enregistré. Appuyez de nouveau sur Envoyer la transmission. ",
   sit:"Situation *",bg:"Contexte *",as:"Évaluation *",todo:"À faire *",list:"Tâches (une par ligne)",wait:"En attente de",
   note:"Les notes reprennent la dernière transmission que vous avez reçue. Mettez à jour ce qui a changé.",filled:"Rempli avec le dossier du patient. Vérifiez, ajoutez ce que la relève doit savoir et choisissez l’état.",unread:"Lecture impossible, donc non rempli : ",send:"Envoyer la transmission",cancel:"Annuler",sending:"Envoi…",
-  years:"ans",female:"Féminin",male:"Masculin",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",
+  years:"ans",female:"Féminin",male:"Masculin",noWard:"Choisissez d’abord votre service : ses patients sont listés ici.",noBeds:"Aucun patient n’occupe de lit dans ce service.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",
   bedsDown:"Les lits du service n’ont pas pu être lus. Réessayez plus tard.",staffDown:"La liste du personnel n’a pas pu être lue. Réessayez plus tard.",wardsDown:"Les services n’ont pas pu être lus.",
   eTo:"Choisissez qui la reçoit",eNone:"Incluez au moins un patient",eSituation:"Écrivez la situation",eBackground:"Écrivez le contexte (le service des transmissions l’exige)",
   eAssessment:"Écrivez l’évaluation (le service des transmissions l’exige)",eTodo:"Écrivez ce qu’il faut faire",eLong:"Cette partie est trop longue (1000 caractères au plus)",
@@ -116,15 +117,15 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  const [beds,setBeds]=useState<{rows:{bed:string;patientId:string;encounterId:string}[]|null;failed:boolean}>({rows:null,failed:false});
  const [notes,setNotes]=useState<Note[]>([]),[bad,setBad]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{if(!kept?.ward)try{const w=window.localStorage.getItem(WARD_KEY)??"";if(isId(w))setWard(w.toLowerCase());}catch{/* no storage */}
-  void fetch("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
-   const b=r.ok?await r.json() as {wards?:unknown}:null;
-   // Nothing kept: the handover starts on the same ward as the nurse's other pages; it can be changed above the patients.
-   if(b&&Array.isArray(b.wards))setWard(w=>w||startWard(rows(b.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));
+  void fetchTwice("/api/beds/proxy/occupancy",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(r=>{
+   const b=r.status===200?r.body as {wards?:unknown}|null:null;
+   // Nothing kept, or a ward kept on this device that is not in the list (any more): the handover starts on the same ward as the nurse's other pages; it can be changed above the patients.
+   if(b&&Array.isArray(b.wards))setWard(w=>w&&rows(b.wards).some(x=>str(x.wardId).toLowerCase()===w)?w:startWard(rows(b.wards).filter(x=>isId(x.wardId)) as {wardId:string;occupied?:unknown}[]));
    setWards(b&&Array.isArray(b.wards)?{failed:false,rows:rows(b.wards).filter(w=>isId(w.wardId)).map(w=>({wardId:str(w.wardId).toLowerCase(),name:str(w.name)||str(w.ward)}))}:{rows:null,failed:true});
   }).catch(()=>setWards({rows:null,failed:true}));},[]);
  useEffect(()=>{let live=true;setBeds({rows:null,failed:false});if(!isId(ward))return;
-  void fetch("/api/beds/proxy/board/"+encodeURIComponent(ward),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
-   const b=r.ok?await r.json() as {beds?:unknown}:null;if(!live)return;
+  void fetchTwice("/api/beds/proxy/board/"+encodeURIComponent(ward),{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(r=>{
+   const b=r.status===200?r.body as {beds?:unknown}|null:null;if(!live)return;
    setBeds(b&&Array.isArray(b.beds)?{failed:false,rows:rows(b.beds).filter(x=>isId(x.patientId)&&isId(x.encounterId)).map(x=>({bed:str(x.bed),patientId:str(x.patientId).toLowerCase(),encounterId:str(x.encounterId).toLowerCase()}))}:{rows:null,failed:true});
   }).catch(()=>{if(live)setBeds({rows:null,failed:true});});
   return()=>{live=false;};},[ward]);
@@ -216,7 +217,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
  }
  const area=(i:number,k:"s"|"b"|"a"|"r"|"td"|"pd",cls:string,label:string)=>{const n=notes[i],id=cls+"-"+n.patientId;
   return <label className={c.hoArea} htmlFor={id}><WordIcon words={label}/>{label}<textarea id={id} rows={2} maxLength={1000} value={n[k]} aria-invalid={bad===id||undefined} onChange={e=>setNote(i,k,e.target.value)}/></label>;};
- const wardWhy=!isId(ward)?t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
+ const wardWhy=!isId(ward)?wards.failed?t.wardsDown:wards.rows&&!wards.rows.length?t.noWards:t.noWard:beds.failed?t.bedsDown:beds.rows&&!beds.rows.length?t.noBeds:"";
  return <Dw3Page className={kit.page+" "+s.page} data-real-screen-id="M10-S04" data-nurse-write-handover="">
   <div className={c.hoBar}>
    <button type="button" className={"button-secondary "+s.btn} onClick={()=>onClose("")} disabled={busy}><ArrowLeft aria-hidden="true"/>{t.back}</button>
@@ -237,7 +238,7 @@ export function NurseWriteHandover({received,onClose}:{received:Json[];onClose:(
      <div><label className={s.label} htmlFor="hoto"><Pencil aria-hidden="true"/>{t.to}</label>
       <select className={s.in} id="hoto" value={to} aria-invalid={bad==="hoto"||undefined} disabled={staff.phase==="failed"} aria-describedby={staff.phase==="failed"?"hoto-why":undefined} onChange={e=>{setBad("");setTo(e.target.value);}}>
        <option value="">{t.choose}</option><ReceiverOptions entries={staff.entries} lang={L}/></select>
-      {staff.phase==="failed"?<span id="hoto-why" className={c.sr}>{t.staffDown}</span>:null}</div>
+      {staff.phase==="failed"?<span id="hoto-why" className={c.quiet} role="status">{t.staffDown}</span>:null}</div>
     </div>
     <label className={c.hoArea} htmlFor="hogen"><NotebookText aria-hidden="true" className={s.thIcon}/>{t.general}<textarea id="hogen" rows={2} maxLength={500} value={general} onChange={e=>setGeneral(e.target.value)}/></label>
    </section>

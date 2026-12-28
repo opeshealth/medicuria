@@ -71,11 +71,12 @@ type Show="all"|"head"|"assistant"|"roster"|"waiting";
 /** Every department with its head, its assistant and next week's roster. */
 export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
  const p=usePeople();const {t,lang}=p;
- const [st,setSt]=useState<{rows?:Posts[];gaps?:Map<string,Gap>;failure?:Failure}>({});
+ const [st,setSt]=useState<{rows?:Posts[];gaps?:Map<string,Gap>;gapsFailed?:boolean;failure?:Failure}>({});
  const [show,setShow]=useState<Show>("all");const [error,setError]=useState("");
  const load=useCallback(()=>{const c=new AbortController();
   void Promise.all([call<{items:Posts[]}>("GET","departments/heads",{signal:c.signal}),call<{items:Gap[]}>("GET","departments/gaps",{signal:c.signal})]).then(([h,g])=>{if(c.signal.aborted)return;
-   setSt(h.ok&&g.ok?{rows:h.data.items,gaps:new Map(g.data.items.map(x=>[x.id,x]))}:{failure:h.ok?g as Failure:h});});
+   // The heads are shown also when the check of next week’s rosters did not answer: that column then says so.
+   setSt(h.ok?{rows:h.data.items,gaps:new Map(g.ok?g.data.items.map(x=>[x.id,x]):[]),gapsFailed:!g.ok}:{failure:h});});
   return()=>c.abort();},[]);
  useEffect(()=>load(),[load]);
  const done=()=>{load();onChanged?.();};
@@ -103,7 +104,7 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
    fields:approve?[]:[{k:"note",label:t("Reason","Motif"),type:"area",req:true}],run:(v,key)=>call("POST",`department-${post}-changes/${id}/decision`,{key,body:{expectedVersion:version,approve,note:approve?undefined:v.note?.trim()}}),onDone:done});};
  const pending=(d:Posts,post:"head"|"assistant")=>post==="head"?t("Head asked for: ","Chef demandé : ")+(d.pendingHeadName??"—"):d.assistantPendingAction==="END"?t("End of post asked for","Fin de fonction demandée"):t("Assistant asked for: ","Adjoint demandé : ")+(d.assistantPendingName??"—");
  const rows=st.rows??[],gap=(d:Posts)=>st.gaps?.get(d.id);
- const is:Record<Show,(d:Posts)=>boolean>={all:()=>true,head:d=>!!gap(d)?.noHead,assistant:d=>!!gap(d)?.noAssistant,roster:d=>!!gap(d)?.noRosterNextWeek,waiting:d=>!!d.pendingId||!!d.assistantPendingId};
+ const is:Record<Show,(d:Posts)=>boolean>={all:()=>true,head:d=>st.gapsFailed?!d.headStaffId:!!gap(d)?.noHead,assistant:d=>st.gapsFailed?!d.assistantStaffId:!!gap(d)?.noAssistant,roster:d=>!!gap(d)?.noRosterNextWeek,waiting:d=>!!d.pendingId||!!d.assistantPendingId};
  const words:[Show,string][]=[["all",t("All","Tous")],["head",t("No head","Sans chef")],["assistant",t("No assistant","Sans adjoint")],["roster",t("No roster next week","Sans planning la semaine prochaine")],["waiting",t("Choice waiting","Choix en attente")]];
  const cell=(d:Posts,post:"head"|"assistant")=>{const id=post==="head"?d.headStaffId:d.assistantStaffId,holder=post==="head"?d.headName:d.assistantName,wait=post==="head"?d.pendingId:d.assistantPendingId,can=post==="head"?d.pendingCanDecide:d.assistantPendingCanDecide;
   return <span key={post}>{id?holder??t("Name not shown","Nom non affiché"):<Pill tone="w">{t("Nobody","Personne")}</Pill>}
@@ -112,9 +113,10 @@ export function DepartmentPostsCard({onChanged}:{onChanged?:()=>void}){
  return <DwCard title={title}>
   {error&&<p className={styles.err} role="alert">{error}</p>}
   {st.failure?<Refused failure={st.failure} retry={load}/>:!st.rows?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:<>
-   <DwChips label={title} value={show} onChange={k=>setShow(k as Show)} chips={words.map(([key,label])=>({key,label,count:rows.filter(is[key]).length}))}/>
+   {st.gapsFailed&&<p className="fnote" role="alert">{t("Next week’s rosters could not be read.","Les plannings de la semaine prochaine n’ont pas pu être lus.")} <button type="button" className="lnk" onClick={load}>{t("Try again","Réessayer")}</button></p>}
+   <DwChips label={title} value={show} onChange={k=>setShow(k as Show)} chips={words.filter(([k])=>k!=="roster"||!st.gapsFailed).map(([key,label])=>({key,label,count:rows.filter(is[key]).length}))}/>
    {list.length?<DwTable label={title} cols={[t("Department","Service"),t("Head","Chef"),t("Assistant head","Adjoint"),t("Next week’s roster","Planning de la semaine prochaine"),""]} keys={list.map(d=>d.id)}
-    rows={list.map(d=>[<b key="d">{departmentName(d.name,lang)}</b>,cell(d,"head"),cell(d,"assistant"),gap(d)?.noRosterNextWeek?<Pill key="r" tone="w">{t("Not approved yet","Pas encore approuvé")}</Pill>:<Pill key="r" tone="g">{t("Approved","Approuvé")}</Pill>,
+    rows={list.map(d=>[<b key="d">{departmentName(d.name,lang)}</b>,cell(d,"head"),cell(d,"assistant"),st.gapsFailed?<span key="r">{t("Not read","Non lu")}</span>:gap(d)?.noRosterNextWeek?<Pill key="r" tone="w">{t("Not approved yet","Pas encore approuvé")}</Pill>:<Pill key="r" tone="g">{t("Approved","Approuvé")}</Pill>,
      <span key="a" className="cx-row">{!d.pendingId&&<Btn label={d.headStaffId?t("Change head","Changer le chef"):t("Name a head","Nommer un chef")} icon={UserCheck} onClick={()=>void name(d,"head")}/>}
       {!d.assistantPendingId&&<Btn label={d.assistantStaffId?t("Change assistant","Changer l’adjoint"):t("Name an assistant","Nommer un adjoint")} icon={UserPlus} onClick={()=>void name(d,"assistant")}/>}
       {d.assistantStaffId&&!d.assistantPendingId&&<Btn label={t("End assistant","Fin d’adjoint")} icon={UserX} onClick={()=>end(d)}/>}</span>])}/>

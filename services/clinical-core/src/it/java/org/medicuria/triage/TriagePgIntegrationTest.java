@@ -254,6 +254,27 @@ final class TriagePgIntegrationTest {
   assertEquals(1L,count("SELECT count(*) FROM medicuria_triage_secure_events_quarantine WHERE case_id=?",id));
  }
 
+ /** A board reads one snapshot: it does not wait for a nurse who is saving the case, the database refuses it any write, and the row policies still apply. */
+ @Test void aBoardReadWaitsForNobodyWritesNothingAndKeepsTheRowPolicies()throws Exception{
+  ready();UUID id=UUID.randomUUID();arrive(id);
+  var me=who(tenant,facility,actor,patient,CAPS);var reader=new TriageAuthenticatedReadGateway(port);
+  try(Connection saving=admin()){
+   saving.setAutoCommit(false);
+   try(PreparedStatement s=saving.prepareStatement("SELECT 1 FROM medicuria_triage_secure_cases_quarantine WHERE case_id=? FOR UPDATE")){s.setObject(1,id);assertTrue(s.executeQuery().next());}
+   assertEquals(1,reader.read(me,proof(me,patient),patient,List.of(id),TriageAuthenticatedReadGateway.View.FACILITY_QUEUE,Instant.now(),null,null).summaries().size());
+   assertThrows(IllegalStateException.class,()->port.transaction(tx->tx.loadShared(scope(id))),"an ordinary transaction still waits for the writer");
+   saving.rollback();
+  }
+  TriageCase stored=port.reading(tx->tx.loadShared(scope(id)));
+  var refused=assertThrows(IllegalStateException.class,()->port.reading(tx->{tx.create(stored);return null;}));
+  assertEquals("25006",((SQLException)refused.getCause()).getSQLState(),"read-only transaction");
+  assertNull(port.<TriageCase>reading(tx->tx.loadShared(new TriagePersistencePort.Scope(tenant,UUID.randomUUID(),patient,id))),"another facility");
+  assertNull(port.<TriageCase>reading(tx->tx.loadShared(new TriagePersistencePort.Scope(tenant,facility,UUID.randomUUID(),id))),"another patient");
+  assertThrows(SecurityException.class,()->new TriageJdbcPersistence(adminSource(),KEYS).reading(tx->tx.loadShared(scope(id))),"an unrestricted role is refused");
+  // The connection that served a read serves the next write.
+  assertEquals(2,step(id,1,TriageAuthenticatedCommandGateway.Input.text("ARRIVAL_CHANNEL","WALK_IN")).revision());
+ }
+
  @Test void failsClosedForPrivilegedConnectionsAndMissingCapability()throws Exception{
   ready();
   var privileged=new TriageJdbcPersistence(adminSource(),KEYS);

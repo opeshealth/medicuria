@@ -39,12 +39,15 @@ export async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Pro
  }catch{return {ok:false,status:0,code:"unreachable"};}
 }
 
-export type MassState={status:Status|null|"denied"|"unavailable";history:Change[]|null|"unread";board:Board|null|"denied";reload:()=>void};
+export type MassState={status:Status|null|"denied"|"unavailable";history:Change[]|null|"unread"|"denied";board:Board|null|"denied"|"unavailable";reload:()=>void};
+const refused=(status:number)=>status===401||status===403||status===404;
+/** The casualty list when it was read, else null: a refused or failed list is never an empty one. */
+export const readBoard=(b:MassState["board"]):Board|null=>b&&typeof b==="object"?b:null;
 /** Reads the status, then (only if the status is readable) its history and the casualty board. */
 export function useMass(withBoard=true):MassState{
  const [status,setStatus]=useState<Status|null|"denied"|"unavailable">(null);
- const [history,setHistory]=useState<Change[]|null|"unread">(null);
- const [board,setBoard]=useState<Board|null|"denied">(null);
+ const [history,setHistory]=useState<Change[]|null|"unread"|"denied">(null);
+ const [board,setBoard]=useState<Board|null|"denied"|"unavailable">(null);
  const [tick,setTick]=useState(0);
  const reload=useCallback(()=>setTick(n=>n+1),[]);
  useEffect(()=>{
@@ -52,13 +55,13 @@ export function useMass(withBoard=true):MassState{
   void (async()=>{
    const st=await call<Status>("GET","emergency-status");
    if(!live)return;
-   setStatus(st.ok?st.data:st.status===401||st.status===403?"denied":"unavailable");
+   setStatus(st.ok?st.data:refused(st.status)?"denied":"unavailable");
    if(!st.ok||!withBoard)return;
    const h=await call<{changes:Change[]}>("GET","emergency-status/history"),last=shownIncident(st.data.level,h.ok&&Array.isArray(h.data.changes)?h.data.changes:[]);
    const b=await call<Board>("GET","casualties"+(last===null?"":"?incident="+last));
    if(!live)return;
-   setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:"unread");
-   setBoard(b.ok?b.data:"denied");
+   setHistory(h.ok&&Array.isArray(h.data.changes)?h.data.changes:!h.ok&&refused(h.status)?"denied":"unread");
+   setBoard(b.ok?b.data:refused(b.status)?"denied":"unavailable");
   })();
   return ()=>{live=false;};
  },[tick,withBoard]);
@@ -88,7 +91,7 @@ export function useCasualtyHistory(casualtyId:string|null,version:number){
   if(!casualtyId){setV(null);return;}
   let live=true;
   void call<{events:CasualtyStep[]}>("GET","casualties/"+casualtyId+"/events").then(r=>{if(!live)return;
-   setV(r.ok&&Array.isArray(r.data.events)?r.data.events:!r.ok&&(r.status===401||r.status===403)?"denied":"unavailable");});
+   setV(r.ok&&Array.isArray(r.data.events)?r.data.events:!r.ok&&refused(r.status)?"denied":"unavailable");});
   return()=>{live=false;};
  },[casualtyId,version]);
  return v;

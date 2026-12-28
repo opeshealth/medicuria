@@ -118,7 +118,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
  const checkQr=useMemo(()=>{if(!check)return null;const c=qrcode(0,"M");c.addData(check);c.make();return c.createDataURL(2,0);},[check]);
  // The number of the sheet: its day and the start of its check code, so two sheets with different figures never carry the same number.
  const number="REP-"+day.replaceAll("-","")+(check?"-"+check.slice(0,6).toUpperCase():"");
- const NA=<><span aria-hidden="true">—</span><span className={cx.why}>{t.noChart}</span></>;
+ const NA=<p className={cx.empty}>{data.totals.phase==="ready"?t.noChart:t.noFigure}</p>;
  const dx=data.totals.data?.topDiagnoses??[],dxTotal=dx.reduce((n,r)=>n+r.count,0);
  // The name first, the code after it; a diagnosis recorded before names were kept has only its code.
  const dxRows:ChartRow[]=dx.map((d,i)=>{const name=data.totals.data?.names[d.codeSystem+d.code];return {key:d.codeSystem+d.code,label:name?name+" ("+d.code+")":d.code,value:dxTotal?Math.round(d.count*100/dxTotal):0,tone:(["navy","blue","green","amber","red"] as const)[i%5]};});
@@ -170,7 +170,7 @@ export function DoctorReports({lang:asked}:{lang?:Lang}){
    {key:"report",label:t.viewReport,icon:FileText},{key:"figures",label:t.viewFigures,icon:ChartColumn},{key:"documents",label:t.viewDocuments,icon:ClipboardList}]}/>
   <Panel idPrefix="rp" active={section}>
    {section==="figures"?<>
-    <ul className={cx.tiles} data-n="5" aria-label={t.figures}>{figures.map(f=><li key={f.key} className={cx.tile}><span><small>{f.label}</small><b>{f.value??"—"}</b><span className={cx.why}>{f.value===null?t.noFigure:f.how}</span></span></li>)}</ul>
+    <ul className={cx.tiles} data-n="5" aria-label={t.figures}>{figures.map(f=><li key={f.key} className={cx.tile}><span><small>{f.label}</small><b>{f.value??"—"}</b>{f.value===null?<small>{t.noFigure}</small>:<span className={cx.why}>{f.how}</span>}</span></li>)}</ul>
     <Charts label={t.charts}>
      <Chart icon={BarChart3} title={t.diagnoses}>{dxRows.length?<Bars rows={dxRows} label={t.diagnoses}/>:NA}</Chart>
      <Chart icon={PieChart} title={t.byKind}>{kindRows.length?<Ring rows={kindRows} word={periodWords} label={t.byKind}/>:NA}</Chart>

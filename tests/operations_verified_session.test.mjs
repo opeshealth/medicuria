@@ -85,6 +85,29 @@ test("network issuer outage denies and never downgrades to unsigned claims",asyn
  await assert.rejects(verifiedOperationsSession(token(),opts({fetchImpl:async()=>{throw Error("offline");}})),
   {name:"IdentityDenied"});
 });
+test("lists opened together share one read of the issuer's keys, and nothing is kept after it",async()=>{
+ const p=provider(),own=globalThis.fetch;globalThis.fetch=p.fetchImpl;
+ const ask=()=>verifiedOperationsSession(token(),{issuer,audience,now});
+ try{
+  assert.equal((await Promise.all([ask(),ask(),ask()])).length,3);assert.equal(p.calls.length,2,"discovery and keys, once");
+  await ask();assert.equal(p.calls.length,4,"the next call reads again");
+  globalThis.fetch=async()=>{throw Error("offline");};
+  for(const r of await Promise.allSettled([ask(),ask()]))assert.equal(r.reason?.name,"IdentityDenied");
+  globalThis.fetch=p.fetchImpl;assert.ok(await ask(),"a failed read is not remembered");
+ }finally{globalThis.fetch=own;}
+});
+test("two people who ask at the same moment share the keys only: each gets the own identity, and a forged token beside them is refused",async()=>{
+ const p=provider(),own=globalThis.fetch;globalThis.fetch=p.fetchImpl;
+ const other="00000000-0000-4000-8000-000000000009",forged=token().split(".");
+ forged[1]=Buffer.from(JSON.stringify({...claims,sub:other})).toString("base64url");
+ const ask=t=>verifiedOperationsSession(t,{issuer,audience,now,requiredPermission:"m38:sync_read"});
+ try{
+  const [a,b,c,d]=await Promise.allSettled([ask(token()),ask(token({...claims,sub:other})),ask(forged.join(".")),ask(token({...claims,medicuria_permissions:[]}))]);
+  assert.equal(p.calls.length,2);
+  assert.equal(a.value?.userId,user);assert.equal(b.value?.userId,other);
+  assert.equal(c.reason?.name,"IdentityDenied");assert.equal(d.reason?.name,"IdentityDenied");
+ }finally{globalThis.fetch=own;}
+});
 test("Next route binds to HttpOnly operations cookie without returning claims from unsigned payload",()=>{
  const source=readFileSync(new URL("../apps/web/app/api/operations/auth/verified-session/route.ts",import.meta.url),"utf8");
  assert.match(source,/OPS_COOKIE\.token/);

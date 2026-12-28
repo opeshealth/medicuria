@@ -14,6 +14,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {api as referralApi,type Detail as ReferralDetail} from "../../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
+import {readTwice} from "../../../../lib/read-again.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {serverMessage,stateLabel,refusedMessage} from "../../../../lib/clinical/server-message";
 import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
@@ -36,7 +37,7 @@ import {HospitalField,useHospitals} from "../../../referrals/ReceivingHospitals"
 import {letterSections} from "../../../../lib/referrals/letter";
 import {useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {hospitalName,hospitalNameOf,type Hospital} from "../../../../lib/referrals/hospitals.mjs";
-import {Printer} from "lucide-react";
+import {Printer,RefreshCw} from "lucide-react";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 
 type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number;
@@ -184,7 +185,7 @@ function useAllReferrals(again:number,onScope:(s:string)=>void,silent:{current:b
   void (async()=>{
    const rows:Ref[]=[];let after="";
    for(let i=0;i<PAGE_LIMIT;i++){
-    const r=await referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}});
+    const r=await readTwice(()=>referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}}),{stopped:()=>!live});
     if(!live)return;
     if(!r.ok){fail(r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed");return;}
     if(r.commandScope)onScope(r.commandScope);
@@ -324,7 +325,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
         <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
         <td data-label={t.urgency}><Urgency r={r} lang={lang}/></td>
         <td data-label={t.where}><Where r={r} lang={lang}/></td>
-        <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
+        <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF+"?record="+encodeURIComponent(r.id)/* this referral, not the list where it would be searched again */}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
          {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>}
          {rowLetter&&<button type="button" className="button-secondary" onClick={()=>openLetter(r)}><Printer aria-hidden="true"/>{t.print}</button>}</td>
        </tr>;})}</tbody>
@@ -484,17 +485,17 @@ function useSignedNotes(start:ReferStart|undefined):string[]|"reading"|"unread"{
 }
 /** "Refer" in the consultation: the same form over the patient's page, for this patient and this visit. It closes with one line saying what happened. */
 export function ReferDrawer({start,lang,onClose}:{start:ReferStart;lang:Lang;onClose:()=>void}){
- const t=TEXT[lang],[ready,setReady]=useState<"reading"|"ready"|"failed">("reading"),[done,setDone]=useState("");
+ const t=TEXT[lang],[ready,setReady]=useState<"reading"|"ready"|"failed">("reading"),[done,setDone]=useState(""),[turn,setTurn]=useState(0);
  const [paper,setPaper]=useState<PreviewContent|null>(null),[shown,setShown]=useState(false);
  // The letter opens by itself after sending and can be opened again.
  const sent=(m:string,r:Ref,name:string|null)=>{setDone(m);void letterSections({id:r.id,patientId:r.patientId},lang).then(clinical=>{setPaper(letterOf(r,name??start.name,lang,clinical));setShown(true);});};
  const scope=useRef(""),read=useCallback(()=>scope.current,[]);
  // The command scope belongs to the signed-in person; without it a repeated press could not be recognised, so nothing is sent before it is read.
- useEffect(()=>{let live=true;void referralApi("GET","page",{query:{limit:1}}).then(r=>{if(!live)return;if(r.ok)scope.current=r.commandScope??"";setReady(r.ok?"ready":"failed");});return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void readTwice(()=>referralApi("GET","page",{query:{limit:1}}),{stopped:()=>!live}).then(r=>{if(!live)return;if(r.ok)scope.current=r.commandScope??"";setReady(r.ok?"ready":"failed");});return()=>{live=false;};},[turn]);
  if(ready==="ready"&&!done)return <ReferPanel lang={lang} scope={read} fullScreen hospitals={[]} start={start} onClose={onClose} onDone={setDone} onSent={sent}/>;
  return <><Drawer title={t.refer+" · "+start.name} onClose={onClose} lang={lang}>
   <p role={ready==="failed"?"alert":"status"}>{done||(ready==="failed"?t.formFailed:t.formReading)}</p>
-  {ready==="failed"&&<Acts><PatientTaskLink screen="M16-S02" patient={start.patient} encounter={start.encounter} className={cx.sm}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink></Acts>}
+  {ready==="failed"&&<Acts><Btn icon={RefreshCw} onClick={()=>{setReady("reading");setTurn(n=>n+1);}}>{lang==="fr"?"Réessayer":"Try again"}</Btn><PatientTaskLink screen="M16-S02" patient={start.patient} encounter={start.encounter} className={cx.sm}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink></Acts>}
   {paper&&<Acts><Btn icon={Printer} onClick={()=>setShown(true)}>{t.print}</Btn></Acts>}
  </Drawer><DualPreview content={shown?paper:null} lang={lang} onClose={()=>setShown(false)}/></>;
 }

@@ -9,14 +9,14 @@ import {PAGE,type DRow,dmy,addDays,govPost} from "./shared";
 import type {Director} from "./context";
 
 export function delegationPage(w:Director){
- const {tr,L,role,dels,people,state,today,openFor,gov,F,personName,dialog,refusal,reread,doc}=w;
+ const {tr,L,role,dels,people,state,today,openFor,gov,F,personName,dialog,refusal,reread,doc,whoHint}=w;
  /* Said here because it is what the services do today: a delegation is a record, it changes no right of the person named. */
  const TRUTH=tr("This records who acts for you and for which days. With the acting director account they decide on these days what the director decides: purchases, stock to destroy, actions, complaints and budgets. Without that account it changes no right.",
   "Ceci enregistre qui vous remplace et pour quels jours. Avec le compte de directeur intérimaire, cette personne décide ces jours-là ce que le directeur décide : achats, stocks à détruire, actions, plaintes et budgets. Sans ce compte, aucun droit ne change.");
  const delCols=[tr("Person","Personne"),tr("From","Du"),tr("To","Au"),tr("State","État"),""];
  const delWord=(x:DRow)=>x.state==="ACTIVE"?tr("Active","Active"):x.state==="UPCOMING"?tr("Starts on ","Débute le ")+dmy(x.startsOn):x.state==="EXPIRED"?tr("Expired","Expirée"):tr("Ended","Terminée");
  /** What the service checks as well: nobody names themselves, the end is not before the start nor already over, and 366 days at most. */
- const name=()=>openFor({title:tr("Name an acting director","Désigner un intérimaire"),submit:tr("Save","Enregistrer"),intro:TRUTH,
+ const name=()=>openFor({title:tr("Name an acting director","Désigner un intérimaire"),submit:tr("Save","Enregistrer"),intro:[whoHint,TRUTH].filter(Boolean).join(" "),
   run:v=>v.to<v.from?tr("The end is before the start.","La fin précède le début."):v.to<today?refusal("period_in_past")
    :v.to>addDays(v.from,365)?tr("At most 366 days.","366 jours au plus.")
    :gov("delegations",{delegateId:v.who,startsOn:v.from,endsOn:v.to,...(v.why.trim()?{reason:v.why.trim()}:{})}).then(e=>e?refusal(e):reread()),

@@ -22,6 +22,7 @@ import {
  type AcuityLabel,type Phase,type QueueRow,type Read,type RefreshState,type SourceKey,
 } from "../../../lib/dashboards/triage.mjs";
 import styles from "./triage.module.css";
+import {ConsentCheckNotice} from "../../triage/ConsentCheckNotice";
 import {ArrivalDesk} from "../../consultation/ArrivalDesk";
 import {HomeRetry,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
 
@@ -281,6 +282,8 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
 
  // Needs attention: only what is waiting or could not be loaded. A zero is one quiet line, not a row of tiles.
  const attention=view.shown.filter(f=>f.count===undefined?["unavailable","login"].includes(f.phase??"loading"):f.count>0);
+ // Patients left out because the consent check gave no answer: every list counts the same open cases, so the largest number is said once.
+ const unchecked=Math.max(0,...Object.values(loaded).map(r=>r?.unanswered??0));
  const strip=<section className={styles.strip} aria-labelledby="triage-urgent" data-triage-urgent data-hot={view.hot||undefined}>
   <h2 id="triage-urgent"><TriangleAlert aria-hidden="true"/>{t.urgent}</h2>
   {view.allLocked?<p className={styles.note} role="status"><Lock aria-hidden="true"/>{t.deniedAll}</p>
@@ -291,7 +294,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
       :null;
     })}</TileList>}</>
    :view.shown.some(f=>f.count===undefined&&(f.phase??"loading")==="loading")?<HomeSkeleton lang={lang} rows={1}/>
-   :<StateMessage kind="empty" message={t.clear}/>}
+   :unchecked?null:<StateMessage kind="empty" message={t.clear}/>}
  </section>;
 
  // Page actions, emergency intake first: RoleHome leaves out what the role menu already offers and keeps at most three.
@@ -302,6 +305,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
   {failed.length>0&&!home.stale&&home.online&&<p className={styles.warn} role="alert" data-triage-read-failed><TriangleAlert aria-hidden="true"/>{t.readFailed.replace("{l}",failed.map(k=>t["s_"+k]).join(", "))}</p>}
   {home.stale&&<p className={styles.warn} role="alert" data-triage-stale><TriangleAlert aria-hidden="true"/>{t.stale}</p>}
 
+  <ConsentCheckNotice count={unchecked} lang={lang} onRetry={home.reload}/>
   {strip}
 
   {loaded.queue?.phase!=="denied"&&<Panel id="triage-ed-board" title={t.ed} description={t.edHint} icon={Activity} span={12}>
@@ -350,7 +354,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
      {ed&&<p className={styles.edFact}><Info aria-hidden="true"/><span>{(ed.more?t.edOnBoardMore:t.edOnBoard).replace("{n}",String(ed.total))}</span></p>}
      {ed&&ed.total>0&&<p className={styles.edFact}><Clock aria-hidden="true"/><span>{t.edLongest}: <strong>{ed.longestWaitMinutes===null?t.edNobodyWaiting:durationText(ed.longestWaitMinutes,lang)}</strong></span></p>}
      {ed&&ed.unnamed&&labels!==undefined&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.edCodes}</p>}
-     {ed?.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
+     {ed?.more&&!unchecked&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
     </div>
    </div>
   </Panel>}
@@ -381,7 +385,7 @@ function TriageDesk({state,lang}:{state:ShellState;lang:Lang;workArea?:string}){
         {key:"status",label:t.status,render:r=><span className={styles.pillWrap}><StatusPill r={r} t={t}/></span>},
         {key:"go",label:fr?"Orientation":"Handoff",render:r=>renderRowActions(r)},
        ]}/>
-     {hasRows(loaded.queue)&&loaded.queue!.more&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
+     {hasRows(loaded.queue)&&loaded.queue!.more&&!unchecked&&<p className={styles.note} role="status"><Info aria-hidden="true"/>{t.truncated}</p>}
      {filteredQueue.length>QUEUE_ROWS&&(
       <div className={styles.expandRow}>
        <p className={styles.muted}>{t.shownOf.replace("{n}",String(visibleQueue.length)).replace("{t}",String(filteredQueue.length))}</p>

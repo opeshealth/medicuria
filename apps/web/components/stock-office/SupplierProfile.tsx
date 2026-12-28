@@ -21,7 +21,7 @@ import {unreadWords,type Asked,listRows} from "./stock-lists";
 import {stepHref} from "./open-step";
 import {RecordPaymentButton} from "./PurchaseActions";
 import {Facts,PaidPill,PurchaseList,To,cutNote,part,rowsOf,str,useAsked,type Row} from "./PurchaseList";
-import {creditWords,ofSupplier,paidState,payWay,recordHref,stillComing,stoppedWord,supplierFacts} from "./purchase-words";
+import {creditWords,ofSupplier,paidState,payWay,recordHref,stillComing,stoppedWord,supplierChangeWaiting,supplierFacts} from "./purchase-words";
 
 const BUY="M21/procurement/office/",OFFICE="M22/stores/office/";
 /** The jobs that see money on a supplier: buyers, approvers and those who match invoices. */
@@ -126,7 +126,12 @@ export function SupplierProfile({supplierId,row,lang,onSaved}:{supplierId:string
   docs:()=><>{list("documents",["Documents","Documents"],papers,[["Document","Document"],["Reference","Référence"],["Valid until","Valable jusqu’au"],["State","État"]],
     r=>[str(r.title)||codeWord(r.kind,lang),str(r.documentRef),day(r.validUntil),<span key="s" className={pillClass(str(r.state)==="VALID"?"done":"waiting")}>{codeWord(r.state,lang)}</span>],["No document on file","Aucun document"],{note:cutNote(papers,lang),actions:<>{statement}{newDocument}</>})}{contractList}</>,
  };
+ // A change that waits is said with its new values: the person who asked knows it is not lost, the person who confirms sees what they confirm.
+ const waiting=supplierChangeWaiting(rowsOf(forms?.value)),CHANGED:Record<string,string>={contact:say("Contact person","Personne à contacter"),phone:say("Telephone","Téléphone"),email:say("Email","E-mail"),address:say("Address","Adresse"),
+  taxNumber:say("Tax number (NIU)","Numéro fiscal (NIU)"),supplies:say("What they supply","Ce qu’il fournit"),categoryId:say("Supplier category","Catégorie de fournisseur")};
+ const changes=waiting?Object.entries(waiting.to).filter(([k])=>CHANGED[k]).map(([k,v])=>CHANGED[k]+(k==="categoryId"?"":say(": "," : ")+v)):[];
  return <Dw7><section aria-label={say("Supplier profile","Fiche fournisseur")}>
+  {waiting&&<p role="status" data-change-waiting="">{say("A change of the details waits to be confirmed. Until then the earlier details stay. ","Une modification de la fiche attend d’être confirmée. D’ici là, les anciennes informations restent. ")+changes.join(" · ")}{who(waiting.by)&&say(" · Asked by "," · Demandé par ")+who(waiting.by)+"."}</p>}
   <Tabs label={say("Supplier profile","Fiche fournisseur")} active={tab} onChange={k=>setAt(k as Key)} items={tabs.map(([key,icon,en,f])=>({key,icon,label:say(en,f)}))}/>
   <div className="g360" data-supplier-tab={tab}>{body[tab]()}</div>
  </section></Dw7>;

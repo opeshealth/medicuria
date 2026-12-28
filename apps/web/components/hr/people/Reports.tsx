@@ -80,7 +80,7 @@ export function Reports(){
    <DwCard title={t("Staff by job","Par poste")}>{!staff?missing(staffFailed):byJob.length?<Bars rows={byJob}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
    <DwCard title={t("Staff by sex","Par sexe")}>{staff&&!staff.sexShown?<p className="fnote">{t("Kept by Human Resources: your job does not show it.","Gardé par les ressources humaines : votre poste ne l’affiche pas.")}</p>:!staff?missing(staffFailed):active.length?<Bars rows={bySex(active,lang==="fr")}/>:<DwEmpty>{t("Nothing to count.","Rien à compter.")}</DwEmpty>}</DwCard>
    <DwCard title={t("Leave by status","Congés par statut")}>{chart(leave,byLeave)}</DwCard>
-   <DwCard title={t(`Turnover: joined and left in ${year}`,`Mouvements ${year}`)}>{!staff?<DwEmpty>{t("Loading…","Chargement…")}</DwEmpty>:chart(exits,[[t("Joined","Arrivées"),moved.joined],[t("Left","Départs"),moved.left]])}</DwCard>
+   <DwCard title={t(`Turnover: joined and left in ${year}`,`Mouvements ${year}`)}>{!staff?missing(staffFailed):chart(exits,[[t("Joined","Arrivées"),moved.joined],[t("Left","Départs"),moved.left]])}</DwCard>
    <DwCard title={t("Absences recorded","Absences")}>{chart(absences,count(absences.rows.map(inDept)))}</DwCard>
    <DwCard title={t("Overtime hours","Heures supplémentaires")}>{chart(overtime,hourTotals(overtime.rows.map(r=>[inDept(r),r.f.hours])))}</DwCard>
    <DwCard title={t("Monthly staff cost","Coût mensuel du personnel")}>{pay===null?<DwEmpty>{t("Loading…","Chargement…")}</DwEmpty>

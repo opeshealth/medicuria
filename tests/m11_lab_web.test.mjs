@@ -93,7 +93,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
 
 test("the shared BFF client knows the lab base and nothing else changed in it", () => {
  const bff=read(root+"lib/clinical-bff.ts");
- assert.ok(bff.includes('base:"registry"|"beds"|"diagnoses"|"lab"'));
+ assert.ok(bff.includes('"registry"|"beds"|"diagnoses"|"lab"'));
 });
 
 test("the drawn laboratory pages mount the authorized expected-result queue",()=>{

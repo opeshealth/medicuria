@@ -202,6 +202,8 @@ export function displayValue(row,lang){
  if(row.value===""||row.value===null||row.value===undefined)return statusLabel("MISSING",lang);
  const n=grouped(String(row.value),lang);
  if(row.unit==="PERCENT")return n+(lang==="fr"?" %":"%");
+ // A waiting time says its unit: "21.5" alone could be hours.
+ if(row.unit==="MINUTES")return n+" min";
  if(row.unit==="AMOUNT"){const currency=row.dims?.currency;return currency?n+" "+currency:n;}
  return n;
 }

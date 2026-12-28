@@ -30,9 +30,9 @@ import {SettingProposals} from "../../operations/SettingProposals";
 
 /* ---------------------------------------------------------------- payslips */
 export function Payslips(){
- const {t,lang}=usePay();
+ const {t,lang,caps}=usePay();
  const role=usePayRole();
- const data=useRunLines(undefined,6);
+ const data=useRunLines(undefined,6,role!=="staff"&&caps.phase!=="loading"); // the pay runs are never asked for a member of staff
  const prev=usePreview(lang);
  const mine=useApi<MyPayslips>(role==="staff"?"me/payslips":null);
  if(role==="staff"){

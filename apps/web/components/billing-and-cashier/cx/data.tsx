@@ -18,7 +18,12 @@ import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
 import {shortestReference} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useW} from "./words";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
+import {READS_BACK} from "../../../lib/steady-reads.mjs";
 import {useBilling,useOptionLabel} from "../ui";
+/** A list that failed is read again by itself as soon as the services answer again (lib/steady-reads.mjs); a list that was read is left alone. */
+function useReadsBack(failed:boolean,again:()=>void){
+ useEffect(()=>{if(!failed)return;window.addEventListener(READS_BACK,again);return()=>window.removeEventListener(READS_BACK,again);},[failed,again]);
+}
 const FALLBACK_ZONE = "Africa/Douala"; // until the hospital profile, which holds the time zone, is read
 
 export type Row={[k:string]:unknown};
@@ -58,7 +63,8 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
  useEffect(()=>{if(!path){setS({loading:false});return;}const ctl=new AbortController();setS(o=>({...o,loading:true}));
   void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data,of:path}:{loading:false,failure:r,of:path});});
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
- return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
+ const reload=useCallback(()=>setTick(x=>x+1),[]);useReadsBack(!!s.failure,reload);
+ return {...s,reload};
 }
 /** Every row of a list, read in parts (lib/billing-and-cashier/every-row.ts): for a figure that is the sum of the whole list. */
 export function useEvery(path:string,query:Record<string,string|number|undefined>,id:string,deps:unknown[]=[]){
@@ -98,7 +104,8 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
     if(part.length<size)break;}
    setS({loading:false,items,total,of:q});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
- return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),all:()=>setPages(p=>Math.max(p,Math.ceil(SEARCH_ROWS/limit))),busy:s.loading,failed:!!s.failure},reload:useCallback(()=>setTick(x=>x+1),[])};
+ const reload=useCallback(()=>setTick(x=>x+1),[]);useReadsBack(!!s.failure,reload);
+ return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),all:()=>setPages(p=>Math.max(p,Math.ceil(SEARCH_ROWS/limit))),busy:s.loading,failed:!!s.failure},reload};
 }
 /**
  * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
@@ -162,7 +169,7 @@ export function useTenders(){
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
  /** False while the list is being read: a money form opened before then would have no way to pay in it. */
  const known=t.data!==undefined||!!t.failure;
- return {active,name,known,failure:t.failure};
+ return {active,name,known,failure:t.failure,reload:t.reload};
 }
 /** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
 export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{

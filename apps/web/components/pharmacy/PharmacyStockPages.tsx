@@ -34,6 +34,8 @@ import {readBatchCost,showMoney,type BatchCost} from "../../lib/pharmacy/batch-c
 import {uuidV4} from "../../lib/uuid";
 import {DocPreview} from "./drawn/prints";
 import {NotConnected} from "./drawn/NotConnected";
+import {codesOf,refusalWords} from "./drawn/dispense";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
 import {countScope,type DocId} from "./drawn/prints-data";
 import {StateMessage} from "../dashboards/kit";
 import {stashOrder} from "./task-context";
@@ -230,8 +232,9 @@ export function ExpiryListPage({lang,get,medicine}:{lang:Lang;get:PharmacyGet;me
 // ---------------- One batch's expiry page ----------------
 /** Cost and margin of a batch from the goods-received line that delivered it (operations M21 batch-cost). null while loading or unavailable. */
 function useBatchCost(batchNo:string,productCode:string,tick:number):BatchCost|null{
- const [v,setV]=useState<BatchCost|null>(null);
- useEffect(()=>{let live=true;setV(null);if(!batchNo)return;readBatchCost(batchNo,productCode).then(r=>{if(live)setV(r);}).catch(()=>{if(live)setV(null);});return()=>{live=false;};},[batchNo,productCode,tick]);
+ // The cost is for the head of pharmacy and finance: another job does not ask, and the page says the price is not shown.
+ const may=useMayRead("billing"),[v,setV]=useState<BatchCost|null>(null);
+ useEffect(()=>{let live=true;setV(null);if(!batchNo||!may)return;readBatchCost(batchNo,productCode).then(r=>{if(live)setV(r);}).catch(()=>{if(live)setV(null);});return()=>{live=false;};},[batchNo,productCode,tick,may]);
  return v;
 }
 type BatchTab="over"|"where"|"buy"|"moves"|"disp"|"price";
@@ -249,7 +252,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord,records=tru
  const [tab,setTab]=useState<BatchTab>("over"),[panel,setPanel]=useState<""|"manage"|"return">(""),[manWhy,setManWhy]=useState(""),[supQty,setSupQty]=useState(""),[supplier,setSupplier]=useState(""),[supLoc,setSupLoc]=useState(""),[supCode,setSupCode]=useState(""),[supWhy,setSupWhy]=useState(""),[formErr,setFormErr]=useState(""),[formNotice,setFormNotice]=useState("");
  const adjOutCfg=useRead<Row[]>(get,"config/MOVEMENT_REASONS",tick);
  const intents=useRef<Record<string,string>>({});
- const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(r.error==="approver_must_be_independent"?y.otherPerson:serverMessage(r.error,lang));return false;}setFormErr("");return true;};
+ const postBatch=async(route:string,body:Record<string,unknown>)=>{const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];if(!r.ok){setFormErr(r.error==="approver_must_be_independent"?y.otherPerson:refusalWords(r.error,lang));return false;}setFormErr("");return true;};
  const staff=useStaffNames(),who=(id:unknown)=>s(id)?staffName(staff,s(id),lang):"—";
  const patientNames=usePatientNames(list(batchDisp||[]).map(d=>s(d.patientRef)));
  const today=facilityToday();
@@ -335,6 +338,7 @@ export function BatchExpiryPage({batchId,lang,get,medicine,stateWord,records=tru
    <label className={css.g}>{y.location}<select className={css.q} aria-label={y.location} value={supLoc||s(balances[0]?.locationCode)} onChange={e=>setSupLoc(e.target.value)}>{balances.map(b=><option key={s(b.locationCode)} value={s(b.locationCode)}>{place(b.locationCode)}</option>)}</select></label>
    <label className={css.g}>{y.supplier}<input className={css.q} aria-label={y.supplier} value={supplier} onChange={e=>setSupplier(e.target.value)}/></label>
    <label className={css.g}>{y.reasonCodePh}<select className={css.q} aria-label={y.reasonCodePh} value={supCode} onChange={e=>setSupCode(e.target.value)}><option value="">{y.reasonCodePh}…</option>{(()=>{const active=list(adjOutCfg||[]).find(r=>s(r.status)==="ACTIVE"&&s(r.configKey)==="ADJUST_OUT");try{const b=active?(typeof active.body==="string"?JSON.parse(active.body):active.body) as Row:null;return Array.isArray(b?.codes)?(b.codes as unknown[]).map(c=>String(c)):[];}catch{return[];}})().map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></label></div>
+   {/* A new hospital has no reasons yet: the empty list is explained. */codesOf(adjOutCfg||null,"ADJUST_OUT")?.length===0&&<><Note tone="r" icon={AlertTriangle}>{refusalWords("movement_reasons_not_configured",lang)}</Note><FirstDayLink lang={lang}/></>}
    <label className={css.g} style={{display:"block"}}>{y.reason}<textarea className={css.q} style={{width:"100%"}} rows={2} aria-label={y.reason} value={supWhy} onChange={e=>setSupWhy(e.target.value)}/></label>
    <div className={css.bar}><Btn x={x} primary icon={Truck} label={y.proposeReturn} onClick={()=>void (async()=>{const unclear=askClearNumber(supQty,lang==="fr");if(unclear)return setFormErr(unclear);const qv=(supQty||qty).trim(),loc=supLoc||s(balances[0]?.locationCode);if(!/^[0-9]+(\.[0-9]+)?$/.test(qv)||Number(qv)<=0||!supplier.trim()||!supCode||supWhy.trim().length<3||!loc)return setFormErr(y.fillReturn);if(await postBatch("batches/"+batchId+"/return-to-supplier",{quantity:qv,locationCode:loc,supplierRef:supplier.trim(),reasonCode:supCode,reason:supWhy.trim()})){setFormNotice(y.returnProposed);setPanel("");setTick(n=>n+1);}})()}/></div>
   </SideDrawer>}
@@ -431,7 +435,7 @@ export function StockCountPage({lang,get,medicine,records=true,approve=true}:{/*
   const key=intents.current[intent]??(intents.current[intent]=uuidV4());
   const r=await bff<Row>("pharmacy","POST",route,{body,idempotencyKey:key});
   if(r.ok||(r.status!==0&&r.status!==502&&r.status!==503&&r.status!==504))delete intents.current[intent];
-  if(!r.ok){setErr(r.error==="approver_must_be_independent"?y.otherPerson:serverMessage(r.error,lang));return null;}
+  if(!r.ok){setErr(r.error==="approver_must_be_independent"?y.otherPerson:refusalWords(r.error,lang));return null;}
   setErr("");return r.data??{};
  };
  // A place on the page is written in words (Main shelves), never as its code.

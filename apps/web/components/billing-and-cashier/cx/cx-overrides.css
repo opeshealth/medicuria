@@ -104,6 +104,17 @@
     flex: 0 1 auto;
     min-width: max-content
 }
+/* A choice with long names (the accounts of the ledger) is never wider than its card. */
+.dw-1 .cx-period label:has(select) {
+    min-width: 0;
+    max-width: 100%
+}
+/* With the record beside it the list keeps every column: it slides sideways instead of cutting the last one off. */
+@media (min-width: 1101px) {
+    .dw-1 .cx-split.two > .cx-list {
+        overflow-x: auto
+    }
+}
 .dw-1 .in {
     height: 44px
 }

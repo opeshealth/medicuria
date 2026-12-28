@@ -50,3 +50,11 @@ test("the outside doctor of a paper request is named as told, not the staff memb
 test("a limit counts as inside its interval, as the laboratory compares it",()=>{
  assert.match(report,/b\?"≤ "\+b:a\?"≥ "\+a/);assert.doesNotMatch(report,/Below \{v\}|Moins de \{v\}/);
 });
+test("a critical alert, whose row holds the code of its test only, is opened and printed with the hospital's name of the test",()=>{
+ assert.match(report,/names=several\|\|named\?await bff/);
+ // The page of the report's own address knows the order only.
+ assert.match(read("print-bound/ResultPaperPage.tsx"),/readLab\(ref,true\)/);
+assert.match(drawer,/readLab\(item\.sourceId,item\.source==="LAB_CRITICAL"\)/);
+ // Screen and paper both take the name read with the result; the recorded name stays the listed one, so a second press is the same command.
+ assert.equal(drawer.match(/<b>\{itemName\}<\/b>/g)?.length,2);assert.doesNotMatch(drawer,/<b>\{item\.name\}<\/b>|name:item\.name\}/);assert.match(drawer,/resultName:item\.name/);
+});

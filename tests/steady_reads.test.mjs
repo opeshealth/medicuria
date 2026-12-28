@@ -19,18 +19,21 @@ function rig(answers,options={}){
 const cut=()=>{throw new TypeError("Failed to fetch");};
 
 test("a read that fails for a moment is asked again and its answer is given",async()=>{
- for(const first of [json(502),json(503),json(504),json(429),cut]){
+ for(const first of [json(502),json(503),json(504),cut]){
   const r=rig([first,json(200,{items:[1]})]);
   const res=await r.reads.fetch("/api/beds/proxy/occupancy");
   assert.equal(res.status,200);assert.deepEqual(await res.json(),{items:[1]});assert.equal(r.calls.length,2);
  }
 });
-test("the pauses grow, and after the last try the failure itself is given, never an empty list",async()=>{
+test("too many requests is not repeated in front of the person",async()=>{
+ const r=rig([json(429)]);assert.equal((await r.reads.fetch("/api/x")).status,429);assert.equal(r.calls.length,1);
+});
+test("a read is repeated once; then the failure itself is given, never an empty list",async()=>{
  const r=rig([json(503,{error:"clinical_unavailable"})]);
  const res=await r.reads.fetch("/api/beds/proxy/occupancy");
  assert.equal(res.status,503);assert.deepEqual(await res.json(),{error:"clinical_unavailable"});
  assert.equal(r.calls.length,PAUSES_MS.length+1);
- assert.deepEqual(r.pauses,[...r.pauses].sort((a,b)=>a-b));assert.ok(r.pauses[0]<r.pauses.at(-1));
+ assert.equal(r.calls.length,2);assert.equal(r.pauses.length,1);
  await assert.rejects(rig([cut]).reads.fetch("/api/beds/proxy/occupancy"),TypeError);
 });
 test("a write is sent once, whatever happens",async()=>{

@@ -10,6 +10,7 @@ import {DateInput} from "../../ui/DateInput";
 import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import type {Failure} from "../../../lib/hr/client";
 import {call} from "../../../lib/hr/client";
+import {leaveWords} from "../../../lib/hr/leave-words";
 import {accountState,jobName,jobState,readAccounts,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
 import {addDays,clockOf,dayOf,hoursOf,leaveOn,loadStaffWork,loadTaskTotals,mondayOf,monthOf,nextExpiry,serviceYears,shiftsOn,weekDays,type StaffWork,type TaskRead,type WorkShift} from "../../../lib/hr/people/staff-work";
 import {DwCard,DwEmpty,DwKv,DwNote,DwPill,DwTable} from "../dw/Dw";
@@ -65,7 +66,7 @@ export function OverviewFigures({read,hireDate,hireDateKnown,credentials}:{read:
  return <Kpis>
   <Kpi icon="CalendarClock" label={t("Shift today","Garde du jour")} value={!w?unread:away?t("On leave","En congé"):now.length?now.map(s=>span(s,w.timeZone)).join(", "):t("None planned","Aucune prévue")}
    sub={why??(now.length?now.map(s=>s.shiftCode+" · "+departmentName(s.departmentName,lang)).join(", "):undefined)}/>
-  <Kpi icon="Umbrella" label={t("Leave, next 6 weeks","Congés, 6 prochaines semaines")} value={w?leave.length:unread} sub={why??(leave[0]?`${leave[0].leaveType} · ${fmtDate(leave[0].fromDate,lang)} · ${leaveStatus(t,leave[0].status)}`:undefined)}/>
+  <Kpi icon="Umbrella" label={t("Leave, next 6 weeks","Congés, 6 prochaines semaines")} value={w?leave.length:unread} sub={why??(leave[0]?`${leaveWords(leave[0].leaveType,lang)} · ${fmtDate(leave[0].fromDate,lang)} · ${leaveStatus(t,leave[0].status)}`:undefined)}/>
   <Kpi icon="Award" label={t("Licence ends","Fin de l’autorisation")} value={paper?fmtDate(paper.expiresOn,lang):"—"} tone={paper&&paper.expiresOn<today?"urg":undefined}
    sub={paper?(paper.expiresOn<today?t("Past its end date","Date de fin passée"):String(paper.title??"")):t("No end date recorded","Aucune date de fin enregistrée")}/>
   <Kpi icon="Briefcase" label={t("Years of service","Ancienneté (ans)")} value={years??"—"}

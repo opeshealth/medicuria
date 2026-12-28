@@ -10,7 +10,7 @@ import {SPEC} from "../../../lib/identity-and-access/admin-it/spec";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
 import {emptyWords} from "../../../lib/app-shell/empty-chart.mjs";
 import {bi,fieldLabel,notYoursList,roleWords,type LogLine,type RoleKey} from "../../../lib/identity-and-access/admin-it/model";
-import {Bars,Btn,Card,Empty,Head,Ico,Kv,NotConnected,Pill,Timeline,cx,stateText} from "./ui";
+import {Bars,Btn,Card,Empty,Head,Ico,Kv,Pill,Timeline,cx,stateText} from "./ui";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {pageHref,pharmacyHref} from "./nav";
@@ -19,6 +19,7 @@ import {PHARMACY,useMyWork,useRegisters} from "./use-my-work";
 import {useSharedSettings} from "./shared-settings";
 import {settingLabel,settingRefusal,settingSections,settingValue,sharedRow,unitWord,type SettingUnit} from "./settings-words";
 import {useAdminData} from "./useAdminData";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import {notificationHref} from "../../../lib/notification-links";
 import {M37PrefToggles} from "../../notifications/M37PrefToggles";
@@ -43,9 +44,10 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
  const read=regs.filter(p=>p!=="onboarding"),readable=read.filter(p=>data.reads[p]?.phase==="ready");
  // A list the service refuses to this job is not a failed read: it is named with who holds it. Every other failure stays "could not be read".
  const refused=regs.filter(p=>data.reads[p]?.phase==="forbidden");
- const failed=(phase?:string)=>!!phase&&!["ready","loading","none","forbidden"].includes(phase);
+ const failed=(phase?:string)=>!!phase&&!["ready","loading","none","forbidden","off"].includes(phase);
  const unread=read.filter(p=>failed(data.reads[p]?.phase)||(p==="accounts"&&failed(accounts.phase))).length+(pharmacy.shown&&failed(pharmacy.phase)?1:0);
- const unconnected=read.filter(p=>data.reads[p]?.phase==="none");
+ // A part that is switched off or not installed is no failed read either: it is not available here.
+ const unconnected=read.filter(p=>["none","off"].includes(data.reads[p]?.phase??""));
  const first=work.find(x=>x.urgent)??work[0];
  const mine=regs.slice(0,2);
  const go=(p:string)=>router.push(pageHref(p));
@@ -79,7 +81,7 @@ export function HomePage({role,user,profile,job}:{role:RoleKey;user?:string|null
    <div className="cx-kpis">
     <button type="button" className="cx-kpi warn" onClick={()=>first?router.push(first.href):regs[0]&&go(regs[0])}><span><Ico name="clock"/></span><div><small>{t.waitingForMe}</small><b>{loading?"…":atLeast(work.length,waitingCut)}</b></div></button>
     {pharmacy.shown&&<button type="button" className="cx-kpi" onClick={()=>router.push(pharmacyHref())}><span><Ico name="pill"/></span><div><small>{pharmacyName}</small><b>{pharmacy.phase==="ready"?work.filter(x=>x.page===PHARMACY).length:pharmacy.phase==="loading"?"…":t.notRead}</b></div></button>}
-    {figures.map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:t.notRead}</b></div></button>;})}
+    {figures.map(p=>{const ph=data.reads[p]?.phase;return <button key={p} type="button" className="cx-kpi" onClick={()=>go(p)}><span><Ico name={SPEC.screens[p].icon}/></span><div><small>{bi(SPEC.screens[p].n,lang)}</small><b>{ph==="ready"?atLeast((data.rows[p]??[]).length,full(p)):ph==="loading"||!ph?"…":ph==="forbidden"?t.notYours:ph==="off"?(fr?"Pas activé":"Not switched on"):t.notRead}</b></div></button>;})}
    </div>
    <div className="stack">
     <Card title={t.workWaiting}>
@@ -117,7 +119,7 @@ export function ReportsPage({role,profile}:{role:RoleKey;profile?:string|null}){
    return <Card key={p} title={name} extra={<Btn label={t.register} icon="printer" haspopup disabled={ph!=="ready"||!rows.length}
      onClick={()=>printRegister({title:t.registerPaper+" · "+name.toUpperCase(),table:{columns:[...cols.map(c=>fieldLabel(c,lang)),t.state],rows:rows.map(r=>[...cols.map(c=>r.v[c.k]||""),stateText(r.st,lang)])}},lang)}/>}>
     {ph==="ready"?<Bars items={states.map(k=>[stateText(k,lang),inside.filter(r=>r.st===k).length] as [string,number])} empty={period.range?OW[lang].nothing:t.nothingRecorded}/>
-     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):t.notRead} icon="alert-circle"/>}
+     :<Empty text={ph==="loading"||!ph?t.loading:ph==="none"?t.notConnected:ph==="forbidden"?t.notYoursLine(notYoursList([p],lang)):ph==="off"?(lang==="fr"?"Pas activé pour cet hôpital.":"Not switched on for this hospital."):t.notRead} icon="alert-circle"/>}
    </Card>;})}</div>
   </RegisterReport>
  </Dw15>;
@@ -254,7 +256,8 @@ export function SettingsPage({role,only,keyOf={}}:{role:RoleKey;only?:string;/**
  const mine=!!pending&&stored?.secondPersonRequired===true&&pending.proposedBy===me;
  return <Dw15 className={css.root}>
   {head}
-  {store.phase==="error"&&<NotConnected lang={lang} text={fr?"Les paramètres n’ont pas pu être lus. Rien n’a été modifié.":"The settings could not be read. Nothing was changed."}/>}
+  {store.phase==="loading"&&<p className="note" role="status">{t.loading}</p>}
+  {store.phase==="error"&&<div className="cx-row"><p className="note" role="alert">{fr?"Les paramètres de connexion n’ont pas pu être lus. Rien n’a été modifié. Ils sont relus automatiquement.":"The sign-in settings could not be read. Nothing was changed. They are read again by themselves."}</p><Btn label={t.retry} icon="refresh" onClick={store.reload}/></div>}
   {pending&&<div className="tbb su-wait" role="status"><Ico name="clock"/><div><b>{fr?"Changement en attente d’une seconde personne":"Change waiting for a second person"}</b>
    <span>{data.ctx.who(pending.proposedBy)}{pending.reason?" · "+pending.reason:""}</span>
    <ul>{lines(pending).map(l=><li key={l[0]}>{l[0]}: <s>{l[1]}</s> → <b>{l[2]}</b></li>)}</ul></div>
@@ -305,6 +308,8 @@ function useSettingsStore(){
  const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;void readModuleRows().then(r=>{if(live)setRows(r);});return ()=>{live=false;};},[tick]);
  useEffect(()=>{let live=true;void readSettings().then(r=>{if(live)setState(r.ok?{phase:"ready",data:r.data}:{phase:"error",code:r.status===403?"forbidden":r.code});});return ()=>{live=false;};},[tick]);
+ // A failed read is asked again by itself; settings that were read stay as they are while somebody changes them.
+ useAutoRefresh(()=>setTick(x=>x+1),state.phase==="error"&&state.code!=="forbidden"&&state.code!=="authority_denied");
  return {...state,rows,reload:()=>setTick(x=>x+1)} as ({phase:"loading"}|{phase:"ready";data:SettingsRead}|{phase:"error";code:string})&{rows:Record<string,ModuleRow>;reload:()=>void;data?:SettingsRead;code?:string};
 }
 /** The keys the store keeps (AdminSettingsStore.KEYS in staff-signin). */

@@ -7,6 +7,8 @@ export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|
 export type FormCtx={
  /** Priority levels of the hospital's own policy: code and name. Empty when no policy is active. */
  levels:[string,string][];
+ /** Why `levels` is empty: still being read, not read or not allowed, or no policy set up. */
+ levelsState?:"reading"|"unread"|"none";
  reassessHref?:string;
  /** E24: the registry's identity reconciliation screen (M01-S05), where a provisional emergency record is linked to the existing one. */
  linkHref?:string;
@@ -64,7 +66,10 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
    intro:tr("The system records your decision. It does not choose the priority.","Le système enregistre votre décision. Il ne choisit pas la priorité."),
    fields:[F("complaint",tr("Complaint","Plainte"),"textarea",true),F("flags",tr("Danger signs seen","Signes de danger"),"textarea"),F("avpu",tr("Responsiveness","Conscience"),"select",true,{options:[["A",tr("Alert","Éveillé")],["V",tr("Responds to voice","Réagit à la voix")],["P",tr("Responds to pain","Réagit à la douleur")],["U",tr("Unresponsive","Ne réagit pas")]]}),
     ...vitals.map(([k,l])=>F(k,l,"number",false,{min:0,max:999})),F("priority",tr("Priority (decided by you)","Priorité (votre décision)"),"select",true,{options:lv}),F("reason",tr("Why the priority changed","Motif du changement"),"textarea")]};
-  case "second":return {title:tr("Second opinion on priority","Second avis sur la priorité"),submit:tr("Save","Enregistrer"),off:c.run?.second?undefined:R.second,run:c.run?.second,fields:[F("priority",tr("Your priority","Votre priorité"),"select",true,{options:lv}),F("why",tr("Reason","Motif"),"textarea",true,{keep:2000})]};
+  case "second":return {title:tr("Second opinion on priority","Second avis sur la priorité"),submit:tr("Save","Enregistrer"),off:c.run?.second?undefined:R.second,run:c.run?.second,fields:[F("priority",tr("Your priority","Votre priorité"),"select",true,{options:lv}),F("why",tr("Reason","Motif"),"textarea",true,{keep:2000})],
+   // Without levels nothing can be chosen: the form says why, and who sets them.
+   note:lv.length?undefined:c.levelsState==="reading"?tr("The priority levels are being read.","Les niveaux de priorité sont en cours de lecture."):c.levelsState==="unread"?tr("The priority levels could not be read. Close this form and open it again.","Les niveaux de priorité n’ont pas pu être lus. Fermez ce formulaire et ouvrez-le de nouveau.")
+    :tr("The hospital has not set its priority levels yet. The hospital director or the administrator sets them in the hospital settings. Tell the doctor directly meanwhile.","L’hôpital n’a pas encore défini ses niveaux de priorité. La direction ou l’administrateur les définit dans les paramètres de l’hôpital. En attendant, prévenez directement le médecin.")};
   case "escalate":return {title:tr("Escalate","Signaler"),submit:tr("Send","Envoyer"),off:c.run?.escalate?undefined:R.escalate,run:c.run?.escalate,fields:[F("to",tr("To","À"),"select",true,{options:[["doctor",tr("Emergency doctor","Médecin urgentiste")],["charge",tr("Charge nurse","Infirmière-cheffe")]]}),F("why",tr("What worries you","Ce qui vous inquiète"),"textarea",true,{keep:1800})]};
   case "stockNew":return {title:tr("New stock request","Nouvelle demande"),submit:tr("Send","Envoyer"),off:R.stock,link:c.stockNewHref?{href:c.stockNewHref,label:tr("Open the new request page","Ouvrir la page de nouvelle demande")}:undefined,
    fields:[F("priority",tr("Priority","Priorité"),"select",true,{options:[["ROUTINE",tr("Routine","Routine")],["URGENT","Urgent"],["EMERGENCY",tr("Emergency","Urgence")]]}),F("reason",tr("Reason","Motif"),"textarea",true)],

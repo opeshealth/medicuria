@@ -12,8 +12,8 @@ function savedLanguage():DisplayLanguage{
 }
 
 /** Replaces the root layout when the layout itself fails, so it renders its own document. */
-export default function GlobalErrorPage({reset}:{error:Error;reset:()=>void}){
+export default function GlobalErrorPage({error,reset}:{error:Error;reset:()=>void}){
  const [language,setLanguage]=useState<DisplayLanguage>("en");
  useEffect(()=>{setLanguage(savedLanguage());},[]);
- return <html lang={language}><body><DisplayLanguageProvider language={language}><main className="entry"><PageProblem kind="error" reset={reset}/></main></DisplayLanguageProvider></body></html>;
+ return <html lang={language}><body><DisplayLanguageProvider language={language}><main className="entry"><PageProblem kind="error" error={error} reset={reset}/></main></DisplayLanguageProvider></body></html>;
 }

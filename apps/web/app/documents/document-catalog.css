@@ -1,7 +1,8 @@
 /* Hospital document templates: a public page outside the staff shell, so it keeps its own page padding. Flat, tokens only. */
 .syn-doc-library{min-height:100dvh;padding:var(--space-4);background:var(--canvas);color:var(--text);font-size:var(--type-body);line-height:var(--lh-body)}
 .syn-doc-library *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
-.syn-doc-library a{color:var(--link)}
+/* A link drawn as a button keeps the colours of its button: link blue on the navy of a main button cannot be read. */
+.syn-doc-library a:not(.button-primary,.button-secondary){color:var(--link)}
 .syn-doc-library svg{flex:none}
 .syn-doc-library :is(a,button,input,select):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .syn-doc-library-hero{padding:var(--card-padding);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
@@ -9,8 +10,10 @@
 .syn-doc-library-hero>p{max-width:var(--content-reading-max);margin:0;color:var(--muted)}
 .syn-doc-library-summary{display:flex;flex-wrap:wrap;gap:var(--space-3);margin:var(--space-4) 0 0}
 .syn-doc-library-summary>div{display:flex;flex:1 1 0;flex-direction:column-reverse;gap:var(--space-1);padding:var(--card-padding-compact);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface-subtle)}
+/* A figure's box is never narrower than its longest word ("Documents", never "Document|s"). */
+.syn-doc-library-summary>div{min-width:min-content}
 .syn-doc-library-summary dd{margin:0;color:var(--navy);font-size:var(--type-kpi-dense);line-height:var(--lh-kpi-dense);font-weight:var(--weight-title);font-variant-numeric:tabular-nums}
-.syn-doc-library-summary dt{color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.syn-doc-library-summary dt{overflow-wrap:break-word;color:var(--muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
 .syn-doc-library-links{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:var(--space-4) 0}
 .syn-doc-library-links a{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-3);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);font-weight:600;text-decoration:none}
 .syn-doc-library-controls{padding:var(--card-padding-compact);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}

@@ -19,6 +19,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.boot.json.BasicJsonParser;
 
 /**
@@ -38,16 +40,33 @@ final class StaffTokenVerifier {
 
   static final int MAX_TOKEN = 16_000;
   private static final int MAX_LIFE_SECONDS = 900, SKEW_SECONDS = 30, MAX_ANSWER = 200_000;
-  /** Keys are kept this long; an unknown key id asks again, but not more often than AGAIN, so a made-up token causes no traffic. */
-  private static final Duration KEEP = Duration.ofMinutes(5), AGAIN = Duration.ofSeconds(10);
+  /**
+   * Keys are good for KEEP and read again in the background from REFRESH on: an issuer that is slow at one moment then delays and refuses nobody,
+   * because the keys in hand still hold.
+   * An unknown key id asks again, but not more often than AGAIN, so a made-up token causes no traffic.
+   */
+  private static final Duration KEEP = Duration.ofMinutes(5), REFRESH = Duration.ofMinutes(2), AGAIN = Duration.ofSeconds(10);
   private final String issuer, audience;
   private final Keys source;
   private final Clock clock;
-  private Map<String, PublicKey> keys = Map.of();
-  private Instant readAt = Instant.MIN;
+  private final Executor background;
+  /** The keys of one reading and the time it began: always replaced together, so they can be used without a lock. */
+  private record Held(Map<String, PublicKey> keys, Instant readAt) {
+    boolean good(Instant now) { return !now.isBefore(readAt) && !now.isAfter(readAt.plus(KEEP)); }
+  }
+  private volatile Held held = new Held(Map.of(), Instant.MIN);
+  /** When the last reading ended, good or not. */
+  private volatile Instant askedAt = Instant.MIN;
+  /** Failed readings so far; whoever waited for one shares its result. failure is the last one, null after a good reading. */
+  private volatile long failures;
+  private volatile Exception failure;
+  private final AtomicBoolean readingAhead = new AtomicBoolean();
 
   StaffTokenVerifier(String issuer, String audience, Keys source, Clock clock) {
-    this.issuer = issuer; this.audience = audience; this.source = source; this.clock = clock;
+    this(issuer, audience, source, clock, task -> Thread.ofVirtual().name("issuer-keys").start(task));
+  }
+  StaffTokenVerifier(String issuer, String audience, Keys source, Clock clock, Executor background) {
+    this.issuer = issuer; this.audience = audience; this.source = source; this.clock = clock; this.background = background;
   }
 
   /** From MEDICURIA_SIGNIN_STAFF_ISSUER, _STAFF_AUDIENCE and _STAFF_CA_FILE; null when they are not set, and then no administration is accepted. */
@@ -120,20 +139,49 @@ final class StaffTokenVerifier {
     throw new IllegalArgumentException("time");
   }
   /**
-   * The issuer's public key with this id. Keys are read again when they are old or the id is unknown, but not more often than AGAIN, so made-up ids
-   * cannot flood the issuer.
+   * The issuer's public key with this id, or null when the issuer has none. A key in hand that is still good is given at once; the reading ahead of time
+   * runs beside it. Only a caller without a good key waits for the issuer.
    */
-  private synchronized PublicKey key(String kid) throws KeysUnavailable {
+  private PublicKey key(String kid) throws KeysUnavailable {
+    long before = failures;
+    Held h = held;
     Instant now = clock.instant();
-    boolean old = readAt.equals(Instant.MIN) || now.isAfter(readAt.plus(KEEP));
-    if (old || !keys.containsKey(kid) && now.isAfter(readAt.plus(AGAIN))) {
-      try { keys = source.read(); readAt = now; }
-      catch (Exception e) {
-        if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-        // A key that was good a moment ago stays good while the issuer is away only within its own time.
-        if (old || !keys.containsKey(kid)) throw new KeysUnavailable(e);
-      }
+    PublicKey known = h.good(now) ? h.keys().get(kid) : null;
+    if (known == null) return readNow(kid, before);
+    if (now.isAfter(h.readAt().plus(REFRESH)) && now.isAfter(askedAt.plus(AGAIN)) && readingAhead.compareAndSet(false, true)) {
+      try { background.execute(this::readAhead); }
+      catch (RuntimeException e) { readingAhead.set(false); }
     }
-    return keys.get(kid);
+    return known;
+  }
+  /** A failure here refuses nobody: the keys in hand are used until KEEP ends. */
+  private void readAhead() {
+    try { read(); }
+    catch (KeysUnavailable e) { /* asked again after AGAIN, and by the first caller once the keys are old */ }
+    finally { readingAhead.set(false); }
+  }
+  private synchronized PublicKey readNow(String kid, long before) throws KeysUnavailable {
+    Held h = held;
+    Instant now = clock.instant();
+    if (h.good(now)) {
+      // Read by another caller while this one waited, or an unknown id: that asks again, but not at once after the last reading.
+      PublicKey known = h.keys().get(kid);
+      if (known != null || !now.isAfter(h.readAt().plus(AGAIN))) return known;
+      if (failure != null && !now.isBefore(askedAt) && !now.isAfter(askedAt.plus(AGAIN))) throw new KeysUnavailable(failure);
+    }
+    // The reading this caller waited for has failed. Without this every waiting caller would try in turn and hold a thread of the sign-in service.
+    if (failures != before && failure != null) throw new KeysUnavailable(failure);
+    read();
+    return held.keys().get(kid);
+  }
+  /** One reading at a time. The time counts from before the question, so a key the issuer withdraws meanwhile is not kept longer than KEEP. */
+  private synchronized void read() throws KeysUnavailable {
+    Instant now = clock.instant();
+    try { held = new Held(source.read(), now); failure = null; }
+    catch (Exception e) {
+      if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+      failure = e; failures++;
+      throw new KeysUnavailable(e);
+    } finally { askedAt = clock.instant(); }
   }
 }

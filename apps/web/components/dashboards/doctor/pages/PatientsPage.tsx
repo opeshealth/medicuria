@@ -26,6 +26,8 @@ import {parseQueue,type QueueTicket} from "../../../../lib/dashboards/doctor.mjs
 import {patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {StateMessage} from "../../kit";
+import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
+import {consentUnanswered,withConsentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
 import {DrawnCard,DrawnHead,ThIcon,drawn} from "../DrawnPage";
 import {Dw2Page} from "../Dw2Page";
 import {PageMore} from "../PageMore";
@@ -69,7 +71,8 @@ export const PATIENT_TABS=[
 ] as const;
 
 const PAGE=8;
-const parseTriage=(b:unknown)=>parserFor("triageQueue")(b) as {patientId:string;arrivedAt:string|null}[]|null;
+const parseTriage=(b:unknown)=>withConsentUnanswered(parserFor("triageQueue")(b) as {patientId:string;arrivedAt:string|null}[]|null,b);
+const parseTickets=(b:unknown)=>withConsentUnanswered(parseQueue(b),b);
 const parseBeds=(b:unknown)=>parserFor("myAssignments")(b) as {patientId:string}[]|null;
 /** Nurse top buttons (3-nurse.html): Health record opens its page; Consent and Emergency access open the same drawn forms as the doctor's Patients page. */
 const NURSE_TOP=PATIENT_TOP.filter(b=>b.id==="care-chart");
@@ -77,7 +80,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
  const lang=usePageLang(asked),t=TEXT[lang],nurse=role==="nurse";
  const links=usePageItems(nurse?NURSE_TOP:PATIENT_TOP,lang);
  const [again,setAgain]=useState(0);
- const queue=steady(useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseQueue,again));
+ const queue=steady(useJsonRead<QueueTicket[]>(nurse?null:QUEUE_API,parseTickets,again));
  const mine=steady(useJsonRead<Visit[]>(nurse?null:"/api/beds/proxy/encounter-worklist-mine",parseVisits,again));
  const triage=steady(useJsonRead(nurse?SOURCES.triageQueue.url:null,parseTriage,again));
  const beds=steady(useJsonRead(nurse?SOURCES.myAssignments.url:null,parseBeds,again));
@@ -87,6 +90,7 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
   for(const e of triage.data??[])if(!seen.has(e.patientId))seen.set(e.patientId,e.arrivedAt??null);
   for(const b of beds.data??[])if(!seen.has(b.patientId))seen.set(b.patientId,null);
   return [...seen].map(([id,at])=>({id,at}));},[queue.data,mine.data,triage.data,beds.data]);
+ const unchecked=consentUnanswered(nurse?triage.data:queue.data);
  const [page,setPage]=useState(1);
  const [form,setForm]=useState<null|"consent"|"emergency">(null),[said,setSaid]=useState("");
  const [query,setQuery]=useState(""),[hits,setHits]=useState<{state:"idle"|"busy"|"ready"|"failed";rows:Hit[]}>({state:"idle",rows:[]});
@@ -132,9 +136,10 @@ export function PatientsPage({lang:asked,role}:{lang?:Lang;role?:"nurse"}){
    actions={<><input className={drawn.search} type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder={hint} aria-label={hint}/>
     {nurse&&<Link href={screenPath("M01-S03")} prefetch={false} className={"button-primary "+drawn.rowAction}><FolderOpen aria-hidden="true"/>{t.openRecord}</Link>}</>}>
    {!asking&&<ReadLines reads={nurse?[[t.srcTriage,triage.phase],[t.srcBeds,beds.phase]]:[[t.srcQueue,queue.phase],[t.srcMine,mine.phase]]} lang={lang}/>}
+   {!asking&&<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>setAgain(n=>n+1)}/>}
    {asking&&hits.state==="busy"&&<StateMessage kind="loading" message={t.searching}/>}
    {asking&&hits.state==="failed"&&<StateMessage kind="unavailable" message={t.searchFailed}/>}
-   {(asking?hits.state==="ready":ready)&&(rows.length===0?<p className={drawnMore.none}>{searching&&ownOnly?t.noOwn:searching?t.noHit:t.none}</p>:<>
+   {(asking?hits.state==="ready":ready)&&(rows.length===0?!(unchecked&&!searching)&&<p className={drawnMore.none}>{searching&&ownOnly?t.noOwn:searching?t.noHit:t.none}</p>:<>
     <p className={drawn.count}>{nurse?fill(t.ofN,{a:rows.length,b:rows.length}):fill(t.showing,{a:1,b:rows.length,n:rows.length})}</p>
     <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
      <caption className="visually-hidden">{t.list}</caption>

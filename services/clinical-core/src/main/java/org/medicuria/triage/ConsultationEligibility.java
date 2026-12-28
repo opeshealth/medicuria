@@ -120,11 +120,18 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   return new Decision(null,false,answer.state());
  }
 
- private TriageCase load(TrustedAccessContext a,UUID patient,UUID caseId){
+ /** For an answer that is only shown: what is committed now, without waiting for anybody who is saving the case. */
+ private TriageCase load(TrustedAccessContext a,UUID patient,UUID caseId){return load(a,patient,caseId,false);}
+ /**
+  * For a decision that places a ticket or writes a held request: a signature or an escalation that is being saved at this moment is waited for, so
+  * that the ticket carries it. Read from a snapshot, an escalation still being saved was missed and the ticket had no emergency mark.
+  */
+ private TriageCase loadToDecide(TrustedAccessContext a,UUID patient,UUID caseId){return load(a,patient,caseId,true);}
+ private TriageCase load(TrustedAccessContext a,UUID patient,UUID caseId,boolean waitForWriters){
   UUID id=caseId!=null?caseId:openCases.of(a.tenantId(),a.facilityId(),patient).stream().findFirst().orElse(null);
   if(id==null)return null;
   var scope=new TriagePersistencePort.Scope(a.tenantId(),a.facilityId(),patient,id);
-  return cases.transaction(tx->tx.loadShared(scope));
+  return waitForWriters?cases.transaction(tx->tx.loadShared(scope)):cases.reading(tx->tx.loadShared(scope));
  }
  private boolean highest(TrustedAccessContext a,String priority){
   if(priority==null)return false;
@@ -250,7 +257,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
     if(!held.point().equals(e.pointId())&&!held.source().equals("SCAN"))return new ConsultationJdbc.Enqueued(null,false,waitingNow(a,held,null),false,held.point());
   }
   TriageCase c=null;Decision d;
-  try{c=load(a,e.patient(),e.triageCaseId());d=evaluate(a,e,c);}
+  try{c=loadToDecide(a,e.patient(),e.triageCaseId());d=evaluate(a,e,c);}
   catch(RuntimeException unreadable){
    // A declared emergency is queued even when the case cannot be read; anything else waits for the relay.
    d=e.emergency()?new Decision(null,true,EMERGENCY_BYPASS):new Decision(AWAITING_TRIAGE,false,null);
@@ -386,7 +393,7 @@ public final class ConsultationEligibility implements ClinicalOutboxDispatcher.S
   ConsultationJdbc db=stores.apply(a);
   var point=db.point(e.pointId()).orElse(null);
   if(point==null||!point.active())return Recheck.dropped("the consultation point is closed");
-  TriageCase c=load(a,e.patient(),e.triageCaseId());
+  TriageCase c=loadToDecide(a,e.patient(),e.triageCaseId());
   // A request that names a triage case which does not exist can never clear.
   if(c==null&&e.triageCaseId()!=null)return Recheck.dropped("the triage case does not exist");
   if(c!=null){

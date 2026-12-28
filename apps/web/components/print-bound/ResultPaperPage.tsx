@@ -33,7 +33,7 @@ async function readReport(code:"P04"|"P05",reference:string|null):Promise<Got|Ex
   if(img==="none")return {k:"refused",reason:"noReport"};
   if(img)return {k:"ready",lab:null,img};
  }else{
-  const lab=await readLab(ref);
+  const lab=await readLab(ref,true); // the paper names its test, never its code
   if(lab)return lab.report?{k:"ready",lab,img:null}:{k:"refused",reason:"notReleased"};
  }
  // The report could not be read: the same reads, asked again for the reason, so the page says why.

@@ -4,12 +4,17 @@
  * CSRF header on POST, no scope ever sent, offline and unreadable answers reported as failures (never as an empty list or a success).
  */
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice,unanswered} from "../read-again.mjs";
 export type NursingResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 function csrf(){
  const v=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
 }
-export async function nursingCall(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<NursingResult>{
+/** A read without an answer is asked once more by itself (a service that starts slowly); a command never is. */
+export function nursingCall(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<NursingResult>{
+ return method==="GET"?readTwice(()=>askOnce(method,route,body,query),{again:unanswered}):askOnce(method,route,body,query);
+}
+async function askOnce(method:"GET"|"POST",route:string,body?:unknown,query?:string):Promise<NursingResult>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}

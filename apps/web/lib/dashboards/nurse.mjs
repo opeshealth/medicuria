@@ -1,4 +1,5 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {consentUnanswered} from "../triage/consent-unanswered.mjs";
 import {shownPatientNumber} from "../registry/patient-number.mjs";
 import {facilityDay} from "../facility-format.ts";
 import {dayWindow as hospitalDay} from "./office.mjs";
@@ -138,7 +139,9 @@ export function readPhase(status,body,parse){
  const total=isObj(body)&&int(body.total)!==null?body.total:rows.length;
  // The dose worklist counts its overdue doses across every page.
  const overdue=isObj(body)&&int(body.overdue)!==null?body.overdue:undefined;
- return rows.length===0?{phase:"empty",rows:[],total:0}:{phase:"ready",rows,more,total,...(overdue===undefined?{}:{overdue})};
+ // Patients left out because the consent check gave no answer (triage queue).
+ const missing=consentUnanswered(body)?{unanswered:consentUnanswered(body)}:{};
+ return rows.length===0?{phase:"empty",rows:[],total:0,...missing}:{phase:"ready",rows,more,total,...missing,...(overdue===undefined?{}:{overdue})};
 }
 /** Why a client call gave nothing: signed out, not part of the role, switched off, or not answered. A sign-out or a refusal is never called a list that could not be read. */
 export const whyUnread=r=>readPhase(r.ok?0:r.status,{code:r.error},null).phase;
@@ -358,7 +361,7 @@ export const NURSE_TEXT=Object.freeze({
   staffing:"Staffing on shift",staffCaption:"Staff on published rosters covering today",onNow:"On shift now",later:"Later today",staff:"Staff",shift:"Shift",ends:"Ends",starts:"Starts",dept:"Department",overtime:"Overtime",noRoster:"No published roster covers today.",
   capacity:"Bed capacity",capCaption:"Beds in service, occupied and free per ward",occupied:"Occupied",freeBeds:"Free",oos:"Out of service",occupancy:"Occupancy",inService:"In service",
   overdueBy:"overdue {d}",dueIn:"due in {d}",dueNow:"due now",noTime:"no time",
-  noWards:"No wards are set up yet.",notJoined:"Some columns could not be read and show a dash: {l}.",acknowledge:"Acknowledge",full:"Full",shownOf:"Showing {n} of {t}.",
+  noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",notJoined:"Some columns could not be read and show a dash: {l}.",acknowledge:"Acknowledge",full:"Full",shownOf:"Showing {n} of {t}.",
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
  },
  fr:{
@@ -388,7 +391,7 @@ export const NURSE_TEXT=Object.freeze({
   staffing:"Effectifs du poste",staffCaption:"Personnel des plannings publiés couvrant aujourd’hui",onNow:"En poste",later:"Plus tard aujourd’hui",staff:"Personnel",shift:"Poste",ends:"Fin",starts:"Début",dept:"Service",overtime:"Heures supplémentaires",noRoster:"Aucun planning publié ne couvre aujourd’hui.",
   capacity:"Capacité en lits",capCaption:"Lits en service, occupés et libres par service",occupied:"Occupés",freeBeds:"Libres",oos:"Hors service",occupancy:"Occupation",inService:"En service",
   overdueBy:"en retard de {d}",dueIn:"dans {d}",dueNow:"à faire maintenant",noTime:"sans heure",
-  noWards:"Aucun service n’est encore configuré.",notJoined:"Certaines colonnes n’ont pas pu être lues et affichent un tiret : {l}.",acknowledge:"Acquitter",full:"Complet",shownOf:"{n} affichés sur {t}.",
+  noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",notJoined:"Certaines colonnes n’ont pas pu être lues et affichent un tiret : {l}.",acknowledge:"Acquitter",full:"Complet",shownOf:"{n} affichés sur {t}.",
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"Dès que possible",p_STAT:"Immédiat",
  },
 });

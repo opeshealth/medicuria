@@ -187,3 +187,11 @@ test("the reasons of a stock count are words on the pharmacy's movements, in bot
  for(const [code,en,fr] of COUNT_REASON_FALLBACK.filter(r=>r[0]!=="DAMAGED"))assert.deepEqual([stateLabel(code,"en"),stateLabel(code,"fr")],[en,fr],code);
  for(const f of ["PharmacyStockPages.tsx","PharmacyDetailPages.tsx"])assert.doesNotMatch(read("apps/web/components/pharmacy/"+f),/s\(m\.reasonCode\)\|\|/,f);
 });
+test("the temperature log prints the hour of each reading and invents no number; the list of inpatients prints states in words",()=>{
+ const stock=read("apps/web/components/stock-office/StockDetailPages.tsx"),ward=read("apps/web/components/wards-maternity/WardDialogs.tsx");
+ assert.match(stock,/readings\.map\(r => \[str\(r\.recordedAt\) \? momentOf\(r\.recordedAt\)/);
+ assert.match(stock,/kind === "TEMPERATURE_LOG" \? "" : docRef/);
+ assert.match(ward,/stateLabel\(x\.status,l\)/);assert.doesNotMatch(ward,/"—",x\.status\]/);
+ const {stateLabel}=loader()("apps/web/lib/clinical/server-message.ts");
+ assert.deepEqual([stateLabel("IN_SERVICE","en"),stateLabel("IN_SERVICE","fr")],["In service","En service"]);
+});

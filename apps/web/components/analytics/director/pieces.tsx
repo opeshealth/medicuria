@@ -17,7 +17,7 @@ import {departmentName} from "../../../lib/service-names";
 import {knownLeave,leaveWords} from "../../../lib/hr/leave-words";
 import {showMoney} from "../../../lib/hr/client";
 import {showTime} from "../../../lib/facility-profile";
-import {displayValue,statusLabel} from "../../../lib/statistics/table.mjs";
+import {displayValue,noteWords,statusLabel} from "../../../lib/statistics/table.mjs";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
 import {PeriodPicker} from "../../statistics/PeriodPicker";
 import type {AreaData} from "../../statistics/useAreaData";
@@ -71,7 +71,7 @@ export function directorPieces(w:DirectorData){
  const SOURCE:Record<string,[string,string]>={M19:["billing","la facturation"],M21:["purchasing","les achats"],M22:["the stores","le magasin"],
   M24:["HR","les RH"],GOV:["outgoing reports","les rapports à envoyer"]};
  const unreadSources=inbox&&typeof inbox==="object"&&inbox.unavailable.length>0
-  ?<NotConnected why={tr("Not read just now: ","Non lu pour l’instant : ")+inbox.unavailable.map(s=>SOURCE[s]?tr(SOURCE[s][0],SOURCE[s][1]):s).join(", ")}/>:null;
+  ?<NotConnected title={tr("Not read","Non lu")} why={tr("Not read just now: ","Non lu pour l’instant : ")+inbox.unavailable.map(s=>SOURCE[s]?tr(SOURCE[s][0],SOURCE[s][1]):s).join(", ")}/>:null;
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  /** The page's lesser actions and the screens that hold the work, all behind the one "More" button of the heading: the drawing shows none of them. */
  const more=(v:View,items:MoreItem[]=[])=><PageMore always lang={L}
@@ -104,7 +104,10 @@ export function directorPieces(w:DirectorData){
   if(st.kind==="loading")return {label,value:"…",icon,...extra};
   if(st.kind==="fail")return {label,value:"—",icon,tone:"off",hint:st.text};
   const r=rowOf(rows,k);
-  return {label,value:r?displayValue(r,L):statusLabel("MISSING",L),icon,...extra};
+  // A new hospital has no figure yet: that is said in words, never as "Missing", which reads like a fault.
+  if(!r||r.status!=="OBSERVED")return {label,value:"—",tone:"off",icon,...(extra?.go?{go:extra.go}:{}),
+   hint:!r||r.status==="MISSING"?tr("Nothing recorded yet","Rien d’enregistré pour l’instant"):r.status==="NOT_CAPTURED"&&r.note?noteWords(r.note,L):statusLabel(r.status,L)};
+  return {label,value:displayValue(r,L),icon,...extra};
  };
  const shown=(items:(Kpi|null)[])=>items.filter((k):k is Kpi=>k!==null);
  const retryBar=(d:AreaData)=>d.failed.some(f=>f.failure.kind!=="forbidden"&&!isOff(f.failure))
@@ -113,7 +116,7 @@ export function directorPieces(w:DirectorData){
   return s.kind==="hide"?null
    :s.kind==="loading"?<Busy/>
    :s.kind==="fail"
-   ?<StateMessage kind={s.off?"unavailable":"error"} message={s.text} lang={L} onRetry={s.off?undefined:d.reload} retryLabel={tr("Try again","Réessayer")}/>:body;};
+   ?<StateMessage kind={s.off?"unavailable":"error"} message={s.off?tr("Not switched on in this hospital. The administrator can switch it on.","Non activé dans cet hôpital. L’administrateur peut l’activer."):s.text} lang={L} onRetry={s.off?undefined:d.reload} retryLabel={tr("Try again","Réessayer")}/>:body;};
  const periodBar=showPeriod&&<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>;
  const cur=String(hospital.values.defaultCurrency??"");
  const KIND_LABEL:Record<string,[string,string]>={ADVANCE:["Advance to director","Avance au directeur"],

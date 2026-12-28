@@ -42,7 +42,7 @@ export function billingHref(statuses:Statuses,tab:string):string|undefined{
 }
 
 // ------------------------------------------------------------------ reads
-export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"};
+export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"}|{/** Billing itself is not switched on or not connected. */phase:"billingOff"}|{/** Outside the working time of this person. */phase:"shift"};
 type Source={id:string;billing?:string;insurance?:string;stock?:string;query?:Record<string,string|number>;/** The name of a row: the list is read whole, in parts, because the page adds it up. */every?:string};
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
 /** What patients owe: every account that owes, not the first hundred. */
@@ -69,10 +69,22 @@ const SOURCES:Record<Job,Source[]>={
   // Supplier bills nobody approved yet, and the decisions that wait in the stores: other pages, but the same person decides them.
   B("billDrafts","expenses",{status:"DRAFT",limit:MOST}),{id:"stockApprovals",stock:"approvals"}]
 };
+const NO_SHIFT="workforce_shift_inactive";
+/** Why billing could not be read. "Not available to your role" is said only when that is the reason: a person off duty and a module that is off are told so. */
+export function phaseOf(f:{kind:string;code:string}):Exclude<Src["phase"],"ready">{
+ if(f.code===NO_SHIFT)return "shift";
+ if(/^(?:module_not_authorized|billing_not_configured|service_token_not_configured)$/.test(f.code))return "billingOff";
+ return f.kind==="forbidden"||f.kind==="unauthorized"||f.kind==="notfound"?"denied":"failed";
+}
+/** What stands in a block whose module is not read, from the status the shell worked out. No status yet is "loading": it is not a module that is off. */
+export function closedPhase(status:string|undefined,insurance:boolean):Exclude<Src["phase"],"ready">{
+ return status===undefined?"loading":status==="role"||status==="signin"?"denied":status==="unreachable"?"failed":insurance?"off":"billingOff";
+}
 const readInsurance=(path:string,signal:AbortSignal)=>readProxy("/api/insurance/proxy/"+path,signal);
 async function readProxy(address:string,signal:AbortSignal):Promise<Src>{
  try{
   const res=await fetch(address,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal});
+  if(res.status===403&&(await res.clone().json().catch(()=>null))?.error===NO_SHIFT)return {phase:"shift"};
   if(res.status===401||res.status===403||res.status===404)return {phase:"denied"};
   if(!res.ok)return {phase:"failed"};
   return {phase:"ready",data:await res.json()};
@@ -82,6 +94,7 @@ async function readProxy(address:string,signal:AbortSignal):Promise<Src>{
 export function useFinanceHome(job:Job,statuses:Statuses){
  const insurance=navigable(statuses?.M20),billing=navigable(statuses?.M19),stock=navigable(statuses?.M22);
  const isOn=(s:Source)=>s.insurance?insurance:s.stock?stock:billing;
+ const statusOf=(s:Source)=>statuses?.[s.insurance?"M20":s.stock?"M22":"M19"];
  const [src,setSrc]=useState<Record<string,Src>>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
  const refresh=useCallback(()=>setTick(n=>n+1),[]);
  useAutoRefresh(refresh,billing);
@@ -89,15 +102,15 @@ export function useFinanceHome(job:Job,statuses:Statuses){
  useEffect(()=>{
   const ctl=new AbortController();
   const list=SOURCES[job];
-  setSrc(prev=>Object.fromEntries(list.map(s=>[s.id,prev[s.id]?.phase==="ready"?prev[s.id]:{phase:isOn(s)?"loading":"off"}])));
+  setSrc(prev=>Object.fromEntries(list.map(s=>[s.id,prev[s.id]?.phase==="ready"?prev[s.id]:{phase:isOn(s)?"loading":closedPhase(statusOf(s),!!s.insurance)} as Src])));
   for(const s of list){
    if(!isOn(s))continue;
    const p:Promise<Src>=s.insurance?readInsurance(s.insurance,ctl.signal):s.stock?readProxy("/api/operations/proxy/M22/stores/office/"+s.stock,ctl.signal)
-    :(s.every?everyRow<Failure>(part=>call<unknown>("GET",s.billing!,{query:{...s.query,...part},signal:ctl.signal}),s.every,1000):call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal})).then(r=>r.ok?{phase:"ready",data:r.data} as Src:r.kind==="forbidden"||r.kind==="unauthorized"||r.kind==="notfound"?{phase:"denied"} as Src:{phase:"failed"} as Src);
+    :(s.every?everyRow<Failure>(part=>call<unknown>("GET",s.billing!,{query:{...s.query,...part},signal:ctl.signal}),s.every,1000):call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal})).then(r=>r.ok?{phase:"ready",data:r.data} as Src:{phase:phaseOf(r)} as Src);
    void p.then(v=>{if(!ctl.signal.aborted){setSrc(prev=>({...prev,[s.id]:v}));setAt(new Date());}});
   }
   return()=>ctl.abort();
- },[job,insurance,billing,stock,tick]);
+ },[job,insurance,billing,stock,tick,statuses?.M19,statuses?.M20,statuses?.M22]);
  return {src,refresh,at};
 }
 export const rows=(s:Src|undefined):Row[]|null=>{
@@ -113,7 +126,7 @@ export const num=(v:unknown):number=>{const n=typeof v==="number"?v:typeof v==="
 export const str=(v:unknown):string=>typeof v==="string"?v:"";
 /** Several reads at once: ready when all are, otherwise the first state that is not. */
 export function joined(...l:(Src|undefined)[]):Src["phase"]{
- for(const p of ["denied","off","failed","loading"] as const)if(l.some(s=>(s?.phase??"loading")===p))return p;
+ for(const p of ["shift","denied","billingOff","off","failed","loading"] as const)if(l.some(s=>(s?.phase??"loading")===p))return p;
  return "ready";
 }
 
@@ -181,7 +194,7 @@ export const TEXT={
   chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",toIssue:"to issue",withInsurers:"Claims sent, whole amount",newest100:"newest 100",atLeast:"at least",waitingAnswer:"waiting for answer",
   deniedClaims:"Denied claims",reviseAppeal:"revise or appeal",claimsAction:"Claims needing action",claim:"Claim",toDo:"To do today",postCharges:"Post charges",nWaiting:"{n} waiting",
   issueInvoices:"Issue invoices",nDrafts:"{n} drafts",disputes:"Disputes",nOpen:"{n} open",permissions:"Permissions",claimsByState:"Claims by state",balanceOwed:"Balance owed",
-  byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",
+  byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",billingOff:"Billing is not switched on for this hospital yet. The administrator does it.",noWorkTime:"You have no working time now. The person who keeps your roster puts it right.",
   needsAttention:"Needs attention: ",disputedInvoice:"{n} disputed invoice",claimAwaiting:"{n} claim awaiting the insurer",permAwaiting:"{n} permission awaiting answer",paymentsToCheck:"{n} payments to check",
   waitingApproval:"Waiting approval",discountsRefunds:"discounts, refunds, credit",stillOwedK:"Still owed",byPatients:"by patients",billsToPay:"Bills to pay",overdue:"{n} overdue",
   decision:"Waiting for your decision",request:"Request",askedBy:"Asked by",you:"You",discount:"Discount",refund:"Refund",credit:"Credit",exemption:"Exemption",depositRefund:"Deposit refund",cancellation:"Cancellation",correction:"Correction",closingDay:"Closing the day",cashierShifts:"Cashier shifts",
@@ -205,7 +218,7 @@ export const TEXT={
   chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"nécessite une seconde personne",toIssue:"à émettre",withInsurers:"Demandes envoyées, montant total",newest100:"les 100 plus récentes",atLeast:"au moins",waitingAnswer:"en attente de réponse",
   deniedClaims:"Demandes refusées",reviseAppeal:"à corriger ou contester",claimsAction:"Demandes à traiter",claim:"Demande",toDo:"À faire aujourd’hui",postCharges:"Valider les actes",nWaiting:"{n} en attente",
   issueInvoices:"Émettre les factures",nDrafts:"{n} brouillons",disputes:"Contestations",nOpen:"{n} ouvertes",permissions:"Accords préalables",claimsByState:"Demandes par état",balanceOwed:"Soldes dus",
-  byVisit:"Par type de visite",inpatient:"Patient hospitalisé",outpatient:"Patient externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",
+  byVisit:"Par type de visite",inpatient:"Patient hospitalisé",outpatient:"Patient externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",billingOff:"La facturation n’est pas encore activée pour cet hôpital. L’administrateur s’en charge.",noWorkTime:"Vous n’avez pas d’heures de travail en ce moment. La personne qui tient votre planning peut corriger cela.",
   needsAttention:"À traiter : ",disputedInvoice:"{n} facture contestée",claimAwaiting:"{n} demande chez l’assureur",permAwaiting:"{n} accord en attente de réponse",paymentsToCheck:"{n} paiements à vérifier",
   waitingApproval:"En attente d’approbation",discountsRefunds:"remises, remboursements, crédits",stillOwedK:"Encore dû",byPatients:"par les patients",billsToPay:"Factures fournisseurs à payer",overdue:"{n} en retard",
   decision:"En attente de votre décision",request:"Demande",askedBy:"Demandé par",you:"Vous",discount:"Remise",refund:"Remboursement",credit:"Crédit",exemption:"Exonération",depositRefund:"Remboursement d’avance",cancellation:"Annulation",correction:"Correction",closingDay:"Clôture de la journée",cashierShifts:"Sessions de caisse",

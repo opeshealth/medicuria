@@ -48,7 +48,10 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const [dlg,setDlg]=useState<{title:string;body:ReactNode}|null>(null);
  const [form,setForm]=useState<FormSpec|null>(null);
  const cmdRef=useRef("");
- const [tick,setTick]=useState(0);
+ const [saved,setTick]=useState(0);
+ /** "Try again" of the page: the reads that change with a save are asked with `tick`, the others only with `again`. */
+ const [again,setAgain]=useState(0),tick=saved+again;
+ const tryAgain=()=>setAgain(n=>n+1);
  const reread=()=>setTick(t=>t+1);
  const [lq,setLq]=useState<Record<string,string>>({});
  const [ls,setLs]=useState<Record<string,"listed"|"name">>({});
@@ -65,25 +68,32 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /** Opens a paper of the director in the one print preview: the tables and lines of `node`, for the dates in `covers`. */
  const doc=(title:string,node:ReactNode,covers?:string)=>{const {sections,warnings}=sectionsFrom(node);
   printDocument({kind:"report",title,period:covers,warnings,sections:sections.map(withTotals),record:{kind:"NURSING_SHEET",title}},L);};
- const day=useAreaData(AREAS,today?{from:today,to:today}:null,zone);
+ /* The statistics are asked only by the pages that show them: a page without them does not wait for five services. */
+ const day=useAreaData(AREAS,today&&(view==="home"||view==="reports")?{from:today,to:today}:null,zone);
  const range=chosenRange(choice,today);
- const period=useAreaData(AREAS,range,zone);
+ const period=useAreaData(AREAS,view==="money"||view==="activity"||view==="departments"||view==="reports"?range:null,zone);
  /* The closings, debts and budgets also fill the finance summary, which is printed from Reports as well. */
  const forMoney=view==="money"||view==="reports";
- const month=useAreaData(["outpatient"],today?monthOf(today,0):null,zone);
+ const month=useAreaData(["outpatient"],today&&view==="home"?monthOf(today,0):null,zone);
  const dayRows=useMemo(()=>flatRows(day.responses,facility,lang) as FlatRow[],[day.responses,facility,lang]);
  const perRows=useMemo(()=>flatRows(period.responses,facility,lang) as FlatRow[],[period.responses,facility,lang]);
  const monRows=useMemo(()=>flatRows(month.responses,facility,lang) as FlatRow[],[month.responses,facility,lang]);
- const incidents=useIncidents(view==="quality"||view==="home"||view==="reports"||(view==="departments"&&!!key),tick);
+ /**
+  * What the services said this person has no right to is not asked for on a page that shows more than one job's work: it could only be refused.
+  * The deputy director reads neither the stock, nor the tills, nor the incident reports in the standard rights. Unknown is asked, and the service decides.
+  */
+ const mayAsk=(read:string)=>state.statuses["read."+read]!=="role";
+ const incidentsRead=useIncidents(mayAsk("hospitalIncidents")&&(view==="quality"||view==="home"||view==="reports"||(view==="departments"&&!!key)),tick);
+ const incidents=mayAsk("hospitalIncidents")?incidentsRead:"denied" as const;
  /* V1520 HR departments with the head in force; the sign-in of each staff file (a head is a staff
   file; an action is given to a sign-in). */
  const heads=useRead("/api/hr/proxy/departments/heads",view==="departments"||view==="quality",
   b=>b&&typeof b==="object"&&Array.isArray((b as DRow).items)?b as {items:DRow[];twoPerson?:boolean}:null,tick);
  const accountOf=useRead("/api/hr/proxy/staff-directory",view==="departments",
   b=>{const l=listOf(b);
-   return l?new Map(l.filter(r=>r.id&&either(r,"userRef","user_ref")).map(r=>[String(r.id),either(r,"userRef","user_ref")])):null;});
+   return l?new Map(l.filter(r=>r.id&&either(r,"userRef","user_ref")).map(r=>[String(r.id),either(r,"userRef","user_ref")])):null;},again);
  const staffFig=useRead("/api/hr/proxy/staff-figures",view==="staff"||view==="reports"||view==="departments",
-  b=>b&&typeof b==="object"&&Array.isArray((b as DRow).byDepartment)?b as DRow:null);
+  b=>b&&typeof b==="object"&&Array.isArray((b as DRow).byDepartment)?b as DRow:null,again);
  /** Every department: from HR with its head, or, for a job that may not read the heads, from the HR figures. */
  const depList:DRow[]|null|"unread"=heads&&typeof heads==="object"?heads.items
   :staffFig&&typeof staffFig==="object"&&heads!==null?staffFig.byDepartment as DRow[]:heads===null||staffFig===null?null:"unread";
@@ -95,65 +105,69 @@ export function useDirectorData(state:ShellState,profile:string|null){
  const depStaff=useMemo(()=>Array.isArray(depPeople)?depPeople.filter(r=>r.role==="MEMBER").map(r=>[String(r.id),String(r.givenName??"")+" "+String(r.familyName??"")
     +(r.jobTitle?" · "+String(r.jobTitle):"")] as [string,string]):depPeople,[depPeople]);
  const leadHistory=useRead("/api/hr/proxy/departments/"+encodeURIComponent(String(openDep?.id??""))+"/lead-history",!!openDep?.id,listOf,tick);
- const staffCount=useStaffCount(view==="staff"||view==="reports");
+ const staffCount=useStaffCount(view==="staff"||view==="reports",again);
  const complaints=useGovList("complaints",view==="quality"||view==="home",tick);
- const audit=useAuditLatest(view==="quality");
- const budgets=useRead("/api/operations/proxy/M21/procurement/office/budgets",forMoney,listOf);
+ const audit=useAuditLatest(view==="quality",again);
+ const budgets=useRead("/api/operations/proxy/M21/procurement/office/budgets",forMoney,listOf,again);
  const orders=useRead("/api/operations/proxy/M21/procurement/office/orders?limit=100",view==="supplies",listOf,tick);
  /* The service adds up every supplier. An older service has no such answer: the debt is then said to be not read, never worked out from a part of the list. */
  const debts=useRead("/api/operations/proxy/M21/procurement/office/supplier-debts",forMoney,
   b=>{const x=b as {purchasing?:unknown;suppliers?:unknown;finance?:unknown}|null;
    return Array.isArray(x?.purchasing)&&Array.isArray(x?.suppliers)
-    ?{purchasing:x.purchasing,suppliers:x.suppliers,finance:Array.isArray(x.finance)?x.finance:null} as SupplierDebts:null;});
- const cashBank=useRead("/api/billing-and-cashier/proxy/ledger/cash-and-bank",forMoney,listOf);
+    ?{purchasing:x.purchasing,suppliers:x.suppliers,finance:Array.isArray(x.finance)?x.finance:null} as SupplierDebts:null;},again);
+ const cashBank=useRead("/api/billing-and-cashier/proxy/ledger/cash-and-bank",forMoney,listOf,again);
  /* Money reads the closings of the chosen period, or of the opened day; the home reads the latest ones. */
  const openDay=view==="money"&&key&&/^\d{4}-\d{2}-\d{2}$/.test(key)?key:"";
  const closeSpan=openDay?{from:openDay,to:openDay}:range;
- const closings=useRead("/api/billing-and-cashier/proxy/shifts?status=CLOSED"+(view!=="home"&&closeSpan?"&from="+closeSpan.from+"&to="+closeSpan.to:""),
-  view==="home"||forMoney&&!!closeSpan,listOf,tick);
- const belowPar=useRead("/api/operations/proxy/M22/stores/office/par-levels?limit=200",view==="supplies"||view==="home"||view==="reports",
-  b=>listOf(b)?.filter(r=>nOf(r.toTopUp)>0&&r.active!==false)??null,tick,200);
+ const mayClosings=role!=="deputy"||mayAsk("billing");
+ const closingsRead=useRead("/api/billing-and-cashier/proxy/shifts?status=CLOSED"+(view!=="home"&&closeSpan?"&from="+closeSpan.from+"&to="+closeSpan.to:""),
+  mayClosings&&view==="home"||forMoney&&!!closeSpan,listOf,tick);
+ const closings=mayClosings||view!=="home"?closingsRead:"denied" as const;
+ const belowRead=useRead("/api/operations/proxy/M22/stores/office/par-levels?limit=200",mayAsk("stockItems")&&(view==="supplies"||view==="home"||view==="reports"),
+  // none: no cupboard has a level yet, which is another thing than every cupboard being full.
+  b=>{const l=listOf(b);return l?Object.assign(l.filter(r=>nOf(r.toTopUp)>0&&r.active!==false),{none:l.length===0}):null;},tick,200);
+ const belowPar=mayAsk("stockItems")?belowRead:"denied" as const;
  /* The store and the pharmacy beside the ward cupboards: each its own figure (stock-short.ts). */
  const stockShort=useStockShort(view==="home"||view==="reports",{stores:isNavigableStatus(state.statuses.M22),medicines:isNavigableStatus(state.statuses.M13)},today,tick);
  const directory=useRead("/api/hr/proxy/staff-directory",
   view==="supplies"||view==="home"||view==="approvals"||view==="delegation"||view==="followup"||view==="account"||view==="reports"||view==="announce"
    ||view==="departments"||view==="quality"||view==="money",
   b=>{const l=listOf(b);if(!l)return null;const names=new Map<string,string>(),files=new Map<string,string>();
-   for(const r of l){const u=either(r,"userRef","user_ref"),n=either(r,"displayName","display_name");if(u&&n)names.set(u,n);if(u&&r.id)files.set(u,String(r.id));}return {names,files};});
+   for(const r of l){const u=either(r,"userRef","user_ref"),n=either(r,"displayName","display_name");if(u&&n)names.set(u,n);if(u&&r.id)files.set(u,String(r.id));}return {names,files};},again);
  /** The name of each sign-in, and the staff file it belongs to, so that a name can lead to the person. */
  const people=directory&&typeof directory==="object"?directory.names:directory;
  const fileOf=(id:unknown)=>directory&&typeof directory==="object"?directory.files.get(String(id??"")):undefined;
  const onDuty=useRead("/api/hr/proxy/on-duty/now",view==="staff"||view==="reports",
-  b=>b&&typeof b==="object"&&typeof (b as {onDuty?:unknown}).onDuty==="number"?(b as {onDuty:number}).onDuty:null);
+  b=>b&&typeof b==="object"&&typeof (b as {onDuty?:unknown}).onDuty==="number"?(b as {onDuty:number}).onDuty:null,again);
  const establishment=useRead("/api/hr/proxy/establishment",view==="staff"||view==="reports",b=>{
   // HR answers without a number while no post has been planned for any job: that is an answer, not a failed read.
   if(!b||typeof b!=="object"||!("vacantTotal" in b))return null;
   const n=(b as {vacantTotal:unknown}).vacantTotal,total=typeof n==="number"?n:n===null?"unplanned" as const:null;
   const jobs=(b as {positions?:unknown}).positions;
-  return total===null?null:{total,jobs:Array.isArray(jobs)?jobs as DRow[]:[]};});
+  return total===null?null:{total,jobs:Array.isArray(jobs)?jobs as DRow[]:[]};},again);
  const vacant=establishment&&typeof establishment==="object"?establishment.total:establishment;
  /** The wards of this hospital by their code, so the bars name the ward; a ward the list does not know keeps the word the statistics gave. */
  const wardList=useRead("/api/beds/proxy/census",view==="activity",
   b=>{const l=(b as {wards?:unknown}|null)?.wards;
-   return Array.isArray(l)?new Map((l as DRow[]).filter(x=>x.ward&&x.name).map(x=>[String(x.ward),String(x.name)])):null;});
+   return Array.isArray(l)?new Map((l as DRow[]).filter(x=>x.ward&&x.name).map(x=>[String(x.ward),String(x.name)])):null;},again);
  /* HR counts who is on leave today. Only an older HR service leaves the count to this page, which reads one list of a hundred: a full list may be
     cut, so it gives no number at all. */
  const hrLeave=staffFig&&typeof staffFig==="object"&&typeof staffFig.onLeaveToday==="number"?staffFig.onLeaveToday:null;
  const countHere=staffFig!==null&&hrLeave===null;
- const leaves=useRead("/api/hr/proxy/leave-requests?status=APPROVED&size=100",view==="staff"&&countHere||view==="reports"&&countHere,listOf);
+ const leaves=useRead("/api/hr/proxy/leave-requests?status=APPROVED&size=100",view==="staff"&&countHere||view==="reports"&&countHere,listOf,again);
  const onLeave=hrLeave!==null?hrLeave:Array.isArray(leaves)?leaves.length>=100?"unavailable" as const
   :leaves.filter(r=>either(r,"fromDate","from_date").slice(0,10)<=today&&either(r,"toDate","to_date").slice(0,10)>=today).length:leaves;
  const actions=useGovList("actions",view==="followup"||view==="home",tick);
  const sumUrl=(from:string,to:string)=>"/api/operations/proxy/governance/money-summary?from="+encodeURIComponent(dayStart(from,zone))+"&to="
   +encodeURIComponent(dayStart(to,zone));
- const todaySum=useRead(today&&zone?sumUrl(today,addDays(today,1)):"",view==="reports"&&!!today&&!!zone,listOf);
+ const todaySum=useRead(today&&zone?sumUrl(today,addDays(today,1)):"",view==="reports"&&!!today&&!!zone,listOf,again);
  const yesterdaySum=useRead(today&&zone?sumUrl(addDays(today,-1),today):"",view==="home"&&!!today&&!!zone,listOf,tick);
- const periodSum=useRead(range&&zone?sumUrl(range.from,addDays(range.to,1)):"",forMoney&&!!range&&!!zone,listOf);
+ const periodSum=useRead(range&&zone?sumUrl(range.from,addDays(range.to,1)):"",forMoney&&!!range&&!!zone,listOf,again);
  /* The opened closing by way of payment: billing's own payments, deposits and insurer shares of that hospital day. */
  const closingDay=zone?openDay:"";
  const dayMethods=useRead(closingDay?sumUrl(closingDay,addDays(closingDay,1)).replace("money-summary","money-by-method"):"",!!closingDay,
   b=>{const x=b as {items?:unknown;insurers?:unknown}|null;
-   return Array.isArray(x?.items)&&Array.isArray(x?.insurers)?{items:x.items as DRow[],insurers:x.insurers as DRow[]}:null;});
+   return Array.isArray(x?.items)&&Array.isArray(x?.insurers)?{items:x.items as DRow[],insurers:x.insurers as DRow[]}:null;},again);
  /* V1220: announcements, acting directors and the director's own account (operations-core governance; gov:read). */
  const outReports=useRead("/api/operations/proxy/governance/reports",view==="reports",listOf,tick);
  const anns=useRead("/api/operations/proxy/governance/announcements",view==="announce",listOf,tick);
@@ -212,10 +226,15 @@ export function useDirectorData(state:ShellState,profile:string|null){
  /* The two-signature limit (0 = off), read-only. The control panel shows it too, with the main fees (control-panel/DirectorExtras.tsx). */
  const twoSig=useRead("/api/operations/proxy/governance/approvals-policy",view==="approvals",
   b=>b&&typeof b==="object"&&typeof (b as {twoSignaturesAboveMinor?:unknown}).twoSignaturesAboveMinor==="number"
-   ?(b as {twoSignaturesAboveMinor:number}).twoSignaturesAboveMinor:null);
+   ?(b as {twoSignaturesAboveMinor:number}).twoSignaturesAboveMinor:null,again);
+ /* The page says once, at its top, that parts of it did not come, with one "Try again" for all of them. A read of another page is null by now. */
+ const reads:unknown[]=[incidentsRead,heads,accountOf,staffFig,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,closingsRead,belowRead,cashBank,directory,onDuty,establishment,
+  leaves,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,entriesRead,statement,alertLevel,inbox,decidedOps,decidedHr,payRun,emergency];
+ const refused=reads.includes("denied");
+ const unanswered=reads.includes("unavailable")||view==="home"&&(stockShort.stores==="failed"||stockShort.medicines==="failed");
  /* A home left open stays true. Not while a form or a panel is open: nothing changes under what the person is reading or typing. */
  useAutoRefresh(reread,view==="home"&&!form&&!dlg,60_000);
- return {state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,
+ return {unanswered,refused,tryAgain,decidedHr,state,t,today,zone,facility,L,tr,params,askedRole,role,view,key,part,go,chooseDept,hospital,inCurrency,choice,setChoice,setDlg,dlg,setForm,form,
   cmdRef,reread,tick,lq,setLq,ls,setLs,apQ,apSort,setApQ,setApSort,apKind,setApKind,acSkip,setAcSkip,chip,setChip,showPeriod,setShowPeriod,doc,day,range,period,month,dayRows,
   perRows,monRows,incidents,heads,accountOf,staffFig,depList,openDep,depStaff,depPeople,leadHistory,staffCount,complaints,audit,budgets,orders,debts,cashBank,closings,closeSpan,establishment,
   belowPar,stockShort,people,fileOf,onDuty,vacant,wardList,onLeave,actions,todaySum,yesterdaySum,periodSum,dayMethods,outReports,anns,dels,myDelegation,mayDecide,entries,entriesTotal,entry,entryRead,statement,

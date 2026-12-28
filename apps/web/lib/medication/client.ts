@@ -1,7 +1,12 @@
 /** Same-origin browser client for the M08 medication BFF. Never builds scope (tenant, facility, actor): the server derives it from the staff session. */
 import {answerCode,sameCommand} from "../answer-lost.ts";
+import {readTwice,unanswered} from "../read-again.mjs";
 export type MedicationResult<T>={ok:true;data:T;status:number}|{ok:false;error:string;status:number};
-export async function medicationCall<T>(method:"GET"|"POST",route:string,body?:unknown):Promise<MedicationResult<T>>{
+/** A service that starts slowly may miss the first question: a read is asked once more by itself, a command never. */
+export function medicationCall<T>(method:"GET"|"POST",route:string,body?:unknown):Promise<MedicationResult<T>>{
+ return method==="GET"?readTwice(()=>askOnce<T>(method,route,body),{again:r=>!r.ok&&unanswered(r)}):askOnce<T>(method,route,body);
+}
+async function askOnce<T>(method:"GET"|"POST",route:string,body?:unknown):Promise<MedicationResult<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST")headers["Content-Type"]="application/json";

@@ -29,6 +29,8 @@ import {otherRuleWords,otherUnitWords,sameUnit} from "../../../lib/pharmacy/quan
 import {PAYMENT_REFUSALS,paymentKind} from "../../../lib/payment-state";
 import {WITNESS_WORDS} from "../../../lib/pharmacy/witness-words.mjs";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
+import {FirstDayLink} from "../../facility-configuration/FirstDayLink";
+import {controlOf} from "../../../lib/pharmacy/medicine-control.mjs";
 import {staffName,useStaffNames} from "../../notes/use-staff-names";
 import {facilityToday} from "../../../lib/facility-profile";
 import {B,Check,Field,Note,Ok,PaymentTag,Tag,css,isId,s,monthYear,qty as num,useIo,useRead,useSay,type Row} from "./kit";
@@ -100,6 +102,14 @@ const OWN:Record<string,[string,string]>={...WITNESS_WORDS,...PAYMENT_REFUSALS,
  controlled_by_name:["This medicine is always controlled. It cannot be written as not controlled.","Ce médicament est toujours contrôlé. Il ne peut pas être noté comme non contrôlé."],
  substitution_same_product:["This is the prescribed medicine. Choose a different one.","C’est le médicament prescrit. Choisissez-en un autre."],
  patient_deceased:["This patient is recorded as deceased. Nothing is released or handed over.","Ce patient est enregistré comme décédé. Rien n’est délivré ni remis."],
+ // Set-up that a new hospital has not done yet: what is missing, and who puts it right.
+ product_control_not_configured:["This medicine is not classified yet (controlled or not, largest quantity, unit), so it cannot be given. A pharmacist proposes it under First-day clinical set-up and a second authorised person approves it.","Ce médicament n’est pas encore classé (contrôlé ou non, quantité maximale, unité) ; il ne peut donc pas être remis. Un pharmacien le propose dans Mise en service clinique et une seconde personne autorisée l’approuve."],
+ preparation_checks_not_configured:["The preparation checks are not set up yet. A pharmacist proposes them under First-day clinical set-up and a second authorised person approves them.","Les contrôles de préparation ne sont pas encore définis. Un pharmacien les propose dans Mise en service clinique et une seconde personne autorisée les approuve."],
+ recipient_checks_not_configured:["The identity checks for the hand-over are not set up yet. A pharmacist proposes them under First-day clinical set-up and a second authorised person approves them.","Les vérifications d’identité pour la remise ne sont pas encore définies. Un pharmacien les propose dans Mise en service clinique et une seconde personne autorisée les approuve."],
+ recipient_check_not_configured:["This identity check is not in the hospital’s list. Choose one from the list.","Cette vérification d’identité n’est pas dans la liste de l’hôpital. Choisissez-en une dans la liste."],
+ movement_reasons_not_configured:["The reasons for this stock movement are not set up yet. A pharmacist proposes them under First-day clinical set-up and a second authorised person approves them.","Les motifs de ce mouvement de stock ne sont pas encore définis. Un pharmacien les propose dans Mise en service clinique et une seconde personne autorisée les approuve."],
+ reason_not_configured:["This reason is not in the hospital’s list in use. Choose one from the list, or a pharmacist proposes it under Settings.","Ce motif n’est pas dans la liste en vigueur de l’hôpital. Choisissez-en un dans la liste, ou un pharmacien le propose dans Réglages."],
+ facility_zone_not_configured:["The hospital’s time zone is not set, so the pharmacy cannot tell today’s date. An administrator sets it in the hospital settings.","Le fuseau horaire de l’hôpital n’est pas défini ; la pharmacie ne peut pas connaître la date du jour. Un administrateur le définit dans les paramètres de l’hôpital."],
  order_not_active:["The doctor stopped or changed this prescription. Reload the queue.","Le médecin a arrêté ou modifié cette ordonnance. Rechargez la file."],
 };
 export const refusalWords=(e:string,lang:"en"|"fr")=>OWN[e]?.[lang==="fr"?1:0]??serverMessage(e,lang);
@@ -211,6 +221,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
  const noStock=otherRule?otherRuleWords(s(row.unit),ruleUnit,lang):otherUnit?otherUnitWords(s(otherUnit.batchNo),s(otherUnit.unit),s(row.unit),lang):onlyExpired?say("Expired stock only. Do not give it.","Stock périmé seulement. Ne le remettez pas."):say("No usable batch in stock","Aucun lot utilisable en stock");
  // The rules of the medicines could not be read: the screen says so instead of leaving the controlled mark out. The service applies the rule by itself.
  const controlUnread=controls==="failed";
+ // No rule in force for this medicine, under its entry or its product code: the service refuses to reserve it, so the drawer says it before anybody presses.
+ const entry=med.entries.find(e=>e.id.toUpperCase()===product.toUpperCase()||e.code.toUpperCase()===product.toUpperCase());
+ const rule=Array.isArray(controls)&&entry?controlOf(controls,entry):null,unclassified=rule?.state==="none";
  // The ward nurse for an admitted patient, the patient for an outpatient, as the medication service says; it can be changed. Not certain, or a controlled or witnessed medicine: it is asked.
  const to=receiverOf(toChosen,Boolean(disp)&&Array.isArray(controls)&&!controlled&&!witnessNeeded,rx?.admitted);
  const twoNeeded=controlled||(codesOf(rules,"SECOND_CHECK_SCOPE")??[]).includes("ALL")||disp?.secondPersonRequired===true;
@@ -420,6 +433,7 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {to&&to!=="The patient"&&<><Field label={nameAsked?say("Name of the person who collects *","Nom de la personne qui retire *"):say("Name of the person who collects","Nom de la personne qui retire")}><input value={who} maxLength={120} autoComplete="off" onChange={e=>{setWho(e.target.value);setErr("");}}/></Field>
    {to==="A relative"&&<Field label={say("Phone (if any)","Téléphone (le cas échéant)")}><input value={phone} type="tel" maxLength={40} autoComplete="off" onChange={e=>setPhone(e.target.value)}/></Field>}</>}
   <Field label={say("Identity check","Vérification d’identité")}><select value={idc} onChange={e=>setIdc(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{(checks??[]).map(c=><option key={c} value={c}>{stateLabel(c,lang)}</option>)}</select></Field>
+  {checks&&!checks.length&&<><Note tone="warn" icon={AlertTriangle}>{refusalWords("recipient_checks_not_configured",lang)}</Note><FirstDayLink lang={lang}/></>}
   {witnessNeeded&&<><Note tone="warn" icon={Users}><b>{say("Witness (controlled medicine)","Témoin (médicament contrôlé)")}.</b> {say("A second nurse, pharmacist or doctor watches and types their own staff ID and PIN.","Un second infirmier, pharmacien ou médecin observe et saisit son propre identifiant et son PIN.")}</Note>
    <Field label={say("Witness staff ID","Identifiant du témoin")}><input id="ph-wit" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={64} value={wit} onChange={e=>{setWit(e.target.value);setErr("");}}/></Field>
    <Field label={say("Witness PIN","PIN du témoin")}><input id="ph-wpin" ref={pinRef} type="password" inputMode="numeric" autoComplete="off" data-lpignore="true" data-1p-ignore="" maxLength={256} defaultValue=""/></Field></>}
@@ -430,7 +444,9 @@ export function DispenseDrawer({row,med,onDone,onLabel,onCare}:{row:Row;med:Medi
   {allergyHeld&&!technician&&<Field label={say("Why it can be given despite the allergy (3 letters or more)","Pourquoi il peut être remis malgré l’allergie (3 lettres ou plus)")}><textarea rows={2} maxLength={600} value={allergyWhy} onChange={e=>{setAllergyWhy(e.target.value);setErr("");}}/></Field>}
   {!reserved&&<Field label={short?say("Why not the full quantity","Pourquoi pas la quantité entière"):say("Reason if you give less","Motif si vous donnez moins")}><select value={shortReason} onChange={e=>setShortReason(e.target.value)}><option value="">{say("Choose…","Choisir…")}</option>{lessReasons.map(v=><option key={v} value={v}>{LESS[v]?say(...LESS[v]):stateLabel(v,lang)}</option>)}</select></Field>}
   {(prep??[]).map(c=><Check key={c} label={stateLabel(c,lang)} checked={picked.includes(c)} onChange={on=>setPicked(x=>on?[...x,c]:x.filter(v=>v!==c))}/>)}
-  {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{say("Preparation checks are not set up. An authorised person adds them under Settings.","Les contrôles de préparation ne sont pas définis. Une personne autorisée les ajoute dans Réglages.")}</Note>}
+  {prep&&!prep.length&&<Note tone="warn" icon={AlertTriangle}>{refusalWords("preparation_checks_not_configured",lang)}</Note>}
+  {!reserved&&unclassified&&<Note tone="warn" icon={AlertTriangle}>{refusalWords("product_control_not_configured",lang)}{rule?.waiting&&<> {say("A proposal already waits for approval.","Une proposition attend déjà l’approbation.")}</>}</Note>}
+  {((prep&&!prep.length)||(!reserved&&unclassified))&&<FirstDayLink lang={lang}/>}
   {controlUnread&&<Note tone="warn" icon={AlertTriangle}>{say("Whether this is a controlled medicine could not be read. Treat it as one: a second person may be needed. Trying again…","Impossible de lire si ce médicament est contrôlé. Traitez-le comme tel : une seconde personne peut être nécessaire. Nouvel essai en cours…")}</Note>}
   {twoNeeded&&<Note tone="warn" icon={Users}>{controlled?say("Controlled medicine: a second person must check.","Médicament contrôlé : une seconde personne doit contrôler."):say("A second person must check this medicine.","Une seconde personne doit contrôler ce médicament.")}</Note>}
   <Ok err={err} icon={twoNeeded?Users:Package} off={nameHold||(busy||Boolean(scr?.blocked)||(!reserved&&batches!==null&&!fefo)||(!reserved&&otherRule))&&(scr?.blocked?say("An interaction stops this prescription","Une interaction arrête cette prescription"):busy?working:noStock)} onClick={()=>void give()}>{twoNeeded?say("Send for second check","Envoyer au second contrôle"):say("Reserve stock and mark ready","Réserver le stock et marquer prêt")}</Ok></>;

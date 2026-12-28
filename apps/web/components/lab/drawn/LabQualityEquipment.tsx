@@ -13,7 +13,7 @@ import {useLab,rows,s,when,type Row,whenDay} from "../lab-kit";
 import {staffName as registeredName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {plainCode} from "../lab-text";
-import type {LabPageText} from "../lab-pages-text";
+import {LAB_PAGE_ROUTES,type LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
@@ -80,7 +80,7 @@ export function QualityControl({t}:{t:LabPageText}){
  const {lang,get,post,busy,t:lt,notSavedText}=useLab();
  useFacilityProfile();
  const [runs,setRuns]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
- const [analyzers,setAnalyzers]=useState<Row[]>([]);
+ const [analyzers,setAnalyzers]=useState<Row[]>([]),[analyzersFailed,setAnalyzersFailed]=useState(false);
  const [form,setForm]=useState<QcForm|null>(null),[err,setErr]=useState(""),[saved,setSaved]=useState(false);
  const [chartFor,setChartFor]=useState("");
  // Today against the hospital's daily control plan (GET qc-summary, hospital day). Without a plan the counts below stay as they were.
@@ -93,7 +93,7 @@ export function QualityControl({t}:{t:LabPageText}){
  const load=useCallback(async()=>{
   const [r,a]=await Promise.all([get<{runs:Row[]}>("qc-runs"),get<{analyzers:Row[]}>("analyzers",true)]);
   if(r&&Array.isArray(r.runs)){setRuns(r.runs);setFailed(false);}else setFailed(true);
-  if(a)setAnalyzers(rows(a.analyzers));
+  setAnalyzersFailed(!a);if(a)setAnalyzers(rows(a.analyzers));
  },[get]);
  useEffect(()=>{void load();},[load]);
  const staff=useStaffNames();
@@ -185,7 +185,7 @@ export function QualityControl({t}:{t:LabPageText}){
       {may("lab:result_enter")&&<button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>{setPlanSaved(false);openForm(code);}}><ClipboardCheck aria-hidden="true"/>{t.qcRecord}</button>}
       <button type="button" className={css.chip} aria-pressed={chartFor===code} onClick={()=>setChartFor(chartFor===code?"":code)}>{t.qcChart}</button>
      </span>]} />;})}</div>
-   :<EmptyLine>{t.noRows}</EmptyLine>}
+   :<EmptyLine kind={analyzersFailed?"failed":"empty"} onRetry={analyzersFailed?()=>void load():undefined}>{analyzersFailed?(lang==="fr"?"Les automates n’ont pas pu être lus.":"The analysers could not be read."):<>{t.eqNoAnalyzers} {lang==="fr"?"Un contrôle se rattache à un automate : le personnel du laboratoire l’enregistre d’abord sur la page Équipements.":"A control belongs to an analyser: laboratory staff register it first on the Equipment page."} <a href={LAB_PAGE_ROUTES.equipment}><u>{t.title.equipment}</u></a></>}</EmptyLine>}
   {failed&&runs&&<StaleLine reload={()=>void load()}/>}
   {(saved||planSaved)&&<p className={css.okNote} role="status">{planSaved?PLAN_WORDS[lang==="fr"?"fr":"en"].saved:t.qcSaved}</p>}
   {/* Drawn: a side panel with the level, the lot, the measured value and the target. The target comes from the last run of the same lot and level;

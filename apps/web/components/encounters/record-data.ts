@@ -8,6 +8,8 @@ import {inChart} from "../../lib/patients/chart-of.mjs";
 import {comesInPages,everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {labUnreleased} from "../../lib/dashboards/doctor.mjs";
+import {orderTests} from "../../lib/consultation/lab-test-names.mjs";
+import {plainCode} from "../../lib/dashboards/plain-code";
 
 export const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const str=(v:unknown)=>typeof v==="string"&&v.trim()?v.trim():"";
@@ -118,8 +120,9 @@ export type LabOrder={orderId:string;encounterId:string;tests:string;status:stri
 export function parseLabOrders(body:unknown):LabOrder[]|null{
  const rows=listOf(body,["orders","items"]);
  return rows?rows.map(o=>{
-  const tests=Array.isArray(o.tests)?o.tests.map(t=>typeof t==="string"?t:t&&typeof t==="object"?str((t as Row).display)||str((t as Row).name)||str((t as Row).testCode)||str((t as Row).code):"").filter(Boolean).join(", "):"";
-  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:tests||"—",status:str(o.status),by:actorOf(o,["requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"]),unreleased:labUnreleased(o)};
+  // The service sends testNames in the order of testCodes; a name it did not send leaves the code.
+  const names=orderTests({testCodes:o.testCodes,tests:o.tests}).map((x,k)=>x.name||(Array.isArray(o.testNames)&&Array.isArray(o.testCodes)&&o.testNames.length===o.testCodes.length?str(o.testNames[k]):"")||plainCode(x.code)).filter(Boolean).join(", ");
+  return {orderId:str(o.orderId)||str(o.id),encounterId:str(o.encounterId).toLowerCase(),tests:names||"—",status:str(o.status),by:actorOf(o,["orderingClinicianId","requestedBy","orderedBy","createdBy"]),at:timeOf(o,["requestedAt","createdAt"]),unreleased:labUnreleased(o)};
  }).filter(o=>UUID.test(o.orderId)):null;
 }
 export type LabResult={test:string;value:string;by:string|null;at:string|null;status:string;interpretation:string;/** The row as sent, for the words on a value no critical limit was compared with. */raw:Row};

@@ -6,6 +6,7 @@
  * a lost reply never adds an entry twice. Entries are only added: a correction is a new entry.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
+import {withConsentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
 import {sendSave} from "../../../../lib/answer-lost";
 import {uuidV4} from "../../../../lib/uuid";
 
@@ -48,16 +49,20 @@ export function useResus(caseId:string|null){
  return {rec,reload,setRec};
 }
 
+const LIST_AGAIN="ed-resuscitations-again";
+/** "Try again" under the department list. */
+export const reloadResusList=()=>{if(typeof window!=="undefined")window.dispatchEvent(new Event(LIST_AGAIN));};
 /** The department list (running first in the server's order). undefined while loading. */
 export function useResusList(enabled:boolean){
  const [list,setList]=useState<ResusRecord[]|"denied"|"unavailable"|undefined>(undefined);
  useEffect(()=>{
   if(!enabled){setList(undefined);return;}
   let live=true;
-  const read=()=>void call<{resuscitations:ResusRecord[]}>("GET","resuscitations").then(r=>{if(live)setList(r.ok&&Array.isArray(r.data.resuscitations)?r.data.resuscitations:r.ok?"unavailable":failed(r));});
+  const read=()=>void call<{resuscitations:ResusRecord[]}>("GET","resuscitations").then(r=>{if(live)setList(r.ok&&Array.isArray(r.data.resuscitations)?withConsentUnanswered(r.data.resuscitations,r.data):r.ok?"unavailable":failed(r));});
   read();
   const id=window.setInterval(()=>{if(document.visibilityState!=="hidden")read();},30000);
-  return ()=>{live=false;window.clearInterval(id);};
+  window.addEventListener(LIST_AGAIN,read);
+  return ()=>{live=false;window.clearInterval(id);window.removeEventListener(LIST_AGAIN,read);};
  },[enabled]);
  return list;
 }

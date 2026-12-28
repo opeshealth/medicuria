@@ -294,7 +294,7 @@
 @media(min-width:901px){
  .dw-4 .rc-row-acts{flex-wrap:nowrap}
  .dw-4 [data-reception-list] .cx-tbwrap:has(.rc-row-acts){overflow-x:auto}
- .dw-4 .cx-split.two .cx-tb :is(th,td){padding-inline:8px}
+ .dw-4 .cx-split.two .cx-tb :is(th,td){padding-inline:var(--space-1)}/* at 1366 the action lay over the end of the state */
  .dw-4 .cx-split.two .cx-tb th{white-space:nowrap}
  .dw-4 .cx-split.two .cx-tb :is(th,td):last-child{position:sticky;inset-inline-end:0;background:var(--surface)}
  .dw-4 .cx-split.two .cx-tb tr.on td:last-child{background:var(--selected-bg)}

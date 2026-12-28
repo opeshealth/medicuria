@@ -21,6 +21,7 @@ import {orderTests,testLabel,testNameMap,type OrderTest} from "../../lib/consult
 import {bff} from "../../lib/clinical-bff";
 import {lastDoseGiven} from "../../lib/dose-administration/last-dose-given";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
+import {readTwice,unanswered} from "../../lib/read-again.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {activeAllergies,allergyGapWords,allergyWords,readAllergySummary} from "../../lib/allergies/allergy-reading.mjs";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -251,13 +252,15 @@ function latest(rows:Obs[]):Obs|null{
   .reduce<Obs|null>((a,o)=>!a||time(o)>time(a)||time(o)===time(a)&&sure(o)>sure(a)?o:a,null);
 }
 
-async function fetchStatus(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
+/** A section whose service starts slowly is read once more by itself before it is said to be unavailable. */
+const fetchStatus=(url:string,signal:AbortSignal):Promise<{status:number;body:unknown;error?:unknown}>=>readTwice(()=>fetchOnce(url,signal),{stopped:()=>signal.aborted,again:unanswered});
+async function fetchOnce(url:string,signal:AbortSignal):Promise<{status:number;body:unknown;error?:unknown}>{
  // A read that does not answer in time is reported as failed, so no section can stay on "loading".
  const limit=new AbortController(),timer=setTimeout(()=>limit.abort(),READ_TIMEOUT_MS),stop=()=>limit.abort();
  signal.addEventListener("abort",stop,{once:true});
  try{
   const r=await fetch(url,{method:"GET",headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:limit.signal});
-  if(r.status!==200)return {status:r.status,body:null};
+  if(r.status!==200){const said=await r.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {status:r.status,body:null,error:said?.code??said?.error};}
   const body:unknown=await r.json();
   return {status:200,body};
  }catch{return {status:0,body:null};}

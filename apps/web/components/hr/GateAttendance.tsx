@@ -18,6 +18,7 @@ const labels={
   IN:"Check in",OUT:"Check out",cancel:"Close camera",camera:"Camera preview",cameraError:"Camera unavailable. Allow camera access and try again.",
   wrong:"This QR code does not match this scanner.",pending:"Recording crossing…",retry:"Retry this crossing",
   entered:"Check-in recorded",exited:"Check-out recorded",verify:"The gate could not verify this scan. Check the hospital network and retry.",
+  notSet:"Scanning at the gate is not set up in this hospital yet. Tell the administrator: the gate device must be registered first.",
   denied:"This account or staff badge is unavailable for this action.",conflict:"This movement conflicts with the latest attendance record.",
   unknown:"The result is unconfirmed. Retry this crossing."},
  fr:{self:"Scanner au poste de garde",badge:"Scanner un badge du personnel",gateHint:"Visez le code QR affiché à l’entrée de l’établissement.",
@@ -25,6 +26,7 @@ const labels={
   IN:"Pointer l’entrée",OUT:"Pointer la sortie",cancel:"Fermer la caméra",camera:"Aperçu de la caméra",cameraError:"Caméra indisponible. Autorisez son accès et réessayez.",
   wrong:"Ce code QR ne correspond pas à ce lecteur.",pending:"Enregistrement du passage…",retry:"Réessayer ce passage",
   entered:"Entrée enregistrée",exited:"Sortie enregistrée",verify:"Le poste de garde n’a pas pu vérifier ce pointage. Vérifiez le réseau de l’établissement et réessayez.",
+  notSet:"Le pointage au poste de garde n’est pas encore configuré dans cet hôpital. Prévenez l’administrateur : l’appareil du poste doit d’abord être enregistré.",
   denied:"Ce compte ou ce badge ne permet pas ce pointage.",conflict:"Ce passage est incompatible avec le dernier pointage.",
   unknown:"Le résultat reste à confirmer. Réessayez ce passage."}
 };
@@ -51,7 +53,7 @@ export function GateAttendance({lang,kind="BADGE",next,onRecorded,embedded=false
     if(!mounted.current)return;
     if(!intent.ok){
      if([400,401,403,404,409,422].includes(intent.status))pending.current=null;
-     setMessage(intent.status===409?t.conflict:intent.status===403||intent.status===404?t.denied:t.verify);return;
+     setMessage(intent.status===409?t.conflict:intent.status===403||intent.status===404?t.denied:intent.code==="gate_not_configured"?t.notSet:t.verify);return;
     }
     try{action.proof=await witness(intent.data.origin,"attest",intent.data.challenge,kind==="GATE"?action.scan:undefined);}
     catch{setMessage(t.verify);return;}

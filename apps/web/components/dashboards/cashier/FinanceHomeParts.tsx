@@ -132,4 +132,4 @@ export function Columns({list,label,short,show}:{list:Point[];label:string;short
 }
 export const plural=(one:string,many:string,n:number)=>fill(n===1?one:many,n);
 /** Why a figure is unknown: loading, refused, failed, or its module (insurance) not switched on. */
-export function stateWhy(phase:string,t:T){return phase==="loading"?t.loading:phase==="failed"?t.failed:phase==="off"?t.insuranceOff:t.denied;}
+export function stateWhy(phase:string,t:T){return phase==="loading"?t.loading:phase==="failed"?t.failed:phase==="off"?t.insuranceOff:phase==="billingOff"?t.billingOff:phase==="shift"?t.noWorkTime:t.denied;}

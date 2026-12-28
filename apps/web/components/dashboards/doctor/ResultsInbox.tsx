@@ -20,6 +20,7 @@ import {REVIEWS_URL,askDepartment,deskUnreadWords,parseReviews,text,useDesk,type
 import {PageMore} from "./PageMore";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {bff} from "../../../lib/clinical-bff";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {intentIds} from "../../../lib/uuid";
 import {refusedMessage} from "../../../lib/clinical/server-message";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
@@ -144,7 +145,7 @@ function useWaiting(again:number):Expected{
    const rows:Waiting[]=[];
    try{
     for(let page=0,after="";page<WAIT_PAGES;page++){
-     const r=await fetch(WAIT_URL+after,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store"});
+     const r=await readTwice(()=>fetch(WAIT_URL+after,{headers:{Accept:"application/json"},credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(10000)}).catch(()=>new Response(null,{status:504})),{stopped:()=>!live});
      if(!r.ok){stop(r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed");return;}
      const body=await r.json() as unknown,part=parseWaiting(body);
      if(!part){stop("failed");return;}
@@ -220,7 +221,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
  };
  const who=usePatientIdentities([...(imgReq.data??[]).filter(x=>tab==="imgRequests"||(!!me&&x.by===me)).map(x=>x.patientId),...all.map(r=>r.patientId),...done.map(r=>r.patientId),...expected.rows.map(w=>w.patientId)]);
  const reading=reads.every(([,p])=>p==="reading");
- const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login").map(([w])=>w))],deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied"||p==="off").map(([w])=>w))];
+ const failedSrc=[...new Set(reads.filter(([,p])=>p==="failed"||p==="login"||p==="off").map(([w])=>w))],/* "off" is a service that did not answer, not a right that is missing. */deniedSrc=[...new Set(reads.filter(([,p])=>p==="denied").map(([w])=>w))];
  const inTab=tab==="critical"?all.filter(r=>r.marked):all;
  const counts:Record<Kind,number>={all:inTab.length,lab:0,blood:0,xray:0,us:0,heart:0};
  const kindOf=(r:Row):Exclude<Kind,"all">=>r.item.source==="BLOOD"?"blood":resultKind(r);
@@ -305,7 +306,8 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
       {failedSrc.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failedSrc.join(", ")})}/>}
       {deniedSrc.length>0&&<NotConnected>{fill(t.denied,{which:deniedSrc.join(", ")})}</NotConnected>}
      </div>
-     {anyReady&&(!shownAll.length?<p className={drawnMore.none}>{t.none}</p>:<>
+     {/* "Nothing waits" is only said when no list is missing. */}
+     {anyReady&&(!shownAll.length?failedSrc.length===0&&<p className={drawnMore.none}>{t.none}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:shown.length?1:0,b:shown.length,n:shownAll.length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
        <caption className="visually-hidden">{t.list}</caption>
@@ -331,7 +333,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
     <div aria-live="polite">
      {expected.phase==="reading"&&<StateMessage kind="loading" message={t.reading}/>}
      {expected.phase!=="ready"&&expected.phase!=="reading"&&<StateMessage kind="unavailable" message={expected.phase==="denied"?fill(t.denied,{which:t.srcLab}):t.waitingNotYet}/>}
-     {imgReq.phase!=="ready"&&imgReq.phase!=="reading"&&<StateMessage kind="unavailable" message={fill(shownPhase(imgReq)==="denied"||shownPhase(imgReq)==="off"?t.denied:t.failed,{which:t.srcImaging})}/>}
+     {imgReq.phase!=="ready"&&imgReq.phase!=="reading"&&<StateMessage kind="unavailable" message={fill(shownPhase(imgReq)==="denied"?t.denied:t.failed,{which:t.srcImaging})}/>}
     </div>
     {waits.length===0?expected.phase==="ready"&&<p className={drawnMore.none}>{t.waitingNone}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.waitTitle}</caption>
@@ -362,7 +364,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
    </DrawnCard>}
    {tab==="imgRequests"&&<DrawnCard icon={ScanLine} title={t.imgRequests+(shownPhase(imgReq)==="ready"?" ("+(imgReq.data??[]).length+")":"")} titleId="res-imgreq-h">
     <p className={drawnMore.none}>{t.imgRequestsLine}</p>
-    {shownPhase(imgReq)!=="ready"?<StateMessage kind={shownPhase(imgReq)==="reading"?"loading":"error"} message={shownPhase(imgReq)==="reading"?t.reading:shownPhase(imgReq)==="denied"||shownPhase(imgReq)==="off"?fill(t.denied,{which:t.srcImaging}):fill(t.failed,{which:t.srcImaging})}/>
+    {shownPhase(imgReq)!=="ready"?<StateMessage kind={shownPhase(imgReq)==="reading"?"loading":"unavailable"} message={shownPhase(imgReq)==="reading"?t.reading:shownPhase(imgReq)==="denied"?fill(t.denied,{which:t.srcImaging}):fill(t.failed,{which:t.srcImaging})}/>
      :!(imgReq.data??[]).length?<p className={drawnMore.none}>{t.noImgRequests}</p>:<div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>
       <caption className="visually-hidden">{t.imgRequests}</caption>
       <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ScanLine}/>{t.study}</th><th scope="col"><ThIcon icon={Clock}/>{t.requested}</th><th scope="col"><ThIcon icon={Dot}/>{t.state}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
@@ -374,7 +376,7 @@ export function ResultsInbox({lang:asked}:{lang?:Lang}){
    {(tab==="labReports"||tab==="imgReports")&&(()=>{const img=tab==="imgReports",rd={phase:img?imagingPhase:labPhase,data:img?imaging.data:lab.data},rows=(rd.data??[]).filter(r=>!q||[name(r.patientId),what(r)].some(x=>x.toLocaleLowerCase().includes(q)));
     return <DrawnCard icon={img?ScanLine:FlaskConical} title={(img?t.imgReports:t.labReports)+(rd.phase==="ready"?" ("+(rd.data??[]).length+")":"")} titleId="res-reports-h">
      <p className={drawnMore.none}>{img?t.imgReportsLine:t.labReportsLine}</p>
-     {rd.phase!=="ready"?<StateMessage kind={rd.phase==="reading"?"loading":"error"} message={rd.phase==="reading"?t.reading:rd.phase==="denied"||rd.phase==="off"?fill(t.denied,{which:img?t.srcImaging:t.srcLab}):fill(t.failed,{which:img?t.srcImaging:t.srcLab})}/>
+     {rd.phase!=="ready"?<StateMessage kind={rd.phase==="reading"?"loading":"unavailable"} message={rd.phase==="reading"?t.reading:rd.phase==="denied"?fill(t.denied,{which:img?t.srcImaging:t.srcLab}):fill(t.failed,{which:img?t.srcImaging:t.srcLab})}/>
       :!(rd.data??[]).length?<p className={drawnMore.none}>{img?t.noImgReports:t.noLabReports}</p>:<>
       <DrawnTools query={query} onQuery={setQuery} searchLabel={t.search} showing={fill(t.showing,{a:rows.length?1:0,b:rows.length,n:(rd.data??[]).length})}/>
       <div className="list-rows-wrap"><table className={"list-rows "+drawn.list}>

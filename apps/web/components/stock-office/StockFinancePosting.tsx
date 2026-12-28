@@ -13,6 +13,7 @@ import {DualPreview,type PreviewContent} from "../drawn-support/DualPreview";
 import {Dw7} from "../drawn/Dw7";
 import {call,OperationsError} from "../../lib/facility-configuration/api";
 import {uuidV4} from "../../lib/uuid";
+import {unlessLost} from "../../lib/clinical/server-message";
 import {useStockDisplay} from "./StockOfficeShared";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
 
@@ -66,7 +67,7 @@ export function FinancePostingButton({lang,inHead}:{lang:"en"|"fr";inHead?:boole
  const send=async()=>{
   setBusy(true);setStatus(null);
   try{await call("M22/stores/office/journal/post",{method:"POST",body:{month,commandId:command}});setCommand(uuidV4());setStatus(fr?"Journal envoyé à la comptabilité.":"Journal sent to finance.");}
-  catch(e){const code=e instanceof OperationsError?e.message:"operations_unavailable";const t=REFUSAL[code];setStatus(t?(fr?t[1]:t[0]):(fr?"Échec de l’envoi : ":"Not sent: ")+code);}
+  catch(e){const code=e instanceof OperationsError?e.message:"operations_unavailable";const t=REFUSAL[code];setStatus(t?(fr?t[1]:t[0]):unlessLost(code,fr?"fr":"en",(fr?"Échec de l’envoi : ":"Not sent: ")+code));}
   finally{setBusy(false);}
  };
  const buttons=<>

@@ -6,6 +6,7 @@ import {StateMessage} from "../dashboards/kit";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {IfOpen} from "../app-shell/IfOpen";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {setPatientHandoff} from "../encounters/patient-handoff";
@@ -13,6 +14,7 @@ import {isEncounterNavigation} from "../encounters/encounter-context";
 import {doctorRoomsFirst,roomLabel,roomWarning} from "../../lib/consultation-rooms.mjs";
 import {bringStep,defaultPoint,fill,moveAction,readOrder,sendToPoint,type SignedStanding} from "../../lib/triage-handoff.mjs";
 import {loadSignedCases,type ConsultationPoint as Point,type SignedRow as Row} from "./signed-cases";
+import {ConsentCheckNotice} from "./ConsentCheckNotice";
 import styles from "./TriageAssessmentWorkspace.module.css";
 
 /**
@@ -84,7 +86,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   */
  preselect?:{caseId:string;token:number;focus?:boolean}|null}){
  const t=TEXT[lang];
- const [rows,setRows]=useState<Row[]>([]),[points,setPoints]=useState<Point[]>([]),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[truncated,setTruncated]=useState(false);
+ const [rows,setRows]=useState<Row[]>([]),[points,setPoints]=useState<Point[]>([]),[state,setState]=useState<"loading"|"ready"|"failed"|"hidden">("loading"),[truncated,setTruncated]=useState(false),[unchecked,setUnchecked]=useState(0);
  /** Where each signed case stands now; no entry when that could not be read, and then the form says so. */
  const [standings,setStandings]=useState<Partial<Record<string,SignedStanding>>>({});
  /** Completed reads of the list, so that "not in the list" is said only about a list read after the request. */
@@ -109,7 +111,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   setLoads(n=>n+1);
   if(read.state!=="ready"){setState(read.state);return;}
   // A patient who is with the doctor cannot be moved and is not listed.
-  setRows(read.rows.filter(r=>read.standings[r.caseId]?.kind!=="withDoctor"));setStandings(read.standings);setTruncated(read.truncated);setPoints(doctorRoomsFirst(read.points));setState("ready");
+  setRows(read.rows.filter(r=>read.standings[r.caseId]?.kind!=="withDoctor"));setStandings(read.standings);setTruncated(read.truncated);setUnchecked(read.unanswered);setPoints(doctorRoomsFirst(read.points));setState("ready");
  },[order]);
  useEffect(()=>{void load();},[load,refreshKey]);
  useAutoRefresh(load,state!=="hidden");
@@ -184,6 +186,7 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   <h2><Send aria-hidden="true"/>{t.title}</h2><p className={styles.hint}>{t.hint}</p>
   {absentNow&&<div ref={absentRef} tabIndex={-1} data-m03-move-absent=""><StateMessage kind="unavailable" message={t.absent} action={<button type="button" className={styles.secondary} onClick={bringAgain}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/></div>}
   {state==="failed"?<StateMessage kind="error" message={t.failed} action={<button type="button" className={styles.secondary} onClick={()=>void load()}><RefreshCw aria-hidden="true"/>{t.retry}</button>}/>:
+   rows.length===0&&unchecked?<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>void load()}/>:
    rows.length===0?<StateMessage kind="empty" message={t.empty}/>:
    points.length===0?<StateMessage kind="unavailable" message={t.noPoint}/>:
    <><div className={styles.grid}>
@@ -213,8 +216,8 @@ export function ConsultationAssignStep({lang,refreshKey,preselect=null}:{lang:"e
   {lastSent&&tone&&tone!=="error"&&(
    <nav className={styles.handoffBar} aria-label={t.title}>
     <Link className={styles.handoffLink} href={`${screenPath("M03-S05")}?${new URLSearchParams({patient:lastSent.patientId,case:lastSent.caseId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
-    <Link className={styles.handoffLink} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:lastSent.patientId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
-    <Link className={styles.handoffLink} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:lastSent.patientId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
+    <IfOpen screen="M05-S01"><Link className={styles.handoffLink} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:lastSent.patientId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link></IfOpen>
+    <IfOpen screen="M04-S04"><Link className={styles.handoffLink} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:lastSent.patientId}).toString()}`} onClick={handoffClick(lastSent.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link></IfOpen>
    </nav>
   )}
  </form>;

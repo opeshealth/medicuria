@@ -262,7 +262,7 @@ function FocusStep({fields}:{fields:boolean}){
 }
 /** One order, on its step. The panel reads the order, its results and its reports from the service each time it opens. */
 export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:string;reject?:boolean;correct?:boolean;bench?:boolean}){
- const {lang,get}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
+ const {lang,get,t}=useLab();const say=L(lang);const staff=useCurrentStaff();const {office}=useLabViewer();const may=useLabRights();const mayOrder=useMayOrderLab();
  const [order,setOrder]=useState<Row|null>(null),[results,setResults]=useState<Row[]>([]),[reports,setReports]=useState<Row[]>([]),[failed,setFailed]=useState(false),[entering,setEntering]=useState(false),[rejecting,setRejecting]=useState(false),[atBench,setAtBench]=useState(!!bench),[sendPart,setSendPart]=useState(false);
  const load=useCallback(async()=>{
   const [o,r,p]=await Promise.all([get<Row>("orders/"+id),get<{results:Row[]}>("orders/"+id+"/results"),get<{reports:Row[]}>("orders/"+id+"/reports",true)]);
@@ -270,7 +270,8 @@ export function OrderPanel({id,problem,reject,correct,bench}:{id:string;problem:
   setOrder(o);setResults(rows(r.results));setReports(rows(p?.reports));
  },[get,id]);
  useEffect(()=>{void load();},[load]);
- if(failed)return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("This order could not be read. Nothing was changed.","Cette demande n’a pas pu être lue. Rien n’a été modifié.")}</W></>;
+ if(failed)return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("This order could not be read. Nothing was changed.","Cette demande n’a pas pu être lue. Rien n’a été modifié.")}</W>
+  <div className={f.acts}><button type="button" className={pages.chip} onClick={()=>{setFailed(false);void load();}}><RefreshCw aria-hidden="true"/>{t.retry}</button></div></>;
  if(!order)return <><h3 id="lab-step-title">{say("Laboratory order","Demande de laboratoire")}</h3><p className={pages.empty} role="status">{say("Loading…","Chargement…")}</p></>;
  // A correction of a released report leaves the order VERIFIED, so the step is read from its results: an entered value waits for a second person
  // first; then, when the latest report does not carry every current value, the corrected report is released; only then is the report shown.
@@ -474,13 +475,14 @@ function Collect({order,problem}:P){
 
 /** Step 3: receive the sample at the bench, or reject it with a reason so that it is collected again. The label number must match. */
 function Receive({order,problem,direct=false}:P&{direct?:boolean}){
- const {lang,post,get}=useLab();const say=L(lang);const {toast,close}=useSteps();
+ const {lang,t,post,get}=useLab();const say=L(lang);const {toast,close}=useSteps();
  // A sample found clotted or too small on the bench can still be rejected, until one of its values is validated.
  const collected=rows(order.specimens).filter(x=>x.status==="COLLECTED"&&(direct||order.mayReceiveOwn===true||x.collectedByMe!==true)||direct&&x.status==="RECEIVED");
  const [pick,setPick]=useState("");const chosen=collected.find(x=>s(x.specimenId)===pick)??collected[0];
  const [checks,setChecks]=useState([false,false,false]),[readback,setReadback]=useState(""),[rejecting,setRejecting]=useState(direct),[why,setWhy]=useState(""),[note,setNote]=useState(""),[err,setErr]=useState("");
- const [reasons,setReasons]=useState<Row[]|null>(null);
- useEffect(()=>{if(rejecting&&!reasons)void get<{versions:Row[]}>("config/REJECTION_REASON",true).then(r=>setReasons(rows(r?.versions).filter(v=>v.status==="ACTIVE")));},[rejecting,reasons,get]);
+ const [reasons,setReasons]=useState<Row[]|null>(null),[reasonsFailed,setReasonsFailed]=useState(false);
+ // A list that could not be read is not "no reason is set": it says so and can be asked for again.
+ useEffect(()=>{if(rejecting&&!reasons&&!reasonsFailed)void get<{versions:Row[]}>("config/REJECTION_REASON",true).then(r=>{if(r&&Array.isArray(r.versions))setReasons(rows(r.versions).filter(v=>v.status==="ACTIVE"));else setReasonsFailed(true);});},[rejecting,reasons,reasonsFailed,get]);
  const receive=()=>{
   if(!chosen)return;
   if(!checks.every(Boolean))return setErr(say("Tick each check, or reject the sample.","Cochez chaque vérification, ou rejetez l’échantillon."));
@@ -501,12 +503,13 @@ function Receive({order,problem,direct=false}:P&{direct?:boolean}){
    <Problem text={err||problem}/>
    <div className={f.acts}><Act primary off={!chosen} onClick={receive}><Check aria-hidden="true"/>{say("Record receipt","Enregistrer la réception")}</Act><Act off={!chosen} onClick={()=>{setRejecting(true);setErr("");}}><X aria-hidden="true"/>{say("Reject sample","Rejeter l’échantillon")}</Act></div>
   </>:<>
-   <label htmlFor="lr-why">{say("Reason","Motif")}</label><select id="lr-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{reasons?say("Choose…","Choisir…"):say("Loading…","Chargement…")}</option>{(reasons??[]).map(r=><option key={s(r.reasonCode)} value={s(r.reasonCode)}>{s(r.display)||plainCode(s(r.reasonCode),lang)}</option>)}</select>
-   {reasons&&!reasons.length&&<p className={f.err}>{say("The hospital has no rejection reason set. An administrator adds them in the laboratory settings.","L’hôpital n’a aucun motif de rejet. Un administrateur les ajoute dans les paramètres du laboratoire.")}</p>}
+   <label htmlFor="lr-why">{say("Reason","Motif")}</label><select id="lr-why" className={f.in} value={why} onChange={e=>setWhy(e.target.value)}><option value="">{reasons?say("Choose…","Choisir…"):reasonsFailed?t.listFailedTitle:say("Loading…","Chargement…")}</option>{(reasons??[]).map(r=><option key={s(r.reasonCode)} value={s(r.reasonCode)}>{s(r.display)||plainCode(s(r.reasonCode),lang)}</option>)}</select>
+   {reasonsFailed&&<div className={f.acts}><p className={f.err} role="alert">{say("The rejection reasons could not be read.","Les motifs de rejet n’ont pas pu être lus.")}</p><button type="button" className={pages.chip} onClick={()=>setReasonsFailed(false)}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
+   {reasons&&!reasons.length&&<div className={f.acts}><p className={f.err}>{t.noReasons}</p><Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog+"?tab=reasons"}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link></div>}
    <label htmlFor="lr-note">{say("Note","Note")}</label><input id="lr-note" className={f.in} value={note} onChange={e=>setNote(e.target.value)}/>
    <W tone="y" icon={<RefreshCw aria-hidden="true"/>}>{say("The sample goes back to “Collect again” and the doctor is told.","L’échantillon repasse à « Prélever à nouveau » et le médecin est prévenu.")}</W>
    <Problem text={err||problem}/>
-   <div className={f.acts}><Act primary onClick={reject}><X aria-hidden="true"/>{say("Reject","Rejeter")}</Act></div>
+   <div className={f.acts}><Act primary off={!!reasons&&!reasons.length} onClick={reject}><X aria-hidden="true"/>{say("Reject","Rejeter")}</Act></div>
   </>}</>;
 }
 
@@ -526,8 +529,8 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
  const [vals,setVals]=useState<Record<string,{value:string;unit:string}>>({}),[kind,setKind]=useState("QUANTITY"),[method,setMethod]=useState(""),[at,setAt]=useState(nowLocal),[err,setErr]=useState("");
  const [sheet,setSheet]=useState("");// number of the paper sheet the values are copied from; the real time then stands in "Measured at"
  const [ranges,setRanges]=useState<Record<string,Row>>({});
- const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzer,setAnalyzer]=useState("");
- useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>setAnalyzers(r?rows(r.analyzers):[]));},[get]);
+ const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzersFailed,setAnalyzersFailed]=useState(false),[analyzer,setAnalyzer]=useState("");
+ useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>{setAnalyzers(r?rows(r.analyzers):[]);setAnalyzersFailed(!r);});},[get]);
  useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE"&&!populationText(v,"en"))m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
  const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?rawValue(l.current):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
  // What a line is sent with: the number with a decimal point and the unit without spaces; other kinds keep the words.
@@ -558,11 +561,11 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
   {lines.map(l=><div key={l.key}><label htmlFor={"le-"+l.key}>{testNames(l.test)} · {plainCode(l.analyte,lang)} {say("result","résultat")}{l.current&&<Flag r={l.current}/>}</label>
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
     {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
-  {!lines.length&&<p className={pages.empty}>{say("The tests of this order list no result line.","Les analyses de cette demande n’ont aucune ligne de résultat.")}</p>}
+  {!lines.length&&<div className={f.acts}><p className={pages.empty}>{say("The tests of this order list no result line, so no result can be entered. Add the result lines to the test on the Test Catalog page; the laboratory manager approves them.","Les analyses de cette demande n’ont aucune ligne de résultat : aucun résultat ne peut être saisi. Ajoutez les lignes de résultat à l’analyse dans le Catalogue des analyses ; le responsable du laboratoire les approuve.")}</p><Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link></div>}
   <label htmlFor="le-an">{say("Analyser","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
    <option value="">{analyzers===null?say("Loading…","Chargement…"):say("Manual","Manuel")}</option>
    {(analyzers??[]).map(a=><option key={s(a.analyzerId)||s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)} ({s(a.analyzerCode)}){a.qcFailed===true?" · "+t.analyzerQcFailed:a.status==="OUT_OF_SERVICE"?" · "+t.analyzerOut:""}</option>)}</select>
-  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
+  {analyzers!==null&&!analyzers.length&&<p className={pages.hint}>{analyzersFailed?say("The analysers could not be read. Choose Manual, or close and open this order again to choose one.","Les automates n’ont pas pu être lus. Choisissez Manuel, ou fermez puis rouvrez cette demande pour en choisir un."):say("No analyser is registered yet. Register one on the Equipment page, or choose Manual.","Aucun automate n’est encore enregistré. Enregistrez-en un sur la page Équipements, ou choisissez Manuel.")}</p>}
   <label htmlFor="le-kind">{say("Result type","Type de résultat")}</label><select id="le-kind" className={f.in} value={kind} onChange={e=>setKind(e.target.value)}><option value="QUANTITY">{say("Number","Nombre")}</option><option value="TEXT">{say("Text","Texte")}</option><option value="NOT_PERFORMED">{say("Not done (give reason)","Non réalisé (motif)")}</option></select>
   {/* The time is now, the method and the paper sheet are rarely needed: one press away. */}
   <MoreDetails lang={lang} show={!!err&&(!!method.trim()&&!asKeptCode(method)||!fromLocal(at))||refusedFor(problem,t.errors.invalid_observed_time)}>
@@ -859,7 +862,7 @@ export function CriticalPanel({id,problem}:{id:string;problem:string}){
  const list=useLabList("critical/open","notifications");const row=list.rows?.find(r=>s(r.notificationId).toLowerCase()===id);
  const staff=useStaffNames();
  const [who,setWho]=useState(""),[how,setHow]=useState(""),[what,setWhat]=useState(""),[readBack,setReadBack]=useState(false),[note,setNote]=useState(""),[err,setErr]=useState("");
- if(!list.rows)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty} role="status">{list.failed?t.listFailedTitle:t.loading}</p></>;
+ if(!list.rows)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty} role={list.failed?"alert":"status"}>{list.failed?t.listFailedTitle:t.loading}</p>{list.failed&&<div className={f.acts}><button type="button" className={pages.chip} onClick={()=>void list.load()}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}</>;
  if(!row)return <><h3 id="lab-step-title">{say("Tell the doctor: critical result","Prévenir le médecin : résultat critique")}</h3><p className={pages.empty}>{say("This critical result is no longer waiting.","Ce résultat critique n’est plus en attente.")}</p></>;
  const finding=resultLine(row,testNames,lang),log=rows(row.attemptLog),recipient=s(row.recipientId).toLowerCase();
  // The requesting doctor is proposed first, as drawn. The last recorded call that reached somebody also serves for the read-back.
@@ -908,13 +911,13 @@ function PatientCritical({patient}:{patient:string}){
  *  handed over from the chart or a list arrives, so nobody searches for the patient again. */
 export function PatientPanel({id}:{id:string}){
  const {lang,t,get}=useLab();const say=L(lang);const {openOrder,openRegister}=useSteps();const testNames=useTestNames();const {office}=useLabViewer();const mayRegister=useLabRequestRight();
- const [earlier,setEarlier]=useState<Row[]|null>(null),[earlierFailed,setEarlierFailed]=useState(false);
+ const [earlier,setEarlier]=useState<Row[]|null>(null),[earlierFailed,setEarlierFailed]=useState(false),[asked,setAsked]=useState(0);
  useEffect(()=>{let live=true;
   void get<{orders:Row[]}>("patients/"+id+"/orders",true).then(r=>{
    if(!live)return;
    if(r&&Array.isArray(r.orders)){setEarlier(r.orders);setEarlierFailed(false);}else setEarlierFailed(true);
   });
-  return()=>{live=false;};},[get,id]);
+  return()=>{live=false;};},[get,id,asked]);
  const orders=useLabList("orders","orders");const allergy=usePatientAllergyStatus(uuid.test(id)?id:null,lang);
  const mine=(orders.rows??[]).filter(r=>s(r.patientId).toLowerCase()===id).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
  return <><h3 id="lab-step-title">{say("Patient","Patient")}</h3><Ident patientId={id} detail={say("Laboratory","Laboratoire")}/>
@@ -924,7 +927,7 @@ export function PatientPanel({id}:{id:string}){
   {!orders.rows?<p className={pages.empty} role="status">{orders.failed?t.listFailedTitle:t.loading}</p>:mine.length?mine.map(r=><div key={s(r.orderId)} className={f.m+" "+f.f} style={{gap:10}}><div style={{flex:1}}><b>{testNames(r.testCodes)}</b><small>{when(r.requestedAt)}</small></div><Stage status={stageOf(r)}/><OrderRecord id={r.orderId}/>
    {r.status!=="CANCELLED"&&<button type="button" className={pages.chip+" "+pages.chipPrimary} onClick={()=>openOrder(s(r.orderId))}>{say("Open","Ouvrir")}</button>}</div>):<p className={pages.empty}>{say("No laboratory order.","Aucune demande de laboratoire.")}</p>}
   <b>{say("Earlier results","Résultats antérieurs")}</b>
-  {earlierFailed?<p className={pages.empty} role="alert">{t.listFailedTitle}</p>
+  {earlierFailed?<div className={f.acts}><p className={pages.empty} role="alert">{t.listFailedTitle}</p><button type="button" className={pages.chip} onClick={()=>{setAsked(n=>n+1);if(orders.failed)void orders.load();}}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>
    :earlier===null?<p className={pages.empty} role="status">{t.loading}</p>
    :(()=>{const mineIds=new Set(mine.map(r=>s(r.orderId)));
     const past=[...earlier].filter(r=>!mineIds.has(s(r.orderId))).sort((a,b)=>s(b.requestedAt).localeCompare(s(a.requestedAt)));
@@ -973,7 +976,9 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
    setHits(reads);
   }catch{setSearchErr(say("The patient list could not be read. Try again in a moment.","La liste des patients n’a pas pu être lue. Réessayez dans un instant."));}
  };
- useEffect(()=>{void get<{versions:Row[]}>("config/TEST").then(r=>setCatalog(rows(r?.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0)));},[get]);
+ // The test list is one field of the form: when it cannot be read the form stays open and says so, and it is never taken for "no test is set up".
+ const [catalogFailed,setCatalogFailed]=useState(false),[catalogAsked,setCatalogAsked]=useState(0);
+ useEffect(()=>{void get<{versions:Row[]}>("config/TEST",true).then(r=>{if(r&&Array.isArray(r.versions)){setCatalog(rows(r.versions).filter(v=>v.status==="ACTIVE"&&words(v.requiredAnalytes).length>0));setCatalogFailed(false);}else setCatalogFailed(true);});},[get,catalogAsked]);
  const chosen=catalog?.find(c=>s(c.testCode)===test),tests=[...new Set([...more,test])].filter(Boolean),testLabel=(code:string)=>{const c=catalog?.find(x=>s(x.testCode)===code);return s(c?.display)||plainCode(code,lang);};
  const [copied,setCopied]=useState("");// the line of the paper sheet the request is copied from
  const [unit,setUnit]=useState(""),[doctor,setDoctor]=useState(""),[phone,setPhone]=useState("");
@@ -1014,8 +1019,9 @@ function RegisterForm({problem,paper}:{problem:string;paper:boolean}){
    <label htmlFor="rg-dr">{say("Outside doctor","Médecin extérieur")}</label><input id="rg-dr" className={f.in} maxLength={120} autoComplete="off" value={doctor} onChange={e=>setDoctor(e.target.value)}/>
    <label htmlFor="rg-dp">{say("Doctor’s telephone","Téléphone du médecin")}</label><input id="rg-dp" className={f.in} type="tel" maxLength={30} autoComplete="off" value={phone} onChange={e=>setPhone(e.target.value)}/></>}
   {!paper&&uuid.test(patientId)&&<EncounterPicker key={patientId} id="rg-v" lang={lang} patient={patientId} value={encounterId} onChange={id=>setVisit({patient:patientId,id:id.toLowerCase()})}/>}
-  <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
-  {catalog&&!catalog.length&&<p className={f.err}>{t.noCatalogue}</p>}
+  <label htmlFor="rg-t">{say("Tests","Analyses")}</label><select id="rg-t" className={f.in} value={test} onChange={e=>setTest(e.target.value)}><option value="">{catalog?say("Choose…","Choisir…"):catalogFailed?t.listFailedTitle:say("Loading…","Chargement…")}</option>{(catalog??[]).map(c=><option key={s(c.testCode)} value={s(c.testCode)}>{s(c.display)||plainCode(s(c.testCode),lang)}</option>)}</select>
+  {!catalog&&catalogFailed&&<div className={f.acts}><p className={f.err} role="alert">{say("The list of tests could not be read.","La liste des analyses n’a pas pu être lue.")}</p><button type="button" className={pages.chip} onClick={()=>{setCatalogFailed(false);setCatalogAsked(n=>n+1);}}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>}
+  {catalog&&!catalog.length&&<div className={f.acts}><p className={f.err}>{t.noCatalogue}</p>{paper&&<Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link>}</div>}
   <div className={f.acts}><Act off={!test} onClick={()=>{setMore(tests);setTest("");}}><Plus aria-hidden="true"/>{say("Add another test","Ajouter une analyse")}</Act>
    {more.map(code=><Act key={code} onClick={()=>setMore(x=>x.filter(y=>y!==code))}><X aria-hidden="true"/><span className={f.srOnly}>{say("Remove","Retirer")} </span>{testLabel(code)}</Act>)}</div>
   <label htmlFor="rg-pr">{say("Priority","Priorité")}</label><select id="rg-pr" className={f.in} value={priority} onChange={e=>setPriority(e.target.value)}>{["ROUTINE","URGENT","ASAP","STAT"].map(p=><option key={p} value={p}>{p==="STAT"?"STAT":stateLabel(p,lang)}</option>)}</select>

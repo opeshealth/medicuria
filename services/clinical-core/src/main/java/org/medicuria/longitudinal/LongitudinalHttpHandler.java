@@ -24,6 +24,10 @@ import java.util.regex.Pattern;
 public final class LongitudinalHttpHandler implements HttpHandler {
   @FunctionalInterface public interface ClinicalEvidenceSource {
     Optional<TrustedClinicalAccessEvidence> resolve(TrustedAccessContext actor,UUID patient,String capability,Instant now);
+    /** The same check, which also says when it got no answer. A source that cannot tell the difference answers as a refusal. */
+    default org.medicuria.security.ClinicalEvidenceAnswer ask(TrustedAccessContext actor,UUID patient,String capability,Instant now){
+     return new org.medicuria.security.ClinicalEvidenceAnswer(resolve(actor,patient,capability,now),false);
+    }
   }
   public record Route(UUID patient,UUID encounter,String resource,UUID member,Map<String,String> query) {}
   private static final Pattern ROOT=Pattern.compile(

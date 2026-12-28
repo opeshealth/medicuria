@@ -44,7 +44,7 @@ export function parseEntries(answer:unknown,service:Service):{items:Entry[];next
 export function settingsByKey(register:readonly Setting[]):Map<string,Setting>{
  const out=new Map<string,Setting>();
  for(const s of register){
-  const named=/(?:^|[.])(?:settings|s)?[.]?key=((?:\\.|[^.])+)[.]value$/.exec(s.web.valuePath??"")?.[1]?.replace(/\\/g,"");
+  const named=/(?:^|[.])(?:settings|s)?[.]?key=((?:\\.|[^.\\])+)[.]value$/.exec(s.web.valuePath??"")?.[1]?.replace(/\\/g,"");
   for(const k of [s.key,named])if(k&&!out.has(s.module+"|"+k))out.set(s.module+"|"+k,s);
  }
  return out;

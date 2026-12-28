@@ -13,6 +13,8 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {homeTime,showDate,useFacilityProfile} from "../../lib/facility-profile";
 import {pressHref,recordOfItem} from "./one-press";
+import {readTwice} from "../../lib/read-again.mjs";
+import {setupWords} from "../../lib/support-clinics/setup-words";
 import {rowsOf,supportHomeFor,type Area,type Data,type HomeSpec,type Item,type Tone} from "./area-homes";
 import {W,type Lang} from "./support-text";
 import {HOME_TEXT} from "../app-shell/RoleDashboard";
@@ -21,7 +23,7 @@ import css from "./support.module.css";
 /** The drawing wrapper (Dw16 to Dw19) this home is drawn in. SupportHome16 to SupportHome19 each hand in their own, so one home loads one sheet. */
 export type DrawingWrap=ComponentType<{children:ReactNode;className?:string}>;
 type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
-type Read={phase:Phase;rows?:ReturnType<typeof rowsOf>};
+type Read={phase:Phase;rows?:ReturnType<typeof rowsOf>;/** What the hospital still has to set up, when that is why the list is not given. */why?:{en:string;fr:string}};
 const cx=(...c:(string|false|null|undefined)[])=>c.filter(Boolean).join(" ");
 const href=(target:string)=>target.startsWith("/")?target:screenPath(target);
 
@@ -29,14 +31,15 @@ const href=(target:string)=>target.startsWith("/")?target:screenPath(target);
 const READ_TIMEOUT_MS=20000;
 async function read(url:string):Promise<Read>{
  try{
-  const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)});
+  // A service is slow the first time: a read with no answer is asked once more by itself.
+  const res=await readTwice(()=>fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_TIMEOUT_MS)}));
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(res.status===401)return {phase:"login"};
   if(res.status===403||res.status===404)return {phase:"denied"};
   const code=body&&typeof body==="object"&&"error" in body?String((body as {error:unknown}).error):"";
   if(res.status===503&&/not_authorized|not_enabled|gate/.test(code))return {phase:"off"};
   const rows=res.ok?rowsOf(body):null;
-  return rows?{phase:"ready",rows}:{phase:"unavailable"};
+  return rows?{phase:"ready",rows}:{phase:"unavailable",why:setupWords(code)};
  }catch{return {phase:"unavailable"};}
 }
 
@@ -65,6 +68,8 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
  const seal=fp?.values?.sealBase64&&fp.values.sealMediaType?`url(data:${fp.values.sealMediaType};base64,${fp.values.sealBase64})`:null;
  const data=useMemo(()=>{const d:Data={};for(const s of spec.sources){const r=reads[s.id];if(r?.phase==="ready"&&r.rows)d[s.id]=r.rows;}return d;},[reads,spec]);
  const unread=spec.sources.filter(s=>!s.quiet&&reads[s.id]&&reads[s.id].phase!=="ready"&&reads[s.id].phase!=="loading");
+ // A list that is not this job's is said above, and does not turn the figures of the other lists into "Not read".
+ const failed=unread.filter(s=>reads[s.id].phase!=="denied"),missing=failed.length>0||unread.length>0&&!Object.keys(data).length;
  const loading=spec.sources.some(s=>!s.quiet&&(!reads[s.id]||reads[s.id].phase==="loading"));
  const areas=spec.areas.map(a=>({a,items:a.off?null:a.sources.every(id=>data[id])?a.pick(data):null}));
  const todo=areas.flatMap(({a,items})=>(items??[]).filter(i=>i.needs).map(i=>({a,i})));
@@ -92,11 +97,11 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
     {second.map(a=><Link key={a.id} className={cx("button-secondary","b",css.lnk)} href={open(a)}><a.icon aria-hidden="true"/><span>{a.label[l]}</span></Link>)}
     {spec.form&&<Link className={cx("button-secondary","b",css.lnk)} href={pressHref(href(spec.form.target))} data-home-form=""><spec.form.icon aria-hidden="true"/><span>{spec.form.label[l]}</span></Link>}
    </div>
-   {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
+   {unread.length>0&&<p className={cx(css.state,css.bad)} role="status">{[...new Set(unread.map(s=>reads[s.id].why?.[l]??phaseWords(reads[s.id].phase)))].join(" ")}{unread.some(s=>reads[s.id].phase!=="denied")&&<button type="button" className={cx("button-secondary",css.retry)} onClick={reload}><RotateCw aria-hidden="true"/>{w.retry}</button>}</p>}
    {loading&&!unread.length&&<p className="visually-hidden" role="status">{w.loading}</p>}
    <div className="cx-kpis" aria-busy={loading||undefined}>
     {/* The drawing's first card opens the work it counts: where the first item waits, or the first list when nothing waits. */}
-    <Link href={first?act(first.a,first.i):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":unread.length?w.notRead:todo.length}</b></div></Link>
+    <Link href={first?act(first.a,first.i):open(spec.areas[0])} className={cx("cx-kpi","warn",css.kpiLink,css.gl)}><span><Clock aria-hidden="true"/></span><div><small>{w.waitingForMe}</small><b>{loading?"…":missing?w.notRead:todo.length}</b></div></Link>
     {areas.slice(0,3).map(({a,items})=><Link key={a.id} href={open(a)} className={cx("cx-kpi",css.kpiLink,css.gl)}><span><a.icon aria-hidden="true"/></span><div><small>{a.label[l]}</small><b>{a.off?<span title={w.notConnected}>—<span className="visually-hidden"> {w.notConnected}</span></span>:items?items.length:loading?"…":w.notRead}</b></div></Link>)}
    </div>
    <div className="stack">
@@ -108,14 +113,14 @@ function SupportHomeView({Dw,spec,user}:{Dw:DrawingWrap;spec:HomeSpec;user?:stri
        <td data-l={w.state}><div><Pill tone={i.tone}>{i.state[l]}</Pill></div></td>
        <td data-l={w.open}><div><Link className={cx("button-secondary","b",css.lnk)} href={act(a,i)}><Eye aria-hidden="true"/><span>{w.open}</span></Link></div></td></tr>)}</tbody></table></div>
      /* As drawn: with nothing waiting, the message alone, without the headings of an empty table. */
-     :<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
+     :<div className="cx-empty">{!loading&&!missing&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:missing?w.notRead:w.nothing}</b></div>}
     </div>
     <div className="grid2">
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.byArea}</h2></div>
-      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:w.nothing}</b></div>}
+      {bars.length?<div className="bars">{bars.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/barMax+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty">{!loading&&!missing&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:missing?w.notRead:w.nothing}</b></div>}
      </div>
      <div className={cx("cx-card",css.gl)}><div className="ch"><h2>{w.latest}</h2></div>
-      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{homeTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:<div className="cx-empty">{!loading&&!unread.length&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:unread.length?w.notRead:(l==="fr"?"Rien pour l’instant.":"Nothing yet.")}</b></div>}
+      {latest.length?<ul className="tl">{latest.map(({a,i})=><li key={a.id+i.key}><b>{titleOf(i)} · {i.state[l]}</b><small>{homeTime(String(i.at))} · {a.label[l]}</small></li>)}</ul>:<div className="cx-empty">{!loading&&!missing&&<CircleCheck aria-hidden="true"/>}<b>{loading?w.loading:missing?w.notRead:(l==="fr"?"Rien pour l’instant.":"Nothing yet.")}</b></div>}
      </div>
     </div>
    </div>

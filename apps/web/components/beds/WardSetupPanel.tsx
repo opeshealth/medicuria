@@ -4,6 +4,8 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Field,FormSection} from "../dashboards/kit/Form";
 import {bff,newIntentKey} from "../../lib/clinical-bff";
 import {showTime} from "../../lib/facility-profile";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import act from "../shared-pickers/actions.module.css";
 import bb from "./bed-board.module.css";
 
@@ -15,7 +17,7 @@ import bb from "./bed-board.module.css";
 type Locale="en"|"fr";
 export type WardSetupView={wardId:string;revision:number;wardNumber:string|null;floor:string|null;wing:string|null;roundingHours:number|null;
  proposals:{proposalId:string;hours:number;reason:string;status:string;proposedAt:string;confirmedAt:string|null}[];canPropose:boolean;canApprove:boolean};
-type Phase="idle"|"saving"|"saved"|"proposed"|"confirmed"|"withdrawn"|"self"|"open"|"stale"|"signin"|"denied"|"invalid"|"unavailable";
+type Phase="lost"|"idle"|"saving"|"saved"|"proposed"|"confirmed"|"withdrawn"|"self"|"open"|"stale"|"signin"|"denied"|"invalid"|"unavailable";
 
 export const WARD_SETUP_TEXT={
  en:{title:"Ward setup",number:"Ward number",floor:"Floor / Level",wing:"Wing / Block",notSet:"Not set up",saveDetails:"Save ward details",
@@ -26,7 +28,7 @@ export const WARD_SETUP_TEXT={
   idle:"",saving:"Submitting…",saved:"Ward details saved.",proposed:"Proposed. It applies once it is confirmed.",confirmed:"Confirmed. The new round frequency applies now.",
   withdrawn:"Proposal withdrawn. The ward keeps its current frequency.",self:"You proposed this value: a different person must confirm it.",
   open:"Another proposal for this ward is already waiting. Confirm or withdraw it first.",stale:"Someone else changed this ward. The latest values are shown; check them and save again.",
-  signin:"Hospital sign-in required.",denied:"Your role cannot change this ward's setup.",invalid:"Check the entered values.",unavailable:"Ward service unavailable. Nothing was changed."},
+  signin:"Hospital sign-in required.",denied:"Your role cannot change this ward's setup.",invalid:"Check the entered values.",unavailable:"Ward service unavailable. Nothing was changed.",lost:answerLostText("en")},
  fr:{title:"Paramétrage du service",number:"Numéro du service",floor:"Étage / Niveau",wing:"Aile / Bâtiment",notSet:"Non configuré",saveDetails:"Enregistrer le service",
   frequency:"Fréquence des tournées infirmières",every:"Toutes les {h} h (approuvée)",proposedEvery:"toutes les {h} h",noFrequency:"Fréquence des tournées non configurée",hours:"Heures entre deux tournées (1 à 24)",
   reason:"Motif du changement",propose:"Proposer la fréquence",pending:"En attente de confirmation",confirm:"Confirmer",withdraw:"Retirer",
@@ -35,7 +37,7 @@ export const WARD_SETUP_TEXT={
   idle:"",saving:"Envoi…",saved:"Service enregistré.",proposed:"Proposée. Elle s'appliquera une fois confirmée.",confirmed:"Confirmée. La nouvelle fréquence s'applique maintenant.",
   withdrawn:"Proposition retirée. Le service garde sa fréquence actuelle.",self:"Vous avez proposé cette valeur : une autre personne doit la confirmer.",
   open:"Une autre proposition attend déjà pour ce service. Confirmez-la ou retirez-la d'abord.",stale:"Quelqu'un a modifié ce service. Les dernières valeurs sont affichées ; vérifiez-les puis enregistrez.",
-  signin:"Connexion hospitalière requise.",denied:"Votre rôle ne permet pas de modifier le paramétrage de ce service.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Service indisponible. Rien n'a été modifié."},
+  signin:"Connexion hospitalière requise.",denied:"Votre rôle ne permet pas de modifier le paramétrage de ce service.",invalid:"Vérifiez les valeurs saisies.",unavailable:"Service indisponible. Rien n'a été modifié.",lost:answerLostText("fr")},
 } as const;
 
 /** What the server's refusal means for the person. Exported for tests. */
@@ -45,6 +47,8 @@ export function setupPhase(status:number,code?:string):Phase{
  if(code==="stale_revision")return "stale";
  return status===401?"signin":status===403||status===404?"denied":status===409?"stale":status===400||status===422?"invalid":"unavailable";
 }
+/** The same for a save that was sent: without a usable answer it may be saved (lib/answer-lost.ts), so "Nothing was changed" is not said. */
+const savePhase=(status:number,code:string):Phase=>mayBeSaved({status,code})?"lost":setupPhase(status,code);
 /** The body of a ward-details save: blank fields are sent as null ("not set up"), never replaced by a made-up value. Exported for tests. */
 export function detailsBody(revision:number,v:{wardNumber:string;floor:string;wing:string}){
  const clean=(s:string)=>s.trim()||null;
@@ -83,7 +87,7 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
  const saveDetails=async()=>{
   if(busy||!view)return;setPhase("saving");
   const r=await bff<{revision:number}>("beds","POST","ward-details/"+ward,{body:detailsBody(view.revision,{wardNumber:number,floor,wing})});
-  if(!r.ok){setPhase(setupPhase(r.status,r.error));if(r.status===409)await load();return;}
+  if(!r.ok){setPhase(savePhase(r.status,r.error));if(r.status===409)await load();return;}
   setPhase("saved");await load();await onChanged();
  };
  const propose=async()=>{
@@ -92,7 +96,7 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   const body=proposalBody(commandFor(inputs),hours,reason);if(!body)return;
   setPhase("saving");
   const r=await bff("beds","POST","round-frequency/"+ward,{body,idempotencyKey:body.commandId});
-  if(!r.ok){setPhase(setupPhase(r.status,r.error));if(r.status===409)await load();return;}
+  if(!r.ok){setPhase(savePhase(r.status,r.error));if(r.status===409)await load();return;}
   intent.current=null;setHours("");setReason("");setPhase("proposed");await load();
  };
  const decide=async(proposalId:string,verb:"confirm"|"withdraw")=>{
@@ -100,7 +104,7 @@ export function WardSetupPanel({lang,ward,onChanged}:{lang:Locale;ward:string;on
   const commandId=commandFor(JSON.stringify([verb,proposalId]));
   setPhase("saving");
   const r=await bff("beds","POST","round-frequency-"+verb+"/"+proposalId,{body:{commandId},idempotencyKey:commandId});
-  if(!r.ok){setPhase(setupPhase(r.status,r.error));if(r.status===409)await load();return;}
+  if(!r.ok){setPhase(savePhase(r.status,r.error));if(r.status===409)await load();return;}
   intent.current=null;setPhase(verb==="confirm"?"confirmed":"withdrawn");await load();await onChanged();
  };
 

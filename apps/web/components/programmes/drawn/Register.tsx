@@ -257,7 +257,8 @@ export function RegisterPage({id,role,known,recordKey,detailedHref}:{id:string;r
  }
 
  // ---------- list ----------
- const create=may?s.create:null;
+ // A list that is not this job's, or not switched on, takes no entry either: the button would only end in a refusal.
+ const create=may&&read.phase!=="denied"&&read.phase!=="off"?s.create:null;
  return <Frame area="programmes">
   <Head icon={s.icon} title={title} sub={sub}>
    {create&&<button type="button" className="button-primary b" onClick={()=>openCreate()}><Plus aria-hidden="true"/><span>{pick(create,lang)}</span></button>}

@@ -1,4 +1,5 @@
 /** Helpers shared by the connectors of the drawn registers. A read that fails is never an empty list; a refusal says which kind. */
+import {readTwice} from "../../../lib/read-again.mjs";
 import type {Bi,Phase,ReadResult,RegRow} from "./types";
 
 export type Rec=Record<string,unknown>;
@@ -19,10 +20,13 @@ export const asRows=(body:unknown):Rec[]|null=>{
 export const phaseOf=(status:number,error:string):Exclude<Phase,"loading"|"ready">=>
  status===401?"login":status===403||status===404?"denied":status===503&&/not_authorized|not_enabled|gate/.test(error)?"off":"unavailable";
 
+/** A same-origin GET, asked once more by itself when the first got no answer (a service is slow the first time). Never for a save. */
+export const getTwice=(url:string):Promise<Pick<Response,"ok"|"status"|"json">>=>readTwice(()=>fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+ .catch(()=>({ok:false,status:0,json:async()=>null})));
 /** A plain same-origin GET of a list through an allow-listed proxy. */
 export async function getRows(url:string,map:(rows:Rec[],body:unknown)=>RegRow[]):Promise<ReadResult>{
  try{
-  const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+  const res=await getTwice(url);
   let body:unknown=null;try{body=await res.json();}catch{body=null;}
   if(!res.ok)return {phase:phaseOf(res.status,body&&typeof body==="object"&&"error" in body?str((body as Rec).error):"")};
   const rows=asRows(body);

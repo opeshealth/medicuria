@@ -25,7 +25,7 @@ import {http,itemsOf,newKey,refusal,str} from "./http";
 import {pick,wordsFor,type Words} from "./words";
 import {lg} from "./text";
 import {useLooksOnly,type ActsName} from "../../../lib/app-shell/viewer-access";
-import type {ActCheck,ActDef,Conn,Conns,DrawnSpec,FieldDef,GoTo,Lang,Part,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
+import type {ActCheck,ActDef,Both,Conn,Conns,DrawnSpec,FieldDef,GoTo,Lang,Part,Phase,Row,ScreenDef,SettingToggle,Tone} from "./types";
 import {NEW,isQuick,pressDone,pressFor,pressHref} from "../../drawn-support/one-press";
 import {fullAddress} from "../../../lib/patient-context/plain-address";
 import {RegisterReport,rowInPeriod,useOfficePeriod} from "../../office-reports/OfficeReports";
@@ -52,7 +52,7 @@ export type WorkspaceProps={
  /** The part whose rights a register's steps need: a person who only reads it is offered none. */
  looks?:(screen:string)=>ActsName|null;
 };
-type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end";total?:number;mayCreate?:boolean};
+type Read={phase:"loading"|"ready"|"noconn"|Phase;rows:Row[];cut?:"more"|"end";total?:number;mayCreate?:boolean;why?:Both};
 const empty:Read={phase:"loading",rows:[]};
 
 /* ---------- reading ---------- */
@@ -64,7 +64,7 @@ function useRead(conn:Conn|undefined){
   if(!conn?.list){setRead({phase:"noconn",rows:[]});return;}
   const ac=new AbortController();
   if(!quiet)setRead(r=>({phase:"loading",rows:r.rows}));
-  void conn.list({signal:ac.signal,more}).then(r=>{if(!ac.signal.aborted)setRead(old=>r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total,mayCreate:r.mayCreate}:quiet&&old.phase==="ready"&&r.phase!=="denied"&&r.phase!=="login"?old:{phase:r.phase,rows:[]});});
+  void conn.list({signal:ac.signal,more}).then(r=>{if(!ac.signal.aborted)setRead(old=>r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total,mayCreate:r.mayCreate}:quiet&&old.phase==="ready"&&r.phase!=="denied"&&r.phase!=="login"?old:{phase:r.phase,rows:[],why:r.why});});
   return()=>ac.abort();
  },[conn,turn,more]);
  /** The timed read: the rows stay on screen while it runs and when it fails. */
@@ -81,7 +81,7 @@ function useMulti(ids:readonly string[],conns:Conns){
   for(const id of key?key.split(","):[]){
    const c=conns[id];
    if(!c?.list){setData(d=>({...d,[id]:{phase:"noconn",rows:[]}}));continue;}
-   void c.list({signal:ac.signal}).then(r=>{if(!ac.signal.aborted)setData(d=>({...d,[id]:r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total}:{phase:r.phase,rows:[]}}));});
+   void c.list({signal:ac.signal}).then(r=>{if(!ac.signal.aborted)setData(d=>({...d,[id]:r.ok?{phase:"ready",rows:r.rows,cut:r.cut,total:r.total}:{phase:r.phase,rows:[],why:r.why}}));});
   }
   return()=>ac.abort();
  },[key,conns,turn]);
@@ -137,7 +137,7 @@ function ReadNote({read,w,reason,retry,name}:{read:Read;w:Words;reason:string;re
  if(read.phase==="noconn")return <div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{reason}</span></div>;
  // A list that is not this job's is a plain fact: no warning colour and nothing to try again.
  if(read.phase==="denied")return <p className={css.state} role="status">{name?name+": ":""}{w.denied}</p>;
- return <p className={cx(css.state,css.bad)} role="status">{name?name+": ":""}{phaseWords(read.phase,w)} <button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>;
+ return <p className={cx(css.state,css.bad)} role="status">{name?name+": ":""}{read.why?pick(read.why,w===wordsFor("fr")?"fr":"en"):phaseWords(read.phase,w)} <button type="button" className="button-secondary b" onClick={retry}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>;
 }
 
 /** The further parts of a record's file: label and value, or a table that turns into cards on a phone. An empty part says so. */
@@ -308,7 +308,7 @@ function RegisterScreen(p:WorkspaceProps&{id:string;lang:Lang;w:Words}){
    ...goTo.filter(g=>can(g.right)!==false).map(g=>({key:g.label[0],part:g.part,node:<Btn key={g.label[0]} ic={g.icon} label={pick(g.label,lang)} href={goHref(g)}/>})),
    // Only where the service keeps a correction: a form that can never be saved is not offered.
    ...(scr.create&&!looks&&!!conn?.acts?.edit?[{key:"edit",node:<Btn key="edit" ic="pencil" label={w.correct} onClick={()=>openEdit(selected)}/>}]:[]),
-   {key:"print",node:<Btn key="print" ic="printer" label={w.print} onClick={()=>recordPreview(selected)}/>},
+   {key:"print",node:<Btn key="print" ic="printer" label={w.print} off={conn?.parts&&parts===undefined?w.loading:null/* the paper of a half-read file would say that the rest could not be read */} onClick={()=>recordPreview(selected)}/>},
   ],conn?.parts&&parts===undefined?undefined:(parts??[]).map(x=>x.id));
   const onCard=(l:readonly {node:ReactNode}[])=>l.length?<div className="cx-acts">{l.map(x=>x.node)}</div>:undefined;
   return <>
@@ -387,7 +387,7 @@ function Home(p:WorkspaceProps&{lang:Lang;w:Words}){
    <Btn kind="p" ic="player-play" label={first?w.next:pick(spec.screens[usable[0]??ids[0]].n,lang)} href={first?goTo(first.id,first.r):href(usable[0]??ids[0])}/>
    {two.map(id=><Btn key={id} ic={spec.screens[id].icon} label={pick(spec.screens[id].n,lang)} href={href(id)}/>)}
   </div>
-  {unread.map(id=><p key={id} className={cx(css.state,css.bad)} role="status">{pick(spec.screens[id].n,lang)}: {phaseWords(data[id].phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>)}
+  {unread.map(id=><p key={id} className={cx(css.state,css.bad)} role="status">{pick(spec.screens[id].n,lang)}: {data[id].why?pick(data[id].why!,lang):phaseWords(data[id].phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>)}
   {denied.length>0&&<p className={css.state} role="status">{w.notYours}{denied.map(i=>pick(spec.screens[i].n,lang)).join(", ")}</p>}
   {notConn.length>0&&<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{notConn.map(i=>pick(spec.screens[i].n,lang)).join(", ")}</span></div>}
   {loading&&<p className="visually-hidden" role="status">{w.loading}</p>}
@@ -434,7 +434,7 @@ function Reports(p:WorkspaceProps&{lang:Lang;w:Words}){
     {!d||d.phase==="loading"?<p className={css.state} role="status">{w.loading}</p>
      :d.phase==="noconn"?<div className="cx-note warn" role="status"><b>{w.notConnected}</b><span>{pick(conns[id].why,lang)}</span></div>
      :d.phase==="denied"?<p className={css.state} role="status">{w.denied}</p>
-     :d.phase!=="ready"?<p className={cx(css.state,css.bad)} role="status">{phaseWords(d.phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
+     :d.phase!=="ready"?<p className={cx(css.state,css.bad)} role="status">{d.why?pick(d.why,lang):phaseWords(d.phase,w)} <button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{w.retry}</span></button></p>
      :counts.length?<Bars items={counts}/>:<Empty text={period.range?OW[lang].nothing:w.nothingHere}/>}</Card>;})}</div>
   </RegisterReport>
   {preview.node}

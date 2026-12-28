@@ -10,19 +10,19 @@ import {ArrowLeft} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
 import {PrintPage} from "../print/PrintPage";
 import type {Column,Section} from "../print/print-doc";
-import {getRequestUnits,type RequestUnit} from "../../lib/stock-requests/api";
 import {DEPT_STATUS,OFFICE_STATUS,PRIORITY,REQUEST_SHEET} from "../../lib/stock-requests/labels";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {LoadProblem,actorOf,css,cx,useDates,useStockRequest,useStockText} from "./shared";
 import {StockShell} from "../stock-office/StockShell";
+import {useStockUnitNames} from "../stock-office/StockOfficeShared";
 
 export type PrintDoc="request"|"pick"|"issue";
 export function StockRequestPrint({requestNo,doc="request",office=false,backHref}:{requestNo:string;doc?:PrintDoc;office?:boolean;backHref:string}){
  const {lang,t}=useStockText();
  const {day,when}=useDates();
  const {req,load}=useStockRequest(requestNo);
- const [units,setUnits]=useState<RequestUnit[]>([]);
- useEffect(()=>{if(!office)getRequestUnits().then(setUnits,()=>setUnits([]));},[office]);
+ /** The department by its name, on the papers of the stock office too: never its code. */
+ const unitName=useStockUnitNames(office,lang);
  const staff=useStaffDirectory();
  // The department's own sheet is drawn in French and English at once; the stock office papers keep the screen's language.
  const both=doc==="request"&&!office?REQUEST_SHEET:null;
@@ -41,7 +41,7 @@ export function StockRequestPrint({requestNo,doc="request",office=false,backHref
  const table:Section=doc==="request"?{type:"table",columns:cols(both?.cols??t.printCols,i=>i>2),rows:r.lines.map(l=>[l.sku,l.title,l.unit??null,l.quantityRequested,l.quantityIssued,l.quantityReceived])}
   :{type:"table",columns:cols(t.pickPrintCols,i=>i===5),rows:picks.map(p=>[line(p.lineNo)?.sku??null,line(p.lineNo)?.title??null,p.lot,p.bin,p.expiryDate?day(p.expiryDate):t.noExpiry,p.quantity]),empty:t.nothingToPick};
  return <StockShell><PrintPage lang={lang} className={css.sheetBar} back={t.printBack} print={t.printNow} backHref={backHref} doc={{kind:"document",title,number:doc==="issue"?r.issueRef:r.requestNo,date:day((doc==="issue"?r.issuedAt:r.createdAt)??r.createdAt),
-  sections:[{type:"facts",rows:[[f.no,r.requestNo],[f.unit,units.find(u=>u.unitCode===r.unitCode)?.[lang]??r.unitCode],[f.by,requester],[f.date,when(r.createdAt)],[f.needed,day(r.neededBy)],[f.priority,PRIORITY[lang][r.priority]],[f.status,statusWord],
+  sections:[{type:"facts",rows:[[f.no,r.requestNo],[f.unit,unitName(r.unitCode)],[f.by,requester],[f.date,when(r.createdAt)],[f.needed,day(r.neededBy)],[f.priority,PRIORITY[lang][r.priority]],[f.status,statusWord],
     ...(doc!=="request"?[[f.issueRef,r.issueRef??null] as [string,string|null]]:[]),...(doc==="issue"?[[f.carried,r.carriedBy??null] as [string,string|null]]:[])]},
    {type:"text",title:both?.reason??f.reason,text:r.reason||"—"},table],
   signs:[...(both?.signs??t.signs)].map((s,i)=>{const who=both?null:i===0?requester:i===1?actorOf(r,"ISSUED")??actorOf(r,"PART_ISSUED"):actorOf(r,"RECEIVED");return {label:who&&who!=="—"?s+": "+who:s};}),

@@ -3,8 +3,10 @@
 import {priorityRight} from "../../lib/triage/priority-names";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {answerLostText,stateLabel} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {IfOpen} from "../app-shell/IfOpen";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {TriageCasePicker,usePatientIdentities,patientLabel} from "../shared-pickers/pickers";
 import {ArrowRightLeft,BedDouble,CheckCheck,CircleCheck,ClipboardCheck,FileText,FolderOpen,Play,RefreshCw,Save,Send,ShieldCheck,UserX,X} from "lucide-react";
@@ -12,6 +14,8 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
+import {ConsentCheckNotice} from "./ConsentCheckNotice";
+import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import styles from "../../app/workforce/referrals/referrals.module.css";
 import cx from "../../app/workforce/clinical/triage-review.module.css";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
@@ -36,7 +40,7 @@ const dict={
  en:{language:"Language",
   state:"Where this patient is",stage:"Step",wait:"Waiting since arrival",minutes:"min",priority:"Recorded priority",due:"Reassessment due",overdue:"Reassessment overdue",none:"Not recorded",
   notSet:"Not set",yes:"Yes",no:"No",busy:"Working…",retry:"Try again",confirm:"{action} for {name}?",pickHint:"Choose a patient from the triage queue to see the steps.",
-  priorityLabel:"Priority",noPolicy:"The hospital has not published its priority levels yet, so no priority can be recorded. Ask the administrator.",loadingLabels:"Loading the priority levels…",
+  priorityLabel:"Priority",noPolicy:"The hospital has not published its priority levels yet, so no priority can be recorded. Ask the administrator.",loadingLabels:"Loading the priority levels…",labelsUnread:"The priority levels could not be read. The priority already recorded has not changed.",
   e401:"Hospital sign-in required.",e403:"Your role cannot perform this step.",e404:"This patient or triage case was not found in your care area. Check the patient, or ask the charge nurse to check the care-area assignment.",e409:"This step is not possible at the patient's current triage step.",eMaker:"A second clinician must set the priority. The nurse who signed the assessment cannot set it too.",e412:"Someone else updated this patient's triage record. It has been reloaded; review before retrying.",e422:"The values entered were refused. Check them and try again.",e503:"The step could not be recorded just now. Nothing was saved; try again.",
   invalid:"Check the entered values.",done:"Recorded.",replay:"Already processed; the original result stands.",
   needCase:"Choose a patient first.",
@@ -57,7 +61,7 @@ const dict={
  fr:{language:"Langue",
   state:"Où en est ce patient",stage:"Étape",wait:"Attente depuis l'arrivée",minutes:"min",priority:"Priorité enregistrée",due:"Réévaluation due",overdue:"Réévaluation en retard",none:"Non enregistrée",
   notSet:"Non définie",yes:"Oui",no:"Non",busy:"En cours…",retry:"Réessayer",confirm:"{action} pour {name} ?",pickHint:"Choisissez un patient dans la file de triage pour voir les étapes.",
-  priorityLabel:"Priorité",noPolicy:"L'hôpital n'a pas encore publié ses niveaux de priorité ; aucune priorité ne peut être enregistrée. Contactez l'administrateur.",loadingLabels:"Chargement des niveaux de priorité…",
+  priorityLabel:"Priorité",noPolicy:"L'hôpital n'a pas encore publié ses niveaux de priorité ; aucune priorité ne peut être enregistrée. Contactez l'administrateur.",loadingLabels:"Chargement des niveaux de priorité…",labelsUnread:"Les niveaux de priorité n’ont pas pu être lus. La priorité déjà enregistrée n’a pas changé.",
   e401:"Connexion hospitalière requise.",e403:"Votre rôle ne permet pas cette étape.",e404:"Ce patient ou ce dossier de triage est introuvable dans votre secteur de soins. Vérifiez le patient ou demandez à l'infirmier responsable de vérifier l'affectation du secteur.",e409:"Cette étape n'est pas possible à l'étape de triage actuelle du patient.",eMaker:"Un second clinicien doit fixer la priorité. La personne qui a signé l'évaluation ne peut pas aussi la fixer.",e412:"Quelqu'un d'autre a modifié le dossier de triage de ce patient. Il a été rechargé ; vérifiez avant de réessayer.",e422:"Les valeurs saisies ont été refusées. Vérifiez-les et réessayez.",e503:"L'étape n'a pas pu être enregistrée pour le moment. Rien n'a été enregistré ; réessayez.",
   invalid:"Vérifiez les valeurs saisies.",done:"Enregistré.",replay:"Déjà traité ; le résultat initial est conservé.",
   needCase:"Choisissez d'abord un patient.",
@@ -116,10 +120,13 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [lang,setLang]=useShellLanguage();const t=dict[lang];
  const [patient,setPatient]=useState(""),[kase,setKase]=useState("");
  const [info,setInfo]=useState<Info|null>(null),[labels,setLabels]=useState<Label[]|null|undefined>(undefined);
+ const [labelsGap,setLabelsGap]=useState<""|"role"|"failed">("");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [stale,setStale]=useState(false);
  const [f,setF]=useState({priority:"",reason:"",findings:"",reviseReason:"",clinician:"",destination:"",note:"",declineReason:"",absentReason:""});
  const ids=useRef(new Map<string,string>());
+ /** The step whose answer was lost, as it was sent. The case is read again after it, so a new revision would make the next press a second command. */
+ const unanswered=useRef<{key:string;at:number;commandId:string;body:Record<string,unknown>}|null>(null);
  const autoLoaded=useRef(false);
  useFacilityProfile();
  const statusRef=useRef<HTMLDivElement>(null);
@@ -129,7 +136,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  const [pickedName,setPickedName]=useState(""),[receiverName,setReceiverName]=useState("");
  const {ask,dialog}=useConfirmDialog(lang);
  const isS05=screen==="M03-S05";
- const [queue,setQueue]=useState<QueueRow[]>([]),[listState,setListState]=useState<ListState>("loading"),[listStale,setListStale]=useState(false);
+ const [unchecked,setUnchecked]=useState(0),[queue,setQueue]=useState<QueueRow[]>([]),[listState,setListState]=useState<ListState>("loading"),[listStale,setListStale]=useState(false);
  /** After the first read, a failed refresh keeps the rows on screen and says the list may be out of date. */
  const listLoaded=useRef(false);
  /** M03-S05 list: the existing PENDING_HANDOVERS server view of the facility queue. The server decides scope and order. */
@@ -137,11 +144,11 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   const fail=(state:ListState)=>{if(listLoaded.current)setListStale(true);else{setQueue([]);setListState(state);}};
   try{
    const res=await fetch("/api/clinical/triage/facility-queue?view=PENDING_HANDOVERS",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-   if(res.status!==200){fail(res.status===401?"signin":res.status===403?"denied":"failed");return;}
+   if(res.status!==200){fail(res.status===401?"signin":res.status===403||res.status===404?"denied":"failed");return;}
    const v=await res.json() as {items?:unknown};
    const items=Array.isArray(v?.items)?(v.items as Record<string,unknown>[]).filter(x=>x&&UUID.test(String(x.patientId))&&UUID.test(String(x.caseId))&&typeof x.stage==="string"&&typeof x.arrivedAt==="string").map(x=>({patientId:String(x.patientId),caseId:String(x.caseId),stage:String(x.stage),arrivedAt:String(x.arrivedAt)})):null;
    if(!items){fail("failed");return;}
-   listLoaded.current=true;setListStale(false);setQueue(items);setListState(items.length?"ready":"empty");
+   listLoaded.current=true;setListStale(false);setUnchecked(consentUnanswered(v));setQueue(items);setListState(items.length?"ready":"empty");
   }catch{fail("failed");}
  }
  useAutoRefresh(loadQueue,isS05&&!busy);
@@ -202,12 +209,15 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  async function loadLabels(){
   if(labels!==undefined)return;
-  if(priorityRight()===false){setLabels(null);return;}// not this job's: the route would refuse
+  setLabelsGap("");
+  if(priorityRight()===false){setLabelsGap("role");return;}// not this job's: the route would refuse
   try{
    const res=await fetch("/api/clinical/triage/acuity-labels",{cache:"no-store",credentials:"same-origin",redirect:"error",headers:{Accept:"application/json"}});
-   const v=res.status===200?await res.json():null;
+   // "Not published" is said only when the service answered so. A refusal and a failed reading have their own words.
+   if(res.status!==200){setLabelsGap(res.status===403||res.status===404?"role":"failed");return;}
+   const v=await res.json();
    setLabels(v&&v.active?v.active.labels as Label[]:null);
-  }catch{setLabels(null);}
+  }catch{setLabelsGap("failed");}
  }
  async function load(){
   if(busy)return;setBusy(true);setNotice("");
@@ -220,22 +230,28 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   setBusy(true);setNotice("");setStale(false);
   const snapshot=info;
   let rev=info.revision,replayed=true;
+  const whole=JSON.stringify([patient,kase,steps]),again=unanswered.current?.key===whole?unanswered.current:null;unanswered.current=null;
   try{
-   for(const s of steps){
-    const body:Record<string,unknown>={screen,expectedRevision:rev,action:s.action,...(s.extra??{})};
+   for(const [i,s] of steps.entries()){
+    // The same steps pressed again after a lost answer go on with the lost one, exactly as it was sent; those before it were answered.
+    if(again&&i<again.at)continue;
+    const body:Record<string,unknown>=again&&i===again.at?again.body:{screen,expectedRevision:rev,action:s.action,...(s.extra??{})};
     const key=JSON.stringify([patient,kase,body]);
-    const commandId=ids.current.get(key)??uuidV4();ids.current.set(key,commandId);
-    const r=await post("/api/clinical/triage/commands/"+patient+"/"+kase,{commandId,...body});
+    const commandId=again&&i===again.at?again.commandId:ids.current.get(key)??uuidV4();ids.current.set(key,commandId);
+    const r=await post("/api/clinical/triage/commands/"+patient+"/"+kase,{commandId,...body}).catch(()=>({status:0,value:null as unknown}));
     const v=r.value as {revision?:number;replay?:boolean}|null;
     if(r.status!==200||!v||typeof v.revision!=="number"){
      if(r.status===403&&CAP[s.action])setDenied(d=>new Set(d).add(CAP[s.action]));
      const code=(r.value as {code?:unknown;error?:unknown}|null)?.code??(r.value as {error?:unknown}|null)?.error;
+     // Sent, and no usable answer: it may be recorded. The case is read again to show what is true, and the step is kept as it was.
+     if(r.status===200||mayBeSaved({status:r.status,code:typeof code==="string"?code:""})){unanswered.current={key:whole,at:i,commandId,body};await refresh().catch(()=>null);setNotice(answerLostText(lang));return;}
      // SY-14: the case changed after it was opened. Show the latest version with the shared banner, never a generic refusal.
      if(isStale(r.status,typeof code==="string"?code:null)){ids.current.delete(key);await refresh();setStale(true);return;}
      setNotice(fail(r.status,code));await refresh();return;}
     ids.current.delete(key);rev=v.revision;replayed=replayed&&v.replay===true;
    }
-   await refresh();
+   // Every step is recorded here: a reading that fails now must not say that nothing was saved.
+   await refresh().catch(()=>null);
    if(screen==="M03-S04")setBefore(snapshot);
    if(isS05)void loadQueue();
    setNotice((replayed?t.replay+" ":"")+t.done);
@@ -244,7 +260,7 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
  }
  const need=(...v:string[])=>v.every(x=>x.trim().length>0);
  const priorityLabel=info?.priority?(lang==="fr"?info.priority.labelFr:info.priority.labelEn)??info.priority.code:null;
- const labelSelect=(id:string,value:string,onChange:(v:string)=>void)=>labels===undefined?<StateMessage kind="loading" message={t.loadingLabels}/>:labels===null?<StateMessage kind="unavailable" message={t.noPolicy}/>:
+ const labelSelect=(id:string,value:string,onChange:(v:string)=>void)=>labels===undefined?labelsGap==="role"?<StateMessage kind="unavailable" message={t.x.noRole}/>:labelsGap?<StateMessage kind="unavailable" message={t.labelsUnread} action={<button type="button" className={cx.secondary} onClick={()=>void loadLabels()}><RefreshCw size={20} aria-hidden="true"/>{t.retry}</button>}/>:<StateMessage kind="loading" message={t.loadingLabels}/>:labels===null?<StateMessage kind="unavailable" message={t.noPolicy}/>:
   <label className={styles.field} htmlFor={id}>{t.s04.newPriority}<select id={id} value={value} onChange={e=>onChange(e.target.value)}><option value="">-</option>{labels.map(l=><option key={l.code} value={l.code}>{lang==="fr"?l.labelFr:l.labelEn}</option>)}</select></label>;
  const title=isS05?t.s05.title:t.s04.title;
  const stage=info?.stage??"";
@@ -266,7 +282,8 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
   {isS05?<div className={cx.listCard}>
    <h2 id="s05-list">{t.s05.listCaption}</h2>
    {listStale&&<StateMessage kind="unavailable" message={t.s05.stale} action={retry}/>}
-   {listState!=="ready"?<StateMessage kind={LIST_KIND[listState]} message={t.s05[listState]} action={listState==="failed"?retry:undefined}/>:
+   {(listState==="ready"||listState==="empty")&&<ConsentCheckNotice count={unchecked} lang={lang} onRetry={()=>void loadQueue()}/>}
+   {listState==="empty"&&unchecked?null:listState!=="ready"?<StateMessage kind={LIST_KIND[listState]} message={t.s05[listState]} action={listState==="failed"?retry:undefined}/>:
    <ul className={cx.caseList} aria-labelledby="s05-list">{queue.map(r=>{const open=r.caseId===kase;
     return <li key={r.caseId} className={open?cx.caseRow+" "+cx.caseOpen:cx.caseRow}>
      <button type="button" className={cx.caseButton} aria-haspopup="dialog" onClick={()=>pick(r)}>
@@ -291,8 +308,8 @@ export function TriageCommandPanel({screen}:{screen:TriageCommandScreen}){
      lang={lang}
     />
     <nav className={styles.actions} aria-label={t.x.handoffNav}>
-     <Link className={cx.secondary} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><FileText size={20} aria-hidden="true"/>{t.x.toChart}</Link>
-     <Link className={cx.secondary} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><BedDouble size={20} aria-hidden="true"/>{t.x.toBeds}</Link>
+     <IfOpen screen="M05-S01"><Link className={cx.secondary} href={`${screenPath("M05-S01")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><FileText size={20} aria-hidden="true"/>{t.x.toChart}</Link></IfOpen>
+     <IfOpen screen="M04-S04"><Link className={cx.secondary} href={`${screenPath("M04-S04")}?${new URLSearchParams({patientId:patient}).toString()}`} onClick={handoff(patient)}><BedDouble size={20} aria-hidden="true"/>{t.x.toBeds}</Link></IfOpen>
     </nav>
    </div>
   )}

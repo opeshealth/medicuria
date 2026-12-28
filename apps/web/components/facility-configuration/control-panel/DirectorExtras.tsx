@@ -9,6 +9,8 @@ import Link from "next/link";
 import {useCallback,useContext,useEffect,useState} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {mayBeSaved} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {currencyNameNow,useCurrencyNames} from "../../../lib/currency-names";
 import {call,OperationsError} from "../../../lib/facility-configuration/api";
@@ -57,7 +59,9 @@ export function refusalWords(code:string,locale:Locale){
 async function send(path:string,body:Record<string,unknown>,locale:Locale):Promise<string|void>{
  const intent=requestIntent("POST",path,body);
  try{await call(path,{method:"POST",body:{...body,commandId:clientIntents.id(intent)}});clientIntents.settle(intent,200);}
- catch(e){const known=e instanceof OperationsError;clientIntents.settle(intent,known?e.status:0);return refusalWords(known?e.message:"",locale);}
+ catch(e){const known=e instanceof OperationsError;clientIntents.settle(intent,known?e.status:0);
+  // No answer is not a refusal: the change may be there, and the next press sends the same command.
+  return mayBeSaved({status:known?e.status:0,code:known?e.message:""})?answerLostText(locale):refusalWords(known?e.message:"",locale);}
 }
 /** Loading, refused, no connection and failed: four different messages. */
 function NotRead({state,locale,retry}:{state:"loading"|"denied"|"failed"|"offline";locale:Locale;retry:()=>void}){

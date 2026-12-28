@@ -64,7 +64,7 @@ export type Row={
  log?:LogLine[];
 };
 export type Phase="login"|"denied"|"off"|"unavailable";
-export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end";/** How many lines the service says there are. */total?:number;/** false: the service says this person may not add one, so the button is not offered. */mayCreate?:boolean}|{ok:false;phase:Phase};
+export type ListResult={ok:true;rows:Row[];/** The list is longer than what is given: "more" can be asked for (Env.more), "end" is all the service gives. */cut?:"more"|"end";/** How many lines the service says there are. */total?:number;/** false: the service says this person may not add one, so the button is not offered. */mayCreate?:boolean}|{ok:false;phase:Phase;/** What the hospital still has to set up, said instead of "could not be read". */why?:Both};
 export type ActResult={ok:true}|{ok:false;status:number;error:string;/** What the service names in its refusal, as codes. */details?:readonly string[]};
 /** A settings row of type "toggle" that a service stores: read the value in force, write a new version with a reason. */
 export type SettingToggle={

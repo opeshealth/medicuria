@@ -394,7 +394,10 @@ export async function readFacilityTriageQueue(request,options={}){
  const result=await safeFetch(scope.origin,"/api/v1/triage/facility-queue?"+query.toString(),scope.staff.bearer,scope.fetcher,{maxBytes:2097152,timeoutMs:25000});
  if(result.status!==200)return reject(result.status===401?401:result.status===404?404:503,"triage_unavailable");
  const b=result.body;
- if(Object.keys(b).sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
+ // consentUnanswered: how many patients are left out because the consent check gave no answer. Only a number, absent when there are none.
+ const missing=b.consentUnanswered;
+ if(missing!==undefined&&!(Number.isSafeInteger(missing)&&missing>0))return reject(503,"invalid_source_record");
+ if(Object.keys(b).filter(k=>k!=="consentUnanswered").sort().join(",")!=="items,truncated"||!Array.isArray(b.items)||b.items.length>1000||typeof b.truncated!=="boolean")return reject(503,"invalid_source_record");
  for(const row of b.items){
   if(!row||Object.keys(row).filter(k=>k!=="priorityCode"&&k!=="consultationPoint"&&k!=="paymentCleared"&&k!=="arrivalChannel"&&k!=="signedAt"&&k!=="visitReason"&&k!=="standing").sort().join(",")!==QUEUE_ITEM_KEYS||!validUuid(row.patientId))return reject(503,"invalid_source_record");
   // paymentCleared: the live M19 answer the routine call gate also uses (null when not read, for example for an emergency). Display only.
@@ -415,7 +418,7 @@ export async function readFacilityTriageQueue(request,options={}){
  const canSendToConsultation=["triage:queue","triage:handover"].some(x=>scope.staff.capabilities.includes(x));
  // Whether the priority names may be read (triage:prioritize): without it the screens do not ask for them (lib/triage/priority-names.ts).
  const canReadPriorityNames=scope.staff.capabilities.includes("triage:prioritize");
- return ok({items:b.items,truncated:b.truncated,facilityId:scope.staff.facilityId,view,canSendToConsultation,canReadPriorityNames});
+ return ok({items:b.items,truncated:b.truncated,...(missing?{consentUnanswered:missing}:{}),facilityId:scope.staff.facilityId,view,canSendToConsultation,canReadPriorityNames});
 }
 /**
  * 19 Dec, My profile > Privileges: the signed-in person's OWN capabilities, as clinical-core resolved them for this bearer
