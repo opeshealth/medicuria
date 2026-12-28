@@ -1614,6 +1614,7 @@ services/staff-signin/db/migration/V442__director_reviews_emergency_access.sql
 services/staff-signin/db/migration/V443__module_switches.sql
 services/staff-signin/db/migration/V444__pharmacy_witness_jobs_are_a_setting.sql
 services/staff-signin/db/migration/V445__sign_in_tries_and_emergency_access.sql
+services/staff-signin/db/migration/V446__screen_lock_up_to_ten_hours.sql
 services/staff-signin/db/undo/U441__screen_lock_is_kept.sql
 services/staff-signin/db/undo/U442__director_reviews_emergency_access.sql
 services/staff-signin/db/undo/U443__module_switches.sql

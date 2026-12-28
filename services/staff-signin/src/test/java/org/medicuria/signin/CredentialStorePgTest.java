@@ -250,7 +250,7 @@ class CredentialStorePgTest {
     assertEquals(4, store.settings(cell).screenUnlockTries());
     assertEquals(10, store.settings(cell).idleLockMinutes());
     assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, 0, 5));
-    assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, 3, 121));
+    assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, 3, 601));
   }
 
   private String staffIdOf(UUID ref) throws Exception {
