@@ -30,7 +30,7 @@ test("the service cuts the same way, in the command's own transaction, and an ov
   assert.match(store, /java\.time\.LocalDate validUntil,Integer visitMinutes\)\{/);
   assert.match(store, /static final int VISIT_MIN=5,VISIT_MAX=240,SLOTS_PER_ENTRY=3000;/);
   const cut = between(store, "static List<Instant[]> visits(Instant from,Instant to,Integer visitMinutes){", "\n }");
-  assert.match(cut, /if\(visitMinutes==null\)return List\.of\(new Instant\[\]\{from,to\}\);/, "without a length: one slot, as before");
+  assert.match(cut, /if\(visitMinutes==null\)return List\.<Instant\[\]>of\(new Instant\[\]\{from,to\}\);/, "without a length: one slot, as before");
   assert.match(cut, /for\(Instant at=from;!at\.plus\(visit\)\.isAfter\(to\);at=at\.plus\(visit\)\)/);
   assert.match(cut, /throw new Denied\("invalid_visit_minutes"\)/);
   const slot = between(store, "public Reply slot(Actor a,UUID key,Slot req){", "/** Books a slot");
