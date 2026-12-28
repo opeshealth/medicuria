@@ -19,11 +19,11 @@
    {"en": "CNPS and tax", "fr": "CNPS et impôts", "match": "cnps|tax_|declaration"},
    {"en": "Overtime, advances and end of service", "fr": "Heures supplémentaires, avances et fin de service", "match": "overtime|advance|severance|settlement"},
    {"en": "Pay", "fr": "Paie", "match": "pay|acct_|thirteenth|bank_layout"},
-   {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date"},
+   {"en": "Joining, leaving and staff IDs", "fr": "Arrivées, départs et identifiants", "match": "leaving|staff_id|start_work|transfer|suspension|contract|qualification|recruitment|staff_date|staff_removal"},
    {"en": "Staff files, visitors and safety", "fr": "Dossiers du personnel, visiteurs et sécurité", "match": "visitor|occupational|exposure|expiry|directory|TimeZone"}
   ],
   "M22": [
-   {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption"},
+   {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption|department_stock|ward_stock"},
    {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)"},
    {"en": "Counts, recalls and adjustments", "fr": "Inventaires, rappels et ajustements", "match": "^count_|stock_count_needs|recount|adjustment_(needs|reasons)|recall|retire|reorder|single_person"},
    {"en": "Accounts of the stores", "fr": "Comptabilité du magasin", "match": "stores_journal"},
@@ -44,7 +44,7 @@
   "M10": [
    {"en": "Maternity and newborns", "fr": "Maternité et nouveau-nés", "match": "maternity|partograph|birth|newborn|pressure|vaccine"},
    {"en": "Ward rounds and nursing tasks", "fr": "Tours et tâches infirmières", "match": "task|Round|carePlan"},
-   {"en": "Shifts and nurse pages", "fr": "Gardes et pages des infirmiers", "match": "nursing|nurseScreens"},
+   {"en": "Shifts and nurse pages", "fr": "Gardes et pages des infirmiers", "match": "nursing|nurseScreens|handover"},
    {"en": "Reports to and by the doctor", "fr": "Signalements au médecin et du médecin", "match": "doctor"}
   ],
   "M40": [

@@ -15187,7 +15187,12 @@
     ]
    },
    "screen": "form"
-  }
+  },
+  "topic": [
+   "Shifts and nurse pages",
+   "Gardes et pages des infirmiers",
+   2
+  ]
  },
  {
   "key": "nursingWardRound.diagnosisChecks",
@@ -31564,7 +31569,12 @@
    "read": "/api/operations/proxy/M22/facility-settings",
    "valuePath": "settings.key=department_stock_dose_below_zero.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Requests from departments",
+   "Demandes des services",
+   0
+  ]
  },
  {
   "key": "ward_stock_units",
@@ -31594,7 +31604,12 @@
    "read": "/api/operations/proxy/M22/facility-settings",
    "valuePath": "settings.key=ward_stock_units.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Requests from departments",
+   "Demandes des services",
+   0
+  ]
  },
  {
   "key": "m22.laboratory.mayRequestStock",
@@ -35578,7 +35593,12 @@
    "read": "/api/hr/proxy/facility-settings",
    "valuePath": "settings.key=staff_removal_second_person_required.value",
    "screen": "module"
-  }
+  },
+  "topic": [
+   "Joining, leaving and staff IDs",
+   "Arrivées, départs et identifiants",
+   6
+  ]
  },
  {
   "key": "staff_work_phone_in_directory",

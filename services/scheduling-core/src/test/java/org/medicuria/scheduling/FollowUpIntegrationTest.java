@@ -43,7 +43,7 @@ class FollowUpIntegrationTest{
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.follow_ups",Long.class));
   assertEquals(1L,admin.queryForObject("SELECT count(*) FROM medicuria_schedule.audit_events WHERE aggregate_type='follow_up'",Long.class));
   String payload=admin.queryForObject("SELECT string_agg(payload::text,' ') FROM medicuria_schedule.outbox WHERE event_type LIKE 'm02.follow_up.%'",String.class);
-  assertFalse(payload.contains("blood pressure")||payload.contains("699")||payload.contains(PATIENT.toString()),"no reason, phone or patient in the event");
+  assertFalse(payload.contains("blood pressure")||payload.contains("6 99 00 00 00")||payload.contains("699000000")||payload.contains(PATIENT.toString()),"no reason, phone or patient in the event");
   assertThrows(Denied.class,()->follow.create(doc,key,new FollowUpStore.NewFollowUp(PATIENT,today.plusDays(7),"Other","+237 600000000"),today));
   var list=follow.list(doc,null,null,50,today);
   assertEquals(1,list.size());assertEquals("Review blood pressure",list.get(0).get("reason"));assertEquals("+237 6 99 00 00 00",list.get(0).get("contactPhone"));
