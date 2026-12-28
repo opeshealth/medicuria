@@ -107,7 +107,7 @@ function Sel({t,label,value,onChange,options,off,offWhy,id,need}:{id?:string;t:W
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
 function Text({label,value,onChange,type="text",off,offWhy,id,field,need}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string;need?:boolean}){
- return <Field label={<Needed label={label} need={need}/>}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} aria-required={need||undefined} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+ return <Field label={<Needed label={label} need={need}/>}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} aria-label={label} aria-required={need||undefined} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
 }
 /** A form's refusal, inside its card on the line above the buttons (RA5: under the card, away from Save, it read as "nothing happened").
  *  need: the start of a "Fill in: ..." message; such a message also moves to the empty field it names, else to the first empty field of the form. */
