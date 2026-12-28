@@ -20,6 +20,7 @@ Holds nursing assessments, care plans, ward tasks, shift handovers, incident rep
 
 - The nurse assesses the patient and writes a care plan. A second person for the plan is off by default (`m10.carePlan.secondPerson`).
 - Tasks have a time and an owner. Overdue tasks are shown and reminded. An overdue critical task is also told to the people named for the ward's escalation. A ward manager may cancel a task with a reason.
+- The nurse writes a nursing note, a transfer note or discharge instructions on Clinical documents and signs it there (Sign beside Save draft; a draft opened from the list also has Sign). The Nurse job holds the right to sign her own note since 28 December 2026 (`job_roles_added_rights_v5.sql`); the choice is the usual one: a nurse signs her own notes. The note service still sends the note to a reviewer where the hospital switched on the second review of notes. Written; not yet checked on the demo or done by a nurse.
 - At the end of the shift the nurse hands over. The handover is complete when the next nurse accepts it.
 - A handover without a published shift is accepted and marked (`workflowRules.nursing.handover_without_verified_shift`, on). A person who is suspended, has left or has an expired licence is refused.
 - Maternity covers antenatal visits, labour, birth (also several babies), the newborn, vaccines and growth. Payment before an antenatal visit or a planned birth is off by default.
