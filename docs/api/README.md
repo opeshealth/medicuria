@@ -99,7 +99,7 @@ The files below also sit in `contracts/openapi`. Some have their own tests again
 | [`medicuria-m12-imaging-v1.json`](../../contracts/openapi/medicuria-m12-imaging-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-admin-requests-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-admin-requests-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-medicine-reference-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-medicine-reference-v1.yaml) | 3.1.0 | 1.0.0 |
-| [`medicuria-m13-pharmacy-order-deliveries-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-order-deliveries-v1.yaml) | 3.1.0 | 1.1.0 |
+| [`medicuria-m13-pharmacy-order-deliveries-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-order-deliveries-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-supplier-follow-up-v1.yaml`](../../contracts/openapi/medicuria-m13-pharmacy-supplier-follow-up-v1.yaml) | 3.1.0 | 1.0.0 |
 | [`medicuria-m13-pharmacy-v1.json`](../../contracts/openapi/medicuria-m13-pharmacy-v1.json) | 3.1.0 | 1.0.0 |
 | [`medicuria-m14-case-records-v1.json`](../../contracts/openapi/medicuria-m14-case-records-v1.json) | 3.1.0 | 1.0.0 |
