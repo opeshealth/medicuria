@@ -38,12 +38,26 @@ const NUM=/^\d{1,3}(?:[.,]\d{1,2})?$/;
 /** Returns {errors:{key:code}, observations:[...]} . Error codes: range, integer, number, pair, oxygen, flow, time, arrival, empty. */
 /** The signs whose value may lie outside the typing-error range when the person confirms it: a patient in arrest has a pulse of 0. */
 export const CONFIRMABLE=Object.freeze(["systolic","diastolic","heartRate","respRate","spo2","temperature"]);
-/** Whether "Confirm this value" is offered: a whole reading, 0 or more, outside the typing-error range; a saturation never above 100. */
+/**
+ * The readings no living person can have (launch test T1: a temperature of 55 was recorded once "confirmed"). Limits of the body and of the
+ * instruments, the same in every hospital, so not settings; the service refuses the same figures (TriageVitalLimits.java). Between these limits
+ * and the typing-error range a value is unusual and can be confirmed: a pulse of 0 in an arrest, a temperature of 26 after a night outside.
+ */
+/** @type {Readonly<Record<string,{min:number,max:number}>>} */
+export const POSSIBLE=Object.freeze({temperature:{min:20,max:45},systolic:{min:0,max:300},diastolic:{min:0,max:200},heartRate:{min:0,max:300},respRate:{min:0,max:80},spo2:{min:0,max:100}});
+/** Whether a typed vital sign is a number no living person can have. An empty or unreadable entry is not judged here. */
+export function impossible(key,raw){
+ const p=POSSIBLE[key],s=String(raw??"").trim().replace(",",".");
+ if(!p||!s)return false;
+ const n=Number(s);
+ return Number.isFinite(n)&&(n<p.min||n>p.max);
+}
+/** Whether "Confirm this value" is offered: a whole reading outside the typing-error range that a living person can still have. */
 export function canConfirm(key,raw){
  const f=VITAL_FIELDS.find(x=>x.key===key),s=String(raw??"").trim();
  if(!f||!CONFIRMABLE.includes(key)||!NUM.test(s))return false;
  const n=Number(s.replace(",","."));
- return (f.step!==1||Number.isInteger(n))&&(n<f.min||n>f.max)&&!(key==="spo2"&&n>100);
+ return (f.step!==1||Number.isInteger(n))&&(n<f.min||n>f.max)&&!impossible(key,s);
 }
 /** Why a sign was not measured: the reason is stored in words with the triage (MEASUREMENT_DECLINED); a value is never invented. */
 export const NOT_MEASURED=Object.freeze([

@@ -15,6 +15,7 @@ import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {SCREENS} from "../../../lib/identity-and-access/client";
 import {PAGE,type DRow,type GovRow,type Incident,AttachmentsCard,govPost,useRead} from "./shared";
 import {PatientNotes} from "./PatientNotes";
+import {AuditLatest} from "./AuditLatest";
 import type {Director} from "./context";
 
 /** What the ward added to a report after it was sent. The report itself never changes. */
@@ -99,7 +100,6 @@ export function qualityPage(w:Director){
  const cplFrom=(c:GovRow)=>{const w=CPL_FROM[String(c.source)];return w?tr(w[0],w[1]):"";};
  const cplCols=[tr("Complaint","Réclamation"),tr("State","État"),""];
  const cpl=part==="complaint"&&key&&Array.isArray(complaints)?complaints.find(c=>c.complaintId===key):undefined;
- const auditCols=[tr("When","Quand"),tr("Who","Qui"),tr("What","Action")];
  return key&&part==="complaint"?<>
   <Crumb items={[{label:PAGE.quality[L],go:()=>go("quality")}]} current={cpl?String(cpl.code??""):tr("Complaint","Réclamation")}/>
   <Head icon={MessageSquareWarning} title={tr("Complaint ","Réclamation ")+String(cpl?.code??"")}
@@ -197,16 +197,7 @@ export function qualityPage(w:Director){
     </p>
     <Row><Btn icon={ArrowRight} label={tr("Open the activity log","Ouvrir le journal d’activité")} href="/workforce/activity-log"/></Row></Card>}
    <Card title={tr("Audit log, latest","Journal d’audit")} id="qu-aud">
-    {audit===null?<Busy/>:Array.isArray(audit)?(audit.length===0?<Empty>{tr("Nothing recorded.","Rien d’enregistré.")}</Empty>
-     :<Table cols={auditCols}
-      rows={audit.map(e=>({key:e.id,
-       cells:[showTime(String(e.occurred_at??"")),
-        /SWEEP/i.test(String(e.action??""))?tr("Automatic, by the system","Automatique, par le système"):personName(e.source_actor),
-        <span key="a">{whatOf(String(e.action??""),L)}
-         {e.outcome!=="SUCCESS"&&<> <Pill tone="warn">{e.outcome==="DENIED"?tr("Refused","Refusé"):tr("Failed","Échoué")}</Pill></>}</span>]}))}/>)
-     :<NcTable cols={auditCols}
-      why={audit==="denied"?tr("Your job cannot read the audit log.","Votre poste ne permet pas de lire le journal d’audit.")
-       :tr("The audit log could not be read.","Le journal d’audit n’a pas pu être lu.")}/>}
+    <AuditLatest audit={audit} lang={L} personName={personName}/>
    </Card>
   </>;
 }

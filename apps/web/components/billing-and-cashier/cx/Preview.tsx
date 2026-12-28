@@ -59,5 +59,6 @@ export function usePrint(){
   const err=await make(l.path,l.title,l.body,loc);setBusy(false);return err;},[make]);
  const close=useCallback(()=>setDoc(null),[]);
  const node=<Preview doc={doc?.d??null} title={doc?.title??""} onClose={close} onLanguage={relang}/>;
- return {print,node,busy};
+ // showing: a copy is on the screen. The owner of several prints (the receipts of one payment for several bills) opens the next one when it is closed.
+ return {print,node,busy,showing:!!doc};
 }

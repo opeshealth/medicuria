@@ -360,7 +360,9 @@ const show=(v:string|undefined,f:Field,lang:Lang)=>{
 function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDone}:{spec:RegSpec;screen:RegScreen;conn:Connector|undefined;dialog:Dialog;ctx:unknown;lang:Lang;/** The patient of the record, by name and number. */title1?:string;/** What the record says, for the person who checks it. */facts?:[string,string][];onClose:()=>void;onDone:(text:string)=>void}){
  const r=R[lang];
  const refused=dialog.kind==="act"?dialog.refused??"":"";
- const [err,setErr]=useState(refused),[busy,setBusy]=useState(false);
+ // The step ran on its press and was refused (not paid, vehicle not fit): the form opens to ask for the reason to go on. What the service answered stands
+ // at the top as a note about that press. The red error line is for what this form itself sends, so it is empty until the form was sent.
+ const [err,setErr]=useState(""),[busy,setBusy]=useState(false);
  /** The last answer was "not paid": the reason to go on is then offered. */
  const [unpaid,setUnpaid]=useState(!!refused&&!(dialog.kind==="act"&&dialog.unfit));
  /** The last answer was "this vehicle is not fit", in an emergency: the reason it leaves anyway is then offered. */
@@ -447,6 +449,7 @@ function FormDialog({spec,screen,conn,dialog,ctx,lang,title1,facts,onClose,onDon
    {step?.second&&!row?.onePerson&&<p className="fnote">{r.second}</p>}
    {dialog.kind==="attach"&&<p className="fnote">{fn?r.attachStored:r.attachNote}</p>}
    {why&&<p className={cx("note",css.notConnected)} role="status"><TriangleAlert aria-hidden="true" size={14}/> <b>{r.notConnected}.</b> {why}</p>}
+   {refused&&dialog.kind==="act"&&<p className="note" role="status" data-refused-press=""><TriangleAlert aria-hidden="true" size={14}/> {lang==="fr"?"« "+dialog.step.l.fr+" » n’est pas encore fait : ":"“"+dialog.step.l.en+"” is not done yet: "}{refused.startsWith(r.notSaved)?refused.slice(r.notSaved.length):refused}</p>}
    {making&&<p className={said?"note":undefined} role="status">{said&&<><TriangleAlert aria-hidden="true" size={14}/> {said}</>}</p>}
    {asks.map(field)}
    {later.length>0&&<details><summary>{r.moreDetails}</summary>{later.map(field)}</details>}

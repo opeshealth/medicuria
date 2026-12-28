@@ -7,7 +7,7 @@ import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {facilityDay} from "../../../lib/facility-format";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {mainTotals,receiptNo,receiptsToday,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {debtOf} from "../../../lib/billing-and-cashier/debt";
+import {debtOf,notInvoiced} from "../../../lib/billing-and-cashier/debt";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {TEXT,atLeast,navigable,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,receiptStateOf,rows,screenHref,str,useFinanceHome,useMoney,tenderWord,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
@@ -35,6 +35,10 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
   ...(rows(src.depositRefunds)??[]).map(r=>({kind:"depositRefund" as const,r})),...(rows(src.cancellations)??[]).map(r=>({kind:"cancellation" as const,r})),...(rows(src.corrections)??[]).map(r=>({kind:"correction" as const,r}))];
  const patientName=usePatientNames(waiting.slice(0,6).map(x=>str(x.r.patientRef)));
  const debt=debtOf(src.debt?.phase==="ready"?src.debt.data:null);
+ // "Still owed" is everything patients owe (the one rule of lib/billing-and-cashier/debt.ts, the same as on Reports): charges not billed yet and draft
+ // bills too. Invoices says "Issued, unpaid" and counts issued invoices only, so the part that is not on an invoice yet is named under the figure:
+ // 3 500 owed here beside 0 on Invoices read as two figures for one thing (launch test F1).
+ const loose=notInvoiced(src.debt?.phase==="ready"?src.debt.data:null);
  const bills=rows(src.expenses)??[],overdue=bills.filter(e=>str(e.dueDate)&&str(e.dueDate)<todayDay);
  const recs=(rows(src.reconciliations)??[]).filter(r=>r.status!=="CLOSED");
  const shifts=rows(src.shifts)??[];
@@ -70,7 +74,7 @@ export function FinanceManagerHomeView({lang,statuses,who,now,src,refresh}:{lang
   <Kpis t={t} items={[
    {key:"approval",label:t.waitingApproval,value:joined(src.refunds,src.discounts)==="ready"?waiting.length:null,sub:others?fill(t.moreWait,others):t.discountsRefunds,icon:CheckCheck,tone:waiting.length||others?"warn":"ok",href:approvals,why:stateWhy(joined(src.refunds,src.discounts),t)},
    {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
-   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?(debt.atLeast?t.atLeast+" ":"")+money.sum(debt.owed,"owedMinor"):null,sub:t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
+   {key:"owed",label:t.stillOwedK,value:src.debt?.phase==="ready"?(debt.atLeast?t.atLeast+" ":"")+money.sum(debt.owed,"owedMinor"):null,sub:loose.length?fill(t.byPatientsNotInvoiced,money.sum(loose,"notInvoicedMinor")):t.byPatients,icon:Coins,tone:"warn",href:billingHref(statuses,"reports"),why:stateWhy(ph("debt"),t)},
    {key:"bills",label:t.billsToPay,value:src.expenses?.phase==="ready"?money.sum(bills,"totalMinor"):null,sub:fill(t.overdue,overdue.length),icon:Wallet,tone:overdue.length?"urg":"",href:expensesHref,why:stateWhy(ph("expenses"),t)}]}/>
   <div className={styles.grid3}>
    <Card id="decision" title={t.decision} href={approvals} t={t}>

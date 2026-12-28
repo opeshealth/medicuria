@@ -43,6 +43,9 @@ export function upstreamPath(path: string): string {
  if (path === "settings" || path.startsWith("settings/")) return "/api/v1/operations/M19/facility-settings" + path.slice("settings".length);
  return "/api/v1/operations/M19/billing/" + path;
 }
+/** A print that names a member of staff (the cashier, who printed): billing is sent the person's own HR token with it, so the paper has the name.
+ * The cashier's own receipt print (payments/{id}/receipt/print) is one of them: without the token its receipt named nobody. Templates name nobody. */
+export const namesStaff = (path: string): boolean => path.startsWith("print/") && !path.startsWith("print/templates") || /^payments\/[^/]+\/receipt\/print$/.test(path);
 /** Facility settings read the command id from the body, not a header: the proxy puts the request's Idempotency-Key there, so one decision is one command. */
 export function isSettingsChange(method: string, path: string): boolean {
  return method === "POST" && path.startsWith("settings/");

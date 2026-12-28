@@ -385,6 +385,9 @@ components:
             and while a repeat triage is in progress (REASSESSMENT_STARTED sent and REASSESSMENT_COMPLETED not yet
             sent, stages ASSESSED, PRIORITIZED or ASSIGNED). Readings are append-only: replaces must be absent and
             the id unused, so a repeat triage never alters the signed first assessment's readings.
+            A vital sign whose number no living person can have is refused, 422 (temperature outside 20 to 45 degrees Celsius,
+            saturation above 100 %, systolic pressure above 300, diastolic above 200, pulse above 300, breathing above 80,
+            or a negative figure). These are limits of the body, not hospital settings; an extreme value inside them is recorded.
         observations:
           type: array
           minItems: 1

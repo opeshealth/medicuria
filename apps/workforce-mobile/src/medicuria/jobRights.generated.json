@@ -4267,6 +4267,7 @@
   ],
   "desk": "radiologist",
   "rights": [
+   "allergy:read",
    "authority:read",
    "documents:attach",
    "documents:kind_imaging_study",
@@ -4306,6 +4307,7 @@
   ],
   "desk": "radiologist",
   "rights": [
+   "allergy:read",
    "authority:read",
    "documents:attach",
    "documents:kind_imaging_study",
@@ -4345,6 +4347,7 @@
   ],
   "desk": "radiologist",
   "rights": [
+   "allergy:read",
    "authority:read",
    "documents:attach",
    "documents:kind_imaging_study",
@@ -4390,6 +4393,7 @@
   ],
   "desk": "radiologist",
   "rights": [
+   "allergy:read",
    "authority:read",
    "documents:attach",
    "documents:kind_imaging_study",

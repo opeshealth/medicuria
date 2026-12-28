@@ -32,6 +32,7 @@ import {useStockRuleOff,useStockSettings} from "./StockOfficeShared";
 import {coldLimits,reasonChoices,storageWords} from "./stock-settings";
 import {amountText,useCurrencyNames} from "../../lib/currency-names";
 import {numberUnread} from "../../lib/typed-amount";
+import narrow from "./stock-narrow.module.css";
 
 type Lang="en"|"fr";
 /** Page forms the page already records through its connected register form (StockDrawnPages FORMS): kept there, not repeated. */
@@ -130,14 +131,14 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const okWord=form.ok?(fr?form.ok[1]:form.ok[0]):(fr?"Enregistrer":"Save");
  if(rules){
   /** Change rules writes the hospital's facility settings (M22/M21), only the values changed, each with its current version; the service audits each. */
-  if(!current)return <Dw7><FormDialog lang={lang} title={fill(fr?form.fr:form.en)} intro={fr?"Lecture des règles…":"Reading the rules…"} fields={[]} ok={okWord} close={fr?"Fermer":"Close"} notConnected={fr?"lecture en cours":"loading"} onClose={onClose}/></Dw7>;
+  if(!current)return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={fill(fr?form.fr:form.en)} intro={fr?"Lecture des règles…":"Reading the rules…"} fields={[]} ok={okWord} close={fr?"Fermer":"Close"} notConnected={fr?"lecture en cours":"loading"} onClose={onClose}/></Dw7>;
   const unmapped=form.fields.filter(f=>f.type!=="note"&&!RULE_SETTINGS.some(r=>r.field===f.k)).map(f=>fr?f.fr:f.en);
   const submit=async(v:Record<string,string>):Promise<string|null>=>{
    const changes=ruleChanges(v,current);if(typeof changes==="string")return wireSay(changes,fr);
    try{for(const c of changes)await call(c.module+"/facility-settings/"+c.key,{method:"POST",body:{value:c.value,expectedVersion:c.version,reason:fr?"Règles du magasin (formulaire Modifier les règles)":"Stores rules (Change rules form)",commandId:uuidV4()}});
     onSaved?.();onClose();return null;}catch(e){return wireSay(e instanceof OperationsError?e.message:"operations_unavailable",fr);}
   };
-  return <Dw7><FormDialog key="rules" lang={lang} title={fill(fr?form.fr:form.en)} intro={[...notes,unmapped.length?(fr?"Pas encore de paramètre pour : ":"No setting yet for: ")+unmapped.join(", "):""].filter(Boolean).join(" ")||undefined}
+  return <Dw7 className={narrow.sheet}><FormDialog key="rules" lang={lang} title={fill(fr?form.fr:form.en)} intro={[...notes,unmapped.length?(fr?"Pas encore de paramètre pour : ":"No setting yet for: ")+unmapped.join(", "):""].filter(Boolean).join(" ")||undefined}
    fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
  }
  if(wire&&wid!==null){
@@ -162,9 +163,9 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
     if(sent&&NO_ANSWER.has(code)){unanswered.current=version;return wireSay("answer_unread",fr);}
     unanswered.current=undefined;return wireSay(code,fr);}
   };
-  return <Dw7><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
+  return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={title??fill(fr?form.fr:form.en)} intro={notes.join(" ")||undefined} fields={fields} ok={okWord} close={fr?"Fermer":"Close"} onSubmit={submit} onClose={onClose}/></Dw7>;
  }
- return <Dw7><FormDialog lang={lang} title={fill(fr?form.fr:form.en)} intro={[...notes,(fr?"Pas encore disponible : ":"Not available yet: ")+why].join(" ")}
+ return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={fill(fr?form.fr:form.en)} intro={[...notes,(fr?"Pas encore disponible : ":"Not available yet: ")+why].join(" ")}
   fields={fields} ok={okWord} close={fr?"Fermer":"Close"} notConnected={why} onClose={onClose}/></Dw7>;
 }
 

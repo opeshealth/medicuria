@@ -60,8 +60,10 @@ imagingtech|scheduling||m02:read,m02:read_patient,m02:book,m02:confirm
 imagingreporter|scheduling||m02:read,m02:read_patient
 # Imaging: the radiographer books the examination onto the imaging room appointment (imaging:schedule; it never holds report or verify). The radiologist and the
 # report verifier open the study in the PACS viewer (imaging:pacs-launch) to read it. Writing a report (imaging:report) and verifying it (imaging:verify) are two rights; the radiologist job holds both, and the rule imaging.report_second_reader decides whether one person may use both on one report.
-imagingtech|clinical||imaging:schedule,imaging:audit,patient:identity-proof,incident:report,incident:read,authority:read
-imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read,authority:read
+# allergy:read (28 December 2026): the radiographer and the radiologist give contrast, so they read the allergies of the patient in front of them. They read only:
+# recording an allergy stays with the nurses and the doctors.
+imagingtech|clinical||imaging:schedule,imaging:audit,patient:identity-proof,incident:report,incident:read,authority:read,allergy:read
+imagingreporter|clinical||imaging:pacs-launch,encounter.read,note.read,authority:read,allergy:read
 imagingverifier|clinical||imaging:pacs-launch,authority:read
 # Insurance claims, specialty care and analytics have no login card of their own. Only the maker and read halves are given; approving,
 # adjudicating and configuring stay with their separate checkers.

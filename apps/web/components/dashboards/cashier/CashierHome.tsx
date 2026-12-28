@@ -1,10 +1,10 @@
 "use client";
 // Cashier "My work", copied from the owner's drawing 1-cashier-billing-finance.html (Preview as: Cashier). Owner, 13 Dec 2026: the only chart on
-// this home is "To collect, by category"; quick actions and alerts as drawn. Every figure is a real billing read (M19); nothing is invented.
+// this home is "To collect, by category"; alerts as drawn. The drawn "Quick actions" row is gone (launch test, 28 Dec 2026): its five links repeated the sidebar. Every figure is a real billing read (M19); nothing is invented.
 // "Next to pay" lists one row per patient, as drawn: the services of all their unpaid bills as labelled chips and the balance summed per currency.
 // The emergency mark, count and alert appear only when the unpaid list says which patients are emergencies (field "emergency"); until the
 // service sends it, the figure keeps the bill count and no patient is marked.
-import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Printer,Radiation,ReceiptText,Search,Smartphone,Stethoscope,Tags,TriangleAlert,Undo2,Users,type LucideIcon} from "lucide-react";
+import {Bandage,Banknote,Bed,Clock,Coins,FlaskConical,History,Lock,LockOpen,Pill as PillIcon,Play,Radiation,ReceiptText,Search,Smartphone,Stethoscope,TriangleAlert,Undo2,Users,type LucideIcon} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {CATEGORY,TEXT,billingHref,dayWords,fill,givenBack,isToday,joined,mainCurrency,num,partRead,rows,receiptStateOf,screenHref,str,useFinanceHome,useMoney,tenderWord,words,
  type Lang,type Row,type Src,type Statuses,type Who} from "./finance-home";
@@ -61,14 +61,14 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
  const refName=usePatientNames(recent.filter(p=>!nameOf.get(str(p.invoiceId))&&!str(p.patientName)).map(p=>str(invoiceOf.get(str(p.invoiceId))?.patientRef)));
  const ph=(id:string)=>src[id]?.phase??"loading";
  const catName=(c:string)=>CATEGORY[c]?.[lang==="fr"?1:0]??words(c);
-
- const quick:[string,typeof Banknote,string,string|undefined][]=[["take",Banknote,t.takePayment,nextPay],["shift",Clock,t.myShift,shiftHref],["reprint",ReceiptText,t.reprint,refundHref],
-  ["price",Tags,t.checkPrice,billingHref(statuses,"setup")],["report",Printer,t.printReport,billingHref(statuses,"reports")]];
- // The drawing filters its six quick actions by the cashier's menu (may()): Cover & permission is not in it, so the cashier has five (W4, 18 Dec).
- // "Print a report" opens the cashier's drawn Reports page (sidebar Reports, ?tab=reports), as the drawing's sixth quick action does.
+
+ // A shift that was opened on an earlier day is still the cashier's drawer: its cash is counted since it opened, while "Received today" counts today
+ // only. The cashier is told, so the two figures are not read as one (launch test C4).
+ const shiftOld=!!myShift&&!!str(myShift.openedAt)&&!isToday(myShift.openedAt,zone,today),shiftSince=myShift&&str(myShift.openedAt)?showTime(str(myShift.openedAt)):"";
  const alerts:Task[]=[
   ...(emergencies?[{key:"emergency",icon:TriangleAlert,title:plural(t.emergencyWaitingOne,t.emergencyWaiting,emergencies),sub:t.treatFirst,href:nextPay,tone:"urg" as const}]:[]),
   ...(src.shifts?.phase==="ready"&&!myShift?[{key:"shift",icon:Lock,title:t.shiftClosed,sub:t.shiftClosedSub,href:shiftHref,tone:"warn" as const}]:[]),
+  ...(shiftOld?[{key:"shiftold",icon:Clock,title:fill(t.shiftOld,shiftSince),sub:t.shiftOldSub,href:shiftHref,tone:"warn" as const}]:[]),
   ...(toCheck?[{key:"check",icon:Smartphone,title:plural(t.toCheckOne,t.toCheck,toCheck),sub:t.toCheckSub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(toPayBack?[{key:"payback",icon:Undo2,title:plural(t.refundToPay,t.refundsToPay,toPayBack),sub:t.refundToPaySub,href:receiptHref,tone:"warn" as const}]:[]),
   ...(mine?[{key:"mine",icon:Clock,title:plural(t.requestWaiting,t.requestsWaiting,mine),sub:t.withSupervisor,href:refundHref}]:[])];
@@ -85,12 +85,9 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
    {key:"resume",label:t.resumePayment,icon:History,href:toCheck?receiptHref:undefined,title:toCheck?undefined:t.nothingToResume}]}/>
   <Kpis t={t} items={[
    {key:"waiting",label:t.waitingToPay,value:src.unpaid?.phase==="ready"?(cut?patients+"+":patients):null,sub:emergencyKnown?fill(t.nEmergency,emergencies):fill(t.bills,unpaidTotal),icon:Users,href:desk,why:stateWhy(ph("unpaid"),t)},
-   {key:"received",label:t.receivedToday,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
+   {key:"received",label:t.receivedTodayAll,value:src.totals?.phase==="ready"?money.sum(received,"receivedMinor"):null,sub:fill(t.receipts,receiptsToday(received))+givenBack(received,money,t.givenBack),icon:Banknote,tone:"ok",href:billingHref(statuses,"reports"),why:stateWhy(ph("totals"),t)},
    {key:"collect",label:t.toCollect,value:src.unpaid?.phase==="ready"?(cut?t.atLeast+" ":"")+money.sum(unpaid,"patientDueMinor"):null,sub:fill(t.fromPatients,cut?patients+"+":patients),icon:Coins,tone:"warn",href:desk,why:stateWhy(ph("unpaid"),t)},
    {key:"supervisor",label:t.waitingSupervisor,value:joined(src.refunds,src.discounts)==="ready"?mine:null,sub:t.myRequests,icon:Clock,href:refundHref,why:stateWhy(joined(src.refunds,src.discounts),t)}]}/>
-  <Card id="quick" title={t.quick} t={t}>
-   <ul className={styles.quick}>{quick.filter(q=>q[3]).map(([k,I,label,href])=><li key={k}><NavLink href={href!} className={styles.qa} data={k}><I aria-hidden="true"/><span>{label}</span></NavLink></li>)}</ul>
-  </Card>
   <div className={styles.grid3}>
    <Card id="next" title={t.nextToPay} href={desk} t={t}>
     <ReadState phase={ph("unpaid")} t={t} onRetry={refresh}/>
@@ -105,6 +102,7 @@ export function CashierHomeView({lang,statuses,who,staffId,now,src,refresh}:{lan
     <Card id="shift" title={t.myShift} href={shiftHref} t={t}>
      <ReadState phase={ph("shifts")} t={t} onRetry={refresh} room="6rem"/>
      {src.shifts?.phase==="ready"&&(myShift?<>
+      {shiftSince&&<Line a={t.shiftOpenSince} b={shiftSince}/>}
       <Line a={t.startAmount} b={money.one(myShift.openingFloatMinor,myShift.currency)}/>
       <Line a={t.cashTaken} b={money.one(num(myShift.expectedCashMinor)-num(myShift.openingFloatMinor),myShift.currency)}/>
       <Line a={t.inDrawer} b={money.one(myShift.expectedCashMinor,myShift.currency)} total/></>

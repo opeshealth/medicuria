@@ -172,8 +172,13 @@ test("both prescribing screens let the prescriber choose the route and make them
   assert.match(ui,/<RoutePicker /,f);assert.match(ui,/<AllergyReading /,f);assert.match(ui,/allergyRead\.ready/,f);assert.match(ui,/allergyRead\.digest/,f);
   assert.match(ui,/routeSystem:"",routeCode:""/,f+": another medicine clears the route");
  }
- // Nothing is chosen for the prescriber: the only writer of the value is the select, and an empty choice stays first.
- assert.equal((route.match(/onChange\(/g)??[]).length,1);assert.match(route,/<option value="">\{t\.pick\}/);
+ // Nothing is chosen for the prescriber: the writer of the value is the select, and an empty choice stays first.
+ // Changed 28 December 2026 (launch test D5, "pre-fill the route from the medicine"): a second writer exists behind `prefill`, which only the
+ // consultation form asks for. It writes once for a medicine, only into an empty field, and only a route the approved rules allow for it.
+ assert.equal((route.match(/onChange\(/g)??[]).length,2);assert.match(route,/<option value="">\{t\.pick\}/);
+ assert.match(route,/if\(!prefill\|\|!now\?\.routes\|\|filled\.current===ask\)return;\r?\n  filled\.current=ask;\r?\n  if\(value\)return;/);
+ assert.match(route,/const own=choices\.find\(c=>c\.code\.toUpperCase\(\)===entryRoute\.toUpperCase\(\)\)\?\?\(choices\.length===1\?choices\[0\]:undefined\);/);
+ assert.doesNotMatch(read("apps/web/components/medication/MedicationWorkbench.tsx"),/<RoutePicker [^\n]*\bprefill\b/);
  assert.match(allergy,/if\(!check\)onChoice\(\{ready:false\}\)/,"unread allergies never allow signing");
  assert.doesNotMatch(read("apps/web/components/consultation/ConsultationDrawers.tsx"),/service checks allergies|system checks allergies|vérifie les allergies/);
 });

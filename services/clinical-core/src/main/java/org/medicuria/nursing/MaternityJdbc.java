@@ -185,11 +185,13 @@ public final class MaternityJdbc {
  // ---------------------------------------------------------------- pregnancies
  private static final String PREG="SELECT p.pregnancy_id AS \"pregnancyId\",p.patient_id AS \"patientId\",p.gravida,p.para,COALESCE(dd.due_date,p.due_date) AS \"dueDate\",COALESCE(bg.blood_group,p.blood_group) AS \"bloodGroup\",p.registered_at AS \"registeredAt\","
   +"EXISTS (SELECT 1 FROM maternity_labours dl WHERE dl.pregnancy_id=p.pregnancy_id AND dl.state='DELIVERED') AS delivered,pc.reason AS \"closeReason\",pc.note AS \"closeNote\",pc.closed_at AS \"closedAt\","
-  +"b.hiv_status AS \"hivStatus\",b.risk AS risk,COALESCE(b.version,0) AS \"backgroundVersion\" FROM maternity_pregnancies p LEFT JOIN maternity_pregnancy_closures pc ON pc.tenant_id=p.tenant_id AND pc.facility_id=p.facility_id AND pc.pregnancy_id=p.pregnancy_id "
+  +"b.hiv_status AS \"hivStatus\",b.risk AS risk,COALESCE(b.version,0) AS \"backgroundVersion\",COALESCE(lv.alert,false) AS \"lastVisitAlert\" FROM maternity_pregnancies p LEFT JOIN maternity_pregnancy_closures pc ON pc.tenant_id=p.tenant_id AND pc.facility_id=p.facility_id AND pc.pregnancy_id=p.pregnancy_id "
   +"LEFT JOIN LATERAL (SELECT x.hiv_status,x.risk,x.version FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id ORDER BY x.version DESC LIMIT 1) b ON true "
   // Not known at registration, added later (V1242): the latest version that names it.
   +"LEFT JOIN LATERAL (SELECT x.due_date FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.due_date IS NOT NULL ORDER BY x.version DESC LIMIT 1) dd ON true "
-  +"LEFT JOIN LATERAL (SELECT x.blood_group FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.blood_group IS NOT NULL ORDER BY x.version DESC LIMIT 1) bg ON true ";
+  +"LEFT JOIN LATERAL (SELECT x.blood_group FROM maternity_pregnancy_background x WHERE x.pregnancy_id=p.pregnancy_id AND x.blood_group IS NOT NULL ORDER BY x.version DESC LIMIT 1) bg ON true "
+  // Launch test MA1: the latest antenatal visit was outside the hospital's limits (judged and stamped when it was written), so the lists mark the risk.
+  +"LEFT JOIN LATERAL (SELECT x.alert FROM maternity_antenatal_visits x WHERE x.pregnancy_id=p.pregnancy_id ORDER BY x.visited_at DESC LIMIT 1) lv ON true ";
  /** The latest 200 pregnancies, or those of one patient. Needs maternity:read. */
  public Map<String,Object> pregnancies(TrustedAccessContext a,UUID patient){
   read(a);

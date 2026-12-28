@@ -165,6 +165,19 @@ public class InsuranceRegisterStore{
   event(a,derived(key,"coverage"),id,"coverage","created","ACTIVE",1,false);
   return "CREATED";
  }
+ /**
+  * The validity of a cover check (f4 to f5): two real dates, the end not before the start. Null when one is not written. The database checks the same
+  * (V1302), so no cover is accepted with an end before its start.
+  */
+ static java.time.LocalDate[] validity(Map<String,?> f){
+  Object from=f.get("f4"),to=f.get("f5");
+  if(from==null||to==null)return null;
+  java.time.LocalDate first,last;
+  try{first=java.time.LocalDate.parse(String.valueOf(from));last=java.time.LocalDate.parse(String.valueOf(to));}
+  catch(java.time.format.DateTimeParseException e){throw new Problem("invalid_dates");}
+  if(last.isBefore(first))throw new Problem("invalid_dates");
+  return new java.time.LocalDate[]{first,last};
+ }
  /** On a claim: why a charge that another claim holds is asked for again. No drawn form has this field; the page shows it on the record. */
  private static final String AGAIN="f9";
  /**
@@ -209,6 +222,7 @@ public class InsuranceRegisterStore{
    for(String k:req.replaceAll("[{}]","").split(","))if(!k.isBlank()&&!f.containsKey(k.strip()))throw new Problem("field_required_"+k.strip());
    String amountField=(String)d.get("amount_field");
    if(amountField!=null&&f.containsKey(amountField)&&r.amountMinor()==null)throw new Problem("invalid_amount");
+   if("eligibility".equals(sc))validity(f);
    UUID payer=null;
    // On a record that follows another, f1 is a date or a version, never the insurer.
    if(f.containsKey("f1")&&!FOLLOWS.containsKey(sc)){
@@ -232,7 +246,7 @@ public class InsuranceRegisterStore{
   * person must act. The single-person setting in force is stamped on the step row, so the database can check the same rule.
   */
  public Reply step(Actor a,UUID key,UUID id,StepRequest r){
-  today(a);   // the zone may come from another service: asked before the transaction, then kept for a minute
+  java.time.LocalDate day=today(a);   // the zone may come from another service: asked before the transaction, then kept for a minute
   if(r==null||r.step()==null||!r.step().matches("a[0-9]"))throw new Problem("invalid_transition");
   String note=r.note()==null||r.note().isBlank()?null:r.note().strip();
   if(note!=null&&(note.length()>500||note.chars().anyMatch(c->c<32&&c!='\n')))throw new Problem("invalid_reason");
@@ -256,6 +270,12 @@ public class InsuranceRegisterStore{
    if((r.outcome()!=null&&!answers)||(r.amountMinor()!=null&&!answers&&!(decides&&"a1".equals(r.step()))))throw new Problem("invalid_request");
    boolean second=Boolean.TRUE.equals(tr.get("second_person"));
    if(Boolean.TRUE.equals(tr.get("reason_required"))&&note==null)throw new Problem("reason_required");
+   // "Record covered" says the patient is covered on the hospital's day: a validity that is not two dates in order, or that does not hold today, is refused.
+   if("eligibility".equals(sc)&&"a0".equals(r.step())){
+    var valid=validity(decode(String.valueOf(c.get("fields"))));
+    if(valid==null)throw new Problem("invalid_dates");
+    if(day.isBefore(valid[0])||day.isAfter(valid[1]))throw new Problem("cover_not_valid_today");
+   }
    UUID creator=(UUID)c.get("created_by"),previous=(UUID)c.get("last_actor");
    // The approval of a claim follows its own setting. Every other second-person step (the write-off of an appeal) keeps the general one.
    boolean single="claims".equals(sc)&&"a1".equals(r.step())?!claimSecondPerson(a):singlePersonNow(a);

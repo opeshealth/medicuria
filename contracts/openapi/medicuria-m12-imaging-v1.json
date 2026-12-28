@@ -150,7 +150,8 @@
           ]
          },
          "screeningAnswers": {
-          "type": "object"
+          "type": "object",
+          "description": "One answer for each question of the ACTIVE screening protocol of the modality, by question code; a question left blank is refused with 422 screening_incomplete. The questions are content.questions (a code, or an object with a code); without that list, every key of the content is a question except title and source, which describe the protocol and are never asked."
          },
          "screeningConfirmReason": {
           "type": "string",

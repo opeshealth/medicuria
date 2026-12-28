@@ -24,6 +24,7 @@ import {dayWindow} from "../../../lib/dashboards/office.mjs";
 import {readTwice} from "../../../lib/read-again.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
 import {typeDateInput} from "../../../lib/date-input";
+import {phoneProblem} from "../../../lib/consultation/desk-checks.mjs";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -39,7 +40,7 @@ const W={
   takenNow:"That time is already taken",overlap:"It overlaps another slot",
   past:"That date has passed",taken:"No open clinic slot of this service starts at that time",timesFailed:"The free times could not be read.",noTimes:"No free time on this day. Choose another day.",timesLoading:"Reading the free times…",timesFirst:"Choose the service and the date first.",retry:"Retry",
   mergeRefused:"The request of {d} to merge with {n} was refused: {r}.",endBefore:"The end date is before the start date",endAfter:"The end must be after the start",
-  patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
+  badPhone:"Write the phone number in digits only, 6 to 15 of them, with or without + in front. Put / between two numbers",patient:"Patient",proof:"Identity checked with",proofs:["Identity document","Hospital card","Guardian","Known patient, date of birth asked"],proofDob:"Date of birth told by the patient",proofOff:"The record has no name and date of birth to ask for",docType:"Type of document",numType:"Type of number",numValue:"Number on the card",relation:"Relationship to the patient",relations:["Mother","Father","Legal guardian","Next of kin"],
   service:"Service",date:"Date",time:"Time",reason:"Reason",book:"Book",newAppt:"New appointment",checkFirst:"Check who the patient is before booking.",
   moveTitle:"Move {n}",newDate:"New date",newTime:"New time",moveReason:"Reason for moving",moveReasons:["Patient asked","Doctor not available","Hospital closed"],
   cancelTitle:"Cancel {n} at {t}",cancelReasons:["Patient asked","Doctor not available","Booked twice"],cancelAppt:"Cancel appointment",
@@ -65,7 +66,7 @@ const W={
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
   past:"Cette date est passée",taken:"Aucun créneau ouvert de ce service ne commence à cette heure",timesFailed:"Les heures libres n’ont pas pu être lues.",noTimes:"Aucune heure libre ce jour-là. Choisissez un autre jour.",timesLoading:"Lecture des heures libres…",timesFirst:"Choisissez d’abord le service et la date.",retry:"Réessayer",
   mergeRefused:"La demande du {d} de fusion avec {n} a été refusée : {r}.",endBefore:"La date de fin est avant la date de début",endAfter:"La fin doit être après le début",
-  patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
+  badPhone:"Écrivez le numéro de téléphone en chiffres seulement, de 6 à 15, avec ou sans + devant. Mettez / entre deux numéros",patient:"Patient",proof:"Identité contrôlée avec",proofs:["Pièce d’identité","Carte de l’hôpital","Tuteur","Patient connu, date de naissance demandée"],proofDob:"Date de naissance dite par le patient",proofOff:"Le dossier n’a pas de nom et de date de naissance à demander",docType:"Type de document",numType:"Type de numéro",numValue:"Numéro sur la carte",relation:"Lien avec le patient",relations:["Mère","Père","Tuteur légal","Proche"],
   service:"Service",date:"Date",time:"Heure",reason:"Motif",book:"Réserver",newAppt:"Nouveau rendez-vous",checkFirst:"Vérifiez qui est le patient avant de réserver.",
   moveTitle:"Déplacer {n}",newDate:"Nouvelle date",newTime:"Nouvelle heure",moveReason:"Motif du déplacement",moveReasons:["Demande du patient","Médecin indisponible","Hôpital fermé"],
   cancelTitle:"Annuler {n} à {t}",cancelReasons:["Demande du patient","Médecin indisponible","Réservé deux fois"],cancelAppt:"Annuler le rendez-vous",
@@ -99,12 +100,14 @@ function Actions({t,ok,icon:I=Check,busy,onCancel,onRun}:{t:WT;ok:string;icon?:L
 /* id: optional stable field id (test hook and label target).
    aria-label: the wrapping <label> would otherwise name the list "<label> <chosen option>" (e.g. "Service Choose"); screen readers
    and getByLabel(label,{exact:true}) need the field name alone. */
-function Sel({t,label,value,onChange,options,off,offWhy,id}:{id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string}){
- return <Field label={label}><select id={id} aria-label={label} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
+/** R15: a needed field shows a star after its label. The star is hidden from the field's name, so "Service" stays "Service" for a screen reader. */
+const Needed=({label,need}:{label:string;need?:boolean})=><>{label}{need&&<span aria-hidden="true" data-reception-needed=""> *</span>}</>;
+function Sel({t,label,value,onChange,options,off,offWhy,id,need}:{id?:string;t:WT;label:string;value:string;onChange:(v:string)=>void;options:([string,string]|[string,string,boolean])[];off?:boolean;offWhy?:string;need?:boolean}){
+ return <Field label={<Needed label={label} need={need}/>}><select id={id} aria-label={label} aria-required={need||undefined} className="in" value={value} disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}>
   <option value="">{t.choose}</option>{options.map(([v,l,dis])=><option key={v} value={v} disabled={dis}>{l}</option>)}</select></Field>;
 }
-function Text({label,value,onChange,type="text",off,offWhy,id,field}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string}){
- return <Field label={label}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
+function Text({label,value,onChange,type="text",off,offWhy,id,field,need}:{id?:string;field?:string;label:string;value:string;onChange:(v:string)=>void;type?:string;off?:boolean;offWhy?:string;need?:boolean}){
+ return <Field label={<Needed label={label} need={need}/>}><DateInput id={id} data-point-field={field} className="in" type={type} value={value} aria-required={need||undefined} autoComplete="off" disabled={off} title={off?offWhy:undefined} aria-description={offWhy} onChange={e=>onChange(e.target.value)}/></Field>;
 }
 /** A form's refusal, inside its card on the line above the buttons (RA5: under the card, away from Save, it read as "nothing happened").
  *  need: the start of a "Fill in: ..." message; such a message also moves to the empty field it names, else to the first empty field of the form. */
@@ -114,7 +117,7 @@ function Error({text,need}:{text:string;need?:string}){
   if(!text||!need||!text.startsWith(need))return;
   const empty=[...(ref.current?.closest("[data-reception-form]")?.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>("input,select,textarea")??[])]
    .filter(x=>!x.disabled&&x.type!=="hidden"&&x.type!=="checkbox"&&!x.value);
-  const named=empty.find(x=>{const label=(x.getAttribute("aria-label")||x.closest("label")?.textContent||"").trim();return !!label&&text.includes(label);});
+  const named=empty.find(x=>{const label=(x.getAttribute("aria-label")||x.closest("label")?.textContent||"").replace(/\s*\*\s*$/,"").trim();return !!label&&text.includes(label);});
   (named??empty[0])?.focus();
  },[text,need]);
  return text?<p ref={ref} className="cx-note urg w" role="alert" data-reception-form-error="">{text}</p>:null;
@@ -153,7 +156,7 @@ async function slotAt(resourceId:string,date:string,time:string,t:WT,timeZone?:s
  return hit?{id:hit.slotId}:{problem:t.taken};
 }
 /** The free times of the chosen service and day. A time chosen for another day is dropped when this day does not offer it. */
-function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void}){
+function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange,need}:{t:WT;label:string;id?:string;resourceId?:string;date:string;value:string;timeZone?:string|null;onChange:(v:string)=>void;need?:boolean}){
  const [times,setTimes]=useState<string[]|null|"loading">("loading"),[again,setAgain]=useState(0);
  const now=useRef({value,onChange});now.current={value,onChange};
  const ready=!!resourceId&&/^\d{4}-\d{2}-\d{2}$/.test(date);
@@ -164,7 +167,7 @@ function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;la
   return()=>{live=false;};},[ready,resourceId,date,timeZone,again]);
  const list=ready&&Array.isArray(times)?times:[];
  const said=!ready?t.timesFirst:times==="loading"?t.timesLoading:times===null?t.timesFailed:list.length?"":t.noTimes;
- return <Field label={label}><select id={id} aria-label={label} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
+ return <Field label={<Needed label={label} need={need}/>}><select id={id} aria-label={label} aria-required={need||undefined} className="in" value={list.includes(value)?value:""} disabled={!list.length} onChange={e=>onChange(e.target.value)}>
    <option value="">{t.choose}</option>{list.map(x=><option key={x} value={x}>{x}</option>)}</select>
   {said&&<small role="status">{said}</small>}
   {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
@@ -235,11 +238,14 @@ function ProofFields({t,lang,value,onChange}:{t:WT;lang:Lang;value:ProofInput;on
  const set=(k:keyof ProofInput)=>(v:string)=>onChange({...value,[k]:v});
  const kind=value.proof?PROOF_KINDS[Number(value.proof)]:null;
  return <>
-  <Sel t={t} label={t.proof} value={value.proof} onChange={v=>onChange({...NO_PROOF,proof:v})} options={t.proofs.map((p,k)=>[String(k),p,!!accepted&&!accepted.includes(PROOF_KINDS[k])] as [string,string,boolean])}/>
-  {kind==="DEMOGRAPHICS"&&<Text label={t.proofDob} type="date" value={value.dob} onChange={set("dob")}/>}
-  {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
-  {kind==="MRN"&&<><Sel t={t} label={t.numType} value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} value={value.value} onChange={set("value")}/></>}
-  {kind==="GUARDIAN"&&<Sel t={t} label={t.relation} value={value.relation} onChange={set("relation")} options={t.relations.map((x,k)=>[RELATION_CODES[k],x] as [string,string])}/>}
+  <Sel t={t} label={t.proof} need value={value.proof} onChange={v=>onChange({...NO_PROOF,proof:v})} options={t.proofs.map((p,k)=>[String(k),p,!!accepted&&!accepted.includes(PROOF_KINDS[k])] as [string,string,boolean])}/>
+  {/* R16: what a check needs stands on a line of its own, so the boxes after it (Service, Date, Time) keep their places while the form is filled in. */}
+  {kind&&<div className="w cx-fields" data-reception-proof-more={kind}>
+   {kind==="DEMOGRAPHICS"&&<Text label={t.proofDob} need type="date" value={value.dob} onChange={set("dob")}/>}
+   {kind==="DOCUMENT"&&<Sel t={t} label={t.docType} need value={value.document} onChange={set("document")} options={documentTypes(rules?.documentTypes??"").map(d=>[d.code,d[lang]] as [string,string])}/>}
+   {kind==="MRN"&&<><Sel t={t} label={t.numType} need value={value.code} onChange={set("code")} options={activeCodes(codes,"IDENTIFIER").map(c=>[c.code,lang==="fr"?c.labelFr:c.labelEn] as [string,string])}/><Text label={t.numValue} need value={value.value} onChange={set("value")}/></>}
+   {kind==="GUARDIAN"&&<Sel t={t} label={t.relation} need value={value.relation} onChange={set("relation")} options={t.relations.map((x,k)=>[RELATION_CODES[k],x] as [string,string])}/>}
+  </div>}
  </>;
 }
 /** The drawn Service list: the active services (clinics and imaging) by name in the page language, the code while a service has no name.
@@ -263,10 +269,11 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  useEffect(()=>{if(only)setF(s=>s.as?s:{...s,as:only});},[only]);
  async function run(){
   if(f.an&&!proof.proof){setError(t.need+t.proof);return;}
-  const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time],["aw",t.reason]].find(([k])=>!f[k as keyof typeof f].trim());
-  if(miss){setError(t.need+miss[1]);return;}
+  // R15: every missing field is named at once, in the order of the form. The reason is not needed: the scheduling contract (Booking.reason) takes it as an option.
+  const miss=[["an",t.patient],["as",t.service],["ad",t.date],["at",t.time]].filter(([k])=>!f[k as keyof typeof f].trim()).map(x=>x[1]);
+  if(miss.length){setError(t.need+miss.join(", "));return;}
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
-  // Every drawn field is needed, the reason too; the scheduling contract (Booking.reason) takes 2 to 500 characters.
+  // A reason that is written is 2 to 500 characters (Booking.reason).
   const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
   setBusy(true);setError("");
   try{
@@ -285,9 +292,9 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
-  <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
-  <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
+  <Sel id="rx-book-service" t={t} label={t.service} need value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
+  <Text id="rx-book-date" label={t.date} need type="date" value={f.ad} onChange={set("ad")}/>
+  <FreeTimes id="rx-book-time" t={t} label={t.time} need resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
  <Error text={error} need={t.need}/></FormCard></>;
 }
@@ -441,6 +448,8 @@ export function CorrectForm({patientId,detail,phone,t,onDone}:{patientId:string;
   if(!f.cn.trim()){setError(t.need+t.fullName);return;}if(!f.cs){setError(t.need+t.sex);return;}if(!f.cr){setError(t.need+t.reason);return;}
   if(!f.ck){setError(t.tick);return;}
   const dob=f.cd.trim()?isoOf(f.cd):null;if(f.cd.trim()&&!dob){setError(t.badDob);return;}
+  // R4: a new phone number is checked before anything is sent; the number already on the record is left as it is.
+  if(f.cp.trim()!==phone&&phoneProblem(f.cp)){setError(t.badPhone);return;}
   // A birth date is exact, an age is about: only one of the two is kept.
   const age=dob||!f.ca.trim()?null:Number(f.ca.trim());if(age!==null&&!(Number.isInteger(age)&&age>=0&&age<=130)){setError(t.badAge);return;}
   const nameCh=f.cn.trim()!==(detail.legalName??""),dobCh=(dob??null)!==(detail.dateOfBirth??null),sexCh=f.cs!==(detail.administrativeSex??""),langCh=f.cl!==detail.language,ageCh=age!==(detail.dateOfBirth?null:detail.estimatedAgeYears??null);

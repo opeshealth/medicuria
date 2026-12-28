@@ -55,12 +55,12 @@ public class HrPendingDecisions {
   });
  }
  /**
-  * The names of the staff by their sign-in identity: GET /api/v1/hr/staff-directory with the person's own HR token, so HR decides whether they may
-  * read it. Empty: HR could not be read. The list is longer than the others (up to 2,000 people), so it has its own bound.
+  * The names of the staff by their sign-in identity: GET /api/v1/hr/staff-names with the person's own HR token: the read every member of
+  * staff may use (name and job only), so a cashier's paper names the cashier. Empty: HR could not be read. The list is longer than the others (up to 2,000 people), so it has its own bound.
   */
  public Optional<Map<UUID,String>> staffNames(UUID actor,String hrToken){
   if(!subjectIs(actor,hrToken))return Optional.empty();
-  return read("/api/v1/hr/staff-directory",hrToken,MAX_DIRECTORY).map(items->{
+  return read("/api/v1/hr/staff-names",hrToken,MAX_DIRECTORY).map(items->{
    Map<UUID,String> out=new HashMap<>();
    for(JsonNode i:items){
     // HR writes its fields as displayName and userRef (its Db.row), like every other answer read here.

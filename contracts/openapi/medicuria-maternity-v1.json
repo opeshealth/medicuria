@@ -260,7 +260,8 @@
           "items": {
            "type": "array",
            "items": {
-            "type": "object"
+            "type": "object",
+            "description": "One pregnancy. lastVisitAlert is true when her latest antenatal visit was outside the hospital's limits (blood pressure, fetal heart), as judged when the visit was written."
            }
           },
           "truncated": {

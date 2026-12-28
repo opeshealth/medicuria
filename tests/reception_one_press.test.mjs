@@ -40,7 +40,8 @@ const fill=async(p,{consent="",why="Fever"}={})=>{const set=(q,v)=>change(p.host
  await set("#rx-reg-fn","Person");await set("#rx-reg-gn","New");await set("#rx-reg-dob","01/02/1990");
  const sex=[...p.host.querySelectorAll("select")].find(x=>[...x.options].some(o=>o.value==="female"));await change(sex,"female");
  await set("[data-reception-id-type]","NONE");if(consent)await set("[data-reception-consent]",consent);if(why)await set("[data-reception-visit-reason]",why);};
-const send=async p=>{await press(p.host.querySelector("[data-reception-save-send]"));for(let i=0;i<8;i++)await settle();};
+/** Launch test R5 (28 December 2026): an empty consent is asked about once, in words, and the same press again saves without it. */
+const send=async(p,button="[data-reception-save-send]")=>{for(const turn of [1,2]){await press(p.host.querySelector(button));for(let i=0;i<8;i++)await settle();if(turn===2||!p.host.querySelector("[data-reception-consent-ask]"))return;}};
 
 test("a new patient: one page and one press make the record, the arrival, the link and the way to the cashier",async()=>{
  const s=hospital(),p=await page(s);
@@ -57,7 +58,7 @@ test("a new patient: one page and one press make the record, the arrival, the li
 test("a missing reason is said before anything is recorded; Save only makes no visit",async()=>{
  const s=hospital(),p=await page(s);await fill(p,{why:""});await send(p);
  assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/Write the reason for the visit/);
- await press(p.host.querySelector("[data-reception-save-patient]"));for(let i=0;i<8;i++)await settle();
+ await send(p,"[data-reception-save-patient]");
  assert.deepEqual(s.names(),["record"]);assert.match(p.host.textContent,/No visit was opened today/);
 });
 for(const [name,step] of [["the arrival","arrival"],["the link","identify"]])test("the answer about "+name+" is lost: one button finishes, with one record and one arrival",async()=>{
@@ -79,12 +80,12 @@ const withPhone=async(fail,phone="677 00 00 00")=>{
  s.answer=(url,init)=>url.includes("/registry/proxy/attribute-codes")?{body:{items:[{codeId:"1",codeKind:"CONTACT_USE",code:"PHONE",labelEn:"Phone",labelFr:"Téléphone",issuerRequired:false,status:"ACTIVE"}]}}:answer(url,init);
  const p=await page(s);await fill(p);await change(p.host.querySelector("#rx-reg-ph"),phone);await send(p);return {s,p};};
 test("a phone the service refuses is offered again: corrected, it is sent as a new command, and the visit was not held back",async()=>{
- const {s,p}=await withPhone((n,turn)=>n==="detail"&&turn===1?{status:400,body:{error:"invalid_request"}}:null,"677 abc");
+ const {s,p}=await withPhone((n,turn)=>n==="detail"&&turn===1?{status:400,body:{error:"invalid_request"}}:null,"677 11 22 3");
  assert.equal([...s.arrivals.values()][0].patientId,NEW,"the patient is already on the way");
- assert.match(p.host.textContent,/Still missing: Phone/);const field=p.host.querySelector("[data-reception-rest-part=CONTACT]");assert.equal(field?.value,"677 abc");
+ assert.match(p.host.textContent,/Still missing: Phone/);const field=p.host.querySelector("[data-reception-rest-part=CONTACT]");assert.equal(field?.value,"677 11 22 3");
  await change(field,"677 11 22 33");await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
  const sent=s.calls.filter(c=>c.name==="detail").map(c=>c.body);
- assert.deepEqual(sent.map(b=>b.value),["677 abc","677 11 22 33"]);assert.notEqual(sent[0].commandId,sent[1].commandId);
+ assert.deepEqual(sent.map(b=>b.value),["677 11 22 3","677 11 22 33"]);assert.notEqual(sent[0].commandId,sent[1].commandId);
  assert.deepEqual(["record","arrival","identify"].map(n=>s.calls.filter(c=>c.name===n).length),[1,1,1]);assert.equal(p.host.querySelector("[data-reception-rest]"),null);
 });
 test("a phone whose answer was lost goes again with the same command; a refused one that is emptied is left out",async()=>{
@@ -97,7 +98,7 @@ test("a phone whose answer was lost goes again with the same command; a refused 
 });
 test("a visit the service refuses is corrected and sent without a second record",async()=>{
  const s=hospital({fail:(n,turn)=>n==="arrival"&&turn===1?{status:409,body:{code:"point_inactive"}}:null}),p=await page(s,{points:[point(POINT,"General"),point(OTHER,"Children")]});
- await fill(p);await send(p);await change(p.host.querySelector("[data-reception-service-point]"),OTHER);
+ await fill(p);await change(p.host.querySelector("[data-reception-service-point]"),POINT);await send(p);await change(p.host.querySelector("[data-reception-service-point]"),OTHER);
  await press(p.host.querySelector("[data-reception-finish-rest]"));for(let i=0;i<8;i++)await settle();
  assert.equal(s.calls.filter(c=>c.name==="record").length,1);assert.equal([...s.arrivals.values()][0]?.pointId,OTHER);
 });
@@ -143,9 +144,9 @@ test("a sign the service refuses in the reason is said before anything is record
  const s=hospital(),p=await page(s);await fill(p,{why:"Fever > 39"});await send(p);
  assert.deepEqual(s.names(),[]);assert.match(p.host.textContent,/without the signs/);
 });
-test("an emergency room is never the consultation that stands chosen, although it is first in the alphabet",async()=>{
+test("with more than one consultation none stands chosen: neither the emergency room nor the first of the alphabet (launch test R1)",async()=>{
  const s=hospital(),p=await page(s,{points:[point(OTHER,"Emergency consultation"),point(POINT,"General consultation 1")]});
- assert.equal(p.host.querySelector("[data-reception-service-point]").value,POINT);
+ assert.equal(p.host.querySelector("[data-reception-service-point]").value,"");
 });
 test("no consultation fee is set: the desk says that the patient went to triage, not to the cashier",async()=>{
  const s=hospital(),was=s.answer;s.answer=(url,init)=>{const r=was(url,init);if(url.endsWith("/identify"))Object.assign([...s.arrivals.values()][0],{paymentState:"FEE_NOT_CONFIGURED"});return r;};

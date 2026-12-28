@@ -26,6 +26,9 @@ Takes imaging orders straight from the doctor, schedules rooms, records the exam
 - A corrected name, birth date or sex is sent to the scanner's worklist again.
 - A scan without a report is told to the doctor after a set time. The doctor who asked is told that the report is ready. A critical finding is followed by a timer until somebody confirms it.
 - New orders for a patient who has died are refused.
+- The radiographer and the radiologist read the patient's allergies (they give contrast); they do not record them. Jobs installed earlier receive the right from `job_roles_added_rights_v6.sql` (28 December 2026).
+- The safety questions of an examination are the questions of its approved protocol. The name of the protocol and the source of its wording (`title`, `source`) are never asked; the form and the service read the protocol the same way. A protocol saved without questions asks none: the head of imaging approves one with the hospital's questions (first-day set-up offers the pregnancy question for X-ray).
+- A report that was signed and sent is shown as it was sent until the verifier accepts it or sends it back. A plain X-ray is asked its dose-area product only, not CT dose values.
 - Printed here: radiology report.
 
 ## Screens

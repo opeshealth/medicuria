@@ -76,7 +76,11 @@ test("the quantity to hand over is counted as the medicine is sold, and another 
   assert.match(otherUnitAsked("TABLET", "pack B/25", "en"), /as it is sold \(sold per box of 25\)/); assert.match(otherUnitAsked("TABLET", "", "fr"), /tel qu’il est vendu\. Dans/);
   assert.match(readFileSync("apps/web/components/consultation/ConsultationDrawers.tsx", "utf8"), /id="cvw-rx-n" lang=\{locale\} preset=\{PACK_UNIT\}/);
   const picker = readFileSync("apps/web/components/medication/TerminologyPicker.tsx", "utf8");
-  assert.match(picker, /preset&&quiet&&!code&&/, "a unit a person chose is never replaced"); assert.match(picker, /concepts\.items\.some\(c=>c\.code===preset\)/, "only a published value");
+  // Changed 28 December 2026 (launch test D5): the field may be given several codes for one unit ("MG", "mg"), so the value is looked up in the
+  // published list whatever its capitals. The two rules are the same: only into an empty field, only a value the published list holds.
+  assert.match(picker, /presetCode=preset&&!code\?held\(/, "a unit a person chose is never replaced");
+  assert.match(picker, /const ready=quiet&&concepts\?\.kind==="ok"&&concepts\.systemUri===own\?\.systemUri\?concepts\.items:null;/, "only the one published list that fits");
+  assert.match(picker, /const c=ready\?\.find\(x=>x\.code\.toUpperCase\(\)===want\.toUpperCase\(\)\);if\(c\)return c\.code;/, "only a published value, written as the list writes it");
 });
 
 test("a hospital that is not set up yet is named as the reason, never a passing failure", () => {

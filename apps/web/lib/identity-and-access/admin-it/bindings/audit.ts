@@ -4,6 +4,7 @@
  */
 import {call as audit} from "../../../audit/client";
 import {stateWord as word} from "../../../../components/reliability/state-words";
+import {whatOf} from "../../../audit/activity";
 import {allPages,listOf,row,s,when,stateOf,type ReadResult,type Plain,type Binding} from "./shared";
 
 const auditList=async(path:string,limit:number):Promise<ReadResult>=>listOf(await audit<unknown>("GET",path,{query:{limit}}) as Plain);
@@ -11,10 +12,14 @@ const auditPages=(path:string):Promise<ReadResult>=>allPages(async(limit,offset)
 
 export const AUDIT:Binding={
  read:()=>auditList("events",100),
- map:(r,ctx)=>row(s(r.id),"CHECKED",{who:ctx.who(r.source_actor),action:word(ctx.lang,r.action),patient:ctx.patient(r.subject_ref),
-   outcome:word(ctx.lang,r.outcome),at:when(r.recorded_at,ctx.lang),policy:"",corr:"",integrity:""},
-  {title:ctx.who(r.source_actor),at:s(r.recorded_at)}),
+ // Who (name, staff ID, job), what in plain words, about which patient or record, and when it happened.
+ map:(r,ctx)=>{const who=ctx.actor?ctx.actor(r.source_actor,r.action):ctx.who(r.source_actor);
+  return row(s(r.id),"CHECKED",{who,action:whatOf(s(r.action),ctx.lang),patient:(ctx.record??ctx.patient)(r.subject_ref),
+   outcome:word(ctx.lang,r.outcome),at:when(r.occurred_at??r.recorded_at,ctx.lang),policy:"",corr:"",integrity:""},
+  {title:who,at:s(r.recorded_at)});},
  patientRefs:r=>[r.subject_ref],
+ actorRefs:r=>[r.source_actor,r.subject_ref],
+ columns:["at","who","action","patient","outcome"],
  why:["Flagging an entry for follow-up has no service step yet: audit entries are only added.",
   "Signaler une écriture pour suivi n’a pas encore d’étape côté service : le journal n’a que des ajouts."],
  tools:{verify:async items=>{

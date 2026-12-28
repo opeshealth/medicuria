@@ -4,7 +4,7 @@ import {askWithArrivingRights} from "../../../../../lib/identity-and-access/arri
 import {readBoundedBody} from "../../../../../lib/bounded-body";
 import {NextRequest,NextResponse} from "next/server";
 import {OPS_COOKIE,opsCheckCsrf,opsCheckOrigin,opsConfig} from "../../../../../lib/operations-auth";
-import {isAllowed,isSafeSegments,safeQuery,upstreamPath,isSettingsChange} from "../../../../../lib/billing-and-cashier/proxy-policy";
+import {isAllowed,isSafeSegments,namesStaff,safeQuery,upstreamPath,isSettingsChange} from "../../../../../lib/billing-and-cashier/proxy-policy";
 import {BILLING_FIELDS,plainFields} from "../../../../../lib/plain-label.mjs";
 
 /**
@@ -61,7 +61,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   catch{/* insurance cannot be asked here: billing keeps the share and marks it as not checked */}
  }
  // A printed paper names the cashier: billing reads the staff register with the person's own HR token. Without it the paper says that the name is not available.
- if(method==="POST"&&path.startsWith("print/")&&!path.startsWith("print/templates")){
+ if(method==="POST"&&namesStaff(path)){
   try{const hr=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"hr");if(hr.ok&&hr.token&&hr.token.length>=80&&hr.token.length<=16000)headers["X-Medicuria-Hr-Token"]=hr.token;}
   catch{/* HR is not configured here: the paper is printed all the same */}
  }

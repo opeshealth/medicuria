@@ -9,6 +9,8 @@ import {BINDINGS,type Ctx} from "../../../lib/identity-and-access/admin-it/bindi
 import type {Bi} from "../../../lib/identity-and-access/admin-it/spec-types";
 import type {Lang,Row} from "../../../lib/identity-and-access/admin-it/model";
 import {useWho} from "../AccessFrame";
+import {useActorNames} from "../../audit/use-actor-names";
+import {actorLine} from "../../../lib/audit/actor-line";
 
 export type Phase="loading"|"ready"|"signin"|"forbidden"|"error"|"offline"|"off"|"none";
 export type Read={phase:Phase;raws:Record<string,unknown>[];stepsUnread?:"forbidden"|"error";cut?:boolean;/** What the page could not read beside its list. */missing?:Bi};
@@ -41,7 +43,15 @@ export function useAdminData(pages:string[]){
  useAutoRefresh(()=>load(true),true);
  const refs=useMemo(()=>Object.entries(reads).flatMap(([p,r])=>r.raws.flatMap(raw=>BINDINGS[p]?.patientRefs?.(raw)??[])),[reads]);
  const patient=usePatientNames(refs as (string|null|undefined)[]);
- const ctx:Ctx=useMemo(()=>({lang,who,patient}),[lang,who,patient]);
+ // The people on audit lines, with staff ID and job. Nothing is read for a page without such lines.
+ const actorRefs=useMemo(()=>Object.entries(reads).flatMap(([p,r])=>r.raws.flatMap(raw=>BINDINGS[p]?.actorRefs?.(raw)??[])),[reads]);
+ const actors=useActorNames(actorRefs);
+ const ctx:Ctx=useMemo(()=>{
+  const actor=(id:unknown,action?:unknown)=>{const line=actorLine(id,action,actors,lang);return line.known||!actors?line.text:who(id);};
+  // A line about a member of staff (an account, a sign-in) names that person; any other line names the patient and the record number.
+  const record=(id:unknown)=>{const about=patient(id);if(about!=="\u2014")return about;const staff=actorLine(id,null,actors,lang);return staff.known?staff.text:about;};
+  return {lang,who,patient,actor,record};
+ },[lang,who,patient,actors]);
  const rows=useMemo(()=>{
   const out:Record<string,Row[]>={};
   for(const [p,r] of Object.entries(reads))out[p]=BINDINGS[p]&&r.phase==="ready"?r.raws.map(raw=>BINDINGS[p].map(raw,ctx)):[];

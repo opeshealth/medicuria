@@ -90,7 +90,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
     {(()=>{const one=(f:FieldDef)=>{
      const label=lang==="fr"?f.fr:f.en,name=f.k,init=initOf(f,form);
      // One possible answer is not a question: it is said, and sent, without a list to open.
-     if(f.type==="select"&&f.req&&f.opts.length===1&&(!init||init===(f.vals?.[0]??f.opts[0][0])))return <p key={f.k} className="fnote">{label}: <b>{pickOpt(f.opts[0],lang)}</b><input type="hidden" name={name} value={f.vals?.[0]??f.opts[0][0]}/></p>;
+     if(f.type==="select"&&f.req&&!f.ask&&f.opts.length===1&&(!init||init===(f.vals?.[0]??f.opts[0][0])))return <p key={f.k} className="fnote">{label}: <b>{pickOpt(f.opts[0],lang)}</b><input type="hidden" name={name} value={f.vals?.[0]??f.opts[0][0]}/></p>;
      if(f.type==="check")return <label key={f.k} className="chk"><input type="checkbox" name={name}/> {label}</label>;
      if(f.type==="ticks")return <fieldset key={f.k} className={css.ticks}><legend>{label}{f.req?" *":""}</legend>
       {f.opts.map((o,i)=>{const val=f.vals?.[i]??o[0];return <label key={val} className="chk"><input type="checkbox" name={name} value={val} defaultChecked={init.split(",").includes(val)}/> {pickOpt(o,lang)}</label>;})}</fieldset>;

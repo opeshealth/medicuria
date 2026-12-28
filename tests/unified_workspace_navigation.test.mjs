@@ -186,7 +186,7 @@ test("main workarea and contextual navigation remain readable and responsive wit
  // 2026-12-08: sizes come from the shared tokens in app/globals.css (body 1rem = 16px, helper .875rem = 14px/20px, control 44px).
  const globals=readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8");
  assert.match(globals,/--type-body:1rem;--lh-body:1\.5rem/);assert.match(globals,/--type-helper:\.875rem;--lh-helper:1\.25rem/);assert.match(globals,/--control-height:44px/);
- assert.match(css,/\.shell\{[^}]*font-size:var\(--type-body\)/);assert.match(css,/\.sidebar a\{[^}]*height:36px[^}]*font-size:15\.5px;font-weight:500;line-height:19px/);
+ assert.match(css,/\.shell\{[^}]*font-size:var\(--type-body\)/);assert.match(css,/\.sidebar a\{[^}]*min-height:var\(--sidebar-item-height\)[^}]*font-size:15\.5px;font-weight:500;line-height:19px/);
  assert.match(css,/@media\(min-width:1024px\)/);assert.match(css,/@media\(max-width:1023px\)/);assert.match(css,/minmax\(0,1fr\)/);assert.match(css,/\.sidebar svg\{[^}]*fill:none/);
  // Flat: no shadows, gradients, scaling or clipped labels anywhere in the shell.
  assert.doesNotMatch(css,/(?:box|text)-shadow:(?!none\b)|linear-gradient|radial-gradient|transform\s*:\s*scale|text-overflow\s*:\s*ellipsis/);
@@ -482,9 +482,8 @@ test("sidebars of drawings 9 to 21 are exactly as drawn, in English and French",
  const noProgrammes=drawnItems(sidebar(render({statuses:{M37:"available"},extra:{roleProfile:"R52"}})));
  assert.ok(!noProgrammes.includes("Fever screening"),noProgrammes.join());
  // The shell of these drawings (12-director.theme.css header.top and nav#side): 68px bar, 254px sidebar, rows 34px, 14.5px labels, 20px icons.
- assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar a\{[^}]*min-height:34px;padding:0 12px;gap:14px;font-size:14\.5px/);
- assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar svg\{width:20px;height:20px\}/);
- assert.match(css,/\.shell\[data-drawn-set="b"\] \.sidebar\{padding:6px 11px 10px\}/);
+ // Updated 2026-12-28 (owner: one sidebar on every desk): the drawings' own sidebar sizes (34px rows, 14.5px labels, 20px icons) are gone; the shared sidebar stands.
+ assert.doesNotMatch(css,/\.shell\[data-drawn-(?:set="b"|role="(?:pharmacy|laboratory)")\] \.sidebar(?: (?:a|ul|svg))?\{/);
  assert.match(css,/\.shell\[data-drawn-set="b"\] \.search\{[^}]*max-width:470px;height:44px;margin-left:30px/);
 });
 // Added 2026-12-18 (wiring of the pages the frontend agents drew): every drawn item of drawings 9 to 21 opens a real route, and the profiles below open the exact addresses.
@@ -641,7 +640,7 @@ test("pharmacy sidebar: the queue count is read only when its item is on the men
 });
 // Updated 2026-12-13: widths and heights copied from the owner's drawings (sidebar 254, bar 68). 2026-12-22: no icon rail; between 1024 and 1279 px every menu keeps its labels at 204.
 test("shell widths follow the drawings: sidebar 254 (204 on a small desktop), bar 68, the bar across the full width above the sidebar",()=>{
- assert.match(css,/--side-width:254px;/);assert.match(css,/@media\(min-width:1024px\) and \(max-width:1279px\)\{\s*\.shell\{--side-width:204px;/);
+ assert.match(css,/--side-width:var\(--sidebar-width\);/);assert.match(css,/@media\(min-width:1024px\) and \(max-width:1279px\)\{\s*\.shell\{--side-width:var\(--sidebar-width-laptop\);/);assert.match(readFileSync(path.join(root,"apps/web/app/globals.css"),"utf8"),/--sidebar-width:254px;--sidebar-width-laptop:204px;/);
  assert.match(css,/\.top\{min-height:68px;/);
  assert.match(css,/@media\(min-width:1280px\)\{[^@]*\.top\{grid-column:1\/-1;grid-row:1\}/);
  assert.match(css,/\.sideFoot\{margin-top:auto;/);assert.match(css,/\.sideFoot\[data-drawn-foot\]\{margin-top:calc\(1px \+ var\(--item-gap,0px\)\);/);

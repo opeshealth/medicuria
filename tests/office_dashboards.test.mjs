@@ -431,10 +431,12 @@ test("reception drawn pages: every menu page opens as drawn in English and Frenc
   // Register patient: the drawing's three cards, fields and buttons, in order; sex is Female or Male only; the Health ID note.
   globalThis.__officeSearch=new URLSearchParams("desk=register");
   const rg=render(board,all,loaded),rt=text(rg);
-  const order=["Who is the patient?","Family name *","Given names *","Also known as","Date of birth is *","Date of birth (day/month/year)","Age in years, if the date is not known","Sex *","Language *",
+  const order=["Who is the patient?","Family name *","Given names *","Also known as","Date of birth is *","Date of birth (day/month/year)","Sex *","Language *",
    "Contact and next of kin","Phone","Town and quarter","Next of kin","Next of kin phone","Identity document and consent","ID document","Document number","Issued by","Consent to keep this record",
    "The Health ID comes from OHN. Medicuria links it later and never invents one.","Clear","Save patient"];
   let at=-1;for(const w of order){const k=rt.indexOf(w,at+1);assert.ok(k>at,w);at=k;}
+  // Launch test R8 (28 December 2026): only the box that applies is shown; the age is asked when "Age only" is chosen.
+  assert.doesNotMatch(rt,/Age in years, if the date is not known/);
   const sex=rg.slice(rg.indexOf("Sex *"),rg.indexOf("</select>",rg.indexOf("Sex *")));
   assert.deepEqual([...sex.matchAll(/<option value="([^"]*)"/g)].map(m=>m[1]),["","female","male"],"Choose (nothing recorded yet, required), Female, Male");
   assert.match(text(render(board,all,loaded,"fr")),/L’identifiant santé vient de l’OHN\. Medicuria le lie et n’en invente jamais\./);

@@ -102,7 +102,8 @@ public final class ImagingJdbc {
  }
  /**
   * The question codes of an approved screening protocol, in the same shapes the web form reads: {"questions":[code | {code,...}]} or a map of code to label.
-  * A question object without a code is Q1, Q2, ... by its position.
+  * A question object without a code is Q1, Q2, ... by its position. In the map shape, "title" and "source" describe the protocol (its name, and where its
+  * wording comes from): they are never questions. They were asked as two required boxes (launch test of 28 December 2026, D16).
   */
  static List<String> screeningQuestionCodes(Object content){
   if(!(content instanceof Map<?,?> m))return List.of();
@@ -114,7 +115,7 @@ public final class ImagingJdbc {
    }
    return out;
   }
-  for(Object k:m.keySet())out.add(String.valueOf(k));
+  for(Object k:m.keySet())if(!DESCRIBES_PROTOCOL.contains(String.valueOf(k)))out.add(String.valueOf(k));
   return out;
  }
  /** The questions of a screening protocol that ask about pregnancy, found by their code or their wording. */
@@ -127,6 +128,7 @@ public final class ImagingJdbc {
   }
   return out;
  }
+ private static final Set<String> DESCRIBES_PROTOCOL=Set.of("title","source");
  private static final Pattern PREGNANCY=Pattern.compile("pregnan|grossesse|enceinte",Pattern.CASE_INSENSITIVE);
  private static final Set<String> SAID_NO=Set.of("NO","NON","N");
  public record ReportInput(String findings,String impression,String comparison,boolean criticalFinding,UUID criticalDefinitionId){}

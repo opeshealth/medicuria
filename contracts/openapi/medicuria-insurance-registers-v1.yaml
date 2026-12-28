@@ -36,7 +36,7 @@ paths:
         '201': {description: Recorded, or the first answer replayed, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {$ref: '#/components/responses/Error'}
         '409': {description: 'The idempotency key was used for another request, or a claim asks again for a charge that another claim of the same patient, visit and insurer holds (bill_already_claimed). The field f9 with a reason of three letters or more lets it through and stays on the record.', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '422': {$ref: '#/components/responses/Error'}
+        '422': {description: 'A field is missing or not valid. On the eligibility screen the validity (f4 to f5) must be two dates, the end not before the start (invalid_dates).', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /api/v1/insurance/registers/cases/{id}/step:
     post:
       operationId: m20TakeRegisterStep
@@ -48,7 +48,7 @@ paths:
         '200': {description: The case after the step, content: {application/json: {schema: {$ref: '#/components/schemas/Case'}}}}
         '403': {description: 'Permission missing, the same person took a second-person step, or the hospital chose another job to record the insurer''s answer (answer_recorder_other_job)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '409': {description: Stale version or a step not drawn from this state, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
-        '422': {$ref: '#/components/responses/Error'}
+        '422': {description: 'The step is not valid as sent. Record covered (a0 of eligibility) is refused when the validity is not two dates in order (invalid_dates) or when the hospital''s day is outside it (cover_not_valid_today); the record stays as it was and Record not covered is still open.', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /api/v1/insurance/registers/cases/{id}/steps:
     get:
       operationId: m20ListRegisterSteps

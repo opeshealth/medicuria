@@ -18,6 +18,7 @@ import {stepHref} from "./open-step";
 import {codeWord} from "./stock-words";
 import {WAITING,isOpenOrder,stillToServe} from "../../lib/print-lists/stores";
 import {OrderSentButton} from "./OrderSentButton";
+import narrow from "./stock-narrow.module.css";
 
 type Row=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
@@ -80,7 +81,7 @@ export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
  return <><QueueHead caption={caption} n={rows.length} lang={lang}/>{partly}<Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
   <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r,unitName,lang)}</small></span>,codeWord(q.state(r),lang),
-  <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
+  <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn,narrow.keep)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
 }
 
 /**

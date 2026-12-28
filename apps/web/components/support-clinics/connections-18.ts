@@ -554,6 +554,7 @@ async function technicianChoices(signal?:AbortSignal){
  const r=await http<unknown>("GET","/api/operations/proxy/M23/maintenance/technicians",{signal}),l=r.ok?itemsOf(r.data):null;
  return staffChoices(signal,l?new Set(l.map(x=>str(x.actorRef))):undefined);
 }
+const NO_ASSET=b("No equipment is in the register yet. A fault is recorded on a registered machine: add the machine in the equipment register first, and tell the maintenance team directly meanwhile.","Aucun équipement n’est encore au registre. Une panne s’enregistre sur un équipement du registre : ajoutez d’abord l’équipement au registre, et prévenez directement la maintenance en attendant.");
 const NO_TECH=b("No maintenance person is on duty now.","Aucune personne de la maintenance n'est en service.");
 /** The last equipment list read, for the choices of a form and the facts a step needs (the asset of a work order, its technician). */
 let opsAll:Item[]=[];
@@ -722,7 +723,8 @@ const work:Conn={
   const techs=await technicianChoices(env.signal);
   if(!assetsIn)return null;
   return [
-   fd("f0","Asset","Équipement","select",true,assetsIn),
+   // The service opens repair work only on a registered machine (OPEN_WORK needs assetRef). With an empty register the form says what comes first.
+   {...fd("f0","Asset","Équipement","select",true,assetsIn),none:NO_ASSET},
    fd("f1","Fault","Panne","area",true),
    fd("f2","Severity","Gravité","select",true,[["Low","Faible"],["High","Élevée"],["Unsafe","Dangereux"]]),
    usual(fd("f4","Due","Échéance","date",true),facilityToday),
@@ -745,7 +747,8 @@ const work:Conn={
   const techs=opsItem(row.id)&&!F(opsItem(row.id)!,"technicianRef")?await technicianChoices():null;
   // Usually the person who presses Start does the work; a name outside maintenance is refused by the service.
   const mine=techs?.length?await myChoice():"",me=techs?.some(x=>x[0]===mine)?mine:"";
-  return {fields:techs?[{...usual(fd("tech","Technician","Technicien","select",true,techs),me),none:NO_TECH}]:[],
+  // The person who presses is written when they are in the maintenance list; otherwise a name is chosen: the only name of the list is never taken by itself.
+  return {fields:techs?[{...usual(fd("tech","Technician","Technicien","select",true,techs),me),none:NO_TECH,ask:true}]:[],
    notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{

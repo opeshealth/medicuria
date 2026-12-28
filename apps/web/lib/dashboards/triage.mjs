@@ -161,6 +161,23 @@ export function priorityBars(rows,labels,nameOf,unranked){
  return none?[...bars,[unranked,none]]:bars;
 }
 
+/**
+ * "By priority" of the rows given: one segment per priority of the hospital's list (zero included), then a code the list does not name, then
+ * "not triaged". The service gives a case its priority only once the triage is signed, so a row without one (waiting for triage, or registered at
+ * reception with no case yet) is "not triaged". Every row is counted once and by the same rule as the priority shown in the lists, so the chart
+ * says the same as the list of these rows (launch test T2: the chart was counted from other rows than the list beside it).
+ */
+export function prioritySegments(rows,{labels=null,lang="en",unrankedLabel="—"}={}){
+ const known=Array.isArray(labels)?labels:[];
+ const nameOf=code=>{const l=known.find(x=>x.code===code);return l?(lang==="fr"?l.fr:l.en):null;};
+ const counts=new Map();let none=0;
+ for(const r of rows??[]){if(r.priorityCode)counts.set(r.priorityCode,(counts.get(r.priorityCode)??0)+1);else none++;}
+ const extra=[...counts.keys()].filter(c=>!known.some(l=>l.code===c)).sort();
+ const segments=[...known.map(l=>l.code),...extra].map(code=>({key:"p:"+code,label:nameOf(code)??code,value:counts.get(code)??0,tone:"info"}));
+ segments.push({key:"none",label:unrankedLabel,value:none,tone:"warning"});
+ return {segments,extra};
+}
+
 /** Patients who have left triage (handed over or closed) are not on the board. */
 const LEFT_TRIAGE=new Set(["HANDED_OVER","CLOSED"]);
 export const ED_ROWS=8;
@@ -178,11 +195,7 @@ export function edBoard(read,{labels=null,lang="en",now=new Date(),unrankedLabel
  const rows=(read.rows??[]).filter(r=>!LEFT_TRIAGE.has(r.stage));
  const known=Array.isArray(labels)?labels:[];
  const nameOf=code=>{const l=known.find(x=>x.code===code);return l?(lang==="fr"?l.fr:l.en):null;};
- const counts=new Map();let none=0;
- for(const r of rows){if(r.priorityCode)counts.set(r.priorityCode,(counts.get(r.priorityCode)??0)+1);else none++;}
- const extra=[...counts.keys()].filter(c=>!known.some(l=>l.code===c)).sort();
- const segments=[...known.map(l=>l.code),...extra].map(code=>({key:"p:"+code,label:nameOf(code)??code,value:counts.get(code)??0,tone:"info"}));
- segments.push({key:"none",label:unrankedLabel,value:none,tone:"warning"});
+ const {segments,extra}=prioritySegments(rows,{labels,lang,unrankedLabel});
  const waits=rows.filter(r=>BEFORE_CALL.has(r.stage)).map(r=>waitMinutes(r.arrivedAt,now)).filter(m=>m!==null);
  return {
   total:rows.length,more:!!read.more,segments,

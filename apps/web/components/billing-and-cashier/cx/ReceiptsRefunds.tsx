@@ -19,7 +19,7 @@ import {useBilling,useBillingFlow} from "../ui";
 import {Actions,Btn,Card,Line,Note,Chart,Donut,Grid2,HBars,Head,List,Page,Row,useToast,Badge,Who} from "./Kit";
 import type {Act,Col} from "./Kit";
 import {mainTotals,totalsOf} from "../../../lib/billing-and-cashier/totals";
-import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useTenders} from "./data";
+import {CAT_ICON,CATS,listOf,numv,receiptNo,shareByCategory,str,useFmt,useGet,usePaged,useSeek,useStaffName,useTenders} from "./data";
 import type {Cat,Row as R} from "./data";
 import {RecordLink} from "../../record-detail/RecordDetail";
 import {recordPath} from "../../record-detail/detail-routes.mjs";
@@ -183,7 +183,7 @@ function WaitingPanel({p,name,done}:{p:R;name:string;done:(m:string)=>void}){
 function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:string;/** True once, for the payment just taken at the desk. */printNow:()=>boolean;back:ReturnType<typeof givenBack>;state:string;open:string|null;setOpen:(x:string|null)=>void;done:(m:string)=>void}){
  const w=useW();const f=useFmt();const {digits,currencyName}=useBilling();const flow=useBillingFlow();const tenders=useTenders();
  const refund=back.open??back.last;
- const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();
+ const rec=useGet<R>("payments/"+str(p.paymentId)+"/receipt");const r=rec.data??{};const dir=useStaffDirectory();const staffName=useStaffName();
  // The items are those of the bill this receipt paid; the entry is the payment's own journal in the ledger.
  const inv=useGet<R>(p.invoiceId?"invoices/"+str(p.invoiceId):null);const lines=listOf(inv.data?.lines);
  const jr=useGet<unknown>("ledger/journals",{kind:"PAYMENT",sourceId:str(p.paymentId)});const entry=journalItems(jr.data).flatMap(j=>journalLines(j.lines));
@@ -215,7 +215,7 @@ function ReceiptPanel({p,name,back,printNow,state,open,setOpen,done}:{p:R;name:s
  return <>
   <div className="rsheet cx-receipt">
    <Brand title="REÇU DE CAISSE · RECEIPT" no={receiptNo(no)} at={f.day(r.issuedAt??p.createdAt)+" "+f.time(r.issuedAt??p.createdAt)}/>
-   <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
+   <div className="cx-meta"><span>Patient</span><b>{name||"—"}</b><span>Mode de paiement</span><b>{tenders.name(r.tenderCode??p.tenderCode)}{str(p.externalRef)?" · "+str(p.externalRef):""}</b><span>Caissier · Cashier</span><b>{staffName(r.issuedBy)||dir.find(str(r.issuedBy))?.displayName?.trim()||"—"}</b></div>
    {lines.length>0&&<Items rows={lines.map(l=>({key:str(l.lineNo),n:str(l.description),q:numv(l.quantity),p:f.bare(l.unitPriceMinor,cur),amt:f.bare(numv(l.netMinor)+numv(l.taxMinor),cur)}))}/>}
    <div className="cx-total"><span>TOTAL PAYÉ · PAID ({cur})</span><b>{f.bare(r.amountMinor??p.amountMinor,cur)}</b></div>
    {words&&<p className="cx-words">Arrêté à la somme de <b>{words} {inWords}</b>. {numv(r.changeMinor)>0?"Monnaie rendue : "+f.money(r.changeMinor,cur)+". ":""}{numv(r.balanceAfterMinor)>0?"Paiement partiel. ":""}{lines.length>0&&!taxed?"TVA : exonérée (soins médicaux).":""}</p>}

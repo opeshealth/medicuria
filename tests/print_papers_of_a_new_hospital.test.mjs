@@ -28,5 +28,6 @@ test("both presses reach the service; proposing and approving stay two rights an
 });
 test("a print carries the person's HR token so that the paper names the cashier; setting up templates does not",()=>{
  const p=read("apps/web/app/api/billing-and-cashier/proxy/[...segments]/route.ts");
- assert.match(p,/path\.startsWith\("print\/"\)&&!path\.startsWith\("print\/templates"\)/);assert.match(p,/headers\["X-Medicuria-Hr-Token"\]=hr\.token/);
+ // 28 Dec 2026 (launch test C1): the rule stands in proxy-policy.ts (namesStaff), and the cashier's own receipt print carries the token too.
+ assert.match(p,/method==="POST"&&namesStaff\(path\)/);assert.match(read("apps/web/lib/billing-and-cashier/proxy-policy.ts"),/path\.startsWith\("print\/"\) && !path\.startsWith\("print\/templates"\) \|\| \/\^payments/);assert.match(p,/headers\["X-Medicuria-Hr-Token"\]=hr\.token/);
 });

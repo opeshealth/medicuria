@@ -902,6 +902,7 @@ services/identity/db/job_roles_added_rights_v1.sql
 services/identity/db/job_roles_added_rights_v2.sql
 services/identity/db/job_roles_added_rights_v3.sql
 services/identity/db/job_roles_added_rights_v4.sql
+services/identity/db/job_roles_added_rights_v6.sql
 services/identity/db/job_roles_document_kinds_v1.sql
 services/identity/db/job_roles_document_store_v1.sql
 services/identity/db/job_roles_reception_tasks_v1.sql

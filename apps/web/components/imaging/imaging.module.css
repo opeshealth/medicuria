@@ -21,6 +21,9 @@
 .version h3{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);margin:0}
 .version dd{white-space:pre-wrap}
 .wide{grid-column:1/-1}
+/* The patient band of a form opened in front of its list. The shared band stays below the bar at the top of the page (top: --nav-top); inside the panel,
+   which scrolls by itself, that put it 64px down, over the boxes and their labels. Here it stays at the top of the panel. */
+.band{display:contents;--nav-top:0px}
 @media print{.actions,.search{display:none}}
 /* FINAL-doctor.html (13 Dec): the drawn list tools: the 260 x 38 search, the "Showing" count and the modality filter on one line, 8px apart. */
 .drawnTools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;min-width:0}

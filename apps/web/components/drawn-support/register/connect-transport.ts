@@ -285,8 +285,12 @@ const assignWaiting:Connector={...assign,read:async()=>{
  const fill=Object.fromEntries(waiting.map(x=>[x.key,{f0:x.v.f0,f3:x.v.f3,f4:x.v.f4}]));
  // The crews of the latest assignments can be chosen again. With one vehicle in service, it is already written.
  const crews=[...new Set((given.data as Record<string,unknown>[]).map(r=>str(((r.fields??{}) as Record<string,unknown>).f2).trim()).filter(Boolean))].slice(0,20);
- const choices:Choices={...vehicleChoices(vehicles),...(crews.length?{f2:{list:crews.map(c=>({v:c,l:b("Crew of an earlier trip","Équipage d’une course précédente")})),other:NONE,unread:NONE}}:{})};
- return {...base_,cut:!!base_.cut||asked.data.length>=100,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:oneVehicle(vehicles,"f1")}};
+ // "New assignment" at the top of the page: the waiting requests are offered by their number with their route, and the only one is already written.
+ const requests:Choices=waiting.length?{f0:{list:waiting.map(x=>({v:x.v.f0,l:b(x.v.f3||"Waiting request",x.v.f3||"Demande en attente")})),
+  other:b("This number is not a request that waits for an assignment. Check it against the list.","Ce numéro n’est pas une demande en attente d’affectation. Vérifiez-le dans la liste."),unread:NONE}}:{};
+ const only=waiting.length===1?fill[waiting[0].key]:{};
+ const choices:Choices={...requests,...vehicleChoices(vehicles),...(crews.length?{f2:{list:crews.map(c=>({v:c,l:b("Crew of an earlier trip","Équipage d’une course précédente")})),other:NONE,unread:NONE}}:{})};
+ return {...base_,cut:!!base_.cut||asked.data.length>=100,rows:[...waiting,...base_.rows],ctx:{fill,choices,start:{...only,...oneVehicle(vehicles,"f1")}}};
 }};
 /** Trips a cost or an incident can be about: the newest first, by the number the trip pages show. */
 async function tripChoices(field:string,other:Bi):Promise<Choices>{
