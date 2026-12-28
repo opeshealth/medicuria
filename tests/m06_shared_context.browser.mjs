@@ -42,7 +42,7 @@ try{
  });
  page.setDefaultTimeout(8000); await page.goto("https://fixture.invalid/");await page.addScriptTag({content:await readFile(path.join(temporary,"bundle.js"),"utf8")});
  const nativeDialogs=[];page.on("dialog",dialog=>{nativeDialogs.push(dialog.message());return dialog.accept();});
- const button=name=>page.getByRole("button",{name,exact:true}),field=name=>page.getByLabel(new RegExp("^"+name.replace(/[()]/g,"\\$&")+"( \\*.*)?$"));
+ const button=name=>page.getByRole("button",{name,exact:true}),field=name=>page.getByLabel(new RegExp("^"+name.replace(/[\\()]/g,"\\$&")+"( \\*.*)?$"));
  const reader=page.locator("section.syn-long"),pane=page.locator("section.syn-m06").first(),paneMeasure=pane.locator("label select").filter({has:page.locator('option[value="HEART_RATE"]')}).first(),banner=prefix=>page.locator(`[data-patient-context="${prefix}"]`);
  const ready=()=>page.locator('[data-m06-lifecycle-status="ready"]').waitFor({state:"attached"});
  const shows=async(prefix,patient,encounter)=>{await banner(prefix).getByText(NUMBERS[patient]).first().waitFor();const words=(await banner(prefix).innerText()).toLowerCase();return words.includes(encounter.slice(0,8));};
