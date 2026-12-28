@@ -19,7 +19,7 @@
 - Durable hand-offs use the outbox. No Kafka, no service splits and no CQRS unless a real, measured need exists.
 
 ## 3. How we work
-- One folder: `D:\Medicuria`, on `main`. No extra worktrees, clones, export folders or long-lived branches. **Never create folders anywhere on the computer** for this project: no copies, exports, worktrees or sessions with their own worktree. The only other folders are the nightly backup `D:\Medicuria-backup` and the demo backups `D:\MedicuriaBackups`. Scratch files go in the session's temporary scratchpad and are removed when done.
+- One folder: `D:\Medicuria`, on `main`. No extra worktrees, clones, export folders or long-lived branches. **Never create folders anywhere on the computer** for this project: no copies, exports, worktrees or sessions with their own worktree. The only other folder is the backup folder `D:\MedicuriaBackups` (the newest demo backup, and the nightly GitHub copy in `github-nightly`). Scratch files go in the session's temporary scratchpad and are removed when done.
 - One writer in the folder at a time. Pull before you start.
 - Each piece of work: small change, test, commit, PR, merge the same day, deploy to the demo and live (backup first), push.
 - At the end of a task, leave no uncommitted work and no open PR. Unreviewed work goes to a pushed branch, never loose in the folder.
