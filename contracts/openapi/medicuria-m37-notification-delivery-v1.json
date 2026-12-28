@@ -3339,7 +3339,7 @@
     "/api/v1/operations/connectors/M37/{itemId}/redrive": {
       "post": {
         "operationId": "NotificationDeliveryApi_redrive",
-        "summary": "Re-queue a DEAD_LETTERED notification with a recorded reason",
+        "summary": "Re-queue a DEAD_LETTERED notification with a recorded reason; it is tried for the hours the hospital chose (setting M29 message_resend_hours, 24 as shipped)",
         "tags": [
           "M37 notification delivery"
         ],
@@ -3442,7 +3442,7 @@
     "/api/v1/operations/connectors/M37/{itemId}/schedule": {
       "post": {
         "operationId": "NotificationDeliveryApi_schedule",
-        "summary": "Schedule a notification for a future instant",
+        "summary": "Schedule a notification for a future instant, at most the days ahead the hospital allows (setting M29 message_plan_ahead_days, 30 as shipped); later or past: invalid_schedule",
         "tags": [
           "M37 notification delivery"
         ],

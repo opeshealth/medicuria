@@ -15,6 +15,7 @@ import {codeLabel} from "../../lib/dashboards/doctor.mjs";
 import styles from "../../app/workforce/privacy/privacy.module.css";
 import {facilityInputToIso,Badge,Button,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,
  TabList,TabPanel,WorklistTable,useConfirmDialog,type Column,type Tone} from "../dashboards/kit";
+import {printDocument} from "../print/PrintPreview";
 import {SubjectPicker} from "./SubjectPicker";
 import {toCode,usePatientLabel} from "./people";
 
@@ -23,8 +24,8 @@ type Notice={kind:"ok"|"err";text:string}|null;
 const uuidOk=(v:string)=>uuid.test(v.trim());
 const wordsOk=(v:string)=>code.test(toCode(v));
 export const statusTone=(status:string):Tone|undefined=>
- ["DRAFT","REQUESTED","PENDING","REVIEW_REQUIRED","OPEN","VERIFIED"].includes(status)?"warning":
- ["ACTIVE","AUTHORIZED","FULFILLED"].includes(status)?"good":status==="APPROVED"?"info":undefined;
+ ["REQUESTED","PENDING","REVIEW_REQUIRED","OPEN"].includes(status)?"warning":
+ ["ACTIVE","AUTHORIZED","FULFILLED","VERIFIED","APPROVED"].includes(status)?"good":undefined;
 
 /** One paged list of the privacy service. It loads on open, keeps its rows while it reads again, and refreshes itself. */
 function useCollection<T>(route:string){
@@ -361,7 +362,7 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
  const call=usePrivacyRequest();
  const t=gov[lang];
  const [subject,setSubject]=useState("");
- const [asked,setAsked]=useState("");
+ const [asked,setAsked]=useState(""),who=usePatientLabel([asked],lang)(asked);
  const [page,setPage]=useState(0);
  const [report,setReport]=useState<AccountingReport|null>(null);
  const [state,setState]=useState<State|"idle">("idle");
@@ -397,6 +398,11 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
   {key:"class",label:t.recordClassCol,render:d=>codeLabel(d.recordClass,lang)},
   {key:"status",label:t.status,render:d=><Badge tone={statusTone(d.status)}>{codeLabel(d.status,lang)}</Badge>}
  ];
+ /** The account of the patient asked for, as it is read on the page: what it covers first, then the disclosures of this page of the list. */
+ const print=()=>report&&printDocument({kind:"list",title:t.accountingTitle,subject:[[t.subject,who]],date:when(report.generatedAt),meta:[[t.accountingTotal,report.total]],warnings:[t.redacted],
+  record:{kind:"DISCLOSURE_ACCOUNTING",ref:"patient:"+asked},sections:[{type:"table",columns:[t.requestedAt,t.decidedAt,t.purpose,t.recipient,t.operation,t.recordClassCol,t.status],empty:t.accountingEmpty,
+   rows:report.disclosures.map(d=>[when(d.requestedAt),when(d.decidedAt),codeLabel(d.purpose,lang),codeLabel(d.recipient,lang),codeLabel(d.operation,lang),codeLabel(d.recordClass,lang),codeLabel(d.status,lang)]),
+   note:report.total>report.disclosures.length?t.accountingPart(page*PAGE_SIZE+1,page*PAGE_SIZE+report.disclosures.length,report.total):undefined}]},lang);
  return <Panel title={t.accountingTitle} description={t.accountingHelp}>
   <div className={styles.stack}>
    <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();submit();}}>
@@ -412,7 +418,7 @@ export function DisclosureAccounting({lang}:{lang:Locale}){
      <p className={styles.note} role="note">{t.redacted}</p>
      {report.disclosures.length>0&&<WorklistTable caption={t.accountingTitle} columns={columns} rows={report.disclosures} rowKey={d=>d.id}/>}
      <Pager page={page} more={more} setPage={go} lang={lang} disabled={false}/>
-     <div className={styles.actions}><Button icon={Printer} onClick={()=>window.print()}>{t.print}</Button></div>
+     <div className={styles.actions}><Button icon={Printer} onClick={print}>{t.print}</Button></div>
     </>}
    </div>
   </div>

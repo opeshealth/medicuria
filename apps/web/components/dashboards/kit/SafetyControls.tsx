@@ -8,6 +8,7 @@ import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {useStaffNames} from "../../notes/use-staff-names";
 import styles from "./kit.module.css";
+import {departmentName} from "../../../lib/service-names";
 
 /**
  * Facility timezone utilities — prevents browser-UTC conversion drift when clinicians enter
@@ -742,7 +743,7 @@ export function StaffPicker({
    <datalist id={listId}>
     {options.map((s) => (
      <option key={s.id} value={s.role ? `${s.name} (${s.role})` : s.name}>
-      {accountOnly && !s.userRef ? (lang === "fr" ? "Pas de compte de connexion" : "No sign-in account") : s.department}
+      {accountOnly && !s.userRef ? (lang === "fr" ? "Pas de compte de connexion" : "No sign-in account") : departmentName(s.department, lang === "fr" ? "fr" : "en")}
      </option>
     ))}
    </datalist>

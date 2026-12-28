@@ -19,15 +19,18 @@ import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {mayRead} from "../../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {EncounterPicker,PatientPicker,patientLabel,usePatientIdentities} from "../../../shared-pickers/pickers";
-import {printElement} from "../../../consultation/print-document";
+import {printDocument} from "../../../print/PrintPreview";
+import {readText} from "../../../print/print-page";
 import {useJsonRead} from "../DrawnMore";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentNo,incidentRefusal,incidentsCall,listIncidents,type IncidentRow} from "../../../../lib/nursing/incidents";
 import {allReadings} from "../../../../lib/clinical/vitals-line.mjs";
 import {uuidV4} from "../../../../lib/uuid";
+import {answerLostText} from "../../../../lib/clinical/server-message";
+import {mayBeSaved} from "../../../../lib/answer-lost";
 import {documentError,storeDocument} from "../../../../lib/document-store/client";
 import {StoredDocuments} from "../../../document-store/StoredDocuments";
 import {showTime} from "../../../../lib/facility-profile";
-import {Acts,Btn,Card,Detail,Drawer,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,matches,useLang,type Lang} from "./Kit";
+import {Acts,Btn,Card,Detail,Field,Head,Ic,ListBar,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,matches,useLang,type Lang} from "./Kit";
 
 type Task={id:string;patientId:string;title:string;assignedTo:string;overdueSeconds:number};
 {}const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -48,7 +51,7 @@ const TEXT={
   sent:"Report sent. Thank you — reporting is for learning, not blame.",failed:"The report could not be sent. Try again: nothing is sent twice.",noDraft:"The draft store did not answer, so a draft cannot be kept now.",draftKept:"Draft kept. Only you can see it.",draftBack:"Your draft is back. Check it, then send it.",draftFailed:"The draft could not be kept. Try again.",draftOther:"This draft was changed in another window. Open the form again.",tooLong:"One answer is too long to store. Shorten it: ",
   st:["Reported","Under review","Actions agreed","Closed"],hidden:"Name hidden",notRecorded:"Not recorded",notReviewed:"Not yet reviewed.",vitals:"Vital signs after the event",vitalsFailed:"The vital signs could not be read.",seenBy:"Seen or examined by",witness:"Witnesses",told:"Who has been told",
   tolds:["Patient","Family","Nurse in charge","Head of department","Pharmacy","Maintenance"],hideName:"Hide my name from the report",visit:"Visit",factorsWord:"Contributing factors",preventWord:"How it could be prevented",reportedBy:"Reported by",addInfo:"Add information",add:"Add",added:"Added to the report.",addFailed:"Not added. Try again: nothing is added twice.",eAdd:"Write the information first",
-  noAdditions:"Added information could not be read here.",youReported:"You reported it",youAdded:"You added",now:"Now",printReport:"Print report",printW:"Print",whatHappenedCard:"What happened",actions:"Actions to stop it happening again",noActions:"No actions agreed yet.",noPatient:"No patient involved.",harmTold:"Harm and who was told",headReviews:"The head of department reviews, agrees actions and closes reports.",capped:"Only the newest {n} reports are shown.",
+  noAdditions:"Added information could not be read here.",youReported:"You reported it",youAdded:"You added",now:"Now",printReport:"Print report",whatHappenedCard:"What happened",actions:"Actions to stop it happening again",noActions:"No actions agreed yet.",noPatient:"No patient involved.",harmTold:"Harm and who was told",headReviews:"The head of department reviews, agrees actions and closes reports.",capped:"Only the newest {n} reports are shown.",
   dTitle:"Incident report",timeline:"Follow-up",harmWord:"Harm",kindWord:"Kind",stateWord:"State",reportedAt:"Reported",occurredAt:"Happened",placeWord:"Place",whoWord:"Person affected",didWord:"Done straight away",whyWord:"Why it happened",close:"Close"},
  fr:{title:"Incidents",line:"Signalez tout ce qui a nui ou aurait pu nuire. On signale pour apprendre, pas pour blâmer.",report:"Signaler un incident",tiles:"Incidents",open:"Ouverts",mine:"Signalés par moi",
   harm:"Avec préjudice",missedNow:"Tâches manquées",missed:"Tâches manquées non traitées",task:"Tâche",patient:"Patient",givenTo:"Confiée à",lateBy:"Retard",action:"Action",openTask:"Ouvrir",reportShort:"Signaler",
@@ -61,7 +64,7 @@ const TEXT={
   sent:"Signalement envoyé. Merci — on déclare pour apprendre, pas pour blâmer.",failed:"Le signalement n’a pas pu être envoyé. Réessayez : rien n’est envoyé deux fois.",noDraft:"Le service des brouillons n’a pas répondu : un brouillon ne peut pas être gardé maintenant.",draftKept:"Brouillon gardé. Vous seul pouvez le voir.",draftBack:"Votre brouillon est de retour. Vérifiez-le, puis envoyez-le.",draftFailed:"Le brouillon n’a pas pu être gardé. Réessayez.",draftOther:"Ce brouillon a été modifié dans une autre fenêtre. Ouvrez de nouveau le formulaire.",tooLong:"Une réponse est trop longue. Raccourcissez-la : ",
   st:["Signalé","En cours de revue","Mesures convenues","Clôturé"],hidden:"Nom masqué",notRecorded:"Non consigné",notReviewed:"Pas encore examiné.",vitals:"Constantes après l’événement",vitalsFailed:"Les constantes n’ont pas pu être lues.",seenBy:"Vu ou examiné par",witness:"Témoins",told:"Personnes informées",
   tolds:["Patient","Famille","Infirmier responsable","Chef de service","Pharmacie","Maintenance"],hideName:"Masquer mon nom dans le rapport",visit:"Consultation ou séjour",factorsWord:"Facteurs contributifs",preventWord:"Comment l’éviter",reportedBy:"Signalé par",addInfo:"Ajouter une information",add:"Ajouter",added:"Ajouté au rapport.",addFailed:"Non ajouté. Réessayez : rien n’est ajouté deux fois.",eAdd:"Écrivez d’abord l’information",
-  noAdditions:"Les informations ajoutées n’ont pas pu être lues ici.",youReported:"Vous l’avez signalé",youAdded:"Vous avez ajouté",now:"Maintenant",printReport:"Imprimer le rapport",printW:"Imprimer",whatHappenedCard:"Ce qui s’est passé",actions:"Mesures pour que cela ne se reproduise pas",noActions:"Aucune mesure convenue pour l’instant.",noPatient:"Aucun patient concerné.",harmTold:"Préjudice et personnes informées",headReviews:"Le chef de service examine, convient des mesures et clôt les rapports.",capped:"Seuls les {n} rapports les plus récents sont affichés.",
+  noAdditions:"Les informations ajoutées n’ont pas pu être lues ici.",youReported:"Vous l’avez signalé",youAdded:"Vous avez ajouté",now:"Maintenant",printReport:"Imprimer le rapport",whatHappenedCard:"Ce qui s’est passé",actions:"Mesures pour que cela ne se reproduise pas",noActions:"Aucune mesure convenue pour l’instant.",noPatient:"Aucun patient concerné.",harmTold:"Préjudice et personnes informées",headReviews:"Le chef de service examine, convient des mesures et clôt les rapports.",capped:"Seuls les {n} rapports les plus récents sont affichés.",
   dTitle:"Rapport d’incident",timeline:"Suivi",harmWord:"Préjudice",kindWord:"Nature",stateWord:"État",reportedAt:"Signalé le",occurredAt:"Faits le",placeWord:"Lieu",whoWord:"Personne touchée",didWord:"Fait immédiatement",whyWord:"Pourquoi c'est arrivé",close:"Fermer"},
 } as const;
 const lateWords=(sec:number,t:(typeof TEXT)[Lang])=>{const m=Math.floor(sec/60),h=Math.floor(m/60);return h?fill(t.late,{h,m:m%60}):fill(t.lateM,{m});};
@@ -130,8 +133,8 @@ function pAdditions(body:unknown):Addition[]|null{
 /** One incident as a page, as drawn: Print report, the four steps, what happened, the order of events, why, the actions, the patient with the
  *  vital signs after the event, the harm and who was told, the attachments and the follow-up with "Add information" (append-only). */
 function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>void}){
- const t=TEXT[lang],staff=useStaffDirectory(),sheet=useRef<HTMLDivElement>(null);
- const [tick,setTick]=useState(0),[text,setText]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[print,setPrint]=useState(false);
+ const t=TEXT[lang],staff=useStaffDirectory();
+ const [tick,setTick]=useState(0),[text,setText]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState("");
  const added=useJsonRead<Addition[]>("/api/incidents/proxy/"+row.id+"/additions",pAdditions,tick);
  const intent=useRef<{text:string;id:string}|null>(null);
  const pid=row.patientId&&UUID.test(row.patientId)?row.patientId.toLowerCase():null;
@@ -150,12 +153,19 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
    else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.addFailed);}
   }finally{setBusy(false);}
  };
- const facts:[string,React.ReactNode][]=[[t.kindWord,kind],[t.occurredAt,when?showTime(when):"—"],[t.placeWord,row.place||"—"],[t.patient,pid?patientLabel(who[pid],lang):row.affectedPerson||"—"],[t.harmWord,harm],
-  [t.what,row.description],[t.didWord,row.immediateAction||"—"],[t.order,parts(row.sequenceOfEvents).map((x,i)=><div key={i}>{x}</div>)],[t.injury,row.injuryAfter||"—"],[t.vitals,<VitalsAfter key="v" row={row} lang={lang}/>],
+ /** The report as it is printed: every field, in the order of the form. */
+ const facts=(vitals:string):[string,string][]=>[[t.kindWord,kind],[t.occurredAt,when?showTime(when):"—"],[t.placeWord,row.place||"—"],[t.patient,pid?patientLabel(who[pid],lang):row.affectedPerson||"—"],[t.harmWord,harm],
+  [t.what,row.description],[t.didWord,row.immediateAction||"—"],[t.order,parts(row.sequenceOfEvents).join("; ")||"—"],[t.injury,row.injuryAfter||"—"],[t.vitals,vitals],
   [t.seenBy,row.examinedBy||"—"],[t.witness,row.witness||"—"],[t.told,row.whoWasTold||"—"],[t.factorsWord,row.contributingFactors||"—"],[t.whyWord,row.whyItHappened||"—"],[t.preventWord,row.prevention||"—"],
-  [t.reportedBy,by],[t.stateWord,t.st[reviewAt(row.status)]],...(added.data??[]).map((x):[string,React.ReactNode]=>[t.addInfo+" "+showTime(x.at),x.text])];
+  [t.reportedBy,by],[t.stateWord,t.st[reviewAt(row.status)]],...(added.data??[]).map((x):[string,string]=>[t.addInfo+" "+showTime(x.at),x.text])];
+ const print=()=>{
+  // The vital signs after the event are read by their own part of the page: the paper takes the words shown there.
+  const shown=document.querySelector("[data-vitals-after]"),vitals=(shown?readText(shown).trim().replace(/\s*\n\s*/g,"; "):row.vitalsAfter)||t.notRecorded;
+  printDocument({kind:"document",title:t.dTitle,number:incidentNo(row),date:when?showTime(when):null,record:{kind:"INCIDENT_REPORT",ref:row.id,title:t.dTitle+" "+incidentNo(row)},signs:"standard",
+   sections:[{type:"facts",columns:1,rows:facts(vitals)}]},lang);
+ };
  return <Page data-drawn-doctor="incident">
-  <Acts><Btn icon={ArrowLeft} onClick={onBack}>{t.allIncidents}</Btn><Btn icon={Printer} onClick={()=>setPrint(true)}>{t.printReport}</Btn></Acts>
+  <Acts><Btn icon={ArrowLeft} onClick={onBack}>{t.allIncidents}</Btn><Btn icon={Printer} onClick={print}>{t.printReport}</Btn></Acts>
   <Card icon={OctagonAlert} title={incidentNo(row)+" · "+kind} id="in-one" actions={<Pill tone={harmTone(row.severity)}>{t.harmIs+harm}</Pill>}>
    <small>{[row.place,when?showTime(when):null,t.reportedBy.toLowerCase()+" "+by].filter(Boolean).join(" · ")}</small><div className={cx.gap10}/><Review status={row.status} t={t}/></Card>
   <div className={cx.gap10}/>
@@ -165,7 +175,7 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
    <Card icon={Shapes} title={t.whyWord} id="in-why">{row.contributingFactors&&<p>{parts(row.contributingFactors).map(f=><Pill key={f} tone="rou">{f}</Pill>)}</p>}<p>{row.whyItHappened||t.notReviewed}</p>{row.prevention&&<p><b>{t.preventWord}:</b> {row.prevention}</p>}</Card><div className={cx.gap10}/>
    <Card icon={ClipboardList} title={t.actions} id="in-actions"><p>{t.noActions}</p></Card>
   </div><div>
-   <Card icon={User} title={t.patient} id="in-patient">{pid?<><PatientWho who={who[pid]} lang={lang}/><Detail lang={lang} rows={[[t.vitals,<VitalsAfter key="v" row={row} lang={lang}/>]]}/></>
+   <Card icon={User} title={t.patient} id="in-patient">{pid?<><PatientWho who={who[pid]} lang={lang}/><Detail lang={lang} rows={[[t.vitals,<div key="v" data-vitals-after=""><VitalsAfter row={row} lang={lang}/></div>]]}/></>
     :<><p>{row.affectedPerson||t.noPatient}</p>{row.vitalsAfter&&<p><b>{t.vitals}:</b> {row.vitalsAfter}</p>}</>}</Card><div className={cx.gap10}/>
    <Card icon={Stethoscope} title={t.harmTold} id="in-harm"><Detail lang={lang} rows={[[t.injury,row.injuryAfter||t.notRecorded],[t.seenBy,row.examinedBy||t.notRecorded],[t.witness,row.witness||t.notRecorded],[t.told,row.whoWasTold||t.notRecorded]]}/></Card><div className={cx.gap10}/>
    <Card icon={FolderOpen} title={t.photos} id="in-files"><StoredDocuments owner="incident" subject={row.id} lang={lang} label={t.photos} accept="image/*,application/pdf"/></Card><div className={cx.gap10}/>
@@ -179,9 +189,6 @@ function IncidentPage({row,lang,onBack}:{row:IncidentRow;lang:Lang;onBack:()=>vo
     {msg&&<p role="status">{msg}</p>}<p className={cx.note}>{t.headReviews}</p></Card>
   </div></div>
   <div className={cx.end}/>
-  {print&&<Drawer title={t.printReport} onClose={()=>setPrint(false)} lang={lang} width={860}>
-   <Btn primary icon={Printer} onClick={()=>{if(sheet.current)printElement(sheet.current,t.dTitle+" "+incidentNo(row),lang);}}>{t.printW}</Btn><div className={cx.gap10}/>
-   <div ref={sheet}><h2>{t.dTitle+" "+incidentNo(row)}</h2><Detail lang={lang} rows={facts}/></div></Drawer>}
  </Page>;
 }
 
@@ -332,7 +339,7 @@ function IncidentForm({lang,onBack,onSent,preset}:{lang:Lang;onBack:()=>void;onS
     setFiles([]);
     setMsg(t.sent+(stored?" "+t.storedN.replace("{n}",String(stored)):"")+(fail?" "+t.storeFailed+fail:""));
     onSent();}
-   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||t.failed);} // a switched-off right says so
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg((!r.ok&&incidentRefusal(r.error,lang))||(mayBeSaved({status:r.status,code:r.error})?answerLostText(lang):t.failed));} // a switched-off right says so
   }finally{setBusy(false);}
  };
  return <>

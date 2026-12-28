@@ -19,6 +19,7 @@ import {OfferedOperationsPicker} from "../content/OfferedOperationsPicker";
 import {PrintListButton} from "./HrPrint";
 import {DwBar,DwCard,DwChips,DwEmpty,DwField,DwPages,DwPill,DwRow,DwSelect,DwTable,DwTools,DwWho,pillTone} from "./dw/Dw";
 import {ActionButton,M24,ActionError,FailureView,fmtDay,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
+import {departmentName,jobTitle} from "../../lib/service-names";
 
 type Row={id:string;staffId:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean};
 const STATUSES=["ONBOARDING","ACTIVE","SUSPENDED","TERMINATED"] as const;
@@ -51,6 +52,7 @@ function Inner(){
  /** Every edit is a new intent with a new key; a retry keeps its key, so a person is added once. */
  const edit=(patch:Partial<typeof f>)=>{setF(x=>({...x,...patch}));key.current=newKey();setFailure(null);};
  const deptName=(code:string)=>(org.data?.departments??[]).find(d=>d.code===code)?.name||code;
+ const deptIn=(name:string)=>departmentName(name,lang);
  const positions=(org.data?.positions??[]).filter(p=>!f.dept||p.departmentId===f.dept);
  const numberOk=!f.number||/^[A-Z0-9_-]{1,32}$/.test(f.number)&&!/^[A-Z]{2,6}-[0-9]{6}-[0-9]$/.test(f.number);
  const onboardReason=!numberOk||!f.given.trim()||!f.family.trim()||!UUID_RE.test(f.dept)||!UUID_RE.test(f.pos)||!f.hire?t("disabled.input"):null;
@@ -64,7 +66,7 @@ function Inner(){
     chips={[{key:"",label:t("common.any"),count:all},...STATUSES.map(x=>({key:x as string,label:enumLabel(lang,"staff",x),count:counts[x]}))]}/>
    <DwBar search={q} onSearch={v=>{setQ(v);setPage(0);}} searchLabel={t("dir.search")}
     filters={<DwSelect label={t("common.department")} value={dept} onChange={v=>{setDept(v);setPage(0);}}>
-     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</DwSelect>}
+     <option value="">{t("common.any")}</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{deptIn(d.name||d.code)}</option>)}</DwSelect>}
     count={list.data?`${list.data.items.length} / ${list.data.total}`:undefined}/>
    <p className="fnote">{t("dir.confidentialNote")}</p>
    <div aria-busy={list.phase==="loading"}>
@@ -76,7 +78,7 @@ function Inner(){
       rows={list.data.items.map(r=>[
        <><DwWho name={`${r.familyName}, ${r.givenName}`} onOpen={()=>router.push(HR_PATH.file(r.id))}/>{r.classification==="CONFIDENTIAL"&&<DwPill tone="warn">{enumLabel(lang,"class",r.classification)}</DwPill>}</>,
        <span className={styles.mono}><StaffIdCell r={r}/></span>,
-       `${deptName(r.departmentCode)} · ${r.positionTitle}`,
+       `${deptIn(deptName(r.departmentCode))} · ${jobTitle(r.positionTitle,lang)}`,
        <DwPill tone={pillTone(toneFor(r.status))}>{enumLabel(lang,"staff",r.status)}</DwPill>,
        <span className="nowrap">{hireDateText(r,lang==="fr",fmtDay)}</span>,
        <Link className="button-secondary b" href={HR_PATH.file(r.id)}><FolderOpen aria-hidden="true"/><span>{t("dir.file")}</span></Link>])}/>
@@ -88,7 +90,7 @@ function Inner(){
      for(let p=0;p<20;p++){
       const res=await call<Page<Row>>("GET","staff",{query:{q:q.trim()||undefined,departmentId:dept||undefined,status:status||undefined,page:p,size:100}});
       if(!res.ok)return res;
-      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptName(r.departmentCode),r.positionTitle,hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
+      for(const r of res.data.items)out.push([r.staffId??r.staffNumber,`${r.familyName} ${r.givenName}`,deptIn(deptName(r.departmentCode)),jobTitle(r.positionTitle,lang),hireDateText(r,lang==="fr",fmtDay),enumLabel(lang,"staff",r.status)]);
       if((p+1)*100>=res.data.total)break;
      }
      return out;
@@ -102,9 +104,9 @@ function Inner(){
     <DwField required label={t("dir.given")}><input value={f.given} maxLength={120} onChange={e=>edit({given:e.target.value})}/></DwField>
     <DwField required label={t("dir.family")}><input value={f.family} maxLength={120} onChange={e=>edit({family:e.target.value})}/></DwField>
     <DwField required label={t("common.department")}><select value={f.dept} onChange={e=>edit({dept:e.target.value,pos:""})}>
-     <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
+     <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{deptIn(d.name||d.code)}</option>)}</select></DwField>
     <DwField required label={t("common.position")}><select value={f.pos} onChange={e=>edit({pos:e.target.value})}>
-     <option value="">-</option>{positions.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></DwField>
+     <option value="">-</option>{positions.map(p=><option key={p.id} value={p.id}>{jobTitle(p.title,lang)}</option>)}</select></DwField>
     <DwField label={t("dir.classification")}><select value={f.cls} onChange={e=>edit({cls:e.target.value})}>
      {["STANDARD","CONFIDENTIAL"].map(c=><option key={c} value={c}>{enumLabel(lang,"class",c)}</option>)}</select></DwField>
     <DwRow><ActionButton need={M24.staffManage} icon={UserPlus} tone="primary" label={t("dir.create")} reason={onboardReason} busy={busy}
@@ -127,7 +129,7 @@ function Inner(){
      <DwField required label={t("dir.code")}><input value={np.code} maxLength={32} onChange={e=>setNp({...np,code:e.target.value.trim().toUpperCase()})}/></DwField>
      <DwField required label={t("dir.posTitle")}><input value={np.title} maxLength={120} onChange={e=>setNp({...np,title:e.target.value})}/></DwField>
      <DwField required label={t("common.department")}><select value={np.dept} onChange={e=>setNp({...np,dept:e.target.value})}>
-      <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></DwField>
+      <option value="">-</option>{(org.data?.departments??[]).map(d=><option key={d.id} value={d.id}>{deptIn(d.name||d.code)}</option>)}</select></DwField>
      <DwRow><ActionButton need={M24.staffManage} icon={Plus} label={t("dir.addPos")} busy={busy} reason={/^[A-Z0-9_-]{1,32}$/.test(np.code)&&np.title.trim()&&UUID_RE.test(np.dept)?null:t("disabled.input")}
       onClick={()=>void run(()=>call("POST","positions",{body:{code:np.code,title:np.title.trim(),departmentId:np.dept}}),()=>{setNp({code:"",title:"",dept:""});setDone(t("dir.addPos"));})}/></DwRow>
     </form>

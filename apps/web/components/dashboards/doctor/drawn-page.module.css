@@ -72,7 +72,7 @@
 .list.list tbody tr:has(td) td{border-top:1.5px solid var(--navy);border-bottom:1.5px solid var(--navy)}
 .list.list tbody tr:has(td) td:first-child{border-left:1.5px solid var(--navy)}
 .list.list tbody tr:has(td) td:last-child{border-right:1.5px solid var(--navy)}
-.list.list tbody tr[data-state="urgent"] td,.list.list tbody tr[data-state="critical"] td,.list.list tbody tr:has([data-tone="urgent"]) td{border-color:var(--danger)}
+.list.list tbody tr[data-state="urgent"] td,.list.list tbody tr[data-state="critical"] td,.list.list tbody tr:has([data-tone="urgent"],[data-tone="critical"]) td{border-color:var(--danger)}
 /* Drawn row action (.sm.p, 33px) on the 32px row scale, over the platform Open button. */
 .rowAction.rowAction.rowAction{height:var(--control-height-row);min-height:var(--control-height-row);padding:0 16px;gap:7px;font-size:13.5px;white-space:nowrap;overflow-wrap:normal;word-break:normal}
 .rowAction.rowAction.rowAction svg{width:13.5px;height:13.5px}
@@ -82,6 +82,7 @@
 .pill[data-tone="warning"]{background:var(--warning-bg);color:var(--warning)}
 .pill[data-tone="good"]{background:var(--success-bg);color:var(--success)}
 .pill[data-tone="info"]{background:var(--selected-bg);color:var(--link-strong)}
+.pill[data-tone="critical"]{background:var(--danger);color:var(--on-danger)}
 .pill[data-tone="urgent"]{background:var(--danger-bg);color:var(--danger)}
 .pill[data-tone="neutral"]{background:var(--neutral-bg);color:var(--text)}
 @media(max-width:859px){.head{align-items:flex-start}.headText h1{font-size:20px}.search{width:100%}}

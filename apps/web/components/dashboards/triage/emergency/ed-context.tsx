@@ -5,7 +5,7 @@ import {useRouter} from "next/navigation";
 import {AlertTriangle,ArrowRight,Lock,Siren,Stethoscope,type LucideIcon} from "lucide-react";
 import Link from "next/link";
 import type {StateProps} from "../../kit";
-import {Pill,useDw,type PillTone} from "../../dw/dw";
+import {NotConnected,Pill,useDw,type PillTone} from "../../dw/dw";
 import {useMayRead} from "../../../../lib/app-shell/viewer-access";
 import {isEncounterNavigation} from "../../../encounters/encounter-context";
 import {setPatientHandoff} from "../../../encounters/patient-handoff";
@@ -19,6 +19,9 @@ import type {EmText,Lang} from "./emergency-text";
 import type {Role,View} from "./ed-config";
 import type {Loaded} from "./useEmergencyReads";
 import {OUTCOME_WORDS,STAGE_WORDS,finished,word,type EdBoard,type EdCaseState,type Loaded as LoadedBoard} from "./ed-events";
+
+/** A part that was not read or not allowed. The service exists, so the heading never says "Not connected"; the reason follows. */
+export function NotShown({why}:{why:string}){const {L}=useDw();return <NotConnected title={L==="fr"?"Non affiché":"Not shown"} why={why}/>;}
 
 export type Nav=(view:View,params?:Record<string,string|null>)=>void;
 export type EdValue={

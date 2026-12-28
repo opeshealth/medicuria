@@ -19,6 +19,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "reac
 import {useRouter,useSearchParams} from "next/navigation";
 import {ArrowLeft,ArrowRight,Bell,BellRing,CheckCheck,Clock,ExternalLink,Eye,FileText,History,Info,ListChecks,MousePointerClick,Printer,Settings,Shapes,Tag,X} from "lucide-react";
 import {uuidV4} from "../../../../lib/uuid";
+import {printDocument} from "../../../print/PrintPreview";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {useNoticeRecords} from "../../../../lib/app-shell/notice-record";
 import {showTime,facilityToday,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -84,7 +85,7 @@ const TEXT={
   partial:"Some notifications could not be marked read. Try again.",acknowledge:"Acknowledge",ackFailed:"Not acknowledged. Try again.",shown:"{n} shown",
   typeNames:{"staff-message":"Message","staff-reply":"Reply"} as Record<string,string>,settingsTitle:"Notification settings",backList:"Back to list",always:"Urgent and critical",alwaysLine:"Always on. They cannot be turned off.",ordinary:"Ordinary {k} notifications",stock:"Stock requests",
   unreadDrawn:"{n} unread",markAllDrawn:"Mark all read",search:"Search notifications",noMatch:"No notification matches.",acknowledged:"Acknowledged",shownPage:"{n} shown · page {p} of {pages}",pages:"Pages",pageN:"Page {p}",
-  details:"Full details",openRecord:"Open record",noRecord:"This notification names no record to open",print:"Print",preview2:"Print preview",back:"Back",whatHappened:"What happened",who:"Who",ackBy:"Acknowledge by",record:"Record",linked:"Linked record",
+  details:"Full details",openRecord:"Open record",noRecord:"This notification names no record to open",print:"Print",whatHappened:"What happened",who:"Who",ackBy:"Acknowledge by",record:"Record",linked:"Linked record",
   required:"Action required",mustAck:"Read it, then acknowledge it.",noAction:"No action is required. This is for your information.",history:"History",raised:"Raised",
   from:"From",system:"System",historyWhat:"the history of this notification",deliveredTo:"Delivered to {who}",markedRead:"Marked read",forwardedTo:"Forwarded to {who}",escalated:"Escalated",ackedBy:"Acknowledged by {who}, {at}",over:"The emergency is over. Nothing to do.",
   noteOptional:"Note (optional)",noteRequired:"Note (required: what you did)",noteNeeded:"Write what you did before acknowledging a critical notification.",notFound:"This notification is not in your list."},
@@ -94,7 +95,7 @@ const TEXT={
   partial:"Certaines notifications n’ont pas pu être marquées comme lues. Réessayez.",acknowledge:"Acquitter",ackFailed:"Non acquittée. Réessayez.",shown:"{n} affichées",
   typeNames:{"staff-message":"Message","staff-reply":"Réponse"} as Record<string,string>,settingsTitle:"Réglages des notifications",backList:"Retour à la liste",always:"Urgentes et critiques",alwaysLine:"Toujours actives. Elles ne peuvent pas être coupées.",ordinary:"Notifications ordinaires : {k}",stock:"Demandes de stock",
   unreadDrawn:"{n} non lus",markAllDrawn:"Tout marquer lu",search:"Rechercher dans les notifications",noMatch:"Aucune notification ne correspond.",acknowledged:"Acquittée",shownPage:"{n} affichées · page {p} sur {pages}",pages:"Pages",pageN:"Page {p}",
-  details:"Tous les détails",openRecord:"Ouvrir le dossier",noRecord:"Cette notification ne nomme aucun dossier à ouvrir",print:"Imprimer",preview2:"Aperçu avant impression",back:"Retour",whatHappened:"Ce qui s’est passé",who:"Qui",ackBy:"À acquitter avant",record:"Dossier",linked:"Dossier lié",
+  details:"Tous les détails",openRecord:"Ouvrir le dossier",noRecord:"Cette notification ne nomme aucun dossier à ouvrir",print:"Imprimer",whatHappened:"Ce qui s’est passé",who:"Qui",ackBy:"À acquitter avant",record:"Dossier",linked:"Dossier lié",
   required:"Action requise",mustAck:"Lisez-la, puis acquittez-la.",noAction:"Aucune action requise. Ceci est pour votre information.",history:"Historique",raised:"Émise",
   from:"De",system:"Système",historyWhat:"l’historique de cette notification",deliveredTo:"Remise à {who}",markedRead:"Marquée comme lue",forwardedTo:"Transférée à {who}",escalated:"Escaladée",ackedBy:"Acquittée par {who}, {at}",over:"L’urgence est terminée. Rien à faire.",
   noteOptional:"Note (facultatif)",noteRequired:"Note (obligatoire : ce que vous avez fait)",noteNeeded:"Écrivez ce que vous avez fait avant d’acquitter une notification critique.",notFound:"Cette notification n’est pas dans votre liste."},
@@ -111,7 +112,7 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  // Ids the service confirmed as read since the inbox was fetched, so opening one does not reload the page under the reader.
  const [marked,setMarked]=useState<ReadonlySet<string>>(new Set());
  const items=useMemo(()=>(inbox.data??[]).map(i=>({...i,title:ownWords(i.title,lang,i.ref),body:i.body&&ownWords(i.body,lang,i.ref),read:i.read||marked.has(i.id)})),[inbox.data,marked,lang]);
- const [tab,setTab]=useState<Tab>("all"),[day,setDay]=useState<"all"|"today"|"earlier">("all"),[busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[chosen,setChosen]=useState<string|null>(null),[view,setView]=useState<"list"|"settings"|"detail"|"print">("list"),[typeF,setTypeF]=useState("");
+ const [tab,setTab]=useState<Tab>("all"),[day,setDay]=useState<"all"|"today"|"earlier">("all"),[busy,setBusy]=useState(false),[problem,setProblem]=useState(""),[chosen,setChosen]=useState<string|null>(null),[view,setView]=useState<"list"|"settings"|"detail">("list"),[typeF,setTypeF]=useState("");
  // The reception drawing's page: null for every other role, whose page stays as it is.
  const desk=useDrawnReception(),wanted=useSearchParams()?.get("item")??null;
  const [q,setQ]=useState(""),[page,setPage]=useState(1);
@@ -155,27 +156,21 @@ export function DoctorNotifications({lang:asked}:{lang?:Lang}){
  const pages=Math.max(1,Math.ceil(list.length/PER_PAGE)),at=Math.min(page,pages),shown=desk?list.slice((at-1)*PER_PAGE,at*PER_PAGE):list;
  const unreadLine=ready?fill(desk?t.unreadDrawn:t.unreadN,{n:items.filter(i=>!i.read).length}):undefined;
  const when=(v:string|null)=>desk?noticeWhen(v,lang):v?showTime(v):"—";
- const marks=(i:Item)=><>{urgent(i)&&<Pill tone="urg">{i.severity==="CRITICAL"?t.critical:t.urgent}</Pill>}
+ const marks=(i:Item)=><>{urgent(i)&&<Pill tone={i.severity==="CRITICAL"?"crit":"urg"}>{i.severity==="CRITICAL"?t.critical:t.urgent}</Pill>}
   {desk&&(i.acked?<Pill tone="ok">{t.acknowledged}</Pill>:actionNeeded(i)?<Pill tone="warn">{t.action}</Pill>:null)}</>;
- if(desk&&(view==="detail"||view==="print")){
+ if(desk&&view==="detail"){
   const close=<Btn tall icon={X} onClick={()=>router.back()}>{t.close}</Btn>;
   if(!pick)return <Page data-drawn-doctor="notification">
    <Head icon={BellRing} title={t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn>{close}</>}/>
    <Unread phase={inboxPhase} lang={lang} what={t.what}/>{ready&&<p className={cx.empty} role="status">{t.notFound}</p>}</Page>;
   const record=recordOf(pick.reference)||pick.patientName||"—",todo=pick.acked?null:actionNeeded(pick)||urgent(pick)?t.mustAck:t.noAction;
-  if(view==="print"){
-   const place=hospital.values,city=place.city;
-   // The printed record is bilingual, as drawn; a fact the server does not send stays a dash.
-   return <Names>{name=><Page data-drawn-doctor="notification-print">
-    <div className={nt.head}><Head icon={Printer} title={t.preview2} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={()=>setView("detail")}>{t.back}</Btn><Btn primary tall icon={Printer} onClick={()=>window.print()}>{t.print}</Btn></>}/></div>
-    <article className={nt.sheet} data-notification-sheet><header><b>{place.hospitalName||"—"}</b><span>{[city,"Medicuria"].filter(Boolean).join(" · ")}</span></header>
-     <h2>Fiche de notification / Notification record</h2><p><b>{pick.title||"—"}</b></p>{pick.body&&<p className={nt.text}>{pick.body}</p>}
-     <dl className={nt.facts}><dt>De / From</dt><dd>{name(pick.sender)}</dd><dt>Date</dt><dd>{pick.createdAt?showTime(pick.createdAt):"—"}</dd><dt>Dossier / Record</dt><dd>{record}</dd>
-      <dt>Destinataire / Recipient</dt><dd>{[desk.name,desk.job].filter(Boolean).join(", ")||"—"}</dd><dt>Action requise / Action required</dt><dd>{actionNeeded(pick)?"Acquitter / Acknowledge":"—"}</dd>
-      <dt>Acquittement / Acknowledged</dt><dd className={nt.text}>{pick.over?t.over:pick.acked?name(pick.ackedBy)+", "+(pick.ackedAt?showTime(pick.ackedAt):"—")+(pick.ackNote?" : "+pick.ackNote:""):"Non acquittée / Not acknowledged"}</dd></dl></article></Page>}</Names>;
-  }
+ // The printed record is bilingual, as drawn; a fact the server does not send stays a dash.
+  const print=(name:NameOf)=>printDocument({kind:"document",title:{en:"Notification record",fr:"Fiche de notification"},bilingual:true,date:pick.createdAt?showTime(pick.createdAt):null,record:{kind:"NOTIFICATION",ref:pick.id},
+   sections:[{type:"text",title:pick.title||"—",text:pick.body||""},{type:"facts",columns:1,rows:[[{en:"From",fr:"De"},name(pick.sender)],[{en:"Record",fr:"Dossier"},record],
+    [{en:"Recipient",fr:"Destinataire"},[desk.name,desk.job].filter(Boolean).join(", ")||"—"],[{en:"Action required",fr:"Action requise"},actionNeeded(pick)?{en:"Acknowledge",fr:"Acquitter"}:"—"],
+    [{en:"Acknowledged",fr:"Acquittement"},pick.over?t.over:pick.acked?name(pick.ackedBy)+", "+(pick.ackedAt?showTime(pick.ackedAt):"—")+(pick.ackNote?" : "+pick.ackNote:""):{en:"Not acknowledged",fr:"Non acquittée"}]]}]},lang);
   return <Names>{name=><Page data-drawn-doctor="notification">
-   <Head icon={BellRing} title={pick.title||t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn><Btn tall icon={Printer} onClick={()=>setView("print")}>{t.print}</Btn>{close}</>}/>
+   <Head icon={BellRing} title={pick.title||t.notification} id="nt-title" actions={<><Btn tall icon={ArrowLeft} onClick={toList}>{t.backList}</Btn><Btn tall icon={Printer} onClick={()=>print(name)}>{t.print}</Btn>{close}</>}/>
    <div className={nt.marks}>{marks(pick)}</div>
    <div className={nt.split}><div className={nt.stack}>
     <Card icon={Info} title={t.whatHappened} id="nt-what"><p className={nt.text}>{pick.body||pick.title||"—"}</p>

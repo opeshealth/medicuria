@@ -817,7 +817,7 @@
       "get": {
         "operationId": "listM14CssdSterilisers",
         "summary": "Sterilisers",
-        "description": "Machines with their daily test, maintenance date and state, and their append-only history. Permission: m14:read.",
+        "description": "Machines with their daily test, maintenance date and state, and their append-only history. Each machine carries assetRef (its equipment record of M23, or null), heldByMaintenance (boolean) and heldKind (SAFETY_RECALL, OUT_OF_SERVICE_HOLD or null) as maintenance holds it now; a hold only shows and refuses nothing. Permission: m14:read.",
         "security": [
           {
             "staffBearer": []
@@ -1014,7 +1014,7 @@
       "post": {
         "operationId": "changeM14CssdSterilizerService",
         "summary": "Take out of service or return to service",
-        "description": "A note of what was found or repaired is required. Permission: m14:readiness or m14:intraop.",
+        "description": "A note of what was found or repaired is required. Taking the machine out of service sends one message with its name to the maintenance staff on duty, or to all of them when nobody is. Permission: m14:readiness or m14:intraop.",
         "security": [
           {
             "staffBearer": []
@@ -1090,6 +1090,131 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cssd/sterilisers/{sterilizerId}/asset": {
+      "post": {
+        "operationId": "linkM14CssdSteriliserAsset",
+        "summary": "Link a steriliser to its equipment record",
+        "description": "Sets the equipment record (M23 asset) of the machine, or takes it away when assetRef is null. The state of the machine is not touched. invalid_asset_ref (400) when no such record is in use in this facility; asset_already_linked (409) when it describes another steriliser. Permission: m14:readiness or m14:intraop.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "parameters": [
+          {
+            "name": "sterilizerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "commandId",
+                  "assetRef"
+                ],
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "assetRef": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/M14/cssd/equipment-records": {
+      "get": {
+        "operationId": "listM14CssdEquipmentRecords",
+        "summary": "Equipment records a steriliser can be linked to",
+        "description": "The equipment records of this facility still in use: assetRef and title, by name. No notice, reason or person. Permission: m14:readiness or m14:intraop.",
+        "security": [
+          {
+            "staffBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
           }
         }
       }

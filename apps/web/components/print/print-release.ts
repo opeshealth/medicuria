@@ -13,8 +13,8 @@ import {printAndReturn} from "./print-frame.ts";
 
 export type PrintRelease={releaseId:string;copyNumber:number;printKind:"ORIGINAL"|"COPY";verificationCode:string;verificationPath:string;printedAt:string};
 export type PrintReleaseRequest={documentKind:string;documentRef:string;documentVersion?:number;documentTitle?:string|null;purpose?:string|null;
- /** Optional: the printed language ("both" = one bilingual FR + EN sheet, V1274) and paper (A4, A5, THERMAL_80). Sent only when given. */
- language?:"en"|"fr"|"both";paper?:"A4"|"A5"|"THERMAL_80"};
+ /** Optional: the printed language ("both" = one bilingual FR + EN sheet, V1274) and paper (A4, A5, THERMAL_80, THERMAL_58). Sent only when given. */
+ language?:"en"|"fr"|"both";paper?:"A4"|"A5"|"THERMAL_80"|"THERMAL_58"};
 
 const CSRF="__Host-synq_ops_csrf=";
 function csrf():string{
@@ -48,10 +48,34 @@ export async function copiesReleased(documentKind:string,documentRef:string):Pro
  }catch{return null;}
 }
 
+/** The address of the hospital's web app as it is configured. A workstation may have opened the app under another name, which a phone cannot reach. */
+let origin="",originRead:Promise<void>|null=null;
+/** Read once for the page, before a QR is drawn. Never rejects; an answer that failed is asked for again by the next paper. */
+export function readPublicOrigin():Promise<void>{
+ if(origin)return Promise.resolve();
+ return originRead??=(async()=>{
+  try{
+   const r=await fetch("/api/consultation/web-origin",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:AbortSignal.timeout(RELEASE_WAIT_MS)});
+   const said=r.ok?(await r.json() as {origin?:unknown}|null)?.origin:null;
+   if(typeof said==="string"&&/^https:\/\/[^/?#@\s]+$/.test(said))origin=said;
+  }catch{/* the address of this page is used */}
+  finally{originRead=null;}
+ })();
+}
+/** The configured address, or the one of this page while it is not known. */
+export const publicOrigin=():string=>origin||window.location.origin;
+/** The command of one print. The same print sent again after a lost reply keeps its command, so one paper is never counted twice; another paper size or
+ *  language is another print, which the service would refuse under the old command. `last` is kept by the caller and emptied when a print was recorded. */
+export function commandFor(last:{id:string;of:string},req:PrintReleaseRequest):string{
+ const of=JSON.stringify(req);
+ if(!last.id||last.of!==of){last.id=uuidV4();last.of=of;}
+ return last.id;
+}
+
 /** The full address the QR carries (the public check page of this web app). */
 export function verifyUrlOf(release:PrintRelease|null):string|null{
  if(!release||typeof window==="undefined")return null;
- return window.location.origin+release.verificationPath;
+ return publicOrigin()+release.verificationPath;
 }
 
 /** The release of the paper being printed now, shared with every PrintFooter on the page (they show its copy number and QR). */
@@ -73,7 +97,7 @@ export function releaseRef(ref:string|null|undefined,kind:string):string{
 export async function printWithRelease(req:PrintReleaseRequest,commandId?:string):Promise<PrintRelease|null>{
  const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
  // The letterhead's French name and footers are read at the same time, once per page (print-branding.ts).
- const [rel]=await Promise.all([recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)},commandId),readPrintBranding()]);
+ const [rel]=await Promise.all([recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)},commandId),readPrintBranding(),readPublicOrigin()]);
  publish(rel);
  if(typeof window!=="undefined"){
   await new Promise<void>(res=>requestAnimationFrame(()=>requestAnimationFrame(()=>res())));
@@ -91,7 +115,7 @@ export async function printWithRelease(req:PrintReleaseRequest,commandId?:string
 export async function printFrameWithRelease(win:Window|null|undefined,req:PrintReleaseRequest):Promise<PrintRelease|null>{
  if(!win)return null;
  const kind=KIND.test(req.documentKind)?req.documentKind:"DOCUMENT";
- const rel=await recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)});
+ const [rel]=await Promise.all([recordPrintRelease({...req,documentKind:kind,documentRef:releaseRef(req.documentRef,kind)}),readPublicOrigin()]);
  if(rel)stampFooter(win.document,rel);
  printAndReturn(win);
  return rel;
@@ -103,7 +127,7 @@ export function stampFooter(doc:Document,rel:PrintRelease){
  // The reception sheets write both values as text in one line (letterhead-model.ts deskFootNode).
  doc.querySelectorAll("[data-release-code]").forEach(b=>{b.textContent=rel.verificationCode;});
  doc.querySelectorAll("[data-release-copy]").forEach(b=>{b.textContent=String(rel.copyNumber);});
- const url=typeof window!=="undefined"?window.location.origin+rel.verificationPath:null;
+ const url=typeof window!=="undefined"?publicOrigin()+rel.verificationPath:null;
  const src=url?qrDataUrl(url):null;
  doc.querySelectorAll(".mc-lh-qr").forEach(q=>{
   q.textContent="";q.removeAttribute("data-not-connected");q.removeAttribute("data-awaiting-setting");q.setAttribute("data-verification-code",rel.verificationCode);
@@ -134,7 +158,7 @@ export function installPagePrintReleases(){
   if(!isPrintKey(e)||e.defaultPrevented)return;
   e.preventDefault();
   if(e.repeat)return;
-  const preview=document.querySelector<HTMLButtonElement>("#cx-preview .pv-bar .button-primary");
+  const preview=document.querySelector<HTMLButtonElement>("[data-print-preview] [data-print-now],#cx-preview .pv-bar .button-primary");
   if(preview){if(!preview.disabled)preview.click();return;}
   window.print();
  });

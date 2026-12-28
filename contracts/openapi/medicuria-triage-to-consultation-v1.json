@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
   "info": {
     "title": "Medicuria: triage to doctor's queue to consultation",
-    "version": "1.8.0",
+    "version": "1.9.0",
     "summary": "The requests a nurse and a doctor's screens send from a patient's arrival at triage to a saved consultation.",
     "description": "This contract describes the service as it behaves. Version 1.0.0 was written before the code of the first delivery; version 1.1.0 brings every element in line with the delivered code. What changed, including two changes of behaviour, is listed under `x-changelog`.\n\nWhat it covers: recording arrival, the triage steps (first look, queue, payment check, call, assessment, signing), reading again what was recorded on a case and where its patient stands for the doctor's queue, sending the patient to a consultation point, the doctor's queue and its actions, the doctor's read of the triage record and of the patient, opening the visit, saving a consultation note and reading it back.\n\nMarks. An element marked `x-status: planned-first-delivery` is agreed but not yet implemented. No element carries that mark in this version. The service's inconsistencies are documented as they are, not corrected (for example a stale revision is answered 412 on a triage command and 409 on a queue ticket).\n\nRules that apply to every request:\n- The caller is identified only by the bearer token. The hospital, the facility, the staff member, the time and the proof of access to the patient are never taken from the request. A request carrying any of the headers Origin, Cookie, Expect, Transfer-Encoding, X-Tenant-Id, X-Facility-Id, X-Patient-Id, X-Actor-Id, X-Clinical-Evidence or X-Forwarded-User is refused with 400.\n- A request with a body must send exactly `Content-Type: application/json` (no charset parameter).\n- Identifiers are lowercase UUIDs.\n- Every answer, success or refusal, carries the header `X-Request-ID` and is never cached.\n- Every refusal has the same two-field body: `status` (the HTTP status) and `code`. Each operation lists the codes it can answer for each status.\n- A patient has at most one live consultation ticket (waiting, called or in consultation) in a facility.\n- A patient who is outside the caller's care, in another facility, or whom the caller's role may not see is answered as not found, so that nothing is disclosed.\n\nExtensions used on each operation: `x-required-capabilities` (the permissions checked by the service), `x-state-transitions` (what the request changes), `x-retry` (what to do after a lost reply). Each path also carries `x-method-not-allowed`: the answer when the path is called with a method this service does not accept there."
   },
@@ -11,6 +11,10 @@
     "planned-first-delivery": "Agreed but not yet implemented. A service that already implements the element conforms; a service that does not yet implement it also conforms. No element carries this mark in version 1.1.0."
   },
   "x-changelog": [
+    {
+      "version": "1.9.0",
+      "summary": "Additive: when the consent check gives no answer, the triage board (listTriageQueue) and the doctor's queue say in consentUnanswered how many patients are missing for that reason, so an outage never looks like an empty list. It is a number only: no patient is named, and a refusal of consent is not reported as one. Consent is applied as before; no member and no problem code was removed."
+    },
     {
       "version": "1.8.0",
       "summary": "Additive: the action OBSERVATION_SET records a whole set of vital signs in one step (one revision, one receipt); when one reading is refused, none is recorded. OBSERVATION_RECORD stays; no member and no problem code was removed."
@@ -923,7 +927,7 @@
           "Triage"
         ],
         "summary": "List the triage cases of the patients in the caller's care",
-        "description": "The nurse's triage board. `view` chooses the list. A patient the caller has no current access to is left out, never shown. At most 1000 cases are returned, oldest arrival first; `truncated` is true when a limit was reached, so a partial list is never presented as the whole list. A result may be up to five seconds old, and up to thirty seconds old while the service is busy.\n\nFor a routine patient who is still ARRIVED or WAITING in the FACILITY_QUEUE and STATION_QUEUE views, the payment shown is read from billing at the time of the request (`paymentCleared` is then true or false). It is for display only and never allows a call by itself.\n\nA parameter may appear only once. Unknown parameters, a missing `view`, or `stationOrClinician` and `after` sent with a view that does not take them are refused with 400. Freshness. The answer may be a copy up to one second older than the latest triage write by another user (and is never kept longer than five seconds), so a burst of writes cannot force one read per request. It is never older than the caller's own latest committed triage command: after a 200 from `sendTriageCommand`, the caller's next read of this list shows that step (its stage and revision).",
+        "description": "The nurse's triage board. `view` chooses the list. A patient the caller has no current access to is left out, never shown. When the consent check gave no answer for some patients, they are left out too and `consentUnanswered` counts them; show that number and offer to read the list again. At most 1000 cases are returned, oldest arrival first; `truncated` is true when a limit was reached, so a partial list is never presented as the whole list. A result may be up to five seconds old, and up to thirty seconds old while the service is busy.\n\nFor a routine patient who is still ARRIVED or WAITING in the FACILITY_QUEUE and STATION_QUEUE views, the payment shown is read from billing at the time of the request (`paymentCleared` is then true or false). It is for display only and never allows a call by itself.\n\nA parameter may appear only once. Unknown parameters, a missing `view`, or `stationOrClinician` and `after` sent with a view that does not take them are refused with 400. Freshness. The answer may be a copy up to one second older than the latest triage write by another user (and is never kept longer than five seconds), so a burst of writes cannot force one read per request. It is never older than the caller's own latest committed triage command: after a 200 from `sendTriageCommand`, the caller's next read of this list shows that step (its stage and revision).",
         "security": [
           {
             "bearerAuth": []
@@ -1420,7 +1424,7 @@
           "Consultation queue"
         ],
         "summary": "List the live tickets of the doctor's consultation points",
-        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
+        "description": "Without a parameter: the live tickets (waiting, called, in consultation) of every point the caller is assigned to. With `pointId`: the live tickets of that one point.\n\nOrder: emergencies first, then the hospital's acuity rank (1 is the most urgent; unranked last), then the longest wait. At most 100 tickets are returned and `truncated` says when there were more. A ticket whose patient is outside the caller's care is never shown; `hidden` counts them, and `consentUnanswered` says for how many patients the reason is that the consent check gave no answer; show that number and offer to read the list again.\n\nAge, sex and the arrival number are added when the registry can supply them and are simply absent or null otherwise.\n\nWith `scope=mine-in-consultation`: the tickets in consultation that the caller started, at whatever point, so that the chart can restore itself after a reload. That list holds at most 100 tickets, the earliest started first, and it is the oldest that are left out; `truncated` says when the caller started more than 100, and `hidden` counts those whose patient the caller may no longer see.\n\nThe query string is absent, or exactly `pointId=<id>`, or exactly `scope=mine-in-consultation`; anything else, including the two together, is refused with 400.",
         "security": [
           {
             "bearerAuth": []
@@ -1526,6 +1530,7 @@
                       ],
                       "assignedPoints": 1,
                       "hidden": 0,
+                      "consentUnanswered": 0,
                       "truncated": false
                     }
                   },
@@ -1573,6 +1578,7 @@
                       ],
                       "assignedPoints": 1,
                       "hidden": 0,
+                      "consentUnanswered": 0,
                       "truncated": false
                     }
                   }
@@ -4744,6 +4750,11 @@
           "truncated": {
             "type": "boolean",
             "description": "True when a limit was reached and the list is not complete."
+          },
+          "consentUnanswered": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Patients of the caller's care with a triage case (an open one, on the lists of open cases) who are left out because the consent check gave no answer. They may or may not belong to this view. Absent when there are none. Never says who they are, and does not count a refusal."
           }
         }
       },
@@ -5266,6 +5277,12 @@
               "null"
             ]
           },
+          "ageMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years."
+          },
           "ageEstimated": {
             "type": "boolean",
             "description": "True when the age is an estimate recorded at registration."
@@ -5365,6 +5382,7 @@
           "entries",
           "assignedPoints",
           "hidden",
+          "consentUnanswered",
           "truncated"
         ],
         "properties": {
@@ -5383,7 +5401,12 @@
           "hidden": {
             "type": "integer",
             "minimum": 0,
-            "description": "Tickets not shown because their patient is outside the caller's care."
+            "description": "Tickets not shown because their patient is outside the caller's care or has no current consent, or because the consent check gave no answer."
+          },
+          "consentUnanswered": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Patients whose tickets are counted in hidden only because the consent check gave no answer. Reading the list again may show them. Never says who they are."
           },
           "truncated": {
             "type": "boolean",
@@ -5856,6 +5879,12 @@
                   "integer",
                   "null"
                 ]
+              },
+              "ageMonths": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 23,
+                "description": "Age in whole months on the hospital's day. Present only when the birth date is known and the child is under two years."
               },
               "ageEstimated": {
                 "type": "boolean"
@@ -6768,13 +6797,8 @@
           },
           "reasonCode": {
             "type": "string",
-            "enum": [
-              "PATIENT_LEFT",
-              "REGISTERED_TWICE",
-              "SENT_TO_EMERGENCY",
-              "OTHER"
-            ],
-            "description": "Required for REMOVE and refused with any other action."
+            "pattern": "^[A-Z][A-Z0-9_]{2,39}$",
+            "description": "A standard code (PATIENT_LEFT, REGISTERED_TWICE, SENT_TO_EMERGENCY, OTHER) or the code of one the hospital added (setting m03.queue.ownRemoveReasons, V1621); any other is refused. Required for REMOVE and refused with any other action."
           }
         }
       },

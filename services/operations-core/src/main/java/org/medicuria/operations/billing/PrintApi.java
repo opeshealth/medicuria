@@ -20,7 +20,7 @@ public final class PrintApi {
  private final BillingPrintService print;
  private final StaffNames staff;
  @Autowired public PrintApi(BillingAdmission admission,BillingPrintService print,StaffNames staff){this.admission=admission;this.print=print;this.staff=staff;}
- /** Test seam: no staff register, so papers keep the short staff reference. */
+ /** Test seam: no staff register, so papers say that the name is not available. */
  PrintApi(BillingAdmission admission,BillingPrintService print){this(admission,print,null);}
  /**
   * Runs before each request here. The web proxy sends the person's own HR token along with a print, so the paper can name the cashier. It is asked

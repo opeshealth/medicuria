@@ -552,3 +552,8 @@ test("agreementReport: a source that is not given is named as skipped, and nothi
  assert.equal(table.agreementReport(rows,"",[],[]).equal,false,"empty files do not agree with a screen that has rows");
  assert.equal(table.agreementReport(null,null,null,null).equal,true);
 });
+
+test("a waiting time says its unit",()=>{
+ const row={status:"OBSERVED",value:"21.5",unit:"MINUTES",dims:{}};
+ assert.equal(table.displayValue(row,"en"),"21.5 min");assert.equal(table.displayValue(row,"fr"),"21,5 min");
+});

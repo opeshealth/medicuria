@@ -5,12 +5,14 @@
  * second person: setting shift_close_second_person; the service says which in canClose),
  * print the shift report and the daily cashier report, earlier shifts, reprints, and the two drawn charts. Counted cash is only added.
  */
+import {belowZero} from "../../../lib/status-colours";
 import {useState} from "react";
 import {Calculator,Calendar,Checks,Clock,Landmark,Lock,LockOpen,Printer,Send} from "./icons";
 import {call} from "../../../lib/billing-and-cashier/client";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
+import {dayAt} from "../../../lib/billing-and-cashier/hospital-day";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
-import {facilityInstant,facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import {useBilling,useBillingFlow} from "../ui";
 import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import {Actions,Badge,Btn,Card,Chart,Cols,Grid2,Head,Line,List,Note,Page,Row,useToast} from "./Kit";
@@ -19,13 +21,11 @@ import {isCashAccount,isRequest,listOf,moneyAccounts,numv,sentOrSaved,stateWord,
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {Preview} from "./Preview";
+import {MoneySetup,ReadFailed} from "./ReadFailed";
 import {useW} from "./words";
 
 /** The hospital's own shift number when the service gives one, otherwise the short reference. */
 const shiftNo=(x:R)=>str(x.shiftNumber)||"SH-"+str(x.shiftId).slice(0,8).toUpperCase();
-/** The start of a hospital day; `plus` moves whole days, so the end of a day is the start of the next one. */
-const dayAt=(day:string,plus=0)=>{const [y,m,d]=day.split("-").map(Number);const x=new Date(Date.UTC(y,m-1,d+plus)).toISOString().slice(0,10);
- return facilityInstant(x,"00:00")??new Date(x+"T00:00:00").toISOString();};
 /** The cashier's own shift: open it with a start amount, hand it over, count it and close it. The billing service works out the expected cash; the
  * count is entered by notes and coins so that a difference shows. */
 export function MyShift(){
@@ -112,10 +112,13 @@ export function MyShift(){
  const daily:Act={id:"daily",label:w("Print daily cashier report"),icon:<Printer aria-hidden="true"/>,disabled:noPrint,onClick:()=>void print("print/daily-reports",{from:str(current?.openedAt),until:new Date().toISOString()},w("Daily cashier report"))};
  return <Page>
   <Head icon={<Clock/>} title={w("My shift")} sub={w(alone||!current?"Open, take payments, count and close.":"Open, take payments, count, submit. A supervisor closes.")}/>
-  {shifts.failure&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  <ReadFailed failure={shifts.failure} reload={shifts.reload}/>
+  <MoneySetup tenders={tenders}/>
   {offered.length>1&&<Card title={w("Choose the shift to count")}><Row>{offered.map(s=><Btn key={str(s.shiftId)} label={shiftNo(s)+" · "+who(s)+" · "+w(str(s.status)==="SUBMITTED"?"Handed over":"Open")} icon={<Clock aria-hidden="true"/>}
    pressed={s===current} kind={s===current?"p":""} onClick={()=>{setChosen(str(s.shiftId));setOpen(null);}}/>)}</Row></Card>}
-  {!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
+  {/* Until the shifts were read nobody knows whether one is open: the page neither says "no shift" nor offers a second one. */}
+  {!current&&shifts.data===undefined?!shifts.failure&&<Card><p style={{color:"var(--muted)"}}>{w("Loading…")}</p></Card>
+  :!current?<Card><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("No shift is open.")}</Note><Actions items={[openAct]} open={open} setOpen={setOpen} onDone={done}/></Card>
   :<Card><div className="cx-row between"><h2>{shiftNo(current)} · {who(current)}</h2><Badge s={str(current.status)==="SUBMITTED"?"Counted":"Open"}/></div>
    <Line a={w("Opened")} b={f.when(current.openedAt)}/>
    <Line a={w("Start amount")} b={f.money(current.openingFloatMinor,cur)}/>
@@ -143,12 +146,12 @@ export function MyShift(){
    <Actions items={[period]} open={open} setOpen={setOpen} onDone={done}/>
    {closed.length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Reports and reprints")}</caption><thead><tr><th scope="col">{w("Shift")}</th><th scope="col">{w("Closed by")}</th><th scope="col">{w("Difference")}</th><th scope="col"></th></tr></thead>
     <tbody>{closed.map(s=><tr key={str(s.shiftId)}><td data-l={w("Shift")}>{shiftNo(s)} · {who(s)}</td><td data-l={w("Closed by")}>{closer(s)}</td>
-     <td data-l={w("Difference")}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</td>
+     <td data-l={w("Difference")} className={belowZero(s.varianceMinor)}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</td>
      <td><Btn label={w("Reprint")} icon={<Printer aria-hidden="true"/>} disabled={!!noPrint} reason={noPrint} onClick={()=>void print("print/shifts/"+str(s.shiftId),{},w("Shift reconciliation"))}/></td></tr>)}</tbody></table>}
   </Card>
   <Grid2 insight>
    <Chart title={w("Expected against counted")} sub={w("Closed shifts")}>{closed.length?<Cols label={w("Counted by shift")} rows={closed.slice(0,7).reverse().map(s=>[shiftNo(s).slice(3),numv(s.countedCashMinor)])} fmt={n=>f.money(n,cur||str(closed[0]?.currency))} short={n=>f.short(n,str(closed[0]?.currency))}/>:<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}</Chart>
-   <Chart title={w("Differences")} sub={w("Counted less expected")}>{closed.length===0&&<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}{closed.slice(0,5).map(s=><Line key={str(s.shiftId)} a={shiftNo(s)+" · "+who(s)} b={s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}/>)}</Chart>
+   <Chart title={w("Differences")} sub={w("Counted less expected")}>{closed.length===0&&<p style={{color:"var(--muted)"}}>{w("Nothing yet")}</p>}{closed.slice(0,5).map(s=><Line key={str(s.shiftId)} a={shiftNo(s)+" · "+who(s)} b={<span className={belowZero(s.varianceMinor)}>{s.varianceMinor==null?"—":numv(s.varianceMinor)===0?w("Exact"):f.money(s.varianceMinor,s.currency)}</span>}/>)}</Chart>
   </Grid2>
   <Preview doc={doc?.d??null} title={doc?.title??""} onClose={()=>setDoc(null)}/>
   {toast.node}

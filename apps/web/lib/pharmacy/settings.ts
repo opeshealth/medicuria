@@ -4,7 +4,7 @@ export const PHARMACY_SETTING_KINDS=["PRODUCT_CONTROL","MOVEMENT_REASONS","RECIP
  * who is put on the Counselling page when stock is reserved, whether counselling must be done before the hand-over (default no), and how many minutes
  * apart the medicines of one patient may arrive and still share a prescription number (default 60; 0 gives each its own), and whether pharmacy
  * technicians may dispense (default yes; a pharmacist still decides on allergies, controlled medicines and changes of medicine); whether an outpatient pays before the hand-over (default yes). */
-export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES","TECHNICIAN_MAY_DISPENSE","MEDICINES_WAIT_FOR_PAYMENT",
+export const DISPENSING_KEYS=["SECOND_CHECK_SCOPE","PARTIAL_REASON_REQUIRED","PARTIAL_REASONS","COUNSELLING_REQUIRED_FOR","COUNSELLING_BLOCKS_HANDOVER","PRESCRIPTION_GROUP_MINUTES","MEDICINE_EXPIRY_WARNING_DAYS","TECHNICIAN_MAY_DISPENSE","MEDICINES_WAIT_FOR_PAYMENT",
  "SUBSTITUTION_SECOND_PERSON","RECIPIENT_NAME_REQUIRED","NOT_SUPPLIED_REASONS","RETURN_DEFAULT","QUARANTINE_PLACES"] as const;
 /** The DISPENSING rules that hold exactly one known word; the first is the default. */
 export const DISPENSING_CHOICES:Record<string,readonly string[]>={SUBSTITUTION_SECOND_PERSON:["NOT_APPROVED_SUBSTITUTE","ALWAYS","NEVER"],
@@ -43,6 +43,10 @@ export function pharmacySettingBody(kind:PharmacySettingKind,f:Record<string,str
  if(kind==="DISPENSING"&&f.key==="PRESCRIPTION_GROUP_MINUTES"){
   const n=(f.minutes??"60").trim();
   return /^\d{1,4}$/.test(n)&&Number(n)<=1440?{minutes:Number(n)}:null;
+ }
+ if(kind==="DISPENSING"&&f.key==="MEDICINE_EXPIRY_WARNING_DAYS"){
+  const n=(f.days??"90").trim();
+  return /^\d{1,3}$/.test(n)&&Number(n)>=1&&Number(n)<=730?{days:Number(n)}:null;
  }
  if(kind==="DISPENSING"&&DISPENSING_CHOICES[f.key]){
   const v=(f.codes??DISPENSING_CHOICES[f.key][0]).trim();return DISPENSING_CHOICES[f.key].includes(v)?{codes:[v]}:null;

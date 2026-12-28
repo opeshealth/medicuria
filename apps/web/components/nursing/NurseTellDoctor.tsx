@@ -52,7 +52,7 @@ async function readAlerts(url:string):Promise<Alert[]|null>{
 export function NurseTellDoctor({patientId,observationIds,direct,className}:{patientId?:string|null;observationIds?:string[];/** Readings without a hospital alert: what to tell the doctor, and the stay. */direct?:{note:string;encounterId?:string|null};className?:string}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=TELL_DOCTOR_TEXT[L];
  const staff=useStaffDirectory();
- const [state,setState]=useState<"idle"|"busy"|"done"|"refused"|"failed"|"none"|"unread"|"reported"|"kept">("idle");
+ const [state,setState]=useState<"idle"|"busy"|"done"|"refused"|"failed"|"none"|"unread"|"reported"|"kept"|"unsure">("idle");
  const [toldAt,setToldAt]=useState(""),[who,setWho]=useState(""),[handoff,setHandoff]=useState("");
  const keys=useRef<Record<string,string>>({});
  const mounted=useRef(false);
@@ -78,10 +78,12 @@ export function NurseTellDoctor({patientId,observationIds,direct,className}:{pat
     if(sent){show(sent);}else if(patientId)await report(patientId);else if(mounted.current)setState("none");
     return;
    }
-   let outcome:"done"|"refused"|"failed"="done";
+   let outcome:"done"|"refused"|"failed"|"unsure"="done";
    for(const a of pending){
     const r=await fetch("/api/clinical/observation-governance/alerts/"+encodeURIComponent(a.alertId)+"/escalate",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:keyFor(a.alertId),version:a.version})});
+     headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify({commandId:keyFor(a.alertId),version:a.version})}).catch(()=>null);
+    // No usable answer: the doctor may have been told. The alert keeps its command id for the next press.
+    if(!r||r.status>=500){outcome="unsure";break;}
     if(r.status===401||r.status===403){outcome="refused";break;}
     if(!r.ok){outcome="failed";break;}
    }
@@ -114,7 +116,7 @@ export function NurseTellDoctor({patientId,observationIds,direct,className}:{pat
   setState("done");
  }
  const status=state==="done"?t.told.replace("{t}",toldAt).replace("{who}",who)+(handoff?" "+handoff:"")
-  :state==="reported"?DOCTOR_REPORT_TEXT[L].delivered:state==="kept"?DOCTOR_REPORT_TEXT[L].kept
+  :state==="reported"?DOCTOR_REPORT_TEXT[L].delivered:state==="kept"?DOCTOR_REPORT_TEXT[L].kept:state==="unsure"?DOCTOR_REPORT_TEXT[L].unsure
   :state==="refused"?t.refused:state==="failed"?t.failed:state==="none"?t.none:state==="unread"?t.readbackFailed:"";
  return <span className={className}>
   <button type="button" className={"button-primary "+s.btn} disabled={state==="busy"||state==="done"||state==="reported"||state==="kept"} aria-busy={state==="busy"||undefined} onClick={()=>void tell()} data-nurse-tell-doctor="">

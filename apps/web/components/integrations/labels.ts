@@ -1,6 +1,7 @@
 // Display only: names staff can read instead of record identifiers, and plain EN/FR sentences for M35 refusals.
 import {serverMessage} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
+import {badgeTone} from "../../lib/status-colours";
 import type {Row} from "../../lib/integrations/client";
 import type {Tone} from "../dashboards/kit";
 import {colleague,type StaffList} from "../notes/use-staff-names";
@@ -27,15 +28,8 @@ export function word(lang:"en"|"fr",code:unknown):string{
  return hit?hit[lang==="fr"?1:0]:stateWord(lang,code);
 }
 
-const GOOD=["ACTIVE","APPROVED","ENABLED","PUBLISHED","VERIFIED","VALIDATED","DELIVERED","SUCCEEDED","ACCEPTED","RELEASED","OBSERVED","ONLINE","OK","PROCESSED","COMPLETED"];
-const WAITING=["PENDING","REQUESTED","DRAFT","ENROLLED","MAPPED","SCHEDULED","PICKED_UP","RECEIVED","QUEUED","OPEN","PENDING_VERIFICATION","APPROVED_PENDING_DELIVERY","REPLAY_RECOMMENDED"];
-const HELD=["QUARANTINED","SUSPENDED","STALE","RETRY","DEGRADED","TIMED_OUT","UNKNOWN"];
-const BAD=["FAILED","REJECTED","DENIED","DEAD_LETTER","OFFLINE","DOWN","ERROR","DISCARDED"];
 /** Colour of a status badge; the word beside it carries the meaning. Ended states (retired, closed) stay neutral. */
-export function statusTone(code:unknown):Tone|undefined{
- const c=typeof code==="string"?code.toUpperCase():"";
- return GOOD.includes(c)?"good":WAITING.includes(c)?"info":HELD.includes(c)?"warning":BAD.includes(c)?"urgent":undefined;
-}
+export const statusTone=(code:unknown):Tone|undefined=>badgeTone(code);
 
 /** The registered name of a member of staff. An identifier is never shown in its place. */
 export function personName(list:StaffList,id:unknown,lang:"en"|"fr"):string{
@@ -51,6 +45,7 @@ const REFUSALS:Record<string,[string,string]>={
  invalid_partner_type:["This partner type is no longer in the hospital list.","Ce type de partenaire n’est plus dans la liste de l’hôpital."],
  invalid_transition:["The record is not in a state that allows this action.","L’état de l’enregistrement ne permet pas cette action."],
  message_not_quarantined:["The message is no longer held for review.","Le message n’est plus retenu pour revue."],
+ replay_already_asked:["This message was already asked for. Nothing was sent twice.","Le renvoi de ce message est déjà demandé. Rien n’a été envoyé deux fois."],
  event_type_not_registered:["No active message type is registered for this message.","Aucun type de message actif n’est enregistré pour ce message."],
  mapping_not_approved:["The mapping is not approved.","La correspondance n’est pas approuvée."],
  delivery_not_allowed:["This message may not be sent again.","Ce message ne peut pas être renvoyé."]

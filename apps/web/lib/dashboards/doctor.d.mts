@@ -3,7 +3,9 @@
 export type Phase="ready"|"empty"|"denied"|"login"|"unavailable";
 export type Encounter={patientId:string;encounterId:string;stage:string;startedAt:string|null;updatedAt:string|null;responsibleIsMe?:boolean;onMyCareTeam?:boolean};
 export type Appointment={id:string;patientId:string|null;status:string;startsAt:string;endsAt:string|null;resource:string|null};
-export type Result={id:string;/** The laboratory order or the imaging request the result belongs to. */sourceId?:string|null;versionRef?:string|null;readByColleague?:boolean;patientId:string;at:string|null;critical:boolean;interpretation?:string|null;status?:string;escalated?:boolean;dueAt?:string|null;priority?:string|null;procedure?:string|null;modality?:string|null;source?:"lab"|"imaging"};
+import type {FindingState} from "../imaging/finding-state.mjs";
+export type Result={id:string;/** The laboratory order or the imaging request the result belongs to. */sourceId?:string|null;versionRef?:string|null;readByColleague?:boolean;patientId:string;at:string|null;critical:boolean;interpretation?:string|null;status?:string;escalated?:boolean;dueAt?:string|null;priority?:string|null;procedure?:string|null;modality?:string|null;source?:"lab"|"imaging";/** An imaging finding whose report nobody verified yet. */notVerified?:boolean;/** Its report was sent back or replaced. */finding?:FindingState|null};
+export function reportNote(r:{finding?:FindingState|null;notVerified?:boolean}|null|undefined,lang:"en"|"fr"):string|null;
 export type Note={id:string;patientId:string;kind:"SIGN"|"COSIGN";since:string|null};
 export type MedicationOrder={id:string;patientId:string;medication:string|null;status:string;priority:string|null;reviewRequired:boolean;openStop:boolean;at:string|null};
 export type Referral={id:string;patientId:string|null;status:string;urgency:string|null;side:string|null;deadline:string|null;at:string|null};
@@ -11,9 +13,9 @@ export type TheatreCase={id:string;patientId:string|null;procedure:string|null;l
 export type TriageCase={id:string;patientId:string;stage:string;arrivedAt:string|null;emergency:boolean;safetyHold:boolean;escalated:boolean;paused:boolean;assigned:boolean};
 export type ObsAlert={id:string;patientId:string;kind:"CRITICAL"|"INTERPRETATION_UNAVAILABLE";direction:"LOW"|"HIGH"|null;at:string|null;acknowledged:boolean};
 export type QueueTicket={entryId:string;patientId:string;encounterId:string|null;triageCaseId:string|null;state:"WAITING"|"CALLED"|"IN_CONSULTATION";revision:number;emergency:boolean;startedBy:string|null;startedAt:string|null;queuedAt:string|null;calledAt?:string|null;queueNumber:number|string|null};
-export type SourceId="encounters"|"assigned"|"clinic"|"labCritical"|"labResults"|"imagingResults"|"notes"|"medication"|"reassessment"|"referrals"|"theatre"|"triage"|"alerts"|"queue";
+export type SourceId="encounters"|"assigned"|"clinic"|"labCritical"|"labResults"|"imagingResults"|"imagingCritical"|"notes"|"medication"|"reassessment"|"referrals"|"theatre"|"triage"|"alerts"|"queue";
 export type Source={id:SourceId;module:string;url:(now:Date,zone?:string|null)=>string;parse:(body:unknown)=>unknown[]|null;target:string};
-export type Data={encounters?:Encounter[];assigned?:Encounter[];clinic?:Appointment[];labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];notes?:Note[];medication?:MedicationOrder[];reassessment?:MedicationOrder[];referrals?:Referral[];theatre?:TheatreCase[];triage?:TriageCase[];alerts?:ObsAlert[];queue?:QueueTicket[]};
+export type Data={encounters?:Encounter[];assigned?:Encounter[];clinic?:Appointment[];labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];imagingCritical?:Result[];notes?:Note[];medication?:MedicationOrder[];reassessment?:MedicationOrder[];referrals?:Referral[];theatre?:TheatreCase[];triage?:TriageCase[];alerts?:ObsAlert[];queue?:QueueTicket[]};
 export type Stay={unit:"h"|"d";value:number};
 export type Placement={wardId?:string|null;ward:string|null;bed:string|null;assignedAt:string|null};
 export type PatientName={name:string|null;dateOfBirth:string|null;provisional:boolean};
@@ -27,7 +29,7 @@ export const LIMITS:{patients:number;names:number;rows:number;concurrency:number
 export function labVersion(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):string|null;
 export function labUnreleased(row:{newestUnreported?:unknown;latestReportId?:unknown}|null|undefined):boolean;
 export function localDay(now?:Date,zone?:string|null):{from:string;to:string};
-export type CountedList="labResults"|"labCritical"|"imagingResults"|"imagingRequests"|"medication";
+export type CountedList="labResults"|"labCritical"|"imagingResults"|"imagingCritical"|"imagingRequests"|"medication"|"blood";
 export const LIST_LIMITS:Readonly<Record<CountedList,number>>;
 export function fullLists(counts:Partial<Record<CountedList,number|null>>):CountedList[];
 export const SOURCES:readonly Source[];
@@ -50,7 +52,9 @@ export type NeedRow={need:Need;key:string;patientId:string;screen:string;urgent:
 export function patientNeeds(data:Data,patients?:MyPatient[]):NeedRow[];
 export function assignedPatients(assigned:Encounter[]|undefined,placements?:Record<string,Placement|null|"unavailable">,now?:Date):MyPatient[];
 export function notReviewed(labResults:Result[]|null,reviewsBody:unknown):Result[]|null;
-export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[];imagingResults?:Result[]}):Result[];
+export function openImagingAlerts(alerts:Result[]|null|undefined,reports:Result[]|null|undefined):Result[];
+export const NOT_RELEASED:Readonly<{en:string;fr:string}>;
+export function resultsToReview(data:{labCritical?:Result[];labResults?:Result[];imagingResults?:Result[];imagingCritical?:Result[]}):Result[];
 export function markCritical<R extends {critical:boolean;item?:{source:string;sourceId:string}}>(rows:readonly R[],told:readonly {orderId:string;replaced:boolean}[]|null):(R&{marked:boolean})[];
 export function urgentItems(data:Data):Urgent[];
 export function criticalResults(data:Data):Result[];
@@ -60,7 +64,7 @@ export function homePatients(data:Data):Result[][];
 export function attentionItems(data:Data):Urgent[];
 export function queueCounts(rows:QueueTicket[]|undefined):{waiting:number;inConsultation:number};
 /** The stages after the consultation has started (consultation-queue/my-stages). `partial`: the read was cut or imaging may not be read, so patients may be missing. */
-export type Stages={investigations:{patientId:string;encounterId:string|null;orders:{id:string;name:string|null;at:string|null}[]}[];completed:{entryId:string;patientId:string;encounterId:string|null;endedAt:string|null}[];hidden:number;partial:boolean};
+export type Stages={investigations:{patientId:string;encounterId:string|null;orders:{id:string;name:string|null;at:string|null}[]}[];completed:{entryId:string;patientId:string;encounterId:string|null;endedAt:string|null}[];hidden:number;/** Those of hidden whose consent check gave no answer. */unanswered:number;partial:boolean};
 export type Expected={itemId:string;orderId:string;patientId:string;encounterId:string|null;name:string|null};
 export type AwaitingPatient={patientId:string;encounterId:string|null;names:string[];since:string|null};
 export function parseStages(body:unknown):Stages|null;

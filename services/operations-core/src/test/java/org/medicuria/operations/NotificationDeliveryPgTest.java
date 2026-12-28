@@ -722,8 +722,10 @@ final class NotificationDeliveryPgTest {
   assertThrows(WorkflowViolation.class,()->rig.svc.redrive(noPerm,id,"provider fixed their endpoint"));
   assertEquals("reason_required",assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(),id,"short")).getMessage());
   assertThrows(WorkflowViolation.class,()->rig.svc.redrive(actor(UUID.randomUUID(),cell,UUID.randomUUID()),id,"cross facility attempt"));
+  choose("message_resend_hours",48);
   rig.svc.redrive(actor(),id,"provider fixed their endpoint");
   assertEquals("QUEUED",state(id));
+  assertEquals(48,admin().queryForObject("SELECT round(extract(epoch FROM deliver_by-clock_timestamp())/3600)::int FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,id),"the hours the hospital chose");
   assertEquals(0,admin().queryForObject("SELECT delivery_attempts FROM medicuria_operations.notification_jobs WHERE item_id=?",Integer.class,id));
   assertEquals("provider_http_400",admin().queryForObject("SELECT previous_error_code FROM medicuria_operations.notification_redrives WHERE item_id=?",String.class,id));
   assertEquals("QUEUED",admin().queryForObject("SELECT status FROM medicuria_operations.items WHERE id=?",String.class,id));
@@ -732,10 +734,16 @@ final class NotificationDeliveryPgTest {
   var again=rig.connector.leaseNotifications(actor(),25).stream().filter(x->x.itemId().equals(id)).findFirst();
   assertTrue(again.isPresent());                                               // dispatchable again, with consent/template checks re-run at dispatch
  }
+ private void choose(String key,int value){
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M29',?,?::jsonb,?)",cell,facility,key,String.valueOf(value),maker);
+ }
  @Test void schedulingDefersDeliveryAndRejectsPastFarOrLeasedJobs(){
   ready();var rig=new Rig(null);UUID id=job("internal");
   assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().minusSeconds(5)));
   assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofDays(31))));
+  choose("message_plan_ahead_days",60);
+  rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofDays(31)));                                    // the hospital allows 60 days
+  assertThrows(WorkflowViolation.class,()->rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofDays(61))));
   rig.svc.schedule(actor(),id,Instant.now().plus(Duration.ofHours(2)));
   assertTrue(rig.connector.leaseNotifications(actor(),25).stream().noneMatch(x->x.itemId().equals(id)));   // not due yet
   admin().update("UPDATE medicuria_operations.notification_jobs SET next_attempt_at=clock_timestamp()-interval '1 second' WHERE item_id=?",id);

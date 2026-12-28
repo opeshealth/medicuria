@@ -25,6 +25,8 @@ spring:
       # so the first request after a quiet spell does not pay the TCP, TLS and login handshake). Sum of all pools must stay under max_connections.
       maximum-pool-size: ${MEDICURIA_DB_POOL_SIZE:8}
       minimum-idle: ${MEDICURIA_DB_POOL_MIN_IDLE:1}
+      # The pool starts even while the database is away and keeps trying in the background, so the wake-up (DatabaseWakeUp) is never lost.
+      initialization-fail-timeout: -1
       # A database failover must not leave the pool waiting for ever: a login or a query that gets no answer is given up, and idle connections are probed.
       keepalive-time: 120000
       data-source-properties:
@@ -40,4 +42,6 @@ medicuria:
   content:
     issuer: ${MEDICURIA_CONTENT_OIDC_ISSUER}
     audience: ${MEDICURIA_CONTENT_OIDC_AUDIENCE}
+    # Install setting: the hospital's time zone, used while the scheduling service (M02) gives none.
+    facility-zone: ${MEDICURIA_CONTENT_FACILITY_ZONE:Africa/Douala}
     db-runtime-role: ${MEDICURIA_CONTENT_DB_RUNTIME_ROLE:medicuria_content_runtime}

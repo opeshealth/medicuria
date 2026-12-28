@@ -7,6 +7,7 @@ import {listOf,str,useFmt,useGet,usePaged} from "./data";
 import type {Row as R} from "./data";
 import {priceExpected,serviceName} from "../../../lib/billing-and-cashier/price-missing";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** Prescriptions without a quantity to give: nothing can be charged until the doctor writes it. Shown only when there is one, or when it cannot be read. */
 export function QuantityMissing(){
@@ -40,7 +41,7 @@ export function WithoutPrice({tick,onlyGaps=false}:{tick:number;onlyGaps?:boolea
  const w=useW();const opt=useOptionLabel();const read=useGet<Gaps>("worklists/without-price",undefined,[tick]);const items=listOf(read.data?.items),unread=read.data?.unread??[],counts=Object.entries(read.data?.counts??{});
  if(onlyGaps&&!read.failure&&(!read.data||!items.length&&!unread.length))return null;
  return <Card title={w("Services without a price")}>
-  {read.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>:!read.data?<p>{w("Searching…")}</p>:<>
+  {read.failure?<Note tone="urg">{w(readFailed(read.failure))}</Note>:!read.data?<p>{w("Searching…")}</p>:<>
    {unread.length>0&&<Note tone="warn">{w("Could not be read:")} {unread.map(k=>opt(k)).join(", ")}</Note>}
    {counts.length>0&&(items.length?<Note tone="warn">{w("Without a price:")} <b>{items.length}</b> · {counts.map(([k,c])=>opt(k)+" "+(c.withoutPrice??0)+"/"+(c.active??0)).join(" · ")}</Note>:<Note tone="ok">{w("Every active service that was read has a price.")}</Note>)}
    {items.length>0&&<details><summary>{w("Show the list")}</summary><table className="list-rows cx-tb"><caption className="sr">{w("Services without a price")}</caption><thead><tr><th scope="col">{w("Kind")}</th><th scope="col">{w("Name")}</th><th scope="col">{w("Code")}</th></tr></thead>

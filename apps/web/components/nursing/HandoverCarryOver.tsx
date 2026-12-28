@@ -69,6 +69,8 @@ export function HandoverCarryOver({encounterId,patientId,onChange}:{encounterId:
 }
 
 /** For the receiving nurse's inbox card: what moves to her on acknowledgement, taken from the stored handover row. */
+/** "n tasks and d doses are carried over", for the page and for the printed note. */
+export const carryOverWords=(lang:keyof typeof TEXT,n:number,d:number)=>fill(TEXT[lang].inboxCarry,{n,d});
 export function HandoverCarryOverSummary({handover}:{handover:Json}){
  const [lang]=useShellLanguage();const t=TEXT[lang];
  const n=Array.isArray(handover.outstandingTaskIds)?handover.outstandingTaskIds.length:0;

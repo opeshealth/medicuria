@@ -15,7 +15,7 @@ export type Item={key:string;title:string;/** Said after the title, in the reade
  /** The form of this very item, when it is not a record of the page of its area (a patient without a diet order opens the order form for that patient). */
  to?:string};
 export type Data=Record<string,Row[]>;
-export type Source={id:string;url:string};
+export type Source={id:string;url:string;/** A rule of the hospital, not a list: when it cannot be read the home says nothing and keeps the stricter words. */quiet?:boolean};
 /** off: the drawn area has no service behind it yet; its tile keeps its drawn place and says "Not connected", never a made-up count. */
 export type Area={id:string;label:Both;icon:LucideIcon;target:string;sources:string[];pick:(d:Data)=>Item[];off?:boolean;
  /** The items are not records of the page they open: without an address of its own ("to") an item leads to the list. */
@@ -28,7 +28,7 @@ const b=(en:string,fr:string):Both=>({en,fr});
 const str=(v:unknown)=>typeof v==="string"?v:typeof v==="number"?String(v):"";
 const upper=(v:unknown)=>str(v).toUpperCase();
 const short=(v:unknown)=>str(v).slice(0,8).toUpperCase();
-const KEYS=["items","rows","content","results","data","entries","cases","requests","orders","trips"];
+const KEYS=["items","rows","content","results","data","entries","cases","requests","orders","trips","settings"];
 /** The rows of a list answer (a bare array or an object holding one list); null when the body is not a recognisable list. */
 export function rowsOf(body:unknown):Row[]|null{
  if(Array.isArray(body))return body as Row[];
@@ -193,8 +193,8 @@ const INCIDENTS:Source={id:"incidents",url:"/api/nutrition/proxy/incidents?page=
 /** An item or reason code in plain words, as the pages of drawing 18 show it. */
 const words=(v:unknown)=>{const x=str(v).replace(/_/g," ").toLowerCase();return x.charAt(0).toUpperCase()+x.slice(1);};
 const substArea=(role:"diet"|"kitchen"):Area=>({id:"subst",label:b("Meal substitutions","Remplacements de repas"),icon:Replace,target:"/workforce/nutrition/meal-substitutions?role="+role,sources:["substs"],
- pick:d=>d.substs.filter(r=>upper(r.status)==="PROPOSED").map(r=>({key:str(r.id),title:words(r.substitute_item_code)||short(r.id),patientRef:str(r.patient_ref)||undefined,ref:short(r.id),
-  state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs:true,at:str(r.created_at)||null}))});
+ pick:d=>d.substs.filter(r=>upper(r.status)==="PROPOSED").map(r=>({key:str(r.id),title:words(r.substituteItemCode)||short(r.id),patientRef:str(r.patientRef)||undefined,ref:short(r.id),
+  state:b("Waiting for approval","En attente d’approbation"),tone:"warn" as Tone,needs:true,at:str(r.createdAt)||null}))});
 const incidentArea=(role:"diet"|"kitchen"):Area=>({id:"kincident",label:b("Kitchen incidents","Incidents de cuisine"),icon:CircleAlert,target:"/workforce/nutrition/kitchen-incidents?role="+role,sources:["incidents"],
  pick:d=>d.incidents.filter(r=>["OPEN","ESCALATED"].includes(upper(r.status))).map(r=>{const up=upper(r.status)==="ESCALATED";
   return {key:str(r.id),title:str(r.description)||short(r.id),ref:short(r.id),state:up?b("Needs action now","Urgent"):b("Open","Ouvert"),tone:(up?"urg":"warn") as Tone,needs:true,urgent:up,at:str(r.createdAt)||null};})});
@@ -268,8 +268,11 @@ const authArea:Area={id:"auth",label:b("Authorisation requests","Demandes de pri
 const trackArea:Area={id:"track",label:b("Authorisation tracking","Suivi des accords"),icon:Clock,target:DESK+"authorisation-tracking",sources:["auths","form-tracking"],
  // A request made on the drawn form is followed by its own tracking record, so it is counted once.
  pick:d=>[...forms(d["form-tracking"],["PROGRESS"],"f0",never),...d.auths.filter(r=>str(r.source)!=="REGISTER"&&upper(r.status)==="SUBMITTED").map(r=>ins(r,b("In progress","En cours"),"rou",false))]};
+const CLAIM_RULE:Source={id:"claimRule",url:"/api/insurance/proxy/register-settings",quiet:true};
+/** A checked claim waits for a second person only while the hospital asks for one (claim_second_person_required). Not read: it waits. */
+const checkedClaim=(d:Data)=>d.claimRule?.some(r=>r.key==="claim_second_person_required"&&r.value===false)?b("Checked, to send","Vérifiée, à envoyer"):b("Waiting for a second person","En attente d’une deuxième personne");
 const claimArea:Area={id:"claims",label:b("Claim preparation","Préparation des factures assurance"),icon:Receipt,target:DESK+"claim-preparation",sources:["claims","form-claims"],
- pick:d=>[...forms(d["form-claims"],["NEW","PENDING"],"f1",always),...d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d’une deuxième personne"),"warn",true))]};
+ pick:d=>[...forms(d["form-claims"],["NEW","PENDING"],"f1",always).map(i=>i.state===FORM_STATE.PENDING[0]?{...i,state:checkedClaim(d)}:i),...d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):checkedClaim(d),"warn",true))]};
 const appealArea:Area={id:"appeals",label:b("Appeals and settlement","Recours et règlement"),icon:Gavel,target:DESK+"appeals-and-settlement",sources:["claims","form-appeals"],
  // An answered claim (ADJUDICATED) the payer approved for less than its total is the one to appeal.
  pick:d=>[...forms(d["form-appeals"],["NEW","SENT","PENDING"],"f0",s=>s!=="SENT"),...d.claims.filter(r=>upper(r.status)==="ADJUDICATED"&&Number(r.approved_minor)<Number(r.total_minor)).map(r=>ins(r,b("New","Nouveau"),"urg",true,true))]};
@@ -280,14 +283,14 @@ const payersArea:Area={id:"payers",label:b("Payers and plans","Assureurs et rég
 const submissionArea:Area={id:"submissions",label:b("Submission and answers","Envois et réponses"),icon:Send,target:DESK+"submission-and-answers",sources:["claims","form-claims","form-submissions"],
  // A claim approved for sending waits here until its submission is recorded.
  pick:d=>[...toFollow(d["form-claims"],"OK",d["form-submissions"],"f1",b("To send","À envoyer")),...forms(d["form-submissions"],["SENT","ALERT"],"f0",s=>s==="ALERT"),...d.claims.filter(r=>upper(r.status)==="SUBMITTED").map(r=>ins(r,b("Waiting for the insurer","En attente de l’assureur"),"rou",false))]};
-const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Payers and plans","Assureurs et régimes"),sources:[PAYERS,COVERS,AUTHS,CLAIMS,F_ELIG,F_TRACK,F_CLAIMS,F_SUBS,F_APPEALS],
+const insurance:HomeSpec={id:"M20",dw:17,role:b("Insurance officer","Agent d’assurance"),first:b("Payers and plans","Assureurs et régimes"),sources:[PAYERS,COVERS,AUTHS,CLAIMS,CLAIM_RULE,F_ELIG,F_TRACK,F_CLAIMS,F_SUBS,F_APPEALS],
  areas:[payersArea,eligibilityArea,authArea,trackArea,claimArea,submissionArea,appealArea]};
 /** Payers switched off wait for the director's Reactivate (second person, drawing 17). */
 const payersOffArea:Area={id:"payers",label:b("Payers and plans","Assureurs et régimes"),icon:Landmark,target:DESK+"payers-and-plans",sources:["payers"],
  pick:d=>d.payers.filter(r=>!(["ACTIVE","IN_USE"].includes(upper(r.status))||r.active===true)).map(r=>({key:str(r.id),title:str(r.name)||str(r.code)||short(r.id),ref:short(r.id),
   state:b("Off","Désactivé"),tone:"off" as Tone,needs:true,at:str(r.updated_at)||null}))};
 // Director menu of drawing 17: tripcost payers claims appeals; the trip cost approval is the director's step.
-const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Trip costs","Coûts des trajets"),sources:[COSTS,PAYERS,CLAIMS,F_CLAIMS,F_APPEALS],areas:[costsArea(true),payersOffArea,claimArea,appealArea]};
+const insuranceDirector:HomeSpec={id:"M20-director",dw:17,role:b("Hospital director","Directeur"),first:b("Trip costs","Coûts des trajets"),sources:[COSTS,PAYERS,CLAIMS,CLAIM_RULE,F_CLAIMS,F_APPEALS],areas:[costsArea(true),payersOffArea,claimArea,appealArea]};
 const referralsDoctor:HomeSpec={id:"M16-doctor",dw:17,role:b("Doctor","Médecin"),first:b("Authorisation requests","Demandes de prise en charge"),sources:[REFERRALS,AUTHS,RECEIVED,F_RPREP,F_RACCEPT,F_RFOLLOW],
  areas:[authArea,area(referrals,"toSend"),area(referrals,"worklist"),area(referrals,"waiting"),area(referrals,"followup")]};
 const transportCrew:HomeSpec={id:"M25-crew",dw:17,role:b("Ambulance crew","Équipage"),first:b("Dispatch board","Tableau de régulation"),sources:[TRANSPORT,F_ASSIGN,F_TRIPS,F_EXC,CHECKS,COSTS],
@@ -307,9 +310,9 @@ const coverage:HomeSpec={id:"programmes-uhc",dw:19,role:b("Coverage officer","Ag
  {id:"apps",listOnly:true,label:b("Coverage applications","Demandes de couverture"),icon:Inbox,target:"/workforce/programmes/universal-health-coverage/coverage-dashboard",sources:["apps"],
   pick:d=>d.apps.map(r=>appAt(r))},
 ]};
-const financing:HomeSpec={id:"programmes-financing",dw:19,role:b("Finance officer","Agent des finances"),first:b("Charges, invoices and claims","Charges, factures et demandes"),sources:[CLAIMS],areas:[
+const financing:HomeSpec={id:"programmes-financing",dw:19,role:b("Finance officer","Agent des finances"),first:b("Charges, invoices and claims","Charges, factures et demandes"),sources:[CLAIMS,CLAIM_RULE],areas:[
  {id:"claims",listOnly:true,label:b("Charges, invoices and claims","Charges, factures et demandes"),icon:FolderCheck,target:"/workforce/programmes/health-financing/charges-claims",sources:["claims"],
-  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):b("Waiting for a second person","En attente d\u2019une deuxi\u00E8me personne"),"warn",true)).map(i=>({...i,to:pressHref(PRG+"health-financing/charges-claims/"+encodeURIComponent(i.key),null,NEXT)}))},
+  pick:d=>d.claims.filter(r=>["DRAFT","VALIDATED"].includes(upper(r.status))).map(r=>ins(r,upper(r.status)==="DRAFT"?b("New","Nouveau"):checkedClaim(d),"warn",true)).map(i=>({...i,to:pressHref(PRG+"health-financing/charges-claims/"+encodeURIComponent(i.key),null,NEXT)}))},
 ]};
 
 const SPECS:Record<string,HomeSpec>={"M26-kitchen":kitchen,"programmes-uhc":coverage,"programmes-financing":financing,M15:blood,M27:mortuary,M16:referrals,M25:transport,M26:nutrition,programmes,

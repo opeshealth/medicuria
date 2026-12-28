@@ -7,13 +7,17 @@
  * GET /me/card), the QR code opens /verify/staff-card with the signed card token (not a credential); otherwise it holds the staff ID.
  */
 import {Building2,Printer,User} from "lucide-react";
-import {useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useRef,useState} from "react";
 import qrcode from "qrcode-generator";
 import {Panel} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {printDocument} from "../print/PrintPreview";
+import {drawingOf} from "../print/print-page";
 import {day} from "./profile-ui";
 import type {Contacts,Credential,Employment,Lang} from "./profile-ui";
 import s from "./staff-id-card.module.css";
+import {departmentName,jobTitle} from "../../lib/service-names";
+import {useHospitalName} from "../../lib/hospital-name";
 
 const copy={
  en:{title:"Staff identity card — front and back",print:"Print card",card:"Staff identity card",front:"front",back:"back",staffId:"Staff ID",blood:"Blood",validTo:"Valid to",
@@ -22,14 +26,14 @@ const copy={
   belongs:"This card belongs to {h}. Wear it visibly on duty. If found, please return it to the hospital.",theHospital:"the hospital",
   noHospital:"Hospital name not set in hospital settings",noContact:"Address and telephone not set in hospital settings",photo:"Photo not recorded",
   qr:"QR code with the staff ID",bars:"Barcode with the staff ID",
-  signed:"Scan with a phone camera to check this card is current.",notIssued:"Card not yet issued by HR. The code holds the staff ID only.",qrSigned:"QR code that verifies this card"},
+  signed:"Scan with a phone camera to check this card is current.",notIssued:"Card not yet issued by HR. The code holds the staff ID only.",stopped:"Card stopped by HR. The code holds the staff ID only.",qrSigned:"QR code that verifies this card"},
  fr:{title:"Carte professionnelle — recto et verso",print:"Imprimer la carte",card:"Carte professionnelle",front:"recto",back:"verso",staffId:"Matricule",blood:"Groupe",validTo:"Valable jusqu’au",
   verify:"Scanner pour vérifier",qrOnly:"Non connecté : vérification de la carte. Le code contient uniquement le matricule.",council:"N° d’ordre ou d’autorisation",department:"Service",
   issued:"Date de délivrance",emergency:"Personne à prévenir",onFile:"Enregistrée",notRecorded:"Non renseigné",holder:"Signature du titulaire",director:"Directeur de l’hôpital",
   belongs:"Cette carte appartient à {h}. Portez-la de façon visible en service. Si vous la trouvez, merci de la rapporter à l’hôpital.",theHospital:"l’hôpital",
   noHospital:"Nom de l’hôpital non défini dans les paramètres",noContact:"Adresse et téléphone non définis dans les paramètres",photo:"Photo non enregistrée",
   qr:"Code QR contenant le matricule",bars:"Code-barres contenant le matricule",
-  signed:"Scannez avec l’appareil photo d’un téléphone pour vérifier que la carte est valide.",notIssued:"Carte pas encore délivrée par les RH. Le code contient uniquement le matricule.",qrSigned:"Code QR qui vérifie cette carte"}
+  signed:"Scannez avec l’appareil photo d’un téléphone pour vérifier que la carte est valide.",notIssued:"Carte pas encore délivrée par les RH. Le code contient uniquement le matricule.",stopped:"Carte arrêtée par les RH. Le code contient uniquement le matricule.",qrSigned:"Code QR qui vérifie cette carte"}
 };
 
 /* Code 39 (public staff ID only). Each symbol: 9 elements, wide = 1. */
@@ -61,22 +65,25 @@ function Face({label,children}:{label:string;children:React.ReactNode}){
  return <article className={s.face} aria-label={label}><Waves/><div className={s.rule}/><div className={s.inner}>{children}<div className={s.slot} aria-hidden="true"/></div></article>;
 }
 
+export type IssuedCard={status:string;token:string|null;issuedAt?:string;revokedAt?:string|null};
 /** Front and back faces only (no panel), for pages that wrap the card in their own section. */
-export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[]}){
+export function StaffIdCardFaces({lang,employment,profile,credentials=[],issued}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[];
+ /** The card of the person shown, when somebody else prints it. Absent: the signed-in person's own card is read. */
+ issued?:IssuedCard}){
  const t=copy[lang];
- const hospital=useFacilityProfile().values;
+ const hospital=useFacilityProfile().values,hospitalName=useHospitalName(lang);
  const staffId=employment.staffId??employment.staffNumber;
- const [card,setCard]=useState<{status:string;token:string|null;issuedAt?:string}|null>(null);
- useEffect(()=>{let live=true;
-  fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setCard(d);}).catch(()=>{});
-  return()=>{live=false;};},[]);
+ const [own,setOwn]=useState<IssuedCard|null>(null),card=issued??own,theirs=!!issued;
+ useEffect(()=>{if(theirs)return;let live=true;
+  fetch("/api/hr/proxy/me/card",{cache:"no-store",headers:{Accept:"application/json"}}).then(r=>r.ok?r.json():null).then(d=>{if(live&&d&&typeof d.status==="string")setOwn(d);}).catch(()=>{});
+  return()=>{live=false;};},[theirs]);
  const verifyUrl=card?.token&&typeof window!=="undefined"?`${window.location.origin}/verify/staff-card?token=${encodeURIComponent(card.token)}`:null;
  const qr=useMemo(()=>{const q=qrcode(0,"M");q.addData(verifyUrl??staffId);q.make();return q.createDataURL(3,2);},[staffId,verifyUrl]);
  const seal=hospital.sealBase64&&hospital.sealMediaType?`data:${hospital.sealMediaType};base64,${hospital.sealBase64}`:null;
  const licence=credentials.find(c=>(c.kind==="LICENCE"||c.kind==="REGISTRATION")&&c.status!=="WITHDRAWN");
  const contact=[hospital.address,hospital.city,hospital.phone].filter(Boolean).join(" · ");
- const hName=hospital.hospitalName??t.noHospital;
- const micro=(`${(hospital.hospitalName??"").toUpperCase()} · ${staffId} · `).repeat(8);
+ const hName=hospitalName??t.noHospital;
+ const micro=(`${(hospitalName??"").toUpperCase()} · ${staffId} · `).repeat(8);
  return <div className={s.cards} data-print-card="">
   <Face label={t.card+", "+t.front}>
    <div className={s.head}>
@@ -86,8 +93,8 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
    <div className={s.photo} role="img" aria-label={t.photo}><User aria-hidden="true"/><small>{t.photo}</small></div>
    {seal?<img className={s.seal} src={seal} alt=""/>:<DrawnSeal/>}
    <Chip/>
-   <div className={s.name}><b>{employment.givenName} {employment.familyName}</b><span>{employment.departmentName||t.notRecorded}</span></div>
-   <div className={s.role}>{employment.positionTitle||t.notRecorded}</div>
+   <div className={s.name}><b>{employment.givenName} {employment.familyName}</b><span>{departmentName(employment.departmentName,lang)||t.notRecorded}</span></div>
+   <div className={s.role}>{jobTitle(employment.positionTitle,lang)||t.notRecorded}</div>
    <dl className={s.facts}>
     <div><dt>{t.staffId}</dt><dd>{staffId}</dd></div>
     <div><dt>{t.blood}</dt><dd>{t.notRecorded}</dd></div>
@@ -99,26 +106,34 @@ export function StaffIdCardFaces({lang,employment,profile,credentials=[]}:{lang:
   <Face label={t.card+", "+t.back}>
    <div className={s.backBar}/>
    <div className={s.backBody}>
-    <div className={s.qrRow}><img src={qr} alt={verifyUrl?t.qrSigned:t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{verifyUrl?t.signed:card?t.notIssued:t.qrOnly}</span></div></div>
+    <div className={s.qrRow}><img src={qr} alt={verifyUrl?t.qrSigned:t.qr+" "+staffId}/><div><b>{t.verify}</b><br/><span className={s.muted}>{verifyUrl?t.signed:card?.status==="REVOKED"?t.stopped:card?t.notIssued:t.qrOnly}</span></div></div>
     <dl className={s.backFacts}>
      <dt>{t.council}</dt><dd>{licence?.number??t.notRecorded}</dd>
-     <dt>{t.department}</dt><dd>{employment.departmentName||t.notRecorded}</dd>
+     <dt>{t.department}</dt><dd>{departmentName(employment.departmentName,lang)||t.notRecorded}</dd>
      <dt>{t.issued}</dt><dd>{card?.status==="ACTIVE"&&card.issuedAt?showTime(card.issuedAt,{part:"date"}):t.notRecorded}</dd>
      <dt>{t.emergency}</dt><dd>{profile?.emergencyName||profile?.emergencyPhone?t.onFile:t.notRecorded}</dd>
     </dl>
     <div className={s.sig}>{signatureName(employment.givenName,employment.familyName)}</div><div className={s.muted}>{t.holder}</div>
     <div className={s.sig2}/><div className={s.muted}>{t.director}</div>
-    <p className={s.belongs}>{t.belongs.replace("{h}",hospital.hospitalName??t.theHospital)}</p>
+    <p className={s.belongs}>{t.belongs.replace("{h}",hospitalName??t.theHospital)}</p>
    </div>
    <div className={s.foot}>{contact||t.noContact}</div>
   </Face>
  </div>;
 }
 
+/** Prints the two faces at the size they are drawn, side by side on one sheet to cut out. */
+export function printStaffCard(faces:HTMLElement|null,staffId:string,lang:Lang){
+ const cards=faces?.matches("[data-print-card]")?faces:faces?.querySelector<HTMLElement>("[data-print-card]");
+ if(!cards)return;
+ const {html,css}=drawingOf(cards);
+ printDocument({kind:"label",title:copy[lang].card,bare:true,label:{width:210,height:297},sections:[{type:"drawing",html:'<div style="padding-top:12mm">'+html+"</div>",css}],record:{kind:"STAFF_ID_CARD",ref:staffId}},lang);
+}
+
 /** The card inside its own panel with the Print action (My profile). */
 export function StaffIdCard({lang,employment,profile,credentials}:{lang:Lang;employment:Employment;profile:Contacts|null;credentials?:Credential[]}){
- const t=copy[lang];
- return <Panel title={t.title} action={<button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t.print}</button>}>
-  <StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/>
+ const t=copy[lang],faces=useRef<HTMLDivElement>(null);
+ return <Panel title={t.title} action={<button type="button" className="button-primary" aria-haspopup="dialog" onClick={()=>printStaffCard(faces.current,employment.staffId??employment.staffNumber,lang)}><Printer aria-hidden="true"/>{t.print}</button>}>
+  <div ref={faces}><StaffIdCardFaces lang={lang} employment={employment} profile={profile} credentials={credentials}/></div>
  </Panel>;
 }

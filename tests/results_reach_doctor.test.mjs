@@ -110,7 +110,7 @@ test("a validated result that is not released yet says so, in the list and in th
  assert.match(inbox,/\{unreleased\(r\)&&/);assert.match(drawer,/\{unreleased&&/);
 });
 test("on a phone the lines of a result stand as blocks, each value with its column name",()=>{
- const drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReviewDrawer.tsx"),css=read("apps/web/components/dashboards/doctor/drawn/drawn.module.css");
+ const drawer=read("apps/web/components/dashboards/doctor/drawn/ResultReport.tsx"),css=read("apps/web/components/dashboards/doctor/drawn/drawn.module.css");
  assert.match(drawer,/data-stack=\{head\.length>2/);assert.match(drawer,/data-label=\{head\[j\]\}/);
  assert.match(css,/@media screen and \(max-width:767px\)\{\s*\.box \.dl\[data-stack\]/);assert.match(css,/td::before\{content:attr\(data-label\)/);
 });

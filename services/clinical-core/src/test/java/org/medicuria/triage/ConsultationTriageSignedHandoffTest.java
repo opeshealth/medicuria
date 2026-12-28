@@ -170,5 +170,8 @@ public final class ConsultationTriageSignedHandoffTest {
   ok(ConsultationPatientFacts.age(LocalDate.of(2026,12,1),LocalDate.of(2026,12,9))==0,"a newborn is 0 years");
   ok(ConsultationPatientFacts.age(LocalDate.of(2027,1,1),LocalDate.of(2026,12,9))==null,"a future birth date gives no age");
   ok(ConsultationPatientFacts.age(null,LocalDate.of(2026,12,9))==null,"no birth date gives no age");
+  ok(ConsultationPatientFacts.months(LocalDate.of(2026,5,10),LocalDate.of(2026,12,9))==6,"a baby is counted in whole months");
+  ok(ConsultationPatientFacts.months(LocalDate.of(2024,12,9),LocalDate.of(2026,12,9))==null,"from two years on the age is in years");
+  ok(ConsultationPatientFacts.months(null,LocalDate.of(2026,12,9))==null,"an estimated age has no months");
  }
 }

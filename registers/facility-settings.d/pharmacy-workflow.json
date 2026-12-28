@@ -121,5 +121,28 @@
   "allowedFr": "1 à 64 emplacements",
   "basis": "The place coded QUARANTINE until the hospital names its own quarantine places; an approved list replaces it (StockService.quarantinePlaces). Governed configuration kind DISPENSING; until a version is approved the default applies.",
   "table": "medicuria_pharmacy.governed_config_versions"
+ },
+ {
+  "key": "m13.stock.expiryWarningDays",
+  "module": "M13",
+  "labelEn": "Days before expiry when a medicine is shown as expiring soon",
+  "labelFr": "Jours avant péremption où un médicament est signalé",
+  "helpEn": "Batches that end within this number of days are listed as expiring soon on the pharmacy pages and papers.",
+  "helpFr": "Les lots qui se terminent dans ce nombre de jours sont signalés sur les pages et les documents de la pharmacie.",
+  "type": "INTEGER",
+  "default": 90,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "allowed": "1 to 730 days",
+  "allowedFr": "1 à 730 jours",
+  "basis": "Three months is the usual warning in pharmacy stock keeping and what the pharmacy used until now. A batch on its last day is expired, not expiring.",
+  "table": "medicuria_pharmacy.governed_config_versions"
  }
 ]

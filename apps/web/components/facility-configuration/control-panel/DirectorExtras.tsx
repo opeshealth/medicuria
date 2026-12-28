@@ -9,7 +9,10 @@ import Link from "next/link";
 import {useCallback,useContext,useEffect,useState} from "react";
 import {ViewerAccess} from "../../../lib/app-shell/viewer-access";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {mayBeSaved} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {currencyNameNow,useCurrencyNames} from "../../../lib/currency-names";
 import {call,OperationsError} from "../../../lib/facility-configuration/api";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
@@ -36,7 +39,7 @@ const clean=(text:string)=>text.replace(/\s+/g," ").trim();
 function amount(minor:number,currency:string|null|undefined,locale:Locale){
  const code=currency??"";let digits=2;
  try{digits=new Intl.NumberFormat("en",{style:"currency",currency:code}).resolvedOptions().maximumFractionDigits??2;}catch{/* an unknown currency keeps two decimals */}
- return formatMinor(minor,digits,code,locale);
+ return formatMinor(minor,digits,currencyNameNow(code,locale),locale);
 }
 /** A refusal of the profile service in words. */
 export function refusalWords(code:string,locale:Locale){
@@ -56,7 +59,9 @@ export function refusalWords(code:string,locale:Locale){
 async function send(path:string,body:Record<string,unknown>,locale:Locale):Promise<string|void>{
  const intent=requestIntent("POST",path,body);
  try{await call(path,{method:"POST",body:{...body,commandId:clientIntents.id(intent)}});clientIntents.settle(intent,200);}
- catch(e){const known=e instanceof OperationsError;clientIntents.settle(intent,known?e.status:0);return refusalWords(known?e.message:"",locale);}
+ catch(e){const known=e instanceof OperationsError;clientIntents.settle(intent,known?e.status:0);
+  // No answer is not a refusal: the change may be there, and the next press sends the same command.
+  return mayBeSaved({status:known?e.status:0,code:known?e.message:""})?answerLostText(locale):refusalWords(known?e.message:"",locale);}
 }
 /** Loading, refused, no connection and failed: four different messages. */
 function NotRead({state,locale,retry}:{state:"loading"|"denied"|"failed"|"offline";locale:Locale;retry:()=>void}){
@@ -144,7 +149,7 @@ export function ProfileProposals({locale,withPropose=true,onChanged}:{locale:Loc
 
 /** The limit for two signatures and the main fees in force, in amounts. They are changed where they are kept: stores and purchasing settings, and the price list. */
 export function LimitsAndFees({locale,go}:PanelProps){
- const tr=words(locale),access=useContext(ViewerAccess),hospital=useFacilityProfile();
+ const tr=words(locale),access=useContext(ViewerAccess),hospital=useFacilityProfile();useCurrencyNames();
  const [limit,setLimit]=useState<Read<number>>("loading"),[fees,setFees]=useState<Read<Fee[]>>("loading");
  const load=useCallback(async()=>{
   const limitRead=async()=>{try{const b=await call<{twoSignaturesAboveMinor?:unknown}>("governance/approvals-policy");setLimit(typeof b.twoSignaturesAboveMinor==="number"?b.twoSignaturesAboveMinor:"failed");}

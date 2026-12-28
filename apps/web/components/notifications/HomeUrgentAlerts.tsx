@@ -1,4 +1,5 @@
 "use client";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {ownWords} from "../../lib/app-shell/notice-words";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {m37When,useM37Inbox} from "../../lib/m37-client";
@@ -11,6 +12,8 @@ import {notificationHref} from "../../lib/notification-links";
  */
 export function HomeUrgentAlerts({lang,href}:{lang:"en"|"fr";href:string}){
  const inbox=useM37Inbox(),fr=lang==="fr";
+ // A list that could not be read is read again by itself, so the line goes away when the service answers.
+ useAutoRefresh(inbox.reload,inbox.phase==="failed");
  const urgent=inbox.items.filter(x=>x.critical&&!x.acked);
  if(inbox.phase==="failed")return <p role="status">{fr?"Les alertes urgentes n’ont pas pu être lues. Ouvrez Notifications.":"The urgent alerts could not be read. Open Notifications."}</p>;
  if(!urgent.length)return null;

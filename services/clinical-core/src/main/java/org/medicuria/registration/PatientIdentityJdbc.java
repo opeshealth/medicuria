@@ -535,14 +535,14 @@ public final class PatientIdentityJdbc {
   if(patients.isEmpty()||patients.size()>MAX_NAMES)throw new Refused("invalid_limit");
   return tx(c->{
    List<Map<String,Object>> items=new ArrayList<>();
-   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.administrative_sex,"+NUMBER+" FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=ANY(?) ORDER BY m.patient_id")){
+   try(PreparedStatement s=c.prepareStatement("SELECT m.patient_id,d.legal_name,d.date_of_birth,d.estimated_age_years,d.administrative_sex,"+NUMBER+",patient_is_deceased(m.tenant_id,m.patient_id) FROM patient_master_index m LEFT JOIN patient_registration_demographics d ON d.tenant_id=m.tenant_id AND d.patient_id=m.patient_id WHERE m.patient_id=ANY(?) ORDER BY m.patient_id")){
     s.setQueryTimeout(5);s.setArray(1,c.createArrayOf("uuid",patients.toArray()));
     try(ResultSet r=s.executeQuery()){while(r.next()){
      Map<String,Object> m=new LinkedHashMap<>();
      m.put("patientId",r.getObject(1).toString());m.put("legalName",r.getString(2));
      m.put("dateOfBirth",!details||r.getDate(3)==null?null:r.getDate(3).toString());
      int age=r.getInt(4);m.put("estimatedAgeYears",!details||r.wasNull()?null:age);
-     m.put("administrativeSex",details?RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)):null);m.put("patientNumber",r.getString(6));
+     m.put("administrativeSex",details?RegistrationDraft.AdministrativeSex.recordedOrNull(r.getString(5)):null);m.put("patientNumber",r.getString(6));m.put("deceased",details?r.getBoolean(7):null);
      items.add(m);
     }}
    }

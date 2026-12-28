@@ -18,6 +18,9 @@ import {postEncounterCommand,readEncounterSummary} from "../dashboards/doctor/dr
 import {readBoards} from "../../lib/beds/read-boards";
 import {admissionAgain,admissionNow} from "../../lib/beds/admission-again";
 import {readSavedWard} from "../../lib/beds/ward-memory";
+import {answerLostText,serverMessage,stateLabel} from "../../lib/clinical/server-message";
+// A save whose answer was lost may be saved: it is not called "not sent", and the open form keeps its command id for the next press.
+import {LOST_CODE,mayBeSaved} from "../../lib/answer-lost";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
 
 type Bi=[string,string];
@@ -101,7 +104,7 @@ export const WARD_DIALOGS={
    if(text.length>1000)return tr(l,["The handover is too long (1000 characters at most). Shorten it or write a second one.","La transmission est trop longue (1000 caractères au plus). Raccourcissez-la ou écrivez-en une seconde."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body:text});
    if(r.ok&&typeof window!=="undefined")window.dispatchEvent(new Event(HANDOVER_CHANGED));
-   return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not leave ward handovers.","Votre rôle ne peut pas laisser de transmissions."]):tr(l,["The handover was not saved; try again.","La transmission n’a pas été enregistrée ; réessayez."]);
+   return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not leave ward handovers.","Votre rôle ne peut pas laisser de transmissions."]):mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["The handover was not saved; try again.","La transmission n’a pas été enregistrée ; réessayez."]);
   }},
  stock:{title:["New stock request","Nouvelle demande"],ok:["Send","Envoyer"],icon:Plus,button:["New request","Nouvelle demande"],primary:true,
   fields:[{name:"unit",label:["Department","Service"],type:"select",required:true,options:UNITS},{name:"item",label:["Item","Article"],type:"select",required:true,options:ITEMS},{name:"qty",label:["Quantity","Quantité"],type:"number",required:true},{name:"reason",label:["Reason","Motif"],type:"textarea",required:true}],
@@ -114,7 +117,7 @@ export const WARD_DIALOGS={
     if(!v.unit)return tr(l,["Choose the department.","Choisissez le service."]);
     await createRequest({unitCode:v.unit,neededBy:facilityToday()||new Date().toISOString().slice(0,10),priority:"ROUTINE",reason,lines:[{stockItemId:item,quantity:qty}],submit:true,commandId});
     return null;
-   }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
+   }catch(e){const f=failure(e);return f.kind==="denied"||f.kind==="login"?tr(l,["Your role may not request stock.","Votre rôle ne peut pas demander de stock."]):f.kind==="refused"?tr(l,["The stock office refused the request","Le magasin a refusé la demande"])+" ("+f.code+").":LOST_CODE.test(f.code)?answerLostText(l):tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);}
   }},
  action:{title:["Action taken","Action faite"],ok:["Save","Enregistrer"],icon:Check,button:["Record action","Noter l’action"],
   fields:[{name:"done",label:["What was done","Ce qui a été fait"],type:"textarea",required:true,keep:1000}],
@@ -125,13 +128,13 @@ export const WARD_DIALOGS={
    const denied=tr(l,["Your role may not record ward actions.","Votre rôle ne peut pas noter d’actions du service."]);
    if(ctx?.taskId&&uuid.test(ctx.taskId)){
     const r=await nursingCall("POST","tasks/"+ctx.taskId.toLowerCase()+"/comments",{commandId,body:done.slice(0,1000)});
-    return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
+    return r.ok?null:r.status===401||r.status===403?denied:mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
    }
    const who=(ctx?.patient??"").trim();
    const body=(tr(l,["Action taken","Action faite"])+(who?" — "+who:"")+": "+oneLine(done));
    if(body.length>1000)return tr(l,["Too long: 1000 characters at most.","Trop long : 1000 caractères au plus."]);
    const r=await nursingCall("POST","handover-notes",{commandId,toRole:"NURSE",body});
-   return r.ok?null:r.status===401||r.status===403?denied:tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
+   return r.ok?null:r.status===401||r.status===403?denied:mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["The action was not saved; try again.","L’action n’a pas été enregistrée ; réessayez."]);
   }},
  order:{title:["New order","Nouvelle demande"],ok:["Save","Enregistrer"],icon:Plus,button:["New order","Nouvelle demande"],primary:true,
   patient:true,intro:["Imaging and blood are asked by the doctor, from the patient’s orders.","L’imagerie et le sang sont demandés par le médecin, depuis les prescriptions du patient."],
@@ -146,7 +149,7 @@ export const WARD_DIALOGS={
    const open=(enc.ok&&Array.isArray(enc.data?.items)?enc.data.items:[]).filter(e=>!/^(CLOSED|DISCHARGED|CANCELLED|COMPLETED|FINISHED)$/i.test(e.stage)).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
    if(!open.length)return tr(l,["This patient has no open stay in your care scope.","Ce patient n’a pas de séjour ouvert dans votre périmètre."]);
    const r=await bff<unknown>("lab","POST","orders",{body:{commandId,patientId,encounterId:open[0].encounterId.toLowerCase(),priority:v.urgency==="urgent"?"URGENT":"ROUTINE",tests:[test]},idempotencyKey:commandId});
-   return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not order laboratory tests.","Votre rôle ne peut pas demander d’analyses."]):tr(l,["The order was not sent; try again.","La demande n’a pas été envoyée ; réessayez."]);
+   return r.ok?null:r.status===401||r.status===403?tr(l,["Your role may not order laboratory tests.","Votre rôle ne peut pas demander d’analyses."]):mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["The order was not sent; try again.","La demande n’a pas été envoyée ; réessayez."]);
   }},
  admission:{title:["Request an admission","Demander une admission"],ok:["Send request","Envoyer"],icon:UserPlus,button:["Request an admission","Demander une admission"],
   // Name, record number, sex and age are the registered patient's own: the patient is chosen once and nothing of it is typed again.
@@ -176,17 +179,20 @@ export const WARD_DIALOGS={
    admissionTold={form:commandId,words:"",sending:true};
    if(!sum.adt?.admissionRequested){
     const r=await postEncounterCommand(who,e,"adt-commands","encounter.request_admission",{reason},sum.revision,commandId);
-    if(!r.ok)return r.status===403?tr(l,["Your role may not request an admission.","Votre rôle ne permet pas de demander une admission."]):r.status===409?tr(l,["The visit changed meanwhile; try again.","La visite a changé entre-temps ; réessayez."]):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
+    if(!r.ok)return r.status===403?tr(l,["Your role may not request an admission.","Votre rôle ne permet pas de demander une admission."]):r.status===409?tr(l,["The visit changed meanwhile; try again.","La visite a changé entre-temps ; réessayez."]):mayBeSaved({status:r.status,code:r.code})?answerLostText(l):tr(l,["Not sent; try again.","Non envoyé ; réessayez."]);
    }
    // The ward asked for, kept with the request so that the bed is looked for there (V1163).
    const asked=await bff("beds","POST","admission-request/"+e,{idempotencyKey:askId(commandId),body:{commandId:askId(commandId),patientId:who,reason:reason.slice(0,500),wardId:v.ward}});
+   if(!asked.ok&&mayBeSaved({status:asked.status,code:asked.error}))return answerLostText(l);
    if(!asked.ok)return tr(l,["Admission requested, but the ward was not kept with it; try again.","Admission demandée, mais le service n’a pas été enregistré avec elle ; réessayez."]);
    // Stay details (V820): found through the bed, or through the open visit when there is no bed yet, so the reason and doctor are written now.
-   const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
+   const sd=await bff<{revision?:number;details?:{responsibleDoctorId?:string|null;visitDoctorId?:string|null;diet:string;allergies:string;resuscitationStatus:string}|null}>("beds","GET","stay-details/"+e);
    if(sd.ok&&typeof sd.data?.revision==="number"){
     const d=sd.data.details;
-    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null, // no doctor chosen: the one already responsible stays
+    const w=await bff("beds","POST","stay-details/"+e,{idempotencyKey:commandId,body:{commandId,expectedRevision:sd.data.revision,admissionReason:reason.slice(0,500),responsibleDoctorId:v.doctor||d?.responsibleDoctorId||null,responsibleDoctorSeenId:(v.doctor?d?.visitDoctorId:null)??d?.responsibleDoctorId??null, // no doctor chosen: the one already responsible stays; one chosen is compared with the doctor who gets the results
      diet:d?.diet??"",allergies:d?.allergies??"",resuscitationStatus:d?.resuscitationStatus??"FULL_TREATMENT"}});
+    if(!w.ok&&w.error==="visit_doctor_not_changed")return serverMessage(w.error,l);
+    if(!w.ok&&mayBeSaved({status:w.status,code:w.error}))return answerLostText(l);
     if(!w.ok)return tr(l,["Admission requested, but the reason and doctor were not added to the stay; try again.","Admission demandée, mais le motif et le médecin n’ont pas été ajoutés au séjour ; réessayez."]);
    }
    return null;
@@ -209,7 +215,7 @@ export const WARD_DIALOGS={
    const r=await nursingCall("POST","policies",{commandId,categorySystem:known??"urn:hospital:nursing-task-category",categoryCode:code,graceSeconds:minutes*60,critical,requiresVerification:v.second==="1",sourceRef:(v.policy??"").trim(),...(critical?{escalateAfterSeconds:(esc as number)*60}:{})});
    if(r.ok){if(typeof window!=="undefined")window.dispatchEvent(new Event("nursing-task-rules-changed"));return null;}
    if(r.status===409)return tr(l,["A rule for this kind of task is already waiting for a decision.","Une règle pour ce type de tâche attend déjà une décision."]);
-   return r.status===401||r.status===403?tr(l,["Your job may not propose a rule.","Votre poste ne permet pas de proposer une règle."]):tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);
+   return r.status===401||r.status===403?tr(l,["Your job may not propose a rule.","Votre poste ne permet pas de proposer une règle."]):mayBeSaved({status:r.status,code:r.error})?answerLostText(l):tr(l,["Not sent; try again.","Non envoyée ; réessayez."]);
   }},
 } satisfies Record<string,Spec>;
 export type WardDialogKey=keyof typeof WARD_DIALOGS;
@@ -272,7 +278,7 @@ export function PrintListButton({l,title,cols,rows,source}:{l:L;title:Bi;cols:Bi
   }
   setLive(out);
  };
- const shown=rows??(Array.isArray(live)?live.map(x=>[x.bed,patientLabel(who[x.patientId],l),x.news2!=null?"NEWS2 "+x.news2:"—",x.status]):[]);
+ const shown=rows??(Array.isArray(live)?live.map(x=>[x.bed,patientLabel(who[x.patientId],l),x.news2!=null?"NEWS2 "+x.news2:"—",/* A state is printed in words, never as its code. */stateLabel(x.status,l)]):[]);
  const warning=rows?undefined:source!=="inpatients"?tr(l,["Not connected: this list is printed from its page.","Non connecté : cette liste s’imprime depuis sa page."])
   :live==="failed"?tr(l,["The ward boards could not be read for your role.","Les tableaux des services n’ont pas pu être lus pour votre rôle."]):live===null?tr(l,["Loading…","Chargement…"]):undefined;
  return <>

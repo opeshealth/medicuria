@@ -303,7 +303,7 @@ function selfCheck() {
   assert.equal(action.path, `/api/v1/triage/consultation-queue/${Q}`);
   take({ method: "POST", pathname: `/api/clinical/triage/consultation/queue/${Q}`, status: 409, requestBody: { action: "CALL", expectedRevision: 1, commandId: K }, responseBody: { status: 409, code: "stale_revision" } }, "contract", "actOnConsultationTicket");
   take({ method: "POST", pathname: `/api/clinical/triage/consultation/queue/${Q}`, status: 404, requestBody: { action: "START", expectedRevision: 1, commandId: K }, responseBody: { status: 404, code: "not_found" } }, "other", "actOnConsultationTicket");
-  const list = take({ method: "GET", pathname: "/api/clinical/triage/consultation/queue", search: "?scope=mine-in-consultation", status: 200, responseBody: { entries: [], assignedPoints: 1, hidden: 0, truncated: false } }, "contract", "listConsultationQueue");
+  const list = take({ method: "GET", pathname: "/api/clinical/triage/consultation/queue", search: "?scope=mine-in-consultation", status: 200, responseBody: { entries: [], assignedPoints: 1, hidden: 0, consentUnanswered: 0, truncated: false } }, "contract", "listConsultationQueue");
   assert.equal(list.path, "/api/v1/triage/consultation-queue?scope=mine-in-consultation");
   const command = take({ method: "POST", pathname: `/api/clinical/triage/commands/${P}/${C}`, status: 200, requestBody: { screen: "M03-S01", commandId: K, expectedRevision: 1, action: "FIRST_LOOK", text: "NO_EMERGENCY_SIGNS" }, responseBody: { revision: 2, replay: false, eventDigest: "a".repeat(64) } }, "contract", "sendTriageCommand");
   assert.equal("screen" in command.requestBody, false, "the web route's `screen` member is not part of the recorded request");

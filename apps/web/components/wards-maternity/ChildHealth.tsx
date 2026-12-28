@@ -6,14 +6,15 @@
  */
 import {useCallback,useEffect,useRef,useState} from "react";
 import {CircleX,FolderOpen,MessageSquareWarning,Printer,Ruler,Syringe} from "lucide-react";
-import {maternity,refusal,type ChildMeasurement,type ChildVaccine,type ChildVaccines,type Page} from "../../lib/maternity/client";
+import {maternity,readRefusal,refusal,type ChildMeasurement,type ChildVaccine,type ChildVaccines,type Page} from "../../lib/maternity/client";
 import {dosesToGive} from "../../lib/maternity/child-health";
 import {newIntentKey} from "../../lib/clinical-bff";
 import {facilityDayOf,showDate} from "../../lib/facility-profile";
 import {StateMessage} from "../dashboards/kit";
 import {Card,Empty,Line,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
-import {useNurseSheet} from "../nursing/NursePrintSheet";
+import {paperTable,printNurse} from "../nursing/NursePrintSheet";
+import type {Section} from "../print/print-doc";
 import VitalsTrendChart from "../observations/VitalsTrendChart";
 import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {PatientCombobox,patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -29,11 +30,11 @@ export function ChildHealth({patientId,lang,first,onSaved}:{patientId:string;lan
  const who=usePatientIdentities([patientId])[patientId],name=patientLabel(who,lang);
  const [vaccines,setVaccines]=useState<ChildVaccines|null>(null),[growth,setGrowth]=useState<Page<ChildMeasurement>|null>(null),[err,setErr]=useState<string|null>(null);
  const [open,setOpen]=useState<Open|null>(null),[intent,setIntent]=useState(""),[shown,setShown]=useState<typeof MEASURES[number][0]>("weightKg");
- const paper=useNurseSheet(lang),mayAdd=useMayRead("maternityForms");
+ const mayAdd=useMayRead("maternityForms");
  const load=useCallback(async(live:()=>boolean=()=>true)=>{
   const [v,g]=await Promise.all([maternity<ChildVaccines>("GET","children/"+id+"/vaccines"),maternity<Page<ChildMeasurement>>("GET","children/"+id+"/measurements")]);
   if(!live())return;
-  setVaccines(v.ok?v.data:null);setGrowth(g.ok?g.data:null);const bad=[v,g].find(x=>!x.ok);setErr(bad&&!bad.ok?refusal(lang,bad):null);
+  setVaccines(v.ok?v.data:null);setGrowth(g.ok?g.data:null);const bad=[v,g].find(x=>!x.ok);setErr(bad&&!bad.ok?readRefusal(lang,bad):null);
  },[id,lang]);
  useEffect(()=>{let on=true;setVaccines(null);setGrowth(null);setOpen(null);void load(()=>on);return()=>{on=false;};},[load]);
  const today=facilityDayOf(Date.now())??new Date().toISOString().slice(0,10);
@@ -80,13 +81,18 @@ export function ChildHealth({patientId,lang,first,onSaved}:{patientId:string;lan
  };
  const title=t("Vaccines and growth","Vaccins et croissance");
  const formTitle=!open?"":open.form==="dose"?t("Record a vaccine","Noter un vaccin"):open.form==="measure"?t("Record weight and height","Noter le poids et la taille"):open.form==="REACTION"?t("Reaction after a vaccine","Réaction après un vaccin"):t("Entered in error","Saisi par erreur");
- const plain=(cols:string[],lines:React.ReactNode[][])=><table><thead><tr>{cols.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{lines.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
+ /** The paper: the doses given, the measurements, and one line for each measurement that was taken at least twice. Lines entered in error are left out. */
+ const print=()=>{const kept=(growth?.items??[]).filter(g=>!g.errorReason);
+  const lines=MEASURES.flatMap(([k,u]):Section[]=>{const of=kept.filter(g=>g[k]!=null).sort((a,b)=>a.measuredOn.localeCompare(b.measuredOn));
+   return of.length<2?[]:[{type:"chart",kind:"line",title:measureWords[k]+" ("+u+")",points:of.map(g=>({label:day(g.measuredOn),value:Number(g[k])}))}];});
+  printNurse({title,subject:[[t("Child","Enfant"),{text:name,strong:true}],...(who?.dob?[[t("Born","Né(e) le"),day(who.dob)] as [string,string]]:[])],
+   sections:[paperTable(doseCols,[...(vaccines?.items??[]).filter(v=>!v.errorReason).map(v=>doseCells(v) as string[]),...(vaccines?.atBirth??[]).map(birthCells)],t("Vaccines","Vaccins")),
+    paperTable(growthCols,kept.map(g=>growthCells(g) as string[]),t("Growth","Croissance")),...lines],
+   warnings:growth?.truncated?[t("Only the 200 most recent are shown.","Seules les 200 plus récentes sont affichées.")]:undefined},lang);};
  return <WardShell><div data-child-health="">
-  {paper.sheet(title,<><p>{name}{who?.dob?" · "+t("born ","né(e) le ")+day(who.dob):""}</p>{plain(doseCols,[...(vaccines?.items??[]).filter(v=>!v.errorReason).map(doseCells),...(vaccines?.atBirth??[]).map(birthCells)])}
-   {plain(growthCols,(growth?.items??[]).filter(g=>!g.errorReason).map(growthCells))}</>)}
   {err&&<StateMessage kind="unavailable" message={err} lang={lang} onRetry={()=>void load()} retryLabel={t("Try again","Réessayer")}/>}
   {!err&&!vaccines&&<StateMessage kind="loading" message={t("Loading…","Chargement…")} lang={lang}/>}
-  {vaccines&&<Card id="child-vaccines" title={t("Vaccines","Vaccins")} actions={<>{button(t("Record a vaccine","Noter un vaccin"),Syringe,{form:"dose"},true)}<button type="button" className="button-secondary b" disabled={!growth} onClick={()=>paper.print(title)}><Printer aria-hidden="true"/><span>{t("Print","Imprimer")}</span></button></>}>
+  {vaccines&&<Card id="child-vaccines" title={t("Vaccines","Vaccins")} actions={<>{button(t("Record a vaccine","Noter un vaccin"),Syringe,{form:"dose"},true)}<button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={!growth} onClick={print}><Printer aria-hidden="true"/><span>{t("Print","Imprimer")}</span></button></>}>
    <Line>{name}</Line>
    {vaccines.items.length+vaccines.atBirth.length===0?<Empty>{t("No vaccine is recorded for this child here.","Aucun vaccin n’est noté ici pour cet enfant.")}</Empty>:
     <Table caption={t("Vaccines","Vaccins")} cols={[...doseCols,""]} rows={[...vaccines.items.map(v=>({key:v.recordId,cells:[...doseCells(v),v.errorReason?"":<span key="a" className="cx-row">
@@ -115,11 +121,11 @@ export function ChildVaccinesDue({lang}:{lang:L}){
  const [due,setDue]=useState<Page<ChildVaccine>|null>(null),[err,setErr]=useState<string|null>(null),[child,setChild]=useState("");
  /** The dose of the row that was pressed: its form opens at once. n: a second press on the same row opens it again. */
  const [asked,setAsked]=useState<{vaccine:string;doseNumber:number;n:number}|null>(null),mayAdd=useMayRead("maternityForms"),[saved,setSaved]=useState(0);
- useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:refusal(lang,r));});return()=>{live=false;};},[lang,child,saved]);
+ useEffect(()=>{let live=true;void maternity<Page<ChildVaccine>>("GET","vaccines-due").then(r=>{if(!live)return;setDue(r.ok?r.data:null);setErr(r.ok?null:readRefusal(lang,r));});return()=>{live=false;};},[lang,child,saved]);
  const names=usePatientIdentities((due?.items??[]).map(x=>x.patientId));
  return <><Card id="child-due" title={t("Child vaccines due","Vaccins d’enfants à donner")}>
    <PatientCombobox id="child-pick" value={child} onChange={v=>{setAsked(null);setChild(v);}} lang={lang} label={t("Child","Enfant")}/>
-   {err?<StateMessage kind="unavailable" message={err} lang={lang}/>:due&&(due.items.length===0?<Empty>{t("No child has a dose that is due and not given.","Aucun enfant n’a de dose prévue et non donnée.")}</Empty>:
+   {err?<StateMessage kind="unavailable" message={err} lang={lang} onRetry={()=>setSaved(x=>x+1)} retryLabel={t("Try again","Réessayer")}/>:due&&(due.items.length===0?<Empty>{t("No child has a dose that is due and not given.","Aucun enfant n’a de dose prévue et non donnée.")}</Empty>:
     <Table caption={t("Child vaccines due","Vaccins d’enfants à donner")} cols={[t("Child","Enfant"),t("Last dose","Dernière dose"),t("Next dose was due on","Prochaine dose prévue le"),""]} rows={due.items.map(x=>({key:x.recordId,cells:[<b key="n">{patientLabel(names[x.patientId],lang)}</b>,
      x.vaccine+" · "+x.doseNumber,showDate(x.nextDueOn+"T12:00:00Z",lang),<span key="o" className="cx-row">{mayAdd&&<button type="button" className="button-primary b" aria-haspopup="dialog" onClick={()=>{setAsked(a=>({vaccine:x.vaccine,doseNumber:x.doseNumber+1,n:(a?.n??0)+1}));setChild(x.patientId);}}><Syringe aria-hidden="true"/><span>{t("Record a vaccine","Noter un vaccin")}</span></button>}
       <button type="button" className="button-secondary b" aria-pressed={child===x.patientId} onClick={()=>{setAsked(null);setChild(x.patientId);}}><FolderOpen aria-hidden="true"/><span>{t("Open","Ouvrir")}</span></button></span>]}))}/>)}

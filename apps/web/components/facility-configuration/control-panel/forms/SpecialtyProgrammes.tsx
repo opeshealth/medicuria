@@ -32,6 +32,11 @@ export function SpecialtyProgrammes({locale,onSaved}:FormProps){
   setF(x=>({...x,...clear}));
   if(direct&&kind!=="reason"&&r.ok&&r.data.id)await act(`${route}/${r.data.id}/approve`,r.data.version??1,tr("Switched on.","Activé."));
  };
+ /** Takes a closing reason off the list, or puts it back. Closed episodes keep its words. */
+ const switchReason=async(code:string,name:string,active:boolean)=>{
+  if(!active&&!await sure({title:tr("Take off the list","Retirer de la liste"),message:tr("This reason can no longer be chosen: ","Ce motif ne pourra plus être choisi : ")+name+".",confirmLabel:tr("Take off the list","Retirer de la liste"),cancelLabel:tr("Cancel","Annuler"),tone:"danger"}))return;
+  finish(await command.send("cfg-reason/"+code,{active}),tr("Saved.","Enregistré."));
+ };
  const stop=async(route:string,version:number,title:string,message:string)=>{if(await sure({title,message,confirmLabel:title,cancelLabel:tr("Cancel","Annuler"),tone:"danger"}))await act(route,version,tr("Done.","Fait."));};
  const box=(k:keyof typeof EMPTY,label:string,number=false)=><Field lang={locale} label={label} required><input inputMode={number?"numeric":undefined} value={f[k]} maxLength={number?6:k.endsWith("rotocol")?240:160} autoComplete="off" onChange={e=>setF({...f,[k]:e.target.value})}/></Field>;
  const choose=(k:"pack"|"pathPack",codes:string[])=><Field lang={locale} label={tr("Specialty","Spécialité")} required><select value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})}><option value="">{tr("Choose","Choisir")}</option>{codes.map(c=><option key={c} value={c}>{packageName(c,locale)}</option>)}</select></Field>;
@@ -55,7 +60,8 @@ export function SpecialtyProgrammes({locale,onSaved}:FormProps){
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose("pathway",{pathEn:"",pathFr:"",pathProtocol:"",pathVersion:"1"});}}><FormSection legend={tr("Add a pathway","Ajouter un parcours")} columns={2}>{choose("pathPack",[...PACKAGES])}{box("pathProtocol",protocol)}{box("pathEn",tr("Name in English","Nom en anglais"))}{box("pathFr",tr("Name in French","Nom en français"))}{box("pathVersion",tr("Version","Version"),true)}</FormSection>
    <FormActions primary={direct?tr("Switch on","Activer"):tr("Send for approval","Envoyer pour approbation")} icon={sendIcon} busy={busy} disabled={!!pending} primaryClassName="button-secondary"/></form>
   <h3 className={formStyles.title}>{tr("Reasons for closing an episode","Motifs de clôture d’un épisode")}</h3>
-  <ul className={formStyles.lines}>{cfg.closureReasons.map(r=>line(r.code,locale==="fr"?r.label_fr:r.label_en,r.active?tr("In use","Utilisé"):tr("Not in use","Non utilisé"),null))}</ul>
+  <ul className={formStyles.lines}>{cfg.closureReasons.map(r=>line(r.code,locale==="fr"?r.label_fr:r.label_en,r.active?tr("In use","Utilisé"):tr("Not in use","Non utilisé"),
+   <button type="button" className="button-secondary" disabled={blocked} onClick={()=>void switchReason(r.code,locale==="fr"?r.label_fr:r.label_en,!r.active)}>{r.active?<><Pause aria-hidden="true"/>{tr("Take off the list","Retirer de la liste")}</>:<><Check aria-hidden="true"/>{tr("Put back on the list","Remettre sur la liste")}</>}</button>))}</ul>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void propose("reason",{reasonEn:"",reasonFr:""});}}><FormSection legend={tr("Add a reason","Ajouter un motif")} columns={2}>{box("reasonEn",tr("In English","En anglais"))}{box("reasonFr",tr("In French","En français"))}</FormSection>
    <FormActions primary={tr("Add the reason","Ajouter le motif")} icon={<Plus aria-hidden="true"/>} busy={busy} disabled={!!pending} primaryClassName="button-secondary"/></form>
   {dialog}

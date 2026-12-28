@@ -94,6 +94,8 @@ const READS=Object.freeze({
  "read.statistics":["clinical",["statistics:read"]],
  "read.opsStatistics":["operations",["ops:statistics_read"]],
  "read.pharmacyStatistics":["pharmacy",["pharmacy.statistics_read"]],
+ // The medicines in stock: the printed lists were offered to jobs with another pharmacy right (records staff), and then refused.
+ "read.pharmacyStock":["pharmacy",["pharmacy.read"]],
  // Who the patients of a list are: transport reads the name and the number only.
  "read.patientNames":["clinical",["patient:read","patient:names"]],
  "read.patientSearch":["clinical",["patient:search"]],
@@ -121,6 +123,13 @@ const READS=Object.freeze({
  "read.imagingApprove":["clinical",["imaging:config-approve"]],
  // Verifying a report: the radiologist. Where the hospital keeps ultrasound reports to them, nobody else is offered a new one.
  "read.imagingVerify":["clinical",["imaging:verify"]],
+ // The steps on one examination: each button is offered only to a job that holds its right.
+ "read.imagingAcquire":["clinical",["imaging:acquire"]],
+ "read.imagingSchedule":["clinical",["imaging:schedule"]],
+ "read.imagingReport":["clinical",["imaging:report"]],
+ "read.imagingViewer":["clinical",["imaging:pacs-launch"]],
+ "read.imagingRequest":["clinical",["imaging:request"]],
+ "read.imagingCancel":["clinical",["imaging:cancel"]],
  // Booking a room time from the imaging schedule: without it the form links an appointment made at the reception.
  "read.imagingBook":["scheduling",["m02:book"]],
  "read.specialty":["specialty",["m17:read"]],
@@ -132,15 +141,37 @@ const READS=Object.freeze({
  "read.theatreMedicineEntry":["operations",["m14:anaesthesia","m14:recovery"]],
  "read.theatreSettingsPropose":["operations",["m14:configure","m14:settings_manage"]],
  "read.theatreSettingsApprove":["operations",["m14:configure_approve"]],
+ // Booking an operation and reading who was sent to theatre (M14Service.book, M14WardLinkService.waiting): the surgeon and the ward manager.
+ "read.theatreBook":["operations",["m14:book"]],
+ // The history of a bag names patients (BloodStore.trace).
+ "read.bloodTrace":["operations",["m15:audit"]],
  "read.bloodRequests":["operations",["m15:read","m15:request"]],
+ // Signing that blood is given before the group is known: a doctor. The theatre nurse asks for blood without this right (BloodRequestStore.emergencyReason).
+ "read.bloodEmergencySign":["operations",["m15:reaction_review"]],
  "read.billing":["operations",["m19:read"]],
+ // The insurer shares to check: the cashier's own reports asked for them and were refused.
+ "read.insurerShares":["operations",["m19:coverage_approve"]],
  // The insurer's answer to a request for agreement, and to a claim: rights to record, held by the finance manager. Other jobs read who is waited for.
  "read.insurerAnswer":["insurance",["m20:auth_record"]],
  "read.claimAnswer":["insurance",["m20:adjudicate"]],
  // Writing, checking and sending a claim or an appeal: the insurance officer's work. The finance manager reads whose turn it is.
  "read.claimSend":["insurance",["m20:claim_submit"]],
+ // Checking a cover and asking the insurer: other jobs that read these lists are offered no button.
+ // The other steps of a cover, a request and a claim, each with the right the insurance service asks: a job without it sees who does the step, not a refusal.
+ "read.coverAdd":["insurance",["m20:coverage"]],
+ "read.insuranceCancel":["insurance",["m20:cancel"]],
+ "read.claimPrepare":["insurance",["m20:claim_prepare"]],
+ "read.claimCheck":["insurance",["m20:claim_validate"]],
+ "read.claimConfirm":["insurance",["m20:adjudicate_confirm"]],
+ "read.claimMoney":["insurance",["m20:settle"]],
+ "read.claimAppeal":["insurance",["m20:appeal"]],
+ "read.appealAnswer":["insurance",["m20:appeal_record"]],
+ "read.coverCheck":["insurance",["m20:eligibility"]],
+ "read.insurerRequest":["insurance",["m20:auth_request"]],
  "read.medicinePrices":["operations",["m19:medicine_price_read","m19:read"]],
  "read.stockItems":["operations",["m22:read"]],
+ // The rights that make a caller the stock office (StockRequestService.requireOffice): it sees the requests of every department.
+ "read.stockOffice":["operations",["m22:read","m22:approve","m22:reserve","m22:issue","m22:configure"]],
  // Rights to record: counting stock and recording a delivered batch. The laboratory's Reagents page offers these steps only to who holds them.
  "read.stockCount":["operations",["m22:count"]],
  "read.stockReceive":["operations",["m22:receive"]],
@@ -174,11 +205,23 @@ const READS=Object.freeze({
  "read.programmeFinance":["programmes",["programmes:finance:read"]],
  "read.hrStaff":["hr",["m24:staff_read"]],
  "read.hrRosters":["hr",["m24:roster_read"]],
+ "read.hrLeave":["hr",["m24:leave_read"]],
  "read.hrAttendance":["hr",["m24:attendance_review","m24:attendance_read"]],
  "read.hrAttendanceImports":["hr",["m24:attendance_review","m24:attendance_capture","m24:attendance_read"]],
  "read.hrProfileReviews":["hr",["m24:staff_approve","m24:staff_private_read"]],
  "read.hrVisitors":["hr",["m24:gate_record","m24:visitor_read"]],
  "read.referrals":["referrals",["m16:read"]],
+ // The steps on a referral: each button is offered only to a job that holds its right. Whoever writes and sends a form may also sign it.
+ "read.referralCreate":["referrals",["m16:create"]],
+ "read.referralSign":["referrals",["m16:authorize","m16:send"]],
+ "read.referralSend":["referrals",["m16:send"]],
+ "read.referralCancel":["referrals",["m16:cancel"]],
+ "read.referralReview":["referrals",["m16:receiving_review"]],
+ "read.referralTransfer":["referrals",["m16:transfer"]],
+ "read.referralAttend":["referrals",["m16:attend"]],
+ "read.referralEscalate":["referrals",["m16:escalate"]],
+ "read.referralAnswer":["referrals",["m16:escalation_ack"]],
+ "read.referralClose":["referrals",["m16:close"]],
  "read.transport":["operations",["m25:read"]],
  // A ward asks for an ambulance and follows its own requests; the dispatch board stays with the transport desk.
  "read.transportRequests":["operations",["m25:read","m25:request"]],

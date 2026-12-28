@@ -1,11 +1,12 @@
 "use client";
 /** The control of one setting in its row: a switch, a list, a number or a line of text. Touching it opens a strip under the row with the change, its
  * effect, the reason and the buttons, so a value is never saved by a slip of the hand. Lists and longer forms keep their own dialog. */
+import {answerLostText} from "../../lib/clinical/server-message";
 import {Check,Pencil,RotateCcw,Send,TriangleAlert,X} from "lucide-react";
 import {useContext,useEffect,useId,useRef,useState} from "react";
 import {uuidV4} from "../../lib/uuid";
 import {describe,limits,optionWord,presentInput,proposal,stopsWith,checkTakenAway,switchedOff,TEXT,unanswered,valueAt,type Setting} from "../../lib/facility-configuration/facility-settings";
-import {differs,fieldControl,listControl,nameAndWords,numberControl,offMeans,onOff,ownField,sizeWords,unitFor,whyField,type Control} from "../../lib/facility-configuration/setting-view";
+import {bytesOf,differs,fieldControl,inBytes,listControl,megabytes,nameAndWords,numberControl,offMeans,onOff,ownField,sizeWords,unitFor,whyField,type Control} from "../../lib/facility-configuration/setting-view";
 import {listWords,type Look} from "../../lib/facility-configuration/setting-rows";
 import {checkedValue,codeRule,parseAmounts,parseCodes,parseWholeNumbers,saveSetting,showWholeNumbers,type Code,type Setting as ModuleSetting,type Value} from "../../lib/settings/client";
 import {choicesOf,refusedWords,shown} from "../settings/ModuleSettingsPanel";
@@ -20,7 +21,7 @@ import styles from "./facility-configuration.module.css";
 /** Everything a row needs to draw and save one value, or null when the setting has to open its own form. */
 export type Inline={control:Control;value:string;known:boolean;send:(typed:string,reason:string,command:string)=>Promise<"saved"|"sent"|{refused:string;reread?:boolean}>;
  /** The value is one the service would take. */ok:(typed:string)=>boolean;limits:string;why:{min:number;max:number;options:{value:string;label:string}[]}|null;safetyOff:(typed:string)=>string;
- /** What the service asks of the rows of a list: the entries that stay, and the longest code. */rows?:RowRules;/** A line of text typed in capitals. */upper?:boolean;/** The rule of the value in words, said when it is refused. */need?:string};
+ /** What the service asks of the rows of a list: the entries that stay, and the longest code. */rows?:RowRules;/** A line of text typed in capitals. */upper?:boolean;/** The rule of the value in words, said when it is refused. */need?:string;/** The service keeps bytes; the value here is in megabytes. */mb?:boolean};
 
 const yes=(v:unknown)=>v===true||v===1||v==="true"||v==="1";
 /** The control of a value a module keeps as a list; null when the register and the service say nothing that makes it one. */
@@ -38,14 +39,17 @@ function sentValue(own:ModuleSetting,typed:string):Value{
  const list=parseCodes(typed,codeRule(own),(own.minEntries??1)===0);
  return list&&list.length<=40&&list.every(x=>x.code.length>=own.min&&x.code.length<=own.max&&x.en.length<=80&&x.fr.length<=80)&&own.locked.every(c=>list.some(x=>x.code===c))?list:null;
 }
+/** A size in bytes, shown and typed in megabytes. Only the control changes: the service receives whole bytes as before. */
+const inMegabytes=(i:Inline,own:ModuleSetting,locale:Locale):Inline=>({...i,mb:true,value:megabytes(i.value,locale),limits:megabytes(String(own.min),locale)+" – "+megabytes(String(own.max),locale)+(locale==="fr"?" Mo":" MB"),
+ ok:typed=>i.ok(bytesOf(typed)),safetyOff:typed=>i.safetyOff(bytesOf(typed)),send:(typed,reason,command)=>i.send(bytesOf(typed),reason,command)});
 /** A setting of a module's own settings list (it is saved alone, with its version). */
 export function moduleInline(s:Setting,own:ModuleSetting,locale:Locale):Inline|null{
  const t=AREA[locale],{words}=nameAndWords(locale==="fr"?s.labelFr:s.labelEn),choices=choicesOf(own);
- const control:Control=moduleList(s,own,locale)??(choices.length?{kind:"select",options:choices.map(o=>({value:o,label:shown(o,locale,true)}))}:own.type==="INTEGER"?numberControl(own.min,own.max,words):{kind:own.type==="TEXT"?"text":"form",options:[]});
+ const control:Control=moduleList(s,own,locale)??(choices.length?{kind:"select",options:choices.map(o=>({value:o,label:(s as Setting&Look).optionLabels?.[o]?.[locale==="fr"?1:0]??shown(o,locale,true)}))}:own.type==="INTEGER"?numberControl(own.min,own.max,words):{kind:own.type==="TEXT"?"text":"form",options:[]});
  if(control.kind==="form")return null;
  // The usual rule of a code lets the page make one from the English name; another rule means that the code itself says something (an account, a currency).
  const usual=!own.pattern||own.pattern.replace(/^\^|\$$/g,"")==="[A-Z][A-Z0-9_]+";
- return {control,value:heldValue(own),known:true,limits:own.type==="INTEGER"?own.min+" – "+own.max:"",why:{min:5,max:300,options:[]},
+ const inline:Inline={control,value:heldValue(own),known:true,limits:own.type==="INTEGER"?own.min+" – "+own.max:"",why:{min:5,max:300,options:[]},
   rows:own.type==="CODES"?{locked:own.locked,max:own.max,suggest:usual&&own.max>=16,least:own.minEntries??1}:undefined,
   ok:typed=>sentValue(own,typed)!==null,
   // Off, or fewer people than now (two who look at a meal, then one): both take a protection away.
@@ -54,6 +58,7 @@ export function moduleInline(s:Setting,own:ModuleSetting,locale:Locale):Inline|n
    const r=await saveSetting(s.web.module!.base,own.key,sentValue(own,typed),own.version,reason,command);
    return r.ok?"proposal" in own?"sent":"saved":{refused:refusedWords(r,locale),reread:r.code==="stale_version"};
   }};
+ return control.kind==="number"&&inBytes(s.labelEn)?inMegabytes(inline,own,locale):inline;
 }
 /** A setting saved through a form of its own service. The other values of that form are sent back as they are; when one of them is not known, the whole form is shown instead. */
 export function formInline(s:Setting,read:unknown,scope:string|undefined,waits:boolean,locale:Locale):Inline|null{
@@ -77,7 +82,7 @@ export function formInline(s:Setting,read:unknown,scope:string|undefined,waits:b
    const made=proposal(write,input(typed,reason),command,read);
    if("bad" in made)return {refused:made.bad===why?.name?fill(t.whyNeed,{n:why.min??3}):t.valueNeed};
    const status=await post(write.path,made.body,command,write.method,write.scopeHeader&&scope?{[write.scopeHeader]:scope}:{}).catch(()=>0);
-   return status>=200&&status<300?waits||status===202?"sent":"saved":{refused:status===401||status===403?t.cannotSave:t.notSaved,reread:status===409};
+   return status>=200&&status<300?waits||status===202?"sent":"saved":{refused:status===401||status===403?t.cannotSave:status===0||status>=500?answerLostText(locale):t.notSaved,reread:status===409};
   }};
 }
 
@@ -114,8 +119,8 @@ export function SettingControl({s,name,inline,choices,waits,locale,onSaved,reloa
   return ()=>{waiting.delete(s.key);};
  },[unsaved,changed,s.key]);
  const say=(v:string)=>choices?choices.say(v):v===""?control.kind==="switch"?t.unread:TEXT[locale].notSet:list?brief(listWords(v,locale,control.rows?.shape,control.ticks)):control.kind==="switch"?v==="1"?t.on:t.off:control.options.find(o=>o.value===v)?.label??v;
- const danger=changed?inline.safetyOff(value):"",off=control.kind==="switch"&&value==="0"?offMeans(words):"",size=control.kind==="number"?sizeWords(label,value,locale):"",unit=control.kind==="number"?size?"= "+size:unitFor(s,label,locale):"";
- const base=s.default===undefined||s.default===null?null:typeof s.default==="boolean"?s.default?"1":"0":typeof s.default==="object"?null:control.kind==="switch"&&(s.default==="ON"||s.default==="OFF")?s.default==="ON"?"1":"0":String(s.default);
+ const danger=changed?inline.safetyOff(value):"",off=control.kind==="switch"&&value==="0"?offMeans(words):"",size=control.kind==="number"&&!inline.mb?sizeWords(label,value,locale):"",unit=inline.mb?locale==="fr"?"Mo":"MB":control.kind==="number"?size?"= "+size:unitFor(s,label,locale):"";
+ const base=s.default===undefined||s.default===null?null:typeof s.default==="boolean"?s.default?"1":"0":typeof s.default==="object"?null:control.kind==="switch"&&(s.default==="ON"||s.default==="OFF")?s.default==="ON"?"1":"0":inline.mb?megabytes(String(s.default),locale):String(s.default);
  const set=(v:string)=>{setError("");setTyped(v===inline.value?null:v);};
  const stop=()=>{setTyped(null);setReason("");setError("");setOpen(false);};
  const check=()=>{
@@ -149,9 +154,9 @@ export function SettingControl({s,name,inline,choices,waits,locale,onSaved,reloa
       <button type="button" className="button-secondary" aria-label={t.change+": "+name} disabled={busy} onClick={()=>setTyped(base??"0")}><Pencil aria-hidden="true"/>{t.change}</button></>
     :choices?<><select aria-label={name} value={value} disabled={busy||choices.state==="loading"} onChange={e=>set(e.target.value)}><option value="">{inline.known?say(""):t.choose}</option>{value!==""&&!choices.options.some(o=>o.value===value)&&<option value={value}>{say(value)}</option>}{choices.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select><ChoicesNote choices={choices} locale={locale}/></>
     :control.kind==="select"?<select aria-label={name} value={value} disabled={busy} onChange={e=>set(e.target.value)}>{!control.options.some(o=>o.value===value)&&<option value={value}>{value||t.choose}</option>}{control.options.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select>
-    :<span className={styles.typed} data-kind={control.kind}><input type="text" inputMode={control.kind==="number"?"numeric":undefined} aria-label={name+(unit&&!size?" ("+unit+")":"")} autoComplete="off" autoCapitalize={inline.upper?"characters":undefined} spellCheck={false} value={value} disabled={busy}
+    :<span className={styles.typed} data-kind={control.kind}><input type="text" inputMode={inline.mb?"decimal":control.kind==="number"?"numeric":undefined} aria-label={name+(unit&&!size?" ("+unit+")":"")} autoComplete="off" autoCapitalize={inline.upper?"characters":undefined} spellCheck={false} value={value} disabled={busy}
       onChange={e=>set(inline.upper?capitals(e.target):e.target.value)} onKeyDown={e=>{if(e.key==="Escape"&&changed){e.preventDefault();stop();}}}/>{unit&&<b aria-hidden="true">{unit}</b>}</span>}
-   {!changed&&base!==null&&differs(s,inline.value===""?null:inline.value)===true&&<small className={styles.standard}>{t.standardShort}: {list||choices||control.kind==="switch"||control.options.length?say(base):describe(s.default,TEXT[locale])}</small>}
+   {!changed&&base!==null&&(inline.mb?inline.value!==""&&inline.value!==base:differs(s,inline.value===""?null:inline.value)===true)&&<small className={styles.standard}>{t.standardShort}: {inline.mb?base+" "+unit:list||choices||control.kind==="switch"||control.options.length?say(base):describe(s.default,TEXT[locale])}</small>}
   </div>
   {(changed||open)&&<form className={styles.strip} data-danger={danger?true:undefined} noValidate aria-label={t.change+": "+name} onSubmit={e=>{e.preventDefault();check();}}>
    {list&&<ListEditor control={control} rules={inline.rows} name={name} value={value} locale={locale} disabled={busy} onChange={set}/>}

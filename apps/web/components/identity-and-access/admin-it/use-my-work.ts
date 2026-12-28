@@ -56,7 +56,7 @@ export function useMyWork(roles:readonly RoleKey[]){
    state:step==="decide"?{code:"SUBMITTED"}:{words:["Give the one-time password","Donner le mot de passe à usage unique"]}})),
   ...pharmacy.items.filter(r=>r.status==="SENT"&&r.requestedBy!==me).map((r):Work=>({key:r.requestId,page:PHARMACY,title:r.changeAsked,href:pharmacyHref(r.requestId),urgent:false,state:{code:"SUBMITTED"}})),
   ...regs.filter(p=>p!=="accounts"&&p!=="onboarding").flatMap(p=>(data.rows[p]??[]).flatMap((r:Row,i):Work[]=>
-   mySteps(p,r,data.reads[p]?.raws[i],roles,BINDINGS[p]?.acts,{may,authorities,me}).length?[{key:r.key,page:p,title:r.title||Object.values(r.v)[0]||"—",href:pageHref(p,r.key),urgent:!!r.urgent,state:{code:r.st}}]:[])),
+   mySteps(p,r,data.reads[p]?.raws[i],roles,BINDINGS[p]?.acts,{may,authorities,me},BINDINGS[p]?.working).length?[{key:r.key,page:p,title:r.title||Object.values(r.v)[0]||"—",href:pageHref(p,r.key),urgent:!!r.urgent,state:{code:r.st}}]:[])),
  ];
  // The pharmacy's list is named only for a person who answers it; a hospital without the pharmacy has none.
  return {...data,regs,work,accounts,pharmacy:{...pharmacy,shown:answers&&pharmacy.phase!=="forbidden"&&pharmacy.phase!=="off"}};

@@ -45,7 +45,7 @@ const machine=(id,status)=>({id,recordType:"ASSET",status,version:1,fields:{titl
 const holdsUrl="/api/operations/proxy/M23/maintenance/holds?activeOnly=true&limit=100";
 test("Commissioning shows unsafe equipment as unsafe, the same as the register, and keeps its steps",async()=>{
  let holds=[200,[{holdId:"h1",assetRef:"a1"},{holdId:"h2",assetRef:"a2"}]];
- const {conns}=await equipment(url=>url===holdsUrl?holds:url.endsWith("/M23/items")?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
+ const {conns}=await equipment(url=>url===holdsUrl?holds:/\/M23\/items(\?|$)/.test(url)?[200,[machine("a1","ACTIVE"),machine("a2","COMMISSIONED"),machine("a3","ACTIVE"),machine("a4","COMMISSIONED")]]:[200,[]]);
  const read=async k=>conns.CONNS_18[k].list({}),states=r=>Object.fromEntries(r.rows.map(x=>[x.id,x.state]));
  const page=await read("commissioning");
  assert.deepEqual(states(page),{a1:"ALERT",a2:"ALERT",a3:"OK",a4:"PENDING"});
@@ -111,7 +111,7 @@ test("the refusals of a repair have their own words, and the person who starts t
 /** Round 3: forms that can never be saved are not offered, and a list that billing did not give says so. */
 test("Correct details only where the service keeps a correction; no Attach a file; commissioning asks what the service needs",()=>{
  const web=p=>readFileSync(new URL("../apps/web/"+p,import.meta.url),"utf8"),page=web("components/support-clinics/register/Workspace.tsx"),prog=web("components/programmes/drawn/Register.tsx"),conn=web("components/support-clinics/connections-18.ts");
- assert.match(page,/scr\.create&&!looks&&!!conn\?\.acts\?\.edit&&<Btn ic="pencil"/);
+ assert.match(page,/scr\.create&&!looks&&!!conn\?\.acts\?\.edit\?\[\{key:"edit",node:<Btn key="edit" ic="pencil"/);
  for(const s of [page,prog])assert.doesNotMatch(s,/w\.attach|attachFile/);
  assert.doesNotMatch(prog,/w\.correct\b/);
  const c=conn.slice(conn.indexOf("const commissioning:Conn"));

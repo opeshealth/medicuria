@@ -8,13 +8,14 @@
  * The rules of who may answer stay in the services: only the clinician who asked can resend an imaging request. A read that fails or is refused is
  * said in words; it never looks like "nothing was sent back". The card is shown only when there is something to say.
  */
+import {sendSave} from "../../../lib/answer-lost";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Ban,Clock,CornerUpLeft,ClipboardList,Droplet,MousePointerClick,Reply,Send,User} from "lucide-react";
 import {parseBloodAsked,parseLabOrdered,parseOpenQuestions,parseOrderQuestions,parseReturnedImaging,parseReturnedLab,returnedWork,type LabOrdered,type MedicationOrder,type Returned} from "../../../lib/dashboards/doctor.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {imaging} from "../../../lib/imaging/client";
 import {intentIds} from "../../../lib/uuid";
-import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../../lib/clinical/server-message";
 import {showTime} from "../../../lib/facility-profile";
 import {useCurrentStaff} from "../../app-shell/CurrentStaff";
 import {PatientTaskLink} from "../../encounters/PatientTaskLink";
@@ -113,19 +114,11 @@ export function useReturnedWork(rx:readonly MedicationOrder[]|null|undefined,on=
   reading:!on||[img,lab,refused,open].some(r=>r.phase==="reading"&&r.data===null),refresh:()=>setAgain(n=>n+1)};
 }
 
-function csrf(){
- const v=typeof document==="undefined"?undefined:document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return v?decodeURIComponent(v.slice("__Host-synq_ops_csrf=".length)):"";
-}
 type Sent={ok:boolean;status:number;error:string};
 /** POST questions/{id}/reply. The key stays the same until the service answers, so a retry after a lost reply never answers twice. */
 async function replyToPharmacist(question:string,reply:string,key:string):Promise<Sent>{
- try{
-  const r=await fetch("/api/pharmacy/proxy/questions/"+question+"/reply",{method:"POST",cache:"no-store",credentials:"same-origin",redirect:"error",
-   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,"x-synq-ops-csrf":csrf()},body:JSON.stringify({reply})});
-  const body=await r.json().catch(()=>null) as {error?:unknown;code?:unknown}|null;
-  return {ok:r.ok,status:r.status,error:typeof body?.code==="string"?body.code:typeof body?.error==="string"?body.error:"request_failed"};
- }catch{return {ok:false,status:0,error:"unavailable"};}
+ const r=await sendSave("pharmacy","/api/pharmacy/proxy/questions/"+question+"/reply",{body:{reply},key});
+ return {ok:r.ok,status:r.status,error:r.code};
 }
 /** GET requests/{id}: the reason of a declined safety review, which no list carries. */
 const parseReview=(body:unknown):{reason:string|null}|null=>{
@@ -149,7 +142,7 @@ function ReturnedDrawer({item:r,lang,name,what,onClose,onDone}:{item:Returned;la
   ids.settle(intent,out.status);
   setBusy(false);
   if(out.ok){onDone();onClose();return;}
-  setMsg(out.status===0||out.status>=500?t.noReply:t.refused+serverMessage(out.error,lang));
+  setMsg(out.status===0||out.status>=500?t.noReply:refusedMessage(t.refused,out.error,lang));
  };
  /** Sends one imaging step with the command id that `send` keeps for these words and this request, so a retry is the same command. */
  const post=(route:string,body:Record<string,unknown>)=>send(route+JSON.stringify(body),async commandId=>{

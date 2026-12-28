@@ -18,6 +18,7 @@ import {PrintListButton} from "./HrPrint";
 import {facilityDayOf} from "../../lib/facility-profile";
 import {ActionButton,M24,ActionError,FailureView,fmtDay,fmtTime,HrFrame,Loading,Notice,toneFor,useHr,useLoad,useStatusCounts} from "./ui";
 import {PrintListLink} from "../print-lists/PrintListLink";
+import {departmentName} from "../../lib/service-names";
 
 const STATUSES=["DRAFT","SUBMITTED","PUBLISHED","SUPERSEDED","REJECTED"] as const;
 
@@ -40,9 +41,9 @@ function Inner(){
  const counts=useStatusCounts("rosters",STATUSES,{departmentId:dept||undefined},[dept,done]);
  const detail=useLoad<any>(s=>sel?call("GET",`rosters/${sel}`,{signal:s}):Promise.resolve({ok:false,kind:"notfound",status:0,code:"none",details:[]} as Failure),[sel,done]);
  const r=sel?detail.data:undefined;
- const deptName=(code:string)=>(org.data?.departments??[]).find((d:any)=>d.code===code)?.name||code;
+ const deptName=(code:string)=>departmentName((org.data?.departments??[]).find((d:any)=>d.code===code)?.name||code,lang);
  // one roster comes with the id of its department, a line of the list with its code
- const deptOf=(x:any)=>(org.data?.departments??[]).find((d:any)=>d.id===x.departmentId||d.code===x.departmentCode)?.name??list.data?.items.find((i:any)=>i.id===x.id)?.departmentName??x.departmentCode??t("common.department");
+ const deptOf=(x:any):string=>departmentName((org.data?.departments??[]).find((d:any)=>d.id===x.departmentId||d.code===x.departmentCode)?.name??list.data?.items.find((i:any)=>i.id===x.id)?.departmentName??x.departmentCode,lang)??t("common.department");
  const rosterName=r?`${deptOf(r)} · ${fmtDay(r.periodStart)} → ${fmtDay(r.periodEnd)}`:undefined;
 
  async function run<T>(fn:()=>Promise<Result<T>>,ok?:(d:T)=>void){

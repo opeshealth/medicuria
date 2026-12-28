@@ -1,7 +1,10 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
+import {answerCode} from "../../lib/answer-lost";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {printDocument} from "../print/PrintPreview";
+import {docFromReport} from "../print/print-adapters";
 import {useCallback,useEffect,useRef,useState} from "react";
 import type {FormEvent} from "react";
 import {BarChart3,Check,CircleCheck,Plus,Printer,ReceiptText as Receipt,Send,TriangleAlert,X} from "lucide-react";
@@ -73,16 +76,19 @@ function csrf(){
 }
 /** One call to the transport service. A refusal is thrown as an error with the service's code and status. */
 async function call<T>(path:string,body?:unknown):Promise<T>{
- const res=await fetch(base+path,{
-  method:body===undefined?"GET":"POST",credentials:"same-origin",cache:"no-store",
+ const method=body===undefined?"GET":"POST",lost=(code:string)=>answerCode("operations",method,path,code);
+ const asked=fetch(base+path,{
+  method,credentials:"same-origin",cache:"no-store",
   headers:{Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json","x-synq-ops-csrf":csrf()})},
   ...(body===undefined?{}:{body:JSON.stringify(body)})
  });
+ // A save whose answer was lost may be saved: its key is kept (settle) and the page says that it is not known yet.
+ const res=body===undefined?await asked:await asked.catch(()=>{throw new Error(lost("operations_unavailable"));});
  let value:unknown;
- try{value=await res.json();}catch{throw new Error("operations_unavailable");}
+ try{value=await res.json();}catch{throw new Error(lost("operations_unavailable"));}
  if(!res.ok){
   const code=value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable";
-  throw new Error(res.status===401||res.status===403?"capability_denied":code);
+  throw new Error(res.status===401||res.status===403?"capability_denied":lost(code));
  }
  return value as T;
 }
@@ -105,7 +111,7 @@ function keep(ref:{current:Pending|null},key:string,occurredAt?:()=>string):Pend
  return ref.current;
 }
 function settle(ref:{current:Pending|null},err?:unknown){
- if(err===undefined||!(err instanceof Error)||err.message!=="operations_unavailable")ref.current=null;
+ if(err===undefined||!(err instanceof Error)||!["operations_unavailable","operations_answer_lost"].includes(err.message))ref.current=null;
 }
 function text(v:unknown){return v===null||v===undefined||v===""?"—":String(v);}
 function when(v:unknown){
@@ -158,7 +164,7 @@ function DispatchResponse(){
   try{
    const r=await call<{decision:string}>("trips/"+trip.trim()+"/dispatch-response",{accept:decision==="ACCEPT",reason:decision==="ACCEPT"?null:reason.trim()});
    // The outcome shown is the one the service recorded; any other answer is not presented as confirmed.
-   if(r?.decision!=="ACCEPTED"&&r?.decision!=="REJECTED")throw new Error("operations_unavailable");
+   if(r?.decision!=="ACCEPTED"&&r?.decision!=="REJECTED")throw new Error("operations_answer_lost");
    setNotice({kind:"ok",text:(r.decision==="ACCEPTED"?L.accept:L.reject)});
   }catch(err){setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
@@ -202,7 +208,7 @@ function TripEvent(){
   try{
    const r=await call<{duplicate:boolean}>("trips/"+trip.trim()+"/events",{type,occurredAt:p.occurredAt,
     latitude:lat===""?null:Number(lat),longitude:lon===""?null:Number(lon),source:"web-console",sourceEventId:p.id});
-   if(typeof r?.duplicate!=="boolean")throw new Error("operations_unavailable");
+   if(typeof r?.duplicate!=="boolean")throw new Error("operations_answer_lost");
    settle(pendingEvent);
    setNotice({kind:"ok",text:r.duplicate?t("trans.alreadyRecorded"):t("trans.recorded")});
   }catch(err){settle(pendingEvent,err);setNotice({kind:"error",text:message(err,t)});}
@@ -381,7 +387,7 @@ function Utilisation(){
  const {t,lang}=useT();const C=COST_TEXT[lang==="fr"?"fr":"en"];
  const [from,setFrom]=useState(""),[to,setTo]=useState("");
  const [rows,setRows]=useState<Record<string,unknown>[]|null>(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState<Notice>(null);
- const [names,setNames]=useState<Record<string,string>>({});
+ const [names,setNames]=useState<Record<string,string>>({}),/* The days these figures were asked for: they stay when the fields are changed afterwards. */[covers,setCovers]=useState("");
  useEffect(()=>{let live=true;void fetch("/api/operations/proxy/M25/items",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
   .then(r=>r.ok?r.json():[]).then((items:{id?:string;fields?:Record<string,unknown>}[])=>{if(!live||!Array.isArray(items))return;
    const m:Record<string,string>={};for(const it of items)if(typeof it.id==="string"&&it.fields&&(it.fields.title||it.fields.plate||it.fields.registration))m[it.id]=String(it.fields.title??it.fields.plate??it.fields.registration);setNames(m);})
@@ -392,10 +398,13 @@ function Utilisation(){
   const f=new Date(facilityInputToIso(from)),u=new Date(facilityInputToIso(to));
   if(Number.isNaN(f.getTime())||Number.isNaN(u.getTime())||u<=f||(u.getTime()-f.getTime())>REPORT_MAX_MS){setNotice({kind:"error",text:C.badRange});return;}
   setBusy(true);setNotice(null);
-  try{setRows(await call<Record<string,unknown>[]>("reports/utilization?from="+encodeURIComponent(f.toISOString())+"&to="+encodeURIComponent(u.toISOString())+"&limit=200"));}
+  try{setRows(await call<Record<string,unknown>[]>("reports/utilization?from="+encodeURIComponent(f.toISOString())+"&to="+encodeURIComponent(u.toISOString())+"&limit=200"));setCovers(when(f.toISOString())+" – "+when(u.toISOString()));}
   catch(err){setRows(null);setNotice({kind:"error",text:message(err,t)});}
   finally{setBusy(false);}
  }
+ const line=(r:Record<string,unknown>)=>[vehicle(r.vehicle_ref??r.vehicleRef),r.trips,r.completed,r.cancelled,r.in_progress??r.inProgress,r.active_minutes??r.activeMinutes].map(v=>typeof v==="number"?v:text(v));
+ const total=(a:string,b=a)=>(rows??[]).reduce((n,r)=>n+(Number(r[a]??r[b])||0),0);
+ const print=()=>printDocument(docFromReport({title:C.title,period:covers,figures:(rows??[]).length&&(rows??[]).length<200?[{label:C.trips,value:total("trips")},{label:C.completed,value:total("completed")},{label:C.cancelled,value:total("cancelled")},{label:C.inProgress,value:total("in_progress","inProgress")}]:undefined,tables:[{columns:[C.vehicle,C.trips,C.completed,C.cancelled,C.inProgress,C.minutes],rows:(rows??[]).map(line)}],record:{kind:"TRANSPORT_REPORT"}}),lang==="fr"?"fr":"en");
  return <section className={styles.opsPanel} aria-labelledby="m25-util-h">
   <div className={styles.opsHeader}><h3 id="m25-util-h">{C.report}</h3></div>
   <form onSubmit={show}>
@@ -404,11 +413,11 @@ function Utilisation(){
     <FacilityDateTimeInput id="m25-util-to" label={C.to} lang={lang} value={to} onChange={setTo}/>
    </div>
    <div className={styles.opsActions}><button type="submit" className="button" disabled={busy}><BarChart3 aria-hidden="true"/>{C.show}</button>
-    {rows&&rows.length>0&&<button type="button" className="button" onClick={()=>window.print()}><Printer aria-hidden="true"/>{C.print}</button>}</div>
+    {rows&&rows.length>0&&<button type="button" className="button" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{C.print}</button>}</div>
   </form>
   <Message notice={notice}/>
   {rows&&(rows.length===0?<p>{C.none}</p>:<div className={styles.opsTableWrap} role="region" aria-label={C.title}><table className={styles.opsTable}>
-   <caption>{C.title} · {when(from?new Date(facilityInputToIso(from)).toISOString():"")} – {when(to?new Date(facilityInputToIso(to)).toISOString():"")}</caption>
+   <caption>{C.title} · {covers}</caption>
    <thead><tr><th scope="col">{C.vehicle}</th><th scope="col">{C.trips}</th><th scope="col">{C.completed}</th><th scope="col">{C.cancelled}</th><th scope="col">{C.inProgress}</th><th scope="col">{C.minutes}</th></tr></thead>
    <tbody>{rows.map((r,i)=><tr key={i}><td>{vehicle(r.vehicle_ref??r.vehicleRef)}</td><td>{text(r.trips)}</td><td>{text(r.completed)}</td><td>{text(r.cancelled)}</td><td>{text(r.in_progress??r.inProgress)}</td><td>{text(r.active_minutes??r.activeMinutes)}</td></tr>)}</tbody>
   </table></div>)}

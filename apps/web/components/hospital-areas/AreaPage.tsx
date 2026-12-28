@@ -7,7 +7,9 @@ import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {shiftsOnLeave,type LeaveShift} from "../../lib/hr/on-leave";
+import {jobTitle} from "../../lib/service-names";
 import {call as hrCall} from "../../lib/hr/client";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {areaName,codeFromSlug,kindLabel,onDutyNow,rostersCovering,type Area,type DutyShift} from "../../lib/hospital-areas/areas.mjs";
@@ -111,17 +113,21 @@ function InpatientBlock({wardIds,lang,t}:{wardIds:string[];lang:Lang;t:Text}){
 function DutyBlock({departmentIds,lang,t}:{departmentIds:string[];lang:Lang;t:Text}){
  const [result,setResult]=useState<Phase<DutyShift[]>>({phase:"loading"});
  const directory=useStaffDirectory();
- useFacilityProfile();
+ const zone=useFacilityProfile().timeZone??null;
  const load=useCallback(async()=>{
   const now=Date.now();
   const lists=await Promise.all(departmentIds.map(d=>hrCall<{items?:unknown}>("GET","rosters",{query:{departmentId:d,status:"PUBLISHED",size:25}})));
   if(lists.every(l=>!l.ok&&(l.kind==="forbidden"||l.kind==="unauthorized"))){setResult({phase:"denied"});return;}
   if(lists.some(l=>!l.ok||!Array.isArray(l.data.items))){setResult({phase:"failed"});return;}
   const ids=lists.flatMap(l=>l.ok?rostersCovering(l.data.items as {id?:unknown}[],now).slice(0,3):[]);
+  const unitOf=new Map(lists.flatMap(l=>l.ok?(l.data.items as {id?:unknown;departmentCode?:unknown}[]).map(x=>[x?.id,x?.departmentCode] as const):[]));
   const rosters=await Promise.all(ids.map(id=>hrCall<{status?:unknown;shifts?:unknown}>("GET","rosters/"+id)));
   if(rosters.some(r=>!r.ok)){setResult({phase:"failed"});return;}
-  setResult({phase:"ready",data:onDutyNow(rosters.flatMap(r=>r.ok?[r.data]:[]),now)});
- },[departmentIds]);
+  // Leave approved after the roster was published leaves the shift standing: a person on leave is not on duty.
+  const read=rosters.map((r,i)=>({status:r.ok?r.data.status:null,unit:String(unitOf.get(ids[i])??""),shifts:(r.ok&&Array.isArray(r.data.shifts)?r.data.shifts:[]) as LeaveShift[]}));
+  const away=await shiftsOnLeave(read,facilityToday(zone),zone,(unit,date)=>hrCall<unknown>("GET","rosters/shifts",{query:{unit,date}}).then(r=>r.ok?r.data:null));
+  setResult({phase:"ready",data:onDutyNow(read.map(r=>({...r,shifts:r.shifts.filter(s=>!away.has(s.id))})),now)});
+ },[departmentIds,zone]);
  useEffect(()=>{void load();},[load]);
  useAutoRefresh(load,true,300_000);
  return <Block title={t.duty} icon={BriefcaseMedical} link={{href:href("M24-S03"),label:t.openRoster}}>
@@ -130,7 +136,7 @@ function DutyBlock({departmentIds,lang,t}:{departmentIds:string[];lang:Lang;t:Te
   {result.phase==="failed"&&<Msg kind="unavailable" message={t.dutyFailed} onRetry={()=>{setResult({phase:"loading"});void load();}} retryLabel={t.retry}/>}
   {result.phase==="ready"&&(result.data.length===0?<Msg kind="empty" message={t.dutyNone}/>:
    <ul className="tl">{result.data.map(s=>{const p=directory.find(s.staffId);
-    return <li key={s.staffId}><div><strong>{p?.displayName||s.familyName||s.staffNumber}</strong>{p?.role&&<><br/><span>{p.role}</span></>}</div>
+    return <li key={s.staffId}><div><strong>{p?.displayName||s.familyName||s.staffNumber}</strong>{p?.role&&<><br/><span>{jobTitle(p.role,lang)}</span></>}</div>
      <span>{s.templateCode&&s.templateCode+" · "}{t.until} {showTime(s.endsAt)}</span></li>;})}</ul>)}
  </Block>;
 }

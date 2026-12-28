@@ -33,7 +33,7 @@ export function StockPager({page,pages,onPage,lang}:{page:number;pages:number;on
  </div>;
 }
 /** Colours of the drawn ring, in the drawn order (HUES of the drawing). */
-const HUES=["#073656","#1F6F94","#7FA7C9","#14934B","#B7791F","#B42318","#6B4E9B","#526174","#0E7C7B","#8A5A44","#3D6A86","#9AA5B1"];
+const HUES=["var(--navy)","#1F6F94","var(--chart-sky)","var(--status-online)","var(--chart-amber)","var(--danger)","#6B4E9B","var(--muted)","#0E7C7B","#8A5A44","#3D6A86","#9AA5B1"];
 /** The drawn ring chart: slices above zero, and a legend with the figure and its share. The words carry the values, never the colour alone. */
 export function StockRing({data,label,show=String}:{data:[string,number][];label:string;show?:(n:number)=>string}){
  const d=data.filter(x=>x[1]>0),total=d.reduce((n,x)=>n+x[1],0);

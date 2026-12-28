@@ -58,3 +58,9 @@ test("a stop that nobody asked for is not said to come from the doctor",()=>{
  for(const other of [{sourceStatus:"HELD"},{status:"CANCELLED"},{orderStopId:"x"},{stopRequested:false}])assert.equal(stoppedByChange({...stopped,...other}),false);
  assert.equal(factText({note:"x"}),"");assert.equal(factText("late"),"late");
 });
+test("unread claims are not said to be none; a batch on its last day reads expired; a job without the right starts no count",()=>{
+ const file=f=>readFileSync(new URL(f,import.meta.url),"utf8");
+ assert.ok(file("./drawn/PharmacyDrawnPages.tsx").includes('followRead!=="failed"&&!claims.length'));
+ assert.ok(file("./PharmacyStockPages.tsx").includes('b.days<=0?<Tag key="d" tone="Pending">{y.expired}'));
+ assert.ok(file("./PharmacyWorkbench.tsx").includes("<StockCountPage records={records} approve={approves} "));
+});

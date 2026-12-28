@@ -11,6 +11,8 @@ import {MyLeave} from "../hr/MyLeave";
 import {day,Facts,LoadFailure} from "./profile-ui";
 import type {Lang} from "./profile-ui";
 
+import {leaveWords} from "../../lib/hr/leave-words";
+
 type Request={id:string;leaveType:string;fromDate:string;toDate:string;days:string|number;status:string;decisionNote?:string|null};
 type Own={linked:boolean;balances?:{leaveType:string;paid:boolean;balance:string|null}[];requests?:Request[]};
 
@@ -22,7 +24,7 @@ const copy={
   caption:"Mes demandes de congé",type:"Type",from:"Du",to:"Au",days:"Jours ouvrés",state:"État",reason:"Note du décideur",none:"Vous n’avez aucune demande de congé.",
   loading:"Chargement de vos congés…",unlinked:"Votre compte n’est pas encore associé à un dossier du personnel.",unpaid:"Non payé"}
 };
-const TONE:Record<string,"good"|"urgent"|"info"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"info"};
+const TONE:Record<string,"good"|"urgent"|"warning"|undefined>={APPROVED:"good",REJECTED:"urgent",SUBMITTED:"warning"};
 
 /** The person's leave balances and requests. Requesting uses the existing leave form (components/hr/MyLeave). */
 export function MyLeaveRecord({lang}:{lang:Lang}){
@@ -36,7 +38,7 @@ export function MyLeaveRecord({lang}:{lang:Lang}){
   return()=>control.abort();
  },[tick]);
  const columns:Column<Request>[]=[
-  {key:"type",label:t.type,render:r=>r.leaveType},
+  {key:"type",label:t.type,render:r=>leaveWords(r.leaveType,lang)},
   {key:"from",label:t.from,render:r=>day(r.fromDate)},
   {key:"to",label:t.to,render:r=>day(r.toDate)},
   {key:"days",label:t.days,numeric:true,render:r=>String(r.days)},
@@ -49,7 +51,7 @@ export function MyLeaveRecord({lang}:{lang:Lang}){
   {state&&!state.ok&&<LoadFailure failure={state} lang={lang} onRetry={reload}/>}
   {data&&!data.linked&&<StateMessage kind="unavailable" message={t.unlinked}/>}
   {data?.linked&&<>
-   {(data.balances??[]).length>0&&<><h3>{t.balances}</h3><Facts rows={data.balances!.map(b=>[b.leaveType,b.paid?leaveFigure(b.balance,lang==="fr"):t.unpaid] as [string,string])}/></>}
+   {(data.balances??[]).length>0&&<><h3>{t.balances}</h3><Facts rows={data.balances!.map(b=>[leaveWords(b.leaveType,lang),b.paid?leaveFigure(b.balance,lang==="fr"):t.unpaid] as [string,string])}/></>}
    {(data.requests??[]).length===0?<StateMessage kind="empty" message={t.none}/>
     :<WorklistTable caption={t.caption} columns={columns} rows={data.requests!} rowKey={r=>r.id}/>}
   </>}

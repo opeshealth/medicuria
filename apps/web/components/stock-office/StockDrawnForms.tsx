@@ -20,6 +20,7 @@ import {useCapabilities} from "../ui/ActionButton";
 import {FORM_FIELDS,FORM_RIGHT,RECORD_FORMS,RETURN_RIGHT,UNREAD,isSupplierReturn,wireForPerson,wireId,wireRequest,type WireRow} from "./stock-form-wiring";
 import {OPTION_SOURCES,SETTING_SOURCES,settingOptions,toOptions,type Opt} from "./stock-form-options";
 import {askOnce,listRows} from "./stock-lists";
+import {gapWords} from "./stock-start";
 import {payingDepartments} from "./OrderSentButton";
 import {askedAmount,quoteWords,whyNotOrdered,type AskedFor} from "./order-sent";
 import {officeRefusal} from "../../lib/stock-requests/labels";
@@ -63,11 +64,13 @@ export function useSourceOptions(sources:string[],withRetired=false,fr=false):Re
   for(const src of key?key.split(","):[])
    // A list of the control panel that cannot be read leaves the drawn choices as they are.
    if(SETTING_SOURCES[src])void askOnce<{settings:unknown}>("M21/facility-settings").then(d=>{const o=settingOptions(src,d.settings,fr);if(live&&o)setOpts(x=>({...x,[src]:o}));},()=>undefined);
-   else void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{if(live)setOpts(o=>({...o,[src]:[]}));});
+   else void listRows(OPTION_SOURCES[src].path).then(rows=>{if(live)setOpts(o=>({...o,[src]:toOptions(src,rows,withRetired,fr)}));}).catch(()=>{/* an unread list is marked, so the form does not call it empty */if(live)setOpts(o=>({...o,[src]:[],["unread:"+src]:[]}));});
   return ()=>{live=false;};
  },[key,withRetired,fr]);
  return opts;
 }
+const GAP_OF:Record<string,string>={items:"items",batches:"batch",bins:"bins",stores:"stores",departments:"units",suppliers:"suppliers",orders:"orders"};
+const emptyHint=(src:string,unread:boolean,fr:boolean):string=>unread?gapWords("items","failed",fr)!.text:gapWords(GAP_OF[src]??"","empty",fr)?.text??(fr?"Cette liste est encore vide.":"This list is still empty.");
 /** One drawn form of the stock office, sent as stock-form-wiring.ts says. The version of the record is read just before a step is sent. */
 function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{title?:string;form:DrawnForm;page:string;lang:Lang;refText:string;row?:WireRow;onClose:()=>void;onSaved?:()=>void}){
  const extra=FORM_FIELDS[page+"/"+drawnForm.id];
@@ -89,9 +92,11 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
  const newItem=page==="items"&&form.id==="newitem";const [sameName,setSameName]=useState(false);
  /** New requisition: who has no department of their own names the one that pays here, so that the request goes to its approver at once. */
  const newReq=page==="purchase-requisitions"&&form.id==="newpr";const [payers,setPayers]=useState<Opt[]|null>(null);
- useEffect(()=>{if(!newReq)return;let live=true;
-  void getRequestUnits().catch(()=>[]).then(own=>own.length?null:payingDepartments(fr)).then(list=>{if(live)setPayers(list);},()=>{/* saved as a draft, as the message then says */});
-  return ()=>{live=false;};},[newReq,fr]);
+ /** Who may not ask the stores for goods has no department there: the question is not sent, only to be refused. */
+ const asks=useCapabilities("operations",[newReq?"m22:request":null]),mayAsk=asks.can("m22:request"),asking=asks.phase==="loading";
+ useEffect(()=>{if(!newReq||asking)return;let live=true;
+  void (mayAsk===false?Promise.resolve([]):getRequestUnits().catch(()=>[])).then(own=>own.length?null:payingDepartments(fr)).then(list=>{if(live)setPayers(list);},()=>{/* saved as a draft, as the message then says */});
+  return ()=>{live=false;};},[newReq,fr,asking,mayAsk]);
  /** Staff appear by name from the HR staff directory; the grant reference stays when the directory cannot be read. */
  const directory=useStaffDirectory();
  const named=(src:string,o:Opt[]):Opt[]=>src==="staff"?o.map(([id,l])=>[id,directory.find(id)?.displayName??l]):o;
@@ -110,7 +115,8 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
   // A drawn choice is [English word, French word]; the English word is also the value the wiring reads.
   required:newItem&&["code","n","cs","unit"].includes(f.k),
   options:reasons&&f.k===reasonKey?reasons:page==="items"&&f.k==="cond"?f.opts?.map(([en,frw])=>[en,/°C/.test(en)?storageWords(en,cold,fr):fr?frw:en] as [string,string]):f.type==="select"&&prefill[f.k]&&f.source?known(prefill[f.k],loaded[f.source]??[]):newItem&&f.k==="cs"?STOCK_CLASSES.map(([v,en,frw])=>[v,fr?frw:en] as Opt):f.source&&loaded[f.source]?named(f.source,loaded[f.source]):f.opts?.map(([en,frw])=>[en,fr?frw:en] as [string,string]),
-  hint:f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined}));
+  // An empty list says so and where it is filled; it is normal in a new hospital.
+  hint:f.source&&!(newItem&&f.k==="cs")&&loaded[f.source]?.length===0&&emptyHint(f.source,!!loaded["unread:"+f.source],fr)||(f.source&&!(newItem&&f.k==="cs")?(fr?"Choisissez dans la liste : ":"Pick from the list: ")+SOURCE[f.source][fr?1:0]:undefined)}));
  if(newItem&&sameName)fields.push({name:"same",label:fr?"Un article porte déjà ce nom : celui-ci est différent":"An item already has this name: this one is different",type:"checkbox"});
  // The service cannot tell from a reason of the hospital whether the stock goes up or down: the person says it.
  if(reasons&&form.id==="newadj")fields.push({name:"dir",label:fr?"Le stock":"The stock",type:"select",required:true,options:[["DECREASE",fr?"Diminue":"Goes down"],["INCREASE",fr?"Augmente":"Goes up"]]});
@@ -163,7 +169,7 @@ function Dialog({form:drawnForm,page,lang,refText,row,onClose,onSaved,title}:{ti
 }
 
 /** What the web answers when the service was asked but its answer did not come back or could not be read. */
-const NO_ANSWER:ReadonlySet<string>=new Set(["operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
+const NO_ANSWER:ReadonlySet<string>=new Set(["operations_answer_lost","operations_unavailable","operations_upstream_unavailable","operations_protocol_error","response_too_large"]);
 const WIRE_MSG:Record<string,[string,string]>={department_not_found:["Choose the department that pays from the list.","Choisissez dans la liste le service qui paie."],confirm_required:["Tick the box to confirm.","Cochez la case pour confirmer."],
  reported_to_required:["Name the authority.","Indiquez l’autorité."],outcome_required:["Write the outcome.","Indiquez la conclusion."],
  reason_required:["Give the reason.","Indiquez le motif."],invalid_transition:["This record has changed: close and open it again.","Ce dossier a changé : fermez et rouvrez-le."],

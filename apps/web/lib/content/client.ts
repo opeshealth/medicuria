@@ -1,4 +1,6 @@
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
+import {readTwice,unanswered} from "../read-again.mjs";
 // Typed browser client for the M30 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -32,9 +34,13 @@ export function buildPath(path: string, query?: Record<string, string | number |
  return "/api/content/proxy/" + path + (s ? "?" + s : "");
 }
 
-export async function call<T>(method: "GET" | "POST", path: string, opts?: {
- query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal;
-}): Promise<Result<T>> {
+type CallOptions = { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal };
+/** A service that starts slowly may miss the first question: a read is asked once more by itself, a command never. */
+export function call<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
+ return method === "GET" ? readTwice(() => callOnce<T>(method, path, opts), { again: r => !r.ok && unanswered({ error: r.code }), stopped: () => !!opts?.signal?.aborted })
+  : callOnce<T>(method, path, opts);
+}
+async function callOnce<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
  if (typeof navigator !== "undefined" && navigator.onLine === false)
   return { ok: false, kind: "offline", status: 0, code: "offline", details: [] };
  try {
@@ -53,13 +59,13 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
   if (res.ok) return { ok: true, status: res.status, data: json as T };
-  const code = typeof json?.error === "string" ? json.error : "content_unavailable";
+  const code = answerCode("content", method, path, typeof json?.error === "string" ? json.error : "content_unavailable");
   const kind = code === "content_not_configured" ? "notconfigured" : classify(res.status);
   return { ok: false, kind, status: res.status, code, details: Array.isArray(json?.details) ? json.details.map(String) : [] };
  } catch (e) {
   if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] };
   return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable",
-   status: 0, code: "content_unavailable", details: [] };
+   status: 0, code: answerCode("content", method, path, "content_unavailable"), details: [] };
  }
 }
 

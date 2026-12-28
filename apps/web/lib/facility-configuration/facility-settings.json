@@ -3036,12 +3036,12 @@
   "screenId": "M02-S05",
   "permission": "m02:facility_settings",
   "effect": "immediate",
-  "basis": "The approved Reception drawing shows Publish a slot, Block and Unblock, and the owner decided on 20 Dec 2026 that a setting defaults to the drawing. A hospital that wants only the scheduler (m02:slot_publish, m02:slot_block) to publish, block and reopen clinic slots switches this OFF; a scheduler is never affected. Reception means a person holding both m02:book and m02:arrive, so a doctor who only books is not included.",
+  "basis": "The approved Reception drawing shows Publish a slot, Block and Unblock, and the owner decided on 20 Dec 2026 that a setting defaults to the drawing. A hospital that wants only the scheduler (m02:slot_publish, m02:slot_block) to publish, block and reopen clinic slots switches this OFF; a scheduler, and the head of reception (m02:slot_block), are never affected; a receptionist whose job also holds m02:slot_publish follows the setting. Reception means a person holding both m02:book and m02:arrive, so a doctor who only books is not included.",
   "table": "medicuria_schedule.reception_publish_settings (V564); stamped on slots.published_by_reception and reception_setting_version (V564/V566 trigger) and on slots.reception_block_setting_version and reception_block_slot_version (V567 trigger), each re-checked by the database",
   "state": "working",
   "clinical": false,
-  "helpEn": "On: reception can open, block and reopen clinic times. Off: only the appointment planner can.",
-  "helpFr": "Activé : l’accueil peut ouvrir, bloquer et rouvrir des créneaux. Désactivé : seul le planificateur des rendez-vous le peut.",
+  "helpEn": "On: reception can open, block and reopen clinic times. Off: only the appointment planner and the head of reception can.",
+  "helpFr": "Activé : l’accueil peut ouvrir, bloquer et rouvrir des créneaux. Désactivé : seuls le planificateur des rendez-vous et le responsable de l’accueil le peuvent.",
   "web": {
    "read": "/api/scheduling/proxy/reception-publish-settings",
    "valuePath": "mode",
@@ -4859,6 +4859,273 @@
    "Waiting and queue",
    "Attente et file",
    2
+  ]
+ },
+ {
+  "key": "m03.queue.ownRemoveReasons",
+  "module": "M03",
+  "labelEn": "Your own reasons for taking a patient off the queue",
+  "labelFr": "Vos propres motifs pour retirer un patient de la file",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The four reasons of the approved drawing always stand. Removing a ticket keeps needing a reason. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service refuse a code that is on neither list.",
+  "helpEn": "Added after the four standard reasons. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutés après les quatre motifs standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "queueRemoveReasons",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own reasons for taking a patient off the queue",
+      "labelFr": "Vos propres motifs pour retirer un patient de la file",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "QUEUE_REMOVE_REASONS"
+    }
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Waiting and queue",
+   "Attente et file",
+   2
+  ]
+ },
+ {
+  "key": "m03.checkIn.selfPerMinute",
+  "unitEn": "check-ins",
+  "unitFr": "enregistrements",
+  "module": "M03",
+  "labelEn": "Self check-ins one check-in point takes in a minute",
+  "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
+  "type": "integer",
+  "default": 20,
+  "min": 5,
+  "max": 60,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "20 a minute, as the service always took. It keeps one poster from flooding the queue; the limit of 240 a minute for the whole hospital stays.",
+  "helpEn": "20 (default). More are asked to wait a minute. Raise it when many patients arrive together.",
+  "helpFr": "20 (défaut). Au-delà, on demande d’attendre une minute. Augmentez-le si beaucoup de patients arrivent ensemble.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "selfCheckinsPerMinute",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Self check-ins one check-in point takes in a minute",
+      "labelFr": "Enregistrements libres acceptés par minute à un point d’accueil",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 60
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "SELF_CHECKINS_PER_MINUTE"
+    }
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Waiting and queue",
+   "Attente et file",
+   2
+  ]
+ },
+ {
+  "key": "m03.triage.waitAttentionMinutes",
+  "module": "M03",
+  "labelEn": "Minutes of waiting before the triage page asks for attention",
+  "labelFr": "Minutes d’attente avant que la page de triage attire l’attention",
+  "unitEn": "minutes",
+  "unitFr": "minutes",
+  "type": "integer",
+  "default": 30,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "30 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
+  "helpEn": "30 (default). The waiting time takes the colour of a warning.",
+  "helpFr": "30 (défaut). Le temps d’attente prend la couleur d’un avertissement.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "triageWaitAttentionMinutes",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Minutes of waiting before the triage page asks for attention",
+      "labelFr": "Minutes d’attente avant que la page de triage attire l’attention",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "TRIAGE_WAIT_ATTENTION_MINUTES"
+    }
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Triage",
+   "Triage",
+   1
+  ]
+ },
+ {
+  "key": "m03.triage.waitLateMinutes",
+  "module": "M03",
+  "labelEn": "Minutes of waiting before the triage page shows it as late",
+  "labelFr": "Minutes d’attente avant que la page de triage l’affiche en retard",
+  "unitEn": "minutes",
+  "unitFr": "minutes",
+  "type": "integer",
+  "default": 60,
+  "min": 1,
+  "max": 1440,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "60 minutes, as the triage page always showed. Only the colour changes; the order of the patients follows their priority.",
+  "helpEn": "60 (default). The waiting time turns red after this many minutes.",
+  "helpFr": "60 (défaut). Le temps d’attente devient rouge après ce nombre de minutes.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "triageWaitLateMinutes",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Minutes of waiting before the triage page shows it as late",
+      "labelFr": "Minutes d’attente avant que la page de triage l’affiche en retard",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "TRIAGE_WAIT_LATE_MINUTES"
+    }
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Triage",
+   "Triage",
+   1
   ]
  },
  {
@@ -9002,6 +9269,69 @@
   "safety": true
  },
  {
+  "key": "m05.directorNotes.visits",
+  "module": "M05",
+  "labelEn": "Latest visits whose signed notes a director may read",
+  "labelFr": "Dernières visites dont un directeur peut lire les notes signées",
+  "unitEn": "visits",
+  "unitFr": "visites",
+  "type": "integer",
+  "default": 20,
+  "min": 5,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": false,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "20 visits, as before. It opens nothing by itself: the rule that lets a director read stays off by default, confidential notes stay closed and each reading is logged.",
+  "helpEn": "20 (default). Only used when the hospital allows directors to read notes. Each reading stays in the activity log.",
+  "helpFr": "20 (défaut). Utilisé seulement si l’hôpital permet aux directeurs de lire les notes. Chaque lecture reste au journal.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "directorNoteVisits",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Latest visits whose signed notes a director may read",
+      "labelFr": "Dernières visites dont un directeur peut lire les notes signées",
+      "type": "integer",
+      "required": true,
+      "min": 5,
+      "max": 100
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "DIRECTOR_NOTE_VISITS"
+    }
+   },
+   "screen": "form"
+  }
+ },
+ {
   "key": "workflowRules.note.director_reads",
   "module": "M05",
   "labelEn": "The hospital director may read patients’ signed notes",
@@ -9590,6 +9920,64 @@
    "screen": "form"
   },
   "safety": true
+ },
+ {
+  "key": "m06.alerts.ownAnswers",
+  "module": "M06",
+  "labelEn": "Your own answers to “What was done?” after an alert on a measurement",
+  "labelFr": "Vos propres réponses à « Qu’a-t-on fait ? » après une alerte sur une mesure",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The five standard answers cover the common cases; a hospital may need its own. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621). That an alert needs an answer is not a setting.",
+  "helpEn": "Added after the five standard answers. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutées après les cinq réponses standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "observationAnswers",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own answers to “What was done?” after an alert on a measurement",
+      "labelFr": "Vos propres réponses à « Qu’a-t-on fait ? » après une alerte sur une mesure",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "OBSERVATION_ANSWERS"
+    }
+   },
+   "screen": "form"
+  }
  },
  {
   "key": "workflowRules.observation.policy_second_person",
@@ -10966,6 +11354,64 @@
     ]
    },
    "valuePath": "settings.scanMaxAgeSeconds",
+   "screen": "form"
+  }
+ },
+ {
+  "key": "m09.check.ownScanReasons",
+  "module": "M09",
+  "labelEn": "Your own reasons why the scanner was not used before a dose",
+  "labelFr": "Vos propres raisons de ne pas avoir utilisé le lecteur avant une dose",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "A dose checked by hand always carries its reason and, where the hospital asks for it, a second person; neither changes here. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621).",
+  "helpEn": "Added after the four standard reasons, on the computer. The phone shows the standard ones. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Ajoutées après les quatre raisons standard, sur l’ordinateur. Le téléphone montre les raisons standard. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "scanReasons",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own reasons why the scanner was not used before a dose",
+      "labelFr": "Vos propres raisons de ne pas avoir utilisé le lecteur avant une dose",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "SCAN_REASONS"
+    }
+   },
    "screen": "form"
   }
  },
@@ -12398,6 +12844,69 @@
    "Ward rounds and nursing tasks",
    "Tours et tâches infirmières",
    1
+  ]
+ },
+ {
+  "key": "m10.newborn.ownCare",
+  "module": "M10",
+  "labelEn": "Your own steps of the care of a newborn",
+  "labelFr": "Vos propres étapes des soins du nouveau-né",
+  "type": "CODES",
+  "default": [],
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/triage/consultation-arrivals/settings",
+  "writeApi": "POST /api/v1/triage/consultation-arrivals/settings",
+  "screenId": "M03-S05",
+  "permission": "consultation:manage",
+  "effect": "immediate",
+  "state": "form_here",
+  "clinical": true,
+  "table": "consultation_arrival_settings (V1157, options V1237)",
+  "basis": "The six standard steps (vitamin K, eye care, breastfeeding, BCG, polio, hepatitis B) always stand. Empty by default, so only the standard list stands, as before. The standard words cannot be renamed or removed here. The clinical service and the database refuse a code that is on neither list (V1621).",
+  "helpEn": "Shown after the six standard steps, for each live birth. Up to 20 words, each with a short code in capital letters, an English and a French name. A word you take off the list stays on the records that carry it.",
+  "helpFr": "Affichées après les six étapes standard, pour chaque naissance vivante. Jusqu’à 20 mots, chacun avec un code court en majuscules, un nom anglais et un nom français. Un mot retiré de la liste reste sur les dossiers qui le portent.",
+  "web": {
+   "read": "/api/clinical/triage/arrivals/settings",
+   "valuePath": "newbornCare",
+   "write": {
+    "path": "/api/clinical/triage/arrivals/settings",
+    "secondPerson": false,
+    "command": true,
+    "versionFrom": "version",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "Your own steps of the care of a newborn",
+      "labelFr": "Vos propres étapes des soins du nouveau-né",
+      "type": "codes",
+      "required": false,
+      "sendEmpty": true
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ]
+     }
+    ],
+    "fixed": {
+     "setting": "NEWBORN_CARE"
+    }
+   },
+   "screen": "form"
+  },
+  "topic": [
+   "Maternity and newborns",
+   "Maternité et nouveau-nés",
+   0
   ]
  },
  {
@@ -17688,6 +18197,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -17835,6 +18352,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -17988,6 +18513,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -18137,6 +18670,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -18284,6 +18825,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -18436,6 +18985,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -18583,6 +19140,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -18734,6 +19299,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -18883,6 +19456,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -18939,6 +19520,165 @@
     ]
    },
    "valuePath": "unreportedAlertMinutes",
+   "screen": "form"
+  },
+  "topic": [
+   "Reports and critical findings",
+   "Comptes rendus et résultats critiques",
+   1
+  ]
+ },
+ {
+  "key": "m12.workflow.unreportedLookBackDays",
+  "labelEn": "Days back a scan without a report is still told to the doctor",
+  "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+  "helpEn": "1 (default). An older scan is left alone, so a start after a long stop does not announce old work.",
+  "helpFr": "1 (défaut). Un examen plus ancien n’est pas signalé, pour ne pas annoncer du travail ancien après un long arrêt.",
+  "default": 1,
+  "basis": "1 day beyond the time of m12.workflow.unreportedAlertMinutes, as the service always counted (V1535). A hospital that closes its imaging for a weekend may want 3. Each scan is still told once (V1620).",
+  "module": "M12",
+  "type": "integer",
+  "scope": "facility",
+  "ownerService": "clinical-core",
+  "readApi": "GET /api/v1/imaging/settings",
+  "writeApi": "POST /api/v1/imaging/settings",
+  "screenId": "M12-S05",
+  "permission": "imaging:config-approve",
+  "effect": "immediate",
+  "min": 1,
+  "max": 30,
+  "state": "form_here",
+  "web": {
+   "read": "/api/imaging/proxy/settings",
+   "write": {
+    "path": "/api/imaging/proxy/settings",
+    "command": true,
+    "fields": [
+     {
+      "name": "riskyScreeningSecondPerson",
+      "labelEn": "A risky screening is reviewed by someone other than the requester",
+      "labelFr": "Un dépistage à risque est revu par une autre personne que le demandeur",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "onlyOrderingDoctorAcknowledges",
+      "labelEn": "Only the ordering doctor may acknowledge",
+      "labelFr": "Seul le médecin demandeur peut accuser réception",
+      "type": "boolean"
+     },
+     {
+      "name": "paymentBeforeScan",
+      "labelEn": "Payment before the scan (never for emergencies)",
+      "labelFr": "Paiement avant l'examen (jamais pour les urgences)",
+      "type": "boolean"
+     },
+     {
+      "name": "sonographerPreliminaryReports",
+      "labelEn": "Sonographer writes preliminary echography reports",
+      "labelFr": "Le sonographe rédige les comptes rendus échographiques préliminaires",
+      "type": "boolean"
+     },
+     {
+      "name": "scanAfterArrival",
+      "labelEn": "The scanning queue lists a patient only after check-in",
+      "labelFr": "La file d'examen n'affiche un patient qu'après son arrivée enregistrée",
+      "type": "boolean"
+     },
+     {
+      "name": "arrivalQuestionsRequired",
+      "labelEn": "No scan before the safety questions are asked at arrival",
+      "labelFr": "Pas d'examen avant les questions de sécurité à l'arrivée",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "machineRequired",
+      "labelEn": "The machine used must be named when a scan is recorded",
+      "labelFr": "L'appareil utilisé doit être indiqué lors de l'enregistrement d'un examen",
+      "type": "boolean"
+     },
+     {
+      "name": "dateLocale",
+      "labelEn": "Date format of imaging screens (empty follows the user's language)",
+      "labelFr": "Format des dates des écrans d'imagerie (vide : suit la langue de l'utilisateur)",
+      "type": "text",
+      "max": 20,
+      "sendEmpty": true
+     },
+     {
+      "name": "unreportedAlertMinutes",
+      "labelEn": "Minutes before the doctor is told that images have no report (0: never)",
+      "labelFr": "Minutes avant de signaler au médecin des images sans compte rendu (0 : jamais)",
+      "type": "integer",
+      "min": 0,
+      "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
+      "name": "ackMinutes",
+      "labelEn": "Minutes to acknowledge a critical finding",
+      "labelFr": "Minutes pour accuser réception d’un résultat critique",
+      "type": "integer",
+      "required": true,
+      "min": 1,
+      "max": 1440
+     },
+     {
+      "name": "vettingRequired",
+      "labelEn": "A radiologist approves each request first",
+      "labelFr": "Un radiologue valide d’abord chaque demande",
+      "type": "boolean",
+      "safety": true
+     },
+     {
+      "name": "escalateToRoleCode",
+      "labelEn": "Role told when nobody acknowledges",
+      "labelFr": "Rôle prévenu si personne n’accuse réception",
+      "type": "text",
+      "max": 64
+     },
+     {
+      "name": "reasonCode",
+      "labelEn": "Reason",
+      "labelFr": "Motif",
+      "type": "select",
+      "required": true,
+      "options": [
+       "HOSPITAL_POLICY",
+       "STAFFING",
+       "SAFETY_REVIEW",
+       "CORRECTION"
+      ],
+      "optionLabels": {
+       "HOSPITAL_POLICY": [
+        "Hospital policy",
+        "Politique de l’hôpital"
+       ],
+       "STAFFING": [
+        "Staffing",
+        "Effectifs"
+       ],
+       "SAFETY_REVIEW": [
+        "Safety review",
+        "Revue de sécurité"
+       ],
+       "CORRECTION": [
+        "Correction of an error",
+        "Correction d’une erreur"
+       ]
+      }
+     }
+    ]
+   },
+   "valuePath": "unreportedLookBackDays",
    "screen": "form"
   },
   "topic": [
@@ -19031,6 +19771,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -19182,6 +19930,14 @@
       "max": 1440
      },
      {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
+     },
+     {
       "name": "ackMinutes",
       "labelEn": "Minutes to acknowledge a critical finding",
       "labelFr": "Minutes pour accuser réception d’un résultat critique",
@@ -19329,6 +20085,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -20531,6 +21295,33 @@
   "allowed": "1 to 64 places",
   "allowedFr": "1 à 64 emplacements",
   "basis": "The place coded QUARANTINE until the hospital names its own quarantine places; an approved list replaces it (StockService.quarantinePlaces). Governed configuration kind DISPENSING; until a version is approved the default applies.",
+  "table": "medicuria_pharmacy.governed_config_versions",
+  "web": {
+   "screen": "page",
+   "read": ""
+  }
+ },
+ {
+  "key": "m13.stock.expiryWarningDays",
+  "module": "M13",
+  "labelEn": "Days before expiry when a medicine is shown as expiring soon",
+  "labelFr": "Jours avant péremption où un médicament est signalé",
+  "helpEn": "Batches that end within this number of days are listed as expiring soon on the pharmacy pages and papers.",
+  "helpFr": "Les lots qui se terminent dans ce nombre de jours sont signalés sur les pages et les documents de la pharmacie.",
+  "type": "INTEGER",
+  "default": 90,
+  "scope": "facility",
+  "ownerService": "pharmacy-core",
+  "readApi": "GET /api/v1/pharmacy/config/DISPENSING",
+  "writeApi": "POST /api/v1/pharmacy/config/DISPENSING",
+  "screenId": "M13-S03",
+  "permission": "pharmacy CONFIG_PROPOSE; review CONFIG_REVIEW (another person)",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "allowed": "1 to 730 days",
+  "allowedFr": "1 à 730 jours",
+  "basis": "Three months is the usual warning in pharmacy stock keeping and what the pharmacy used until now. A batch on its last day is expired, not expiring.",
   "table": "medicuria_pharmacy.governed_config_versions",
   "web": {
    "screen": "page",
@@ -23142,6 +23933,61 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "The approved doctor drawing prints the letter from the open referral, so the default is off; a hospital that prints many letters may show the button on each row. Changed as a two-person proposal (V563).",
+  "state": "form_here"
+ },
+ {
+  "key": "handover_requests_transport",
+  "module": "M16",
+  "labelEn": "A departure handover asks the transport desk for a vehicle",
+  "labelFr": "La remise d’un patient au départ demande un véhicule au service de transport",
+  "helpEn": "On: when a patient's departure is written, the transport desk receives a request for a vehicle, which it can cancel. Off: no request is sent; whoever needs a vehicle asks for it.",
+  "helpFr": "Activé : quand le départ d’un patient est noté, le service de transport reçoit une demande de véhicule, qu’il peut annuler. Désactivé : aucune demande n’est envoyée ; qui a besoin d’un véhicule le demande.",
+  "type": "BOOLEAN",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {
+   "read": "/api/referrals/proxy/register-settings",
+   "valuePath": "settings.key=handover_requests_transport.value",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "handover_requests_transport"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A departure handover asks the transport desk for a vehicle",
+      "labelFr": "La remise d’un patient au départ demande un véhicule au service de transport",
+      "type": "boolean",
+      "currentPath": "settings.key=handover_requests_transport.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   },
+   "screen": "form"
+  },
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: handover_requests_transport, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "V564: a referred patient who leaves usually needs a vehicle, so the default is on; the transport desk cancels a request that is not needed. A hospital whose patients leave by their own means switches it off. Changed as a proposal like the other register settings.",
   "state": "form_here"
  },
  {
@@ -28911,10 +29757,10 @@
  {
   "key": "m19.clearancePolicy.maxCreditMinor",
   "module": "M19",
-  "labelEn": "Credit limit per decision (minor units)",
-  "labelFr": "Plafond de crédit par décision (unités mineures)",
-  "helpEn": "A single decision cannot give more credit than this amount. A larger amount raises the risk of unpaid bills.",
-  "helpFr": "Une décision ne peut pas accorder plus de crédit que ce montant. Un montant plus grand augmente le risque de factures impayées.",
+  "labelEn": "Highest credit per decision (FCFA: whole francs)",
+  "labelFr": "Crédit le plus élevé par décision (FCFA : francs entiers)",
+  "helpEn": "A single decision cannot give more credit than this amount, counted in the currency of the credit limit. A larger amount raises the risk of unpaid bills.",
+  "helpFr": "Une décision ne peut pas accorder plus de crédit que ce montant, compté dans la devise du plafond de crédit. Un montant plus grand augmente le risque de factures impayées.",
   "type": "integer",
   "default": null,
   "min": 1,
@@ -32232,6 +33078,50 @@
   ]
  },
  {
+  "key": "expiry_report_days",
+  "module": "M22",
+  "labelEn": "Upper limits, in days before expiry, of the bands of the expiry report",
+  "labelFr": "Limites supérieures, en jours avant péremption, des tranches du rapport de péremption",
+  "helpEn": "One to six rising numbers. 30, 90 and 180 (default) show: expired, up to 30 days, 31 to 90 days, 91 to 180 days. Batches that expire later are not in the report.",
+  "helpFr": "Un à six nombres croissants. 30, 90 et 180 (défaut) montrent : périmé, jusqu’à 30 jours, 31 à 90 jours, 91 à 180 jours. Les lots qui périment plus tard ne sont pas dans le rapport.",
+  "findEn": "expiry report bands batches at risk days",
+  "findFr": "rapport péremption tranches lots à risque jours",
+  "type": "WHOLE_NUMBERS",
+  "default": [
+   30,
+   90,
+   180
+  ],
+  "min": 1,
+  "max": 3650,
+  "allowed": "1 to 6 rising whole numbers, 1 to 3650 days",
+  "allowedFr": "1 à 6 nombres entiers croissants, de 1 à 3650 jours",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M22/facility-settings",
+  "writeApi": "POST /api/v1/operations/M22/facility-settings/{key}",
+  "screenId": "M22-S01",
+  "permission": "m22:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The approved stock office drawing (Reports, Expiry) shows these three bands; they were fixed in the query. The list of expiring batches keeps its own number, expiry_warning_days.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M22/facility-settings",
+    "key": "expiry_report_days"
+   },
+   "read": "/api/operations/proxy/M22/facility-settings",
+   "valuePath": "settings.key=expiry_report_days.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Deliveries, expiry and cold room",
+   "Livraisons, péremption et chambre froide",
+   1
+  ]
+ },
+ {
   "key": "m23.maintenancePolicy",
   "module": "M23",
   "labelEn": "Preventive maintenance intervals",
@@ -33723,6 +34613,8 @@
   "default": 5242880,
   "min": 1024,
   "max": 52428800,
+  "allowed": "Up to 50 MB",
+  "allowedFr": "50 Mo au plus",
   "scope": "facility",
   "ownerService": "hr-payroll-core",
   "readApi": "GET /api/v1/hr/facility-settings",
@@ -36382,6 +37274,134 @@
   }
  },
  {
+  "key": "breakfast_start_hour",
+  "module": "M26",
+  "labelEn": "Hour when breakfast starts (7 = 07:00)",
+  "labelFr": "Heure du petit-déjeuner (7 = 07:00)",
+  "helpEn": "A patient who must not eat at this hour is not served this meal.",
+  "helpFr": "Un patient qui doit être à jeun à cette heure ne reçoit pas ce repas.",
+  "type": "INTEGER",
+  "default": 7,
+  "min": 5,
+  "max": 9,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one. Used to compare a meal with the patient's fasting, so another person confirms a change",
+  "approval": "two-person",
+  "clinical": true,
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "breakfast_start_hour"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=breakfast_start_hour.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "lunch_start_hour",
+  "module": "M26",
+  "labelEn": "Hour when lunch starts (12 = 12:00)",
+  "labelFr": "Heure du déjeuner (12 = 12:00)",
+  "helpEn": "A patient who must not eat at this hour is not served this meal.",
+  "helpFr": "Un patient qui doit être à jeun à cette heure ne reçoit pas ce repas.",
+  "type": "INTEGER",
+  "default": 12,
+  "min": 10,
+  "max": 14,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one. Used to compare a meal with the patient's fasting, so another person confirms a change",
+  "approval": "two-person",
+  "clinical": true,
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "lunch_start_hour"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=lunch_start_hour.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "snack_start_hour",
+  "module": "M26",
+  "labelEn": "Hour when the afternoon snack starts (15 = 15:00)",
+  "labelFr": "Heure du goûter (15 = 15:00)",
+  "helpEn": "A patient who must not eat at this hour is not served this meal.",
+  "helpFr": "Un patient qui doit être à jeun à cette heure ne reçoit pas ce repas.",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 15,
+  "max": 16,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one. Used to compare a meal with the patient's fasting, so another person confirms a change",
+  "approval": "two-person",
+  "clinical": true,
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "snack_start_hour"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=snack_start_hour.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "dinner_start_hour",
+  "module": "M26",
+  "labelEn": "Hour when dinner starts (18 = 18:00)",
+  "labelFr": "Heure du dîner (18 = 18:00)",
+  "helpEn": "A patient who must not eat at this hour is not served this meal.",
+  "helpFr": "Un patient qui doit être à jeun à cette heure ne reçoit pas ce repas.",
+  "type": "INTEGER",
+  "default": 18,
+  "min": 17,
+  "max": 21,
+  "scope": "facility",
+  "ownerService": "nutrition-core",
+  "readApi": "GET /api/v1/nutrition/facility-settings",
+  "writeApi": "POST /api/v1/nutrition/facility-settings/{key}",
+  "screenId": "M26-S03",
+  "permission": "m26:settings_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one. Used to compare a meal with the patient's fasting, so another person confirms a change",
+  "approval": "two-person",
+  "clinical": true,
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/nutrition/proxy/facility-settings",
+    "key": "dinner_start_hour"
+   },
+   "read": "/api/nutrition/proxy/facility-settings",
+   "valuePath": "settings.key=dinner_start_hour.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "accept_daily_allergy_news",
   "module": "M26",
   "labelEn": "Kitchen accepts the daily allergy news of the ward (1: yes, 0: somebody confirms the allergies again)",
@@ -37108,6 +38128,187 @@
    "Figures and exports",
    "Chiffres et exports",
    2
+  ]
+ },
+ {
+  "key": "stat_quarterly_due_day",
+  "module": "M28",
+  "labelEn": "Day of the following month a quarterly report is due (0 = the day of the monthly report)",
+  "labelFr": "Jour du mois suivant où un rapport trimestriel est dû (0 = le jour du rapport mensuel)",
+  "helpEn": "The quarterly report is due on this day of the month after the quarter.",
+  "helpFr": "Le rapport trimestriel est dû ce jour du mois qui suit le trimestre.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 28,
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/facility-settings",
+  "writeApi": "POST /api/v1/analytics/facility-settings/{key}",
+  "screenId": "M28-S05",
+  "permission": "m28:source_manage",
+  "effect": "immediate",
+  "basis": "Statistical reporting calendar. 0 keeps the day of the monthly report, as before",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/analytics/proxy/facility-settings",
+    "key": "stat_quarterly_due_day"
+   },
+   "read": "/api/analytics/proxy/facility-settings",
+   "valuePath": "settings.key=stat_quarterly_due_day.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Hospital and people named on reports",
+   "Hôpital et personnes cités dans les rapports",
+   1
+  ]
+ },
+ {
+  "key": "stat_annual_due_day",
+  "module": "M28",
+  "labelEn": "Day of January the annual report is due (0 = the day of the monthly report)",
+  "labelFr": "Jour de janvier où le rapport annuel est dû (0 = le jour du rapport mensuel)",
+  "helpEn": "The report of a year is due on this day of the next January.",
+  "helpFr": "Le rapport d’une année est dû ce jour du mois de janvier suivant.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 28,
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/facility-settings",
+  "writeApi": "POST /api/v1/analytics/facility-settings/{key}",
+  "screenId": "M28-S05",
+  "permission": "m28:source_manage",
+  "effect": "immediate",
+  "basis": "Statistical reporting calendar. 0 keeps the day of the monthly report, as before",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/analytics/proxy/facility-settings",
+    "key": "stat_annual_due_day"
+   },
+   "read": "/api/analytics/proxy/facility-settings",
+   "valuePath": "settings.key=stat_annual_due_day.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Hospital and people named on reports",
+   "Hôpital et personnes cités dans les rapports",
+   1
+  ]
+ },
+ {
+  "key": "stat_dhis2_dataset_mape",
+  "module": "M28",
+  "labelEn": "DHIS2 data set identifier of the weekly report (MAPE)",
+  "labelFr": "Identifiant DHIS2 de l’ensemble de données du rapport hebdomadaire (MAPE)",
+  "helpEn": "The identifier of this report's data set in the national DHIS2. Empty: this report is not sent.",
+  "helpFr": "L’identifiant de l’ensemble de données de ce rapport dans le DHIS2 national. Vide : ce rapport n’est pas envoyé.",
+  "type": "TEXT",
+  "default": "",
+  "min": 0,
+  "max": 11,
+  "allowed": "The identifier given by the national health information system (DHIS2): 11 letters or digits, starting with a letter. Empty: not used.",
+  "allowedFr": "L’identifiant donné par le système national d’information sanitaire (DHIS2) : 11 lettres ou chiffres, en commençant par une lettre. Vide : non utilisé.",
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/facility-settings",
+  "writeApi": "POST /api/v1/analytics/facility-settings/{key}",
+  "screenId": "M28-S05",
+  "permission": "m28:source_manage",
+  "effect": "immediate",
+  "basis": "DHIS2 identifiers only, never an address or a password. Ships empty: only the monthly report was sent before",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/analytics/proxy/facility-settings",
+    "key": "stat_dhis2_dataset_mape"
+   },
+   "read": "/api/analytics/proxy/facility-settings",
+   "valuePath": "settings.key=stat_dhis2_dataset_mape.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Official reports",
+   "Rapports officiels",
+   0
+  ]
+ },
+ {
+  "key": "stat_dhis2_dataset_quarterly",
+  "module": "M28",
+  "labelEn": "DHIS2 data set identifier of the quarterly report",
+  "labelFr": "Identifiant DHIS2 de l’ensemble de données du rapport trimestriel",
+  "helpEn": "The identifier of this report's data set in the national DHIS2. Empty: this report is not sent.",
+  "helpFr": "L’identifiant de l’ensemble de données de ce rapport dans le DHIS2 national. Vide : ce rapport n’est pas envoyé.",
+  "type": "TEXT",
+  "default": "",
+  "min": 0,
+  "max": 11,
+  "allowed": "The identifier given by the national health information system (DHIS2): 11 letters or digits, starting with a letter. Empty: not used.",
+  "allowedFr": "L’identifiant donné par le système national d’information sanitaire (DHIS2) : 11 lettres ou chiffres, en commençant par une lettre. Vide : non utilisé.",
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/facility-settings",
+  "writeApi": "POST /api/v1/analytics/facility-settings/{key}",
+  "screenId": "M28-S05",
+  "permission": "m28:source_manage",
+  "effect": "immediate",
+  "basis": "DHIS2 identifiers only, never an address or a password. Ships empty: only the monthly report was sent before",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/analytics/proxy/facility-settings",
+    "key": "stat_dhis2_dataset_quarterly"
+   },
+   "read": "/api/analytics/proxy/facility-settings",
+   "valuePath": "settings.key=stat_dhis2_dataset_quarterly.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Official reports",
+   "Rapports officiels",
+   0
+  ]
+ },
+ {
+  "key": "stat_dhis2_dataset_annual",
+  "module": "M28",
+  "labelEn": "DHIS2 data set identifier of the annual report",
+  "labelFr": "Identifiant DHIS2 de l’ensemble de données du rapport annuel",
+  "helpEn": "The identifier of this report's data set in the national DHIS2. Empty: this report is not sent.",
+  "helpFr": "L’identifiant de l’ensemble de données de ce rapport dans le DHIS2 national. Vide : ce rapport n’est pas envoyé.",
+  "type": "TEXT",
+  "default": "",
+  "min": 0,
+  "max": 11,
+  "allowed": "The identifier given by the national health information system (DHIS2): 11 letters or digits, starting with a letter. Empty: not used.",
+  "allowedFr": "L’identifiant donné par le système national d’information sanitaire (DHIS2) : 11 lettres ou chiffres, en commençant par une lettre. Vide : non utilisé.",
+  "scope": "facility",
+  "ownerService": "analytics-core",
+  "readApi": "GET /api/v1/analytics/facility-settings",
+  "writeApi": "POST /api/v1/analytics/facility-settings/{key}",
+  "screenId": "M28-S05",
+  "permission": "m28:source_manage",
+  "effect": "immediate",
+  "basis": "DHIS2 identifiers only, never an address or a password. Ships empty: only the monthly report was sent before",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/analytics/proxy/facility-settings",
+    "key": "stat_dhis2_dataset_annual"
+   },
+   "read": "/api/analytics/proxy/facility-settings",
+   "valuePath": "settings.key=stat_dhis2_dataset_annual.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Official reports",
+   "Rapports officiels",
+   0
   ]
  },
  {
@@ -39025,6 +40226,74 @@
   "state": "working"
  },
  {
+  "key": "message_plan_ahead_days",
+  "unitEn": "days",
+  "unitFr": "jours",
+  "module": "M29",
+  "labelEn": "Days ahead a message may be planned",
+  "labelFr": "Nombre de jours à l’avance pour planifier un message",
+  "helpEn": "A waiting message can be given a later date, at most this many days from now.",
+  "helpFr": "Un message en attente peut recevoir une date plus tardive, au plus ce nombre de jours à partir de maintenant.",
+  "findEn": "message notification schedule plan later date",
+  "findFr": "message notification planifier date plus tard",
+  "type": "INTEGER",
+  "default": 30,
+  "min": 1,
+  "max": 365,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "The message service refused more than 30 days, fixed in code; unchanged until an administrator saves another number. Kept with the hospital settings (M29) because that service has no settings list.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "message_plan_ahead_days"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=message_plan_ahead_days.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "message_resend_hours",
+  "module": "M29",
+  "labelEn": "Hours a message that is sent again keeps being tried",
+  "labelFr": "Heures pendant lesquelles un message renvoyé est encore essayé",
+  "helpEn": "When somebody sends a failed message again, the platform tries for this long before it gives up. A long time can bring news that is no longer true.",
+  "helpFr": "Quand quelqu’un renvoie un message en échec, la plateforme essaie pendant ce temps avant d’abandonner. Un délai long peut apporter une nouvelle qui n’est plus vraie.",
+  "findEn": "message notification failed send again retry hours",
+  "findFr": "message notification échec renvoyer réessayer heures",
+  "type": "INTEGER",
+  "default": 24,
+  "min": 1,
+  "max": 168,
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M29/facility-settings",
+  "writeApi": "POST /api/v1/operations/M29/facility-settings/{key}",
+  "screenId": "M29-S01",
+  "permission": "m29:settings_manage",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "basis": "A message sent again had 24 hours, fixed in code, as a new message has (V015); unchanged until an administrator saves another number.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M29/facility-settings",
+    "key": "message_resend_hours"
+   },
+   "read": "/api/operations/proxy/M29/facility-settings",
+   "valuePath": "settings.key=message_resend_hours.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "switch_off_needs_second_person",
   "module": "M29",
   "labelEn": "Switching off a rule that asks for a second person takes a reason and a second person (1 = yes, 0 = no: one person may)",
@@ -39511,7 +40780,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39543,7 +40812,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39581,7 +40850,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39619,7 +40888,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39657,7 +40926,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39695,7 +40964,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39733,7 +41002,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39771,7 +41040,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -39811,7 +41080,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39880,7 +41149,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -39915,7 +41184,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -39950,7 +41219,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -39981,7 +41250,1420 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
+   7
+  ]
+ },
+ {
+  "key": "m31.print.paperDocuments",
+  "module": "M31",
+  "labelEn": "Paper for letters, results and other documents",
+  "labelFr": "Papier des lettres, résultats et autres documents",
+  "helpEn": "The sheet size of every document that has none of its own. The reader can still choose another size in the preview.",
+  "helpFr": "Le format de feuille de chaque document qui n’a pas le sien. Le lecteur peut encore choisir un autre format dans l’aperçu.",
+  "findEn": "paper size sheet letter",
+  "findFr": "format papier feuille lettre",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_documents",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_paper_documents"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_paper_documents.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.paperReports",
+  "module": "M31",
+  "labelEn": "Paper for reports",
+  "labelFr": "Papier des rapports",
+  "helpEn": "The sheet size of the reports, such as activity, money and statistics.",
+  "helpFr": "Le format de feuille des rapports, par exemple activité, finances et statistiques.",
+  "findEn": "paper size report",
+  "findFr": "format papier rapport",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_reports",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_paper_reports"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_paper_reports.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.paperLists",
+  "module": "M31",
+  "labelEn": "Paper for lists",
+  "labelFr": "Papier des listes",
+  "helpEn": "The sheet size of printed lists, such as patients, appointments or stock.",
+  "helpFr": "Le format de feuille des listes imprimées, par exemple patients, rendez-vous ou stock.",
+  "findEn": "paper size list register",
+  "findFr": "format papier liste registre",
+  "type": "CHOICE",
+  "default": "A4",
+  "allowed": "A4, A5 (half of A4)",
+  "allowedFr": "A4, A5 (moitié de l’A4)",
+  "optionLabels": {
+   "A4": [
+    "A4",
+    "A4"
+   ],
+   "A5": [
+    "A5 (half of A4)",
+    "A5 (moitié de l’A4)"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_paper_lists",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on A4.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_paper_lists"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_paper_lists.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.receiptRoll",
+  "module": "M31",
+  "labelEn": "Width of the receipt roll",
+  "labelFr": "Largeur du rouleau de reçus",
+  "helpEn": "The width of the paper roll in the till printers. Choose the one that is written on the box of the rolls.",
+  "helpFr": "La largeur du rouleau dans les imprimantes de caisse. Choisissez celle qui est écrite sur la boîte des rouleaux.",
+  "findEn": "receipt till thermal roll printer",
+  "findFr": "reçu caisse thermique rouleau imprimante",
+  "type": "CHOICE",
+  "default": "MM80",
+  "allowed": "80 mm or 58 mm",
+  "allowedFr": "80 mm ou 58 mm",
+  "optionLabels": {
+   "MM80": [
+    "80 mm",
+    "80 mm"
+   ],
+   "MM58": [
+    "58 mm",
+    "58 mm"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_receipt_roll",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) draws an 80 mm receipt.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_receipt_roll"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_receipt_roll.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.orientationReports",
+  "module": "M31",
+  "labelEn": "Direction of the page for reports",
+  "labelFr": "Sens de la page pour les rapports",
+  "helpEn": "Automatic keeps the page upright and turns it only when a table is too wide to be read.",
+  "helpFr": "Automatique garde la page verticale et la tourne seulement quand un tableau est trop large pour être lu.",
+  "findEn": "landscape portrait orientation wide",
+  "findFr": "paysage portrait orientation large",
+  "type": "CHOICE",
+  "default": "AUTO",
+  "allowed": "Automatic, by the width of the tables, Always upright, Always turned",
+  "allowedFr": "Automatique, selon la largeur des tableaux, Toujours vertical, Toujours horizontal",
+  "optionLabels": {
+   "AUTO": [
+    "Automatic, by the width of the tables",
+    "Automatique, selon la largeur des tableaux"
+   ],
+   "PORTRAIT": [
+    "Always upright",
+    "Toujours vertical"
+   ],
+   "LANDSCAPE": [
+    "Always turned",
+    "Toujours horizontal"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_orientation_reports",
+  "basis": "A wide table printed on an upright page was cut or folded into narrow columns (owner, 27 December 2026).",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_orientation_reports"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_orientation_reports.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.margins",
+  "module": "M31",
+  "labelEn": "Margins of the page",
+  "labelFr": "Marges de la page",
+  "helpEn": "The white space around the text. Narrow margins fit more rows on a sheet, but some printers cut them.",
+  "helpFr": "L’espace blanc autour du texte. Des marges étroites laissent plus de lignes par feuille, mais certaines imprimantes les coupent.",
+  "findEn": "margin white space border",
+  "findFr": "marge espace blanc bord",
+  "type": "CHOICE",
+  "default": "NORMAL",
+  "allowed": "Narrow, Normal, Wide",
+  "allowedFr": "Étroites, Normales, Larges",
+  "optionLabels": {
+   "NARROW": [
+    "Narrow",
+    "Étroites"
+   ],
+   "NORMAL": [
+    "Normal",
+    "Normales"
+   ],
+   "WIDE": [
+    "Wide",
+    "Larges"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_margins",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has about 11 mm above and 13 mm beside the text.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_margins"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_margins.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Paper",
+   "Papier",
+   0
+  ]
+ },
+ {
+  "key": "m31.print.letterheadPages",
+  "module": "M31",
+  "labelEn": "Pages that carry the full letterhead",
+  "labelFr": "Pages qui portent l’en-tête complet",
+  "helpEn": "The following pages always name the hospital, the document and the patient in one line, even without the full letterhead.",
+  "helpFr": "Les pages suivantes nomment toujours l’hôpital, le document et le patient en une ligne, même sans l’en-tête complet.",
+  "findEn": "header every page first page",
+  "findFr": "en-tête chaque page première page",
+  "type": "CHOICE",
+  "default": "FIRST",
+  "allowed": "The first page only, Every page",
+  "allowedFr": "La première page seulement, Chaque page",
+  "optionLabels": {
+   "FIRST": [
+    "The first page only",
+    "La première page seulement"
+   ],
+   "EVERY": [
+    "Every page",
+    "Chaque page"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_letterhead_pages",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) shows one page with the letterhead on it; until now a paper of several pages carried it on the first.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_letterhead_pages"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_letterhead_pages.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.logo",
+  "module": "M31",
+  "labelEn": "The logo or seal is printed beside the hospital’s name (1 = yes, 0 = no)",
+  "labelFr": "Le logo ou le sceau est imprimé à côté du nom de l’hôpital (1 = oui, 0 = non)",
+  "helpEn": "On: the logo of the hospital profile stands at the top, or the seal when there is no logo. Off: the letterhead shows the name and address only.",
+  "helpFr": "Activé : le logo du profil de l’hôpital est en haut, ou le sceau s’il n’y a pas de logo. Désactivé : l’en-tête montre seulement le nom et l’adresse.",
+  "findEn": "logo seal emblem",
+  "findFr": "logo sceau emblème",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_logo",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the emblem beside the name.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_logo"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_logo.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.languages",
+  "module": "M31",
+  "labelEn": "Language of papers that exist in both languages",
+  "labelFr": "Langue des papiers qui existent dans les deux langues",
+  "helpEn": "It counts for papers whose words are kept in French and in English. Any other paper is printed in the language of the person who prints it.",
+  "helpFr": "Il compte pour les papiers dont les mots existent en français et en anglais. Tout autre papier est imprimé dans la langue de la personne qui l’imprime.",
+  "findEn": "language bilingual french english",
+  "findFr": "langue bilingue français anglais",
+  "type": "CHOICE",
+  "default": "BOTH",
+  "allowed": "French and English on one sheet, The language of the person who prints",
+  "allowedFr": "Français et anglais sur une feuille, La langue de la personne qui imprime",
+  "optionLabels": {
+   "BOTH": [
+    "French and English on one sheet",
+    "Français et anglais sur une feuille"
+   ],
+   "READER": [
+    "The language of the person who prints",
+    "La langue de la personne qui imprime"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_languages",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) opens on French and English.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_languages"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_languages.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.textSize",
+  "module": "M31",
+  "labelEn": "Size of the text on paper",
+  "labelFr": "Taille du texte sur le papier",
+  "helpEn": "Large is easier to read for older patients and uses more paper. Small fits more rows on a sheet.",
+  "helpFr": "Grand est plus facile à lire pour les patients âgés et utilise plus de papier. Petit laisse plus de lignes par feuille.",
+  "findEn": "font letters small big",
+  "findFr": "police lettres petit grand",
+  "type": "CHOICE",
+  "default": "NORMAL",
+  "allowed": "Small, Normal, Large",
+  "allowedFr": "Petite, Normale, Grande",
+  "optionLabels": {
+   "SMALL": [
+    "Small",
+    "Petite"
+   ],
+   "NORMAL": [
+    "Normal",
+    "Normale"
+   ],
+   "LARGE": [
+    "Large",
+    "Grande"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_text_size",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) uses the normal size.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_text_size"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_text_size.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.tableLines",
+  "module": "M31",
+  "labelEn": "Lines of the tables on paper",
+  "labelFr": "Lignes des tableaux sur le papier",
+  "helpEn": "Lines between the rows keep a long table easy to follow. A full grid helps when people write in the table by hand.",
+  "helpFr": "Des lignes entre les rangées gardent un long tableau facile à suivre. Une grille complète aide quand on écrit à la main dans le tableau.",
+  "findEn": "table grid border",
+  "findFr": "tableau grille bordure",
+  "type": "CHOICE",
+  "default": "ROWS",
+  "allowed": "Between the rows, Full grid, None",
+  "allowedFr": "Entre les rangées, Grille complète, Aucune",
+  "optionLabels": {
+   "ROWS": [
+    "Between the rows",
+    "Entre les rangées"
+   ],
+   "GRID": [
+    "Full grid",
+    "Grille complète"
+   ],
+   "NONE": [
+    "None",
+    "Aucune"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_table_lines",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) uses thin lines between the rows.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_table_lines"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_table_lines.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.colour",
+  "module": "M31",
+  "labelEn": "Colour of the printed papers",
+  "labelFr": "Couleur des papiers imprimés",
+  "helpEn": "Black only gives sharp letters on a laser printer and saves colour ink. Nothing on a paper is told by colour alone.",
+  "helpFr": "Le noir seul donne des lettres nettes sur une imprimante laser et économise l’encre de couleur. Rien n’est dit par la couleur seule.",
+  "findEn": "black white ink laser",
+  "findFr": "noir blanc encre laser",
+  "type": "CHOICE",
+  "default": "COLOUR",
+  "allowed": "Colour, Black only",
+  "allowedFr": "Couleur, Noir seulement",
+  "optionLabels": {
+   "COLOUR": [
+    "Colour",
+    "Couleur"
+   ],
+   "BLACK": [
+    "Black only",
+    "Noir seulement"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) is drawn in dark blue.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour.value",
+   "screen": "module"
+  },
+  "topic": [
+   "How a paper looks",
+   "Aspect du papier",
+   1
+  ]
+ },
+ {
+  "key": "m31.print.colourMain",
+  "module": "M31",
+  "labelEn": "Main colour of the papers",
+  "labelFr": "Couleur principale des papiers",
+  "helpEn": "The colour of the letterhead, the titles and the headings of tables. It carries no meaning of its own.",
+  "helpFr": "La couleur de l’en-tête, des titres et des en-têtes de tableaux. Elle n’a pas de signification propre.",
+  "findEn": "colour title letterhead brand navy",
+  "findFr": "couleur titre en-tête marque bleu marine",
+  "type": "CHOICE",
+  "default": "NAVY",
+  "allowed": "Navy blue, Blue, Indigo, Teal, Dark green, Plum, Brown, Graphite",
+  "allowedFr": "Bleu marine, Bleu, Indigo, Bleu-vert, Vert foncé, Prune, Brun, Graphite",
+  "optionLabels": {
+   "NAVY": [
+    "Navy blue",
+    "Bleu marine"
+   ],
+   "BLUE": [
+    "Blue",
+    "Bleu"
+   ],
+   "INDIGO": [
+    "Indigo",
+    "Indigo"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "DARK_GREEN": [
+    "Dark green",
+    "Vert foncé"
+   ],
+   "PLUM": [
+    "Plum",
+    "Prune"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ],
+   "GRAPHITE": [
+    "Graphite",
+    "Graphite"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_main",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) and docs/drawings/COLOURS.md: navy blue.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_main"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_main.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
    2
+  ]
+ },
+ {
+  "key": "m31.print.colourCritical",
+  "module": "M31",
+  "labelEn": "Colour of critical on paper",
+  "labelFr": "Couleur de ce qui est critique sur le papier",
+  "helpEn": "The solid box round a critical result or warning, with white letters and a mark. Only shades of red are offered, because critical is always red.",
+  "helpFr": "Le cadre plein autour d’un résultat ou d’un avertissement critique, avec des lettres blanches et une marque. Seuls des rouges sont proposés, car ce qui est critique est toujours rouge.",
+  "findEn": "colour critical red danger result",
+  "findFr": "couleur critique rouge danger résultat",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_critical",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_critical"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_critical.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourUrgent",
+  "module": "M31",
+  "labelEn": "Colour of urgent on paper",
+  "labelFr": "Couleur de ce qui est urgent sur le papier",
+  "helpEn": "The outlined box round what comes before anything routine, such as an urgent request or an overdue bill.",
+  "helpFr": "Le cadre autour de ce qui passe avant tout le reste, comme une demande urgente ou une facture en retard.",
+  "findEn": "colour urgent overdue red",
+  "findFr": "couleur urgent retard rouge",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy, Magenta",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux, Magenta",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ],
+   "MAGENTA": [
+    "Magenta",
+    "Magenta"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_urgent",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_urgent"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_urgent.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourAttention",
+  "module": "M31",
+  "labelEn": "Colour of waiting or attention on paper",
+  "labelFr": "Couleur de l’attente ou de l’attention sur le papier",
+  "helpEn": "The box round what is waited for, late or outside the usual values without being critical, and round ordinary warnings.",
+  "helpFr": "Le cadre autour de ce qui est attendu, tardif ou hors des valeurs usuelles sans être critique, et des avertissements ordinaires.",
+  "findEn": "colour waiting pending abnormal warning amber",
+  "findFr": "couleur attente anormal avertissement ambre",
+  "type": "CHOICE",
+  "default": "AMBER",
+  "allowed": "Amber, Orange, Ochre, Brown, Olive",
+  "allowedFr": "Ambre, Orange, Ocre, Brun, Olive",
+  "optionLabels": {
+   "AMBER": [
+    "Amber",
+    "Ambre"
+   ],
+   "ORANGE": [
+    "Orange",
+    "Orange"
+   ],
+   "OCHRE": [
+    "Ochre",
+    "Ocre"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ],
+   "OLIVE": [
+    "Olive",
+    "Olive"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_attention",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_attention"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_attention.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourDone",
+  "module": "M31",
+  "labelEn": "Colour of done or in order on paper",
+  "labelFr": "Couleur de ce qui est fait ou en ordre sur le papier",
+  "helpEn": "The box round what is finished, paid, normal or approved.",
+  "helpFr": "Le cadre autour de ce qui est terminé, payé, normal ou approuvé.",
+  "findEn": "colour done paid normal approved green",
+  "findFr": "couleur terminé payé normal approuvé vert",
+  "type": "CHOICE",
+  "default": "GREEN",
+  "allowed": "Green, Dark green, Olive, Teal, Sky blue",
+  "allowedFr": "Vert, Vert foncé, Olive, Bleu-vert, Bleu ciel",
+  "optionLabels": {
+   "GREEN": [
+    "Green",
+    "Vert"
+   ],
+   "DARK_GREEN": [
+    "Dark green",
+    "Vert foncé"
+   ],
+   "OLIVE": [
+    "Olive",
+    "Olive"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "SKY": [
+    "Sky blue",
+    "Bleu ciel"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_done",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_done"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_done.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourInfo",
+  "module": "M31",
+  "labelEn": "Colour of information on paper",
+  "labelFr": "Couleur de l’information sur le papier",
+  "helpEn": "The box round what is routine, planned or under way.",
+  "helpFr": "Le cadre autour de ce qui est courant, prévu ou en cours.",
+  "findEn": "colour information routine progress blue",
+  "findFr": "couleur information courant cours bleu",
+  "type": "CHOICE",
+  "default": "BLUE",
+  "allowed": "Blue, Sky blue, Indigo, Teal, Violet",
+  "allowedFr": "Bleu, Bleu ciel, Indigo, Bleu-vert, Violet",
+  "optionLabels": {
+   "BLUE": [
+    "Blue",
+    "Bleu"
+   ],
+   "SKY": [
+    "Sky blue",
+    "Bleu ciel"
+   ],
+   "INDIGO": [
+    "Indigo",
+    "Indigo"
+   ],
+   "TEAL": [
+    "Teal",
+    "Bleu-vert"
+   ],
+   "VIOLET": [
+    "Violet",
+    "Violet"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_info",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_info"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_info.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourOff",
+  "module": "M31",
+  "labelEn": "Colour of what is not live on paper",
+  "labelFr": "Couleur de ce qui est sans effet sur le papier",
+  "helpEn": "The box round a draft or a cancelled or closed entry, and the large pale word across such a paper.",
+  "helpFr": "Le cadre autour d’un brouillon ou d’une ligne annulée ou fermée, et le grand mot pâle en travers d’un tel papier.",
+  "findEn": "colour draft cancelled closed grey",
+  "findFr": "couleur brouillon annulé fermé gris",
+  "type": "CHOICE",
+  "default": "GREY",
+  "allowed": "Grey, Dark grey, Warm grey, Graphite, Brown",
+  "allowedFr": "Gris, Gris foncé, Gris chaud, Graphite, Brun",
+  "optionLabels": {
+   "GREY": [
+    "Grey",
+    "Gris"
+   ],
+   "SLATE": [
+    "Dark grey",
+    "Gris foncé"
+   ],
+   "STONE": [
+    "Warm grey",
+    "Gris chaud"
+   ],
+   "GRAPHITE": [
+    "Graphite",
+    "Graphite"
+   ],
+   "BROWN": [
+    "Brown",
+    "Brun"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_off",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_off"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_off.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.colourNegative",
+  "module": "M31",
+  "labelEn": "Colour of an amount below zero on paper",
+  "labelFr": "Couleur d’un montant négatif sur le papier",
+  "helpEn": "The figure of a negative amount or account balance, printed bold with its minus sign. Only shades of red are offered, because it is always red.",
+  "helpFr": "Le chiffre d’un montant ou d’un solde négatif, imprimé en gras avec son signe moins. Seuls des rouges sont proposés, car il est toujours rouge.",
+  "findEn": "colour negative balance debt minus red",
+  "findFr": "couleur solde négatif dette moins rouge",
+  "type": "CHOICE",
+  "default": "RED",
+  "allowed": "Red, Bright red, Crimson, Dark red, Burgundy",
+  "allowedFr": "Rouge, Rouge vif, Cramoisi, Rouge foncé, Bordeaux",
+  "optionLabels": {
+   "RED": [
+    "Red",
+    "Rouge"
+   ],
+   "SCARLET": [
+    "Bright red",
+    "Rouge vif"
+   ],
+   "CRIMSON": [
+    "Crimson",
+    "Cramoisi"
+   ],
+   "DARK_RED": [
+    "Dark red",
+    "Rouge foncé"
+   ],
+   "BURGUNDY": [
+    "Burgundy",
+    "Bordeaux"
+   ]
+  },
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_colour_negative",
+  "basis": "docs/drawings/COLOURS.md, and the owner (27 December 2026): colour codes for documents, printing and previews; every critical and every negative balance is red.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_colour_negative"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_colour_negative.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Colours of the papers",
+   "Couleurs des papiers",
+   2
+  ]
+ },
+ {
+  "key": "m31.print.pageNumbers",
+  "module": "M31",
+  "labelEn": "Each page shows its number (1 = yes, 0 = no)",
+  "labelFr": "Chaque page montre son numéro (1 = oui, 0 = non)",
+  "helpEn": "On: each sheet says, for example, Page 2 / 3, so a missing sheet is noticed. Off: no page number is printed.",
+  "helpFr": "Activé : chaque feuille dit par exemple Page 2 / 3, et une feuille manquante se remarque. Désactivé : aucun numéro de page n’est imprimé.",
+  "findEn": "page number count",
+  "findFr": "numéro de page",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_page_numbers",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has Page 1 / 1 in the footer.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_page_numbers"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_page_numbers.value",
+   "screen": "module"
+  },
+  "topic": [
+   "What stands at the foot of the page",
+   "Ce qui est au bas de la page",
+   3
+  ]
+ },
+ {
+  "key": "m31.print.printedBy",
+  "module": "M31",
+  "labelEn": "Each page says who printed it and when (1 = yes, 0 = no)",
+  "labelFr": "Chaque page dit qui l’a imprimée et quand (1 = oui, 0 = non)",
+  "helpEn": "On: the name of the person and the hospital’s time stand at the foot of each sheet. Off: they are left off the paper; the platform still records each print.",
+  "helpFr": "Activé : le nom de la personne et l’heure de l’hôpital sont au bas de chaque feuille. Désactivé : ils ne sont pas sur le papier ; la plateforme enregistre toujours chaque impression.",
+  "findEn": "who printed name time",
+  "findFr": "qui a imprimé nom heure",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_printed_by",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the name and the time in the footer.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_printed_by"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_printed_by.value",
+   "screen": "module"
+  },
+  "topic": [
+   "What stands at the foot of the page",
+   "Ce qui est au bas de la page",
+   3
+  ]
+ },
+ {
+  "key": "m31.print.signatureLines",
+  "module": "M31",
+  "labelEn": "Empty places to sign are printed (1 = yes, 0 = no)",
+  "labelFr": "Les emplacements de signature vides sont imprimés (1 = oui, 0 = non)",
+  "helpEn": "On: a document that is signed by hand has its places to sign. Off: they are left out. A signature that was already given is always printed.",
+  "helpFr": "Activé : un document signé à la main a ses emplacements de signature. Désactivé : ils ne sont pas imprimés. Une signature déjà donnée est toujours imprimée.",
+  "findEn": "signature stamp sign line",
+  "findFr": "signature cachet signer ligne",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_signature_lines",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has two signature boxes.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_signature_lines"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_signature_lines.value",
+   "screen": "module"
+  },
+  "topic": [
+   "What stands at the foot of the page",
+   "Ce qui est au bas de la page",
+   3
+  ]
+ },
+ {
+  "key": "m31.print.checkCode",
+  "module": "M31",
+  "labelEn": "The check code is printed at the foot of the page (1 = yes, 0 = no)",
+  "labelFr": "Le code de vérification est imprimé au bas de la page (1 = oui, 0 = non)",
+  "helpEn": "On: anyone can scan the code to see that the paper is genuine. Off: the paper has no code to scan; the platform still records each print and its code.",
+  "helpFr": "Activé : chacun peut scanner le code pour voir que le papier est authentique. Désactivé : le papier n’a pas de code à scanner ; la plateforme enregistre toujours chaque impression et son code.",
+  "findEn": "qr code verify genuine",
+  "findFr": "code qr vérifier authentique",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_check_code",
+  "basis": "The approved letterhead drawing (0-letterhead.html, 13 December 2026) has the code in the footer.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_check_code"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_check_code.value",
+   "screen": "module"
+  },
+  "topic": [
+   "What stands at the foot of the page",
+   "Ce qui est au bas de la page",
+   3
+  ]
+ },
+ {
+  "key": "m31.print.previewFirst",
+  "module": "M31",
+  "labelEn": "The preview opens before printing (1 = yes, 0 = no)",
+  "labelFr": "L’aperçu s’ouvre avant l’impression (1 = oui, 0 = non)",
+  "helpEn": "On: the paper is shown first, and the print starts from the preview. Off: the browser’s print window opens at once.",
+  "helpFr": "Activé : le papier est d’abord montré, et l’impression part de l’aperçu. Désactivé : la fenêtre d’impression du navigateur s’ouvre tout de suite.",
+  "findEn": "preview before print",
+  "findFr": "aperçu avant impression",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 0,
+  "max": 1,
+  "allowed": "Yes or no",
+  "allowedFr": "Oui ou non",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_preview_first",
+  "basis": "The drawings open a preview from every print button.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_preview_first"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_preview_first.value",
+   "screen": "module"
+  },
+  "topic": [
+   "When somebody prints",
+   "Quand on imprime",
+   4
+  ]
+ },
+ {
+  "key": "m31.print.copies",
+  "module": "M31",
+  "labelEn": "Copies printed at once of a document or receipt",
+  "labelFr": "Exemplaires imprimés en une fois d’un document ou d’un reçu",
+  "helpEn": "With 2, for example, one is for the patient and one for the file. Reports and lists are always printed once.",
+  "helpFr": "Avec 2, par exemple, un est pour le patient et un pour le dossier. Les rapports et les listes sont toujours imprimés une fois.",
+  "findEn": "copies duplicate number",
+  "findFr": "exemplaires copies nombre",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 5,
+  "allowed": "1 to 5",
+  "allowedFr": "1 à 5",
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "serviceKey": "print_copies",
+  "basis": "One sheet, as every print button gives today.",
+  "unitEn": "copies",
+  "unitFr": "exemplaires",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "print_copies"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=print_copies.value",
+   "screen": "module"
+  },
+  "topic": [
+   "When somebody prints",
+   "Quand on imprime",
+   4
+  ]
+ },
+ {
+  "key": "m31.print.purposes",
+  "module": "M31",
+  "labelEn": "Usual reasons for printing a signed document",
+  "labelFr": "Motifs habituels d’impression d’un document signé",
+  "helpEn": "Offered when a signed document is printed. Another reason can still be typed; the reason stays with each print.",
+  "helpFr": "Proposés à l’impression d’un document signé. Un autre motif peut toujours être écrit ; le motif reste avec chaque impression.",
+  "findEn": "print reason purpose copy patient insurer",
+  "findFr": "impression motif copie patient assureur",
+  "type": "CODES",
+  "default": [
+   {
+    "code": "PATIENT_COPY",
+    "en": "Copy for the patient",
+    "fr": "Copie pour le patient"
+   },
+   {
+    "code": "PAPER_FILE",
+    "en": "Paper medical file",
+    "fr": "Dossier médical papier"
+   },
+   {
+    "code": "OTHER_HOSPITAL",
+    "en": "For another hospital or doctor",
+    "fr": "Pour un autre hôpital ou médecin"
+   },
+   {
+    "code": "INSURER",
+    "en": "For the insurer",
+    "fr": "Pour l’assureur"
+   },
+   {
+    "code": "PRINT_FAILED",
+    "en": "The first print failed",
+    "fr": "La première impression a échoué"
+   }
+  ],
+  "scope": "facility",
+  "ownerService": "operations-core",
+  "readApi": "GET /api/v1/operations/M31/facility-settings",
+  "writeApi": "POST /api/v1/operations/M31/facility-settings/{key}",
+  "screenId": "M31-S05",
+  "permission": "m31:configure",
+  "effect": "immediate",
+  "state": "working",
+  "clinical": false,
+  "allowed": "1 to 40 entries, each with a name in English and French",
+  "allowedFr": "1 à 40 entrées, chacune avec un nom en anglais et en français",
+  "serviceKey": "document_print_purposes",
+  "basis": "The reason was free text only, so the same reason was written in many ways. The list only helps to write it: nothing is refused.",
+  "web": {
+   "module": {
+    "base": "/api/operations/proxy/M31/facility-settings",
+    "key": "document_print_purposes"
+   },
+   "read": "/api/operations/proxy/M31/facility-settings",
+   "valuePath": "settings.key=document_print_purposes.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Templates and keeping of documents",
+   "Modèles et conservation des documents",
+   7
   ]
  },
  {
@@ -40054,7 +42736,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -40127,7 +42809,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -40198,7 +42880,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -40228,7 +42910,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -40265,7 +42947,7 @@
   "topic": [
    "Signatures and keys",
    "Signatures et clés",
-   1
+   6
   ]
  },
  {
@@ -40370,7 +43052,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -40475,7 +43157,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -40580,7 +43262,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -40685,7 +43367,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -40790,7 +43472,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -40895,7 +43577,7 @@
   "topic": [
    "Letterhead",
    "En-tête des documents",
-   0
+   5
   ]
  },
  {
@@ -41000,7 +43682,7 @@
   "topic": [
    "Templates and keeping of documents",
    "Modèles et conservation des documents",
-   2
+   7
   ]
  },
  {
@@ -43446,6 +46128,38 @@
   "changedFr": "Défini par l’installateur dans la base d’audit, avec un motif : il protège le journal d’audit, donc aucune page ne peut le désactiver."
  },
  {
+  "key": "delivery_max_attempts",
+  "unitEn": "tries",
+  "unitFr": "essais",
+  "module": "M35",
+  "labelEn": "Tries before a message stops and waits for a person",
+  "labelFr": "Essais avant qu’un message s’arrête et attende une personne",
+  "helpEn": "A message a partner does not take is tried this many times. Then it stops, and a person decides.",
+  "helpFr": "Un message qu’un partenaire ne reçoit pas est essayé ce nombre de fois. Ensuite il s’arrête, et une personne décide.",
+  "type": "INTEGER",
+  "default": 3,
+  "min": 1,
+  "max": 12,
+  "scope": "facility",
+  "ownerService": "integration-management-core",
+  "readApi": "GET /api/v1/integrations/facility-settings",
+  "writeApi": "POST /api/v1/integrations/facility-settings/{key}",
+  "screenId": "M35-S01",
+  "permission": "m35:configure",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/integrations/proxy/facility-settings",
+    "key": "delivery_max_attempts"
+   },
+   "read": "/api/integrations/proxy/facility-settings",
+   "valuePath": "settings.key=delivery_max_attempts.value",
+   "screen": "module"
+  }
+ },
+ {
   "key": "retry_base_seconds",
   "module": "M35",
   "labelEn": "Seconds before the first delivery retry",
@@ -44954,6 +47668,231 @@
    "Sauvegardes",
    0
   ]
+ },
+ {
+  "key": "backup_late_after_hours",
+  "module": "M40",
+  "labelEn": "Hours after its time when an automatic backup counts as late",
+  "labelFr": "Heures après son heure où une sauvegarde automatique est en retard",
+  "helpEn": "A backup not made this long after its time is reported to the server team.",
+  "helpFr": "Une sauvegarde qui n’est pas faite ce délai après son heure est signalée à l’équipe du serveur.",
+  "type": "INTEGER",
+  "default": 6,
+  "min": 1,
+  "max": 48,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "backup_late_after_hours"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=backup_late_after_hours.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Backups",
+   "Sauvegardes",
+   0
+  ]
+ },
+ {
+  "key": "backup_retry_minutes",
+  "module": "M40",
+  "labelEn": "Minutes before a failed backup is tried again",
+  "labelFr": "Minutes avant de reprendre une sauvegarde qui a échoué",
+  "helpEn": "After a failure, the backup waits this long and starts again by itself.",
+  "helpFr": "Après un échec, la sauvegarde attend ce délai et recommence toute seule.",
+  "type": "INTEGER",
+  "default": 15,
+  "min": 5,
+  "max": 240,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "backup_retry_minutes"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=backup_retry_minutes.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Backups",
+   "Sauvegardes",
+   0
+  ]
+ },
+ {
+  "key": "backup_copy_every_hours",
+  "module": "M40",
+  "labelEn": "Hours between two copies of the backups to the second place",
+  "labelFr": "Heures entre deux copies des sauvegardes vers le second emplacement",
+  "helpEn": "New backups are copied to the second place at most once in this many hours.",
+  "helpFr": "Les nouvelles sauvegardes sont copiées vers le second emplacement au plus une fois dans ce nombre d’heures.",
+  "type": "INTEGER",
+  "default": 1,
+  "min": 1,
+  "max": 24,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "backup_copy_every_hours"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=backup_copy_every_hours.value",
+   "screen": "module"
+  },
+  "topic": [
+   "Backups",
+   "Sauvegardes",
+   0
+  ]
+ },
+ {
+  "key": "processor_warn_pct",
+  "module": "M40",
+  "labelEn": "Processor load shown as high from (%)",
+  "labelFr": "Charge du processeur affichée comme élevée à partir de (%)",
+  "helpEn": "From this load the server page shows a warning colour.",
+  "helpFr": "À partir de cette charge, la page du serveur montre une couleur d’avertissement.",
+  "type": "INTEGER",
+  "default": 80,
+  "min": 1,
+  "max": 400,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "processor_warn_pct"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=processor_warn_pct.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "processor_crit_pct",
+  "module": "M40",
+  "labelEn": "Processor load shown as too high from (%)",
+  "labelFr": "Charge du processeur affichée comme trop élevée à partir de (%)",
+  "helpEn": "From this load the server page shows an alarm colour. Above 100 %, work is waiting.",
+  "helpFr": "À partir de cette charge, la page du serveur montre une couleur d’alarme. Au-dessus de 100 %, du travail attend.",
+  "type": "INTEGER",
+  "default": 100,
+  "min": 1,
+  "max": 400,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "processor_crit_pct"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=processor_crit_pct.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "memory_warn_pct",
+  "module": "M40",
+  "labelEn": "Memory shown as almost full from (%)",
+  "labelFr": "Mémoire affichée comme presque pleine à partir de (%)",
+  "helpEn": "From this share the server page shows a warning colour.",
+  "helpFr": "À partir de cette part, la page du serveur montre une couleur d’avertissement.",
+  "type": "INTEGER",
+  "default": 85,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "memory_warn_pct"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=memory_warn_pct.value",
+   "screen": "module"
+  }
+ },
+ {
+  "key": "memory_crit_pct",
+  "module": "M40",
+  "labelEn": "Memory shown as full from (%)",
+  "labelFr": "Mémoire affichée comme pleine à partir de (%)",
+  "helpEn": "From this share the server page shows an alarm colour.",
+  "helpFr": "À partir de cette part, la page du serveur montre une couleur d’alarme.",
+  "type": "INTEGER",
+  "default": 95,
+  "min": 1,
+  "max": 100,
+  "scope": "facility",
+  "ownerService": "reliability-core",
+  "readApi": "GET /api/v1/reliability/facility-settings",
+  "writeApi": "POST /api/v1/reliability/facility-settings/{key}",
+  "screenId": "M40-S01",
+  "permission": "m40:policy_manage",
+  "effect": "immediate",
+  "basis": "Value fixed in code before this change; unchanged until an administrator saves another one",
+  "state": "working",
+  "web": {
+   "module": {
+    "base": "/api/reliability/proxy/facility-settings",
+    "key": "memory_crit_pct"
+   },
+   "read": "/api/reliability/proxy/facility-settings",
+   "valuePath": "settings.key=memory_crit_pct.value",
+   "screen": "module"
+  }
  },
  {
   "key": "handOffs.lateAfterMinutes",

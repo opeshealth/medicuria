@@ -49,6 +49,8 @@ test("M17 BFF allow-list exposes only the documented routes",async()=>{
  assert.equal(upstreamRoute("start/"+U),"/api/v1/specialty/episodes/"+U+"/start-treatment");
  assert.equal(upstreamRoute("resolve/"+U),"/api/v1/specialty/followups/"+U+"/resolve");
  assert.equal(upstreamRoute("cfg-pathway/"+U+"/approve"),"/api/v1/specialty/config/pathways/"+U+"/approve");
+ assert.ok(policy("POST","cfg-reason/MOVED_AWAY")&&!policy("GET","cfg-reason/MOVED_AWAY")&&!policy("POST","cfg-reason/moved"));
+ assert.equal(upstreamRoute("cfg-reason/MOVED_AWAY"),"/api/v1/specialty/config/closure-reasons/MOVED_AWAY");
  assert.equal(upstreamRoute("nope"),null);
  assert.ok(validSegments(["detail",U])&&!validSegments(["a/b"])&&!validSegments([])&&!validSegments(["..","x"]));
  assert.equal(scopedQuery("GET",new URLSearchParams("limit=50&status=CLOSED&package=ONCOLOGY&followupDue=true")).toString(),"limit=50&status=CLOSED&package=ONCOLOGY&followupDue=true");

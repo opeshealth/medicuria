@@ -52,7 +52,12 @@ test("without scanners the real medicine content is used, scans stay closed and 
  assert.match(ports,/NO_BEDSIDE=\(a,d,p,r,m\)->Verdict\.UNKNOWN/);
  const doses=read(JAVA+"doseadministration/DoseAdministrationJdbc.java"),V1390=read(MIG+"V1390__m08_m09_doses_controlled_and_second_person.sql");
  // The second person after a check by hand is a hospital setting (V1390), on by default; the rule only adds a witness, it never takes one away.
- assert.match(doses,/scan_reason_required"\);\n    witness=witness\|\|WorkflowRules\.on\(c,a,WorkflowRule\.MEDICATION_MANUAL_DOSE_SECOND_PERSON\);/);
+ // The whole branch of a check by hand, line by line: since V1621 the reason may be the hospital's own, and an unknown one is refused. The question about
+ // the second person follows for every accepted reason, on a line of its own, so no reason can pass it by.
+ const byHand=doses.match(/\n   if\(manual\)\{[^\n]*\n([\s\S]*?)\n   \}/)[1].split("\n").map(l=>l.replace(/\s*\/\/.*$/,"").trim());
+ assert.deepEqual(byHand,['if(in.scanUnavailableReason()==null)throw new SafetyRefused("scan_reason_required");',
+  'if(!DoseAdministrationModel.SCAN_UNAVAILABLE.contains(in.scanUnavailableReason())&&!HospitalWords.known(c,a,"scanReasons",in.scanUnavailableReason()))throw new SafetyRefused("invalid_check");',
+  "witness=witness||WorkflowRules.on(c,a,WorkflowRule.MEDICATION_MANUAL_DOSE_SECOND_PERSON);"]);
  assert.match(read(JAVA+"workflowrules/WorkflowRule.java"),/MEDICATION_MANUAL_DOSE_SECOND_PERSON\("medication\.manual_dose_second_person",true\)/);
  assert.match(V1390,/\('medication\.manual_dose_second_person', true\)/);
  assert.match(V1390,/verification_source = 'MANUAL' AND NOT NEW\.witness_required AND NEW\.manual_second_person_required IS NOT FALSE/);

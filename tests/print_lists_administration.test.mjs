@@ -63,6 +63,9 @@ test("settings: words, no secret, no raw code, a refused part is named",()=>{
  assert.ok(words(s)[0].some(r=>r[1]==="JJ/MM/AAAA"));
  assert.doesNotMatch(JSON.stringify(s),/SECRETX|ODD_CODE/);assert.ok(s.notes.some(n=>/Transport/.test(n)));assert.ok(s.notes.some(n=>/secrètes.*: 1\.|Omises : 1\./.test(n)));
  assert.equal(a.settingValue(set({value:null}),"en"),null);
+ // Letters of the staff ID: the hospital's own name of the department, never its code.
+ const pairs=set({type:"TEXT",value:"EMERGENCY=EMG,BLOOD_BANK=BLB"});
+ assert.equal(a.settingValue(pairs,"fr",new Map([["BLOOD_BANK","Banque de sang"],["EMERGENCY","Urgences"]])),"Urgences: EMG, Banque de sang: BLB");assert.equal(a.settingValue(pairs,"en"),"Emergency: EMG, Blood bank: BLB");
 });
 test("diets: an unchecked allergy is never shown as none, an unknown food stays readable",()=>{
  const d=x=>({patientLabel:"NGO M.",wardCode:"W",bedCode:"B2",orderStatus:"APPROVED",dietCategory:"DIABETIC",texture:"NORMAL",restrictions:[],allergenCodes:[],noKnownAllergies:true,fastingReason:null,fastingUntil:null,...x});

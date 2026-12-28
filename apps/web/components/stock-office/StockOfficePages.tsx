@@ -24,6 +24,7 @@ import {HOME_QUEUES,HomeQueue,QueueHead,RoleHomeFigures,StockAgainstMovements,TA
 import {PROCUREMENT_PAGES,STOCK_EXISTING,STOCK_HELP_STEPS,STOCK_SPEC,lastStockRecord,lastStockRole,rememberStockRecord,rememberStockRole,type StockHomeRole,type StockSpecPage} from "./stock-office-text";
 import {OFFICE_BASE} from "../stores/StockRequestQueue";
 import {stepHref} from "./open-step";
+import {staleWords} from "./stock-start";
 import {OfficePriorityTag,OfficeStatusTag} from "../stores/OfficeTags";
 import {useHomeSeal} from "../../lib/nursing/home-seal";
 import {useFacilityProfile} from "../../lib/facility-profile";
@@ -31,6 +32,7 @@ import {StockFindDialog,StockRing,stockActionWords,stockClassName,stockMoney,use
 import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
 import {useCurrencyNames} from "../../lib/currency-names";
 import {OFFICE_STATUS} from "../../lib/stock-requests/labels";
+import {isOpenOrder,stillToServe} from "../../lib/print-lists/stores";
 import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {DrawnDialog} from "../drawn-work/DrawnKit";
@@ -168,7 +170,9 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  useEffect(()=>{rememberStockRole(role);setResume(lastStockRecord());},[role]);
  const [finding,setFinding]=useState(false);
  const [rows,setRows]=useState<StockRequestSummary[]|null|undefined>(undefined);
- const load=useCallback(()=>{if(role!=="storekeeper")return;requestsOnce("queue").then(setRows,()=>setRows(null));},[role]);
+ const [older,setOlder]=useState(false);
+ // A list already shown stays when one later reading does not come through, and the page says that it is older; a refusal replaces it.
+ const load=useCallback(()=>{if(role!=="storekeeper")return;requestsOnce("queue").then(v=>{setRows(v);setOlder(false);},(e:unknown)=>{const refused=[401,403].includes(Number((e as {status?:unknown}|null)?.status));setRows(o=>refused?null:o??null);setOlder(!refused);});},[role]);
  useEffect(load,[load]);
  useEffect(()=>{const id=setInterval(()=>{if(document.visibilityState==="visible")load();},30000);return ()=>clearInterval(id);},[load]);
  // S344: a requester's title line names their department: the unit of their own requests (stock request service, scope=mine).
@@ -208,7 +212,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
    vitalOut:Array.isArray(k.vitalOut)?(k.vitalOut as R[]).map(x=>({itemId:String(x.itemId??""),title:String(x.title??"")})):null,
    stockValue:k.stockValueMinor==null?null:String(k.stockValueMinor),stockValueCurrency:String(k.stockValueCurrency??""),
    byClass:Array.isArray(k.stockValueByCategory)?(k.stockValueByCategory as R[]).map(x=>[stockClassName(String(x.category??""),lang),Number(x.valueMinor??0)] as [string,number]):[]}),"stock");
-  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(x=>x.state==="ORDERED");return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};},"orders");
+  put(listRows("M21/procurement/office/orders?limit=100"),o=>{const ordered=o.filter(isOpenOrder);return {orders:ordered.length,ordersValue:ordered.length?sumMoney(ordered,"amountMinor"):null};},"orders");
   if(store){
    put(listRows("M22/stores/reports/expiry?limit=100"),e=>({expiring:e.length}),"expiring");
    put(listRows("M22/stores/adjustments?state=PENDING&limit=100"),x=>({adjPending:x.length}));
@@ -237,7 +241,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
  const rank=(r:StockRequestSummary)=>r.priority==="EMERGENCY"?0:r.priority==="URGENT"?1:2;
  const urgentFirst=(list:StockRequestSummary[]|null)=>list?[...list].sort((x,y)=>rank(x)-rank(y)||String(x.createdAt).localeCompare(String(y.createdAt))):null;
  const toPick=urgentFirst(rows?rows.filter(r=>r.status==="APPROVED"||r.status==="PART_ISSUED"):null),toIssue=urgentFirst(rows?rows.filter(r=>r.status==="PICKED"):null);
- const open=urgentFirst(rows?rows.filter(r=>r.status==="SUBMITTED"||r.status==="APPROVED"||r.status==="PICKED"||r.status==="PART_ISSUED"):null);
+ const open=urgentFirst(rows?rows.filter(stillToServe):null);
  const waitingText=(iso:string)=>{const ms=Date.now()-new Date(iso).getTime();if(!Number.isFinite(ms)||ms<0)return "—";
   const mins=Math.floor(ms/60000),h=Math.floor(mins/60),d=Math.floor(h/24);
   if(d>0)return lang==="fr"?`${d} j ${h%24} h`:`${d}d ${h%24}h`;
@@ -308,6 +312,7 @@ export function StockOfficeHome({user,area,profile}:{user:string|null;area:"M21"
   <div className={css.split}>
    <section className={cx(css.card,css.flush)} aria-label={w.tabs[role][tab]}>
     <Tabs label={w[role]} items={tabs} active={String(tab)} onChange={k=>setTab(+k)}/>
+    {older&&!!rows&&list!==undefined&&<Line>{staleWords(fr)}</Line>}
     {list===undefined?(HOME_QUEUES[role][tab]?<HomeQueue key={role+tab} q={HOME_QUEUES[role][tab]} lang={lang} caption={w.tabs[role][tab]}/>:<Empty>{w.missing+w.noList}</Empty>)
      :rows===null?<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This list could not be read. This does not mean it is empty."} onRetry={load}/>
      :list===null?<StateMessage kind="loading" lang={lang} message={lang==="fr"?"Chargement…":"Loading…"}/>

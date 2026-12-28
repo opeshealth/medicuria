@@ -48,23 +48,26 @@ public final class M32HttpConsentEvidencePort implements ConsentEvidencePort {
   tokens.put(facility,new Cached(t.group(1),now.plusSeconds(Math.min(lifetime-30,600))));
   return t.group(1);
  }
+ private static final Reply REFUSED=new Reply(Optional.empty(),false);
  /** Asks M32. Every failure is an empty answer, which refuses; a positive answer holds for 60 seconds. */
- @Override public Optional<Decision> evaluate(TrustedAccessContext actor,UUID patient,String capability,Instant now){
+ @Override public Optional<Decision> evaluate(TrustedAccessContext actor,UUID patient,String capability,Instant now){return reply(actor,patient,capability,now).decision();}
+ /** The same question. M32 always answers a decision with 200, so another status, no reply or an unreadable one is "unanswered", not a refusal. */
+ @Override public Reply reply(TrustedAccessContext actor,UUID patient,String capability,Instant now){
   var lines=policy.get(capability);
-  if(lines==null||actor==null||patient==null||now==null)return Optional.empty();
+  if(lines==null||actor==null||patient==null||now==null)return REFUSED;
   try{
    for(Policy p:lines){
    String query="subject="+patient+"&purpose="+encode(p.purpose())+"&recipient="+encode(p.recipient())+"&operation="+encode(p.operation());
    var request=HttpRequest.newBuilder(base.resolve("/api/v1/privacy/authorization/evaluate?"+query)).timeout(Duration.ofSeconds(4)).header("Accept","application/json").header("Authorization","Bearer "+token(actor.facilityId(),now)).GET().build();
    var response=http.send(request,HttpResponse.BodyHandlers.ofByteArray());
-   if(response.statusCode()!=200)return Optional.empty();
+   if(response.statusCode()!=200)return Reply.UNANSWERED;
    var body=PatientRegistryHttpHandler.parse(response.body());
-   if(Boolean.TRUE.equals(body.get("blocked")))return Optional.empty();
-   if(Boolean.TRUE.equals(body.get("allowed")))return Optional.of(new Decision(true,true,now.plusSeconds(60)));
+   if(Boolean.TRUE.equals(body.get("blocked")))return REFUSED;
+   if(Boolean.TRUE.equals(body.get("allowed")))return new Reply(Optional.of(new Decision(true,true,now.plusSeconds(60))),false);
    }
-   return Optional.empty();
-  }catch(InterruptedException e){Thread.currentThread().interrupt();return Optional.empty();}
-  catch(IOException|RuntimeException e){return Optional.empty();}
+   return REFUSED;
+  }catch(InterruptedException e){Thread.currentThread().interrupt();return Reply.UNANSWERED;}
+  catch(IOException|RuntimeException e){return Reply.UNANSWERED;}
  }
 
  /** Reads the capability lines of the policy file. A wrong or repeated line refuses the whole file. */

@@ -57,6 +57,15 @@ public class ServicePayments implements ServicePaymentGate {
   out.put("waits",inUse.getAsBoolean()&&core.scoped(a,()->FacilitySettingValues.number(core.jdbc,a.cell(),a.facility(),"M19",SESSIONS_WAIT))==1);
   return out;
  }
+ /**
+  * One ordered laboratory test for the laboratory's Accept panel (drawing 6: "Payment: cleared"), by the same rule as {@link #states}: insurance, credit and exemption count.
+  * In the words this address has always used; INSURED and EXEMPT are new. The money side only: nobody is asked who may pay later.
+  */
+ public Map<String,Object> labTest(OperationWorkflow.Actor a,UUID item){
+  if(!a.permissions().contains("m19:lab_price_read"))a.require("m19:read");
+  String state=core.scoped(a,()->find(a,"LAB_TEST",List.of(item))).getFirst().state();
+  return Map.of("paymentState",switch(state){case "NOT_PAID"->"UNPAID";case "NO_PRICE"->"UNPRICED";case "NOT_CHARGED"->"NOT_CAPTURED";default->state;});
+ }
  /** One ordered service and what billing holds of it. {@code open}: its patient and the time it was ordered, while it is not settled; null when billing does not hold it. */
  private record Found(UUID ref,String state,Asked open){}
  private record Asked(UUID patient,Timestamp ordered){}

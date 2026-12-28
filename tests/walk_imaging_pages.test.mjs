@@ -115,3 +115,58 @@ test("the receipt of a report is confirmed inside the open report, for the verif
  assert.match(part("waitingReceipt"),/screen==="M12-S01"&&r\.status==="VERIFIED"/);
  assert.match(part("reportText"),/waitingReceipt\(r\)/);assert.match(part("reportText"),/acknowledge\(waiting\)/);
 });
+
+// The buttons of the imaging pages (27 December 2026): one examination offers its next step, the other steps follow the job's right, nothing is dead.
+{
+const read=f=>readFileSync(new URL("../apps/web/"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
+const detail=read("components/record-detail/ImagingRequestDetail.tsx"),pages=read("components/imaging-drawn/ImagingDrawnPages.tsx"),kit=read("components/imaging-drawn/ReportKit.tsx"),
+ bench=read("components/imaging/ImagingWorkbench.tsx"),extras=read("components/imaging-drawn/DrawnExtras.tsx"),access=read("lib/app-shell/viewer-access.ts"),rights=read("lib/app-shell/module-status.mjs");
+
+test("each step on an examination asks for the right the service asks for",()=>{
+ for(const [name,right] of [["Acquire","acquire"],["Schedule","schedule"],["Report","report"],["Viewer","pacs-launch"],["Request","request"],["Cancel","cancel"]]){
+  assert.ok(rights.includes(`"read.imaging${name}":["clinical",["imaging:${right}"]]`),name);
+  assert.ok(access.includes(`"imaging${name}"`),name);
+ }
+ assert.equal(typeof featureStatuses,"function");
+});
+
+test("the page of one examination offers the next step and never two main buttons",()=>{
+ assert.equal((detail.match(/<StepButton primary/g)??[]).length,1);
+ assert.doesNotMatch(detail,/button-primary/);
+ // The step opens its form with this examination chosen.
+ assert.match(detail,/onClick=\{take\}/);assert.match(detail,/const take=\(\)=>carry\(/);
+ // The doctor cancels; the scan room reschedules and logs repeats; only the radiologist amends.
+ assert.match(detail,/!role&&mayCancel&&!done&&link\("M12-S03",x\.cancel/);
+ assert.match(detail,/mayAcquire&&!mayVerify&&done&&<FormButton/);
+ assert.match(detail,/mayVerify&&last\?\.status==="VERIFIED"&&link\("M12-S06",x\.amend/);
+ assert.match(detail,/step\?\.screen!=="M12-S03"/,"booking is not offered twice");
+});
+
+test("the time of a rejected image is not called the time of the order",()=>{
+ assert.match(detail,/label:x\.recordedAt,render:v=>when\(v\.recordedAt\)/);assert.match(detail,/recordedAt:"Recorded"/);assert.match(detail,/recordedAt:"Noté le"/);
+});
+test("the page shows what the service knows of the examination",()=>{
+ for(const field of ["requesterId","vettingProtocol","arrivedAt","releasedAt","arrivalScreenings","screeningReview","criticalAlerts","repeatRejects","measurements","performedBy","contrastGiven","ctdiVolMgy"])assert.ok(detail.includes(field),field);
+});
+
+test("documents: only those the request can fill, with names and never a reference",()=>{
+ assert.match(kit,/patientId:patient,requesterId:requester/);
+ assert.match(kit,/lines\.length\?\[\{k,/);
+ assert.match(kit,/imaged&&pacsHref&&/,"the viewer is offered only where the job may open it");
+ assert.match(kit,/<Link className="button-secondary b" href=\{pacsHref\} onClick=\{onViewer\}/,"the examination is carried to the viewer page");
+});
+
+test("the request sheet offers a step only to the job that holds its right",()=>{
+ for(const guard of ["mayVerify&&!screeningDone(detail)","maySchedule&&screeningDone(detail)","mayAcquire&&screeningDone(detail)","mayView&&imaged","mayReport&&imaged","mayRequest&&screen!==\"M12-S02\""])assert.ok(bench.includes("{"+guard),guard);
+ assert.match(extras,/label=\{\["Cancel order","Annuler la demande"\]\} icon=\{Ban\} href=\{screenPath\("M12-S03"\)\} onGo=\{onGo\}/);
+});
+
+test("lists: a booking opens its order, a patient opens their history, a machine reports its own fault, Resume works",()=>{
+ assert.match(pages,/b\.requestId&&<GoButton row href=\{recordPath\("imagingRequest",b\.requestId\)/);
+ assert.match(pages,/pickButton\(t\.open,Eye,\(\)=>\{setOpenId\(id\)/);
+ assert.match(pages,/<MaintenanceForm chosen=\{picked\.machineId\}/);
+ assert.match(pages,/recordPath\("imagingRequest",lastOpenedRequest\(\)\)/);
+ assert.match(bench,/addEventListener\(SESSION_RESET,event=>\{if\(!samePersonReset\(event\)\)opened="";/,"forgotten when somebody else signs in");
+ assert.match(pages,/"Un autre jour":"Another day"/);
+});
+}

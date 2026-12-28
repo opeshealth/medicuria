@@ -11,7 +11,7 @@ import {Ban,Building2,CalendarClock,Check,CircleCheck,RefreshCw,TriangleAlert,Us
 import {InFrontDialog,Field,StateMessage} from "../dashboards/kit";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useFacilityProfile,showTime} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
@@ -53,7 +53,7 @@ export function MyNursingTasks({heading=true,limit=50,onChanged}:{
   setBusy(kind+str(task.taskId));setError("");setNotice("");
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/"+kind,{commandId:cmds.id(kind,inputs),expectedVersion:Number(task.version)});
   setBusy("");
-  if(!r.ok){setError(t.refused+say(r.error));if(r.error==="version_conflict")setTick(n=>n+1);return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,say(r.error)));if(r.error==="version_conflict")setTick(n=>n+1);return;}
   cmds.done(kind,inputs);setNotice(kind==="accept"?t.accepted:t.recordedDone);setTick(n=>n+1);onChanged?.();
  };
  const recordNotDone=async()=>{
@@ -63,7 +63,7 @@ export function MyNursingTasks({heading=true,limit=50,onChanged}:{
   const inputs={task:str(task.taskId),version:task.version,reason:notDone.reason,note};
   setNotDone({...notDone,busy:true,error:""});
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/not-done",{commandId:cmds.id("not-done",inputs),expectedVersion:Number(task.version),reasonCode:notDone.reason,...(note?{note}:{})});
-  if(!r.ok){setNotDone(x=>x&&{...x,busy:false,error:t.refused+say(r.error)});if(r.error==="version_conflict")setTick(n=>n+1);return;}
+  if(!r.ok){setNotDone(x=>x&&{...x,busy:false,error:refusedWith(t.refused,r.error,say(r.error))});if(r.error==="version_conflict")setTick(n=>n+1);return;}
   cmds.done("not-done",inputs);setNotDone(null);setNotice(t.recordedNotDone);setTick(n=>n+1);onChanged?.();
  };
 

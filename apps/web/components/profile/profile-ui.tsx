@@ -59,7 +59,7 @@ export const KIND_LABEL:Record<string,Record<Lang,string>>={
  CERTIFICATE:{en:"Certificate",fr:"Certificat"},QUALIFICATION:{en:"Qualification",fr:"Diplôme"},SPECIALITY:{en:"Speciality",fr:"Spécialité"}};
 const STATUS:Record<string,Record<Lang,string>>={
  PENDING:{en:"Pending verification",fr:"En attente de vérification"},VERIFIED:{en:"Verified",fr:"Vérifié"},REJECTED:{en:"Rejected",fr:"Refusé"},
- WITHDRAWN:{en:"Withdrawn",fr:"Retiré"},ONBOARDING:{en:"Onboarding",fr:"En cours d’intégration"},ACTIVE:{en:"Active",fr:"Actif"},
+ WITHDRAWN:{en:"Withdrawn",fr:"Retiré"},ONBOARDING:{en:"Onboarding",fr:"En intégration"},ACTIVE:{en:"Active",fr:"Actif"},
  SUSPENDED:{en:"Suspended",fr:"Suspendu"},TERMINATED:{en:"Ended",fr:"Terminé"},MONTHLY:{en:"Monthly",fr:"Mensuel"},HOURLY:{en:"Hourly",fr:"Horaire"},
  ISSUED:{en:"Issued",fr:"Délivré"},SERVING:{en:"Signed, in force",fr:"Signé, en vigueur"},ACK:{en:"Acknowledged",fr:"Pris en compte"},DONE:{en:"Done",fr:"Effectué"},
  CLEARED:{en:"Cleared",fr:"Soldé"},RECOVERING:{en:"Being recovered",fr:"En recouvrement"},ARCHIVED:{en:"Archived",fr:"Archivé"},SUPERSEDED:{en:"Replaced",fr:"Remplacé"},ENDED:{en:"Ended",fr:"Terminé"},CLOSED:{en:"Closed",fr:"Clôturé"}};

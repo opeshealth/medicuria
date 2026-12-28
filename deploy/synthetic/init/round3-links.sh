@@ -263,6 +263,17 @@ if ! grep -q '^medicuria-synthetic-m01-portal|' "$OUT/issuer/service_clients"; t
 fi
 chown 10001:10001 "$OUT/clinical-core/m01_portal_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
 
+# A recorded death, and a merged or restored record, reach theatre, the blood bank and transport (the same two relays): one principal with
+# m37:patient_facts only, and its grant in the operations service.
+if ! grep -q '^medicuria-synthetic-m01-operations|' "$OUT/issuer/service_clients"; then
+  S=$(hex); A=$(uuid); mkdir -p "$OUT/clinical-core"; touch "$OUT/clinical-core/service.env"; nl "$OUT/clinical-core/service.env"
+  printf 'medicuria-synthetic-m01-operations|%s|medicuria-synthetic-operations|%s|%s|m37:patient_facts|%s\n' "$S" "$CELL" "$FACILITY" "$A" >> "$OUT/issuer/service_clients"
+  printf '%s' "$S" > "$OUT/clinical-core/m01_operations_client_secret"
+  printf "export MEDICURIA_M01_OPERATIONS_SERVICE_ACTOR_ID='%s'\n" "$A" >> "$OUT/clinical-core/service.env"
+  printf '%s|m37:patient_facts\n' "$A" >> "$OUT/seed/ops_grants.txt"
+fi
+chown 10001:10001 "$OUT/clinical-core/m01_operations_client_secret" "$OUT/clinical-core/service.env" 2>/dev/null || true
+
 # A merged or restored patient record is told to the programmes service (clinical-core PatientOhnMergeRelay): its own principal with
 # programmes:outbox:command only. Nothing leaves the hospital by this: the notice waits in the exchange until two people activate a connection there.
 if ! grep -q '^medicuria-synthetic-m01-programmes|' "$OUT/issuer/service_clients"; then

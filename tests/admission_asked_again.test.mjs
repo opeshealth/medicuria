@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {resultsDoctor} from "../apps/web/lib/beds/stay-reason.ts";
 import {admissionAgain,admissionNow} from "../apps/web/lib/beds/admission-again.ts";
 
 const E="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",W1="11111111-1111-4111-8111-111111111111",W2="22222222-2222-4222-8222-222222222222",D1="33333333-3333-4333-8333-333333333333",D2="44444444-4444-4444-8444-444444444444";
@@ -26,6 +27,18 @@ test("the words name each change, and say that the doctor stays when none is cho
  assert.match(admissionAgain(was,{wardId:W1,ward:"Medicine",reason:"Malaria",doctorId:D2},"en"),/replaced by the one you chose/);
  const same=admissionAgain(was,{wardId:W1,ward:"Medicine",reason:"Malaria",doctorId:D1},"fr");
  assert.match(same,/Rien n’est encore envoyé/);assert.doesNotMatch(same,/passe de/);assert.match(same,/reste le même/);
+});
+test("the ward says who gets the results when it named another doctor than the visit",async()=>{
+ assert.equal(resultsDoctor({responsibleDoctorId:D1,visitDoctorId:D2}),D2);
+ for(const d of [null,{responsibleDoctorId:D1},{responsibleDoctorId:D1,visitDoctorId:D1.toUpperCase()}])assert.equal(resultsDoctor(d),null);
+ const beside={...waiting,["stay-details/"+E]:{revision:2,details:{admissionReason:"Malaria",responsibleDoctorId:D1,visitDoctorId:D2},requestedReason:null}};
+ const was=await admissionNow(service(beside),E),now={wardId:W1,ward:"Medicine",reason:"Malaria"};
+ assert.equal(was.resultsDoctorId,D2);
+ assert.match(admissionAgain(was,{...now,doctorId:D1},"en"),/Results go to another doctor now/);assert.match(admissionAgain(was,{...now,doctorId:D1},"fr"),/Les résultats vont actuellement/);
+ assert.doesNotMatch(admissionAgain(was,{...now,doctorId:""},"en"),/Results go/);
+ const web=f=>readFileSync(new URL("../apps/web/components/wards-maternity/"+f,import.meta.url),"utf8");
+ for(const f of ["InpatientRecord.tsx","WardsHome.tsx"]){assert.match(web(f),/resultsDoctor\(/,f);assert.match(web(f),/RESULTS_GO_TO/,f);}
+ assert.match(web("WardDialogs.tsx"),/responsibleDoctorSeenId:\(v\.doctor\?d\?\.visitDoctorId:null\)\?\?d\?\.responsibleDoctorId\?\?null/);
 });
 test("the form asks before its first write and keeps the doctor",()=>{
  const s=readFileSync(new URL("../apps/web/components/wards-maternity/WardDialogs.tsx",import.meta.url),"utf8").replace(/\r\n/g,"\n");

@@ -2,7 +2,7 @@
 /** Identifiers, contacts, addresses and aliases of a patient. An entry is retired with a reason, not erased. */
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {clientIntents,requestIntent,uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {containDialogFocus,focusDialogCancel} from "../../lib/ui/dialog";
 
 import {RefusalState} from "../app-shell/RefusalState";
@@ -76,7 +76,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{attributeId:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==id)return false;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return false;}
+   if(!r.ok){if(!rejected(r.status))setNotice(refusedMessage(t.refused,r.error,lang));return false;}
    if(!r.data||!uuid.test(r.data.attributeId)||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return false;}
    const readback=await load();if(activePatient.current!==id||denied.current)return false;
    const saved=readback?.find(item=>item.attributeId===r.data.attributeId&&item.kind===f.kind&&(item.code??"")===(payload.code??"")&&Object.entries(payload).filter(([key])=>!["kind","code"].includes(key)).every(([key,value])=>item.fields[key]===value));
@@ -91,7 +91,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   const body={...payload,commandId:commandId(route,payload)};pendingCommand.current=true;setBusy(true);setNotice("");
   try{const r=await bff<{status:string;replay:boolean}>("registry","POST",route,{body});
    if(epoch!==generation.current||activePatient.current!==patient)return;
-   if(!r.ok){if(!rejected(r.status))setNotice(t.refused+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!rejected(r.status))setNotice(refusedMessage(t.refused,r.error,lang));return;}
    if(r.data?.status!=="RETIRED"||typeof r.data.replay!=="boolean"){setNotice(copy.unknown);return;}
    const readback=await load();if(activePatient.current!==patient||denied.current)return;
    if(!readback||readback.some(item=>item.attributeId===id)){setNotice(copy.unknown);return;}
@@ -109,7 +109,7 @@ export function PatientAttributesPanel({patientId,lang,editable,onGuardReady}:{p
   </dialog>
   <div aria-live="polite">{notice&&<p className={styles.notice} role="status">{notice}</p>}</div>
   {dirty&&ready&&<p role="status">{copy.dirty}</p>}
-  {failed?<div role="alert"><RefusalState kind="unreachable"/>{!denied.current&&<button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{copy.retry}</button>}</div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
+  {failed&&denied.current?<p className={styles.muted} role="status">{t.unavailable}</p>/* a refusal is not an outage */:failed?<div role="alert"><RefusalState kind="unreachable"/><button type="button" disabled={busy} onClick={()=>void load()}><RefreshCw className={ps.icon} size={20} aria-hidden="true"/>{copy.retry}</button></div>:ready&&items&&(!items.length?<p className={styles.muted}>{t.none}</p>:
    <ul>{items.map(i=><li key={i.attributeId}>{t[i.kind]}{i.code?" · "+i.code:""} · <bdi>{describe(i)}</bdi>{editable&&<> <button className={act.secondary} type="button" disabled={busy} onClick={()=>void retire(i.attributeId)}><Archive className={ps.icon} size={20} aria-hidden="true"/>{t.retire}</button></>}</li>)}</ul>)}
   {editable&&!failed&&<fieldset disabled={busy||!ready}>
    <Text id="at-why" label={t.reason} value={ready?why:""} onChange={value=>{setWhy(value);setNotice("");}}/>
@@ -162,7 +162,7 @@ export function AttributeCodeGovernance({lang}:{lang:Lang}){
   const plain={reasonCode:g.reasonCode,...body},intent=requestIntent("POST","registry/"+route,plain),commandId=clientIntents.id(intent);
   try{const r=await bff("registry","POST",route,{body:{commandId,...plain},idempotencyKey:commandId});
    clientIntents.settle(intent,r.status);
-   setNotice(r.ok?t.saved:t.refused+serverMessage(r.error,lang));if(r.ok)await load();
+   setNotice(r.ok?t.saved:refusedMessage(t.refused,r.error,lang));if(r.ok)await load();
   }finally{setBusy(false);}
  };
  return <div className={styles.panel} data-m01-code-governance="">

@@ -4,7 +4,7 @@
  * manager), drawn as the drawing does: welcome block with three big buttons, four count tiles, then the lists of that role.
  * The case lists are read live from the M14 endpoints (theatre-data.ts). The sterilisation tiles and cycles are read from the M14 sterilisation service. No patient, set or cycle is ever made up. M14 is a gated module and stays dark until it is switched on.
  */
-import {Box,Calendar,CalendarCheck,CalendarPlus,Droplets,Flame,ListChecks,Package,PlayCircle,ShieldCheck,TriangleAlert,Wrench,BedDouble} from "lucide-react";
+import {Box,Calendar,CalendarCheck,CalendarPlus,Droplets,Flame,ListChecks,Package,PlayCircle,ShieldCheck,TriangleAlert,Wrench,BedDouble,RotateCw,Settings} from "lucide-react";
 import Link from "next/link";
 import {useMemo} from "react";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -18,13 +18,15 @@ import {Bars,Card,Empty,Kpis,Pill,Table,glassClass,type PillTone} from "../drawn
 import {DueRow,Grid2,Hero,HeroLink,Stack,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
 import {TheatreShell} from "./TheatreShell";
+import {CaseDeceased} from "./CaseDeceased";
+import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {CaesareanCalls} from "../wards-maternity/CaesareanCalls";
 import {THEATRE_ROUTES,cyclePath} from "./theatre-routes";
 import {useCssdHome} from "./TheatreCssd";
 import {dash,screenForState,useTheatreCases,useTheatreSummary,URGENCY,type CaseRow,type TheatreRole} from "./theatre-data";
 
 const roleWord:Record<TheatreRole,[string,string]>={nurse:["Theatre nurse","Infirmière de bloc"],surgeon:["Surgeon","Chirurgien"],anaesthetist:["Anaesthetist","Anesthésiste"],recovery:["Recovery nurse","Infirmière de réveil"],cssd:["Sterilisation technician","Technicien de stérilisation"],manager:["Ward manager","Responsable de service"]};
-const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"?"info":s==="RECOVERY"||s==="BOOKED"?"waiting":"idle";
+const stateTone=(s:string):PillTone=>s==="PRE_OP_VERIFIED"?"done":s==="IN_PROCEDURE"||s==="BOOKED"?"info":s==="RECOVERY"?"waiting":"idle";
 
 /** An emergency booked without a room or a time yet: nobody sees it on a day's list, so the home names it first. */
 const noRoomYet=(c:CaseRow)=>c.state==="PROPOSED"&&c.priority==="EMERGENCY";
@@ -33,7 +35,8 @@ const noRoomYet=(c:CaseRow)=>c.state==="PROPOSED"&&c.priority==="EMERGENCY";
 export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}){
  const profile=useFacilityProfile();
  const [lang]=useShellLanguage();const l:L=lang==="fr"?"fr":"en";const w=(s:string)=>w13(l,s);
- const {phase,setPhase,open,config,load}=useTheatreCases();
+ const {phase,setPhase,open,config,configRead,load}=useTheatreCases();
+ const mayPropose=useMayRead("theatreSettingsPropose"),mayApprove=useMayRead("theatreSettingsApprove");
  const identities=usePatientIdentities(open.map(c=>c.patientRef));
  const who=(ref:string)=>patientLabel(identities[ref],l);
  const proc=(code:string)=>{const r=config.find(x=>x.kind==="PROCEDURE"&&x.code===code);return r?(l==="fr"?r.labelFr:r.labelEn):dash(code);};
@@ -62,6 +65,10 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
   const tile=(st:string)=>busyCssd?"…":cssd.sets.phase==="ready"?(by[st]??0):"—";
   const cycleWord=(s:string)=>s==="RUNNING"?w("Running"):s==="RELEASED"?w("Released"):s==="FAILED"?w("Failed"):s==="RECALLED"?w("Recalled"):pick(l,"Waiting for release","En attente de libération");
   const cssdOff=cssd.sets.phase==="dark"?pick(l,"Theatre is not switched on at this hospital.","Le bloc opératoire n'est pas activé dans cet hôpital."):undefined;
+  // A list that was refused or not read is never shown as an empty one.
+  const unread=(p:string)=>p==="denied"?pick(l,"You do not have access to sterilisation records. Ask your administrator.","Vous n'avez pas accès aux dossiers de stérilisation. Adressez-vous à votre administrateur.")
+   :p==="unauth"?pick(l,"Sign in to continue.","Connectez-vous pour continuer."):pick(l,"This list could not be read. This does not mean it is empty.","Cette liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.");
+  const again=(p:string,reload:()=>void)=>p==="unavailable"?<div className="cx-row"><button type="button" className="button-secondary b" onClick={reload}><RotateCw aria-hidden="true"/><span>{pick(l,"Try again","Réessayer")}</span></button></div>:null;
   const active=cyc.filter(c=>c.state==="RUNNING"||c.state==="CHECK");
   return frame(<>
   <Hero welcome={w("Welcome back,")} name={user??undefined} role={roleLine+" · "+dateLine}>
@@ -73,10 +80,10 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
    {key:"clean",icon:Droplets,label:w("To clean"),value:tile("DIRTY"),tone:"warn",href:THEATRE_ROUTES.sets},{key:"pack",icon:Package,label:w("To pack"),value:tile("CLEAN"),href:THEATRE_ROUTES.sets},
    {key:"ster",icon:Flame,label:w("To sterilise"),value:tile("PACKED"),href:THEATRE_ROUTES.sets},{key:"ready",icon:ShieldCheck,label:w("Sterile and ready"),value:tile("STERILE"),tone:"ok",href:THEATRE_ROUTES.sets}]}/>
   <Stack>
-   <Card id="th-cycles" title={w("Cycles")}>{cssd.cycles.phase==="loading"?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>:active.length===0?<Empty>{w("Nothing here.")}</Empty>
+   <Card id="th-cycles" title={w("Cycles")}>{cssd.cycles.phase==="loading"?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>:cssd.cycles.phase!=="ready"?<><Empty>{unread(cssd.cycles.phase)}</Empty>{again(cssd.cycles.phase,()=>void cssd.cycles.reload())}</>:active.length===0?<Empty>{w("Nothing here.")}</Empty>
     :<Table caption={w("Cycles")} cols={[w("Cycle"),w("Steriliser"),w("Sets"),w("State"),""]} rows={active.map(c=>({key:c.cycleId,cells:[<b key="c">{c.code}</b>,c.sterilizerName,c.setIds.length,cycleWord(c.state),
      <Link key="o" className="button-secondary b" href={cyclePath(c.cycleId)}><Flame aria-hidden="true"/><span>{w("Open")}</span></Link>]}))}/>}</Card>
-   <Card id="th-stages" title={w("Sets by stage")}>{busyCssd?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>
+   <Card id="th-stages" title={w("Sets by stage")}>{busyCssd?<Empty icon={false}>{pick(l,"Loading…","Chargement…")}</Empty>:cssdOff?<Empty>{cssdOff}</Empty>:cssd.sets.phase!=="ready"?<><Empty>{unread(cssd.sets.phase)}</Empty>{again(cssd.sets.phase,()=>void cssd.sets.reload())}</>
     :Object.keys(by).length===0?<Empty>{w("Nothing here.")}</Empty>:<Bars label={w("Sets by stage")} data={[["DIRTY",w("To clean")],["CLEAN",w("To pack")],["PACKED",w("To sterilise")],["LOADED",w("In steriliser")],["STERILE",w("Sterile and ready")],["ISSUED",w("Issued to theatre")]].map(([k,label])=>[label,by[k]??0] as [string,number])}/>}</Card>
   </Stack></>);
  }
@@ -96,12 +103,18 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
  const loadingWords=pick(l,"Loading the theatre list…","Chargement de la liste du bloc…");
  const byRoom=new Map<string,number>();
  for(const c of todays){const k=room(c.roomCode)??pick(l,"Not yet in a room","Pas encore de salle");byRoom.set(k,(byRoom.get(k)??0)+1);}
+ // A new hospital: without a room and a procedure in force no operation can be booked, so the home says it first and who puts it right.
+ const inForce=(kind:string)=>config.some(x=>x.kind===kind&&(x.status??"ACTIVE")==="ACTIVE");
+ const notSetUp=!busy&&configRead&&!(inForce("ROOM")&&inForce("PROCEDURE"));
  return frame(<>
   {head(<>
    <HeroLink icon={PlayCircle} primary label={w("Next case")} href={next?openHref(next):screenPath("M14-S01")}/>
    <HeroLink icon={Calendar} label={w("Theatre list")} href={screenPath("M14-S01")}/>
    {third}
   </>)}
+  {notSetUp&&<div className="tbb" role="status"><div><b>{pick(l,"Theatre is not set up yet.","Le bloc opératoire n’est pas encore configuré.")}</b>{" "}<span>{pick(l,"No operation can be booked before the rooms and the procedures are in force. In Theatre settings one person proposes the usual list and another person approves it.","Aucune opération ne peut être programmée avant que les salles et les actes soient en vigueur. Dans la configuration du bloc, une personne propose la liste habituelle et une autre l’approuve.")}</span></div>
+   {(mayPropose||mayApprove)&&<Link className="button-secondary b" href={screenPath("M14-S01")+"?view=settings"}><Settings aria-hidden="true"/><span>{w("Theatre settings")}</span></Link>}</div>}
+  {!busy&&!configRead&&<p className="fnote" role="status">{pick(l,"The names of the rooms and procedures could not be read: their codes are shown.","Les noms des salles et des actes n’ont pas pu être lus : leurs codes sont affichés.")}</p>}
   {/* PATIENT SAFETY: the labour ward's calls for a caesarean (14-wards-maternity "Send to theatre"), until the birth is recorded */}
   <CaesareanCalls l={l} canBook={role==="surgeon"||role==="manager"}/>
   <Kpis label={w("Cases today")} items={[
@@ -112,7 +125,7 @@ export function TheatreRoleHome({role,user}:{role:TheatreRole;user?:string|null}
   <Stack>
    <Card id="th-today" title={w("Today’s theatre list")}>
     {busy?<Empty icon={false}>{loadingWords}</Empty>:todays.length===0?<Empty>{w("Nothing here.")}</Empty>:<Table caption={w("Today’s theatre list")} cols={[w("Time"),w("Patient"),w("Procedure"),w("Room"),w("State"),""]} rows={[...todays].sort((a,b)=>String(a.scheduledStart).localeCompare(String(b.scheduledStart))).map(c=>({key:c.caseId,urgent:c.priority==="EMERGENCY",cells:[
-     when(c),<b key="p">{who(c.patientRef)}</b>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
+     when(c),<><b>{who(c.patientRef)}</b><CaseDeceased of={c} lang={l}/></>,<>{proc(c.procedureCode)}{c.priority==="EMERGENCY"?<> <Pill tone="urgent">{w("Emergency")}</Pill></>:c.priority==="URGENT"?<> <Pill tone="waiting">{w("Urgent")}</Pill></>:null}</>,room(c.roomCode)??"—",<Pill key="s" tone={stateTone(c.state)}>{stateWord(c.state)}</Pill>,openBtn(c)]}))}/>}
    </Card>
    <Grid2>
     <Card id="th-missing" title={w("Missing before theatre")}>

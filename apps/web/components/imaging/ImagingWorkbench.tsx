@@ -1,11 +1,14 @@
 "use client";
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone} from "../../lib/status-colours";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {serviceWords} from "../../lib/service-words";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw8";
 import {OfferedImagingPicker} from "./OfferedImagingPicker";
-import {serverMessage as generalMessage,stateLabel} from "../../lib/clinical/server-message";
+import {FirstDayLink} from "../facility-configuration/FirstDayLink";
+import {serverMessage as generalMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
+import {SESSION_RESET,samePersonReset} from "../../lib/ui/forget-on-new-person";
 import {announceQueueChanged} from "../../lib/billing-and-cashier/queue-events";
 import {imagingMessage} from "../../lib/imaging/messages";
 const serverMessage=(code:unknown,lang:string)=>imagingMessage(code,lang)??generalMessage(code,lang);
@@ -80,7 +83,7 @@ const ATTEMPT_METHODS=["PHONE","PAGER","IN_PERSON","SECURE_MESSAGE"],ATTEMPT_OUT
 /** What the scan room heard from the patient, for the radiologist who decides. */
 const ARRIVAL_WORDS:Record<string,[string,string]>={PREGNANCY:["Could be pregnant","Grossesse possible"],IMPLANT_OR_METAL:["Implant or metal in the body","Implant ou métal dans le corps"],KIDNEY_FUNCTION_CHECKED:["Kidney function checked","Fonction rénale vérifiée"],
  Yes:["Yes","Oui"],No:["No","Non"],"Not applicable":["Does not apply","Sans objet"],"Not needed":["Not needed","Non requise"]};
-function ArrivalAnswers({a,by,lang}:{a:ArrivalScreening;by:string;lang:Locale}){
+export function ArrivalAnswers({a,by,lang}:{a:ArrivalScreening;by:string;lang:Locale}){
  const w=(v:unknown)=>ARRIVAL_WORDS[String(v)]?.[lang==="fr"?1:0]??String(v),fr=lang==="fr",yn=(v:boolean|null|undefined)=>w(v?"Yes":"No");
  return <><h3>{fr?"Réponses à l’arrivée":"Answers at arrival"}</h3><p className="form-note">{by}{a.recordedAt?" · "+showTime(a.recordedAt):""}</p><dl className="kv">
   {Object.entries(a.answers??{}).map(([k,v])=><div key={k}><dt>{w(k)}</dt><dd>{w(v)}</dd></div>)}
@@ -107,7 +110,7 @@ const dict={
   ackTitle:"Confirm receipt of this report?",ackBody:"You confirm that you have read the verified report of {study} for {patient}.",ackCritical:" It reports a critical finding: act on it now.",
   who:"Patient and visit",pickBoth:"Choose the patient and the visit.",exam:"Examination",otherExam:"Examination not in the list",procSystem:"Coding system",procCode:"Examination code",procDisplay:"Examination name",
   indication:"Clinical question",contrast:"Contrast required",yes:"Yes",no:"No",
-  noProtocol:"No safety screening questions are approved for this hospital yet, so a request cannot be sent. Ask the imaging lead.",pickModality:"Choose the modality to see its safety screening questions.",
+  noProtocol:"The safety questions asked before an examination are not in force yet, so a request cannot be sent. A radiologist proposes them and the head radiologist approves them, on First-day clinical set-up.",pickModality:"Choose the modality to see its safety screening questions.",
   screenOutcome:"Screening result",cleared:"Cleared: every answer was checked and no risk was found",referred:"Needs review by a radiologist",notCleared:"Not cleared: a risk was found (review required)",unknownOutcome:"Unknown: an answer could not be obtained (review required)",
   answerEach:"Answer every safety question. Write what the patient or the record says; if it cannot be found out, write that.",chooseOutcome:"Choose the screening result. Nothing is cleared by default.",
   sendRequest:"Send imaging request",
@@ -154,7 +157,7 @@ const dict={
   ackTitle:"Confirmer la réception de ce compte rendu ?",ackBody:"Vous confirmez avoir lu le compte rendu vérifié de {study} pour {patient}.",ackCritical:" Il signale une découverte critique : agissez maintenant.",
   who:"Patient et séjour",pickBoth:"Choisissez le patient et le séjour.",exam:"Examen",otherExam:"Examen absent de la liste",procSystem:"Système de codage",procCode:"Code de l'examen",procDisplay:"Nom de l'examen",
   indication:"Question clinique",contrast:"Produit de contraste requis",yes:"Oui",no:"Non",
-  noProtocol:"Aucune question de dépistage de sécurité n'est encore approuvée pour cet hôpital ; une demande ne peut donc pas être envoyée. Adressez-vous au responsable de l'imagerie.",pickModality:"Choisissez la modalité pour voir ses questions de dépistage de sécurité.",
+  noProtocol:"Les questions de sécurité posées avant un examen ne sont pas encore en vigueur : une demande ne peut pas être envoyée. Un radiologue les propose et le radiologue responsable du service les approuve, sur la page Mise en service clinique.",pickModality:"Choisissez la modalité pour voir ses questions de dépistage de sécurité.",
   screenOutcome:"Résultat du dépistage",cleared:"Validé : chaque réponse a été vérifiée, aucun risque trouvé",referred:"À relire par un radiologue",notCleared:"Non validé : un risque a été trouvé (relecture requise)",unknownOutcome:"Inconnu : une réponse n'a pas pu être obtenue (relecture requise)",
   answerEach:"Répondez à chaque question de sécurité. Notez ce que disent le patient ou le dossier ; si l'information est introuvable, notez-le.",chooseOutcome:"Choisissez le résultat du dépistage. Rien n'est validé par défaut.",
   sendRequest:"Envoyer la demande d'imagerie",
@@ -203,7 +206,7 @@ const decimalOk=(v:string)=>!v.trim()||DECIMAL.test(v.trim().replace(",","."));
 const decimal=(v:string)=>v.trim().replace(",",".");
 const screeningDone=(r:Row)=>r.screeningState==="CLEARED"||r.screeningState==="REVIEW_APPROVED";
 const URGENCY:Record<string,number>={STAT:0,ASAP:1,URGENT:2,ROUTINE:3};
-const priorityTone=(p:string):Tone|undefined=>p==="STAT"?"urgent":p==="ASAP"||p==="URGENT"?"warning":undefined;
+const priorityTone=(p:string):Tone|undefined=>badgeTone(p);
 /** Most urgent first; the service order (longest waiting first) is kept inside one priority. */
 const urgentFirst=<T extends {priority:string}>(rows:T[])=>rows.map((r,i)=>[r,i] as const).sort((a,b)=>(URGENCY[a[0].priority]??9)-(URGENCY[b[0].priority]??9)||a[1]-b[1]).map(x=>x[0]);
 /** Staff write a reason in their own words; the service stores it as a code. */
@@ -215,6 +218,11 @@ const stateKey=(r:Row)=>r.cancelledAt?"CANCELLED":r.lifecycleState;
 let carried:{id:string;expires:number}|null=null;
 export const carry=(id:string)=>{carried={id,expires:Date.now()+60_000};};
 export const takeCarried=()=>{const value=carried;carried=null;return value&&value.expires>=Date.now()?value.id:"";};
+/** The last examination this person opened, for "Resume" on the home page. In memory only, and forgotten when somebody else signs in. */
+let opened="";
+export const rememberOpened=(id:string)=>{opened=id;};
+export const lastOpenedRequest=()=>opened;
+if(typeof window!=="undefined")window.addEventListener(SESSION_RESET,event=>{if(!samePersonReset(event))opened="";});
 const plainClick=(event:ReactMouseEvent)=>!event.defaultPrevented&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
 /** Drawing 8 status tabs (.tabs, button.on, "Label n"), keeping the tab roles and arrow keys that the tab panels rely on. */
 function ImTabs<K extends string>({tabs,active,onChange,label,idPrefix}:{tabs:readonly {key:K;label:string;count?:number;icon?:LucideIcon}[];active:K;onChange:(key:K)=>void;label:string;idPrefix:string}){
@@ -242,7 +250,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [protocols,setProtocols]=useState<ConfigRow[]|null>(null),[definitions,setDefinitions]=useState<ConfigRow[]|null>(null),[templates,setTemplates]=useState<ConfigRow[]|null>(null);
  const [failures,setFailures]=useState<Record<string,ReadFailure|null>>({});
  const [loadedDetail,setDetail]=useState<Detail|null>(null),[viewer,setViewer]=useState<ViewerAnswer|null>(null);
- const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify");
+ const mayBook=useMayRead("imagingBook"),mayVerify=useMayRead("imagingVerify"),mayAcquire=useMayRead("imagingAcquire"),maySchedule=useMayRead("imagingSchedule"),mayReport=useMayRead("imagingReport"),mayView=useMayRead("imagingViewer"),mayRequest=useMayRead("imagingRequest"),mayCancel=useMayRead("imagingCancel");
+ const mayPropose=useMayRead("imagingDraft");
+ /** The hospital has no examination list yet: the fields to type one are open. And the type of the examination chosen from the list. */
+ const [typeByHand,setTypeByHand]=useState(false),[pickedType,setPickedType]=useState("");
  const [slots,setSlots]=useState<Slot[]|null>(null),[slotsFailure,setSlotsFailure]=useState<ReadFailure|null>(null);
  const [machines,setMachines]=useState<MachineChoice[]|null>(null);
  const [target,setTarget]=useState<{id:string;mode:"book"|"acquire"}|null>(null),[tried,setTried]=useState("");
@@ -316,7 +327,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const generation=scopeEpoch.current,ticket=++detailEpoch.current;setF(previous=>({...previous,request:requested,...(change?{reasonText:""}:{})}));setDetail(null);setViewer(null);
   const r=await imaging<Detail>("GET","requests/"+requested);
   if(!live.current||ticket!==detailEpoch.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-  if(!r.ok){if(!gate(r.status,r.error)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(words.current.denied+serverMessage(r.error,locale.current));}return;}
+  if(!r.ok){if(!gate(r.status,r.error)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(refusedWith(words.current.denied,r.error,serverMessage(r.error,locale.current)));}return;}
   if(!r.data||r.data.requestId!==requested||!uuid.test(r.data.patientId)||!Array.isArray(r.data.reports)||!Array.isArray(r.data.bookings)||!Array.isArray(r.data.events)){selected.current="";resetReport();setF(previous=>({...previous,request:""}));setNotice(words.current.notRead);return;}
   // The saved draft is brought into the editor, but never over text that is not saved yet.
   if(screen==="M12-S06"&&(change||reportKey(current.current)===baseline.current)){
@@ -338,7 +349,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  },[screen]);
  // A link to one alert (?alert=<id>, from the doctor's home or a message) opens its acknowledgement once the list is read.
  useEffect(()=>{const id=focusAlert.current.toLowerCase();if(!alerts||!uuid.test(id))return;focusAlert.current="";if(alerts.some(a=>a.alertId===id&&a.canAcknowledge)){setAckFor(id);setReadBack(false);setAckNote("");}},[alerts]);
- const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
+ // The booking list holds only cleared requests. One opened from its own page to be cancelled is read by itself: it can be cancelled, not booked.
+ const [single,setSingle]=useState<Row|null>(null);
+ const identities=usePatientIdentities([...new Set([...(rows??[]),...(queue??[]),...(results??[]),...(alerts??[]),...(detail?[detail]:[]),...(single?[single]:[])].map(r=>r.patientId??"").concat(f.patient).filter(id=>uuid.test(id)))]);
  const who=(id:string|undefined)=>patientLabel(id?identities[id]:undefined,lang);
  const staff=(id:string|null)=>id?colleague(staffList,id)?.displayName??t.staffUnknown:"—";
  const studyName=(r:{procedureDisplay?:string;accessionNumber:string})=>r.procedureDisplay?r.procedureDisplay+" ("+r.accessionNumber+")":r.accessionNumber;
@@ -351,7 +364,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<Record<string,unknown>>("POST",route,{commandId,...body});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current)return null;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(t.denied+serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang));return null;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(refusedWith(t.denied,r.error,serverMessage(r.error!=="separation_of_duties"||route.startsWith("reports/")?r.error:route.endsWith("/arrival-screening-review")||route.endsWith("/screening-review")?"screening_second_person":r.error,lang)));return null;}
    baseline.current=reportKey(current.current);setTried("");setNotice(t.ok);if(after)await after();
    await loadAll(true);
    if(detail&&generation===scopeEpoch.current&&selected.current===detail.requestId)await open(detail.requestId,true);
@@ -361,7 +374,21 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const invalid=(form:string)=>{setTried(form);setNotice(t.invalid);};
  const resetTarget=()=>{slotTicket.current++;arrival.current=null;setTarget(null);setSlots(null);setSlotsFailure(null);setTried("");setF(previous=>({...previous,appointment:"",day:"",modality:"",outcome:"COMPLETED",series:"1",instances:"1",performed:"",machine:"",identity:false,contrastGiven:"",contrastAgent:"",contrastVolume:"",ctdi:"",dlp:"",dap:"",fluoro:"",reasonText:"",unpaidWhy:""}));};
  const choose=(r:Row,mode:"book"|"acquire")=>{resetTarget();setNotice("");setTarget({id:r.requestId,mode});};
- const chosen=rows?.find(r=>r.requestId===target?.id)??null;
+ const listedRow=rows?.find(r=>r.requestId===target?.id)??null,chosen=listedRow??(target?.mode==="book"&&single?.requestId===target.id?single:null);
+ const alone=screen==="M12-S03"&&target?.mode==="book"&&rows&&!listedRow?target.id.toLowerCase():"";
+ useEffect(()=>{
+  if(!alone){setSingle(null);return;}
+  let on=true;const generation=scopeEpoch.current;
+  void imaging<Detail>("GET","requests/"+alone).then(r=>{
+   if(!on||!live.current||generation!==scopeEpoch.current)return;
+   if(r.ok&&r.data?.requestId===alone&&!r.data.cancelledAt&&["REQUESTED","SCHEDULED"].includes(r.data.lifecycleState)){setSingle(r.data);return;}
+   if(!r.ok&&r.status!==401&&r.status!==403&&single?.requestId===alone)return; // a failed refresh keeps the open form
+   setSingle(null);
+   if(r.ok){setTarget(null);setNotice(locale.current==="fr"?"Cet examen est déjà annulé ou réalisé : il ne peut plus être programmé ni annulé.":"This examination is already cancelled or performed: it can no longer be booked or cancelled.");}
+   else if(!gate(r.status,r.error))setNotice(refusedWith(words.current.denied,r.error,serverMessage(r.error,locale.current)));
+  });
+  return()=>{on=false;};
+ },[alone,rows]); // eslint-disable-line react-hooks/exhaustive-deps -- read again with each refresh of the list, so its version is the current one
  const acquiredModality=chosen?.modalityCode||"";
  /** The machines that can have made this examination: in use, and of its kind. An X-ray room is registered as CR, DX or DR; each makes the X-rays asked under the others. */
  const kindOf=(code:string)=>["CR","DX","DR","XR"].includes(code)?"XR":code;
@@ -419,6 +446,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
 ];
  const activeTab=requestTabs.some(x=>x.key===tab)?tab:"all";
  const shown=activeTab==="all"?found:found.filter(r=>stateKey(r)===activeTab);
+ /** The examination chosen is of a type whose safety questions are not in force: said beside it, never sent as another type. */
+ const typeNotReady=!!pickedType&&!!f.procCode&&!!protocols?.length&&!modalities.includes(pickedType)&&(!f.modality||f.modality===pickedType);
+ /** A report is only saved with a template in force for its type: said before the text is written, not after. */
+ const templateMissing=screen==="M12-S06"&&!!detail&&!!templates&&!detail.reports.some(x=>x.status==="DRAFT")&&!templates.some(x=>x.configKey===detail.modalityCode);
  const askWhy=needsPregnancyReason(questions,f.answers,f.screenOutcome);
  const submitRequest=()=>{
   const answers=Object.fromEntries(questions.map(q=>[q.code,(f.answers[q.code]??"").trim()]).filter(([,a])=>a));
@@ -477,7 +508,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    const r=await imaging<ViewerAnswer>("POST","requests/"+requested+"/viewer-launch",{commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[key];
    if(!live.current||generation!==scopeEpoch.current||selected.current!==requested)return;
-   if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){if(!gate(r.status,r.error))setNotice(r.error==="viewer_launch_already_used"?t.launchUsed:refusedWith(t.denied,r.error,serverMessage(r.error,lang)));return;}
    setViewer(r.data);
   }finally{pending.current=false;if(live.current)setBusy(false);}
  };
@@ -548,7 +579,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   return {kind:isOutage(failure)?"unavailable":"error",message:t.notRead,action:again};
  };
  const priorityBadge=(p:string)=><Badge tone={priorityTone(p)}>{stateLabel(p,lang)}</Badge>;
- const criticalBadge=<Badge tone="urgent">{t.criticalShort}</Badge>;
+ const criticalBadge=<Badge tone="critical">{t.criticalShort}</Badge>;
  /** Hands the request to the next imaging step, so that it opens there with its patient. */
  const stepLink=(target:Screen,id:string,label:string,icon:ReactNode)=><Link href={screenPath(target)} onClick={event=>{if(plainClick(event))carry(id);}}>{icon}{label}</Link>;
  const requestTable=(caption:string,actionsFor:(r:Row)=>ReactNode)=>{
@@ -602,13 +633,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   const handoff=(event:ReactMouseEvent)=>{if(!plainClick(event))return;setPatientHandoff(pid);if(eid)setEncounterContext({patient:pid,encounter:eid});};
   const id=detail.requestId,imaged=["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState);
   return <Panel title={t.next} headingLevel={3}><div className={"row "+styles.actions}>
-   {!screeningDone(detail)&&screen!=="M12-S02"&&stepLink("M12-S02",id,t.reviewScreening,<ClipboardCheck {...I}/>)}
-   {screeningDone(detail)&&!imaged&&!detail.bookings.length&&stepLink("M12-S03",id,t.schedule,<CalendarPlus {...I}/>)}
-   {screeningDone(detail)&&!imaged&&detail.bookings.length>0&&stepLink("M12-S04",id,t.recordAcquisition,<CheckCheck {...I}/>)}
-   {imaged&&screen!=="M12-S05"&&stepLink("M12-S05",id,t.viewImages,<ExternalLink {...I}/>)}
-   {imaged&&detail.lifecycleState!=="VERIFIED"&&screen!=="M12-S06"&&screen!=="M12-S07"&&stepLink("M12-S06",id,t.writeReport,<FilePen {...I}/>)}
+   {mayVerify&&!screeningDone(detail)&&screen!=="M12-S02"&&stepLink("M12-S02",id,t.reviewScreening,<ClipboardCheck {...I}/>)}
+   {maySchedule&&screeningDone(detail)&&!imaged&&!detail.bookings.length&&stepLink("M12-S03",id,t.schedule,<CalendarPlus {...I}/>)}
+   {mayAcquire&&screeningDone(detail)&&!imaged&&detail.bookings.length>0&&stepLink("M12-S04",id,t.recordAcquisition,<CheckCheck {...I}/>)}
+   {mayView&&imaged&&screen!=="M12-S05"&&stepLink("M12-S05",id,t.viewImages,<ExternalLink {...I}/>)}
+   {mayReport&&imaged&&detail.lifecycleState!=="VERIFIED"&&screen!=="M12-S06"&&screen!=="M12-S07"&&stepLink("M12-S06",id,t.writeReport,<FilePen {...I}/>)}
    <Link href={screenPath("M05-S01")} onClick={handoff}><FolderOpen {...I}/>{t.chart}</Link>
-   {screen!=="M12-S02"&&<Link href={screenPath("M12-S02")} onClick={handoff}><Send {...I}/>{t.followUp}</Link>}
+   {mayRequest&&screen!=="M12-S02"&&<Link href={screenPath("M12-S02")} onClick={handoff}><Send {...I}/>{t.followUp}</Link>}
    <Link href={screenPath("M05-S02")} onClick={handoff}><FileText {...I}/>{t.note}</Link></div></Panel>;
  })():null;
  const closeButton=<button type="button" className={secondary} onClick={()=>void closeAsking()}><X {...I}/>{t.close}</button>;
@@ -677,8 +708,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {sheet(screen==="M12-S01"&&detail&&<>{banner(detail,allergy)}
    <Panel title={studyName(detail)} action={closeButton}>{requestFacts}
     {detail.bookings.length>0&&<><h3>{t.bookings}</h3><ul className={styles.list}>{detail.bookings.map(b=><li key={b.bookingId}><span>{b.startsAt?showTime(b.startsAt):"—"}{/* The room is kept by its scheduling id, which says nothing to a person. */}{uuid.test(b.resourceRef)?"":" · "+b.resourceRef}</span><Badge>{stateLabel(b.status,lang)}</Badge></li>)}</ul></>}</Panel>
-   <OrderExtras lang={lang} verified={detail.reports.some(r=>r.status==="VERIFIED")} cancelled={!!detail.cancelledAt}/>
-   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={screenPath("M12-S05")} detail={detail as unknown as Record<string,unknown>}/>
+   <OrderExtras lang={lang} onGo={()=>carry(detail.requestId)} orderHref={recordPath("imagingRequest",detail.requestId)}
+    cancel={mayCancel&&!detail.cancelledAt&&!detail.acquisition} rebook={maySchedule&&!detail.cancelledAt&&!detail.acquisition&&detail.lifecycleState==="SCHEDULED"} amend={mayVerify&&detail.reports.some(r=>r.status==="VERIFIED")}/>
+   <StudyRecordParts lang={lang} state={detail.cancelledAt?"CANCELLED":detail.lifecycleState} imaged={["ACQUIRED","REPORTED","VERIFIED"].includes(detail.lifecycleState)} verified={detail.reports.some(r=>r.status==="VERIFIED")} printHref={imagingPrintPath(detail.requestId)} pacsHref={mayView?screenPath("M12-S05"):undefined} onViewer={()=>carry(detail.requestId)} detail={detail as unknown as Record<string,unknown>}/>
    {reportsList}{nextSteps}{historyList}</>,closeDetail,detail)}
 
   {sheet(screen==="M12-S03"&&chosen&&target?.mode==="book"&&<>{banner(chosen,allergy)}
@@ -697,10 +729,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {/* No appointment yet: a person who may book takes a free time here; it is booked and put on the examination with one press. */}
     {mayBook&&slots&&!slots.length&&<BookSlot lang={lang} patientId={chosen.patientId.toLowerCase()} modality={chosen.modalityCode} system={chosen.procedureSystem} code={chosen.procedureCode} disabled={busy||!screeningDone(chosen)}
      onBooked={async id=>{await run("requests/"+chosen.requestId+"/book",{appointmentRef:id,expectedVersion:chosen.version},resetTarget);}}/>}
-    <FormSection legend={t.cancel}>
+    {/* Cancelling belongs to the job that asked for the examination. */}
+    {mayCancel&&<FormSection legend={t.cancel}>
      {reasonField("im-rsn",t.reasonText,"cancel",false)}
      <div className={"row "+styles.actions}><button type="button" className="button button-danger" onClick={()=>void cancel(chosen)}><Undo2 {...I}/>{t.cancel}</button></div>
-    </FormSection></form></>,resetTarget,chosen)}
+    </FormSection>}</form></>,resetTarget,chosen)}
 
   {sheet(screen==="M12-S04"&&chosen&&<>{banner(chosen,allergy)}
    <form key={chosen.requestId} className={"cx-form "+styles.form} noValidate onSubmit={submit(()=>acquire(chosen))}>
@@ -744,16 +777,19 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {(screen==="M12-S03"||screen==="M12-S04")&&<ScannerWorklist key={screen} lang={lang}/>}
 
   {screen==="M12-S02"&&<>
-   <form className={"cx-form "+styles.form} noValidate onSubmit={submit(submitRequest)}>
+   {/* The imaging room reviews the safety answers here; only a job that may ask for an examination gets the form, which the service would refuse. */}
+   {!mayRequest&&<p className="form-note" role="note">{lang==="fr"?"Un médecin demande les examens depuis la consultation ; votre poste ne les demande pas. Les dépistages à relire sont ci-dessous.":"A doctor asks for examinations from the consultation; your job does not ask for them. The screenings to review are below."}</p>}
+   {mayRequest&&<form className={"cx-form "+styles.form} noValidate onSubmit={submit(submitRequest)}>
     <RequiredNote lang={lang}/>
     {seeded&&<PatientContextBar idPrefix="im" lang={lang} patient={f.patient} encounter={f.encounter} lockVisit={false} disabled={busy}
      onChange={next=>{if(pending.current)return;setF(previous=>({...previous,patient:next.patient,encounter:next.encounter}));}}/>}
     {tried==="request"&&!(uuid.test(f.patient)&&uuid.test(f.encounter))&&<FormError message={t.pickBoth}/>}
     <FormSection legend={t.exam} columns={2}>
-     <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:modalities.includes(e.modalityCode)?e.modalityCode:previous.modality}))}/>
+     <OfferedImagingPicker lang={lang} value={f.procCode} onPick={(e,display)=>{setF(previous=>({...previous,procSystem:"LOCAL",procCode:e.refCode,procDisplay:display.slice(0,200),modality:!protocols||modalities.includes(e.modalityCode)?e.modalityCode:""}));setPickedType(e.modalityCode);}} onNone={()=>setTypeByHand(true)}/>
+     {typeNotReady&&<p className="form-note" role="status">{modalityWord(pickedType,lang)}{lang==="fr"?" : ":": "}{serverMessage("screening_protocol_not_configured",lang)}</p>}
      <Field label={t.modality} lang={lang} required error={need("request",!!f.modality)}><select id="im-mo" value={f.modality} onChange={e=>set("modality")(e.target.value)}><option value="">—</option>{modalities.map(m=><option key={m} value={m}>{modalityWord(m,lang)}{/* CR and DX are both X-ray: the code then tells them apart. */}{modalities.filter(x=>modalityWord(x,lang)===modalityWord(m,lang)).length>1?" ("+m+")":""}</option>)}</select></Field>
      <Field label={t.priority} lang={lang} required><select id="im-pr" value={f.priority} onChange={e=>set("priority")(e.target.value)}>{Object.keys(URGENCY).reverse().map(x=><option key={x} value={x}>{stateLabel(x,lang)}</option>)}</select></Field>
-     <details className={styles.wide} open={tried==="request"&&(!f.procCode.trim()||!f.procDisplay.trim())}><summary>{t.otherExam}</summary>
+     <details className={styles.wide} open={typeByHand||tried==="request"&&(!f.procCode.trim()||!f.procDisplay.trim())}><summary>{t.otherExam}</summary>
       <div className="form-section" data-columns={2}>
        <Field label={t.procDisplay} lang={lang} required wide error={need("request",!!f.procDisplay.trim())}><input id="im-pd" value={f.procDisplay} maxLength={200} onChange={e=>set("procDisplay")(e.target.value)}/></Field>
        <Field label={t.procSystem} lang={lang} required><select id="im-ps" value={f.procSystem} onChange={e=>set("procSystem")(e.target.value)}>{["LOINC","SNOMED-CT","RADLEX","LOCAL"].map(x=><option key={x}>{x}</option>)}</select></Field>
@@ -763,13 +799,13 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
      <CheckField id="im-co" label={t.contrast} lang={lang} checked={f.contrast} onChange={set("contrast")}/>
     </FormSection>
     <FormSection legend={t.screening} columns={2}>
-     {!protocols?<StateMessage {...unread("protocols")}/>:!protocols.length?<StateMessage kind="unavailable" message={t.noProtocol}/>:!f.modality?<p className="form-note">{t.pickModality}</p>:
+     {!protocols?<StateMessage {...unread("protocols")}/>:!protocols.length?<StateMessage kind="empty" message={t.noProtocol}/>:!f.modality?<p className="form-note">{t.pickModality}</p>:
       <>{!!questions.length&&<p className="form-note">{t.answerEach}</p>}{questions.map((q,i)=><Field key={q.code} label={q.label} lang={lang} required error={need("request",!!(f.answers[q.code]??"").trim())}>{asksPregnancy(q)?<select id={"im-q"+i} value={f.answers[q.code]??""} onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}><option value="">{t.notAnswered}</option>{PREGNANCY_ANSWERS.map(([k,en,fr])=><option key={k} value={k}>{lang==="fr"?fr:en}</option>)}</select>:<input id={"im-q"+i} value={f.answers[q.code]??""} maxLength={1000} autoComplete="off" onChange={e=>set("answers")({...f.answers,[q.code]:e.target.value})}/>}</Field>)}</>}
      <Field label={t.screenOutcome} lang={lang} required hint={t.chooseOutcome} error={need("request",SCREEN_OUTCOMES.includes(f.screenOutcome))}><select id="im-so" value={f.screenOutcome} onChange={e=>set("screenOutcome")(e.target.value)}>
       <option value="">{t.notAnswered}</option><option value="CLEARED">{t.cleared}</option><option value="NOT_CLEARED">{t.notCleared}</option><option value="UNKNOWN">{t.unknownOutcome}</option><option value="REFERRED_TO_REVIEWER">{t.referred}</option></select></Field>
      {askWhy&&<Field label={lang==="fr"?"Pourquoi l’examen est autorisé alors que la patiente est ou pourrait être enceinte":"Why the examination may go ahead although the patient is or may be pregnant"} lang={lang} required wide error={need("request",f.screenWhy.trim().length>=3)}><input id="im-why" value={f.screenWhy} maxLength={500} autoComplete="off" onChange={e=>set("screenWhy")(e.target.value)}/></Field>}
     </FormSection>
-    <FormActions primary={t.sendRequest} icon={<Send {...I}/>} busy={busy} disabled={!protocols?.length}/></form>
+    <FormActions primary={t.sendRequest} icon={<Send {...I}/>} busy={busy} disabled={!protocols?.length}/></form>}
 
    <Panel title={t.reviewTitle}>
     {!rows?<StateMessage {...unread("rows")}/>:!listed.length?<StateMessage kind="empty" message={t.nothingWaiting}/>:<ul className={styles.list}>{listed.map(r=><li key={r.requestId}><span>{priorityBadge(r.priority)}{who(r.patientId)} · {studyName(r)}</span>
@@ -799,6 +835,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {reasonField("im-to",lang==="fr"?"Motif de la reprise":"Reason for taking over","takeover",true)}
     <button type="button" className="b s" disabled={busy} onClick={()=>{if(!reasonOk){invalid("takeover");return;}void run("reports/"+open1.versionId+"/return",{reasonCode:typedReason,expectedRowVersion:open1.rowVersion},()=>set("reasonText")(""));}}><Undo2 {...I}/>{lang==="fr"?"Reprendre ce brouillon":"Take over this draft"}</button></DrawnSection>}
    <p className="full note">{lang==="fr"?"* Champ obligatoire":"* Required field"}</p>
+   {templateMissing&&<div className="full" role="status"><p className="note"><strong>{serverMessage("report_template_not_configured",lang)}</strong></p>{mayPropose&&<FirstDayLink lang={lang}/>}</div>}
    {!!templates?.length&&<DrawnSection legend={t.template}><DrawnField label={t.template} lang={lang}><select id="im-tp" value="" onChange={e=>applyTemplate(e.target.value)}><option value="">{t.noTemplate}</option>{templates.map(x=><option key={x.configId} value={x.configId}>{configName(x)}</option>)}</select></DrawnField></DrawnSection>}
    <DrawnSection legend={t.comparison}><DrawnField full label={t.comparison} lang={lang}><textarea id="im-cm" rows={3} maxLength={4000} value={f.comparison} onChange={e=>set("comparison")(e.target.value)}/></DrawnField></DrawnSection>
    {(()=>{const g=echoGroup(detail.modalityCode,detail.procedureDisplay);return g?<EchoMeasurements group={g} lang={lang} requestId={detail.requestId} acquired={!!detail.acquisition} saved={(detail as unknown as {measurements?:StoredMeasurement[]}).measurements} onSaved={()=>void open(detail.requestId,true)}/>:null;})()}

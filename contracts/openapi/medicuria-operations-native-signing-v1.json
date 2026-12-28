@@ -2,7 +2,7 @@
  "openapi": "3.1.0",
  "info": {
   "title": "Medicuria native document signatures",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Engineering contract of the internal signature provider (V181, V182). Ed25519 signatures of the JDK over a canonical text that names the stored content by SHA-256. External providers stay optional. Not a legal qualification of the signature."
  },
  "paths": {
@@ -1207,7 +1207,7 @@
   "/api/v1/operations/M31/print-branding": {
    "get": {
     "operationId": "NativeSigningApi_get_M_print_branding",
-    "summary": "Letterhead of the facility, and the note titles that make a discharge summary (dischargeSummaryTitles).",
+    "summary": "Letterhead of the facility, the note titles that make a discharge summary (dischargeSummaryTitles), and how this hospital prints its papers (printing: every M31 setting whose key begins with print_, by key, with the standard where nothing was saved).",
     "security": [
      {
       "hospitalWorkforceBearer": []

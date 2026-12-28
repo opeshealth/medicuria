@@ -2,8 +2,8 @@
  * Cashier, billing and finance pages: what the app adds to the drawing's own sheet (styles/drawn/1-cashier-billing-finance.css, loaded by
  * components/drawn/Dw1). Everything the drawing draws comes from that sheet through its own class names; only the differences are here:
  *   - AGENTS section 6: controls 44px desktop and 48px phone, row controls 32px (48px phone), Lucide icon sizes, one layering scale, flat;
- *   - the 17 December 2026 deltas (dual preview .mcv, status tones .pill.crit/.info/.off, urgent row edge, home seal and glass);
- *   - parts the drawing's theme file does not carry (.sr, .toast, .rsheet print, .pv-frame, quick tiles on links).
+ *   - the 17 December 2026 deltas (status tones .pill.crit/.info/.off, urgent row edge, home seal and glass);
+ *   - parts the drawing's theme file does not carry (.sr, .toast, .rsheet print, quick tiles on links).
  * Selectors are the drawing's, under .dw-1. Tokens are the app's own (app/globals.css).
  */
 .dw-1 .cx {
@@ -104,21 +104,16 @@
     flex: 0 1 auto;
     min-width: max-content
 }
-.dw-1 #cx-preview {
-    z-index: var(--layer-modal)
+/* A choice with long names (the accounts of the ledger) is never wider than its card. */
+.dw-1 .cx-period label:has(select) {
+    min-width: 0;
+    max-width: 100%
 }
-.dw-1 #cx-preview select {
-    min-height: 44px
-}
-.dw-1 #cx-preview button {
-    min-height: 44px
-}
-.dw-1 .pv-frame {
-    display: block;
-    width: 100%;
-    min-height: 1000px;
-    border: 0;
-    background: var(--surface)
+/* With the record beside it the list keeps every column: it slides sideways instead of cutting the last one off. */
+@media (min-width: 1101px) {
+    .dw-1 .cx-split.two > .cx-list {
+        overflow-x: auto
+    }
 }
 .dw-1 .in {
     height: 44px
@@ -163,7 +158,7 @@
     border: 0
 }
 @media (max-width:700px) {
-    .dw-1 .cx-chips button, .dw-1 .cx-tabs button, .dw-1 .cx-fields .in, .dw-1 .cx-period .in, .dw-1 .in, .dw-1 #cx-preview button, .dw-1 #cx-preview select {
+    .dw-1 .cx-chips button, .dw-1 .cx-tabs button, .dw-1 .cx-fields .in, .dw-1 .cx-period .in, .dw-1 .in {
         min-height: 48px
     }
 .dw-1 .in {
@@ -223,96 +218,6 @@
 }
 .dw-1 a.cx-kpi:hover, .dw-1 a.cx-tile:hover {
     border-color: var(--navy)
-}
-.dw-1 .mcv-bar {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-    margin: 8px auto 12px;
-    width: 100%
-}
-.dw-1 .mcv-bar button {
-    min-height: 44px;
-    min-width: 140px;
-    padding: 0 16px;
-    border: 1px solid var(--navy);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--navy);
-    font: 600 14px var(--font-ui);
-    cursor: pointer
-}
-.dw-1 .mcv-bar button[aria-pressed=true] {
-    background: var(--navy);
-    color: var(--surface)
-}
-.dw-1 .mcv {
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 640px;
-    margin: 0 auto;
-    padding: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border-drawn);
-    border-radius: 8px;
-    color: var(--paper-ink);
-    text-align: left;
-    overflow: auto
-}
-.dw-1 .mcv * {
-    box-sizing: border-box;
-    position: static !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-width: 100% !important;
-    transform: none !important;
-    font-family: var(--font-ui);
-    font-size: 15px !important;
-    line-height: 1.45 !important
-}
-.dw-1 .mcv h1, .dw-1 .mcv h2, .dw-1 .mcv h3, .dw-1 .mcv .lh-title, .dw-1 .mcv .lh-title * {
-    font-size: 18px !important;
-    color: var(--navy) !important
-}
-.dw-1 .mcv table {
-    width: 100% !important;
-    border-collapse: collapse;
-    margin: 10px 0
-}
-.dw-1 .mcv th, .dw-1 .mcv td {
-    padding: 9px 8px !important;
-    border: 0 !important;
-    border-bottom: 1px solid var(--border-drawn) !important;
-    text-align: left;
-    vertical-align: top
-}
-.dw-1 .mcv th {
-    background: var(--surface-subtle) !important;
-    color: var(--navy) !important
-}
-.dw-1 .mcv .lh-title {
-    background: var(--surface) !important;
-    border-left: 1px solid var(--navy);
-    padding: 6px 10px
-}
-.dw-1 .pv-hide {
-    position: absolute !important;
-    inline-size: 1px !important;
-    block-size: 1px !important;
-    overflow: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-    margin: 0 !important
-}
-@media (max-width:700px) {
-    .dw-1 .mcv-bar button {
-        min-height: 48px
-    }
-}
-@media print {
-    .dw-1 .mcv, .dw-1 .mcv-bar {
-        display: none !important
-    }
 }
 .dw-1 .pill.crit {
     background: var(--danger);
@@ -378,8 +283,6 @@
 .dw-1 .button-primary:disabled:hover{background-color:var(--action);color:var(--on-action)}
 .dw-1 .button-secondary:disabled:hover{background-color:var(--surface)}
 
-/* the drawing's #cx-preview button rule (id weight) would paint the chosen view of the preview white */
-.dw-1 #cx-preview .mcv-bar button[aria-pressed=true]{background:var(--navy);color:var(--surface)}
 
 
 /* visual pass 18 Dec (W4, measured against the drawing at 1366): figure tiles 71px with line-height normal (app inherited 24px: 88px);
@@ -397,3 +300,5 @@
 .dw-1 .cx-fields .cx-find small {
     color: var(--muted)
 }
+/* A paper of the document catalogue in its window (cx/Reports.tsx); the window stands outside .dw-1. */
+.cx-paper-page{display:block;inline-size:100%;block-size:70dvh;border:1px solid var(--border)}

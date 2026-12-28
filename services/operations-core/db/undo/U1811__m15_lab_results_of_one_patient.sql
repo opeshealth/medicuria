@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS medicuria_operations.blood_lab_results_patient;

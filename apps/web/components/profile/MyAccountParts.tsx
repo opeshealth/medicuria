@@ -20,6 +20,7 @@ import {M37PrefToggles} from "../notifications/M37PrefToggles";
 import {COPY,Facts} from "./profile-ui";
 import type {Credential,Employment,Lang} from "./profile-ui";
 import styles from "./profile.module.css";
+import {jobTitle} from "../../lib/service-names";
 
 const copy={
  en:{rights:"What you are allowed to do",rightsNote:"As the hospital granted it to your jobs. The administrator changes it.",areas:"Work areas you can open",care:"In patient care",
@@ -66,7 +67,7 @@ export function OwnSignature({lang,employment,credentials}:{lang:Lang;employment
  return <div className={styles.grid}>
   <Panel title={t.signature} icon={PenLine}><Page><SignerKeys lang={lang}/></Page></Panel>
   <Panel title={t.stamp} icon={BadgeCheck}>
-   <Facts rows={[[t.name,[employment.givenName,employment.familyName].filter(Boolean).join(" ")],[COPY[lang].position,employment.positionTitle],
+   <Facts rows={[[t.name,[employment.givenName,employment.familyName].filter(Boolean).join(" ")],[COPY[lang].position,jobTitle(employment.positionTitle,lang)],
     [COPY[lang].staffNumber,employment.staffId??employment.staffNumber],[t.licence,licence?[licence.title,licence.number].filter(Boolean).join(" · "):null]]}/>
   </Panel>
  </div>;

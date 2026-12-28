@@ -32,6 +32,9 @@ export function ServerPanel(){
  const v=useLoad<View>(s=>call<View>("GET","server-health",{signal:s}),[]);
  // The limit of the disk warning the administrator receives (ServerWatch); until it is read, the shipped one.
  const diskWarn=useFacilityNumber("/api/reliability/proxy/facility-settings","disk_warn_free_pct")??20;
+ // The shares from which the processor and the memory change colour; until they are read, the shipped ones.
+ const cpuWarn=useFacilityNumber("/api/reliability/proxy/facility-settings","processor_warn_pct")??80,cpuBad=useFacilityNumber("/api/reliability/proxy/facility-settings","processor_crit_pct")??100;
+ const memWarn=useFacilityNumber("/api/reliability/proxy/facility-settings","memory_warn_pct")??85,memBad=useFacilityNumber("/api/reliability/proxy/facility-settings","memory_crit_pct")??95;
  // Someone without the IT permission sees nothing rather than an error: the board below still serves them.
  if(v.phase==="failed"&&v.failure?.status===403)return null;
  if(v.phase==="loading"&&!v.data)return <Loading/>;
@@ -50,8 +53,8 @@ export function ServerPanel(){
  const loadPct=h.load1==null?null:Math.round(100*h.load1/h.processors);
  const level=(p:number|null,warn:number,bad:number)=>p==null?"UNKNOWN":p>=bad?"DOWN":p>=warn?"DEGRADED":"HEALTHY";
  const tiles:{icon:LucideIcon;label:Key;value:string;sub?:string;state:string}[]=[
-  {icon:Cpu,label:"sh.cpu",value:h.load1==null?"—":h.load1.toFixed(2),sub:t("sh.cpuOf",{n:h.processors}),state:level(loadPct,80,100)},
-  {icon:MemoryStick,label:"sh.memory",value:memPct==null?"—":`${memPct} %`,sub:`${bytes(memUsed)} / ${bytes(h.memoryTotalBytes)}`,state:level(memPct,85,95)},
+  {icon:Cpu,label:"sh.cpu",value:h.load1==null?"—":h.load1.toFixed(2),sub:t("sh.cpuOf",{n:h.processors}),state:level(loadPct,cpuWarn,cpuBad)},
+  {icon:MemoryStick,label:"sh.memory",value:memPct==null?"—":`${memPct} %`,sub:`${bytes(memUsed)} / ${bytes(h.memoryTotalBytes)}`,state:level(memPct,memWarn,memBad)},
   {icon:HardDrive,label:"sh.disk",value:diskFreePct==null?"—":`${diskFreePct} %`,sub:disk?`${bytes(disk.freeBytes)} / ${bytes(disk.totalBytes)}`:undefined,state:diskFreePct==null?"UNKNOWN":diskFreePct<=5?"DOWN":diskLow?"DEGRADED":"HEALTHY"},
   {icon:Clock,label:"sh.uptime",value:dur(h.uptimeSeconds),sub:`${t("sh.svcUptime")}: ${dur(h.serviceUptimeSeconds)}`,state:"HEALTHY"},
   {icon:Server,label:"sh.services",value:`${d.servicesUp} / ${d.servicesTotal}`,state:d.servicesTotal===0?"UNKNOWN":d.servicesUp===d.servicesTotal?"HEALTHY":"DOWN"},

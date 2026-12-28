@@ -33,6 +33,8 @@ export function activityPage(w:Director){
     disabled={!perRows.length}/>
    {more("activity",[periodItem])}</Head>
   {periodBar}{retryBar(period)}
+  {/* Without the right to the statistics every tile and card is left out: the page then says why it is empty. */}
+  {tiles.every(x=>areaState(period,x.a).kind==="hide")&&<Empty>{tr("The hospital’s figures are not open to your job. Ask the administrator.","Les chiffres de l’hôpital ne sont pas ouverts à votre poste. Adressez-vous à l’administrateur.")}</Empty>}
   <Kpis items={shown(tiles.map(x=>{const k=kpi(period,perRows,x.a,x.k,x.label,x.icon);if(!k)return null;const rows=perRows.filter(r=>r.area===x.a);
    return {...k,
     go:()=>dialog(x.label,rows.some(r=>r.status!=="NOT_CAPTURED")?<FigureTable rows={rows} caption={x.label} showArea={false}/>:<Empty>{noPeriod}</Empty>)};}))}/>

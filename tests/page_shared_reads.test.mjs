@@ -110,14 +110,14 @@ test("the hospital's profile comes with the page: read with the person's own tok
  try{
   const one=await mod.readHospitalProfile();
   assert.equal(one.profile.values.hospitalName,"Synthetic Hospital");assert.equal(one.profile.timeZone,"Africa/Douala");assert.equal(one.branding,null);
-  assert.deepEqual(state.calls,[["/api/v1/operations/M29/facility-profile/display","Bearer for-session","no-store"]],"English: one read");
+  assert.deepEqual(state.calls,["M29/facility-profile/display","M31/print-branding"].map(p=>["/api/v1/operations/"+p,"Bearer for-session","no-store"]),"the profile, and the colours the hospital picked");assert.deepEqual(one.printing,{});
   name="New name";assert.equal((await mod.readHospitalProfile()).profile.values.hospitalName,"New name","a change shows at the next page load");
   state.lang="fr";state.calls.length=0;const fr=await mod.readHospitalProfile();
   assert.equal(fr.branding.nameFr,"Hôpital synthétique");assert.equal(state.calls.length,2,"French: the French name too");
-  answer=()=>json({},403);assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null},"refused");
+  answer=()=>json({},403);assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null},"refused");
   answer=(u,init)=>new Promise((_,no)=>init.signal.addEventListener("abort",()=>no(new Error("late"))));
-  const from=Date.now();assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null},"late");assert.ok(Date.now()-from<1500,"the page does not wait");
-  state.calls.length=0;state.cookie="";assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null});assert.equal(state.calls.length,0,"no session, no read");
+  const from=Date.now();assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null},"late");assert.ok(Date.now()-from<1500,"the page does not wait");
+  state.calls.length=0;state.cookie="";assert.deepEqual(await mod.readHospitalProfile(),{profile:null,branding:null,printing:null});assert.equal(state.calls.length,0,"no session, no read");
  }finally{globalThis.fetch=real;}
 });
 
@@ -186,9 +186,9 @@ test("a paper kept ready while closed reads nothing; opened papers share one rea
  try{assert.equal(p.count("/print-branding"),0);await p.React.act(async()=>{open();await tick(5);});assert.equal(p.count("/print-branding"),1);}finally{await p.close();}
 });
 test("closed papers of the screens that keep one ready pass whether they are open",()=>{
- for(const [file,flag] of [["nursing/NursePrintSheet.tsx","lang,open!==null"],["drawn-support/DualPreview.tsx","lang,!!content"],["pharmacy/drawn/PharmacyDrawnPages.tsx","lang,!!id"],["billing-and-cashier/PriceListPrint.tsx","docLang,!!openedAt"],
-  ["imaging-drawn/ImagingDrawnPrint.tsx","lang,preview||!!printedAt"],["lab/LabWorklistPrint.tsx","lang,!!(openedAt||printedAt)"],["lab/drawn/LabReagentsReports.tsx","lang,!!(printedAt||previewAt)"],["consultation/ConsultationDrawers.tsx",'locale,kind==="print"'],
-  ["clinical-documents/ClinicalDocuments.tsx","lang as Lang,opened!==null"],["hr/HrPrint.tsx","lang,false"],["print/PageLetterhead.tsx","l,false"]])
+ // The papers of the consultation and the clinical documents are made by the print engine when Print is pressed: closed, they have nothing to read.
+ for(const file of ["consultation/ConsultationDrawers.tsx","clinical-documents/ClinicalDocuments.tsx","hr/HrPrint.tsx"]){const s=read("apps/web/components/"+file);assert.ok(!s.includes("usePrintLetterhead(")&&s.includes("printDocument("),file);}
+ for(const [file,flag] of [["print/PageLetterhead.tsx","l,false"]])
   assert.ok(read("apps/web/components/"+file).includes("usePrintLetterhead("+flag+")"),file);
 });
 test("one timer for the cards of a page, none while it is hidden, a failing card stops no other, and nothing is left behind",async t=>{

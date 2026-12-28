@@ -206,7 +206,9 @@ function Board({locale,go,approvals}:PanelProps&{approvals:Approvals}){
   // Only what was approved is in use; a refused proposal changed nothing.
   ...(signIn.data??[]).filter(c=>c.approved===true).map(c=>({key:c.proposalId,what:t.signInSettings,lines:Object.entries(c.changes).map(([k,x])=>`${settingLabel(k,locale)}${colon}${settingValue(k,x.from,locale)} → ${settingValue(k,x.to,locale)}`),who:who(c.proposedBy),at:c.decidedAt??c.proposedAt,why:c.reason}))]);
  // An answer without its list of changes is an unread list, never "no change yet".
- const logFailed=[modules,signIn].some(l=>l.phase==="failed")||(!!modules.data&&!Array.isArray(modules.data.log)),logLoading=[modules,signIn].some(l=>l.phase==="loading"&&l.data===undefined);
+ // A list this job may not read is said calmly: it is not a failure, and trying again cannot change it.
+ const logRefused=[modules,signIn].some(l=>l.phase==="failed"&&l.failure?.kind==="forbidden");
+ const logFailed=[modules,signIn].some(l=>l.phase==="failed"&&l.failure?.kind!=="forbidden")||(!!modules.data&&!Array.isArray(modules.data.log)),logLoading=[modules,signIn].some(l=>l.phase==="loading"&&l.data===undefined);
  const bars=slowest(health.data?.services??[]);
 
  return <>
@@ -248,6 +250,7 @@ function Board({locale,go,approvals}:PanelProps&{approvals:Approvals}){
    {entries.length>0&&<ul className={styles.log}>{entries.map(e=><li key={e.key}><b>{e.what}</b>{e.lines.map(x=><span key={x}>{x}</span>)}<small>{[e.who,showTime(e.at),e.why].filter(Boolean).join(" · ")}</small></li>)}</ul>}
    {logLoading?<StateMessage kind="loading" lang={locale} message={tr("Reading the changes…","Lecture des changements…")}/>:
     logFailed?<StateMessage kind="error" lang={locale} message={entries.length?tr("Some changes could not be read.","Certains changements n’ont pas pu être lus."):tr("The changes could not be read.","Les changements n’ont pas pu être lus.")} action={retry}/>:
+    logRefused?<StateMessage kind="denied" lang={locale} message={tr("Your job may not see all the changes.","Votre fonction n’a pas accès à tous les changements.")}/>:
     entries.length===0&&<StateMessage kind="empty" lang={locale} message={tr("No change yet.","Aucun changement pour le moment.")}/>}
    <button type="button" className="button-secondary" onClick={()=>go("history")}><ArrowRight aria-hidden="true"/>{tr("Change history","Historique")}</button>
   </Card>

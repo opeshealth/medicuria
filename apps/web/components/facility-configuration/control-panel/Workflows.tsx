@@ -55,7 +55,8 @@ export function inForce(s:Setting,reads:Reads):unknown{
 export function tally(settings:Setting[],reads:Reads){
  const n={waiting:0,denied:0,failed:0,compared:0,different:0};
  for(const s of settings){
-  const state=s.web.read?reads[s.web.read]?.state??"loading":"ready",other=differs(s,inForce(s,reads));
+  // A part that is not installed on this server has no value to read: that is not a failed read.
+  const read=reads[s.web.read],state=!s.web.read||read?.off?"ready":read?.state??"loading",other=differs(s,inForce(s,reads));
   if(state==="loading")n.waiting++;else if(state==="denied")n.denied++;else if(state==="failed")n.failed++;
   if(other!==null)n.compared++;
   if(other)n.different++;

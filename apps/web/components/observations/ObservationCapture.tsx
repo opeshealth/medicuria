@@ -17,6 +17,9 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "reac
 import {CheckField,FacilityDateTimeInput,Field,FormActions,FormSection,RequiredNote,StateMessage,TabList,TabPanel,calculateNews2,calculatePews,facilityInputToIso,facilityNowInput,useConfirmDialog,useInFrontClose,useInFrontConfirm,type AvpuLevel} from "../dashboards/kit";
 import {NoCriticalLimits} from "./NoCriticalLimits";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {IfOpen} from "../app-shell/IfOpen";
+import {useMayOpen} from "../../lib/app-shell/link-on";
+import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {NEWS_NOT_FOR,newsApplies,pregnancyAsked} from "../../lib/triage-news.mjs";
 import {GLUCOSE_UNITS,glucoseToMmol,type GlucoseUnit} from "../../lib/triage/vital-range.mjs";
 import {useTriageOptions} from "../../lib/triage/use-triage-options";
@@ -349,15 +352,19 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
  /** Recording is a clinical commit: the nurse confirms the patient by name first. Not asked for a set entered over the patient's own chart: that panel
   * names the patient at its top and the visit cannot be changed there. */
  const confirmed=async(run:()=>Promise<void>)=>{if(await (inFrontAsk??ask)({title:x.confirmTitle,message:x.confirmFor+" "+who+(lang==="fr"?" ?":"?"),confirmLabel:x.confirmYes,tone:"primary"}))await run();};
+ // This page writes to a visit. The triage nurse has no right to open one: said before a patient is chosen, with the page where they do record vital signs.
+ const mayOpenVisit=useMayOpen("M04-S01");
  const measureName=(c:string)=>{const p=PRESETS.find(q=>q[0]===c);return p?(lang==="fr"?p[3]:p[2]):c;};
  const [listQuery,setListQuery]=useState("");
  const shownList=listed.filter(o=>matches(listQuery,measureName(o.code),o.value,o.unit,stateLabel(o.status,lang),interpretationText(o.interpretation,lang)));
  const readingRows=[...listed.reduce((m,o)=>{const k=interpretationText(o.interpretation,lang);m.set(k,(m.get(k)??0)+1);return m;},new Map<string,number>())] as ChartRow[];
- const bedsideLink=(target:string,label:ReactNode)=><PatientTaskLink key={target} screen={target} patient={patient} encounter={encounter} className="button button-secondary">{label}</PatientTaskLink>;
+ const bedsideLink=(target:string,label:ReactNode)=><IfOpen key={target} screen={target}><PatientTaskLink screen={target} patient={patient} encounter={encounter} className="button button-secondary">{label}</PatientTaskLink></IfOpen>;
  return <section className="syn-m06" lang={lang} data-real-screen-id="M06-S01" data-embedded={embedded?"":undefined}>
   {!embedded&&<DrawnHead icon={HeartPulse} title={x.title} sub={x.drawnSub}>
    <OutsideShell><button type="button" className="button button-secondary" aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{x.lang}</button></OutsideShell></DrawnHead>}
   <p role="note" className="text-helper">{x.note}</p>
+  {!embedded&&!mayOpenVisit&&<StateMessage kind="unavailable" lang={lang} message={lang==="fr"?"Cette page enregistre les constantes d’une consultation ou d’un séjour, que votre poste ne peut pas ouvrir. Au triage, notez les constantes dans l’évaluation de triage.":"This page records vital signs for a consultation or a stay, which your job cannot open. At triage, record the vital signs in the triage assessment."}
+   action={<a className="button button-secondary" href={screenPath("M03-S03")}><HeartPulse aria-hidden="true"/>{lang==="fr"?"Ouvrir l’évaluation de triage":"Open the triage assessment"}</a>}/>}
   <NoCriticalLimits lang={lang}/>
   {seeded&&!embedded&&<PatientContextBar idPrefix="obs" lang={lang} patient={patient} encounter={encounter} disabled={busy} lockVisit={false} onChange={next=>{void changeContext(next.patient,next.encounter);}}/>}
   {uuid.test(patient)&&!embedded&&<>

@@ -46,5 +46,5 @@ test("the ward manager writes the incident on the page itself",()=>{
 });
 test("a nurse who plans a discharge is not told that the patient left the bed",()=>{
  const record=read(C+"wards-maternity/InpatientRecord.tsx"),form=record.slice(record.indexOf("const notDoctor="),record.indexOf('if(k==="ama")'));
- assert.equal(form.split("if(!r.ok)return r.status===403||r.status===404?notDoctor:refused(r.status);").length,3,"both commands");
+ assert.equal(form.split("if(!r.ok)return r.status===403||r.status===404?notDoctor:unsaved(r);").length,3,"both commands");
 });

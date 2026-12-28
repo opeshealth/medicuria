@@ -259,6 +259,14 @@ export function readProxyCalls(web,extra){
   }
   return out;
  }
+ /** The method given to a call; also through a constant: const method=body===undefined?"GET":"POST"; fetch(url,{method}). */
+ function methodOf(node){
+  if(!node)return [];
+  let n=strip(node);
+  if(ts.isIdentifier(n)){const d=lookup(n);if(d?.kind==="value")n=strip(d.node);}
+  const chosen=chosenByParameter(n);
+  return chosen?[chosen]:texts(node);
+ }
  /** Methods named in a call's own arguments ({method:"POST"}); empty when none is named. */
  function methodsIn(call){
   if(!ts.isCallExpression(call))return [];
@@ -267,7 +275,7 @@ export function readProxyCalls(web,extra){
    let o=strip(a);
    if(ts.isIdentifier(o)){const d=lookup(o);if(d?.kind==="value")o=strip(d.node);}
    if(/^["'](?:POST|PUT|GET|DELETE|PATCH)["']$/.test(o.getText()))out.push(o.text);
-   if(ts.isObjectLiteralExpression(o))for(const p of o.properties)if(p.name?.getText()==="method")out.push(...(ts.isPropertyAssignment(p)?[chosenByParameter(p.initializer)].filter(Boolean).concat(chosenByParameter(p.initializer)?[]:texts(p.initializer)):ts.isShorthandPropertyAssignment(p)?texts(p.name):[]));
+   if(ts.isObjectLiteralExpression(o))for(const p of o.properties)if(p.name?.getText()==="method")out.push(...methodOf(ts.isPropertyAssignment(p)?p.initializer:ts.isShorthandPropertyAssignment(p)?p.name:null));
   }
   // A plain fetch(address) or fetch(address,{...}) that names no method is a read.
   if(!out.length&&call.expression.getText()==="fetch"&&(call.arguments.length<2||(ts.isObjectLiteralExpression(strip(call.arguments[1]))&&!strip(call.arguments[1]).properties.some(ts.isSpreadAssignment))))return ["GET"];

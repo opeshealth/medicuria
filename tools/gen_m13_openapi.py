@@ -34,7 +34,8 @@ NOTES = {
                   " Each version carries proposedByMe (boolean): the reader proposed it, retirementAskedByMe (null: nobody asked to retire it; otherwise whether the reader did), and ownProposalAllowed: when it is false another person reviews it, and the review refuses the proposer (reviewer_must_be_independent). Needs pharmacy.read, pharmacy.config.propose or pharmacy.config.review.",
     "stockList": "Every batch with its balances, earliest expiry first, never cut. Above 10,000 rows it answers 409 list_too_long instead of a cut list. "
                  "productCode is the code the batch was saved with and never changes. medicineCodes lists every code certain to name the same medicine "
-                 "(medicines-list entry id, its earlier versions, its product code). medicineCandidates is empty, or the entries that share the saved product code when it names more than one medicine.",
+                 "(medicines-list entry id, its earlier versions, its product code). medicineCandidates is empty, or the entries that share the saved product code when it names more than one medicine."
+                 " The approved level and group of a medicine apply to every batch of that medicine, whichever of its codes the batch was saved with.",
     "createBatch": ("productCode is the id of the medicines-list entry in capitals, or its product code, which is saved as the entry in force. "
                     "409 medicine_code_ambiguous: the product code names more than one medicine; send the entry id. 409 duplicate_record: this lot is already saved for this medicine."),
     "proposeSubstitution": ("substituteProductCode is read like productCode of createBatch. 409 medicine_code_ambiguous when it names more than one medicine; "
@@ -79,13 +80,17 @@ NOTES = {
     "retryStop": ("Sends the settled outcome of a stop to the prescribing service again when it did not confirm it. 409 invalid_transition unless the exception is a "
                   "STOP_REQUESTED one already RESOLVED by two people. Answers stopConfirmationStatus PENDING or CONFIRMED."),
     "lowStock": ("Medicines whose usable stock (active, not expired, not reserved) is at or below the reorder level of the approved reference: productCode, "
-                 "medicineClass, unit, available, reorderLevel. One line for each unit; a medicine without an approved level is not listed."),
+                 "medicineClass, unit, available, reorderLevel. One line for each unit; a medicine without an approved level is not listed."
+                 " The approved level and group of a medicine apply to every batch of that medicine, whichever of its codes the batch was saved with."),
     "startCount": ("Scope: productCode, locationCode (one shelf), medicineClass (group of the approved reference), any mix, or all stock when all are empty. "
                    "409 count_scope_too_large above 2000 lines; no_stock_to_count when nothing matches."),
     "dispenseList": ("The dispenses of this facility, unfinished ones first, then the latest handed over, at most 500. Each carries orderedQuantity, partialReasonCode, "
                      "batchNo, prescriptionNumber and, once handed over, handedOverAt, handedOverBy and recipientRef."),
     "reportSummary": ("Figures of 1, 7 or 30 days ending today, and the same handed-over figures of the period before (previous). byClass groups by the medicine class of the "
-                      "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."),
+                      "approved reference (null when none); movedUnits and givenUnits are quantities for each unit, never added across units; partials carry partialReasonCode."
+                      " The approved level and group of a medicine apply to every batch of that medicine, whichever of its codes the batch was saved with."
+                      " batchesExpiringSoon (integer) counts the batches with stock whose last day is after today and within expiryWarningDays (1 to 730, setting "
+                      "DISPENSING/MEDICINE_EXPIRY_WARNING_DAYS, 90 as shipped); batchesExpiring90 is the same figure under its old name, deprecated."),
     "handover": ("409 counselling_waiting while counselling for the order is not done, only when the hospital set DISPENSING/COUNSELLING_BLOCKS_HANDOVER "
                  "before the stock was reserved. 409 batch_recalled, batch_quarantined or batch_expired: the batch is read again at the handover, "
                  "and one that may no longer be used is not given. The time of the handover is the time of this server; occurredAt, the workstation's own time, is only noted in the "
@@ -194,7 +199,7 @@ def build():
                                           "RELEASE_TIMING, COUNT_REASONS, STATISTICS or DISPENSING (keys PARTIAL_REASON_REQUIRED {\"required\":boolean}, "
                                           "PARTIAL_REASONS {\"codes\":[...]}, SECOND_CHECK_SCOPE {\"codes\":[\"CONTROLLED\"]} or {\"codes\":[\"ALL\"]}, "
                                           "COUNSELLING_REQUIRED_FOR {\"codes\":[\"NEW_MEDICINE\",\"CONTROLLED\"]} or {\"codes\":[\"NONE\"]}, "
-                                          "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440} and "
+                                          "COUNSELLING_BLOCKS_HANDOVER {\"required\":boolean}, PRESCRIPTION_GROUP_MINUTES {\"minutes\":0..1440}, MEDICINE_EXPIRY_WARNING_DAYS {\"days\":1..730} and "
                                           "TECHNICIAN_MAY_DISPENSE and MEDICINES_WAIT_FOR_PAYMENT {\"required\":boolean}, default true; NOT_SUPPLIED_REASONS and QUARANTINE_PLACES {\"codes\":[...]}; one code each: "
                                           "SUBSTITUTION_SECOND_PERSON ALWAYS, NOT_APPROVED_SUBSTITUTE or NEVER, RECIPIENT_NAME_REQUIRED ALWAYS, CONTROLLED or NEVER, RETURN_DEFAULT BACK_TO_STOCK or DESTROY; "
                                           "defaults apply until a version is approved).")

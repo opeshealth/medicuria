@@ -18,7 +18,7 @@ export function staffPage(w:Director){
  const staffTile=(label:string,icon:LucideIcon,read:unknown,tone?:Kpi["tone"]):Kpi=>typeof read==="number"?{label,value:String(read),icon,tone}
   :read==="unplanned"?{label,value:"—",icon,tone:"off",hint:tr("No posts planned yet","Aucun poste planifié pour l’instant")}:{label,icon,...noFigure(read)};
  const staffCard=(items:[string,number][],empty:string,note?:string)=>staffFig===null?<Busy/>
-  :typeof staffFig!=="object"?<NotConnected why={tr("HR staff figures could not be read.","Les chiffres du personnel n’ont pas pu être lus.")}/>
+  :typeof staffFig!=="object"?<NotConnected title={tr("Not read","Non lu")} why={tr("HR staff figures could not be read.","Les chiffres du personnel n’ont pas pu être lus.")}/>
   :<><Bars items={items} empty={empty}/>{note&&<p className="fnote">{note}</p>}</>;
  /** The jobs behind the number of vacant posts. Posts are planned by Human Resources, so the panel says where. */
  const openPosts=()=>dialog(tr("Posts vacant","Postes vacants"),<>
@@ -32,7 +32,8 @@ export function staffPage(w:Director){
   <Head icon={Users} title={PAGE.staff[L]}
    sub={tr("The numbers, and the workers of each department. HR keeps the files.","Les effectifs, et le personnel de chaque service. Les RH tiennent les dossiers.")}>
    <Btn icon={Printer} label={tr("Staff summary","Synthèse du personnel")} disabled={!staffReady} onClick={staffSummary}/>{more("staff")}</Head>
-  <Kpis items={[staffTile(tr("Employed","Employés"),Users,employed),staffTile(tr("On duty now","En service"),Clock,onDuty,"ok"),
+  <Kpis items={[staffTile(tr("Employed","Employés"),Users,employed),// This counts who clocked in; the pages of the doctors, nurses and areas list who is on the roster now.
+   (tile=>typeof onDuty==="number"?{...tile,hint:tr("Clocked in now","Pointés présents")}:tile)(staffTile(tr("On duty now","En service"),Clock,onDuty,"ok")),
    staffTile(tr("On leave today","En congé"),TreePalm,onLeave),
    {...staffTile(tr("Posts vacant","Postes vacants"),UserPlus,vacant,typeof vacant==="number"&&vacant>0?"warn":undefined),
     ...(typeof vacant==="number"?{go:openPosts}:{})}]}/>

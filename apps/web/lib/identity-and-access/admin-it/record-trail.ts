@@ -36,7 +36,7 @@ const intents=new Map<string,string>();
 const once=(intent:string)=>{let c=intents.get(intent);if(!c){c=uuidV4();intents.set(intent,c);}return c;};
 async function post(intent:string,path:string,body:Record<string,unknown>):Promise<{ok:true}|{ok:false;code:string}>{
  try{await operations(path,{method:"POST",body:{...body,commandId:once(intent)}});intents.delete(intent);return {ok:true};}
- catch(e){const code=e instanceof OperationsError?e.message:"unavailable";if(!/unavailable|^5/.test(code))intents.delete(intent);return {ok:false,code};}
+ catch(e){const code=e instanceof OperationsError?e.message:"unavailable";if(!/unavailable|answer_lost|^5/.test(code))intents.delete(intent);return {ok:false,code};}
 }
 async function hex(buf:ArrayBuffer){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buf))).map(b=>b.toString(16).padStart(2,"0")).join("");}
 function b64(buf:ArrayBuffer){let s="";const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode(...b.subarray(i,i+0x8000));return btoa(s);}

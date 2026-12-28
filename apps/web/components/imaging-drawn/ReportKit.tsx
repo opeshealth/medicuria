@@ -5,11 +5,19 @@
  * fields, `.note` lines, `.err` messages and a `.row` of `.b p` / `.b s` buttons. Same props as the old kit pieces, so
  * every function of the workbench stays; only the drawn layout and classes change.
  */
+import Link from "next/link";
+import {ExternalLink,Printer} from "lucide-react";
 import {useId,useMemo,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {imaging} from "../../lib/imaging/client";
 import {imagingMessage} from "../../lib/imaging/messages";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {recordNumber} from "../../lib/registry/patient-search";
+import {paymentKind} from "../../lib/payment-state";
+import {usePatientIdentities} from "../shared-pickers/pickers";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
+import {MODALITY,modOf} from "./imaging-drawn-text";
 import {uuidV4} from "../../lib/uuid";
+import {ECHO,measurementCode} from "../../lib/imaging/echo-measurements";
 import {imagingTime as showTime} from "../../lib/imaging/department-settings";
 import {StoredDocuments} from "../document-store/StoredDocuments";
 import {ImagingPrintDoc,type PrintLine} from "./ImagingDrawnPrint";
@@ -31,14 +39,6 @@ export function DrawnActions({primary,icon,busy,disabled,secondary}:{primary:str
  return <div className="row full">{secondary}<button type="submit" className="b p" disabled={disabled||busy} aria-busy={busy||undefined}>{icon}{primary}</button></div>;
 }
 
-/** The drawing's echography measurement groups (ECHO in 8-imaging.html): label and unit only, never its sample values. */
-const ECHO:Record<string,[string,string,string,string][]>={
- Obstetric:[["Number of fetuses","Nombre de fœtus",""],["Presentation","Présentation",""],["Fetal heart rate","Fréquence cardiaque fœtale","bpm"],["Biparietal diameter","Diamètre bipariétal","mm"],["Head circumference","Périmètre crânien","mm"],["Abdominal circumference","Périmètre abdominal","mm"],["Femur length","Longueur fémorale","mm"],["Estimated gestational age","Âge gestationnel estimé","weeks"],["Estimated fetal weight","Poids fœtal estimé","g"],["Placenta position","Position du placenta",""],["Amniotic fluid index","Index de liquide amniotique","cm"]].map(([a,b,c])=>[a,b,c,c==="weeks"?"semaines":c]),
- Abdominal:[["Liver span","Flèche hépatique","mm"],["Gallbladder wall","Paroi vésiculaire","mm"],["Common bile duct","Voie biliaire principale","mm"],["Right kidney length","Longueur du rein droit","mm"],["Left kidney length","Longueur du rein gauche","mm"],["Spleen length","Longueur de la rate","mm"],["Aorta diameter","Diamètre de l’aorte","mm"],["Free fluid","Épanchement libre",""]].map(([a,b,c])=>[a,b,c,c]),
- "Cardiac echo":[["LV end-diastolic diameter","Diamètre télédiastolique du VG","mm"],["LV end-systolic diameter","Diamètre télésystolique du VG","mm"],["Ejection fraction","Fraction d’éjection","%"],["Septal thickness","Épaisseur septale","mm"],["Left atrium","Oreillette gauche","mm"],["TAPSE","TAPSE","mm"],["Aortic valve","Valve aortique",""],["Mitral valve","Valve mitrale",""],["Pericardium","Péricarde",""]].map(([a,b,c])=>[a,b,c,c]),
- "Small parts":[["Right lobe / side","Lobe / côté droit","mm"],["Left lobe / side","Lobe / côté gauche","mm"],["Isthmus","Isthme","mm"],["Nodules counted","Nodules comptés",""],["Largest nodule","Plus gros nodule","mm"],["Vascularity","Vascularisation",""]].map(([a,b,c])=>[a,b,c,c]),
- Doppler:[["Side examined","Côté examiné",""],["Common femoral vein","Veine fémorale commune",""],["Femoral vein","Veine fémorale",""],["Popliteal vein","Veine poplitée",""],["Calf veins","Veines du mollet",""],["Flow with augmentation","Flux à la manœuvre",""],["Reflux time","Temps de reflux","s"]].map(([a,b,c])=>[a,b,c,c]),
-};
 /** Which drawn group an examination belongs to, from its name (the drawing groups ultrasound examinations the same way). */
 export function echoGroup(modalityCode:string,procedure:string):string|null{
  if(!/^(US|ULTRASOUND|ECHO)/i.test(modalityCode||"")&&!/ultrason|échograph|echograph|doppler|echo/i.test(procedure))return null;
@@ -50,8 +50,7 @@ export function echoGroup(modalityCode:string,procedure:string):string|null{
  return "Abdominal";
 }
 export type StoredMeasurement={measurementCode:string;groupCode:string;valueText:string;unitCode:string|null;recordedAt?:string};
-/** Measurement code the service stores for a drawn row (from its English label). */
-export const measurementCode=(en:string)=>("m_"+en.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_+|_+$/g,"")).slice(0,64);
+export {measurementCode};
 /** Drawn "Echography measurements" block: the fields as drawn, saved one by one on the study (POST requests/{id}/measurements, V630).
  * The block sits inside the report form, so its Save is a plain button, never a nested form. Saved values are read back from the request. */
 export function EchoMeasurements({group,lang,requestId,saved,acquired,onSaved}:{group:string;lang:Lang;requestId?:string;saved?:StoredMeasurement[];acquired?:boolean;onSaved?:()=>void}){
@@ -106,6 +105,8 @@ type Rec=Record<string,unknown>;
 const str=(v:unknown)=>v===null||v===undefined||v===""?"":typeof v==="boolean"?(v?"✓":"✗"):String(v);
 const at=(v:unknown)=>{const t=str(v);return t?showTime(t,{zone:true}):"";};
 const answers=(v:unknown):Rec=>{if(typeof v==="string"){try{const o=JSON.parse(v);return o&&typeof o==="object"?o as Rec:{};}catch{return {};}}return v&&typeof v==="object"?v as Rec:{};};
+/** A yes or no in words: a cross alone could be read as "chosen". */
+const yes=(v:unknown,fr:boolean):unknown=>typeof v==="boolean"?v?(fr?"Oui":"Yes"):(fr?"Non":"No"):v;
 /** Rows of one imaging document, read only from the request record the M12 service returned. Empty values are left out; nothing is invented. */
 export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
  const w=(en:string,f:string)=>fr?f:en;
@@ -113,33 +114,46 @@ export function studyDocLines(k:string,d:Rec,fr:boolean):PrintLine[]{
  const alerts=(d.criticalAlerts??[]) as Rec[];
  const base:[string,unknown][]=[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Modality","Modalité"),d.modalityCode]];
  const rows:Record<string,[string,unknown][]>={
-  request:[...base,[w("Priority","Priorité"),d.priority],[w("Clinical indication","Indication clinique"),d.indication],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],[w("Requested by","Demandé par"),d.requesterId],[w("Requested at","Demandé le"),at(d.createdAt)]],
+  request:[...base,[w("Priority","Priorité"),d.priority],[w("Clinical indication","Indication clinique"),d.indication],[w("Contrast required","Produit de contraste requis"),yes(d.contrastRequired,fr)],[w("Requested by","Demandé par"),d.requesterId],[w("Requested at","Demandé le"),at(d.createdAt)]],
   slip:book?[...base,[w("Appointment starts","Début du rendez-vous"),at(book.startsAt)],[w("Appointment ends","Fin du rendez-vous"),at(book.endsAt)],[w("Room / resource","Salle / ressource"),book.resourceRef],[w("Preparation","Préparation"),d.preparationCode]]:[],
   label:[[w("Accession number","N° d’accession"),d.accessionNumber],[w("Patient","Patient"),d.patientId],[w("Examination","Examen"),d.procedureDisplay],[w("Priority","Priorité"),d.priority]],
-  consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),d.contrastRequired],
-   ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,a]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
+  consent:[...base,[w("Screening state","État du dépistage"),d.screeningState],[w("Contrast required","Produit de contraste requis"),yes(d.contrastRequired,fr)],
+   ...Object.entries(answers(d.screeningAnswers)).map(([q,a]):[string,unknown]=>[q,yes(a,fr)]),[w("Patient or guardian signature","Signature du patient ou du tuteur"),"________________"]],
   critrec:alerts.length?[...base,...alerts.flatMap((a,i)=>[[w("Alert","Alerte")+" "+(i+1),a.state??a.status],[w("Raised at","Signalée le"),at(a.raisedAt)],[w("Acknowledged at","Accusée le"),at(a.acknowledgedAt)]] as [string,unknown][])]:[],
-  handover:d.releasedAt?[...base,[w("Released to","Remis à"),d.releasedToCode],[w("Collector","Personne qui récupère"),d.releaseCollectorName],[w("Identity checked","Identité vérifiée"),d.releaseIdentityChecked],[w("Released at","Remis le"),at(d.releasedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
+  handover:d.releasedAt?[...base,[w("Released to","Remis à"),d.releasedToCode],[w("Collector","Personne qui récupère"),d.releaseCollectorName],[w("Identity checked","Identité vérifiée"),yes(d.releaseIdentityChecked,fr)],[w("Released at","Remis le"),at(d.releasedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   cd:acq?[...base,[w("Study instance UID","UID de l’étude"),acq.studyInstanceUid],[w("Series / images","Séries / images"),str(acq.numberOfSeries)+" / "+str(acq.numberOfInstances)],[w("Performed at","Réalisé le"),at(acq.performedAt)],[w("Received by (signature)","Reçu par (signature)"),"________________"]]:[],
   doserec:acq?[...base,[w("Performed at","Réalisé le"),at(acq.performedAt)],["CTDIvol (mGy)",acq.ctdiVolMgy],["DLP (mGy·cm)",acq.dlpMgyCm],["DAP (Gy·cm²)",acq.dapGyCm2],[w("Fluoroscopy (s)","Scopie (s)"),acq.fluoroSeconds],[w("Contrast agent","Produit de contraste"),acq.contrastAgent],[w("Contrast volume (mL)","Volume de contraste (mL)"),acq.contrastVolumeMl]]:[],
   paynote:[...base,[w("Priority","Priorité"),d.priority],[w("Requested at","Demandé le"),at(d.createdAt)],[w("Amount","Montant"),w("set by the cashier from the price list","fixé par la caisse selon la liste des prix")]],
  };
  return (rows[k]??[]).map(([a,b]):[string,string]=>[a,str(b)]).filter(([,b])=>b!=="").map(([a,b],i)=>({key:k+i,cells:[a,b]}));
 }
-export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,detail}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;pacsHref:string;detail?:Rec}){
+/** The record in words, for paper: people by name, codes as words, no internal reference. */
+function readable(d:Rec,lang:Lang,patient:string,requester:string):Rec{
+ const w=(v:unknown)=>typeof v==="string"&&v?stateLabel(v,lang):v;
+ return {...d,patientId:patient,requesterId:requester,modalityCode:MODALITY[lang][modOf(str(d.modalityCode))],priority:w(d.priority),screeningState:w(d.screeningState),releasedToCode:w(d.releasedToCode),
+  screeningAnswers:Object.fromEntries(Object.entries(answers(d.screeningAnswers)).map(([q,a])=>[stateLabel(q,lang),a])),
+  bookings:((d.bookings??[]) as Rec[]).map(b=>({...b,resourceRef:/^[0-9a-f]{8}-/i.test(str(b.resourceRef))?"":b.resourceRef})),
+  criticalAlerts:((d.criticalAlerts??[]) as Rec[]).map(a=>({...a,state:w(a.state??a.status)}))};
+}
+/** part: "steps" is the strip alone, "record" the images and the documents of the request's own page, without the viewer tools that no service answers. */
+export function StudyRecordParts({lang,state,imaged,verified,printHref,pacsHref,onViewer,detail,part}:{lang:Lang;state:string;imaged:boolean;verified:boolean;printHref:string;/** Left out where the job may not open the viewer. */pacsHref?:string;onViewer?:()=>void;detail?:Rec;part?:"steps"|"record"}){
  const fr=lang==="fr",at=STEPS.findIndex(s=>s[2].includes(state));
+ const patient=str(detail?.patientId),people=usePatientIdentities(patient?[patient]:[]),staff=useStaffNames();
+ const paper=detail&&readable(detail,lang,[people[patient]?.name,recordNumber(patient)].filter(Boolean).join(" · "),staffName(staff,str(detail.requesterId),lang));
+ // As drawn, only the documents this request can fill; a request already paid needs no payment notice.
+ const docs=DOCS.flatMap(([k,en,f])=>{const lines=k==="report"||!paper||k==="paynote"&&paymentKind(detail??{})==="paid"?[]:studyDocLines(k,paper,fr);return k==="report"?verified?[{k,name:fr?f:en,lines}]:[]:lines.length?[{k,name:fr?f:en,lines}]:[];});
+ const steps=<ol className="steps" aria-label={fr?"Étapes de la demande":"Order steps"}>{STEPS.map(([en,f],i)=><li key={en} className={i<at?"done":i===at?"now":undefined}>{i<at?"✓":i+1+"."} {fr?f:en}</li>)}</ol>;
+ if(part==="steps")return steps;
  return <>
-  <ol className="steps" aria-label={fr?"Étapes de la demande":"Order steps"}>{STEPS.map(([en,f],i)=><li key={en} className={i<at?"done":i===at?"now":undefined}>{i<at?"✓":i+1+"."} {fr?f:en}</li>)}</ol>
+  {part!=="record"&&steps}
   <section className="card"><header><h2>{fr?"Images":"Images"}</h2></header>
-   {!imaged?<p>{fr?"Pas encore d’images. Elles sont jointes à l’enregistrement de l’examen.":"No images yet. They are attached when the scan is recorded."}</p>:<div className="viewer">
+   {!imaged?<p>{fr?"Pas encore d’images. Elles sont jointes à l’enregistrement de l’examen.":"No images yet. They are attached when the scan is recorded."}</p>:part!=="record"&&<div className="viewer">
     <div className="vtools" role="group" aria-label={fr?"Outils de visualisation":"Viewer tools"}>{TOOLS.map(([en,f])=><button key={en} type="button" disabled aria-disabled="true"><span>{fr?f:en}</span></button>)}</div></div>}
-   <p className="note">{fr?"Non connecté : outils de visualisation (visionneuse PACS de l’hôpital uniquement)":"Not connected: viewer tools (hospital PACS viewer only)"}</p>
+   {part!=="record"&&<p className="note">{fr?"Non connecté : outils de visualisation (visionneuse PACS de l’hôpital uniquement)":"Not connected: viewer tools (hospital PACS viewer only)"}</p>}
    {typeof detail?.requestId==="string"&&<><h3>{fr?"Images conservées":"Stored images"}</h3><StoredDocuments owner="imaging-study" subject={detail.requestId} lang={lang} readOnly/></>}
-   <div className="row">{imaged&&<a className="b s" href={pacsHref}>{fr?"Ouvrir dans la visionneuse PACS de l’hôpital":"Open in hospital PACS viewer"}</a>}</div></section>
+   {imaged&&pacsHref&&<div className="row"><Link className="button-secondary b" href={pacsHref} onClick={onViewer}><ExternalLink aria-hidden="true"/><span>{fr?"Ouvrir dans la visionneuse de l’hôpital":"Open in the hospital viewer"}</span></Link></div>}</section>
   <section className="card"><header><h2>{fr?"Documents":"Documents"}</h2></header><div className="row col">
-   {DOCS.map(([k,en,f])=>k==="report"&&verified?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener">{fr?f:en}</a>
-    :k==="report"?<button key={k} type="button" className="b s" disabled aria-disabled="true" title={fr?"Disponible après vérification":"Available once verified"}>{fr?f:en}</button>
-    :<ImagingPrintDoc key={k} lang={lang} buttonClass="b s" label={fr?f:en} title={fr?f:en} head={[fr?"Élément":"Item",fr?"Valeur":"Value"]} lines={detail?studyDocLines(k,detail,fr):[]}/>)}</div>
-   <p className="note">{fr?"Un document reste grisé tant que l’étape qui le remplit n’est pas enregistrée.":"A document stays greyed out until the step that fills it is recorded."}</p></section>
+   {docs.map(({k,name,lines})=>k==="report"?<a key={k} className="b s" href={printHref} target="_blank" rel="noopener"><Printer aria-hidden="true"/>{name}</a>
+    :<ImagingPrintDoc key={k} lang={lang} buttonClass="b s" label={name} title={name} head={[]} lines={lines} facts={k==="label"?"label":"document"}/>)}</div></section>
  </>;
 }

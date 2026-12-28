@@ -123,7 +123,9 @@ public class LedgerReportService {
     "SELECT a.account_id::text AS \"accountId\",a.patient_ref::text AS \"patientRef\",l.display_name AS \"patientName\",a.currency,a.status,"+
     "coalesce(sum(i.total_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"invoicedMinor\","+
     "coalesce(sum(i.paid_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"paidMinor\","+
-    "coalesce(sum(i.payer_allocated_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditedMinor\","+
+    "coalesce(sum(i.payer_allocated_minor+i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditedMinor\","+
+    "coalesce(sum(i.payer_allocated_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"payerAllocatedMinor\","+
+    "coalesce(sum(i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"creditNotesMinor\","+
     "coalesce(sum(i.total_minor-i.paid_minor-i.payer_allocated_minor-i.credited_minor) FILTER(WHERE i.status IN('ISSUED','SETTLED')),0) AS \"balanceMinor\","+
     "greatest(a.created_at,max(i.issued_at),max(i.settled_at))::text AS \"lastActivityAt\" "+
     "FROM "+S+"m19_accounts a LEFT JOIN "+S+"m19_invoices i ON i.cell_id=a.cell_id AND i.facility_id=a.facility_id AND i.account_id=a.account_id "+

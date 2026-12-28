@@ -8,14 +8,14 @@
 import {useEffect,useState} from "react";
 import {Save} from "lucide-react";
 import {csrfHeader} from "../../../../lib/clinical-bff";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,refusedMessage} from "../../../../lib/clinical/server-message";
 import {Btn,cx,type Lang} from "./Kit";
 
 type Pref={type:string;enabled:boolean;alwaysOn?:boolean};
 const LABELS:Record<string,{en:string;fr:string}>={
  RESULTS:{en:"Results",fr:"Résultats"},IMAGING:{en:"Imaging",fr:"Imagerie"},PATIENTS:{en:"Patients",fr:"Patients"},
  APPOINTMENTS:{en:"Appointments",fr:"Rendez-vous"},STOCK:{en:"Stock requests",fr:"Demandes de stock"},TASKS:{en:"Tasks",fr:"Tâches"},
- HANDOVER:{en:"Handover",fr:"Relève"},MEDICINES:{en:"Medicines",fr:"Médicaments"},PATIENT_SAFETY:{en:"Patient safety",fr:"Sécurité des patients"},
+ HANDOVER:{en:"Handover",fr:"Transmissions"},MEDICINES:{en:"Medicines",fr:"Médicaments"},PATIENT_SAFETY:{en:"Patient safety",fr:"Sécurité des patients"},
  PRESCRIPTIONS:{en:"Prescriptions",fr:"Ordonnances"},ARRIVALS:{en:"Arrivals",fr:"Arrivées"},CLAIMS:{en:"Claims",fr:"Dossiers d’assurance"},
  PAYMENTS:{en:"Payments",fr:"Paiements"},APPROVALS:{en:"Approvals",fr:"Approbations"},MESSAGES:{en:"Messages",fr:"Messages"},
  SYSTEM:{en:"System",fr:"Système"},OTHER:{en:"Other",fr:"Autre"},
@@ -42,7 +42,7 @@ export function NotificationPrefs({lang}:{lang:Lang}){
   try{
    const r=await fetch(URL,{method:"PUT",headers:{Accept:"application/json","Content-Type":"application/json",...csrfHeader()},credentials:"same-origin",body:JSON.stringify({preferences:prefs.map(p=>({type:p.type,enabled:p.enabled}))})});
    if(!r.ok){let code="request_failed";try{const e=await r.json() as {error?:string};if(typeof e.error==="string")code=e.error;}catch{/* generic */}
-    setMsg(t.failed+serverMessage(code,lang));return;}
+    setMsg(refusedMessage(t.failed,code,lang));return;}
    const b=await r.json().catch(()=>null) as {preferences?:Pref[]}|null;
    if(b&&Array.isArray(b.preferences))setPrefs(b.preferences);
    setMsg(t.saved);

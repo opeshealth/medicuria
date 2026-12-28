@@ -1,5 +1,6 @@
 import {PageLetterhead} from "../../components/print/PageLetterhead";
 import {AppShell} from "../../components/app-shell/AppShell";
+import {ScreenColours} from "../../components/app-shell/ScreenColours";
 import {ShellControls} from "../../components/app-shell/ShellControls";
 import {FacilitySeedProvider} from "../../components/app-shell/FacilitySeedProvider";
 import {readPublicIdentity} from "../../lib/patient-portal/read-public-identity";
@@ -13,5 +14,5 @@ export default async function WorkforceLayout({children}:{children:React.ReactNo
  // The signed-in profile when it was read; otherwise the public identity. One of the two is sent, so the seal travels once.
  const profile=state.signedIn?read.profile:null,branding=state.signedIn?read.branding:null;
  // Drawing 0: the letterhead and footer on any page printed with the browser's print that has no lettered paper of its own.
- return <FacilitySeedProvider identity={profile?null:identity} profile={profile} branding={branding}><AppShell shell="workforce" state={state} size={displaySize(display)}><ShellControls><PageLetterhead part="head"/>{children}<PageLetterhead part="foot"/></ShellControls></AppShell></FacilitySeedProvider>;
+ return <FacilitySeedProvider identity={profile?null:identity} profile={profile} branding={branding}>{state.signedIn&&<ScreenColours printing={read.printing}/>}<AppShell shell="workforce" state={state} size={displaySize(display)}><ShellControls><PageLetterhead part="head"/>{children}<PageLetterhead part="foot"/></ShellControls></AppShell></FacilitySeedProvider>;
 }

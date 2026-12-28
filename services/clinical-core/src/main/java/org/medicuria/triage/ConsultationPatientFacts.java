@@ -19,7 +19,12 @@ import org.medicuria.security.TrustedAccessContext;
  */
 public final class ConsultationPatientFacts {
  /** Age and sex for a queue row. ageYears is null when the registry holds neither a birth date nor an estimated age. */
- public record Basics(UUID patient,Integer ageYears,boolean ageEstimated,String administrativeSex){}
+ public record Basics(UUID patient,Integer ageYears,boolean ageEstimated,String administrativeSex,/** Whole months, only under two years with a known birth date. */ Integer ageMonths){}
+ /** Whole months between a birth date and today, for a child under two years; null for everybody else. */
+ static Integer months(LocalDate born,LocalDate today){
+  if(born==null||today==null||born.isAfter(today))return null;
+  long n=Period.between(born,today).toTotalMonths();return n<24?(int)n:null;
+ }
 
  private final BedOccupancyJdbc.Connections connections;private final ZoneId zone;
  /** {@code zone}: the facility's time zone, for the age on today's date. */
@@ -66,7 +71,7 @@ public final class ConsultationPatientFacts {
      while(r.next()){
       var born=r.getDate(2);int estimate=r.getInt(3);boolean noEstimate=r.wasNull();
       Integer years=born!=null?age(born.toLocalDate(),today):noEstimate?null:estimate;
-      out.put(r.getObject(1,UUID.class),new Basics(r.getObject(1,UUID.class),years,born==null&&!noEstimate,r.getString(4)));
+      out.put(r.getObject(1,UUID.class),new Basics(r.getObject(1,UUID.class),years,born==null&&!noEstimate,r.getString(4),born==null?null:months(born.toLocalDate(),today)));
      }
     }
    }finally{ids.free();}
@@ -94,6 +99,7 @@ public final class ConsultationPatientFacts {
     var born=r.getDate(3);int estimate=r.getInt(4);boolean noEstimate=r.wasNull();
     m.put("identityStatus",r.getString(1));m.put("legalName",r.getString(2));m.put("dateOfBirth",born==null?null:born.toLocalDate().toString());
     m.put("ageYears",born!=null?age(born.toLocalDate(),today):noEstimate?null:estimate);m.put("ageEstimated",born==null&&!noEstimate);
+    if(born!=null&&months(born.toLocalDate(),today)!=null)m.put("ageMonths",months(born.toLocalDate(),today));
     m.put("birthInformation",r.getString(5));m.put("language",r.getString(6));m.put("administrativeSex",r.getString(7));
     return m;
    },patient);

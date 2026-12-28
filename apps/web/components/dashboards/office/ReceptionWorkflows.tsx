@@ -4,7 +4,7 @@
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {Fragment,useEffect,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,Check,Clock,Download,GitMerge,Pencil,Printer,RotateCcw,Users,X} from "lucide-react";
+import {ArrowLeft,ArrowRight,Check,Clock,GitMerge,Pencil,RotateCcw,Users,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {bff,csrfHeader,evidence,uuid} from "../../../lib/clinical-bff";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
@@ -19,12 +19,10 @@ import {documentTypes,type ProofSettings} from "../../registry/IdentityProofSett
 import {doorRefusal,readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import {PatientCombobox} from "../../shared-pickers/pickers";
 import {showTime,facilityZone} from "../../../lib/facility-profile";
-import {onScreenHtml} from "../../../lib/billing-and-cashier/on-screen";
 import {facilityDay,facilityClockIn} from "../../../lib/facility-format";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {markSaved,Field,FormCard,Kv,Note,UnsavedScope,call,useReceptionSettings,type ReceptionOption} from "./reception-kit";
-import {copiesReleased,recordPrintRelease,releaseRef,type PrintRelease} from "../../print/print-release";
-import {InertHtml} from "../../print/InertHtml";
 
 /**
  * The reception drawing's workflow forms (4-reception.html, 13 December 2026), each wired to the service that owns the command:
@@ -60,7 +58,7 @@ const W={
   qrSame:"The QR code stays the same. Print the poster and door card again.",qrCard:"The QR code stays the same. Print the door card again; the poster is still right.",
   needNames:"Enter both names and choose the department",needPlace:"Choose block and floor, and enter the door",needDoctor:"Choose the doctor",doctorBusy:"{n} is already at {p}. Close that point or choose another doctor.",waitingSee:"{n} waiting patient(s) will see the change on their phones",doorUsed:"Another point already uses that door",
   createdMsg:"{n} created with its own QR code. Print the poster and door card.",savedMsg:"{n} saved. The change is recorded with your name and the time.",
-  paper:"Paper",languageL:"Language",print:"Print",export:"Export",close:"Close",inPlatform:"In platform",toBuild:"To be built",preview:"Print preview",paperView:"Print preview",exported:"Saved as a spreadsheet file",onScreen:"On screen",onScreenFailed:"The on-screen copy could not be read.",working:"Working…",exportOff:"This document has no spreadsheet export yet",langOff:"The printed document follows the hospital's print language",both:"FR + EN",printRecorded:"Print recorded.",printNotRecorded:"Printed, but the print could not be recorded."},
+  close:"Close",exported:"Saved as a spreadsheet file"},
  fr:{cancel:"Annuler",save:"Enregistrer",choose:"Choisir",notRecorded:"Pas encore enregistré par le service",need:"À remplir : ",reasonLen:"Le motif doit compter de 2 à 500 caractères",busy:"Enregistrement…",saved:"Enregistré",
   stale:"Quelqu’un a modifié ce dossier. La liste a été relue.",forbidden:"Votre rôle ne permet pas cette action.",askCorrection:"Cette identité est vérifiée. Demandez la correction au responsable des dossiers ou au chef de l’accueil.",unknown:"Non confirmé. Réessayez : rien n’est enregistré deux fois.",
   takenNow:"Cette heure est déjà prise",overlap:"Il chevauche un autre créneau",
@@ -86,7 +84,7 @@ const W={
   qrSame:"Le QR code reste le même. Imprimez de nouveau l’affiche et la carte de porte.",qrCard:"Le QR code reste le même. Imprimez de nouveau la carte de porte ; l’affiche reste juste.",
   needNames:"Saisissez les deux noms et choisissez le département",needPlace:"Choisissez le bloc et l’étage, et saisissez la porte",needDoctor:"Choisissez le médecin",doctorBusy:"{n} est déjà à {p}. Fermez ce point ou choisissez un autre médecin.",waitingSee:"{n} patient(s) en attente verront le changement sur leur téléphone",doorUsed:"Un autre point utilise déjà cette porte",
   createdMsg:"{n} créé avec son propre QR code. Imprimez l’affiche et la carte de porte.",savedMsg:"{n} enregistré. La modification est enregistrée avec votre nom et l’heure.",
-  paper:"Papier",languageL:"Langue",print:"Imprimer",export:"Exporter",close:"Fermer",inPlatform:"Dans la plateforme",toBuild:"À construire",preview:"Aperçu avant impression",paperView:"Aperçu d’impression",exported:"Enregistré en feuille de calcul",onScreen:"À l’écran",onScreenFailed:"La copie à l’écran n’a pas pu être lue.",working:"Chargement…",exportOff:"Ce document n’a pas encore d’export tableur",langOff:"Le document imprimé suit la langue d’impression de l’hôpital",both:"FR + EN",printRecorded:"Impression enregistrée.",printNotRecorded:"Imprimé, mais l’impression n’a pas pu être enregistrée."}
+  close:"Fermer",exported:"Enregistré en feuille de calcul"}
 } as const;
 export type WT=(typeof W)["en"];
 export const workflowText=(lang:Lang)=>W[lang] as WT;
@@ -111,17 +109,27 @@ function Error({text}:{text:string}){return text?<p className="cx-note urg" role
 
 /* ---------------- M02 helpers ---------------- */
 type Resource={id:string;resource_code?:string;resource_type?:string;status?:string;name_en?:string|null;name_fr?:string|null};
-export function useResources(){
- const [list,setList]=useState<Resource[]|null>(null);
- useEffect(()=>{let live=true;void scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}).then(r=>{if(live)setList(r.ok&&Array.isArray(r.data?.items)?r.data.items:[]);});return()=>{live=false;};},[]);
- return list;
+export function useResources(){return useServices().list;}
+/** The list and whether it could not be read: a list that was not read is never called an empty one. */
+function useServices(){
+ const [list,setList]=useState<Resource[]|null>(null),[failed,setFailed]=useState(false);
+ useEffect(()=>{let live=true;void readTwice(()=>scheduling<{items:Resource[]}>("GET","resources/page",{query:{limit:100}}),{stopped:()=>!live}).then(r=>{if(!live)return;
+  const ok=r.ok&&Array.isArray(r.data?.items);setFailed(!ok);setList(ok&&r.data?r.data.items:[]);});return()=>{live=false;};},[]);
+ return {list,failed};
+}
+/** Why the list of services has nothing to choose: not read, or no appointment service set up yet in this hospital. */
+function NoService({list,failed,lang}:{list:Resource[]|null;failed:boolean;lang:Lang}){
+ if(list===null||!failed&&resourceOptions(list,lang).length)return null;
+ return <div data-reception-no-service={failed?"unread":"none"}><Note tone="warn">{failed?lang==="fr"?"La liste des services n’a pas pu être lue. Fermez ce formulaire et ouvrez-le de nouveau.":"The list of services could not be read. Close this form and open it again."
+  :lang==="fr"?"Aucun service n’accepte encore de rendez-vous. La personne chargée des rendez-vous en crée un dans Rendez-vous, Disponibilité des ressources."
+  :"No service takes appointments yet. The person in charge of appointments creates one in Appointments, Resource availability."}</Note></div>;
 }
 type FreeSlot={slotId:string;startsAt:string};
 /** The free slots of one service on one hospital day, or null when they could not be read: an unread day is never called a full one. */
 async function freeSlots(resourceId:string,date:string,timeZone?:string|null):Promise<FreeSlot[]|null>{
  const noon=Date.parse(date+"T12:00:00Z");if(!Number.isFinite(noon))return null;
  const {from,to}=dayWindow(new Date(noon),timeZone||facilityZone());
- const r=await scheduling<{slots:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:100}});
+ const r=await readTwice(()=>scheduling<{slots:FreeSlot[]}>("GET","resources/"+resourceId+"/availability",{query:{from,to,limit:100}}));
  return r.ok&&Array.isArray(r.data?.slots)?r.data.slots:null;
 }
 /** The slot that starts at this hospital time, looked up again at sending. */
@@ -148,7 +156,7 @@ function FreeTimes({t,label,id,resourceId,date,value,timeZone,onChange}:{t:WT;la
   {said&&<small role="status">{said}</small>}
   {ready&&times===null&&<button type="button" className="button-secondary" onClick={()=>setAgain(n=>n+1)} data-times-retry><RotateCcw aria-hidden="true"/><span>{t.retry}</span></button>}</Field>;
 }
-type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string};
+type Run={ok:true;data:{id?:string}|null}|{ok:false;message:string;/** No definite answer (none came, or the session ended): an earlier press may be recorded. */lost:boolean};
 /** The drawn words for a 409 of scheduling: a new slot overlaps another one, or the time asked for has just been taken. The database refuses both
  *  as database_conflict, so the route tells them apart; any other conflict (stale_version, a state that moved on) keeps "Someone changed this record". */
 const TAKEN_CODES=["booking_conflict","slot_not_open","companion_slot_unavailable","database_conflict"];
@@ -162,10 +170,19 @@ function useCommand(t:WT){
  return async(route:string,body:object):Promise<Run>=>{
   const intent=route+"|"+JSON.stringify(body),key=(keys.current[intent]??=uuidV4());
   const r=await scheduling<{id?:string}>("POST",route,{body,idempotencyKey:key});
-  if(r.ok||(r.status>=400&&r.status<500&&r.status!==401))delete keys.current[intent];
+  // An ended session (401) says nothing about the press before it: its command stays the one to repeat after signing in again.
+  const answered=r.ok||(r.status>=400&&r.status<500&&r.status!==401);
+  if(answered)delete keys.current[intent];
   if(r.ok)return {ok:true,data:r.data};
-  return {ok:false,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:r.status===0||r.status>=500?t.unknown:t.unknown};
+  return {ok:false,lost:!answered,message:r.status===409?conflictText(t,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:t.unknown};
  };
+}
+/** The command whose answer was lost. While the form stays as it was, the next press sends that same command: without this, the time would be looked up
+ *  again (now taken, by this very booking) and a new identity proof would make it another command, recorded a second time. */
+function useLostBody(){
+ const kept=useRef<{form:string;body:object}|null>(null);
+ return {of:(form:unknown)=>kept.current?.form===JSON.stringify(form)?kept.current.body:null,
+  keep:(form:unknown,body:object,x:Run)=>{kept.current=!x.ok&&x.lost?{form:JSON.stringify(form),body}:null;}};
 }
 /** The drawn "Identity checked with": a signed M01 identity proof for this patient and purpose, presented to M02. The four drawn choices are the
  *  service's own checks; the fields a check needs appear under it when it is chosen (the service refuses the proof without them). */
@@ -225,7 +242,7 @@ const plusDays=(d:string,n:number)=>new Date(Date.parse(d+"T00:00:00Z")+n*864000
 
 /** New appointment, as drawn: Patient, Identity checked with, Service, Date, Time, Reason; Book. */
 export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:WT;timeZone?:string|null;patient?:string;onDone:(saved:boolean)=>void;/** The new appointment's id, given before onDone: the caller links it to what asked for it. */onBooked?:(appointmentId:string)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({an:patient??"",as:"",ad:todayIn(timeZone),at:"",aw:""}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  // A hospital with one bookable service is not asked which.
@@ -240,9 +257,13 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
   const why=f.aw.trim();if(why&&(why.length<2||why.length>500)){setError(t.reasonLen);return;}
   setBusy(true);setError("");
   try{
-   const slot=await slotAt(f.as,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
-   const r=await cmd("appointments",{patientRef:f.an,proofId:p.proofId,slotId:slot.id,...(why?{reason:why}:{})});
+   let body=lost.of([f,proof]);
+   if(!body){
+    const slot=await slotAt(f.as,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
+    const p=await proofFor(f.an,"BOOK",proof,t);if(!p.ok){setError(p.message);return;}
+    body={patientRef:f.an,proofId:p.proofId,slotId:slot.id,...(why?{reason:why}:{})};
+   }
+   const r=await cmd("appointments",body);lost.keep([f,proof],body,r);
    if(!r.ok){setError(r.message);return;}
    if(r.data?.id)onBooked?.(r.data.id);
    markSaved();onDone(true);
@@ -251,7 +272,7 @@ export function BookForm({lang,t,timeZone,patient,onDone,onBooked}:{lang:Lang;t:
  return <><FormCard title={t.newAppt} info={t.checkFirst} data="book" actions={<Actions t={t} ok={t.book} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-book-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/>
+  <Sel id="rx-book-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={services}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text id="rx-book-date" label={t.date} type="date" value={f.ad} onChange={set("ad")}/>
   <FreeTimes id="rx-book-time" t={t} label={t.time} resourceId={f.as} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
   <Text id="rx-book-reason" label={t.reason} value={f.aw} onChange={set("aw")}/>
@@ -268,7 +289,7 @@ export function historyReason(t:WT,lang:Lang,action:string,code?:string|null):st
 }
 /** Move, as drawn: New date, New time, Reason for moving; Save. The appointment moves to the open slot of its service at that time. */
 export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const cmd=useCommand(t);
+ const cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({ad:r.starts_at?facilityDay(new Date(r.starts_at),timeZone||facilityZone())??"":"",at:r.starts_at?facilityClockIn(r.starts_at,timeZone||facilityZone()):"",ar:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Moves the appointment to a free time of the same doctor or room. The time is looked up at sending, so one taken meanwhile is refused. */
@@ -277,8 +298,9 @@ export function MoveForm({r,name,t,timeZone,onDone}:{r:SRow;name:string;t:WT;tim
   if(f.ad<todayIn(timeZone)){setError(t.past);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const x=await cmd("appointments/"+r.id+"/reschedule",{expectedVersion:r.version,slotId:slot.id,reasonCode:f.ar});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{let body=lost.of(f);
+   if(!body){const slot=await slotAt(r.resource_id,f.ad,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}body={expectedVersion:r.version,slotId:slot.id,reasonCode:f.ar};}
+   const x=await cmd("appointments/"+r.id+"/reschedule",body);lost.keep(f,body,x);if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={fill(t.moveTitle,{n:name})} data="move" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.newDate} type="date" value={f.ad} onChange={set("ad")}/><FreeTimes t={t} label={t.newTime} resourceId={r.resource_id} date={f.ad} timeZone={timeZone} value={f.at} onChange={set("at")}/>
@@ -303,7 +325,7 @@ export function CancelForm({r,name,when,t,onDone}:{r:SRow;name:string;when:strin
 /** Add to the waiting list, as drawn: Patient, Service, Priority, Wanted from, Wanted until; Save. The service needs an identity proof
  *  (CONFLICTS: the booking form's "Identity checked with" field is added). */
 export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({an:"",as:"",pri:"",from:plusDays(todayIn(timeZone),3),to:plusDays(todayIn(timeZone),14)}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[proof,setProof]=useState(NO_PROOF);
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
@@ -312,21 +334,23 @@ export function WaitForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
   if(miss){setError(t.need+miss[1]);return;}
   if(f.to<f.from){setError(t.endBefore);return;}
   setBusy(true);setError("");
-  try{const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
-   const x=await cmd("waitlist",{patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:instantAt(f.from,"00:00",timeZone),preferredUntil:instantAt(f.to,"23:59",timeZone)});
+  try{let body=lost.of([f,proof]);
+   if(!body){const p=await proofFor(f.an,"WAITLIST",proof,t);if(!p.ok){setError(p.message);return;}
+    body={patientRef:f.an,proofId:p.proofId,resourceId:f.as,priority:Number(f.pri),preferredFrom:instantAt(f.from,"00:00",timeZone),preferredUntil:instantAt(f.to,"23:59",timeZone)};}
+   const x=await cmd("waitlist",body);lost.keep([f,proof],body,x);
    if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.waitTitle} data="waitadd" actions={<Actions t={t} ok={t.save} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <div className="rc-pick-field"><PatientCombobox id="rx-wait-patient" lang={lang} label={t.patient} value={f.an} onChange={set("an")}/></div>
   <ProofFields t={t} lang={lang} value={proof} onChange={v=>{setProof(v);setError("");}}/>
-  <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
+  <Sel id="rx-wait-service" t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Sel id="rx-wait-priority" t={t} label={t.priority} value={f.pri} onChange={set("pri")} options={["1","2","3","4","5","6","7","8","9"].map(x=>[x,x] as [string,string])}/>
   <Text id="rx-wait-from" label={t.from} type="date" value={f.from} onChange={set("from")}/><Text id="rx-wait-until" label={t.until} type="date" value={f.to} onChange={set("to")}/>
  </FormCard><Error text={error}/></>;
 }
 /** Offer a time, as drawn: Date, Time, Patient must answer before; Offer. */
 export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|null};t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const cmd=useCommand(t);
+ const cmd=useCommand(t),lost=useLostBody();
  const [f,setF]=useState({d:r.preferred_from?facilityDay(new Date(r.preferred_from),timeZone||facilityZone()):"",at:"",exp:plusDays(todayIn(timeZone),2)}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  /** Offers a time to a patient on the waiting list, to be answered within 30 days. */
@@ -336,8 +360,9 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
   if(f.exp<today||f.exp>max){setError(t.answer30);return;}
   if(!r.resource_id){setError(t.taken);return;}
   setBusy(true);setError("");
-  try{const slot=await slotAt(r.resource_id,f.d,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}
-   const x=await cmd("waitlist/"+r.id+"/offer",{expectedVersion:r.version,slotId:slot.id,expiresAt:instantAt(f.exp,"23:59",timeZone)});if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
+  try{let body=lost.of(f);
+   if(!body){const slot=await slotAt(r.resource_id,f.d,f.at,t,timeZone);if("problem" in slot){setError(slot.problem);return;}body={expectedVersion:r.version,slotId:slot.id,expiresAt:instantAt(f.exp,"23:59",timeZone)};}
+   const x=await cmd("waitlist/"+r.id+"/offer",body);lost.keep(f,body,x);if(!x.ok){setError(x.message);return;}markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.offerTitle} data="offer" actions={<Actions t={t} ok={t.offer} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><FreeTimes t={t} label={t.time} resourceId={r.resource_id} date={f.d} timeZone={timeZone} value={f.at} onChange={set("at")}/><Text label={t.answerBy} type="date" value={f.exp} onChange={set("exp")}/>
@@ -345,7 +370,7 @@ export function OfferForm({r,t,timeZone,onDone}:{r:SRow&{preferred_from?:string|
 }
 /** Publish a clinic slot, as drawn: Service, Date, From, To, Repeats; Publish. */
 export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:string|null;onDone:(saved:boolean)=>void}){
- const res=useResources(),cmd=useCommand(t);
+ const {list:res,failed:resFailed}=useServices(),cmd=useCommand(t);
  const [f,setF]=useState({as:"",d:todayIn(timeZone),from:"",to:"",rep:"0",until:""}),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const set=(k:keyof typeof f)=>(v:string)=>{setF(s=>({...s,[k]:v}));setError("");};
  async function run(){
@@ -362,7 +387,7 @@ export function SlotForm({lang,t,timeZone,onDone}:{lang:Lang;t:WT;timeZone?:stri
    markSaved();onDone(true);}finally{setBusy(false);}
  }
  return <><FormCard title={t.slotTitle} data="slotadd" actions={<Actions t={t} ok={t.publish} busy={busy} onCancel={()=>onDone(false)} onRun={()=>void run()}/>}>
-  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/>
+  <Sel t={t} label={t.service} value={f.as} onChange={set("as")} options={resourceOptions(res,lang)}/><NoService list={res} failed={resFailed} lang={lang}/>
   <Text label={t.date} type="date" value={f.d} onChange={set("d")}/><Text label={t.slotFrom} type="time" value={f.from} onChange={set("from")}/><Text label={t.slotTo} type="time" value={f.to} onChange={set("to")}/>
   <Sel t={t} label={t.repeats} value={f.rep} onChange={set("rep")} options={t.repeatList.map((x,k)=>[String(k),x] as [string,string])}/>
   {f.rep!=="0"&&f.rep!==""&&<Text label={t.repeatUntil} type="date" value={f.until} onChange={set("until")}/>}
@@ -658,94 +683,8 @@ export function PointWizard({point,points,waiting=0,lang,t,onDone}:{point?:Point
  </div></UnsavedScope>;
 }
 
-/* ---------------- Print preview (the drawn #cx-preview) ---------------- */
-/**
- * The drawn print preview: a bar with the document name, In platform / To be built, Paper, Language, Print, Export and Close, over the sheet.
- * The sheet is the platform's own printout (the print page in a frame, or the point's poster or door card); nothing is drawn from sample data.
- */
-/** The language of a printed sheet: French, English, or both on one sheet (French first, then English: "FR + EN"). */
-export type PrintLang=Lang|"both";
-/**
- * After a print the preview records it as an M31 print release (POST M31/print-releases): the document kind, the record it is
- * about (documentRef patient:<subjectRef>, or the kind and day for a list), the paper and the language. One command id per opened preview and print, so a retry is not counted twice.
- */
-/** documentRef: the printed record's own reference when it is not a patient (a ticket, a list of the day, a check-in point).
- *  title: the fixed name of the document in both languages, the same whatever the screen or print language, so the day's prints count together. */
-export type PrintRecord={documentType:string;subjectRef?:string;documentRef?:string;title?:string};
 /** The drawing's toast(): one message at the foot of the screen (SavedNotice). */
 export function useToast(){
  const notice=useSavedNotice();
  return {toast:<SavedNotice notice={notice} className="toast"/>,say:notice.say};
-}
-/** onPaper and onCopy tell the sheet inside which paper is chosen and which copy the next print will be (null while that is not known). */
-export function PrintPreview({title,paper:paper0,src,children,t,onClose,onPrint,onExport,language,record,onPaper,onCopy}:{title:string;paper:"A4"|"A5"|"80mm";src?:string;children?:ReactNode;t:WT;onClose:()=>void;onPrint?:(release:Promise<PrintRelease|null>)=>void;onExport?:()=>void;language?:{value:PrintLang;set:(l:PrintLang)=>void};record?:PrintRecord;
- onPaper?:(p:"A4"|"A5"|"80mm")=>void;onCopy?:(n:number|null)=>void}){
- const [paper,setPaper]=useState(paper0),{toast,say}=useToast();
- // Copies already recorded of this document: from the second one on, the sheet carries the drawn duplicate mark.
- const [made,setMade]=useState<number|null>(null);
- const kind=record?.documentType??"",ref=record?releaseRef(record.documentRef??(record.subjectRef?"patient:"+record.subjectRef:""),kind):"";
- useEffect(()=>{setMade(null);if(!kind)return;let live=true;void copiesReleased(kind,ref).then(n=>{if(live)setMade(x=>x??n);});return()=>{live=false;};},[kind,ref]);
- // eslint-disable-next-line react-hooks/exhaustive-deps
- useEffect(()=>{onCopy?.(made===null?null:made+1);},[made]);
- const close=useRef(onClose);close.current=onClose;   // a new handler from a page refresh must not move the focus again
- const frame=useRef<HTMLIFrameElement>(null),first=useRef<HTMLButtonElement>(null),paperEl=useRef<HTMLElement>(null);
- /* Two views of the same document (drawing mc-inapp): Print preview first (the paper), then On screen (the same copy, read in the app). */
- const [view,setView]=useState<"paper"|"screen">("paper"),[copy,setCopy]=useState<{html:string|null;failed:boolean}>({html:null,failed:false});
- useEffect(()=>{setView("paper");setCopy({html:null,failed:false});},[src,title]);
- useEffect(()=>{if(view!=="screen")return;let live=true;
-  void (async()=>{try{
-   // A framed document reads its data in the browser, so its content is the frame's own page; the address is read only when the frame has none yet.
-   const framed=src?frame.current?.contentDocument?.querySelector("main.syn-doc-paper")?.outerHTML:undefined;
-   const raw=framed?framed:src?await fetch(src,{credentials:"same-origin"}).then(r=>{if(!r.ok)throw new globalThis.Error("http");return r.text();}):paperEl.current?.innerHTML??"";
-   const html=onScreenHtml(raw);if(live)setCopy({html:html||null,failed:!html});
-  }catch{if(live)setCopy({html:null,failed:true});}})();
-  return()=>{live=false;};},[view,src,language?.value]);
- // Modal focus: remember the opener, move focus in, keep Tab inside #cx-preview, Escape closes, and focus returns to the opener on close.
- useEffect(()=>{const opener=document.activeElement as HTMLElement|null;first.current?.focus();
-  const k=(e:KeyboardEvent)=>{if(e.key==="Escape"){close.current();return;}
-   if(e.key!=="Tab")return;const box=document.getElementById("cx-preview");if(!box)return;
-   const f=[...box.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),select:not([disabled]),input:not([disabled]),textarea:not([disabled]),iframe,[tabindex]:not([tabindex="-1"])')];
-   if(!f.length)return;const a=f[0],z=f[f.length-1];
-   if(!box.contains(document.activeElement)){e.preventDefault();a.focus();}
-   else if(e.shiftKey&&document.activeElement===a){e.preventDefault();z.focus();}else if(!e.shiftKey&&document.activeElement===z){e.preventDefault();a.focus();}};
-  addEventListener("keydown",k);return()=>{removeEventListener("keydown",k);if(opener&&document.contains(opener))opener.focus();};},[]);
- const [recorded,setRecorded]=useState<""|"ok"|"failed">(""),printKey=useRef<{k:string;id:string}|null>(null);
- /** Records the print just made as an M31 print release; failure is said in words, the print itself already happened. */
- async function recordPrint():Promise<PrintRelease|null>{
-  if(!record)return null;
-  // Bilingual (FR + EN) is recorded as "both" (V1274), so the print log shows one bilingual sheet, not just its first language.
-  const lg=language?.value;
-  const req={documentKind:kind,documentRef:ref,documentTitle:record.title??title,
-   ...(lg?{language:lg}:{}),paper:paper==="80mm"?"THERMAL_80" as const:paper};
-  const k=JSON.stringify(req);if(!printKey.current||printKey.current.k!==k)printKey.current={k,id:uuidV4()};
-  const r=await recordPrintRelease(req,printKey.current.id);
-  if(r){printKey.current=null;setMade(r.copyNumber);}
-  setRecorded(r?"ok":"failed");
-  return r;
- }
- // One release per print: onPrint is handed that release, so its paper can carry the copy number without recording a second one.
- const print=()=>{if(onPrint){onPrint(recordPrint());return;}if(frame.current?.contentWindow)frame.current.contentWindow.print();else window.print();void recordPrint();};
- return <div id="cx-preview" role="dialog" aria-modal="true" aria-label={t.preview} data-reception-preview data-reception-print-preview>
-  <div className="pv-bar"><b>{title}</b><span className="pv-tag">{t.inPlatform}</span>
-   <label>{t.paper}<select value={paper} onChange={e=>{const p=e.target.value as typeof paper;setPaper(p);onPaper?.(p);}}>{(["A4","A5","80mm"] as const).map(p=><option key={p}>{p}</option>)}</select></label>
-   <label>{t.languageL}{language?<select value={language.value} onChange={e=>language.set(e.target.value as PrintLang)}><option value="both">{t.both}</option><option value="fr">FR</option><option value="en">EN</option></select>
-    :<select disabled title={t.langOff} aria-description={t.langOff}><option>{t.both}</option></select>}</label>
-   <button ref={first} type="button" className="button-primary" onClick={print} data-reception-print-confirm><Printer aria-hidden="true"/><span>{t.print}</span></button>
-   {onExport?<button type="button" className="button-secondary" onClick={()=>{onExport();say(t.exported);}} data-reception-export><Download aria-hidden="true"/><span>{t.export}</span></button>
-    :<button type="button" className="button-secondary" disabled title={t.exportOff} data-not-available><Download aria-hidden="true"/><span>{t.export}</span><span className="visually-hidden"> ({t.exportOff})</span></button>}
-   <button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.close}</span></button>
-   {/* As drawn the bar says nothing after a print: success is for screen readers only, a print that was not recorded is said to everyone. */}
-   {recorded&&<span role="status" className={recorded==="ok"?"visually-hidden":"cx-note urg"}>{recorded==="ok"?t.printRecorded:t.printNotRecorded}</span>}</div>
-  {toast}
-  <div className="pv-stage">
-   <div className="mcv-bar" role="group" aria-label={t.preview}>
-    <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t.onScreen}</button>
-    <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t.paperView}</button></div>
-   {view==="screen"&&(copy.failed?<p role="alert" className="rc-pv-note">{t.onScreenFailed}</p>:copy.html==null?<p role="status" className="rc-pv-note">{t.working}</p>:<InertHtml className="mcv" html={copy.html}/>)}
-   {/* An inline sheet in one chosen language says so (WCAG 3.1.2); FR + EN keeps the page language. A framed sheet carries its own. */}
-   <article ref={paperEl} className={"pv-paper cx-receipt pv-"+paper+(view==="screen"?" pv-hide":"")} data-paper={paper}
-    lang={!src&&language&&language.value!=="both"?language.value:undefined}>
-    {(made??0)>0&&<div className="pv-mark">DUPLICATA · DUPLICATE</div>}
-    {src?<iframe ref={frame} className="pv-frame" src={src} title={title}/>:children}</article></div>
- </div>;
 }

@@ -2,7 +2,7 @@
 /**
  * Reports extras (3-nurse.html, Reports): the "Priority given" chart from the signed triage cases and the
  * hospital's acuity labels, the Orders and Samples charts from the medication worklist and the laboratory
- * orders, and the shift report print/export. Printing uses the universal letterhead sheet (NurseSheetButton);
+ * orders, and the shift report print/export. The shift report prints through the one print engine;
  * export is a spreadsheet file of the same figures the dashboard already counted — nothing is fetched for the export
  * that is not already on the page, and a figure with no read behind it stays "—".
  */
@@ -18,12 +18,15 @@ import {stateLabel} from "../../../lib/clinical/server-message";
 import {useSignedCases} from "../../triage/SignedPatients";
 import {Bars,Ring,type ChartRow} from "./NurseCharts";
 import {ChartCard} from "../../nursing/NurseKit";
-import {NurseSheetButton} from "../../nursing/NursePrintSheet";
-import {downloadCsv,type Sheet} from "../office/ReceptionOutputs";
+import {NursePaperButton,type NurseSheet} from "../../nursing/NursePrintSheet";
+import {docFromReport} from "../../print/print-adapters";
+import {downloadCsv} from "../office/ReceptionOutputs";
 import {workflowText} from "../office/ReceptionWorkflows";
 import {facilityToday} from "../../../lib/facility-profile";
 import {whyUnread,type Unread} from "../../../lib/dashboards/nurse.mjs";
-import {inDayCount,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
+import {inDayCount,notGivenCounts,priorityCounts} from "../../../lib/dashboards/nurse-day.mjs";
+import {dayWord} from "../../reports/report-model";
+import {addDays,isDay} from "../../statistics/periods";
 import {MORE_TEXT} from "./NurseMorePages";
 
 type Lang="en"|"fr";
@@ -86,22 +89,34 @@ export function OrdersSamplesCharts({lang,titleOrders,titleSamples,empty,failed,
 /** The figures of the drawn "Shift nursing report", in the drawn order, with their words in both languages. */
 const SHIFT_TEXT={
  en:{title:"Shift nursing report",figure:"Figure",value:"Value",nurse:"Nurse",head:"Head of department",
-  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent"},
+  arrivals:"Arrivals",triaged:"Triaged",given:"Doses given",doses:"Doses total",REFUSED:"Doses refused",OMITTED:"Doses missed",HELD:"Doses held",vitals:"Vital signs due",inpatients:"Inpatients",samples:"Samples sent",
+  byState:"Arrivals by state",state:"State",patients:"Patients",givenDays:"Doses given, last 7 days",day:"Day",unread:"Not every day could be read. This does not mean no dose was given."},
  fr:{title:"Rapport de service infirmier",figure:"Indicateur",value:"Valeur",nurse:"Infirmier(ère)",head:"Chef de service",
-  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés"},
+  arrivals:"Arrivées",triaged:"Triés",given:"Doses données",doses:"Total des doses",REFUSED:"Doses refusées",OMITTED:"Doses manquées",HELD:"Doses suspendues",vitals:"Constantes à prendre",inpatients:"Hospitalisés",samples:"Prélèvements envoyés",
+  byState:"Arrivées par état",state:"État",patients:"Patients",givenDays:"Doses données, 7 derniers jours",day:"Jour",unread:"Tous les jours n’ont pas pu être lus. Cela ne signifie pas qu’aucune dose n’a été donnée."},
 } as const;
-export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples";
+/** The last three are on the paper only when such a dose was recorded: the next shift must know that a patient did not take it. */
+export type ShiftFigure="arrivals"|"triaged"|"given"|"doses"|"vitals"|"inpatients"|"samples"|"REFUSED"|"OMITTED"|"HELD";
 /** figure: one of the drawn figures, named here in the language of the paper. A row without one keeps the words the page gives it. */
 export type ShiftRow={figure?:ShiftFigure;label?:string;value:string|number};
-/** Print shift report (the letterhead sheet with its two signature lines) and Export to Excel (the same rows), from figures already counted. */
-export function ShiftReportActions({lang,rows}:{lang:Lang;rows:ShiftRow[]}){
+/** The report on paper: the period, its seven figures, then the two counts the page draws from the same reads, each with its table, and the two signatures. */
+export function shiftReport(l:Lang,x:{day:string;place:string|null;rows:ShiftRow[];arrivals:ChartRow[]|null;dosesByDay:{day:string;given:number|null}[]|null}){
+ const t=SHIFT_TEXT[l],days=x.dosesByDay??[];
+ return docFromReport({title:t.title,period:dayWord(x.day,l,{day:"numeric",month:"long",year:"numeric"}),filters:x.place?[x.place]:undefined,
+  tables:[{columns:[{label:t.figure,width:70},{label:t.value,align:"right"}],rows:x.rows.map(r=>[r.figure?t[r.figure]:r.label,r.value])}],
+  charts:[...(x.arrivals?.length?[{title:t.byState,columns:[t.state,t.patients] as [string,string],points:x.arrivals.map(([label,n])=>({label,value:Number(n)}))}]:[]),
+   ...(days.some(d=>d.given!==null)?[{title:t.givenDays,columns:[t.day,t.given] as [string,string],points:days.map(d=>({label:dayWord(d.day,l,{day:"numeric",month:"short"}),value:d.given}))}]:[])],
+  notes:days.some(d=>d.given===null)?[t.unread]:undefined,signs:[{label:t.nurse},{label:t.head}]});
+}
+/** Print shift report and Export to Excel (the same seven figures), from what the page already counted. */
+export function ShiftReportActions({lang,rows,day,place,arrivals,dosesByDay}:{lang:Lang;rows:ShiftRow[];/** The chosen day, YYYY-MM-DD. */day:string;place:string|null;arrivals:(l:Lang)=>ChartRow[]|null;dosesByDay:{day:string;given:number|null}[]|null}){
  const w=MORE_TEXT[lang];
  const [msg,setMsg]=useState("");
- const make=(l:Lang):Sheet=>{const x=SHIFT_TEXT[l];return {title:x.title,file:"shift-report-"+facilityToday(),head:[x.figure,x.value],signs:[x.nurse,x.head],
-  rows:rows.map(r=>[r.figure?x[r.figure]:r.label??"—",String(r.value)])};};
+ const save=()=>{const x=SHIFT_TEXT[lang],sheet:NurseSheet={title:x.title,file:"shift-report-"+day,head:[x.figure,x.value],rows:rows.map(r=>[r.figure?x[r.figure]:r.label??"—",String(r.value)])};
+  downloadCsv(sheet);setMsg(workflowText(lang).exported);};
  return <>
-  <NurseSheetButton label={w.printShift} make={make} lang={lang} doc="nurse-shift-report" documentRef={"nurse-shift-report-"+facilityToday()} primary/>
-  <button type="button" className="button-secondary" onClick={()=>{downloadCsv(make(lang));setMsg(workflowText(lang).exported);}} data-nurse-shift-export="">
+  <NursePaperButton label={w.printShift} make={l=>shiftReport(l,{day,place,rows,arrivals:arrivals(l),dosesByDay})} lang={lang} doc="nurse-shift-report" documentRef={"nurse-shift-report-"+facilityToday()} primary onExport={save}/>
+  <button type="button" className="button-secondary" onClick={save} data-nurse-shift-export="">
    <FileSpreadsheet aria-hidden="true"/>{w.exportExcel}</button>
   <span role="status" aria-live="polite" className="visually-hidden">{msg}</span>
  </>;
@@ -124,9 +139,9 @@ export function CarePlansChart({lang,label,empty,failed,again=0}:{lang:Lang;labe
 
 /* ---------- 3-nurse.html: the day chooser ("Today, 4 Dec 2026") and the day figures of Reports ---------- */
 const DAY_TEXT={
- en:{reading:"Reading…",signedDenied:"Your role cannot see the signed assessments.",signedUnread:"The signed assessments could not be read. This does not mean there are none.",noPriority:"No priority given yet.",choose:"Choose the day",today:"Today",given:"given",of:"of",byRoute:"Doses by route",noDoses:"No dose recorded on this day.",unspecified:"Route not recorded",
+ en:{reading:"Reading…",signedDenied:"Your role cannot see the signed assessments.",signedUnread:"The signed assessments could not be read. This does not mean there are none.",noPriority:"No priority given yet.",choose:"Choose the day",today:"Today",given:"given",of:"of",byRoute:"Doses by route",noDoses:"No dose recorded on this day.",noneGiven:"No dose given on this day.",notGiven:"Recorded, not given",REFUSED:"Refused",OMITTED:"Missed",HELD:"Held",unspecified:"Route not recorded",
   dayNote:"Arrivals and triaged count the patients still in the triage lists for this day. Samples sent count the samples waiting at the laboratory now (today only)."},
- fr:{reading:"Lecture…",signedDenied:"Votre rôle ne permet pas de voir les évaluations signées.",signedUnread:"Les évaluations signées n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a pas.",noPriority:"Aucune priorité attribuée pour l’instant.",choose:"Choisir le jour",today:"Aujourd’hui",given:"données",of:"sur",byRoute:"Doses par voie",noDoses:"Aucune dose enregistrée ce jour.",unspecified:"Voie non renseignée",
+ fr:{reading:"Lecture…",signedDenied:"Votre rôle ne permet pas de voir les évaluations signées.",signedUnread:"Les évaluations signées n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a pas.",noPriority:"Aucune priorité attribuée pour l’instant.",choose:"Choisir le jour",today:"Aujourd’hui",given:"données",of:"sur",byRoute:"Doses par voie",noDoses:"Aucune dose enregistrée ce jour.",noneGiven:"Aucune dose donnée ce jour.",notGiven:"Enregistrées, non données",REFUSED:"Refusées",OMITTED:"Manquées",HELD:"Suspendues",unspecified:"Voie non renseignée",
   dayNote:"Les arrivées et les triés comptent les patients encore dans les listes de triage pour ce jour. Les prélèvements envoyés comptent ceux en attente au laboratoire maintenant (aujourd’hui seulement)."},
 } as const;
 export const dayText=(lang:Lang)=>DAY_TEXT[lang];
@@ -149,7 +164,7 @@ export function NurseDayPicker({lang,day,today,onDay,label}:{lang:Lang;day:strin
 }
 
 export type DayFigure={value?:number;failed?:boolean;why?:Unread;loading?:boolean};
-export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|Unread};
+export type DayFigures={arrivals:DayFigure;triaged:DayFigure;given:DayFigure&{of?:number};samples:DayFigure;byRoute:ChartRow[]|null|Unread;/** Doses recorded as refused, missed or held that day: never counted as given. */notGiven:ChartRow[];/** The same counts as rows of the shift report. */notGivenRows:ShiftRow[]};
 
 /**
  * The four day figures of Reports and the "Doses by route" chart for one hospital day. Doses come from the M09 day summary
@@ -160,17 +175,17 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
  const signed=useSignedCases(enabled,true),reload=signed.reload;
  // "Try again" on the page (again counts the presses) reads every figure anew, the signed cases included.
  useEffect(()=>{if(enabled&&again)void reload();},[enabled,again,reload]);
- const [doses,setDoses]=useState<{given:number;byRoute:Record<string,number>}|null|Unread>(null);
+ const [doses,setDoses]=useState<{given:number;byRoute:Record<string,number>;notGiven:ReturnType<typeof notGivenCounts>}|null|Unread>(null);
  const [samples,setSamples]=useState<number|null|Unread>(null);
  const b=dayBounds(day,instant);
  const from=b?.from??"",to=b?.to??"";
  useEffect(()=>{if(!enabled)return;let live=true;setDoses(null);
   if(!from){setDoses("unavailable");return;}
-  void doseCall<{given?:unknown;byRoute?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
+  void doseCall<{given?:unknown;byRoute?:unknown;byOutcome?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to)).then(r=>{
    if(!live)return;
    if(!r.ok||typeof r.data.given!=="number"||!r.data.byRoute||typeof r.data.byRoute!=="object"){setDoses(whyUnread(r));return;}
    const routes:Record<string,number>={};for(const [k,v] of Object.entries(r.data.byRoute as Record<string,unknown>))if(typeof v==="number")routes[k]=v;
-   setDoses({given:r.data.given,byRoute:routes});});
+   setDoses({given:r.data.given,byRoute:routes,notGiven:notGivenCounts(r.data.byOutcome)});});
   return()=>{live=false;};},[from,to,enabled,again]);
  useEffect(()=>{if(!enabled)return;let live=true;setSamples(null);
   if(day!==today)return;
@@ -188,15 +203,30 @@ export function useNurseDayFigures(lang:Lang,day:string,today:string,instant:(da
   given:doses===null?{loading:true}:typeof doses==="string"?{failed:true,why:doses}:{value:doses.given,of:day===today&&dueNow!==null?doses.given+dueNow:undefined},
   samples:day!==today?{}:samples===null?{loading:true}:typeof samples==="string"?{failed:true,why:samples}:{value:samples},
   byRoute:doses===null?null:typeof doses==="string"?doses:Object.entries(doses.byRoute).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==="UNSPECIFIED"?d.unspecified:stateLabel(k,lang),v] as ChartRow),
+  notGiven:doses===null||typeof doses==="string"?[]:doses.notGiven.map(([k,v])=>[d[k],v] as ChartRow),
+  notGivenRows:doses===null||typeof doses==="string"?[]:doses.notGiven.map(([k,v])=>({figure:k,value:v})),
  };
 }
 
-/** "Doses by route" (Reports > Medicines), from the day figures. */
-export function DosesByRouteChart({lang,rows,failed}:{lang:Lang;rows:ChartRow[]|null|Unread;failed:Why}){
+/** Doses given on each of the seven days up to the chosen one: the same day summary, asked once for each day. null: that day was not read. */
+export function useDosesByDay(day:string,instant:(day:string,hhmm:string)=>string|null,enabled:boolean,again=0):{day:string;given:number|null}[]|null{
+ const [read,setRead]=useState<{key:string;rows:{day:string;given:number|null}[]}|null>(null);
+ // The key changes with the day and with the hospital time zone, and not on every drawing of the page.
+ const days=isDay(day)?Array.from({length:7},(_,i)=>addDays(day,i-6)):[],key=days.map(d=>{const b=dayBounds(d,instant);return d+"|"+(b?.from??"")+"|"+(b?.to??"");}).join(",");
+ useEffect(()=>{if(!enabled||!key)return;let live=true;
+  void Promise.all(key.split(",").map(async x=>{const [d,from,to]=x.split("|");if(!from||!to)return {day:d,given:null};
+   const r=await doseCall<{given?:unknown}>("GET","daySummary?from="+encodeURIComponent(from)+"&to="+encodeURIComponent(to));
+   return {day:d,given:r.ok&&typeof r.data.given==="number"?r.data.given:null};})).then(rows=>{if(live)setRead({key,rows});});
+  return()=>{live=false;};},[key,enabled,again]);
+ return read&&read.key===key?read.rows:null;
+}
+
+/** "Doses by route" (Reports > Medicines), from the day figures: the doses given, then in words the ones refused, missed or held. */
+export function DosesByRouteChart({lang,rows,notGiven,failed}:{lang:Lang;rows:ChartRow[]|null|Unread;notGiven:ChartRow[];failed:Why}){
  const d=DAY_TEXT[lang];
  if(rows===null)return <p role="status">{d.reading}</p>;
  if(typeof rows==="string")return <p role="status">{failed(rows)}</p>;
- return <Bars rows={rows} empty={d.noDoses}/>;
+ return <><Bars rows={rows} empty={notGiven.length?d.noneGiven:d.noDoses}/>{notGiven.length>0&&<p data-nurse-not-given="">{d.notGiven}{lang==="fr"?" : ":": "}{notGiven.map(([k,v])=>k+" "+v).join(" · ")}</p>}</>;
 }
 
 const FLUID_TEXT={en:{title:"Fluids in, mL",none:"No fluid intake recorded on this day.",total:"Total in",out:"out",balance:"balance"},

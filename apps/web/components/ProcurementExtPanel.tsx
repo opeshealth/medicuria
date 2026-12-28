@@ -5,7 +5,7 @@
  */
 import {DateInput} from "./ui/DateInput";
 import {uuidV4} from "../lib/uuid";
-import {serverMessage,stateLabel} from "../lib/clinical/server-message";
+import {serverMessage,stateLabel,unlessLost} from "../lib/clinical/server-message";
 import {useCallback,useEffect,useState,type ReactNode} from "react";
 import {FileCheck,FilePlus,ListChecks,Scale,Undo2} from "lucide-react";
 import styles from "../app/workforce/operations/operations.module.css";
@@ -56,7 +56,7 @@ export function useRun(){
  const [busy,setBusy]=useState(false);
  const run=async(operation:()=>Promise<unknown>,done:string)=>{
   setBusy(true);setNotice("");setError("");
-  try{await operation();setNotice(done);}catch(e){setError(t("common.notCompleted",{detail:message(e,t)}));}
+  try{await operation();setNotice(done);}catch(e){setError(unlessLost((e as Error)?.message,langOf(t),t("common.notCompleted",{detail:message(e,t)})));}
   finally{setBusy(false);}
  };
  return {notice,error,busy,run};

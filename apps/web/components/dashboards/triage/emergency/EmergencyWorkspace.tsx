@@ -18,11 +18,12 @@ import {useShellLanguage} from "../../../../lib/app-shell/lang-sync";
 import {usePatientNames} from "../../../../lib/app-shell/patient-names";
 import {byUrgency,priorityWords} from "../../../../lib/triage/next-patient.mjs";
 import {hasRows,queueLabel,type QueueRow} from "../../../../lib/dashboards/triage.mjs";
-import {useNurseSheet} from "../../../nursing/NursePrintSheet";
 import {EM,type EmText,type Lang} from "./emergency-text";
 import {useEmergencyReads} from "./useEmergencyReads";
 import {useWaitingArrivals} from "../../../../lib/triage/use-waiting-arrivals";
 import {WAITING_TEXT,mergeByArrival,saidAtReception,saidEmergencyIn} from "../../../../lib/triage/waiting-arrivals.mjs";
+import {ConsentCheckNotice} from "../../../triage/ConsentCheckNotice";
+import {consentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
 import {MassCasualtyView,ReportsView} from "./EmergencyViews";
 import {ArrivalView,HandoverView,HelpView,HomeView,ListView,ObsView,SettingsView,StockView} from "./EdScreens";
 import {CaseView} from "./EdCase";
@@ -73,9 +74,6 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  useEffect(()=>{setInBrowser(true);},[]);
  const [now,setNow]=useState(()=>new Date());
  useEffect(()=>{setNow(new Date());},[loaded]);
- const [docNode,setDocNode]=useState<ReactNode>(null);
- const sheet=useNurseSheet(L);
- const [docTitle,setDocTitle]=useState("");
 
  const go=(v:View,p:Record<string,string|null>={})=>navigate({view:v==="home"?null:v,role:askedRole,...p});
  const value=useMemo(()=>({
@@ -93,11 +91,11 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
  const nav=(k:string|null)=>go(view,{key:k});
  let body:ReactNode;
  if(!allowed)body=<><Head icon={ShieldAlert} title={L==="fr"?"Non autorisé":"Not allowed"} sub={L==="fr"?"Votre poste ne permet pas d’ouvrir cette page.":"Your job cannot open this page."}><Btn primary label={L==="fr"?"Revenir":"Back to work"} onClick={()=>go("home")}/></Head></>;
- else if(caseId)body=<CaseView caseId={caseId}/>;
+ else if(caseId)body=<CaseView key={caseId} caseId={caseId}/>;// A new file per patient: nothing read or typed for one is shown for another.
  else switch(view){
   case "home":body=<HomeView key={inBrowser?"browser":"server"}/>;break;
   case "arrival":body=<ArrivalView/>;break;
-  case "patients":case "resus":case "leaving":body=<ListView kind={view}/>;break;
+  case "patients":case "resus":case "leaving":body=<ListView key={view} kind={view}/>;break;
   case "obs":body=<ObsView/>;break;
   case "handover":body=<HandoverView keyId={key} nav={nav}/>;break;
   case "mass":body=<MassCasualtyView keyId={key} nav={nav}/>;break;
@@ -107,7 +105,7 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
   case "notices":body=<NotificationsView/>;break;
   default:body=<HelpView/>;
  }
- const ctx=useMemo(()=>({L,doc:(title:string,node:ReactNode)=>{setDocNode(node);setDocTitle(title);sheet.print(title);}}),[L,sheet]);
+ const ctx=useMemo(()=>({L,doc:()=>{}}),[L]);
  return <div className={ems.ws}>
   {/* The drawn home has no visible page title: the one h1 names it "My work", as on the other drawn homes. Every other view has its own head. */}
   {allowed&&view==="home"&&!caseId&&<h1 id="my-work" className="visually-hidden">{L==="fr"?"Mon travail":"My work"}</h1>}
@@ -119,10 +117,10 @@ export function EmergencyWorkspace({profile:shellProfile=null,person=null}:{prof
     {triages&&fromReception.unread&&<p className="note" role="alert">{w.unread}</p>}
     {cut>0&&<p className="note" role="status">{L==="fr"?`Seuls les cas les plus récents sont affichés : ${cut} plus anciens ne sont pas dans cette liste.`:`Only the most recent cases are shown: ${cut} older ones are not in this list.`}</p>}
     {triages&&fromReception.hidden>0&&<p className="note" role="status">{w.hidden.replace("{n}",String(fromReception.hidden))}</p>}
+    <ConsentCheckNotice count={Math.max(loaded.queue?.unanswered??0,consentUnanswered(board.value))} lang={L} onRetry={()=>{value.reload();board.reload();}}/>
     {body}
     {view==="home"&&!caseId&&<p className="note" data-emergency-updated="">{reads.lastOk?t.updated.replace("{t}",homeTime(reads.lastOk)):t.never}</p>}
     {profile===null&&askedRole===null&&<NotConnected title={L==="fr"?"Poste inconnu":"Job not known"} why={L==="fr"?"Le profil de votre poste n’est pas connu ; les écrans de l’infirmière-cheffe sont affichés. Les services décident de ce que vous pouvez faire.":"Your job profile is not known, so the charge nurse screens are shown. The services decide what you may do."}/>}
    </EdProvider></DwCtx.Provider>
-  </Dw>
-  {sheet.sheet(docTitle,docNode)}</div>;
+  </Dw></div>;
 }

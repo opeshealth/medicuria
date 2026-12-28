@@ -24,7 +24,7 @@
   ],
   "M22": [
    {"en": "Requests from departments", "fr": "Demandes des services", "match": "request|mayRequest|reception_stock|ward_consumption"},
-   {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_warning"},
+   {"en": "Deliveries, expiry and cold room", "fr": "Livraisons, péremption et chambre froide", "match": "cold_|donation|receipt|stock_(exit|check|hold)|short_dated|expiry_(warning|report)"},
    {"en": "Counts, recalls and adjustments", "fr": "Inventaires, rappels et ajustements", "match": "^count_|stock_count_needs|recount|adjustment_(needs|reasons)|recall|retire|reorder|single_person"},
    {"en": "Accounts of the stores", "fr": "Comptabilité du magasin", "match": "stores_journal"},
    {"en": "What the stock pages show", "fr": "Ce que montrent les pages du stock", "match": "stock_show"}
@@ -94,6 +94,11 @@
    {"en": "Beds and ward places", "fr": "Lits et emplacements des services", "match": "clean|isolation|wardFloor|wardWing|wardNumber"}
   ],
   "M31": [
+   {"en": "Paper", "fr": "Papier", "match": "^print\\.(paper|receiptRoll|orientation|margins)"},
+   {"en": "How a paper looks", "fr": "Aspect du papier", "match": "^print\\.(letterhead|logo|languages|textSize|tableLines|colour$)"},
+   {"en": "Colours of the papers", "fr": "Couleurs des papiers", "match": "^print\\.colour[A-Z]"},
+   {"en": "What stands at the foot of the page", "fr": "Ce qui est au bas de la page", "match": "^print\\.(pageNumbers|printedBy|signatureLines|checkCode)"},
+   {"en": "When somebody prints", "fr": "Quand on imprime", "match": "^print\\.(previewFirst|copies)"},
    {"en": "Letterhead", "fr": "En-tête des documents", "match": "branding"},
    {"en": "Signatures and keys", "fr": "Signatures et clés", "match": "ey|igna|signing|Provider|operative|documentRules"},
    {"en": "Templates and keeping of documents", "fr": "Modèles et conservation des documents", "match": "template|retention|usual|Titles|print|document_store|admin_"}

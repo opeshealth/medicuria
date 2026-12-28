@@ -3,6 +3,7 @@
 // ever shown as "none recorded". Only identifiers go in a path; no name, birth date or contact is put in a URL.
 
 import {allergyName,readAllergySummary} from "../allergies/allergy-reading.mjs";
+import {SEX_WORDS} from "../registry/sex-words.mjs";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObj=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
@@ -78,7 +79,7 @@ export function rowIdentified(entry,nameLoading){
 }
 
 /** Biological sex: male or female only. A missing or any other value is left out of the row, never shown as a sex. */
-const SEX={male:["Male","Homme"],female:["Female","Femme"]};
+const SEX=SEX_WORDS;
 /**
  * The facts a doctor's queue row shows next to the name (owner flow 2026-12-09, step 5): queue number, age, sex. Each part is left out when the
  * server did not send it (a registry outage never prints a wrong value). Waiting time and priority are shown by the row itself.

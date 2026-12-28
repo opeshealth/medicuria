@@ -7,7 +7,7 @@ import {useCallback,useEffect,useState,useRef} from "react";
 import {Check,Send,X} from "lucide-react";
 import styles from "../../app/workforce/operations/operations.module.css";
 import {useT} from "../OpsLang";
-import {csrfHeader} from "../../lib/clinical-bff";
+import {sendSave} from "../../lib/answer-lost";
 import {Field,FormActions,FormError,FormSection,RequiredNote} from "../dashboards/kit/Form";
 import {UnreadList,type ReadFailure} from "../app-shell/ListRead";
 import actions from "../shared-pickers/actions.module.css";
@@ -55,9 +55,10 @@ export function MaintenancePolicyForm(){
    const intent=intentKey(path,body);
    let commandId=intents.current.get(intent);
    if(!commandId){commandId=uuidV4();intents.current.set(intent,commandId);}
-   const r=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":commandId,...csrfHeader()},body:JSON.stringify({...body,commandId})});
-   if(r.ok){intents.current.delete(intent);setNotice(t.ok);await load();}else{const e=await r.json().catch(()=>({})) as {error?:string};setError(serverMessage(String(e.error??r.status),l));}
-  }catch{setError(t.offline);}
+   // A lost answer is told as such (lib/answer-lost.ts); the kept command id makes the next press the same command.
+   const r=await sendSave("operations",base+path,{body:{...body,commandId},key:commandId});
+   if(r.ok){intents.current.delete(intent);setNotice(t.ok);await load();}else setError(r.code==="offline"?t.offline:serverMessage(r.code,l));
+  }
   finally{setBusy(false);}
  };
  const propose=()=>{

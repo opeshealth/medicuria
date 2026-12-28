@@ -1,6 +1,6 @@
 // The drawn forms of the HR workspace, built from each list's own fields. A form is always drawn in full; its Save is live only
 // where the HR service takes the command, and says why it is not where it does not.
-import {call,classify,type Failure,type Result} from "../../../lib/hr/client";
+import {newKey,call,classify,type Failure,type Result} from "../../../lib/hr/client";
 import {call as decideAccess} from "../../../lib/identity-and-access/client";
 import type {Action,Collection,Field,Role} from "../../../lib/hr/people/catalogue";
 import {leaveTypeChoices,pick,type Lang} from "../../../lib/hr/people/model";
@@ -81,7 +81,7 @@ function ownSpec(kind:OwnKind,env:Env,onDone?:()=>void):FormSpec{
  const choices=()=>read??(read=readChoices().then(r=>r.ok?r.data:null));   // one read for the whole form
  return {title:ownWord(kind,fr),ok:env.t("Save and send","Enregistrer et envoyer"),onDone,note:env.t("Somebody else decides. You get a message, and the request stays under My requests.","Une autre personne décide. Vous recevez un message, et la demande reste dans Mes demandes."),
   fields:OWN_FIELDS[kind].map(f=>({k:f.k,label:f.l[fr?1:0],type:f.type,req:!f.optional,...(f.type==="select"?{opts:[],noChoice:NO_CHOICE[f.k]?.[fr?1:0],
-   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso)):null;}}:{})})),
+   choices:async()=>{const c=await choices();return c?ownOptions(f.k,c,iso=>showTime(iso),{fr}):null;}}:{})})),
   run:async(v,key)=>{const c=await choices();
    if(!c)return local(env.t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le."));
    const r=ownRequest(kind,v,c);return r.ok?call("POST",r.path,{key,body:r.body}):local(r.message[fr?1:0]);}};
@@ -219,7 +219,8 @@ const CREATE_CALLS:Record<string,(env:Env,staffId?:string)=>FormSpec["run"]>={
   :call("POST","me/credentials",{key,body:{kind:"QUALIFICATION",title:v.title,number:null,issuer:v.school||null,issuedOn:/^\d{4}$/.test(v.year??"")?`${v.year}-01-01`:null,expiresOn:null,documentRef:null}}),
  "account-links":env=>async(v,key)=>env.role!=="self"&&env.role!=="health"?local(env.t("The person links their own sign-in; HR approves it here.","La personne lie sa propre connexion ; les RH l’approuvent ici."))
   :call("POST","me/account-link",{key,body:{staffNumber:(v.login??"").trim()}}),
- "id-cards":(env,fixed)=>async(_v,key)=>{const id=fixed??_v.staff;return id?call("POST",`staff/${encodeURIComponent(id)}/badge`,{key,body:{}}):local(env.t("Choose the employee.","Choisissez l’employé."));},
+ // The identity card, whose code anyone can check. The gate badge is made on the employment page: its code is shown only once.
+ "id-cards":(env,fixed)=>async(_v,key)=>{const id=fixed??_v.staff;return id?call("POST",`staff/${encodeURIComponent(id)}/card`,{key,body:{}}):local(env.t("Choose the employee.","Choisissez l’employé."));},
  // A pay adjustment on an open month: the drawn month (YYYY-MM) to the period that covers it.
  adjustments:(env,fixed)=>async(v,key)=>{
   const id=fixed??v.staff;if(!id)return local(env.t("Choose the employee.","Choisissez l’employé."));
@@ -354,6 +355,13 @@ export function actionSpec(c:Collection,a:Action,r:Row,env:Env,done:()=>void):Fo
    if(typeof cl.data.version!=="number")return local(env.t("Fill in the onboarding checklist first.","Remplissez d’abord la liste d’accueil."));
    return call("POST",`staff/${r.staffId}/onboarding/steps`,{key,body:{expectedVersion:cl.data.version,action:a.k}});};
  }
+ if(c.key==="id-cards"&&a.k==="revoke"&&r.staffId){
+  // One press stops both the identity card and the gate badge. A person may hold only one of them, and a press repeated after a lost
+  // reply finds the first already stopped: "not found" from one of the two is no failure.
+  run=async(_v,key)=>{
+   const card=await call("POST",`staff/${r.staffId}/card/revoke`,{key:newKey(),body:{}});if(!card.ok&&card.status!==404)return card;
+   const badge=await call("POST",`staff/${r.staffId}/badge/revoke`,{key,body:{}});return !badge.ok&&badge.status===404&&card.ok?card:badge;};
+ }
  if(!run&&other){
   run=(v,key)=>{const paid=v.amount?amountOf(v.amount):undefined;if(paid===null)return Promise.resolve(badAmount(env));
    const x=other(r,(v.note??"").trim(),paid?{...v,amount:paid}:v);return x?call("POST",x[0],{key,body:x[1]}):Promise.resolve(local(env.t("This record cannot take this step.","Cette fiche ne peut pas prendre cette étape.")));};
@@ -405,8 +413,7 @@ const STEP_CALLS:Record<string,(r:Row,note:string,v:Record<string,string>)=>[str
  "shift-templates|activate":(r,note)=>[`shift-templates/${r.id}/activate`,{reason:note||undefined}],
  "pay-periods|lock":r=>r.version!==undefined?[`periods/${r.id}/lock`,{expectedVersion:r.version}]:null,
  "visitors|revoke":(r,note)=>note?[`visitors/passes/${r.id}/revoke`,{reason:note}]:null,
- "id-cards|issue":r=>r.staffId?[`staff/${r.staffId}/badge`,{}]:null,
- "id-cards|revoke":r=>r.staffId?[`staff/${r.staffId}/badge/revoke`,{}]:null,
+ "id-cards|issue":r=>r.staffId?[`staff/${r.staffId}/card`,{}]:null,
 };
 /** List key -> decision endpoint and which drawn actions approve or refuse. */
 const DECISIONS:Record<string,{path:string|((r:Row)=>string);yes:string[];no:string[]}>={

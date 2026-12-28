@@ -1,6 +1,7 @@
 "use client";
 /** Shared frame of the HR and payroll screens: page head, language, permissions, names of staff, states and buttons. Uses the HR service through
  * lib/hr/client. A button the job may not use is shown disabled with the reason; the service checks again. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {Field as KitField} from "../dashboards/kit/Form";
 import {Badge as KitBadge,StateMessage,useConfirmDialog} from "../dashboards/kit";
 import type {Tone as KitTone} from "../dashboards/kit";
@@ -122,21 +123,14 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
-const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+type Tone=AreaTone;
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",critical:"critical",neutral:undefined};
 /** A status word with its colour; the word carries the meaning. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "ACTIVE":case "APPROVED":case "PUBLISHED":case "CONFIRMED":case "RECONCILED":case "APPLIED":case "LOCKED":case "NOT_DUE":return "ok";
-  case "ONBOARDING":case "DRAFT":case "REQUESTED":case "SUBMITTED":case "CALCULATED":case "INSTRUCTED":case "OPEN":case "CAPTURED":return "info";
-  case "SUSPENDED":case "SCHEDULED":case "AWAITING_CONFIRMATION":case "DISPUTED":case "CORRECTED":return "warn";
-  case "TERMINATED":case "REJECTED":case "REVERSED":case "FAILED":case "MISMATCH":case "MISSING":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /** Loads a resource, discarding stale async results when inputs change or the screen unmounts. With `refresh` it reads again
  * every 30 seconds and on return to the page, keeping the rows on screen while it reads. */

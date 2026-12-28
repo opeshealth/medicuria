@@ -1,4 +1,5 @@
 import {notePriorityRight} from "../../lib/triage/priority-names.ts";
+import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {readHandoffState,signedPlacement,signedStanding,type HandoffState,type RecordedObservation,type SignedPlacement,type SignedStanding} from "../../lib/triage-handoff.mjs";
 
@@ -21,10 +22,10 @@ export type SignedCases=
   * and the case was not found in the others). `standings` is what the screens show: the live ticket, else the handoff read; it has no
   * entry when neither could be read, and then the screen says the place could not be checked.
   */
- |{state:"ready";rows:SignedRow[];points:ConsultationPoint[];places:Partial<Record<string,SignedPlacement>>;standings:Partial<Record<string,SignedStanding>>;truncated:boolean};
+ |{state:"ready";rows:SignedRow[];points:ConsultationPoint[];places:Partial<Record<string,SignedPlacement>>;standings:Partial<Record<string,SignedStanding>>;truncated:boolean;/** Patients left out because the consent check gave no answer. */unanswered:number};
 
-/** Longer than the web service waits for clinical-core, so its own answer normally arrives first. */
-const READ_WAIT_MS=20_000;
+/** Longer than the web service waits for clinical-core (25 s for the patient lists), so its own answer normally arrives first. */
+const READ_WAIT_MS=30_000;
 /** Handoff reads run a few at a time, and only for the first cases of a long list: the rest keep the wording that is true either way. */
 const HANDOFF_READS=4,HANDOFF_ROWS=60;
 const get=(url:string)=>fetch(url,{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"},signal:AbortSignal.timeout(READ_WAIT_MS)});
@@ -85,7 +86,7 @@ export async function loadSignedCases(listsOnly=false):Promise<SignedCases>{
    notePriorityRight(lists[0]);
    if(lists.some(l=>!Array.isArray(l.items)))return {state:"failed"};
    const rows=[...new Map(lists.flatMap(l=>l.items as SignedRow[]).map(r=>[r.caseId,r] as const)).values()];
-   return {state:"ready",rows,points:[],places:{},standings:{},truncated:lists.some(l=>l.truncated===true)};
+   return {state:"ready",rows,points:[],places:{},standings:{},truncated:lists.some(l=>l.truncated===true),unanswered:Math.max(...lists.map(consentUnanswered))};
   }
   const [q,u,p]=await Promise.all([get("/api/clinical/triage/facility-queue?view=AWAITING_ASSIGNMENT"),get("/api/clinical/triage/facility-queue?view=AWAITING_PRIORITY"),readConsultationPoints()]);
   // A role without access to either read is not offered this.
@@ -98,12 +99,14 @@ export async function loadSignedCases(listsOnly=false):Promise<SignedCases>{
   const seen=new Set<string>(),rows=[...v.items,...x.items].filter(r=>!seen.has(r.caseId)&&!!seen.add(r.caseId));
   const places:Partial<Record<string,SignedPlacement>>={},standings:Partial<Record<string,SignedStanding>>={};
   const truncated=v.truncated===true||x.truncated===true;
+  // Both lists count the same open cases.
+  const unanswered=Math.max(consentUnanswered(v),consentUnanswered(x));
   const listed=()=>rows.filter(r=>standings[r.caseId]?.kind!=="consulted");
   // The lists carry where each patient stands: nothing more is asked, however many patients there are. A standing the service could not
   // read stays without an entry, and the screen says it could not be checked.
   if(rows.every(r=>r.standing!==undefined)){
    for(const r of rows){const standing=signedStanding(undefined,readHandoffState(r.standing),points);if(standing)standings[r.caseId]=standing;}
-   return {state:"ready",rows:listed(),points,places,standings,truncated};
+   return {state:"ready",rows:listed(),points,places,standings,truncated,unanswered};
   }
   // An older service: the live tickets of each point, then one handoff read for each case not found there.
   const {entries,unread}=await readLiveTickets(points);
@@ -123,7 +126,7 @@ export async function loadSignedCases(listsOnly=false):Promise<SignedCases>{
   for(const r of ask.slice(HANDOFF_ROWS))settle(r,null);
   // A patient the doctor has finished with still reads as signed in triage. There is nothing left to do for them here, so they are not
   // listed, counted or offered for sending.
-  return {state:"ready",rows:listed(),points,places,standings,truncated};
+  return {state:"ready",rows:listed(),points,places,standings,truncated,unanswered};
  }catch{return {state:"failed"};}
 }
 

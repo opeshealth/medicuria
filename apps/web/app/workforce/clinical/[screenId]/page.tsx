@@ -228,7 +228,7 @@ export default async function OperationalScreen({params,searchParams}:{params:Pr
   // Kept pending owner decision (patient safety): substitution decisions are not drawn, so the drawn dispense drawer opens the existing flow.
   if(route.page==="substitution")return <PharmacyWorkbench screen="M13-S02"/>;
    // The drawn prescription, drug and batch detail pages and the expiry/out-of-stock lists (5-pharmacy.html) are built inside the existing workbench, which reads the record from the address: opening one from the drawn flow renders that page there, as for substitution above. The stock count keeps the drawn inventory page (its workbench page is an empty stub).
-   if(route.focus?.order||route.focus?.medicine||route.focus?.batch||route.focus?.view==="expiry"||route.focus?.view==="out")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
+   if(route.focus?.order||route.focus?.medicine||route.focus?.batch||route.focus?.view==="expiry"||route.focus?.view==="out")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true} approves={shellState.pharmacyAccounts===true} technician={pharmacyTechnician}/>;
    if(screenId==="M13-S03"&&(searchParams?await searchParams:{})["view"]==="interactions")return <PharmacyWorkbench screen="M13-S03"/>;
   if(route.page==="stockreq"){if(shellState.statuses.M22==="role"||shellState.statuses.M22==="off")redirect("/workforce?refused=1");return <DepartmentStockRequests/>;}
   // Head-of-pharmacy money tabs of the supplier profile: only for the server-side pharmacy.stock.approve grant. The shell state carries it as the
@@ -392,7 +392,7 @@ async function renderClassic({screen,screenId,searchParams,shellState,nurse,phys
  }
  if(screenId==="M05-S03")return <DiagnosisWorkbench/>;
  // M13 pharmacy (GATED BUILD, Issue #71): the BFF answers 503 module_not_authorized until the flag and authorization reference exist.
- if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>;
+ if(screen.module==="M13")return <PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true} approves={shellState.pharmacyAccounts===true}/>;
  // M10 nursing (GATED BUILD, Issue #71): extends the existing canonical routes; the BFF and backend refuse until explicitly authorized.
  // "Nurse assignments" of the wards menu opens M10-S01: who looks after whom and the load per nurse stand first, for whoever may read them.
  if(screenId==="M10-S01")return <>{!nurse&&<WardNurses/>}<NursingWorkbench screen="M10-S01"/></>;

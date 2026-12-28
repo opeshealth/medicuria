@@ -24,7 +24,7 @@ public class BillingGaps {
   // Imaging keeps no list of its examinations: those the doctors have asked for are the ones in use.
   new Catalogue("IMAGING",false,1,"SELECT procedure_code,min(procedure_display) FROM imaging_requests WHERE tenant_id=? AND facility_id=? AND procedure_code IS NOT NULL GROUP BY procedure_code"),
   // The medicines the pharmacy can give (a usable batch) or has been asked for.
-  new Catalogue("DISPENSE",true,2,"SELECT product_code,NULL::text FROM "+P+"batches WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND expiry_date>=current_date UNION SELECT product_code,NULL FROM "+P+"order_feed WHERE cell_id=? AND facility_id=? AND status='ACTIVE'"));
+  new Catalogue("DISPENSE",true,2,"SELECT product_code,NULL::text FROM "+P+"batches WHERE cell_id=? AND facility_id=? AND status='ACTIVE' AND expiry_date>=current_setting('medicuria.hospital_day')::date UNION SELECT product_code,NULL FROM "+P+"order_feed WHERE cell_id=? AND facility_id=? AND status='ACTIVE'"));
  /** The newest message of a prescription says "no quantity". A week: an older one is no longer waited for at the counter. The pharmacy lists the same ones. */
  private static final String WITHOUT_QUANTITY="SELECT d.order_ref,d.patient_ref,d.product_code,d.occurred_at FROM "+P+"feed_deliveries d WHERE d.cell_id=? AND d.facility_id=? AND d.status='SKIPPED' AND d.last_error='NO_DISPENSE_QUANTITY' "+
   "AND d.occurred_at>now()-interval '7 days' AND NOT EXISTS(SELECT 1 FROM "+P+"feed_deliveries n WHERE n.cell_id=d.cell_id AND n.facility_id=d.facility_id AND n.order_ref=d.order_ref AND n.order_version>d.order_version) "+
@@ -46,9 +46,11 @@ public class BillingGaps {
   List<String> unread=new ArrayList<>();
   List<Map<String,Object>> items=new ArrayList<>();
   Map<String,Object> counts=new LinkedHashMap<>();
+  // The day of the hospital, not of the database server: whether a batch has expired is asked for the same day as on the pages.
+  String day=core.scoped(a,()->core.jdbc.queryForObject("SELECT medicuria_operations.hospital_today()::text",String.class));
   for(var catalogue:CATALOGUES){
    Map<String,String> active;
-   try{active=s==null||catalogue.pharmacy()&&s.pharmacyUrl().isBlank()?null:read(s,catalogue);}
+   try{active=s==null||catalogue.pharmacy()&&s.pharmacyUrl().isBlank()?null:read(s,catalogue,day);}
    catch(SQLException|RuntimeException e){LOG.error("m19 services without a price: {} not read: {}",catalogue.kind(),e.getClass().getSimpleName());active=null;}
    if(active==null){unread.add(catalogue.kind());continue;}
    Set<String> priced=priced(a,catalogue.kind());
@@ -59,9 +61,10 @@ public class BillingGaps {
   return Map.of("total",items.size(),"counts",counts,"unread",unread,"items",items);
  }
  /** Code and name of the active services of one catalogue, read from its own database with the read-only capture login. */
- private Map<String,String> read(ChargeCaptureWorker.Settings s,Catalogue catalogue)throws SQLException{
+ private Map<String,String> read(ChargeCaptureWorker.Settings s,Catalogue catalogue,String day)throws SQLException{
   Map<String,String> out=new TreeMap<>();
-  try(Connection c=worker.source(s,catalogue.pharmacy());PreparedStatement p=c.prepareStatement(catalogue.sql()+" LIMIT "+MOST)){
+  try(Connection c=worker.source(s,catalogue.pharmacy());PreparedStatement d=c.prepareStatement("SELECT set_config('medicuria.hospital_day',?,true)");PreparedStatement p=c.prepareStatement(catalogue.sql()+" LIMIT "+MOST)){
+   d.setString(1,day);d.execute();
    p.setQueryTimeout(15);
    for(int i=0;i<catalogue.parts();i++){p.setObject(2*i+1,catalogue.pharmacy()?s.cell():s.tenant());p.setObject(2*i+2,s.facility());}
    try(ResultSet r=p.executeQuery()){while(r.next())out.put(r.getString(1),r.getString(2));}

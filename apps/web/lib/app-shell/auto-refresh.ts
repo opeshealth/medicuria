@@ -5,6 +5,7 @@
 "use client";
 import {useEffect,useRef} from "react";
 import {READS_BACK} from "../steady-reads.mjs";
+import {asRefresh} from "../read-again.mjs";
 import {lockMarkerPresent} from "../../components/app-shell/screen-lock.mjs";
 
 const QUEUE_REFRESH_MS=30_000;
@@ -20,7 +21,7 @@ function onBeat(run:()=>void,everyMs:number):()=>void{
   const runs=new Map<()=>void,number>();
   const each=(from:number)=>{for(const [f,since] of [...runs])if(since<=from)try{f();}catch(e){reportError(e);}};// one failing card never stops the others
   const all=()=>each(Infinity);
-  beat={runs,all,timer:window.setInterval(()=>{if(document.visibilityState==="visible")each(Date.now()-JUST_READ_MS);},everyMs)};
+  beat={runs,all,timer:window.setInterval(()=>{/* the next beat follows: no repeats */if(document.visibilityState==="visible")asRefresh(()=>each(Date.now()-JUST_READ_MS));},everyMs)};
   beats.set(everyMs,beat);
   document.addEventListener("visibilitychange",all);window.addEventListener("online",all);window.addEventListener(READS_BACK,all); // lost reads answer again
  }

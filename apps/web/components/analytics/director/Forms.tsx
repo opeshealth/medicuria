@@ -3,6 +3,8 @@
  * Each opened form has one command id (cmdRef): sending the same form again after a lost reply is the same command, never a second one.
  * A form acts on the record that was clicked; the service checks the right and the version again.
  */
+import {LOST_CODE} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import type {ReactNode} from "react";
 import {DocTable,type FormSpec,type Field} from "../../dashboards/dw/dw";
 import {INCIDENT_DESCRIPTION_MAX,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentBody,incidentRefusal,incidentsCall} from "../../../lib/nursing/incidents";
@@ -33,6 +35,10 @@ export function directorForms(w:DirectorData&DirectorPieces){
  const F=(k:string,label:string,type:Field["type"]="text",req=false,options?:[string,string][]):Field=>({k,label,type,req,options});
  /** The staff who can sign in, to choose from: two people of one name are two lines, and nobody has to be spelled. */
  const staffChoice:[string,string][]=people instanceof Map?[...people].map(([id,n])=>[id,n] as [string,string]):[];
+ /** Why the list of people is empty, said on the form itself: a required choice without a choice would stop the person without a reason. */
+ const whoHint=people===null?tr("The staff list is still being read. Close this form and open it again in a moment.","La liste du personnel est en cours de lecture. Fermez ce formulaire et rouvrez-le dans un instant.")
+  :!(people instanceof Map)?tr("The staff list could not be read, so nobody can be chosen. Reload the page.","La liste du personnel n’a pas pu être lue : personne ne peut être choisi. Rechargez la page.")
+  :people.size===0?tr("Nobody has a sign-in linked to a staff file yet. Human Resources and the administrator add them.","Aucun compte n’est encore lié à un dossier du personnel. Les Ressources humaines et l’administrateur les ajoutent."):undefined;
  const noStaff=tr("No active staff in this department: HR places them first.","Aucun agent actif dans ce service : les RH doivent d’abord l’y placer.");
  /** The refusals of the services in words, by code. */
  const REFUSED:Record<string,[string,string]>={
@@ -71,7 +77,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
   not_found:["It is no longer there. Look at the list again.","Il n’existe plus. Revoyez la liste."],
   own_pay_open:["Tick the box, or leave this payroll to another approver.","Cochez la case, ou laissez cette paie à un autre approbateur."],
   unavailable:["The service did not answer. Try again.","Le service n’a pas répondu. Réessayez."]};
- const refusal=(code:string)=>code==="self_delegation_refused"?tr("Nobody names themselves acting director.","Personne ne se désigne soi-même intérimaire.")
+ const refusal=(code:string)=>LOST_CODE.test(code)?answerLostText(L==="fr"?"fr":"en"):code==="self_delegation_refused"?tr("Nobody names themselves acting director.","Personne ne se désigne soi-même intérimaire.")
   :code==="self_approval_refused"?tr("A second, different person confirms.","Une seconde personne, différente, confirme.")
   :code==="invalid_audience"?tr("This audience is not in the hospital’s list.","Ce destinataire n’est pas dans la liste de l’hôpital.")
   :code==="already_corrected"?tr("This entry was already corrected.","Cette écriture a déjà été corrigée.")
@@ -149,7 +155,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
     return t?gov("info-requests",{...t,question:v.q}).then(e=>e?refusal(e):reread()):notWaiting;},
    ...((x=>{const h=x?ownerScreen(x):null;return h?{link:{href:h,label:tr("Open the request’s screen","Ouvrir l’écran de la demande")}}:{};})(deciding())),
    fields:[F("q",tr("What you need","Ce qu’il faut"),"textarea",true)]}),
-  action:()=>({title:tr("New action","Nouvelle action"),submit:tr("Save","Enregistrer"),
+  action:()=>({title:tr("New action","Nouvelle action"),intro:whoHint,submit:tr("Save","Enregistrer"),
    run:v=>v.due<today?refusal("due_in_past"):gov("actions",{title:v.text,ownerId:v.owner,dueOn:v.due}).then(e=>e?refusal(e):reread()),
    fields:[F("text",tr("What to do","Quoi faire"),"text",true),F("owner",tr("Who","Qui"),"select",true,staffChoice),F("due",tr("By when","Échéance"),"date",true)]}),
   /* A report goes to the hospital's incident service, as from the wards. The command id of the opened form makes a second send the same report. */
@@ -200,7 +206,7 @@ export function directorForms(w:DirectorData&DirectorPieces){
     :{off:tr("The staff of this department could not be read from HR.","Le personnel de ce service n’a pas pu être lu aux RH.")}),
    fields:[F("who",tr("Assistant head","Adjoint"),"select",true,Array.isArray(depStaff)?depStaff:[]),
     F("why",tr("Reason (optional)","Motif (facultatif)"),"textarea")]} as FormSpec),
-  assign:()=>({title:tr("Assign","Confier"),submit:tr("Save","Enregistrer"),
+  assign:()=>({title:tr("Assign","Confier"),intro:whoHint,submit:tr("Save","Enregistrer"),
    run:v=>{const o=one;if(!o||o.version==null)return tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.");
     if(!v.owner)return tr("Choose who follows it up.","Choisissez qui assure le suivi.");
     return proxyPost("/api/incidents/proxy/"+o.incidentId+"/assign",{commandId:cmdRef.current||crypto.randomUUID(),expectedVersion:o.version,assigneeId:v.owner,
@@ -246,9 +252,9 @@ export function directorForms(w:DirectorData&DirectorPieces){
   fields:[F("why",tr("Reason","Motif"),"textarea",true)]});
  /** "New action" already filled in: for an item the stores are short of, or for the head of a department (owner: the person's sign-in). */
  const giveAction=(text:string,owner="",intro="")=>{const spec=SPEC.action();
-  openFor({...spec,intro,fields:spec.fields.map(f=>f.k==="text"?{...f,value:text}:f.k==="owner"?{...f,value:owner}:f)});};
+  openFor({...spec,intro:[whoHint,intro].filter(Boolean).join(" "),fields:spec.fields.map(f=>f.k==="text"?{...f,value:text}:f.k==="owner"?{...f,value:owner}:f)});};
  /** Names the person who answers a complaint. The governance service checks the right and the version. */
- const assignComplaint=(c:GovRow)=>openFor({title:tr("Assign","Confier"),intro:String(c.subject??""),submit:tr("Save","Enregistrer"),
+ const assignComplaint=(c:GovRow)=>openFor({title:tr("Assign","Confier"),intro:[whoHint,String(c.subject??"")].filter(Boolean).join(" "),submit:tr("Save","Enregistrer"),
   run:v=>gov("complaints/"+String(c.complaintId)+"/assign",{expectedVersion:c.version,assignedTo:v.owner}).then(e=>e?refusal(e):reread()),
   fields:[F("owner",tr("Who answers it","Qui répond"),"select",true,people instanceof Map?[...people].map(([id,n])=>[id,n] as [string,string]):[])]});
  /** Drawn printout "Complaint and answer" (RÉCLAMATION ET RÉPONSE) from the complaint as the service sent it. */
@@ -260,6 +266,6 @@ export function directorForms(w:DirectorData&DirectorPieces){
  /* One command id per opened form: a retry after a lost reply replays on the server, never duplicates. */
  const form_=(id:keyof typeof SPEC)=>()=>{cmdRef.current=crypto.randomUUID();openForm(SPEC[id]());};
  const dialog=(title:string,body:ReactNode)=>setDlg({title,body});
- return {openFor,gov,F,refusal,rpOne,rpStep,deciding,decideOpen,markDone,confirmEntry,refuseEntry,giveAction,assignComplaint,complaintSheet,form_,dialog};
+ return {whoHint,openFor,gov,F,refusal,rpOne,rpStep,deciding,decideOpen,markDone,confirmEntry,refuseEntry,giveAction,assignComplaint,complaintSheet,form_,dialog};
 }
 export type DirectorForms=ReturnType<typeof directorForms>;

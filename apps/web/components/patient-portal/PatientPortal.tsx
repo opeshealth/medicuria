@@ -16,7 +16,7 @@ import styles from "./portal-drawn.module.css";
 import {QueueCallBanner} from "./QueueCallBanner";
 import {Dw20} from "../drawn/Dw20";
 import {ConfirmDialog,InFrontDialog,isoToFacilityInput} from "../dashboards/kit";
-import {usePreview} from "../drawn-support/DualPreview";
+import {printRegister} from "../print/print-register";
 import {humanize,portalMoney,statusWord,toCode,type CurrencyName} from "../../lib/patient-portal/words";
 import {serverMessage} from "../../lib/clinical/server-message";
 import {LogOut,Search,CalendarDays,MailOpen,FileText,Settings,type LucideIcon} from "lucide-react";
@@ -50,7 +50,7 @@ const WORDS={
 } as const;
 
 type ProxySubject={patientId:string;displayName?:string;relationship?:string};
-const toneOfStatus=(s:string|undefined):Tone=>s==="CONFIRMED"||s==="CHECKED_IN"||s==="PAID"||s==="ACCEPTED"?"ok":s==="REQUESTED"||s==="OPEN"?"warn":s==="CANCELLED"||s==="DECLINED"||s==="REJECTED"?"urg":"rou";
+const toneOfStatus=(s:string|undefined):Tone=>s==="CONFIRMED"||s==="CHECKED_IN"||s==="PAID"||s==="ACCEPTED"?"ok":s==="REQUESTED"||s==="OPEN"?"warn":s==="DECLINED"||s==="REJECTED"?"urg":"rou";
 const catLabel=(w:(typeof WORDS)[Locale],cat:string|undefined)=>cat==="LAB_RESULT"?w.labResult:cat==="PRESCRIPTION"?w.prescription:cat==="VISIT_SUMMARY"?w.visitSummary:cat?humanize(cat):w.document;
 type CodeOptions={phase:import("./portal-core").Phase;code:string;data:string[]|null;reload:()=>Promise<void>};
 
@@ -758,13 +758,12 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
  const activeProxy=proxyList.find(p=>p.patientId.toLowerCase()===subject.toLowerCase());
  // The portal service names only the relationship; a name is shown when the hospital supplies one.
  const proxyName=(p:ProxySubject)=>p.displayName||(p.relationship?humanize(p.relationship):w.otherPerson);
- const preview=usePreview(lang);
  const indexRef=useRef<Record<string,{key:string;text:string}[]>>({});
  const index=useCallback((s:string,rows:{key:string;text:string}[])=>{indexRef.current[s]=rows;},[]);
  const role=subject?"proxy" as const:"patient" as const;
  const menu=role==="proxy"?PROXY_MENU:PATIENT_MENU;
  const shown:Screen=screen==="S06"?"S05":screen;
- const c:Ctx={t,x,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure,takeKey,index,message,setMessage,print:preview.open,role};
+ const c:Ctx={t,x,lang,zone,subject,busy,offline,reschedule,setReschedule,correctionTarget,setCorrectionTarget,act,go:navigate,guardLeave,registerDraft,scopeLost:scopeFailure,takeKey,index,message,setMessage,print:x=>printRegister({...x,record:"none"},lang),role};
  const body=shown==="S01"?<S01 c={c}/>:shown==="S02"?<S02 c={c}/>:shown==="S03"?<S03 c={c}/>:
   shown==="S04"?<S04 c={c}/>:shown==="S05"?<S05 c={c} compose={screen==="S06"}/>:
   shown==="S08"?<S08 c={c}/>:shown==="S09"?<S09 c={c}/>:shown==="care"?<SCareScreen c={c}/>:shown==="family"?<SFamilyScreen c={c} proxies={proxyList.map(p=>({id:p.patientId,name:proxyName(p),relationship:p.relationship?humanize(p.relationship):""}))} onAct={applySubject}/>:
@@ -812,7 +811,6 @@ export function PatientPortal({initial="S01",initialLocale="en",brand}:{initial?
    {[["S01","home",screenName("S01",lang)],[second,MENU_ICON[second],screenName(second,lang)]].map(([s,i,l])=><button key={s} type="button" onClick={()=>navigate(s)} aria-current={s===shown?"page":undefined}><Ico name={i}/><span>{l}</span></button>)}
    <button type="button" aria-expanded={menuOpen} onClick={()=>setMenuOpen(o=>!o)}><Ico name="menu"/><span>{w.menu}</span></button>
   </nav>
-  {preview.node}
   <ConfirmDialog
    open={Boolean(pendingLeave)}
    lang={lang}

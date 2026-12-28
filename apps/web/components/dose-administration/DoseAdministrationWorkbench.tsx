@@ -3,8 +3,9 @@
  * only added to, never edited, and nothing clinical is filled in beforehand. */
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
+import {paperTable,printNurse} from "../nursing/NursePrintSheet";
 import {Activity,AlertTriangle,ClipboardList,FileText,ChevronRight,ClipboardCheck,List,Pill,Play,Printer,RefreshCw,Save,ScanBarcode,Send,UserCheck} from "lucide-react";
-import {stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -23,6 +24,8 @@ import {takeActivePatient} from "../../lib/patient-context/active-patient";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
 import {handOff,takeContext} from "../../lib/dose-administration/task-context";
 import {uuid} from "../../lib/clinical-bff";
+import {useHospitalWords} from "../../lib/triage/use-hospital-words";
+import {hospitalLabel} from "../../lib/triage/hospital-words";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {routeUse} from "../../lib/dose-administration/route-use.mjs";
 import {missingWords} from "./missing-details";
@@ -77,6 +80,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  useFacilityProfile();
  const [lang,setLang]=useShellLanguage();const t=useCallback((k:Key)=>dict[lang][k],[lang]);
  const {ask,dialog}=useConfirmDialog(lang);
+ const ownReasons=useHospitalWords("scanReasons");   // the hospital's own reasons after the standard ones
  const [f,setF]=useState<Form>(EMPTY);const up=(k:keyof Form)=>(v:string)=>setF(x=>({...x,[k]:v}));
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState(""),[refusal,setRefusal]=useState("");
  const [mar,setMar]=useState<Mar|null>(null),[hist,setHist]=useState<Hist|null>(null),[witnessInfo,setWitnessInfo]=useState<boolean|null>(null);
@@ -102,7 +106,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
  const name=usePatientNames([...(work?.items??[]).map(d=>d.patientId),...witnessQ.items.map(w=>w.patientId),mar?.patientId,f.patient]);
  // A command id survives a lost response, so a retry replays instead of recording twice.
  const pending=useRef<Record<string,string>>({});
- const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(t("denied")+errorText(lang,code));};
+ const fail=(code:string)=>{setNotice("");if(isRefusalCode(code)){setRefusal(code);return;}setError(refusedWith(t("denied"),code,errorText(lang,code)));};
  const invalid=()=>{setNotice("");setError(t("invalid"));};
  /** Sends one command about a dose. Its command id is kept until a definite answer, so a retry never records a dose twice. */
  async function send(verb:string,subject:string,body:Record<string,unknown>,ifMatch?:number,then?:(d:Record<string,unknown>)=>void){
@@ -386,6 +390,15 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
   <AlertTriangle aria-hidden="true"/>
   <span>{t("allergyAlert")}{allergyStatus.summary?` (${allergyStatus.summary})`:""}</span>
  </div>:null;
+ /** The administration record on paper: the counts, the safety check, and the doses the chosen filter shows; a filter is named on the paper. */
+ const printMar=()=>{if(!mar||!marCounts)return;
+  const filter=marStatusFilter==="all"?null:marStatusFilter==="due"?t("st_DUE"):marStatusFilter==="overdue"?t("late"):marStatusFilter==="given"?t("st_ADMINISTERED"):t("heldRefused");
+  printNurse({title:t("s01"),subject:[[t("patient"),{text:name(mar.patientId),strong:true}]],record:{kind:"NURSING_SHEET",ref:"mar:"+mar.patientId},orientation:"landscape",filters:filter?[filter]:undefined,
+   warnings:[...(allergyStatus.status==="present"?[t("allergyAlert")+(allergyStatus.summary?" ("+allergyStatus.summary+")":"")]:[]),...(mar.safety.complete?[]:[t("safetyIncomplete")])],
+   sections:[{type:"figures",items:[{label:t("dueTotal"),value:String(marCounts.due)},{label:t("late"),value:String(marCounts.overdue)},{label:t("st_ADMINISTERED"),value:String(marCounts.given)},{label:t("heldRefused"),value:String(marCounts.held)}]},
+    paperTable([t("colMedication"),t("colDoseUnit"),t("colRoute"),t("colScheduled"),t("colActual"),t("colStatus"),t("colMarkers")],filteredMarDoses.map(d=>[d.medicationDisplay??codeOf(d.medication),d.doseValue+" "+codeOf(d.unit),codeOf(d.route),when(d.scheduledAt),d.record?when(d.record.occurredAt):null,statusText(d.status),
+     d.late?{text:t("late"),alert:true}:d.record?.givenLate?t("givenLate"):d.status==="HELD"?t("held"):null])),
+    {type:"notes",title:t("safetyHeading"),items:[(mar.safety.complete?t("safetyComplete"):t("safetyIncomplete"))+(mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.length:"")+(mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.length:"")]}]},lang);};
  const taskLink=(target:DoseAdministrationScreen,text:string,go:()=>void)=><a href={screenPath(target)} onClick={go}><ChevronRight className="icon-sm" aria-hidden="true"/>{text}</a>;
  const field=(label:Key,value:ReactNode)=><div><dt>{t(label)}</dt><dd>{value||"-"}</dd></div>;
  const marSection=<section className={styles.panel} aria-labelledby="m09-mar"><h2 id="m09-mar">{t("marHeading")}</h2>
@@ -404,7 +417,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
        <h3>{t("safetyHeading")}</h3>
        <p data-safety-complete={String(mar.safety.complete)}>{mar.safety.complete?t("safetyComplete"):t("safetyIncomplete")}{mar.safety.missingInputIds.length?" · "+t("missing")+": "+mar.safety.missingInputIds.length:""}{mar.safety.staleInputIds.length?" · "+t("stale")+": "+mar.safety.staleInputIds.length:""}</p>
       </div>
-      <button type="button" className="button button-secondary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{t("print")}</button>
+      <button type="button" className="button button-secondary" aria-haspopup="dialog" disabled={mar.doses.length===0} onClick={printMar}><Printer aria-hidden="true"/>{t("print")}</button>
      </div>
      {marCounts&&mar.doses.length>0&&<>
       <TabList idPrefix="m09-status" label={t("colStatus")} active={marStatusFilter} onChange={setMarStatusFilter} tabs={[{key:"all",label:t("all"),count:marCounts.all},{key:"due",label:t("st_DUE"),count:marCounts.due},{key:"overdue",label:t("late"),count:marCounts.overdue,urgent:marCounts.overdue>0},{key:"given",label:t("st_ADMINISTERED"),count:marCounts.given},{key:"held",label:t("heldRefused"),count:marCounts.held}]}/>
@@ -483,7 +496,7 @@ export function DoseAdministrationWorkbench({screen}:{screen:DoseAdministrationS
    <Form lang={lang} onSubmit={confirmChecks}>{picker}
     <FormSection legend={t("identLegend")} columns={2}>{governed("m09-im","identityMethod","identityMethod",pick.data?.identityMethods.map(m=>m.code),true,v=>setF(x=>({...x,identityMethod:v,...(manualMethod(v)?{scanRef:""}:{scanReason:""})})))}
      {f.identityMethod&&!manualMethod(f.identityMethod)&&txt("m09-scan","scanRef","scanRef",{required:true})}
-     {f.identityMethod&&manualMethod(f.identityMethod)&&<Choice id="m09-scan-why" text={t("scanReason")} value={f.scanReason} set={up("scanReason")} options={["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE"]} render={v=>t(("scan_"+v) as Key)} empty={t("select")} lang={lang} required/>}</FormSection>
+     {f.identityMethod&&manualMethod(f.identityMethod)&&<Choice id="m09-scan-why" text={t("scanReason")} value={f.scanReason} set={up("scanReason")} options={["SCANNER_UNAVAILABLE","WRISTBAND_UNREADABLE","PRODUCT_CODE_UNREADABLE","VERIFICATION_SERVICE_UNAVAILABLE",...ownReasons.map(o=>o.code)]} render={v=>hospitalLabel(ownReasons,v,lang==="fr")??t(("scan_"+v) as Key)} empty={t("select")} lang={lang} required/>}</FormSection>
     {givenFields}<FacilityDateTimeInput id="m09-given-at" label={t("givenAlready")} lang={lang} value={f.occurredAt} onChange={up("occurredAt")}/>
     {f.occurredAt&&<CheckField id="m09-was-given" lang={lang} label={t("wasGiven")} checked={!!f.alreadyGiven} onChange={v=>setF(x=>({...x,alreadyGiven:v?"yes":""}))}/>}
     <FormActions primary={t("confirmChecks")} icon={<ClipboardCheck aria-hidden="true"/>} busy={busy}/></Form>

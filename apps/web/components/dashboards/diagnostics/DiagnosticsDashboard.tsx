@@ -1,5 +1,6 @@
 "use client";
 // The drawings' own sheets first, so the laboratory and pharmacy overrides come after them.
+import {identityAge} from "../../../lib/consultation/queue-row-words.mjs";
 import {Dw5} from "../../drawn/Dw5";
 import {Dw6} from "../../drawn/Dw6";
 import {createContext,createElement,Fragment,lazy,Suspense,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type MouseEvent,type ReactNode} from "react";
@@ -30,18 +31,19 @@ import {nameAlone,namedTests} from "../../../lib/lab/row-words";
 import {LAB_PAGE_ROUTES} from "../../lab/lab-pages-text";
 import {pages as panelClass} from "../../lab/lab-classes";
 import {useLabRequestRight} from "../../lab/drawn/LabViewer";
-import {departmentName} from "../../../lib/service-names"; // the staff record keeps job and department in one language
-import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
+import {departmentName,jobTitle} from "../../../lib/service-names"; // the staff record keeps job and department in one language
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
-import {allergyGapWords} from "../../../lib/allergies/allergy-reading.mjs";
+import {allergyGapWords,allergyWords} from "../../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
 import {sameNames} from "../../../lib/registry/same-name";
-import {facilityToday,facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityDayOf,facilityToday,facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 // The home names medicines from the same whole list as the pharmacy pages: its own read stopped at the first 100 approved entries.
 import {useMedicineNames} from "../../pharmacy/drawn/data";
+import {useExpiryWarningDays} from "../../../lib/pharmacy/expiry-warning";
 import {doseParts} from "../../../lib/pharmacy/dose-line.mjs";
 import {quantityWords} from "../../../lib/pharmacy/quantity-words.mjs";
+import {quantityText} from "../../../lib/pharmacy/medicine-list";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {DIAGNOSTICS_TEXT,ROW_LIMIT,SOURCES,TARGETS,bloodView,combinedPhase,failedReads,imagingView,isStat,labView,pharmacyView,priorityRank,readPhase,urgentItems,
  type DiagnosticsRole,type Read,type Reads,type Row,type Source} from "../../../lib/dashboards/diagnostics.mjs";
@@ -151,7 +153,7 @@ function stateFor(phase:string|undefined,t:T,action?:ReactNode):StateProps|undef
  }
 }
 const fill=(s:string,v:Record<string,string|number>)=>s.replace(/\{(\w+)\}/g,(_,k)=>String(v[k]??""));
-const priorityTone=(p:unknown):Tone|undefined=>{const r=priorityRank(p);return r<=1?"urgent":r===2?"warning":undefined;};
+const priorityTone=(p:unknown):Tone|undefined=>{const r=priorityRank(p);return r<=2?"urgent":undefined;};
 function Priority({value,t}:{value:unknown;t:T}){
  const code=String(value??"").toUpperCase(),label=(t.priority as Record<string,string>)[code]??show(value);
  return <Badge tone={priorityTone(value)}>{label}</Badge>;
@@ -284,7 +286,7 @@ function Board({tabs,side,t}:{tabs:Tab[];side:ReactNode;t:T}){
 // ---------------- urgent strip ----------------
 function UrgentStrip({role,reads,t,now}:{role:DiagnosticsRole;reads:Reads;t:T;now:number}){
  const retry=useContext(Retry);
- const items=urgentItems(role,reads,now),down=failedReads(role,reads);
+ const items=urgentItems(role,reads,now,facilityDayOf(now)??undefined),down=failedReads(role,reads);
  const loading=SOURCES[role].some(s=>!reads[s.id]);
  // Nothing urgent is one quiet line above the worklist, not a card.
  if(!items.length&&!down)return <div data-span={12} data-calm className={styles.calm}>{loading?<HomeSkeleton lang={retry.lang} rows={1}/>:<StateMessage kind="empty" message={t.noUrgent}/>}</div>;
@@ -340,7 +342,7 @@ function useDayKey():string{
  */
 function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t:T;lang:Lang;now:number;who:Who;readAt:number|null;round:number;refresh:()=>void}){
  const fr=lang==="fr",w=(en:string,f:string)=>fr?f:en;
- const p=t.pharmacy,c=p.cols,v=pharmacyView(reads,now),g=TARGETS.pharmacy,medicine=useMedicineNames(lang);
+ const p=t.pharmacy,c=p.cols,g=TARGETS.pharmacy,medicine=useMedicineNames(lang),day=facilityDayOf(now)??undefined,v=pharmacyView(reads,now,{today:day,zone:facilityZone(),entries:medicine.entries,soonDays:useExpiryWarningDays()});
  const qPhase=combinedPhase(reads,["queue"]),dPhase=combinedPhase(reads,["dispenses"]);
  const stage=(s:string)=>(p.stage as Record<string,string>)[s]??s;
  const [search,setSearch]=useState("");
@@ -353,14 +355,6 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The drawn drawers open over the home, on the row that was pressed; nothing sends the pharmacist to another page and loses the prescription.
  const [ask,setAsk]=useState<DrawerAsk|null>(null);
  const openDrawer=(kind:"act"|"more"|"scan",order?:unknown)=>setAsk(a=>({n:(a?.n??0)+1,kind,order:order?String(order):undefined}));
- // Hospital setting m13.queue.bulk_select (pharmacy settings, DISPENSING / QUEUE_BULK_SELECT): off by default, because no group action exists.
- const [bulk,setBulk]=useState(false);
- useEffect(()=>{let live=true;void bff<Row[]>("pharmacy","GET","config/DISPENSING").then(r=>{
-  if(!live||!r.ok||!Array.isArray(r.data))return;
-  const row=r.data.find(x=>x.configKey==="QUEUE_BULK_SELECT"&&x.status==="ACTIVE");
-  try{setBulk((typeof row?.body==="string"?JSON.parse(row.body):row?.body)?.required===true);}catch{setBulk(false);}
- });return()=>{live=false;};},[]);
- const [ticked,setTicked]=useState<ReadonlySet<string>>(new Set());
  const [find,setFind]=useState("");
  const root=useRef<HTMLDivElement>(null);
  // Urgent as drawn: STAT, ASAP and URGENT; Normal: routine.
@@ -412,7 +406,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The drawn age and sex under the name: the patient registry read (the server decides whether this role may read it); "—" when it cannot be read.
  const chosenRef=typeof chosen?.patientRef==="string"&&UUID_RE.test(chosen.patientRef)?chosen.patientRef:"";
  const identity=usePatientIdentities(chosenRef?[chosenRef]:[])[chosenRef];
- const ageText=identity&&!identity.loading&&identity.age!==null?w(identity.age+" years",identity.age+" ans"):"—";
+ const ageText=identityAge(identity,lang)||"—";
  const sexText=!identity||identity.loading?"—":/^f/i.test(String(identity.sex??""))?w("Female","Féminin"):/^m/i.test(String(identity.sex??""))?w("Male","Masculin"):w("Not recorded","Non renseigné");
  // The drawing's status words: one short word per stage, its full name on hover.
  const status=(r:Row)=>{const s=String(r.stage);
@@ -451,9 +445,10 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The drawing's queue pages: eight rows a page, "Page 1 of 2" beside the title.
  const PER=8,pages=Math.max(1,Math.ceil(rows.length/PER)),[page,setPage]=useState(0),at=Math.min(page,pages-1),shown=rows.slice(at*PER,at*PER+PER);
  const known=(x:string)=>x==="ready"||x==="empty";
- const lowPhase=combinedPhase(reads,["reorder"]);
+ // Low stock is judged by medicine: the stock, the approved reorder levels and the medicines list are all needed, or no figure is given.
+ const lowReads=combinedPhase(reads,["stock","references"]),lowPhase=!known(lowReads)?lowReads:medicine.state==="ready"?"ready":medicine.state==="reading"?"loading":medicine.state==="refused"?"denied":"unavailable";
  // The card goes only when the role may read none of its three lists: a store the pharmacist may not open must not hide the pharmacy's own expired stock.
- const stockLists=["stock","reorder","expiry"].filter(id=>reads[id]?.phase!=="denied"),stockPhase=stockLists.length?combinedPhase(reads,stockLists):"denied";
+ const stockLists=["stock","references","reorder","expiry"].filter(id=>reads[id]?.phase!=="denied"),stockPhase=stockLists.length?combinedPhase(reads,stockLists):"denied";
  const go=(screen:string)=>href(screen);
  const nav=(e:MouseEvent<HTMLAnchorElement>,to:string)=>workspaceNavigationIntent(e,to);
  const notYet=w("Not available yet","Pas encore disponible");
@@ -472,11 +467,18 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  };
  const dShort=(phase:string)=>phase==="denied"?w("No access to this list","Pas d’accès à cette liste"):phase==="loading"?t.loading:phase==="login"?w("Sign in again","Reconnectez-vous"):w("Could not be read","Lecture impossible");
  // Stock alerts: one line per medicine, the most pressing first; each line opens the list where it is handled.
+ const storeWord=w("Store supplies: ","Fournitures du magasin : ");
  const alerts:{key:string;name:string;units:string;word:string;cls:string;to:string;href?:string}[]=[...v.expired.map(r=>({key:"x"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Expired","Périmé"),cls:"Urgent",to:g.stock,href:batchHref(r.batchId)??medicineHref(r.productCode)})),
   ...v.outOfStock.map(r=>({key:"o"+show(r.batchId),name:medicine(r.productCode),units:"0",word:w("Out","Rupture"),cls:"Urgent",to:g.stock,href:stockViewHref("out")})),
-  ...v.lowStock.map(r=>({key:"l"+show(r.itemId),name:show(r.title??r.sku),units:quantityWords(r.usableAvailable,"",lang)||"—",word:w("Low","Bas"),cls:"Urgent",to:g.stores})),
-  ...v.nearExpiry.map(r=>({key:"n"+[r.itemId,r.lot,r.bin].map(show).join("|"),name:show(r.title??r.sku),units:show(r.daysToExpiry)+w(" d"," j"),word:w("Expiring","Expire bientôt"),cls:"Pending",to:g.stores})),
-  ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Held","Bloqué"),cls:"Pending",to:g.stock,href:medicineHref(r.productCode)}))];
+  // A medicine with an approved reorder level and no batch ever received is out as well: no batch line can name it.
+  ...(known(lowPhase)?v.neverHeld:[]).map(m=>({key:"h"+m.id,name:m.listed?m.name:medicine(m.code),units:"0",word:w("Out","Rupture"),cls:"Urgent",to:g.stock,href:medicineHref(m.ref)})),
+  // Low with nothing left at all already stands as Out.
+  ...(known(lowPhase)?v.lowStock.filter(m=>Object.values(m.available).some(x=>x>0)):[]).map(m=>({key:"l"+m.id,name:m.listed?m.name:medicine(m.code),units:quantityText(m.available,m.units.length>1,lang),word:w("Low","Bas"),cls:"Urgent",to:g.stock,href:medicineHref(m.ref)})),
+  ...v.nearExpiry.map(m=>({key:"n"+m.id,name:m.listed?m.name:medicine(m.code),units:Math.round((Date.parse(m.nearest)-Date.parse(day??facilityToday()))/864e5)+w(" d"," j"),word:w("Expiring","Expire bientôt"),cls:"Pending",to:g.stock,href:medicineHref(m.ref)})),
+  ...v.blocked.map(r=>({key:"b"+show(r.batchId),name:medicine(r.productCode),units:quantityWords(r.onHand,"",lang)||"—",word:w("Held","Bloqué"),cls:"Pending",to:g.stock,href:medicineHref(r.productCode)})),
+  // What the stores hold besides medicines, under its own name.
+  ...v.storeLow.map(r=>({key:"sl"+show(r.itemId),name:storeWord+show(r.title??r.sku),units:quantityWords(r.usableAvailable,"",lang)||"—",word:w("Low","Bas"),cls:"Pending",to:g.stores})),
+  ...v.storeNear.map(r=>({key:"sn"+[r.itemId,r.lot,r.bin].map(show).join("|"),name:storeWord+show(r.title??r.sku),units:show(r.daysToExpiry)+w(" d"," j"),word:w("Expiring","Expire bientôt"),cls:"Pending",to:g.stores}))];
  // Quick actions as drawn, with their keys (F2 to F5). Scan opens the drawn typed code lookup (camera scanning is not drawn).
  const canDispense=!!chosen&&UUID_RE.test(String(chosen.orderRef??""));
  const quick:[Icon,string,string|null,string,(()=>void)|undefined][]=[[ScanBarcode,w("Scan Prescription","Scanner l’ordonnance"),null,"F2",()=>openDrawer("scan")],[User,w("Find Patient","Trouver un patient"),null,"F3",focusTopSearch],
@@ -495,12 +497,10 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
  // The hospital's own day, "Saturday, 12 December 2026" as drawn; French writes no comma.
  const today=(()=>{const at=new Date(now),zone=facilityZone()??undefined,day=new Intl.DateTimeFormat(lang,{weekday:"long",timeZone:zone}).format(at),part=(o:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat(lang,{...o,timeZone:zone}).format(at);
   return day+(fr?" ":", ")+[part({day:"numeric"}),part({month:"long"}),part({year:"numeric"})].join(" ");})();
- const items=urgentItems("pharmacy",reads,now),down=failedReads("pharmacy",reads);
+ const items=urgentItems("pharmacy",reads,now,day),down=failedReads("pharmacy",reads);
  const drawn=useDrawnZoom(1378);
  // The hospital's own seal behind the home, cards as flat glass (drawn 17 December 2026). No seal uploaded: the home stays plain.
  const facility=useFacilityProfile(),seal=facility.values.sealBase64&&facility.values.sealMediaType?`url(data:${facility.values.sealMediaType};base64,${facility.values.sealBase64})`:null;
- const pageKeys=shown.map(r=>show(r.orderRef)),allTicked=pageKeys.length>0&&pageKeys.every(k=>ticked.has(k));
- const tick=(keys:string[],on:boolean)=>setTicked(prev=>{const next=new Set(prev);for(const k of keys){if(on)next.add(k);else next.delete(k);}return next;});
  const filters=[["",w("All","Toutes"),v.queue.length],["urgent","Urgent",urgentCount],["routine",w("Normal","Normales"),normalCount],["counselling",w("Counselling","Conseil"),counselCount]] as const;
  const pickFilter=(value:typeof filter)=>{setFilter(value);setPage(0);setFilterOpen(false);};
  // Patient History tab: this patient's dispenses in the pharmacy's dispenses read, latest first.
@@ -514,7 +514,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
   .filter(m=>!find.trim()||(m.name+" "+m.form).toLowerCase().includes(find.trim().toLowerCase()));
  const drugInfo=go("M30-S02");
  // A long name or post takes a second line in smaller letters (data-long), so neither is cut.
- const jobLine=[who.job??(who.name?p.title:null),who.department??p.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(" | ");
+ const jobLine=[who.job?jobTitle(who.job,lang):who.name?p.title:null,departmentName(who.department,lang)??p.title].filter((x,i,a)=>x&&a.indexOf(x)===i).join(" | ");
 
  return <Dw5><div className={ph.phHome} lang={lang} data-seal-home={seal?"":undefined} style={seal?{"--hospital-seal":seal} as CSSProperties:undefined} data-role-home data-diagnostics-home="pharmacy" ref={root}>
   <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
@@ -531,8 +531,8 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
     {stat(1,Check,ph.phGreenBg,w("Dispensed Today","Dispensés aujourd’hui"),known(dPhase)?countText(t,v.givenToday.length,dCapped):"—",
      known(dPhase)?w("vs yesterday","par rapport à hier"):dShort(dPhase),"M28-S04",
      trend(v.givenToday.length,v.givenYesterday.length))}
-    {stat(2,Package,ph.phRedBg,w("Low Stock Items","Articles en stock bas"),known(lowPhase)?countText(t,v.lowStock.length,!!(reads.reorder as Read)?.capped):"—",
-     known(lowPhase)?<><ArrowDownRight aria-hidden="true"/>{w("Requires attention","Attention requise")}</>:lowPhase==="denied"?w("Stores list: no access","Magasin : pas d’accès"):dShort(lowPhase),g.stock)}
+    {stat(2,Package,ph.phRedBg,w("Low Stock Items","Articles en stock bas"),known(lowPhase)?countText(t,v.lowStock.length,false):"—",
+     known(lowPhase)?<><ArrowDownRight aria-hidden="true"/>{w("Requires attention","Attention requise")}</>:dShort(lowPhase),g.stock)}
     {stat(3,Users,ph.phBlueBg,w("Patients Served","Patients servis"),known(dPhase)?(dCapped?fill(t.atLeast,{n:v.servedToday}):String(v.servedToday)):"—",
      known(dPhase)?w("Today","Aujourd’hui"):dShort(dPhase),"M08-S01",trend(v.servedToday,v.servedYesterday))}
    </div>
@@ -556,11 +556,10 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
      </div>
      {qPhase!=="ready"||!rows.length?<div className={ph.phScroll}><Rows t={t} lang={lang} screen={g.queue} phase={qPhase} caption={p.queue} rows={[]} filteredEmpty={qPhase==="ready"&&v.queue.length>0} rowKey={r=>show(r.orderRef)} columns={[]}/></div>
      :<div className={ph.phScroll+" list-rows-wrap"} tabIndex={0} role="region" aria-label={p.queue}><table className={"list-rows "+ph.phTable} aria-label={p.queue}>
-      <colgroup>{bulk&&<col style={{width:"5.28%"}}/>}<col style={{width:"4.67%"}}/><col style={{width:"7%"}}/><col style={{width:"20.88%"}}/><col style={{width:"18.8%"}}/><col style={{width:"13.51%"}}/><col style={{width:"13.76%"}}/><col style={{width:"11.79%"}}/><col/></colgroup>
-      <thead><tr>{bulk&&<th scope="col"><input type="checkbox" className={ph.phCheck} checked={allTicked} onChange={e=>tick(pageKeys,e.target.checked)} aria-label={w("Select all on this page","Tout sélectionner sur cette page")}/></th>}
+      <colgroup><col style={{width:"4.67%"}}/><col style={{width:"7%"}}/><col style={{width:"20.88%"}}/><col style={{width:"18.8%"}}/><col style={{width:"13.51%"}}/><col style={{width:"13.76%"}}/><col style={{width:"11.79%"}}/><col/></colgroup>
+      <thead><tr>
        <th scope="col">#</th><th scope="col">{w("Time","Heure")}</th><th scope="col">{c.patient}</th><th scope="col">{w("Prescription","Ordonnance")}</th><th scope="col">{c.priority}</th><th scope="col">{c.status}</th><th scope="col">{w("Actions","Actions")}</th><th scope="col"><span className="visually-hidden">{w("More","Plus")}</span></th></tr></thead>
       <tbody>{shown.map((r,k)=>{const i=at*PER+k,key=show(r.orderRef),on=r===chosen,name=show(r.patientLabel);return <tr key={key} data-handed={on||undefined}>
-       {bulk&&<td data-label={w("Select","Sélection")}><input type="checkbox" className={ph.phCheck} checked={ticked.has(key)} onChange={e=>tick([key],e.target.checked)} aria-label={w("Select ","Sélectionner ")+name}/></td>}
        <td data-label="#">{i+1}</td>
        <td data-label={w("Time","Heure")}>{r.updatedAt||r.orderedAt?clock(r.updatedAt??r.orderedAt):"—"}</td>
        <td data-primary="" data-label={c.patient}><button type="button" className={ph.phPick} aria-pressed={on} data-pick="" onClick={()=>{setPicked(key);setTab("rx");}}><span className={ph.phAv+" "+ph["av"+(i%8)]} aria-hidden="true">{initials(name)}</span><span>{name}</span></button><SameNameNote is={same.get(String(r.patientRef??"").toLowerCase())} lang={lang}/></td>
@@ -591,7 +590,7 @@ function PharmacyHome({reads,t,lang,now,who,readAt,round,refresh}:{reads:Reads;t
         <tbody><tr><td>1</td><td>{medicineHref(chosen.productCode)?<b><Link href={medicineHref(chosen.productCode)!} className={ph.phName} onClick={e=>nav(e,medicineHref(chosen.productCode)!)}>{medicine(chosen.productCode)}</Link></b>:<b>{medicine(chosen.productCode)}</b>}</td><td title={rxWords?.dose?undefined:notYet}>{rxWords?.dose||"—"}</td><td>{quantity(chosen)}</td><td title={rx?undefined:notYet}>{[rxWords?.route,rxWords?.frequency,rxWords?.duration].filter(Boolean).join(" · ")||"—"}</td></tr></tbody></table>
        {/* Dose and instructions come from the prescription itself; a dash when this role may not read it. */}</>
       :tab==="allergies"?(allergy.status==="present"?<div className={"w"+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span><b>{allergy.summary}</b></span></div>
-       :allergy.status==="none"?<div className={"w"+" "+ph.wk}><CheckCircle2 aria-hidden="true"/><span>{w("No allergy recorded.","Aucune allergie enregistrée.")}</span></div>
+       :allergy.status==="none"?<div className={"w"+" "+ph.wk}><CheckCircle2 aria-hidden="true"/><span>{allergyWords(allergy,lang)}</span></div>
        :<div className={"w"+" "+ph.wr}><AlertTriangle aria-hidden="true"/><span>{allergyGapWords(allergy.status==="unknown"?allergy.why:undefined,lang)}</span></div>)
       :tab==="history"?(!known(dPhase)?<p className={ph.phNote}>{dShort(dPhase)}</p>:history.length===0?<p className={ph.phNote}>{w("No dispensing recorded for this patient.","Aucune dispensation enregistrée pour ce patient.")}</p>
        :<ul className={ph.phHistory}>{history.map(d=><li key={show(d.dispenseId)} className={"m"}><b>{when(lang,d.reservedAt,true)}</b><br/>{medicine(d.productCode)} × {quantity(d)} · {dispenseWord(d.status)}</li>)}</ul>)
@@ -776,6 +775,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  useEffect(()=>{let live=true;void bff<NonNullable<typeof day>>("lab","GET","day-figures").then(r=>{if(live&&r.ok)setDay(r.data);});return()=>{live=false;};},[round]);
  // Register Sample creates a laboratory request, so it is offered only to who may order one, or enter the paper request of an outside doctor.
  const mayRegister=useLabRequestRight();
+ // Without the figures of the day a card of today shows a dash: the bench, or every validated order, is another number. "In progress" is the bench itself.
  const figure=(key:string,other:number|null)=>typeof day?.today?.[key]==="number"?day.today[key]!:other;
  const trendOf=(i:number)=>{
   if(i===3)return typeof day?.late==="number"?day.late+" "+w("late","en retard"):"—";
@@ -783,11 +783,11 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   if(typeof a!=="number"||typeof b!=="number"||b===0)return "—";
   const p=Math.round((a-b)/b*100);return (p>0?"+":"")+p+"%";};
  const kpis=[
-  {title:w("Samples received","Échantillons reçus"),sub:w("Today","Aujourd’hui"),n:figure("samplesReceived",known(benchPhase)?v.bench.length:null),icon:IconFileText,tone:lab.lhInfo,to:g.orders},
+  {title:w("Samples received","Échantillons reçus"),sub:w("Today","Aujourd’hui"),n:figure("samplesReceived",null),icon:IconFileText,tone:lab.lhInfo,to:g.orders},
   {title:w("Tests in progress","Analyses en cours"),sub:w("Active","Actif"),n:figure("inProgress",known(benchPhase)?v.bench.length:null),icon:IconFlask,tone:lab.lhOk,to:g.bench},
-  {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:figure("resultsVerified",count(["VERIFIED"])),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
+  {title:w("Results validated","Résultats validés"),sub:w("Today","Aujourd’hui"),n:figure("resultsVerified",null),icon:IconCheckbox,tone:lab.lhViolet,to:LAB_PAGE_ROUTES.results},
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
-  {title:w("Pending (time)","En attente (durée)"),sub:w("Since receipt","Depuis la réception"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
+  {title:w("Pending (time)","En attente (durée)"),sub:w("Since the request","Depuis la demande"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
  const quick:[Icon,string,string|null][]=[...(mayRegister?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
   [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
@@ -802,8 +802,11 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  if(statWaiting.length)alerts.push({id:"stat",tone:lab.lhRed,icon:IconAlertTriangle,title:w("STAT samples waiting","Échantillons STAT en attente")+" ("+statWaiting.length+")",sub:w("Need immediate attention","Attention immédiate requise"),
   at:oldest(statWaiting.map(r=>({at:onBench(r)?r.receivedAt:r.requestedAt})),"at"),to:href(g.bench)});
  // Past time: a sample on the bench longer than the hospital's own target for its priority. Routine samples have no target, so they are not called late.
+ // The late figure is the service's own, the one of the card above. The bench list stands in only while that figure is not read, and says it counts the bench.
  const late=v.bench.filter(r=>{const limit=isStat(r.priority)?targets.stat:r.priority==="URGENT"?targets.urgent:null;return limit!==null&&(elapsedMinutes(r.receivedAt,now)??0)>limit;});
- if(late.length)alerts.push({id:"late",tone:lab.lhAmber,icon:IconAlertTriangle,title:late.length+" "+(late.length===1?w("sample past time","échantillon en retard"):w("samples past time","échantillons en retard")),sub:w("Check the worklist","Vérifier la liste de travail"),at:oldest(late,"receivedAt"),to:href(g.bench)});
+ const dayLate=typeof day?.late==="number"?day.late:null;
+ if(dayLate)alerts.push({id:"late",tone:lab.lhAmber,icon:IconAlertTriangle,title:dayLate+" "+(dayLate===1?w("order past time","demande en retard"):w("orders past time","demandes en retard")),sub:w("Check the worklist","Vérifier la liste de travail"),at:"—",to:href(g.bench)});
+ if(dayLate===null&&late.length)alerts.push({id:"late",tone:lab.lhAmber,icon:IconAlertTriangle,title:late.length+" "+(late.length===1?w("sample past time on the bench","échantillon en retard sur la paillasse"):w("samples past time on the bench","échantillons en retard sur la paillasse")),sub:w("Check the worklist","Vérifier la liste de travail"),at:oldest(late,"receivedAt"),to:href(g.bench)});
  // Quality control: machines in service with no passed control on the hospital's day, the rule of the Quality Control page.
  const machineName=(a:Row)=>String(a.display??a.analyzerCode??"—");
  const qcDue=(analyzers??[]).filter(a=>a.status!=="OUT_OF_SERVICE"&&!(a.lastQcPassedAt&&onHospitalDay(a.lastQcPassedAt)));
@@ -836,7 +839,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   {!drawn.style&&critical}
   <div className={lab.lhCanvas} ref={drawn.ref} style={drawn.style}>
   <section className={lab.lhWelcome}><span>{w("Welcome back,","Bon retour,")}</span><strong ref={fit.ref} style={fit.style} data-fit={fit.wrap?"wrap":undefined}>{who.name??l.title}</strong>
-   <small>{[who.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):who.name?l.title:null,departmentName(who.department,lang)??facility.name].filter(Boolean).join("  |  ")}</small>
+   <small>{[who.job?jobTitle(who.job,lang):who.name?l.title:null,departmentName(who.department,lang)??facility.name].filter(Boolean).join("  |  ")}</small>
    <small key={dayKey} suppressHydrationWarning><IconCalendar aria-hidden="true"/>{new Date(now).toLocaleDateString(fr?"fr-FR":"en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:facilityZone()??undefined})}</small></section>
   {kpis.map((k,i)=>{const I=k.icon,to=target(k.to);
    const body=<><span className={lab.lhKpiIcon+" "+k.tone}><I aria-hidden="true"/></span><span className={lab.lhKpiText}><span>{k.title}</span><strong>{k.n===null?"—":k.n}</strong><small>{k.sub}</small></span>
@@ -888,7 +891,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   <section className={lab.lhStock}><header><h2 className={("h "+lab.lhH)}>{w("Stock & reagents","Stock et réactifs")}</h2>{viewAll(LAB_PAGE_ROUTES.reagents)}</header>
    {/* The drawn four lines from the hospital stores. A figure that was not read is a dash, never zero; the words over it say why. */}
    <ul className={lab.lhStockRows} title={labStock.problem==="denied"?w("Your account may not read the hospital stores.","Votre compte ne peut pas lire le magasin de l’hôpital."):labStock.problem?w("The hospital stores could not be read.","Le magasin de l’hôpital n’a pas pu être lu."):undefined}>
-    {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmé")],[IconCalendarClock,lab.lhAmber,w("Expiring within 30 days","Expire sous 30 jours")]] as [Icon,string,string][]).map(([I,tone,label],fi)=>{const to=target(LAB_PAGE_ROUTES.reagents);
+    {([[IconFlask,lab.lhBlue,w("Reagents in stock","Réactifs en stock")],[IconAlertTriangle,lab.lhOrange,w("Low stock","Stock bas")],[IconCalendarX,lab.lhRed,w("Expired","Périmé")],[IconCalendarClock,lab.lhAmber,w("Expiring soon","Bientôt périmé")]] as [Icon,string,string][]).map(([I,tone,label],fi)=>{const to=target(LAB_PAGE_ROUTES.reagents);
      const body=<><span className={tone}><I aria-hidden="true"/></span><span>{label}</span><b>{countText(t,stockFigures[fi],labStock.partial)}</b></>;
      return <li key={label}>{to?<Link href={to} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span>{body}</span>}</li>;})}</ul></section>
 
@@ -1014,6 +1017,8 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
  const b=t.bloodbank,c=b.cols,v=bloodView(reads),g=TARGETS.bloodbank;
  const state=(s:unknown)=>(b.state as Record<string,string>)[String(s)]??show(s);
 
+ /** The service applies the hospital's own warning days to every bag. */
+ const soonOrPast=(r:Row)=>r.expired===true||r.expiringSoon===true;
  const [groupFilter,setGroupFilter]=useState("");
  const [expiringSoonOnly,setExpiringSoonOnly]=useState(false);
  const [bloodSearch,setBloodSearch]=useState("");
@@ -1022,27 +1027,20 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
   const term=bloodSearch.trim().toLowerCase();
   return v.available.filter(r=>{
    if(groupFilter&&String(r.groupCode??"—")!==groupFilter)return false;
-   if(expiringSoonOnly){
-    const d=daysUntil(r.expiresAt,now);
-    if(r.expired!==true&&(d===null||d>7))return false;
-   }
+   if(expiringSoonOnly&&!soonOrPast(r))return false;
    if(!term)return true;
    return [show(r.unitRef),show(r.productCode),show(r.groupCode),show(r.storageCode)].join(" ").toLowerCase().includes(term);
   });
- },[v.available,groupFilter,expiringSoonOnly,bloodSearch,now]);
+ },[v.available,groupFilter,expiringSoonOnly,bloodSearch]);
 
- const expiringCount=useMemo(()=>v.available.filter(r=>{
-  if(r.expired===true)return true;
-  const d=daysUntil(r.expiresAt,now);
-  return d!==null&&d<=7;
- }).length,[v.available,now]);
+ const expiringCount=v.available.filter(soonOrPast).length;
 
  const expires=(r:Row)=>{
   const d=daysUntil(r.expiresAt,now);
   return <span className={styles.cell}>
    <span>{when(lang,r.expiresAt)}</span>
    {r.expired===true?<Badge tone="urgent">{b.expired}</Badge>
-    :d!==null&&d<=7?<Badge tone="warning">{fr?`J-${Math.max(0,d)}`:`${Math.max(0,d)}d left`}</Badge>:null}
+    :d!==null&&r.expiringSoon===true?<Badge tone="warning">{fr?`J-${Math.max(0,d)}`:`${Math.max(0,d)}d left`}</Badge>:null}
   </span>;
  };
 
@@ -1054,7 +1052,7 @@ function BloodPanels({reads,t,lang,now}:{reads:Reads;t:T;lang:Lang;now:number}){
       <FilterChips label={b.byGroup} items={v.byGroup} active={groupFilter} onSelect={setGroupFilter} lang={lang} lowThreshold={2}/>
       <WorklistToolbar query={bloodSearch} onQuery={setBloodSearch} lang={lang} placeholder={fr?"Rechercher n° d'unité, produit, groupe ou stockage…":"Search unit ref, product, blood group, or storage…"}>
        <button type="button" className={expiringSoonOnly?styles.toggleChipActive:styles.toggleChip} aria-pressed={expiringSoonOnly} onClick={()=>setExpiringSoonOnly(e=>!e)}>
-        <Clock aria-hidden="true"/>{fr?`Péremption ≤ 7 j (${expiringCount})`:`Expiring ≤ 7d (${expiringCount})`}
+        <Clock aria-hidden="true"/>{fr?`Bientôt périmées (${expiringCount})`:`Expiring soon (${expiringCount})`}
        </button>
       </WorklistToolbar>
      </>}

@@ -1,4 +1,7 @@
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
+import {answerCode,sameCommand} from "../answer-lost.ts";
+import {learnFrenchNames} from "../service-names.ts";
+import {readTwice} from "../read-again.mjs";
 // Typed browser client for the M24 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -32,17 +35,26 @@ export function buildPath(path: string, query?: Record<string, string | number |
  return "/api/hr/proxy/" + path + (s ? "?" + s : "");
 }
 
-export async function call<T>(method: "GET" | "POST", path: string, opts?: {
- query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal;
-}): Promise<Result<T>> {
+type CallOptions = { query?: Record<string, string | number | boolean | undefined | null>; body?: unknown; key?: string; signal?: AbortSignal };
+/** A service that has just started can miss the time limit of its first answer: a READ is then asked once more by itself. A save never is, and neither is a
+ * refusal, a named reason or a page that was left. */
+export async function call<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
+ if (method !== "GET") return callOnce<T>(method, path, opts);
+ const r = await readTwice(() => callOnce<T>(method, path, opts), { again: x => !x.ok && x.code === "hr_unavailable", stopped: () => !!opts?.signal?.aborted });
+ return !r.ok && opts?.signal?.aborted ? { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] } : r;
+}
+async function callOnce<T>(method: "GET" | "POST", path: string, opts?: CallOptions): Promise<Result<T>> {
  if (typeof navigator !== "undefined" && navigator.onLine === false)
   return { ok: false, kind: "offline", status: 0, code: "offline", details: [] };
+ // Pressed again after a lost answer, it is the first command, also when the form wrote the time of this press (lib/answer-lost.ts).
+ const sent = method === "POST" ? sameCommand("hr", method, buildPath(path, opts?.query), opts?.body ?? {}, opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body))) : null;
+ const told = (said: string) => { const c = answerCode("hr", method, path, said); sent?.settle(c); return c; };
  try {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (method === "POST") {
+  if (sent) {
    headers["Content-Type"] = "application/json";
    // SY-13: without a caller key, the same request reuses one key until a definite answer.
-   headers["Idempotency-Key"] = opts?.key ?? clientIntents.id(requestIntent(method, buildPath(path, opts?.query), opts?.body));
+   headers["Idempotency-Key"] = sent.command.key;
    headers["x-synq-ops-csrf"] = csrf();
   }
   // A search asks in the body, like the patient search. It stays a read, so it needs no idempotency key.
@@ -52,19 +64,22 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
    credentials: "same-origin", cache: "no-store", signal: opts?.signal, body: JSON.stringify(opts?.query)
   }) : await fetch(buildPath(path, opts?.query), {
    method, headers, credentials: "same-origin", cache: "no-store", signal: opts?.signal,
-   body: method === "POST" ? JSON.stringify(opts?.body ?? {}) : undefined
+   body: sent ? JSON.stringify(sent.command.body) : undefined
   });
   if (method === "POST" && !opts?.key) clientIntents.settle(requestIntent(method, buildPath(path, opts?.query), opts?.body), res.status);
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
+  // The reads that name departments: every page then shows the French name the hospital gave.
+  if (res.ok && method === "GET" && ["organisation", "me/departments", "me/profile"].includes(path)) learnFrenchNames(json);
+  if (res.ok) sent?.settle(null);
   if (res.ok) return { ok: true, status: res.status, data: json as T };
-  const code = typeof json?.error === "string" ? json.error : "hr_unavailable";
+  const code = told(typeof json?.error === "string" ? json.error : "hr_unavailable");
   const kind = code === "hr_not_configured" ? "notconfigured" : classify(res.status);
   return { ok: false, kind, status: res.status, code, details: Array.isArray(json?.details) ? json.details.map(String) : [] };
  } catch (e) {
   if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] };
   return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable",
-   status: 0, code: "hr_unavailable", details: [] };
+   status: 0, code: told("hr_unavailable"), details: [] };
  }
 }
 

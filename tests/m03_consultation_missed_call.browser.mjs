@@ -484,13 +484,13 @@ try{
   assert.deepEqual((await page.evaluate(()=>window.chartOpened)).context,{patient:row.patientId,encounter:VISIT,ticketId:row.entryId});
 
   // 6. A colleague's consultation: a plain state naming the colleague, no start, resume or finish. The position is shown in the
-  //    reader's language only: a title the directory stores in English is not put inside a French sentence. The start time is in its own column.
+  //    reader's language only: a title the directory stores in English is put in its French words, never in English, inside a French sentence. The start time is in its own column.
   row.startedBy=COLLEAGUE;
   await page.reload();
   await stageTab("in_consultation").click();
   const colleague=page.locator("[data-with-colleague]");
   await colleague.filter({hasText:"Synthetic colleague"}).waitFor();
-  assert.match(await colleague.innerText(),phone?/^Avec un autre clinicien\s: Synthetic colleague$/:/^With another clinician: Synthetic colleague \(General practitioner\)$/);
+  assert.match(await colleague.innerText(),phone?/^Avec un autre clinicien\s: Synthetic colleague \(Médecin généraliste\)$/:/^With another clinician: Synthetic colleague \(General practitioner\)$/);
   await shows(page.locator("tr[data-state='IN_CONSULTATION'] td").nth(4),phone?/Pris en charge\s+Depuis .*11:42/:/Being seen\s+Since .*11:42/);
   assert.equal(await resume.count(),0);assert.equal(await start.count(),0);
   await openMore();

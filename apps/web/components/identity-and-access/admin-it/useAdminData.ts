@@ -6,11 +6,12 @@ import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {BINDINGS,type Ctx} from "../../../lib/identity-and-access/admin-it/bindings";
+import type {Bi} from "../../../lib/identity-and-access/admin-it/spec-types";
 import type {Lang,Row} from "../../../lib/identity-and-access/admin-it/model";
 import {useWho} from "../AccessFrame";
 
 export type Phase="loading"|"ready"|"signin"|"forbidden"|"error"|"offline"|"off"|"none";
-export type Read={phase:Phase;raws:Record<string,unknown>[];stepsUnread?:"forbidden"|"error"};
+export type Read={phase:Phase;raws:Record<string,unknown>[];stepsUnread?:"forbidden"|"error";cut?:boolean;/** What the page could not read beside its list. */missing?:Bi};
 type Raws=Record<string,unknown>;
 
 /**
@@ -32,7 +33,7 @@ export function useAdminData(pages:string[]){
    if(!b){setReads(prev=>({...prev,[p]:{phase:"none",raws:[]}}));return;}
    let r;
    try{r=await b.read();}catch{r={ok:false as const,kind:"error" as const,code:"unavailable"};}
-   if(r.ok)setReads(prev=>({...prev,[p]:{phase:"ready",raws:r.items as Raws[],stepsUnread:r.stepsUnread}}));
+   if(r.ok)setReads(prev=>({...prev,[p]:{phase:"ready",raws:r.items as Raws[],stepsUnread:r.stepsUnread,cut:r.cut,missing:r.missing}}));
    else if(!quiet)setReads(prev=>({...prev,[p]:{phase:r.kind,raws:[]}}));
   }));
  },[key]);

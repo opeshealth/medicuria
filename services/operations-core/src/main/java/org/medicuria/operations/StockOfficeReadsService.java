@@ -6,6 +6,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.*;
+import org.medicuria.operations.api.FacilitySettingValues;
 import org.medicuria.operations.api.LedgerBalances;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
@@ -32,8 +33,8 @@ public class StockOfficeReadsService {
  private static final String CLASS = "COALESCE(NULLIF(i.fields->>'stockClass',''),'GENERAL_SUPPLIES')";
  private static final String STOCK_ITEM = "i.module_id='M22' AND i.record_type='STOCK_ITEM'";
  /** Cost of one unit of a balance row: the batch's own cost, else the item's weighted average (aliases l and c). */
- private static final String COST = "COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor)";
- private static final String LOT_COST_JOINS = " LEFT JOIN " + S + "stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
+ static final String COST = "COALESCE(l.unit_cost_minor::numeric,c.weighted_avg_minor)";
+ static final String LOT_COST_JOINS = " LEFT JOIN " + S + "stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
    + " LEFT JOIN " + S + "stock_item_costs c ON c.cell_id=b.cell_id AND c.facility_id=b.facility_id AND c.item_id=b.item_id";
  /** An order that nobody rejected or cancelled (alias o). */
  private static final String ORDER_ALIVE = "NOT EXISTS(SELECT 1 FROM " + S + "procurement_office_forms x WHERE x.cell_id=o.cell_id AND x.facility_id=o.facility_id"
@@ -149,7 +150,8 @@ public class StockOfficeReadsService {
  private static final String LINE_FACTOR = "(CASE WHEN p.pack_factor IS NOT NULL AND pl.unit=p.purchase_unit AND pl.unit IS DISTINCT FROM p.issue_unit THEN p.pack_factor ELSE 1 END)";
  /** The item of reorder level r is in use: a retired item (V1316) is never bought again. */
  private static final String IN_USE = "NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=r.cell_id AND z.facility_id=r.facility_id AND z.item_id=r.item_id AND z.restored_at IS NULL)";
- private static final String REORDER = "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title," + CLASS + " AS \"stockClass\","
+ /** Also the plan of "Create requisition for all" (StockOfficeCommandsService), so the page and the requisitions never differ. Arguments: time zone, cell, facility. */
+ static final String REORDER = "SELECT i.id::text AS \"itemId\",i.fields->>'sku' AS sku,i.fields->>'title' AS title," + CLASS + " AS \"stockClass\","
    + "COALESCE(p.issue_unit,i.fields->>'unit') AS unit,p.purchase_unit AS \"purchaseUnit\",COALESCE(p.pack_factor,1) AS factor,"
    + "r.reorder_point AS \"reorderPoint\",r.reorder_quantity AS \"reorderQuantity\",r.max_level AS \"maxLevel\",r.version,"
    + "av.n AS \"usableAvailable\",oo.n AS \"onOrder\",(oo.n>0 OR rq.n>0) AS \"beingBought\",rq.n AS \"openRequisitions\","
@@ -621,7 +623,8 @@ public class StockOfficeReadsService {
   out.put("batchesWithoutCost", count(rows + "SELECT count(*) FROM v WHERE v.worth IS NULL OR v.cur IS NULL", scope));
   out.put("items", count("SELECT count(*) FROM " + S + "items i WHERE i.cell_id=? AND i.facility_id=? AND " + STOCK_ITEM + " AND NOT EXISTS(SELECT 1 FROM medicuria_operations.stock_retirements z WHERE z.cell_id=i.cell_id AND z.facility_id=i.facility_id AND z.item_id=i.id AND z.restored_at IS NULL)", scope));
   out.put("lowStock", count("SELECT count(*) FROM " + S + "stock_reorder_levels r WHERE r.cell_id=? AND r.facility_id=? AND COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM " + S + "stock_balances b"
-    + " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id),0)<=r.reorder_point AND " + IN_USE, scope));
+    + " LEFT JOIN " + S + "stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code"
+    + " WHERE b.cell_id=r.cell_id AND b.facility_id=r.facility_id AND b.item_id=r.item_id AND (l.expiry_date IS NULL OR l.expiry_date>=" + S + "hospital_today())),0)<=r.reorder_point AND " + IN_USE, scope));
   out.put("byCategory", list(rows + "SELECT v.cls AS label,v.cur AS currency," + sum + " FROM v" + valued + " GROUP BY 1,2 ORDER BY 3 DESC,1", scope));
   // The store of a bin is its latest "Add bin" form; a bin added before stores were drawn has none and is shown by its own code.
   out.put("byStore", list(rows + ",s AS (SELECT DISTINCT ON (upper(f.fields->>'b')) upper(f.fields->>'b') AS bin,n.fields->>'n' AS store FROM " + S + "stock_office_forms f JOIN " + S + "stock_office_forms n"
@@ -656,9 +659,18 @@ public class StockOfficeReadsService {
   out.put("warningDays", warn);
   out.put("batchesAtRisk", count(cte + "SELECT count(*) FROM q WHERE q.\"expiryState\" IN('EXPIRED','EXPIRING')", p));
   out.put("valueAtRisk", list(cte + "SELECT q.currency,sum(q.\"valueMinor\")::bigint AS \"valueMinor\" FROM q WHERE q.\"expiryState\" IN('EXPIRED','EXPIRING') AND q.currency IS NOT NULL AND q.\"valueMinor\" IS NOT NULL GROUP BY 1 ORDER BY 1", p));
-  // The drawn columns: Expired, 30 days, 31 to 90 days, 91 to 180 days.
-  out.put("byExpiry", list(cte + "SELECT CASE WHEN q.\"daysToExpiry\"<0 THEN 'EXPIRED' WHEN q.\"daysToExpiry\"<=30 THEN 'DAYS_30' WHEN q.\"daysToExpiry\"<=90 THEN 'DAYS_31_90' ELSE 'DAYS_91_180' END AS label,"
-    + "q.currency,sum(q.\"valueMinor\")::bigint AS \"valueMinor\",count(*) AS count FROM q WHERE q.\"daysToExpiry\"<=180 GROUP BY 1,2 ORDER BY min(q.\"daysToExpiry\")", p));
+  // Expired, then one column for each limit the hospital chose. As shipped these are the drawn columns: 30 days, 31 to 90 days, 91 to 180 days.
+  List<Integer> limits = FacilitySettingValues.numbers(jdbc, a.cell(), a.facility(), "M22", "expiry_report_days");
+  // Only whole numbers checked by the setting enter this text.
+  StringBuilder bands = new StringBuilder("CASE WHEN q.\"daysToExpiry\"<0 THEN 'EXPIRED'");
+  int before = 0;
+  for (int upTo : limits) {
+   bands.append(" WHEN q.\"daysToExpiry\"<=").append(upTo).append(" THEN 'DAYS_").append(before == 0 ? "" : (before + 1) + "_").append(upTo).append("'");
+   before = upTo;
+  }
+  out.put("bandDays", limits);
+  out.put("byExpiry", list(cte + "SELECT " + bands + " END AS label,"
+    + "q.currency,sum(q.\"valueMinor\")::bigint AS \"valueMinor\",count(*) AS count FROM q WHERE q.\"daysToExpiry\"<=" + before + " GROUP BY 1,2 ORDER BY min(q.\"daysToExpiry\")", p));
   out.put("destroyedThisYear", list("SELECT trim(c.currency) AS currency,round(sum(x.quantity*" + COST + "))::bigint AS \"valueMinor\",count(*) AS count FROM " + S + "stock_disposals x"
     + " JOIN " + S + "stock_balances b ON b.cell_id=x.cell_id AND b.facility_id=x.facility_id AND b.item_id=x.item_id AND b.lot_code=x.lot_code AND b.bin_code=x.bin_code" + LOT_COST_JOINS
     + " WHERE x.cell_id=? AND x.facility_id=? AND x.status='COMPLETED' AND EXISTS(SELECT 1 FROM " + S + "stock_movements m WHERE m.cell_id=x.cell_id AND m.facility_id=x.facility_id"

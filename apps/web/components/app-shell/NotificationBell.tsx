@@ -18,6 +18,7 @@ import {CriticalAlert,CriticalAlerts,InFrontDialog} from "../dashboards/kit";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {criticalWatch} from "../../lib/app-shell/new-critical.mjs";
 import {showTime} from "../../lib/facility-profile";
+import {departmentName} from "../../lib/service-names";
 
 type NotificationItem = {
  id: string;
@@ -417,7 +418,7 @@ export function NotificationBell({
                <div className={styles.bellMetaRow}>
                 {noticeSeverity(item.severity, lang) && <span className={styles.bellSeverity} data-sev={item.severity}>{noticeSeverity(item.severity, lang)}</span>}
                 <span>{noticeWhen(item.createdAt, lang)}</span>
-                {item.department && <span>{item.department}</span>}
+                {item.department && <span>{departmentName(item.department,lang)}</span>}
                </div>
               </>
              )}
@@ -485,7 +486,7 @@ export function NotificationBell({
         </div>
         <div>
          <dt>{t.department}</dt>
-         <dd>{selected.department || "—"}</dd>
+         <dd>{departmentName(selected.department,lang) || "—"}</dd>
         </div>
         <div>
          <dt>{t.status}</dt>

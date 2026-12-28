@@ -29,7 +29,12 @@ const calm = page => settle(heard.get(page), 8000);
 const goTo = async (page, address) => {
   const go = () => page.goto(WEB + address, { waitUntil: "domcontentloaded" });
   // The machine changed its network while the page was asked for: that says nothing about the page. Once, and for this error only.
-  await go().catch(e => { if (!/net::ERR_NETWORK_CHANGED/.test(String(e.message))) throw e; return go(); });
+  // Chrome still shows its own error page after the failure, and that would break off a second request sent at once: wait until it stands.
+  await go().catch(async e => {
+    if (!/net::ERR_NETWORK_CHANGED/.test(String(e.message))) throw e;
+    await page.waitForURL(u => u.protocol === "chrome-error:", { waitUntil: "load", timeout: 5000 }).catch(() => {});
+    return go();
+  });
   await calm(page);
 };
 
@@ -57,8 +62,9 @@ const KINDS = {
     press: (page, r) => page.locator(`.cx-list a[href="/workforce/hr/staff/${r.id}"]`).first().click({ timeout: 30000 }),
     async printed(page) {
       await page.getByRole("button", { name: "Staff card", exact: true }).first().click();
-      const paper = page.locator("dialog[open] article.mc-lh-paper");
-      await paper.waitFor({ timeout: 15000 });
+      // The paper is laid out inside the frame of the one print preview.
+      const paper = page.frameLocator("[data-print-preview] iframe").locator(".mp-root");
+      await paper.locator(".mp-page").first().waitFor({ timeout: 15000 });
       return paper.innerText();
     } },
   invoice: { who: "billing", list: "/workforce/billing/invoice-review-and-issue", record: '[data-record-kind="invoice"]', listed: ".cx-list", link: id => "/workforce/billing/invoices/" + id,
@@ -75,7 +81,7 @@ const KINDS = {
     async printed(page, r) {
       await goTo(page, this.list);
       await (await this.choose(page, r)).getByRole("button", { name: "Print invoice" }).click();
-      const paper = page.frameLocator("#cx-preview iframe").locator("body");
+      const paper = page.frameLocator("[data-print-preview] iframe").locator("body");
       await paper.waitFor({ timeout: 30000 });
       for (let i = 0; i < 50 && !(await paper.innerText()).trim(); i++) await pause(200);
       return paper.innerText();

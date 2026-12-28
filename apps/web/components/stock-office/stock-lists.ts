@@ -23,7 +23,10 @@ export const isPaged=(path:string)=>PAGED.test(path.split("?")[0]);
 /** The rows of a list; a small limit (a card with five lines) is kept as asked, a list that is not read by page is asked as written. */
 export async function readList(path:string,q=""):Promise<ListRead>{
  const [address,query=""]=path.split("?");const keys=new URLSearchParams(query);const asked=Number(keys.get("limit")||0);
- if(!PAGED.test(address)||(asked>0&&asked<100)){const r=await askOnce<unknown>(path);const rows=Array.isArray(r)?r as ListRow[]:[];return {rows,more:asked>=100&&rows.length>=asked};}
+ if(!PAGED.test(address)||(asked>0&&asked<100)){const r=await askOnce<unknown>(path);
+  // Some reads answer {items,total} instead of the bare rows.
+  const boxed=(r as {items?:unknown;total?:unknown}|null),rows=Array.isArray(r)?r as ListRow[]:Array.isArray(boxed?.items)?boxed.items as ListRow[]:[];
+  return {rows,more:!Array.isArray(r)&&typeof boxed?.total==="number"?boxed.total>rows.length:asked>=100&&rows.length>=asked};}
  keys.set("limit",String(LIST_PAGE));const words=q.trim().slice(0,80);if(words)keys.set("q",words);
  const page=async(offset:number)=>{const k=new URLSearchParams(keys);if(offset)k.set("offset",String(offset));const r=await askOnce<unknown>(address+"?"+k);return Array.isArray(r)?r as ListRow[]:[];};
  const rows=await page(0);let full=rows.length>=LIST_PAGE;
@@ -40,6 +43,15 @@ export type Asked<T>={value:T;why?:undefined}|{value:null;why:Unread};
 /** A read that never throws; a refusal is told apart from a service that did not answer. */
 export async function ask<T>(read:Promise<T>):Promise<Asked<T>>{
  try{return {value:await read};}catch(e){return {value:null,why:e instanceof OperationsError&&e.status===403?"denied":"failed"};}
+}
+/**
+ * Several lists for one queue. A list this job may not read is left out, and one that did not answer is told apart (part), so the rest is still shown.
+ * Only when no list answered is there nothing to show.
+ */
+export async function askTogether(paths:string[]):Promise<Asked<ListRow[]>&{part?:boolean}>{
+ const got=await Promise.all(paths.map(p=>ask(listRows(p)))),read=got.filter(a=>a.value!==null);
+ if(!read.length)return {value:null,why:got.some(a=>a.why==="failed")?"failed":"denied"};
+ return {value:read.flatMap(a=>a.value as ListRow[]),part:got.some(a=>a.why==="failed")};
 }
 /** What a card says while it waits and when it has nothing to show. */
 export function unreadWords(why:Unread|null,fr:boolean):string{

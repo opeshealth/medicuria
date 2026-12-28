@@ -7,18 +7,19 @@
  * the outcome of a control with value, target and tolerance is derived by the service, never here.
  */
 import {DateInput} from "../../ui/DateInput";
-import {useCallback,useEffect,useMemo,useState,type ReactNode} from "react";
-import {ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {CalendarCheck,ClipboardCheck,ClipboardList,Dna,FlaskConical,Microscope,Monitor,Plus,Refrigerator,TestTube,Wrench,Undo2,TriangleAlert} from "lucide-react";
 import {useLab,rows,s,when,type Row,whenDay} from "../lab-kit";
 import {staffName as registeredName} from "../../notes/use-staff-names";
 import {useStaffNames} from "../lab-kit";
 import {plainCode} from "../lab-text";
-import type {LabPageText} from "../lab-pages-text";
+import {LAB_PAGE_ROUTES,type LabPageText} from "../lab-pages-text";
 import {DrawnRow,DrawnTable,EmptyLine,ReadLine,StaleLine,Tiles,isToday,sameWeekFrom,nowLocal,fromLocal,CODE_OK,NUMERIC} from "../lab-drawn-bits";
 import {pages as css,f} from "../lab-classes";
 import {facilityDayOf,facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {SidePanel} from "./SidePanel";
 import {LabHeadMore,LabMore,type LabMoreItem} from "./LabMore";
+import {useLabRights} from "./LabViewer";
 
 /** Today at the hospital; on the UTC day only while the hospital time zone has not been read. */
 const onHospitalDay=(v:unknown)=>{const day=v?facilityDayOf(s(v)):null;return day?day===facilityToday():isToday(v);};
@@ -30,27 +31,69 @@ function OutcomePill({t,o}:{t:LabPageText;o:string}){
  return o?<span className={css.pill+" "+outcomeTone(o)}>{word}</span>:<span className={css.pill+" "+css.warn}>{t.qcDue}</span>;
 }
 
+// ---------------- daily control plan ----------------
+/** The words of the daily control plan (GET qc-summary, POST qc-plan). */
+const PLAN_WORDS={
+ en:{title:"Daily control plan",daily:"Run every day",yes:"Yes",no:"No, taken out of the plan",name:"Name of the control (optional)",target:"Target value (optional)",tolerance:"Tolerance (±, optional)",unit:"Unit (optional)",save:"Save the plan",saved:"Daily control plan saved.",
+  need:"Use numbers with a point. A tolerance needs its target value.",now:"In the plan",none:"This control is not in the plan.",
+  changed:"The plan of this control changed meanwhile. The values in force are shown: check them, then save again."},
+ fr:{title:"Plan des contrôles du jour",daily:"À passer chaque jour",yes:"Oui",no:"Non, retiré du plan",name:"Nom du contrôle (facultatif)",target:"Valeur cible (facultatif)",tolerance:"Tolérance (±, facultatif)",unit:"Unité (facultatif)",save:"Enregistrer le plan",saved:"Plan des contrôles enregistré.",
+  need:"Utilisez des nombres avec un point. Une tolérance demande sa valeur cible.",now:"Dans le plan",none:"Ce contrôle n’est pas dans le plan.",
+  changed:"Le plan de ce contrôle a changé entre-temps. Les valeurs en vigueur sont affichées : vérifiez-les, puis enregistrez à nouveau."}};
+/** Which control each analyser runs every day. The service checks the right, the values and that nobody changed the line in between; a change is a new version. */
+function QcPlanPanel({t,plan,analyzers,onClose,onSaved,onFailed}:{t:LabPageText;plan:Row[];analyzers:Row[];onClose:()=>void;onSaved:()=>void;/** Reads the plan again: the version may be an old one. */onFailed:()=>void}){
+ const {lang,post,busy,t:lt,notSavedText}=useLab();const w=PLAN_WORDS[lang==="fr"?"fr":"en"];
+ const lineOf=(code:string,level:string)=>plan.find(x=>s(x.analyzerCode)===code&&s(x.controlLevel)===level);
+ const formOf=(code:string,level:string)=>{const x=lineOf(code,level);return {code,level,daily:x?.daily===false?"no":"yes",name:s(x?.controlName),target:s(x?.targetValue),tolerance:s(x?.tolerance),unit:s(x?.unit)};};
+ const [form,setForm]=useState(()=>formOf(s(analyzers[0]?.analyzerCode),"LEVEL_1")),[err,setErr]=useState("");
+ const line=lineOf(form.code,form.level),key=form.code+"|"+form.level,version=Number(line?.version??0),seen=useRef({key,version});
+ // A colleague's newer line is shown before it can be replaced; a new version is never sent with the values of the old one.
+ useEffect(()=>{const before=seen.current;seen.current={key,version};if(before.key===key&&before.version!==version){setForm(formOf(form.code,form.level));setErr(w.changed);}},[key,version]); // eslint-disable-line react-hooks/exhaustive-deps -- only a new version of the same line counts
+ const save=async()=>{
+  const target=form.target.trim(),tolerance=form.tolerance.trim();
+  if(target&&!NUMERIC.test(target)||tolerance&&(!NUMERIC.test(tolerance)||Number(tolerance)<0||!target)||/\s/.test(form.unit.trim())){setErr(w.need);return;}
+  setErr("");
+  const ok=await post("qc-plan",{analyzerCode:form.code,controlLevel:form.level,daily:form.daily==="yes",expectedVersion:Number(line?.version??0),
+   ...(form.name.trim()?{controlName:form.name.trim()}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),...(form.unit.trim()?{unit:form.unit.trim()}:{})});
+  if(ok)onSaved();else{setErr(notSavedText());onFailed();}
+ };
+ const box=(id:"name"|"target"|"tolerance"|"unit",max:number,extra:Record<string,unknown>={})=><div><label htmlFor={"qp-"+id}>{w[id]}</label>
+  <input id={"qp-"+id} className={css.input} autoComplete="off" maxLength={max} value={form[id]} onChange={e=>{const v=e.target.value;setForm(x=>({...x,[id]:v}));}} {...extra}/></div>;
+ return <SidePanel open onClose={onClose} title={w.title} closeLabel={t.close}>
+  <div><label htmlFor="qp-an">{t.qcAnalyzer}</label><select id="qp-an" className={css.input} value={form.code} onChange={e=>{setErr("");setForm(formOf(e.target.value,form.level));}}>{analyzers.map(a=><option key={s(a.analyzerCode)} value={s(a.analyzerCode)}>{s(a.display)||s(a.analyzerCode)}</option>)}</select></div>
+  <div><label htmlFor="qp-lv">{t.qcLevel}</label><select id="qp-lv" className={css.input} value={form.level} onChange={e=>{setErr("");setForm(formOf(form.code,e.target.value));}}><option value="LEVEL_1">{t.qcLevel1}</option><option value="LEVEL_2">{t.qcLevel2}</option></select></div>
+  <p className={css.hint} role="status">{line?.daily===true?w.now:w.none}</p>
+  <div><label htmlFor="qp-daily">{w.daily}</label><select id="qp-daily" className={css.input} value={form.daily} onChange={e=>{const v=e.target.value;setForm(x=>({...x,daily:v}));}}><option value="yes">{w.yes}</option><option value="no">{w.no}</option></select></div>
+  {box("name",120)}{box("target",31,{inputMode:"decimal"})}{box("tolerance",31,{inputMode:"decimal"})}{box("unit",64)}
+  {err&&<p className={css.err} role="alert">{err}</p>}
+  <div className={f.acts}><button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy||!form.code} onClick={()=>void save()}><ClipboardCheck aria-hidden="true"/>{w.save}</button>
+   <button type="button" className={css.chip} disabled={busy} onClick={onClose}>{t.cancel}</button></div>
+ </SidePanel>;
+}
+
 // ---------------- Quality control ----------------
 type QcForm={analyzer:string;level:string;lot:string;measured:string;target:string;tolerance:string;unit:string;outcome:string;at:string;note:string;action:string};
 const qcEmptyForm=(analyzer=""):QcForm=>({analyzer,level:"LEVEL_1",lot:"",measured:"",target:"",tolerance:"",unit:"",outcome:"",at:nowLocal(),note:"",action:""});
 
 export function QualityControl({t}:{t:LabPageText}){
- const {lang,get,post,busy,t:lt}=useLab();
+ const may=useLabRights();
+ const {lang,get,post,busy,t:lt,notSavedText}=useLab();
  useFacilityProfile();
  const [runs,setRuns]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
- const [analyzers,setAnalyzers]=useState<Row[]>([]);
+ const [analyzers,setAnalyzers]=useState<Row[]>([]),[analyzersFailed,setAnalyzersFailed]=useState(false);
  const [form,setForm]=useState<QcForm|null>(null),[err,setErr]=useState(""),[saved,setSaved]=useState(false);
  const [chartFor,setChartFor]=useState("");
  // Today against the hospital's daily control plan (GET qc-summary, hospital day). Without a plan the counts below stay as they were.
- const [plan,setPlan]=useState<Row|null>(null);
- useEffect(()=>{let live=true;void get<Row>("qc-summary",true).then(r=>{if(live)setPlan(r);});return()=>{live=false;};},[get,runs]);
+ const [plan,setPlan]=useState<Row|null>(null),[planning,setPlanning]=useState(false),[planSaved,setPlanSaved]=useState(false),[planAsked,setPlanAsked]=useState(0);
+ const planAgain=()=>setPlanAsked(n=>n+1);// read again when the form opens and after a save that failed: a colleague may have changed the plan
+ useEffect(()=>{let live=true;void get<Row>("qc-summary",true).then(r=>{if(live)setPlan(old=>r??old);});return()=>{live=false;};},[get,runs,planSaved,planAsked]);
  // The table of all control runs is not drawn: it opens from More, or at once where the hospital switched it on (GET lab-settings, showControlRunTable).
  const [allRuns,setAllRuns]=useState(false);
  useEffect(()=>{let live=true;void get<Row>("lab-settings",true).then(r=>{if(live&&r?.showControlRunTable===true)setAllRuns(true);});return()=>{live=false;};},[get]);
  const load=useCallback(async()=>{
   const [r,a]=await Promise.all([get<{runs:Row[]}>("qc-runs"),get<{analyzers:Row[]}>("analyzers",true)]);
   if(r&&Array.isArray(r.runs)){setRuns(r.runs);setFailed(false);}else setFailed(true);
-  if(a)setAnalyzers(rows(a.analyzers));
+  setAnalyzersFailed(!a);if(a)setAnalyzers(rows(a.analyzers));
  },[get]);
  useEffect(()=>{void load();},[load]);
  const staff=useStaffNames();
@@ -93,7 +136,7 @@ export function QualityControl({t}:{t:LabPageText}){
    ...(measured?{measuredValue:measured}:{}),...(target?{targetValue:target}:{}),...(tolerance?{tolerance}:{}),
    ...(unit?{unit}:{}),...(trio||form.outcome?{qcOutcome:form.outcome||undefined}:{}),
    observedAt:fromLocal(form.at),...(form.note.trim()?{note:form.note.trim()}:{}),...(form.action.trim()?{actionTaken:form.action.trim()}:{}),
-  }).then(ok=>{if(ok){setSaved(true);setForm(null);void load();}else setErr(lt.notSaved);});
+  }).then(ok=>{if(ok){setSaved(true);setForm(null);void load();}else setErr(notSavedText());});
  };
  const set=(k:keyof QcForm)=>(e:{target:{value:string}})=>setForm(f=>f?{...f,[k]:e.target.value}:f);
  const field=(id:string,label:string,node:ReactNode)=><div key={id}><label htmlFor={id}>{label}</label>{node}</div>;
@@ -126,7 +169,10 @@ export function QualityControl({t}:{t:LabPageText}){
  },[chartRuns,chartFor,t,nameOf]);
  const runsWord=lang==="fr"?"Tableau des contrôles":"Table of control runs";
  return <div className={css.page}>
-  <LabHeadMore items={[{key:"runs",icon:ClipboardList,label:allRuns?(lang==="fr"?"Masquer : ":"Hide: ")+runsWord:runsWord,onClick:()=>setAllRuns(x=>!x)}]}/>
+  <LabHeadMore items={[{key:"runs",icon:ClipboardList,label:allRuns?(lang==="fr"?"Masquer : ":"Hide: ")+runsWord:runsWord,onClick:()=>setAllRuns(x=>!x)},
+   // Not drawn: the plan is what "Controls run today" counts against. Only the person the service lets change it (canChangePlan) is offered it.
+   ...(plan?.canChangePlan===true&&analyzers.length?[{key:"plan",icon:CalendarCheck,label:PLAN_WORDS[lang==="fr"?"fr":"en"].title,onClick:()=>{setPlanSaved(false);planAgain();setPlanning(true);}}]:[])]}/>
+  {planning&&<QcPlanPanel t={t} plan={rows(plan?.plan)} analyzers={analyzers} onClose={()=>setPlanning(false)} onFailed={planAgain} onSaved={()=>{setPlanning(false);setSaved(false);setPlanSaved(true);}}/>}
   <Tiles values={tiles}/>
   {!runs?<ReadLine failed={failed} reload={()=>void load()}/>
    :codes.length?<div>{codes.map(code=>{const last=lastRun(code),ranToday=!!last&&onHospitalDay(last.recordedAt),reg=analyzers.find(a=>s(a.analyzerCode)===code);
@@ -136,12 +182,12 @@ export function QualityControl({t}:{t:LabPageText}){
      <span key="w">{ranToday?showTime(s(last?.recordedAt),{part:"time"}):"—"}</span>,
      <OutcomePill key="o" t={t} o={ranToday?s(last?.outcome):""}/>,
      <span key="a" className={css.bar} style={{margin:0}}>
-      <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>openForm(code)}><ClipboardCheck aria-hidden="true"/>{t.qcRecord}</button>
+      {may("lab:result_enter")&&<button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>{setPlanSaved(false);openForm(code);}}><ClipboardCheck aria-hidden="true"/>{t.qcRecord}</button>}
       <button type="button" className={css.chip} aria-pressed={chartFor===code} onClick={()=>setChartFor(chartFor===code?"":code)}>{t.qcChart}</button>
      </span>]} />;})}</div>
-   :<EmptyLine>{t.noRows}</EmptyLine>}
+   :<EmptyLine kind={analyzersFailed?"failed":"empty"} onRetry={analyzersFailed?()=>void load():undefined}>{analyzersFailed?(lang==="fr"?"Les automates n’ont pas pu être lus.":"The analysers could not be read."):<>{t.eqNoAnalyzers} {lang==="fr"?"Un contrôle se rattache à un automate : le personnel du laboratoire l’enregistre d’abord sur la page Équipements.":"A control belongs to an analyser: laboratory staff register it first on the Equipment page."} <a href={LAB_PAGE_ROUTES.equipment}><u>{t.title.equipment}</u></a></>}</EmptyLine>}
   {failed&&runs&&<StaleLine reload={()=>void load()}/>}
-  {saved&&<p className={css.okNote} role="status">{t.qcSaved}</p>}
+  {(saved||planSaved)&&<p className={css.okNote} role="status">{planSaved?PLAN_WORDS[lang==="fr"?"fr":"en"].saved:t.qcSaved}</p>}
   {/* Drawn: a side panel with the level, the lot, the measured value and the target. The target comes from the last run of the same lot and level;
       without one it is asked for here, because the service needs the target with its tolerance, or a stated outcome. */}
   <SidePanel open={!!form} onClose={()=>setForm(null)} title={t.qcRecord} closeLabel={t.close}>{form&&<>
@@ -188,6 +234,8 @@ const MACHINE_ICONS:[RegExp,typeof Monitor][]=[[/microscop/i,Microscope],[/pcr|g
 function MachineIcon({name}:{name:string}){const Icon=MACHINE_ICONS.find(([re])=>re.test(name))?.[1]??Monitor;return <Icon aria-hidden="true"/>;}
 type EqAction={kind:"fault"|"service"|"return";analyzer:Row}|null;
 export function Equipment({t}:{t:LabPageText}){
+ // The service asks lab:config_propose to add an analyser and lab:result_enter for a fault, a service or a return.
+ const may=useLabRights(),mayAdd=may("lab:config_propose"),mayLog=may("lab:result_enter");
  const {lang,get,post,busy,confirm,t:lt}=useLab();
  useFacilityProfile();
  const [list,setList]=useState<Row[]|null>(null),[failed,setFailed]=useState(false);
@@ -247,9 +295,9 @@ export function Equipment({t}:{t:LabPageText}){
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
   <div key={id}><label htmlFor={id}>{label}</label><DateInput id={id} className={css.input} value={value} autoComplete="off" spellCheck={false} onChange={onChange} {...extra}/></div>;
- const register=()=>{setRegistering(r=>!r);setErr("");},showRegister=admin||list?.length===0;
+ const register=()=>{setRegistering(r=>!r);setErr("");},showRegister=mayAdd&&(admin||list?.length===0);
  return <div className={css.page}>
-  {showRegister?null:<LabHeadMore items={[{key:"register",icon:Plus,label:t.eqRegister,disabled:busy,onClick:register}]}/>}
+  {showRegister||!mayAdd?null:<LabHeadMore items={[{key:"register",icon:Plus,label:t.eqRegister,disabled:busy,onClick:register}]}/>}
   <Tiles values={tiles}/>
   {showRegister&&<div className={css.bar}><span className={css.spacer}/>
    <button type="button" className={css.chip} disabled={busy} onClick={register}><Plus aria-hidden="true"/>{t.eqRegister}</button></div>}
@@ -272,7 +320,7 @@ export function Equipment({t}:{t:LabPageText}){
    :rowsNow.length?<div>{rowsNow.map(a=>{
     const id=s(a.analyzerId),stopped=s(a.status)==="OUT_OF_SERVICE";
     const service:LabMoreItem={key:"service",icon:Wrench,label:t.eqService,disabled:busy,onClick:()=>openAction("service",a)},back:LabMoreItem={key:"return",icon:Undo2,label:t.eqReturn,disabled:busy,onClick:()=>openAction("return",a)};
-    const plain=[...(admin?[service]:[]),...(admin||stopped?[back]:[])],more=[service,back].filter(x=>!plain.includes(x));
+    const plain=mayLog?[...(admin?[service]:[]),...(admin||stopped?[back]:[])]:[],more=mayLog?[service,back].filter(x=>!plain.includes(x)):[];
     return <div key={id||s(a.analyzerCode)}>
      <DrawnRow c="40px 1fr 110px 90px 190px 300px" children={[
       <span key="i"><MachineIcon name={s(a.display)}/></span>,
@@ -282,9 +330,9 @@ export function Equipment({t}:{t:LabPageText}){
       <span key="nx">{dueToday(a)?t.eqMaintenanceToday:a.nextServiceOn?`${t.eqNextServiceShort} ${whenDay(a.nextServiceOn)}`:`${t.qcLastRun}: ${a.lastQcAt?when(a.lastQcAt):"—"}`}</span>,
       <span key="a" className={css.bar} style={{margin:0}}>
        <button type="button" className={css.chip} disabled={busy} aria-pressed={logFor===id} onClick={()=>setLogFor(logFor===id?"":id)}>{t.eqLog}</button>
-       <button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("fault",a)}><TriangleAlert aria-hidden="true"/>{t.eqFault}</button>
+       {mayLog&&<button type="button" className={css.chip} disabled={busy} onClick={()=>openAction("fault",a)}><TriangleAlert aria-hidden="true"/>{t.eqFault}</button>}
        {plain.map(({key,icon:Icon,label,onClick})=><button key={key} type="button" className={css.chip} disabled={busy} onClick={onClick}><Icon aria-hidden="true"/>{label}</button>)}
-       <LabMore items={more} of={s(a.display)}/>
+       {more.length>0&&<LabMore items={more} of={s(a.display)}/>}
       </span>]}/>
      {logFor===id&&<div className={css.formBox} aria-label={t.eqEvents+" — "+s(a.display)}>
       <h3 className={css.secTitle}>{t.eqEvents} — {s(a.display)}</h3>

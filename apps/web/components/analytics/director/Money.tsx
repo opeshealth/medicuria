@@ -1,13 +1,14 @@
 /**
  * One page of the director's workspace (drawing 12). Money: the figures of the period, the daily closings, budgets, suppliers, and one closing opened.
  */
+import {belowZero} from "../../../lib/status-colours";
 import {Banknote,Clock,Download,Eye,Landmark,Printer,Truck,type LucideIcon} from "lucide-react";
 import {Bars,Btn,Card,Crumb,DocTable,Empty,Grid,Head,Kpis,Kv,NcTable,NotConnected,Pill,Table,type Kpi} from "../../dashboards/dw/dw";
 import {exportCsv} from "../../hr/people/lists";
 import {FigureTable} from "../../statistics/FigureTable";
 import {Busy} from "../../statistics/ui";
 import {chargeKind} from "../../../lib/billing-and-cashier/charge-kind";
-import {PAGE,num,moneyOf,currencyDigits,type Closing,type DRow,dmy,summaryFigure,nOf,closingsByDay,cashBankFigure,perCurrency} from "./shared";
+import {PAGE,num,moneyOf,currencyDigits,type Closing,type DRow,dmy,receivedOf,summaryFigure,nOf,closingsByDay,cashBankFigure,perCurrency} from "./shared";
 import type {Director} from "./context";
 
 export function moneyPage(w:Director){
@@ -45,7 +46,7 @@ export function moneyPage(w:Director){
   ??[]).flatMap(x=>[[tr("Billed to insurers","Facturé aux assureurs"),m(nOf(x.billedMinor),x.currency)],
    [tr("Paid by insurers","Payé par les assureurs"),m(nOf(x.settledMinor),x.currency)]] as [string,string][]);
  const methodCard=<Card title={tr("By way of payment","Par mode de paiement")} id="mo-method">
-  {dayMethods===null?<Busy/>:!read3?<NotConnected why={tr("The payments of this day could not be read.","Les paiements de ce jour n’ont pas pu être lus.")}/>
+  {dayMethods===null?<Busy/>:!read3?<NotConnected title={tr("Not read","Non lu")} why={tr("The payments of this day could not be read.","Les paiements de ce jour n’ont pas pu être lus.")}/>
    :methodRows.length+insurerRows.length===0?<Empty>{tr("No payment on this day.","Aucun paiement ce jour.")}</Empty>
    :<>
     {methodRows.length>0&&<Table cols={methodCols}
@@ -71,7 +72,7 @@ export function moneyPage(w:Director){
   </Head>
   <Card title={tr("Figures","Chiffres")} id="mo-fig">
    {closings===null?<Busy/>
-    :!Array.isArray(closings)?<NotConnected why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>
+    :!Array.isArray(closings)?<NotConnected title={tr("Not read","Non lu")} why={tr("The cashier’s daily closings could not be read.","Les clôtures journalières de la caisse n’ont pas pu être lues.")}/>
     :dayClosings.length===0?<Empty>{tr("No closing on this day.","Aucune clôture ce jour.")}</Empty>
     :<>
      {dayClosings.map(c=><Kv key={c.currency} rows={till(c).map(([a,b])=>[a,<span key="v" className="tnum">{b}</span>])}/>)}
@@ -99,12 +100,13 @@ export function moneyPage(w:Director){
      ...(f?{value:f,tone:"ok" as const,
       go:()=>dialog(tr("Revenue","Recettes"),
        <>{(periodSum as DRow[]).map(x=><Kv key={String(x.currency)}
-        rows={([["revenueMinor",tr("Received from patients","Reçu des patients")],["depositsMinor",tr("Deposits received","Acomptes reçus")],
+        rows={([["revenueMinor",tr("Payments of bills","Paiements de factures")],["depositsMinor",tr("Deposits received","Acomptes reçus")],
+         ["receivedMinor",tr("Total received","Total reçu")],
          ["insurersPaidMinor",tr("Paid by insurers","Payé par les assureurs")],["paidBackMinor",tr("Paid back to patients","Remboursé aux patients")],
          ["invoicedMinor",tr("Invoiced","Facturé")]] as const).map(([f,label])=>[label,
-          <span key="v" className="tnum">{orUnrecorded(x[f] as number|undefined,x.currency)}</span>])}/>)}
-        <p className="fnote">{tr("The revenue figure is what patients paid. The other lines are not added to it.",
-         "Le chiffre des recettes est ce que les patients ont payé. Les autres lignes n’y sont pas ajoutées.")}</p></>)}
+          <span key="v" className="tnum">{orUnrecorded(f==="receivedMinor"?receivedOf(x):x[f] as number|undefined,x.currency)}</span>])}/>)}
+        <p className="fnote">{tr("The revenue figure is what patients paid on their bills. Total received adds the deposits, as the cashier and finance count it. The other lines are not added.",
+         "Le chiffre des recettes est ce que les patients ont payé sur leurs factures. Le total reçu y ajoute les acomptes, comme à la caisse et à la finance. Les autres lignes n’y sont pas ajoutées.")}</p></>)}
       :noFigure(periodSum))}))(summaryFigure(periodSum,
       "revenueMinor",L)) as Kpi,
     (cashBankFigure(cashBank,L)
@@ -113,14 +115,14 @@ export function moneyPage(w:Director){
        <Table cols={[tr("Account","Compte"),tr("Balance","Solde")]}
         rows={(cashBank as DRow[]).map((x,i)=>({key:String(x.accountCode??i)+String(x.currency??""),
          cells:[<><b>{String(x.name??"")}</b><small className="tnum">{String(x.accountCode??"")}</small></>,
-          <span key="b" className="tnum">{amt(x.balanceMinor,x.currency)}</span>]}))}/>)}
+          <span key="b" className={"tnum "+(belowZero(x.balanceMinor)??"")}>{amt(x.balanceMinor,x.currency)}</span>]}))}/>)}
      :ncKpi(tr("Cash and bank","Caisse et banque"),Landmark,cashBank)),
     (f=>({label:tr("Owed by insurers","Dû par les assureurs"),icon:Clock,...(f?{value:f,tone:"warn" as const,
      go:()=>dialog(tr("Owed by insurers","Dû par les assureurs"),
       <>
        <Table cols={[tr("Currency","Devise"),tr("Owed by insurers","Dû par les assureurs")]}
         rows={(periodSum as DRow[]).map(x=>({key:String(x.currency),
-         cells:[String(x.currency),<span key="o" className="tnum">{amt(x.owedByInsurersMinor,x.currency)}</span>]}))}/>
+         cells:[String(x.currency),<span key="o" className={"tnum "+(belowZero(x.owedByInsurersMinor)??"")}>{amt(x.owedByInsurersMinor,x.currency)}</span>]}))}/>
        <FigureTable rows={perRows.filter(r=>r.indicatorKey==="finance.outstanding_patient_amount"||r.indicatorKey==="finance.outstanding_payer_amount")}
         caption={tr("Owed","Dû")} showArea={false}/>
     </>)}
@@ -135,7 +137,7 @@ export function moneyPage(w:Director){
         <Table cols={[tr("Supplier","Fournisseur"),tr("Billed","Facturé"),tr("Paid","Payé"),tr("Credited","Avoirs"),tr("Owed","Dû")]}
          rows={debtsRead.suppliers.map((x,i)=>({key:String(x.supplierId??i)+String(x.currency),
           cells:[<b key="s">{String(x.supplier??"")}</b>,...["billedMinor","paidMinor","creditedMinor","owedMinor"].map(f=>
-           <span key={f} className="tnum">{amt(x[f],x.currency)}</span>)]}))}/>
+           <span key={f} className={"tnum "+(belowZero(x[f])??"")}>{amt(x[f],x.currency)}</span>)]}))}/>
         <Kv rows={[[tr("Bills recorded by finance, to pay","Factures saisies par la finance, à payer"),<span key="f" className="tnum">{financeDebt}</span>]]}/>
         <p className="fnote">{tr("The same bill may be recorded in both places, so the two are not added.",
          "Une même facture peut être saisie aux deux endroits : les deux ne sont pas additionnées.")}</p></>)}
@@ -164,7 +166,7 @@ export function moneyPage(w:Director){
     <Card title={tr("Budget used","Budget utilisé")} id="mo-bud">
      {budgets===null?<Busy/>
       :Array.isArray(budgets)?<Bars items={percents} empty={tr("No budget set.","Aucun budget défini.")} fmt={v=>v+" %"}/>
-      :<NotConnected why={tr("The budgets could not be read.","Les budgets n’ont pas pu être lus.")}/>}
+      :<NotConnected title={tr("Not read","Non lu")} why={tr("The budgets could not be read.","Les budgets n’ont pas pu être lus.")}/>}
     </Card>
   </Grid></>;
 }

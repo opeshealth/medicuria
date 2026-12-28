@@ -832,6 +832,19 @@ class NutritionPgIntegrationTest {
   assertEquals("invalid_pagination",code(()->worklist.list(planner,new WorklistService.Query(null,null,null,null,null,null,null,null,null,0,1000))));
   assertEquals("permission_denied",code(()->worklist.list(integrator,new WorklistService.Query(null,null,null,null,null,null,null,null,null,0,5))));
  }
+ /** The diet list must not wait while somebody changes a diet or an allergy, and still shows the same reasons. */
+ @Test void theDietListIsShownWhileADietAndAnAllergyAreLocked()throws Exception{
+  baseline();
+  var q=new WorklistService.Query(null,null,null,null,null,null,null,"ward","asc",0,25);
+  var before=worklist.list(planner,q);
+  try(Connection writer=admin.getDataSource().getConnection();Statement s=writer.createStatement()){
+   writer.setAutoCommit(false);
+   s.execute("SELECT 1 FROM medicuria_nutrition.dietary_orders FOR UPDATE");s.execute("SELECT 1 FROM medicuria_nutrition.allergy_snapshots FOR UPDATE");
+   var during=assertTimeoutPreemptively(Duration.ofSeconds(10),()->worklist.list(planner,q));
+   assertEquals(2L,((Number)during.get("total")).longValue());assertEquals(before,during);
+   writer.rollback();
+  }
+ }
  long total(WorklistService.Query q){return ((Number)worklist.list(planner,q).get("total")).longValue();}
 
  @Test void incidentsEscalateAndResolveWithIndependence(){

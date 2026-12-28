@@ -134,20 +134,20 @@ function places(balances:Row[]|null,stores:Map<string,string>,l:Lang):Map<string
 export function stockSheet(items:Row[],balances:Row[]|null,binStores:Row[]|null,l:Lang,c:Clock):Sheet{
  const fr=l==="fr",where=places(balances,storeOfBins(binStores),l),cmp=collator(l);
  const gone=items.filter(r=>retired(r)&&(n(r.onHand)??0)===0),rows=items.filter(r=>!gone.includes(r));
- // The service gives 0 for an item without a cost: that is not a value, so it stays empty.
+ // What is on hand at the cost of each batch, else the average, as in the stock report. An item without a cost has no value: it stays empty.
  const worth=(r:Row)=>n(r.weightedAvgMinor)===null?null:n(r.stockValueMinor);
- const valued=rows.some(r=>worth(r)!==null&&s(r.costCurrency)),without=rows.filter(r=>(n(r.available)??0)>0&&(worth(r)===null||!s(r.costCurrency))).length;
+ const valued=rows.some(r=>worth(r)!==null&&s(r.costCurrency)),without=rows.filter(r=>(n(r.batchesWithoutCost)??0)>0||(n(r.onHand)??0)>0&&(worth(r)===null||!s(r.costCurrency))).length;
  const count=(k:keyof typeof LEVEL)=>rows.filter(r=>levelOf(r)===k).length;
  const total=valued?totals(rows.map(r=>({minor:worth(r),currency:r.costCurrency})),l):null;
  return {
   cols:[col(W.code,"9%",{nowrap:true}),col(W.item,valued?"21%":"26%"),col(W.unit,"7%"),col(W.quantity,"7%",right),col(W.reserved,"7%",right),col(W.held,"6%",right),col(W.available,"8%",right),
-   col(W.place,valued?"15%":"20%"),...(valued?[col(["Value of available stock","Valeur du stock disponible"],"11%",right)]:[]),col(W.state,"8%",{nowrap:true})],
+   col(W.place,valued?"15%":"20%"),...(valued?[col(["Value of stock on hand","Valeur du stock en rayon"],"11%",right)]:[]),col(W.state,"8%",{nowrap:true})],
   sections:grouped(rows,r=>className(r.stockClass,l),(a,b)=>cmp.compare(itemName(a,l)??"",itemName(b,l)??""),r=>[human(r.sku),itemName(r,l),unitOf(r),n(r.onHand),n(r.reserved),n(r.held),{text:s(r.available),bold:true},
    where.get(s(r.itemId))??null,...(valued?[money(worth(r),r.costCurrency,l)]:[]),level(levelOf(r),l)],l),
   facts:[[fr?"Contenu":"Covers",fr?"Tout le stock du magasin, tous les magasins":"All stores stock, every store"],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Articles":"Items",String(rows.length)],
-   [fr?"En rupture":"Out of stock",String(count("out"))],[fr?"Stock bas":"Low stock",String(count("low"))],...(total?[[fr?"Valeur du stock disponible":"Value of available stock",total] as [string,string]]:[])],
+   [fr?"En rupture":"Out of stock",String(count("out"))],[fr?"Stock bas":"Low stock",String(count("low"))],...(total?[[fr?"Valeur du stock en rayon":"Value of stock on hand",total] as [string,string]]:[])],
   legend:[{tone:"normal",text:fr?"En stock":"In stock"},{tone:"low",text:fr?"Stock bas : au seuil de commande ou en dessous":"Low: at or below the reorder point"},{tone:"danger",text:fr?"Rupture : rien de disponible":"Out of stock: nothing available"}],
-  notes:[fr?"Disponible = quantité moins réservé et bloqué.":"Available = quantity less reserved and on hold.",
+  notes:[fr?"Disponible = quantité moins réservé, bloqué et périmé.":"Available = quantity less reserved, on hold and expired.",
    ...(valued&&without?[fr?`Sans coût enregistré, donc hors de la valeur totale : ${without} article(s) en stock.`:`No cost recorded, so not in the total value: ${without} item(s) in stock.`]:[]),
    ...(!valued?[fr?"Aucune valeur n’est imprimée : aucun coût n’est enregistré pour ces articles.":"No value is printed: no cost is recorded for these items."]:[]),
    ...(balances===null?[fr?"Les emplacements n’ont pas pu être lus.":"The locations could not be read."]:[]),
@@ -311,8 +311,10 @@ export function movementSheet(all:Row[],items:Row[],month:string,l:Lang,c:Clock)
 }
 
 // ---------------------------------------------------------------- 11 open purchase orders
+/** An order still to come: placed, and neither refused nor cancelled. The home counts the same orders as the paper lists. */
+export const isOpenOrder=(r:Row)=>s(r.state)==="ORDERED"&&!["ORDER_REJECTION","ORDER_CANCEL"].includes(s(r.decision));
 export function orderSheet(all:Row[],l:Lang,c:Clock):Sheet{
- const fr=l==="fr",rows=all.filter(r=>s(r.state)==="ORDERED"&&!["ORDER_REJECTION","ORDER_CANCEL"].includes(s(r.decision))).sort((a,b)=>(s(a.dueDeliveryOn)||"9999").localeCompare(s(b.dueDeliveryOn)||"9999")||instant(a.orderedAt).localeCompare(instant(b.orderedAt)));
+ const fr=l==="fr",rows=all.filter(isOpenOrder).sort((a,b)=>(s(a.dueDeliveryOn)||"9999").localeCompare(s(b.dueDeliveryOn)||"9999")||instant(a.orderedAt).localeCompare(instant(b.orderedAt)));
  const late=(r:Row)=>s(r.dueDeliveryOn)!==""&&!s(r.firstReceivedAt)&&daysTo(s(r.dueDeliveryOn),c)<0,total=totals(rows.map(r=>({minor:n(r.amountMinor),currency:r.currency})),l);
  const state=(r:Row):Cell=>s(r.firstReceivedAt)?{text:fr?"Reçue en partie":"Part received",tone:"low"}:late(r)?{text:fr?"En retard":"Late",tone:"danger"}:fr?"Attendue":"Awaited";
  return {
@@ -324,8 +326,10 @@ export function orderSheet(all:Row[],l:Lang,c:Clock):Sheet{
 }
 
 // ---------------------------------------------------------------- 12 stock requests waiting
-export const WAITING=["SUBMITTED","HEAD_APPROVAL","APPROVED","PICKED"] as const;
-const REQUEST:Record<(typeof WAITING)[number],Bi>={SUBMITTED:["Waiting for the stores’ approval","En attente de l’approbation du magasin"],HEAD_APPROVAL:["Waiting for the head of department","En attente du chef de service"],APPROVED:["Approved, to be picked","Approuvées, à préparer"],PICKED:["Picked, to be issued","Préparées, à délivrer"]};
+/** Still to be served by the store: what the homes count as open and the paper lists. Issued requests wait for the department's receipt and are counted apart. */
+export const WAITING=["SUBMITTED","HEAD_APPROVAL","APPROVED","PICKED","PART_ISSUED"] as const;
+export const stillToServe=(r:{status?:unknown})=>(WAITING as readonly string[]).includes(s(r.status));
+const REQUEST:Record<(typeof WAITING)[number],Bi>={SUBMITTED:["Waiting for the stores’ approval","En attente de l’approbation du magasin"],HEAD_APPROVAL:["Waiting for the head of department","En attente du chef de service"],APPROVED:["Approved, to be picked","Approuvées, à préparer"],PICKED:["Picked, to be issued","Préparées, à délivrer"],PART_ISSUED:["Issued in part, the rest still owed","Délivrées en partie, reliquat dû"]};
 const PRIORITY:Record<string,{w:Bi;tone?:Tone;at:number}>={EMERGENCY:{w:["Emergency","Urgence"],tone:"danger",at:0},URGENT:{w:["Urgent","Urgent"],tone:"low",at:1},ROUTINE:{w:["Routine","Normal"],at:2}};
 export function requestSheet(rows:Row[],units:Row[]|null,l:Lang,c:Clock):Sheet{
  const fr=l==="fr",names=new Map((units??[]).map(u=>[s(u.unitCode),s(fr?u.fr:u.en)||s(u.en)]));
@@ -333,14 +337,14 @@ export function requestSheet(rows:Row[],units:Row[]|null,l:Lang,c:Clock):Sheet{
  const unit=(v:unknown)=>names.get(s(v))||(s(v)?s(v).charAt(0)+s(v).slice(1).replace(/_/g," ").toLowerCase():null);
  const at=(r:Row)=>PRIORITY[s(r.priority)]?.at??3,late=(r:Row)=>s(r.neededBy)!==""&&daysTo(s(r.neededBy),c)<0;
  const more=(r:Row)=>{const k=(n(r.lineCount)??1)-1,first=human(r.firstTitle);return !first?(n(r.lineCount)===null?null:lines(n(r.lineCount)!,l)):k>0?first+(fr?` et ${k} autre${k>1?"s":""}`:` and ${k} more`):first;};
- const shown=rows.filter(r=>(WAITING as readonly string[]).includes(s(r.status)));
+ const shown=rows.filter(stillToServe);
  return {
   cols:[col(["Request","Demande"],"13%",{nowrap:true}),col(["Department","Service"],"20%"),col(["Items","Articles"],"30%"),col(["Priority","Priorité"],"10%"),col(["Sent on","Envoyée le"],"11%",{nowrap:true}),col(["Needed by","Pour le"],"12%",{nowrap:true})],
   sections:WAITING.map(k=>({title:pick(REQUEST[k],l),rows:shown.filter(r=>r.status===k).sort((a,b)=>at(a)-at(b)||s(a.neededBy).localeCompare(s(b.neededBy))||s(a.requestNo).localeCompare(s(b.requestNo))).map((r):Cell[]=>{
    const p=PRIORITY[s(r.priority)],d=dayText(r.neededBy,c);
    return [human(r.requestNo),unit(r.unitCode),more(r),p?(p.tone?{text:pick(p.w,l),tone:p.tone}:pick(p.w,l)):null,dateOf(r.submittedAt,c),d&&late(r)?{text:d+(fr?" (dépassé)":" (late)"),tone:"danger"}:d];})})),
   facts:[[fr?"Demandes en attente":"Requests waiting",String(shown.length)],[fr?"À la date du":"As at",dayText(today(c),c)??""],[fr?"Urgentes":"Urgent",String(shown.filter(r=>at(r)<2).length)],[fr?"Date dépassée":"Past their date",String(shown.filter(late).length)]],
-  notes:[fr?"Demandes pas encore délivrées. Les reliquats de demandes déjà délivrées en partie n’y sont pas.":"Requests not issued yet. Rests owed on requests already issued in part are not on it.",
+  notes:[fr?"Demandes que le magasin doit encore servir, y compris les reliquats des demandes délivrées en partie.":"Requests the store still has to serve, with the rest owed on those issued in part.",
    ...(units===null?[fr?"Les noms des services n’ont pas pu être lus.":"The names of the departments could not be read."]:[])],
  };
 }

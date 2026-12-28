@@ -20,9 +20,10 @@ import {useEffect,useMemo,useRef,useState,type RefObject} from "react";
 import {ArrowLeft,CalendarDays,Check,CircleCheck,Eye,FileText,Inbox,MessageCircleQuestion,NotebookText,Pencil,Plus,Printer,Save,Send,TriangleAlert,User,Building2,IdCard,Clock,Users,ListChecks,MousePointerClick,X,ArrowRightLeft} from "lucide-react";
 import {nursingCall} from "../../../../lib/nursing/client";
 import {refusal} from "../../../../lib/nursing/task-direction";
-import {serverMessage} from "../../../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../../../lib/clinical/server-message";
 import {linesTooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {uuidV4} from "../../../../lib/uuid";
+import {printDocument} from "../../../print/PrintPreview";
 import {bff} from "../../../../lib/clinical-bff";
 import {postQueueAction} from "../../../../lib/consultation/queue-client";
 import {queueCommand,sendQueueCommand} from "../../../../lib/consultation/queue-commands.mjs";
@@ -35,7 +36,7 @@ import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 import {steady,useJsonRead} from "../DrawnMore";
 import {notNamed,parseAwaitedImaging,withAwaitedImaging,type AwaitedImaging} from "../../../../lib/dashboards/awaited-imaging.mjs";
 import {NewTask} from "./DoctorTasks";
-import {Acts,Btn,Card,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
+import {Acts,Btn,Card,Field,Head,Ic,Page,Panel,PatientWho,Pill,Steps,Table,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
 
 type Json=Record<string,unknown>;
 const s=(v:unknown)=>typeof v==="string"?v:"";
@@ -59,7 +60,7 @@ const TEXT={
   sentDone:"Handover sent to {n}",mineWhat:"your admitted patients",notSent:"the handovers you sent",
   noHistory:"past handovers",
   noStability:"Not available yet: the handover service keeps no stability for a patient.",
-  noTask:"Not available yet: a doctor's task to a colleague has no service.",noAsk:"Not available yet: questions on a handover have no service.",sheet:"Handover",printed:"Print {n}",
+  noTask:"Not available yet: a doctor's task to a colleague has no service.",noAsk:"Not available yet: questions on a handover have no service.",sheet:"Handover",
   noTodos:"Nothing to do was written.",ticked:"Done",unanswered:"Not answered yet",answerBy:"Answer",asked:"Question sent",stabilityOf:"Stability",
   nothing:"No handover is waiting for you.",reply:"Reply",replied:"Answer sent",replyTo:"Reply to: {q}",noQuestions:"No question was asked.",questionsUnread:"The questions could not be read. This does not mean that nobody asked.",toAnswer:"Questions to answer: {n}",wrote:"{n} wrote the handover",sentYou:"Sent to you",someone:"Someone",dayNight:"Day to Night",nightDay:"Night to Day"},
  fr:{with:"Repris avec cette transmission",takeAnswer:"Je réponds désormais de ces patients",takeResults:"Reprendre les résultats de laboratoire attendus qui me sont proposés",takeTickets:"Reprendre les {n} consultations que {a} n’a pas terminées",
@@ -78,7 +79,7 @@ const TEXT={
   sentDone:"Transmission envoyée à {n}",mineWhat:"vos patients hospitalisés",notSent:"les transmissions que vous avez envoyées",
   noHistory:"les transmissions passées",
   noStability:"Pas encore disponible : le service des transmissions ne garde pas la stabilité d’un patient.",
-  noTask:"Pas encore disponible : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore disponible : les questions sur une transmission n’ont pas de service.",sheet:"Relève",printed:"Imprimer {n}",
+  noTask:"Pas encore disponible : une tâche d’un médecin à un collègue n’a pas de service.",noAsk:"Pas encore disponible : les questions sur une transmission n’ont pas de service.",sheet:"Relève",
   noTodos:"Rien à faire n’a été écrit.",ticked:"Fait",unanswered:"Pas encore de réponse",answerBy:"Réponse",asked:"Question envoyée",stabilityOf:"Stabilité",
   nothing:"Aucune transmission ne vous attend.",reply:"Répondre",replied:"Réponse envoyée",replyTo:"Répondre à : {q}",noQuestions:"Aucune question n’a été posée.",questionsUnread:"Les questions n’ont pas pu être lues. Cela ne veut pas dire que personne n’a demandé.",toAnswer:"Questions en attente de réponse : {n}",wrote:"{n} a rédigé la transmission",sentYou:"Envoyée à vous",someone:"Quelqu’un",dayNight:"Jour vers nuit",nightDay:"Nuit vers jour"},
 } as const;
@@ -237,7 +238,7 @@ function parseTickets(body:unknown):OpenTicket[]|null{
 /** One handover. `sent`: one the doctor sent, or one already decided: read only, and its sender (`mine`) answers the questions. */
 function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{sent?:{reached:number;word:string;mine:boolean};group:Group;ward:string;say:(m:string)=>void;lang:Lang;who:ReturnType<typeof usePatientIdentities>;name:(r:string)=>string;steps:{icon:typeof Pencil;label:string}[];onBack:()=>void;onDone:(m:string)=>void}){
  const t=TEXT[lang];
- const [readIds,setRead]=useState<Set<string>>(new Set()),[error,setError]=useState(""),[busy,setBusy]=useState(false),[printing,setPrinting]=useState(false);
+ const [readIds,setRead]=useState<Set<string>>(new Set()),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const cmds=useRef(new Map<string,string>()).current;
  const askRef=useRef<HTMLInputElement>(null);
  // Make a task: the line opens the new task form filled in; a line already in the receiver's open tasks says so, as drawn.
@@ -291,7 +292,7 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
    if(done.has("ack"+h.id))continue;
    const key="ack"+h.id;if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","handovers/"+h.id+"/acknowledge",{commandId:cmds.get(key)});
-   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setBusy(false);setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.delete(key);done.add("ack"+h.id);
   }
   const left=await takeOver();
@@ -299,9 +300,14 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
   if(left.length){setError(t.notTaken+left.join("; "));return;}
   onDone(t.acceptedDone);
  };
+ // One heading for each patient, with what was written for the next shift under it.
+ const print=()=>printDocument({kind:"document",title:titleOf(group,lang),date:group.at?showTime(group.at):null,record:{kind:"HANDOVER",ref:group.items[0]?.id},
+  subject:[...(ward?[[lang==="fr"?"Service":"Ward",ward] as [string,string]]:[]),[lang==="fr"?"Transmis par":"Handed over by",name(group.by)],...(sent?[[lang==="fr"?"Remis à":"Handed to",name(group.items[0].to)] as [string,string]]:[])],
+  sections:[...(group.general?[{type:"text" as const,title:t.general,text:group.general}]:[]),...group.items.map(h=>({type:"facts" as const,columns:1 as const,title:patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang),
+   rows:([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r],[t.waitingFor,h.waiting]] as const).map(([k,v]):[string,string]=>[k,v||"—"])}))]},lang);
  const head=<>{name(group.by)} · {group.at?showTime(group.at):"—"}</>;
  return <>
-  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn><span className={cx.showing}/><Btn icon={Printer} onClick={()=>setPrinting(true)}>{t.print}</Btn></div>
+  <div className={cx.bar}><Btn icon={ArrowLeft} onClick={onBack}>{t.back}</Btn><span className={cx.showing}/><Btn icon={Printer} onClick={print}>{t.print}</Btn></div>
   <div className={cx.card}>
    <header className={cx.head}><span className={cx.headTile} aria-hidden="true"><Ic icon={CalendarDays}/></span>
     <div className={cx.headText}><h1>{titleOf(group,lang)}</h1><small>{ward&&ward+" · "}{head} · {fill(t.fromTo,{a:name(group.by),b:sent?name(group.items[0].to):t.me})}</small></div>
@@ -332,12 +338,6 @@ function HandoverOpen({group,ward,lang,who,name,steps,sent,say,onBack,onDone}:{s
   {!sent&&<div className={cx.bar}><small aria-live="polite">{fill(t.readN,{a:readIds.size,b:group.items.length})}</small><span className={cx.showing}/>
    <Btn primary icon={Check} busy={busy} onClick={()=>void accept()}>{t.accept}</Btn><Btn icon={MessageCircleQuestion} onClick={()=>askRef.current?.focus()}>{t.askFirst}</Btn></div>}
   {error&&<p className={cx.note} role="alert">{error}</p>}
-  {printing&&<Drawer title={fill(t.printed,{n:titleOf(group,lang)})} onClose={()=>setPrinting(false)} lang={lang} width={860}>
-   <Btn primary icon={Printer} onClick={()=>window.print()}>{t.print}</Btn><div className={cx.gap10}/>
-   <div className={cx.sheet}><b className={cx.sheetTitle}>{titleOf(group,lang)}</b><small>{ward&&ward+" · "}{head}</small>{group.general&&<p>{t.general}: {group.general}</p>}
-    {group.items.map(h=><table key={h.id} className={cx.dl}><caption>{patientLabel(who[h.patientId]?{...who[h.patientId],age:null}:undefined,lang)}</caption><tbody>
-     {([[t.situation,h.s],[t.background,h.b],[t.assessment,h.a],[t.todo,h.r],[t.waitingFor,h.waiting]] as const).map(([k,v])=><tr key={k}><th scope="row">{k}</th><td>{v||"—"}</td></tr>)}</tbody></table>)}</div>
-  </Drawer>}
   {making&&<NewTask lang={lang} people={staff.entries.filter(e=>e.userRef).map(e=>({ref:e.userRef!,name:e.displayName}))}
    prefill={{assignee:staff.find(making.h.to)?.userRef??undefined,patient:making.h.patientId,encounter:making.h.encounterId,what:making.text,urgent:making.h.stability==="UNSTABLE"}} onClose={()=>setMaking(null)} onDone={m=>{setMaking(null);say(m);setMade(n=>n+1);}}/>}
   <div className={cx.end}/>
@@ -363,7 +363,7 @@ function TodoList({id,lang,readOnly,onTask,inTasks}:{id:string;lang:Lang;readOnl
   setBusy(todo.id);setError("");
   const res=await nursingCall("POST","handovers/"+id+"/todos/"+todo.id+"/done",{commandId:cmds.get(key)});
   setBusy("");
-  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,refusal(res.error,lang,serverMessage)));return;}
   cmds.delete(key);setAgain(n=>n+1);
  };
  const list=r.data??[];
@@ -388,7 +388,7 @@ function Questions({ids,lang,inputRef}:{ids:string[];lang:Lang;inputRef:RefObjec
   setBusy(true);setError("");setNotice("");
   const res=await nursingCall("POST","handovers/"+first+"/questions",{commandId:cmds.get(key),question:q});
   setBusy(false);
-  if(!res.ok){setError(t.refused+refusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,refusal(res.error,lang,serverMessage)));return;}
   cmds.delete(key);setText("");setNotice(t.asked);setAgain(n=>n+1);
  };
  const list=r.data??[];
@@ -428,7 +428,7 @@ function Answers({items,mine,lang,onDone}:{items:{id:string;patient:string}[];mi
   setBusy(q.id);setError("");
   const r=await nursingCall("POST","handovers/"+q.handoverId+"/questions/"+q.id+"/answer",{commandId:cmds.get(key),answer});
   setBusy("");
-  if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   cmds.delete(key);setAgain(n=>n+1);onDone(t.replied);
  };
  if(rows===null)return <Unread phase="reading" lang={lang} what={t.questions}/>;
@@ -550,7 +550,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
    const x=d[v.encounterId],body={patientId:v.patientId,receiverId:to.toLowerCase(),situation:x.s.trim(),background:x.b.trim(),assessment:x.a.trim(),recommendation:x.r.trim(),outstandingTaskIds:[],dueDoseIds:[],sendId:cmds.get(sendKey),...head,...(x.wait.trim()?{waitingFor:x.wait.trim()}:{})};
    const key=v.encounterId+JSON.stringify(body);if(!cmds.has(key))cmds.set(key,uuidV4());
    const r=await nursingCall("POST","encounters/"+v.encounterId+"/handovers",{commandId:cmds.get(key),...body});
-   if(!r.ok){setBusy(false);setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setBusy(false);setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    // V610/V612: the patient's stability for the shift and the to-do lines go onto the handover just written (one command id each, kept for a retry)
    const hid=s(r.data.handoverId);
    if(UUID.test(hid)){
@@ -560,7 +560,7 @@ function WriteHandover({lang,onBack,onSent}:{lang:Lang;onBack:()=>void;onSent:(m
     for(const [route,b] of extra){
      const k=route+JSON.stringify(b);if(!cmds.has(k))cmds.set(k,uuidV4());
      const e=await nursingCall("POST",route,{commandId:cmds.get(k),...b});
-     if(!e.ok){setBusy(false);setError(t.refused+refusal(e.error,lang,serverMessage));return;}
+     if(!e.ok){setBusy(false);setError(refusedWith(t.refused,e.error,refusal(e.error,lang,serverMessage)));return;}
      cmds.delete(k);
     }
    }

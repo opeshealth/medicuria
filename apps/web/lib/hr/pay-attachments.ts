@@ -1,6 +1,7 @@
 // V1500 attachments of a pay record (drawing 11-payroll.html ACT.r_attach): list through the M24 JSON proxy, upload and download through
 // app/api/hr/pay-attachments (larger body, binary reply). Add-only: a wrong file is withdrawn by a later attachment that names it.
-import {call,csrf,newKey,type Result} from "./client";
+import {call,classify,newKey,type Result} from "./client.ts";
+import {sendSave} from "../answer-lost.ts";
 
 export type PayRegister="runs"|"adjustments"|"advances"|"settlements"|"declarations"|"periods"|"payments"|"part-month"|"pay-questions";
 export type PayAttachment={attachmentId:string;fileName:string;contentType:string;sizeBytes:number;contentSha256:string;withdrawsAttachmentId:string|null;note:string|null;attachedAt:string};
@@ -19,12 +20,9 @@ export async function attachPayFile(register:PayRegister,ref:string,file:File,o:
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,kind:"offline",status:0,code:"offline",details:[]};
  const {b64,sha}=await encode(file);
  const type=/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(file.type)?file.type:"application/octet-stream";
- try{
-  const res=await fetch(`/api/hr/pay-attachments/${register}/${encodeURIComponent(ref)}`,{method:"POST",credentials:"same-origin",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":o.key??newKey(),"x-synq-ops-csrf":csrf()},
-   body:JSON.stringify({fileName:file.name,contentType:type,contentBase64:b64,contentSha256:sha,withdraws:o.withdraws??null,note:o.note?.trim()||null})});
-  let json:any=null;try{json=await res.json();}catch{/* treated as unavailable */}
-  if(res.ok)return {ok:true,status:res.status,data:json as PayAttachment};
-  return {ok:false,kind:res.status===403?"forbidden":res.status===422||res.status===400?"invalid":"unavailable",status:res.status,code:typeof json?.error==="string"?json.error:"hr_unavailable",details:Array.isArray(json?.details)?json.details.map(String):[]} as any;
- }catch{return {ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]} as any;}
+ // A lost answer is hr_answer_lost, and the next press sends the first command again (lib/answer-lost.ts), so the file is attached once.
+ const res=await sendSave<PayAttachment>("hr",`/api/hr/pay-attachments/${register}/${encodeURIComponent(ref)}`,{key:o.key??newKey(),
+  body:{fileName:file.name,contentType:type,contentBase64:b64,contentSha256:sha,withdraws:o.withdraws??null,note:o.note?.trim()||null}});
+ if(res.ok)return {ok:true,status:res.status,data:res.data};
+ return {ok:false,kind:classify(res.status),status:res.status,code:res.code,details:Array.isArray(res.said?.details)?res.said.details.map(String):[]};
 }

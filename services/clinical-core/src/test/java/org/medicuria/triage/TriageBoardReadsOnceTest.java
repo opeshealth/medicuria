@@ -23,6 +23,8 @@ class TriageBoardReadsOnceTest {
  private final HttpClient client=HttpClient.newHttpClient();
  private HttpServer server;
  private volatile long slowMillis;
+ /** The consent service gives no answer about the patient of CLOSED_FILE, instead of refusing. */
+ private volatile boolean silent;
 
  private static TriageCase of(UUID patient,TriageCase.Stage stage,Instant arrived){
   return new TriageCase(UUID.randomUUID(),T,F,patient,null,UUID.randomUUID(),null,stage,1,null,null,null,false,false,true,arrived,null,Map.of(),Map.of(),List.of());
@@ -36,10 +38,15 @@ class TriageBoardReadsOnceTest {
   BearerAdmission bearer=new BearerAdmission(new TrustedSessionAdmission(
    token->Optional.of(new TrustedSessionAdmission.VerifiedIdentity("issuer","audience",token.startsWith("nurse")?NURSE:OTHER,T,F,NOW.minusSeconds(60),NOW.plusSeconds(900),true,false)),
    id->Optional.of(new TrustedSessionAdmission.Privileges(Set.of("triage:read"),Set.of(ARRIVED,SIGNED,CLOSED_FILE),true,true)),"issuer","audience"));
-  var handler=new TriageFacilityQueueHttpHandler(bearer,(a,patient,capability,at)->{
+  var handler=new TriageFacilityQueueHttpHandler(bearer,new org.medicuria.longitudinal.LongitudinalHttpHandler.ClinicalEvidenceSource(){
+   @Override public ClinicalEvidenceAnswer ask(TrustedAccessContext a,UUID patient,String capability,Instant at){
+    var proof=resolve(a,patient,capability,at);
+    return proof.isPresent()?new ClinicalEvidenceAnswer(proof,false):silent?ClinicalEvidenceAnswer.UNANSWERED:ClinicalEvidenceAnswer.REFUSED;
+   }
+   @Override public Optional<TrustedClinicalAccessEvidence> resolve(TrustedAccessContext a,UUID patient,String capability,Instant at){
     consents.incrementAndGet();
     return patient.equals(CLOSED_FILE)?Optional.empty():Optional.of(new TrustedClinicalAccessEvidence(T,F,a.actorId(),patient,at.minusSeconds(60),at.plusSeconds(600),true,true,true,true,true,true,true,a.capabilities()));
-   },(tenant,facility,patients,limit,onlyOpen)->{
+   }},(tenant,facility,patients,limit,onlyOpen)->{
     lookups.incrementAndGet();Map<UUID,List<UUID>> out=new LinkedHashMap<>();
     store.cases.values().forEach(c->out.put(c.patient(),List.of(c.id())));return out;
    },new TriageAuthenticatedReadGateway(counted),Clock.fixed(NOW,ZoneOffset.UTC))
@@ -69,6 +76,13 @@ class TriageBoardReadsOnceTest {
   assertTrue(toSend.contains(SIGNED.toString())&&!toSend.contains(ARRIVED.toString())&&toSend.contains("\"standing\":{"),toSend);
   assertTrue(body("nurse","SAFETY_HOLDS").contains("\"items\":[]"));
   for(String v:OPEN)assertFalse(body("nurse",v).contains(CLOSED_FILE.toString()),"without evidence the patient is never disclosed: "+v);
+ }
+ @Test void aPatientNobodyCouldCheckIsCountedAndNeverNamed()throws Exception{
+  silent=true;
+  for(String v:OPEN){String b=body("nurse",v);assertTrue(b.contains("\"consentUnanswered\":1"),v+": "+b);assertFalse(b.contains(CLOSED_FILE.toString()),"only the number is told: "+v);}
+ }
+ @Test void aRefusedPatientIsNotSpokenOf()throws Exception{
+  for(String v:OPEN)assertFalse(body("nurse",v).contains("consentUnanswered"),"a refusal is never revealed: "+v);
  }
  @Test void whereASignedPatientStandsIsReadForEveryRequest()throws Exception{
   body("nurse","AWAITING_ASSIGNMENT");body("nurse","AWAITING_ASSIGNMENT");

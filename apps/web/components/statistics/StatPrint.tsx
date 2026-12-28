@@ -1,14 +1,13 @@
 "use client";
-// The print preview of a statistics document, and the three actions of a document: preview and print, export Excel, export CSV.
-// The screen table, the printout and both files are made from the same rows. Each printout and each file is recorded before it is handed over.
-// A print started from the browser itself (its menu) cannot be held back, so it is recorded as it starts; Ctrl+P goes through the Print button.
-import {Download,FileSpreadsheet,Printer,X} from "lucide-react";
-import {createContext,useContext,useEffect,useRef,useState} from "react";
+// The paper of a statistics document, and the three actions of a document: preview and print, export Excel, export CSV.
+// The screen table, the printout and both files are made from the same rows. Each printout and each file is recorded before it is handed over: the
+// preview asks for that record at each print, and the browser's own print menu prints nothing in its place.
+import {Download,FileSpreadsheet,Printer} from "lucide-react";
+import {createContext,useContext,useMemo,useRef,useState} from "react";
 import type {MouseEvent} from "react";
-import {createPortal} from "react-dom";
 import {Button} from "../dashboards/kit";
 import {displayValue,noteLabel,reasonLabel,statusLabel} from "../../lib/statistics/table.mjs";
-import {printGate,rmaNotes} from "../../lib/statistics/report-forms.mjs";
+import {rmaNotes} from "../../lib/statistics/report-forms.mjs";
 import {loadIdentity} from "../../lib/statistics/reports";
 import type {Identity} from "../../lib/statistics/reports";
 import type {RmaDocument,RmaTemplate} from "../../lib/statistics/types";
@@ -20,8 +19,8 @@ import {groupedRows} from "./FigureTable";
 import {rt} from "./i18n-reports";
 import {Alert,an,areaName,breakdownWords,failKey,fmtTime,periodWords,styles,useLoad,useStat} from "./ui";
 import type {T} from "./ui";
-import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
-import {printWithRelease} from "../print/print-release";
+import {PrintPreview} from "../print/PrintPreview";
+import type {Cell,PrintDoc,Section,Sign} from "../print/print-doc";
 
 /** The assigned form the report below it is laid out with; null when it is the draft layout shipped with the software. */
 export const RmaLayout=createContext<RmaTemplate|null>(null);
@@ -90,146 +89,51 @@ function setting(lang:string,identity:Identity|null,value:string|null|undefined)
  return value||rt(lang,identity?"facil.notConfigured":"facil.unread");
 }
 
-/** One page of a printed statistic: letterhead, period, figures and time of printing. */
-function DocPage({doc,generated,titleId,identity}:{doc:StatDoc;generated:string;titleId?:string;identity:Identity|null}){
- const {t,lang,facility,facilityCode}=useStat();
- const r=(key:Parameters<typeof rt>[1],vars?:Record<string,string|number>)=>rt(lang,key,vars);
- const code=identity?.facilityCode??facilityCode;
- const figures=groupedRows(doc.rows);
- const absent=doc.rows.filter(r=>r.status==="NOT_CAPTURED");
- const manyAreas=new Set(doc.rows.map(r=>r.area)).size>1;
- const head=usePrintLetterhead(lang);
- return <article className={`${an.sheet} ${styles.doc} mc-lh-paper`} lang={lang}>
-  {/* Universal letterhead (owner's drawing). The report's own identity block below (facility code, district, region) is unchanged. */}
-  <PrintWatermark model={head}/>
-  <PrintLetterhead model={head} lang={lang}/>
-  <header className={an.sheetHead}>
-   <div>
-    <strong>{identity?.facilityNameOnReports||facility||t("print.noHospitalName")}</strong>
-    <span>{code?t("print.facilityCode",{code}):identity?t("print.noFacilityCode"):r("facil.codeUnread")}</span>
-    <span>{r("facil.district")}{t("common.colon")}{setting(lang,identity,identity?.district)}</span>
-    <span>{r("facil.region")}{t("common.colon")}{setting(lang,identity,identity?.region)}</span>
-    <span>{r("facil.focal")}{t("common.colon")}{setting(lang,identity,identity?.surveillanceFocalPerson)}</span>
-    {doc.counted&&<span>{r("count.label")}{t("common.colon")}{doc.counted}</span>}
-   </div>
-   <span>{t("print.generated",{time:generated})}</span>
-  </header>
-  <h3 id={titleId} className={an.sheetTitle}>{doc.title}</h3>
-  {doc.rma&&<RmaNote/>}
-  <dl className={styles.docMeta}>
-   <div><dt>{t("doc.period")}</dt><dd>{periodWords(doc.periodStart,doc.periodEnd)}</dd></div>
-   <div><dt>{t("doc.cutoff")}</dt><dd>{doc.cutoff?fmtTime(lang,doc.cutoff):t("doc.cutoffUnknown")}</dd></div>
-   <div><dt>{t("doc.status")}</dt><dd>{doc.status}</dd></div>
-   <div><dt>{t("doc.revision")}</dt><dd>{doc.revision}</dd></div>
-   {doc.form&&<div><dt>{r("form.form")}</dt><dd>{doc.form}</dd></div>}
-   <div><dt>{t("doc.reference")}</dt><dd className={styles.digest}>{shortDigest(doc.rows)}</dd></div>
-  </dl>
-  {doc.rma&&<RmaSections rma={doc.rma}/>}
-  {figures.length===0?<p>{t("doc.noFigures")}</p>:
-  <table className={`${an.sheetTable} ${styles.docTable}`}>
-   <caption className={styles.docCaption}>{t("doc.figures")}</caption>
-   <thead><tr>
-    {manyAreas&&<th scope="col">{t("fig.area")}</th>}
-    <th scope="col">{t("fig.indicator")}</th><th scope="col">{t("fig.breakdown")}</th><th scope="col" data-num>{t("fig.value")}</th>
-    <th scope="col" data-num>{t("fig.numerator")}</th><th scope="col" data-num>{t("fig.denominator")}</th><th scope="col">{t("fig.status")}</th>
-   </tr></thead>
-   <tbody>{figures.map((r,i)=><tr key={i}>
-    {manyAreas&&<td>{areaName(t,r.area)}</td>}
-    <td>{r.indicator}</td><td>{breakdownWords(t,r.dims)}</td><td data-num>{displayValue(r,lang)}</td>
-    <td data-num>{r.numerator===""?"—":r.numerator}</td><td data-num>{r.denominator===""?"—":r.denominator}</td><td>{statusLabel(r.status,lang)}{r.note?" · "+noteLabel(r.note,lang):""}</td>
-   </tr>)}</tbody>
-  </table>}
-  <section className={styles.docBlock}>
-   <h4>{t("nc.title")}</h4>
-   {absent.length===0?<p>{t("nc.none")}</p>:
-   <table className={`${an.sheetTable} ${styles.docTable}`}>
-    <thead><tr>{manyAreas&&<th scope="col">{t("fig.area")}</th>}<th scope="col">{t("fig.indicator")}</th><th scope="col">{t("nc.reason")}</th></tr></thead>
-    <tbody>{absent.map((r,i)=><tr key={i}>{manyAreas&&<td>{areaName(t,r.area)}</td>}<td>{r.indicator}</td><td>{reasonLabel(r.note,lang)}</td></tr>)}</tbody>
-   </table>}
-  </section>
-  <section className={styles.signatures} aria-label={t("print.signatures")}>
-   {doc.signatures?doc.signatures.map(s=><div key={s.role} className={styles.signed}>
-    <strong>{r(SIGN_ROLE[s.role])}</strong>
-    {s.name?<dl>
-     <div><dt>{t("print.name")}</dt><dd>{s.name}</dd></div>
-     <div><dt>{r("sign.title")}</dt><dd>{setting(lang,identity,s.title)}</dd></div>
-     <div><dt>{r("sign.at")}</dt><dd>{fmtTime(lang,s.at)}</dd></div>
-    </dl>:<p>{r(SIGN_NOT[s.role])}</p>}
-    <span>{t("print.signature")}</span>
-   </div>):(["print.preparedBy","print.verifiedBy","print.approvedBy"] as const).map(role=><div key={role} className={styles.signature}>
-    <strong>{t(role)}</strong>
-    <span>{t("print.name")}</span><span>{t("print.signature")}</span><span>{t("print.date")}</span>
-   </div>)}
-   <div className={styles.stamp}><span>{t("print.stamp")}</span></div>
-  </section>
-  <footer className={an.sheetFoot}>
-   <p>{t("print.footer",{reference:shortDigest(doc.rows),time:generated})}</p>
-  </footer>
-  <PrintFooter model={head} lang={lang} printedAt={generated}/>
- </article>;
+/** The draft or form note of a report, in both languages, as words. */
+const formNotes=(layout:RmaTemplate|null|undefined):string[]=>layout?layout.official||!layout.note?[]:[layout.note.en,layout.note.fr]
+ :RMA_TEMPLATE.official?[]:[RMA_TEMPLATE.note.en,RMA_TEMPLATE.note.fr];
+
+/** The sections of a report laid over its form, as tables: one column for each figure of a row, with the letter of its note and what the letters mean. */
+function rmaPaper(rma:RmaDocument,lang:"en"|"fr",t:T):Section[]{
+ const notes=rmaNotes(rma),mark=(c:RmaDocument["sections"][number]["rows"][number]["cells"][number]):string=>{
+  const n=notes.find(x=>x.note===(c as {note?:string}).note);return c.value+(n?" ("+n.mark+")":"");};
+ const tables=rma.sections.map((s):Section=>{
+  const names=s.rows[0]?.cells.map(c=>c.label)??[],same=names.length>1&&s.rows.every(r=>r.cells.map(c=>c.label).join("|")===names.join("|"));
+  return {type:"table",title:s.title,columns:[t("fig.indicator"),...(same?names:[t("fig.value")]).map(label=>({label,align:"right" as const}))],
+   rows:s.rows.map(r=>[r.label,...(same?r.cells.map(mark):[r.cells.map(c=>(r.cells.length>1?c.label+": ":"")+mark(c)).join(" · ")])])};});
+ return notes.length?[...tables,{type:"notes",title:rt(lang,"note.legend"),items:notes.map(n=>`(${n.mark}) ${noteLabel(n.note,lang)}`)}]:tables;
 }
 
-/**
- * The document as it will print (A4), in a modal dialog. Beside the dialog sits a plain copy, hidden on screen: printing shows that copy alone
- * (globals.css, data-m28-print) in normal page flow, with page numbers from the page rule of statistics.module.css.
- * Print records the printout first and then opens the browser's print window. There is no PDF file of its own: the print window saves one.
- */
+/** A statistic on paper: the hospital as the health authorities know it, the report over its form, the figures, what is not recorded, who signs. */
+export function statPaper({doc,identity,generated,t,lang,facility,facilityCode}:{doc:StatDoc;identity:Identity|null;generated:string;t:T;lang:"en"|"fr";facility:string|null|undefined;facilityCode:string|null|undefined}):PrintDoc{
+ const r=(key:Parameters<typeof rt>[1],vars?:Record<string,string|number>)=>rt(lang,key,vars);
+ const code=identity?.facilityCode??facilityCode,reference=shortDigest(doc.rows),figures=groupedRows(doc.rows),absent=doc.rows.filter(r=>r.status==="NOT_CAPTURED");
+ const manyAreas=new Set(doc.rows.map(r=>r.area)).size>1,area=(x:StatDoc["rows"][number]):Cell[]=>manyAreas?[areaName(t,x.area)]:[],areaHead=manyAreas?[t("fig.area")]:[];
+ const signs:Sign[]=doc.signatures?doc.signatures.map(s=>s.name?{label:r(SIGN_ROLE[s.role]),name:s.name,at:setting(lang,identity,s.title)+" · "+fmtTime(lang,s.at)}:{label:r(SIGN_ROLE[s.role]),hint:r(SIGN_NOT[s.role])})
+  :(["print.preparedBy","print.verifiedBy","print.approvedBy"] as const).map(role=>({label:t(role)}));
+ return {kind:"report",title:doc.title,number:reference,period:periodWords(doc.periodStart,doc.periodEnd),warnings:doc.rma?formNotes(doc.layout):[],
+  meta:[[t("doc.cutoff"),doc.cutoff?fmtTime(lang,doc.cutoff):t("doc.cutoffUnknown")],[t("doc.status"),doc.status],[t("doc.revision"),doc.revision],...(doc.form?[[r("form.form"),doc.form] as [string,string]]:[])],
+  sections:[{type:"facts",rows:[[r("facil.name"),identity?.facilityNameOnReports||facility||t("print.noHospitalName")],[r("facil.code"),code||(identity?t("print.noFacilityCode"):r("facil.codeUnread"))],
+    [r("facil.district"),setting(lang,identity,identity?.district)],[r("facil.region"),setting(lang,identity,identity?.region)],
+    [r("facil.focal"),setting(lang,identity,identity?.surveillanceFocalPerson)],...(doc.counted?[[r("count.label"),doc.counted] as [string,string]]:[])]},
+   ...(doc.rma?rmaPaper(doc.rma,lang,t):[]),
+   {type:"table",title:t("doc.figures"),empty:t("doc.noFigures"),columns:[...areaHead,t("fig.indicator"),t("fig.breakdown"),...[t("fig.value"),t("fig.numerator"),t("fig.denominator")].map(label=>({label,align:"right" as const})),t("fig.status")],
+    rows:figures.map(r=>[...area(r),r.indicator,breakdownWords(t,r.dims),displayValue(r,lang),r.numerator===""?null:r.numerator,r.denominator===""?null:r.denominator,statusLabel(r.status,lang)+(r.note?" · "+noteLabel(r.note,lang):"")])},
+   {type:"table",title:t("nc.title"),empty:t("nc.none"),columns:[...areaHead,t("fig.indicator"),t("nc.reason")],rows:absent.map(r=>[...area(r),r.indicator,reasonLabel(r.note,lang)])}],
+  signs:[...signs,{label:t("print.stamp"),hint:" "}],footLines:[t("print.footer",{reference,time:generated})],record:{kind:"STATISTICS_REPORT",title:doc.title},file:fileName(doc.name,doc.periodStart,doc.periodEnd,"csv").replace(".csv","")};
+}
+
+/** The document in the one print preview. Each print is recorded by the statistics service first; a refusal is said there and nothing is printed. */
 export function StatPrint({doc,onClose}:{doc:StatDoc;onClose:()=>void}){
- const {t,lang}=useStat();
- const ref=useRef<HTMLDialogElement>(null);
- const [mounted,setMounted]=useState(false);
- const [busy,setBusy]=useState(false);
- const [note,setNote]=useState("");
+ const {t,lang,facility,facilityCode}=useStat();
  const [generated]=useState(()=>fmtTime(lang,new Date().toISOString()));
- const gate=useRef(printGate());
  // A signed report carries the identity written at its signature; everything else prints the settings in force now.
  const settings=useLoad(s=>doc.identity?new Promise<never>(()=>{}):loadIdentity({signal:s}),[doc.identity],false);
- const identity=doc.identity??settings.data??null;
- const waiting=!doc.identity&&settings.phase==="loading";
- useEffect(()=>setMounted(true),[]);
- useEffect(()=>{const d=ref.current;if(mounted&&d&&!d.open)d.showModal();},[mounted]);
- const print=async()=>{
-  setBusy(true);setNote("");
-  const done=await recordAll("PRINT",doc.subjects);
-  setBusy(false);if(done.ok)gate.current.recorded();
-  if(done.ok)void printWithRelease({documentKind:"STATISTICS_REPORT",documentRef:""});else setNote(refusal(t,done));
- };
- const latest=useRef({print,subjects:doc.subjects,t,held:busy||waiting});
- latest.current={print,subjects:doc.subjects,t,held:busy||waiting};
- // While the preview is open: Ctrl+P is the Print button (recorded first, refused when the record is refused). A print started from the browser's
- // own menu cannot wait for an answer, so it is recorded as it starts, once, and a refusal is said on the preview afterwards.
- useEffect(()=>{
-  const before=()=>{
-   if(!gate.current.mustRecord())return;
-   void recordAll("PRINT",latest.current.subjects).then(done=>{if(!done.ok)setNote(latest.current.t("out.refused"));});
-  };
-  const after=()=>gate.current.printed();
-  const key=(e:KeyboardEvent)=>{
-   if(!(e.ctrlKey||e.metaKey)||e.altKey||e.key.toLowerCase()!=="p")return;
-   e.preventDefault();
-   if(!latest.current.held)void latest.current.print();
-  };
-  window.addEventListener("beforeprint",before);window.addEventListener("afterprint",after);window.addEventListener("keydown",key,true);
-  return()=>{window.removeEventListener("beforeprint",before);window.removeEventListener("afterprint",after);window.removeEventListener("keydown",key,true);};
- },[]);
- if(!mounted)return null;
- return createPortal(<RmaLayout.Provider value={doc.layout??null}>
-  <dialog ref={ref} className={an.preview} aria-labelledby="stat-print-h" onClose={onClose} onClick={e=>{if(e.target===ref.current)ref.current?.close();}}>
-   <div className={an.previewBar}>
-    <h2 id="stat-print-h">{t("print.previewOf",{title:doc.title})}</h2>
-    <span className={an.sheetActions}>
-     <Button variant="primary" icon={Printer} busy={busy||waiting} onClick={print}>{t("print.print")}</Button>
-     <Button variant="quiet" icon={X} onClick={()=>ref.current?.close()}>{t("common.close")}</Button>
-    </span>
-    <p className={styles.helper}>{t("print.pdfHint")}</p>
-    {note&&<Alert>{note}</Alert>}
-   </div>
-   <div className={an.previewBody} tabIndex={0} role="region" aria-labelledby="stat-print-h">
-    <DocPage doc={doc} generated={generated} titleId="stat-print-t" identity={identity}/>
-   </div>
-  </dialog>
-  <div data-m28-print aria-hidden="true" className={`${an.printCopy} ${styles.printPage}`}><DocPage doc={doc} generated={generated} identity={identity}/></div>
- </RmaLayout.Provider>,document.body);
+ const identity=doc.identity??settings.data??null,waiting=!doc.identity&&settings.phase==="loading";
+ // The page draws often: the sheets are laid out again only when a word of them changed.
+ const key=waiting?"":JSON.stringify(statPaper({doc,identity,generated,t,lang,facility,facilityCode})),paper=useMemo(()=>key?JSON.parse(key) as PrintDoc:null,[key]);
+ const allowed=async()=>{const done=await recordAll("PRINT",doc.subjects);return done.ok?null:refusal(t,done);};
+ return <PrintPreview doc={paper} lang={lang} onClose={onClose} beforePrint={allowed} hint={t("print.pdfHint")}/>;
 }
 
 /**

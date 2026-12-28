@@ -8,6 +8,8 @@ import type {Failure,Result} from "../../../lib/billing-and-cashier/client";
 import type {SearchedList} from "../../../lib/billing-and-cashier/proxy-policy";
 import type {Page} from "../../../lib/billing-and-cashier/price-list";
 import {receiptNo} from "../../../lib/billing-and-cashier/totals";
+import {everyRow} from "../../../lib/billing-and-cashier/every-row";
+import type {EveryRow} from "../../../lib/billing-and-cashier/every-row";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {ACCOUNT_MISSING,accountMissing} from "../../../lib/billing-and-cashier/posting-account";
@@ -16,38 +18,23 @@ import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
 import {shortestReference} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useW} from "./words";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
+import {READS_BACK} from "../../../lib/steady-reads.mjs";
 import {useBilling,useOptionLabel} from "../ui";
+/** A list that failed is read again by itself as soon as the services answer again (lib/steady-reads.mjs); a list that was read is left alone. */
+function useReadsBack(failed:boolean,again:()=>void){
+ useEffect(()=>{if(!failed)return;window.addEventListener(READS_BACK,again);return()=>window.removeEventListener(READS_BACK,again);},[failed,again]);
+}
 const FALLBACK_ZONE = "Africa/Douala"; // until the hospital profile, which holds the time zone, is read
 
 export type Row={[k:string]:unknown};
 export const str=(x:unknown)=>typeof x==="string"?x:x==null?"":String(x);
 export const numv=(x:unknown)=>{const n=Number(x);return Number.isFinite(n)?n:0;};
 
-/** The drawn categories, in the drawn order, with their drawn icons. */
-export const CATS=["Consultation","Laboratory","Imaging","Pharmacy","Procedures","Ward","Theatre","Maternity","Other"] as const;
-export type Cat=typeof CATS[number];
+/** The drawn categories and their rule are in lib/billing-and-cashier/categories.ts; here only their drawn icons. */
+export {CATS,catOf,shareByCategory} from "../../../lib/billing-and-cashier/categories";
+export type {Cat} from "../../../lib/billing-and-cashier/categories";
 export const CAT_ICON:Record<string,ReactNode>={Consultation:<Stethoscope aria-hidden="true"/>,Laboratory:<FlaskConical aria-hidden="true"/>,Imaging:<Radiation aria-hidden="true"/>,Pharmacy:<Pill aria-hidden="true"/>,
  Procedures:<Bandage aria-hidden="true"/>,Ward:<Bed aria-hidden="true"/>,Theatre:<Scissors aria-hidden="true"/>,Maternity:<Baby aria-hidden="true"/>,Other:<Ellipsis aria-hidden="true"/>,Emergency:<Siren aria-hidden="true"/>};
-/** The service's order or source kinds, read as the drawn categories. An unknown kind is "Other": never guessed into a clinical one. */
-export function catOf(code:unknown):Cat{
- const k=str(code).toUpperCase();
- if(k==="CONSULTATION"||k==="REGISTRATION")return "Consultation";
- if(k==="LAB_TEST"||k==="LABORATORY")return "Laboratory";
- if(k==="IMAGING")return "Imaging";
- if(k==="MEDICATION"||k==="DISPENSE"||k==="PHARMACY")return "Pharmacy";
- if(k==="PROCEDURE"||k==="PROCEDURES"||k==="TRANSFUSION"||k==="PHYSIOTHERAPY"||k==="SPECIALTY")return "Procedures";
- if(k==="BED"||k==="WARD")return "Ward";
- if(k==="THEATRE"||k==="SURGERY")return "Theatre";
- if(k==="MATERNITY"||k==="DELIVERY"||k==="BIRTH"||k==="ANTENATAL")return "Maternity";
- return "Other";
-}
-/** An amount paid or still owed on a bill, shared over the bill's categories in proportion to their part of it (the service gives each category's
- * whole amount on the bill). The shares always add up to the amount; no categories, no shares: nothing is guessed. */
-export function shareByCategory(categories:unknown,amount:number):[Cat,number][]{
- const by=new Map<Cat,number>();for(const c of listOf(categories)){const k=catOf(c.category);by.set(k,(by.get(k)??0)+numv(c.amountMinor));}
- const parts=[...by],whole=parts.reduce((s,x)=>s+x[1],0);if(whole<=0)return [];
- let left=amount;return parts.map(([k,v],i)=>{const part=i===parts.length-1?left:Math.round(amount*v/whole);left-=part;return [k,part];});
-}
 /** Service status codes, read as the drawn state words (the badge picks the drawn tone from the word). */
 export const STATE:Record<string,string>={CONFIRMED:"Paid",PAID:"Paid",SETTLED:"Settled",ISSUED:"Issued",DRAFT:"Draft",CANCELLED:"Cancelled",VOID:"Cancelled",DISPUTED:"Disputed",
  REQUESTED:"Waiting",PENDING:"Waiting",APPROVED:"Approved",REJECTED:"Refused",REFUSED:"Refused",REFUNDED:"Refunded",OPEN:"Open",SUBMITTED:"Counted",CLOSED:"Closed",
@@ -76,7 +63,16 @@ export function useGet<T>(path:string|null,query?:Record<string,string|number|un
  useEffect(()=>{if(!path){setS({loading:false});return;}const ctl=new AbortController();setS(o=>({...o,loading:true}));
   void call<T>("GET",path,{signal:ctl.signal,query:JSON.parse(q)}).then(r=>{if(ctl.signal.aborted)return;setS(r.ok?{loading:false,data:r.data,of:path}:{loading:false,failure:r,of:path});});
   return()=>ctl.abort();},[path,q,tick,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
- return {...s,reload:useCallback(()=>setTick(x=>x+1),[])};
+ const reload=useCallback(()=>setTick(x=>x+1),[]);useReadsBack(!!s.failure,reload);
+ return {...s,reload};
+}
+/** Every row of a list, read in parts (lib/billing-and-cashier/every-row.ts): for a figure that is the sum of the whole list. */
+export function useEvery(path:string,query:Record<string,string|number|undefined>,id:string,deps:unknown[]=[]){
+ const [s,setS]=useState<{loading:boolean;data?:EveryRow;failure?:Failure}>({loading:true});const q=JSON.stringify(query);
+ useEffect(()=>{const ctl=new AbortController();setS(o=>({...o,loading:true}));
+  void everyRow<Failure>(part=>call<unknown>("GET",path,{signal:ctl.signal,query:{...JSON.parse(q),...part}}),id).then(r=>{if(!ctl.signal.aborted)setS(r.ok?{loading:false,data:r.data}:{loading:false,failure:r});});
+  return()=>ctl.abort();},[path,q,id,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
+ return s;
 }
 /** What the hospital switched off for this reader (M19 finance_manager_may_*; the service names it in closedToYou). Nothing is closed while it is not read. */
 export const isClosed=(answer:{closedToYou?:string[]}|undefined,key:string)=>answer?.closedToYou?.includes(key)===true;
@@ -108,7 +104,8 @@ export function usePaged(path:string|null,query:Record<string,string|number|unde
     if(part.length<size)break;}
    setS({loading:false,items,total,of:q});})();
   return()=>ctl.abort();},[path,q,pages,tick,limit,...deps]); // eslint-disable-line react-hooks/exhaustive-deps
- return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),all:()=>setPages(p=>Math.max(p,Math.ceil(SEARCH_ROWS/limit))),busy:s.loading,failed:!!s.failure},reload:useCallback(()=>setTick(x=>x+1),[])};
+ const reload=useCallback(()=>setTick(x=>x+1),[]);useReadsBack(!!s.failure,reload);
+ return {...s,more:{has:s.total>s.items.length,load:()=>setPages(p=>p+1),all:()=>setPages(p=>Math.max(p,Math.ceil(SEARCH_ROWS/limit))),busy:s.loading,failed:!!s.failure},reload};
 }
 /**
  * The words typed in a paged list, searched on the service after a short pause: what is not on the pages already read is found too. Each search is
@@ -172,7 +169,7 @@ export function useTenders(){
  const name=useCallback((code:unknown)=>opt(str(code)),[opt]);
  /** False while the list is being read: a money form opened before then would have no way to pay in it. */
  const known=t.data!==undefined||!!t.failure;
- return {active,name,known,failure:t.failure};
+ return {active,name,known,failure:t.failure,reload:t.reload};
 }
 /** The accounts money can be moved between, as the service accepts them: assets of class 5, or the account of a way of paying. */
 export function moneyAccounts(accounts:Row[],tenders:Row[]):Row[]{

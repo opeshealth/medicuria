@@ -57,6 +57,8 @@ public class ConfigService {
    case "DISPENSING"->{
     // PRESCRIPTION_GROUP_MINUTES takes {"minutes":0..1440}; 0 gives every medicine its own number.
     if(body.keySet().equals(Set.of("minutes"))){if(!(body.get("minutes") instanceof Integer n)||n<0||n>1440)throw new Violation("invalid_configuration");return;}
+    // MEDICINE_EXPIRY_WARNING_DAYS takes {"days":1..730}.
+    if(body.keySet().equals(Set.of("days"))){if(!(body.get("days") instanceof Integer d)||d<1||d>730)throw new Violation("invalid_configuration");return;}
     // PARTIAL_REASON_REQUIRED, COUNSELLING_BLOCKS_HANDOVER and TECHNICIAN_MAY_DISPENSE take {"required":true|false}; PARTIAL_REASONS takes {"codes":[...]} (checked with the key in propose).
     if(body.keySet().equals(Set.of("required"))){if(!(body.get("required") instanceof Boolean))throw new Violation("invalid_configuration");return;}
     if(!body.keySet().equals(Set.of("codes"))||!(body.get("codes") instanceof List<?> l)||l.isEmpty()||l.size()>64)throw new Violation("invalid_configuration");
@@ -78,6 +80,7 @@ public class ConfigService {
   return switch(key){
    case DispenseService.PARTIAL_REASON_REQUIRED,DispenseService.COUNSELLING_BLOCKS_HANDOVER,DispenseService.TECHNICIAN_MAY_DISPENSE,DispenseService.MEDICINES_WAIT_FOR_PAYMENT->"required";
    case DispenseService.PRESCRIPTION_GROUP_MINUTES->"minutes";
+   case DispenseService.MEDICINE_EXPIRY_WARNING_DAYS->"days";
    case DispenseService.PARTIAL_REASONS_KEY,DispenseService.SECOND_CHECK_SCOPE,DispenseService.COUNSELLING_REQUIRED_FOR,
     DispenseService.SUBSTITUTION_SECOND_PERSON,DispenseService.RECIPIENT_NAME_REQUIRED,SupplyService.NOT_SUPPLIED_REASONS,StockService.QUARANTINE_PLACES,StockService.RETURN_DEFAULT->"codes";
    default->throw new Violation("invalid_code");

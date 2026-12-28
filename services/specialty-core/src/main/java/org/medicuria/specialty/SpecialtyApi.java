@@ -140,4 +140,10 @@ public class SpecialtyApi{
    @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ReasonRequest req){
   return reply(store.addClosureReason(a(jwt),key(key),req));
  }
+ /** Takes a closing reason off the list or puts it back; it is never deleted. */
+ @PostMapping("/config/closure-reasons/{code}")
+ public ResponseEntity<Object> switchReason(@AuthenticationPrincipal Jwt jwt,@PathVariable String code,
+   @RequestHeader(value="Idempotency-Key",required=false)String key,@RequestBody ReasonSwitch req){
+  return reply(store.switchClosureReason(a(jwt),key(key),code,req));
+ }
 }

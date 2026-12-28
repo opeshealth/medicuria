@@ -22,7 +22,9 @@ import type {MyPayslips} from "../../../lib/hr/my-payslips";
 const ROLE_TITLE={officer:["Payroll officer","Gestionnaire de paie"],accountant:["Accountant","Comptable"],director:["Hospital director","Directeur de l’hôpital"],hr:["HR manager","Responsable RH"],staff:["Staff member","Employé"]} as const;
 
 export function PayHome(){
- const role=usePayRole();
+ const role=usePayRole(),{caps,t}=usePay();
+ // Until the rights are known nothing is asked: the office figures are refused to a member of staff.
+ if(caps.phase==="loading")return <p role="status">{t("c.loading")}</p>;
  return role==="staff"?<StaffHome/>:<OfficeHome role={role}/>;
 }
 
@@ -91,7 +93,7 @@ function StaffHome(){
  // Salary certificate from the person's own approved payslips (GET /me/payslips), printed on the letterhead.
  const prev=usePreview(lang);
  const slips=useApi<MyPayslips>("me/payslips");
- const cert=()=>{const d=slips.data;if(!d?.staff)return;prev.open(certDoc(lang,{name:`${d.staff.familyName} ${d.staff.givenName??""}`.trim(),number:d.staff.staffNumber},
+ const cert=()=>{const d=slips.data;if(!d?.staff)return;prev.open(certDoc(lang,{name:`${d.staff.givenName??""} ${d.staff.familyName}`.trim(),staffNumber:d.staff.staffNumber,signInId:d.staff.signInId},
   d.items.slice(0,3).map(p=>({period:String(p.periodStart).slice(0,7),gross:p.gross,net:p.net,currency:p.currency}))));};
  const sendMyAccount=async(v:Values)=>{
   const ref=(v.account??"").replace(/\s+/g,"");
@@ -107,13 +109,14 @@ function StaffHome(){
  const send=form==="accountNew"?sendMyAccount:form==="advanceAsk"?sendMyAdvance:undefined;
  return <>
   <PayHead title={t("home.myPay")} icon={Banknote}/>
+  {slips.data?.linked===false&&<p role="note">{l("Your account is not linked to a staff record yet, so no pay is shown. Human Resources links it.","Votre compte n’est pas encore associé à un dossier du personnel : aucune paie n’est affichée. Les ressources humaines l’associent.")}</p>}
   <Payslips/>
   <DwCard title={t("home.myRequests")}>
    <div className="cx-row">
     <PayBtn kind="p" label={t("home.askAdvance")} icon={Plus} onClick={()=>setForm("advanceAsk")}/>
     <PayBtn label={l("Declare overtime","Déclarer des heures supplémentaires")} icon={AlarmClockPlus} onClick={()=>setForm("overtime")}/>
     <PayBtn label={t("home.changeAccount")} icon={Landmark} onClick={()=>setForm("accountNew")}/>
-    <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={slips.phase==="ready"&&!(slips.data?.items.length)?t("staff.noRun"):null} onClick={cert}/></div>
+    <PayBtn label={t("staff.certificate")} icon={FileBadge} reason={slips.phase==="loading"?t("c.loading"):slips.phase==="failed"?refusal(lang,slips.failure!):!(slips.data?.items?.length)||!slips.data?.staff?t("staff.noRun"):null} onClick={cert}/></div>
   </DwCard>
   {prev.node}
   {form==="overtime"&&<AddOvertime mine onClose={()=>setForm(null)} onDone={()=>setForm(null)}/>}

@@ -25,7 +25,7 @@ public final class TriageArea implements StatArea {
   * Two binds: period start and end. The link is the encounter itself; nothing is inferred from another encounter of the patient.
   */
  static final String EMERGENCY_DEATHS="SELECT count(DISTINCT o.patient_id) FROM "+MortalityArea.DEATHS+" o WHERE o.outcome='DECEASED' AND o.status='CONFIRMED' AND o.confirmed_at>=? AND o.confirmed_at<? AND NOT"
-  +MortalityArea.bed("o")+"AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.encounter_id=o.encounter_id AND q.emergency)";
+  +MortalityArea.bed("o")+"AND EXISTS (SELECT 1 FROM consultation_queue_entries q WHERE q.tenant_id=o.tenant_id AND q.facility_id=o.facility_id AND q.encounter_id=o.encounter_id AND q.emergency UNION ALL SELECT 1 WHERE o.encounter_id IS NULL)";
 
  public String key(){return "triage";}
 
@@ -47,8 +47,10 @@ public final class TriageArea implements StatArea {
   // The priority of a case that was never sent to a consultation point, and the stage of a case, are inside the encrypted triage case only.
   r.notCaptured("triage.acuity_of_cases_not_queued","Acuity level of triage cases never sent to a consultation point","Niveau de gravité des dossiers de triage jamais orientés vers un point de consultation","RESTRICTED_SOURCE");
   r.notCaptured("triage.awaiting_triage_assessment","Patients who have arrived and are waiting for the triage assessment","Patients arrivés en attente de l’évaluation de triage","RESTRICTED_SOURCE");
-  // Neither the arrival modes nor the encounter outcomes have a value for a patient who was already dead on arrival, or for a referral.
-  r.notCaptured("triage.dead_on_arrival","Patients dead on arrival","Patients décédés à l’arrivée","NO_SOURCE_FIELD");
+  // Confirmed as brought in dead by the emergency department: the same people as mortality.brought_in_dead, never among the deaths.
+  r.indicator("triage.dead_on_arrival","People brought in dead (not counted as deaths of the hospital)","Personnes arrivées décédées (non comptées comme décès de l’hôpital)","COUNT","PEOPLE");
+  r.count("triage.dead_on_arrival",Map.of(),OutpatientArea.scalar(c,"SELECT count(*) FROM "+MortalityArea.BROUGHT_IN_DEAD+" o WHERE o.confirmed_at>=? AND o.confirmed_at<?",p.start(),p.endExclusive()));
+  // Neither the arrival modes nor the encounter outcomes have a value for a referral.
   r.notCaptured("triage.referred_from_emergency","Patients referred to another facility from the emergency unit","Patients référés vers un autre établissement depuis les urgences","NO_SOURCE_FIELD");
 
   r.quality("triage.emergency_completed_without_start","Emergency consultations completed with no recorded start time","Consultations urgentes terminées sans heure de début enregistrée",

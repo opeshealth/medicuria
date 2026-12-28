@@ -7,6 +7,8 @@
  * reported as failed, never as an empty list. Categories and severities are the drawn sets
  * (3-nurse.html "<INC>"); the hospital can rename them through its incident settings, the codes stay.
  */
+import {LOST_CODE,answerCode,sameCommand} from "../answer-lost.ts";
+import {answerLostText} from "../clinical/server-message.ts";
 export type IncidentCategory="MEDICATION_ERROR"|"PATIENT_FALL"|"WRONG_PATIENT_OR_RECORD"|"NEEDLESTICK_INJURY"|"EQUIPMENT_FAILURE"|"MISSED_OR_DELAYED_CARE"|"VIOLENCE_OR_ABUSE"|"NEAR_MISS"|"PRIVACY_BREACH"|"OTHER";
 export type IncidentSeverity="NO_HARM"|"MINOR"|"MODERATE"|"SEVERE"|"DEATH";
 export type IncidentScope="open"|"mine"|"closed";
@@ -25,7 +27,7 @@ export const INCIDENT_REFUSALS:Readonly<Record<string,{en:string;fr:string}>>={
  doctor_incident_reporting_off:{en:"This hospital has switched off incident reporting by doctors. Ask an administrator, or tell the ward manager.",fr:"Cet hôpital a désactivé le signalement d’incidents par les médecins. Demandez à un administrateur, ou informez le chef de service."},
 };
 /** The words for a refusal code, or null when the code has no words of its own. */
-export function incidentRefusal(code:string|undefined,lang:"en"|"fr"):string|null{const w=code?INCIDENT_REFUSALS[code]:undefined;return w?w[lang]:null;}
+export function incidentRefusal(code:string|undefined,lang:"en"|"fr"):string|null{if(code&&LOST_CODE.test(code))return answerLostText(lang);const w=code?INCIDENT_REFUSALS[code]:undefined;return w?w[lang]:null;}
 export type IncidentResult={ok:true;data:Record<string,unknown>;status:number}|{ok:false;error:string;status:number};
 
 export const INCIDENT_CATEGORIES:ReadonlyArray<{code:IncidentCategory;en:string;fr:string}>=[
@@ -85,14 +87,18 @@ export async function incidentsCall(method:"GET"|"POST",route:string,body?:unkno
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={"Accept":"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ // A report whose answer was lost may be saved: it comes back as incidents_answer_lost, and the same press again is the same report (lib/answer-lost.ts).
+ const sent=method==="POST"?sameCommand("incidents",method,route,body??{},""):null;
+ const refused=(status:number,said:string)=>{const error=answerCode("incidents",method,route,said);sent?.settle(error);return {ok:false as const,error,status};};
  try{
-  const res=await fetch("/api/incidents/proxy/"+route+(query?"?"+query:""),{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(body??{}):undefined});
+  const res=await fetch("/api/incidents/proxy/"+route+(query?"?"+query:""),{method,headers,cache:"no-store",credentials:"same-origin",body:sent?JSON.stringify(sent.command.body):undefined});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{value=await res.json();}catch{return refused(503,"invalid_response");}
   const o=(value&&typeof value==="object"?value:{}) as Record<string,unknown>;
+  if(res.ok)sent?.settle(null);
   if(res.ok)return {ok:true,data:o,status:res.status};
-  return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
- }catch{return {ok:false,error:"incidents_unavailable",status:0};}
+  return refused(res.status,typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed");
+ }catch{return refused(0,"incidents_unavailable");}
 }
 export async function listIncidents(scope:IncidentScope|"assigned"):Promise<{rows:IncidentRow[]|null;failed:boolean;/** HTTP status of a refused or failed read. */status?:number;/** refusal code of a failed read */error?:string}>{
  // The service scope is mine|unit; the drawn open/closed tabs filter the unit list by status here.

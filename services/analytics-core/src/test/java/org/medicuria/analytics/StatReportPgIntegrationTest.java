@@ -331,6 +331,13 @@ class StatReportPgIntegrationTest {
   Map<String,Object> yearEnd=stats.calendar(p.reader,LocalDate.parse("2026-12-31"),LocalDate.parse("2026-12-31"));
   assertEquals("2026-10-01",entry(yearEnd,"QUARTERLY","2026-12-31").get("periodStart"));assertEquals("2026-01-01",entry(yearEnd,"ANNUAL","2026-12-31").get("periodStart"));
   assertEquals("2027-01-11T00:00:00Z",entry(yearEnd,"ANNUAL","2026-12-31").get("dueAt"));
+  // the quarter and the year have their own day; 0, as shipped, is the day of the monthly report
+  ok(settings.change(manager,k(),"stat_quarterly_due_day",new FacilitySettings.Change(15,0L,"Region collects on the 15th")));
+  ok(settings.change(manager,k(),"stat_annual_due_day",new FacilitySettings.Change(28,0L,"Region collects at the end of January")));
+  yearEnd=stats.calendar(p.reader,LocalDate.parse("2026-12-31"),LocalDate.parse("2026-12-31"));
+  assertEquals("2027-01-16T00:00:00Z",entry(yearEnd,"QUARTERLY","2026-12-31").get("dueAt"));
+  assertEquals("2027-01-29T00:00:00Z",entry(yearEnd,"ANNUAL","2026-12-31").get("dueAt"));
+  assertEquals("2027-01-11T00:00:00Z",entry(yearEnd,"RMA_MONTHLY","2026-12-31").get("dueAt"));
   assertEquals("invalid_period",code(()->stats.calendar(p.reader,to,from)));
   assertEquals("invalid_period",code(()->stats.calendar(p.reader,from,from.plusDays(400))));
  }

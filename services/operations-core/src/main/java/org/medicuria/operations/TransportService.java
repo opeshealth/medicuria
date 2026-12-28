@@ -42,11 +42,14 @@ public final class TransportService {
  }
  private record Trip(UUID id,String status,long version,String driver,boolean active){}
  /** Loads a trip of this facility; it cannot change until the transaction ends. */
- private Trip trip(OperationWorkflow.Actor a,UUID id){
+ private Trip trip(OperationWorkflow.Actor a,UUID id){return trip(a,id," FOR SHARE OF i");}
+ /** The same trip for a page that only shows its log: not locked, so a dispatch never waits for a reader. */
+ private Trip shownTrip(OperationWorkflow.Actor a,UUID id){return trip(a,id,"");}
+ private Trip trip(OperationWorkflow.Actor a,UUID id,String lock){
   if(id==null)throw new WorkflowViolation("invalid_reference");
   List<Trip> t=jdbc.query("SELECT i.id,i.status,i.version,ta.driver_ref,coalesce(ta.active,false) AS active FROM medicuria_operations.items i "+
    "LEFT JOIN medicuria_operations.transport_assignments ta ON ta.cell_id=i.cell_id AND ta.facility_id=i.facility_id AND ta.item_id=i.id "+
-   "WHERE i.cell_id=? AND i.facility_id=? AND i.id=? AND i.module_id='M25' AND i.record_type='TRIP' FOR SHARE OF i",
+   "WHERE i.cell_id=? AND i.facility_id=? AND i.id=? AND i.module_id='M25' AND i.record_type='TRIP'"+lock,
    (rs,n)->new Trip(rs.getObject("id",UUID.class),rs.getString("status"),rs.getLong("version"),rs.getString("driver_ref"),rs.getBoolean("active")),
    a.cell(),a.facility(),id);
   if(t.size()!=1)throw new WorkflowViolation("not_found");
@@ -119,7 +122,7 @@ public final class TransportService {
  public List<Map<String,Object>> events(OperationWorkflow.Actor a,UUID tripId,int limit){
   a.require("m25:read");limit(limit,500);
   return store.scoped(a,()->{
-   trip(a,tripId);
+   shownTrip(a,tripId);
    return jdbc.queryForList("SELECT event_id,event_type,occurred_at,latitude,longitude,source,recorded_at FROM medicuria_operations.transport_trip_events "+
     "WHERE cell_id=? AND facility_id=? AND trip_ref=? ORDER BY occurred_at,event_id LIMIT ?",a.cell(),a.facility(),tripId,limit);
   });
@@ -195,7 +198,7 @@ public final class TransportService {
   a.require("m25:read");limit(limit,200);
   if(state==null||!Set.of("OPEN","CLOSED","ALL").contains(state))throw new WorkflowViolation("invalid_state");
   return store.scoped(a,()->{
-   if(tripId!=null)trip(a,tripId);
+   if(tripId!=null)shownTrip(a,tripId);
    return jdbc.queryForList("SELECT e.exception_id,e.trip_ref,e.kind,e.delay_minutes,e.detail,e.item_version,e.raised_by,e.raised_at,r.outcome,r.note AS resolution_note,r.resolved_by,r.resolved_at "+
     "FROM medicuria_operations.transport_exceptions e LEFT JOIN medicuria_operations.transport_exception_resolutions r ON r.exception_id=e.exception_id "+
     "WHERE e.cell_id=? AND e.facility_id=? AND (?::uuid IS NULL OR e.trip_ref=?::uuid) AND (?='ALL' OR (?='OPEN' AND r.exception_id IS NULL) OR (?='CLOSED' AND r.exception_id IS NOT NULL)) "+

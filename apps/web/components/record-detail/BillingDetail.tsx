@@ -5,6 +5,7 @@
  * the currency code, never rounded or guessed. Issuing, cancelling, refunds and printing stay on the existing billing screens.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone,belowZero} from "../../lib/status-colours";
 import {Dw1} from "../drawn/Dw1";
 import {useCallback,useMemo} from "react";
 import {Badge,Panel,StateMessage,WorklistTable} from "./drawn-kit";
@@ -12,6 +13,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {decimalsFor,decimalsFromCurrencyList} from "../../lib/billing-and-cashier/amount";
 import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {useCurrencyName} from "../../lib/billing-and-cashier/currency-name";
 import {recordPath} from "./detail-routes.mjs";
 import {Facts,RecordLink,RecordPage,RecordPatient,Related,readJson,rows,s,useDetailText,usePart,useRecord,useWhen,useWho,type Row} from "./RecordDetail";
 
@@ -35,12 +37,12 @@ const billing=(route:string)=>"/api/billing-and-cashier/proxy/"+route;
 function useMoney(currency:unknown){
  const {lang}=useDetailText();
  const list=usePart(true,useCallback(()=>readJson<Row[]>(billing("config/currencies")),[]));
+ const name=useCurrencyName(lang)(s(currency));
  const digits=useMemo(()=>decimalsFor(list.kind==="ready"?decimalsFromCurrencyList(list.data):{},s(currency)),[list,currency]);
  return useCallback((minor:unknown)=>{
   if(minor==null||minor==="")return "";
-  const code=s(currency);
-  return digits===null?s(minor)+" "+code+(lang==="fr"?" (unités mineures)":" (minor units)"):formatMinor(minor as number|string,digits,code,lang);
- },[digits,currency,lang]);
+  return digits===null?s(minor)+" "+name+(lang==="fr"?" (unités mineures)":" (minor units)"):formatMinor(minor as number|string,digits,name,lang);
+ },[digits,name,lang]);
 }
 
 /** One invoice: lines, amounts, payments and history. Read only. */
@@ -130,7 +132,7 @@ export function PaymentDetail({paymentId}:{paymentId:string}){
   {p&&<>
    {inv&&<RecordPatient patientId={inv.patientRef}/>}
    <Facts facts={[
-    {label:d.status,value:<Badge tone={p.status==="CONFIRMED"?"good":p.status==="FAILED"?"warning":"info"}>{stateLabel(p.status,lang)}</Badge>},
+    {label:d.status,value:<Badge tone={badgeTone(p.status)}>{stateLabel(p.status,lang)}</Badge>},
     {label:x.amount,value:inv?money(p.amountMinor):s(p.amountMinor)},
     {label:x.received,value:p.receivedMinor==null?"":inv?money(p.receivedMinor):s(p.receivedMinor)},
     {label:x.tender,value:stateLabel(p.tenderCode,lang)},
@@ -143,7 +145,7 @@ export function PaymentDetail({paymentId}:{paymentId:string}){
      {label:x.receipt,value:s(rc.receiptNumber)},
      {label:x.amount,value:inv?money(rc.amountMinor):s(rc.amountMinor)},
      {label:x.change,value:rc.changeMinor==null?"":inv?money(rc.changeMinor):s(rc.changeMinor)},
-     {label:x.balanceAfter,value:rc.balanceAfterMinor==null?"":inv?money(rc.balanceAfterMinor):s(rc.balanceAfterMinor)},
+     {label:x.balanceAfter,value:rc.balanceAfterMinor==null?"":<span className={belowZero(rc.balanceAfterMinor)}>{inv?money(rc.balanceAfterMinor):s(rc.balanceAfterMinor)}</span>},
      {label:x.receiptIssued,value:when(rc.issuedAt)},
      {label:x.receiptBy,value:rc.issuedBy?who(rc.issuedBy):""},
     ]}/>:<Panel title={x.receiptTitle}>

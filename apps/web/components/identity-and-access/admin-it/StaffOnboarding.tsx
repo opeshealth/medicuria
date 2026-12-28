@@ -7,12 +7,14 @@
 import {useRouter} from "next/navigation";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {Dw15} from "../../drawn/Dw15";
-import {usePreview} from "../../drawn-support/DualPreview";
+import {printRegister} from "../../print/print-register";
 import {csvText} from "../../../lib/identity-and-access/admin-it/model";
 import {DateInput} from "../../ui/DateInput";
+import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {documentName,jobName,noAnswer,noAnswerWords,notRecorded,oneByOne,prepareAccount,proposedJob,refusalText,withoutAccount,type HrPerson,type Lang,type OnboardingIdentity,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {askHrLink,loadHrStaff,onboardingIdentity,type HrStaff} from "../../../lib/identity-and-access/staff-hr";
 import {JobRights} from "../StaffRequestDecision";
 import {pageHref} from "./nav";
@@ -46,13 +48,15 @@ function IdentityCheck({people,lang}:{people:readonly HrPerson[];lang:Lang}){
 export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const [shell]=useShellLanguage();const lang:Lang=shell==="fr"?"fr":"en";
  const t=(en:string,fr:string)=>lang==="fr"?fr:en;
- const router=useRouter(),st=useStaffAccounts(),preview=usePreview(lang);
+ const router=useRouter(),st=useStaffAccounts();
  const [hr,setHr]=useState<{phase:Failed|"ready";data:HrStaff|null}>({phase:"loading",data:null});
  const [q,setQ]=useState(staffId??""),[dept,setDept]=useState(""),[limit,setLimit]=useState(SHOWN);
  const [picked,setPicked]=useState<ReadonlySet<string>>(new Set()),[chosen,setChosen]=useState<Record<string,Choice[]>>({}),[from,setFrom]=useState(""),[to,setTo]=useState("");
  const [error,setError]=useState(""),[busy,setBusy]=useState<number|null>(null),[lines,setLines]=useState<Line[]|null>(null);
  const load=useCallback(async()=>{const r=await loadHrStaff();setHr(r.ok?{phase:"ready",data:r.data}:{phase:phaseOf(r),data:null});},[]);
  useEffect(()=>{void load();},[load]);
+ // The staff files did not answer: they are asked again by themselves. A list that was read stays while people are being chosen.
+ useAutoRefresh(load,hr.phase==="error"||hr.phase==="offline");
  const free=useMemo(()=>hr.data&&st.list?withoutAccount(hr.data.people,hr.data.linked,st.list.accounts):[],[hr.data,st.list]);
  /** Opened for one person (from their staff file or a notice): that person is already chosen, once; the choice stays theirs to change. */
  const asked=useRef(false);
@@ -60,7 +64,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   const want=staffId.toLowerCase(),one=free.filter(p=>[p.id,p.staffNumber,p.staffId??""].some(x=>x.toLowerCase()===want));
   if(one.length===1)setPicked(new Set([one[0].id]));},[free,staffId]);
  const term=q.trim().toLowerCase();
- const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle].join(" ").toLowerCase().includes(term)));
+ const shown=free.filter(p=>(!dept||p.departmentCode===dept)&&(!term||[p.givenName,p.familyName,p.staffNumber,p.staffId??"",p.positionTitle,jobTitle(p.positionTitle,lang)].join(" ").toLowerCase().includes(term)));
  const page=shown.slice(0,limit),jobsOf=(p:HrPerson):Choice[]=>chosen[p.id]??[{code:proposedJob(p.positionTitle,st.jobs),head:false}];
  const department=(p:HrPerson)=>hr.data?.org.departments.find(d=>d.code===p.departmentCode);
  const setJobs=(p:HrPerson,x:Choice[])=>setChosen(old=>({...old,[p.id]:x}));
@@ -68,7 +72,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
  const people=free.filter(p=>picked.has(p.id)),allPicked=page.length>0&&page.every(p=>picked.has(p.id));
  const name=(p:HrPerson)=>p.givenName+" "+p.familyName;
  /* The file and the paper take everybody found, not only the part on the screen. */
- const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,department(p)?.name??p.departmentCode,p.positionTitle||"—",
+ const table=()=>({columns:cols,rows:shown.map(p=>[name(p),p.staffId??p.staffNumber,departmentName(department(p)?.name??p.departmentCode,lang),jobTitle(p.positionTitle,lang)||"—",
   jobsOf(p).map(j=>st.jobs.find(x=>x.code===j.code)).map(j=>j?jobName(j,lang):"—").join(", ")])});
  const save=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csvText(cols,table().rows)],{type:"text/csv;charset=utf-8"}));a.download="onboarding.csv";a.click();URL.revokeObjectURL(a.href);};
  const send=async()=>{
@@ -104,7 +108,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
   {phase?<PhaseMessage phase={phase} lang={lang} onRetry={()=>{void st.retry();void load();}}/>:<>
    <div className="cx-card">
     <div className="cx-bar fil"><label className="cx-search"><Ico name="search"/><input type="search" value={q} maxLength={80} placeholder={t("Name, staff number or position","Nom, numéro ou fonction")} aria-label={t("Search staff without an account","Rechercher parmi le personnel sans compte")} onChange={e=>{setQ(e.target.value);setLimit(SHOWN);}}/></label>
-     <label className="fsel">{t("Department","Service")}<select value={dept} onChange={e=>{setDept(e.target.value);setLimit(SHOWN);}}><option value="">{t("All","Tous")}</option>{(hr.data?.org.departments??[]).map(d=><option key={d.id} value={d.code}>{d.name}</option>)}</select></label>
+     <label className="fsel">{t("Department","Service")}<select value={dept} onChange={e=>{setDept(e.target.value);setLimit(SHOWN);}}><option value="">{t("All","Tous")}</option>{(hr.data?.org.departments??[]).map(d=><option key={d.id} value={d.code}>{departmentName(d.name,lang)}</option>)}</select></label>
      <span className="cx-count">{t(`${shown.length} without an account`,`${shown.length} sans compte`)}</span></div>
     {page.length?<>
      <div className="cx-form"><label className="chk"><input type="checkbox" checked={allPicked} disabled={busy!==null} onChange={e=>toggle(page.map(p=>p.id),e.target.checked)}/> {t(`Select the ${page.length} people shown`,`Sélectionner les ${page.length} personnes affichées`)}</label></div>
@@ -113,7 +117,7 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
       <tbody>{page.map(p=>{const js=jobsOf(p);return <tr key={p.id}>
        <td data-l={t("Select","Sélectionner")}><div><input type="checkbox" aria-label={t("Select ","Sélectionner ")+name(p)} checked={picked.has(p.id)} disabled={busy!==null} onChange={e=>toggle([p.id],e.target.checked)}/></div></td>
        <td data-l={cols[0]}><div><b>{name(p)}</b></div></td><td data-l={cols[1]}><div>{p.staffId??t("Given with the account","Donné avec le compte")}<small>{p.staffNumber}</small></div></td>
-       <td data-l={cols[2]}><div>{department(p)?.name??p.departmentCode}</div></td><td data-l={cols[3]}><div>{p.positionTitle||"—"}</div></td>
+       <td data-l={cols[2]}><div>{departmentName(department(p)?.name??p.departmentCode,lang)}</div></td><td data-l={cols[3]}><div>{jobTitle(p.positionTitle,lang)||"—"}</div></td>
        <td data-l={cols[4]}><div className="cx-form">{js.map((j,i)=>{const job=st.jobs.find(x=>x.code===j.code);const put=(x:Partial<Choice>)=>{setJobs(p,js.map((o,k)=>k===i?{...o,...x}:o));setError("");};return <div key={i}>
         <select aria-label={t("Job of ","Poste de ")+name(p)+(i?" "+(i+1):"")} value={j.code} disabled={busy!==null} onChange={e=>put({code:e.target.value,head:false})}><option value="">{t("Choose a job","Choisir un poste")}</option>
          {st.jobs.filter(x=>x.code===j.code||!js.some(o=>o.code===x.code)).map(x=><option key={x.code} value={x.code}>{jobName(x,lang)}</option>)}</select>
@@ -122,9 +126,10 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
         {i>0&&<Btn label={t("Remove this job","Retirer ce poste")} icon="x" disabled={busy!==null} onClick={()=>setJobs(p,js.filter((_,k)=>k!==i))}/>}</div>;})}
         {picked.has(p.id)&&js.length<MAX_JOBS&&js[js.length-1]?.code&&<Btn label={t("Another job","Un autre poste")} icon="plus" disabled={busy!==null} onClick={()=>setJobs(p,[...js,{code:"",head:false}])}/>}</div></td></tr>;})}</tbody></table></div>
      {shown.length>page.length&&<div className="cx-row"><Btn label={t(`Show more (${shown.length-page.length})`,`Afficher plus (${shown.length-page.length})`)} icon="plus" onClick={()=>setLimit(n=>n+SHOWN)}/></div>}
-    </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
+    </>:<Empty text={free.length?t("Nobody matches.","Personne ne correspond."):hr.data&&!hr.data.people.length?t("Human Resources has no staff file yet. Human Resources creates the files first; then accounts are prepared here.","Les ressources humaines n’ont encore aucun dossier. Elles créent d’abord les dossiers ; les comptes se préparent ensuite ici.")
+     :t("Everyone in the Human Resources files has an account or a request.","Chaque personne des dossiers RH a un compte ou une demande.")}/>}
     <div className="listtools"><Btn label={t("Export","Exporter")} icon="download" disabled={!shown.length} onClick={save}/>
-     <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>preview.open({title:t("Staff without an account","Personnel sans compte"),table:table(),landscape:true})}/></div>
+     <Btn label={t("Print list","Imprimer la liste")} icon="printer" haspopup disabled={!shown.length} onClick={()=>printRegister({title:t("Staff without an account","Personnel sans compte"),table:table()},lang)}/></div>
     <p className="fnote">{t("Somebody missing? Human Resources must create the staff file first.","Quelqu’un manque ? Les ressources humaines doivent d’abord créer le dossier.")}</p>
    </div>
    <IdentityCheck people={people} lang={lang}/>
@@ -135,6 +140,5 @@ export function StaffOnboardingPage({staffId}:{staffId?:string|null}){
     <p role="alert">{error}</p>
     <Btn type="submit" primary icon="send" disabled={!people.length||busy!==null} label={busy!==null?t(`Sending ${busy} of ${people.length}…`,`Envoi ${busy} sur ${people.length}…`):t(`Prepare ${people.length} and send for approval`,`Préparer ${people.length} et envoyer pour approbation`)}/>
    </form></Card></>}
-  {preview.node}
  </Dw15>;
 }

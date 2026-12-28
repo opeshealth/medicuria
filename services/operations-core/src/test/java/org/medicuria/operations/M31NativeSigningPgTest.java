@@ -209,6 +209,24 @@ final class M31NativeSigningPgTest {
   assertEquals(signed,count("m31_signatures WHERE subject_id=?",d.id()));assertEquals(signed,count("document_versions WHERE item_id=?",d.id()));
   assertTrue(Set.of("DOCUMENT_SIGNED","stale_version","document_not_signable","signer_credential_missing").containsAll(codes),codes.toString());
  }
+ /** What the hospital chose for its papers goes with the letterhead to every member of staff; only m31:configure changes it. */
+ @Test @SuppressWarnings("unchecked") void theLetterheadCarriesThePrintingChoicesOfThisHospital(){
+  ready();var jdbc=new JdbcTemplate(ds);var settings=new FacilitySettings(store,jdbc,NativeSigningFixture.JSON,15);
+  var admin=actor(fac,officer,"m31:read","m31:configure");var nurse=actor(fac,author);
+  var shipped=(Map<String,Object>)signing.branding(nurse).get("printing");
+  assertEquals(26,shipped.size());assertEquals("A4",shipped.get("print_paper_documents"));assertEquals("NORMAL",shipped.get("print_margins"));assertEquals(1L,((Number)shipped.get("print_copies")).longValue());
+  settings.change(admin,"M31","print_paper_documents",paper("A5"));settings.change(admin,"M31","print_colour_critical",paper("CRIMSON"));
+  var mine=(Map<String,Object>)signing.branding(nurse).get("printing");
+  assertEquals("A5",mine.get("print_paper_documents"));assertEquals("CRIMSON",mine.get("print_colour_critical"));assertEquals("A4",mine.get("print_paper_reports"),"the others stay");
+  assertEquals("A4",((Map<String,Object>)signing.branding(actor(UUID.randomUUID(),author)).get("printing")).get("print_paper_documents"),"another hospital keeps its own");
+  assertEquals("invalid_setting_value",code(()->settings.change(admin,"M31","print_paper_lists",paper("A3"))));
+  assertEquals("invalid_setting_value",code(()->settings.change(admin,"M31","print_colour_critical",new FacilitySettings.Change("GREEN",1L,"Test of the papers",UUID.randomUUID()))),"a critical result is never green");
+  assertEquals("capability_denied",code(()->settings.change(actor(fac,author,"m31:read"),"M31","print_logo",paper(0))));
+  // A value nobody can read any more never stops a print.
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M31','print_margins','\"OLD\"'::jsonb,?)",CELL,fac,officer);
+  assertEquals("NORMAL",((Map<String,Object>)signing.branding(nurse).get("printing")).get("print_margins"));
+ }
+ private static FacilitySettings.Change paper(Object value){return new FacilitySettings.Change(value,0L,"Test of the papers",UUID.randomUUID());}
  @Test void theFacilityDecidesWhoSignsHowManyCountersignWhichProviderAndTheLetterhead(){
   ready();assertEquals(0L,signing.settings(approver).get("version"));
   // without settings no privilege signs

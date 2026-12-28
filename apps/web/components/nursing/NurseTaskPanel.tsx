@@ -12,15 +12,15 @@
  * Not drawn here because the service keeps no such list: the table of every round of a repeating task (the pills and the round number
  * show where the series is).
  */
+import {LOST_CODE,sendSave} from "../../lib/answer-lost";
 import {useEffect,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Bell,Check,Clock,History,ListChecks,MessageSquare,OctagonAlert,Pencil,Repeat,Send,User,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import Link from "next/link";
 import {InFrontDialog} from "../dashboards/kit";
-import {csrfHeader} from "../../lib/clinical-bff";
 import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {showTime} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {answerLostText,serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
@@ -100,7 +100,7 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
  useEffect(()=>{if(!repeating)return;let live=true;
   void nursingCall("GET","tasks/"+id+"/rounds").then(r=>{if(!live)return;setRounds(r.ok&&Array.isArray(r.data.rounds)?r.data.rounds as Json[]:"failed");});
   return()=>{live=false;};},[id,repeating]);
- const fail=(code:string)=>setError(t.refused+refusal(code,lang,serverMessage));
+ const fail=(code:string)=>setError(refusedWith(t.refused,code,refusal(code,lang,serverMessage)));
  const loadComments=async()=>{const r=await nursingCall("GET","tasks/"+id+"/comments");if(r.ok&&Array.isArray(r.data.items))setComments(r.data.items as Json[]);};
  const send=async(kind:"perform"|"assign"|"cancel",body:Json,ok:string)=>{
   const inputs={task:id,version:detail.version,kind,...body};
@@ -147,9 +147,8 @@ export function NurseTaskPanel({task,mine,lang,onClose,onChanged}:{task:Json;min
   const words=(str(detail.description)||str(detail.categoryDisplay)||t.title)+(str(detail.dueAt)?" — "+showTime(str(detail.dueAt)):"");
   const intent=target+"|"+lang+"|"+words,key=reminderIds.id(intent);setBusy("remind");setError("");
   try{
-   const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",
-    body:JSON.stringify({recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
-   if(r.ok)onChanged(fill(t.remindSent,{n:name(detail.assignedTo)}));else setError(t.remindFailed);
+   const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+target.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+   if(r.ok)onChanged(fill(t.remindSent,{n:name(detail.assignedTo)}));else setError(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);
   }catch{setError(t.remindFailed);}
   setBusy("");
  };

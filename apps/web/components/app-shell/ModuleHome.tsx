@@ -13,7 +13,7 @@ import catalog from "../../lib/app-shell/catalog.json";
 import roleNav from "../../lib/app-shell/role-nav.mjs";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
-import {isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
+import {isNavigableStatus,PLATFORM_HOME_AREAS} from "../../lib/app-shell/navigation-contract.mjs";
 import {HOME_ACTION_LIMIT,RoleAlerts,RoleHome,RoleWorklists,useRoleDashboard,type HomeAction} from "./RoleDashboard";
 import {roleActions} from "../../lib/app-shell/role-dashboard.mjs";
 import {isNursingArea} from "../../lib/dashboards/nurse.mjs";
@@ -170,7 +170,7 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false,switche
  const areaName=area&&isNavigableStatus(state.statuses[area.id])?area[lang]:workArea==="programmes"?t.programmes:undefined;
  // Page actions of the generic home: the role's own actions that its menu does not already offer (RoleHome drops menu duplicates and keeps three).
  const drawnRole=!!profile&&Object.hasOwn((roleNav as {drawn?:object}).drawn??{},profile);
- const showPlatform=!drawnRole&&catalog.groups.filter(group=>group.id==="platform").some(group=>group.modules.some(module=>!["M28","M31"].includes(module.id)&&state.statuses[module.id]==="available"));
+ const showPlatform=!drawnRole&&PLATFORM_HOME_AREAS.some(id=>state.statuses[id]==="available");
  const own:HomeAction[]=scope==="workforce"&&allowed&&!roleHome?roleActions(state.statuses,workArea,roleWork.loaded).flatMap(action=>{
   const href=action.target.startsWith("/")?action.target:screenById.get(action.target)?.route;
   return href?[{key:action.target,href,label:action[lang],icon:action.target.startsWith("/")?ClipboardList:(MODULE_ICONS as Record<string,LucideIcon>)[action.target.split("-")[0]]??ClipboardList}]:[];
@@ -181,9 +181,9 @@ export function ModuleHome({scope,state,workArea:askedArea,refused=false,switche
   {!state.identityReady?<section className={styles.refusal} role="status"><ShieldCheck aria-hidden="true"/><div><h1>{t.setup}</h1><p>{t.setupBody}</p></div></section>
    :!state.signedIn?<section className={styles.refusal}><ShieldCheck aria-hidden="true"/><div><h1>{t.signin}</h1><p>{t.signinBody}</p><a className={styles.signin} href="/login"><LogIn aria-hidden="true"/>{t.signInAction}</a></div></section>
    :scope==="workforce"?<>
-    {refused&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
+    {refused&&!state.rightsLate&&<p className={styles.refusedNotice} role="status" data-refused-notice><ShieldCheck aria-hidden="true"/>{t.refused}</p>}
     {switchedOff&&<p className={styles.refusedNotice} role="status" data-switched-off-notice><ShieldCheck aria-hidden="true"/>{t.switchedOff}</p>}
-    {!roleHome&&homeUnread(state.roleProfile,state.statuses)&&<RightsUnread text={t.unread} again={t.tryAgain}/>}
+    {!roleHome&&!state.rightsLate&&homeUnread(state.roleProfile,state.statuses)&&<RightsUnread text={t.unread} again={t.tryAgain}/>}
     {roleHome??<RoleHome lang={lang} role={areaName} actions={actions} onRefresh={roleWork.refresh} attributes={{"data-work-area":workArea}}>
      <RoleAlerts data={roleWork} lang={lang}/>
      {/* The main worklist: the role's own list with its rows where one is read, otherwise one status row per list. Never both (a list appears once). */}

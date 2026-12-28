@@ -809,7 +809,7 @@ public final class AdtWorkflowJdbc {
  }
  private static void window(int days){if(days<1||days>90)throw new BedOccupancyJdbc.Refused("invalid_input");}
 
- /** Admissions (first placements, i.e. not created by a transfer), discharges by release reason and transfers per ward in the last {@code days} days. */
+ /** Admissions (first placements, i.e. not created by a transfer; a bed given in error is none, as in the hospital statistics), discharges by release reason and transfers per ward in the last {@code days} days. */
  public Map<String,Object> throughput(TrustedAccessContext a,Instant now,int days){
   need(a,"bed:read");window(days);
   Instant from=now.minus(java.time.Duration.ofDays(days));
@@ -817,7 +817,7 @@ public final class AdtWorkflowJdbc {
    Map<String,Map<String,Object>> byWard=new TreeMap<>();
    try(PreparedStatement s=c.prepareStatement("SELECT w.ward_code,count(*) FROM bed_assignments x JOIN ward_beds b ON b.tenant_id=x.tenant_id AND b.facility_id=x.facility_id AND b.bed_id=x.bed_id "
      +"JOIN ward_units w ON w.tenant_id=b.tenant_id AND w.facility_id=b.facility_id AND w.ward_id=b.ward_id "
-     +"WHERE x.assigned_at>=? AND x.assigned_at<=? AND NOT EXISTS (SELECT 1 FROM bed_assignments y WHERE y.tenant_id=x.tenant_id AND y.facility_id=x.facility_id AND y.release_command_id=x.command_id) GROUP BY w.ward_code")){
+     +"WHERE x.assigned_at>=? AND x.assigned_at<=? AND x.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR' AND NOT EXISTS (SELECT 1 FROM bed_assignments y WHERE y.tenant_id=x.tenant_id AND y.facility_id=x.facility_id AND y.release_command_id=x.command_id) GROUP BY w.ward_code")){
     s.setQueryTimeout(5);s.setTimestamp(1,Timestamp.from(from));s.setTimestamp(2,Timestamp.from(now));
     try(ResultSet r=s.executeQuery()){while(r.next())row(byWard,r.getString(1)).put("admissions",r.getLong(2));}
    }

@@ -33,8 +33,8 @@ public final class OperationsApi {
  }
  @GetMapping("/{module}/items")
  public List<OperationWorkflow.Item> list(@PathVariable String module,@RequestParam(defaultValue="50")int limit,
-   @AuthenticationPrincipal Jwt jwt){
-  return store.list(admission.requireAuthoritativeGrant(jwt),module,limit);
+   @RequestParam(defaultValue="0")int offset,@AuthenticationPrincipal Jwt jwt){
+  return store.list(admission.requireAuthoritativeGrant(jwt),module,limit,offset);
  }
  @GetMapping("/{module}/items/{itemId}")
  public OperationWorkflow.Item one(@PathVariable String module,@PathVariable UUID itemId,

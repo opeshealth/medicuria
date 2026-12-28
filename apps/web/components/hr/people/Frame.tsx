@@ -3,18 +3,18 @@
  * Frame of the drawn HR workspace screens (9-hr.html): language, the drawn role, the permissions the screen's buttons need, and the two
  * dialogs every screen opens (a form, a document preview). Presentation only: the HR service decides every command.
  */
-import {facilityToday} from "../../../lib/facility-profile";
+import {facilityToday,showDate} from "../../../lib/facility-profile";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
-import {Check,Printer,X,type LucideIcon} from "lucide-react";
+import {Check,X,type LucideIcon} from "lucide-react";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from "react";
 import type {ReactNode} from "react";
 import {Dw9} from "../../drawn/Dw9";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCapabilities,type Capabilities} from "../../ui/ActionButton";
 import {containDialogFocus} from "../../../lib/ui/dialog";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../../print/Letterhead";
-import {printElement} from "../../consultation/print-document";
+import {printDocument} from "../../print/PrintPreview";
+import {sectionsFrom} from "../../print/print-page";
 import {errorKey,safetyLabel,translate} from "../../../lib/hr/i18n";
 import {newKey,type Failure,type Result} from "../../../lib/hr/client";
 import {loadOrg,loadAllStaff,type Org,type StaffRow} from "../../../lib/hr/people/source";
@@ -39,6 +39,7 @@ export type FormSpec={title:string;intro?:string;fields:FormField[];ok:string;ic
  noteRead?:()=>Promise<string|null>;
  /** What to say once the service has answered, when "saved" is not the whole truth (for example a change that waits for a second person). */
  said?:(data:unknown)=>string};
+/** A paper: its content is written as plain elements, which the one print engine sets on the hospital's letterhead. */
 export type PreviewSpec={name:string;no:string;title:string;body:ReactNode;paper?:"A4"|"A5"|"80mm"};
 
 type Ctx={lang:Lang;t:(en:string,fr:string)=>string;role:Role;online:boolean;caps:Capabilities;
@@ -54,23 +55,27 @@ export function PeopleFrame({profile,children}:{profile?:string|null;label?:stri
  const role=useMemo(()=>personaOf(profile,{staffManage:caps.can(M24.staffManage),staffApprove:caps.can(M24.staffApprove),payrollPrepare:caps.can(M24.payrollPrepare),rosterManage:caps.can(M24.rosterManage),exposureTreat:caps.can(M24.exposureTreat)}),[profile,caps]);
  const [online,setOnline]=useState(true);
  const [form,setForm]=useState<FormSpec|null>(null);
- const [preview,setPreview]=useState<PreviewSpec|null>(null);
  const notice=useSavedNotice(),{say,fail}=notice;
  useEffect(()=>{document.documentElement.lang=l;},[l]);
  useEffect(()=>{setOnline(navigator.onLine);const up=()=>setOnline(true),down=()=>setOnline(false);window.addEventListener("online",up);window.addEventListener("offline",down);return()=>{window.removeEventListener("online",up);window.removeEventListener("offline",down);};},[]);
  const t=useCallback((en:string,fr:string)=>l==="fr"?fr:en,[l]);
- const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:setPreview,say,fail}),[l,t,role,online,caps,say,fail]);
+ const value=useMemo<Ctx>(()=>({lang:l,t,role,online,caps,openForm:setForm,openPreview:s=>openPaper(s,l),say,fail}),[l,t,role,online,caps,say,fail]);
  return <Context.Provider value={value}>
   <section aria-label={t("Human resources","Ressources humaines")} lang={l} data-role={role}>
    <Dw9 className={styles.root}>
     {!online&&<div className={`${styles.banner} ${styles.warn}`} role="status"><b>{t("You are offline.","Vous êtes hors connexion.")}</b> {t("Lists show the last answer; changes cannot be sent.","Les listes montrent la dernière réponse ; les changements ne peuvent pas être envoyés.")}</div>}
     {children}
     {form&&<FormDialog spec={form} onClose={()=>setForm(null)}/>}
-    {preview&&<PreviewDialog spec={preview} onClose={()=>setPreview(null)}/>}
     <SavedNotice notice={notice} className={styles.toast}/>
    </Dw9>
   </section>
  </Context.Provider>;
+}
+
+function openPaper(s:PreviewSpec,lang:Lang){
+ const {sections,warnings}=sectionsFrom(s.body);
+ printDocument({kind:"document",title:s.title.toLowerCase()===s.name.toLowerCase()?s.name:s.title,number:s.no,date:showDate(facilityToday()+"T12:00:00Z",lang),paper:s.paper,warnings,sections,
+  record:{kind:"CONSULTATION_DOCUMENT",title:s.name}},lang);
 }
 
 function failureText(lang:Lang,f:Failure){
@@ -81,15 +86,19 @@ function failureText(lang:Lang,f:Failure){
  return translate(lang,errorKey(f.code))+(causes.length?` ${causes.join(". ")}.`:"");
 }
 
+type ChoiceRead="read"|"denied"|"failed";
+const readState=(r:Result<unknown>):ChoiceRead=>r.ok?"read":r.kind==="forbidden"?"denied":"failed";
 function useChoices(need:{staff:boolean;org:boolean}){
  const [staff,setStaff]=useState<StaffRow[]>([]);const [org,setOrg]=useState<Org|null>(null);
+ // Why a list has no choices: still read, refused, not answered, or none recorded yet.
+ const [why,setWhy]=useState<{staff?:ChoiceRead;org?:ChoiceRead}>({});
  useEffect(()=>{
   const c=new AbortController();
-  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setStaff(r.data);});
-  if(need.org)void loadOrg(c.signal).then(r=>{if(r.ok&&!c.signal.aborted)setOrg(r.data);});
+  if(need.staff)void loadAllStaff({},c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setStaff(r.data);setWhy(x=>({...x,staff:readState(r)}));});
+  if(need.org)void loadOrg(c.signal).then(r=>{if(c.signal.aborted)return;if(r.ok)setOrg(r.data);setWhy(x=>({...x,org:readState(r)}));});
   return()=>c.abort();
  },[need.staff,need.org]);
- return {staff,org};
+ return {staff,org,why};
 }
 
 /** The one form dialog of the HR pages. Its command key lives as long as the dialog, and the first missing field is named before anything is sent. */
@@ -100,7 +109,17 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
  const [values,setValues]=useState<Record<string,string>>(spec.initial??{});
  const [error,setError]=useState("");const [busy,setBusy]=useState(false);
  const need=useMemo(()=>({staff:spec.fields.some(f=>f.type==="staff"),org:spec.fields.some(f=>f.type==="dept"||f.type==="job")}),[spec]);
- const {staff,org}=useChoices(need);
+ const {staff,org,why}=useChoices(need);
+ /** A required list without choices says why, and who can put it right. */
+ const noChoices=(type:FormField["type"]):string|null=>{
+  const state=type==="staff"?why.staff:type==="dept"?why.org:undefined;
+  if(!state)return null;
+  if(state==="denied")return t("Your job may not read this list. Ask Human Resources to fill in this form.","Votre poste ne permet pas de lire cette liste. Demandez aux ressources humaines de remplir ce formulaire.");
+  if(state==="failed")return t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.");
+  if(type==="staff"&&!staff.length)return t("No member of staff is recorded yet. Human Resources adds them in the staff register.","Aucun employé n’est encore enregistré. Les ressources humaines les ajoutent dans le registre du personnel.");
+  if(type==="dept"&&!org?.departments.length)return t("No department is set up yet. Human Resources adds them.","Aucun service n’est encore créé. Les ressources humaines les ajoutent.");
+  return null;
+ };
  useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("input,select,textarea")?.focus();},[]);
  const [read,setRead]=useState<Record<string,[string,string][]|null>>({});
  useEffect(()=>{let on=true;for(const f of spec.fields)if(f.choices)void f.choices().then(c=>{if(!on)return;setRead(x=>({...x,[f.k]:c}));
@@ -139,6 +158,7 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
      f.type==="file"?<input type="file" required={f.req} onChange={e=>set(f.k,e.target.files?.[0]?.name??"")}/>:
      <DateInput type={f.type==="date"||f.type==="time"?f.type:f.type==="number"?"number":"text"} inputMode={f.type==="number"?"decimal":undefined} value={values[f.k]??""} onChange={e=>set(f.k,e.target.value)} required={f.req} readOnly={f.readOnly} aria-readonly={f.readOnly||undefined} maxLength={200}/>}
     {f.hint&&<small className="fnote">{f.hint}</small>}
+    {noChoices(f.type)&&<small className={styles.err} role="alert">{noChoices(f.type)}</small>}
     {f.choices&&read[f.k]===null&&<small className={styles.err} role="alert">{t("The choices could not be read. Close the form and open it again.","Les choix n’ont pas pu être lus. Fermez le formulaire et rouvrez-le.")}</small>}
     {f.choices&&read[f.k]?.length===0&&<small className={styles.err} role="alert">{f.noChoice}</small>}</label>)}
    {spec.note&&<p className="fnote">{spec.note}</p>}
@@ -147,37 +167,5 @@ function FormDialog({spec,onClose}:{spec:FormSpec;onClose:()=>void}){
    <button type="submit" className="button-primary b wide" disabled={!!reason||busy} aria-describedby={reason?reasonId:undefined}><Check aria-hidden="true"/><span>{spec.ok}</span></button>
    {reason&&<p id={reasonId} className={styles.reason}>{reason}</p>}
   </form>
- </dialog>;
-}
-
-function PreviewDialog({spec,onClose}:{spec:PreviewSpec;onClose:()=>void}){
- const {lang,t}=usePeople();
- const ref=useRef<HTMLDialogElement>(null);
- const paperRef=useRef<HTMLElement>(null);
- const model=usePrintLetterhead(lang);
- const [view,setView]=useState<"paper"|"screen">("paper");
- const [size,setSize]=useState<"A4"|"A5"|"80mm">(spec.paper??"A4");
- useEffect(()=>{const d=ref.current;if(d&&!d.open)d.showModal();d?.querySelector<HTMLElement>("button")?.focus();},[]);
- const today=facilityToday();
- return <dialog ref={ref} className={`${styles.dialog} ${styles.wide}`} aria-labelledby="hrp-pv-title" onKeyDown={containDialogFocus} onClose={onClose} onCancel={e=>{e.preventDefault();onClose();}}>
-  <div className={styles.pvbar}>
-   <b id="hrp-pv-title">{spec.name}</b>
-   <label className="fsel">{t("Paper","Papier")}<select value={size} onChange={e=>setSize(e.target.value as typeof size)}><option>A4</option><option>A5</option><option>80mm</option></select></label>
-   <button type="button" className="button-primary b" onClick={()=>paperRef.current&&printElement(paperRef.current,spec.name,lang)}><Printer aria-hidden="true"/><span>{t("Print","Imprimer")}</span></button>
-   <Btn label={t("Close","Fermer")} icon={X} onClick={onClose}/>
-  </div>
-  <div className={styles.viewbar} role="group" aria-label={t("View","Vue")}>
-   <button type="button" aria-pressed={view==="paper"} onClick={()=>setView("paper")}>{t("Print preview","Aperçu avant impression")}</button>
-   <button type="button" aria-pressed={view==="screen"} onClick={()=>setView("screen")}>{t("On screen","À l’écran")}</button>
-  </div>
-  {/* The paper stays mounted while the screen copy shows, so Print prints the paper either way. */}
-  <article ref={paperRef} hidden={view!=="paper"} className={`mc-lh-paper ${styles.paper} ${size==="A5"?styles.paperA5:size==="80mm"?styles.paper80:""}`}>
-   <PrintWatermark model={model}/>
-   <PrintLetterhead model={model} lang={lang}/>
-   <PrintTitle level="h1" lang={lang} title={spec.title} number={spec.no} date={today}/>
-   {spec.body}
-   <PrintFooter model={model} lang={lang} printedAt={today}/>
-  </article>
-  {view==="screen"&&<div className={styles.screenCopy}><h3>{spec.title}</h3><p className="fnote">{spec.no} · {today}</p>{spec.body}</div>}
  </dialog>;
 }

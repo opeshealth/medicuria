@@ -91,7 +91,7 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
   const intent="start|"+register+"|"+JSON.stringify(vals);
   let ref=startRefs.get(intent);if(!ref){ref=uuidV4();startRefs.set(intent,ref);}
   const r=await opsOnce(intent,"admin-registers/"+register+"/"+ref+"/steps",{step:"start",currentState:null,values:vals,reason:null,subjectActorId:null});
-  if(r.ok||!/unavailable|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
+  if(r.ok||!/unavailable|answer_lost|^5/.test(r.code))startRefs.delete(intent);return r;}}:b.create;
  const out:Binding={...b,why:o.why??b.why,acts,create,
   read:async()=>{
    // Recorded steps are read with m31:read; those of the access reviews also with m33:read, the right that shows who has access. Not asked without it, and never passed over in silence: the page says they are missing.
@@ -103,7 +103,8 @@ export function withSteps(register:string,b:Binding,o:{steps?:Record<string,{val
    if(!base.ok)return base;
    // Records noted with an older form stay in the list, also where the form now makes a real one.
    const started=sc?.create?[...latest.values()].map(l=>l[l.length-1]).filter(x=>x.step==="start").map(x=>({_started:x})):[];
-   return {ok:true,items:[...base.items,...started],stepsUnread};
+   // Noted records make the list longer than the page that was read: whether it was cut is judged before they are added.
+   return {ok:true,items:[...base.items,...started],stepsUnread,missing:base.missing,cut:base.cut??[50,100,200].includes(base.items.length)};
   },
   map:(raw,ctx)=>{
    const st=raw._started as StepRow|undefined;

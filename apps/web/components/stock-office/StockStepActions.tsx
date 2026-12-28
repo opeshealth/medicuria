@@ -18,6 +18,7 @@ import {uuidV4} from "../../lib/uuid";
 import {useCurrencyCode} from "../../lib/facility-currency";
 import {facilityToday} from "../../lib/facility-profile";
 import {getRequestUnits} from "../../lib/stock-requests/api";
+import {useCapabilities} from "../ui/ActionButton";
 import {OPTION_SOURCES,toOptions} from "./stock-form-options";
 import {listRows} from "./stock-lists";
 
@@ -38,7 +39,8 @@ const MSG:Record<string,[string,string]>={
  invalid_stock_request:["Check the unit, date, priority and reason.","Vérifiez le service, la date, la priorité et le motif."]};
 const say=(c:string,fr:boolean)=>{const m=MSG[c];return m?(fr?m[1]:m[0]):(fr?"Refusé : ":"Refused: ")+c;};
 const SKIP:Record<string,[string,string]>={no_preferred_supplier:["no preferred supplier","pas de fournisseur préféré"],no_cost_centre:["no cost centre","pas de centre de coût"],
- no_price:["no price","pas de prix"],nothing_to_order:["nothing to order","rien à commander"]};
+ no_price:["no price","pas de prix"],nothing_to_order:["nothing to order","rien à commander"],
+ already_being_bought:["already being bought","déjà en cours d’achat"]};
 
 /** Codes of a pick-list setting of M22 (GET M22/facility-settings), for the reason lists. */
 function useReasonCodes(key:string,fr:boolean):[string,string][]{
@@ -57,10 +59,12 @@ function BelowPar({lang,onClose}:{lang:Lang;onClose:()=>void}){
  const fr=lang==="fr";
  // The person's own departments; the stock office, which has none, chooses from all of them. One department is chosen already.
  const [units,setUnits]=useState<[string,string][]|null>(null);
- useEffect(()=>{let live=true;
-  void getRequestUnits().catch(()=>[]).then(async own=>own.length?own.map(u=>[u.unitCode,u[lang]||u.unitCode] as [string,string]):toOptions("departments",await listRows(OPTION_SOURCES.departments.path).catch(()=>[]),false,lang==="fr"))
+ // Who may not ask the stores for goods has no department there: the question is not sent, only to be refused.
+ const asks=useCapabilities("operations",["m22:request"]),mayAsk=asks.can("m22:request"),asking=asks.phase==="loading";
+ useEffect(()=>{if(asking)return;let live=true;
+  void (mayAsk===false?Promise.resolve([]):getRequestUnits().catch(()=>[])).then(async own=>own.length?own.map(u=>[u.unitCode,u[lang]||u.unitCode] as [string,string]):toOptions("departments",await listRows(OPTION_SOURCES.departments.path).catch(()=>[]),false,lang==="fr"))
    .then(v=>{if(live)setUnits(v);},()=>{if(live)setUnits([]);});
-  return ()=>{live=false;};},[lang]);
+  return ()=>{live=false;};},[lang,asking,mayAsk]);
  // Departments that cannot be read leave the field free to type.
  const fields:FieldSpec[]=[units?.length?{name:"unitCode",label:fr?"Service":"Unit",type:"select",required:true,options:units,value:units.length===1?units[0][0]:undefined}:{name:"unitCode",label:fr?"Service":"Unit",required:true},
   {name:"neededBy",label:fr?"Requis pour le":"Needed by",type:"date",required:true,value:facilityToday()},

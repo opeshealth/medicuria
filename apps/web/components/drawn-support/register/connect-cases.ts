@@ -79,9 +79,9 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   const [base,cases]=await Promise.all([conn.read?conn.read():Promise.resolve(null),io.list(screen)]);
   const caseRows=cases.ok&&Array.isArray(cases.data)?(cases.data as Rec[]).map(caseRow):null;
   const cut=caseRows&&caseRows.length>=CUT?NEWEST:undefined;
-  if(base&&base.phase==="ready")return {...base,rows:[...(caseRows??[]),...base.rows],warn:base.warn??(caseRows?cut:HALF)};
+  if(base&&base.phase==="ready")return {...base,rows:[...(caseRows??[]),...base.rows],warn:base.warn??(caseRows?cut:HALF),cut:!!base.cut||!caseRows||!!cut};
   // A list this person may not read is no fault: only one that failed is announced.
-  if(caseRows)return {phase:"ready",rows:caseRows,ctx:undefined,warn:base?.phase==="unavailable"?HALF:cut};
+  if(caseRows)return {phase:"ready",rows:caseRows,ctx:undefined,warn:base?.phase==="unavailable"?HALF:cut,cut:base?.phase==="unavailable"||!!cut};
   return base??{phase:"unavailable"};
  };
  const detail=async(row:RegRow)=>{
@@ -101,7 +101,9 @@ export function withCases(conn:Connector,screen:string,io:CaseIO,opts?:{amountFi
   const own=(s:Rec):Bi=>{const w=what(s);return s.self_approved===true?{en:w.en+" (no second person)",fr:w.fr+" (sans seconde personne)"}:w;};
   return {extra,log:(r.data as Rec[]).map(s=>({at:str(s.occurred_at)||null,by:nameOf(names,str(s.actor_id))||undefined,what:own(s),note:[str(s.note),str(s.vehicle_override_reason)].filter(Boolean).join(" · ")||undefined}))};
  };
- return {...conn,read,act,create,detail};
+ // A record of the service itself is offered only the steps the service has for it; the others would always be refused.
+ const offers=(row:RegRow,step:string)=>isCase(row)||(conn.offers?conn.offers(row,step):!!conn.act?.[step]);
+ return {...conn,read,act,create,detail,offers};
 }
 /** A record field that is a patient identifier (UUID) is kept as the patient reference; a typed record number stays a field. */
 export const patientUuid=(field:string)=>(input:Input)=>{const v=str(input[field]).trim();return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)?v.toLowerCase():null;};

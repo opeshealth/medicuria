@@ -77,6 +77,9 @@ public class ReferralEvidenceApi {
    if(!url.isBlank()&&!user.isBlank()&&!password.isBlank()){
     pool=new HikariDataSource();
     pool.setJdbcUrl(url);pool.setUsername(user);pool.setPassword(password);
+    // The same limits as the main pool (application.yml): a database that stops while a connection is opened is not waited for without end.
+    pool.addDataSourceProperty("loginTimeout","10");pool.addDataSourceProperty("connectTimeout","10");
+    pool.addDataSourceProperty("socketTimeout","300");pool.addDataSourceProperty("tcpKeepAlive","true");
     pool.setMaximumPoolSize(2);pool.setMinimumIdle(0);pool.setInitializationFailTimeout(-1);pool.setPoolName("m16-evidence-issuer");
     if(placements.declared())pool.addDataSourceProperty("options",placements.options());
    }

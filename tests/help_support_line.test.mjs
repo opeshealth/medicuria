@@ -2,6 +2,7 @@
 // person who may change the hospital settings is told where to enter it. Also: menu entries and calls that a job may not use are not offered or sent.
 import test from "node:test";
 import assert from "node:assert/strict";
+import {PLATFORM_HOME_AREAS,platformHomeEmpty} from "../apps/web/lib/app-shell/navigation-contract.mjs";
 import {readFileSync} from "node:fs";
 import path from "node:path";
 import {createRequire} from "node:module";
@@ -42,6 +43,15 @@ test("the shell puts it on the Help pages, and the Platform link only where a pl
  const shell=web("components/app-shell/AppShell.tsx");
  assert.match(shell,/isHelpAddress\(currentHref\)&&!drawn\?\.total&&<SupportLine lang=\{lang\} maySet=\{state\.statuses\["read\.hospitalSettings"\]==="available"\}\/>/);
  assert.match(shell,/\{platformLink&&<Link href="\/platform"/);
+ assert.match(shell,/PLATFORM_HOME_AREAS\.some\(id=>canOpen\(id\)\)/);
+ // A job without a starting task there (surgeon: privacy only; pharmacist: clinical content) goes back to its own work instead of an empty page.
+ const at=statuses=>platformHomeEmpty({identityReady:true,signedIn:true,statuses});
+ assert.equal(at({M32:"available",M30:"available",M38:"available",M40:"role"}),true);
+ for(const id of PLATFORM_HOME_AREAS){assert.equal(at({[id]:"available"}),false);assert.equal(at({[id]:"check"}),false);}
+ assert.equal(platformHomeEmpty({identityReady:true,signedIn:false,statuses:{}}),false);
+ assert.match(web("app/platform/page.tsx"),/if\(platformHomeEmpty\(state\)\)redirect\("\/workforce\?refused=1"\)/);
+ const tasks=[...web("components/app-shell/ModuleHome.tsx").matchAll(/^ \{id:"(M\d\d)-S01",icon:/gm)].map(m=>m[1]);
+ assert.deepEqual(tasks.sort(),[...PLATFORM_HOME_AREAS].sort(),"the areas are the ones the page lists");
  assert.match(web("components/dashboards/doctor/drawn/DoctorHelp.tsx"),/<SupportLine /);
 });
 test("the entries waiting for a second person are asked for only by a job that may decide them",()=>{

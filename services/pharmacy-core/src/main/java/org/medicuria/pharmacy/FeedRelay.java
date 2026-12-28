@@ -75,8 +75,12 @@ public final class FeedRelay {
   return doubled.compareTo(idleMax)>0?idleMax:doubled;
  }
 
+ private volatile boolean stateKept=true;
+ /** Whether the last pass could read and write the relay's own records. A source or a receiver that is away does not count: that is a finished pass. */
+ boolean stateKept(){return stateKept;}
  /** One pass over every scope. Checks the gate first. The gate reads the process environment, so revoking it takes effect when the process restarts. */
  public Summary runOnce(){
+  stateKept=true;
   if(gate.authorizationRef().isEmpty())return new Summary(true,0,0,0,0,0);
   int captured=0;int[] totals=new int[4];
   for(Scope s:scopes){
@@ -88,7 +92,7 @@ public final class FeedRelay {
      if(rows.isEmpty())break;
      for(Row r:rows){if(gate.authorizationRef().isEmpty())break;deliver(s,r,totals);}
     }
-   }catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}
+   }catch(SQLException e){stateKept=false;report(s,"RELAY_STATE_UNAVAILABLE");}
    if(prescribers!=null)prescribers.tell(this,s);
   }
   return new Summary(false,captured,totals[0],totals[1],totals[2],totals[3]);
@@ -175,7 +179,7 @@ public final class FeedRelay {
    }
   });
  }
- private void markCaptureQuietly(Scope s,String error){try{markCapture(s,error);}catch(SQLException e){report(s,"RELAY_STATE_UNAVAILABLE");}}
+ private void markCaptureQuietly(Scope s,String error){try{markCapture(s,error);}catch(SQLException e){stateKept=false;report(s,"RELAY_STATE_UNAVAILABLE");}}
 
  // ---------------------------------------------------------------- delivery
  record Row(UUID eventId,String kind,UUID orderRef,Long orderVersion,UUID dispenseId,int attempts,Instant occurredAt){}

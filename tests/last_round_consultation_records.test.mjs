@@ -20,7 +20,10 @@ test("a recorded death closes the portal access and a correction opens it, as a 
 });
 test("a critical scan is told to the doctor who answers for the stay now, not only to the one who asked",()=>{
  const relay=read(CC+"imaging/ImagingAlertRelay.java");
- assert.match(relay,/doctorsOnly=FINDING\.equals\(e\.eventType\(\)\)\|\|sentBack\|\|unreported;/);
+ // The doctors also hear when a report with a critical finding is sent back for correction.
+ assert.match(relay,/doctorsOnly=FINDING\.equals\(e\.eventType\(\)\)\|\|sentBack\|\|unreported\|\|withdrawn;/);
+ assert.match(relay,/withdrawn=WITHDRAWN\.equals\(e\.eventType\(\)\)/);
+ assert.match(relay,/VisitDoctorReads\.withWard\(/);
  assert.match(relay,/if\(doctorsOnly\|\|REPORTS\.contains\(e\.eventType\(\)\)\)for\(var member:ward\(/);
  assert.match(relay,/!\(doctorsOnly&&member\.nurse\(\)\)/);
 });

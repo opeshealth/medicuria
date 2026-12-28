@@ -36,7 +36,7 @@ const en = {
  "err.coverage_gap": "Minimum coverage is not met for some shifts.", "err.insufficient_leave": "Not enough leave balance.", "err.hire_date_to_confirm": "The hire date is not known yet, so paid leave cannot be counted. Human Resources enter it first.", "err.currency_mismatch": "Contract and rule currencies differ.",
  "err.invalid_rule_set": "The rule set is not valid. See the problems listed.", "err.invalid_account": "Only a vault token reference is accepted, never an account number.",
  "err.invalid_confirmation": "The confirmation evidence is incomplete.", "err.reconciliation_incomplete": "Not every employee is confirmed with a matching amount yet.",
- "err.invalid_pagination": "Invalid page request.", "err.malformed_request": "The request was not understood.", "err.hr_unavailable": "The HR service is temporarily unavailable.",
+ "err.invalid_pagination": "Invalid page request.", "err.malformed_request": "The request was not understood.", "err.hr_answer_lost": "We do not know yet whether it was saved. Press again: it will not be recorded twice.", "err.hr_unavailable": "The HR service is temporarily unavailable.",
  "code.REST": "Not enough rest between shifts", "code.OVERLAP": "Overlapping shifts", "code.GAP": "Coverage below minimum", "code.OVERTIME_NOT_AUTHORIZED": "Overtime not authorised",
  "code.RECORD": "Approved record", "code.RECALCULATE_RUN": "Recalculate the payroll run", "code.ATTENDANCE_OVERLAP": "Overlapping attendance",
  "code.NO_ACCOUNT": "No payment account", "code.NO_PAYABLE_STAFF": "No payable staff", "code.AWAITING_CONFIRMATION": "Waiting for external confirmation",
@@ -88,7 +88,7 @@ const en = {
  "err.invalid_department_role": "Choose member, head of department or assistant head.",
  "err.invalid_department_head": "This person cannot be named head of this department.",
  "err.invalid_department_assistant": "This person cannot be named assistant head of this department.",
- "err.invalid_field": "One of the answers is not valid. Check the dates and the times.", "err.work_date_required": "Give the day.", "err.staff_record_not_linked": "Your account is not linked to a staff record yet.",
+ "err.invalid_field": "One of the answers is not valid. Check the dates and the times.", "err.work_date_required": "Give the day.", "err.staff_record_not_linked": "Your account is not linked to a staff record yet.", "err.card_signing_not_configured": "Staff cards are not set up here yet. Ask the system administrator.",
  "err.invalid_transfer": "The department or the position is not valid for this person.",
  "err.second_person_no_account": "Another person must approve this. One person alone can do it only when your own staff file and this file both have a linked account, so that nobody approves their own.",
  "err.decider_is_subject": "Nobody decides about themselves. Another person must do this.",
@@ -188,14 +188,14 @@ const fr: Record<Key, string> = {
  "err.coverage_gap": "La couverture minimale n’est pas atteinte pour certaines vacations.", "err.insufficient_leave": "Solde de congés insuffisant.", "err.hire_date_to_confirm": "La date d’embauche n’est pas encore connue : les congés payés ne peuvent pas être calculés. Les Ressources humaines la saisissent d’abord.", "err.currency_mismatch": "Les devises du contrat et des règles diffèrent.",
  "err.invalid_rule_set": "Le jeu de règles n’est pas valide. Voir les problèmes listés.", "err.invalid_account": "Seule une référence de jeton du coffre est acceptée, jamais un numéro de compte.",
  "err.invalid_confirmation": "La preuve de confirmation est incomplète.", "err.reconciliation_incomplete": "Tous les employés ne sont pas encore confirmés avec un montant exact.",
- "err.invalid_pagination": "Demande de page invalide.", "err.malformed_request": "La requête n’a pas été comprise.", "err.hr_unavailable": "Le service RH est temporairement indisponible.",
+ "err.invalid_pagination": "Demande de page invalide.", "err.malformed_request": "La requête n’a pas été comprise.", "err.hr_answer_lost": "Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois.", "err.hr_unavailable": "Le service RH est temporairement indisponible.",
  "code.REST": "Repos insuffisant entre vacations", "code.OVERLAP": "Vacations qui se chevauchent", "code.GAP": "Couverture sous le minimum", "code.OVERTIME_NOT_AUTHORIZED": "Heures supplémentaires non autorisées",
  "code.RECORD": "Enregistrement approuvé", "code.RECALCULATE_RUN": "Recalculez le lot de paie", "code.ATTENDANCE_OVERLAP": "Présences qui se chevauchent",
  "code.NO_ACCOUNT": "Aucun compte de paiement", "code.NO_PAYABLE_STAFF": "Aucun agent à payer", "code.AWAITING_CONFIRMATION": "En attente de confirmation externe",
  "code.AMOUNT_MISMATCH": "Le montant confirmé diffère", "code.PAYMENT_FAILED": "Paiement échoué", "code.NO_INSTRUCTION": "Aucun paiement ordonné",
  "code.STAFF": "Agent", "code.BEFORE_LAST_CHANGE": "Avant le dernier changement", "code.BEFORE_HIRE": "Avant la date d’embauche", "code.REHIRE_NOT_AFTER_TERMINATION": "La réembauche doit suivre la fin du contrat",
  "code.TOO_FAR_AHEAD": "Trop lointain", "code.OUTSIDE_PERIOD": "Hors de la période du planning", "code.SHIFT_RETIRED": "Ce poste est retiré. Choisissez-en un autre ou remettez-le d’abord en usage", "code.ON_APPROVED_LEAVE": "En congé approuvé", "code.STAFF_NOT_ACTIVE": "L’agent n’est pas actif",
- "enum.staff.ONBOARDING": "Accueil", "enum.staff.ACTIVE": "Actif", "enum.staff.SUSPENDED": "Suspendu", "enum.staff.TERMINATED": "Terminé",
+ "enum.staff.ONBOARDING": "En intégration", "enum.staff.ACTIVE": "Actif", "enum.staff.SUSPENDED": "Suspendu", "enum.staff.TERMINATED": "Terminé",
  "enum.kind.ACTIVATE": "Activer", "enum.kind.SUSPEND": "Suspendre", "enum.kind.REINSTATE": "Réintégrer", "enum.kind.TRANSFER": "Muter", "enum.kind.TERMINATE": "Mettre fin", "enum.kind.REHIRE": "Réembaucher",
  "enum.change.REQUESTED": "En attente d’approbation", "enum.change.SCHEDULED": "Programmé", "enum.change.APPLIED": "Appliqué", "enum.change.REJECTED": "Refusé",
  "enum.contract.DRAFT": "Brouillon", "enum.contract.ACTIVE": "Actif", "enum.contract.SUPERSEDED": "Remplacé", "enum.contract.ENDED": "Terminé", "enum.contract.REJECTED": "Refusé",
@@ -237,7 +237,7 @@ const fr: Record<Key, string> = {
  "err.invalid_department_role": "Choisissez membre, chef de service ou adjoint.",
  "err.invalid_department_head": "Cette personne ne peut pas être nommée chef de ce service.",
  "err.invalid_department_assistant": "Cette personne ne peut pas être nommée adjoint au chef de ce service.",
- "err.invalid_field": "Une des réponses n’est pas valable. Vérifiez les dates et les heures.", "err.work_date_required": "Indiquez le jour.", "err.staff_record_not_linked": "Votre compte n’est pas encore associé à un dossier du personnel.",
+ "err.invalid_field": "Une des réponses n’est pas valable. Vérifiez les dates et les heures.", "err.work_date_required": "Indiquez le jour.", "err.staff_record_not_linked": "Votre compte n’est pas encore associé à un dossier du personnel.", "err.card_signing_not_configured": "Les cartes professionnelles ne sont pas encore configurées ici. Demandez à l’administrateur du système.",
  "err.invalid_transfer": "Le service ou le poste n’est pas valable pour cette personne.",
  "err.second_person_no_account": "Une autre personne doit approuver. Une seule personne ne suffit que si votre propre dossier et celui-ci ont chacun un compte lié, pour que personne n’approuve le sien.",
  "err.decider_is_subject": "Personne ne décide pour soi-même. Une autre personne doit le faire.",
@@ -310,6 +310,8 @@ export function detectLang(stored: string | null | undefined, navigatorLang: str
  return navigatorLang?.toLowerCase().startsWith("fr") ? "fr" : "en";
 }
 export function errorKey(code: string): Key {
+ // A save whose answer was lost in another service that these pages use (access requests) has the same words.
+ if (/(?:^|_)answer_lost$/.test(code)) return "err.hr_answer_lost";
  const key = `err.${code}` as Key;
  return key in en ? key : "err.generic";
 }

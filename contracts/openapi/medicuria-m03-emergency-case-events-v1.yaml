@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M03 emergency case events
-  version: 1.2.0
+  version: 1.3.0
   description: >-
     The steps of an emergency case drawn in 10-emergency.html: arrival mode, list stage (Treatment, Observation, Leaving), observation bed,
     observation review, outcome and documents, the per-casualty timeline, and the department board (observation beds in use, arrivals by mode,
@@ -37,11 +37,12 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [since, cases, casesNotShown, arrivalsByMode, outcomesBySex, observationBedsInUse, deaths, deathsNotShown]
+                required: [since, cases, casesNotShown, consentUnanswered, arrivalsByMode, outcomesBySex, observationBedsInUse, deaths, deathsNotShown]
                 properties:
                   since: {type: string, format: date-time}
                   cases: {type: array, items: {$ref: "#/components/schemas/CaseState"}}
                   casesNotShown: {type: integer, minimum: 0}
+                  consentUnanswered: {type: integer, minimum: 0, description: "Patients of the cases and deaths not shown only because the consent check gave no answer. Never says who they are."}
                   arrivalsByMode: {type: object, additionalProperties: {type: integer, minimum: 0}, description: Arrival mode code to count of today's arrivals}
                   outcomesBySex:
                     type: object
@@ -312,3 +313,4 @@ components:
         handoverSentBy: {type: [string, "null"], format: uuid}
         handoverAcceptedAt: {type: [string, "null"], format: date-time}
         mortuarySentAt: {type: [string, "null"], format: date-time}
+        observationPlan: {type: [string, "null"], description: "The plan written with the observation bed, while in observation without an outcome"}

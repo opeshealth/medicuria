@@ -11,6 +11,7 @@ import type {Key} from "../../lib/ops-lang/i18n";
 import {MaintenancePolicyForm} from "./MaintenancePolicyForm";
 import {MaintenancePlans} from "./MaintenancePlans";
 import {useMaintenanceChoice} from "./hospital-choices";
+import {readAgain} from "../../lib/facility-configuration/api";
 
 /**
  * Read-only preventive-maintenance views mounted on the EXISTING M23 canonical screens (no new route or screen):
@@ -42,10 +43,12 @@ const WORDS:Record<string,{en:string;fr:string}>={
  source:{en:"Source",fr:"Origine"},asset:{en:"Asset",fr:"Équipement"},unnamed:{en:"Unnamed work order",fr:"Ordre de travail sans titre"},
 };
 export function word(code:unknown,lang:string){const known=WORDS[String(code)];return known?known[lang==="fr"?"fr":"en"]:stateLabel(text(code),lang);}
-async function get<T>(path:string):Promise<T>{
+/** A reading that came too late is asked once more by itself; a refusal or another answer is not. */
+const get=<T,>(path:string)=>readAgain(()=>getOnce<T>(path),e=>[0,502,503,504].includes((e as {status?:number}).status??0)&&!(e as {denied?:boolean}).denied);
+async function getOnce<T>(path:string):Promise<T>{
  const res=await fetch(base+path,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
  if(res.status===401||res.status===403)throw Object.assign(new Error("denied"),{denied:true});
- if(!res.ok)throw new Error("unavailable");
+ if(!res.ok)throw Object.assign(new Error("unavailable"),{status:res.status});
  return await res.json() as T;
 }
 function text(value:unknown){return value===null||value===undefined?"—":String(value);}

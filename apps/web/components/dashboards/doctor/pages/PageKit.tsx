@@ -74,11 +74,11 @@ export function TodayChip({lang}:{lang:Lang}){
 
 /** The drawn patient cell: the name in bold, and under it "Female · 34 years" (or the record number when the server sends one). */
 export function WhoCell({who,lang,line}:{who:PatientIdentity|undefined;lang:Lang;line?:string|null}){
- const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"");
+ const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"");
  return <span className={drawnMore.who}><b className={k.name}>{patientLabel(who?{...who,age:null}:undefined,lang)}</b>{facts&&<small>{facts}</small>}</span>;
 }
 
-export type Tone="urgent"|"warning"|"good"|"info"|"neutral";
+export type Tone="critical"|"urgent"|"warning"|"good"|"info"|"neutral";
 export function Pill({tone,children}:{tone:Tone;children:ReactNode}){return <span className={drawn.pill} data-tone={tone}>{children}</span>;}
 
 /** A tile figure with no read behind it: the words in place of the figure, never a zero. */

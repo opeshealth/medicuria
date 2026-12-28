@@ -14,6 +14,7 @@ import {DwCard,DwKv,DwPill,DwWho} from "../dw/Dw";
 import {fmtDay,fmtTime} from "../ui";
 import {monthDays,payHome,runPeriod,runTone,type RuleSet,type Adjustment,type Line,type Period,type Run} from "./data";
 import {componentsDoc,payslipDoc,registerDoc,summaryDoc} from "./docs";
+import {journalDoc,type JournalData} from "./printouts";
 import {Acts,ActionFail,Alert,Crumb,Failed,Kpis,Loading,M24,NotConnected,PayBtn,PayForm,PayHead,PayList,Timeline,useApi,useCommand,usePay,refusal,type FieldSpec,type Page,type PayRow,type TimelineItem} from "./kit";
 import {payHref} from "./routes";
 import {itemName,notInstructed} from "../../../lib/hr/pay-items";
@@ -174,7 +175,8 @@ export function RunDetail({id}:{id:string}){
     <PayBtn label={t("doc.register")} icon={Book} onClick={()=>prev.open(registerDoc(lang,r))}/>
     <PayBtn label={t("doc.summary")} icon={Printer} onClick={()=>prev.open(summaryDoc(lang,r))}/>
     <PayBtn label={t("doc.components")} icon={Receipt} reason={comp?null:t("doc.noComponents")} onClick={()=>comp&&prev.open(comp)}/>
-    <PayBtn label={t("doc.entry")} icon={Notebook} reason={t("doc.entryOff")}/>
+    <PayBtn label={t("doc.entry")} icon={Notebook} reason={paid?null:t("run.afterApproval")} busy={cmd.busy}
+     onClick={()=>void cmd.run(()=>call<JournalData>("GET",`runs/${r.id}/journal`),d=>prev.open(journalDoc(lang,d)))}/>
    </div></DwCard>
   {file&&<p><button type="button" className="button-secondary b" onClick={()=>downloadCsv(file)}><FileDown aria-hidden="true"/><span>{t("run.download")}: {file.filename}</span></button></p>}
   {paid&&<PayBtn kind="p" label={t("run.payFiles")} icon={Landmark} href={payHref("payments",r.id)}/>}

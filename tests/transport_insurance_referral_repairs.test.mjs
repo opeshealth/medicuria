@@ -14,6 +14,7 @@ registerHooks({resolve(spec,ctx,next){
  return next(spec,ctx);
 }});
 const {TRANSPORT}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
+const {vehicleDatesPassed}=await import("../apps/web/components/drawn-support/register/connect-transport.ts");
 const {withCases}=await import("../apps/web/components/drawn-support/register/connect-cases.ts");
 const REQ="11111111-1111-4111-8111-111111111111",ASN="22222222-2222-4222-8222-222222222222",TRP="33333333-3333-4333-8333-333333333333";
 const request={id:REQ,screen:"trequest",status:"PROGRESS",version:2,source:"REGISTER",fields:{f1:"Ward B",f2:"Regional hospital",f3:"Oxygen, stretcher",f4:"14:30",f5:"Nurse on ward B",f6:"Yes"}};
@@ -53,6 +54,17 @@ test("the history speaks in the drawing's words, never in codes",async()=>{
  answers={["registers/cases/"+REQ+"/steps"]:[{step:"a0",from_status:"NEW",to_status:"PROGRESS",actor_id:"x",occurred_at:"2026-12-24T10:00:00Z"}]};
  const d=await TRANSPORT.trequest.detail(row(request));
  assert.match(d.log[0].what.en,/^Accept/);assert.match(d.log[0].what.fr,/^Accepter/);assert.doesNotMatch(d.log[0].what.en,/NEW|PROGRESS/);
+});
+test("a vehicle whose insurance ended or whose service is overdue is warned about with its dates, and still offered",async()=>{
+ assert.equal(vehicleDatesPassed({f2:"2026-12-27",f3:""},"2026-12-27"),undefined,"the last day still counts");
+ assert.equal(vehicleDatesPassed({f2:"2026-12-01",f3:"2026-11-15"},"2026-12-27").en,"the insurance ended on 01/12/2026 and the service was due on 15/11/2026");
+ answers={board:{trips:[],vehicles:[]},"registers/trequest":[],"registers/assign":[],vehicles:[{registration:"LT 9",status:"ACTIVE",kind:"AMBULANCE",vehicleId:"w",insuranceUntil:"2020-01-01",nextServiceOn:"2099-01-01"}]};
+ const c=(await TRANSPORT.assign.read()).ctx.choices.f1.list[0];
+ assert.match(c.warn.en,/insurance ended on 01\/01\/2020\.$/);assert.match(c.warn.fr,/assurance a pris fin/);
+ // The page of the vehicle says it too; a vehicle with good dates has no warning.
+ answers.vehicles.push({registration:"LT 10",status:"ACTIVE",kind:"UTILITY",vehicleId:"y",insuranceUntil:"2099-01-01",nextServiceOn:"2099-01-01"});
+ const [old,good]=(await TRANSPORT.fleet.read()).rows;
+ assert.match(old.warning.text.en,/insurance ended on 01\/01\/2020/);assert.match(old.warning.text.fr,/assurance a pris fin/);assert.equal(good.warning,undefined);
 });
 test("a request that waits opens the assignment form filled in, and the vehicle is offered from the fleet",async()=>{
  answers={board:{trips:[],vehicles:[]},"registers/trequest":[request],"registers/assign":[],
@@ -258,6 +270,13 @@ test("a request for transport starts with the signed-in person as requester; a w
  const lost=new RegExp(/ANSWER_LOST=\/(.+)\/;/.exec(app)[1]);
  for(const x of ["operations_upstream_unavailable","operations_unavailable","insurance_unavailable"])assert.ok(lost.test(x),x);
  for(const x of ["vehicles_unavailable","trips_unavailable"])assert.ok(!lost.test(x),x);
+ // The code a save really gets when its answer is lost comes before the words "You are offline. Nothing was saved." (27 December: said of a saved vehicle).
+ const says=app.slice(app.indexOf("function refusalText("),app.indexOf("const patientField"));
+ assert.ok(says.indexOf("LOST_CODE.test(res.error)")>0&&says.indexOf("LOST_CODE.test(res.error)")<says.indexOf("r.offline"));
+ // Offline before the press: nothing is sent, in the form and on a one-press button; a file whose answer was lost may be stored.
+ assert.equal(app.split("if(navigator.onLine===false)").length-1,2);assert.match(says,/res\.error==="offline"\|\|typeof navigator!=="undefined"&&navigator\.onLine===false\)\)return r\.offline/);
+ const cut=globalThis.fetch;globalThis.fetch=async()=>{throw new TypeError("Failed to fetch");};
+ try{assert.equal((await TRANSPORT.fleet.create({f0:"LT 1",f1:"Ambulance",f2:"2099-01-01",f3:"2099-01-01"})).error,"operations_answer_lost");}finally{globalThis.fetch=cut;}
 });
 
 test("the limit of the insurer's answer is shown on the tracking list, and a patient without a readable name keeps the number",()=>{
@@ -356,4 +375,19 @@ test("the claim page names a second person for the insurer's answer and the writ
  for(const key of ["claim_payment_answer_second_person","claim_write_off_second_person"])assert.ok(page.includes('second("'+key+'")'),key);
  assert.match(page,/asked\?\.own_decision_allowed===true\?/);
  for(const x of [...page.matchAll(/two(?:Answer|WriteOff)===(?:true|false)\?("[^"]+")/g),...page.matchAll(/:("[^"]+unless your hospital lets one person do both\.")/g)])assert.ok(words.includes(x[1]+":"),x[1]);
+});
+test("a read as long as its limit is marked as cut, also when only some of its rows stand in the register",async()=>{
+ const {INSURANCE}=await import("../apps/web/components/drawn-support/register/connect-insurance.ts"),kept=globalThis.fetch;
+ const claims=n=>Array.from({length:n},(_,i)=>({id:String(i).padStart(8,"0")+"-1111-4111-8111-111111111111",status:i%3?"SUBMITTED":"DRAFT",total_minor:1}));
+ try{
+  for(const [n,cut] of [[100,true],[99,false]]){
+   globalThis.fetch=async url=>/\/claims(\?|$)/.test(String(url))&&!/registers/.test(String(url))?Response.json(claims(n)):Response.json([]);
+   const r=await INSURANCE.submissions.read();assert.equal(r.phase,"ready");assert.ok(r.rows.length&&r.rows.length<n);assert.equal(!!r.cut,cut);
+  }
+ }finally{globalThis.fetch=kept;}
+ const trips=n=>Array.from({length:n},(_,i)=>({trip_id:String(i),status:i%2?"DISPATCHED":"REQUESTED"}));
+ for(const [n,cut] of [[50,true],[49,false]]){
+  answers={board:{trips:trips(n),vehicles:[]},"registers/trips":[],"registers/assign":[]};
+  assert.equal(!!(await TRANSPORT.trips.read()).cut,cut);
+ }
 });

@@ -725,6 +725,7 @@
     "m12.acquisition.machineRequired": "machineRequired",
     "m12.display.dateLocale": "dateLocale",
     "m12.workflow.unreportedAlertMinutes": "unreportedAlertMinutes",
+    "m12.workflow.unreportedLookBackDays": "unreportedLookBackDays",
     "m12.workflow.vettingRequired": "vettingRequired",
     "m12.workflow.criticalAckMinutes": "ackMinutes",
     "m12.workflow.criticalEscalationRole": "escalateToRoleCode"
@@ -791,6 +792,14 @@
       "type": "integer",
       "min": 0,
       "max": 1440
+     },
+     {
+      "name": "unreportedLookBackDays",
+      "labelEn": "Days back a scan without a report is still told to the doctor",
+      "labelFr": "Jours en arrière où un examen sans compte rendu est encore signalé au médecin",
+      "type": "integer",
+      "min": 1,
+      "max": 30
      },
      {
       "name": "ackMinutes",
@@ -942,6 +951,41 @@
       "labelFr": "Imprimer la lettre depuis chaque ligne des listes de références du médecin",
       "type": "boolean",
       "currentPath": "settings.key=referral_letter_on_each_row.value"
+     },
+     {
+      "name": "reason",
+      "labelEn": "Reason for the change",
+      "labelFr": "Motif de la modification",
+      "type": "text",
+      "required": true,
+      "min": 3,
+      "max": 300
+     }
+    ],
+    "scopeHeader": "X-Referral-Scope"
+   }
+  },
+  {
+   "settings": {
+    "handover_requests_transport": "settings.key=handover_requests_transport.value"
+   },
+   "read": "/api/referrals/proxy/register-settings",
+   "write": {
+    "path": "/api/referrals/proxy/register-setting-propose",
+    "secondPersonFrom": "changesNeedSecond",
+    "fixed": {
+     "key": "handover_requests_transport"
+    },
+    "mayPath": "canEdit",
+    "whoEn": "Your job can see this value, not change it.",
+    "whoFr": "Votre poste peut voir cette valeur, pas la modifier.",
+    "fields": [
+     {
+      "name": "value",
+      "labelEn": "A departure handover asks the transport desk for a vehicle",
+      "labelFr": "La remise d’un patient au départ demande un véhicule au service de transport",
+      "type": "boolean",
+      "currentPath": "settings.key=handover_requests_transport.value"
      },
      {
       "name": "reason",
@@ -3435,6 +3479,7 @@
     "m13.counselling.requiredFor",
     "m13.counselling.blocksHandover",
     "m13.queue.prescriptionGroupMinutes",
+    "m13.stock.expiryWarningDays",
     "m13.dispensing.partialReasonRequired",
     "m13.dispensing.partialReasons",
     "m13.dispensing.medicinesWaitForPayment",

@@ -9,6 +9,9 @@
  */
 import {csrfHeader,uuid} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
+import {answerCode,LOST_CODE} from "../../../../lib/answer-lost";
+import {answerLostText,serverMessage} from "../../../../lib/clinical/server-message";
+import {readTwice} from "../../../../lib/read-again.mjs";
 
 export type AdtFlags={
  admissionRequested:boolean;admissionApproved:boolean;bedProposed:boolean;
@@ -18,8 +21,13 @@ export type CommandOutcome={ok:true;revision:number}|{ok:false;status:number;cod
 
 const base=(patient:string,encounter:string)=>"/api/clinical/longitudinal/"+patient.toLowerCase()+"/"+encounter.toLowerCase();
 
-/** Reads the visit summary the commands fence on: revision, stage and (when sent) the ADT flags. */
+/** Reads the visit summary the commands fence on: revision, stage and (when sent) the ADT flags. A read without an answer is asked once more; the
+ * command that follows it is still sent once. */
 export async function readEncounterSummary(patient:string,encounter:string):Promise<EncounterSummary|Extract<CommandOutcome,{ok:false}>>{
+ const r=await readTwice(async()=>{const value=await readSummaryOnce(patient,encounter);return {status:"revision" in value?200:value.status,value};});
+ return r.value;
+}
+async function readSummaryOnce(patient:string,encounter:string):Promise<EncounterSummary|Extract<CommandOutcome,{ok:false}>>{
  if(!uuid.test(patient)||!uuid.test(encounter))return {ok:false,status:400,code:"invalid_ids",words:""};
  try{
   const r=await fetch(base(patient,encounter)+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
@@ -44,8 +52,26 @@ export function commandLedger():CommandLedger{
  return {id:key=>{let v=kept.get(key);if(!v){v=uuidV4();kept.set(key,v);}return v;},done:key=>{kept.delete(key);}};
 }
 
-/** One encounter command (adt-commands or the note commands route), fenced on the summary revision. */
+/** Commands whose answer was lost, by visit, person and content. The service refuses an old command id under another revision, and callers read the visit again
+ *  before a retry, so the first revision is kept beside the id. In memory only; after a quarter of an hour the same words are a new act (as in lib/answer-lost.ts). */
+const unanswered=new Map<string,{revision:number;commandId:string;until:number}>();
+const KEEP_MS=15*60_000;
+
+/** One encounter command (adt-commands or the note commands route), fenced on the summary revision. The same command after a lost answer is the first one again. */
 export async function postEncounterCommand(patient:string,encounter:string,route:"adt-commands"|"commands",operation:string,
+ inputs:Record<string,string>,revision:number,commandId:string):Promise<CommandOutcome>{
+ const intent=(csrfHeader()["x-synq-ops-csrf"]??"")+" "+base(patient,encounter)+"/"+route+" "+operation+" "+JSON.stringify(inputs),kept=unanswered.get(intent);
+ const first=kept&&kept.until>Date.now()?kept:null;
+ let sent=first??{revision,commandId},out=await sendEncounterCommand(patient,encounter,route,operation,inputs,sent.revision,sent.commandId);
+ // The first one never arrived (a saved one is answered again, whatever the revision is now) and the visit moved on: it goes as a new command on the visit as it is.
+ if(first&&!out.ok&&out.status===409&&first.revision!==revision){unanswered.delete(intent);sent={revision,commandId:commandId===first.commandId?uuidV4():commandId};out=await sendEncounterCommand(patient,encounter,route,operation,inputs,sent.revision,sent.commandId);}
+ if(!out.ok&&LOST_CODE.test(out.code))unanswered.set(intent,{...sent,until:first?.until??Date.now()+KEEP_MS});
+ // Signing in again is no answer to the command: it stays kept.
+ else if(out.ok||out.status!==401)unanswered.delete(intent);
+ return out;
+}
+
+async function sendEncounterCommand(patient:string,encounter:string,route:"adt-commands"|"commands",operation:string,
  inputs:Record<string,string>,revision:number,commandId:string):Promise<CommandOutcome>{
  try{
   const r=await fetch(base(patient,encounter)+"/"+route,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
@@ -54,9 +80,11 @@ export async function postEncounterCommand(patient:string,encounter:string,route
   let body:{revision?:unknown;code?:unknown;error?:unknown}|null=null;
   try{body=await r.json();}catch{body=null;}
   if(r.status===200&&body&&Number.isSafeInteger(body.revision))return {ok:true,revision:body.revision as number};
-  const code=typeof body?.code==="string"?body.code:typeof body?.error==="string"?body.error:"request_failed";
-  return {ok:false,status:r.status,code,words:code};
- }catch{return {ok:false,status:0,code:"unavailable",words:"unavailable"};}
+  // A gateway page without a code, or a success that cannot be read: sent, and not known (lib/answer-lost.ts).
+  const said=typeof body?.code==="string"?body.code:typeof body?.error==="string"?body.error:r.status>=500||r.ok?"clinical_unavailable":"request_failed",code=answerCode("clinical","POST",route,said);
+  return {ok:false,status:r.ok?503:r.status,code,words:code};
+  // Sent and not answered: it may be saved (lib/answer-lost.ts). The ledger keeps the command id, so the next press is the same command.
+ }catch{return {ok:false,status:0,code:"clinical_answer_lost",words:"clinical_answer_lost"};}
 }
 
 /** Reads the summary, then sends one ADT command; the intent key keeps its id until the service answers. */
@@ -70,21 +98,26 @@ export async function adtCommand(patient:string,encounter:string,operation:strin
  return out;
 }
 
+/** Notes that exist on the visit and still wait for their text. */
+const started=new Set<string>();
 /**
  * Creates a note draft on the visit and writes its body (M05 note.create_draft + note.write_draft).
  * Returns the outcome of the last step; a refusal at either step is reported by the caller.
  */
 export async function createNoteDraft(patient:string,encounter:string,body:string,ledger:CommandLedger,noteId?:string):Promise<CommandOutcome&{noteId:string}>{
- const id=noteId??uuidV4();
+ // The note keeps its id for the same visit and text until it is written, so a press after a lost answer goes on with the same note and never starts a second one.
+ const noteKey=encounter+"|note|"+body,id=noteId??ledger.id(noteKey);
  const summary=await readEncounterSummary(patient,encounter);
  if(!("revision" in summary))return {...summary,noteId:id};
  const createKey=encounter+"|note.create_draft|"+id;
- const created=await postEncounterCommand(patient,encounter,"commands","note.create_draft",{noteId:id},summary.revision,ledger.id(createKey));
+ // Started by an earlier press whose writing failed or got no answer: the service refuses a second start of the same note, so only the writing is sent.
+ const created:CommandOutcome=started.has(id)?{ok:true,revision:summary.revision}:await postEncounterCommand(patient,encounter,"commands","note.create_draft",{noteId:id},summary.revision,ledger.id(createKey));
  if(!created.ok){if(created.status>=400&&created.status<500)ledger.done(createKey);return {...created,noteId:id};}
- ledger.done(createKey);
- const writeKey=encounter+"|note.write_draft|"+id+"|"+body.slice(0,200);
+ ledger.done(createKey);started.add(id);
+ const writeKey=encounter+"|note.write_draft|"+id+"|"+body;
  const written=await postEncounterCommand(patient,encounter,"commands","note.write_draft",{noteId:id,body},created.revision,ledger.id(writeKey));
  if(written.ok||(written.status>=400&&written.status<500))ledger.done(writeKey);
+ if(written.ok){ledger.done(noteKey);started.delete(id);}
  return {...written,noteId:id};
 }
 
@@ -94,11 +127,14 @@ export function refusedWords(code:string,lang:"en"|"fr"):string{
  const denied=lang==="fr"?"Votre rôle ne peut pas faire cette étape pour cette visite.":"Your role cannot do this step for this visit.";
  const conflict=lang==="fr"?"La visite a changé entre-temps ou n’est pas à l’étape requise. Relisez la visite, puis réessayez.":"The visit changed meanwhile or is not at the step this needs. Read the visit again, then try again.";
  const invalid=lang==="fr"?"Vérifiez ce que vous avez saisi.":"Check what you entered.";
+ if(LOST_CODE.test(code))return answerLostText(lang);
  switch(code){
   case "maker_checker_required":case "maker_checker_violation":case "separation_of_duties":return maker;
   case "permission_denied":case "forbidden":case "not_found":return denied;
   case "version_conflict":case "conflict":case "state_conflict":case "invalid_transition":case "task_state":return conflict;
   case "invalid_request":case "invalid_content":case "constraint_violation":return invalid;
-  default:return lang==="fr"?"L’enregistrement n’a pas été confirmé. Réessayez.":"The record was not confirmed. Try again.";
+  // A refusal with a reason of its own (a patient recorded as deceased, a consent) says that reason.
+  default:if(code&&code!=="unavailable")return serverMessage(code,lang);
+   return lang==="fr"?"L’enregistrement n’a pas été confirmé. Réessayez.":"The record was not confirmed. Try again.";
  }
 }

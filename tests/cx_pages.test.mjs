@@ -28,7 +28,7 @@ test("the drawing's own sheet (through Dw1) is the only styling of the drawn pag
  const sheet=readFileSync(path.join(root,"apps/web/styles/drawn/1-cashier-billing-finance.css"),"utf8");
  for(const sel of [".dw-1 .cx-head",".dw-1 .cx-kpi",".dw-1 .cx-chips",".dw-1 .cx-panel","#cx-preview .pv-bar"])assert.ok(sheet.includes(sel),sel);
  const css=read("cx-overrides.css");
- for(const sel of [".dw-1 .cx-chips button",".dw-1 #cx-preview",".dw-1 .mcv-bar"])assert.ok(css.includes(sel),sel);
+ assert.ok(css.includes(".dw-1 .cx-chips button"));assert.doesNotMatch(css,/#cx-preview|\.mcv/,"the preview of a paper is the one of components/print");
  assert.doesNotMatch(css,/box-shadow:(?!none)/,"flat: no shadows");
 });
 test("day totals come from the service's own sum, a used transaction number is named, and Reverse says why it cannot be used",()=>{

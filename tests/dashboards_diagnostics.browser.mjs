@@ -59,6 +59,11 @@ const MOCKS={
  "/api/blood-bank/proxy/units?state=RECEIVED&limit=200":[],
  "/api/blood-bank/proxy/units?state=ISSUED&limit=200":[{unitId:"u6",unitRef:"BU-0006",productCode:"RBC",groupCode:"A_NEG",state:"ISSUED",expiresAt:at(60*24*4),expired:false,reservation:{reactionOpen:true}}],
 };
+// The pharmacy's own medicines list and approved reorder levels: a medicine with a level and no batch at all is low.
+const OWN_LEVELS={
+ "/api/content/proxy/formulary?size=100&page=0":{items:[{id:"44444444-4444-4444-8444-444444444444",status:"APPROVED",productCode:"PARACETAMOL_500_TAB",productDisplayEn:"Paracetamol 500mg"}],total:1},
+ "/api/pharmacy/proxy/medicine-reference/active":{references:[{productCode:"PARACETAMOL_500_TAB",reorderLevel:50}]},
+};
 let context,checks=0;const saved=[];
 try{
  const loader=path.join(temporary,"loader.cjs"),css=path.join(temporary,"css.cjs"),link=path.join(temporary,"link.cjs"),entry=path.join(temporary,"entry.tsx");
@@ -79,7 +84,7 @@ try{
  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe"});
  context=await browser.newContext({locale:"en-GB"});
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(String(e)));
- let failMode=null;
+ let failMode=null,medicinesRead=false;
  await page.route("https://diagnostics.fixture/**",route=>{
   const url=new URL(route.request().url()),key=url.pathname+url.search;
   assert.equal(route.request().method(),"GET","the home only reads");
@@ -87,7 +92,7 @@ try{
   if(failMode==="off")return route.fulfill({status:503,contentType:"application/json",body:'{"error":"module_not_authorized"}'});
   if(failMode==="partial"&&url.pathname.endsWith("/queue"))return route.fulfill({status:503,contentType:"application/json",body:'{"error":"pharmacy_unavailable"}'});
   if(failMode==="partial"&&url.pathname.includes("/M22/"))return route.fulfill({status:403,contentType:"application/json",body:'{"error":"forbidden"}'});
-  const body=MOCKS[key];
+  const body=(failMode==="partial"&&medicinesRead?OWN_LEVELS[key]:undefined)??MOCKS[key];
   if(body===undefined)return route.fulfill({status:404,contentType:"application/json",body:'{"error":"route_denied"}'});
   return route.fulfill({contentType:"application/json",body:JSON.stringify(body)});
  });
@@ -169,8 +174,14 @@ try{
  assert.deepEqual([...new Set(await page.locator("[data-lab-kpi] strong").allInnerTexts())],["—"],"no figure from a failed read");checks+=4;await shot("laboratory-desktop-module-off");
  failMode="partial";await open("pharmacy","en",820);
  text=await page.locator("[data-diagnostics-home]").innerText();
- assert.match(text,/Could not be loaded\.\s*Try again/);assert.match(text,/Stores list: no access/);assert.doesNotMatch(text,/\(0\)/,"an unread queue is not counted as empty");assert.match(text,/INSULIN_RAPID_10ML/,"the pharmacy's own expired stock stays when the stores are closed to this role");assert.match(text,/Stop requests to act on/);checks+=3;
+ assert.match(text,/Could not be loaded\.\s*Try again/);assert.match(text,/Low Stock Items\s+—\s+No access to this list/,"without the reorder levels no figure is given");assert.doesNotMatch(text,/Store supplies|Nitrile gloves/,"closed stores show nothing");assert.doesNotMatch(text,/\(0\)/,"an unread queue is not counted as empty");assert.match(text,/INSULIN_RAPID_10ML/,"the pharmacy's own expired stock stays when the stores are closed to this role");assert.match(text,/Stop requests to act on/);checks+=4;
  await audit("pharmacy partial");await shot("pharmacy-desktop-partial-failure");
+ // Low stock is counted from the pharmacy's own medicines and levels, so closed stores no longer hide it.
+ medicinesRead=true;await open("pharmacy","en",820);
+ await page.waitForFunction(()=>/Low Stock Items\s+1\s/.test(document.querySelector("[data-diagnostics-home]")?.innerText??""));
+ text=await page.locator("[data-diagnostics-home]").innerText();
+ assert.match(text,/Paracetamol 500mg\s+0 units\s+Out/,"a medicine with a level and no batch is out");assert.doesNotMatch(text,/Store supplies|Nitrile gloves/);checks+=2;
+ medicinesRead=false;
  failMode=null;
  assert.deepEqual(errors,[],"no page errors");checks++;
  await browser.close();context=null;

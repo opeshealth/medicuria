@@ -40,7 +40,16 @@ public class Db {
  }
 
  /** Checks the database login and sets the scope for this transaction only, then runs op. A login that could bypass the row rules is refused. */
+ /** The hospital's time zone (M02, else the zone of the installation). Until it is installed, UTC. */
+ private FacilityZones zones=FacilityZones.fixed("");
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@Value("${medicuria.programmes.facility-zone:}")String facilityZone){zones(FacilityZones.programmes(facilityZone));}
+ void zones(FacilityZones z){zones=z;}
+ /** Today at the hospital. Inside {@link #scoped} the zone is already in memory. */
+ java.time.LocalDate today(Actor a){return java.time.LocalDate.ofInstant(clock.instant(),zone(a));}
+ java.time.ZoneId zone(Actor a){return zones.readOrUtc(a.cell(),a.facility());}
  public <T> T scoped(Actor actor,Supplier<T> op){
+  zone(actor);   // before the transaction: the answer may come from another service, and is then kept for a minute
   return Objects.requireNonNull(tx.execute(t->{
    // One round trip: the role check and the transaction-local scope together (they were 4 separate queries per transaction).
    java.util.Map<String,Object> gate=jdbc.queryForMap("SELECT (SELECT rolcanlogin AND NOT rolinherit AND NOT rolsuper AND NOT rolbypassrls AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS safe,current_user::text AS principal,"+

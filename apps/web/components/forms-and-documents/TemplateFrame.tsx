@@ -3,6 +3,7 @@
  * for every change. */
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {pageLang,serverMessage} from "../../lib/clinical/server-message";
+import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {LogIn,RefreshCw} from "lucide-react";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -22,13 +23,17 @@ function csrf(){
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
 export async function call<T>(path:string,init?:{method?:"POST";body?:unknown}):Promise<T>{
- const res=await fetch("/api/operations/proxy/"+path,{method:init?.method||"GET",credentials:"same-origin",cache:"no-store",
+ // A save whose answer was lost is refused as operations_answer_lost: it may be saved. Pressed again, it is the same command (lib/answer-lost.ts).
+ const method=init?.method??"GET",sent=init&&method!=="GET"?sameCommand("operations",method,path,init.body,""):null;
+ const refused=(code:string,status:number)=>{const error=answerCode("operations",method,path,code);sent?.settle(error);return new OperationsError(error,status);};
+ const asked=fetch("/api/operations/proxy/"+path,{method,credentials:"same-origin",cache:"no-store",
   headers:{"Accept":"application/json",...(init?{"Content-Type":"application/json","x-synq-ops-csrf":csrf()}:{})},
-  ...(init?{body:JSON.stringify(init.body)}:{})});
+  ...(init?{body:JSON.stringify(sent?sent.command.body:init.body)}:{})});
+ const res=sent?await asked.catch(()=>{throw refused("operations_unavailable",0);}):await asked;
  let value:unknown;
- try{value=await res.json();}catch{throw new OperationsError("operations_unavailable",res.status);}
- if(!res.ok)throw new OperationsError(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
- return value as T;
+ try{value=await res.json();}catch{throw refused("operations_unavailable",res.ok?503:res.status);}
+ if(!res.ok)throw refused(value&&typeof value==="object"&&"error" in value?String((value as {error:unknown}).error):"operations_unavailable",res.status);
+ sent?.settle(null);return value as T;
 }
 /** `call` with one command id per user intent (SY-13): a retry of the same action and content after a lost or failed answer repeats
  * the same command, so the service records it once; the id is dropped after a success. Callers put any commandId in the body. */

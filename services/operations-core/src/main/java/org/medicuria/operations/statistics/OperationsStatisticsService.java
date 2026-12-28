@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.medicuria.operations.Issue71ModuleGateFilter;
+import org.medicuria.operations.api.MoneyMovements;
 import org.medicuria.operations.domain.OperationWorkflow.Actor;
 import org.medicuria.operations.domain.WorkflowViolation;
 import org.medicuria.operations.statistics.StatResult.Counts;
@@ -39,16 +40,17 @@ public class OperationsStatisticsService {
  private final TransactionTemplate tx;
  private final String expectedRole;
  private final Predicate<String> moduleEnabled;
+ private final MoneyMovements money;
 
  @Autowired
- public OperationsStatisticsService(JdbcTemplate jdbc,PlatformTransactionManager manager,@Value("${medicuria.ops.db-runtime-role}") String expectedRole){
-  this(jdbc,manager,expectedRole,module->Issue71ModuleGateFilter.authorized(module,System::getenv));
+ public OperationsStatisticsService(JdbcTemplate jdbc,PlatformTransactionManager manager,@Value("${medicuria.ops.db-runtime-role}") String expectedRole,MoneyMovements money){
+  this(jdbc,manager,expectedRole,module->Issue71ModuleGateFilter.authorized(module,System::getenv),money);
  }
- public OperationsStatisticsService(JdbcTemplate jdbc,PlatformTransactionManager manager,String expectedRole,Predicate<String> moduleEnabled){
+ public OperationsStatisticsService(JdbcTemplate jdbc,PlatformTransactionManager manager,String expectedRole,Predicate<String> moduleEnabled,MoneyMovements money){
   this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.tx.setReadOnly(true);
   if(!"medicuria_operations_runtime".equals(expectedRole))
    throw new IllegalStateException("operations_db_role_must_be_least_privileged");
-  this.expectedRole=expectedRole;this.moduleEnabled=Objects.requireNonNull(moduleEnabled);
+  this.expectedRole=expectedRole;this.moduleEnabled=Objects.requireNonNull(moduleEnabled);this.money=Objects.requireNonNull(money);
  }
 
  /** The same scope binding as OperationsStore.scoped and BillingCore.scoped. */
@@ -123,6 +125,21 @@ public class OperationsStatisticsService {
   }
   List<Cell> out=new ArrayList<>();
   merged.forEach((b,n)->out.add(new Cell(b,n)));
+  return out;
+ }
+ /** One kind of money movement as report cells: for a count the total and each currency, for an amount each currency and, when there is one, each way of payment. */
+ private static List<Cell> moved(List<MoneyMovements.Sum> sums,MoneyMovements.Kind kind,boolean count){
+  Map<Map<String,String>,Long> by=new LinkedHashMap<>();
+  if(count)by.put(new TreeMap<>(),0L);
+  for(MoneyMovements.Sum s:sums){
+   if(s.kind()!=kind)continue;
+   long n=count?s.receipts():s.amountMinor();
+   if(count)by.merge(new TreeMap<>(),n,Long::sum);
+   by.merge(new TreeMap<>(Map.of("currency",s.currency())),n,Long::sum);
+   if(!count&&s.tender()!=null)by.merge(new TreeMap<>(Map.of("currency",s.currency(),"category",s.tender())),n,Long::sum);
+  }
+  List<Cell> out=new ArrayList<>();
+  by.forEach((b,n)->out.add(new Cell(b,n)));
   return out;
  }
  private static void counts(StatResult r,String indicator,List<Cell> cells){
@@ -299,12 +316,14 @@ public class OperationsStatisticsService {
     "Montant facturé pendant la période (date d'émission ; taxes comprises ; factures annulées exclues)",Unit.AMOUNT,Counts.MONEY)
    .indicator("finance.charges_posted_amount","Charges posted in the period (date of posting; after discount, tax included; reversed charges excluded; code: charge code; category: revenue account)",
     "Frais comptabilisés pendant la période (date de comptabilisation ; après remise, taxes comprises ; frais annulés exclus ; code : code de frais ; catégorie : compte de produits)",Unit.AMOUNT,Counts.MONEY)
-   .indicator("finance.payments_confirmed","Payments confirmed in the period (date of confirmation)",
-    "Paiements confirmés pendant la période (date de confirmation)",Unit.COUNT,Counts.EVENTS)
-   .indicator("finance.collected_amount","Amount collected in the period (date the payment was confirmed)",
-    "Montant encaissé pendant la période (date de confirmation du paiement)",Unit.AMOUNT,Counts.MONEY)
-   .indicator("finance.refunded_amount","Amount refunded in the period (date the refund was settled)",
-    "Montant remboursé pendant la période (date de règlement du remboursement)",Unit.AMOUNT,Counts.MONEY)
+   .indicator("finance.payments_confirmed","Payments on bills confirmed in the period (date of confirmation; a transfer marked as not received is left out)",
+    "Paiements de factures confirmés pendant la période (date de confirmation ; un virement déclaré non reçu est exclu)",Unit.COUNT,Counts.EVENTS)
+   .indicator("finance.collected_amount","Payments on bills received in the period (date the payment was confirmed; a transfer marked as not received is left out; deposits are given apart)",
+    "Paiements de factures reçus pendant la période (date de confirmation du paiement ; un virement déclaré non reçu est exclu ; les acomptes sont donnés à part)",Unit.AMOUNT,Counts.MONEY)
+   .indicator("finance.deposits_received_amount","Deposits received in the period (date of the receipt; not part of the payments on bills; category: way of payment)",
+    "Acomptes reçus pendant la période (date du reçu ; non compris dans les paiements de factures ; catégorie : mode de paiement)",Unit.AMOUNT,Counts.MONEY)
+   .indicator("finance.refunded_amount","Amount paid back in the period, from payments and from deposits (date the refund was settled)",
+    "Montant remboursé pendant la période, sur les paiements et sur les acomptes (date de règlement du remboursement)",Unit.AMOUNT,Counts.MONEY)
    .indicator("finance.discount_amount","Discounts on charges posted in the period (date of posting)",
     "Remises sur les frais comptabilisés pendant la période (date de comptabilisation)",Unit.AMOUNT,Counts.MONEY)
    .indicator("finance.exemptions_approved","Payment exemptions approved in the period (date of decision)",
@@ -314,16 +333,16 @@ public class OperationsStatisticsService {
    .indicator("finance.credits_approved","Payment credits approved in the period (date of decision)",
     "Crédits de paiement approuvés pendant la période (date de la décision)",Unit.COUNT,Counts.EVENTS)
    .indicator("finance.amount_by_payer_category","Amount invoiced in the period by who bears it, as the invoices stand at the time of reading (payer: SELF_PAY paid by the patient; "+
-    "the hospital's own category for each third-party payer share, THIRD_PARTY_UNMAPPED when the payer has no category; EXEMPTION, CREDIT or UNPAID for what is still owed, "+
+    "the hospital's own category for each third-party payer share, THIRD_PARTY_UNMAPPED when the payer has no category; CREDITED taken off by a credit note; EXEMPTION, CREDIT or UNPAID for what is still owed, "+
     "according to the approved coverage of the account)",
     "Montant facturé pendant la période selon qui le supporte, d'après l'état des factures au moment de la lecture (payeur : SELF_PAY payé par le patient ; "+
-    "la catégorie définie par l'hôpital pour chaque part de tiers payant, THIRD_PARTY_UNMAPPED lorsque le payeur n'a pas de catégorie ; EXEMPTION, CREDIT ou UNPAID pour ce qui reste dû, "+
+    "la catégorie définie par l'hôpital pour chaque part de tiers payant, THIRD_PARTY_UNMAPPED lorsque le payeur n'a pas de catégorie ; CREDITED annulé par un avoir ; EXEMPTION, CREDIT ou UNPAID pour ce qui reste dû, "+
     "selon la prise en charge approuvée du compte)",Unit.AMOUNT,Counts.MONEY)
    .indicator("finance.exemption_amount","Amount invoiced in the period and still owed, at the time of reading, on accounts with an approved exemption (an exemption has no amount of its own and writes off no debt)",
     "Montant facturé pendant la période et restant dû, au moment de la lecture, sur les comptes ayant une exonération approuvée (une exonération n'a pas de montant propre et n'efface aucune dette)",Unit.AMOUNT,Counts.MONEY)
-   .indicator("finance.outstanding_patient_amount","Amount owed by patients on issued invoices at the time of reading, whatever the date of issue (invoice total less payments and payer shares; "+
+   .indicator("finance.outstanding_patient_amount","Amount owed by patients on issued invoices at the time of reading, whatever the date of issue (invoice total less payments, payer shares and credit notes; "+
     "category: age band of the invoice in whole days since issue, for example DAYS_0_30)",
-    "Montant dû par les patients sur les factures émises au moment de la lecture, quelle que soit la date d'émission (total de la facture moins paiements et parts des tiers payants ; "+
+    "Montant dû par les patients sur les factures émises au moment de la lecture, quelle que soit la date d'émission (total de la facture moins paiements, parts des tiers payants et avoirs ; "+
     "catégorie : ancienneté de la facture en jours entiers depuis l'émission, par exemple DAYS_0_30)",Unit.AMOUNT,Counts.MONEY)
    .indicator("finance.outstanding_payer_amount","Amount allocated to third-party payers and not yet settled, on issued invoices at the time of reading, whatever the date of issue "+
     "(category: age band of the invoice in whole days since issue)",
@@ -358,12 +377,12 @@ public class OperationsStatisticsService {
    "AND x.status IN('POSTED','INVOICED') AND x.posted_at>=? AND x.posted_at<?";
   amounts(r,"finance.charges_posted_amount",grouped(charges,"COALESCE(sum(amt),0)",cur,List.of("service","code","category"),in),digits,active);
   amounts(r,"finance.discount_amount",grouped(charges,"COALESCE(sum(disc),0)",cur,List.of("service"),in),digits,active);
-  String payments="SELECT x.currency AS d_currency,x.tender_code AS d_category,x.amount_minor AS amt FROM "+S+"m19_payments x "+scope+
-   "AND x.status='CONFIRMED' AND x.resolved_at>=? AND x.resolved_at<?";
-  counts(r,"finance.payments_confirmed",grouped(payments,"count(*)",NONE,cur,in));
-  amounts(r,"finance.collected_amount",grouped(payments,"COALESCE(sum(amt),0)",cur,List.of("category"),in),digits,active);
-  amounts(r,"finance.refunded_amount",grouped("SELECT x.currency AS d_currency,x.amount_minor AS amt FROM "+S+"m19_refunds x "+scope+
-   "AND x.status='SETTLED' AND x.settled_at>=? AND x.settled_at<?","COALESCE(sum(amt),0)",cur,NONE,in),digits,active);
+  // Billing itself says what was received and paid back, by the rule of its own pages. It joins this read-only transaction.
+  List<MoneyMovements.Sum> sums=money.between(a,p.start(),p.end());
+  counts(r,"finance.payments_confirmed",moved(sums,MoneyMovements.Kind.BILL_PAYMENT,true));
+  amounts(r,"finance.collected_amount",moved(sums,MoneyMovements.Kind.BILL_PAYMENT,false),digits,active);
+  amounts(r,"finance.deposits_received_amount",moved(sums,MoneyMovements.Kind.DEPOSIT,false),digits,active);
+  amounts(r,"finance.refunded_amount",moved(sums,MoneyMovements.Kind.PAID_BACK,false),digits,active);
   // A revoked exemption was approved first (the only way to REVOKED is from APPROVED), so its approval still belongs to its decision date.
   counts(r,"finance.exemptions_approved",grouped("SELECT 1 AS one FROM "+S+"m19_coverages x "+scope+
    "AND x.kind='EXEMPTION' AND x.status IN('APPROVED','REVOKED') AND x.decided_at>=? AND x.decided_at<?","count(*)",NONE,NONE,in));
@@ -376,17 +395,17 @@ public class OperationsStatisticsService {
    "Montants restant dus par tranche d'ancienneté (le paramètre des tranches d'ancienneté de l'hôpital n'est pas une liste de 1 à 6 nombres entiers de jours croissants, de 1 à 3650 ; "+
    "les montants restant dus sont donnés sans tranche, et les factures non soldées depuis plus de 30 jours sont comptées dans la qualité)",Reason.NEEDS_HOSPITAL_DEFINITION);
   String owed="SELECT x.currency AS d_currency,"+(bands==null?"NULL":ageBandSql(bands))+" AS d_category,"+
-   "x.total_minor-x.paid_minor-x.payer_allocated_minor AS amt,x.payer_allocated_minor-x.payer_settled_minor AS payer FROM "+
-   S+"m19_invoices x CROSS JOIN LATERAL (SELECT floor(extract(epoch FROM (?::timestamptz-x.issued_at))/86400)::bigint AS age_days) g "+scope+"AND x.status='ISSUED'";
+   "x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor AS amt,x.payer_allocated_minor-x.payer_settled_minor AS payer FROM "+
+   S+"m19_invoices x CROSS JOIN LATERAL (SELECT ((?::timestamptz AT TIME ZONE ?)::date-(x.issued_at AT TIME ZONE ?)::date)::bigint AS age_days) g "+scope+"AND x.status='ISSUED'";
   List<String> byAge=bands==null?NONE:List.of("category");
-  Timestamp at=Timestamp.from(cutoff);
-  amounts(r,"finance.outstanding_patient_amount",grouped(owed,"COALESCE(sum(amt),0)",cur,byAge,at,a.cell(),a.facility()),digits,active);
-  amounts(r,"finance.outstanding_payer_amount",grouped(owed,"COALESCE(sum(payer),0)",cur,byAge,at,a.cell(),a.facility()),digits,active);
+  Timestamp at=Timestamp.from(cutoff);String day=p.zone().getId();
+  amounts(r,"finance.outstanding_patient_amount",grouped(owed,"COALESCE(sum(amt),0)",cur,byAge,at,day,day,a.cell(),a.facility()),digits,active);
+  amounts(r,"finance.outstanding_payer_amount",grouped(owed,"COALESCE(sum(payer),0)",cur,byAge,at,day,day,a.cell(),a.facility()),digits,active);
   amounts(r,"finance.payer_allocated_amount",grouped("SELECT x.currency AS d_currency,x.status AS d_status,x.amount_minor AS amt FROM "+S+"m19_payer_allocations x "+scope+
    "AND x.allocated_at>=? AND x.allocated_at<?","COALESCE(sum(amt),0)",cur,List.of("status"),in),digits,active);
   r.quality("finance.invoices_unsettled_over_30d","Invoices issued more than 30 days ago and not settled",
    "Factures émises depuis plus de 30 jours et non soldées",
-   one("SELECT count(*) FROM "+S+"m19_invoices x "+scope+"AND x.status='ISSUED' AND x.issued_at<?",a.cell(),a.facility(),Timestamp.from(cutoff.minus(Duration.ofDays(30)))));
+   one("SELECT count(*) FROM "+S+"m19_invoices x "+scope+"AND x.status='ISSUED' AND (?::timestamptz AT TIME ZONE ?)::date-(x.issued_at AT TIME ZONE ?)::date>30",a.cell(),a.facility(),at,day,day));
   r.quality("finance.charges_posted_not_invoiced_over_7d","Charges posted more than 7 days ago and never invoiced",
    "Frais comptabilisés depuis plus de 7 jours et jamais facturés",
    one("SELECT count(*) FROM "+S+"m19_charges x "+scope+"AND x.status='POSTED' AND x.posted_at<?",a.cell(),a.facility(),Timestamp.from(cutoff.minus(Duration.ofDays(7)))));
@@ -398,7 +417,7 @@ public class OperationsStatisticsService {
  public static final String PAYER_CATEGORIES_MODULE="M19",PAYER_CATEGORIES_KEY="statistics_payer_categories";
  private static final java.util.regex.Pattern CATEGORY=java.util.regex.Pattern.compile("[A-Z][A-Z0-9_]{1,39}");
  /** The names this service gives to the parts of an invoice that no third-party payer bears. A hospital category may not reuse one. */
- private static final List<String> OWN_PAYERS=List.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","THIRD_PARTY_UNMAPPED");
+ private static final List<String> OWN_PAYERS=List.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","CREDITED","THIRD_PARTY_UNMAPPED");
 
  /** Payer reference to hospital category. An entry that is not well formed, or that reuses a name of this service, is left out, so its payer stays unmapped and visible. */
  private Map<String,String> payerCategories(Actor a){
@@ -425,8 +444,11 @@ public class OperationsStatisticsService {
   for(String code:active)parts.put(code,new TreeMap<>());
   for(Cell c:grouped("SELECT x.currency AS d_currency,x.paid_minor AS amt "+issued+period,"COALESCE(sum(amt),0)",List.of("currency"),NONE,in))
    parts.computeIfAbsent(c.breakdown().get("currency"),k->new TreeMap<>()).merge("SELF_PAY",c.n(),Long::sum);
+  // Taken off the bill by a credit note: nobody bears it any more, and the parts still add up to the amount invoiced.
+  for(Cell c:grouped("SELECT x.currency AS d_currency,x.credited_minor AS amt "+issued+period,"COALESCE(sum(amt),0)",List.of("currency"),NONE,in))
+   parts.computeIfAbsent(c.breakdown().get("currency"),k->new TreeMap<>()).merge("CREDITED",c.n(),Long::sum);
   // At most one coverage of an account is approved at a time (m19_coverage_one_live); one that has run out covers nothing, as in the clearance check.
-  for(Cell c:grouped("SELECT x.currency AS d_currency,COALESCE(k.kind,'UNPAID') AS d_payer,x.total_minor-x.paid_minor-x.payer_allocated_minor AS amt "+issued+
+  for(Cell c:grouped("SELECT x.currency AS d_currency,COALESCE(k.kind,'UNPAID') AS d_payer,x.total_minor-x.paid_minor-x.payer_allocated_minor-x.credited_minor AS amt "+issued+
     "LEFT JOIN "+S+"m19_coverages k ON k.cell_id=x.cell_id AND k.facility_id=x.facility_id AND k.account_id=x.account_id AND k.status='APPROVED' AND k.valid_until>? "+period,
     "COALESCE(sum(amt),0)",List.of("currency","payer"),NONE,Timestamp.from(cutoff),in[0],in[1],in[2],in[3]))
    parts.computeIfAbsent(c.breakdown().get("currency"),k->new TreeMap<>()).merge(c.breakdown().get("payer"),c.n(),Long::sum);
@@ -441,7 +463,7 @@ public class OperationsStatisticsService {
   }
   if(parts.isEmpty()){r.notApplicable(key,Map.of());r.notApplicable(exempt,Map.of());}
   parts.forEach((currency,byPayer)->{
-   for(String own:List.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID"))byPayer.putIfAbsent(own,0L);
+   for(String own:List.of("SELF_PAY","EXEMPTION","CREDIT","UNPAID","CREDITED"))byPayer.putIfAbsent(own,0L);
    Map<String,String> total=Map.of("currency",currency);
    Integer d=digits.get(currency);
    if(d==null){r.missing(key,total);r.missing(exempt,total);return;}

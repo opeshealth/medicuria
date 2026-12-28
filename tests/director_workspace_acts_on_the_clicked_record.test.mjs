@@ -30,6 +30,8 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>React.createElement("a",p,children)};
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  // The sheets are laid out in a real browser only (one_print_engine.browser.mjs); here the words given to the paper are read.
+  if(name.endsWith("print/PrintPreview"))return {PrintPreview:()=>null,printDocument:doc=>{const p=document.createElement("p");p.textContent=JSON.stringify(doc);document.body.append(p);}};
   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{defaultCurrency:"XAF"},timeZone:"Africa/Douala"}),showTime:v=>String(v),showDateTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-23",facilityClock:()=>"08:00",facilityInstant:(d,t)=>d&&t?d+"T"+t+":00.000Z":null,showDate:v=>String(v)};
   if(name.startsWith(".")){
    const base=path.relative(root,path.resolve(path.dirname(file),name));
@@ -261,7 +263,7 @@ test("after a lost reply the second press sends exactly the first command, whate
  try{
   for(const [source,kind] of [["M22","STOCK_REQUEST"],["M21","REQUISITION"],["GOV","OUTGOING_REPORT"],["M19","DISCOUNT"],["M19","EXPENSE"],["M24","LEAVE"],["M24","PAYROLL_RUN"],["M24","VACANCY"],["M24","HEADCOUNT"]]){
    posts.length=0;version=4;answer="lost";const key=crypto.randomUUID(),item=()=>request(31,source,kind,{version});
-   assert.equal(await decideItem(item(),true,"",key),"unavailable",kind);answer="saved";
+   assert.match(await decideItem(item(),true,"",key),/_answer_lost$/,kind);answer="saved";
    assert.equal(await decideItem(item(),true,"",key),undefined,kind);assert.deepEqual(posts[1],posts[0],kind);
   }
   // Somebody else changed it: nothing was saved, so the next press goes with what is read now.
@@ -332,8 +334,27 @@ test("money: the two supplier debts stand apart, the closings follow the period,
  assert.match(words(host),/44 000 XAF · 12\.50 EUR/,"one figure per currency");
  assert.match(words(host),/50 %/,"a released order is not counted as used");
  await click(button(host,"Monthly finance summary"));
- for(const w of [/123 000 XAF/,/4 000 XAF/,/3 000 XAF/,/2 000 XAF/,/70 000 XAF/,/30 000 XAF/,/8 500 XAF/,/Synthetic Supplies/])assert.match(words(document.body),w);
+ for(const w of [/123 000 XAF/,/4 000 XAF/,/127 000 XAF/,/Total received/,/3 000 XAF/,/2 000 XAF/,/70 000 XAF/,/30 000 XAF/,/8 500 XAF/,/Synthetic Supplies/])assert.match(words(document.body),w);
  ANSWERS={};await done();
+});
+test("the home counts deposits in the cash received, as the cashier does, and says what was paid back",async()=>{
+ const {summaryFigure,receivedOf}=load("apps/web/components/analytics/director/shared.tsx");
+ assert.equal(summaryFigure(SUMMARY.items,"receivedMinor","en").replace(/\s/g," "),"127 000 XAF");assert.equal(receivedOf({revenueMinor:5}),null,"an older service does not give the deposits");
+ ANSWERS={"money-summary":SUMMARY};
+ const page=await open("");assert.match(words(page.host),/127 000 XAF/);assert.match(words(page.host),/paid back: 2 000 XAF/);await page.done();
+ for(const [f,fr] of [["Home","remboursé : "],["Home","Factures et acomptes, tous modes de paiement"],["Money","Total reçu"],["documents","Total reçu"],["Reports","Remboursé aux patients ce jour"]])
+  assert.ok(readFileSync(path.join(root,"apps/web/components/analytics/director/"+f+".tsx"),"utf8").includes(fr),fr);
+ ANSWERS={};
+});
+test("the reports give the same total received as the money page, and none when the deposits are not known",async()=>{
+ ANSWERS={"money-summary":SUMMARY};
+ let page=await open("?view=reports");
+ const total=()=>[...page.host.querySelectorAll(".cx-kpi")].find(x=>/^Total received/.test(x.textContent));
+ assert.match(words(total()),/127 000 XAF/);
+ assert.match(words(row(page.host,"Payments of bills")),/123 000 XAF/);assert.match(words(row(page.host,"Total received")),/127 000 XAF/);await page.done();
+ ANSWERS={"money-summary":{items:[{currency:"XAF",revenueMinor:123000,invoicedMinor:150000,owedByInsurersMinor:8000}]}};
+ page=await open("?view=reports");assert.match(words(total()),/^Total received—$/);assert.doesNotMatch(words(total()),/123 000/);await page.done();
+ ANSWERS={};
 });
 test("money with an older or silent service: not read or not recorded, never zero",async()=>{
  ANSWERS={"supplier-debts":404,"money-summary":{items:[{currency:"XAF",revenueMinor:123000,invoicedMinor:150000,owedByInsurersMinor:8000}]},
@@ -353,6 +374,10 @@ test("a closing shows each drawer with the reason of its difference and who clos
  ANSWERS={};await done();
 });
 
+test("the staff list of a department names its head too",async()=>{
+ const page=await open("?view=departments&key=Laboratory"),said=page.host.querySelector("#de-s").closest("section,.cx-card").textContent;
+ assert.match(said,/Ada Example · TechnicianHead/);assert.match(said,/Bea Example/);await page.done();
+});
 test("the new head is chosen among the active staff of the open department, which cannot be changed",async()=>{
  let page=await open("?view=departments&key=Laboratory");
  await click(button(page.host,"Change head"));

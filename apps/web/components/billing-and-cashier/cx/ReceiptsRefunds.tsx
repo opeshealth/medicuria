@@ -28,8 +28,10 @@ import {moneyRefusal,refusal} from "./CashierDesk";
 import {checkPaymentActs} from "./CheckPayment";
 import {askDepositRefundAct,depositToBillAct,dueBills,payDepositRefundAct} from "./Deposits";
 import {Brand,Items} from "./Paper";
+import {publicOrigin,readPublicOrigin} from "../../print/print-release";
 import {usePrint} from "./Preview";
 import {frenchWords} from "./words-fr-number";
+import {ReadFailed} from "./ReadFailed";
 import {useW} from "./words";
 
 /** The drawn state of a deposit receipt: its refund that is under way, Refunded once everything was given back, otherwise Paid. */
@@ -73,7 +75,7 @@ export function ReceiptsRefunds(){
   {t:w("State"),f:p=><Badge s={stateOf(p)}/>}];
  return <Page>
   <Head icon={<ReceiptText/>} title={w("Receipts & refunds")} sub={w("Receipts are never edited or deleted. A mistake is cancelled or refunded by a second person.")}/>
-  {pays.failure&&<div role="alert" className="cx-note urg">{w("The billing service is not answering")}</div>}
+  <ReadFailed failure={pays.failure} reload={pays.reload}/>
   {(deps.failure||depRefunds.failure)&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
   <List label={w("Receipts & refunds")} rows={rows} total={pays.more.has||deps.more.has?undefined:read.length} more={both(pays.more,deps.more)}
    seek={{onQ:q=>{paySeek.onQ(q);depSeek.onQ(q);},q:paySeek.q||depSeek.q,hit:p=>foundKeys.has(keyOf(p)),busy:paySeek.busy||depSeek.busy,failed:!!paySeek.failure||!!depSeek.failure,more:both(paySeek.more,depSeek.more)}} cols={cols} rowKey={p=>str(p.paymentId)} search={p=>str(p.receiptNumber)+" "+receiptNo(p.receiptNumber,p.isDeposit===true)+" "+str(p.externalRef)+" "+nameOf(p)}
@@ -120,7 +122,8 @@ function ReceiptCharts({rows,tick}:{rows:R[];tick:number}){
 
 /** The drawn QR code of the receipt: the address of the document check with this receipt's number ("RC-" says it is a receipt, "DEP-" a deposit, not an invoice). */
 function ReceiptQr({no,kind="RC"}:{no:string;kind?:"RC"|"DEP"}){
- const src=useMemo(()=>{try{const q=qrcode(0,"M");q.addData(window.location.origin+"/verify?doc="+kind+"-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no,kind]);
+ const [site,setSite]=useState("");useEffect(()=>{let live=true;void readPublicOrigin().then(()=>{if(live)setSite(publicOrigin());});return ()=>{live=false;};},[]);
+ const src=useMemo(()=>{if(!site)return "";try{const q=qrcode(0,"M");q.addData(site+"/verify?doc="+kind+"-"+encodeURIComponent(no));q.make();return q.createDataURL(4,8);}catch{return "";}},[no,kind,site]);
  return src?<img src={src} width={84} height={84} alt={"QR "+kind+"-"+no}/>:null;
 }
 

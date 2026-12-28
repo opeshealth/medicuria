@@ -6,6 +6,7 @@ import {useEffect,useMemo,useRef,useState} from "react";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {cachedGetJson,setRequestCacheScope} from "../../../lib/request-cache.mjs";
+import {fetchTwice} from "../../../lib/read-again.mjs";
 import {useFacilityProfile} from "../../../lib/facility-profile";
 import {LIMITS,SOURCES,homePatients,localDay,navigable,notReviewed,parseAllergies,parseName,parsePlacement,patientsToName,pool,readPhase,sourceUrl,viewSources,
  type Allergy,type Data,type DoctorView,type PatientName,type Phase,type Placement,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
@@ -26,14 +27,11 @@ export type DoctorData={
  queueEntries?:{state:string;emergency?:boolean;priorityCode?:string|null;priorityLabelEn?:string|null;priorityLabelFr?:string|null}[];
 };
 
-/** One bounded same-origin GET. Never throws; offline, network and parse failures are status 0. */
+/** One bounded same-origin GET, asked once more when a slow service gave no answer. Never throws; offline, network and parse failures are status 0. */
 export async function getJson(url:string,signal:AbortSignal):Promise<{status:number;body:unknown}>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {status:0,body:null};
- try{
-  const res=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
-  if(!res.ok)return {status:res.status,body:null};
-  try{return {status:res.status,body:await res.json()};}catch{return {status:0,body:null};}
- }catch{return {status:0,body:null};}
+ const {status,body}=await fetchTwice(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+ return status<200||status>299?{status,body:null}:body===null?{status:0,body:null}:{status,body};
 }
 /** Patient details shared across panels and quick revisits: names change rarely; a bed may change, so it is kept shorter than the 30-second refresh.
  * Allergy flags are safety data and are never kept: identical reads on the way are only shared. */
@@ -118,7 +116,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
     const phase=readPhase(status,whole?rows:null);
     if(!signal.aborted&&rows&&whole)answeredAt.current[source.id]=Date.now();
     if(!signal.aborted){setPhases(p=>({...p,[source.id]:phase}));if(rows!==null)setData(d=>({...d,[source.id]:rows}));}
-    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="labResults"))
+    if(!signal.aborted&&rows&&view==="home"&&namesConnected&&(source.id==="labCritical"||source.id==="imagingResults"||source.id==="imagingCritical"||source.id==="labResults"))
      early.push(readNames(patientsToName(homePatients({[source.id]:rows} as Data))));
     return [source.id,rows] as const;
    }));
@@ -143,7 +141,7 @@ export function useDoctorData(state:ShellState,day?:string|null,view:DoctorView=
     }));
    }
    if(namesConnected){
-    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
+    const ids=patientsToName(view==="home"?homePatients(got):[active,got.labCritical,got.imagingResults,got.imagingCritical,got.triage,got.theatre,got.clinic,got.notes,got.labResults,got.medication,got.reassessment,got.referrals]);
     jobs.push(readNames(ids));
    }
    await Promise.all(jobs);

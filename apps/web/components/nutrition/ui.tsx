@@ -3,6 +3,7 @@
  * Shared parts of the nutrition screens (M26): frame, states, badges, pages and rights. Every nutrition screen uses these, so refused, failed and
  * empty look different everywhere.
  */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -134,20 +135,13 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status" aria-live="polite">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
+type Tone=AreaTone;
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
- const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,neutral:styles.bNeutral}[tone];
+ const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,critical:styles.bCritical,neutral:styles.bNeutral}[tone];
  return <span className={`${styles.badge} ${cls}`}>{children}</span>;
 }
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "APPROVED":case "ACKNOWLEDGED":case "DELIVERED":case "DISPATCH_APPROVED":case "RESOLVED":return "ok";
-  case "PRESCRIBED":case "PLANNED":case "DRAFT":case "LOADED":case "PROPOSED":case "OPEN":return "info";
-  case "RELEASED":case "PREPARED":case "DISPATCHED":case "IN_TRANSIT":case "ESCALATED":return "warn";
-  case "HELD":case "EXCEPTION":case "REVOKED":case "CRITICAL":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /** Loads a resource, discarding stale async results when inputs change or the screen unmounts. */
 export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[]){

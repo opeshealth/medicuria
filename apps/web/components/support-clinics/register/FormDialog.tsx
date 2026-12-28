@@ -75,7 +75,7 @@ export function FormDialog({form,lang,onClose}:{form:FormSpec;lang:Lang;onClose:
   setBusy(false);
   if(message)setError(message);
  };
- return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <div id="veil" style={{display:"block",zIndex:"var(--layer-modal)"/* above the bar at the top, which hid the title and Close */}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div id="box" role="dialog" aria-modal="true" aria-label={form.title} ref={box} onKeyDown={key}>
    <form className="cx-form" noValidate onSubmit={submit} onChange={form.about?e=>setNow(answers(e.currentTarget,form.fields)):undefined}>
     <div className="ch"><h2>{form.title}</h2>

@@ -6,7 +6,7 @@ import type {ReadName} from "../../../lib/app-shell/viewer-access";
 export type Bi={en:string;fr:string};
 export type Tone="rou"|"ok"|"warn"|"urg"|"crit"|"info"|"off";
 export type FieldType="text"|"area"|"number"|"date"|"time"|"tel"|"select"|"check";
-export type Field={k:string;l:Bi;t:FieldType;o?:{v:string;l:Bi}[];r:boolean};
+export type Field={k:string;l:Bi;t:FieldType;o?:{v:string;l:Bi}[];/** The drawn choices, where the hospital's own list took their place: only to read older records in words. */drawn?:{v:string;l:Bi}[];r:boolean};
 export type Step={id:string;l:Bi;icon:string;from:string[];to:string;by:string[];second:boolean;reason:boolean;confirm:boolean};
 export type RegScreen={
  id:string;n:Bi;sub:Bi;icon:string;pre:string;start:string;
@@ -49,12 +49,15 @@ export type RegRow={
 };
 
 export type Phase="loading"|"ready"|"login"|"denied"|"off"|"unavailable";
-export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown;/** Part of the list could not be read: said above the rows. */warn?:Bi}|{phase:Exclude<Phase,"loading"|"ready">};
+export type ReadResult={phase:"ready";rows:RegRow[];ctx?:unknown;/** Part of the list could not be read: said above the rows. */warn?:Bi;/** The service may hold more records than these: they are never counted as all of them. */cut?:boolean}|{phase:Exclude<Phase,"loading"|"ready">};
 export type ActResult={ok:true}|{ok:false;error:string;status:number};
 /** More lines of one record: the label, and a value as recorded or in words of both languages. */
 export type Extra=[Bi,string|Bi][];
+/** Other records that belong to an open one (the trips of a vehicle, the claims of an insurer). rows null: they could not be read. cut: only the newest were read.
+ * An amount stays a text of the hospital currency; ref names the record a line opens on its own register. */
+export type RelatedList={id:string;title:Bi;columns:Bi[];rows:{cells:(string|Bi)[];ref?:string;/** The register that holds this line, when it is not `screen`. */screen?:string}[]|null;none:Bi;screen:string;cut?:boolean};
 /** Values offered for a field of the create form, others allowed. list null: they could not be read. other: what is said about a value outside the list. */
-export type Choices=Record<string,{list:{v:string;l:Bi}[]|null;other:Bi;unread:Bi}>;
+export type Choices=Record<string,{list:{v:string;l:Bi;/** Said under the field once this value is chosen. It stops nothing. */warn?:Bi}[]|null;other:Bi;unread:Bi}>;
 export type Input=Record<string,string|boolean>;
 export type ActFn=(row:RegRow,input:Input,ctx:unknown)=>Promise<ActResult>;
 export type CreateFn=(input:Input,ctx:unknown)=>Promise<ActResult>;
@@ -75,6 +78,8 @@ export type Connector={
  /** The right the service asks for each step and for the create form. A step whose right the person lacks is not offered. */
  /** act: the right a step needs; several names: one of them is enough. */
  rights?:{create?:string;act?:Record<string,string|readonly string[]>};
+ /** The same question for a service the right list above cannot ask (insurance, referrals): a step this person surely may not take is not offered. */
+ may?:{create?:ReadName;act?:Record<string,ReadName>};
  /** An office that takes these steps on a record nobody with the ordinary right can decide (RegRow.officeDecides). */
  office?:{right:string;steps:readonly string[]};
  /** Steps that belong to another job: a person without that right reads who is waited for, and is offered no button. create: the create form belongs to it too. */
@@ -84,7 +89,7 @@ export type Connector={
  reasonRead?:Bi;reasonAct?:Bi;reasonCreate?:Bi;
  /** More about one open record: its history and extra details (read when a record is opened). */
  /** null: the record could not be read. unread: why its history cannot be shown (not read, or not this job's). */
- detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra;unread?:Bi}|null>;
+ detail?:(row:RegRow)=>Promise<{log?:RegRow["log"];extra?:Extra;unread?:Bi;related?:RelatedList[]}|null>;
  /** One record by its key, for an address that names a record the list did not carry. */
  one?:(key:string)=>Promise<RegRow|null>;
  /** The route of the working screen that does what the drawn step cannot yet (keeps every existing action reachable). */

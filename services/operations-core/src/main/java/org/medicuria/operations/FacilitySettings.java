@@ -344,6 +344,9 @@ public final class FacilitySettings {
     "Les achats au-delà de ce montant exigent deux signatures (plus petite unité monétaire ; 0 = désactivé, une seule approbation)",0,0,1_000_000_000_000L)));
   m.put("M22",List.of(
    SettingSpec.number("expiry_warning_days","Days before expiry when a lot is listed as expiring","Jours avant péremption où un lot est signalé",30,0,3650),
+   // The bands of the Expiry tab of the stock reports (StockOfficeReadsService.expiryReport): 30, 90, 180 gives up to 30 days, 31 to 90, 91 to 180.
+   SettingSpec.wholeNumbers("expiry_report_days","Upper limits, in days before expiry, of the bands of the expiry report",
+    "Limites supérieures, en jours avant péremption, des tranches du rapport de péremption",List.of(30,90,180),1,3650),
    SettingSpec.codes("adjustment_reasons","Stock adjustment reasons","Motifs d'ajustement de stock",24,Set.of("COUNT_VARIANCE"),
     "DAMAGED","Damaged","Endommagé","EXPIRED_WRITE_OFF","Expired write-off","Sortie pour péremption","LOST","Lost","Perdu","FOUND","Found","Retrouvé",
     "DATA_CORRECTION","Data correction","Correction de données","COUNT_VARIANCE","Count variance","Écart de comptage"),
@@ -631,6 +634,39 @@ public final class FacilitySettings {
    SettingSpec.number("release_by_director","When no head doctor may authorise the release of a body, the hospital director does","Quand aucun médecin chef ne peut autoriser la sortie d’un corps, le directeur de l’hôpital le fait",1,0,1)));
   // Administration record pages (drawing 15, AdminRecordStore, V1240): the largest file accepted on a record's Attachments card.
   m.put("M31",List.of(
+   // One look for every printed paper (registers/facility-settings.d/printing.json); read by all staff through print-branding.
+   SettingSpec.choice("print_paper_documents","Paper for letters, results and other documents","Papier des lettres, résultats et autres documents","A4","A4","A5"),
+   SettingSpec.choice("print_paper_reports","Paper for reports","Papier des rapports","A4","A4","A5"),
+   SettingSpec.choice("print_paper_lists","Paper for lists","Papier des listes","A4","A4","A5"),
+   SettingSpec.choice("print_receipt_roll","Width of the receipt roll","Largeur du rouleau de reçus","MM80","MM80","MM58"),
+   SettingSpec.choice("print_orientation_reports","Direction of the page for reports","Sens de la page pour les rapports","AUTO","AUTO","PORTRAIT","LANDSCAPE"),
+   SettingSpec.choice("print_margins","Margins of the page","Marges de la page","NORMAL","NARROW","NORMAL","WIDE"),
+   SettingSpec.choice("print_letterhead_pages","Pages that carry the full letterhead","Pages qui portent l’en-tête complet","FIRST","FIRST","EVERY"),
+   SettingSpec.number("print_logo","The logo or seal is printed beside the hospital’s name","Le logo ou le sceau est imprimé à côté du nom de l’hôpital",1,0,1),
+   SettingSpec.choice("print_languages","Language of papers that exist in both languages","Langue des papiers qui existent dans les deux langues","BOTH","BOTH","READER"),
+   SettingSpec.choice("print_text_size","Size of the text on paper","Taille du texte sur le papier","NORMAL","SMALL","NORMAL","LARGE"),
+   SettingSpec.choice("print_table_lines","Lines of the tables on paper","Lignes des tableaux sur le papier","ROWS","ROWS","GRID","NONE"),
+   SettingSpec.choice("print_colour","Colour of the printed papers","Couleur des papiers imprimés","COLOUR","COLOUR","BLACK"),
+   SettingSpec.number("print_page_numbers","Each page shows its number","Chaque page montre son numéro",1,0,1),
+   SettingSpec.number("print_printed_by","Each page says who printed it and when","Chaque page dit qui l’a imprimée et quand",1,0,1),
+   SettingSpec.number("print_signature_lines","Empty places to sign are printed","Les emplacements de signature vides sont imprimés",1,0,1),
+   SettingSpec.number("print_check_code","The check code is printed at the foot of the page","Le code de vérification est imprimé au bas de la page",1,0,1),
+   SettingSpec.number("print_preview_first","The preview opens before printing","L’aperçu s’ouvre avant l’impression",1,0,1),
+   SettingSpec.number("print_copies","Copies printed at once of a document or receipt","Exemplaires imprimés en une fois d’un document ou d’un reçu",1,1,5),
+   // Colours of the papers: the codes of apps/web/components/print/print-colours.ts (the ink of each shade is there).
+   SettingSpec.choice("print_colour_main","Main colour of the papers","Couleur principale des papiers","NAVY","NAVY","BLUE","INDIGO","TEAL","DARK_GREEN","PLUM","BROWN","GRAPHITE"),
+   SettingSpec.choice("print_colour_critical","Colour of critical on paper","Couleur de ce qui est critique sur le papier","RED","RED","SCARLET","CRIMSON","DARK_RED","BURGUNDY"),
+   SettingSpec.choice("print_colour_urgent","Colour of urgent on paper","Couleur de ce qui est urgent sur le papier","RED","RED","SCARLET","CRIMSON","DARK_RED","BURGUNDY","MAGENTA"),
+   SettingSpec.choice("print_colour_attention","Colour of waiting or attention on paper","Couleur de l’attente ou de l’attention sur le papier","AMBER","AMBER","ORANGE","OCHRE","BROWN","OLIVE"),
+   SettingSpec.choice("print_colour_done","Colour of done or in order on paper","Couleur de ce qui est fait ou en ordre sur le papier","GREEN","GREEN","DARK_GREEN","OLIVE","TEAL","SKY"),
+   SettingSpec.choice("print_colour_info","Colour of information on paper","Couleur de l’information sur le papier","BLUE","BLUE","SKY","INDIGO","TEAL","VIOLET"),
+   SettingSpec.choice("print_colour_off","Colour of what is not live on paper","Couleur de ce qui est sans effet sur le papier","GREY","GREY","SLATE","STONE","GRAPHITE","BROWN"),
+   SettingSpec.choice("print_colour_negative","Colour of an amount below zero on paper","Couleur d’un montant négatif sur le papier","RED","RED","SCARLET","CRIMSON","DARK_RED","BURGUNDY"),
+   // Usual reasons offered when a signed document is printed (DocumentPrintService); another one can still be typed, and the reason stays recorded with each print.
+   SettingSpec.codes("document_print_purposes","Usual reasons for printing a signed document","Motifs habituels d’impression d’un document signé",40,Set.of(),
+    "PATIENT_COPY","Copy for the patient","Copie pour le patient","PAPER_FILE","Paper medical file","Dossier médical papier",
+    "OTHER_HOSPITAL","For another hospital or doctor","Pour un autre hôpital ou médecin","INSURER","For the insurer","Pour l’assureur",
+    "PRINT_FAILED","The first print failed","La première impression a échoué"),
    SettingSpec.number("admin_attachment_max_bytes","Largest file, in bytes, that can be attached to an administration record",
     "Taille maximale, en octets, d'un fichier joint à un enregistrement d'administration",5_242_880,1024,20_971_520),
    // Drawing 15 steps drawn for a second person (AdminStepStore, V1241): the person differs from the previous step's when 1. Off by default (extra approvals off).
@@ -675,6 +711,9 @@ public final class FacilitySettings {
    // Messages (V1674), kept here because the message service has no settings list of this kind.
    SettingSpec.number("message_routes_need_second_person","Who receives the messages for a role is approved by another person than the one who proposed it (if not, the same person may)",
     "Les destinataires des messages d'un rôle sont approuvés par une autre personne que celle qui les a proposés (sinon, la même personne peut le faire)",1,0,1),
+   // Messages (M37): how far ahead one may be planned, and how long one that was given up is tried once more (NotificationDeliveryService).
+   SettingSpec.number("message_plan_ahead_days","Days ahead a message may be planned","Nombre de jours à l'avance pour planifier un message",30,1,365),
+   SettingSpec.number("message_resend_hours","Hours a message that is sent again keeps being tried","Heures pendant lesquelles un message renvoyé est encore essayé",24,1,168),
    SettingSpec.number("message_texts_need_second_person","The text of a message is put in use by another person than the one who wrote it (if not, the same person may)",
     "Le texte d'un message est mis en service par une autre personne que celle qui l'a rédigé (sinon, la même personne peut le faire)",1,0,1),
    SettingSpec.number("profile_director_change","What the hospital director may do with the hospital profile (0 = read only, 1 = propose a change, 2 = change it directly)",
@@ -785,6 +824,23 @@ public final class FacilitySettings {
  /** The stored value or the shipped default, in its stored form. Call inside the scoped transaction that uses it. */
  public static Object valueOrDefault(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){
   Object v=stored(jdbc,cell,facility,module,key);return v==null?spec(module,key).fallback():v;
+ }
+ /**
+  * How this hospital prints its papers: every M31 setting whose key begins with print_, by key. Every signed-in member of staff needs them to print and
+  * none is secret. A value that cannot be read any more counts as the standard: a paper is never lost over it. Call inside the scoped transaction.
+  */
+ public static Map<String,Object> printing(JdbcTemplate jdbc,UUID cell,UUID facility){
+  Map<String,String> saved=new HashMap<>();
+  for(var r:jdbc.queryForList("SELECT setting_key,value::text AS value FROM medicuria_operations.facility_settings WHERE cell_id=? AND facility_id=? AND module_id='M31' AND starts_with(setting_key,'print_')",
+    cell,facility))saved.put((String)r.get("setting_key"),(String)r.get("value"));
+  Map<String,Object> out=new LinkedHashMap<>();
+  for(SettingSpec s:SPECS.get("M31")){
+   if(!s.key().startsWith("print_"))continue;
+   Object value=s.fallback();String own=saved.get(s.key());
+   if(own!=null)try{value=s.read(READER.readValue(own,Object.class));}catch(RuntimeException e){value=s.fallback();}
+   out.put(s.key(),value);
+  }
+  return out;
  }
  /** The codes of a pick-list setting (stored, or the shipped default). Call inside the scoped transaction that uses it. */
  public static Set<String> codes(JdbcTemplate jdbc,UUID cell,UUID facility,String module,String key){

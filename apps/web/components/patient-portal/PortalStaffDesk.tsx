@@ -253,7 +253,7 @@ function MessagesDesk(s:Shared){
   {key:"subject",label:t.subjectLine,render:r=>r.subject_line},
   {key:"team",label:t.team,render:r=>stateLabel(r.team_code,lang)},
   {key:"last",label:t.lastMessage,render:r=>when(r.last_message_at)},
-  {key:"status",label:t.status,render:r=><Badge tone={r.status==="OPEN"?"info":undefined}>{stateLabel(r.status,lang)}</Badge>},
+  {key:"status",label:t.status,render:r=><Badge tone={r.status==="OPEN"?"warning":undefined}>{stateLabel(r.status,lang)}</Badge>},
   {key:"open",label:t.action,render:r=><button type="button" className="button-open" aria-haspopup="dialog" aria-label={t.open+": "+name(r.subject_ref)+", "+r.subject_line} onClick={()=>{setBody("");setError("");intent.done();void load(r.id);}}><Eye aria-hidden="true"/>{t.open}</button>},
  ];
  const send=async()=>{
@@ -551,7 +551,7 @@ export type AccountRow={id:string;subject_ref:string;status:string;version:numbe
  suspend_reason?:string|null;close_reason?:string|null;closed_at?:string|null};
 type AccountView="WAITING"|"ACTIVE"|"SUSPENDED"|"CLOSED"|"ALL";
 const accountView=(st:string):Exclude<AccountView,"ALL">=>st==="ACTIVE"?"ACTIVE":st==="SUSPENDED"?"SUSPENDED":st==="CLOSED"?"CLOSED":"WAITING";
-const accountTone=(st:string):Tone|undefined=>st==="ACTIVE"?"good":st==="SUSPENDED"?"urgent":st==="CLOSED"?undefined:"warning";
+const accountTone=(st:string):Tone|undefined=>st==="ACTIVE"?"good":st==="CLOSED"?undefined:"warning";
 type AccountAsk="SUSPEND"|"REINSTATE"|"CLOSE"|null;
 /** Portal accounts: check identity, activate, suspend, reinstate or close. Every step carries the version that was read. */
 function AccountsDesk(s:Shared){

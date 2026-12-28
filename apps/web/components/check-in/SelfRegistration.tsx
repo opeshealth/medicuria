@@ -8,6 +8,9 @@ import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {showTime} from "../../lib/facility-profile";
 import {selfAnswers,type SelfQuestion} from "../../lib/consultation/arrivals.mjs";
 import {ticketNo} from "../../lib/consultation/ticket-no";
+import {printDocument} from "../print/PrintPreview";
+import {inBoth,type PrintDoc} from "../print/print-doc";
+import {ticketSections} from "./ticket-paper";
 import actions from "../shared-pickers/actions.module.css";
 import styles from "./check-in.module.css";
 
@@ -154,6 +157,25 @@ function SelfForm({lang,token,point,patientView,onDone}:{lang:Lang;token:string;
  </form>;
 }
 
+/** Where the ticket stands: the door while it is called, what to do now, and when it was called. */
+function ticketFacts(ticket:Ticket|null,lang:Lang){
+ const t=TEXT[lang];
+ // The door shows only while the ticket is called; a door label is plain text from the hospital's point set-up.
+ const door=ticket?.queueState==="CALLED"&&typeof ticket.door==="string"&&ticket.door.trim()?ticket.door.trim():null;
+ // Where to go, as drawn: Block A · Ground floor · Door 3. A part the hospital has not set is left out; in French the floor follows in lower case.
+ const block=lang==="fr"?ticket?.blockFr:ticket?.blockEn,storey=lang==="fr"?ticket?.floorFr:ticket?.floorEn;
+ const place=door?[block&&t.block+" "+block,storey&&(lang==="fr"&&block?storey.charAt(0).toLowerCase()+storey.slice(1):storey),t.door+" "+door].filter(Boolean).join(" · "):"";
+ const live=door?t.calledTo.replace("{place}",()=>place):ticket?.paymentState==="AWAITING_PAYMENT"?t.AWAITING_PAYMENT:ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
+ const calledTime=door&&ticket?.calledAt&&!Number.isNaN(Date.parse(ticket.calledAt))?showTime(ticket.calledAt):null;
+ return {door,live,calledTime};
+}
+/** The ticket on paper. The patient has no staff account, so the print is not recorded and carries no copy number. */
+function ticketPaper(ticket:Ticket,lang:Lang):PrintDoc{
+ const t=TEXT[lang],{live,calledTime}=ticketFacts(ticket,lang),service=[...new Set([ticket.pointNameFr,ticket.pointNameEn].filter(Boolean))].join(" · "),n=ticketNo(ticket.queueNumber);
+ return {kind:"receipt",title:lang==="fr"?"Ticket de file d’attente":"Queue ticket",number:n,record:"none",file:"ticket-"+n,
+  sections:ticketSections(t.ticket,n,service,[[t.status,live??t[ticket.state]],...(calledTime?[[t.calledAt,calledTime] as [string,string]]:[])],lang==="fr"?"Gardez ce ticket. Vous serez appelé par ce numéro.":"Keep this ticket. You will be called by this number.")};
+}
+
 function TicketView({lang,receipt,patientView,onAgain}:{lang:Lang;receipt:string;patientView:boolean;onAgain:()=>void}){
  const t=TEXT[lang];
  const [ticket,setTicket]=useState<Ticket|null>(null),[failed,setFailed]=useState(false);
@@ -163,14 +185,8 @@ function TicketView({lang,receipt,patientView,onAgain}:{lang:Lang;receipt:string
  },[receipt]);
  useEffect(()=>{void read();},[read]);
  useAutoRefresh(read,true,15000);
- const print=<button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-sm" aria-hidden="true"/>{t.print}</button>;
- // The door shows only while the ticket is called; a door label is plain text from the hospital's point set-up.
- const door=ticket?.queueState==="CALLED"&&typeof ticket.door==="string"&&ticket.door.trim()?ticket.door.trim():null;
- // Where to go, as drawn: Block A · Ground floor · Door 3. A part the hospital has not set is left out; in French the floor follows in lower case.
- const block=lang==="fr"?ticket?.blockFr:ticket?.blockEn,storey=lang==="fr"?ticket?.floorFr:ticket?.floorEn;
- const place=door?[block&&t.block+" "+block,storey&&(lang==="fr"&&block?storey.charAt(0).toLowerCase()+storey.slice(1):storey),t.door+" "+door].filter(Boolean).join(" · "):"";
- const live=door?t.calledTo.replace("{place}",()=>place):ticket?.paymentState==="AWAITING_PAYMENT"?t.AWAITING_PAYMENT:ticket?.queueState&&ticket.queueState in t?t[ticket.queueState as keyof typeof t]:null;
- const calledTime=door&&ticket?.calledAt&&!Number.isNaN(Date.parse(ticket.calledAt))?showTime(ticket.calledAt):null;
+ const print=<button type="button" className={actions.secondary} disabled={!ticket} aria-haspopup="dialog" onClick={()=>ticket&&printDocument(inBoth(ticketPaper(ticket,"en"),ticketPaper(ticket,"fr")),lang)}><Printer className="icon-sm" aria-hidden="true"/>{t.print}</button>;
+ const {door,live,calledTime}=ticketFacts(ticket,lang);
  // The drawn ticket: the number, the point, one status note, the keep-open line and two buttons. The status still refreshes every 15 seconds.
  if(patientView)return <div className={styles.phoneTicket}>
   {ticket&&<div role="status" aria-live="polite">

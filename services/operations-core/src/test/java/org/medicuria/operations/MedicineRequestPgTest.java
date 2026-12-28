@@ -66,6 +66,18 @@ final class MedicineRequestPgTest {
     "[{\"code\":\"NURSING_WARD\",\"en\":\"Nursing ward\",\"fr\":\"Service infirmier\"}]", officer);
   assertEquals(Map.of("PHARMACY", false, "NURSING_WARD", true), mayAsk(requests, me));
   assertEquals("WAITING", s.create(me, ward).get("status"));
+  frenchName(requests, me);
+ }
+ /** Call inside the fixture of a test above: the unit follows the French name of its department until the hospital names the unit itself. */
+ private static void frenchName(StockRequestService requests, OperationWorkflow.Actor a) {
+  var before = List.of(new StockRequestService.Department("XRAY", "X-ray room", false));
+  var after = List.of(new StockRequestService.Department("XRAY", "X-ray room", "Salle de radio", false));
+  assertEquals("X-ray room", unit(requests.requestUnits(a, before), "XRAY").get("fr"));
+  assertEquals("Salle de radio", unit(requests.requestUnits(a, after), "XRAY").get("fr"));
+  assertEquals("Salle de radio", unit(requests.requestUnits(a, before), "XRAY").get("fr"));
+ }
+ private static Map<String, Object> unit(List<Map<String, Object>> units, String code) {
+  return units.stream().filter(u -> code.equals(u.get("unitCode"))).findFirst().orElseThrow();
  }
  private static Map<Object, Object> mayAsk(StockRequestService requests, OperationWorkflow.Actor a) {
   var out = new HashMap<Object, Object>();

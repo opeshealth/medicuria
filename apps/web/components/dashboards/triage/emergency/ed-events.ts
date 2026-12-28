@@ -6,6 +6,8 @@
  * after a lost reply never records twice. Nothing is counted or invented here: the counts are the service's.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
+import {LOST_CODE,mayBeSaved,sendSave} from "../../../../lib/answer-lost";
+import {answerLostText} from "../../../../lib/clinical/server-message";
 import {csrfHeader} from "../../../../lib/clinical-bff";
 import {uuidV4} from "../../../../lib/uuid";
 import {alertOutcome,type AlertOutcome} from "../../../../lib/alert-outcome";
@@ -18,9 +20,11 @@ export type EdEvent={eventId:string;caseId:string;patientId:string;kind:"ARRIVAL
 export type EdCaseState={caseId:string;patientId:string;arrivalMode:string|null;stage:"TREATMENT"|"OBSERVATION"|"LEAVING"|null;observationBed:string|null;outcome:string|null;outcomeAt:string|null;lastAt:string;
  /** V1169 follow-up; absent from an older service. */
  outcomeBy?:string|null;outcomeConfirmedAt?:string|null;outcomeConfirmedBy?:string|null;secondOpinion?:string|null;secondOpinionAt?:string|null;secondOpinionBy?:string|null;reviewDueAt?:string|null;
- handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null};
+ handoverTo?:string|null;handoverSentAt?:string|null;handoverSentBy?:string|null;handoverAcceptedAt?:string|null;mortuarySentAt?:string|null;
+ /** What was planned with the observation bed, while the observation lasts. */
+ observationPlan?:string|null};
 export type EventExtra={party?:string;sealNumber?:string;dueMinutes?:number};
-export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number;
+export type EdBoard={since:string;cases:EdCaseState[];casesNotShown:number;/** Patients left out because the consent check gave no answer; absent from an older service. */consentUnanswered?:number;arrivalsByMode:Record<string,number>;outcomesBySex:Record<string,Record<string,number>>;observationBedsInUse:number;deaths:EdEvent[];deathsNotShown:number;
  /** E30: counts per stage over every visible case, taken by the service (TREATMENT, OBSERVATION, LEAVING_TO_CONFIRM). */
  stageCounts?:Record<string,number>};
 export type EdSettings={version:number;observationBeds:string[];arrivalModes:string[];commonConcerns:string[];changedBy:string|null;changedAt:string|null;/** The rule emergency.outcome_second_person in force. */outcomeSecondPerson?:boolean;preAlertMaxMinutes?:number;twoPerson?:boolean;approvedBy?:string|null;observationReviewMinutes?:number};
@@ -31,16 +35,22 @@ export type Loaded<T>=T|"denied"|"unavailable"|undefined;
 const base="/api/clinical/triage/emergency/";
 type Res<T>={ok:true;data:T}|{ok:false;status:number;code:string};
 async function call<T>(method:"GET"|"POST",url:string,body?:unknown):Promise<Res<T>>{
+ if(method==="POST"){
+  // A lost answer may be saved: it gets its own code, and the next press is the same command with the time of the first one (lib/answer-lost.ts).
+  const r=await sendSave<T>(url.includes("/pre-alerts")?"pre_alerts":"emergency",url,{body,key:String((body as {commandId?:unknown}|undefined)?.commandId??""),noKeyHeader:true});
+  return r.ok?{ok:true,data:r.data}:{ok:false,status:r.status,code:r.code};
+ }
  try{
   const res=await fetch(url,{method,credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json",...csrfHeader()}:{})},body:method==="POST"?JSON.stringify(body):undefined});
+   headers:{Accept:"application/json"}});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
   if(res.ok)return {ok:true,data:value as T};
   const v=value as {code?:unknown}|null;
   return {ok:false,status:res.status,code:typeof v?.code==="string"?v.code:"request_failed"};
  }catch{return {ok:false,status:0,code:"unreachable"};}
 }
-const failed=(r:{status:number})=>r.status===401||r.status===403?"denied" as const:"unavailable" as const;
+// The web also answers 404 when the job has no right to a read: a refusal, not a service that failed.
+const failed=(r:{status:number})=>r.status===401||r.status===403||r.status===404?"denied" as const:"unavailable" as const;
 /** Re-read every open view after a recorded step. */
 export const EVENTS_CHANGED="ed-case-events-changed";
 const announce=()=>{if(typeof window!=="undefined")window.dispatchEvent(new Event(EVENTS_CHANGED));};
@@ -96,6 +106,8 @@ export function caseStates(b:Loaded<EdBoard>):Map<string,EdCaseState>{
 
 /** Decided and not yet confirmed (by a second person only where the hospital asks for one): the work of "Outcomes to confirm" and "Leaving: to confirm" (10-H1, 10-H2). */
 export const toConfirm=(c:EdCaseState|undefined):boolean=>!!c?.outcome&&!c.outcomeConfirmedAt;
+/** The reader decided this outcome and the hospital asks another person to confirm it: the service refuses the reader (own_outcome). Settings not read: the service decides. */
+export const ownOutcome=(c:EdCaseState|undefined,settings:Loaded<EdSettings>,me:string|null):boolean=>typeof settings==="object"&&settings.outcomeSecondPerson===true&&!!me&&c?.outcomeBy?.toLowerCase()===me.toLowerCase();
 /** The patient has left: the outcome is confirmed and nothing is left to hand over. */
 /** Died here, or brought in already dead: the same death form and mortuary steps. */
 export const isDeath=(outcome:string|null|undefined):boolean=>outcome==="DECEASED"||outcome==="DEAD_ON_ARRIVAL";
@@ -141,7 +153,7 @@ export const MODE_WORDS:Record<string,Bi>={WALK_IN:["Walk-in","Sans rendez-vous"
 export const KIND_WORDS:Record<EdEvent["kind"],Bi>={ARRIVAL_MODE:["Arrival mode","Mode d’arrivée"],STAGE:["Moved","Déplacé"],OBS_BED:["Observation bed","Lit d’observation"],
  OBS_REVIEW:["Observation review","Revue d’observation"],OUTCOME:["Outcome","Issue"],DOCUMENT:["Document","Document"],CARE_NOTE:["Care note","Note de soins"],ESCALATION:["Escalation","Signalement"],SECOND_OPINION:["Second opinion on priority","Second avis sur la priorité"],OUTCOME_CONFIRMED:["Outcome confirmed","Issue confirmée"],
  HANDOVER_SENT:["Handover sent","Transmission envoyée"],HANDOVER_ACCEPTED:["Handover accepted","Transmission acceptée"],MORTUARY_SENT:["Sent to mortuary","Envoyé à la morgue"],POLICE_CASE:["Police case","Cas de police"]};
-export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Homme"]],["FEMALE",["Female","Femme"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
+export const SEX_KEYS:[string,Bi][]=[["MALE",["Male","Masculin"]],["FEMALE",["Female","Féminin"]],["NOT_RECORDED",["Not recorded","Non renseigné"]]];
 export const word=(w:Record<string,Bi>,code:string|null|undefined,fr:boolean)=>code?(w[code]?w[code][fr?1:0]:code):"—";
 /** What was planned for this observation: the last plan written with a bed since the observation began; a later change of bed without a plan keeps it. */
 export function observationPlan(events:readonly {kind:string;code?:string|null;note?:string|null}[]):string|null{
@@ -162,6 +174,7 @@ export function refusalText(code:string,fr:boolean):string{
   bed_in_use:["Another patient is in this bed.","Un autre patient occupe ce lit."],not_a_setting:["This value is not in the hospital’s emergency settings.","Cette valeur n’est pas dans les paramètres des urgences."],
   stale_version:["The settings changed meanwhile; reload the page.","Les paramètres ont changé ; rechargez la page."],not_found:["You cannot record this for this patient.","Vous ne pouvez pas enregistrer cela pour ce patient."],
   permission_denied:["Your job may not record this.","Votre poste ne permet pas d’enregistrer cela."],invalid_request:["Check the form and try again.","Vérifiez le formulaire et réessayez."]};
+ if(LOST_CODE.test(code))return answerLostText(fr?"fr":"en");
  return (m[code]??["Not saved: the service could not be reached. Try again; nothing will be recorded twice.","Non enregistré : le service est injoignable. Réessayez ; rien ne sera enregistré deux fois."])[fr?1:0];
 }
 
@@ -179,10 +192,11 @@ export async function sendEscalationAlert(to:"DOCTOR"|"CHARGE",title:string,body
    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},
    body:JSON.stringify({recipientRef:to==="DOCTOR"?"alert:doctor-on-duty":"alert:emergency",title,body:body.slice(0,2000),severity:"CRITICAL",locale,commandId:key})});
   if(r.ok||r.status===403)alertKeys.delete(intent);
-  if(!r.ok)return "failed";
+  // No usable answer: the message may be on its way, so nobody is told that it "reached nobody"; the caller still calls (lib/answer-lost.ts).
+  if(!r.ok)return mayBeSaved({status:r.status,code:""})?"unsure":"failed";
   const item=await r.json().catch(()=>null) as {id?:unknown}|null;
   return await alertOutcome(item?.id);
- }catch{return "failed";}
+ }catch{return typeof navigator!=="undefined"&&navigator.onLine===false?"failed":"unsure";}
 }
 
 /** V843 ambulance pre-alerts: open ones and today's, read and recorded through /api/clinical/triage/emergency/pre-alerts. */

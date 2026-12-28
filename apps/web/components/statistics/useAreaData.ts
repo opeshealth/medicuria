@@ -2,7 +2,8 @@
 // Reads endpoint areas for one period, each on its own: an area that fails does not hide the others and can be read again alone.
 // The totals entered from paper registers are laid over the figures here, once, so that every table, file, printout and saved report agrees.
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import {loadArea} from "../../lib/statistics/client";
+import {readTwice} from "../../lib/read-again.mjs";
+import {isModuleDisabled,loadArea} from "../../lib/statistics/client";
 import type {Failure} from "../../lib/statistics/client";
 import {applyPaperRegisters} from "../../lib/statistics/paper.mjs";
 import {loadPaperTotals} from "../../lib/statistics/reports";
@@ -55,7 +56,8 @@ export function useAreaData(areas:readonly StatArea[],period:{from:string;to:str
   };
   const timer=setTimeout(()=>settle({area,phase:"failed",failure:UNANSWERED}),DEADLINE_MS);
   signal?.addEventListener("abort",()=>clearTimeout(timer),{once:true});
-  loadArea(area,{from,to,zone:zone??undefined,signal}).then(
+  // The first answer of a service that just started can be too slow for the proxy: it is asked once more, inside the same time limit.
+  readTwice(()=>loadArea(area,{from,to,zone:zone??undefined,signal}),{stopped:()=>settled||!!signal?.aborted,again:r=>r.ok||r.kind!=="offline"&&!isModuleDisabled(r)}).then(
    r=>settle(r.ok?{area,phase:"ready",data:r.data}:{area,phase:"failed",failure:r}),
    ()=>settle({area,phase:"failed",failure:UNANSWERED}));
  },[zone]);

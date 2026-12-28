@@ -4,16 +4,17 @@
  * service. Keeping the report is not the same as reaching the doctor, so the screen then asks whether it was delivered and says which.
  */
 import {nursingCall} from "../../lib/nursing/client";
+import {mayBeSaved} from "../../lib/answer-lost";
 
 export type DoctorReport={kind:"WARD_CONCERN"|"VITAL_SIGN"|"ORDER_NOT_DONE";patientId:string;encounterId?:string|null;orderId?:string;reasonCode?:string;subject?:string;note?:string};
-/** delivered: the message is with the doctor on duty. kept: the report is saved but has not arrived yet. */
-export type DoctorReportOutcome="delivered"|"kept"|"refused"|"failed";
+/** delivered: the message is with the doctor on duty. kept: the report is saved but has not arrived yet. unsure: sent, and no answer came back. */
+export type DoctorReportOutcome="delivered"|"kept"|"refused"|"failed"|"unsure";
 
 export const DOCTOR_REPORT_TEXT={
  en:{delivered:"Sent to the doctor. This is not yet an answer from a person: if nobody receives it, you get a message. If it is urgent, call as well.",kept:"The report is saved but has not reached the doctor yet. Call the doctor directly.",
-  refused:"Your role cannot send this report. Call the doctor directly.",failed:"Not sent. Call the doctor directly, then try again.",doseTold:"Recorded. The doctor is being told."},
+  refused:"Your role cannot send this report. Call the doctor directly.",failed:"Not sent. Call the doctor directly, then try again.",unsure:"It is not confirmed that this was sent. Call the doctor directly, then press again: it is not sent twice.",doseTold:"Recorded. The doctor is being told."},
  fr:{delivered:"Envoyé au médecin. Ce n’est pas encore la réponse d’une personne : si personne ne le reçoit, vous recevez un message. En cas d’urgence, appelez aussi.",kept:"Le signalement est enregistré mais n’est pas encore parvenu au médecin. Appelez directement le médecin.",
-  refused:"Votre rôle ne permet pas d’envoyer ce signalement. Appelez directement le médecin.",failed:"Non envoyé. Appelez directement le médecin, puis réessayez.",doseTold:"Enregistré. Le médecin est en cours d’information."},
+  refused:"Votre rôle ne permet pas d’envoyer ce signalement. Appelez directement le médecin.",failed:"Non envoyé. Appelez directement le médecin, puis réessayez.",unsure:"Rien ne confirme l’envoi. Appelez directement le médecin, puis appuyez de nouveau : rien ne sera envoyé deux fois.",doseTold:"Enregistré. Le médecin est en cours d’information."},
 } as const;
 
 const wait=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms));
@@ -25,7 +26,7 @@ export async function tellTheDoctor(commandId:string,r:DoctorReport):Promise<Doc
  const note=r.note?.trim().slice(0,1000),subject=r.subject?.trim().slice(0,200);
  const sent=await nursingCall("POST","doctor-reports",{commandId,patientId:r.patientId.toLowerCase(),kind:r.kind,...(r.encounterId?{encounterId:r.encounterId.toLowerCase()}:{}),
   ...(r.orderId?{orderId:r.orderId.toLowerCase()}:{}),...(r.reasonCode?{reasonCode:r.reasonCode}:{}),...(subject?{subject}:{}),...(note?{note}:{})});
- if(!sent.ok)return sent.status===401||sent.status===403?"refused":"failed";
+ if(!sent.ok)return sent.status===401||sent.status===403?"refused":mayBeSaved({status:sent.status,code:sent.error})?"unsure":"failed";
  const id=typeof sent.data.reportId==="string"?sent.data.reportId:"";
  if(!id)return "kept";
  for(const ms of ASK_AFTER_MS){

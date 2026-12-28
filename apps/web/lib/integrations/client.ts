@@ -1,5 +1,6 @@
 /** Browser calls to the integration service through the web app's own address. A write carries the form token; the access token is never seen here. */
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
 export const hex=/^[0-9a-f]{64}$/;
@@ -33,11 +34,12 @@ export async function api<T>(method:"GET"|"POST",route:string,opts?:{
  try{
   const r=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
    body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
-  if(method==="POST")clientIntents.settle(requestIntent(method,route,opts?.body),r.status);
   let data:unknown;
-  try{data=await r.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  // An answer that cannot be read keeps the key: the command may be done, and the next press must be the same one (lib/answer-lost.ts).
+  try{data=await r.json();}catch{return {ok:false,status:503,error:answerCode("integrations",method,route,"invalid_response")};}
+  if(method==="POST")clientIntents.settle(requestIntent(method,route,opts?.body),r.status);
   if(r.ok)return {ok:true,status:r.status,data:data as T};
   const e=data as {error?:unknown};
-  return {ok:false,status:r.status,error:typeof e?.error==="string"?e.error:"request_failed"};
- }catch{return {ok:false,status:0,error:"integrations_unavailable"};}
+  return {ok:false,status:r.status,error:answerCode("integrations",method,route,typeof e?.error==="string"?e.error:"request_failed")};
+ }catch{return {ok:false,status:0,error:answerCode("integrations",method,route,"integrations_unavailable")};}
 }

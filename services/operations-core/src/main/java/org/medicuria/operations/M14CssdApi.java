@@ -38,6 +38,8 @@ public final class M14CssdApi {
  @PostMapping("/cssd/sterilisers") public ResponseEntity<Map<String,Object>> addSteriliser(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.addSteriliser(actor(jwt),body));}
  @PostMapping("/cssd/sterilisers/{sterilizerId}/daily-test") public ResponseEntity<Map<String,Object>> dailyTest(@PathVariable UUID sterilizerId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.dailyTest(actor(jwt),sterilizerId,body));}
  @PostMapping("/cssd/sterilisers/{sterilizerId}/service") public ResponseEntity<Map<String,Object>> service(@PathVariable UUID sterilizerId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.changeService(actor(jwt),sterilizerId,body));}
+ @GetMapping("/cssd/equipment-records") public ResponseEntity<Map<String,Object>> equipmentRecords(@AuthenticationPrincipal Jwt jwt){return ok(service.equipmentRecords(actor(jwt)));}
+ @PostMapping("/cssd/sterilisers/{sterilizerId}/asset") public ResponseEntity<Map<String,Object>> asset(@PathVariable UUID sterilizerId,@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.linkAsset(actor(jwt),sterilizerId,body));}
  @GetMapping("/cssd/biological-tests") public ResponseEntity<Map<String,Object>> bioTests(@AuthenticationPrincipal Jwt jwt){return ok(service.listBiologicalTests(actor(jwt)));}
  @PostMapping("/cssd/biological-tests") public ResponseEntity<Map<String,Object>> bioTest(@RequestBody Map<String,Object> body,@AuthenticationPrincipal Jwt jwt){return ok(service.biologicalTest(actor(jwt),body));}
 
@@ -49,6 +51,7 @@ public final class M14CssdApi {
   return ResponseEntity.status(status(ex.getMessage())).body(Map.of("error",ex.getMessage()));
  }
  static HttpStatus status(String c){
+  if(c.equals("asset_already_linked"))return HttpStatus.CONFLICT;
   if(c.startsWith("m14_cssd_")){
    if(c.startsWith("m14_cssd_invalid_")||c.contains("already")||c.endsWith("_immutable")||c.endsWith("_closed")||c.endsWith("_values_recorded"))return HttpStatus.CONFLICT;
    return HttpStatus.UNPROCESSABLE_ENTITY;

@@ -126,3 +126,9 @@ test("M04 ADT BFF routes: bounded day windows, canonical ids, outcome/consent on
  const board = read(root + "components/beds/BedBoard.tsx");
  assert.ok(board.includes("<CensusPanel") && board.includes("<DispositionPanel"));
 });
+
+test("the ward report and the hospital statistics count the same admissions: a bed given in error is none", () => {
+ const java = f => read("services/clinical-core/src/main/java/org/medicuria/" + f), rule = "x.release_reason IS DISTINCT FROM 'ASSIGNED_IN_ERROR'";
+ assert.ok(java("statistics/InpatientArea.java").includes(rule));
+ assert.ok(java("facility/AdtWorkflowJdbc.java").split("public Map<String,Object> throughput(")[1].split("public Map<String,Object>")[0].includes(rule));
+});

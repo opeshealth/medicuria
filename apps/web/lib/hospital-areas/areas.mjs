@@ -14,7 +14,7 @@ export const KINDS=Object.freeze([
  {kind:"THEATRE",en:"Operating theatre",fr:"Bloc opératoire"},
  {kind:"MATERNITY",en:"Maternity",fr:"Maternité"},
  {kind:"PAEDIATRICS",en:"Paediatrics",fr:"Pédiatrie"},
- {kind:"INTENSIVE_CARE",en:"Intensive care",fr:"Soins intensifs"},
+ {kind:"INTENSIVE_CARE",en:"Intensive care",fr:"Réanimation"},
  {kind:"LABORATORY",en:"Laboratory",fr:"Laboratoire"},
  {kind:"IMAGING",en:"Imaging",fr:"Imagerie"},
  {kind:"PHARMACY",en:"Pharmacy",fr:"Pharmacie"},

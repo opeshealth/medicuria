@@ -41,7 +41,7 @@ import {CountRows,DrawnChart,DrawnCharts,NotConnected,drawnMore,shownPhase,useJs
 import {PageMore,type MoreItem} from "./PageMore";
 import {STEP_WORDS,deskUnreadWords,progressOf,text,useDesk,type Kind as DeskKind} from "./desk";
 import {OrderPanel,type Order} from "./drawn/OrderPanel";
-import {OrderForPatient,type OrderKind} from "./drawn/OrderForPatient";
+import {OrderForPatient,PrescriptionPrint,type OrderKind} from "./drawn/OrderForPatient";
 import {Drawer,Steps,Pill as StatePill,useToast,type Icon} from "./drawn/Kit";
 import {orderSearch,parseOrderSearch} from "../../../lib/dashboards/order-search";
 
@@ -53,7 +53,7 @@ const TEXT={
   rxOpen:"Prescriptions still open",labOpen:"Laboratory still open",imgOpen:"Imaging still open",bloodOpen:"Blood still open",noCount:"No count yet",listFull:"This list is full: {which}. Older orders are not shown, and there are more than counted here. Look in the patient’s record.",
   tabs:"Order lists",all:"All",rx:"Prescriptions",lab:"Laboratory",img:"Imaging",blood:"Blood",list:"Orders",patient:"Patient",order:"Order",ordered:"Ordered",
   progress:"Progress",action:"Action",open:"Open",search:"Search this list",showing:"Showing {a}–{b} of {n}",none:"No order is open.",reading:"Reading orders…",
-  failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",
+  failed:"Some orders could not be read. This does not mean there are none: {which}.",denied:"Your role cannot read: {which}.",off:"Not answering, or not switched on in this hospital: {which}.",
   rxWhat:"Medicine",labWhat:"Laboratory order",imgWhat:"Imaging request",bloodWhat:"Blood request",result:"Result",cancelled:"Cancelled",hold:"Hold or cancel a medicine",check:"Bedside transfusion check",transfuse:"Request a transfusion",toBank:"Send to blood bank",
   pharmacyPart:"How far the pharmacy is could be read for {a} of {n} prescriptions; the others show only that they were sent.",
   charts:"Order charts",byKind:"Orders by kind",howFar:"How far they have got",
@@ -62,7 +62,7 @@ const TEXT={
   rxOpen:"Ordonnances encore ouvertes",labOpen:"Laboratoire encore ouvert",imgOpen:"Imagerie encore ouverte",bloodOpen:"Sang encore en attente",noCount:"Pas encore de chiffre",listFull:"Cette liste est pleine : {which}. Les demandes plus anciennes ne sont pas affichées, et il y en a plus que le compte indiqué. Regardez dans le dossier du patient.",
   tabs:"Listes de demandes",all:"Toutes",rx:"Prescriptions",lab:"Laboratoire",img:"Imagerie",blood:"Sang",list:"Demandes",patient:"Patient",order:"Demande",ordered:"Demandée",
   progress:"Progression",action:"Action",open:"Ouvrir",search:"Chercher dans la liste",showing:"Affichage de {a} à {b} sur {n}",none:"Aucune demande n’est ouverte.",reading:"Lecture des demandes…",
-  failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",
+  failed:"Certaines demandes n’ont pas pu être lues. Cela ne signifie pas qu’il n’y en a aucune : {which}.",denied:"Votre rôle ne peut pas lire : {which}.",off:"Ne répond pas, ou n’est pas activé dans cet hôpital : {which}.",
   rxWhat:"Médicament",labWhat:"Demande de laboratoire",imgWhat:"Demande d’imagerie",bloodWhat:"Demande de sang",result:"Résultat",cancelled:"Annulée",hold:"Suspendre ou annuler un médicament",check:"Contrôle transfusionnel au lit",transfuse:"Demander une transfusion",toBank:"Envoyer à la banque de sang",
   pharmacyPart:"L’avancement à la pharmacie a pu être lu pour {a} ordonnances sur {n} ; les autres indiquent seulement qu’elles sont envoyées.",
   charts:"Graphiques des demandes",byKind:"Demandes par type",howFar:"Où elles en sont",
@@ -160,9 +160,11 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  /** The patient of the blood request to make again; "" asks for the patient. */
  const [bloodFor,setBloodFor]=useState("");
  const [toast,say]=useToast(),desk=useDesk(),blood=useModuleOn("M15"),medicines=useModuleOn("M08");
+ /** The signed prescription whose paper is open. */
+ const [printing,setPrinting]=useState<{patient:string;orderId:string}|null>(null);
  const [again,setAgain]=useState(0);
  // Every minute, not every half: this page reads some ten lists. Never behind an open form or order.
- useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering,60_000);
+ useAutoRefresh(()=>setAgain(n=>n+1),!form&&!chosen&&!ordering&&!printing,60_000);
  const sidebar=useSidebarRoutes();
  const rx=useJsonRead<RxRow[]>(MEDICATION.url(new Date(0)),parseMedication,again);
  const l0=useJsonRead<LabRow[]>(LAB_URLS[0],parseLab,again),l1=useJsonRead<LabRow[]>(LAB_URLS[1],parseLab,again),l2=useJsonRead<LabRow[]>(LAB_URLS[2],parseLab,again),
@@ -211,9 +213,9 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
  const shown=!q?local:[...new Map([...found.filter(o=>tab==="all"||o.kind===tab),...local].map(o=>[o.key,o])).values()]
   .sort((a,b)=>(Date.parse(b.at??"")||0)-(Date.parse(a.at??"")||0));
  const kinds:Kind[]=tab==="all"?[...KINDS]:[tab];
- const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"||phase[k]==="off");
+ const failed=kinds.filter(k=>phase[k]==="failed"||phase[k]==="login"),denied=kinds.filter(k=>phase[k]==="denied"),off=kinds.filter(k=>phase[k]==="off");
  // Laboratory orders come one list per state; one full list is enough to say it.
- const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":"img"));
+ const full=new Set<Kind>(fullLists({medication:rx.data?.length??null,labResults:Math.max(0,...labReads.map(r=>r.data?.length??0)),imagingRequests:img.data?.length??null,blood:bloodReqs.data?.length??null}).map(k=>k==="medication"?"rx":k==="labResults"?"lab":k==="blood"?"blood":"img"));
  const cut=kinds.filter(k=>full.has(k));
  const reading=kinds.length>0&&kinds.every(k=>phase[k]==="reading");
  const anyReady=kinds.some(ready);
@@ -238,7 +240,8 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
   {form==="units"&&<Drawer title={t.unitsTitle} width={860} lang={lang} onClose={()=>setForm(null)}><BloodUnits lang={lang}/></Drawer>}
   {opened&&!form&&<OrderPanel key={opened.key} lang={lang} order={{...opened,dispense:dispenses[opened.id]??null}} what={what(opened)} who={who[opened.patientId]} mine={!!me&&opened.by?.toLowerCase()===me} desk={desk}
    onClose={()=>setChosen(null)} onChanged={m=>{setChosen(null);say(m);setAgain(n=>n+1);}} onOrderBlood={()=>{setBloodFor(opened.patientId);setChosen(null);setForm("req");}}
-   onAgain={()=>{if(opened.kind==="blood")return;setOrdering({kind:opened.kind,patient:opened.patientId,orderId:opened.id});setChosen(null);}}/>}
+   onAgain={()=>{if(opened.kind==="blood")return;setOrdering({kind:opened.kind,patient:opened.patientId,orderId:opened.id});setChosen(null);}} onPrint={()=>{setPrinting({patient:opened.patientId,orderId:opened.id});setChosen(null);}}/>}
+  {printing&&<PrescriptionPrint lang={lang} patient={printing.patient} orderId={printing.orderId} onClose={()=>setPrinting(null)}/>}
   {ordering&&<OrderForPatient lang={lang} kind={ordering.kind} patient={ordering.patient} orderId={ordering.orderId} onClose={()=>setOrdering(null)} onSent={m=>{say(m);setAgain(n=>n+1);}}/>}
   {form==="hold"&&<HoldMedicineDrawer lang={lang} onClose={()=>{setForm(null);setAgain(n=>n+1);}}/>}
   {form==="tx"&&<TransfusionCheckDrawer lang={lang} onClose={()=>setForm(null)}/>}
@@ -262,7 +265,8 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
    <DrawnCard icon={ClipboardList} title={t.list} titleId="ord-list-h">
      <div aria-live="polite">
       {reading&&<StateMessage kind="loading" message={t.reading}/>}
-      {failed.length>0&&<StateMessage kind="unavailable" message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
+      {failed.length>0&&<StateMessage kind="unavailable" lang={lang} onRetry={()=>setAgain(n=>n+1)} message={fill(t.failed,{which:failed.map(k=>t[k]).join(", ")})}/>}
+      {/* A service that is off or silent is not a missing right. */off.length>0&&<StateMessage kind="unavailable" lang={lang} onRetry={()=>setAgain(n=>n+1)} message={fill(t.off,{which:off.map(k=>t[k]).join(", ")})}/>}
       {cut.length>0&&<StateMessage kind="unavailable" message={fill(t.listFull,{which:cut.map(k=>t[k]).join(", ")})}/>}
       {denied.length>0&&<StateMessage kind="unavailable" message={fill(t.denied,{which:denied.map(k=>t[k]).join(", ")})}/>}
      </div>
@@ -273,7 +277,7 @@ export function OrdersPage({lang:asked}:{lang?:Lang}){
        <thead><tr><th scope="col"><ThIcon icon={User}/>{t.patient}</th><th scope="col"><ThIcon icon={ClipboardList}/>{t.order}</th><th scope="col"><ThIcon icon={Clock}/>{t.ordered}</th>
         <th scope="col"><ThIcon icon={ListTree}/>{t.progress}</th><th scope="col"><ThIcon icon={MousePointerClick}/>{t.action}</th></tr></thead>
        <tbody>{shown.map(o=>{const w=who[o.patientId],p=step(o),K=KIND_ICON[o.kind],hasResult=p.reached===3&&(o.kind==="lab"||o.kind==="img"),word=hasResult?t.result:t.open;return <tr key={o.key}>
-        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(o.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age},lang)}</small>}</span></td>
+        <td data-primary="" data-label={t.patient}><span className={drawnMore.who}><span>{name(o.patientId)}</span>{w&&!w.loading&&<small>{rowFacts({administrativeSex:w.sex??null,ageYears:w.age,ageMonths:w.ageMonths,ageEstimated:w.ageEstimated},lang)}</small>}</span></td>
         <td data-label={t.order}><span className={drawnMore.who}><span><K aria-hidden="true" width={18} height={18}/> {what(o)}</span><small>{t[o.kind]}</small></span></td>
         <td data-time="" data-label={t.ordered}>{o.at?showTime(o.at):"—"}</td>
         <td data-label={t.progress}>{p.stopped?<StatePill tone="urg">{stepWord(o)}</StatePill>:<Steps steps={STEP_WORDS[o.kind][lang].map((label,i)=>({icon:STEP_ICONS[o.kind][i],label}))} reached={p.reached} word={stepWord(o)}/>}</td>

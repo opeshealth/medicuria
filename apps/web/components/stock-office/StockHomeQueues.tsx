@@ -11,11 +11,12 @@ import {ArrowLeftRight,CalendarClock,ClipboardList,Coins,Layers,PiggyBank,Repeat
 import {StateMessage} from "../dashboards/kit";
 import {Bars,Card,Empty,Kpis,Line,Table,cx,drawnCss as css,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {StockRing,stockClassName,stockMoney,useStockUnitNames} from "./StockOfficeShared";
-import {HOME_WAIT,ask,askOnce,listRows,requestsOnce,unreadWords,type Unread} from "./stock-lists";
+import {HOME_WAIT,ask,askOnce,askTogether,listRows,requestsOnce,unreadWords,type Asked,type Unread} from "./stock-lists";
 import {barMoney,barsOf,issuedToDepartments,sumLines,type ReportRow} from "./stock-report";
 import {rememberStockRecord} from "./stock-office-text";
 import {stepHref} from "./open-step";
 import {codeWord} from "./stock-words";
+import {WAITING,isOpenOrder,stillToServe} from "../../lib/print-lists/stores";
 import {OrderSentButton} from "./OrderSentButton";
 
 type Row=Record<string,unknown>;
@@ -37,7 +38,7 @@ const approvals:Q={paths:["M22/stores/adjustments?state=PENDING&limit=100",OFFIC
 export const HOME_QUEUES:Record<"storekeeper"|"procurement"|"manager"|"auditor"|"requester",Record<number,Q>>={
  manager:{},auditor:{},requester:{},
  storekeeper:{
-  2:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:r=>stepHref("/workforce/stores/receiving-queue","receive",s(r.itemId))},
+  2:{paths:[BUY+"orders?limit=100"],keep:isOpenOrder,ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle)||s(r.title),state:r=>s(r.status),act:["Receive","Recevoir"],icon:Truck,href:r=>stepHref("/workforce/stores/receiving-queue","receive",s(r.itemId))},
   3:{paths:["M22/stores/reports/returns-review?limit=100"],keep:r=>!s(r.conditionCode),ref:r=>s(r.referenceCode),sub:(r,unit)=>unit(s(r.unitRef))+" · "+s(r.lot),state:r=>s(r.result)||"WAITING",act:["Inspect","Inspecter"],icon:Undo2,href:r=>stepHref("/workforce/stores/returns","open",s(r.movementId)||s(r.formId))},
   4:{paths:[OFFICE+"transfers?limit=100"],keep:r=>s(r.state)==="IN_TRANSIT",ref:r=>s(r.referenceCode),sub:r=>s(r.fromBin)+" → "+s(r.toBin),state:r=>s(r.state),act:["Accept","Accepter"],icon:ArrowLeftRight,href:r=>stepHref("/workforce/stores/transfers","open",s(r.transferId))},
   5:{paths:[OFFICE+"counts?limit=100",OFFICE+"disposals?limit=100"],keep:r=>s(r.state)==="PENDING"||s(r.status)==="APPROVED",ref:r=>s(r.referenceCode)||s(r.lot),sub:r=>s(r.title)||s(r.bin),state:r=>s(r.state)||s(r.status),
@@ -47,10 +48,10 @@ export const HOME_QUEUES:Record<"storekeeper"|"procurement"|"manager"|"auditor"|
   1:{paths:[BUY+"requisitions?limit=100"],keep:r=>s(r.status)==="APPROVED",ref:r=>s(r.purchaseRef),sub:r=>s(r.title),state:r=>s(r.status),act:["Compare","Comparer"],icon:Scale,href:r=>"/workforce/procurement/quotations/"+s(r.itemId)},
   // An order exists only once it is sent (ORDER step): what waits here are the approved requisitions.
   2:{paths:[BUY+"requisitions?limit=100"],keep:r=>s(r.status)==="APPROVED",ref:r=>s(r.purchaseRef)||s(r.title),sub:r=>s(r.purchaseRef)?s(r.title):s(r.costCentre),state:r=>s(r.status),act:["Open","Ouvrir"],icon:Send,send:true,href:r=>"/workforce/procurement/purchase-requisitions/"+s(r.itemId)},
-  3:{paths:[BUY+"orders?limit=100"],keep:r=>s(r.status)==="ORDERED",ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle),state:r=>s(r.status),act:["Open","Ouvrir"],icon:Truck,href:r=>"/workforce/procurement/purchase-orders/"+s(r.itemId)},
+  3:{paths:[BUY+"orders?limit=100"],keep:isOpenOrder,ref:r=>s(r.purchaseRef),sub:r=>s(r.supplierTitle),state:r=>s(r.status),act:["Open","Ouvrir"],icon:Truck,href:r=>"/workforce/procurement/purchase-orders/"+s(r.itemId)},
   4:{paths:[BUY+"invoices?limit=100"],keep:r=>match(r)!=="MATCHED",ref:r=>s(r.invoiceRef),sub:r=>s(r.supplierTitle),state:r=>match(r),act:["Match","Rapprocher"],icon:GitCompare,href:r=>stepHref("/workforce/procurement/invoice-matching","match",s(r.itemId))}}};
 
-HOME_QUEUES.manager={0:approvals,1:reqQ("queue",["SUBMITTED","APPROVED","PICKED","ISSUED"],["Open","Ouvrir"]),
+HOME_QUEUES.manager={0:approvals,1:reqQ("queue",[...WAITING],["Open","Ouvrir"]),
  2:{paths:[OFFICE+"held-batches?limit=100"],keep:()=>true,ref:r=>s(r.lot),sub:r=>s(r.title)+" · "+s(r.bin),state:()=>"HELD",act:["Inspect","Inspecter"],icon:ZoomIn,href:()=>stepHref("/workforce/stores/receiving-queue","inspect")}};
 HOME_QUEUES.auditor={0:{...approvals,paths:[...approvals.paths,BUY+"orders?limit=100",BUY+"requisitions?limit=100"],keep:r=>approvals.keep(r)||s(r.status)==="SUBMITTED",
   ref:r=>s(r.purchaseRef)||approvals.ref(r),href:r=>r.purchaseRef?"/workforce/procurement/purchase-orders/"+s(r.itemId):approvals.href(r)},
@@ -59,23 +60,25 @@ HOME_QUEUES.requester={0:reqQ("mine",["DRAFT","HEAD_APPROVAL","SUBMITTED","APPRO
  1:{...reqQ("mine",["ISSUED","PART_ISSUED"],["Confirm receipt","Confirmer la réception"]),icon:CheckCheck,href:r=>stepHref("/workforce/stock-requests/"+s(r.requestNo),"next")},
  2:{paths:[OFFICE+"par-levels?limit=100"],keep:r=>Number(r.toTopUp??0)>0,ref:r=>s(r.title)||s(r.sku),sub:(r,unit)=>unit(s(r.unitCode))+" · "+s(r.cupboardQuantity)+" / "+s(r.parQuantity),state:()=>"BELOW_PAR",act:["Request","Demander"],icon:PackageCheck,href:r=>stepHref("/workforce/stores/ward-par-levels","open",s(r.parId))}};
 
-const rowsOf=async(q:Q):Promise<Row[]>=>q.load?q.load():(await Promise.all(q.paths.map(p=>listRows(p)))).flat();
+const rowsOf=(q:Q):Promise<Asked<Row[]>&{part?:boolean}>=>q.load?ask(q.load()):askTogether(q.paths);
 /** One work queue on the stores home; a queue the person may not read says so. */
 export function HomeQueue({q,lang,caption}:{q:Q;lang:Lang;caption:string}){
  const unitName=useStockUnitNames(true,lang);
- const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [tick,setTick]=useState(0);
+ const fr=lang==="fr";const [rows,setRows]=useState<Row[]|null|undefined>(undefined);const [denied,setDenied]=useState(false);const [part,setPart]=useState(false);const [tick,setTick]=useState(0);
  useEffect(()=>{let live=true;setRows(undefined);setDenied(false);if(!q.load&&!q.paths.length){setRows(null);return;}
-  void ask(rowsOf(q)).then(a=>{if(!live)return;setDenied(a.why==="denied");setRows(a.value?a.value.filter(q.keep):null);});return ()=>{live=false;};},[q,tick]);
+  void rowsOf(q).then(a=>{if(!live)return;setDenied(a.why==="denied");setPart(a.part===true);setRows(a.value?a.value.filter(q.keep):null);});return ()=>{live=false;};},[q,tick]);
  const cols=fr?["Dossier","État",""]:["Record","State",""];
  if(rows===undefined)return <StateMessage kind="loading" lang={lang} message={fr?"Chargement…":"Loading…"}/>;
  if(rows===null&&denied)return <StateMessage kind="denied" lang={lang} message={fr?"Votre fonction ne donne pas accès à cette file.":"Your job does not include this queue."}/>;
  if(rows===null)return <><Table caption={caption} cols={cols} rows={[]}/><StateMessage kind="unavailable" lang={lang} message={q.why?(fr?"Pas encore disponible : ":"Not available yet: ")+q.why[fr?1:0]:fr?"Cette file n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.":"This queue could not be read. This does not mean it is empty."} onRetry={()=>setTick(t=>t+1)}/></>;
  // The drawn panel keeps its heading ("Buying queue", 0 waiting) when nothing is in it.
- if(!rows.length)return <><QueueHead caption={caption} n={0} lang={lang}/><Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty></>;
+ // One of the lists of this queue did not answer: the others are shown, and it is said that some work may be missing.
+ const partly=part?<Line>{fr?"Une partie de cette file n’a pas pu être lue : il peut y avoir d’autres dossiers.":"Part of this queue could not be read: there may be more records."}</Line>:null;
+ if(!rows.length)return <><QueueHead caption={caption} n={0} lang={lang}/>{partly}<Empty>{fr?"Rien dans cette file.":"Nothing in this queue."}</Empty></>;
  const I=q.icon;
  // S352: the drawn card head "N waiting, urgent first" (queueCard() of the drawing) and its first 10 rows; the count names every row
  // waiting, so nothing is cut silently: the rest is on the queue's own page behind each row action.
- return <><QueueHead caption={caption} n={rows.length} lang={lang}/><Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
+ return <><QueueHead caption={caption} n={rows.length} lang={lang}/>{partly}<Table caption={caption} cols={cols} rows={rows.slice(0,10).map((r,i)=>({key:q.ref(r)+i,cells:[
   <span key="r"><b>{q.ref(r)||"—"}</b><small className={css.sub}>{q.sub(r,unitName,lang)}</small></span>,codeWord(q.state(r),lang),
   <span key="a" className={css.actions}>{q.send&&<OrderSentButton itemId={s(r.itemId)} name={q.ref(r)} lang={lang}/>}<Link className={cx(q.send?"button-secondary":"button-primary",css.rowBtn)} href={q.href(r)} onClick={()=>rememberStockRecord(q.href(r).replace(/[?&]do=.*$/,""),q.ref(r))}>{q.send?<FolderOpen aria-hidden="true"/>:<I aria-hidden="true"/>}{q.act[fr?1:0]}</Link></span>]}))}/></>;
 }
@@ -118,7 +121,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   const n=(x:Record<string,number|null>)=>setF(o=>({...o,...x}));
   const requests=requestsOnce(role==="requester"?"mine":"queue").then(r=>r as unknown as Row[]);
   if(role==="requester"){
-   put("mine",requests,m=>{setMine(m);n({open:m.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length,confirm:m.filter(r=>["ISSUED","PART_ISSUED"].includes(s(r.status))).length,back:m.filter(r=>s(r.status)==="PART_ISSUED").length});});
+   put("mine",requests,m=>{setMine(m);n({open:m.filter(stillToServe).length,confirm:m.filter(r=>["ISSUED","PART_ISSUED"].includes(s(r.status))).length,back:m.filter(r=>s(r.status)==="PART_ISSUED").length});});
    put("par",listRows(OFFICE+"par-levels?limit=100"),p=>{setPar(p);n({below:p.filter(r=>Number(r.toTopUp??0)>0).length});});
    return ()=>{live=false;};
   }
@@ -128,7 +131,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
   put("kpi",askOnce<Record<string,unknown>>(OFFICE+"kpis"),k=>{setKpi(k);n({value:k.stockValueMinor!=null?Number(k.stockValueMinor):null});});
   put("ward",askOnce<Row>(OFFICE+"reports/usage"),setWard);
   if(role==="manager"){
-   put("open",requests,q=>n({open:q.filter(r=>["SUBMITTED","APPROVED","PICKED","ISSUED"].includes(s(r.status))).length}));
+   put("open",requests,q=>n({open:q.filter(stillToServe).length,confirm:q.filter(r=>s(r.status)==="ISSUED").length}));
    put("low",listRows("M22/stores/reports/reorder?limit=100"),r=>n({low:r.filter(x=>x.belowReorderPoint===true).length}));
    put("expiring",listRows("M22/stores/reports/expiry?limit=100"),e=>n({expiring:e.length}));
   }else{
@@ -143,7 +146,7 @@ export function RoleHomeFigures({role,lang}:{role:"manager"|"auditor"|"requester
  const lostText=lost?sumLines(Array.isArray(lost.values)?lost.values as ReportRow[]:[],(n,c)=>stockMoney(n,c,lang)):"";
  const items=role==="requester"?[T("open",["Open requests","Demandes ouvertes"],["",""],ClipboardList,"/workforce/stores/my-requests"),T("confirm",["To confirm","À confirmer"],["deliveries","livraisons"],PackageCheck,"/workforce/stores/deliveries-to-confirm"),
    T("below",["Below par","Sous le niveau"],["cupboard items","articles de l’armoire"],Layers,"/workforce/stores/ward-par-levels"),T("back",["Back-orders","Reliquats"],["still owed to you","encore dus"],Repeat,"/workforce/stores/my-requests")]
-  :role==="manager"?[T("waiting",["Waiting for you","En attente de vous"],["approvals and inspections","approbations et inspections"],CheckCheck,"/workforce/stores/approval-queue"),T("open",["Open requests","Demandes ouvertes"],["all departments","tous les services"],ClipboardList,"/workforce/stores/approval-queue"),
+  :role==="manager"?[T("waiting",["Waiting for you","En attente de vous"],["approvals and inspections","approbations et inspections"],CheckCheck,"/workforce/stores/approval-queue"),T("open",["Open requests","Demandes ouvertes"],f.confirm?[`and ${v("confirm")} to confirm on receipt`,`et ${v("confirm")} à confirmer à la réception`]:["all departments","tous les services"],ClipboardList,"/workforce/stores/approval-queue"),
    T("low",["Low stock","Stock bas"],["items","articles"],ShoppingCart,"/workforce/procurement/reorder"),T("expiring",["Expiring or expired","Périmés ou bientôt"],["batches","lots"],CalendarClock,"/workforce/stores/batches-and-expiry"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports")]
   :[T("waiting",["Waiting for you","En attente de vous"],["decisions","décisions"],CheckCheck,"/workforce/stores/approval-queue"),T("value",["Stock value","Valeur du stock"],["at batch cost","au coût du lot"],Coins,"/workforce/stores/reports"),
    {...T("losses",["Losses this month","Pertes du mois"],lostText||!lost||!Number(lost.units??0)?["counts, damage, disposal","inventaires, dommages, destruction"]:["units, no cost recorded","unités, sans coût enregistré"],TrendingDown,"/workforce/stores/stock-ledger"),value:lost?lostText||String(lost.units??0):"—"},T("budget",["Budget left","Budget restant"],["all categories","toutes catégories"],PiggyBank,"/workforce/procurement/budgets")];
@@ -169,7 +172,7 @@ export function useQueueCounts(role:keyof typeof HOME_QUEUES):Record<number,numb
  const [n,setN]=useState<Record<number,number|undefined>>({});
  useEffect(()=>{let live=true;
   for(const [k,q] of Object.entries(HOME_QUEUES[role])){if(!q.load&&!q.paths.length)continue;
-   void ask(rowsOf(q)).then(a=>{if(live&&a.value)setN(m=>({...m,[+k]:a.value!.filter(q.keep).length}));});/* unread: no count */}
+   void rowsOf(q).then(a=>{if(live&&a.value&&!a.part)setN(m=>({...m,[+k]:a.value!.filter(q.keep).length}));});/* unread: no count */}
   return ()=>{live=false;};},[role]);
  return n;
 }

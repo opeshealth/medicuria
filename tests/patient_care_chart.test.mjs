@@ -256,7 +256,8 @@ test("every English string has a French one and the page follows the one-h1 rule
  assert.doesNotMatch(ui,/box-shadow|#[0-9a-fA-F]{3,6}\b/);
  const css=read("apps/web/components/care-chart/care-chart.module.css");
  assert.doesNotMatch(css,/box-shadow|gradient|#[0-9a-fA-F]{3,6}\b|rgb\(/);
- assert.match(css,/@media print/);
+ // The chart is a paper of the print engine: its own rows and values, never a picture of the page.
+ assert.doesNotMatch(css,/@media print/);assert.match(ui,/printDocument\(\{kind:"report"/);assert.match(ui,/record:\{kind:"CARE_CHART",ref:patient\}/);assert.doesNotMatch(ui,/window\.print/);
  // Staff never see internal codes as words.
  assert.doesNotMatch(JSON.stringify(CARE_CHART_TEXT),/M0\d-S\d|M1\d-S\d/);
 });

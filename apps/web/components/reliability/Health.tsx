@@ -41,7 +41,9 @@ function Body(){
  const b=useLoad<Board>(s=>call<Board>("GET","health-board",{signal:s}),[]);
  const open=useLoad<Page<unknown>>(s=>call("GET","incidents",{query:{status:"OPEN",size:1},signal:s}),[]);
  if(b.phase==="loading"&&!b.data)return <Loading/>;
- if(b.phase==="failed"||!b.data)return <FailureView failure={b.failure!} onRetry={b.reload}/>;
+ // The board alone failed: the server, the links, the standby database and the settings have answers of their own.
+ if(b.phase==="failed"||!b.data)return <><FailureView failure={b.failure!} onRetry={b.reload}/>
+  {b.failure?.kind!=="unauthorized"&&b.failure?.kind!=="forbidden"&&<><ServerPanel/><ServiceLinks/><Failover/><ModuleSettingsPanel base="/api/reliability/proxy/facility-settings" lang={lang}/></>}</>;
  const sv=b.data.services;
  const num=(v:string|number|undefined)=>v===undefined?"—":String(v);
  return <>

@@ -19,7 +19,7 @@ const EVIDENCE=/^[A-Za-z0-9][A-Za-z0-9:/_.-]{5,127}$/;
 export const evidenceFits=(text:string)=>EVIDENCE.test(evidenceOf(text));
 
 // ---- Pharmacy (kind DISPENSING) ----
-export type PharmacyRule={key:string;kind:"switch"|"number"|"choice"|"ticks"|"codes"|"places";standard:boolean|number|string|string[];words?:Record<string,Pair>;
+export type PharmacyRule={key:string;kind:"switch"|"number"|"days"|"choice"|"ticks"|"codes"|"places";standard:boolean|number|string|string[];words?:Record<string,Pair>;
  /** What a lower value means for the patient, said before it is sent. */weaker?:{when:(value:unknown)=>boolean;text:Pair}};
 const off=(v:unknown)=>v===false;
 /** Each registered setting of the pharmacy, with the name its service keeps and the value that applies until a version is approved. */
@@ -28,6 +28,7 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
   weaker:{when:v=>Array.isArray(v)&&!v.length,text:["No patient will be put on the Counselling page by itself.","Aucun patient ne sera inscrit de lui-même sur la page Conseil."]}},
  "m13.counselling.blocksHandover":{key:"COUNSELLING_BLOCKS_HANDOVER",kind:"switch",standard:false,weaker:{when:v=>v!==true,text:["A medicine could be handed over before the patient was told how to take it.","Un médicament pourrait être remis avant que le patient sache comment le prendre."]}},
  "m13.queue.prescriptionGroupMinutes":{key:"PRESCRIPTION_GROUP_MINUTES",kind:"number",standard:60},
+ "m13.stock.expiryWarningDays":{key:"MEDICINE_EXPIRY_WARNING_DAYS",kind:"days",standard:90},
  "m13.dispensing.partialReasonRequired":{key:"PARTIAL_REASON_REQUIRED",kind:"switch",standard:true,weaker:{when:off,text:["Giving less than ordered will no longer be explained in the record.","Une remise partielle ne sera plus expliquée dans le dossier."]}},
  "m13.dispensing.partialReasons":{key:"PARTIAL_REASONS",kind:"codes",standard:["LOW_STOCK","PATIENT_ASKED_PART","DOCTOR_CHANGED","ALLERGY_DOCTOR_ASKED"],
   words:{LOW_STOCK:["Low stock","Stock bas"],PATIENT_ASKED_PART:["Patient asked for part","Le patient n’en veut qu’une partie"],DOCTOR_CHANGED:["Doctor changed the prescription","Le médecin a modifié l’ordonnance"],ALLERGY_DOCTOR_ASKED:["Allergy, doctor asked","Allergie, le médecin a demandé"]}},
@@ -47,9 +48,10 @@ export const PHARMACY_RULES:Record<string,PharmacyRule>={
 };
 /** The value a stored version carries, in the form the control shows. */
 export function ruleValue(rule:PharmacyRule,body:unknown):unknown{
- const b=(body??{}) as {required?:unknown;minutes?:unknown;codes?:unknown[]};
+ const b=(body??{}) as {required?:unknown;minutes?:unknown;days?:unknown;codes?:unknown[]};
  if(rule.kind==="switch")return b.required;
  if(rule.kind==="number")return b.minutes;
+ if(rule.kind==="days")return b.days;
  if(rule.kind==="choice")return b.codes?.[0];
  return Array.isArray(b.codes)?b.codes.filter(c=>rule.kind!=="ticks"||c!=="NONE"):undefined;
 }
@@ -58,6 +60,7 @@ export function pharmacyProposal(rule:PharmacyRule,value:unknown,source:string):
  let body:Row|null=null;
  if(rule.kind==="switch")body=typeof value==="boolean"?{required:value}:null;
  else if(rule.kind==="number"){const n=String(value??"").trim();body=/^\d{1,4}$/.test(n)&&Number(n)<=1440?{minutes:Number(n)}:null;}
+ else if(rule.kind==="days"){const n=String(value??"").trim();body=/^\d{1,3}$/.test(n)&&Number(n)>=1&&Number(n)<=730?{days:Number(n)}:null;}
  else if(rule.kind==="choice")body=typeof value==="string"&&!!rule.words?.[value]?{codes:[value]}:null;
  else if(rule.kind==="ticks"){const list=value as string[];body={codes:list.length?list:["NONE"]};}
  else{

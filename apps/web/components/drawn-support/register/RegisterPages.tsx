@@ -26,6 +26,11 @@ import {m37When,useM37Inbox} from "../../../lib/m37-client";
 import type {RegScreen,RegSpec} from "./types";
 import {SETTINGS_17,type DrawnSettingIO,type DrawnSettingView} from "./settings-17";
 import type {Lang} from "../support-text";
+import {RegisterReport,rowInPeriod,useOfficePeriod,type RegisterSource} from "../../office-reports/OfficeReports";
+import {OW} from "../../office-reports/words";
+import {mayBeCut} from "../../../lib/office-reports/figures";
+import {VehicleUse} from "../../office-reports/VehicleUse";
+import type {Range} from "../../statistics/periods";
 import {numberAnswers} from "../../settings/ModuleSettingsPanel";
 import {ReceivingHospitals} from "../../referrals/ReceivingHospitals";
 
@@ -36,26 +41,35 @@ const H1={fontWeight:700} as const;
 const Head=({icon,title,sub}:{icon:string;title:string;sub:string})=>{const I=iconOf(icon);return <div className="cx-head"><div className="cx-title"><span className="cx-mark"><I aria-hidden="true"/></span><div><h1 style={H1}>{title}</h1><p>{sub}</p></div></div></div>;};
 const screensOf=(spec:RegSpec,area:Area)=>REPORT_SCOPE[area].map(id=>spec.screens.find(s=>s.id===id)).filter((s):s is RegScreen=>!!s);
 
-function ReportCard({spec,screen,lang}:{spec:RegSpec;screen:RegScreen;lang:Lang}){
+function ReportCard({spec,screen,lang,range,onRead}:{spec:RegSpec;screen:RegScreen;lang:Lang;range:Range|null;onRead:(x:RegisterSource)=>void}){
  const r=R[lang],conn=CONNECTORS[screen.id],{state}=useRegisterRows(conn);
  const preview=usePreview(lang);
- const counts=Object.keys(spec.states).map(k=>[spec.states[k].l[lang],state.rows.filter(x=>x.st===k).length] as [string,number]).filter(x=>x[1]);
+ const inside=state.rows.filter(x=>rowInPeriod(x.at,range));
+ const counts=Object.keys(spec.states).map(k=>[spec.states[k].l[lang],inside.filter(x=>x.st===k).length] as [string,number]).filter(x=>x[1]);
+ // The page adds the same rows up in its key figures and its table: every register is read once.
+ useEffect(()=>{onRead({id:screen.id,name:screen.n[lang],phase:state.phase,rows:state.rows.map(x=>({state:spec.states[x.st]?.l[lang]??x.st,at:x.at})),cut:state.cut||undefined});},[state,lang]); // eslint-disable-line react-hooks/exhaustive-deps
  const max=Math.max(1,...counts.map(x=>x[1]));
  const cols=screen.f.slice(0,3);
  const open=()=>preview.open({title:(lang==="fr"?"REGISTRE · ":"REGISTER · ")+screen.n[lang].toUpperCase(),table:{columns:[r.docNumber,...cols.map(f=>f.l[lang]),r.state],rows:state.rows.map(x=>[x.id,...cols.map(f=>x.v[f.k]??""),spec.states[x.st]?.l[lang]??x.st])}});
  return <div className="cx-card"><div className="ch"><h2>{screen.n[lang]}</h2>
   <button type="button" className="button-secondary b" disabled={state.phase!=="ready"} onClick={open}><Printer aria-hidden="true"/><span>{r.register}</span></button></div>
   {state.phase==="loading"?<p className={css.state} role="status">{r.loading}</p>
-   :state.phase==="ready"?(counts.length?<div className="bars">{counts.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/max+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{r.noneYet}</b></div>)
+   :state.phase==="ready"?(counts.length?<div className="bars">{counts.map(([k,v])=><div key={k}><span>{k}</span><i><em style={{width:100*v/max+"%"}}/></i><b>{v}</b></div>)}</div>:<div className="cx-empty"><CircleCheck aria-hidden="true"/><b>{range?OW[lang].nothing:r.noneYet}</b></div>)
    :<p className={cx(css.state,css.bad)} role="status"><TriangleAlert aria-hidden="true" size={14}/> {state.phase==="unconnected"?<><b>{r.notConnected}.</b> {conn?.reasonRead?conn.reasonRead[lang]:r.noList}</>:state.phase==="login"?r.login:state.phase==="denied"?r.denied:state.phase==="off"?r.off:r.unreadable}</p>}
+  {state.phase==="ready"&&(state.cut||mayBeCut(state.rows.length))&&<p className="fnote">{OW[lang].cutList}</p>}
   {preview.node}</div>;
 }
 
 export function RegisterReports({area}:{area:Area}){
- const lang=useLang(),r=R[lang],dw=AREA_DW[area],spec=localiseDeep(SPECS[dw],useCurrencyCode());
+ const lang=useLang(),r=R[lang],dw=AREA_DW[area],spec=localiseDeep(SPECS[dw],useCurrencyCode()),screens=screensOf(spec,area);
+ const period=useOfficePeriod("all"),[reads,setReads]=useState<Record<string,RegisterSource>>({});
+ const onRead=useCallback((x:RegisterSource)=>setReads(o=>({...o,[x.id]:x})),[]);
  return <Wrap dw={dw}><div data-register-page="reports">
   <Head icon="chart-bar" title={r.reports} sub={r.reportsSub}/>
-  <div className="grid3">{screensOf(spec,area).map(s=><ReportCard key={s.id} spec={spec} screen={s} lang={lang}/>)}</div>
+  <RegisterReport period={period} lang={lang} shared sources={screens.map(s=>reads[s.id]??{id:s.id,name:s.n[lang],phase:"loading",rows:[]})}>
+   <div className="grid3">{screens.map(s=><ReportCard key={s.id} spec={spec} screen={s} lang={lang} range={period.range} onRead={onRead}/>)}</div>
+  </RegisterReport>
+  {area==="transport"&&<VehicleUse period={period} lang={lang}/>}
  </div></Wrap>;
 }
 
@@ -158,7 +172,7 @@ function DrawnSettingProposals({lang,data,load,labelOf}:{lang:Lang;data:Record<s
   if(busy)return;const n=(note[id]??"").trim();
   if(!approve&&n.length<3){setMsg(w.note);return;}
   setBusy(true);setMsg("");
-  try{const r=await SETTINGS_17[k].decide(id,approve,approve?null:n);setMsg(r.ok?w.saved:w.refused+r.error);await load();}finally{setBusy(false);}
+  try{const r=await SETTINGS_17[k].decide(id,approve,approve?null:n);setMsg(r.ok?w.saved:refusedMessage(w.refused,r.error,lang));await load();}finally{setBusy(false);}
  };
  return <section className="cx-card su-panel" aria-labelledby="reg-proposals"><header><h2 id="reg-proposals">{w.title}</h2></header>
   {msg&&<p role="status" className="note">{msg}</p>}
@@ -181,7 +195,7 @@ const ADDED_ROWS:Record<string,RegSpec["settings"][number]["rows"]>={
  mv:[{k:"cons",type:"toggle",label:{en:"A referral needs the patient’s recorded consent",fr:"Une orientation exige le consentement enregistré du patient"}},
   {k:"esc",type:"toggle",label:{en:"A second person resolves an escalated delay",fr:"Une seconde personne résout un retard escaladé"}}]};
 /** The blood bank's part of the control panel, where every one of its settings stands. */
-const BLOOD_SETTINGS_PANEL=screenPath("M29-S01")+"?view=settings&section=clinical&area=M15";
+const BLOOD_SETTINGS_PANEL=screenPath("M29-S01")+"?view=settings&section=clinical&area=blood-bank";
 /** Drawn row → M15 setting key (registers/facility-settings.d/blood-bank-rules.json). */
 const M15_ROW_KEY:Record<string,string>={warn:"blood_expiry_warning_days",res:"blood_reservation_hold_hours",tests:"blood_screening_tests_required",consent:"blood_request_consent_required",alone:"blood_lab_one_person_allowed"};
 type M15View={settings:SettingRow[];proposals:SettingProposal[];canEdit:boolean};

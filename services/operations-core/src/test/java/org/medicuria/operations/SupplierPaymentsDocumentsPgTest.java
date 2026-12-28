@@ -39,6 +39,9 @@ final class SupplierPaymentsDocumentsPgTest {
   UUID sup=item("SUPPLIER","QUALIFIED","{\"title\":\"synthetic supplier\"}");
   UUID req=item("REQUISITION","RECEIVED","{}");
   String n=UUID.randomUUID().toString().substring(0,8);
+  // The goods line is written first: lines are frozen once the order exists.
+  admin().update("INSERT INTO medicuria_operations.procurement_lines(line_id,cell_id,facility_id,item_id,line_no,description,quantity,unit_price_minor,recorded_by) VALUES(?,?,?,?,1,'Dressing pack',10,100,?)",
+   UUID.randomUUID(),cell,facility,req,recorder);
   admin().update("INSERT INTO medicuria_operations.procurement_orders(cell_id,facility_id,item_id,supplier_ref,purchase_ref,amount_minor,currency,state) "+
    "VALUES(?,?,?,?,?,1000,'XAF','RECEIVED')",cell,facility,req,sup.toString(),"PO-"+n);
   admin().update("INSERT INTO medicuria_operations.procurement_invoices(invoice_id,cell_id,facility_id,item_id,invoice_ref,amount_minor,currency,recorded_by) "+
@@ -122,6 +125,17 @@ final class SupplierPaymentsDocumentsPgTest {
   admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M21','supplier_document_kinds',?::jsonb,?)",cell,facility,
    "[{\"code\":\"REGISTRATION\",\"en\":\"Registration\",\"fr\":\"Immatriculation\"},{\"code\":\"HYGIENE\",\"en\":\"Hygiene paper\",\"fr\":\"Certificat d'hygiene\"}]",UUID.randomUUID());
   assertEquals("HYGIENE",s.recordSupplierDocument(q,new ProcurementOfficeService.SupplierDocumentRequest(f[0],"HYGIENE",null,"H-1","2030-01-01",UUID.randomUUID())).get("kind"));
+ }
+
+ /** The supplier's profile: the last price of each product, its quotations; nothing of another facility, and nothing without the right to read. */
+ @Test void whatASupplierSuppliedIsReadForItsOwnFacilityOnly(){
+  ready();var s=svc();var f=invoice();var r=actor(payer,"m21:read");UUID supplier=UUID.fromString(f[0]);
+  var products=(List<?>)s.suppliedBy(r,supplier).get("products");
+  assertEquals(1,products.size());
+  assertEquals(100L,((Number)((Map<?,?>)products.getFirst()).get("lastPriceMinor")).longValue());
+  assertTrue(((List<?>)s.suppliedBy(r,supplier).get("quotations")).isEmpty());
+  assertTrue(((List<?>)s.suppliedBy(new OperationWorkflow.Actor(payer,cell,UUID.randomUUID(),Set.of("m21:read")),supplier).get("products")).isEmpty());
+  assertThrows(WorkflowViolation.class,()->s.suppliedBy(actor(payer,"m22:read"),supplier));
  }
 
  @Test void paymentAndDocumentRowsAreAppendOnlyEvenForTheAdmin(){

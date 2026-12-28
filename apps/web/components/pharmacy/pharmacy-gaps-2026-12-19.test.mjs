@@ -43,3 +43,20 @@ test("the batch page compares what procurement accepted with what the pharmacy t
  assert.match(stock,/sameUnit&&!wait\.some/,"different units and a receipt still waiting are not called a difference");
  assert.match(read("../../../../services/operations-core/src/main/java/org/medicuria/operations/billing/PharmacyBatchCostService.java"),/quantityAccepted/);
 });
+test("a new hospital reads what is missing and who puts it right, never the general 'not set up' message",()=>{
+ const drawer=read("./drawn/dispense.tsx"),pages=read("./drawn/PharmacyDrawnPages.tsx"),stock=read("./PharmacyStockPages.tsx");
+ for(const code of ["product_control","preparation_checks","recipient_checks","recipient_check","movement_reasons","reason","facility_zone"])assert.match(drawer,new RegExp("\\n "+code+"_not_configured:\\[\"[^\"]+\",\"[^\"]+\"\\]"),code+" has its words in English and French");
+ assert.match(drawer,/checks&&!checks\.length&&/);
+ assert.match(drawer,/!reserved&&unclassified&&<Note/);
+ // The same condition in the movement form, the batch drawer and the batch page.
+ assert.match(pages,/k&&reasons&&!reasons\.length&&/);
+ assert.match(pages,/adjOutReasons&&!adjOutReasons\.length&&/);
+ assert.match(stock,/codesOf\(adjOutCfg\|\|null,"ADJUST_OUT"\)\?\.length===0&&/);
+});
+test("a slow first read is asked once more; a command never is",()=>{
+ for(const file of ["./drawn/kit.tsx","./PharmacyWorkbench.tsx"]){
+  const code=read(file);
+  // The shared client asks once more; the page itself does not add another (tests/reads_repeated_once.test.mjs counts the requests).
+  assert.match(code,/bff<X>\("pharmacy","GET",route\)/,file);assert.doesNotMatch(code,/setTimeout\(go,/,file);
+ }
+});

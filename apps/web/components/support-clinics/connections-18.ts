@@ -13,15 +13,20 @@ import {call as hr} from "../../lib/hr/client";
 import {loadArea} from "../../lib/statistics/client";
 import {displayValue} from "../../lib/statistics/table.mjs";
 import {dictionaries as statWords} from "../statistics/i18n";
-import {facilityClock,facilityDayOf,facilityInstant,facilityToday} from "../../lib/facility-profile";
+import {facilityClock,facilityCurrencyCode,facilityDayOf,facilityInstant,facilityToday} from "../../lib/facility-profile";
 import {codesFrom,readSettings} from "../../lib/settings/client";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {equipmentState,faultOf,joined,pairOf,portionCount,said,specialDiets} from "../../lib/support-clinics/words-18";
 import {closingStop,episodeLines,offlineFirst,plannedVisits,visitLabel,wristbandPatient,type Episode} from "../../lib/support-clinics/steps";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {setupWords} from "../../lib/support-clinics/setup-words";
 import {bi,lg} from "./register/text";
 import {codeWords,day,fail,failed,hhmm,http,itemsOf,short,str} from "./register/http";
-import type {ActResult,Both,Conn,Conns,Env,FieldDef,ListResult,LogLine,Row,Values} from "./register/types";
+import type {ActDef,ActResult,Both,Conn,Conns,Env,FieldDef,GoTo,ListResult,LogLine,Part,Row,Values} from "./register/types";
+import {historyLines,machineParts,plainName,repairParts,type AssetHistory,type ProfileFacts} from "../../lib/support-clinics/equipment-profile";
+import {batchParts,patientParts,trayHistory,trayParts,type PatientFile} from "../../lib/support-clinics/kitchen-file";
+import {currencyDigits} from "../../lib/currency-words";
+import {parseMajor} from "../../lib/billing-and-cashier/format";
 
 const b=(en:string,fr:string):Both=>[en,fr];
 /** The earlier nutrition screens open on their own (DrawnWithDetailed), so a link to one names that view. */
@@ -32,7 +37,7 @@ function nFail(r:Extract<NResult<unknown>,{ok:false}>|Extract<AResult<unknown>,{
  if(r.status===401)return {ok:false,phase:"login"};
  if(r.status===403||r.status===404)return {ok:false,phase:"denied"};
  if(r.kind==="notconfigured"||(r.status===503&&/not_authorized|not_enabled|gate/.test(code)))return {ok:false,phase:"off"};
- return {ok:false,phase:"unavailable"};
+ return {ok:false,phase:"unavailable",...(setupWords(code)?{why:[setupWords(code)!.en,setupWords(code)!.fr] as Both}:{})};
 }
 const act=(r:NResult<unknown>|AResult<unknown>):ActResult=>r.ok?{ok:true}:{ok:false,status:r.status,error:r.code||"request_failed",...("details" in r&&r.details?.length?{details:r.details}:{})};
 /** A refusal decided before anything is sent (a choice that is no longer offered, a missing value). Nothing reaches the service. */
@@ -103,8 +108,20 @@ async function nutList<T>(path:string,query:Record<string,string|number>,map:(x:
  }
  return {ok:true,rows,cut:"more",total};
 }
+/** How the pages of the kitchen write a day, a moment and a colleague. */
+const kitchenSay={day:(v:string)=>dayShown(v),at:(v:string|null)=>v?[dayShown(facilityDayOf(v)),hhmm(v)].join(" "):"",name:colleague};
+/** One record of the nutrition service as it is now; null when it could not be read. */
+async function nutOne<T>(path:string,signal?:AbortSignal):Promise<T|null>{const [r]=await Promise.all([nutrition<T>("GET",path,{signal}),readStaffNames(signal)]);return r.ok?r.data:null;}
+/** Patients whose own page showed an order that waits for approval: the worklist names approved orders only. */
+const orderWaits=new Set<string>();
 const patients:Conn={
  settled:["ACTIVE"],
+ /** The patient's own orders, fasting and meals, from the same service. */
+ parts:async(row,{signal})=>{const x=await nutOne<PatientFile>("worklist/"+encodeURIComponent(row.id),signal);
+  if(x?.orders?.some(o=>o.status==="PRESCRIBED"))orderWaits.add(row.id);else if(x)orderWaits.delete(row.id);
+  return x&&patientParts(x,kitchenSay);},
+ /** A patient without a diet order needs one; the order he has, or one that waits for approval (a second is refused), is opened from the list of his orders. */
+ goTo:row=>{const w=fastRaw.get(row.id);return w&&!w.orderId&&!orderWaits.has(row.id)?[{label:b("New diet order","Nouvelle prescription"),icon:"plus",screen:"orders",about:row.id}]:[];},
  why:NUT_WHY,actWhy:b("Fasting sent by the clinical record is changed in the clinical record; only a ward entry is updated here.","Le jeûne transmis par le dossier clinique se modifie dans le dossier clinique ; seule une saisie du service se modifie ici."),
  link:detailed("M26-S01"),
  /** Add: a ward fasting entry the clinical feed has not sent yet, for an admitted patient of the worklist. The diet itself is a diet order. */
@@ -288,6 +305,13 @@ async function usualCutoff():Promise<string>{
 const production:Conn={
  // The steps go to the jobs of the drawing: the kitchen makes the meal ready, the dietitian lets it leave. The service refuses the others in any case.
  jobs:{a3:["diet"]},
+ // A meal is planned by the dietitian: the kitchen does not hold that right.
+ createJobs:["diet"],
+ parts:async(row,{signal})=>{
+  const x=await nutOne<Batch>("batches/"+row.id,signal);
+  if(x?.exceptions?.length)await worklistChoices(signal);
+  return x&&batchParts(x,kitchenSay,p=>[...wardPatients.values()].find(w=>w.patientRef===p)?.patientLabel||bi("Patient "+shownPatientNumber(p),"Patient "+shownPatientNumber(p)));
+ },
  quick:["a1","a3"],
  why:NUT_WHY,link:detailed("M26-S03"),
  actWhy:b("A meal plan is made for a ward, a date and a cut-off time in the nutrition workbench.","Un plan de repas se fait par service, date et heure limite dans le poste nutrition."),
@@ -327,6 +351,9 @@ const mealPick=new Map<string,string>(),mealOf=new Map<string,string>();
 const delivery:Conn={
  // Whoever brings the tray also stops a wrong one: the kitchen holds that right too. The dietitian reads this page.
  jobs:{a2:["nurse","kitchen"]},
+ createJobs:["kitchen"],
+ parts:async(row,{signal})=>{const x=await nutOne<Tray>("trays/"+row.id,signal);return x&&trayParts(x,kitchenSay);},
+ history:async(row,{signal})=>{const x=await nutOne<Tray>("trays/"+row.id,signal);return x&&trayHistory(x,kitchenSay);},
  why:NUT_WHY,link:detailed("M26-S04"),
  actWhy:b("Delivery is confirmed at the bedside by scanning the patient's wristband; the delivery screen of the nutrition workbench does that.","La livraison se confirme au lit en lisant le bracelet du patient ; l'écran de livraison du poste nutrition le fait."),
  list:env=>nutList<Tray>("trays",{page:0,size:100},t=>{trayRaw.set(t.id,t);return {id:t.id,ref:t.trayCode,patientRef:t.patientLabel?undefined:t.patientRef,state:TRAY_STATE[t.status]??"NEW",version:t.version,urgent:t.status==="EXCEPTION",at:t.updatedAt,
@@ -451,10 +478,16 @@ async function readIncidentMeals(signal?:AbortSignal):Promise<void>{
  if(!r.ok)return;
  for(const t of r.data?.items??[])incidentMeal.set(t.id,joined([t.patientLabel,[t.wardCode,t.bedCode].filter(Boolean).join(" "),said("meal",t.mealType)]," · "));
 }
+/** The tray an incident is about, by incident. */
+const incidentTray=new Map<string,string>();
 const kincident:Conn={
+ // The kitchen reports and sends an incident higher; the dietitian settles it. The service refuses the others.
+ jobs:{a0:["kitchen","chief"]},
+ createJobs:["kitchen","nurse"],
+ goTo:row=>{const t=incidentTray.get(row.id);return t?[{label:b("Open the tray","Ouvrir le plateau"),icon:"eye",screen:"delivery",record:t}]:[];},
  why:NUT_WHY,link:detailed("M26-S04"),
  actWhy:b("Escalating needs the role it goes to, chosen in the delivery screen of the nutrition workbench; reporting an incident starts from a tray there.","Signaler plus haut demande le rôle destinataire, choisi dans l'écran de livraison du poste nutrition ; un incident se déclare depuis un plateau.") ,
- list:env=>nutList<Incident>("incidents",{page:0,size:100},i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:INC_STATE[i.status]??"OPEN",version:i.version,urgent:i.status==="ESCALATED",at:i.createdAt,
+ list:env=>nutList<Incident>("incidents",{page:0,size:100},i=>(i.trayId&&incidentTray.set(i.id,i.trayId),{id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:INC_STATE[i.status]??"OPEN",version:i.version,urgent:i.status==="ESCALATED",at:i.createdAt,
   values:{f0:i.description,f1:said("severity",i.severity),f2:incidentMeal.get(i.trayId??"")??said("incidentType",i.incidentType)}}),env,readIncidentMeals),
  /** An incident is reported on a tray (the service links it to the tray's meal and stops the tray); the trays still in play are the choices. */
  createFields:async env=>{
@@ -497,14 +530,23 @@ const trayPick=new Map<string,Tray>();
 type Item={id:string;recordType:string;status:string;version:number;createdBy?:string;lastActor?:string;fields?:Record<string,string|number>};
 const OPS_WHY=b("The operations service did not give the equipment records.","Le service des opérations n'a pas fourni les fiches d'équipement.");
 const OPS_ACT=b("Each equipment step needs evidence the service checks (an inspection reference, a verified work order, a second person); the maintenance screens record it.","Chaque étape sur un équipement demande une preuve que le service contrôle (référence d'inspection, ordre vérifié, seconde personne) ; les écrans de maintenance la saisissent.");
-async function items(signal?:AbortSignal):Promise<{ok:true;items:Item[]}|{ok:false;res:ListResult}>{
- const [r]=await Promise.all([http<unknown>("GET","/api/operations/proxy/M23/items",{signal}),readStaffNames(signal)]);
- if(!r.ok)return {ok:false,res:failed(r)};
- const list=itemsOf(r.data);
- if(!list)return {ok:false,res:{ok:false,phase:"unavailable"}};
- const all=list.filter(x=>x&&typeof x.id==="string") as unknown as Item[];
- opsAll=all;
- return {ok:true,items:all};
+/** Every machine and repair, a hundred at a time, newest change first: with one page only, a machine left the register as soon as others were newer. */
+const OPS_PAGES=20;
+async function items(signal?:AbortSignal):Promise<{ok:true;items:Item[];cut:boolean}|{ok:false;res:ListResult}>{
+ const names=readStaffNames(signal),all=new Map<string,Item>();let cut=false;
+ for(let page=0;page<OPS_PAGES;page++){
+  const r=await http<unknown>("GET","/api/operations/proxy/M23/items?limit=100"+(page?"&offset="+page*100:""),{signal});
+  if(!r.ok)return {ok:false,res:failed(r)};
+  const list=itemsOf(r.data);
+  if(!list)return {ok:false,res:{ok:false,phase:"unavailable"}};
+  const before=all.size;
+  for(const x of list)if(x&&typeof x.id==="string"&&!all.has(x.id))all.set(x.id,x as unknown as Item);
+  cut=list.length>=100;
+  if(!cut||all.size===before)break;
+ }
+ await names;
+ opsAll=[...all.values()];
+ return {ok:true,items:opsAll,cut};
 }
 /** Who can be given a repair now: the maintenance people on duty, as the service accepts them. When that list cannot be read, everyone is offered and
  *  the service decides. */
@@ -555,7 +597,7 @@ const WORK_SEVERITY:Record<string,string>={Low:"LOW",High:"HIGH",Unsafe:"CRITICA
 const REF=b("Inspection or test reference","Référence d'inspection ou d'essai");
 const opsList=(pick:(all:Item[],signal?:AbortSignal)=>Row[])=>async({signal}:{signal?:AbortSignal}):Promise<ListResult>=>{
  const r=await items(signal);
- return r.ok?{ok:true,rows:pick(r.items)}:r.res;
+ return r.ok?{ok:true,rows:pick(r.items),cut:r.cut?"end":undefined}:r.res;
 };
 const assetName=(all:Item[],id:string)=>{const a=all.find(x=>x.id===id);return a?F(a,"title"):"";};
 /** The equipment and which of it is unsafe. Without every open safety hold no list is shown: it would call unsafe equipment accepted. The service gives
@@ -566,14 +608,54 @@ const equipmentList=(pick:(all:Item[],unsafe:ReadonlySet<string>)=>Row[])=>async
  if(!h.ok)return failed(h);
  const held=itemsOf(h.data);
  if(!held||held.length>=100)return {ok:false,phase:"unavailable"};
- return {ok:true,rows:pick(r.items,new Set(held.map(x=>str(x.assetRef))))};
+ return {ok:true,rows:pick(r.items,new Set(held.map(x=>str(x.assetRef)))),cut:r.cut?"end":undefined};
 };
+/** How many lines of each kind the page of a machine asks for. */
+const FILE_LINES=100;
+/** The whole file of a machine, read when its page opens. The blocks are kept for the hospital as a whole, so they are read once and sorted here. */
+async function machineFile(asset:string,signal?:AbortSignal):Promise<ProfileFacts|null>{
+ const machine=opsItem(asset);
+ if(!machine)return null;
+ const [h,s]=await Promise.all([http<AssetHistory>("GET","/api/operations/proxy/M23/maintenance/assets/"+asset+"/history?limit="+FILE_LINES,{signal}),
+  http<unknown>("GET","/api/operations/proxy/M23/maintenance/holds?activeOnly=false&limit=100",{signal})]);
+ const holds=s.ok?itemsOf(s.data):null;
+ return {machine,today:facilityToday(),repairs:opsAll.filter(i=>i.recordType==="WORK_ORDER"&&F(i,"assetRef")===asset),holds:holds&&holds.filter(z=>str(z.assetRef)===asset),holdsCut:!!holds&&holds.length>=100,
+  history:h.ok&&h.data&&typeof h.data==="object"?h.data:null,technician:colleague,dayOf:day,asked:FILE_LINES};
+}
+const machinePage:Pick<Conn,"parts"|"history">={
+ parts:async(row,{signal})=>{const x=await machineFile(row.id,signal);return x&&machineParts(x) as Part[];},
+ history:async(row,{signal})=>{const r=await http<AssetHistory>("GET","/api/operations/proxy/M23/maintenance/assets/"+row.id+"/history?limit="+FILE_LINES,{signal});return r.ok&&r.data?historyLines(r.data,colleague):null;},
+};
+/** From the page of a machine: what can be done next, each on the register that does it. */
+const machineSteps=(from:string)=>(row:Row):GoTo[]=>{
+ const i=opsItem(row.id);
+ if(!i)return [];
+ const out:GoTo[]=[];
+ if(!["RETIRED","COMMISSION_REJECTED"].includes(i.status))out.push({label:b("Report a fault","Signaler une panne"),icon:"tool",screen:"work",about:row.id,right:"m23:create"});
+ if(["REGISTERED","COMMISSIONED"].includes(i.status)&&from!=="commissioning")out.push({label:b("Commissioning","Mise en service"),icon:"certificate",screen:"commissioning",record:row.id});
+ if(i.status==="MAINTENANCE"&&from!=="returns")out.push({label:b("Return to service or retirement","Remise en service ou retrait"),icon:"refresh",screen:"returns",record:row.id});
+ if(from!=="assets")out.push({label:b("Machine file","Fiche de l’équipement"),icon:"device-desktop",screen:"assets",record:row.id});
+ return out;
+};
+const RISK=["LOW","MEDIUM","HIGH","CRITICAL"] as const;
+/** What the papers of a machine say beyond the drawn fields: optional, kept behind "More details". */
+const purchaseFields=(i?:Item):FieldDef[]=>{const has=(k:string)=>i?F(i,k):"";return [
+ later(usual(fd("maker","Maker","Fabricant","text",false),has("manufacturer"))),
+ later({...usual(fd("risk","Risk level (sets how often it is serviced)","Niveau de risque (règle la fréquence d’entretien)","select",false,[["Low","Faible"],["Medium","Moyen"],["High","Élevé"],["Critical","Critique"]]),has("safetyClass")),vals:RISK}),
+ later(usual(fd("supplier","Supplier","Fournisseur","text",false),has("supplierName"))),
+ later(usual(fd("installed","Installed on","Installé le","date",false),day(has("installedOn")))),
+ later(usual(fd("warranty","Warranty until","Garantie jusqu’au","date",false),day(has("warrantyExpiresOn")))),
+];};
+const purchaseSent=(v:Values)=>({manufacturer:plainName(v.maker??""),safetyClass:v.risk,supplierName:plainName(v.supplier??""),installedOn:v.installed,warrantyExpiresOn:v.warranty});
 const assets:Conn={
+ ...machinePage,goTo:machineSteps("assets"),
+ rights:{a0:"m23:hold_place",a1:"m23:hold_release"},
  settled:["OK"],
+ createFields:async()=>[fd("f0","Asset","Équipement","text"),fd("f1","Type","Type","text"),fd("f2","Serial","Série","text"),fd("f3","Location","Lieu","text"),fd("f4","Next maintenance","Prochain entretien","date"),...purchaseFields()],
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S01"),
  list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(ASSET_STATE[i.status]??"OK",i.id,unsafe),version:i.version,
    values:{f0:F(i,"title"),f1:F(i,"model")||F(i,"manufacturer"),f2:F(i,"serial"),f3:F(i,"locationRef"),f4:day(F(i,"dueAt"))}}))),
- create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:v.f1,serial:v.f2,locationRef:v.f3}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
+ create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:{...clean({title:v.f0,model:plainName(v.f1??""),serial:v.f2,locationRef:v.f3,...purchaseSent(v)}),...(v.f4?{dueAt:instant(v.f4)}:{})}},key):bad("invalid_asset"),
  actFields:{a0:[fd("kind","Kind of hold","Type de retenue","select",true,words(HOLD_KINDS,"equipment"))]},
  actCheck:{a0:async()=>({notes:[],fields:[await hospitalChoice("hold_reasons",HOLD_REASONS,fd("reasonCode","Why it is unsafe","Motif","select"))]})},
  acts:{
@@ -596,24 +678,39 @@ const assets:Conn={
 /** Accepting equipment is a decision of the person in charge of it (m23:activate); the technician who tested it is not offered a refused step. */
 const COMMISSION_RIGHTS={a0:"m23:commission",a1:"m23:activate",a2:"m23:commission"};
 const commissioning:Conn={
+ ...machinePage,goTo:machineSteps("commissioning"),
  rights:COMMISSION_RIGHTS,
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S02"),
  // Unsafe equipment is shown as in the register; its own steps stay (it can still be refused, and the service accepts none that is unsafe).
  list:equipmentList((all,unsafe)=>all.filter(i=>i.recordType==="ASSET").map(i=>({id:i.id,ref:F(i,"serial")||i.id.slice(0,8).toUpperCase(),state:equipmentState(COMM_STATE[i.status]??"NEW",i.id,unsafe),stepsOf:COMM_STATE[i.status]??"NEW",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"supplierName"),f2:day(F(i,"warrantyExpiresOn")),f3:day(F(i,"installedOn")),f4:F(i,"inspectionRef")}}))),
  /** Commissioning registers the delivered asset with its supplier, warranty, installation and the reference of its acceptance tests. */
- create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:clean({title:v.f0,supplierName:v.f1,warrantyExpiresOn:v.f2,installedOn:v.f3,inspectionRef:trim(v.f4).slice(0,160)})},key):bad("invalid_asset"),
+ create:async(v,key)=>trim(v.f0)?opsPost("items",{recordType:"ASSET",fields:clean({title:v.f0,supplierName:plainName(v.f1??""),warrantyExpiresOn:v.f2,installedOn:v.f3,inspectionRef:trim(v.f4).slice(0,160)})},key):bad("invalid_asset"),
  /** The service needs all three; what the registration already holds stands ready, so an equipment entered in full takes one press. */
  actCheck:{a0:async row=>{const i=opsItem(row.id),has=(k:string)=>i?F(i,k):"";return {notes:[],fields:[usual(fd("ref",REF[0],REF[1],"text",true),has("inspectionRef")),
-  usual(fd("serial","Serial","Numéro de série","text",true),has("serial")),usual(fd("location","Location","Emplacement","text",true),has("locationRef"))]};}},
+  usual(fd("serial","Serial","Numéro de série","text",true),has("serial")),usual(fd("location","Location","Emplacement","text",true),has("locationRef")),...purchaseFields(i)]};}},
  acts:{
   /** The technician who records the acceptance tests confirms them by their reference (hospital setting commissioning_proof_by_records_office: the records office first). */
-  a0:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"COMMISSION",clean({inspectionRef:v.ref||(i?F(i,"inspectionRef"):""),serial:v.serial||(i?F(i,"serial"):""),locationRef:v.location||(i?F(i,"locationRef"):"")}),key);},
+  a0:async(row,v,key)=>{const i=opsItem(row.id);return move(row,"COMMISSION",clean({inspectionRef:v.ref||(i?F(i,"inspectionRef"):""),serial:v.serial||(i?F(i,"serial"):""),locationRef:v.location||(i?F(i,"locationRef"):""),...purchaseSent(v)}),key);},
   a1:async(row,v,key)=>move(row,"ACTIVATE",{},key),
   a2:async(row,v,key)=>move(row,"REJECT_COMMISSIONING",{stepReason:trim(v.why).slice(0,500)},key),
  },
 };
+/** What a repair used and cost, written on the repair itself. The service keeps these as a reference: no stock is taken and nothing is paid. */
+const PAPERS=["SUPPLIER_REPORT","ENGINEER_CERTIFICATE","MANUFACTURER_BULLETIN"] as const;
+const OPEN_REPAIR=["PROGRESS","HELD","ALERT","PENDING"],anyRepair=[...OPEN_REPAIR,"DONE"];
+/** Each stands on the card of what it adds to: parts, costs, papers. */
+const extraStep=(id:string,en:string,fr:string,icon:string,from:readonly string[]):ActDef=>({id,en,fr,icon,from,to:"",by:["biomed"],second:false,reason:false,confirm:false,aside:true,part:id+"s"});
+const REPAIR_STEPS:readonly ActDef[]=[extraStep("part","Add a part used","Ajouter une pièce","plus",OPEN_REPAIR),extraStep("cost","Add a cost","Ajouter un coût","cash",anyRepair),extraStep("paper","Add a service paper","Ajouter un document d’intervention","file-text",anyRepair)];
+const repairPage:Pick<Conn,"parts"|"history"|"goTo">={
+ parts:async(row,{signal})=>{const i=opsItem(row.id),x=i&&await machineFile(F(i,"assetRef"),signal);return x?repairParts(x,row.id) as Part[]:null;},
+ goTo:row=>{const a=opsItem(F(opsItem(row.id)??{} as Item,"assetRef"));return a?[{label:b("Machine file","Fiche de l’équipement"),icon:"device-desktop",screen:"assets",record:a.id,part:"identity"}]:[];},
+};
 const work:Conn={
+ ...repairPage,moreActs:REPAIR_STEPS,rights:{part:"m23:pm_record",cost:"m23:pm_record",paper:"m23:pm_record"},
+ actFields:{part:[fd("part","Part","Pièce","text"),fd("lot","Lot number","Numéro de lot","text",false),fd("qty","Quantity","Quantité","number"),usual(fd("unit","Unit","Unité","text"),"PCS")]},
+ /** A fault reported from the page of a machine: that machine stands ready. */
+ createFor:(about):Values=>{const a=opsItem(about);return a?{f0:assetLabel(a)}:{};},
  quick:["a2","a5"],
  /** On work in progress the button closes the fault: findings and inspection in one form, one press. Waiting for parts stays beside it. */
  main:["a0","a3"],
@@ -638,7 +735,10 @@ const work:Conn={
   return opsPost("items",{recordType:"WORK_ORDER",fields:{...clean({title:(F(a,"title")+": "+trim(v.f1)).slice(0,160),assetRef:a.id,description:v.f1,severity:WORK_SEVERITY[v.f2??""],
    technicianRef:staffPick.get(v.f3??"")}),dueAt:instant(v.f4)}},key);
  },
- actCheck:{a3:async row=>{const i=opsItem(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),i?F(i,"inspectionRef"):"")],notes:[]};},
+ actCheck:{
+  cost:async()=>({notes:[],fields:[fd("amount","Amount","Montant","text"),usual(fd("currency","Currency","Devise","text"),()=>facilityCurrencyCode()??""),fd("centre","Charged to","Imputé à","text"),fd("note","Invoice or order number","Numéro de facture ou de commande","text",false)]}),
+  paper:async()=>({notes:[],fields:[await hospitalChoice("service_document_kinds",PAPERS,fd("kind","Kind","Type","select")),fd("number","Number on the paper","Numéro du document","text"),fd("issuer","Issued by","Émis par","text")]}),
+  a3:async row=>{const i=opsItem(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),i?F(i,"inspectionRef"):"")],notes:[]};},
   a0:async(row,lang)=>{
   const a=opsItem(row.id)&&opsItem(F(opsItem(row.id)!,"assetRef"));
   // A fault reported without a technician is given to one here; before, the step was refused and the person sent back.
@@ -649,6 +749,17 @@ const work:Conn={
    notes:a&&offlineFirst(a.status)?[lang==="fr"?"L'équipement sera retiré du service pendant la réparation.":"The equipment is taken out of service during the repair."]:[]};
  }},
  acts:{
+  part:async(row,v,key)=>{
+   const n=Number(trim(v.qty).replace(",","."));
+   if(!(n>0))return bad("invalid_quantity");
+   return opsPost("maintenance/work-orders/"+row.id+"/parts",{...clean({partRef:refOf(v.part??""),lotRef:refOf(v.lot??""),unit:refOf(v.unit??"").slice(0,16)}),quantity:n},key);
+  },
+  cost:async(row,v,key)=>{
+   const minor=parseMajor((v.amount??"").replace(/\s/g,""),currencyDigits(v.currency??""));
+   if(minor===null)return bad("invalid_amount");
+   return opsPost("maintenance/work-orders/"+row.id+"/costs",{amountMinor:minor,currency:upper(v.currency),...clean({costCentreRef:refOf(v.centre??""),noteRef:refOf(v.note??"")})},key);
+  },
+  paper:async(row,v,key)=>opsPost("maintenance/work-orders/"+row.id+"/service-references",{kind:trim(v.kind),externalRef:refOf(v.number??""),issuerName:trim(v.issuer)},key),
   /** A draft is opened against its asset, then given to its technician: two commands of one step. */
   a0:async(row,v,key)=>{
    const i=opsItem(row.id);
@@ -679,6 +790,7 @@ const work:Conn={
  },
 };
 const execution:Conn={
+ ...repairPage,
  why:OPS_WHY,actWhy:OPS_ACT,link:link("M23-S04"),
  list:opsList(all=>all.filter(i=>i.recordType==="WORK_ORDER"&&["WORK_COMPLETE_PENDING_VERIFICATION","WORK_VERIFIED"].includes(i.status)).map(i=>({id:i.id,ref:i.id.slice(0,8).toUpperCase(),state:i.status==="WORK_VERIFIED"?"DONE":"NEW",version:i.version,
   values:{f0:F(i,"title"),f1:F(i,"description"),f2:"",f3:"",f4:F(i,"inspectionRef")}}))),
@@ -704,8 +816,9 @@ const execution:Conn={
  acts:{a0:async(row,v,key)=>{const r=await move(row,"VERIFY_WORK",{workOrderRef:row.id},key);return !r.ok&&r.error==="maker_checker_denied"?{...r,error:"another_person_must_sign"}:r;}},
 };
 /** The latest repair of an asset that a second person has verified. */
-const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(-1);
+const repairOf=(asset:string)=>opsAll.filter(i=>i.recordType==="WORK_ORDER"&&i.status==="WORK_VERIFIED"&&F(i,"assetRef")===asset).at(0);
 const returns:Conn={
+ ...machinePage,goTo:machineSteps("returns"),
  /** The inspection written on the verified repair is shown ready; the person who returns the machine reads it, and may change it. */
  actCheck:{a0:async row=>{const w=repairOf(row.id);return {fields:[usual(fd("ref",REF[0],REF[1],"text",true),w?F(w,"inspectionRef"):"")],notes:[]};},
   a1:async()=>({notes:[],fields:[await hospitalChoice("disposal_methods",DISPOSAL,fd("method","Disposal","Élimination","select")),fd("disposal","Disposal evidence","Preuve d'élimination","text",false)]})},
@@ -746,6 +859,8 @@ const SPEC_STATE:Record<string,string>={REGISTERED:"NEW",ASSESSED:"PROGRESS",TRE
 /** Connects the drawn page of a clinic to the specialty service, for one package. */
 function clinic(code:string,screen:string):Conn{
  return {
+  /** The whole chart of the patient of the episode. */
+  goTo:row=>row.patientRef?[{label:b("Open patient chart","Ouvrir le dossier du patient"),icon:"folder-open",screen,href:screenPath("M05-S01")+"?"+new URLSearchParams({patientId:row.patientRef}).toString()}]:[],
   why:b("The specialty service did not give the episodes of this clinic.","Le service des spécialités n'a pas fourni les épisodes de cette clinique."),
   actWhy:b("Enrolling and signing are done on the existing specialty screen, with a pathway the hospital approved.","L'inscription et la signature se font sur l'écran existant des spécialités, avec un parcours approuvé par l'hôpital."),link:link(screen),
   list:async({signal})=>{
@@ -929,6 +1044,7 @@ async function metricNames(signal?:AbortSignal):Promise<Map<string,string>>{
  return new Map(l.filter(x=>x.status==="APPROVED").map(x=>[x.metricKey,bi(x.nameEn,x.nameFr)]));
 }
 const catalogue:Conn={
+ createJobs:["stat"],
  /** A report that may be run is as it should be: it is not work that waits. */
  settled:["ACTIVE","OFF"],
  why:b("The analytics service did not give the report catalogue.","Le service d'analyse n'a pas fourni le catalogue des rapports."),
@@ -973,6 +1089,7 @@ type Exp={id:string;nameEn?:string;nameFr?:string;reportKey:string;periodStart:s
 type Run={id:string;reportKey:string;nameEn:string;nameFr:string;periodStart:string;periodEnd:string;status:string};
 const runPick=new Map<string,string>();
 const history_:Conn={
+ createJobs:["stat"],
  why:b("The analytics service did not give the report exports.","Le service d'analyse n'a pas fourni les exports de rapports."),
  actWhy:b("An export is approved by a second person in the analytics workbench, which shows its purpose and file.","Un export est approuvé par une seconde personne dans le poste d'analyse, qui en montre le motif et le fichier."),
  list:async({signal})=>{
@@ -1033,7 +1150,10 @@ async function reports(signal?:AbortSignal):Promise<{ok:true;list:SRep[]}|{ok:fa
 /** The submission routes of the statistics contract (StatReportService.ROUTES). */
 const ROUTES=["DHIS2_ENTRY","DISTRICT_HANDOVER","EMAIL","PAPER","OTHER"] as const;
 const REP_STATE:Record<string,string>={DRAFT:"NEW",RETURNED:"NEW",READY:"PENDING",APPROVED:"OK",SUBMITTED:"SENT",ACKNOWLEDGED:"DONE",SUPERSEDED:"CLOSED"};
+/** The figures of a report, with its print and its file, are on the page of the monthly reports. */
+const openReport=(row:Row):GoTo[]=>[{label:b("Open the report","Ouvrir le rapport"),icon:"eye",screen:"submissions",href:screenPath("M28-S24")+"?report="+encodeURIComponent(row.id)}];
 const submissions:Conn={
+ createJobs:["stat"],goTo:openReport,
  /** Another person approves the report afterwards, so sending it for approval needs no tick. */
  quick:["a0"],plain:["a0"],
  why:b("The analytics service did not give the statistical reports.","Le service d'analyse n'a pas fourni les rapports statistiques."),
@@ -1056,7 +1176,7 @@ const submissions:Conn={
  jobs:{},
 };
 const archive:Conn={
- why:submissions.why,actWhy:noMore,
+ why:submissions.why,actWhy:noMore,goTo:openReport,
  list:async({signal})=>{const r=await reports(signal);return r.ok?{ok:true,rows:r.list.filter(x=>["SUBMITTED","ACKNOWLEDGED","SUPERSEDED"].includes(x.status)).map(x=>({id:x.id,ref:dayShown(x.periodStart)+" - "+dayShown(x.periodEnd),state:"CLOSED",version:x.version,
   values:{f0:reportName(x.reportType),f1:String(x.revisionNo??""),f2:dayShown(x.submittedAt),f3:str(x.recipient)}}))}:r.res;},
 };
@@ -1206,6 +1326,8 @@ type Metric={id:string;metricKey:string;nameEn:string;nameFr:string;domain:strin
 const METRIC_STATE:Record<string,string>={DRAFT:"PENDING",APPROVED:"ACTIVE",REJECTED:"REJECTED",RETIRED:"OFF"};
 const DOMAIN:Record<string,string>={OPERATIONS:bi("Operations","Opérations"),CLINICAL:bi("Clinical","Clinique"),FINANCIAL:bi("Financial","Financier")};
 const indicators:Conn={
+ // The statistician keeps the indicators and another person approves them, as drawn.
+ jobs:{},createJobs:["stat"],
  /** An indicator in use is as it should be: it is not work that waits. */
  settled:["ACTIVE","OFF"],
  why:b("The analytics service did not give the indicator definitions.","Le service d'analyse n'a pas fourni les définitions d'indicateurs."),
@@ -1263,6 +1385,8 @@ const indicators:Conn={
 type Sched={id:string;reportKey:string;nameEn:string;nameFr:string;everyMinutes:number;lookbackDays:number;nextRunAt:string;enabled:boolean;createdBy?:string};
 const every=(m:number)=>m===1440?bi("Daily","Quotidienne"):m===10080?bi("Weekly","Hebdomadaire"):m>=40320&&m<=44640?bi("Monthly","Mensuelle"):bi(`Every ${m} minutes`,`Toutes les ${m} minutes`);
 const schedules:Conn={
+ // Only the statistician holds the right to stop or start a schedule.
+ jobs:{a0:["stat"]},createJobs:["stat"],
  /** A schedule that runs, or was stopped on purpose, waits for nobody. */
  settled:["ACTIVE","OFF"],
  quick:["a1"],

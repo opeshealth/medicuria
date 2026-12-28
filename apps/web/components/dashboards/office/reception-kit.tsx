@@ -1,6 +1,7 @@
 "use client";
 /** Shared parts and reads of the reception pages (4-reception.html): today's arrivals, the hospital's reception settings, list, card, form and print
  * preview. A change to a record is made by the page that uses it. */
+import {mayBeSaved,sendSave,serviceOf} from "../../../lib/answer-lost";
 import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {Fragment,useCallback,useEffect,useState,type CSSProperties,type KeyboardEvent,type ReactNode} from "react";
 import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Info,Meh,PieChart,Search,X} from "lucide-react";
@@ -10,6 +11,7 @@ import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {confirmAccessible} from "../kit";
 import "./reception-overrides.css";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {arrivalStage} from "../../../lib/consultation/arrivals.mjs";
 
 /**
@@ -25,24 +27,24 @@ export type KitText={retry:string;total:string;nothing:string};
 /** signedOut: the refusal was a 401, so a page can say "You are signed out" instead of "Not allowed". */
 /** unlinked: human resources answered that this account has no staff record; it is not a lost connection. */
 export type ReadState<T>={phase:"off"|"loading"|"denied"|"failed"|"unlinked";signedOut?:boolean}|{phase:"ready";data:T};
-export async function getJson<T>(url:string):Promise<{ok:true;data:T}|{ok:false;status:number;code?:string}>{
+type Got<T>={ok:true;status:number;data:T}|{ok:false;status:number;code?:string};
+/** Without a network there is nothing to wait for, so the read is not repeated. */
+const offline=()=>typeof navigator!=="undefined"&&navigator.onLine===false;
+/** A read without an answer is asked once more by itself: a service that has not been used for a while is slow the first time. */
+export const getJson=<T,>(url:string):Promise<Got<T>>=>readTwice(()=>getOnce<T>(url),{stopped:offline});
+async function getOnce<T>(url:string):Promise<Got<T>>{
  try{
   const res=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
   if(!res.ok){const e=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return {ok:false,status:res.status,code:String(e?.code??e?.error??"")};}
   const data=await res.json() as T;rememberPatientNumbers(data);
-  return {ok:true,data};
+  return {ok:true,status:res.status,data};
  }catch{return {ok:false,status:0};}
 }
 /** A command: CSRF double-submit header and one Idempotency-Key per intent (the caller keeps the key while it retries the same intent). */
 export async function postJson<T>(url:string,body:unknown,key:string=newIntentKey()):Promise<{ok:true;status:number;data:T|null}|{ok:false;status:number;error:string}>{
- try{
-  const res=await fetch(url,{method:"POST",cache:"no-store",credentials:"same-origin",
-   headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},body:JSON.stringify(body??{})});
-  let value:unknown=null;try{value=res.status===204?null:await res.json();}catch{value=null;}
-  if(res.ok)return {ok:true,status:res.status,data:value as T|null};
-  const e=value as {code?:unknown;error?:unknown}|null;
-  return {ok:false,status:res.status,error:String(e?.code??e?.error??"")};
- }catch{return {ok:false,status:0,error:""};}
+ // A lost answer comes back as <service>_answer_lost, and the same press again is the same command (lib/answer-lost.ts).
+ const r=await sendSave<T|null>(serviceOf(url),url,{body:body??{},key});
+ return r.ok?{ok:true,status:r.status,data:r.data}:{ok:false,status:r.status,error:r.code};
 }
 /** One read of a same-origin address; null switches it off. Re-read every `every` ms while on. */
 export function useRead<T>(url:string|null,every=0,accept:(v:unknown)=>v is T=(v):v is T=>v!==undefined&&v!==null){
@@ -90,13 +92,20 @@ export function shownCount(day:Day,server:number|undefined,listCount:number):num
 export type DayState={kind:"off"|"loading"|"denied"|"signedout"|"failed"}|{kind:"ready";day:Day};
 type Reply<V>={ok:true;status:number;data:V}|{ok:false;status:number;error:string};
 const ARRIVALS="/api/clinical/triage/arrivals";
-export async function call<V>(path:string,body?:unknown):Promise<Reply<V>>{
+/** A change sent without a usable answer may be saved: its code says so, and the page never says "Not recorded" then. */
+const LOST_ARRIVAL="triage_answer_lost";
+/** A read of the arrivals is asked once more when no answer came; a change is sent once only. */
+export const call=<V,>(path:string,body?:unknown):Promise<Reply<V>>=>body?callOnce<V>(path,body):readTwice(()=>callOnce<V>(path),{stopped:offline});
+async function callOnce<V>(path:string,body?:unknown):Promise<Reply<V>>{
+ // Without a network nothing is sent, so a change is truly not recorded.
+ if(body&&typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,error:"offline"};
  try{
   const res=await fetch(ARRIVALS+path,{method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",
    headers:{Accept:"application/json",...(body?{"Content-Type":"application/json",...csrfHeader()}:{})},body:body?JSON.stringify(body):undefined});
   const value=await res.json() as {code?:unknown};
-  return res.ok?{ok:true,status:res.status,data:value as V}:{ok:false,status:res.status,error:String(value.code??"")};
- }catch{return {ok:false,status:0,error:""};}
+  const code=String(value?.code??"");
+  return res.ok?{ok:true,status:res.status,data:value as V}:{ok:false,status:res.status,error:body&&mayBeSaved({status:res.status,code})?LOST_ARRIVAL:code};
+ }catch{return {ok:false,status:0,error:body?LOST_ARRIVAL:""};}
 }
 /** A queue number as drawn on the lists, the ticket and the prints: G-012. */
 export {ticketNo} from "../../../lib/consultation/ticket-no";
@@ -132,6 +141,12 @@ export function Empty({icon:I,title,sub}:{icon:LucideIcon;title:string;sub?:stri
 /** The drawing's note(): an icon and a sentence, in the plain, warning, urgent or done tone. */
 export function Note({icon:I=Info,tone,children,role="note"}:{icon?:LucideIcon;tone?:"warn"|"urg"|"ok";children:ReactNode;role?:"note"|"status"|"alert"}){
  return <div className={"cx-note"+(tone==="warn"?" warn":tone==="urg"?" urg":tone==="ok"?" ok":"")} role={role}><I aria-hidden="true"/><span>{children}</span></div>;
+}
+/** A new hospital has no check-in point yet: nobody can be given a number until one exists. Says who creates it, with the way there when this person may. */
+export function NoPointNote({lang,canManage}:{lang:Lang;canManage:boolean}){
+ return <div data-reception-no-point=""><Note tone="warn">{lang==="fr"?"Aucun point d’enregistrement n’est ouvert : aucun numéro ne peut être donné. ":"No check-in point is open, so no queue number can be given. "}
+  {canManage?<a href="/workforce?desk=points">{lang==="fr"?"Créer ou ouvrir un point d’enregistrement":"Create or open a check-in point"}</a>
+   :lang==="fr"?"Demandez à l’administrateur d’en créer ou d’en ouvrir un.":"Ask the administrator to create or open one."}</Note></div>;
 }
 /** The drawing's kv(): labels on the left, values on the right. */
 export function Kv({rows}:{rows:[string,ReactNode][]}){

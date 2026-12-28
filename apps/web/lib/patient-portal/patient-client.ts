@@ -3,6 +3,7 @@
  * A write keeps its idempotency key for a retry, so a request or message is never sent twice. Failures are returned, not thrown.
  */
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {answerCode,sameCommand} from "../answer-lost.ts";
 export type Failure={ok:false;status:number;code:string};
 export type Success<T>={ok:true;status:number;data:T};
 export type Result<T>=Failure|Success<T>;
@@ -15,22 +16,25 @@ export async function pcall<T>(method:"GET"|"POST",route:string,opts?:{
  Object.entries(opts?.query||{}).forEach(([k,v])=>{if(v)query.set(k,v);});
  const url="/api/patient-portal/patient/"+route+(query.toString()?"?"+query.toString():"");
  const headers:Record<string,string>={"Accept":"application/json"};
- if(method==="POST"){
+ // A write whose answer was lost may be saved: it comes back as portal_answer_lost, and the same press again is the same command (lib/answer-lost.ts).
+ const asked=route+(query.toString()?"?"+query.toString():""),sent=method==="POST"?sameCommand("portal",method,asked,opts?.body||{},opts?.key||clientIntents.id(requestIntent(method,route,opts?.body))):null;
+ const refused=(status:number,said:string):Failure=>{const code=answerCode("portal",method,asked,said);sent?.settle(code);return {ok:false,status,code};};
+ if(sent){
   headers["Content-Type"]="application/json";
-  headers["Idempotency-Key"]=opts?.key||clientIntents.id(requestIntent(method,route,opts?.body));
+  headers["Idempotency-Key"]=sent.command.key;
   headers["X-Requested-With"]="synq-m18-patient";
  }
  try{
   const response=await fetch(url,{method,headers,cache:"no-store",credentials:"same-origin",
-   body:method==="POST"?JSON.stringify(opts?.body||{}):undefined});
+   body:sent?JSON.stringify(sent.command.body):undefined});
   if(method==="POST"&&!opts?.key)clientIntents.settle(requestIntent(method,route,opts?.body),response.status);
   let data:unknown;
-  try{data=await response.json();}catch{return {ok:false,status:503,code:"invalid_response"};}
+  try{data=await response.json();}catch{return refused(503,"invalid_response");}
+  if(response.ok)sent?.settle(null);
   if(response.ok)return {ok:true,status:response.status,data:data as T};
   const e=data as {error?:unknown};
-  return {ok:false,status:response.status,
-   code:typeof e?.error==="string"?e.error:"portal_unavailable"};
- }catch{return {ok:false,status:0,code:"portal_unavailable"};}
+  return refused(response.status,typeof e?.error==="string"?e.error:"portal_unavailable");
+ }catch{return refused(0,"portal_unavailable");}
 }
 export const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const CODE=/^[A-Z][A-Z0-9_]{1,63}$/;

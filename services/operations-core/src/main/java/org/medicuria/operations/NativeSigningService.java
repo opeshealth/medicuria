@@ -156,8 +156,9 @@ public final class NativeSigningService {
   });
   return settings(a);
  }
- /** Letterhead of every print, and the note titles that make a discharge summary. Not secret, so any admitted member of staff of the facility reads them. */
- public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.printSettings(a,null).branding(),"dischargeSummaryTitles",store.signingSettings(a).summaryTitles()));}
+ /** Letterhead of every print, the hospital's printing choices, and the note titles that make a discharge summary. Not secret, so any admitted member of staff of the facility reads them. */
+ public Map<String,Object> branding(OperationWorkflow.Actor a){return store.scoped(a,()->Map.of("branding",store.printSettings(a,null).branding(),"dischargeSummaryTitles",store.signingSettings(a).summaryTitles(),
+  "printing",FacilitySettings.printing(jdbc,a.cell(),a.facility())));}
  private void retire(OperationWorkflow.Actor a,UUID command,UUID id,String reason){
   jdbc.update("UPDATE medicuria_operations.m31_signer_credentials SET status='REVOKED',revoked_by=?,revoked_at=clock_timestamp(),revoke_reason=? WHERE credential_id=?",a.actor(),reason,id);
   event(a,command,id,"SIGNER_KEY_REVOKED",Map.of("reason",reason));

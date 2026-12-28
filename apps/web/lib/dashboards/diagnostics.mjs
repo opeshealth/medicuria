@@ -3,6 +3,11 @@
 // A failed or unrecognisable read is never shown as zero or "nothing waiting". No hospital value is hardcoded here:
 // the near-expiry window and reorder points are facility settings applied by the M22 service.
 
+import {facilityDay} from "../facility-format.ts";
+import {medicineRows} from "../pharmacy/medicine-list.ts";
+import {expiresSoon,isExpired} from "../pharmacy/expired-stock.mjs";
+import {medicineKey} from "../pharmacy/medicine-codes.mjs";
+
 /**
  * Work area (the ?area= of the role home, set by the role's sign-in) to diagnostics home. Any other area keeps the generic
  * role dashboard. The module must also be one the server lets this session open (available, or "check": the service decides).
@@ -27,10 +32,12 @@ export const SOURCES=Object.freeze({
   {id:"queue",module:"M13",api:"/api/pharmacy/proxy/queue",cap:200},
   {id:"exceptions",module:"M13",api:"/api/pharmacy/proxy/exceptions",cap:200},
   {id:"movements",module:"M13",api:"/api/pharmacy/proxy/movements",cap:200},
-  {id:"stock",module:"M13",api:"/api/pharmacy/proxy/stock",cap:500},
+  {id:"stock",module:"M13",api:"/api/pharmacy/proxy/stock"},// the whole list or a refusal, never a part
+  {id:"references",module:"M13",api:"/api/pharmacy/proxy/medicine-reference/active",list:"references"},
   // The pharmacy's recent dispenses (open ones first, then the latest): the drawn figures Dispensed Today and Patients Served, the
   // Common Medicines tiles and the Patient History tab of the home read them. The service returns at most 200.
   {id:"dispenses",module:"M13",api:"/api/pharmacy/proxy/dispenses",cap:200},
+  // The store's own supplies (gloves, paper): shown as such, never counted with the medicines.
   {id:"reorder",module:"M22",api:"/api/operations/proxy/M22/stores/reports/reorder?limit=100",cap:100},
   {id:"expiry",module:"M22",api:"/api/operations/proxy/M22/stores/reports/expiry?limit=100",cap:100},
  ],
@@ -103,25 +110,32 @@ export function dispenseStage(latest){
   default:return "other";
  }
 }
-/** Sorts the pharmacy's lists into the groups of its home page: to release, to verify, to hand over, exceptions and stock warnings. */
-export function pharmacyView(reads,now=Date.now()){
- const today=localDay(now);
+/** Sorts the pharmacy's lists into the groups of its home page: to release, to verify, to hand over, exceptions and stock warnings.
+ * today: the hospital's day; entries: the hospital's medicines (id, code, name), which join a batch to its reorder level. Low stock and near expiry are
+ * medicines, worked out as on the medicines list and its papers (medicineRows). zone: the hospital's time zone; soonDays: its days of warning before the
+ * expiry (null: not read, nothing is called near its expiry). */
+export function pharmacyView(reads,now=Date.now(),{zone=null,today=zone?facilityDay(now,zone):localDay(now),entries=[],soonDays=null}={}){
  const queue=byPriority(rowsOf(reads.queue)).map(r=>({...r,stage:r.waiting===false?"other":r.waiting===true&&(r.latestDispenseStatus==="HANDED_OVER"||r.latestDispenseStatus==="RECONCILED")?"verify":dispenseStage(r.latestDispenseStatus)}))
   // Supplied or not supplied: they follow the waiting ones in the service's list and are no work any more.
   .filter(r=>r.waiting!==false);
  const openExceptions=rowsOf(reads.exceptions).filter(e=>e.status!=="RESOLVED"||e.stopConfirmationStatus==="PENDING");
  const registerChecks=rowsOf(reads.movements).filter(m=>m.status==="PROPOSED");
  const stock=rowsOf(reads.stock);
- const expired=stock.filter(b=>typeof b.expiryDate==="string"&&b.expiryDate.slice(0,10)<today&&Number(b.onHand??0)>0&&b.status!=="RECALLED");
+ const expired=stock.filter(b=>isExpired(b,today)&&Number(b.onHand??0)>0&&b.status!=="RECALLED");
  const blocked=stock.filter(b=>b.status==="QUARANTINED"||b.status==="RECALLED");
- const outOfStock=stock.filter(b=>b.status==="ACTIVE"&&b.available!=null&&Number(b.available)<=0);
- const lowStock=rowsOf(reads.reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint));
- const nearExpiry=rowsOf(reads.expiry);
- // Handed over (or reconciled) dispenses by the local day of their reservation: the service lists no hand-over time yet.
+ // By medicine: an empty batch is no shortage while another batch of the same medicine can be given.
+ const byMedicine=new Map();for(const b of stock){const k=medicineKey(b);byMedicine.set(k,[...(byMedicine.get(k)??[]),b]);}
+ const outOfStock=[...byMedicine.values()].filter(l=>!l.some(b=>b.status==="ACTIVE"&&!isExpired(b,today)&&(b.available==null||Number(b.available)>0))).map(l=>l[0]);
+ const medicines=medicineRows({entries:entries.map(e=>({form:"",...e})),batches:stock,references:rowsOf(reads.references),prices:null,today,expiresSoon:d=>expiresSoon(d,today,soonDays),nameOf:c=>c});
+ const lowStock=medicines.filter(m=>m.low),nearExpiry=medicines.filter(m=>m.expiring);
+ // Low without a single batch: outOfStock is read from the batches and cannot name these.
+ const neverHeld=lowStock.filter(m=>m.units.length===0);
+ const storeLow=rowsOf(reads.reorder).filter(r=>Number(r.usableAvailable)<=Number(r.reorderPoint)),storeNear=rowsOf(reads.expiry);
+ // Handed over (or reconciled) dispenses by the hospital day they were handed over, not the day they were set aside; a row without that time counts by its reservation.
  const dispenses=rowsOf(reads.dispenses);
  const given=dispenses.filter(d=>d.status==="HANDED_OVER"||d.status==="RECONCILED");
- const dayOf=d=>{const t=time(d.reservedAt);return t===null?null:localDay(t);};
- const n=new Date(now),yesterday=localDay(new Date(n.getFullYear(),n.getMonth(),n.getDate()-1));
+ const dayOf=d=>{const t=time(d.handedOverAt)??time(d.reservedAt);return t===null?null:zone?facilityDay(t,zone):localDay(t);};
+ const yesterday=new Date(Date.parse(today+"T00:00:00Z")-864e5).toISOString().slice(0,10);
  const givenToday=given.filter(d=>dayOf(d)===today),givenYesterday=given.filter(d=>dayOf(d)===yesterday);
  const patients=list=>new Set(list.map(d=>String(d.patientRef??"")).filter(Boolean)).size;
  const servedToday=patients(givenToday),servedYesterday=patients(givenYesterday);
@@ -129,7 +143,7 @@ export function pharmacyView(reads,now=Date.now()){
  const common=countBy(given.filter(d=>d.productCode),"productCode").slice(0,5);
  return {queue,stat:queue.filter(r=>isPriority(r.priority)),toVerify:queue.filter(r=>r.stage==="verify"),inRelease:queue.filter(r=>r.stage==="release"),
   toHandOver:queue.filter(r=>r.stage==="handover"),denied:queue.filter(r=>r.stage==="denied"),
-  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,lowStock,nearExpiry,
+  exceptions:openExceptions,stops:openExceptions.filter(e=>e.kind==="STOP_REQUESTED"),registerChecks,expired,blocked,outOfStock,neverHeld,lowStock,nearExpiry,storeLow,storeNear,
   dispenses,givenToday,givenYesterday,servedToday,servedYesterday,common};
 }
 
@@ -188,10 +202,10 @@ export function failedReads(role,reads){return SOURCES[role].filter(s=>["unavail
  * Urgent strip: actionable exceptions only, each from a successful read. tone urgent = act now, warning = act soon.
  * Each item: {id,tone,count,capped,target}. Text keys live in DIAGNOSTICS_TEXT[lang].urgent[id].
  */
-export function urgentItems(role,reads,now=Date.now()){
+export function urgentItems(role,reads,now=Date.now(),today=localDay(now)){
  const items=[];
  const add=(id,tone,list,target,source)=>{if(list.length&&(!source||ok(reads[source])))items.push({id,tone,count:list.length,capped:!!reads[source]?.capped,target});};
- if(role==="pharmacy"){const v=pharmacyView(reads,now),t=TARGETS.pharmacy;
+ if(role==="pharmacy"){const v=pharmacyView(reads,now,{today}),t=TARGETS.pharmacy;
   add("stopRequests","urgent",v.stops,t.exceptions,"exceptions");add("statQueue","urgent",v.stat,t.queue,"queue");
   add("expiredStock","urgent",v.expired,t.stock,"stock");add("releaseDenied","warning",v.denied,t.release,"queue");}
  if(role==="laboratory"){const v=labView(reads,now),t=TARGETS.laboratory;
@@ -223,8 +237,8 @@ const EN={
   kind:{STOP_REQUESTED:"Stop requested",UNCONFIRMED_HANDOVER:"Handover not confirmed",OUTCOME_UNKNOWN:"Outcome unknown",STOCK_DISCREPANCY:"Stock discrepancy"},
   register:"Controlled-drug register checks",registerDesc:"Stock movements waiting for a second-person decision.",
   registerGap:"A controlled-drug register view is not connected: these lists do not say which products are controlled. Use the movement screen for the full record.",
-  stockAlerts:"Stock alerts",stockDesc:"Pharmacy batches; low stock and near expiry from the stores reports, using this hospital's settings.",
-  expired:"Expired batches still in stock",blocked:"Quarantined or recalled batches",outOfStock:"Batches with nothing available",low:"Items at or below reorder point",near:"Lots expiring within the hospital's warning window",
+  stockAlerts:"Stock alerts",stockDesc:"The pharmacy's own medicines; supplies of the stores are marked as such.",
+  expired:"Expired batches still in stock",blocked:"Quarantined or recalled batches",outOfStock:"Medicines with nothing usable",low:"Medicines at or below their reorder level",near:"Lots expiring within the hospital's warning window",
   lowTable:"Low stock (stores)",nearTable:"Near expiry (stores)",expiredTable:"Expired pharmacy batches"},
  laboratory:{actions:{bench:"Open the bench worklist",results:"Enter results",specimen:"Review specimen",critical:"Acknowledge critical results",orders:"See laboratory orders"},title:"Laboratory",subtitle:"Specimens, critical results, turnaround and quality control",
   statusTitle:"Specimen worklist by status",statusDesc:"Laboratory orders by stage. Each figure is one read of up to 100 orders.",
@@ -278,7 +292,7 @@ const FR={
   register:"Contrôles du registre des stupéfiants",registerDesc:"Mouvements de stock en attente de la décision d’une deuxième personne.",
   registerGap:"Aucune vue du registre des stupéfiants n’est connectée : ces listes n’indiquent pas quels produits sont contrôlés. Utilisez l’écran des mouvements pour le dossier complet.",
   stockAlerts:"Alertes de stock",stockDesc:"Lots de la pharmacie ; stock bas et péremption proche selon les rapports du magasin et les réglages de l’hôpital.",
-  expired:"Lots périmés encore en stock",blocked:"Lots en quarantaine ou rappelés",outOfStock:"Lots sans quantité disponible",low:"Articles au seuil de réapprovisionnement ou en dessous",near:"Lots qui périment dans la période d’alerte de l’hôpital",
+  expired:"Lots périmés encore en stock",blocked:"Lots en quarantaine ou rappelés",outOfStock:"Médicaments sans rien d’utilisable",low:"Médicaments au seuil de réapprovisionnement ou en dessous",near:"Lots qui périment dans la période d’alerte de l’hôpital",
   lowTable:"Stock bas (magasin)",nearTable:"Péremption proche (magasin)",expiredTable:"Lots de pharmacie périmés"},
  laboratory:{actions:{bench:"Ouvrir la liste de paillasse",results:"Saisir les résultats",specimen:"Examiner l’échantillon",critical:"Acquitter les résultats critiques",orders:"Voir les demandes de laboratoire"},title:"Laboratoire",subtitle:"Échantillons, résultats critiques, délais et contrôle qualité",
   statusTitle:"Échantillons par statut",statusDesc:"Demandes de laboratoire par étape. Chaque chiffre provient d’une lecture de 100 demandes au plus.",

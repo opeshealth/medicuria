@@ -18,7 +18,8 @@ import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {showTime} from "../../../lib/facility-profile";
 import {uuidV4} from "../../../lib/uuid";
 import {takeActivePatient} from "../../../lib/patient-context/active-patient";
-import {stateLabel} from "../../../lib/clinical/server-message";
+import {answerLostText,stateLabel} from "../../../lib/clinical/server-message";
+import {mayBeSaved} from "../../../lib/answer-lost";
 import {StoredDocuments} from "../../document-store/StoredDocuments";
 import {INCIDENT_DETAIL_KEYS,type IncidentDetailKey,INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow,type IncidentScope} from "../../../lib/nursing/incidents";
 import {usePatientIdentities} from "../../shared-pickers/pickers";
@@ -88,7 +89,7 @@ export function IncidentReportForm({lang,onReported,presetCategory,presetText}:{
   try{
    const r=await incidentsCall("POST","reports",built.body);
    if(r.ok){intent.current=null;keptDraft=null;setMsg(t.sent);setKind("");setHarm("");setWhat("");setDid("");setWhy("");setWitness("");setHideName(false);setDetails(NO_DETAILS());onReported?.();}
-   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg(t.failed);}
+   else{if(r.status>0&&r.status<500&&r.status!==401)intent.current=null;setMsg(mayBeSaved({status:r.status,code:r.error})?answerLostText(lang):t.failed);}
   }finally{setBusy(false);}
  }
  const field=(id:string,label:string,control:React.ReactNode,required=false)=><label className="w"><span id={id+"-l"}><WordIcon words={label}/>{label}{required?" *":""}</span>{control}</label>;

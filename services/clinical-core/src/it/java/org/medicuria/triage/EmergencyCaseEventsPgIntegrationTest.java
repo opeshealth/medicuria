@@ -35,6 +35,12 @@ final class EmergencyCaseEventsPgIntegrationTest {
   events.record(staff,UUID.randomUUID(),caseId,patient,"STAGE","OBSERVATION",null,start.plusSeconds(10));
   events.record(staff,UUID.randomUUID(),caseId,patient,"OBS_BED","OBS 2",null,start.plusSeconds(20));
   events.record(staff,UUID.randomUUID(),caseId,patient,"OBS_REVIEW",null,"Stable, reassess in 2 hours",start.plusSeconds(30));
+  // The mode of an arrival is counted from the intake tables, once for each arrival; the event of the same name is not counted again.
+  assertEquals(Map.of(),events.board(start.minusSeconds(60),ids->Map.of(patient,"FEMALE")).arrivalsByMode());
+  try(var c=SafetyPgFixture.admin()){
+   SafetyPgFixture.exec(c,"INSERT INTO m03_emergency_known_arrivals (tenant_id,facility_id,case_id,patient_id,arrival_mode,recorded_by,recorded_at) VALUES (?,?,?,?,?,?,?)",
+    f.tenant,f.fac,caseId,patient,"AMBULANCE",staff.actorId(),java.sql.Timestamp.from(start));
+  }
   var board=events.board(start.minusSeconds(60),ids->Map.of(patient,"FEMALE"));
   assertEquals(1,board.observationBedsInUse());assertEquals(Map.of("AMBULANCE",1),board.arrivalsByMode());
   events.record(staff,UUID.randomUUID(),caseId,patient,"OUTCOME","DECEASED","Confirmed by the doctor on duty",start.plusSeconds(40));

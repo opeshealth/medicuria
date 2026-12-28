@@ -163,7 +163,7 @@ public final class ReceptionQueueHttpHandler {
   int expected=n.intValue();
   String reason=null;
   if(desk.equals("REMOVE")){
-   if(!(b.get("reasonCode") instanceof String code)||!REMOVE_REASONS.contains(code))throw new IllegalArgumentException("reasonCode");
+   if(!(b.get("reasonCode") instanceof String code)||!code.matches("[A-Z][A-Z0-9_]{2,39}"))throw new IllegalArgumentException("reasonCode");
    reason="reception:"+code;
   }else if(b.containsKey("reasonCode"))throw new IllegalArgumentException("reasonCode");
   String action=ACTIONS.get(desk);
@@ -171,6 +171,8 @@ public final class ReceptionQueueHttpHandler {
   // A repeat after a lost reply gets its first answer back, unchanged (same person, ticket and request), before anything is re-checked.
   var repeat=db.replayed(a,entryId,action,expected,reason,command);
   if(repeat.isPresent()){send(x,200,answer(repeat.get()),rid);return;}
+  // The hospital's own reasons stand beside the drawn four; a word taken off the list since still answers the repeat above.
+  if(desk.equals("REMOVE")&&!REMOVE_REASONS.contains(b.get("reasonCode"))&&!ArrivalOption.QUEUE_REMOVE_REASONS.has(db.options(),(String)b.get("reasonCode")))throw new IllegalArgumentException("reasonCode");
   // RLS: a ticket of another facility is not found. The desk may only act on tickets that came through an arrival it is shown.
   var current=db.find(entryId);
   LocalDate day=zone.apply(a,now);

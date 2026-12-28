@@ -9,6 +9,7 @@ import {useCallback,useEffect,useState} from "react";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {accountState,alone,blockOf,canDecide,changeRequests,changeText,jobName,jobState,openedAlone,readAccount,readAccounts,readChanges,readJobs,refusalText,requestsWaiting,waitingChanges,type AccountChange,type AccountList,type Request,type StaffAccount,type StaffJob} from "../../../lib/identity-and-access/staff-accounts";
 import {decisionWords} from "../../../lib/identity-and-access/admin-it/who-decides";
+import {departmentName} from "../../../lib/service-names";
 import {personOf,staffFileOf} from "../../../lib/identity-and-access/staff-hr";
 import {HR_PATH} from "../../../lib/hr/people/routes";
 import {JobRights,StaffRequestDecision} from "../../identity-and-access/StaffRequestDecision";
@@ -61,7 +62,7 @@ export function AccountRequests(){
  const [picked,setPicked]=useState<ReadonlySet<string>>(new Set());
  const waiting=st.waiting,mine=waiting.filter(canDecide),group=mine.filter(r=>!openedAlone(r,jobs)),chosen=group.filter(r=>picked.has(r.key));
  const decided=(st.list?.accounts??[]).filter(a=>a.decided_at).sort((a,b)=>(b.decided_at??"").localeCompare(a.decided_at??"")).slice(0,20);
- const dept=(id?:string|null)=>org?.departments.find(d=>d.id===id)?.name??"—";
+ const dept=(id?:string|null)=>departmentName(org?.departments.find(d=>d.id===id)?.name,lang)??"—";
  const set=(keys:string[],on:boolean)=>setPicked(old=>{const x=new Set(old);for(const k of keys)if(on)x.add(k);else x.delete(k);return x;});
  const cols=[t("Select","Sélectionner"),t("Person","Personne"),t("Department","Service"),t("Jobs and their rights","Postes et droits"),t("Prepared by","Préparé par"),""];
  return <>
@@ -102,7 +103,7 @@ export function AccountRequest({id}:{id:string}){
  if(!a)return <>{back}<DwHead title={t("Staff account request","Demande de compte")} icon={icon("UserCheck")} acts={<Btn label={t("Back","Retour")} icon={ArrowLeft} href={HR_PATH.accounts}/>}/>
   <DwNote tone={st.phase==="loading"?undefined:"warn"}>{st.phase==="loading"?t("Loading…","Chargement…"):st.phase==="forbidden"?t("Your job may not read staff account requests.","Votre poste ne permet pas de lire les demandes de compte."):st.phase==="gone"?refusalText(lang,"not_found"):t("The account service did not answer. Reload the page.","Le service des comptes n’a pas répondu. Rechargez la page.")}</DwNote></>;
  const requests=[...requestsWaiting([a]),...changeRequests([a],changes)],mine=requests.filter(canDecide),others=requests.filter(r=>!canDecide(r)),s=accountState(lang,a.state);
- const dept=(x?:string|null)=>org?.departments.find(d=>d.id===x)?.name??"—";
+ const dept=(x?:string|null)=>departmentName(org?.departments.find(d=>d.id===x)?.name,lang)??"—";
  return <>{back}
   <DwHead title={personOf(a)} sub={a.staff_id} icon={icon("UserCheck")} acts={<><DwPill tone={s.tone}>{s.text}</DwPill>{file&&<Btn label={t("Open the staff file","Ouvrir le dossier")} icon={icon("Folder")} href={HR_PATH.file(file)}/>}</>}/>
   {/* Read before deciding: what whoever prepared the request wrote on the person's staff file. */}

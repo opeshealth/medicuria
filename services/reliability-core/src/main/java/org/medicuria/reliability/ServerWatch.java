@@ -55,7 +55,7 @@ public class ServerWatch {
    found.addAll(disks(host,FacilitySettings.number(settings,"disk_warn_free_pct")));
    found.addAll(certificate(certificate,now,FacilitySettings.number(settings,"certificate_warn_days")));
    found.addAll(connections(watcher,FacilitySettings.number(settings,"saturation_warn_pct")));
-   if(FacilitySettings.number(settings,"backup_auto_enabled")==1)found.addAll(lateBackups(watcher,now,FacilitySettings.number(settings,"backup_full_interval_hours")));
+   if(FacilitySettings.number(settings,"backup_auto_enabled")==1)found.addAll(lateBackups(watcher,now,FacilitySettings.number(settings,"backup_full_interval_hours"),FacilitySettings.number(settings,"backup_late_after_hours")));
    found.addAll(nightly(newestNightlySet(),now,FacilitySettings.number(settings,"nightly_backup_max_age_hours")));
    Map<String,String> server=serverStatus();
    if(FacilitySettings.number(settings,"nightly_backup_max_age_hours")!=0)found.addAll(outsideCopy(server.get("outside-copy")));
@@ -116,21 +116,21 @@ public class ServerWatch {
 
  /** A finding when too many of the database connections are in use. */
  private List<Finding> connections(Actor a,long warnPct){
-  var r=db.scoped(a,()->db.rows("SELECT (SELECT count(*) FROM pg_stat_activity) AS used,current_setting('max_connections')::int AS most").getFirst());
+  var r=db.scoped(a,()->db.rows("SELECT ("+ServerHealth.CONNECTIONS_IN_USE+") AS used,current_setting('max_connections')::int AS most").getFirst());
   long used=((Number)r.get("used")).longValue(),most=((Number)r.get("most")).longValue();
   return used*100<most*warnPct?List.of():List.of(new Finding("connections","More than "+warnPct+" % of the database connections are in use / Plus de "+warnPct+" % des connexions à la base sont utilisées"));
  }
 
- /** The service's own automatic backups: one interval and six hours without a good one is late. */
- private List<Finding> lateBackups(Actor a,Instant now,long intervalHours){
+ /** The service's own automatic backups: one interval and the hospital's extra hours (backup_late_after_hours) without a good one is late. */
+ private List<Finding> lateBackups(Actor a,Instant now,long intervalHours,long graceHours){
   Map<String,Instant> good=new HashMap<>();
   for(var r:db.scoped(a,()->db.rows("SELECT database_ref,max(finished_at) AS last_good FROM medicuria_reliability.backups WHERE kind='FULL' AND status<>'VERIFICATION_FAILED' GROUP BY database_ref")))
    good.put((String)r.get("databaseRef"),Instant.parse((String)r.get("lastGood")));
-  Instant limit=now.minus(Duration.ofHours(intervalHours+6));
+  Instant limit=now.minus(Duration.ofHours(intervalHours+graceHours));
   long late=0;
   // A target without any backup yet is not counted: a new one gets its first within the hour, and a failing one has its own notice.
   for(String t:cfg.names()){Instant last=good.get("target/"+t);if(last!=null&&last.isBefore(limit))late++;}
-  return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: none for more than "+(intervalHours+6)+" hours / Sauvegardes automatiques en retard : aucune depuis plus de "+(intervalHours+6)+" heures"));
+  return late==0?List.of():List.of(new Finding("backup-late","Automatic backups are late: none for more than "+(intervalHours+graceHours)+" hours / Sauvegardes automatiques en retard : aucune depuis plus de "+(intervalHours+graceHours)+" heures"));
  }
 
  /** Time of the newest nightly set; EPOCH when there is none, null when the folder cannot be read. */

@@ -4,6 +4,13 @@
  * A code that ends in ":" carries a detail after it (for example period_locked:2026-11): the words are the same for every detail.
  */
 export const REFUSALS:Record<string,readonly [string,string]>={
+ // The person or the connection, before the billing service looks at the step itself.
+ workforce_shift_inactive:["You have no working time now, so the hospital's lists are closed to you. The person who keeps your roster puts it right.","Vous n’avez pas d’heures de travail en ce moment : les listes de l’hôpital vous sont donc fermées. La personne qui tient votre planning peut corriger cela."],
+ workforce_grant_not_current:["Your new rights are arriving. Wait a few seconds, then try again.","Vos nouveaux droits arrivent. Attendez quelques secondes, puis réessayez."],
+ identity_denied:["Your session has ended. Sign in again.","Votre session est terminée. Reconnectez-vous."],
+ currency_not_configured:["This currency is not approved yet. Approve it in Billing setup.","Cette devise n’est pas encore approuvée. Approuvez-la dans les réglages de facturation."],
+ tax_rate_not_configured:["This tax rate is not approved yet. Approve it in Billing setup.","Ce taux de taxe n’est pas encore approuvé. Approuvez-le dans les réglages de facturation."],
+ facility_time_zone_not_configured:["The time zone of the hospital is not set. The system administrator sets it in the hospital profile.","Le fuseau horaire de l’hôpital n’est pas réglé. L’administrateur du système le règle dans le profil de l’hôpital."],
  // A step outside the job of the person: never the bare code "capability_denied".
  capability_denied:["Your job does not allow this step. Nothing was saved.","Votre poste ne permet pas cette étape. Rien n’a été enregistré."],
  // Two different people
@@ -65,7 +72,23 @@ export const REFUSALS:Record<string,readonly [string,string]>={
  reconciliation_already_open:["A reconciliation is already open for this account.","Un rapprochement est déjà ouvert pour ce compte."],
  reconciliation_closed:["This reconciliation is already closed.","Ce rapprochement est déjà clos."],
  account_not_reconcilable:["This account is not a bank or mobile money account.","Ce compte n’est pas un compte bancaire ou de mobile money."]};
+/** What this site itself answers before the billing service is asked. */
+export const SITE_REFUSALS:Record<string,readonly [string,string]>={
+ module_not_authorized:["Billing is not switched on for this hospital yet. The system administrator does it.","La facturation n’est pas encore activée pour cet hôpital. L’administrateur du système s’en charge."],
+ billing_not_configured:["Billing is not connected on this server yet. The system administrator does it.","La facturation n’est pas encore connectée sur ce serveur. L’administrateur du système s’en charge."],
+ service_token_not_configured:["Billing is not connected on this server yet. The system administrator does it.","La facturation n’est pas encore connectée sur ce serveur. L’administrateur du système s’en charge."]};
 /** The words of a refusal, or undefined when the list has none. */
-export const refusalWords=(code:string):string|undefined=>(REFUSALS[code]??REFUSALS[code.slice(0,code.indexOf(":")+1)])?.[0];
+export const refusalWords=(code:string):string|undefined=>(REFUSALS[code]??SITE_REFUSALS[code]??REFUSALS[code.slice(0,code.indexOf(":")+1)])?.[0];
+/** What stands beside a list that could not be read (the reason itself: lib/billing-and-cashier/read-failed.ts), and what a hospital that is still being set up lacks before money can be taken. */
+export const READS={
+ notRead:["This list could not be read","Cette liste n’a pas pu être lue"],
+ again:["Try again","Réessayer"],
+ visitsClosed:["Your job does not open the list of visits. Type the visit number.","Votre poste n’ouvre pas la liste des visites. Saisissez le numéro de la visite."],
+ setup:["Billing setup","Paramètres de facturation"],
+ noCurrency:["No currency is approved yet, so no shift can be opened and no money can be taken. The finance manager sets it in Billing setup, under Currencies.","Aucune devise n’est encore approuvée : aucun poste ne peut être ouvert et aucun argent encaissé. Le responsable financier la définit dans les paramètres de facturation, sous Devises."],
+ noTender:["No way to pay is approved yet, so no money can be taken. The finance manager sets it in Billing setup, under Ways to pay.","Aucun mode de paiement n’est encore approuvé : aucun argent ne peut être encaissé. Le responsable financier le définit dans les paramètres de facturation, sous Modes de paiement."],
+ tenderUnread:["The ways to pay could not be read, so no money can be taken now. Press Try again.","Les modes de paiement n’ont pas pu être lus : aucun argent ne peut être encaissé pour le moment. Appuyez sur Réessayer."],
+ shiftUnread:["Your shift could not be read yet, so cash cannot be taken. Wait a few seconds, then press again.","Votre poste n’a pas encore pu être lu : les espèces ne peuvent pas être encaissées. Attendez quelques secondes, puis appuyez de nouveau."]
+} as const satisfies Record<string,readonly [string,string]>;
 /** The French of every sentence above, for the word list of the billing pages. */
-export const REFUSALS_FR:Record<string,string>=Object.fromEntries(Object.values(REFUSALS));
+export const REFUSALS_FR:Record<string,string>=Object.fromEntries([...Object.values(REFUSALS),...Object.values(SITE_REFUSALS),...Object.values(READS)]);

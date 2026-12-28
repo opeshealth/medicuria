@@ -3,6 +3,7 @@
  *  director and the finance manager at installation). The service says who may; nothing is drawn for anybody else, or when nobody waits. The debt
  *  stays owed, and the reason, the person and the time are kept. Below, for every job that reads the
  *  accounts: patients who are gone and still owe, let go by the ward at night (with who allowed it and why) or left without telling anyone. */
+import {belowZero} from "../../lib/status-colours";
 import {useCallback,useEffect,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {DoorOpen} from "lucide-react";
@@ -84,7 +85,7 @@ function LeftAtNight({rows,more,lang,name,money}:{rows:Left[];more:boolean;lang:
    <thead><tr><th scope="col">Patient</th><th scope="col">{fr?"Service et lit":"Ward and bed"}</th><th scope="col">{fr?"Sorti le":"Left on"}</th><th scope="col">{fr?"Dû à la sortie":"Owed at leaving"}</th><th scope="col">{fr?"Dû maintenant":"Owed now"}</th><th scope="col">{fr?"Autorisé par":"Allowed by"}</th><th scope="col">{fr?"Motif":"Reason"}</th></tr></thead>
    <tbody>{rows.map(x=><tr key={x.encounterRef+x.leftAt}><td data-label="Patient" data-primary="">{name(x)}</td><td data-label={fr?"Service et lit":"Ward and bed"}>{x.bedCode?<BedMark/>:null}{[x.wardCode,x.bedCode].filter(Boolean).join(" · ")||"—"}</td>
     <td data-label={fr?"Sorti le":"Left on"} className="tnum">{x.leftAt?showDate(x.leftAt,lang)+" "+showTime(x.leftAt,{part:"time"}):"—"}</td><td data-label={fr?"Dû à la sortie":"Owed at leaving"} className="tnum">{money(x.owedAtLeavingMinor,x.currencyAtLeaving)}</td>
-    <td data-label={fr?"Dû maintenant":"Owed now"} className="tnum">{money(x.owedMinor,x.currency)}<br/><small>{billingStateWords(x.state,lang)}</small></td><td data-label={fr?"Autorisé par":"Allowed by"}>{staff.find(x.allowedBy)?.displayName??(staff.phase==="loading"?"…":fr?"Nom non disponible":"Name not available")}</td><td data-label={fr?"Motif":"Reason"}>{x.reason||"—"}</td></tr>)}</tbody></table>
+    <td data-label={fr?"Dû maintenant":"Owed now"} className="tnum"><span className={belowZero(x.owedMinor)}>{money(x.owedMinor,x.currency)}</span><br/><small>{billingStateWords(x.state,lang)}</small></td><td data-label={fr?"Autorisé par":"Allowed by"}>{staff.find(x.allowedBy)?.displayName??(staff.phase==="loading"?"…":fr?"Nom non disponible":"Name not available")}</td><td data-label={fr?"Motif":"Reason"}>{x.reason||"—"}</td></tr>)}</tbody></table>
   {more&&<p className="cx-note">{fr?"Les 200 sorties les plus récentes sont affichées ; il y en a d’autres. La liste par mois les montre.":"The 200 most recent are shown; there are more. The list by month shows them."}</p>}
   <div className="cx-row"><PrintListLink list="billing-left-at-night" label={["Print, or read by month","Imprimer, ou lire par mois"]}/></div>
  </section>;

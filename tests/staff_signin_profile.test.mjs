@@ -48,6 +48,6 @@ test("the schedule and staff card read only the person's own record",()=>{
  const week=read("apps/web/components/profile/MySchedule.tsx"),card=read("apps/web/components/profile/StaffIdCard.tsx");
  assert.match(week,/call<Workday>\("GET","me\/workday",\{query:\{date\}/);
  assert.doesNotMatch(week+card,/"staff\/"/);
- assert.match(card,/hospital\.hospitalName\?\?t\.noHospital/);
+ assert.match(card,/useHospitalName\(lang\)/);assert.match(card,/hospitalName\?\?t\.noHospital/);
  assert.doesNotMatch(card,/Padre Pio/);
 });

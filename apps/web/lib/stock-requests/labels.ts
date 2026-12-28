@@ -4,10 +4,10 @@
  * the server status is the only truth, a label never decides anything.
  */
 import type {Priority,RefusalCode,RequestStatus} from "./api";
-import {serverMessage} from "../clinical/server-message";
+import {serverMessage,unlessLost} from "../clinical/server-message";
 
 export type Lang="en"|"fr";
-export type Tone="neutral"|"info"|"warning"|"good"|"urgent";
+export type Tone="critical"|"neutral"|"info"|"warning"|"good"|"urgent";
 
 /** Department vocabulary (drawing tabs: All, Draft, Submitted, Approved, Picking, Issued, Part issued, Received, Rejected, Cancelled). */
 export const DEPT_STATUS:Record<Lang,Record<RequestStatus,string>>={
@@ -17,8 +17,8 @@ export const DEPT_STATUS:Record<Lang,Record<RequestStatus,string>>={
  fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Transmis",APPROVED:"Approuvé",PICKED:"Prélèvement en stock",ISSUED:"Délivré",PART_ISSUED:"Servi en partie",
   RECEIVED:"Reçu",REJECTED:"Rejeté",CANCELLED:"Annulé"},
 };
-/** Department tones (drawing TONE: Draft m, Submitted i, Approved i, Picking w, Issued w, Part issued w, Received ok, Rejected d, Cancelled m). */
-export const DEPT_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"info",APPROVED:"info",PICKED:"warning",ISSUED:"warning",
+/** Department tones (the one list of lib/status-colours.ts; goods issued still wait to be received). */
+export const DEPT_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"warning",APPROVED:"good",PICKED:"info",ISSUED:"warning",
  PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"neutral"};
 /** Drawn order of the department status tabs. HEAD_APPROVAL only shows when a request of the list is in it (the setting is off by default). */
 export const DEPT_TABS:RequestStatus[]=["DRAFT","HEAD_APPROVAL","SUBMITTED","APPROVED","PICKED","ISSUED","PART_ISSUED","RECEIVED","REJECTED","CANCELLED"];
@@ -31,8 +31,8 @@ export const OFFICE_STATUS:Record<Lang,Record<RequestStatus,string>>={
  fr:{DRAFT:"Brouillon",HEAD_APPROVAL:"Validation du chef",SUBMITTED:"Transmis",APPROVED:"Approuvé",PICKED:"Prélevé",ISSUED:"Délivré",PART_ISSUED:"Délivré",
   RECEIVED:"Reçu",REJECTED:"Rejeté",CANCELLED:"Annulé"},
 };
-export const OFFICE_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"warning",APPROVED:"good",PICKED:"neutral",ISSUED:"warning",
- PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"urgent"};
+export const OFFICE_TONE:Record<RequestStatus,Tone>={DRAFT:"neutral",HEAD_APPROVAL:"warning",SUBMITTED:"warning",APPROVED:"good",PICKED:"info",ISSUED:"warning",
+ PART_ISSUED:"warning",RECEIVED:"good",REJECTED:"urgent",CANCELLED:"neutral"};
 /** Drawn order of the stock office chips (Urgent and Back-order are views of the same rows, not statuses). */
 /** The drawn chips of the stock office request lists, in the drawn order: All, Urgent, Draft, Submitted, Approved, Picked, Issued, Part received,
  * Received, Rejected, Back-order. "Issued" holds full and part issues (the drawing shows both as Issued). "Part received" is a received request
@@ -48,7 +48,7 @@ export const PRIORITY:Record<Lang,Record<Priority,string>>={
  en:{ROUTINE:"Routine",URGENT:"Urgent",EMERGENCY:"Emergency"},
  fr:{ROUTINE:"Normal",URGENT:"Urgent",EMERGENCY:"Urgence"},
 };
-export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"neutral",URGENT:"warning",EMERGENCY:"urgent"};
+export const PRIORITY_TONE:Record<Priority,Tone>={ROUTINE:"info",URGENT:"urgent",EMERGENCY:"critical"};
 
 /** The server's refusal codes, in words. A code not listed is shown as it came, never hidden. */
 export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csrf_denied"|"route_denied"|"unsupported_filter"|"invalid_limit",string>>={
@@ -105,7 +105,7 @@ export const REFUSAL:Record<Lang,Record<RefusalCode|"module_not_authorized"|"csr
   csrf_denied:"La vérification de votre session a échoué. Rechargez la page et réessayez.",
   route_denied:"Pas encore disponible.",unsupported_filter:"Pas encore disponible.",invalid_limit:"Pas encore disponible."},
 };
-export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code;
+export const refusalText=(lang:Lang,code:string)=>(REFUSAL[lang] as Record<string,string>)[code]??unlessLost(code,lang,(lang==="fr"?"Refusé par le serveur : ":"Refused by the server: ")+code);
 
 /** Stock office refusals: one plain sentence per code in the screen's language. A text that is not a code (already a sentence) is shown as it is. */
 const OFFICE:Record<string,[string,string]>={

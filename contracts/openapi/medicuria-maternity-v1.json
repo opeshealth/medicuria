@@ -2836,14 +2836,8 @@
          },
          "care": {
           "type": "string",
-          "enum": [
-           "VITAMIN_K",
-           "EYE_CARE",
-           "BREASTFEEDING",
-           "BCG",
-           "POLIO_0",
-           "HEPATITIS_B"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{2,39}$",
+          "description": "A standard code (VITAMIN_K, EYE_CARE, BREASTFEEDING, BCG, POLIO_0, HEPATITIS_B) or the code of one the hospital added (setting m10.newborn.ownCare, V1621); any other is refused with invalid_care."
          }
         }
        }

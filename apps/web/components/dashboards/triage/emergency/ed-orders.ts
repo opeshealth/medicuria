@@ -24,8 +24,9 @@ export function edOrdersUrl(patientId:string):string|null{
 export function useEdOrders(patientId:string|null,tick=0):OrdersRead<FoundOrder>|null{
  const [v,setV]=useState<OrdersRead<FoundOrder>|null>(null);
  useEffect(()=>{const url=patientId?edOrdersUrl(patientId):null;setV(null);if(!url){setV(readOrders(0,null,parseOrderSearch));return;}
-  const ctl=new AbortController();
-  void fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",signal:ctl.signal})
+  // A read that never answers ends as failed: the papers that list the orders wait for it.
+  const ctl=new AbortController(),limit=AbortSignal.any([ctl.signal,AbortSignal.timeout(30000)]);
+  void fetch(url,{headers:{Accept:"application/json"},credentials:"same-origin",signal:limit})
    .then(async r=>{const body:unknown=await r.json().catch(()=>null);
     if(!ctl.signal.aborted)setV(readOrders(r.status,body,b=>parseOrderSearch(b)?.filter(o=>o.patientId===patientId!.toLowerCase())??null));})
    .catch(()=>{if(!ctl.signal.aborted)setV(readOrders(0,null,parseOrderSearch));});

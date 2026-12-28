@@ -121,10 +121,11 @@ export function useLiveRecord(reg:string,id:string){
 }
 
 /** The live forms. Returns null for a kind no service receives, so the caller keeps the drawn "not connected" form. */
-export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;reg:string;onClose:()=>void;onDone:()=>void;
+/** staffId: a settlement opened from that person's pay file, so nobody is chosen. */
+export function LiveRegisterForm({kind,reg,staffId,onClose,onDone,record}:{kind:NcKind;reg:string;staffId?:string;onClose:()=>void;onDone:()=>void;
  record?:{row?:Row;version:number;send:(path:string,body:unknown)=>Promise<string|null>}}){
  const {l,lang}=usePay();
- const staff=useStaffOptions();
+ const staff=useStaffOptions(!staffId);
  const staffSel=(label:string):FieldSpec=>({name:"staff",label,type:"select",required:true,options:staff.items.map(x=>({value:x.id,label:`${x.familyName} ${x.givenName} · ${x.staffNumber}`}))});
  const n=(name:string,label:string,more?:Partial<FieldSpec>):FieldSpec=>({name,label,type:"number",required:true,...more});
  const months=Array.from({length:12},(_,i)=>{return monthFromToday(-i);});
@@ -149,14 +150,14 @@ export function LiveRegisterForm({kind,reg,onClose,onDone,record}:{kind:NcKind;r
  if(kind==="partCorrect"&&reg==="part-month")spec=pm(true);
  if((kind==="settlementNew"||kind==="partCorrect")&&reg==="settlement"){
   const correct=kind==="partCorrect";
-  spec={title:correct?l("Correct details","Corriger"):l("New settlement","Nouveau solde"),submit:save,fields:[staffSel(l("Staff member","Employé")),
+  spec={title:correct?l("Correct details","Corriger"):l("New settlement","Nouveau solde"),submit:save,fields:[...(staffId?[]:[staffSel(l("Staff member","Employé"))]),
    {name:"reason",label:l("Reason","Motif"),type:"select",required:true,options:[["RESIGNATION","Resignation","Démission"],["END_OF_CONTRACT","End of contract","Fin de contrat"],
     ["DISMISSAL","Dismissal","Licenciement"],["SERIOUS_MISCONDUCT","Dismissal for serious misconduct","Licenciement pour faute lourde"],["RETIREMENT","Retirement","Retraite"]].map(([value,en,fr])=>({value,label:l(en,fr)}))},
    {name:"last",label:l("Last working day","Dernier jour travaillé"),type:"date",required:true},
    n("salary",l("Monthly salary","Salaire mensuel")),n("days",l("Days worked, not yet paid","Jours travaillés non payés"),{max:62}),n("leave",l("Leave days owed","Jours de congé dus"),{max:365}),
    n("service",l("Years of service","Années d’ancienneté"),{max:60}),{name:"notice",label:l("Notice months owed (empty: hospital setting)","Mois de préavis dus (vide : réglage de l’hôpital)"),type:"number",max:12},
    ...(correct?[{name:"correction",label:l("Reason for the correction","Motif de la correction"),type:"area" as const,required:true,maxLength:300}]:[])],
-   go:v=>post("final-settlements",{staffId:v.staff,endReason:v.reason,lastDay:v.last,monthlySalary:v.salary,daysUnpaid:v.days,leaveDaysOwed:v.leave,serviceYears:v.service,
+   go:v=>post("final-settlements",{staffId:staffId??v.staff,endReason:v.reason,lastDay:v.last,monthlySalary:v.salary,daysUnpaid:v.days,leaveDaysOwed:v.leave,serviceYears:v.service,
     noticeMonths:v.notice||null,correctsId:correct?record?.row?.id??null:null,correctionReason:correct?v.correction:null})};
  }
  if(kind==="ask"&&reg==="questions")spec={title:l("Ask about my pay","Question sur ma paie"),submit:l("Send","Envoyer"),

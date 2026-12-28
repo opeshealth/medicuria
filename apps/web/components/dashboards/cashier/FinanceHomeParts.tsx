@@ -6,8 +6,7 @@ import type {ReactNode} from "react";
 import {ArrowRight,ChevronRight,CircleCheck,Info} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
-import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
-import {departmentName} from "../../../lib/service-names";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {fill,initials,type Lang,type Src,type T,type Who} from "./finance-home";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {Dw1} from "../../drawn/Dw1"; // the drawing's own sheet first: the overrides below come after it
@@ -17,7 +16,7 @@ import "../../billing-and-cashier/cx/cx-overrides.css";
  * cashier-home.module.css is deleted by owner order. The names the three homes use map to the drawing's classes. */
 export const styles:Record<string,string>={home:"cx-home",grid3:"cx-grid3",grid2:"cx-grid2",quick:"cx-quick",qa:"",cat:"cx-cat",g:"m",note:"cx-note",warn:"warn",ok:"ok",urg:"urg",n:"n",wide:"wide",now:"now"};
 /** The drawing's chart palette (PALETTE in 1-cashier-billing-finance.html), the same list as cx/Kit.tsx. */
-const PALETTE=["#073656","#1D6FB8","#2E8B57","#C47F0E","#8B5CF6","#B42318","#0E7C86","#8A6D3B","#64748B"];
+const PALETTE=["var(--navy)","var(--chart-blue)","var(--chart-green)","var(--chart-ochre)","var(--chart-violet)","var(--danger)","var(--chart-teal-deep)","var(--chart-brown)","var(--control-border)"];
 type Tone="ok"|"warn"|"urg"|"";
 
 /** The page of a home, as drawn: the hospital's own seal large and faint behind it, the cards flat glass over the seal. The shell's own mark
@@ -39,7 +38,7 @@ export function NavLink({href,className,children,data}:{href:string;className:st
 export type HeroAction={key:string;label:string;icon:LucideIcon;href?:string;primary?:boolean;title?:string};
 /** Welcome card (about 380px) and the three large actions beside it, as drawn. An action whose page is not open is a disabled button. */
 export function Hero({who,job,dept,day,lang,actions,t}:{who?:Who;job:string;dept:string;day:string;lang:Lang;actions:HeroAction[];t:T}){
- const own=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):null;
+ const own=who?.job?jobTitle(who.job,lang):null;
  const line=[[own||job,departmentName(who?.department??null,lang)||dept].filter(Boolean).join(" | "),day].filter(Boolean).join(" · ");
  return <div className="cx-top">
   <header className="cx-greet" data-finance-welcome><span>{t.welcome}</span><b>{who?.name||"—"}</b>
@@ -94,7 +93,7 @@ export function Rows({caption,cols,rows,empty}:{caption:string;cols:Col[];rows:{
 export function Person({name,sub}:{name:string;sub?:string}){
  return <div className="cx-who"><span className="cx-av" aria-hidden="true">{initials(name)}</span><span><b>{name}</b>{sub&&<small>{sub}</small>}</span></div>;
 }
-export function Pill({text,tone}:{text:string;tone:"ok"|"warn"|"urg"}){return <span className={"pill "+tone}>{text}</span>;}
+export function Pill({text,tone}:{text:string;tone:"ok"|"warn"|"urg"|"info"|"off"}){return <span className={"pill "+tone}>{text}</span>;}
 export function RowLink({href,icon:I,label}:{href?:string;icon:LucideIcon;label:string}){
  return <Go href={href} className="button-primary"><I aria-hidden="true"/><span>{label}</span></Go>;
 }
@@ -133,4 +132,4 @@ export function Columns({list,label,short,show}:{list:Point[];label:string;short
 }
 export const plural=(one:string,many:string,n:number)=>fill(n===1?one:many,n);
 /** Why a figure is unknown: loading, refused, failed, or its module (insurance) not switched on. */
-export function stateWhy(phase:string,t:T){return phase==="loading"?t.loading:phase==="failed"?t.failed:phase==="off"?t.insuranceOff:t.denied;}
+export function stateWhy(phase:string,t:T){return phase==="loading"?t.loading:phase==="failed"?t.failed:phase==="off"?t.insuranceOff:phase==="billingOff"?t.billingOff:phase==="shift"?t.noWorkTime:t.denied;}

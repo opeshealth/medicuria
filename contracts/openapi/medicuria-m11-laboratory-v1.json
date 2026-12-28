@@ -1999,7 +1999,7 @@
   "/api/v1/clinical/lab/reports/today": {
    "get": {
     "operationId": "labReportToday",
-    "summary": "Drawn laboratory reports for today (from midnight in the hospital time zone, given as timeZone): totals, by section, specimen type, test and requesting unit, stage times, late samples against the STAT, urgent and catalogue targets, rejected with reasons and shares, critical, staff activity, QC by analyzer and by control level. Lists hold at most 500 rows; pendingTotal and criticalTotal are the full counts",
+    "summary": "Drawn laboratory reports for today (from midnight in the hospital time zone, given as timeZone): totals, by section, specimen type, test and requesting unit, stage times, late samples against the STAT, urgent and catalogue targets, rejected with reasons and shares, critical, staff activity, QC by analyzer and by control level. In byTest and staff, verified counts each result once and corrections counts the verified corrections apart. Lists hold at most 500 rows; pendingTotal and criticalTotal are the full counts",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [
@@ -2222,7 +2222,7 @@
   "/api/v1/clinical/lab/day-figures": {
    "get": {
     "operationId": "getLabDayFigures",
-    "summary": "Dashboard tiles: samplesReceived, resultsVerified, inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. inProgress is the number of samples on the bench worklist. Needs lab:facility too",
+    "summary": "Dashboard tiles: samplesReceived, resultsVerified (first verification only), corrections (verified corrections of a verified result, never counted as a second result), inProgress and pending for today so far and for the previous day up to the same hour (hospital time zone), and late, the orders past their target now. inProgress is the number of samples on the bench worklist. Needs lab:facility too",
     "x-required-capability": "lab:read",
     "x-outbox-events": [],
     "security": [

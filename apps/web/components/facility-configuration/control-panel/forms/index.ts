@@ -60,6 +60,7 @@ export const SETTING_FORMS:Record<string,ComponentType<FormProps>>={
  "m13.dispensing.substitutionSecondPerson":PharmacyRule,
  "m13.dispensing.technicianMayDispense":PharmacyRule,
  "m13.queue.prescriptionGroupMinutes":PharmacyRule,
+ "m13.stock.expiryWarningDays":PharmacyRule,
  "m15.compat":BloodRules,
  "m15.screening":BloodRules,
  "m15.storage":BloodRules,

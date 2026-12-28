@@ -3,6 +3,7 @@
  * A booking keeps its idempotency key for a retry, so one request never books two appointments.
  */
 import {clientIntents,requestIntent} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 import {knownService,serviceWords} from "../service-words.ts";
 export const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 export const code=/^[A-Z][A-Z0-9_]{1,63}$/;
@@ -23,6 +24,7 @@ function csrf(){
  const part=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return part?decodeURIComponent(part.slice("__Host-synq_ops_csrf=".length)):"";
 }
+const lost=(method:string,route:string,code:string)=>answerCode("scheduling",method,route,code);
 /** One call of the scheduling pages. It never throws, and a write without an answer keeps its key for the next try. */
 export async function api<T>(method:"GET"|"POST",route:string,
    options?:{body?:object;query?:Record<string,string|number>;signal?:AbortSignal;idempotencyKey?:string}):Promise<Result<T>>{
@@ -44,9 +46,9 @@ export async function api<T>(method:"GET"|"POST",route:string,
    body:method==="POST"?JSON.stringify(options?.body??{}):undefined});
   if(method==="POST"&&!options?.idempotencyKey)clientIntents.settle(requestIntent(method,route,options?.body),r.status);
   let data:unknown;
-  try{data=await r.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  try{data=await r.json();}catch{return {ok:false,status:503,error:lost(method,route,"invalid_response")};}
   if(r.ok)return {ok:true,status:r.status,data:data as T};
   const e=data as {error?:unknown};
-  return {ok:false,status:r.status,error:typeof e?.error==="string"?e.error:"request_failed"};
- }catch{return {ok:false,status:0,error:"scheduling_unavailable"};}
+  return {ok:false,status:r.status,error:typeof e?.error==="string"?lost(method,route,e.error):"request_failed"};
+ }catch{return {ok:false,status:0,error:lost(method,route,"scheduling_unavailable")};}
 }

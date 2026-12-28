@@ -1,6 +1,7 @@
 "use client";
 /** The doctor's longer lists (patients, notes to sign) shown on their own clinical pages instead of the home. Uses the same reads as the home
  * (useDoctorData). Patients are handed to the next screen in memory, never in the address. */
+import {badgeTone} from "../../../lib/status-colours";
 import {patientNumber} from "../../../lib/registry/patient-number.mjs";
 import {useEffect,useState,type ReactNode} from "react";
 import {BedMark} from "../../ui/BedMark";
@@ -10,7 +11,7 @@ import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-inten
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {DOCTOR_TEXT,NEEDS,assignedPatients,codeLabel,myPatients,panelOrder,patientNeeds,quickActions,resultsToReview,
- type Need,type NeedRow,type PanelId,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
+ reportNote,type Need,type NeedRow,type PanelId,type Result,type SourceId} from "../../../lib/dashboards/doctor.mjs";
 import {Page,Pill,Tabs,Panel,Ic,type TabItem,type Tone} from "./drawn/Kit";
 import {useSidebarRoutes} from "../../app-shell/ShellControls";
 import {plainCode} from "../../../lib/dashboards/plain-code";
@@ -18,7 +19,7 @@ import {useDoctorData,type DoctorData,type Loaded} from "./useDoctorData";
 import {ACTION_ICON,Flags,ListPanel,PatientCell,ScreenLink,clock,combined,routes,stayText,waited,type Lang,type T} from "./DoctorDashboard";
 import styles from "./doctor.module.css";
 /** The kit badge as the drawing's .pill (2-doctor.html): urgent red, warning amber, info blue, good green, otherwise grey. */
-const PILL:Record<string,Tone>={urgent:"urg",warning:"warn",info:"rou",good:"ok"};
+const PILL:Record<string,Tone>={critical:"crit",urgent:"urg",warning:"warn",info:"rou",good:"ok"};
 function Badge({tone,children}:{tone?:string;children:ReactNode}){return <Pill tone={tone?PILL[tone]??"grey":"grey"}>{children}</Pill>;}
 const PANEL_ICON:Record<PanelId,typeof Search>={patients:BedDouble,needs:TriangleAlert,clinic:CalendarClock,results:FlaskConical,notes:FilePen,orders:Pill2,referrals:Send,theatre:Scissors,triage:Siren};
 
@@ -88,9 +89,9 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
  const fReferrals=referrals.filter(r=>(!urgentOnly||r.urgency==="EMERGENCY"||r.urgency==="URGENT")&&matchRow(r.patientId,[r.urgency,r.status,codeLabel(r.status,lang),r.side]));
  const fTheatre=theatre.filter(c=>(!urgentOnly||c.priority==="EMERGENCY"||(!c.ready&&c.state!=="COMPLETED"))&&matchRow(c.patientId,[c.procedure,c.laterality,c.room,c.state,codeLabel(c.state,lang),c.priority]));
  const fNeeds=needs.filter(r=>(needFilter==="all"||r.need===needFilter)&&(!urgentOnly||r.urgent)&&matchRow(r.patientId,[t["need_"+r.need],r.detail,codeLabel(r.detail,lang)]));
- const needsPhase=combined([ph("clinic"),ph("triage"),ph("labCritical"),ph("labResults"),ph("imagingResults"),ph("notes"),ph("medication"),ph("reassessment"),ph("encounters"),ph("referrals")]);
+ const needsPhase=combined([ph("clinic"),ph("triage"),ph("labCritical"),ph("labResults"),ph("imagingResults"),ph("imagingCritical"),ph("notes"),ph("medication"),ph("reassessment"),ph("encounters"),ph("referrals")]);
  const fTriage=triage.filter(c=>(!urgentOnly||c.emergency||c.safetyHold||c.escalated||c.paused)&&matchRow(c.patientId,[c.stage,codeLabel(c.stage,lang)]));
- const resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults")]);
+ const resultsPhase=combined([ph("labCritical"),ph("labResults"),ph("imagingResults"),ph("imagingCritical")]);
 
  const order=panelOrder(workArea);
  // Patients stay first unless the persona's own list leads (surgeon: theatre, ED: triage).
@@ -134,9 +135,9 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
    phase={resultsPhase} rows={results} expanded={Boolean(expandedPanels.results)} onToggleExpand={()=>toggleExpand("results")} lang={lang}
    rowKey={r=>(r.source??"")+r.id} rowTone={r=>r.critical?"urgent":undefined}
    columns={[
-    {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09"} orderId={r.source==="lab"&&!r.critical?r.id:undefined}/>},
+    {key:"patient",label:t.patient,render:(r:Result)=><PatientCell id={r.patientId} data={data} t={t} screen={r.source==="imaging"&&!r.notVerified?"M12-S01":r.critical?"M11-S08":"M11-S09"} orderId={r.source==="lab"&&!r.critical?r.id:undefined} resultId={r.notVerified?r.sourceId:undefined}/>},
     {key:"result",label:t.result,render:(r:Result)=><span className={styles.flags}><span>{r.source==="imaging"?t.imaging+(r.procedure?" · "+r.procedure:""):t.lab+(r.interpretation?" · "+plainCode(r.interpretation,lang):"")}</span>
-     {r.critical?<Badge tone="urgent">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
+     {r.critical?<Badge tone="critical">{r.source==="imaging"?t.critical:t.criticalLab}</Badge>:<Badge tone="info">{t.verified}</Badge>}{reportNote(r,lang)&&<Badge tone="warning">{reportNote(r,lang)}</Badge>}{r.escalated&&<Badge tone="warning">{t.escalated}</Badge>}</span>},
     {key:"waiting",label:t.waiting,numeric:true,render:(r:Result)=>waited(t,r.at,now)},
    ]}/>,
   notes:<ListPanel key="notes" id="notes" span={span("notes")} title={t.notes} hint={t.notesHint} icon={FilePen} screen="M05-S04" t={t} onRetry={data.refresh} phase={ph("notes")} rows={d.notes??[]}
@@ -158,10 +159,10 @@ export function DoctorWorklistsView({data,state,lang,workArea,only="lists",now=n
   referrals:<ListPanel key="referrals" id="referrals" span={span("referrals")} title={t.referrals} hint={t.referralsHint} icon={Send} screen="M16-S01" t={t} onRetry={data.refresh} phase={ph("referrals")} rows={fReferrals}
    expanded={Boolean(expandedPanels.referrals)} onToggleExpand={()=>toggleExpand("referrals")} lang={lang} filterActive={filterActive} onClearFilter={clearFilter}
    rowKey={r=>r.id}
-   rowTone={r=>r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}
+   rowTone={r=>r.urgency==="EMERGENCY"||r.urgency==="URGENT"?"urgent":undefined}
    columns={[
     {key:"patient",label:t.patient,render:r=><PatientCell id={r.patientId} data={data} t={t} screen={r.side==="RECEIVING"?"M16-S03":"M16-S02"}/>},
-    {key:"urgency",label:t.urgency,render:r=>r.urgency?<Badge tone={r.urgency==="EMERGENCY"?"urgent":r.urgency==="URGENT"?"warning":undefined}>{codeLabel(r.urgency,lang)}</Badge>:"—"},
+    {key:"urgency",label:t.urgency,render:r=>r.urgency?<Badge tone={badgeTone(r.urgency)}>{codeLabel(r.urgency,lang)}</Badge>:"—"},
     {key:"status",label:t.status,render:r=><Badge>{codeLabel(r.status,lang)}</Badge>},
     {key:"side",label:t.side,render:r=>r.side?t[r.side]??r.side:"—"},
    ]}/>,

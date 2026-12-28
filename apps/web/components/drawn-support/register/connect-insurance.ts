@@ -7,6 +7,9 @@
  */
 import {api,type Row} from "../../../lib/insurance/client";
 import {b,day,first,phaseOf,short,str,upper} from "./connect-util";
+import {withFollowers} from "./followed-by";
+import {ofInsurer,type Read} from "./related";
+import {answerWords,facilityDayText,moneyText,stateWords} from "./record-words";
 import type {ActFn,ActResult,Bi,Choices,Connector,Connectors,Field,Input,ReadResult,RegRow} from "./types";
 import {amountOf,withCases,type CaseIO} from "./connect-cases";
 import {linkedPatient,withPatient} from "./patient-lookup";
@@ -22,8 +25,10 @@ const NO_CREATE:Bi=b("the service creates this record from a registered patient,
  "le service crée ce dossier à partir d’un patient enregistré, d’un payeur enregistré et de services codés ; des noms et numéros saisis ne suffisent pas.");
 type Ctx={payers:Record<string,string>;/** The names of the insurers in use, to choose from. */active?:string[]};
 const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
-const money=(minor:unknown,cur:unknown)=>{const n=Number(minor);return Number.isFinite(n)&&str(minor)!==""?n.toLocaleString("fr-FR").replace(/\u202f/g," ")+(str(cur)?" "+str(cur):""):"";};
+const money=(minor:unknown,cur:unknown)=>str(minor)!==""&&Number.isFinite(Number(minor))?moneyText(minor,str(cur)):"";
 
+/** A read as long as its limit may leave older records out: the rows kept from it are then not all of them. */
+const full=(list:unknown)=>Array.isArray(list)&&list.length>=100;
 async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadResult>{
  const [list,payers]=await Promise.all([api<Row[]>("GET",route,{query:{limit:100}}),api<Row[]>("GET","payers",{query:{limit:100}})]);
  if(!list.ok)return {phase:phaseOf(list.status,list.error)};
@@ -32,7 +37,7 @@ async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadRes
   for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
   c.active=payers.data.filter(p=>upper(p.status)==="ACTIVE").map(p=>c.payers[str(p.id)]).filter(Boolean);
  }
- return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).filter(r=>r.source!=="REGISTER").map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c};
+ return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).filter(r=>r.source!=="REGISTER").map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c,cut:full(list.data)};
 }
 const base_=(r:Row,st:string,v:Record<string,string>,at?:unknown):RegRow=>({id:short(r.id),key:str(r.id),st,version:Number(r.version)||undefined,raw:r,patientRef:str(r.patient_ref)||undefined,at:str(at)||str(r.updated_at)||str(r.created_at)||null,v,log:[]});
 const authState=(s:string)=>s==="DRAFT"?"NEW":s==="SUBMITTED"?"SENT":s==="APPROVED"?"OK":["DENIED","REJECTED"].includes(s)?"REJECTED":["CANCELLED","EXPIRED","CLOSED"].includes(s)?"CLOSED":"PROGRESS";
@@ -65,7 +70,7 @@ const payers:Connector={...common,classic:base+"/payers-and-plans?classic=1",act
  read:async()=>{
   const r=await api<Row[]>("GET","payers",{query:{limit:100}});
   if(!r.ok)return {phase:phaseOf(r.status,r.error)};
-  return {phase:"ready",rows:(Array.isArray(r.data)?r.data:[]).map(x=>base_(x,["ACTIVE","IN_USE"].includes(upper(x.status))||x.active===true?"ACTIVE":"OFF",
+  return {phase:"ready",cut:full(r.data),rows:(Array.isArray(r.data)?r.data:[]).map(x=>base_(x,["ACTIVE","IN_USE"].includes(upper(x.status))||x.active===true?"ACTIVE":"OFF",
    {f0:first(x,["name","display_name","payer_name","code"]),f1:first(x,["plan","plan_name"]),f2:first(x,["covers","coverage_summary"]),f3:str(x.patient_share_percent??x.patient_share),f4:first(x,["exclusions"])}))};
  }};
 const eligibility:Connector={...common,classic:base+"/payer-eligibility-review?classic=1",
@@ -245,12 +250,24 @@ const onePersonWhen=(key:string,alone:boolean)=>(conn:Connector):Connector=>({..
 const claimChecker=onePersonWhen("claim_second_person_required",false);
 /** The write-off of an appeal follows the general rule of the registers. */
 const appealChecker=onePersonWhen("register_single_person_allowed",true);
-export const INSURANCE:Connectors={payers,
- eligibility:{...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
- preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},...withPatient({...payerChoices(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()}),money:["f4","limit"]},
+/** Every claim, whatever became of it: the register of claims shows only those still to be sent. */
+const everyClaim=withCases({read:()=>load("claims",(r,c)=>{
+ const s=upper(r.status);
+ return base_(r,paidShort(r)?"ALERT":s==="ADJUDICATED"?"DONE":claimState(s),{f1:payerName(c,r.payer_id),f2:first(r,["encounter_ref","visit_ref"]),f5:money(r.total_minor,r.currency)},r.submitted_at);
+})},"claims",io);
+/** The page of an insurer: the covers, the requests and the claims that name it. */
+const insurerFile=async(row:RegRow)=>{
+ const read=async(id:"eligibility"|"preauth"|"claims"):Promise<Read>=>{const r=await (id==="claims"?everyClaim:INSURANCE[id]).read!().catch(()=>({phase:"unavailable"} as const));
+  return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{const c=(x.raw??{}) as Row,minor=c.amount_minor;return minor==null?x:{...x,v:{...x.v,amount:moneyText(minor,c.currency)}};})};};
+ const [eligibility_,preauth_,claims_]=await Promise.all([read("eligibility"),read("preauth"),read("claims")]);
+ return {related:ofInsurer(row.v.f0,row.key,{eligibility:eligibility_,preauth:preauth_,claims:claims_},stateWords,answerWords,facilityDayText)};
+};
+export const INSURANCE:Connectors={payers:{...payers,detail:insurerFile,may:{create:"insurerAdd",act:{a0:"insurerActivate",a1:"insurerActivate"}}},
+ eligibility:{may:{create:"coverCheck",act:{a0:"coverCheck",a1:"coverCheck"}},...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
+ preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},may:{create:"insurerRequest",act:{a0:"insurerRequest"}},...withPatient({...payerChoices(withFollowers(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}}),["tracking"],io)),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()}),money:["f4","limit"]},
  // Chasing the payer records no answer: the officer who asked does it. Only the answer (a1) waits for the job the hospital chose.
- tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[],money:["f2","limit"]},
+ tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},may:{act:{a0:"insurerRequest"}},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[],money:["f2","limit"]},
  // The finance manager reads the claims and the appeals; writing, checking and sending them is the insurance officer's work.
- claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withCases(claims,"claims",io,{amountField:"f5",patient:pf,facts:againFact}))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown,money:["f5"]},
+ claims:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...withPatient(payerChoices(claimChecker(withFollowers(withCases(claims,"claims",io,{amountField:"f5",patient:pf,facts:againFact}),["submissions","appeals"],io))),"f0"),plain:["a0"],later:["f6"],follow:claimKnown,money:["f5"]},
  submissions:{waits:{may:"claimAnswer",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToSend(claimChoices(withAnswer(withCases(submissions,"submissions",io,{amountField:"f4",facts:moneyPlace,note:paidNote,more:paidCheck})))),later:["f3","f4"],start:()=>({f1:"1",f2:facilityToday()}),actFields:(row,step)=>step==="a1"&&registered(row)?[PAID]:[],money:["f4"]},
  appeals:{waits:{may:"claimSend",steps:["a0","a1","a2"],create:true,who:OFFICER},...claimsToAppeal(claimChoices(appealChecker(withCases(appeals,"appeals",io,{amountField:"f3"})))),plain:["a0"],money:["f3"]}};

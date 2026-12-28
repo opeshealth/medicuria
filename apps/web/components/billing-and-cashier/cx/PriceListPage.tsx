@@ -30,6 +30,7 @@ import {useFeeAct} from "./ConsultationFee";
 import type {FeeSetup} from "../../../lib/billing-and-cashier/consultation-fee";
 import {useW} from "./words";
 import {PrintListLink} from "../../print-lists/PrintListLink";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** The drawn units and the codes a charge code keeps for them. */
 const UNITS:[string,string][]=[["EACH","each"],["PER_DAY","per day"],["PER_UNIT","per unit"]];
@@ -144,7 +145,7 @@ export function PriceListPage(){
    <PrintListLink list="billing-prices" className="button-secondary b" label={["Print by department","Imprimer par service"]}/><PriceListPrint lang={lang==="fr"?"fr":"en"} label={w("Print list")} title={w("Price list")+" · "+(profile.values.hospitalName??"")} head={[w("Code"),w("Item"),w("Unit"),w("Price"),w("Insurance"),w("State")]} empty={!whole?.total} load={printLines}/>
    {canConfig&&cashier&&headOpen!=="newp"&&<PageMore always lang={lang==="fr"?"fr":"en"} items={[{key:"newp",icon:Plus,label:w("New item"),onClick:()=>setHeadOpen("newp")}]}/>}
   </Head>
-  {list.failure&&<Note tone="urg">{list.failure.kind==="forbidden"?w("You do not have permission"):w("The billing service is not answering")}</Note>}
+  {list.failure&&<Note tone="urg">{w(readFailed(list.failure))}</Note>}
   <List label={w("Price list")} rows={list.rows} cols={cols} rowKey={r=>r.priceId} search={()=>""} per={12}
    chips={[...(proposed||chip===PROPOSED?[{key:PROPOSED,label:w(PROPOSED)}]:[]),...CATS.map(k=>({key:k,label:w(k)}))]} chipIcons={{...CAT_ICON,[PROPOSED]:<Clock aria-hidden="true"/>}}
    server={{q:list.typed,onQ:list.setTyped,chip,onChip:setChip,counts:chipCounts,sort,onSort:setSort,page:list.page,onPage:list.onPage,total:list.total,all:whole?.total,hasNext:list.hasNext,busy:list.busy}}

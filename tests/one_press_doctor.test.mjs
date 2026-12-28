@@ -1,5 +1,5 @@
 // Owner, 24 December 2026: "Consult" opens the patient ready to write, and signing and finishing is one press. These tests press the real buttons.
-import test from "node:test";
+import test,{after} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import path from "node:path";
@@ -11,6 +11,8 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");
 const dom=new JSDOM("<!doctype html><div id=root></div>",{url:"https://hospital.test/workforce/consultation"});
+// The print preview measures its window; jsdom has no such observer.
+globalThis.ResizeObserver??=class{observe(){}disconnect(){}};
 for(const k of ["document","HTMLElement","HTMLDialogElement","Element","Node","Event","MouseEvent","CustomEvent"])if(dom.window[k])globalThis[k]=dom.window[k];
 globalThis.window=dom.window;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
@@ -42,7 +44,7 @@ function loader(stubbed){
    if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>h("a",p,children)};
    if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
    if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
-   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{},timeZone:"Africa/Douala"}),showTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-24",facilityDayOf:()=>"2026-12-24",showDate:v=>String(v)};
+   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{},timeZone:"Africa/Douala"}),showTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-24",facilityDayOf:()=>"2026-12-24",showDate:v=>String(v),facilityProfileRead:async()=>null};
    if(stubbed)for(const [end,value] of Object.entries(stubs))if(name.endsWith(end))return value;
    if(name.startsWith(".")){
     const base=path.relative(root,path.resolve(path.dirname(file),name));
@@ -232,7 +234,7 @@ test("Admit opened again: a ward that was not told is said, and one press sends 
 test("Admit opened again: a patient in a bed asks for nothing; a list that cannot be read is said and tried again, and nothing can be sent",async()=>{
  const {AdmitDrawer}=loader(false)("apps/web/components/encounters/AdmitDrawer.tsx"),open=()=>show(h(AdmitDrawer,{patient:P,encounter:V,name:"Synthetic One",lang:"en",onClose(){}}));
  serve(waiting(()=>({items:[],truncated:false}),{bed:{ward:"MED",bed:"1"}}));let page=await open();await wait();assert.equal(anyButton("Tell the ward"),undefined);assert.match(document.body.textContent,/already requested/);await page.close();
- let answer=503;serve(waiting(()=>answer));page=await open();await wait();assert.match(document.body.textContent,/could not be read/);assert.equal(document.querySelector("#cw-admit-why"),null);
+ let answer=503;serve(waiting(()=>answer));page=await open();await wait(1100)/* the read is asked once more first */;assert.match(document.body.textContent,/could not be read/);assert.equal(document.querySelector("#cw-admit-why"),null);
  answer={items:[],truncated:false};await press(anyButton("Try again"));await wait();assert.ok(anyButton("Tell the ward"));assert.equal(sent.length,0);await page.close();
 });
 test("Admissions page: the same request without its ward message is said, and the button sends only that message",async()=>{
@@ -931,3 +933,5 @@ test("Bedside transfusion: the bag moved on after a lost answer: the step is sai
  await press($("[data-nurse-tx-obs]"));assert.notEqual(s.posts[1].commandId,s.posts[0].commandId);assert.deepEqual(s.records,["RECORD_OBSERVATION"]);await page.close();
  real("apps/web/lib/app-shell/lang-sync.ts").setShellLang("en");
 });
+// The frame of the print preview keeps its window alive: it is closed with the page.
+after(()=>dom.window.close());

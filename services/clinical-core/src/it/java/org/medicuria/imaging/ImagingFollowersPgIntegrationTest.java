@@ -45,6 +45,13 @@ final class ImagingFollowersPgIntegrationTest {
    assertEquals(List.of(s.requester.toString(),now.toString()),List.copyOf(told.values()),type+": two people, one message each");
    assertEquals(4,posts,"the retry repeats the same two commands");
   }
+  // A critical report sent back: both doctors, one message each; a report that was not critical, or an event from before the field, tells nobody.
+  for(String critical:List.of(",\"criticalFinding\":true",",\"criticalFinding\":false","")){
+   told.clear();
+   relay.publish(new ClinicalOutboxDispatcher.Event(s.tenant,s.fac,UUID.randomUUID(),"imaging",request,2,ImagingAlertRelay.WITHDRAWN,1,UUID.randomUUID(),
+    "{\"requestId\":\""+request+"\",\"reportVersionId\":\""+UUID.randomUUID()+"\",\"patientId\":\""+patient+"\",\"requestingClinicianId\":\""+s.requester+"\""+critical+"}",1));
+   assertEquals(critical.contains("true")?List.of(s.requester.toString(),now.toString()):List.of(),List.copyOf(told.values()),critical);
+  }
   // Imaging sends the request back: the doctor who asked and the doctor who answers for the patient now, one message each; an approval tells nobody.
   var checks=s.who(UUID.randomUUID(),ImagingPgSupport.REVIEWER);
   s.svc(checks).vet(checks,UUID.randomUUID(),request,new ImagingJdbc.VetInput("RETURN",null,null,null,"UNCLEAR_INDICATION"),java.time.Instant.now());
@@ -77,6 +84,12 @@ final class ImagingFollowersPgIntegrationTest {
   var admin=s.who(s.checker,ImagingPgSupport.CONFIG_CHECKER);
   s.svc(admin).changeImagingSettings(admin,UUID.randomUUID(),30,null,false,"SYN_NO_MESSAGE",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,false,"",0),s.now);
   s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(90*60));assertEquals("0",s.str(count,other),"switched off");
+  // V1620: two days after the scan the default (one day) leaves it alone; three days still tell it.
+  s.svc(admin).changeImagingSettings(admin,UUID.randomUUID(),30,null,false,"SYN_ONE_DAY",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,false,"",60),s.now);
+  s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(48*3600));assertEquals("0",s.str(count,other),"older than a day");
+  s.svc(admin).changeImagingSettings(admin,UUID.randomUUID(),30,null,false,"SYN_THREE_DAYS",new ImagingJdbc.WorkflowRules(false,false,false,true,true,false,false,"",60,3),s.now);
+  assertEquals(3,s.svc(admin).imagingSettingsView(admin).get("unreportedLookBackDays"));
+  s.svc(sweep).tellUnreported(sweep,s.now.plusSeconds(48*3600));assertEquals("1",s.str(count,other),"within three days");
  }
 
  /** The price request of imaging reaches finance with what was asked, once, also when the reason was pasted with a tab. One from long before the first start is not announced;

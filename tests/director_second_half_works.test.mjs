@@ -28,6 +28,8 @@ function load(relative){
   if(name==="next/link")return {__esModule:true,default:({children,prefetch:_p,onNavigate:_n,...p})=>React.createElement("a",p,children)};
   if(name==="next/dynamic")return {__esModule:true,default:()=>()=>null};
   if(name.endsWith(".css"))return {__esModule:true,default:new Proxy({},{get:(_,k)=>String(k)})};
+  // The sheets are laid out in a real browser only (one_print_engine.browser.mjs); here the words given to the paper are read.
+  if(name.endsWith("print/PrintPreview"))return {PrintPreview:()=>null,printDocument:doc=>{const p=document.createElement("p");p.textContent=JSON.stringify(doc);document.body.append(p);}};
   if(name.endsWith("/facility-profile"))return {useFacilityProfile:()=>({values:{defaultCurrency:"XAF"},timeZone:"Africa/Douala"}),showTime:v=>String(v),showDateTime:v=>String(v),facilityZone:()=>"Africa/Douala",facilityToday:()=>"2026-12-23",facilityClock:()=>"08:00",facilityInstant:(d,t)=>d&&t?d+"T"+t+":00.000Z":null,showDate:v=>String(v)};
   if(name.startsWith(".")){
    const base=path.relative(root,path.resolve(path.dirname(file),name));
@@ -225,7 +227,7 @@ test("control panel: a proposal without a change or a reason is not sent, and a 
  await fill(reason(),"Moved again");
  const answers=globalThis.fetch;let lost=true;
  globalThis.fetch=async(url,init={})=>{const r=await answers(url,init);if(init.method==="POST"&&lost){lost=false;throw new TypeError("lost");}return r;};
- try{await sendForm();await wait();assert.match(document.body.textContent,/not saved/);await sendForm();await wait();}finally{globalThis.fetch=answers;}
+ try{await sendForm();await wait();assert.match(document.body.textContent,/We do not know yet whether it was saved/);await sendForm();await wait();}finally{globalThis.fetch=answers;}
  assert.equal(sent.length,2);assert.equal(sent[0].body.commandId,sent[1].body.commandId);await page.done();
 });
 test("control panel: the waiting change is approved by another person, refused with a reason, taken back by its author; an outdated one is not approved",async()=>{

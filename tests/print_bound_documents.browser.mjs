@@ -41,13 +41,13 @@ const reply=(res,status,value)=>{res.writeHead(status,{"content-type":"applicati
 try{
  const loader=path.join(temporary,"loader.cjs"),empty=path.join(temporary,"empty.cjs"),entry=path.join(temporary,"entry.tsx");
  await writeFile(loader,`const ts=require(${JSON.stringify(ts)});module.exports=function(source){return ts.transpileModule(source,{fileName:this.resourcePath,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX,esModuleInterop:true}}).outputText;};`);
- await writeFile(empty,'module.exports=function(){return "";};');
+ await writeFile(empty,'module.exports=function(){return "export default new Proxy({},{get:(_,k)=>String(k)});";};');
  templates=Object.fromEntries(["P01","P02","P08","P13"].map(c=>[c,resolveTemplate(catalog.templates.find(t=>t.id===c),library.fieldGroups)]));
  await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {BoundDocument} from ${JSON.stringify(path.join(root,"apps/web/components/print-bound/BoundDocument.tsx"))};const t=${JSON.stringify(templates)};const code=location.pathname.slice(1);createRoot(document.getElementById("root")).render(<React.StrictMode><BoundDocument code={code} tpl={t[code]} reference=${JSON.stringify(R)}/></React.StrictMode>);`);
  await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.tsx?$/,use:loader},{test:/\.css$/,use:empty}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules"),"node_modules"],alias:{react:reactRoot,"react-dom":reactDomRoot}},optimization:{minimize:false},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||new Error(stats.toString({all:false,errors:true}))):resolve()));
  server=createServer(async(req,res)=>{
   const url=new URL(req.url,"http://localhost");
-  if(/^\/P\d\d$/.test(url.pathname)){res.setHeader("content-type","text/html");res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic print fixture</title><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>');return;}
+  if(/^\/P\d\d$/.test(url.pathname)){res.setHeader("content-type","text/html");res.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Synthetic print fixture</title><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script>process={env:{NODE_ENV:"development"}}</script><script src="/bundle.js"></script></body></html>');return;}
   if(url.pathname==="/bundle.js"){res.setHeader("content-type","application/javascript");res.end(await readFile(path.join(temporary,"bundle.js")));return;}
   if(url.pathname==="/styles.css"){res.setHeader("content-type","text/css");res.end(await readFile(path.join(root,"apps/web/app/documents/document-print.css"))+"\n"+await readFile(path.join(root,"apps/web/components/print-marks/print-marks.css")));return;}
   const body=fixture[url.pathname];reply(res,body?body.__status??200:404,body??{error:"not_found"});
@@ -59,8 +59,9 @@ try{
  await page.addInitScript(()=>{window.__prints=0;window.print=()=>{window.__prints++;};});
  const ready=()=>page.getByRole("button",{name:/Print preview|Imprimer l'aperçu/});
  const sheets=async name=>{
+  // -raw reads the words in the order they are written: the slanted "NOT VALID" across the sheet must not be mixed into the lines under it.
   const file=path.join(temporary,name+".pdf");await page.pdf({path:file,preferCSSPageSize:true,printBackground:false,format:"A4"});
-  return execFileSync(process.env.PDFTOTEXT||"pdftotext",["-enc","UTF-8",file,"-"],{encoding:"utf8"}).split("\f").slice(0,-1).map(s=>s.replace(/\s+/g," "));
+  return execFileSync(process.env.PDFTOTEXT||"pdftotext",["-raw","-enc","UTF-8",file,"-"],{encoding:"utf8"}).split("\f").slice(0,-1).map(s=>s.replace(/\s+/g," "));
  };
  for(const code of ["P01","P02","P08","P13"]){
   await page.goto(origin+"/"+code);await ready().waitFor();
@@ -73,18 +74,19 @@ try{
    const title=lang==="fr"?(french[templates[code].title]??templates[code].title):templates[code].title;
    pages.forEach((text,i)=>{
     assert.ok(new RegExp("\\b"+code+"\\b").test(text)||text.includes(title),`${code} ${lang} page ${i+1}: identity (${title})`);
-    for(const mark of ["PREVIEW · NOT VALID","APERÇU · NON VALIDE",R,`Page ${i+1} / ${pages.length}`])assert.ok(text.includes(mark),`${code} ${lang} page ${i+1}: ${mark}`);
+    for(const mark of ["NOT VALID","NON VALIDE",R,`Page ${i+1} / ${pages.length}`])assert.ok(text.includes(mark),`${code} ${lang} page ${i+1}: ${mark}`);
    });
-   assert.ok(all.includes("SYNTHETIC PERSON")&&!all.includes("____")&&!/undefined|null|\[object/.test(all),code+" "+lang+" content");
+   assert.ok(all.includes("SYNTHETIC PERSON"),code+" "+lang+" content: the patient's name is missing in: "+all);
+   assert.doesNotMatch(all,/____|undefined|null|\[object/,code+" "+lang+" content");
    assert.ok(all.includes(lang==="en"?"Release status: blocked":"Statut de délivrance : bloqué"));documents++;
   }
   await page.getByRole("button",{name:"English",exact:true}).click();
  }
  // an unchanged record prints; a rescheduled one does not, until its new time has been shown
- await page.goto(origin+"/P02");await ready().waitFor();await ready().click();await page.waitForFunction(()=>window.__prints===1);
+ await page.goto(origin+"/P02");await ready().waitFor();await ready().click();await page.locator("[data-print-now]").waitFor();await page.locator("dialog[open]").press("Escape");await page.locator("[data-print-now]").waitFor({state:"detached"});
  Object.assign(fixture["/api/scheduling/proxy/appointments/"+R],{version:3,startsAt:"2026-12-11T08:00:00Z",endsAt:"2026-12-11T08:30:00Z"});
  await ready().click();await page.getByRole("alert").waitFor();
- assert.equal(await page.evaluate(()=>window.__prints),1);assert.match(await page.locator("main").innerText(),/2026-12-11 09:00 Africa\/Douala/);
+ assert.equal(await page.locator("[data-print-now]").count(),0,"no preview of a record that changed");assert.match(await page.locator("main").innerText(),/2026-12-11 09:00 Africa\/Douala/);
  // refusals show the reason, no print control and no field list
  for(const [status,wording] of [[401,/sign-in required/],[403,/cannot access/],[404,/not found/],[503,/unavailable/]]){
   fixture["/api/registry/proxy/read/"+R]={__status:status,error:"x"};

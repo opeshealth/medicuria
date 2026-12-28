@@ -30,10 +30,23 @@ async function send(url:string,init?:RequestInit):Promise<Outcome>{
  }catch{return {ok:false,status:0,code:"settings_unavailable"};}
 }
 export function readSettings(base:string):Promise<Outcome>{return send(base,{headers:{Accept:"application/json"}});}
+const asking=new Map<string,Promise<Outcome>>();
+/**
+ * The settings for reading only. Several parts of one screen that ask for the same module at the same moment share one answer; nothing is kept after
+ * it arrived. A screen that saves uses {@link readSettings}, which always asks again.
+ */
+export function sharedSettings(base:string):Promise<Outcome>{
+ const open=asking.get(base);
+ if(open)return open;
+ const read=readSettings(base).finally(()=>{asking.delete(base);});
+ asking.set(base,read);
+ return read;
+}
 /** `attempt` is the identity of one decision: the same value is sent again when the answer was lost. */
 export function saveSetting(base:string,key:string,value:Value,expectedVersion:number,reason:string,attempt:string):Promise<Outcome>{
- // The operations proxy forwards no Idempotency-Key header, so that service reads commandId from the body; the others read the header.
- const inBody=base.startsWith("/api/operations/");
+ // The operations service reads commandId from the body and answers 400 without it; its proxies, the blood bank's among them, forward no
+ // Idempotency-Key header. (The billing proxy writes the header into the body itself.) The other services read the header and refuse an unknown field.
+ const inBody=base.startsWith("/api/operations/")||base.startsWith("/api/blood-bank/");
  return send(base+"/"+key,{method:"POST",
   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf(),...(inBody?{}:{"Idempotency-Key":attempt})},
   body:JSON.stringify({value,expectedVersion,reason,...(inBody?{commandId:attempt}:{})})});

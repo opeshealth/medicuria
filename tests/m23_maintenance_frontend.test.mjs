@@ -80,6 +80,8 @@ test("the technician field now states it is a workforce member, matching the ser
 test("M23-S03 carries the bilingual maintenance interval form with a second-person decision",()=>{
  const form=read("apps/web/components/maintenance/MaintenancePolicyForm.tsx");
  assert.ok(read("apps/web/components/maintenance/MaintenancePanel.tsx").includes("<Policy/><MaintenancePolicyForm/>"));
- for(const s of ["Change maintenance intervals","Modifier les intervalles de maintenance","/versions/","/decision","commandId","csrfHeader()","Idempotency-Key","r.pending"])assert.ok(form.includes(s),s);
+ for(const s of ["Change maintenance intervals","Modifier les intervalles de maintenance","/versions/","/decision","commandId","sendSave(","r.pending"])assert.ok(form.includes(s),s);
+ // The shared save sends the form token and the command id.
+ for(const s of ["x-synq-ops-csrf","Idempotency-Key"])assert.ok(read("apps/web/lib/answer-lost.ts").includes(s),s);
  assert.ok(!form.includes("dangerouslySetInnerHTML")&&!/localStorage|sessionStorage/.test(form));
 });

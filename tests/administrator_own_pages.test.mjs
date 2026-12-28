@@ -73,7 +73,7 @@ test("the requests from the pharmacy have a page, an answer that is never sent t
 test("settings: one page with one heading; the drawn sections are categories of it like the others",()=>{
  const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx");
  assert.match(page,/<HospitalSettings role=\{role\}>\{classicNode\}<\/HospitalSettings>:classicNode;/);
- assert.match(read(UI+"HospitalSettings.tsx"),/<SettingsPage key=\{section\} role=\{role\} only=\{section\}\/>[\s\S]*\{children\}/);
+ assert.match(read(UI+"HospitalSettings.tsx"),/<SettingsPage key=\{section\} role=\{role\} only=\{section\} keyOf=\{KEY_OF\}\/>[\s\S]*\{children\}/);
  assert.match(read(FC+"SettingsArea.tsx"),/drawn\?\.show\(drawnArea\.id\)/);
  assert.match(read(FC+"M29ScreenFrame.tsx"),/<h1 id="m29-heading">/);
  for(const s of SPEC.settings.flatMap(x=>x.rows))for(const l of ["en","fr"])assert.notEqual(settingLabel(s.k,l),s.k);
@@ -120,4 +120,17 @@ test("the time zone is shown from the hospital profile when the job may not read
 test("a change of a setting says that it is being saved, then that it is saved or sent",()=>{
  const pages=read(UI+"Pages.tsx");
  assert.match(pages,/role="status">\{busy\?\(fr\?"Enregistrement…":"Saving…"\)/);assert.match(pages,/setDone\(wait\?/);
+});
+test("every drawn sign-in row carries the mark of its setting, so that each setting is found on the settings page",async()=>{
+ const {createRequire}=await import("node:module"),app=createRequire(new URL("../apps/web/package.json",import.meta.url)),ts=app("typescript");
+ const {MODULE_ROWS}=await import("../apps/web/lib/identity-and-access/admin-it/module-rows.mjs"),index=JSON.parse(read("apps/web/lib/facility-configuration/settings-index.json"));
+ const module={exports:{}},out=ts.transpileModule(read(UI+"HospitalSettings.tsx"),{fileName:"a.tsx",compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+ const use=n=>n==="react"?{useMemo:f=>f()}:n.endsWith("jsx-runtime")?{jsx:(type,props)=>({type,props})}:n.endsWith("under-settings")?{UnderSettings:{Provider:"p"}}:n.endsWith("/spec")?{SPEC}:n.endsWith("module-rows.mjs")?{MODULE_ROWS}:n.endsWith("settings-index.json")?index:{SettingsPage:"page"};
+ new Function("require","module","exports",out)(use,module,module.exports);
+ const drawn=module.exports.HospitalSettings({role:"it",children:null}).props.value,keyOf=drawn.show("sign").props.keyOf;
+ const rows=index.filter(s=>drawn.has(s)).map(s=>s.key).sort();
+ for(const key of ["m33.recovery.codeTries","m33.screenLock.idleMinutes","m33.staff.accountApprover","backup_night_minute"])assert.ok(rows.includes(key),key);
+ assert.deepEqual(Object.values(keyOf).sort(),rows);
+ assert.equal(keyOf.lock,"m33.screenLock.idleMinutes");
+ assert.equal((read(UI+"Pages.tsx").match(/key=\{r\.k\} data-setting-key=\{keyOf\[r\.k\]\}/g)??[]).length,2,"both kinds of row");
 });

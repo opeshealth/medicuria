@@ -104,7 +104,7 @@ test("a line can still be entered after the first is validated, until the report
 });
 
 test("the release step, the paper and the doctor's drawer say Not reported in both languages",()=>{
- const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReviewDrawer.tsx");
+ const flow=read("./drawn/LabFlow.tsx"),drawer=read("../dashboards/doctor/drawn/ResultReport.tsx");
  assert.equal(flow.match(/say\("Not reported","Non rendu"\)/g)?.length,1);
  assert.match(flow,/emptyLineWord\(l,lang\)/);assert.equal(emptyLineWord({},"en"),"Not reported");assert.equal(emptyLineWord({},"fr"),"Non rendu");
  assert.match(flow,/notReported\(report\)\.filter\(l=>l\.testCode===code\)/);
@@ -185,4 +185,18 @@ test("a form the service would refuse is not offered to a doctor or nurse; the d
  assert.match(flow,/case "enter":return !may\("lab:result_enter"\)\?wait\(/);
  assert.match(flow,/const mayEnter=[^\n]*step\)&&may\("lab:result_enter"\)\|\|[^\n]*&&may\("lab:result_enter"\);/);
  assert.match(flow,/case "collect":[^\n]*\{mayOrder&&<><CloseSample order=\{order\}\/><CancelOrder order=\{order\}\/><\/>\}/);
+});
+
+test("the print preview opened from a step keeps its own keys; a box inside a dialog still holds Tab",async()=>{
+ const src=read("./drawn/use-keep-focus.ts"),line=src.split("\n").find(l=>l.startsWith("export const inDialogInFront="));
+ const inFront=new Function("return "+line.replace("export const inDialogInFront=","").replace("(at:Element|null,box:Element|null):boolean","(at,box)").replace(/;\s*$/,""))();
+ const box={},preview={contains:()=>false},around={contains:x=>x===box},at=d=>({closest:q=>q==="dialog[open]"?d:null});
+ assert.equal(inFront(at(preview),box),true);assert.equal(inFront(at(around),box),false);assert.equal(inFront(at(null),box),false);assert.equal(inFront(null,box),false);
+ assert.match(src,/now\.current\.paused\|\|inDialogInFront\(document\.activeElement,box\.current\)\)return;/);
+});
+
+test("the result report is printed only once its call records and tests were read",()=>{
+ const report=read("./drawn/LabFlow.tsx").split("function Report(")[1];
+ assert.match(report,/Promise\.allSettled\(\[calls,named\]\)\.then\(\(\)=>\{if\(live\)setPaperRead\(true\);\}\)/);
+ assert.match(report,/off=\{!!who\?\.loading\|\|!paperRead\} onClick=\{print\}/);
 });

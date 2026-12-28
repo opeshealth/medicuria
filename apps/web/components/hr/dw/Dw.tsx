@@ -14,8 +14,8 @@ export type Drawing=9|11;
 export type PillTone="ok"|"warn"|"urg"|"rou";
 
 /** Tone from the stored status, never from the word (COLOURS.md). The drawing paints a grey status as `rou`. */
-export function pillTone(tone:"info"|"ok"|"warn"|"danger"|"neutral"):PillTone{
- return tone==="ok"?"ok":tone==="warn"?"warn":tone==="danger"?"urg":"rou";
+export function pillTone(tone:"info"|"ok"|"warn"|"danger"|"critical"|"neutral"):PillTone{
+ return tone==="ok"?"ok":tone==="warn"?"warn":tone==="danger"||tone==="critical"?"urg":"rou";
 }
 export function DwRoot({n,children}:{n:Drawing;children:ReactNode}){
  const Wrap=n===9?Dw9:Dw11;

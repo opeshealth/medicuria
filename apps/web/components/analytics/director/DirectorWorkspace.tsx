@@ -40,6 +40,7 @@ import {Suspense,type ReactNode} from "react";
 import {Btn,Drawer,DwCtx,FormDrawer,Head,Dw} from "../../dashboards/dw/dw";
 import {NotificationsView} from "../../dashboards/dw/dw-inbox";
 import type {ShellState} from "../../../lib/app-shell/load-shell-state";
+import {StateMessage} from "../../dashboards/kit";
 import {StatProvider} from "../../statistics/ui";
 import dirCss from "./director.module.css";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
@@ -61,6 +62,8 @@ import {reportsPage} from "./Reports";
 import {settingsPage} from "./HospitalSettings";
 import {helpPage} from "./Help";
 
+import {useCurrencyNames} from "../../../lib/currency-names";
+
 /* The names other files and the tests import from here; their code is in shared.tsx and decisions.ts. */
 export type {View,DirectorRegister} from "./shared";
 export {dmy,sameRecord,govPost,toMinor,searchSort,addDays,dayStart,summaryFigure,closingsByDay,currencyDigits,moneyOf,cashBankFigure} from "./shared";
@@ -72,14 +75,20 @@ const PAGES:Record<View,(w:Director)=>ReactNode>={home:homePage,approvals:approv
  account:accountPage,notices:()=><NotificationsView/>,help:helpPage};
 
 function Body({state,profile}:{state:ShellState;profile:string|null}){
+ useCurrencyNames();// the amounts are drawn again with the hospital's own name of the currency
  const w=useDirector(state,profile),notice=useSavedNotice();
- const {role,view,L,doc,askedRole,tr,go,form,setForm,dlg,setDlg,sheet,docTitle,docNode}=w;
+ const {role,view,L,doc,askedRole,tr,go,form,setForm,dlg,setDlg}=w;
  const allowed=MENUS[role].includes(view);
  const ctx={L,doc};
  return <>
   <Dw wrap={Dw12} home={view==="home"} attrs={{"data-director-workspace":"","data-view":view,lang:L}}>
    <DwCtx.Provider value={ctx}><div className={dirCss.page}>
     {askedRole&&<p className="note">{TITLE[role][L==="fr"?1:0]}</p>}
+    {/* Said once for the whole page; each card still names what is missing in it, and everything that did come is shown. */}
+    {allowed&&w.unanswered&&<StateMessage kind="unavailable" lang={L} retryLabel={tr("Try again","Réessayer")} onRetry={w.tryAgain}
+     message={tr("Some parts of this page did not answer in time. The rest is shown.","Certaines parties de cette page n’ont pas répondu à temps. Le reste est affiché.")}/>}
+    {allowed&&w.refused&&role!=="deputy"&&<p className="fnote">{tr("Some parts of this page are not open to your job, or are not in use in this hospital. The administrator can check both.",
+     "Certaines parties de cette page ne sont pas ouvertes à votre poste, ou ne sont pas utilisées dans cet hôpital. L’administrateur peut vérifier les deux.")}</p>}
     {allowed?PAGES[view](w)
      :<Head icon={ShieldAlert} title={tr("Not allowed","Non autorisé")} sub={tr("Your job cannot open this page.","Votre poste ne permet pas d’ouvrir cette page.")}>
       <Btn primary icon={ArrowLeft} label={tr("Back to work","Revenir")} onClick={()=>go("home")}/></Head>}
@@ -88,8 +97,7 @@ function Body({state,profile}:{state:ShellState;profile:string|null}){
     <SavedNotice notice={notice} className={dirCss.toast}/>
     {dlg&&<Drawer title={dlg.title} onClose={()=>setDlg(null)}>{dlg.body}</Drawer>}
    </div></DwCtx.Provider>
-  </Dw>
-  {sheet.sheet(docTitle,docNode)}</>;
+  </Dw></>;
 }
 
 export function DirectorWorkspace({state}:{state:ShellState}){

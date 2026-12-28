@@ -36,6 +36,7 @@ import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {readRecordedAssessment} from "../triage/signed-cases";
 import {CriticalAlert,CriticalAlerts} from "../dashboards/kit";
 import {NURSE_TRIAGE_TEXT} from "./NurseTriage";
@@ -194,7 +195,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
    const lost=p!==null&&p.kind!=="done",checker=p?.kind==="refused"&&p.code==="maker_checker_required";
    ledger.current.forget(caseId);done.current.clear();measured.current.clear();
    void saveTriageAllergy({patientId,answer:form.al,known:allergy,commandId:uuidV4(),child,call:allergyCall}).then(r=>{if(r==="todo")onAllergyTodo?.({patientId,said:al});});
-   onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
+   onClose(a.ok+(p===null?a.priorityKept:checker?t.priorityOther:lost?p?.kind==="unreachable"?t.priorityUnsure:a.notStored:a.okPriority)+(raised?"":a.notRaised)+(sendTo?await moveTo(sendTo):""),lost&&!checker||!raised);
   }finally{setBusy(false);}
  }
  /** The drawn "Send to": the doctor's queue really changes. The same command as the triage queue's Move (one live ticket per patient, so a
@@ -208,7 +209,7 @@ export function NurseTriageAgain({patientId,caseId,waited,labels,priority=null,o
   return words.replace("{p}",place);
  }
  const name=who?.name??(who?.loading?"…":t.notRead);
- const demo=[who?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",patientRef(patientId),t.outpatients].filter(Boolean).join(" · ");
+ const demo=[who?.sex?(female?t.female:t.male):"",identityAge(who,L),patientRef(patientId),t.outpatients].filter(Boolean).join(" · ");
  const fld=(id:keyof Form,label:string,Icon:typeof Flag,extra:Record<string,string>={})=><div className={s.field} key={id}>
   <label className={s.label} htmlFor={"na-"+id}><Icon aria-hidden="true"/>{label}</label>
   <input className={s.in} id={"na-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;

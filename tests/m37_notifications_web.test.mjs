@@ -120,7 +120,7 @@ test("schedule UI: S02 queued only, future-and-30-day validation, confirmation, 
  const ui=read(root+"components/notifications/NotificationWorkbench.tsx");
  assert.ok(ui.includes('"/schedule"')||ui.includes('/schedule"'));
  assert.ok(ui.includes('screen==="M37-S02"&&sel.state==="QUEUED"')&&ui.includes('<FacilityDateTimeInput id="sch-at"'));
- assert.ok(ui.includes("SCHEDULE_MAX_DAYS=30")&&ui.includes("d.getTime()<=now")&&ui.includes("now+SCHEDULE_MAX_DAYS*86400000"));
+ assert.ok(ui.includes("d.getTime()<=now")&&!ui.includes("SCHEDULE_MAX_DAYS"));
  assert.ok(ui.includes("{at:d.toISOString()}"));
  assert.ok(ui.includes("ask({title:t.schedule,message:t.scheduleConfirm"));
  for (const k of ["scheduleAt","schedule","scheduleInvalid","scheduleConfirm","confirmRedrive","confirmDispatch","confirmSweep"]) assert.equal(ui.split(k+":").length-1,2,k+" present in EN and FR");

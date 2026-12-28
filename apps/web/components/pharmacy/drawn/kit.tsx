@@ -156,7 +156,10 @@ export function PharmacyFrame({title:given,page,bare,children}:{title:string|rea
  useForgetOnNewPerson(()=>{intents.current={};opened.current=false;setBlocked("");setPerson(n=>n+1);});
  const explain=useCallback((status:number,error:string)=>{if(status===401){if(opened.current){stayOpen("","signedout");notice.fail(SIGN_IN_AGAIN[lang==="fr"?"fr":"en"]);}else setBlocked("signedout");}else if(error==="module_not_authorized"||error==="cell_not_integrated")setBlocked("off");else if(status===403&&!ON_THE_FORM.test(error))setBlocked("notallowed");else if(status===0)setBlocked("offline");},[lang,notice.fail]);
  const outages=useRef(new Set<string>());
- const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{const r=await bff<X>("pharmacy","GET",route);if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
+ const get=useMemo(()=>Object.assign(async<X,>(route:string)=>{
+  const r=await bff<X>("pharmacy","GET",route);
+  // A service that answers slowly the first time was asked once more by the client itself (lib/clinical-bff.ts): not again here.
+  if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);if(r.ok){opened.current=true;setBlocked(b=>b==="offline"?"":b);return r.data;}explain(r.status,r.error);return null;},{mayRetry:(route:string)=>outages.current.has(route)}),[explain]);
  const post=useCallback(async(route:string,body:Record<string,unknown>,secret?:Record<string,string>)=>{
   if(pending.current)return {ok:false,error:"busy"};pending.current=true;setBusy(true);
   const intent=route+" "+JSON.stringify(body);const key=intents.current[intent]??(intents.current[intent]=uuidV4());

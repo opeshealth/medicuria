@@ -4,6 +4,7 @@
  */
 import {SPEC} from "../../../lib/identity-and-access/admin-it/spec.ts";
 import {actsFor,canOpen,isDone,isRegister,registersFor,roleForProfile,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model.ts";
+import {barred} from "../../../lib/identity-and-access/admin-it/who-decides.ts";
 import type {ActDef} from "../../../lib/identity-and-access/admin-it/spec-types.ts";
 import {canDecide,changeRequests,requestsWaiting,waitsForPassword,type AccountChange,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts.ts";
 
@@ -32,11 +33,12 @@ const ASKED_BY=["proposed_by","requested_by","created_by","createdBy","requested
 const askedBy=(raw:Record<string,unknown>|undefined,me:string|null)=>!!me&&!!raw&&ASKED_BY.some(k=>typeof raw[k]==="string"&&(raw[k] as string).toLowerCase()===me.toLowerCase());
 
 /** The steps this person can take on this record now; an empty list means the record is not their work. */
-export function mySteps(page:string,row:Row,raw:Record<string,unknown>|undefined,roles:readonly RoleKey[],wires:Readonly<Record<string,{recordOnly?:boolean}>>|undefined,rights:Rights):ActDef[]{
+export function mySteps(page:string,row:Row,raw:Record<string,unknown>|undefined,roles:readonly RoleKey[],wires:Readonly<Record<string,{recordOnly?:boolean}>>|undefined,rights:Rights,
+ /** Steps the working form of the page takes: they are this person's work when the right of that form is held. */working?:readonly string[]):ActDef[]{
  if(isDone(row.st))return [];
  return actsFor(SPEC.screens[page],row,partFor(roles,page)).filter(a=>{
-  const step=page+"."+a.id,wire=wires?.[a.id];
-  if(!wire||wire.recordOnly||!rights.may(step))return false;
+  const step=page+"."+a.id,wire=wires?.[a.id],  byForm=!!working?.includes(a.id)&&rights.may("form."+step);
+  if(!byForm&&(!wire||wire.recordOnly||!rights.may(step))||barred(row,a.id,rights.me))return false;
   const needs=AUTHORITY[step];
   if(needs&&rights.authorities&&!rights.authorities.includes(needs))return false;
   return !((a.second||SECOND.has(a.id)||SECOND_STEPS.has(step))&&askedBy(raw,rights.me));

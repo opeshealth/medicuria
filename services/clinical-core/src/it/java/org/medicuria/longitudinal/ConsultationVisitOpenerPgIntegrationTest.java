@@ -425,4 +425,56 @@ final class ConsultationVisitOpenerPgIntegrationTest {
   assertEquals(open,opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick()));
   assertEquals(1,visitsOf(patient));
  }
+ /** The ward and the visit name one doctor: a change on the ward reaches the visit, an accepted handover reaches the ward, and an old page undoes nothing. */
+ @Test void theDoctorChosenOnTheWardAnswersForTheVisit()throws Exception{
+  UUID visit=opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick());
+  var second=SafetyPgFixture.seeing(f.who(CAPS),patient);
+  var ward=SafetyPgFixture.seeing(f.who(union(CAPS,"medication:prescribe","nursing_task:read")),patient);
+  var nurse=SafetyPgFixture.seeing(f.who(Set.of("nursing_task:perform","nursing_task:read")),patient);
+  var visits=new VisitDoctorChange(gateway,(a,p,cap,t)->Optional.of(proof(a,p,t)));
+  // The ward wrote nothing yet: the read names the doctor of the visit beside the empty details.
+  try(var c=f.scoped(ward).open()){var read=org.medicuria.wardlist.StayDetails.read(c,ward,visit,patient,null,tick());c.rollback();
+   assertNull(read.get("details"));assertEquals(0,read.get("revision"));assertEquals(doctor.actorId().toString(),read.get("visitDoctorId"));}
+  UUID command=UUID.randomUUID();
+  var first=new org.medicuria.wardlist.StayDetails.Change(command,0,"Synthetic",second.actorId(),"","","FULL_TREATMENT",doctor.actorId(),true);
+  assertEquals(1,stay(ward,visit,first,visits).revision());assertEquals(1,responsibleFor(visit,second),"results now go to the doctor chosen on the ward");
+  assertTrue(stay(ward,visit,first,visits).replayed());assertEquals(1,recorded(visit,"encounter.change_responsible"),"the repeat changes nothing");
+  command(visit,"encounter.change_responsible",Map.of("clinicianId",doctor.actorId().toString()));
+  assertEquals(doctor.actorId().toString(),shownDoctor(ward,visit),"an accepted handover shows on the ward");
+  var oldPage=new org.medicuria.wardlist.StayDetails.Change(UUID.randomUUID(),1,"Synthetic",second.actorId(),"Soft","","FULL_TREATMENT",second.actorId(),true);
+  assertEquals(2,stay(nurse,visit,oldPage,visits).revision());assertEquals(1,responsibleFor(visit,doctor),"saving the diet on an old page does not undo the handover");
+  var other=new org.medicuria.wardlist.StayDetails.Change(UUID.randomUUID(),2,"Synthetic",second.actorId(),"Soft","","FULL_TREATMENT",doctor.actorId(),true);
+  assertEquals(3,stay(nurse,visit,other,visits).revision(),"whoever may record the details may still name another doctor");
+  assertEquals(second.actorId().toString(),shownDoctor(ward,visit),"the ward keeps its own entry");assertEquals(1,responsibleFor(visit,doctor),"but only the right to assign moves the visit");
+  var diet=new org.medicuria.wardlist.StayDetails.Change(UUID.randomUUID(),3,"Synthetic",second.actorId(),"Liquid","","FULL_TREATMENT",second.actorId(),true);
+  assertEquals(4,stay(ward,visit,diet,visits).revision());assertEquals(1,responsibleFor(visit,doctor),"a diet edit never moves the visit, also by a person who may assign");
+  assertEquals(second.actorId().toString(),shownDoctor(ward,visit),"and the ward keeps its own entry");
+  assertEquals(doctor.actorId().toString(),String.valueOf(details(ward,visit).get("visitDoctorId")),"the read says who gets the results");
+  var settled=new org.medicuria.wardlist.StayDetails.Change(UUID.randomUUID(),4,"Synthetic",second.actorId(),"Liquid","","FULL_TREATMENT",doctor.actorId(),true);
+  assertEquals(5,stay(ward,visit,settled,visits).revision());assertEquals(1,responsibleFor(visit,second),"naming the doctor settles it");
+  assertFalse(details(ward,visit).containsKey("visitDoctorId"),"one doctor: nothing more to say");
+ }
+ /** No doctor chosen and the answer lost: the repeat carries the doctor of the visit, which the page has read meanwhile. It is the same command. */
+ @Test void anAdmissionRepeatedAfterALostAnswerIsNotRefused()throws Exception{
+  UUID visit=opener(DAY).open(doctor,UUID.randomUUID(),patient,null,tick());
+  var second=SafetyPgFixture.seeing(f.who(CAPS),patient);
+  var ward=SafetyPgFixture.seeing(f.who(union(CAPS,"medication:prescribe","nursing_task:read")),patient);
+  var visits=new VisitDoctorChange(gateway,(a,p,cap,t)->Optional.of(proof(a,p,t)));
+  UUID command=UUID.randomUUID();
+  assertEquals(1,stay(ward,visit,new org.medicuria.wardlist.StayDetails.Change(command,0,"Synthetic",null,"","","FULL_TREATMENT",null,true),visits).revision());
+  assertEquals(doctor.actorId().toString(),shownDoctor(ward,visit));
+  assertTrue(stay(ward,visit,new org.medicuria.wardlist.StayDetails.Change(command,1,"Synthetic",doctor.actorId(),"","","FULL_TREATMENT",doctor.actorId(),true),visits).replayed());
+  var another=new org.medicuria.wardlist.StayDetails.Change(command,1,"Synthetic",second.actorId(),"","","FULL_TREATMENT",doctor.actorId(),true);
+  assertEquals("command_id_reused",assertThrows(org.medicuria.wardlist.StayDetails.Refused.class,()->stay(ward,visit,another,visits)).code(),"another doctor is another command");
+ }
+ private static Set<String> union(Set<String> a,String... more){var s=new HashSet<>(a);s.addAll(List.of(more));return s;}
+ private org.medicuria.wardlist.StayDetails.Outcome stay(TrustedAccessContext a,UUID visit,org.medicuria.wardlist.StayDetails.Change ch,VisitDoctorChange visits)throws Exception{
+  try(var c=f.scoped(a).open()){
+   try{var o=org.medicuria.wardlist.StayDetails.record(c,a,visit,patient,ch,tick(),visits);c.commit();return o;}catch(Exception e){c.rollback();throw e;}
+  }
+ }
+ private Map<?,?> details(TrustedAccessContext a,UUID visit)throws Exception{
+  try(var c=f.scoped(a).open()){var read=org.medicuria.wardlist.StayDetails.read(c,a,visit,patient,null,tick());c.rollback();return (Map<?,?>)read.get("details");}
+ }
+ private String shownDoctor(TrustedAccessContext a,UUID visit)throws Exception{return String.valueOf(details(a,visit).get("responsibleDoctorId"));}
 }

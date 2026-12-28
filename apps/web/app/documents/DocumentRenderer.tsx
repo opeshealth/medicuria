@@ -12,6 +12,10 @@ import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../
 import {paperOf} from "../../components/print/letterhead-model";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {InFrontDialog} from "../../components/dashboards/kit";
+import {printDocument} from "../../components/print/PrintPreview";
+import {PagePaper} from "../../components/print/PagePaper";
+import {sectionsFrom} from "../../components/print/print-page";
+import {proofPaper,proofSections} from "./proof-paper";
 import "./document-print.css";
 
 export type DocumentField={id:string;label:string;type:"table"|"text"|"identifier"|"money"|"date"|"datetime"|"measurement"|"textarea"|"tel"|"email";required:string;source:string;recordValue:boolean;columns?:string[]|null};
@@ -130,7 +134,18 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
  const ownFr=template.titleFr?.trim(),titleFr=(ownFr&&ownFr!==template.title?ownFr:frenchText(template.title))??undefined;
  const title=lang==="fr"?titleFr??template.title:template.title;
  const titleNode=lang==="fr"&&titleFr?titleFr:<PrintText text={template.title} locale={lang}/>;
- return <div className="syn-doc-app" lang={lang}>
+ const own=(s:string)=>lang==="fr"?frenchText(s)??s:s;
+ /** The template on the hospital's paper, blank or with the sample values, marked as a sample on every page. */
+ const samplePaper=()=>proofPaper({id:template.canonicalPrintCode??template.id,title,lang,media:template.media,status:sampleFilled?L("SAMPLE PREVIEW","APERÇU EXEMPLE"):L("UNISSUED SAMPLE","MODÈLE NON DÉLIVRÉ"),
+  number:sampleFilled?"DOC-2026-00841":null,meta:[["Version",L("Template 1","Modèle 1")],...(formReference(template.id)?[[L("Form reference","Référence du formulaire"),formReference(template.id)] as [string,string]]:[])],
+  warnings:[L("SAMPLE · UNISSUED · NO REAL PATIENT DATA · NOT VALID FOR CLINICAL OR FINANCIAL USE","MODÈLE · NON DÉLIVRÉ · AUCUNE DONNÉE PATIENT RÉELLE · NON VALABLE POUR UN USAGE CLINIQUE OU FINANCIER")],
+  sections:[...proofSections(template.sections.map(s=>{
+    const filled=sampleFilled&&s.id!=="labRequest"&&s.id!=="imagingRequest";
+    return {title:own(s.title),fields:s.fields.map(f=>f.type==="table"?{label:own(f.label),columns:(f.columns??[]).map(own),rows:filled?[0,1].map(row=>(f.columns??[]).map(c=>sampleCellFor(c,row,lang))):undefined}:{label:own(f.label),value:filled?sampleValueFor(f,lang):null})};
+   })),...sectionsFrom(<><SafetyNotice template={template} lang={lang} sampleFilled={sampleFilled}/><DocumentQrCode templateId={template.canonicalPrintCode??template.id} title={title} mode="sample" locale={lang}/></>).sections],
+  signs:[{label:L("Verified sign-off","Signature vérifiée"),hint:L("Not signed.","Non signé.")}]});
+ const print=()=>printDocument(samplePaper(),lang);
+ return <div className="syn-doc-app" lang={lang}><PagePaper make={samplePaper} lang={lang}/>
   <a href="#syn-doc-paper" className="syn-doc-skip">{L("Skip to document","Aller au document")}</a>
   <div className="syn-doc-toolbar" aria-label={L("Template preview controls","Commandes de l'aperçu")}>
    <div><Link href="/documents"><ArrowLeft className="icon-md" aria-hidden="true"/>{L("All document templates","Tous les modèles")}</Link><span aria-hidden="true"> / </span><strong>{titleNode}</strong></div>
@@ -141,7 +156,7 @@ export function DocumentRenderer({template}:{template:DocumentTemplate}){
     </button>
     <button type="button" className="button-secondary" onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages aria-hidden="true"/>{L("Français","English")}</button>
     <button type="button" className="button-secondary" onClick={()=>setExpanded(true)} aria-haspopup="dialog" aria-expanded={expanded}><FileSearch aria-hidden="true"/>{L("About this template","À propos de ce modèle")}</button>
-    <button type="button" className="button-primary" onClick={()=>window.print()}><Printer aria-hidden="true"/>{sampleFilled?L("Print sample preview","Imprimer l'aperçu"):L("Print blank sample","Imprimer le modèle vierge")}</button>
+    <button type="button" className="button-primary" aria-haspopup="dialog" onClick={print}><Printer aria-hidden="true"/>{sampleFilled?L("Print sample preview","Imprimer l'aperçu"):L("Print blank sample","Imprimer le modèle vierge")}</button>
    </div>
   </div>
   <InFrontDialog open={expanded} onClose={()=>setExpanded(false)} title={L("About this template","À propos de ce modèle")} icon={FileSearch} lang={lang==="fr"?"fr":"en"} initialFocus="close">

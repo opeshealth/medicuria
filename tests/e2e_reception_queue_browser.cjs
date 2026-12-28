@@ -102,12 +102,11 @@ async function bffPost(page, url, body, key) {
 // The drawn print preview: press its print button (window.print stubbed) and wait for the M31 print-release POST.
 async function printFromPreview(page, what) {
   const before = printCount();
-  // Sheet previews (SheetDialog) and page previews (PrintPreview with an iframe) are both [data-reception-print-preview] dialogs.
-  const dialog = await need(page, '[data-reception-print-preview], [role=dialog]:has([data-reception-sheet])');
+  const dialog = await need(page, '[data-print-preview]');
+  await dialog.frameLocator("iframe").locator(".mp-page").first().waitFor({ timeout: 15000 });
   await page.evaluate(() => { window.print = () => {}; for (const f of document.querySelectorAll("iframe")) { try { f.contentWindow.print = () => {}; } catch {} } });
   const pr = awaitResponse(page, r => isPost(r, /print-releases/));
-  const confirm = dialog.locator("[data-reception-print-confirm]");
-  const btn = (await confirm.count()) ? confirm.first() : page.locator('[role=dialog] button.button-primary').last();
+  const btn = dialog.locator("[data-print-now]");
   if (!(await btn.count())) { missing.add(`${what}: print button in preview`); throw new NotVerified("no print button in the preview"); }
   await btn.click();
   const r = await pr;
@@ -607,7 +606,7 @@ async function documents(page, lang, s) {
     if (!(await b.count())) { record(lang, "reception-documents", kind, "NOT_VERIFIED", `no ${kind} button on the row (a card needs a record status the card allows)`); continue; }
     await b.click();
     await printFromPreview(page, kind);
-    await page.locator("[data-reception-print-preview]").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    await page.locator("[data-print-preview]").first().waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   }
   const slip = row.locator("[data-reception-slip]");
   await slip.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});

@@ -4,7 +4,7 @@
  * units and are only formatted here.
  */
 import {uuidV4} from "../lib/uuid";
-import {serverMessage,stateLabel} from "../lib/clinical/server-message";
+import {serverMessage,stateLabel,unlessLost} from "../lib/clinical/server-message";
 import {useFacilityProfile} from "../lib/facility-profile";
 import {amountText,useCurrencyNames} from "../lib/currency-names";
 import {useCallback,useEffect,useState} from "react";
@@ -82,7 +82,7 @@ export function ProcurementPanel({call:rawCall,itemId,status,version,screenId,on
  const run=async(operation:()=>Promise<unknown>,done:string)=>{
   setBusy(true);setNotice("");setError("");
   try{await operation();await load();onChanged();setNotice(done);}
-  catch(e){setError(t("common.notCompleted",{detail:message(e,t)}));}
+  catch(e){setError(unlessLost((e as Error)?.message,langOf(t),t("common.notCompleted",{detail:message(e,t)})));}
   finally{setBusy(false);}
  };
  const L=lang==="fr"?{newLine:"Nouvelle ligne",receipt:"Réception",invoice:"Facture fournisseur",ordered:"commandé"}:{newLine:"New line",receipt:"Receipt",invoice:"Supplier invoice",ordered:"ordered"};

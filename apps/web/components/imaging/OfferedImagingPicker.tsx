@@ -9,14 +9,16 @@ export type OfferedExam={refCode:string;examEn:string;examFr:string|null;modalit
 const T={en:{label:"Examination",pick:"Choose an examination",none:"No imaging examinations are set up for this hospital yet. Ask the hospital administrator, or enter the examination below.",unavailable:"The hospital's examination list could not be read. Enter the examination below."},
  fr:{label:"Examen",pick:"Choisir un examen",none:"Aucun examen d’imagerie n’est encore configuré pour cet hôpital. Demandez à l’administrateur ou saisissez l’examen ci-dessous.",unavailable:"La liste des examens de l’hôpital n’a pas pu être lue. Saisissez l’examen ci-dessous."}};
 
-export function OfferedImagingPicker({lang,value,onPick,placeholder}:{lang:"en"|"fr";value:string;placeholder?:string;onPick:(e:OfferedExam,display:string)=>void}){
+export function OfferedImagingPicker({lang,value,onPick,placeholder,onNone}:{lang:"en"|"fr";value:string;placeholder?:string;/** The list is empty or could not be read: the page opens the fields to type the examination. */onNone?:()=>void;onPick:(e:OfferedExam,display:string)=>void}){
  const t=T[lang];
- const [items,setItems]=useState<OfferedExam[]|null>(null);const [failed,setFailed]=useState(false);
+ const [items,setItems]=useState<OfferedExam[]|null>(null);const [failed,setFailed]=useState(false),[turn,setTurn]=useState(0);
  useEffect(()=>{const c=new AbortController();
   void call<{items:OfferedExam[]}>("GET","stock-list/imaging/offered",{signal:c.signal}).then(r=>{if(c.signal.aborted)return;if(r.ok)setItems(r.data.items);else setFailed(true);});
-  return()=>c.abort();},[]);
+  return()=>c.abort();},[turn]);
+ const none=failed||items?.length===0;
+ useEffect(()=>{if(none)onNone?.();},[none]); // eslint-disable-line react-hooks/exhaustive-deps -- told once, when the answer is known
  const name=(e:OfferedExam)=>lang==="fr"&&e.examFr?e.examFr:e.examEn;
- if(failed)return <StateMessage kind="unavailable" message={t.unavailable}/>;
+ if(failed)return <StateMessage kind="unavailable" lang={lang} message={t.unavailable} onRetry={()=>{setFailed(false);setTurn(n=>n+1);}}/>;
  if(!items)return null;
  if(!items.length)return <StateMessage kind="empty" message={t.none}/>;
  return <Field label={t.label} lang={lang} wide>

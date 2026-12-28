@@ -4,7 +4,7 @@
  * says the module is off. A missing right is another question (viewer-access.ts, useMayRead), and an address that is no module's screen always answers yes.
  */
 import {screenIdForHref} from "./workforce-routes.mjs";
-import {useModuleOn} from "./viewer-access";
+import {useModuleOn,useModuleOpen} from "./viewer-access";
 
 const MODULE=/^(M\d{2})-/;
 /** "M11" of "M11-S02" or of the address of that screen; "" when no module owns it. */
@@ -14,3 +14,5 @@ export function moduleOfLink(target:string|null|undefined):string{
 }
 /** For a screen ("M11-S02") or an address ("/workforce/..."). Without either the answer is yes. */
 export function useLinkOn(target:string|null|undefined):boolean{return useModuleOn(moduleOfLink(target));}
+/** As above, and also no when the person's job has no right in that module at all: for a link that could only lead to a refusal. */
+export function useMayOpen(target:string|null|undefined):boolean{return useModuleOpen(moduleOfLink(target));}

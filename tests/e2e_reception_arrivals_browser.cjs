@@ -429,19 +429,19 @@ const releases = () => Number(sql(OPS, "SELECT count(*) FROM medicuria_operation
 async function printFrom(page, lang, button) {
   const t = T[lang];
   await button.click();
-  const pv = page.locator("[data-reception-preview]");
+  const pv = page.locator("[data-print-preview]");
   await pv.waitFor({ timeout: 15000 });
-  // The ticket is a large number with label and value lines, not a table: wait for the sheet itself.
-  await pv.locator("[data-reception-sheet] .mc-lh-paper").first().waitFor({ timeout: 15000 });
+  // The paper is laid out inside the frame of the preview: wait for its first sheet.
+  await pv.frameLocator("iframe").locator(".mp-page").first().waitFor({ timeout: 15000 });
   const before = releases();
   const p = awaitResponse(page, r => isPost(r, /\/M31\/print-releases$/));
-  await pref(pv.locator("[data-reception-preview-print]"), pv.getByRole("button", { name: t.print, exact: true })).click();
+  await pv.locator("[data-print-now]").click();
   const r = await p; if (!okStatus(r?.status())) throw new Error(`print release ${r?.status()}`);
   if (releases() !== before + 1) throw new Error("print release row not written in the operations database");
   const again = await replay(page, await capture(r));
   if (again.status >= 500) throw new Error(`replayed print release answered ${again.status}`);
   if (releases() !== before + 1) throw new Error("replayed print release wrote a second row");
-  await pref(pv.locator("[data-reception-preview-close]"), pv.getByRole("button", { name: t.close, exact: true })).click();
+  await pv.getByRole("button", { name: t.close, exact: true }).click();
   await pv.waitFor({ state: "detached", timeout: 10000 });
 }
 async function printTicket(page, lang, s) {

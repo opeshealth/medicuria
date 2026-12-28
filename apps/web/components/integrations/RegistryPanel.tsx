@@ -29,7 +29,8 @@ const text={
   discard:"Set aside",recommend:"Advise sending again",confirmDiscard:"Set aside for good the message {name}? This is recorded with your name and cannot be undone.",
   confirmOn:"{action}: {name}? The decision is recorded with your name.",
   status:"Status",outcome:"Outcome",actions:"Actions",invalid:"Check the marked fields.",badCode:"2 to 64 capital letters, digits or underscores, starting with a letter.",badDeadline:"Enter a whole number from 60 to 86400.",pickReplay:"Choose a message approved for sending again.",none:"None",choose:"Select",noReplays:"No approved message is waiting.",attemptNo:"Attempt",unnamed:"Message not in the recent list",claimed:"deliveries started: ",denied:"Not done: ",done:"Saved: ",
-  noAdapter:"No partner connection is set up yet: a delivery with no connection fails and is set aside after 3 attempts.",
+  noAdapter:"No partner connection is set up yet: a delivery with no connection fails and is set aside after {tries}.",
+  triesSet:"the number of attempts set by the hospital",triesOne:"1 attempt",triesMany:"{n} attempts",
   next:"Next attempt",tries:"Attempts"},
  fr:{loading:"Chargement des types de messages et des remises",signin:"Connectez-vous avec votre compte hospitalier pour voir cette liste.",signIn:"Se connecter",
   forbidden:"Votre rôle ne permet pas de voir ces enregistrements. Adressez-vous à un administrateur si nécessaire.",error:"Les types de messages et les remises n’ont pas pu être chargés. Rien n’a été modifié.",
@@ -43,7 +44,8 @@ const text={
   discard:"Écarter",recommend:"Conseiller le renvoi",confirmDiscard:"Écarter définitivement le message {name} ? L'action est enregistrée avec votre nom et irréversible.",
   confirmOn:"{action} : {name} ? La décision est enregistrée avec votre nom.",
   status:"État",outcome:"Résultat",actions:"Actions",invalid:"Vérifiez les champs signalés.",badCode:"2 à 64 majuscules, chiffres ou tirets bas, en commençant par une lettre.",badDeadline:"Saisissez un nombre entier de 60 à 86400.",pickReplay:"Choisissez un message approuvé pour renvoi.",none:"Aucune",choose:"Choisir",noReplays:"Aucun message approuvé en attente.",attemptNo:"Tentative",unnamed:"Message hors de la liste récente",claimed:"remises lancées : ",denied:"Non effectué : ",done:"Enregistré : ",
-  noAdapter:"Aucune connexion partenaire n'est encore configurée : une remise sans connexion échoue et le message est écarté après 3 tentatives.",
+  noAdapter:"Aucune connexion partenaire n'est encore configurée : une remise sans connexion échoue et le message est écarté après {tries}.",
+  triesSet:"le nombre de tentatives fixé par l’hôpital",triesOne:"1 tentative",triesMany:"{n} tentatives",
   next:"Prochaine tentative",tries:"Tentatives"}
 } as const;
 type Lists={types:Any[];sched:Any[];att:Any[];dead:Any[]};
@@ -59,6 +61,8 @@ export function RegistryPanel({lang}:{lang:Locale}){
  const [replay,setReplay]=useState("");const [deadline,setDeadline]=useState("");
  const [picks,setPicks]=useState<Picks>({maps:null,replays:null,messages:null,failure:null});
  const [tried,setTried]=useState<""|"type"|"delivery">("");
+ /** Tries of one delivery in force at this hospital; null while it is not known, and then no number is shown. */
+ const [most,setMost]=useState<number|null>(null);
  const refresh=useCallback(async()=>{
   const names=["event_types","delivery_schedules","delivery_attempts","dead_letters"] as const;
   const res=await Promise.all(names.map(n=>api<Any[]>("GET",n,{query:{limit:50}})));
@@ -72,6 +76,9 @@ export function RegistryPanel({lang}:{lang:Locale}){
   const failed=[maps,replays,messages].find(r=>!r.ok);
   setPicks({maps:maps.ok?maps.data:null,replays:replays.ok?replays.data:null,messages:messages.ok?messages.data:null,
    failure:failed&&!failed.ok?{status:failed.status,code:failed.error}:null});
+  const rules=await api<{settings?:{key:string;value:unknown}[]}>("GET","facility-settings");
+  const value=rules.ok?rules.data?.settings?.find(x=>x.key==="delivery_max_attempts")?.value:null;
+  setMost(typeof value==="number"?value:null);
  },[]);
  useEffect(()=>{void refresh();},[refresh]);
  useAutoRefresh(refresh,!busy&&state!=="signin"&&state!=="forbidden");
@@ -125,7 +132,11 @@ export function RegistryPanel({lang}:{lang:Locale}){
    :await ask({title:t.recommend,message:confirmOn(t.recommend,name),confirmLabel:t.recommend,tone:"primary"});
   if(ok)void run("dead_letters/"+x.id+"/resolve",{expectedVersion:x.version,resolution});
  };
- const waiting=(picks.replays??[]).filter(r=>r.status==="APPROVED_PENDING_DELIVERY");
+ /** Planned tries ran out of time and a newer request of the same message is open: the service sends the newer one only. */
+ const replaced=(r:Any)=>lists.sched.some(x=>x.replay_id===r.id&&x.status==="EXPIRED")&&(picks.replays??[]).some(q=>q.message_id===r.message_id&&
+  q.id!==r.id&&["REQUESTED","APPROVED_PENDING_DELIVERY"].includes(q.status)&&q.created_at>r.created_at);
+ const waiting=(picks.replays??[]).filter(r=>r.status==="APPROVED_PENDING_DELIVERY"&&!replaced(r));
+ const tries=most===null?t.triesSet:most===1?t.triesOne:t.triesMany.replace("{n}",String(most));
  const maps=(picks.maps??[]).filter(m=>m.status==="APPROVED");
  const empty={kind:"empty",message:t.empty} as const;
  const badge=(c:unknown)=><Badge tone={statusTone(c)}>{word(lang,c)}</Badge>;
@@ -136,7 +147,7 @@ export function RegistryPanel({lang}:{lang:Locale}){
   {state==="error"&&<StateMessage kind="error" message={t.error} onRetry={()=>void refresh()} lang={lang}/>}
  </Panel>;
  return <>
-  <Panel title={t.registry} description={t.noAdapter} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
+  <Panel title={t.registry} description={t.noAdapter.replace("{tries}",tries)} action={<PanelAction icon={RefreshCw} onClick={()=>void refresh()}>{t.refresh}</PanelAction>}>
    <WorklistTable caption={t.registry} rows={lists.types} rowKey={x=>x.id} state={lists.types.length?undefined:empty} columns={[
     {key:"type",label:t.eventType,render:x=>x.event_type},
     {key:"direction",label:t.direction,render:x=>word(lang,x.direction)},

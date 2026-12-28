@@ -1,6 +1,7 @@
 "use client";
 /** Shared frame of the clinical content pages of this folder: page head, language, loading, empty and refused states, buttons and names of staff. Reads
  * go through lib/content/client; a failed read is never shown as an empty list. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -106,20 +107,13 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
+type Tone=AreaTone;
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
- const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,neutral:styles.bNeutral}[tone];
+ const cls={info:styles.bInfo,ok:styles.bOk,warn:styles.bWarn,danger:styles.bDanger,critical:styles.bCritical,neutral:styles.bNeutral}[tone];
  return <span className={`${styles.badge} ${cls}`}>{children}</span>;
 }
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "APPROVED":case "PUBLISHED":case "ACTIVE":case "PASSED":case "FIRED":return "ok";
-  case "DRAFT":case "VALIDATED":case "PROPOSED":return "info";
-  case "IN_REVIEW":case "SUBMITTED":case "DEPRECATED":case "ROLLED_BACK":case "INDETERMINATE":case "WARNING":return "warn";
-  case "REJECTED":case "REVOKED":case "VALIDATION_FAILED":case "SUSPENDED":case "FAILED":case "CRITICAL":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /** Loads a resource, discarding stale async results when inputs change or the screen unmounts. */
 export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:unknown[]){

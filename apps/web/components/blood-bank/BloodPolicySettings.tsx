@@ -10,6 +10,7 @@ import {Check,CircleAlert,CircleCheck,RotateCw,Send,Trash2,X} from "lucide-react
 import {Badge,FacilityDateTimeInput,Field,FormActions,FormError,FormSection,Panel,RequiredNote,StateMessage,WorklistTable,facilityInputToIso,useConfirmDialog,type Column} from "../dashboards/kit";
 import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
+import {useCapabilities} from "../ui/ActionButton";
 import {api} from "../../lib/blood-bank/client";
 import {BloodFirstSetup} from "./BloodFirstSetup";
 import ui from "../lab/lab-workspace.module.css";
@@ -49,6 +50,8 @@ const iso=(local:string)=>{if(!local)return null;const facility=facilityInputToI
 export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const t=text[lang];
  const {ask,dialog}=useConfirmDialog(lang);
+ // A job without the right is not offered a step that can only be refused; the page says who does it.
+ const {can}=useCapabilities("operations",["m15:policy_propose","m15:policy_approve"]),mayPropose=can("m15:policy_propose")!==false,mayApprove=can("m15:policy_approve")!==false;
  const [kind,setKind]=useState<Kind>(kinds[0]),[f,setF]=useState<Record<string,string>>({}),[note,setNote]=useState(""),[formError,setFormError]=useState("");
  const [proposals,setProposals]=useState<Proposal[]|null|undefined>(undefined),[live,setLive]=useState<Live[]|null|undefined>(undefined);
  /** Rules and proposals of every kind, for the first set-up; null when one of the two lists could not be read (nothing is then prepared twice). */
@@ -97,13 +100,13 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
  const liveColumns:Column<Live>[]=[
   {key:"rule",label:t.rule,render:r=>t.kinds[r.kind]},{key:"value",label:t.value,render:r=><strong>{r.label}</strong>},
   {key:"from",label:t.from,render:r=>showTime(r.validFrom)},{key:"until",label:t.until,render:r=>showTime(r.validUntil)},
-  {key:"action",label:t.action,render:r=><button className={ui.danger} type="button" disabled={busy} onClick={()=>void revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button>}];
+  ...(!mayPropose?[]:[{key:"action",label:t.action,render:(r:Live)=><button className={ui.danger} type="button" disabled={busy} onClick={()=>void revoke(r)}><Trash2 aria-hidden="true"/>{t.revoke}</button>}])];
  const proposalColumns:Column<Proposal>[]=[
   {key:"rule",label:t.rule,render:p=>t.kinds[p.kind]},{key:"change",label:t.change,render:p=>p.action==="ADD"?t.add:t.remove},
   {key:"value",label:t.value,render:p=>Object.values(p.body).map(v=>typeof v==="boolean"?(v?t.yes:t.no):String(v)).join(" · ")||"—"},
   {key:"source",label:t.source,render:p=>p.sourceRef},
   {key:"status",label:t.status,render:p=><Badge tone={p.status==="PROPOSED"?"warning":p.status==="APPROVED"?"good":undefined}>{t.states[p.status]??stateLabel(p.status,lang)}</Badge>},
-  {key:"action",label:t.action,render:p=>p.status==="PROPOSED"?<div className={ui.rowActions}>
+  {key:"action",label:t.action,render:p=>p.status==="PROPOSED"&&!mayApprove?(lang==="fr"?"Attend une personne autorisée à approuver":"Waits for a person who may approve"):p.status==="PROPOSED"?<div className={ui.rowActions}>
    <button className={ui.secondary} type="button" disabled={busy} onClick={()=>void decide(p,true)}><Check aria-hidden="true"/>{t.approve}</button>
    <button className={ui.danger} type="button" disabled={busy} onClick={()=>void decide(p,false)}><X aria-hidden="true"/>{t.reject}</button></div>:"—"}];
  const waiting=(proposals??[]).some(p=>p.status==="PROPOSED");
@@ -115,13 +118,14 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
   <Panel title={t.waiting}>
    {proposals===undefined?<StateMessage kind="loading" message={t.loading}/>:proposals===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!proposals.length?<StateMessage kind="empty" message={t.none}/>
     :<><WorklistTable caption={t.waiting} columns={proposalColumns} rows={proposals} rowKey={p=>p.proposalId}/>
-     {waiting&&<div className={styles.reject}><Field label={t.note} lang={lang}><input value={note} onChange={e=>setNote(e.target.value)} autoComplete="off"/></Field></div>}</>}
+     {waiting&&mayApprove&&<div className={styles.reject}><Field label={t.note} lang={lang}><input value={note} onChange={e=>setNote(e.target.value)} autoComplete="off"/></Field></div>}</>}
   </Panel>
   <Panel title={t.live}>
    {live===undefined?<StateMessage kind="loading" message={t.loading}/>:live===null?<StateMessage kind="error" message={t.unread} action={retry}/>:!live.length?<StateMessage kind="empty" message={t.none}/>
     :<WorklistTable caption={t.live} columns={liveColumns} rows={live} rowKey={r=>r.policyId}/>}
   </Panel>
-  <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
+  {!mayPropose&&<p className={ui.helper} role="status">{lang==="fr"?"Votre poste permet de lire ces règles, pas de les proposer. Le technicien de la banque de sang les prépare.":"Your job may read these rules, not propose them. The blood bank scientist prepares them."}</p>}
+  {mayPropose&&<form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();propose();}}>
    <RequiredNote lang={lang}/>
    <FormSection legend={t.propose} columns={2}>
     {kinds.length>1&&<Field label={t.kind} lang={lang} wide><select value={kind} onChange={e=>{setKind(e.target.value as Kind);setFormError("");}}>{kinds.map(k=><option key={k} value={k}>{t.kinds[k]}</option>)}</select></Field>}
@@ -132,7 +136,7 @@ export function BloodPolicySettings({lang,kinds}:{lang:"en"|"fr";kinds:Kind[]}){
     <FacilityDateTimeInput label={t.until} lang={lang} required value={f.until??""} onChange={set("until")}/>
    </FormSection>
    <FormError message={formError}/>
-   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} primaryClassName={ui.secondary} busy={busy}/></form>
+   <FormActions primary={t.propose} icon={<Send aria-hidden="true"/>} primaryClassName={ui.secondary} busy={busy}/></form>}
   {dialog}
  </div>;
 }

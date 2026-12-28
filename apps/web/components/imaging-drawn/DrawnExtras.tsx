@@ -10,9 +10,10 @@ import {Ban,BookOpen,CalendarClock,ChartColumn,ClipboardCheck,Eye,FilePen,FilePl
 import {Bars,Card,GoButton,Line,NotBuilt,Table,type Icon,type Lang} from "../drawn-work/DrawnWork";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {DrawnDialog,FormDialog} from "../drawn-work/DrawnKit";
-import {useFacilityProfile} from "../../lib/facility-profile";
+import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {archiveChange} from "../../lib/facility-configuration/medicine-settings";
 import {imaging} from "../../lib/imaging/client";
+import {useMayChange} from "../../lib/app-shell/viewer-access";
 import {refusalText,useImagingPost} from "./ImagingDrawnForms";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {MODALITY,PRIORITY,STATUS,imagingHref,modOf,type Drawn,type Pri} from "./imaging-drawn-text";
@@ -22,8 +23,8 @@ const pick=(lang:Lang,w:W)=>lang==="fr"?w[1]:w[0];
 export const nc=(lang:Lang,why:W)=>(lang==="fr"?"Non connecté : ":"Not connected: ")+pick(lang,why);
 
 /** A drawn button: opens a page when one does the step, otherwise disabled with its Not connected reason. */
-export function DrawnBtn({lang,label,icon,href,why,primary}:{lang:Lang;label:W;icon:Icon;href?:string;why?:W;primary?:boolean}){
- return href?<GoButton href={href} icon={icon} label={pick(lang,label)} primary={primary}/>:<NotBuilt icon={icon} label={pick(lang,label)} why={nc(lang,why??["no service records this step","aucun service n’enregistre cette étape"])} primary={primary}/>;
+export function DrawnBtn({lang,label,icon,href,why,primary,onGo}:{lang:Lang;label:W;icon:Icon;href?:string;why?:W;primary?:boolean;onGo?:()=>void}){
+ return href?<GoButton href={href} onClick={onGo} icon={icon} label={pick(lang,label)} primary={primary}/>:<NotBuilt icon={icon} label={pick(lang,label)} why={nc(lang,why??["no service records this step","aucun service n’enregistre cette étape"])} primary={primary}/>;
 }
 /** A drawn card whose content no service gives yet. */
 export function NcCard({lang,id,title,icon,why,children}:{lang:Lang;id:string;title:W;icon:Icon;why:W;children?:ReactNode}){
@@ -54,14 +55,14 @@ export function HomeExtras({lang,reports,money}:{lang:Lang;reports:boolean;money
   {money&&<DrawnBtn lang={lang} label={["Send to cashier","Envoyer à la caisse"]} icon={Send} why={["imaging never takes money; the cashier reads the order from billing","l’imagerie n’encaisse jamais ; la caisse lit la demande dans la facturation"]}/>}
  </div>;
 }
-/** Order page: the drawn order actions and the critical-finding card. */
-export function OrderExtras({lang,verified,cancelled}:{lang:Lang;verified:boolean;cancelled:boolean}){
+/** Order page: the drawn order actions and the critical-finding card. Each action is offered to the job that holds its right, and opens its form with this order chosen (onGo). */
+export function OrderExtras({lang,cancel,rebook,amend,orderHref,onGo}:{lang:Lang;cancel:boolean;rebook:boolean;amend:boolean;orderHref:string|null;onGo:()=>void}){
  return <>
   <div className="row">
-   {!cancelled&&<DrawnBtn lang={lang} label={["Cancel order","Annuler la demande"]} icon={Ban} href={screenPath("M12-S03")}/>}
-   {!cancelled&&<DrawnBtn lang={lang} label={["Reschedule","Reprogrammer"]} icon={CalendarClock} href={imagingHref("schedule")}/>}
-   {verified&&<DrawnBtn lang={lang} label={["Add addendum or amendment","Ajouter un addendum ou une rectification"]} icon={FilePlus} href={screenPath("M12-S06")}/>}
-   <DrawnBtn lang={lang} label={["Open order","Ouvrir la demande"]} icon={Eye} href={imagingHref("studies-and-images")}/>
+   {cancel&&<DrawnBtn lang={lang} label={["Cancel order","Annuler la demande"]} icon={Ban} href={screenPath("M12-S03")} onGo={onGo}/>}
+   {rebook&&<DrawnBtn lang={lang} label={["Reschedule","Reprogrammer"]} icon={CalendarClock} href={screenPath("M12-S03")} onGo={onGo}/>}
+   {amend&&<DrawnBtn lang={lang} label={["Add addendum or amendment","Ajouter un addendum ou une rectification"]} icon={FilePlus} href={screenPath("M12-S06")} onGo={onGo}/>}
+   <DrawnBtn lang={lang} label={["Open order","Ouvrir la demande"]} icon={Eye} href={orderHref??imagingHref("studies-and-images")}/>
   </div>
   <Card id="crit-comm" icon={Phone} title={pick(lang,["Critical finding communication","Communication de la découverte critique"])}>
    <div className="row"><GoButton href={imagingHref("critical-findings")} icon={Phone} label={pick(lang,["Critical findings","Découvertes critiques"])}/></div></Card>
@@ -86,7 +87,7 @@ export function PatientExtras({lang,patient}:{lang:Lang;patient?:{name:string;nu
   <Card id="pt-hist" icon={History} title={pick(lang,["Imaging history","Historique d’imagerie"])}>
    {patient.orders.length===0?<Line>{pick(lang,["No rows.","Aucune ligne."])}</Line>:
     <Table caption={pick(lang,["Imaging history","Historique d’imagerie"])} cols={[pick(lang,["Order","Demande"]),pick(lang,["Examination","Examen"]),pick(lang,["Date","Date"]),pick(lang,["Status","État"]),""]}
-     rows={patient.orders.map(o=>({key:o.id,cells:[o.acc,o.exam,o.at?o.at.slice(0,10):"—",o.status,<GoButton key="o" row href={o.href} icon={Eye} label={pick(lang,["Open","Ouvrir"])}/>]}))}/>}</Card>
+     rows={patient.orders.map(o=>({key:o.id,cells:[o.acc,o.exam,o.at?showTime(o.at,{part:"date"}):"—",o.status,<GoButton key="o" row href={o.href} icon={Eye} label={pick(lang,["Open","Ouvrir"])}/>]}))}/>}</Card>
   <Card id="pt-rad" icon={Radiation} title={pick(lang,["Cumulative recorded radiation examinations","Examens irradiants enregistrés cumulés"])}>
    <Line>{pick(lang,["X-ray and CT scans","Radiographies et scanners"])}: {n(patient.radiating)}</Line>
    <Line>{pick(lang,["Ultrasound scans","Échographies"])}: {n(patient.ultrasound)}</Line></Card>
@@ -138,7 +139,7 @@ export const WORKFLOW_RULES:{key:string;label:W;def:boolean}[]=[
  {key:"m12.acquisition.machineRequired",label:["The machine used is named when a scan is recorded","L’appareil utilisé est indiqué lors de l’enregistrement d’un examen"],def:false},
 ];
 export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unknown}}){
- const [edit,setEdit]=useState(false);
+ const [edit,setEdit]=useState(false),mayChange=useMayChange("imaging:config-approve"),mayPropose=useMayChange("propose:imaging:config-draft");
  // V870: the rules are stored on the imaging settings version and changed in the settings form below; shown here as read.
  const short=(k:string)=>k.replace(/^m12\.\w+\./,"");
  const live=values&&WORKFLOW_RULES.every(r=>typeof values[short(r.key)]==="boolean");
@@ -146,9 +147,9 @@ export function SettingsExtras({lang,values}:{lang:Lang;values?:{[k:string]:unkn
  return <>
   <Card id="set-rules" icon={Settings} title={pick(lang,["Workflow rules","Règles de circuit"])}>
    {WORKFLOW_RULES.map(r=><label key={r.key} className="chk"><input type="checkbox" checked={live?!!values![short(r.key)]:r.def} disabled aria-disabled="true" readOnly/> <span>{pick(lang,r.label)}</span></label>)}
-   <Line>{live?pick(lang,["Change them in the settings form below; every change is audited. A verified report is never edited, whatever the settings say.","Modifiez-les dans le formulaire de réglages ci-dessous ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):nc(lang,why)}</Line></Card>
+   <Line>{live&&!mayChange?pick(lang,["Shown as they are in force; every change is audited. A verified report is never edited, whatever the settings say.","Affichées telles qu’en vigueur ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):live?pick(lang,["Change them in the settings form below; every change is audited. A verified report is never edited, whatever the settings say.","Modifiez-les dans le formulaire de réglages ci-dessous ; chaque changement est tracé. Un compte rendu validé n’est jamais modifié, quels que soient les réglages."]):nc(lang,why)}</Line></Card>
   <div className="row">
-   <button type="button" className="button-secondary b" onClick={()=>setEdit(true)}><Pencil aria-hidden="true"/><span>{pick(lang,["Edit connection","Modifier la connexion"])}</span></button>
+   {mayPropose&&<button type="button" className="button-secondary b" onClick={()=>setEdit(true)}><Pencil aria-hidden="true"/><span>{pick(lang,["Edit connection","Modifier la connexion"])}</span></button>}
    <DrawnBtn lang={lang} label={["Send worklist to scanners","Envoyer la liste de travail aux scanners"]} icon={Send} href={screenPath("M12-S05")+"?view=settings"}/>
   </div>
   {edit&&<PacsConnectionDialog lang={lang} onClose={()=>setEdit(false)}/>}

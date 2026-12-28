@@ -1,0 +1,64 @@
+/* The shared report pieces (ReportParts.tsx). Tokens only, flat; the classes are doubled so the sheet of a drawing around the page cannot undo them. */
+.bar.bar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:end;margin-block:var(--space-3)}
+.choices.choices{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.choice.choice.choice{display:inline-flex;align-items:center;gap:var(--space-2);min-block-size:var(--control-height);padding:0 14px;border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface);color:var(--navy);font:600 13px/1.2 var(--font-ui);cursor:pointer}
+.choice.choice.choice:hover{background:var(--surface-hover);border-color:var(--navy)}
+.choice.choice.choice[aria-pressed="true"]{background:var(--sidebar-bg);border-color:var(--sidebar-bg);color:var(--sidebar-fg)}
+.choice.choice.choice svg,.card.card h2 svg,.same.same summary svg,.nothing.nothing svg{inline-size:16px;block-size:16px;flex:none}
+.field.field{display:grid;gap:4px;margin:0;font:600 13px/1.3 var(--font-ui);color:var(--text)}
+.field.field :is(input,select){min-block-size:var(--control-height);max-inline-size:100%;font-size:14px}
+.acts.acts{display:flex;flex-wrap:wrap;gap:var(--space-2);margin-inline-start:auto}
+.words.words{flex-basis:100%;margin:0;font-size:13px;color:var(--muted)}
+.body.body{display:grid;gap:var(--space-3);margin-block:var(--space-3)}
+.figures.figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--space-3);margin:0;padding:0;list-style:none}
+.figures.figures li{display:grid;align-content:start;gap:4px;margin:0;padding:var(--space-3);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.figures.figures li>span{font-size:13px;color:var(--muted)}
+.figures.figures li>b{font-size:24px;line-height:1.2;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums}
+.figures.figures small{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--text)}
+.figures.figures small svg{inline-size:14px;block-size:14px;flex:none;color:var(--muted)}
+.figures.figures small em{font-style:normal;color:var(--muted)}
+.charts.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:var(--space-3);align-items:start}
+.card.card{display:block;min-inline-size:0;margin:0;padding:var(--space-4);border:1px solid var(--border);border-radius:var(--radius-card);background:var(--surface)}
+.card.card h2{display:flex;align-items:center;gap:var(--space-2);margin:0 0 var(--space-3);font-size:15px;line-height:1.3;font-weight:700;color:var(--navy)}
+.bars.bars{display:grid;gap:var(--space-2)}
+.bars.bars>div{display:grid;grid-template-columns:minmax(90px,40%) 1fr auto;gap:var(--space-2);align-items:center;font-size:13px}
+.bars.bars span{overflow-wrap:anywhere}
+.bars.bars i{display:block;block-size:10px;border-radius:3px;background:var(--surface-subtle);overflow:hidden}
+.bars.bars i b{display:block;block-size:100%;border-radius:3px;background:var(--navy)}
+.bars.bars em{min-inline-size:2ch;font-style:normal;font-weight:700;text-align:end;font-variant-numeric:tabular-nums}
+.cols.cols{display:flex;align-items:stretch;gap:6px;block-size:180px;overflow-x:auto}
+.cols.cols>div{display:flex;flex:1 0 26px;flex-direction:column;justify-content:end;align-items:center;gap:3px;font-size:11px;min-block-size:0}
+/* A month of days always fits its card: nothing of the period is hidden behind a scroll. */
+.cols.cols[data-many]{gap:2px;overflow:visible}.cols.cols[data-many]>div{flex:1 1 0;min-inline-size:0;font-size:10px}
+.cols.cols[data-many]>div:not(:nth-child(5n+1))>span{visibility:hidden}
+.cols.cols em{font-style:normal;font-weight:700;min-block-size:1.3em;font-variant-numeric:tabular-nums}
+/* The column is a share of the room left between its number and its day. */
+.cols.cols i{display:flex;align-items:end;inline-size:100%;max-inline-size:40px;flex:1 1 0;min-block-size:0;border-block-end:1px solid var(--border-strong)}
+.cols.cols i b{display:block;inline-size:100%;border-radius:3px 3px 0 0;background:var(--navy)}
+.cols.cols span{white-space:nowrap;color:var(--muted)}
+.same.same{margin-block-start:var(--space-3)}
+.same.same summary{display:inline-flex;align-items:center;gap:6px;min-block-size:32px;font-size:13px;font-weight:600;color:var(--link);cursor:pointer;list-style:none}
+.same.same summary::-webkit-details-marker{display:none}
+.scroll.scroll{overflow-x:auto}
+.card.card table{inline-size:100%;border-collapse:collapse;font-size:13px}
+.card.card :is(th,td){padding:8px 10px;border-block-end:1px solid var(--border);text-align:start;vertical-align:top;font-weight:400}
+.card.card thead th{font-weight:700;background:var(--surface-subtle);color:var(--navy)}
+.card.card tfoot :is(th,td){font-weight:700}
+.same.same td,.same.same thead th:last-child,.card.card .right.right{text-align:end;font-variant-numeric:tabular-nums}
+.card.card>:global(.button-secondary){margin-block-start:var(--space-3)}
+.nothing.nothing{display:flex;gap:var(--space-2);align-items:center;margin:0;padding-block:var(--space-3);font-size:14px;color:var(--muted)}
+.note.note{margin:var(--space-2) 0 0;font-size:12px;color:var(--muted)}
+@media (max-width:640px){
+ .choice.choice.choice,.field.field :is(input,select){min-block-size:48px}
+ .same.same summary{min-block-size:48px}
+ .choices.choices,.acts.acts,.field.field{inline-size:100%;margin-inline-start:0}
+ .choice.choice.choice{flex:1 1 40%;justify-content:center}
+ .acts.acts>button{flex:1 1 auto;min-block-size:48px;justify-content:center}
+ .figures.figures{grid-template-columns:repeat(2,minmax(0,1fr))}
+ /* The detail as cards: the name of each column beside its value. */
+ .detail.detail thead{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%)}
+ .detail.detail :is(tbody,tfoot,tr){display:block}
+ .detail.detail tr{padding-block:var(--space-2);border-block-end:1px solid var(--border)}
+ .card.card .detail.detail td.right.right,.card.card .detail.detail td{display:grid;grid-template-columns:40% 1fr;gap:var(--space-2);padding:4px 0;border:0;text-align:start}
+ .detail.detail td::before{content:attr(data-label);color:var(--muted)}
+}

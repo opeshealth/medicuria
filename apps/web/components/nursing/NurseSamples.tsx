@@ -9,13 +9,14 @@
  *    then Cancel, Print label and Send to laboratory.
  *
  * Wiring: the laboratory service through the existing /api/lab/proxy BFF (lib/clinical-bff bff("lab")): GET orders (ACCEPTED,
- * RECOLLECT_REQUIRED, COLLECTED), GET orders/{id} for the specimen, the label printed by components/lab/specimen-label (printLabel), and
+ * RECOLLECT_REQUIRED, COLLECTED), GET orders/{id} for the specimen, the label printed by components/lab/print-specimen-label (printLabels), and
  * POST specimens/{id}/collect. The laboratory's safety checks stay as they are (AGENTS.md section 5): the identity check is sent as the two
  * identifiers the patient gave (name and date of birth); the label read-back is typed or scanned from the label in hand and never filled
  * from the expected number, and the service refuses a mismatch (label_mismatch); the container is named by the nurse. The drawing has no
  * read-back or container field: both are added to the drawn card (CONFLICTS in FILES.md). One command id per intent: a lost answer replays.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {SavedNotice,useSavedNotice} from "../ui/SavedNotice";
 import "../drawn/Dw3";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
@@ -26,7 +27,7 @@ import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-prof
 import {dayOfTime} from "../../lib/beds/ward-record";
 import {bff} from "../../lib/clinical-bff";
 import {CONTAINERS,asKeptCode} from "../../lib/lab/specimen-input.mjs";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {recordNumber} from "../../lib/registry/patient-search";
@@ -35,7 +36,7 @@ import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {facilityInputToIso,facilityNowInput} from "../dashboards/kit";
-import {printLabel} from "../lab/specimen-label";
+import {printLabels} from "../lab/print-specimen-label";
 import {takeLabTask} from "../lab/lab-workflow";
 import {plainCode} from "../lab/lab-text";
 import {Bars,Ring,type ChartRow} from "../dashboards/nurse/NurseCharts";
@@ -67,7 +68,7 @@ export const SAMPLES_TEXT={
   cancel:"Cancel",print:"Print label",send:"Send to laboratory",saving:"Sending…",
   eId:"Confirm the patient's identity",eLabel:"Label the tube before it leaves the bedside",eReadback:"Scan or type the label number from the tube (LAB and 10 characters)",
   eContainer:"Write the tube used",eTime:"Enter the time collected",eNoSpecimen:"This order has no sample waiting to be collected.",
-  printed:"Label sent to the printer",printBlocked:"The label could not be printed: the browser blocked the print window.",
+  printed:"Label ready to print",printBlocked:"The label could not be printed: the browser blocked the print window.",
   sentOk:"Sent to laboratory",refused:"Not sent: ",lost:"The answer did not arrive. Press Send to laboratory again: nothing is recorded twice.",
   badCollection:"check the tube used (for example EDTA tube), the two checks and the number read from the label.",mismatch:"The label number does not match this sample. Check the tube in your hand.",readFailed:"This order could not be read. Try again."},
  fr:{title:"Prélèvements",sub:"Prélever, étiqueter au lit, envoyer au laboratoire",patient:"Patient",tests:"Examens",tube:"Tube",state:"État",action:"Action",
@@ -76,13 +77,13 @@ export const SAMPLES_TEXT={
   chartSamples:"Prélèvements",today:"Aujourd’hui",samplesWord:"prélèvements",toCollect:"À prélever",tubesNeeded:"Tubes nécessaires",
   none:"Aucun prélèvement n’attend.",loading:"Chargement…",failed:"Les prélèvements à faire n’ont pas pu être chargés. Cela ne veut pas dire qu’il n’y en a pas.",retry:"Réessayer",
   off:"Le laboratoire n’est pas activé pour cet hôpital.",setup:"Le service du laboratoire n’est pas encore connecté.",signin:"Votre session a pris fin. Reconnectez-vous.",denied:"Votre rôle ne permet pas de faire des prélèvements.",
-  collectTitle:"Faire le prélèvement",years:"ans",female:"Femme",male:"Homme",outpatients:"Consultations externes, sans lit",allergy:"Allergie : {a}",tubeIs:"Tube : {t}",
+  collectTitle:"Faire le prélèvement",years:"ans",female:"Féminin",male:"Masculin",outpatients:"Consultations externes, sans lit",allergy:"Allergie : {a}",tubeIs:"Tube : {t}",
   idCheck:"Le patient a dit son nom et sa date de naissance, et ils correspondent",labelCheck:"J’ai étiqueté le tube au lit du patient",
   readback:"Numéro de l’étiquette (scanner ou saisir depuis le tube)",container:"Tube utilisé",time:"Heure du prélèvement",comment:"Commentaire",commentNot:"Le service du laboratoire n’a pas encore de champ pour un commentaire de prélèvement.",
   cancel:"Annuler",print:"Imprimer l’étiquette",send:"Envoyer au laboratoire",saving:"Envoi…",
   eId:"Confirmez l’identité du patient",eLabel:"Étiquetez le tube avant qu’il quitte le lit",eReadback:"Scannez ou saisissez le numéro de l’étiquette du tube (LAB et 10 caractères)",
   eContainer:"Indiquez le tube utilisé",eTime:"Indiquez l’heure du prélèvement",eNoSpecimen:"Cette demande n’a aucun prélèvement à faire.",
-  printed:"Étiquette envoyée à l’imprimante",printBlocked:"L’étiquette n’a pas pu être imprimée : le navigateur a bloqué la fenêtre d’impression.",
+  printed:"Étiquette prête à imprimer",printBlocked:"L’étiquette n’a pas pu être imprimée : le navigateur a bloqué la fenêtre d’impression.",
   sentOk:"Envoyé au laboratoire",refused:"Non envoyé : ",lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur Envoyer au laboratoire : rien n’est enregistré deux fois.",
   badCollection:"vérifiez le tube utilisé (par exemple tube EDTA), les deux contrôles et le numéro lu sur l’étiquette.",mismatch:"Le numéro de l’étiquette ne correspond pas à ce prélèvement. Vérifiez le tube que vous tenez.",readFailed:"Cette demande n’a pas pu être lue. Réessayez."},
 } as const;
@@ -154,7 +155,7 @@ export function NurseSamples(){
   [waiting,chip,query,sort,who,details,names,L]);// eslint-disable-line react-hooks/exhaustive-deps
  const paged=usePages(shown,chip+"|"+query),sentPaged=usePages(sentRows);
  /** The sheet to print, in the language asked for (the letterhead sheet can carry French and English together). */
- const dispatchSheet=(l:Lang)=>{const w=SAMPLES_TEXT[l];return {title:w.sheetTitle,file:"sample-dispatch-list",head:[w.patient,w.tests,w.tube,w.sentTo,"LAB"],signs:["Envoyé par · Sent by","Reçu par le laboratoire · Received by laboratory"],
+ const dispatchSheet=(l:Lang)=>{const w=SAMPLES_TEXT[l];return {title:w.sheetTitle,file:"sample-dispatch-list",head:[w.patient,w.tests,w.tube,w.sentTo,"LAB"],signs:l==="fr"?["Envoyé par","Reçu par le laboratoire"]:["Sent by","Received by laboratory"],
   rows:sentRows.map(o=>{const sp=specimensOf(o).find(x=>str(x.status)==="COLLECTED");return [pname(str(o.patientId)),tests(o),sp?plainCode(str(sp.specimenTypeCode),l)||"—":"—",sp&&str(sp.collectedAt)?showTime(str(sp.collectedAt)):"—",sp?str(sp.accessionNo)||"—":"—"];})};};
  const order=waiting.find(o=>str(o.orderId)===sel)??null;
  const specimen=order?toTake(order):null;
@@ -176,8 +177,8 @@ export function NurseSamples(){
  function print(){
   if(!order||!specimen){setToast(t.eNoSpecimen);return;}
   const iso=/^\d{2}:\d{2}$/.test(f.at)&&takenDay()?facilityInputToIso(takenDay()+"T"+f.at,profile.timeZone||undefined):"";
-  const ok=printLabel({accession:str(specimen.accessionNo),patient:pname(str(order.patientId)),recordNo:recordNumber(str(order.patientId)),tests:tests(order),
-   type:plainCode(str(specimen.specimenTypeCode),L),collectedAt:showTime(iso||new Date().toISOString()),lang:L,recollect:!!specimen.replacesSpecimenId});
+  const ok=printLabels([{accession:str(specimen.accessionNo),patient:pname(str(order.patientId)),recordNo:recordNumber(str(order.patientId)),tests:tests(order),
+   type:plainCode(str(specimen.specimenTypeCode),L),collectedAt:showTime(iso||new Date().toISOString()),lang:L,recollect:!!specimen.replacesSpecimenId}]);
   if(ok)say(t.printed);else setToast(t.printBlocked);
  }
  async function send(){
@@ -190,7 +191,7 @@ export function NurseSamples(){
    const r=await bff<Json>("lab","POST",route,{body:{commandId,...built.body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(!r.ok){const b=blockedOf(r.status,r.error);if(b==="signin"){setToast(t.signin);return;}if(b==="denied"){setToast(t.denied);return;}
-    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:r.error==="invalid_collection"?t.refused+t.badCollection:t.refused+serverMessage(r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
+    setToast(r.status===0||r.status>=500?t.lost:r.error==="label_mismatch"?t.mismatch:r.error==="invalid_collection"?t.refused+t.badCollection:refusedMessage(t.refused,r.error,L));if(r.error==="label_mismatch")setBad("rb");return;}
    back();setTick(n=>n+1);setDetails(d=>{const n={...d};delete n[str(order.orderId)];return n;});say(t.sentOk); // V741: the comment is stored with the collection
   }finally{setBusy(false);}
  }
@@ -199,7 +200,7 @@ export function NurseSamples(){
  // ---- the Collect sample page ----
  if(order){
   const pid=str(order.patientId),ident=who[pid.toLowerCase()];
-  const demo=[ident?.sex?(/^f/i.test(ident.sex)?t.female:t.male):"",ident?.age!=null?ident.age+" "+t.years:"",patientRef(pid)].filter(Boolean).join(" · ");
+  const demo=[ident?.sex?(/^f/i.test(ident.sex)?t.female:t.male):"",identityAge(ident,L),patientRef(pid)].filter(Boolean).join(" · ");
   const fld=(id:"readback"|"container"|"at",key:string,label:string,Icon:typeof Clock,extra:Record<string,string>={},cls="")=><div className={s.field}>
    <label className={s.label} htmlFor={"ns-"+key}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in+(cls?" "+cls:"")} id={"ns-"+key} autoComplete="off" value={f[id]} aria-invalid={bad===key||undefined} onChange={e=>{setBad("");const v=e.target.value;setF(x=>({...x,[id]:id==="readback"?v.trim().toUpperCase():v}));}} {...extra}/></div>;
@@ -272,7 +273,7 @@ export function NurseSamples(){
      </tr>;})}</tbody></table>
     <ListFoot lang={L} paging={sentPaged.foot}/>
    </section></>:null}
-  {/* Drawn document "Sample dispatch list" with its two signature lines, on the shared letterhead sheet. */}
+  {/* Drawn document "Sample dispatch list" with its two signature lines, printed by the one print engine. */}
   <PrintRow><NurseSheetButton doc="manifest" label={t.printDispatch} lang={L} documentRef={"samples-"+facilityToday()} make={dispatchSheet}/></PrintRow>
   <ChartGrid data-nurse-samples-charts="">
    <ChartCard title={t.chartSamples} sub={t.today}><Ring label={t.samplesWord} empty={t.none} rows={[[t.toCollect,waiting.length],[t.sent,sentRows.length]]}/></ChartCard>

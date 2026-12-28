@@ -103,7 +103,7 @@ test("print previews render only blank data and explicit unissued status",()=>{
   if(term==="no live")continue;
   assert.ok(layout.includes(term),term);
  }
- assert.ok(layout.includes("window.print()"),"sample printing must be user initiated");
+ assert.ok(layout.includes("onClick={print}")&&layout.includes("printDocument(samplePaper()"),"sample printing must be user initiated");
  assert.ok(layout.includes("Not entered — approved content required"));
  assert.ok(layout.includes("Not valid for clinical".toUpperCase()) || layout.includes("NOT VALID FOR CLINICAL"));
  assert.ok(layout.includes("Signature") || layout.includes("signatures"));
@@ -115,9 +115,8 @@ test("A4 print styling avoids glowing and clipping, includes page-break policy",
  for(const bad of [/box-shadow\s*:/i,/text-shadow\s*:/i,/linear-gradient\s*\(/i,/drop-shadow\s*\(/i,/transform\s*:\s*scale\s*\(/i,/overflow\s*:\s*hidden/i]){
   assert.doesNotMatch(styles,bad);
  }
- assert.ok(styles.includes("@page{size:A4"));
- assert.ok(styles.includes("break-inside:avoid"));
- assert.ok(styles.includes("page-break-after:avoid"));
+ // The paper is the print engine's, from the button and from the browser's own menu; this page only hides its buttons.
+ assert.doesNotMatch(styles,/@page/);assert.match(layout,/<PagePaper make=\{samplePaper\}/);
  assert.ok(styles.includes("min-height:var(--control-height)"));
  assert.ok(styles.includes("max-width:850px"));
  assert.ok(styles.includes("max-width:390px"));

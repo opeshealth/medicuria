@@ -27,6 +27,11 @@ public class ReportsService {
   OffsetDateTime toTs(Db d){return d.ts(to);}
  }
 
+ /** Setting MEDICINE_EXPIRY_WARNING_DAYS, or the default. Call inside a scope. */
+ private int expiryWarningDays(){
+  var found=db.rows("SELECT body FROM "+S+"governed_config_versions WHERE kind=? AND config_key=? AND status='ACTIVE'",DispenseService.DISPENSING_KIND,DispenseService.MEDICINE_EXPIRY_WARNING_DAYS);
+  return found.size()==1&&db.map(found.getFirst().get("body")).get("days") instanceof Number n?n.intValue():DispenseService.DEFAULT_EXPIRY_WARNING_DAYS;
+ }
  /** The period in whole days of the hospital's time zone, with the period of the same length before it. Refused while no zone is known. */
  private Window window(Actor a,int days){
   if(days!=1&&days!=7&&days!=30)throw new Violation("invalid_period");
@@ -40,8 +45,10 @@ public class ReportsService {
  public Map<String,Object> summary(Actor a,int days){
   a.require(Perm.READ);
   Window w=window(a,days);
-  Set<String> controlledNames=MedicineCodes.controlledByName(medicines.entries(a)); // read with no transaction open
+  List<MedicineCodes.Entry> list=medicines.entries(a); // read with no transaction open
+  Set<String> controlledNames=MedicineCodes.controlledByName(list);
   return db.scoped(a,()->{
+   String groups=MedicineReferenceService.classesByCode(db,list);
    Map<String,Object> out=new LinkedHashMap<>();
    out.put("days",days);out.put("from",w.from().toString());out.put("to",w.to().toString());out.put("zone",w.zone().getId());
    var handed=db.one("SELECT count(*) AS events,coalesce(count(DISTINCT d.order_ref),0) AS prescriptions,count(DISTINCT d.patient_ref) AS patients FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<?",w.fromTs(db),w.toTs(db));
@@ -51,9 +58,9 @@ public class ReportsService {
    // The same figures for the period just before (yesterday when days=1), for the drawn comparison.
    var before=db.one("SELECT count(*) AS events,count(DISTINCT d.order_ref) AS prescriptions,count(DISTINCT d.patient_ref) AS patients FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<?",db.ts(w.previousFrom()),w.fromTs(db));
    out.put("previous",m("from",w.previousFrom().toString(),"to",w.from().toString(),"handedEvents",before.get("events"),"handedPrescriptions",before.get("prescriptions"),"handedPatients",before.get("patients")));
-   out.put("byProduct",db.rows("SELECT d.product_code,max(r.medicine_class) AS medicine_class,d.unit,count(*) AS events,count(DISTINCT d.order_ref) AS prescriptions,sum(h.quantity) AS units FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id LEFT JOIN "+S+"medicine_reference r ON r.cell_id=d.cell_id AND r.facility_id=d.facility_id AND r.product_code=d.product_code AND r.status='ACTIVE' WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY d.product_code,d.unit ORDER BY d.product_code,d.unit",w.fromTs(db),w.toTs(db)));
+   out.put("byProduct",db.rows("SELECT d.product_code,max(r.medicine_class) AS medicine_class,d.unit,count(*) AS events,count(DISTINCT d.order_ref) AS prescriptions,sum(h.quantity) AS units FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id LEFT JOIN jsonb_each_text(?::jsonb) AS r(product_code,medicine_class) ON r.product_code=d.product_code WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY d.product_code,d.unit ORDER BY d.product_code,d.unit",groups,w.fromTs(db),w.toTs(db)));
    // Medicine groups (drawn "Given by medicine group"): one line for each group and unit; medicineClass is null for medicines without a group.
-   out.put("byClass",db.rows("SELECT r.medicine_class,d.unit,count(DISTINCT d.order_ref) AS prescriptions,sum(h.quantity) AS units FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id LEFT JOIN "+S+"medicine_reference r ON r.cell_id=d.cell_id AND r.facility_id=d.facility_id AND r.product_code=d.product_code AND r.status='ACTIVE' WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY r.medicine_class,d.unit ORDER BY r.medicine_class NULLS LAST,d.unit",w.fromTs(db),w.toTs(db)));
+   out.put("byClass",db.rows("SELECT r.medicine_class,d.unit,count(DISTINCT d.order_ref) AS prescriptions,sum(h.quantity) AS units FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id LEFT JOIN jsonb_each_text(?::jsonb) AS r(product_code,medicine_class) ON r.product_code=d.product_code WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY r.medicine_class,d.unit ORDER BY r.medicine_class NULLS LAST,d.unit",groups,w.fromTs(db),w.toTs(db)));
    out.put("handedRows",db.rows("SELECT d.patient_ref,d.product_code,h.quantity,d.unit,h.actor_id AS handed_over_by,h.occurred_at FROM "+S+"handovers h JOIN "+S+"dispenses d ON d.cell_id=h.cell_id AND d.facility_id=h.facility_id AND d.dispense_id=h.dispense_id WHERE h.occurred_at>=? AND h.occurred_at<? ORDER BY h.occurred_at LIMIT 500",w.fromTs(db),w.toTs(db)));
    out.put("byDay",db.rows("SELECT ((h.occurred_at AT TIME ZONE ?) + INTERVAL '0' SECOND)::date AS day,count(*) AS count FROM "+S+"handovers h WHERE h.occurred_at>=? AND h.occurred_at<? GROUP BY 1 ORDER BY 1",w.zone().getId(),w.fromTs(db),w.toTs(db)));
    // Fill result over prescription items first received in the period (feed audit), state read now.
@@ -106,8 +113,11 @@ public class ReportsService {
    // Out-of-stock count now (products with batches but nothing usable), for the reports card.
    long outNow=db.jdbc.queryForObject("SELECT count(DISTINCT b.product_code) FROM "+S+"batches b WHERE NOT EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>s.reserved) AND EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id)",Long.class);
    out.put("outOfStockProducts",outNow);
-   long exp90=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date>=? AND b.expiry_date<=? AND EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",Long.class,w.today(),w.today().plusDays(90));
-   out.put("batchesExpiring90",exp90);
+   int warn=expiryWarningDays();
+   long expiring=db.jdbc.queryForObject("SELECT count(*) FROM "+S+"batches b WHERE b.expiry_date>? AND b.expiry_date<=? AND EXISTS (SELECT 1 FROM "+S+"stock_balances s WHERE s.cell_id=b.cell_id AND s.facility_id=b.facility_id AND s.batch_id=b.batch_id AND s.on_hand>0)",Long.class,w.today(),w.today().plusDays(warn));
+   out.put("batchesExpiringSoon",expiring);out.put("expiryWarningDays",warn);
+   // Kept for one release for screens of the version before; the name is older than the setting.
+   out.put("batchesExpiring90",expiring);
    return out;
   });
  }

@@ -89,18 +89,19 @@ export function useAllowanceRows(on:boolean):RegisterRows|null{
 type AllowanceType={id:string;nameEn:string;nameFr:string;usualAmount:string;status:string};
 /** "Give an allowance": the allowance of one person for an open month. It is a change of the month like the others and waits for a second person.
  *  The hospital's approved types are offered with their usual amount; a hospital without types writes the name. */
-export function GiveAllowance({onClose,onDone}:{onClose:()=>void;onDone:()=>void}){
+/** staffId: the form was opened from that person's pay file, so nobody is chosen. */
+export function GiveAllowance({staffId,onClose,onDone}:{staffId?:string;onClose:()=>void;onDone:()=>void}){
  const {l,lang,t}=usePay();
- const staff=useStaffOptions();
+ const staff=useStaffOptions(!staffId);
  const adj=useAllAdjustments(12);
  const types=(useApi<Page<AllowanceType>>("allowance-types",{page:0,size:100}).data?.items??[]).filter(x=>x.status==="APPROVED");
  const open=adj.periods.filter(p=>p.status==="OPEN");
  const label=l("Allowance","Prime");
  return <PayForm title={l("Give an allowance","Attribuer une prime")} submit={t("c.sendApproval")} onClose={onClose}
   offReason={adj.phase==="ready"&&!open.length?t("runs.noOpenPeriod"):null}
-  fields={[{name:"staff",label:l("Employee","Employé"),type:"select",required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))},
+  fields={[...(staffId?[]:[{name:"staff",label:l("Employee","Employé"),type:"select" as const,required:true,options:staff.items.map(s=>({value:s.id,label:`${s.familyName} ${s.givenName} · ${s.staffNumber}`}))}]),
    {name:"period",label:l("Month","Mois"),type:"select",required:true,options:open.map(p=>({value:p.id,label:runPeriod(p)}))},
    types.length?{name:"type",label,type:"select",required:true,options:types.map(x=>({value:l(x.nameEn,x.nameFr),label:`${l(x.nameEn,x.nameFr)} · ${showMoney(x.usualAmount,lang)}`}))}:{name:"type",label,required:true,maxLength:300},
    {name:"amount",label:l("Monthly amount","Montant mensuel"),type:"number",required:true}]}
-  onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:v.period,staffId:v.staff,kind:"ALLOWANCE",amount:v.amount.trim(),reason:v.type.trim()}});if(r.ok)onDone();return refusal(lang,r);}}/>;
+  onSubmit={async v=>{const r=await call("POST","adjustments",{body:{periodId:v.period,staffId:staffId??v.staff,kind:"ALLOWANCE",amount:v.amount.trim(),reason:v.type.trim()}});if(r.ok)onDone();return refusal(lang,r);}}/>;
 }

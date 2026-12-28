@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Medicuria: the doctor's home (My work)",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "description": "Two additions to the doctor's queue for the page My work (drawing 2-doctor.html): the stages after the consultation has started, and the facility settings of the page. Handler: org.medicuria.triage.ConsultationHttpHandler. The queue itself is in medicuria-triage-to-consultation-v1.json. Tenant, facility and person come only from the verified token."
   },
   "servers": [
@@ -528,6 +528,7 @@
           "investigations",
           "completed",
           "hidden",
+          "consentUnanswered",
           "truncated",
           "unavailable"
         ],
@@ -547,7 +548,12 @@
           "hidden": {
             "type": "integer",
             "minimum": 0,
-            "description": "Patients left out because the caller has no current access to them."
+            "description": "Patients left out because the caller has no current access to them, or because the consent check gave no answer."
+          },
+          "consentUnanswered": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Patients counted in hidden only because the consent check gave no answer. Never says who they are."
           },
           "truncated": {
             "type": "boolean",

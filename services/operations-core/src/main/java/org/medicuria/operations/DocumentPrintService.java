@@ -284,6 +284,8 @@ public final class DocumentPrintService {
     "l.print_kind AS \"printKind\",l.copy_number AS \"copyNumber\",e.purpose,e.actor_id::text AS \"printedBy\",e.printed_at AS \"printedAt\" "+
     "FROM medicuria_operations.document_print_events e LEFT JOIN medicuria_operations.document_print_releases l ON l.print_id=e.print_id "+
     "WHERE e.cell_id=? AND e.facility_id=? AND e.item_id=? ORDER BY e.print_sequence DESC LIMIT 50",actor.cell(),actor.facility(),id));
+   // The hospital's usual reasons for a print, to pick from; any other reason may be typed.
+   out.put("printPurposes",FacilitySettings.valueOrDefault(jdbc,actor.cell(),actor.facility(),"M31","document_print_purposes"));
    return out;
   });
  }

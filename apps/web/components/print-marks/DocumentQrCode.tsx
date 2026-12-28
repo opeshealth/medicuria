@@ -117,7 +117,7 @@ export function DocumentQrCode({
         height={compact ? 64 : 84}
         className="syn-doc-qr-img"
       />
-      <div className="syn-doc-qr-meta">
+      <div className="syn-doc-qr-meta" data-lines="">
         <strong>{t[mode]}</strong>
         {shownCode ? (
           <span>

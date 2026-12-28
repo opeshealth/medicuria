@@ -29,7 +29,7 @@ function app(answers = {}, noted = []) {
     [/facility-profile$/, {showDate: v => String(v).slice(0, 10), showTime: v => String(v), facilityToday: () => "2026-12-24", facilityInstant: (d, t) => d + "T" + t + ":00.000Z", facilityCurrencyCode: () => "XAF"}],
     [/state-words$/, {stateWord: (_l, x) => String(x ?? "")}], [/viewer-access$/, {mayRead: () => true}], [/\/uuid$/, {uuidV4: () => "id-" + ++n}],
     [/billing-and-cashier\/client$/, {call: access}], [/access-people$/, {readPeople: async () => new Map(at("people") ?? [])}],
-    [/\/(audit|privacy|integrations|content|offline|reliability|fleet)[^/]*\/client$|devices|intent-call/, {call: access}],
+    [/\/(audit|privacy|integrations|content|offline|reliability|fleet)[^/]*\/client$|devices|intent-call/, {call: access, api: access}],
   ];
   const cache = new Map();
   const load = file => {
@@ -237,4 +237,108 @@ test("a waiting change of an account or a role names who decides when it is not 
   assert.equal(a.st, "SUBMITTED"); assert.equal(a.decides.ok[0], "Human Resources"); assert.equal(a.change, true);
   const [job, role] = await rows(B.roles);
   assert.equal(job.fixed, true); assert.equal(job.short.can, "2 permissions"); assert.equal(role.decides, undefined);
+});
+
+test("every state of the IT services reads as a state of the drawing and offers the step the service takes from it", async () => {
+  const {B} = app({}), {actsFor} = await import("./model.ts"), {SPEC} = await import("./spec.ts");
+  const offered = (page, raw, role = "it") => actsFor(SPEC.screens[page], B[page].map({id: "x", ...raw}, ctx), role).map(a => a.id);
+  const wanted = [
+    ["recovery", "state", {PLANNED: ["ok", "no"], VALIDATING: ["open"], REOPENED: [], ABORTED: []}, "director"],
+    ["recovery", "state", {AUTHORIZED: ["run"], FENCED: ["run"], DB_RESTORED: ["run"], OBJECTS_RECONCILED: ["run"], AUDIT_RECOVERED: ["run"], EFFECTS_RECONCILED: ["run"], VALIDATING: ["valid"], REOPENED: []}],
+    ["backups", "status", {RECORDED: ["verify"], VERIFIED: [], VERIFICATION_FAILED: []}],
+    ["partners", "status", {PENDING: ["ok", "no"], VERIFIED: ["ok", "no"], ENABLED: ["off"], RETIRED: []}],
+    ["apps", "status", {REQUESTED: ["ok", "no"], APPROVED: ["rotate", "revoke"]}],
+    ["mappings", "status", {DRAFT: ["test"], VALIDATED: ["pub"], APPROVED: ["new"]}],
+    ["integration", "status", {QUARANTINED: ["retry"], ACCEPTED: []}],
+    ["replay", "status", {REQUESTED: ["ok", "no"], APPROVED_PENDING_DELIVERY: [], DENIED: []}],
+    ["transfers", "status", {PROPOSED: ["freeze"], FROZEN: ["fence"], APPROVED: ["move"], FENCED: [], COMPLETED: [], ABORTED: []}],
+    ["associations", "state", {PENDING_VERIFICATION: ["check"], ACTIVE: ["end"], ENDED: []}],
+    ["rollout", "status", {CANARY: ["all", "back"], PROGRESSING: ["all", "back"], STOPPED: [], COMPLETED: []}],
+    ["enrolments", "state", {ENROLLED: ["send"], MAPPED: [], ACTIVE: ["cred", "end"], RETIRED: []}],
+    ["provisioning", "status", {APPROVED: ["install"], APPLIED: [], ROLLED_BACK: []}],
+    ["fleet", "state", {QUALIFIED: [], ACTIVE: ["qual", "move"]}],
+    ["sync", "status", {APPLIED: [], CONFLICT: []}],
+    ["health", "health", {UNHEALTHY: ["inc", "ok"], HEALTHY: []}],
+  ];
+  for (const [page, field, states, role] of wanted) for (const [state, steps] of Object.entries(states)) {
+    assert.deepEqual(offered(page, {[field]: state}, role), steps, page + " " + state + " " + (role ?? "it"));
+    assert.ok(SPEC.st[B[page].map({id: "x", [field]: state}, ctx).st], page + " " + state + " is a word of the drawing");
+  }
+});
+
+test("a main button whose form is on the page opens it for a person with the right; without it the step stays a note", async () => {
+  const {B} = app({}), {WORK_RIGHTS} = await import("../../app-shell/work-rights.mjs"), {SPEC} = await import("./spec.ts");
+  const named = Object.entries(B).flatMap(([page, b]) => (b.working ?? []).map(step => page + "." + step));
+  for (const page of ["partners", "apps", "mappings", "associations", "transfers", "recovery", "provisioning", "rollout"]) assert.ok(named.includes(page + ".create"), page);
+  for (const id of named) {
+    const [page, step] = id.split(".");
+    assert.ok(WORK_RIGHTS["form." + id], id + " names its right");
+    assert.ok(step === "create" ? SPEC.screens[page].create : SPEC.screens[page].acts.some(a => a.id === step), id);
+    assert.equal((step === "create" ? B[page].create : B[page].acts[step]).recordOnly, true, id + " has no other wire");
+  }
+  const ui = readFileSync(path.join(web, "components/identity-and-access/admin-it/Register.tsx"), "utf8");
+  assert.match(ui, /!row\?\.note&&binding\?\.working\?\.includes\(step\)&&mayForm\("form\."\+page\+"\."\+step\)\?older:null/);
+});
+
+test("Open an incident declares it for the service; Approve approves the application on the version that was read", async () => {
+  const {B, sent} = app({});
+  const h = B.health.map({id: "s1", serviceKey: "clinical-core", name: "Records", health: "UNHEALTHY"}, ctx);
+  assert.equal(B.health.acts.inc.check({why: "no answer"}, ctx), "sev");
+  assert.deepEqual(await B.health.acts.inc.run(h, {sev: "High", why: "no answer"}, ctx), {ok: true});
+  await B.apps.acts.ok.run(B.apps.map({id: "a1", status: "REQUESTED", version: 4}, ctx), {}, ctx);
+  assert.deepEqual(sent.map(x => [x.path, x.body]), [["incidents", {title: "Records", severity: "SEV2", serviceKey: "clinical-core", impact: "no answer"}],
+    ["developer_apps/a1/approve", {expectedVersion: 4, proofId: null}]]);
+});
+
+test("Restore opens the working form; the planner and the approver of a recovery are not offered to reopen it", async () => {
+  const {B} = app({}), {stepsFor} = await import("./who-decides.ts"), {SPEC} = await import("./spec.ts");
+  assert.ok(B.recovery.working.includes("run"));
+  const r = B.recovery.map({id: "r1", state: "VALIDATING", plannedBy: "P1", authorizedBy: "D1"}, ctx);
+  const ids = me => stepsFor("recovery", SPEC.screens.recovery, r, "director", {may: () => true, authorities: null, me}).offered.map(a => a.id);
+  assert.deepEqual([ids("d1"), ids("p1"), ids("d2"), ids(null)], [[], [], ["open"], ["open"]]);
+});
+
+test("a held message that was already asked for is not offered again, until a failed delivery is advised to be sent again", async () => {
+  const messages = {items: ["a", "b", "c", "d", "e"].map(id => ({id, status: "QUARANTINED"}))};
+  const ask = (id, message_id, status) => ({id, message_id, status});
+  const answers = {messages, replay_requests: {items: [ask("q1", "b", "REQUESTED"), ask("q2", "c", "APPROVED_PENDING_DELIVERY"), ask("q3", "d", "APPROVED_PENDING_DELIVERY"), ask("q4", "e", "DENIED")]},
+    dead_letters: {items: [{replay_id: "q3", resolution: "REPLAY_RECOMMENDED"}, {replay_id: "q2", resolution: null}]}};
+  const again = async a => (await rows(app(a).B.integration)).filter(r => r.also?.includes("retry")).map(r => r.key);
+  assert.deepEqual(await again(answers), ["a", "d", "e"]);
+  // Not known is not the same as not asked.
+  assert.deepEqual(await again({messages}), []);
+});
+
+test("Test and send marks the device as mapped and Remove retires it, on the version that was read", async () => {
+  const {B, sent} = app({}), r = B.enrolments.map({device_id: "d1", state: "ENROLLED", version: 5}, ctx);
+  await B.enrolments.acts.send.run(r, {}, ctx); await B.enrolments.acts.end.run(r, {why: "broken screen"}, ctx);
+  assert.deepEqual(sent.map(x => [x.path, x.body.action, x.body.expectedVersion, x.body.reasonCode]),
+    [["devices/d1/actions", "MARK_MAPPED", 5, null], ["devices/d1/actions", "RETIRE", 5, "broken_screen"]]);
+});
+
+test("a rollout is stopped, not rolled back, and a transfer shows the version its fencing asks for", async () => {
+  const {B} = app({}), {stepLabel} = await import("./model.ts"), {SPEC} = await import("./spec.ts");
+  const back = SPEC.screens.rollout.acts.find(a => a.id === "back");
+  assert.deepEqual([stepLabel("rollout", back, "en"), stepLabel("rollout", back, "fr")], ["Stop the rollout", "Arrêter le déploiement"]);
+  assert.deepEqual(B.transfers.map({id: "t", status: "FROZEN", currentHeadVersion: 7}, ctx).extra, [["Last source version", "7"]]);
+});
+
+test("a step on a record opens the list of the working page, a new record its form, and a device its enrolment form", () => {
+  const older = readFileSync(path.join(web, "components/identity-and-access/admin-it/OlderForms.tsx"), "utf8");
+  const bench = readFileSync(path.join(web, "components/devices-and-gateways/M36Workbench.tsx"), "utf8");
+  assert.match(older, /MAKES=new Set\(\["create","new"\]\)/);
+  assert.match(older, /if\(!MAKES\.has\(step\)\)\{\s+const list=/);
+  assert.match(bench, /data-older-form="create">\{models\.state==="ready"[^]*?legend=\{t\.enrol\}/);
+  assert.ok(bench.indexOf('legend={t.proposeModel}') < bench.indexOf('data-older-form="create"'));
+});
+
+test("a held message whose planned tries ran out of time before the first one is offered for sending again", async () => {
+  const base = {messages: {items: [{id: "m1", status: "QUARANTINED", event_type: "LAB_RESULT"}]}, dead_letters: {items: []},
+    replay_requests: {items: [{id: "q1", message_id: "m1", status: "APPROVED_PENDING_DELIVERY"}]}};
+  const plan = status => ({items: [{id: "s1", replay_id: "q1", status}]}), none = {items: []};
+  const offered = async more => { const [m] = await rows(app({...base, ...more}).load(path.join(here, "bindings/integrations.ts")).MESSAGES); return !!m.also?.includes("retry"); };
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED"), delivery_attempts: none}), true);
+  assert.equal(await offered({delivery_schedules: plan("PENDING"), delivery_attempts: none}), false);
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED"), delivery_attempts: {items: [{id: "t1", replay_id: "q1"}]}}), false);
+  assert.equal(await offered({delivery_schedules: plan("EXPIRED")}), false, "attempts that could not be read free nothing");
 });

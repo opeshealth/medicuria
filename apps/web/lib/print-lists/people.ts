@@ -4,7 +4,7 @@
  */
 import type {Bi,Cell,Col,Lang,Section,Sheet,Tone} from "../../components/print-lists/types";
 import {facilityClockIn,facilityDay} from "../facility-format.ts";
-import {departmentName,titleIn} from "../service-names.ts";
+import {departmentName,jobTitle} from "../service-names.ts";
 import {leaveWords} from "../hr/leave-words.ts";
 
 /** What every list needs to know: language, hospital time zone and day, and how the hospital writes a date. */
@@ -71,7 +71,7 @@ const contractText=(e:Env,x:Contract|undefined)=>!x?null:x.effectiveTo?say(e,"Un
 export function employeeSheet(e:Env,d:{staff:Staff[];departments:Department[];contracts:Contract[];directory:Directory|null;activeOnly:boolean}):Sheet{
  const dept=namer(e,d.departments,"code"),contract=new Map(d.contracts.filter(x=>x.status==="ACTIVE").map(x=>[x.staffId,x])),phone=new Map((d.directory?.items??[]).map(x=>[x.id,x.workPhone]));
  const staff=d.staff.filter(x=>!d.activeOnly||x.status==="ACTIVE").sort((a,b)=>order(e)(name(a)??"",name(b)??""));
- const sections=byDepartment(e,staff,x=>dept(x.departmentCode),x=>[name(x),idOf(x),titleIn(x.positionTitle,e.lang),contractText(e,contract.get(x.id)),hired(e,x),phone.get(x.id)??null,stateCell(e,x.status)]);
+ const sections=byDepartment(e,staff,x=>dept(x.departmentCode),x=>[name(x),idOf(x),jobTitle(x.positionTitle,e.lang),contractText(e,contract.get(x.id)),hired(e,x),phone.get(x.id)??null,stateCell(e,x.status)]);
  const unsure=staff.filter(x=>x.hireDateKnown===false).length,count=(s:string)=>staff.filter(x=>x.status===s).length;
  const facts:[string,string][]=[[say(e,"Covers","Contenu"),d.activeOnly?say(e,"Active employees","Employés actifs"):say(e,"All employees, those who have left included","Tous les employés, y compris ceux qui sont partis")],
   [say(e,"On","À la date du"),dayText(e,e.today)!],[say(e,"Employees","Employés"),numberOf(staff.length)],[say(e,"Departments","Services"),numberOf(sections.length)]];
@@ -101,7 +101,7 @@ export function employeeRecordSheet(e:Env,d:EmployeeRecord):Sheet{
  const sections:Section[]=[
   {title:say(e,"Identity","Identité"),rows:[[say(e,"Family name","Nom"),s.familyName],[say(e,"Given name","Prénom"),s.givenName],[say(e,"Staff ID","Matricule"),idOf(s)],
    ...(s.privateShown===false?[]:[[say(e,"Sex","Sexe"),word(e,SEX,idn?.sex)],[say(e,"Date of birth","Date de naissance"),dayText(e,idn?.birthDate)],[say(e,"Nationality","Nationalité"),idn?.nationality]] as Cell[][])]},
-  {title:say(e,"Job and department","Poste et service"),rows:[[say(e,"Job","Poste"),titleIn(s.positionTitle,e.lang)],[say(e,"Department","Service"),dept?place(e,dept.name):null],
+  {title:say(e,"Job and department","Poste et service"),rows:[[say(e,"Job","Poste"),jobTitle(s.positionTitle,e.lang)],[say(e,"Department","Service"),dept?place(e,dept.name):null],
    ...(d.heads?[[say(e,"Head of department","Chef de service"),head?.headCurrent?head.headName:null]] as Cell[][]:[]),
    [say(e,"State","État"),stateCell(e,s.status)],[say(e,"Hired","Date d’embauche"),hired(e,s)],...(s.terminationDate?[[say(e,"Left on","Parti le"),dayText(e,s.terminationDate)]]:[]),
    ...(d.profile?[[say(e,"Work telephone","Téléphone professionnel"),work?.workPhone],[say(e,"Work e-mail","Adresse électronique professionnelle"),work?.workEmail]] as Cell[][]:[])]},
@@ -121,7 +121,7 @@ export function employeeRecordSheet(e:Env,d:EmployeeRecord):Sheet{
  if(nothing.length)notes.push(say(e,"Nothing is recorded for: ","Rien n’est enregistré pour : ")+nothing.join(", ")+".");
  if(unread.length)notes.push(say(e,"Not readable for the person who prints: ","Non lisible pour la personne qui imprime : ")+unread.join(", ")+".");
  if((s.changes?.length??0)>=50)notes.push(say(e,"Career: the 50 latest changes are read.","Parcours : les 50 derniers changements sont lus."));
- return {cols:pickCols,sections,facts:[[say(e,"Employee","Employé"),name(s)!],[say(e,"Staff ID","Matricule"),idOf(s)],[say(e,"Job","Poste"),titleIn(s.positionTitle,e.lang)],[say(e,"On","À la date du"),dayText(e,e.today)!]],notes};
+ return {cols:pickCols,sections,facts:[[say(e,"Employee","Employé"),name(s)!],[say(e,"Staff ID","Matricule"),idOf(s)],[say(e,"Job","Poste"),jobTitle(s.positionTitle,e.lang)],[say(e,"On","À la date du"),dayText(e,e.today)!]],notes};
 }
 
 // ---- shifts and duty roster
@@ -231,7 +231,7 @@ export function onDutySheet(e:Env,d:{day:string;units:UnitDay[];directory:Direct
  const phone=new Map((d.directory?.items??[]).map(x=>[x.id,x.workPhone])),ids=new Map((d.staff??[]).map(x=>[x.id,idOf(x)])),words=shiftWords(e,d.units.flatMap(u=>u.items.map(x=>x.shiftCode))),people=new Set<string>();
  const at=(iso:string,zone:string)=>{const z={...e,zone};return clock(z,iso)+(dayOf(z,iso)===d.day?"":" ("+dayText(e,dayOf(z,iso))+")");};
  const sections=d.units.filter(u=>u.items.length).map(u=>({title:place(e,u.unit.name),rows:u.items.map((x):Cell[]=>{people.add(x.staffId);
-  return [x.displayName,ids.get(x.staffId)??x.staffNumber,titleIn(x.role,e.lang),words.get(x.shiftCode)!.word,at(x.startsAt,u.timeZone)+" – "+at(x.endsAt,u.timeZone),phone.get(x.staffId)??null,marked(word(e,DUTY,x.state),DUTY_TONE[x.state])];})})).sort((a,b)=>order(e)(a.title,b.title));
+  return [x.displayName,ids.get(x.staffId)??x.staffNumber,jobTitle(x.role,e.lang),words.get(x.shiftCode)!.word,at(x.startsAt,u.timeZone)+" – "+at(x.endsAt,u.timeZone),phone.get(x.staffId)??null,marked(word(e,DUTY,x.state),DUTY_TONE[x.state])];})})).sort((a,b)=>order(e)(a.title,b.title));
  const without=d.units.filter(u=>!u.items.length).map(u=>place(e,u.unit.name)).sort(order(e));
  return {cols:[c("Name","Nom","20%"),c("Staff ID","Matricule","10%",{nowrap:true}),c("Job","Poste","19%"),c("Shift","Service","12%"),c("Hours","Horaires","16%"),c("Work telephone","Téléphone professionnel","12%",{nowrap:true}),c("State","État","9%",{nowrap:true})],sections,
   facts:[[say(e,"Day","Jour"),longDay(e,d.day)],[say(e,"Department","Service"),d.chosen],[say(e,"People on duty","Personnes de service"),numberOf(people.size)],[say(e,"Departments with staff on duty","Services avec du personnel de service"),numberOf(sections.length)]],
@@ -313,9 +313,9 @@ export function departmentSheet(e:Env,d:{heads:Head[];staff:Staff[]|null;directo
   notes:[say(e,"Closed departments are not on this list.","Les services fermés ne figurent pas sur cette liste."),...(d.staff?[]:[say(e,"The number of staff could not be read.","L’effectif n’a pas pu être lu.")])]};
 }
 export function jobsSheet(e:Env,d:Establishment):Sheet{
- const rows=[...d.positions].sort((a,b)=>order(e)(titleIn(a.title,e.lang),titleIn(b.title,e.lang))),unplanned=rows.filter(x=>x.planned===null).length;
+ const rows=[...d.positions].sort((a,b)=>order(e)(jobTitle(a.title,e.lang),jobTitle(b.title,e.lang))),unplanned=rows.filter(x=>x.planned===null).length;
  return {cols:[c("Job","Poste","49%"),c("Posts planned","Postes prévus","15%",{align:"right"}),c("Filled","Pourvus","15%",{align:"right"}),c("Vacant","Vacants","15%",{align:"right"})],
-  sections:byDepartment(e,rows,x=>place(e,x.department),x=>[titleIn(x.title,e.lang),x.planned,x.active,x.vacant?{text:String(x.vacant),tone:"high"}:x.vacant]),
+  sections:byDepartment(e,rows,x=>place(e,x.department),x=>[jobTitle(x.title,e.lang),x.planned,x.active,x.vacant?{text:String(x.vacant),tone:"high"}:x.vacant]),
   facts:[[say(e,"Jobs","Postes de travail"),numberOf(rows.length)],[say(e,"On","À la date du"),dayText(e,e.today)!],[say(e,"Posts filled","Postes pourvus"),numberOf(rows.reduce((n,x)=>n+Number(x.active),0))],[say(e,"Posts vacant","Postes vacants"),d.vacantTotal===null?say(e,"Not planned yet","Pas encore prévu"):numberOf(d.vacantTotal)]],
   notes:[say(e,"“Filled” counts active employees.","« Pourvus » compte les employés actifs."),...(unplanned?[say(e,"Jobs without an approved number of posts, so vacant posts cannot be counted: ","Postes de travail sans effectif prévu approuvé, dont les vacances ne peuvent pas être comptées : ")+unplanned+"."]:[])]};
 }
@@ -327,7 +327,7 @@ export function phoneSheet(e:Env,d:{directory:Directory;staff:Staff[]|null}):She
  const nameOf=(x:DirectoryEntry)=>{const p=person.get(x.id);return p?name(p)!:x.displayName;};
  const people=d.directory.items.filter(x=>!gone.has(x.id)).sort((a,b)=>order(e)(nameOf(a),nameOf(b)));
  return {cols:[c("Name","Nom","36%"),c("Job","Poste","36%"),c("Work telephone","Téléphone professionnel","24%",{nowrap:true})],
-  sections:byDepartment(e,people,x=>place(e,x.department),x=>[nameOf(x),titleIn(x.role,e.lang),x.workPhone]),
+  sections:byDepartment(e,people,x=>place(e,x.department),x=>[nameOf(x),jobTitle(x.role,e.lang),x.workPhone]),
   facts:[[say(e,"People","Personnes"),numberOf(people.length)],[say(e,"With a work telephone","Avec un téléphone professionnel"),numberOf(people.filter(x=>x.workPhone?.trim()).length)],[say(e,"On","À la date du"),dayText(e,e.today)!]],
   notes:[say(e,"Work telephones only. Personal numbers are never on this list.","Téléphones professionnels uniquement. Les numéros personnels ne figurent jamais sur cette liste."),
    ...(d.directory.workPhoneShown?[]:[say(e,"The hospital’s settings hide work telephones in the directory.","Les réglages de l’hôpital masquent les téléphones professionnels dans l’annuaire.")]),
@@ -335,7 +335,7 @@ export function phoneSheet(e:Env,d:{directory:Directory;staff:Staff[]|null}):She
    ...(d.directory.items.length>=DIRECTORY_MOST?[say(e,"The directory gives at most ","L’annuaire donne au plus ")+DIRECTORY_MOST+say(e," people: some may be missing."," personnes : certaines peuvent manquer.")]:[])]};
 }
 const TRAINING:Record<string,Bi>={SUBMITTED:["Requested","Demandée"],PLANNED:["Planned","Planifiée"],DONE:["Done","Effectuée"],MISSED:["Not attended","Non suivie"],REJECTED:["Refused","Refusée"],DUE:["Due","À faire"],EXPIRED:["Expired","Expirée"]};
-const TRAINING_TONE:Record<string,Tone>={SUBMITTED:"high",PLANNED:"low",DONE:"normal",MISSED:"danger",REJECTED:"muted",DUE:"high",EXPIRED:"danger"};
+const TRAINING_TONE:Record<string,Tone>={SUBMITTED:"high",PLANNED:"low",DONE:"normal",MISSED:"high",REJECTED:"danger",DUE:"high",EXPIRED:"high"};
 const COURSE:Record<string,Bi>={FIRE:["Fire safety","Sécurité incendie"],IPC:["Infection control","Prévention des infections"],CPR:["Resuscitation","Réanimation"]};
 const course=(e:Env,x:Training)=>x.kind==="mandatory"?word(e,COURSE,x.fields.course):x.fields.course??null;
 export function trainingSheet(e:Env,d:{training:Training[];staff:Staff[]|null;departments:Department[]}):Sheet{

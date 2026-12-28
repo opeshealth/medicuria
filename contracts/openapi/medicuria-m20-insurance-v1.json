@@ -706,6 +706,7 @@
   "/api/v1/insurance/claims": {
    "get": {
     "operationId": "InsuranceApi_get_claims",
+    "description": "Claims, newest first. total_minor is the whole amount claimed; insurer_part_minor is the insurer's part of it (total less the patient's percentage recorded for the insurer, rounded down), null when no percentage is recorded. share_waiting: that part is not on the bill yet.",
     "tags": [
      "InsuranceApi"
     ],

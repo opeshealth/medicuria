@@ -4,6 +4,7 @@
 import {useCallback,useEffect,useRef,useSyncExternalStore} from "react";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {createVisitNote,type NoteAnswer,type VisitNote,type VisitNoteState} from "../../lib/consultation/visit-note.mjs";
+import {readTwice} from "../../lib/read-again.mjs";
 import {uuidV4} from "../../lib/uuid";
 import {SESSION_RESET,samePersonReset} from "../../lib/ui/forget-on-new-person";
 import {useCurrentFacility,useCurrentStaff} from "../app-shell/CurrentStaff";
@@ -49,7 +50,7 @@ function noteOf(patientId:string,encounterId:string,person:string,facility:strin
   return who==="same"?go():no(who==="ended"?401:0);
  };
  const note=createVisitNote({
-  read:path=>mine(()=>request(base+path,{headers:{Accept:"application/json"}})),
+  read:path=>mine(()=>readTwice(()=>request(base+path,{headers:{Accept:"application/json"}}),{stopped:()=>held.dropped})),
   send:body=>mine(()=>request(base+"commands",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:JSON.stringify(body)})),
   staff:()=>person,newId:uuidV4,now:()=>Date.now(),later:(fn,ms)=>{const id=setTimeout(fn,ms);return()=>clearTimeout(id);},
  });

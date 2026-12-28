@@ -16,6 +16,7 @@ function saying(rule:Rule,value:unknown,locale:Locale):string{
  const tr=words(locale),name=(c:string)=>rule.words?.[c]?tr(...rule.words[c]):rule.kind==="places"?c:stateLabel(c,locale);
  if(rule.kind==="switch")return value===true?tr("On","Activé"):tr("Off","Désactivé");
  if(rule.kind==="number")return Number(value)===0?tr("Each medicine has its own number","Chaque médicament a son propre numéro"):value+" min";
+ if(rule.kind==="days")return value+" "+tr("days","jours");
  if(rule.kind==="choice")return name(String(value));
  const list=(value??[]) as string[];
  return list.length?list.map(name).join(", "):tr("None","Aucun");
@@ -31,11 +32,11 @@ export function PharmacyRule({s,locale,onSaved}:FormProps){
 }
 function RuleForm({rule,name,rows,now,locale,io}:{rule:Rule;name:string;rows:Stored[];now:unknown;locale:Locale;io:ReturnType<typeof useSend>}){
  const tr=words(locale),{sure,dialog}=useSure(locale),{busy,done,error,setError,run}=io;
- const [value,setValue]=useState<unknown>(rule.kind==="number"?String(now):now),[source,setSource]=useState(""),[bad,setBad]=useState("");
+ const [value,setValue]=useState<unknown>(rule.kind==="number"||rule.kind==="days"?String(now):now),[source,setSource]=useState(""),[bad,setBad]=useState("");
  const weaker=rule.weaker&&!rule.weaker.when(now)&&rule.weaker.when(value)?tr(...rule.weaker.text):"";
  const submit=async()=>{
   const made=pharmacyProposal(rule,value,source);
-  if("bad" in made){setBad(made.bad);setError(made.bad==="source"?tr("Write the decision or document behind this change.","Écrivez la décision ou le document à l’origine du changement."):rule.kind==="number"?tr("Enter whole minutes, from 0 to 1440.","Saisissez des minutes entières, de 0 à 1440."):tr("The list needs 1 to 64 entries, in letters, digits, dots or dashes.","La liste doit compter de 1 à 64 lignes, en lettres, chiffres, points ou tirets."));return;}
+  if("bad" in made){setBad(made.bad);setError(made.bad==="source"?tr("Write the decision or document behind this change.","Écrivez la décision ou le document à l’origine du changement."):rule.kind==="days"?tr("Enter whole days, from 1 to 730.","Saisissez des jours entiers, de 1 à 730."):rule.kind==="number"?tr("Enter whole minutes, from 0 to 1440.","Saisissez des minutes entières, de 0 à 1440."):tr("The list needs 1 to 64 entries, in letters, digits, dots or dashes.","La liste doit compter de 1 à 64 lignes, en lettres, chiffres, points ou tirets."));return;}
   if(JSON.stringify(ruleValue(rule,made.body.body))===JSON.stringify(now)){setError(tr("This is already the value in force.","C’est déjà la valeur en vigueur."));return;}
   setBad("");
   if(weaker&&!await sure({title:tr("Are you sure?","Êtes-vous sûr ?"),message:weaker,confirmLabel:tr("Send for approval","Envoyer pour approbation"),cancelLabel:tr("Cancel","Annuler"),tone:"danger"}))return;
@@ -49,6 +50,7 @@ function RuleForm({rule,name,rows,now,locale,io}:{rule:Rule;name:string;rows:Sto
      note={rule.kind==="places"?tr("The code of each shelf, as it stands in the pharmacy’s stock.","Le code de chaque étagère, tel qu’il figure dans le stock de la pharmacie."):undefined}/>
     :rule.kind==="ticks"?<Ticks legend={name} options={rule.words??{}} value={list} onChange={setValue} locale={locale}/>
     :<FormSection legend={name}>{rule.kind==="switch"?<Switch name={name} on={value===true} locale={locale} disabled={busy} onChange={()=>setValue(value!==true)}/>
+     :rule.kind==="days"?<Field lang={locale} label={tr("Days","Jours")} required hint={tr("1 to 730. A batch on its last day is expired, not expiring.","De 1 à 730. Un lot à son dernier jour est périmé.")}><input inputMode="numeric" value={String(value)} maxLength={3} autoComplete="off" onChange={e=>setValue(e.target.value)}/></Field>
      :rule.kind==="number"?<Field lang={locale} label={tr("Minutes","Minutes")} required hint={tr("0 to 1440; 0 gives each medicine its own number","De 0 à 1440 ; 0 donne à chaque médicament son propre numéro")}><input inputMode="numeric" value={String(value)} maxLength={4} autoComplete="off" onChange={e=>setValue(e.target.value)}/></Field>
      :<Field lang={locale} label={tr("Value","Valeur")} required><select value={String(value)} onChange={e=>setValue(e.target.value)}>{Object.entries(rule.words??{}).map(([k,w])=><option key={k} value={k}>{tr(...w)}</option>)}</select></Field>}</FormSection>}
    {weaker&&<Warn>{weaker}</Warn>}

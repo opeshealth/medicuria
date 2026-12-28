@@ -157,11 +157,12 @@ test("FRENCH_REVIEW_QUEUE.json lists every French string written after the switc
  assert.ok(existsSync(resolve(root, path)), path);
  const queue = JSON.parse(read(path));
  assert.ok(Array.isArray(queue.entries));
- // Staff job titles shown in the shell: the French text must really be in the shell source (AppShell or the role-title table).
- const shellSource = read("apps/web/components/app-shell/AppShell.tsx") + read("apps/web/lib/app-shell/role-titles-fr.mjs");
+ // Staff job titles: the French text must really be in the job list, or in the table of the other titles.
+ const jobList = read("apps/web/lib/job-cards.json"), otherTitles = read("apps/web/lib/app-shell/role-titles-fr.mjs");
  const roleTitles = new Map(queue.entries.filter(e => e.key.startsWith("role.title.")).map(e => {
-  assert.ok(shellSource.includes(e.fr), "role title French not found in the shell source: " + e.key);
-  return [e.key, {en: e.en, fr: e.fr, source: "apps/web/components/app-shell/AppShell.tsx"}];
+  const ofJob = jobList.includes(`"en": "${e.en}"`);
+  assert.ok((ofJob ? jobList : otherTitles).includes('"' + e.fr + '"'), "role title French not found in its list: " + e.key);
+  return [e.key, {en: e.en, fr: e.fr, source: ofJob ? "apps/web/lib/job-cards.json" : "apps/web/lib/app-shell/role-titles-fr.mjs"}];
  }));
  // Document catalogue French titles: the text must match the catalogue entry named by the key.
  const catalogFile = "registers/hospital-document-template-catalog-v1.json";

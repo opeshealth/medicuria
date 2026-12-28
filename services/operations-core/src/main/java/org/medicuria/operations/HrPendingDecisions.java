@@ -50,7 +50,7 @@ public class HrPendingDecisions {
   return read("/api/v1/hr/me/departments",hrToken).map(items->{
    List<StockRequestService.Department> out=new ArrayList<>();
    for(JsonNode i:items)if(i.hasNonNull("name"))
-    out.add(new StockRequestService.Department(i.path("code").asString(""),i.path("name").asString(),"HEAD".equals(i.path("role").asString(""))));
+    out.add(new StockRequestService.Department(i.path("code").asString(""),i.path("name").asString(),i.hasNonNull("nameFr")?i.path("nameFr").asString():null,"HEAD".equals(i.path("role").asString(""))));
    return out;
   });
  }
@@ -63,9 +63,10 @@ public class HrPendingDecisions {
   return read("/api/v1/hr/staff-directory",hrToken,MAX_DIRECTORY).map(items->{
    Map<UUID,String> out=new HashMap<>();
    for(JsonNode i:items){
-    String name=i.path("display_name").asString("").strip();
-    if(name.isEmpty()||!i.hasNonNull("user_ref"))continue;
-    try{out.put(UUID.fromString(i.path("user_ref").asString()),name);}catch(IllegalArgumentException notAnAccount){/* a person without a sign-in signs no paper */}
+    // HR writes its fields as displayName and userRef (its Db.row), like every other answer read here.
+    String name=i.path("displayName").asString("").strip();
+    if(name.isEmpty()||!i.hasNonNull("userRef"))continue;
+    try{out.put(UUID.fromString(i.path("userRef").asString()),name);}catch(IllegalArgumentException notAnAccount){/* a person without a sign-in signs no paper */}
    }
    return out;
   });

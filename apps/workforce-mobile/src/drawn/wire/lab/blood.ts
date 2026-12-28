@@ -60,12 +60,14 @@ const toTest = (x: R) => s(x.state) === 'RECEIVED' && n(x.screeningResults) === 
 const unitTags = (x: R) => [
   ...(s(x.state) === 'AVAILABLE' && x.expired !== true ? ['Available'] : []), ...(toTest(x) ? ['To test'] : []), ...(['QUARANTINED', 'RETURNED', 'RECEIVED'].includes(s(x.state)) ? ['Held'] : []), ...(x.expiringSoon === true || x.expired === true ? ['Expiring'] : []),
 ];
+/** The registry says the patient has died: a person releases the bag or answers the request, the list only says so. */
+const DEAD = (x: R, ctx: Ctx) => (x.patientDeceased === true ? say('Patient deceased|Patient décédé', ctx.lang) : '');
 async function unitRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
   const name = await patientNames(xs.map((x) => resv(x).patientRef), ctx.lang);
   return xs.map((x) => {
     const st = s(x.state) === 'RECEIVED' && n(x.screeningResults) > 0 ? TESTED : UNIT[s(x.state)] ?? UNIT.RECEIVED, who = resv(x).patientRef ? name(resv(x).patientRef) : '', last = ['ADMINISTERED', 'DISCARDED'].includes(s(x.state));
     return {
-      id: s(x.unitId), title: `${s(x.groupCode)} · ${say(label(PRODUCT, x.productCode), ctx.lang)}`, sub: join(s(x.unitRef), who, `${say('expires|périme', ctx.lang)} ${showDate(s(x.expiresAt), ctx.lang)}`),
+      id: s(x.unitId), title: `${s(x.groupCode)} · ${say(label(PRODUCT, x.productCode), ctx.lang)}`, sub: join(DEAD(resv(x), ctx), s(x.unitRef), who, `${say('expires|périme', ctx.lang)} ${showDate(s(x.expiresAt), ctx.lang)}`),
       status: resv(x).reactionOpen === true ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : x.expired === true && !last ? { label: 'Expired|Périmée', tone: 'bad' } : x.expiringSoon === true && s(x.state) === 'AVAILABLE' ? { label: 'Expires soon|Bientôt périmée', tone: 'warn' } : holdEnded(x) ? HOLD_ENDED : x.paymentHolds === true && s(x.state) === 'RESERVED' ? WAITS_PAYMENT : { label: st[0], tone: st[1] },
       tags: unitTags(x),
       facts: [
@@ -100,7 +102,7 @@ async function requestRows(xs: R[], ctx: Ctx): Promise<WireRow[]> {
   return xs.map((x) => {
     const st = REQUEST[s(x.status)] ?? REQUEST.REQUESTED;
     return {
-      id: s(x.requestId), title: name(x.patientRef), sub: join(`${n(x.units)} × ${say(label(PRODUCT, x.product), ctx.lang)}`, say(label(URGENCY, x.urgency), ctx.lang), when(x.requiredBy, ctx.lang)),
+      id: s(x.requestId), title: name(x.patientRef), sub: join(DEAD(x, ctx), `${n(x.units)} × ${say(label(PRODUCT, x.product), ctx.lang)}`, say(label(URGENCY, x.urgency), ctx.lang), when(x.requiredBy, ctx.lang)),
       urgent: ['EMERGENCY', 'URGENT'].includes(s(x.urgency)) && OPEN.includes(s(x.status)),
       status: s(x.urgency) === 'EMERGENCY' && s(x.status) === 'REQUESTED' ? { label: 'Emergency|Urgence vitale', tone: 'bad' } : { label: st[0], tone: st[1] }, tags: st[2] ? [st[2]] : [],
       facts: [

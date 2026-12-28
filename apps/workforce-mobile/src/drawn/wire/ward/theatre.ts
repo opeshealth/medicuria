@@ -1,7 +1,7 @@
 /** Theatre: today's list, booking, anaesthesia chart, instrument sets, sterilisation. */
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { activeOf, getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../../theatre/api';
+import { activeOf, DECEASED, getConfig, listCases, needsNewTime, type CaseRow, type ConfigRow } from '../../../theatre/api';
 import { getStaffDirectory } from '../../../ward/api';
 import type { Bi } from '../../spec';
 import { by, doc, int, missing, opens, findPatients, patientOptions, people, profile, rawOf, rows, say, sent, str, words, type Raw } from '../doctor/common';
@@ -36,7 +36,7 @@ async function cases(ctx: Ctx, states = OPEN, keep: (c: CaseRow) => boolean = ()
     const waits = needsNewTime(c), start = waits ? null : c.scheduledStart, room = waits ? '' : named('ROOM', c.roomCode);
     const s: [Bi, Tone] | undefined = waits ? ['Needs a new time|À reprogrammer', 'bad'] : STATE[c.state], surgeon = staff.find((x) => x.userRef?.toLowerCase() === c.surgeonId?.toLowerCase())?.displayName, ready = !['PROPOSED', 'BOOKED'].includes(c.state) || !!c.readinessConfirmed;
     return { id: c.caseId, title: who(c.patientRef).name, raw: { ...c, patientId: c.patientRef }, urgent: c.priority === 'EMERGENCY' && !['COMPLETED', 'CANCELLED'].includes(c.state), status: { label: s?.[0] ?? 'Open|Ouvert', tone: s?.[1] ?? 'plain' },
-      sub: join(named('PROCEDURE', c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), showDateTime(start, ctx.lang), room),
+      sub: join(c.patientDeceased === true && say(DECEASED, ctx), named('PROCEDURE', c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), showDateTime(start, ctx.lang), room),
       tags: [...(start ? ['Booked'] : []), ready ? 'Ready' : 'Not ready'],
       facts: [['Procedure|Intervention', named('PROCEDURE', c.procedureCode)], ['Side|Côté', SIDE[c.laterality] && say(SIDE[c.laterality], ctx)], ['Surgeon|Chirurgien', surgeon], ['Room|Salle', room],
         ['Time|Heure', [showDateTime(start, ctx.lang), start && showTime(c.scheduledEnd, ctx.lang)].filter(Boolean).join(' – ')], ['Urgency|Urgence', URGENCY[c.priority] && say(URGENCY[c.priority], ctx)], ['Record number|N° de dossier', recordNo(str(c.patientRef).toLowerCase())], ['Age and sex|Âge et sexe', who(c.patientRef).line], ['Needs|Besoins', c.resourceNeeds]] };
@@ -48,7 +48,7 @@ const inState = (...s: string[]) => (row: WireRow) => s.includes(str(rawOf(row).
 const listPaper = doc(async (ctx) => {
   const r = await cases(ctx, OPEN, today), fact = (x: WireRow, l: string) => str(x.facts?.find(([k]) => k.startsWith(`${l}|`))?.[1]);
   return { facts: [['Date', showDate(hospitalToday(), ctx.lang)], ['Operations|Interventions', r.length]], head: ['Time|Heure', 'Patient', 'Procedure|Intervention', 'Surgeon|Chirurgien', 'Step|Étape'],
-    lines: r.map((x) => [needsNewTime(x.raw as CaseRow) ? '' : showTime(str(rawOf(x).scheduledStart), ctx.lang), x.title, join(fact(x, 'Procedure'), fact(x, 'Side'), fact(x, 'Room')), fact(x, 'Surgeon'), say(x.status!.label, ctx)]) };
+    lines: r.map((x) => [needsNewTime(x.raw as CaseRow) ? '' : showTime(str(rawOf(x).scheduledStart), ctx.lang), x.title, join((x.raw as CaseRow).patientDeceased === true && say(DECEASED, ctx), fact(x, 'Procedure'), fact(x, 'Side'), fact(x, 'Room')), fact(x, 'Surgeon'), say(x.status!.label, ctx)]) };
 });
 
 /** An empty list says what the hospital must set up first. */

@@ -122,7 +122,7 @@ function useDialog(onClose:()=>void){
 }
 export function Drawer({title,onClose,children}:{title:string;onClose:()=>void;children:ReactNode}){
  const tr=useTr();const box=useDialog(onClose);
- return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <div id="veil" style={{display:"block",zIndex:"var(--layer-modal)"/* above the bar at the top, which hid the title and Close */}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div id="box" className="page cx" role="dialog" aria-modal="true" aria-label={title} ref={box}>
    <div className="ch"><h2>{title}</h2><button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{tr("Close","Fermer")}</span></button></div>
    {children}

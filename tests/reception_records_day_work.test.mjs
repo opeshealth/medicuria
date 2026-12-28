@@ -10,10 +10,11 @@ const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const app=createRequire(path.join(root,"apps/web/package.json"));
 const {JSDOM}=app("jsdom"),ts=app("typescript");
 const dom=new JSDOM("<!doctype html><body></body>",{url:"https://hospital.test/workforce"});
+globalThis.ResizeObserver=class{observe(){}disconnect(){}};   // the print preview follows the width of its window
 for(const k of ["window","document","HTMLElement","Element","Node","Event","MouseEvent","HTMLInputElement","HTMLDialogElement"])globalThis[k]=dom.window[k]??dom.window;
 globalThis.FormData=dom.window.FormData;globalThis.window=dom.window;globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 Object.defineProperty(globalThis,"navigator",{value:dom.window.navigator,configurable:true});
-dom.window.Element.prototype.scrollTo=function(){};
+dom.window.Element.prototype.scrollTo=function(){};for(const k of ["addEventListener","removeEventListener","dispatchEvent"])globalThis[k]=dom.window[k].bind(dom.window);
 dom.window.HTMLDialogElement.prototype.showModal=function(){this.open=true;};dom.window.HTMLDialogElement.prototype.close=function(){this.open=false;};
 const React=app("react"),{createRoot}=app("react-dom/client"),{act}=React,h=React.createElement;
 const cache=new Map();
@@ -144,7 +145,8 @@ test("the free times of the day are offered; a read that failed is never called 
  assert.deepEqual([...p.host.querySelectorAll('select[aria-label="New time"] option')].map(o=>o.value),["","09:00","09:30"],"hospital time, not UTC");
  assert.equal(Date.parse(seen[0].get("to"))-Date.parse(seen[0].get("from")),86400000,"one hospital day, so 100 slots are enough");
  await p.close();fail=true;
- for(const [lang,words] of [["en",/free times could not be read/i],["fr",/heures libres n’ont pas pu être lues/i]]){const q=await mount(form(lang));assert.match(q.host.textContent,words);assert.ok(q.host.querySelector("[data-times-retry]"));await q.close();}
+ for(const [lang,words] of [["en",/free times could not be read/i],["fr",/heures libres n’ont pas pu être lues/i]]){const q=await mount(form(lang));await new Promise(done=>setTimeout(done,900));await settle();   // the read is asked once more before it is called failed
+ assert.match(q.host.textContent,words);assert.ok(q.host.querySelector("[data-times-retry]"));await q.close();}
 });
 test("a corrected phone replaces the old one, and the newest number is the one shown",async()=>{
  const {phoneOf,isoOf}=load(OFFICE+"ReceptionPages.tsx"),c=(attributeId,code,value)=>({attributeId,kind:"CONTACT",code,fields:{value},createdAt:""});
@@ -208,6 +210,7 @@ test("a merge names both patients and the work still open, and is approved with 
 test("a merge is not approved while one of the two patients cannot be read",async()=>{
  const p=await register("merge-approval-and-history",url=>url.includes(B.patient)&&url.includes("/read/")?{status:503,body:{error:"unavailable"}}:who(url)??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:null));
  await settle();await press(button(p.host.querySelector("tbody"),/Approve/));await settle();
+ await new Promise(done=>setTimeout(done,900));await settle();   // the read is asked once more before it is called failed
  assert.ok(p.host.querySelector('#box button[type="submit"]').disabled);assert.match(p.host.querySelector("#box").textContent,/could not be read/);
  await p.close();
 });
@@ -260,8 +263,10 @@ test("before a merge is approved, what the closed record holds is said in number
  const {readHeld,heldWords}=load(web+"lib/registry/merge-work.ts");
  answer=url=>url.includes("billing-and-cashier")?{body:{OPEN_BILL:2,DEPOSIT:0}}:url.includes("scheduling")?{body:{APPOINTMENT:1,WAITING_PLACE:0}}:url.includes("insurance")?{status:403,body:{error:"permission_denied"}}:{body:{}};
  const held=await readHeld(B.patient);
- assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not read: insurance, pharmacy\./);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non lu : assurance, pharmacie\./);
- answer=()=>null;const none=heldWords(await readHeld(B.patient),"en");assert.match(none,/^Not read: billing, appointments, insurance, pharmacy\.$/,"silence is never called nothing");
+ assert.match(heldWords(held,"en"),/2 open bill, 1 appointment\..*Not checked, because your job may not see these areas: insurance\. Ask these services.*Not read: pharmacy, blood bank, theatre, transport, referrals\.$/);assert.match(heldWords(held,"fr"),/2 facture ouverte, 1 rendez-vous\..*Non vérifié, car votre poste n’y a pas accès : assurance\. Demandez.*Non lu : pharmacie, banque de sang, bloc opératoire, transport, références\.$/);
+ answer=()=>({status:403,body:{error:"capability_denied"}});const refused=heldWords(await readHeld(B.patient),"en");assert.match(refused,/^Not checked, because your job may not see these areas: billing, .*referrals\. Ask/);assert.doesNotMatch(refused,/was found|Not read/);
+ answer=()=>({status:403,body:{error:"workforce_shift_inactive"}});assert.match(heldWords(await readHeld(B.patient),"en"),/^Not read: billing/,"off shift is not a missing right");
+ answer=()=>null;const none=heldWords(await readHeld(B.patient),"en");assert.match(none,/^Not read: billing, appointments, insurance, pharmacy, blood bank, theatre, transport, referrals\.$/,"silence is never called nothing");
  answer=url=>who(url)??(url.includes("merge-queue")?{body:{merges:[merge],unmerges:[]}}:url.includes("billing-and-cashier")?{body:{OPEN_BILL:1,DEPOSIT:1}}:null);
  const p=await mount(h(load(web+"components/records/RecordsScreen.tsx").RecordsScreen,{screen:"merge-approval-and-history",role:"records"}));await settle();
  await press(button(p.host.querySelector("tbody"),/Approve/));await settle();
@@ -285,4 +290,169 @@ test("the desk asks for Health ID links only when the job holds the right",async
  const src=read(web+"components/dashboards/office/ReceptionPages.tsx");
  assert.equal((src.match(/health-id-links\?patientRef=/g)??[]).length,2);
  assert.match(src,/may\?"\/api\/programmes\/proxy\/identity\/health-id-links/);assert.match(src,/if\(!idKey\|\|!mayHid\)return;/);
+});
+test("the waiting list adds a patient once, gives a free time and removes with a reason",async()=>{
+ const service=id(3,1),slot=id(4,1),sent=[];let lost=true;
+ const place=(n,status)=>({id:id(6,n),status,version:2,patient_ref:A.patient,resource_id:service,priority:5,preferred_from:new Date().toISOString(),preferred_until:new Date(Date.now()+9*86400000).toISOString()});
+ answer=(url,init)=>{const w=who(url);if(w)return w;
+  if(init?.method==="POST"){sent.push({url,body:init.body?JSON.parse(init.body):null,key:new Headers(init.headers).get("idempotency-key")});
+   if(url.includes("identity-proof/"))return {body:{token:"t"}};
+   if(url.includes("patient-proofs"))return {body:{proofId:id(7,sent.length),patientRef:A.patient}};
+   if(/waitlist$/.test(url)&&lost){lost=false;return {status:503,body:{error:"unavailable"}};}
+   return {body:{id:id(8,1),status:"WAITING",version:1}};}
+  if(url.includes("my-capabilities"))return {body:{capabilities:["patient:read"]}};
+  if(url.includes("waitlist/page"))return {body:{items:[place(1,"WAITING"),place(2,"OFFERED"),place(3,"BOOKED"),place(4,"CANCELLED")]}};
+  if(url.includes("/availability"))return {body:{slots:[{slotId:slot,startsAt:new Date(Date.now()+86400000).toISOString()}]}};
+  if(url.includes("identity-proof-settings"))return {body:{evidenceKinds:"DOCUMENT,GUARDIAN",documentTypes:"NATIONAL_ID"}};
+  return {body:{items:[]}};};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.waitlist,env={lang:"en",signal:new AbortController().signal},got=await c.list(env);
+ assert.deepEqual(got.rows.map(r=>r.state),["NEW","SENT","OK","CLOSED"],"a booked patient no longer waits");
+ assert.equal(got.mayCreate,false,"no button for a job that may not check who the patient is");
+ const free=await c.actCheck.a0(got.rows[0],"en",env);
+ assert.deepEqual(free.fields.find(f=>f.k==="slot").vals,[slot]);
+ assert.equal((await c.acts.a0(got.rows[0],{slot,answer:"2027-01-05"},id(9,1))).ok,true);
+ assert.deepEqual(sent.at(-1).body,{expectedVersion:2,slotId:slot,expiresAt:"2027-01-05T22:59:00.000Z"});
+ assert.equal((await c.acts.a2(got.rows[0],{reasonCode:"PATIENT_REQUEST"},id(9,2))).ok,true);
+ assert.deepEqual(sent.at(-1).body,{expectedVersion:2,reasonCode:"PATIENT_REQUEST"});
+ sent.length=0;
+ const v={patient:A.patient,identity:"GUARDIAN:MOTHER",f1:service,f2:"5",f3:"2027-01-04",until:"2027-01-10"};
+ assert.equal((await c.create(v,id(9,3))).ok,false,"the answer was lost");
+ assert.equal((await c.create(v,id(9,3))).ok,true);
+ const adds=sent.filter(x=>/waitlist$/.test(x.url));
+ assert.equal(adds.length,2);assert.deepEqual(adds[0],adds[1],"the second try is the same request");
+ assert.equal(sent.filter(x=>x.url.includes("identity-proof/")).length,1,"one check of identity");
+});
+test("a slot is made on the hospital's clock and is not offered without the right",async()=>{
+ const sent=[];
+ answer=(url,init)=>{if(init?.method==="POST"){sent.push({url,body:JSON.parse(init.body)});return url.includes("recurrence")?{body:{slotsCreated:0}}:{body:{id:id(1,1),version:1}};}
+  if(url.includes("reception-publish-settings"))return {body:{viewerMayPublish:false,viewerMayBlock:false}};
+  return {body:{items:[{id:id(6,1),status:"OPEN",version:1,starts_at:"2027-01-04T07:00:00Z",ends_at:"2027-01-04T08:00:00Z"}]}};};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.availability;
+ const got=await c.list({lang:"en",signal:new AbortController().signal});
+ assert.equal(got.mayCreate,false);assert.equal(got.rows[0].stepsOf,"NONE","closing a slot is another right");
+ const v={f0:id(3,1),day:"2027-01-04",f2:"08:00",f3:"09:00",repeat:"ONCE",until:""};
+ assert.equal((await c.create(v,id(9,4))).ok,true);
+ assert.deepEqual(sent[0].body,{resourceId:id(3,1),startsAt:"2027-01-04T07:00:00.000Z",endsAt:"2027-01-04T08:00:00.000Z"});
+ assert.equal((await c.create({...v,f3:"08:00"},id(9,5))).error,"end_after_start");
+ assert.equal((await c.create({...v,repeat:"WEEK",until:"2027-02-01"},id(9,6))).error,"no_slot_made","nothing made is never called saved");
+ assert.deepEqual([sent[1].body.daysOfWeek,sent[1].body.durationMinutes],[[1],60]);
+ assert.equal((await c.create({f0:"Dr"},id(9,7))).error,"choices_not_read");
+});
+test("a yes after the identity check ended asks for a new check, on the same page, and then books",async()=>{
+ const sent=[];let live=false;
+ const waiting={id:id(6,1),status:"OFFERED",version:2,patient_ref:A.patient,resource_id:id(3,1),priority:5,created_at:"2026-12-20T08:00:00Z"};
+ answer=(url,init)=>{const w=who(url);if(w)return w;
+  if(init?.method==="POST"){sent.push(url);
+   if(url.includes("identity-proof/"))return {body:{token:"t"}};
+   if(url.includes("patient-proofs")){live=true;return {body:{proofId:id(7,1),patientRef:A.patient}};}
+   return live?{body:{id:id(8,1),status:"BOOKED",version:3}}:{status:409,body:{error:"evidence_unavailable"}};}
+  if(url.includes("my-capabilities"))return {body:{capabilities:["patient:identity-proof"]}};
+  if(url.includes("identity-proof-settings"))return {body:{evidenceKinds:"GUARDIAN"}};
+  if(url.includes("waitlist/page"))return {body:{items:[waiting]}};
+  return {body:{items:[]}};};
+ const {RecordsScreen}=load(web+"components/records/RecordsScreen.tsx");
+ const p=await mount(h(RecordsScreen,{screen:"waitlist",recordId:waiting.id,role:"clerk"}));await settle();
+ await press(button(p.host,/Patient accepts/));await settle();
+ assert.equal(sent.length,1);
+ const pick=[...document.querySelectorAll("select")].find(s=>/Came with: Mother/.test(s.textContent));
+ assert.match(document.body.textContent,/no longer valid/);await change(pick,[...pick.options].find(o=>/Mother/.test(o.textContent)).value);
+ await press([...document.querySelectorAll("form button,dialog button,[role=dialog] button")].find(b=>/Patient accepts/.test(b.textContent)));await settle();
+ assert.deepEqual(sent.slice(1).map(u=>/identity-proof|patient-proofs|accept/.exec(u)[0]),["identity-proof","patient-proofs","accept"]);
+ await p.close();
+});
+test("the waiting list offers only the steps the service allows, and says why a repeat is refused",async()=>{
+ let rights={viewerMayOffer:false,viewerMayAccept:false,viewerMayWaitlist:false};
+ answer=url=>url.includes("reception-publish-settings")?{body:rights}:url.includes("my-capabilities")?{body:{capabilities:["patient:identity-proof"]}}
+  :url.includes("waitlist/page")?{body:{items:[{id:id(6,1),status:"OFFERED",version:2}]}}:{body:{items:[]}};
+ const c=load(web+"components/records/connections-21.ts").CONNS_21.waitlist,env={lang:"en",signal:new AbortController().signal};
+ let got=await c.list(env);assert.deepEqual([got.mayCreate,got.rows[0].without],[false,["a0","expire","accept","a2"]]);
+ rights={};got=await c.list(env);assert.deepEqual([got.mayCreate,got.rows[0].without],[true,undefined],"a service that does not say: it decides");
+ const {refusal}=load(web+"components/support-clinics/register/http.ts");
+ for(const code of ["invalid_recurrence","evidence_unavailable"])for(const lang of ["en","fr"])assert.doesNotMatch(refusal(code,lang),new RegExp(code));
+});
+test("the patient at the desk is shown with the appointments and visits",async()=>{
+ answer=url=>{const w=who(url);if(w)return w;
+  if(url.includes("appointments/page")&&url.includes(A.patient))return {body:{items:[{id:id(5,1),status:"CONFIRMED",version:1,starts_at:"2027-01-04T08:00:00Z",patient_ref:A.patient,resource_code:"GENERAL_MEDICINE"}]}};
+  if(url.includes("earlier-visits"))return {body:{followUpDays:14,visits:[{pointId:id(9,1),endedAt:"2026-12-20T09:00:00Z",paymentState:"PAID"}]}};
+  return {body:{items:[]}};};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({params:{patient:A.patient}})}));await settle();await settle();
+ const part=p.host.querySelector("[data-reception-visits]");
+ assert.ok(part);assert.match(part.textContent,/04\/01\/2027/);assert.match(part.textContent,/Consultation ended/);
+ await p.close();
+});
+test("an arrival that still waits from an earlier day is never called today's, and arrivals not read are not \"no visit\"",async()=>{
+ answer=url=>who(url)??{body:{items:[]}};
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const old={arrivalId:id(4,1),pointId:id(9,1),serviceDay:"2026-12-20",queueNumber:12,channel:"GATE",identified:true,patientId:A.patient,declaredName:"Old Ticket",answers:[],state:"REGISTERED",admission:"AWAITING_TRIAGE",queueState:null,revision:1,recordedAt:"2026-12-20T08:00:00Z"};
+ const fresh={...old,arrivalId:id(4,2),serviceDay:"2026-12-23",queueNumber:3,patientId:B.patient,declaredName:"New Ticket",recordedAt:"2026-12-23T08:00:00Z"};
+ const day={kind:"ready",day:{serviceDay:"2026-12-23",arrivals:[old,fresh],points:[]}};
+ let p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({day,params:{patient:A.patient}})}));await settle();await settle();
+ let text=p.host.querySelector("[data-reception-visits]").textContent;
+ assert.match(text,/20\/12\/2026/);assert.doesNotMatch(text,/Today/);await p.close();
+ p=await mount(h(ReceptionPage,{page:"patients",ctx:ctx({day:{kind:"failed"},params:{patient:A.patient}})}));await settle();await settle();
+ text=p.host.querySelector("[data-reception-visits]").textContent;
+ assert.doesNotMatch(text,/no visit today/);assert.match(text,/Today: /);await p.close();
+ p=await mount(h(ReceptionPage,{page:"arrivals",ctx:ctx({day})}));await settle();
+ assert.match(p.host.textContent,/Old Ticket/,"the list on the screen keeps who still waits");
+ await press(p.host.querySelector('[data-reception-print="register"]'));await settle();
+ const {createObjectURL,revokeObjectURL}=URL;let file;URL.createObjectURL=x=>{file=x;return "blob:x";};URL.revokeObjectURL=()=>{};
+ try{await press(document.querySelector("[data-print-export]"));}finally{Object.assign(URL,{createObjectURL,revokeObjectURL});}
+ const all=await file.text();
+ assert.match(all,/New Ticket/);assert.doesNotMatch(all,/Old Ticket/,"the register of the day holds the arrivals of the day");
+ await p.close();
+});
+test("a reason the hospital added is read in the reader's language",async()=>{
+ answer=url=>url.includes("arrivals/settings")?{body:{queueRemoveReasons:[{code:"OTHER_HOSPITAL",en:"Sent to another hospital",fr:"Envoyé vers un autre hôpital"}]}}:who(url)??{body:{items:[]}};
+ for(const f of [...cache.keys()])if(/use-hospital-words|ReceptionPages/.test(f))cache.delete(f);// the words are kept for a minute
+ const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+ const gone={arrivalId:id(4,3),pointId:id(9,1),serviceDay:"2026-12-23",queueNumber:4,channel:"GATE",identified:false,patientId:null,declaredName:"Gone",answers:[],state:"CANCELLED",admission:null,queueState:null,revision:2,recordedAt:"2026-12-23T08:00:00Z",removalReason:"Sent to another hospital"};
+ const p=await mount(h(ReceptionPage,{page:"arrivals",ctx:{...ctx({day:{kind:"ready",day:{serviceDay:"2026-12-23",arrivals:[gone],points:[]}}}),lang:"fr"}}));await settle();
+ if(!/Envoyé vers/.test(p.host.textContent)){await press([...p.host.querySelectorAll("tbody tr")][0]);await settle();}
+ assert.match(p.host.textContent,/Envoyé vers un autre hôpital/);assert.doesNotMatch(p.host.textContent,/Sent to another hospital/);
+ await p.close();
+});
+test("the reception gives a visitor pass only with the right, and shows its code",async()=>{
+ for(const allowed of [false,true]){
+  const sent=[];for(const f of [...cache.keys()])if(/ActionButton|ReceptionPages/.test(f))cache.delete(f);// the rights are kept for a minute
+  answer=(url,init)=>{if(url.includes("/api/hr/capabilities"))return {body:{granted:allowed?["m24:visitor_issue"]:[]}};
+   if(url.includes("visitors/passes")){if(init?.method==="POST"){sent.push(JSON.parse(init.body));return {body:{id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",phone:null,wardLabel:"Ward A",validFrom:"2027-01-04T08:00:00Z",validUntil:"2027-01-04T10:00:00Z",status:"ISSUED"}};}
+    return {body:{items:[],maxHours:2}};}
+   return {body:{items:[]}};};
+  const {ReceptionPage}=load(OFFICE+"ReceptionPages.tsx");
+  const p=await mount(h(ReceptionPage,{page:"arrivals",ctx:ctx({day:{kind:"ready",day:{arrivals:[],points:[]}}})}));await settle();
+  const open=p.host.querySelector("[data-reception-visitor-pass]");
+  assert.equal(!!open,allowed);
+  if(allowed){await press(open);const form=p.host.querySelector('[data-reception-form="visitor-pass"]');
+   assert.equal(form.querySelector('input[type="number"]').value,"2","never longer than the hospital allows");
+   await change(form.querySelector("input"),"A Visitor");await press(p.host.querySelector("[data-reception-give-pass]"));
+   assert.equal(sent.length,1);assert.equal(sent[0].visitorName,"A Visitor");assert.ok(document.querySelector("[data-print-preview]"),"the pass opens in the print preview");
+   const rows=load(web+"components/gate/visitor-pass.ts").passSheet({id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",validFrom:"2027-01-04T08:00:00Z",validUntil:"2027-01-04T10:00:00Z"})("en").rows;assert.equal(rows[0][1],"ABCD-1234","the code is the first line of the paper");}
+  await p.close();
+ }
+});
+test("the gate cancels a pass and keeps the list of people not allowed in; without the right neither is offered",async()=>{
+ const pass={id:id(1,1),code:"ABCD-1234",visitorName:"A Visitor",phone:null,wardLabel:"Ward A",validFrom:"2026-12-01T08:00:00Z",validUntil:"2099-01-04T10:00:00Z",status:"ISSUED"};
+ for(const allowed of [false,true]){
+  const sent=[];for(const f of [...cache.keys()])if(/ActionButton|GateHome/.test(f))cache.delete(f);
+  answer=(url,init)=>{if(url.includes("/api/hr/capabilities"))return {body:{granted:allowed?["m24:visitor_issue","m24:visitor_block"]:[]}};
+   if(init?.method==="POST"){sent.push({url,body:init.body?JSON.parse(init.body):null});return {body:{}};}
+   if(url.includes("visitors/on-site"))return {body:{items:[]}};
+   if(url.includes("visitors/passes"))return {body:{items:[pass],maxHours:3}};
+   if(url.includes("visitors/blocked"))return {body:{items:[{id:id(2,2),name:"Not Allowed",phone:null,reason:"Theft"}]}};
+   return {body:{items:[]}};};
+  const {GateHome}=load(web+"components/gate/GateHome.tsx"),p=await mount(h(GateHome,{user:"Test"}));await settle();
+  await press(button(p.host,/^Open$/));
+  for(const words of [/Cancel pass/,/Add a person/,/^Remove$/])assert.equal(!!button(p.host,words),allowed,String(words));
+  if(allowed){
+   await press(button(p.host,/^Remove$/));assert.equal(sent.length,0,"it asks first");
+   await press([...document.querySelectorAll("[role=dialog] button")].find(b=>/^Remove$/.test(b.textContent)));
+   assert.match(sent.at(-1).url,/visitors\/blocked\/[0-9a-f-]{36}\/remove/);
+   await press(button(p.host,/Cancel pass/));
+   await change(document.querySelector('[role=dialog] [name="reason"]'),"Visit called off");
+   await act(async()=>document.querySelector("[role=dialog] form").dispatchEvent(new dom.window.Event("submit",{bubbles:true,cancelable:true})));await settle();
+   assert.match(sent.at(-1).url,/passes\/[0-9a-f-]{36}\/revoke/);assert.equal(sent.at(-1).body.reason,"Visit called off");
+  }
+  await p.close();
+ }
 });

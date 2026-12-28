@@ -56,7 +56,7 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
  const [carry,setCarry]=useState<Carry>({});
  const [newQueueIds,setNewQueueIds]=useState<string[]>([]);
  const [queueTick,setQueueTick]=useState(0);
- const seenQueueRef=useRef<Set<string>|null>(null);
+ const seenQueueRef=useRef<Set<string>|null>(null);const queueBusy=useRef(false);
  // The caller's billing permissions (null until read, or when they cannot be read).
  const [perms,setPerms]=useState<string[]|null>(null);
  useEffect(()=>{
@@ -78,9 +78,11 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
  const atDesk=tab==="S04";
  useEffect(()=>{
   if(!atDesk)return;
-  const ctl=new AbortController();
+  const ctl=new AbortController();queueBusy.current=true;
   void call<{total?:number;items?:QueueRow[]}>("GET","worklists/unpaid",{signal:ctl.signal,query:{limit:50}}).then(r=>{
-   if(ctl.signal.aborted||!r.ok||!r.data)return;
+   if(ctl.signal.aborted)return;
+   queueBusy.current=false;
+   if(!r.ok||!r.data)return;
    const items=Array.isArray(r.data.items)?r.data.items:[];
    const currentIds=new Set(items.map(i=>i.rowId??i.invoiceId));
    if(seenQueueRef.current===null){
@@ -104,7 +106,8 @@ function Pages({initial,embed=false}:{initial:Tab;embed?:boolean}){
  },[queueTick,atDesk]);
 
  const refreshQueue=useCallback(()=>setQueueTick(n=>n+1),[]);
- useAutoRefresh(refreshQueue,atDesk,4000);
+ // A slow answer is waited for: starting again every 4 seconds would stop each one before it arrives.
+ useAutoRefresh(()=>{if(!queueBusy.current)refreshQueue();},atDesk,4000);
  useEffect(()=>{
   return onQueueChanged(()=>refreshQueue());
  },[refreshQueue]);

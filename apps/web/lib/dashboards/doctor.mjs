@@ -1,5 +1,7 @@
 import {shownPatientNumber} from "../registry/patient-number.mjs";
 import {dayWindow} from "./office.mjs";
+import {consentUnanswered} from "../triage/consent-unanswered.mjs";
+import {FINDING_WORDS,findingState} from "../imaging/finding-state.mjs";
 // Doctor / clinician role home (G-S04, UIUX v1.1 pattern H): urgent exceptions, quick actions, then worklists with real rows.
 // Every row comes from an existing authorised same-origin BFF read; each service re-authorises and limits the answer to the
 // verified clinician's care scope. Nothing here invents a patient, a count or a hospital value. A read that fails, is refused or
@@ -21,7 +23,7 @@ export const camelKeys=r=>r&&typeof r==="object"?Object.fromEntries(Object.entri
 const arr=(body,key)=>Array.isArray(body)?body:body&&typeof body==="object"&&Array.isArray(body[key])?body[key]:null;
 
 /** The most rows each list of its service answers (laboratory, imaging, medication). A list this long may leave rows out, and the page says so. */
-export const LIST_LIMITS=Object.freeze({labResults:500,labCritical:200,imagingResults:200,imagingRequests:200,medication:200});
+export const LIST_LIMITS=Object.freeze({labResults:500,labCritical:200,imagingResults:200,imagingCritical:200,imagingRequests:200,medication:200,blood:200});
 /** Which of these lists (name: number of rows read, null when unread) came back full. */
 export const fullLists=counts=>Object.keys(counts).filter(k=>LIST_LIMITS[k]!==undefined&&counts[k]!==null&&counts[k]>=LIST_LIMITS[k]);
 
@@ -29,6 +31,9 @@ export const fullLists=counts=>Object.keys(counts).filter(k=>LIST_LIMITS[k]!==un
 export const labVersion=r=>isId(r?.newestUnreported)?r.newestUnreported.toLowerCase():isId(r?.latestReportId)?r.latestReportId.toLowerCase():null;
 /** A validated or outside result of the order is not in a released report yet. A service that does not name the reports says nothing, so neither does the page. */
 export const labUnreleased=r=>!!r&&"latestReportId" in r&&(!isId(r.latestReportId)||isId(r.newestUnreported));
+
+/** Said beside a value the laboratory validated and has not released, or that it corrected after the report the doctor read. */
+export const NOT_RELEASED=Object.freeze({en:"Not released yet",fr:"Pas encore libéré"});
 
 /** The hospital's calendar day as an ISO window the services accept; the computer's own day until the hospital's time zone is known. */
 export function localDay(now=new Date(),zone){
@@ -65,6 +70,16 @@ const P={
   // Both spellings are read, so a result is never lost to its field names.
   const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
   return items.filter(r=>r&&isId(r.requestId)&&isId(r.patientId)).map(r=>({id:r.versionId??r.requestId,sourceId:r.requestId.toLowerCase(),versionRef:isId(r.versionId)?r.versionId.toLowerCase():null,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.verifiedAt),critical:r.criticalFinding===true}));
+ },
+ // Open alerts on critical findings (M12 critical-alerts). The alert is raised when the radiologist submits the report, before a second person verifies it;
+ // the results list names verified reports only. One row for each examination: its newest alert.
+ imagingCritical(body){
+  const items=arr(body,"items")?.map(camelKeys);if(!items)return null;
+  const seen=new Set();
+  return items.filter(r=>r&&isId(r.alertId)&&isId(r.requestId)&&isId(r.patientId)&&r.status!=="ACKNOWLEDGED").sort((a,b)=>(Date.parse(b.raisedAt??"")||0)-(Date.parse(a.raisedAt??"")||0))
+   .filter(r=>!seen.has(r.requestId.toLowerCase())&&!!seen.add(r.requestId.toLowerCase()))
+   .map(r=>({id:r.alertId,sourceId:r.requestId.toLowerCase(),versionRef:isId(r.reportVersionId)?r.reportVersionId.toLowerCase():null,patientId:r.patientId.toLowerCase(),procedure:str(r.procedureDisplay),modality:str(r.modalityCode),at:time(r.raisedAt),
+    critical:true,notVerified:r.reportStatus!=="VERIFIED",finding:findingState(r),escalated:!!r.escalatedAt}));
  },
  notes(body){
   const items=arr(body,"items");if(!items)return null;
@@ -114,6 +129,8 @@ export const SOURCES=Object.freeze([
  {id:"labCritical",module:"M11",url:()=>"/api/lab/proxy/critical/open",parse:P.labCritical,target:"M11-S08"},
  {id:"labResults",module:"M11",url:()=>"/api/lab/proxy/orders/status/WITH_RESULTS",parse:P.labResults,target:"M11-S09"},
  {id:"imagingResults",module:"M12",url:()=>"/api/imaging/proxy/worklists/results",parse:P.imagingResults,target:"M12-S07"},
+ // A critical finding whose report nobody verified yet: it opens in the Results inbox, where the alert is acknowledged.
+ {id:"imagingCritical",module:"M12",url:()=>"/api/imaging/proxy/critical-alerts?state=open",parse:P.imagingCritical,target:"M11-S08"},
  {id:"notes",module:"M05",url:()=>"/api/clinical/notes/awaiting-signature?page=0&size=25",parse:P.notes,target:"M05-S04"},
  {id:"medication",module:"M08",url:()=>"/api/medication/proxy/worklist",parse:P.medication,target:"M08-S01"},
  {id:"reassessment",module:"M08",url:()=>"/api/medication/proxy/queue",parse:P.medication,target:"M08-S07"},
@@ -131,7 +148,7 @@ export function selectSources(statuses){return SOURCES.filter(s=>navigable(statu
 
 /** The lists each page draws. The home and "Notes to sign" read only these; undefined (the full worklists) reads every list. */
 export const VIEW_SOURCES=Object.freeze({
- home:Object.freeze(["clinic","labCritical","labResults","imagingResults","medication","referrals","triage","alerts"]),
+ home:Object.freeze(["clinic","labCritical","labResults","imagingResults","imagingCritical","medication","referrals","triage","alerts"]),
  notes:Object.freeze(["notes"]),
  lists:undefined,
 });
@@ -198,7 +215,7 @@ export function patientNeeds(data,patients=[]){
  const add=(need,r)=>{if(r.patientId&&isId(r.patientId))rows.push({need,...r});};
  for(const a of data.clinic??[])if(a.status==="ARRIVED")add("waiting",{key:"clinic:"+a.id,patientId:a.patientId,screen:"M02-S03",urgent:false,at:a.startsAt,detail:"ARRIVED"});
  for(const c of data.triage??[])if(c.stage!=="CLOSED"&&c.stage!=="HANDED_OVER")add("waiting",{key:"triage:"+c.id,patientId:c.patientId,caseId:c.id,screen:"M03-S03",urgent:c.emergency||c.safetyHold||c.escalated,at:c.arrivedAt,detail:c.stage});
- for(const r of resultsToReview(data))add("results",{key:"result:"+r.source+":"+r.id,patientId:r.patientId,screen:r.source==="imaging"?"M12-S01":r.critical?"M11-S08":"M11-S09",orderId:r.source==="lab"&&!r.critical?r.id:undefined,urgent:r.critical,at:r.at,detail:r.source==="imaging"?"IMAGING":"LAB"});
+ for(const r of resultsToReview(data))add("results",{key:"result:"+r.source+":"+r.id,patientId:r.patientId,screen:r.source==="imaging"&&!r.notVerified?"M12-S01":r.critical?"M11-S08":"M11-S09",orderId:r.source==="lab"&&!r.critical?r.id:undefined,urgent:r.critical,at:r.at,detail:r.source==="imaging"?"IMAGING":"LAB"});
  for(const n of data.notes??[])add("sign",{key:"note:"+n.id,patientId:n.patientId,noteId:n.id,screen:"M05-S04",urgent:false,at:n.since,detail:n.kind});
  const reassess=new Set((data.reassessment??[]).map(o=>o.id));
  for(const o of data.reassessment??[])add("sign",{key:"order:"+o.id,patientId:o.patientId,orderId:o.id,screen:"M08-S07",urgent:o.openStop,at:o.at,detail:"REASSESS"});
@@ -221,9 +238,16 @@ export function notReviewed(labResults,reviewsBody){
   .flatMap(v=>[typeof v.versionRef==="string"?v.versionRef:"",...(typeof v.unchangedReportRef==="string"?[v.unchangedReportRef]:[])].map(version=>(v.sourceId+version).toLowerCase())));
  return labResults.filter(r=>!done.has(r.sourceId+(r.versionRef??"")));
 }
+/** The open imaging alerts the list of verified reports does not carry yet. An alert on a new version that waits for verification stays beside the earlier
+ * verified report: the two do not say the same. */
+export function openImagingAlerts(alerts,reports){
+ return (alerts??[]).filter(a=>!(reports??[]).some(r=>r.sourceId===a.sourceId&&(!a.notVerified||r.versionRef===a.versionRef)));
+}
+/** Said beside an imaging finding: its report was sent back or replaced, or nobody verified it yet. Null when there is nothing to say. */
+export const reportNote=(r,lang)=>r?.finding?FINDING_WORDS[lang][r.finding]:r?.notVerified?DOCTOR_TEXT[lang].reportNotVerified:null;
 /** Results to review, critical first, then oldest first (the longest-waiting result is reviewed first). */
-export function resultsToReview({labCritical,labResults,imagingResults}){
- const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).filter(r=>!r.readByColleague).map(r=>({...r,source:"lab"}))];
+export function resultsToReview({labCritical,labResults,imagingResults,imagingCritical}){
+ const rows=[...(labCritical??[]).map(r=>({...r,source:"lab"})),...openImagingAlerts(imagingCritical,imagingResults).map(r=>({...r,source:"imaging"})),...(imagingResults??[]).map(r=>({...r,source:"imaging"})),...(labResults??[]).filter(r=>!r.readByColleague).map(r=>({...r,source:"lab"}))];
  return rows.sort((a,b)=>Number(b.critical)-Number(a.critical)||(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 
@@ -243,7 +267,7 @@ export function urgentItems(data){
  const out=[];
  const add=(id,count,target)=>{if(count>0)out.push({id,count,target});};
  add("labCritical",(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status==="").length,"M11-S08");
- add("imagingCritical",(data.imagingResults??[]).filter(r=>r.critical).length,"M12-S01");
+ add("imagingCritical",(data.imagingResults??[]).filter(r=>r.critical).length+openImagingAlerts(data.imagingCritical,data.imagingResults).length,"M12-S01");
  add("obsCritical",(data.alerts??[]).filter(r=>r.kind==="CRITICAL"&&!r.acknowledged).length,"M06-S02");
  add("triageEscalated",(data.triage??[]).filter(r=>r.stage!=="CLOSED"&&(r.escalated||r.safetyHold||r.emergency)).length,"M03-S01");
  add("referralsUrgent",(data.referrals??[]).filter(r=>r.urgency==="EMERGENCY"&&!["CLOSED","CANCELLED","WITHDRAWN","ATTENDED","REJECTED"].includes(r.status)).length,"M16-S01");
@@ -253,7 +277,7 @@ export function urgentItems(data){
 
 /** Critical results not yet reviewed (open critical lab values and critical imaging findings), oldest first: the one critical alert of the home. */
 export function criticalResults(data){
- return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical)})
+ return resultsToReview({labCritical:(data.labCritical??[]).filter(r=>r.status==="OPEN"||r.status===""),imagingResults:(data.imagingResults??[]).filter(r=>r.critical),imagingCritical:openImagingAlerts(data.imagingCritical,data.imagingResults)})
   .sort((a,b)=>(Date.parse(a.at??"")||0)-(Date.parse(b.at??"")||0));
 }
 /** The home names at most this many critical results in "Needs attention", and this many lines in "Results ready". */
@@ -347,7 +371,7 @@ export function parseStages(body){
   investigations:waiting.filter(r=>r&&isId(r.patientId)&&Array.isArray(r.orders)).map(r=>({patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,
    orders:r.orders.filter(o=>o&&isId(o.orderId)).map(o=>({id:o.orderId.toLowerCase(),name:longText(o.name),at:time(o.orderedAt)}))})).filter(r=>r.orders.length>0),
   completed:done.filter(r=>r&&isId(r.entryId)&&isId(r.patientId)).map(r=>({entryId:r.entryId.toLowerCase(),patientId:r.patientId.toLowerCase(),encounterId:isId(r.encounterId)?r.encounterId.toLowerCase():null,endedAt:time(r.endedAt)})),
-  hidden:Number.isInteger(body.hidden)?body.hidden:0,partial:body.truncated===true||(Array.isArray(body.unavailable)&&body.unavailable.includes("imaging"))};
+  hidden:Number.isInteger(body.hidden)?body.hidden:0,unanswered:consentUnanswered(body),partial:body.truncated===true||(Array.isArray(body.unavailable)&&body.unavailable.includes("imaging"))};
 }
 /** One page of the laboratory's expected results (GET expected-results): the tests this doctor ordered or answers for that have no report yet. */
 export function parseExpected(body){
@@ -506,7 +530,7 @@ export const DOCTOR_TEXT=Object.freeze({
   attending:"Starting the consultation…",attendStale:"The queue changed before the consultation started, so nothing was recorded. It has been read again: try again.",
   attendRefused:"The consultation was not started: your role or consultation point does not allow it, or the patient is no longer waiting. Nothing was recorded.",
   attendNoReply:"No answer arrived, so it is not known whether the consultation started. Press again: it is never recorded twice.",handoffFailed:"The chart could not be opened for this session. Refresh and try again.",
-  criticalOne:"1 critical result awaiting review",criticalMany:"{n} critical results awaiting review",criticalDetail:"{name} – {what} requires your review.",criticalLabWhat:"Laboratory result (critical)",criticalImagingWhat:"Imaging finding (critical)",reviewResult:"Review result",
+  criticalOne:"1 critical result awaiting review",criticalMany:"{n} critical results awaiting review",criticalDetail:"{name} – {what} requires your review.",criticalLabWhat:"Laboratory result (critical)",criticalImagingWhat:"Imaging finding (critical)",reportNotVerified:"Report not verified yet",reviewResult:"Review result",
   counts:"Today's figures",countWaiting:"Waiting",countConsulting:"In consultation",countInvestigations:"Awaiting investigations",countResults:"Results to review",openCount:"Open the list",
   notYet:"Not available yet",investigationsNotYet:"Not available yet: no list of investigations awaiting results is connected.",
   attention:"Needs attention",attentionNone:"Nothing else needs your attention in the lists that could be read.",resultsReady:"Results ready",
@@ -552,7 +576,7 @@ export const DOCTOR_TEXT=Object.freeze({
   attending:"Démarrage de la consultation…",attendStale:"La file a changé avant le début de la consultation : rien n’a été enregistré. Elle a été relue : réessayez.",
   attendRefused:"La consultation n’a pas commencé : votre rôle ou votre point de consultation ne le permet pas, ou le patient n’attend plus. Rien n’a été enregistré.",
   attendNoReply:"La réponse n’est pas arrivée : on ne sait pas si la consultation a commencé. Appuyez de nouveau : elle n’est jamais enregistrée deux fois.",handoffFailed:"Le dossier n’a pas pu être ouvert pour cette session. Actualisez et réessayez.",
-  criticalOne:"1 résultat critique à lire",criticalMany:"{n} résultats critiques à lire",criticalDetail:"{name} – {what} à lire.",criticalLabWhat:"Résultat de laboratoire (critique)",criticalImagingWhat:"Résultat d’imagerie (critique)",reviewResult:"Lire le résultat",
+  criticalOne:"1 résultat critique à lire",criticalMany:"{n} résultats critiques à lire",criticalDetail:"{name} – {what} à lire.",criticalLabWhat:"Résultat de laboratoire (critique)",criticalImagingWhat:"Résultat d’imagerie (critique)",reportNotVerified:"Compte rendu pas encore validé",reviewResult:"Lire le résultat",
   counts:"Chiffres du jour",countWaiting:"En attente",countConsulting:"En consultation",countInvestigations:"Examens en cours",countResults:"Résultats à lire",openCount:"Ouvrir la liste",
   notYet:"Pas encore disponible",investigationsNotYet:"Pas encore disponible : aucune liste d’examens en attente de résultats n’est connectée.",
   attention:"À traiter",attentionNone:"Rien d’autre ne requiert votre attention dans les listes qui ont pu être lues.",resultsReady:"Résultats prêts",

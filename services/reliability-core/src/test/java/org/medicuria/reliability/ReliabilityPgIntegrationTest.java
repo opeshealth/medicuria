@@ -69,6 +69,15 @@ class ReliabilityPgIntegrationTest {
 
  // ------------------------------------------------------------------ service interruptions (V209)
  InterruptionService irq;
+ /** The warning about connections counts what the limit counts: the people and services connected, never the server's own processes. */
+ @Test void onlyRealConnectionsCountAgainstTheLimit()throws Exception{
+  String all="SELECT count(*) FROM pg_stat_activity",own=" WHERE backend_type<>'client backend'";
+  assertTrue(admin.queryForObject(all+own,Long.class)>0);
+  try(var held=runtimeDs.getConnection();var s=held.createStatement();var r=s.executeQuery(ServerHealth.CONNECTIONS_IN_USE)){
+   r.next();long used=r.getLong(1);
+   assertTrue(used>=1&&used<admin.queryForObject(all,Long.class),"used "+used);
+  }
+ }
  @Test void interruptionDeclareRestoreCloseIsAuditedIdempotentAndForwardOnly(){
   var declare=new InterruptionService.InterruptionDeclare("Lab system","Ward charts open offline","Paper lab request forms; enter results after restore",clock.instant().minusSeconds(600).toString());
   UUID cmd=k();
@@ -549,6 +558,9 @@ class ReliabilityPgIntegrationTest {
   assertEquals("permission_denied",code(()->fs.change(ops,k(),"signal_freshness_seconds",new FacilitySettings.Change(600,0L,"Slow link to the site"))));
   assertEquals("invalid_setting_value",code(()->fs.change(manager,k(),"signal_freshness_seconds",new FacilitySettings.Change(29,0L,"Slow link to the site"))));
   assertEquals("setting_order_invalid",code(()->fs.change(manager,k(),"latency_warn_ms",new FacilitySettings.Change(2001,0L,"Slow link to the site"))));
+  assertEquals("setting_order_invalid",code(()->fs.change(manager,k(),"memory_warn_pct",new FacilitySettings.Change(96,0L,"Slow link to the site"))));
+  assertEquals("setting_order_invalid",code(()->fs.change(manager,k(),"processor_crit_pct",new FacilitySettings.Change(70,0L,"Slow link to the site"))));
+  assertEquals(6L,setting(fs.view(ops),"backup_late_after_hours").get("value"));assertEquals(15L,setting(fs.view(ops),"backup_retry_minutes").get("value"));
   assertEquals("not_found",code(()->fs.change(manager,k(),"nothing",new FacilitySettings.Change(1,0L,"Slow link to the site"))));
   UUID s=service("set-api","CRITICAL",List.of());signal(s,"READINESS",1);clock.now=clock.now.plusSeconds(400);
   assertEquals("UNKNOWN",svc("set-api").get("health"));

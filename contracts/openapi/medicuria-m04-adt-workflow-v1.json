@@ -68,7 +68,7 @@
     ],
     "responses": {
      "200": {
-      "description": "Admissions, discharges, deaths and transfers out per ward in the window"
+      "description": "Admissions, discharges, deaths and transfers out per ward in the window. A bed released as ASSIGNED_IN_ERROR is no admission; it is counted in releasedInError only."
      },
      "400": {
       "description": "Malformed request, unknown field or caller-supplied scope header"
@@ -2464,6 +2464,11 @@
              ],
              "format": "uuid"
             },
+            "visitDoctorId": {
+             "type": "string",
+             "format": "uuid",
+             "description": "The responsible doctor of the visit, only when it is another one than responsibleDoctorId: the ward named another doctor beside the visit."
+            },
             "diet": {
              "type": "string",
              "maxLength": 200
@@ -2488,6 +2493,11 @@
              "format": "date-time"
             }
            }
+          },
+          "visitDoctorId": {
+           "type": "string",
+           "format": "uuid",
+           "description": "The responsible doctor of the visit, only while details is null (the ward has written nothing) and a doctor is named; afterwards details carries the doctor."
           },
           "requestedReason": {
            "type": [
@@ -2614,7 +2624,16 @@
            "string",
            "null"
           ],
-          "format": "uuid"
+          "format": "uuid",
+          "description": "Another doctor than the one shown also becomes the responsible doctor of the visit when the caller may assign (encounter.assign) and the visit is in progress; 409 visit_doctor_not_changed when it changed meanwhile, and nothing is saved. For anybody else who may record the details the entry stands on the ward beside the visit's doctor (visitDoctorId of the read)."
+         },
+         "responsibleDoctorSeenId": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "format": "uuid",
+          "description": "The doctor the page showed. The same doctor again is not a change, so a page opened before a handover does not undo it and an edit of the diet never moves the visit. When the person names a doctor while visitDoctorId is present, send visitDoctorId here: the visit then moves to the named doctor. A repeat of a command saved without a doctor may carry the doctor of the visit in both fields."
          },
          "diet": {
           "type": "string",

@@ -187,4 +187,15 @@ final class FolioPgTest {
   worker.doses(s,false);worker.clinical(s,FolioCaptureWorker.ROUNDS,FolioCaptureWorker.ROUND_SQL,new String[0]);
   assertTrue(worker.since(s,FolioCaptureWorker.DOSES).isAfter(before));assertTrue(worker.since(s,FolioCaptureWorker.ROUNDS).isAfter(before));
  }
+
+ @Test void theDebtListSaysTheWholeDebtAndHowManyOwe(){
+  ready();var w=new Ward();var f=w.f;
+  UUID drafted=f.account(),posted=f.account();f.account();
+  f.postedCharge(drafted,"CC2",1);f.billing.draftInvoice(f.c(f.clerk),drafted);f.postedCharge(posted,"CC2",2);f.issuedInvoice();
+  var all=w.folios.patientDebt(w.reader,"ALL",0,200);var s=(Map<?,?>)w.folios.patientDebt(w.reader,"ALL",0,1).get("summary");
+  @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)all.get("items");
+  assertEquals(rows.stream().mapToLong(x->((Number)x.get("outstandingDebtMinor")).longValue()).sum(),((Number)s.get("totalOutstandingMinor")).longValue());
+  assertEquals(3700L,((Number)s.get("totalOutstandingMinor")).longValue());assertEquals(500L,((Number)s.get("totalDraftedMinor")).longValue());
+  assertEquals(3L,((Number)s.get("owingCount")).longValue(),"an account that owes nothing is not counted");
+ }
 }

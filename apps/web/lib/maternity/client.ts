@@ -1,5 +1,7 @@
 /** Same-origin client (pass one commandId per user intent so a retry after a lost reply is not a second record) for the maternity BFF (/api/maternity/proxy). Never builds scope; the server derives it from the session. */
 import {csrfHeader,newIntentKey,type Result} from "../clinical-bff";
+import {answerCode,LOST_CODE,sameCommand} from "../answer-lost";
+import {answerLostText} from "../clinical/server-message";
 import {PAYMENT_REFUSALS} from "../payment-state";
 import {invalidateRequests} from "../request-cache.mjs";
 
@@ -22,21 +24,25 @@ export type ChildVaccines={items:ChildVaccine[];atBirth:{care:string;doneAt:stri
 export type ChildMeasurement={recordId:string;measuredOn:string;weightKg:number|null;heightCm:number|null;headCm:number|null;note:string|null;errorReason:string|null};
 export type PostnatalCheck={checkId:string;birthId:string|null;pregnancyId?:string|null;bloodLossMl?:number|null;bloodPressure?:string|null;pulse?:number|null;temperatureC?:number|null;alert?:boolean;mother:string;baby:string;checkedBy:string;checkedAt:string};
 export type NewbornCareItem="VITAMIN_K"|"EYE_CARE"|"BREASTFEEDING"|"BCG"|"POLIO_0"|"HEPATITIS_B";
-export type NewbornCare={careId:string;birthId:string;care:NewbornCareItem;doneBy:string;doneAt:string};
+/** care: a standard step or the code of one the hospital added (V1621). */
+export type NewbornCare={careId:string;birthId:string;care:string;doneBy:string;doneAt:string};
 export async function maternity<T>(method:"GET"|"POST",path:string,opts?:{body?:Record<string,unknown>;query?:Record<string,string>;commandId?:string}):Promise<Result<T>>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const qs=new URLSearchParams(opts?.query??{});
  const headers:Record<string,string>={"Accept":"application/json"};
+ // A save whose answer was lost comes back as maternity_answer_lost, and the same step pressed again is the same command (answer-lost.ts).
+ const sent=method==="POST"?sameCommand("maternity",method,path,{commandId:opts?.commandId??newIntentKey(),...(opts?.body??{})},""):null;
  let body:string|undefined;
- if(method==="POST"){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());body=JSON.stringify({commandId:opts?.commandId??newIntentKey(),...(opts?.body??{})});}
+ if(sent){headers["Content-Type"]="application/json";Object.assign(headers,csrfHeader());body=JSON.stringify(sent.command.body);}
+ const refused=(code:string,status:number)=>{const error=answerCode("maternity",method,path,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
   const res=await fetch("/api/maternity/proxy/"+path+(qs.size?"?"+qs.toString():""),{method,headers,body,cache:"no-store",credentials:"same-origin"});
   let value:unknown;
-  try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
-  if(res.ok){if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
+  try{value=await res.json();}catch{return refused("invalid_response",503);}
+  if(res.ok){sent?.settle(null);if(method==="POST")invalidateRequests();return {ok:true,data:value as T,status:res.status};}
   const e=value as {error?:unknown;code?:unknown;title?:unknown};
-  return {ok:false,status:res.status,error:typeof e?.code==="string"?e.code:typeof e?.error==="string"?e.error:typeof e?.title==="string"?e.title:"request_failed"};
- }catch{return {ok:false,status:0,error:"maternity_unavailable"};}
+  return refused(typeof e?.code==="string"?e.code:typeof e?.error==="string"?e.error:typeof e?.title==="string"?e.title:"request_failed",res.status);
+ }catch{return refused("maternity_unavailable",0);}
 }
 /** One plain sentence for a refusal, English or French. */
 export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
@@ -71,9 +77,21 @@ export function refusal(l:"en"|"fr",r:{error:string;status:number}):string{
   tag_not_checked:["Check the mother and the tag first.","Vérifiez d'abord la mère et le bracelet."],
   already_notified:["This birth was already notified.","Cette naissance a déjà été déclarée."],
   version_conflict:["Someone changed this record meanwhile. Reload and try again.","Quelqu'un a modifié ce dossier entre-temps. Rechargez et réessayez."],
+  csrf_denied:["The page was open too long. Reload it and try again. Nothing was saved.","La page est restée ouverte trop longtemps. Rechargez-la et réessayez. Rien n'a été enregistré."],
+  not_found:["This record is no longer in the list. Reload the page.","Ce dossier n'est plus dans la liste. Rechargez la page."],
+  cell_not_integrated:["The maternity service is not connected on this system. An administrator must connect it.","Le service de maternité n'est pas relié sur ce système. Un administrateur doit le relier."],
   offline:["You are offline. Nothing was saved.","Vous êtes hors ligne. Rien n'a été enregistré."]};
  const x=m[r.error];if(x)return l==="fr"?x[1]:x[0];
+ if(LOST_CODE.test(r.error))return answerLostText(l);
  if(r.status===401)return l==="fr"?"Connectez-vous pour continuer.":"Sign in to continue.";
+ if(r.status===403)return l==="fr"?m.permission_denied[1]:m.permission_denied[0];
  if(r.status===400||r.status===422)return l==="fr"?"Vérifiez les valeurs saisies. Rien n'a été enregistré.":"Check the values entered. Nothing was saved.";
  return l==="fr"?"Le service n'a pas répondu. Rien n'a été enregistré.":"The service did not answer. Nothing was saved.";
+}
+/** The same for a list that could not be read: nothing was being saved, so nothing is said about saving. */
+export function readRefusal(l:"en"|"fr",r:{error:string;status:number}):string{
+ if(r.error==="offline")return l==="fr"?"Vous êtes hors ligne. Cette liste n'a pas pu être lue.":"You are offline. This list could not be read.";
+ if(["module_not_authorized","cell_not_integrated"].includes(r.error)||r.status===401)return refusal(l,r);
+ if(r.status===403)return l==="fr"?"Votre poste ne peut pas lire cette liste.":"Your job may not read this list.";
+ return l==="fr"?"Cette liste n'a pas pu être lue. Cela ne signifie pas qu'elle est vide. Réessayez.":"This list could not be read. This does not mean it is empty. Try again.";
 }

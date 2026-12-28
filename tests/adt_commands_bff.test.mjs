@@ -43,6 +43,28 @@ for(const [operation,inputs] of [["encounter.request_admission",{reason:"synthet
   assert.deepEqual(await r.json(),{patientId:PATIENT,encounterId:ENCOUNTER,facilityId:staff.facilityId,operation,revision:3,replay:false});
  });
 }
+test("an accepted doctor handover makes the receiver the doctor in charge: both commands of the page go through",async()=>{
+ const rights=["patient:view","encounter.write","encounter.assign"];
+ for(const operation of ["encounter.join_team","encounter.change_responsible"]){
+  const c=cell(),r=await send(command(operation,{clinicianId:STAFF}),c,rights);
+  assert.equal(r.status,200,operation);assert.deepEqual(JSON.parse(c.commands()[0].init.body),command(operation,{clinicianId:STAFF}));
+  for(const inputs of [{},{clinicianId:"x"},{clinicianId:STAFF,facilityId:staff.facilityId}])assert.equal((await send(command(operation,inputs),cell(),rights)).status,400);
+ }
+ // Without the right to name a doctor nobody is put in charge.
+ const c=cell();assert.notEqual((await send(command("encounter.change_responsible",{clinicianId:STAFF}),c,["patient:view","encounter.write"])).status,200);assert.equal(c.commands().length,0);
+});
+test("every step the doctor's pages send to this route is known to it",async()=>{
+ const {readFileSync,readdirSync}=await import("node:fs"),dir=new URL("../apps/web/components/dashboards/doctor/drawn/",import.meta.url);
+ const known=readFileSync(new URL("../apps/web/lib/adt-commands.mjs",import.meta.url),"utf8");let n=0;
+ for(const f of readdirSync(dir).filter(x=>/\.tsx?$/.test(x)))for(const m of readFileSync(new URL(f,dir),"utf8").matchAll(/adtCommand\([^)]*?"(encounter\.[a-z_]+)"/g)){n++;assert.ok(known.includes('["'+m[1]+'"'),f+" sends "+m[1]);}
+ assert.ok(n>2);
+});
+test("the ward's pages name the doctor of the visit while the ward has written nothing",async()=>{
+ const {readFileSync}=await import("node:fs"),src=f=>readFileSync(new URL("../"+f,import.meta.url),"utf8");
+ assert.match(src("services/clinical-core/src/main/java/org/medicuria/wardlist/StayDetails.java"),/if\(cur==null&&visitDoctor\.isPresent\(\)\)res\.put\("visitDoctorId"/);
+ assert.match(src("apps/web/components/wards-maternity/InpatientRecord.tsx"),/d\?d\.responsibleDoctorId:sd&&sd!=="unavailable"\?sd\.visitDoctorId:null/);
+ assert.match(src("apps/web/components/wards-maternity/WardsHome.tsx"),/r\.data\.details\.responsibleDoctorId:r\.data\?\.visitDoctorId/);
+});
 test("ward privilege grant reaches the production path and takes scope only from the session",async()=>{
  const c=cell(()=>json({grantId:COMMAND},201));
  const r=await grant({staffId:STAFF,privilege:"ADMIT"},c,["bed:manage"],{"x-facility-id":"attacker","x-tenant-id":"attacker"});

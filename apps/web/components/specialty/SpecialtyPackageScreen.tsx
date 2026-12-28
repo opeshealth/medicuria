@@ -1,5 +1,6 @@
 "use client";
 /** Screen of one specialty clinic: its episodes and the stage chosen. */
+import {refusedWith} from "../../lib/clinical/server-message";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {CalendarPlus,Check,Play,RotateCw,Save,X} from "lucide-react";
@@ -93,7 +94,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
   if(busy)return;setNotice("");
   {
    const r=await command.send(route,body);
-   if(!r.ok){setNotice(t.denied+refusalText(r.error,lang));return r;}
+   if(!r.ok){setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));return r;}
    setNotice(t.success);after?.();await refresh();if(selected)await load(selected);return r;
   }
  };
@@ -180,7 +181,7 @@ function SpecialtyPackageScreenContent({screen}:{screen:PackageScreen}){
    {detail&&<><h2>{t.recorded}</h2>{!records.length?<StateMessage kind="empty" message={t.nothing}/>:
     <ul>{records.map(a=><li key={a.id}><small>{showTime(a.recorded_at)}</small><p className={clinicalStyles.recordText}>{text(a.content)}</p></li>)}</ul>}</>}
   </fieldset>}
-  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(t.denied+refusalText(r.error,lang));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
+  {pending&&<div className={styles.notice} role="alert"><p>{lang==="fr"?"Nous ne savons pas si la dernière action a été enregistrée. Réessayez-la avant toute autre action.":"We could not tell whether your last action was saved. Retry it before doing anything else."}</p><button type="button" className={secondary} disabled={busy} onClick={()=>void command.retry().then(async r=>{if(r.ok){setValues({});setDue("");setPurpose("");setNotice(t.success);await refresh();if(selected)await load(selected);}else setNotice(refusedWith(t.denied,r.error,refusalText(r.error,lang)));})}><RotateCw aria-hidden="true"/>{lang==="fr"?"Réessayer la même demande":"Retry the same request"}</button></div>}
   {notice&&state==="ready"&&<p className={styles.notice} role="status" aria-live="polite">{notice}</p>}
  </section>;
 }

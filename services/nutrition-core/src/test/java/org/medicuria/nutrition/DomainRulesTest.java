@@ -23,6 +23,19 @@ class DomainRulesTest {
  }
  static SafetyInput safe(){return input(OrderStatus.APPROVED,true,3L,3L,List.of("PEANUT"),NOW.minusSeconds(600),List.of());}
 
+ /** The four meals start at 07:00, 12:00, 15:00 and 18:00 unless the hospital changed an hour; the limits keep them in the order of the day. */
+ @Test void aMealStartsAtTheHourOfTheHospital(){
+  Map<String,Object> hours=new HashMap<>();
+  for(SettingSpec s:FacilitySettings.SPECS)if(s.key().endsWith("_start_hour"))hours.put(s.key(),s.fallback());
+  var day=java.time.LocalDate.parse("2026-11-07");var zone=java.time.ZoneId.of("Africa/Douala");
+  assertEquals(4,hours.size());
+  assertEquals(Instant.parse("2026-11-07T06:00:00Z"),Safety.nominalStart(hours,day,MealType.BREAKFAST,zone));
+  assertEquals(Instant.parse("2026-11-07T11:00:00Z"),Safety.nominalStart(hours,day,MealType.LUNCH,zone));
+  assertEquals(Instant.parse("2026-11-07T14:00:00Z"),Safety.nominalStart(hours,day,MealType.SNACK,zone));
+  assertEquals(Instant.parse("2026-11-07T17:00:00Z"),Safety.nominalStart(hours,day,MealType.DINNER,zone));
+  hours.put("dinner_start_hour",19L);
+  assertEquals(Instant.parse("2026-11-07T18:00:00Z"),Safety.nominalStart(hours,day,MealType.DINNER,zone));
+ }
  @Test void safeInputPasses(){assertEquals(List.of(),Domain.evaluate(safe()));}
 
  @Test void unknownRevokedOutdatedAndExpiredDietsAreBlocked(){

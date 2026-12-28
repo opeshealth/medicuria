@@ -35,10 +35,15 @@ final class SourcePools {
 
  /** A pool that opens no connection until it is needed, so a source database that is down never stops the start of this service. */
  private static HikariDataSource create(String url,Properties connect,org.medicuria.operations.CellPlacements placements){
+  return new HikariDataSource(config(url,connect,placements));
+ }
+ static HikariConfig config(String url,Properties connect,org.medicuria.operations.CellPlacements placements){
   HikariConfig c=new HikariConfig();
   c.setPoolName("m19-source-"+POOLS.size());
   c.setJdbcUrl(url);
   c.setDataSourceProperties(connect);
+  // Without these limits one connection that was being opened when the database stopped is waited for without end. A value in the address or in connect wins.
+  Map.of("loginTimeout","10","connectTimeout","10","socketTimeout","300","tcpKeepAlive","true").forEach(c.getDataSourceProperties()::putIfAbsent);
   // M39 write fence: every pooled connection carries the cell placement options.
   if(placements.declared())c.addDataSourceProperty("options",placements.options());
   c.setMaximumPoolSize(size(System.getenv()));
@@ -48,6 +53,6 @@ final class SourcePools {
   c.setMaxLifetime(600_000);           // a failover never leaves long-lived connections on an old leader
   c.setKeepaliveTime(120_000);
   c.setInitializationFailTimeout(-1);
-  return new HikariDataSource(c);
+  return c;
  }
 }

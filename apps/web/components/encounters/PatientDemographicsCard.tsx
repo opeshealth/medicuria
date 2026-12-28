@@ -4,7 +4,9 @@
 import {useCallback,useEffect,useState} from "react";
 import {BriefcaseBusiness,IdCard,Languages,MapPin,Phone,RefreshCw,ShieldCheck,TriangleAlert,UserRound} from "lucide-react";
 import {StateMessage} from "../dashboards/kit";
-import {sexLabel} from "../../lib/registry/patient-search";
+import {ageOf,sexLabel} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
+import {showDate} from "../../lib/facility-profile";
 import {api} from "../../lib/insurance/client";
 import {allergyUrl,contactLabel,failedPhase,parseAllergies,parseCoverages,parseSummary,summaryUrl,
  type AllergySummary,type Coverage,type PatientSummary,type SummaryPhase} from "../../lib/consultation/patient-summary.mjs";
@@ -108,7 +110,7 @@ export function PatientDemographicsCard({patientId,entryId,encounterId,lang}:{pa
   return <section className={styles.card}>{head}<StateMessage kind={summary.phase==="none"?"empty":"error"} message={message}/></section>;
  }
  const s=summary.value,d=s.demographics;
- const age=d.ageYears===null?t.notRecorded:`${d.ageYears} ${t.years}${d.ageEstimated?` (${t.estimated})`:""}`;
+ const age=ageLine({ageYears:d.ageYears,ageMonths:ageOf(d.dateOfBirth).ageMonths,ageEstimated:d.ageEstimated},lang)||t.notRecorded;
  const identity=d.identityStatus&&Object.hasOwn(t,d.identityStatus)?t[d.identityStatus as "PROVISIONAL"|"VERIFIED"|"MERGED"]:d.identityStatus??t.notRecorded;
  return <section className={styles.card} aria-label={t.title}>
   {head}
@@ -116,7 +118,7 @@ export function PatientDemographicsCard({patientId,entryId,encounterId,lang}:{pa
    <div><dt>{t.name}</dt><dd>{d.legalName??t.notRecorded}</dd></div>
    <div><dt>{t.age}</dt><dd>{age}</dd></div>
    <div><dt>{t.sex}</dt><dd>{sexLabel(d.administrativeSex,lang)}</dd></div>
-   <div><dt>{t.dob}</dt><dd>{d.dateOfBirth??t.notRecorded}</dd></div>
+   <div><dt>{t.dob}</dt><dd>{d.dateOfBirth?showDate(d.dateOfBirth,lang,"UTC"):t.notRecorded}</dd></div>
    <div><dt><Languages aria-hidden="true" className="icon-sm"/> {t.language}</dt><dd>{d.language??t.notRecorded}</dd></div>
    <div><dt>{t.identity}</dt><dd>{identity}</dd></div>
   </dl>

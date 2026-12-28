@@ -4,3 +4,5 @@ export interface NavScreen {id:string;route:string;en:string;fr:string}
 export interface NavCatalog {shared:{screens:NavScreen[]};groups:Array<{modules:Array<{screens:NavScreen[]}>}>}
 export function resolveScreenId(catalog:NavCatalog,href:string):string|null;
 export function isNavigableStatus(status:string|undefined):boolean;
+export const PLATFORM_HOME_AREAS:readonly string[];
+export function platformHomeEmpty(state:{identityReady:boolean;signedIn:boolean;statuses:Readonly<Record<string,string>>}):boolean;

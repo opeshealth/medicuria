@@ -169,4 +169,22 @@ final class ServicePaymentsPgTest {
    assertEquals("NOT_PAID",d.state(test));
   }
  }
+
+ /** The Accept panel of the laboratory and the list of samples say the same. */
+ @Test void theLaboratoryAddressFollowsTheOneRule(){
+  ready();
+  try(var d=new Desk()){
+   var lab=d.f.actor("m19:lab_price_read");
+   assertEquals("NOT_CAPTURED",d.pay.labTest(lab,UUID.randomUUID()).get("paymentState"));
+   UUID test=d.service("LAB_TEST",0);assertEquals("UNPAID",d.pay.labTest(lab,test).get("paymentState"));
+   UUID bill=d.bill();
+   // A share without a claim is only a promise: it settles nothing, here as at the cashier (PaymentClearancePgTest).
+   var bare=d.f.billing.allocatePayerShare(d.f.c(d.f.payer),bill,"SYN-PAYER",null,500,"bk-"+UUID.randomUUID());
+   assertEquals("NOT_PAID",d.state(test));assertEquals("UNPAID",d.pay.labTest(lab,test).get("paymentState"));
+   d.f.billing.releasePayerShare(d.f.c(d.f.payer),bare.allocationId(),"no claim");
+   d.f.billing.allocatePayerShare(d.f.c(d.f.payer),bill,"SYN-PAYER","CLAIM-1",500,"bk-"+UUID.randomUUID());
+   assertEquals("INSURED",d.state(test));assertEquals("INSURED",d.pay.labTest(lab,test).get("paymentState"),"covered in full by the insurer: not unpaid");
+   assertEquals("capability_denied",assertThrows(RuntimeException.class,()->d.pay.labTest(d.f.actor("m19:cashier"),test)).getMessage());
+  }
+ }
 }

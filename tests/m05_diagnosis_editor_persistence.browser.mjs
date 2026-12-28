@@ -96,7 +96,7 @@ try{
  await page.getByText("No diagnosis recorded for this visit yet.",{exact:true}).waitFor();
  assert.equal(await code().inputValue(),"");assert.equal(await page.getByRole("button",{name:"Correct the selected diagnosis",exact:true}).isDisabled(),true);assert.equal(await page.getByText("Synthetic diagnosis",{exact:true}).count(),0);assertions++;
  // 5. An answer that is not an acknowledgement is not a save.
- await open();await enter();invalid=true;await save();await notice("The service gave no usable answer. Check the record before trying again.");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await code().inputValue(),"SYN.1");assertions++;
+ await open();await enter();invalid=true;await save();await notice("We do not know yet whether it was saved. Press again: it will not be recorded twice.");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await code().inputValue(),"SYN.1");assertions++;
  // 6. A sign-in that ended keeps what was typed for the same person, unsaved; another person who takes the screen finds none of it.
  await open();await enter();status=401;await save();await page.getByText(/Your sign-in has ended/).first().waitFor();
  assert.equal(await code().inputValue(),"SYN.1");assert.equal(await page.getByText("Saved.",{exact:true}).count(),0);assert.equal(await guarded(),true,"the unsaved text is still guarded");

@@ -1,23 +1,15 @@
 "use client";
-import {useEffect,useRef} from "react";
-import type {ReactNode} from "react";
-import {createPortal} from "react-dom";
-import {Printer,X} from "lucide-react";
-import {showTime} from "../../lib/facility-profile";
-import {useLetterhead} from "../print-bound/useLetterhead";
-import type {Letterhead} from "../../lib/print-bound/bindings";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
-import {staffName,useStaffNames} from "../notes/use-staff-names";
-import styles from "./pharmacy.module.css";
-import actions from "../shared-pickers/actions.module.css";
-import "./pharmacy-print.css";
-import drawn from "./pharmacy-drawn.module.css";
-import {printWithRelease} from "../print/print-release";
 /**
- * M13 print views. Both print only what the pharmacy service already returned for the rows shown: nothing is looked up, invented or suggested here.
- * The dispense label has no dosing, frequency or storage wording; a detail the record does not carry is left out, never filled in.
- * Printing uses the browser's own print (window.print) with print rules in pharmacy-print.css, the same mechanism as the other screens.
+ * The dispense label and the restock list of the older pharmacy pages, in the one print preview (components/print). Both print only what the pharmacy
+ * service already returned for the rows shown: nothing is looked up, invented or suggested here. The dispense label has no dosing, frequency or storage
+ * wording; a detail the record does not carry is left out, never filled in.
  */
+import {useMemo} from "react";
+import {showTime} from "../../lib/facility-profile";
+import {PrintPreview} from "../print/PrintPreview";
+import {docFromList} from "../print/print-adapters";
+import type {PrintDoc} from "../print/print-doc";
+import {staffName,useStaffNames} from "../notes/use-staff-names";
 type Row=Record<string,unknown>;
 type Lang="en"|"fr";
 const s=(v:unknown)=>v==null?"":String(v);
@@ -62,47 +54,24 @@ export function restockRows(all:Row[],view:Row[]):{mode:"level"|"view";rows:Row[
  if(!all.some(r=>level(r)!==null))return {mode:"view",rows:view};
  return {mode:"level",rows:all.filter(r=>{const l=level(r);return l!==null&&Number(s(r.available)||0)<=l;})};
 }
-/** Preview on screen plus a copy directly under <body> that is the only thing the printed page holds. */
-function Sheet({kind,lang,title,onClose,children}:{kind:"label"|"manifest";lang:Lang;title:string;onClose:()=>void;children:(sheetClass:string)=>ReactNode}){
- const t=PRINT_TEXT[lang];const ref=useRef<HTMLElement>(null);
- useEffect(()=>{document.body.dataset.pharmacyPrint=kind;ref.current?.focus();return()=>{delete document.body.dataset.pharmacyPrint;};},[kind]);
- const cls="pharmacy-sheet pharmacy-sheet-"+(kind==="label"?"label":"manifest");
- return <>
-  <section className={styles.panel+" "+drawn.sec} aria-label={title} tabIndex={-1} ref={ref}>
-   <div className={styles.actions+" "+drawn.bar}>
-    <button type="button" className={styles.primaryAction+" "+drawn.b+" "+drawn.p} onClick={()=>void printWithRelease({documentKind:("PHARMACY_"+kind).toUpperCase().replace(/[^A-Z0-9_]/g,"_"),documentRef:"",documentTitle:title})}><Printer size={20} aria-hidden="true"/>{t.print}</button>
-    <button type="button" className={actions.secondary+" "+drawn.b} onClick={onClose}><X size={20} aria-hidden="true"/>{t.close}</button>
-   </div>
-   {children(cls)}
-  </section>
-  {typeof document!=="undefined"&&createPortal(<div className="pharmacy-print-root" data-kind={kind} lang={lang} aria-hidden="true">{children(cls)}</div>,document.body)}
- </>;
+const now=()=>showTime(new Date().toISOString(),{zone:true});
+/** The page builds these papers anew at each drawing: one is laid out again only when its words changed. */
+function Shown({doc,lang,onClose}:{doc:PrintDoc;lang:Lang;onClose:()=>void}){
+ const said=JSON.stringify(doc),kept=useMemo(()=>JSON.parse(said) as PrintDoc,[said]);
+ return <PrintPreview doc={kept} lang={lang} onClose={onClose}/>;
 }
-function Head({h,title}:{h:Letterhead;title:string}){
- return <div className="pharmacy-sheet-head">{h.logo&&<img src={h.logo} alt=""/>}<div><strong>{h.name??""}</strong><h2>{title}</h2></div></div>;
-}
+/** The label of one dispense, 100 × 75 mm. */
 export function LabelSheet({d,lang,patient,medicine,onClose}:{d:Row;lang:Lang;patient:string;medicine:string;onClose:()=>void}){
- const t=PRINT_TEXT[lang];const staff=useStaffNames(),h=useLetterhead(lang);
+ const t=PRINT_TEXT[lang],staff=useStaffNames(),printed=useMemo(now,[]);
  const fields=labelFields(d,lang,{patient,medicine,who:id=>staffName(staff,id,lang)});
- return <Sheet kind="label" lang={lang} title={t.labelTitle} onClose={onClose}>{cls=><article className={cls}>
-  <Head h={h} title={t.labelTitle}/>
-  <dl className="pharmacy-sheet-fields">{fields.map(([k,v])=><div key={k} style={{display:"contents"}}><dt>{k}</dt><dd className={k===t.medicine?"pharmacy-sheet-main":undefined}>{v}</dd></div>)}<div style={{display:"contents"}}><dt>{t.printed}</dt><dd>{showTime(new Date(),{zone:true})}</dd></div></dl>
-  <p className="pharmacy-sheet-note">{t.labelNote}</p>
- </article>}</Sheet>;
+ return <Shown lang={lang} onClose={onClose} doc={{kind:"label",label:{width:100,height:75},title:t.labelTitle,record:{kind:"PHARMACY_LABEL",ref:s(d.dispenseId),title:t.labelTitle},
+  sections:[{type:"facts",rows:[...fields.map(([k,v]):[string,{text:string;strong:boolean}]=>[k,{text:v,strong:k===t.medicine||k===t.patient}]),[t.printed,printed]]},{type:"text",text:t.labelNote}]}}/>;
 }
 /** The stock or restock list on paper, with the same filter as the screen. */
 export function ManifestSheet({all,view,lang,filterText,med,expiryNote,statusText,onClose}:{all:Row[];view:Row[];lang:Lang;filterText:string;med:(code:unknown)=>string;expiryNote:(r:Row)=>string;statusText:(r:Row)=>string;onClose:()=>void}){
- const t=PRINT_TEXT[lang],h=usePrintLetterhead(lang);
- const {mode,rows}=restockRows(all,view);
- const head=[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status,...(mode==="level"?[t.level]:[])];
- return <Sheet kind="manifest" lang={lang} title={t.listTitle} onClose={onClose}>{cls=><article className={cls+" mc-lh-paper"}>
-  {/* Universal letterhead (owner's drawing) on the A4 restock list; the list itself is unchanged. */}
-  <PrintWatermark model={h}/><PrintLetterhead model={h} lang={lang}/><PrintTitle title={t.listTitle} lang={lang}/>
-  <p className="pharmacy-sheet-note">{t.printed}: {showTime(new Date(),{zone:true})} · {t.shown}: {rows.length} {t.items}{mode==="view"&&filterText?" · "+t.selection+": "+filterText:""}</p>
-  <p className="pharmacy-sheet-note">{mode==="level"?t.atLevel:t.noLevel}</p>
-  {rows.length===0?<p>{mode==="level"?t.noneAtLevel:t.empty}</p>
-   :<div className="pharmacy-sheet-scroll"><table><thead><tr>{head.map(c=><th scope="col" key={c}>{c}</th>)}</tr></thead>
-    <tbody>{rows.map((r,i)=><tr key={s(r.batchId)+":"+s(r.locationCode)+":"+i}><td>{med(r.productCode)}</td><td>{s(r.batchNo)}</td><td>{s(r.locationCode)||"—"}</td><td data-num>{qty(s(r.available))||"0"}</td><td data-num>{qty(s(r.reserved))||"0"}</td><td>{s(r.expiryDate)}{expiryNote(r)?" · "+expiryNote(r):""}</td><td>{statusText(r)}</td>{mode==="level"&&<td>{s(r.reorderLevel)}</td>}</tr>)}</tbody></table></div>}
-  <PrintFooter model={h} lang={lang}/>
- </article>}</Sheet>;
+ const t=PRINT_TEXT[lang],printed=useMemo(now,[]),{mode,rows}=restockRows(all,view),level=mode==="level";
+ return <Shown lang={lang} onClose={onClose} doc={docFromList({title:t.listTitle,filters:!level&&filterText?[t.selection+": "+filterText]:undefined,count:t.shown+": "+rows.length+" "+t.items+". "+(level?t.atLevel:t.noLevel),
+  columns:[t.product,t.batch,t.location,t.available,t.reserved,t.expiry,t.status,...(level?[t.level]:[])],empty:level?t.noneAtLevel:t.empty,
+  rows:rows.map(r=>[{text:med(r.productCode),strong:true},s(r.batchNo),s(r.locationCode),qty(s(r.available))||"0",qty(s(r.reserved))||"0",{text:s(r.expiryDate),note:expiryNote(r)||null},statusText(r),...(level?[s(r.reorderLevel)]:[])]),
+  record:{kind:"PHARMACY_MANIFEST"},more:{date:printed}})}/>;
 }

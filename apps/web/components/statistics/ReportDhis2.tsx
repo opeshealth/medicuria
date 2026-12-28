@@ -36,9 +36,12 @@ function countOf(text:string):number|undefined|null{
  return /^\d{1,7}$/.test(v)&&Number(v)<=MAX_COUNT?Number(v):null;
 }
 
+/** The types a hospital may send. The monthly activity report is always shown; the others only once their data set is chosen in the settings. */
+const SENDABLE=new Set(["RMA_MONTHLY","MAPE_WEEKLY","QUARTERLY","ANNUAL"]);
+
 /** The DHIS2 part of a report view. Nothing is shown for a report type that has no DHIS2 data set, or for a report that is not signed. */
 export function ReportDhis2({report,rma,subjects}:{report:StatReport;rma:RmaDocument|null;subjects:OutputSubject[]}){
- if(report.reportType!=="RMA_MONTHLY"||!SIGNED.has(report.status))return null;
+ if(!SENDABLE.has(report.reportType)||!SIGNED.has(report.status))return null;
  return <Dhis2Body report={report} rma={rma} subjects={subjects}/>;
 }
 
@@ -61,6 +64,8 @@ function Dhis2Body({report,rma,subjects}:{report:StatReport;rma:RmaDocument|null
  const [tried,setTried]=useState(false);
 
  const title=r("dhis.title");
+ // Another type than the monthly report stays out of sight until the hospital chose its data set and the file could be read.
+ if(report.reportType!=="RMA_MONTHLY"&&(!onForm||!file.data&&(file.phase!=="failed"||file.failure?.code==="dhis2_data_set_missing"||file.failure?.code==="dhis2_org_unit_missing")))return null;
  if(!onForm)return <Section id="rep-dhis2" title={title}><p>{r("dhis.needsForm")}</p></Section>;
 
  const summary=file.data?dhis2Summary(file.data):null;

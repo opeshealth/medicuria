@@ -14,3 +14,8 @@ export function priorityCounts(rows,labels,lang){
  }
  return [...counts.entries()].sort((a,b)=>b[1]-a[1]);
 }
+/** The doses of a day that were recorded but not given, by what they are, from the counts by outcome of the day summary. Given doses are never among them. */
+export function notGivenCounts(byOutcome){
+ const n=code=>typeof byOutcome?.[code]==="number"&&byOutcome[code]>0?byOutcome[code]:0;
+ return ["REFUSED","OMITTED","HELD"].map(code=>[code,n(code)]).filter(([,count])=>count>0);
+}

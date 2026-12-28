@@ -15,13 +15,25 @@ type Older={open:boolean;toggle:()=>void};
 const OlderCtx=createContext<Older|null>(null);
 const SECTION="older-forms";
 /** Brings the form a drawn button promised onto the screen and puts the cursor in it. The forms read their lists first, so the form is waited for, at
- *  most eight seconds; a page without a form shows the top of its section. */
-function toForm(tries=40){
- const box=document.getElementById(SECTION),form=box?.querySelector<HTMLElement>("form");
- if(!form&&tries>0){window.setTimeout(()=>toForm(tries-1),200);return;}
- const target=form??box;
+ *  most eight seconds; a page without a form shows the top of its section. A step on a record is not taken in the first form (that one makes a new
+ *  record) but from the page's list, so the list is shown to choose the record. A page with several forms marks the one of a step (data-older-form). */
+const MAKES=new Set(["create","new"]);
+function toForm(step:string,tries=40){
+ const page=document.getElementById(SECTION);
+ if(!MAKES.has(step)){
+  const list=page?.querySelector<HTMLElement>("table,ul");
+  if(!list&&tries>0){window.setTimeout(()=>toForm(step,tries-1),200);return;}
+  (list?.closest<HTMLElement>("section")??page)?.scrollIntoView({block:"start"});
+  (list?.querySelector<HTMLElement>("button,a[href]")??page)?.focus({preventScroll:true});
+  return;
+ }
+ const own=page?.querySelector<HTMLElement>('[data-older-form="'+step+'"]'),box=own??page,field="input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])";
+ // Some working pages are written without a form element: after two seconds the part around the first field is the form.
+ const form=box?.querySelector<HTMLElement>("form")??(tries<30?box?.querySelector<HTMLElement>(field)?.closest<HTMLElement>("section")??(own?.firstElementChild as HTMLElement|null|undefined):null);
+ if(!form&&tries>0){window.setTimeout(()=>toForm(step,tries-1),200);return;}
+ const target=form??page;
  target?.scrollIntoView({block:"start"});
- (form?.querySelector<HTMLElement>("input:not([type=hidden]):not([disabled]),select:not([disabled]),textarea:not([disabled])")??box)?.focus({preventScroll:true});
+ (form?.querySelector<HTMLElement>(field)??page)?.focus({preventScroll:true});
 }
 
 /** Around a drawn page that has older forms. */
@@ -36,11 +48,11 @@ export function OlderFormsProvider({children}:{children:ReactNode}){
 }
 
 /** Opens the working forms from a drawn button; null on a page without them. */
-export function useOpenOlderForms():(()=>void)|null{
+export function useOpenOlderForms():((step:string)=>void)|null{
  const older=useContext(OlderCtx);
- return older?()=>{
+ return older?step=>{
   if(!older.open)older.toggle();
-  window.setTimeout(()=>toForm(),100);
+  window.setTimeout(()=>toForm(step),100);
  }:null;
 }
 

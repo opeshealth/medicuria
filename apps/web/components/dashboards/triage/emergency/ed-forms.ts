@@ -3,10 +3,12 @@
 import type {Field,FormSpec} from "../../dw/dw";
 
 type Tr=(en:string,fr:string)=>string;
-export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend"|"policeCase";
+export type FormId="prealert"|"identity"|"more"|"link"|"attach"|"handoverWrite"|"reassess"|"second"|"escalate"|"stockNew"|"resusStart"|"bedChange"|"backToTreatment"|"stockCancel"|"emergencyAccess"|"careNote"|"timedEntry"|"resusEnd"|"doseGiven"|"obsReview"|"declareAlert"|"declareMass"|"outcomeDecide"|"outcomeConfirm"|"newOrder"|"handoverSend"|"handoverAccept"|"signDeath"|"mortuarySend"|"policeCase"|"leftUnseen";
 export type FormCtx={
  /** Priority levels of the hospital's own policy: code and name. Empty when no policy is active. */
  levels:[string,string][];
+ /** Why `levels` is empty: still being read, not read or not allowed, or no policy set up. */
+ levelsState?:"reading"|"unread"|"none";
  reassessHref?:string;
  /** E24: the registry's identity reconciliation screen (M01-S05), where a provisional emergency record is linked to the existing one. */
  linkHref?:string;
@@ -43,7 +45,7 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
  };
  const F=(k:string,label:string,type:Field["type"]="text",req=false,extra:Partial<Field>={}):Field=>({k,label,type,req,...extra});
  const lv=c.levels.map(([a,b])=>[a,a+" · "+b] as [string,string]);
- const sexOpts:[string,string][]=[["MALE",tr("Male","Homme")],["FEMALE",tr("Female","Femme")]];
+ const sexOpts:[string,string][]=[["MALE",tr("Male","Masculin")],["FEMALE",tr("Female","Féminin")]];
  const vitals=[["systolic",tr("Systolic pressure (mmHg)","Tension systolique (mmHg)")],["diastolic",tr("Diastolic pressure (mmHg)","Tension diastolique (mmHg)")],["heartRate",tr("Heart rate (/min)","Fréquence cardiaque (/min)")],["respRate",tr("Breathing rate (/min)","Fréquence respiratoire (/min)")],["temperature",tr("Temperature (°C)","Température (°C)")],["spo2",tr("Oxygen saturation (%)","Saturation en oxygène (%)")],["pain",tr("Pain (0 to 10)","Douleur (0 à 10)")],["glucose",tr("Blood glucose (mmol/L)","Glycémie (mmol/L)")],["weight",tr("Weight (kg)","Poids (kg)")]];
  const declare=(who:"declareAlert"|"declareMass"):FormSpec=>({title:who==="declareAlert"?tr("Declare incident alert","Déclarer une alerte"):tr("Declare mass casualty","Déclarer un afflux massif"),submit:tr("Declare","Déclarer"),
   fields:[F("kind",tr("Kind of incident","Type d’incident"),"select",true,{options:c.kinds??[]}),F("incident",tr("What happened","Ce qui s’est passé"),"text",true),F("location",tr("Where","Lieu"),"text",true),F("expected",tr("Casualties expected","Victimes attendues"),"number",false,{min:0}),
@@ -51,7 +53,7 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
   off:c.run?.[who]?undefined:tr("The emergency status service could not be reached, or you do not hold the right to declare.","Le service du statut d’urgence est injoignable, ou vous n’avez pas le droit de déclarer.")});
  switch(id){
   case "prealert":return {title:tr("Ambulance pre-alert","Pré-alerte ambulance"),submit:tr("Save","Enregistrer"),off:c.run?.prealert?undefined:R.alerts,run:c.run?.prealert,fields:[F("what",tr("What is coming","Ce qui arrive"),"textarea",true),F("from",tr("From","De"),"text",true),F("eta",tr("Minutes to arrival","Arrivée dans (min)"),"number",true,{min:0,max:1440})]};
-  case "identity":return {title:tr("Identity and contacts","Identité et contacts"),submit:tr("Save","Enregistrer"),off:c.run?.identity?undefined:R.record,run:c.run?.identity,fields:[F("name",tr("Name","Nom")),F("sex",tr("Sex","Sexe"),"select",false,{options:sexOpts}),F("age",tr("Age","Âge"),"number",false,{min:0,max:130}),F("phone",tr("Telephone","Téléphone")),F("kin",tr("Next of kin","Proche")),F("allergies",tr("Allergies","Allergies"))]};
+  case "identity":return {title:tr("Identity","Identité"),submit:tr("Save","Enregistrer"),off:c.run?.identity?undefined:R.record,run:c.run?.identity,fields:[F("name",tr("Name","Nom")),F("sex",tr("Sex","Sexe"),"select",false,{options:sexOpts}),F("age",tr("Age","Âge"),"number",false,{min:0,max:130})]};
   case "more":return {title:tr("More details","Autres renseignements"),submit:tr("Save","Enregistrer"),off:c.run?.more?undefined:R.record,run:c.run?.more,fields:[F("born",tr("Date of birth","Date de naissance"),"date"),F("language",tr("Language","Langue"),"select",false,{options:[["Français","Français"],["English","English"],["Other",tr("Other","Autre")]]})]};
   // E24: the link itself is made on the registry's identity reconciliation screen, which keeps the provisional record and its history.
   case "link":return {title:tr("Link to an existing record","Rattacher à un dossier"),submit:tr("Link","Rattacher"),off:tr("Records are linked on the identity reconciliation screen, which keeps the provisional record and checks the match.","Les dossiers se rattachent sur l’écran de rapprochement des identités, qui conserve le dossier provisoire et vérifie la correspondance."),
@@ -64,7 +66,10 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
    intro:tr("The system records your decision. It does not choose the priority.","Le système enregistre votre décision. Il ne choisit pas la priorité."),
    fields:[F("complaint",tr("Complaint","Plainte"),"textarea",true),F("flags",tr("Danger signs seen","Signes de danger"),"textarea"),F("avpu",tr("Responsiveness","Conscience"),"select",true,{options:[["A",tr("Alert","Éveillé")],["V",tr("Responds to voice","Réagit à la voix")],["P",tr("Responds to pain","Réagit à la douleur")],["U",tr("Unresponsive","Ne réagit pas")]]}),
     ...vitals.map(([k,l])=>F(k,l,"number",false,{min:0,max:999})),F("priority",tr("Priority (decided by you)","Priorité (votre décision)"),"select",true,{options:lv}),F("reason",tr("Why the priority changed","Motif du changement"),"textarea")]};
-  case "second":return {title:tr("Second opinion on priority","Second avis sur la priorité"),submit:tr("Save","Enregistrer"),off:c.run?.second?undefined:R.second,run:c.run?.second,fields:[F("priority",tr("Your priority","Votre priorité"),"select",true,{options:lv}),F("why",tr("Reason","Motif"),"textarea",true,{keep:2000})]};
+  case "second":return {title:tr("Second opinion on priority","Second avis sur la priorité"),submit:tr("Save","Enregistrer"),off:c.run?.second?undefined:R.second,run:c.run?.second,fields:[F("priority",tr("Your priority","Votre priorité"),"select",true,{options:lv}),F("why",tr("Reason","Motif"),"textarea",true,{keep:2000})],
+   // Without levels nothing can be chosen: the form says why, and who sets them.
+   note:lv.length?undefined:c.levelsState==="reading"?tr("The priority levels are being read.","Les niveaux de priorité sont en cours de lecture."):c.levelsState==="unread"?tr("The priority levels could not be read. Close this form and open it again.","Les niveaux de priorité n’ont pas pu être lus. Fermez ce formulaire et ouvrez-le de nouveau.")
+    :tr("The hospital has not set its priority levels yet. The hospital director or the administrator sets them in the hospital settings. Tell the doctor directly meanwhile.","L’hôpital n’a pas encore défini ses niveaux de priorité. La direction ou l’administrateur les définit dans les paramètres de l’hôpital. En attendant, prévenez directement le médecin.")};
   case "escalate":return {title:tr("Escalate","Signaler"),submit:tr("Send","Envoyer"),off:c.run?.escalate?undefined:R.escalate,run:c.run?.escalate,fields:[F("to",tr("To","À"),"select",true,{options:[["doctor",tr("Emergency doctor","Médecin urgentiste")],["charge",tr("Charge nurse","Infirmière-cheffe")]]}),F("why",tr("What worries you","Ce qui vous inquiète"),"textarea",true,{keep:1800})]};
   case "stockNew":return {title:tr("New stock request","Nouvelle demande"),submit:tr("Send","Envoyer"),off:R.stock,link:c.stockNewHref?{href:c.stockNewHref,label:tr("Open the new request page","Ouvrir la page de nouvelle demande")}:undefined,
    fields:[F("priority",tr("Priority","Priorité"),"select",true,{options:[["ROUTINE",tr("Routine","Routine")],["URGENT","Urgent"],["EMERGENCY",tr("Emergency","Urgence")]]}),F("reason",tr("Reason","Motif"),"textarea",true)],
@@ -92,6 +97,9 @@ export function edForm(id:FormId,tr:Tr,c:FormCtx):FormSpec{
    intro:tr("Attach the police request or the certificate under Attached files.","Joignez la réquisition ou le certificat dans les pièces jointes."),
    fields:[F("what",tr("What is recorded","Ce qui est enregistré"),"select",true,{options:[[tr("Police request received","Réquisition de police reçue"),tr("Police request received","Réquisition de police reçue")],[tr("Injury certificate given","Certificat de coups et blessures remis"),tr("Injury certificate given","Certificat de coups et blessures remis")],[tr("Police case, no paper yet","Cas de police, sans document"),tr("Police case, no paper yet","Cas de police, sans document")]]}),
     F("ref",tr("Reference of the request (letters, digits, . / -)","Référence de la réquisition (lettres, chiffres, . / -)")),F("note",tr("Who brought the patient and what happened","Qui a amené le patient et ce qui s’est passé"),"textarea",true,{keep:1900})]};
+  // Drawn "Left without being seen": one line on where the patient was looked for. It is the outcome "Left before being seen".
+  case "leftUnseen":return {title:tr("Left without being seen","Parti sans être vu"),submit:tr("Record the departure","Enregistrer le départ"),off:c.run?.leftUnseen?undefined:R.record,run:c.run?.leftUnseen,
+   fields:[F("how",tr("Where you looked and who you told","Où vous avez cherché et qui est prévenu"),"textarea",true,{keep:2000})]};
   case "mortuarySend":return {title:tr("Send to mortuary","Envoyer à la morgue"),submit:tr("Send to mortuary","Envoyer à la morgue"),off:c.run?.mortuarySend?undefined:R.record,run:c.run?.mortuarySend,
    fields:[F("seal",tr("Seal number","Numéro de scellé"),"text",true,{keep:60}),F("belongings",tr("Belongings","Effets"),"textarea",true,{keep:2000}),F("receiver",tr("Received by","Reçu par"),"text",true,{keep:160})]};
   case "backToTreatment":return {title:tr("Back to treatment","Retour en soins"),submit:tr("Save","Enregistrer"),off:c.run?.backToTreatment?undefined:R.obs,run:c.run?.backToTreatment,fields:[F("why",tr("Why","Motif"),"textarea",true)]};

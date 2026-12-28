@@ -18,6 +18,7 @@ import {str,useClosedToMe,useFmt,useGet} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** "Use as consultation fee" for one price item (chargeCode given), or "Set the consultation fee" with the item chosen in the form. */
 export function useFeeAct({chargeCode,setup,done}:{chargeCode?:string;setup:FeeSetup|null;done:(m:string)=>void}):Act{
@@ -43,7 +44,7 @@ export function ConsultationFeeCard({tick,changed,fail}:{tick:number;changed:(m:
  const place=(r:FeeRow)=>{const p=feePlace(r.sourceCode,setup?.points??[]);return [p.place||w("Every consultation point"),p.visit?w(p.visit):""].filter(Boolean).join(" · ");};
  return <Card title={w("Consultation fee")}>
   <Actions items={[act]} open={open} setOpen={setOpen} onDone={()=>undefined}/>
-  {read.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+  {read.failure?<Note tone="urg">{w(readFailed(read.failure))}</Note>
   :setup&&!fees.some(r=>r.status==="ACTIVE")&&<Note tone="warn">{w("No consultation fee is set.")} {setup.holdsPatient?w("Patients who are not emergencies wait until it is set."):w("Patients go on to triage and the doctor without paying it.")}</Note>}
   {fees.length>0&&<table className="list-rows cx-tb"><caption className="sr">{w("Consultation fee")}</caption>
    <thead><tr>{["Consultation point","Item","Price","State"].map(h=><th key={h} scope="col">{w(h)}</th>)}<th scope="col"><span className="sr">{w("Action")}</span></th></tr></thead>

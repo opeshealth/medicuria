@@ -69,7 +69,9 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
  assert.ok(page.includes('screen.module==="M11"')&&page.includes("<LabDrawnScreen key={screenId} page={labStepPage(screenId)"));
  for (const c of canon) assert.ok(ui.includes('"'+c.id+'"'), c.id);
  for (const [en,fr] of [["Laboratory orders","Demandes de laboratoire"],["Specimen receipt and rejection","Réception et rejet d'échantillon"],["Critical result acknowledgement","Accusé de réception des résultats critiques"],["Laboratory report and amendment","Rapport de laboratoire et rectification"]]) assert.ok(ui.includes(en)&&ui.includes(fr), en);
- for (const marker of ["Français",'aria-live="polite"','role="status"','role="alert"',"<label htmlFor=","<Ident ","<CriticalAlert ","aria-pressed=","lang={lang}","uuidV4()","commands.current[intent]??=","idempotencyKey:commandId",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
+ // The language of a paper is chosen in the one print preview, not on the laboratory page.
+ assert.ok(read(root+"components/print/PrintPreview.tsx").includes('<option value="fr">Français</option>'),"Français");
+ for (const marker of ['aria-live="polite"','role="status"','role="alert"',"<label htmlFor=","<Ident ","<CriticalAlert ","aria-pressed=","lang={lang}","uuidV4()","commands.current[intent]??=","idempotencyKey:commandId",'bff<','"lab"','"module_not_authorized"','"cell_not_integrated"']) assert.ok(ui.includes(marker), marker);
  assert.ok(!ui.includes("localStorage")&&!ui.includes("sessionStorage"));
  // One command id per user intent (SY-04): reused on retry, freed only by a definite answer; never a fresh id on every call.
  assert.ok(!/commandId\s*:\s*crypto\.randomUUID\(\)/.test(ui),"no per-call command id");
@@ -91,7 +93,7 @@ test("M11-S01..S09 render through the one canonical route, bilingual, labelled, 
 
 test("the shared BFF client knows the lab base and nothing else changed in it", () => {
  const bff=read(root+"lib/clinical-bff.ts");
- assert.ok(bff.includes('base:"registry"|"beds"|"diagnoses"|"lab"'));
+ assert.ok(bff.includes('"registry"|"beds"|"diagnoses"|"lab"'));
 });
 
 test("the drawn laboratory pages mount the authorized expected-result queue",()=>{

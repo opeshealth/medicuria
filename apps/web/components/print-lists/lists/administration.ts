@@ -47,8 +47,8 @@ export const ADMINISTRATION:PrintGroup={id:"administration",title:["Administrati
   load:async({lang,signal})=>{const [v,c]=await Promise.all([readJson<Vehicle[]>(OPS+"M25/transport/vehicles?limit=100",signal),hospitalClock()]);return vehiclesSheet(v,facilityDay(c.now,c.zone),lang,c);}},
  {id:"hospital-settings",title:["Hospital settings","Paramètres de l’hôpital"],say:["The settings of the hospital in plain words, without any secret value","Les paramètres de l’hôpital en mots simples, sans aucune valeur secrète"],icon:SlidersHorizontal,ref:"SET",module:"M29",
   load:async({lang,signal})=>{
-   const [profile,c,...read]=await Promise.all([readFacilityProfile(),hospitalClock(),...PARTS.map(p=>readExtra<{settings:Setting[]}>(p[1],signal))]);
-   return settingsSheet(profile.configured?profile.values:null,profile.timeZone??null,PARTS.map((p,i)=>({title:p[0],settings:read[i]?.settings??null})),lang,c);}},
+   const [profile,c,staff,...read]=await Promise.all([readFacilityProfile(),hospitalClock(),readExtra<Organisation>("/api/hr/proxy/organisation",signal),...PARTS.map(p=>readExtra<{settings:Setting[]}>(p[1],signal))]);
+   return settingsSheet(profile.configured?profile.values:null,profile.timeZone??null,PARTS.map((p,i)=>({title:p[0],settings:read[i]?.settings??null})),lang,c,staff?.departments?new Map(staff.departments.map(d=>[d.code,d.name])):null);}},
  {id:"diets",title:["Diets of the patients","Régimes des patients"],say:["Diet, texture, food allergies and fasting of every patient in a bed","Régime, texture, allergies alimentaires et jeûne de chaque patient hospitalisé"],icon:Utensils,ref:"DIET",module:"M26",landscape:true,
   load:async({lang,signal})=>{
    type P={items:Diet[];page:number;total:number};const url=(n:number)=>"/api/nutrition/proxy/worklist?sort=ward&size=100&page="+n;

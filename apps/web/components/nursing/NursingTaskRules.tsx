@@ -6,10 +6,11 @@
  * Nothing is pre-filled: every value is entered by the proposer and cites the hospital policy document it comes from.
  */
 import {uuidV4} from "../../lib/uuid";
+import {answerCode,sameCommand} from "../../lib/answer-lost";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Ban,Check,Plus,RefreshCw,X} from "lucide-react";
 import {Field,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
@@ -52,13 +53,15 @@ async function call(method:"GET"|"POST",route:string,body?:unknown):Promise<Res>
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {ok:false,error:"offline",status:0};
  const headers:Record<string,string>={Accept:"application/json"};
  if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ const sent=method==="POST"?sameCommand("nursing",method,route,body??{},""):null;
+ const refused=(code:string,status:number)=>{const error=answerCode("nursing",method,route,code);sent?.settle(error);return {ok:false as const,error,status};};
  try{
-  const res=await fetch("/api/nursing/proxy/"+route,{method,headers,cache:"no-store",credentials:"same-origin",body:method==="POST"?JSON.stringify(body??{}):undefined});
-  let value:unknown;try{value=await res.json();}catch{return {ok:false,status:503,error:"invalid_response"};}
+  const res=await fetch("/api/nursing/proxy/"+route,{method,headers,cache:"no-store",credentials:"same-origin",body:sent?JSON.stringify(sent.command.body):undefined});
+  let value:unknown;try{value=await res.json();}catch{return refused("invalid_response",503);}
   const o=(value&&typeof value==="object"?value:{}) as Json;
-  if(res.ok)return {ok:true,data:o,status:res.status};
-  return {ok:false,status:res.status,error:typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed"};
- }catch{return {ok:false,error:"nursing_unavailable",status:0};}
+  if(res.ok){sent?.settle(null);return {ok:true,data:o,status:res.status};}
+  return refused(typeof o.code==="string"?o.code:typeof o.error==="string"?o.error:"request_failed",res.status);
+ }catch{return refused("nursing_unavailable",0);}
 }
 const minutes=(v:string)=>/^\d{1,5}$/.test(v.trim())&&Number(v)<=10080?Number(v):null;
 const EMPTY={system:"",code:"",grace:"",critical:false,escalate:"",verify:false,source:""};
@@ -86,7 +89,7 @@ export function NursingTaskRules({lang,listOnly=false}:{lang:Lang;/** The page h
   try{
    const r=await call("POST",route,body);
    if(r.ok){setNotice(t.done);after?.();await load();}
-   else{if(r.status===403)setDenied(d=>new Set(d).add(kind));setNotice(t.refused+serverMessage(r.error,lang));}
+   else{if(r.status===403)setDenied(d=>new Set(d).add(kind));setNotice(refusedMessage(t.refused,r.error,lang));}
   }finally{setBusy(false);}
  };
  const propose=()=>{

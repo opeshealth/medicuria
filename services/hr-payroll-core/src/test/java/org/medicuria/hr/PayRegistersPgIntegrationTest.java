@@ -217,7 +217,7 @@ class PayRegistersPgIntegrationTest {
   assertEquals("permission_denied",code(()->regs.askQuestion(nurse,k(),new QuestionRequest(other,oct,"Why is my pay lower?"))));
   Map<String,Object> q=body(ok(regs.askQuestion(nurse,k(),new QuestionRequest(null,oct,"Why is my pay lower this month?"))));
   assertEquals(s.toString(),String.valueOf(q.get("staffId")));
-  assertEquals(1L,((Number)regs.listQuestions(nurse,null,0,25).get("total")).longValue());
+  assertEquals(1L,((Number)regs.listQuestions(nurse,null,null,0,25).get("total")).longValue());
   assertEquals("permission_denied",code(()->regs.answerQuestion(nurse,k(),id(q),new AnswerRequest(1,"self answer"))));
   Map<String,Object> ans=body(ok(regs.answerQuestion(prep,k(),id(q),new AnswerRequest(1,"Two days of unpaid leave were deducted."))));
   assertEquals("ANSWERED",ans.get("status"));
@@ -226,6 +226,8 @@ class PayRegistersPgIntegrationTest {
   // a staff member never sees someone else's question
   Map<String,Object> q2=body(ok(regs.askQuestion(prep,k(),new QuestionRequest(other,oct,"Recorded for a colleague at the desk"))));
   assertEquals("not_found",code(()->regs.getQuestion(nurse,id(q2))));
+  assertEquals(0L,((Number)regs.listQuestions(nurse,other,null,0,25).get("total")).longValue(),"naming somebody else shows nothing");
+  assertEquals(1L,((Number)regs.listQuestions(prep,s,null,0,25).get("total")).longValue(),"payroll may ask for one person");
  }
  /** "300.000" is never kept as 300; days keep their decimals, and a contract is renewed with the amount it already has. */
  @Test void anAmountTypedWithAPointIsRefusedAndNothingIsKept(){

@@ -6,7 +6,8 @@ import {useCallback,useEffect,useState} from "react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {billingTabPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
-import {call} from "../../../lib/billing-and-cashier/client";
+import {call,type Failure} from "../../../lib/billing-and-cashier/client";
+import {everyRow} from "../../../lib/billing-and-cashier/every-row";
 import {onQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {formatMinor,currencyDisplayName} from "../../../lib/billing-and-cashier/format";
 import {decimalsFromCurrencyList,type DecimalsMap} from "../../../lib/billing-and-cashier/amount";
@@ -41,35 +42,49 @@ export function billingHref(statuses:Statuses,tab:string):string|undefined{
 }
 
 // ------------------------------------------------------------------ reads
-export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"};
-type Source={id:string;billing?:string;insurance?:string;stock?:string;query?:Record<string,string|number>};
+export type Src={phase:"loading"}|{phase:"ready";data:unknown}|{phase:"denied"}|{phase:"failed"}|{phase:"off"}|{/** Billing itself is not switched on or not connected. */phase:"billingOff"}|{/** Outside the working time of this person. */phase:"shift"};
+type Source={id:string;billing?:string;insurance?:string;stock?:string;query?:Record<string,string|number>;/** The name of a row: the list is read whole, in parts, because the page adds it up. */every?:string};
 const B=(id:string,billing:string,query?:Record<string,string|number>):Source=>({id,billing,query});
+/** What patients owe: every account that owes, not the first hundred. */
+const DEBT:Source={id:"debt",billing:"worklists/patient-debt",query:{kind:"UNCLEARED"},every:"accountId"};
 const INS=(id:string,insurance:string):Source=>({id,insurance});
 /** The service gives at most this many rows a request. A list that full may be longer: its count is then shown as "200+". */
 export const MOST=200;
 export const atLeast=(n:number):string=>n>=MOST?MOST+"+":String(n);
 const SOURCES:Record<Job,Source[]>={
- cashier:[B("currencies","config/currencies"),B("settings","settings"),B("unpaid","worklists/unpaid",{limit:200}),B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
+ cashier:[B("currencies","config/currencies"),B("settings","settings"),{id:"unpaid",billing:"worklists/unpaid",every:"rowId"},B("payments","payments"),B("totals","payments/totals",{days:1}),B("shifts","shifts"),B("invoices","invoices",{limit:100}),
   // Every refund, not only the ones waiting: a receipt given back must not still say "Paid" here, and an approved one has to be paid out.
   B("refunds","refunds"),B("discounts","worklists/discount-requests")],
  billing:[B("currencies","config/currencies"),B("settings","settings"),B("uninvoiced","worklists/uninvoiced",{limit:100}),B("drafts","invoices",{status:"DRAFT",limit:MOST}),
-  B("disputes","disputes"),B("debt","worklists/patient-debt",{limit:100})],
+  B("disputes","disputes"),DEBT],
  insurance:[B("currencies","config/currencies"),B("settings","settings"),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),INS("payers","payers?limit=100")],
  finance:[B("currencies","config/currencies"),B("settings","settings"),B("payments","payments"),B("totals","payments/totals",{days:7}),B("refunds","refunds",{status:"REQUESTED"}),B("discounts","worklists/discount-requests"),B("coverages","worklists/coverage-requests",{status:"REQUESTED"}),
   // The other requests that wait on the Approvals page, and the transfers nobody has checked yet: counted here as they are counted there.
   B("depositRefunds","deposit-refunds",{status:"REQUESTED"}),B("cancellations","worklists/cancellation-requests",{status:"REQUESTED"}),B("corrections","worklists/correction-requests",{status:"REQUESTED"}),B("unchecked","payments",{unchecked:"true"}),
-  B("debt","worklists/patient-debt",{limit:100}),B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
+  DEBT,B("expenses","expenses",{status:"APPROVED"}),B("reconciliations","reconciliations"),B("shifts","shifts",{status:"SUBMITTED"}),
   B("trial","ledger/trial-balance"),B("tenders","config/tender-types"),B("disputes","disputes"),// Only how many wait for approval (total): the price list has about 1,800 lines and this page refreshes itself.
   B("tariffs","config/tariff-prices/page",{status:"DRAFT",limit:1}),B("serviceTariffs","config/service-tariffs/page",{status:"DRAFT",limit:1}),
   INS("claims","claims?limit=100"),INS("auths","authorizations?limit=100"),
   // Supplier bills nobody approved yet, and the decisions that wait in the stores: other pages, but the same person decides them.
   B("billDrafts","expenses",{status:"DRAFT",limit:MOST}),{id:"stockApprovals",stock:"approvals"}]
 };
+const NO_SHIFT="workforce_shift_inactive";
+/** Why billing could not be read. "Not available to your role" is said only when that is the reason: a person off duty and a module that is off are told so. */
+export function phaseOf(f:{kind:string;code:string}):Exclude<Src["phase"],"ready">{
+ if(f.code===NO_SHIFT)return "shift";
+ if(/^(?:module_not_authorized|billing_not_configured|service_token_not_configured)$/.test(f.code))return "billingOff";
+ return f.kind==="forbidden"||f.kind==="unauthorized"||f.kind==="notfound"?"denied":"failed";
+}
+/** What stands in a block whose module is not read, from the status the shell worked out. No status yet is "loading": it is not a module that is off. */
+export function closedPhase(status:string|undefined,insurance:boolean):Exclude<Src["phase"],"ready">{
+ return status===undefined?"loading":status==="role"||status==="signin"?"denied":status==="unreachable"?"failed":insurance?"off":"billingOff";
+}
 const readInsurance=(path:string,signal:AbortSignal)=>readProxy("/api/insurance/proxy/"+path,signal);
 async function readProxy(address:string,signal:AbortSignal):Promise<Src>{
  try{
   const res=await fetch(address,{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal});
+  if(res.status===403&&(await res.clone().json().catch(()=>null))?.error===NO_SHIFT)return {phase:"shift"};
   if(res.status===401||res.status===403||res.status===404)return {phase:"denied"};
   if(!res.ok)return {phase:"failed"};
   return {phase:"ready",data:await res.json()};
@@ -79,6 +94,7 @@ async function readProxy(address:string,signal:AbortSignal):Promise<Src>{
 export function useFinanceHome(job:Job,statuses:Statuses){
  const insurance=navigable(statuses?.M20),billing=navigable(statuses?.M19),stock=navigable(statuses?.M22);
  const isOn=(s:Source)=>s.insurance?insurance:s.stock?stock:billing;
+ const statusOf=(s:Source)=>statuses?.[s.insurance?"M20":s.stock?"M22":"M19"];
  const [src,setSrc]=useState<Record<string,Src>>({});const [tick,setTick]=useState(0);const [at,setAt]=useState<Date|null>(null);
  const refresh=useCallback(()=>setTick(n=>n+1),[]);
  useAutoRefresh(refresh,billing);
@@ -86,15 +102,15 @@ export function useFinanceHome(job:Job,statuses:Statuses){
  useEffect(()=>{
   const ctl=new AbortController();
   const list=SOURCES[job];
-  setSrc(prev=>Object.fromEntries(list.map(s=>[s.id,prev[s.id]?.phase==="ready"?prev[s.id]:{phase:isOn(s)?"loading":"off"}])));
+  setSrc(prev=>Object.fromEntries(list.map(s=>[s.id,prev[s.id]?.phase==="ready"?prev[s.id]:{phase:isOn(s)?"loading":closedPhase(statusOf(s),!!s.insurance)} as Src])));
   for(const s of list){
    if(!isOn(s))continue;
    const p:Promise<Src>=s.insurance?readInsurance(s.insurance,ctl.signal):s.stock?readProxy("/api/operations/proxy/M22/stores/office/"+s.stock,ctl.signal)
-    :call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal}).then(r=>r.ok?{phase:"ready",data:r.data} as Src:r.kind==="forbidden"||r.kind==="unauthorized"||r.kind==="notfound"?{phase:"denied"} as Src:{phase:"failed"} as Src);
+    :(s.every?everyRow<Failure>(part=>call<unknown>("GET",s.billing!,{query:{...s.query,...part},signal:ctl.signal}),s.every,1000):call<unknown>("GET",s.billing!,{query:s.query,signal:ctl.signal})).then(r=>r.ok?{phase:"ready",data:r.data} as Src:{phase:phaseOf(r)} as Src);
    void p.then(v=>{if(!ctl.signal.aborted){setSrc(prev=>({...prev,[s.id]:v}));setAt(new Date());}});
   }
   return()=>ctl.abort();
- },[job,insurance,billing,stock,tick]);
+ },[job,insurance,billing,stock,tick,statuses?.M19,statuses?.M20,statuses?.M22]);
  return {src,refresh,at};
 }
 export const rows=(s:Src|undefined):Row[]|null=>{
@@ -104,11 +120,13 @@ export const rows=(s:Src|undefined):Row[]|null=>{
   :d&&typeof d==="object"&&Array.isArray((d as {accounts?:unknown}).accounts)?(d as {accounts:unknown[]}).accounts:null;
  return l?l.filter((r):r is Row=>!!r&&typeof r==="object"):null;
 };
+/** A list that was not read to its end: a figure added up from it is "at least". */
+export const partRead=(s:Src|undefined):boolean=>s?.phase==="ready"&&(s.data as {complete?:unknown}|null)?.complete===false;
 export const num=(v:unknown):number=>{const n=typeof v==="number"?v:typeof v==="string"&&/^-?\d+$/.test(v)?Number(v):Number.NaN;return Number.isFinite(n)?n:0;};
 export const str=(v:unknown):string=>typeof v==="string"?v:"";
 /** Several reads at once: ready when all are, otherwise the first state that is not. */
 export function joined(...l:(Src|undefined)[]):Src["phase"]{
- for(const p of ["denied","off","failed","loading"] as const)if(l.some(s=>(s?.phase??"loading")===p))return p;
+ for(const p of ["shift","denied","billingOff","off","failed","loading"] as const)if(l.some(s=>(s?.phase??"loading")===p))return p;
  return "ready";
 }
 
@@ -163,7 +181,7 @@ export const TEXT={
   retry:"Try again",allDone:"All done",nothingFollow:"Nothing to follow up",nothingYet:"Nothing yet",notYet:"Not available yet",
   cashier:"Cashier",cashierDept:"Cashier and billing",billingOfficer:"Billing",insuranceOfficer:"Insurance",finance:"Finance",
   takeNext:"Take next payment",findPayment:"Find payment",resumePayment:"Resume payment",attendClaim:"Attend next claim",findAccount:"Find account",resumeClaim:"Resume claim",
-  decideNext:"Decide next request",findDocument:"Find document",resumeRec:"Resume reconciliation",resumeSoon:"Not available yet: resuming where you stopped is to be built.",
+  decideNext:"Decide next request",findDocument:"Find document",resumeRec:"Resume reconciliation",resumeSoon:"Not available yet: resuming where you stopped is to be built.",nothingToResume:"No payment is waiting for an answer.",
   waitingToPay:"Waiting to pay",bills:"{n} bills",receivedToday:"Received today",givenBack:"given back",receipts:"{n} receipts",toCollect:"To collect",fromPatients:"from {n} patients",
   waitingSupervisor:"Waiting for supervisor",myRequests:"my requests",
   quick:"Quick actions",takePayment:"Take a payment",myShift:"My shift",reprint:"Reprint or refund",checkPrice:"Check a price",cover:"Cover & permission",printReport:"Print a report",
@@ -173,10 +191,10 @@ export const TEXT={
   requestsWaiting:"{n} requests waiting",requestWaiting:"1 request waiting",refundsToPay:"{n} approved refunds to pay back",refundToPay:"1 approved refund to pay back",refundToPaySub:"Give the money and record it",withSupervisor:"With the supervisor",
   latestReceipts:"Latest receipts",receipt:"Receipt",how:"How",amount:"Amount",state:"State",
   byCategory:"To collect, by category",stillOwed:"Money still owed",noCategory:"The unpaid bills do not say which service they are for.",
-  chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",toIssue:"to issue",withInsurers:"With insurers",waitingAnswer:"waiting for answer",
+  chargesToPost:"Charges to post",fromDepartments:"from departments",draftInvoices:"Draft invoices",secondPerson:"need a second person",toIssue:"to issue",withInsurers:"Claims sent, whole amount",newest100:"newest 100",atLeast:"at least",waitingAnswer:"waiting for answer",
   deniedClaims:"Denied claims",reviseAppeal:"revise or appeal",claimsAction:"Claims needing action",claim:"Claim",toDo:"To do today",postCharges:"Post charges",nWaiting:"{n} waiting",
   issueInvoices:"Issue invoices",nDrafts:"{n} drafts",disputes:"Disputes",nOpen:"{n} open",permissions:"Permissions",claimsByState:"Claims by state",balanceOwed:"Balance owed",
-  byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",
+  byVisit:"By kind of visit",inpatient:"Inpatient",outpatient:"Outpatient",insuranceOff:"Insurance is not switched on for this hospital.",billingOff:"Billing is not switched on for this hospital yet. The administrator does it.",noWorkTime:"You have no working time now. The person who keeps your roster puts it right.",
   needsAttention:"Needs attention: ",disputedInvoice:"{n} disputed invoice",claimAwaiting:"{n} claim awaiting the insurer",permAwaiting:"{n} permission awaiting answer",paymentsToCheck:"{n} payments to check",
   waitingApproval:"Waiting approval",discountsRefunds:"discounts, refunds, credit",stillOwedK:"Still owed",byPatients:"by patients",billsToPay:"Bills to pay",overdue:"{n} overdue",
   decision:"Waiting for your decision",request:"Request",askedBy:"Asked by",you:"You",discount:"Discount",refund:"Refund",credit:"Credit",exemption:"Exemption",depositRefund:"Deposit refund",cancellation:"Cancellation",correction:"Correction",closingDay:"Closing the day",cashierShifts:"Cashier shifts",
@@ -187,7 +205,7 @@ export const TEXT={
   retry:"Réessayer",allDone:"Tout est fait",nothingFollow:"Rien à suivre",nothingYet:"Rien pour l’instant",notYet:"Pas encore disponible",
   cashier:"Caissier",cashierDept:"Caisse et facturation",billingOfficer:"Facturation",insuranceOfficer:"Assurance",finance:"Finances",
   takeNext:"Encaisser le suivant",findPayment:"Chercher un paiement",resumePayment:"Reprendre le paiement",attendClaim:"Traiter la demande suivante",findAccount:"Trouver un compte",resumeClaim:"Reprendre la demande",
-  decideNext:"Décider la demande suivante",findDocument:"Trouver un document",resumeRec:"Reprendre le rapprochement",resumeSoon:"Pas encore disponible : reprendre là où vous vous êtes arrêté est à construire.",
+  decideNext:"Décider la demande suivante",findDocument:"Trouver un document",resumeRec:"Reprendre le rapprochement",resumeSoon:"Pas encore disponible : reprendre là où vous vous êtes arrêté est à construire.",nothingToResume:"Aucun paiement n'attend de réponse.",
   waitingToPay:"En attente de paiement",bills:"{n} factures",receivedToday:"Reçu aujourd’hui",givenBack:"rendu",receipts:"{n} reçus",toCollect:"À encaisser",fromPatients:"de {n} patients",
   waitingSupervisor:"En attente du superviseur",myRequests:"mes demandes",
   quick:"Actions rapides",takePayment:"Encaisser un paiement",myShift:"Mon poste",reprint:"Réimprimer ou rembourser",checkPrice:"Vérifier un prix",cover:"Prise en charge et autorisations",printReport:"Imprimer un rapport",
@@ -197,10 +215,10 @@ export const TEXT={
   requestsWaiting:"{n} demandes en attente",requestWaiting:"1 demande en attente",refundsToPay:"{n} remboursements approuvés à payer",refundToPay:"1 remboursement approuvé à payer",refundToPaySub:"Rendez l’argent et enregistrez-le",withSupervisor:"Chez le superviseur",
   latestReceipts:"Derniers reçus",receipt:"Reçu",how:"Mode",amount:"Montant",state:"État",
   byCategory:"À encaisser, par catégorie",stillOwed:"Argent encore dû",noCategory:"Les factures impayées n’indiquent pas le service concerné.",
-  chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"nécessite une seconde personne",toIssue:"à émettre",withInsurers:"Chez les assureurs",waitingAnswer:"en attente de réponse",
+  chargesToPost:"Actes à valider",fromDepartments:"venant des services",draftInvoices:"Factures en brouillon",secondPerson:"nécessite une seconde personne",toIssue:"à émettre",withInsurers:"Demandes envoyées, montant total",newest100:"les 100 plus récentes",atLeast:"au moins",waitingAnswer:"en attente de réponse",
   deniedClaims:"Demandes refusées",reviseAppeal:"à corriger ou contester",claimsAction:"Demandes à traiter",claim:"Demande",toDo:"À faire aujourd’hui",postCharges:"Valider les actes",nWaiting:"{n} en attente",
   issueInvoices:"Émettre les factures",nDrafts:"{n} brouillons",disputes:"Contestations",nOpen:"{n} ouvertes",permissions:"Accords préalables",claimsByState:"Demandes par état",balanceOwed:"Soldes dus",
-  byVisit:"Par type de visite",inpatient:"Patient hospitalisé",outpatient:"Patient externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",
+  byVisit:"Par type de visite",inpatient:"Patient hospitalisé",outpatient:"Patient externe",insuranceOff:"L’assurance n’est pas activée pour cet hôpital.",billingOff:"La facturation n’est pas encore activée pour cet hôpital. L’administrateur s’en charge.",noWorkTime:"Vous n’avez pas d’heures de travail en ce moment. La personne qui tient votre planning peut corriger cela.",
   needsAttention:"À traiter : ",disputedInvoice:"{n} facture contestée",claimAwaiting:"{n} demande chez l’assureur",permAwaiting:"{n} accord en attente de réponse",paymentsToCheck:"{n} paiements à vérifier",
   waitingApproval:"En attente d’approbation",discountsRefunds:"remises, remboursements, crédits",stillOwedK:"Encore dû",byPatients:"par les patients",billsToPay:"Factures fournisseurs à payer",overdue:"{n} en retard",
   decision:"En attente de votre décision",request:"Demande",askedBy:"Demandé par",you:"Vous",discount:"Remise",refund:"Remboursement",credit:"Crédit",exemption:"Exonération",depositRefund:"Remboursement d’avance",cancellation:"Annulation",correction:"Correction",closingDay:"Clôture de la journée",cashierShifts:"Sessions de caisse",
@@ -212,15 +230,15 @@ export type T={[K in keyof (typeof TEXT)["en"]]:string};
 export const fill=(s:string,n:number|string)=>s.replace("{n}",String(n));
 
 /** Payment, refund and claim states in words. */
-const STATE:Record<string,[string,string,"ok"|"warn"|"urg"]>={CONFIRMED:["Paid","Payé","ok"],INITIATED:["Started","Commencé","warn"],UNKNOWN_PENDING_LOOKUP:["Not checked","Non vérifié","warn"],
- FAILED:["Failed","Échoué","urg"],REVERSED:["Reversed","Annulé","urg"],REQUESTED:["Waiting","En attente","warn"],DRAFT:["Draft","Brouillon","warn"],VALIDATED:["Validated","Validée","warn"],
- SUBMITTED:["Submitted","Envoyée","warn"],ADJUDICATED:["Adjudicated","Jugée","warn"],APPEALED:["Appealed","Contestée","warn"],SETTLED:["Settled","Réglée","ok"],CANCELLED:["Cancelled","Annulée","urg"]};
-export const stateOf=(code:unknown,lang:Lang):[string,"ok"|"warn"|"urg"]=>{const s=STATE[str(code)];return s?[lang==="fr"?s[1]:s[0],s[2]]:[words(code),"warn"];};
+const STATE:Record<string,[string,string,"ok"|"warn"|"urg"|"info"|"off"]>={CONFIRMED:["Paid","Payé","ok"],INITIATED:["Started","Commencé","warn"],UNKNOWN_PENDING_LOOKUP:["Not checked","Non vérifié","warn"],
+ FAILED:["Failed","Échoué","urg"],REVERSED:["Reversed","Annulé","off"],REQUESTED:["Waiting","En attente","warn"],DRAFT:["Draft","Brouillon","off"],VALIDATED:["Validated","Validée","info"],
+ SUBMITTED:["Submitted","Envoyée","warn"],ADJUDICATED:["Adjudicated","Jugée","info"],APPEALED:["Appealed","Contestée","warn"],SETTLED:["Settled","Réglée","ok"],CANCELLED:["Cancelled","Annulée","off"]};
+export const stateOf=(code:unknown,lang:Lang):[string,"ok"|"warn"|"urg"|"info"|"off"]=>{const s=STATE[str(code)];return s?[lang==="fr"?s[1]:s[0],s[2]]:[words(code),"warn"];};
 /** The state of a receipt, worked out by the same rule as the Receipts & refunds page, so that both pages always say the same. */
-const RECEIPT:Record<string,[string,string,"ok"|"warn"|"urg"]>={Paid:["Paid","Payé","ok"],Refunded:["Refunded","Remboursé","ok"],"Partly refunded":["Partly refunded","Remboursé en partie","warn"],
+const RECEIPT:Record<string,[string,string,"ok"|"warn"|"urg"|"info"|"off"]>={Paid:["Paid","Payé","ok"],Refunded:["Refunded","Remboursé","ok"],"Partly refunded":["Partly refunded","Remboursé en partie","warn"],
  "Refund requested":["Refund requested","Remboursement demandé","warn"],"Refund approved":["Refund approved","Remboursement approuvé","warn"],Waiting:["Waiting","En attente","warn"],
- "Not received":["Not received","Non reçu","urg"],Cancelled:["Cancelled","Annulé","urg"]};
-export const receiptStateOf=(payment:Row,refunds:Row[],lang:Lang):[string,"ok"|"warn"|"urg"]=>{const s=RECEIPT[receiptState(payment,refunds)];return [lang==="fr"?s[1]:s[0],s[2]];};
+ "Not received":["Not received","Non reçu","urg"],Cancelled:["Cancelled","Annulé","off"]};
+export const receiptStateOf=(payment:Row,refunds:Row[],lang:Lang):[string,"ok"|"warn"|"urg"|"info"|"off"]=>{const s=RECEIPT[receiptState(payment,refunds)];return [lang==="fr"?s[1]:s[0],s[2]];};
 /** Service category of a bill when the read gives it (orderCategory). */
 export const CATEGORY:Record<string,[string,string]>={CONSULTATION:["Consultation","Consultation"],LAB_TEST:["Laboratory","Laboratoire"],IMAGING:["Imaging","Imagerie"],
  MEDICATION:["Pharmacy","Pharmacie"],PROCEDURE:["Procedures","Actes"],WARD:["Ward","Hospitalisation"],THEATRE:["Theatre","Bloc opératoire"],MATERNITY:["Maternity","Maternité"],OTHER:["Other","Autre"],INVOICE:["Other","Autre"]};

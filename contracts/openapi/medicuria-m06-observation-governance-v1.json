@@ -1069,13 +1069,8 @@
          },
          "actionCode": {
           "type": "string",
-          "enum": [
-           "PATIENT_ASSESSED",
-           "MEASUREMENT_REPEATED",
-           "CARE_CHANGED",
-           "SENIOR_REVIEW_REQUESTED",
-           "MEASUREMENT_ENTERED_IN_ERROR"
-          ]
+          "pattern": "^[A-Z][A-Z0-9_]{2,39}$",
+          "description": "A standard code (PATIENT_ASSESSED, MEASUREMENT_REPEATED, CARE_CHANGED, SENIOR_REVIEW_REQUESTED, MEASUREMENT_ENTERED_IN_ERROR) or the code of one the hospital added (setting m06.alerts.ownAnswers, V1621); any other is refused with 422 invalid_action."
          },
          "noteId": {
           "type": "string",

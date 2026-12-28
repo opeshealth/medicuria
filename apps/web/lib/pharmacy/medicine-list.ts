@@ -62,6 +62,15 @@ export function medicineRows({entries,batches,references,prices,today,expiresSoo
  return rows.sort((a,b)=>a.name.localeCompare(b.name));
 }
 
+/**
+ * Medicines with an approved reorder level that the pharmacy never received: no batch at all, the rule of the pharmacy home (neverHeld). Code is what
+ * opens the medicine; names are the codes a prescription may carry for it.
+ */
+export type NeverReceived={code:string;names:string[]};
+export const neverReceived=(entries:Omit<Entry,"form">[],batches:Row[],references:Row[],today:string):NeverReceived[]=>
+ medicineRows({entries:entries.map(e=>({...e,form:""})),batches,references,prices:null,today,expiresSoon:()=>false,nameOf:c=>c})
+  .filter(m=>m.listed&&m.low&&m.units.length===0).map(m=>({code:m.ref,names:[up(m.id),up(m.ref)]}));
+
 /** "12 box + 30 tablet": each unit on its own; "0" when there is none. With a language the unit is a word ("37 units"), not its code. */
 export function quantityText(q:Record<string,number>,withUnit=true,lang?:"en"|"fr"):string{
  const some=Object.entries(q).filter(([,x])=>x!==0);

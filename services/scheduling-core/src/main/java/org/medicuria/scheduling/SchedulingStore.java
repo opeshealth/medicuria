@@ -185,6 +185,12 @@ public class SchedulingStore {
     "AND id=? FOR UPDATE",a.cell(),a.facility(),id);
   }catch(EmptyResultDataAccessException e){throw new Denied("not_found");}
  }
+ /** The same resource for a page that only shows it: not locked, so a list never waits for a booking and a booking never waits for a list. */
+ private Map<String,Object> shownResource(Actor a,UUID id){
+  try{
+   return jdbc.queryForMap("SELECT * FROM medicuria_schedule.resources WHERE cell_id=? AND facility_id=? AND id=?",a.cell(),a.facility(),id);
+  }catch(EmptyResultDataAccessException e){throw new Denied("not_found");}
+ }
  private void v(Map<String,Object> r,long expected){
   if(expected<1||((Number)r.get("version")).longValue()!=expected)throw new Denied("stale_version");
  }
@@ -681,7 +687,7 @@ public class SchedulingStore {
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||java.time.Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
   return scoped(a,()->{
-   var resource=row(a,"resources",resourceId);
+   var resource=shownResource(a,resourceId); // booking locks and checks the slot again
    if(!"ACTIVE".equals(resource.get("status")))throw new Denied("resource_not_active");
    boolean rosterRequired=Boolean.TRUE.equals(resource.get("roster_required"));
    String qualification=resource.get("required_qualification")==null?null:str(resource.get("required_qualification"));
@@ -1175,6 +1181,18 @@ public class SchedulingStore {
  /** Doctors book too (m02:book); only the front desk also marks people Arrived, so both together mean reception for this setting. */
  static final String RECEPTION_ARRIVE="m02:arrive";
  private static boolean frontDesk(Actor a){return a.grants().contains(RECEPTION_BOOK)&&a.grants().contains(RECEPTION_ARRIVE);}
+ /** Marks a patient as not come: the desk's daily work, which the appointment planner does not hold. */
+ static final String RECEPTION_NO_SHOW="m02:no_show";
+ /**
+  * The receptionist's job also holds the planner's m02:slot_publish, so that right alone must not pass by the setting: whoever does the desk's daily
+  * work follows it. Not concerned: the planner (no m02:no_show) and the head of reception (m02:slot_block, the supervisor's right), so that
+  * somebody can still open slots while it is OFF.
+  */
+ private static boolean followsReceptionSetting(Actor a){
+  return frontDesk(a)&&a.grants().contains(RECEPTION_NO_SHOW)&&!a.grants().contains("m02:slot_block");
+ }
+ /** True when the command's own right counts whatever the setting says. */
+ private static boolean ownSlotRight(Actor a,String permission){return a.grants().contains(permission)&&!followsReceptionSetting(a);}
  /** Stamp for a reception publish while the hospital has never set m02.reception.mayPublishSlots (default ON, V566). */
  private static final Long RECEPTION_DEFAULT_VERSION=0L;
  /** Cheap pre-check outside the transaction: only a scheduler or a reception booker can ever publish; the setting is checked in publishStamp. */
@@ -1182,7 +1200,7 @@ public class SchedulingStore {
   if(!a.grants().contains("m02:slot_publish")&&!frontDesk(a))throw new Denied("permission_denied");
  }
  /**
-  * Who may publish (owner decision 20 Dec 2026): a scheduler with m02:slot_publish always (returns null, no stamp);
+  * Who may publish (owner decision 20 Dec 2026): a scheduler with m02:slot_publish always (returns null, no stamp; see followsReceptionSetting);
   * otherwise a reception user with m02:book and m02:arrive only while this hospital's setting is ON (returns the setting version to stamp
   * on the slot; the V564/V566 trigger re-checks that stamped version, so the database refuses a bypass). Default ON as drawn:
   * a hospital with no settings row stamps version 0, "installation default".
@@ -1195,7 +1213,7 @@ public class SchedulingStore {
  }
  /** The rule above for one slot command: null with that command's own permission, else the setting version reception relies on. */
  private Long receptionStamp(Actor a,String permission){
-  if(a.grants().contains(permission))return null;
+  if(ownSlotRight(a,permission))return null;
   a.require(RECEPTION_BOOK);a.require(RECEPTION_ARRIVE);
   var rows=jdbc.queryForList("SELECT mode,version FROM medicuria_schedule.reception_publish_settings WHERE cell_id=? AND facility_id=? FOR SHARE",a.cell(),a.facility());
   if(rows.isEmpty())return RECEPTION_DEFAULT_VERSION;
@@ -1213,8 +1231,12 @@ public class SchedulingStore {
    out.put("version",rows.isEmpty()?0L:((Number)rows.get(0).get("version")).longValue());
    if(!rows.isEmpty())out.put("reasonCode",str(rows.get(0).get("reason_code")));
    boolean reception="ON".equals(mode)&&frontDesk(a);
-   out.put("viewerMayPublish",a.grants().contains("m02:slot_publish")||reception);
-   out.put("viewerMayBlock",a.grants().contains("m02:slot_block")||reception);
+   out.put("viewerMayPublish",ownSlotRight(a,"m02:slot_publish")||reception);
+   out.put("viewerMayBlock",ownSlotRight(a,"m02:slot_block")||reception);
+   // The waiting list page offers only the steps this viewer's own permissions allow; every command checks again.
+   out.put("viewerMayOffer",a.grants().contains("m02:offer"));
+   out.put("viewerMayAccept",a.grants().contains("m02:waitlist_accept"));
+   out.put("viewerMayWaitlist",a.grants().contains("m02:waitlist"));
    return out;
   });
  }
@@ -1560,7 +1582,7 @@ public class SchedulingStore {
   a.require("m02:read");
   if(from==null||to==null||!to.isAfter(from)||Duration.between(from,to).toDays()>31||limit<1||limit>100)throw new Denied("invalid_window");
   return scoped(a,()->{
-   row(a,"resources",resourceId);
+   shownResource(a,resourceId);
    var rows=jdbc.queryForList("SELECT id,staff_ref,starts_at,ends_at,array_to_string(qualifications,',') AS quals,source FROM medicuria_schedule.roster_shifts "+
     "WHERE cell_id=? AND facility_id=? AND resource_id=? AND revoked_at IS NULL AND starts_at<? AND ends_at>? ORDER BY starts_at,id LIMIT ?",
     a.cell(),a.facility(),resourceId,Timestamp.from(to),Timestamp.from(from),limit);

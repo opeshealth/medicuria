@@ -255,5 +255,26 @@
   "approval": "two-person",
   "clinical": false,
   "basis": "The approved doctor drawing prints the letter from the open referral, so the default is off; a hospital that prints many letters may show the button on each row. Changed as a two-person proposal (V563)."
+ },
+ {
+  "key": "handover_requests_transport",
+  "module": "M16",
+  "labelEn": "A departure handover asks the transport desk for a vehicle",
+  "labelFr": "La remise d’un patient au départ demande un véhicule au service de transport",
+  "helpEn": "On: when a patient's departure is written, the transport desk receives a request for a vehicle, which it can cancel. Off: no request is sent; whoever needs a vehicle asks for it.",
+  "helpFr": "Activé : quand le départ d’un patient est noté, le service de transport reçoit une demande de véhicule, qu’il peut annuler. Désactivé : aucune demande n’est envoyée ; qui a besoin d’un véhicule le demande.",
+  "type": "BOOLEAN",
+  "default": true,
+  "scope": "facility",
+  "ownerService": "referrals-core",
+  "readApi": "GET /api/v1/referrals/registers/settings",
+  "web": {"read": "/api/referrals/proxy/register-settings", "valuePath": "settings.key=handover_requests_transport.value"},
+  "writeApi": "POST /api/v1/referrals/registers/settings/proposals {key: handover_requests_transport, value} (decision: POST .../proposals/{id}/decision)",
+  "screenId": "M16-S01",
+  "permission": "m16:evidence_configure",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "V564: a referred patient who leaves usually needs a vehicle, so the default is on; the transport desk cancels a request that is not needed. A hospital whose patients leave by their own means switches it off. Changed as a proposal like the other register settings."
  }
 ]

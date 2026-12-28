@@ -1,5 +1,8 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
+import {consentUnanswered} from "../triage/consent-unanswered.mjs";
 import {shownPatientNumber} from "../registry/patient-number.mjs";
+import {facilityDay} from "../facility-format.ts";
+import {dayWindow as hospitalDay} from "./office.mjs";
 import {allergyName,allergyWords,readAllergySummary} from "../allergies/allergy-reading.mjs";
 // Nursing role home (G-S04) for the ward nurse, the ward manager / charge nurse and the administering nurse.
 // Every row comes from an existing authorised BFF list route; each read is re-authorised by its service. Nothing is invented:
@@ -103,7 +106,7 @@ export const PARSERS=Object.freeze({
   visitReason:x.visitReason===undefined?undefined:str(x.visitReason)})):null,
  occupancy:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(w=>isObj(w)&&validId(w.wardId)).map(w=>({wardId:w.wardId.toLowerCase(),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",roundingHours:int(w.roundingHours)>0?int(w.roundingHours):null,bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0})):null,
  census:b=>isObj(b)&&Array.isArray(b.wards)?b.wards.filter(isObj).map(w=>({wardId:str(w.wardId),ward:str(w.ward)??"",wardNumber:str(w.wardNumber)??"",name:str(w.name)??"",specialty:str(w.specialty)??"",floor:str(w.floor)??"",wing:str(w.wing)??"",bedsInService:int(w.bedsInService)??0,bedsOutOfService:int(w.bedsOutOfService)??0,occupied:int(w.occupied)??0,free:int(w.free)??0,occupancyPercent:typeof w.occupancyPercent==="number"?w.occupancyPercent:null})):null,
- throughput:b=>isObj(b)&&isObj(b.facility)?[{admissions:int(b.facility.admissions),discharged:int(b.facility.discharged),deceased:int(b.facility.deceased),transfersOut:int(b.facility.transfersOut)}]:null,
+ throughput:b=>isObj(b)&&isObj(b.facility)?[{admissions:int(b.facility.admissions),discharged:int(b.facility.discharged),deceased:int(b.facility.deceased),transfersOut:int(b.facility.transfersOut),sentElsewhere:int(b.facility.sentElsewhere)}]:null,
  board:b=>isObj(b)&&Array.isArray(b.beds)?b.beds.filter(x=>isObj(x)&&validId(x.bedId)).map(x=>({bedId:x.bedId.toLowerCase(),bed:str(x.bed)??"",room:str(x.room)??"",status:str(x.status)??"",revision:int(x.revision)??1,assignmentId:validId(x.assignmentId)?x.assignmentId.toLowerCase():null,patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,assignedAt:time(x.assignedAt),equipment:Array.isArray(x.equipment)?x.equipment.filter(e=>typeof e==="string"):[],meta:isObj(x.meta)?x.meta:null,lastRoundAt:time(x.lastRoundAt),lastRoundBy:str(x.lastRoundBy),nextRoundDueAt:time(x.nextRoundDueAt),lastNews2:typeof x.lastNews2==="number"?x.lastNews2:null,lastNews2At:time(x.lastNews2At)})):null,
  encounters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.encounterId)&&validId(x.patientId)).map(x=>({encounterId:x.encounterId.toLowerCase(),patientId:x.patientId.toLowerCase(),stage:str(x.stage)??"",startedAt:time(x.startedAt),updatedAt:time(x.updatedAt)})):null,
  doses:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.doseId)).map(x=>({doseId:x.doseId.toLowerCase(),patientId:validId(x.patientId)?x.patientId.toLowerCase():null,encounterId:validId(x.encounterId)?x.encounterId.toLowerCase():null,medication:str(x.medicationDisplay)??"",scheduledAt:time(x.scheduledAt),overdue:x.overdue===true})):null,
@@ -113,7 +116,7 @@ export const PARSERS=Object.freeze({
  duty:b=>{const list=Array.isArray(b)?b:isObj(b)&&Array.isArray(b.items)?b.items:null;if(!list)return null;
   return list.filter(isObj).map(x=>({id:str(pick(x,"item_id","itemId"))??"",title:str(x.title)??"",severity:str(x.severity),state:str(x.state)??"",escalated:!!pick(x,"local_escalated_at","localEscalatedAt")||x.state==="ESCALATED",ackDeadline:time(pick(x,"ack_deadline_at","ackDeadlineAt")),createdAt:time(pick(x,"created_at","createdAt"))})).filter(x=>x.id);},
  rosters:b=>isObj(b)&&Array.isArray(b.items)?b.items.filter(x=>isObj(x)&&validId(x.id)).map(x=>({id:x.id.toLowerCase(),department:str(x.departmentCode)??"",periodStart:str(x.periodStart),periodEnd:str(x.periodEnd),status:str(x.status)??""})):null,
- roster:b=>isObj(b)&&Array.isArray(b.shifts)?b.shifts.filter(isObj).map(x=>({id:str(x.id)??"",template:str(x.templateCode)??"",staffNumber:str(x.staffNumber),familyName:str(x.familyName),startsAt:time(x.startsAt),endsAt:time(x.endsAt),overtime:x.overtime===true})):null,
+ roster:b=>isObj(b)&&Array.isArray(b.shifts)?b.shifts.filter(isObj).map(x=>({id:str(x.id)??"",template:str(x.templateCode)??"",staffNumber:str(x.staffNumber),familyName:str(x.familyName),startsAt:time(x.startsAt),endsAt:time(x.endsAt),overtime:x.overtime===true,...(validId(x.staffId)?{staffId:x.staffId}:{}),...(typeof x.onLeave==="boolean"?{onLeave:x.onLeave}:{})})):null,
  // An unreadable list or an unknown state is "unavailable"; an active allergy always wins over "no known allergies".
  allergy:b=>{const read=readAllergySummary(b);if(read.status==="unknown"&&read.why==="unread")return null;
   return [{state:read.status==="present"?"HAS_ALLERGIES":b.assessmentState,substances:read.active.map(allergyName).filter(Boolean),high:read.active.some(e=>e.criticality==="high")}];},
@@ -136,7 +139,9 @@ export function readPhase(status,body,parse){
  const total=isObj(body)&&int(body.total)!==null?body.total:rows.length;
  // The dose worklist counts its overdue doses across every page.
  const overdue=isObj(body)&&int(body.overdue)!==null?body.overdue:undefined;
- return rows.length===0?{phase:"empty",rows:[],total:0}:{phase:"ready",rows,more,total,...(overdue===undefined?{}:{overdue})};
+ // Patients left out because the consent check gave no answer (triage queue).
+ const missing=consentUnanswered(body)?{unanswered:consentUnanswered(body)}:{};
+ return rows.length===0?{phase:"empty",rows:[],total:0,...missing}:{phase:"ready",rows,more,total,...missing,...(overdue===undefined?{}:{overdue})};
 }
 /** Why a client call gave nothing: signed out, not part of the role, switched off, or not answered. A sign-out or a refusal is never called a list that could not be read. */
 export const whyUnread=r=>readPhase(r.ok?0:r.status,{code:r.error},null).phase;
@@ -147,9 +152,9 @@ export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 /** The hospital patient number; a dash while it is not known. */
 export function patientRef(id){return shownPatientNumber(id);}
 const DAY=86400000;
-/** Local calendar day [start,end) of now. */
-export function dayWindow(now=new Date()){const s=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();return [s,s+DAY];}
-export const isToday=(iso,now=new Date())=>{if(!iso)return false;const t=Date.parse(iso),[s,e]=dayWindow(now);return t>=s&&t<e;};
+/** Calendar day [start,end) of now at the hospital; the computer's own day only while the hospital's time zone is not known. */
+export function dayWindow(now=new Date(),zone){const {start,end}=hospitalDay(now,zone);return [start.getTime(),end.getTime()];}
+export const isToday=(iso,now=new Date(),zone)=>{if(!iso)return false;const t=Date.parse(iso),[s,e]=dayWindow(now,zone);return t>=s&&t<e;};
 /** Signed whole minutes from now to iso (negative: in the past). */
 export const minutesFrom=(iso,now=new Date())=>iso?Math.round((Date.parse(iso)-now.getTime())/60000):null;
 export function durationText(minutes,lang){
@@ -242,7 +247,7 @@ export const NEEDS=Object.freeze(["doseOverdue","doseDue","vitalsDue","news2","t
  * "Patients": everyone needing attention, one row per patient, with the needs that come from successful reads only.
  * Ward patients come from the chosen ward's board (doses, tasks and alerts already joined); triage, handovers and ADT come from their own lists.
  */
-export function attentionPatients({board=[],doses=[],observations=[],tasks=[],handovers=[],encounters=[],triage=[],now=new Date()}={}){
+export function attentionPatients({board=[],doses=[],observations=[],tasks=[],handovers=[],encounters=[],triage=[],now=new Date(),zone=null}={}){
  const t=now.getTime(),rows=new Map();
  const row=(pid,enc)=>{let r=rows.get(pid);if(!r){r={patientId:pid,encounterId:enc??null,bed:null,needs:new Set(),dosesOverdue:0,dosesDue:0,tasksDue:0,alerts:0,critical:false};rows.set(pid,r);}if(!r.encounterId&&enc)r.encounterId=enc;return r;};
  for(const b of board??[]){if(!b.occupied||!validId(b.patientId))continue;const r=row(b.patientId,b.encounterId);r.bed=b.bed;if(b.nextRoundDueAt&&Date.parse(b.nextRoundDueAt)<t)r.needs.add("vitalsDue");}
@@ -251,7 +256,7 @@ export function attentionPatients({board=[],doses=[],observations=[],tasks=[],ha
  for(const x of tasks??[]){if(!validId(x.patientId)||!x.overdue)continue;const r=row(x.patientId,x.encounterId);r.tasksDue++;r.needs.add("taskDue");}
  for(const q of triage??[]){if(!validId(q.patientId)||!["ARRIVED","WAITING"].includes(q.stage))continue;row(q.patientId,null).needs.add("triage");}
  for(const h of handovers??[]){if(!validId(h.patientId)||h.status!=="SUBMITTED")continue;row(h.patientId,h.encounterId).needs.add("handover");}
- const adt=adtToday(encounters,now);
+ const adt=adtToday(encounters,now,zone);
  for(const e of adt.admitted)row(e.patientId,e.encounterId).needs.add("admission");
  for(const e of adt.dischargePlanned)row(e.patientId,e.encounterId).needs.add("discharge");
  const weight=r=>(r.critical?100:0)+r.dosesOverdue*10+r.tasksDue*5+(r.needs.includes("vitalsDue")?4:0)+(r.needs.includes("triage")?3:0)+r.alerts*2+r.needs.length;
@@ -267,21 +272,20 @@ export const NEED_TEXT=Object.freeze({
 });
 
 /** Admissions, discharges and planned movements in the caller's encounter scope, from the first page of the worklist. */
-export function adtToday(encounters,now=new Date()){
+export function adtToday(encounters,now=new Date(),zone){
  const rows=encounters??[];
  return {
-  admitted:rows.filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&isToday(e.startedAt,now)),
+  admitted:rows.filter(e=>(e.stage==="ACTIVE"||e.stage==="DISCHARGE_PLANNED")&&isToday(e.startedAt,now,zone)),
   dischargePlanned:rows.filter(e=>e.stage==="DISCHARGE_PLANNED"),
-  discharged:rows.filter(e=>e.stage==="DISCHARGED"&&isToday(e.updatedAt,now)),
+  discharged:rows.filter(e=>e.stage==="DISCHARGED"&&isToday(e.updatedAt,now,zone)),
   expected:rows.filter(e=>e.stage==="PLANNED"),
  };
 }
-const localDate=(now)=>`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`;
 /** Published rosters whose period covers today. */
-export const rostersToday=(rosters,now=new Date())=>(rosters??[]).filter(r=>r.status==="PUBLISHED"&&r.periodStart&&r.periodEnd&&r.periodStart<=localDate(now)&&localDate(now)<=r.periodEnd);
+export const rostersToday=(rosters,now=new Date(),zone)=>{const day=facilityDay(now,zone);return (rosters??[]).filter(r=>r.status==="PUBLISHED"&&r.periodStart&&r.periodEnd&&r.periodStart<=day&&day<=r.periodEnd);};
 /** Shifts on now, then the rest of today's shifts still to start. */
-export function shiftsToday(shifts,now=new Date()){
- const t=now.getTime(),[,end]=dayWindow(now);
+export function shiftsToday(shifts,now=new Date(),zone){
+ const t=now.getTime(),[,end]=dayWindow(now,zone);
  const on=[],later=[];
  for(const s of shifts??[]){const a=Date.parse(s.startsAt??""),b=Date.parse(s.endsAt??"");if(!Number.isFinite(a)||!Number.isFinite(b))continue;
   if(a<=t&&t<b)on.push(s);else if(a>t&&a<end)later.push(s);}
@@ -351,13 +355,13 @@ export const NURSE_TEXT=Object.freeze({
   verify:"Tasks to verify",verifyCaption:"Tasks performed and waiting for a second nurse",
   handovers:"Handovers to acknowledge",handoverCaption:"Handovers sent to you",received:"Sent",outstanding:"Outstanding tasks",
   adt:"Admissions, transfers and discharges",adtCaption:"Encounters in your care scope today",admittedToday:"Admitted today",dischargePlanned:"Discharge planned",dischargedToday:"Discharged today",expected:"Expected admissions",
-  last24:"Last 24 hours, whole hospital",admissions:"Admissions",discharges:"Discharges",transfersOut:"Transfers out",stage:"Stage",started:"Started",
+  last24:"Last 24 hours, whole hospital",admissions:"Admissions",discharges:"Discharges",transfersOut:"Moved to another bed or ward",sentElsewhere:"Sent to another hospital",stage:"Stage",started:"Started",
   stage_PLANNED:"Expected",stage_ACTIVE:"Admitted",stage_DISCHARGE_PLANNED:"Discharge planned",stage_DISCHARGED:"Discharged",
   duty:"Critical and on-duty alerts",dutyCaption:"Alerts sent to you or your on-duty role",alert:"Alert",severity:"Severity",escalated:"Escalated",waiting:"Waiting",ackBy:"Acknowledge by",
   staffing:"Staffing on shift",staffCaption:"Staff on published rosters covering today",onNow:"On shift now",later:"Later today",staff:"Staff",shift:"Shift",ends:"Ends",starts:"Starts",dept:"Department",overtime:"Overtime",noRoster:"No published roster covers today.",
   capacity:"Bed capacity",capCaption:"Beds in service, occupied and free per ward",occupied:"Occupied",freeBeds:"Free",oos:"Out of service",occupancy:"Occupancy",inService:"In service",
   overdueBy:"overdue {d}",dueIn:"due in {d}",dueNow:"due now",noTime:"no time",
-  noWards:"No wards are set up yet.",notJoined:"Some columns could not be read and show a dash: {l}.",acknowledge:"Acknowledge",full:"Full",shownOf:"Showing {n} of {t}.",
+  noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",notJoined:"Some columns could not be read and show a dash: {l}.",acknowledge:"Acknowledge",full:"Full",shownOf:"Showing {n} of {t}.",
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"As soon as possible",p_STAT:"Immediately",
  },
  fr:{
@@ -381,13 +385,13 @@ export const NURSE_TEXT=Object.freeze({
   verify:"Tâches à vérifier",verifyCaption:"Tâches réalisées en attente d’un second infirmier",
   handovers:"Transmissions à acquitter",handoverCaption:"Transmissions qui vous sont adressées",received:"Envoyée",outstanding:"Tâches en suspens",
   adt:"Admissions, transferts et sorties",adtCaption:"Séjours de votre périmètre de soins aujourd’hui",admittedToday:"Admis aujourd’hui",dischargePlanned:"Sortie prévue",dischargedToday:"Sortis aujourd’hui",expected:"Admissions attendues",
-  last24:"Dernières 24 heures, tout l’hôpital",admissions:"Admissions",discharges:"Sorties",transfersOut:"Transferts sortants",stage:"Étape",started:"Début",
+  last24:"Dernières 24 heures, tout l’hôpital",admissions:"Admissions",discharges:"Sorties",transfersOut:"Changements de lit ou de service",sentElsewhere:"Envoyés vers un autre hôpital",stage:"Étape",started:"Début",
   stage_PLANNED:"Attendu",stage_ACTIVE:"Admis",stage_DISCHARGE_PLANNED:"Sortie prévue",stage_DISCHARGED:"Sorti",
   duty:"Alertes critiques et de garde",dutyCaption:"Alertes qui vous sont adressées ou à votre rôle de garde",alert:"Alerte",severity:"Gravité",escalated:"Escaladée",waiting:"En attente",ackBy:"À acquitter avant",
   staffing:"Effectifs du poste",staffCaption:"Personnel des plannings publiés couvrant aujourd’hui",onNow:"En poste",later:"Plus tard aujourd’hui",staff:"Personnel",shift:"Poste",ends:"Fin",starts:"Début",dept:"Service",overtime:"Heures supplémentaires",noRoster:"Aucun planning publié ne couvre aujourd’hui.",
   capacity:"Capacité en lits",capCaption:"Lits en service, occupés et libres par service",occupied:"Occupés",freeBeds:"Libres",oos:"Hors service",occupancy:"Occupation",inService:"En service",
   overdueBy:"en retard de {d}",dueIn:"dans {d}",dueNow:"à faire maintenant",noTime:"sans heure",
-  noWards:"Aucun service n’est encore configuré.",notJoined:"Certaines colonnes n’ont pas pu être lues et affichent un tiret : {l}.",acknowledge:"Acquitter",full:"Complet",shownOf:"{n} affichés sur {t}.",
+  noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",notJoined:"Certaines colonnes n’ont pas pu être lues et affichent un tiret : {l}.",acknowledge:"Acquitter",full:"Complet",shownOf:"{n} affichés sur {t}.",
   p_ROUTINE:"Routine",p_URGENT:"Urgent",p_ASAP:"Dès que possible",p_STAT:"Immédiat",
  },
 });

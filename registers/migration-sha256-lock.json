@@ -326,6 +326,9 @@
     "V1572__m09_dose_details_not_given.sql": "3082298914dd6a2b421d9af5892ac492178d4aa8c9657cc142c9e701f9a82a94",
     "V1590__m01_m06_m12_the_last_second_person_checks_are_settings.sql": "17385083e69ee79cca7d027b92acf81e6e9acd7fadec75753706e181fb5704e2",
     "V1610__m09_unknown_dose_details_and_two_protected_rules.sql": "ef0bfc6193c9d48fdde93a3e89f0c264fd3b82f306ad0fe6cc443ce710a67cf7",
-    "V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql": "83a1698997de73bbbc8e7ba4467a5886a8887eb8cc2b647f4ca52b5555e55857"
+    "V1611__functions_in_table_rules_find_their_helpers_during_a_restore.sql": "83a1698997de73bbbc8e7ba4467a5886a8887eb8cc2b647f4ca52b5555e55857",
+    "V1620__m12_days_a_scan_without_report_is_told.sql": "07dd719b8e92452d0eaaaa222fb9f9ea6f375436965ed6e77490517fefb3f2f1",
+    "V1621__hospital_own_words_beside_the_standard_lists.sql": "4c76bd52bfafbf6b90c47ef3f47e2a91e22b7f15da5c27c21ddbe5570292b4e6",
+    "V1630__m04_ward_doctor_beside_the_doctor_of_the_visit.sql": "199cd021ce4407916f54e9a951d5936f2fa375f0561259b7cdf21bc179032f5d"
   }
 }

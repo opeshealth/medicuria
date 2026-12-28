@@ -1,4 +1,5 @@
 import {clientIntents,requestIntent,uuidV4} from "../uuid.ts";
+import {answerCode} from "../answer-lost.ts";
 // Typed browser client for the M28 proxy. Never throws for expected failures: it classifies them so
 // every screen renders loading / empty / error / offline / unauthorized / forbidden states explicitly.
 export type FailureKind =
@@ -53,13 +54,13 @@ export async function call<T>(method: "GET" | "POST", path: string, opts?: {
   let json: any = null;
   try { json = await res.json(); } catch { /* non-JSON error bodies are treated as unavailable */ }
   if (res.ok) return { ok: true, status: res.status, data: json as T };
-  const code = typeof json?.error === "string" ? json.error : "analytics_unavailable";
+  const code = answerCode("analytics", method, path, typeof json?.error === "string" ? json.error : "analytics_unavailable");
   const kind = code === "analytics_not_configured" ? "notconfigured" : classify(res.status);
   return { ok: false, kind, status: res.status, code, details: Array.isArray(json?.details) ? json.details.map(String) : [] };
  } catch (e) {
   if ((e as Error)?.name === "AbortError") return { ok: false, kind: "unavailable", status: 0, code: "aborted", details: [] };
   return { ok: false, kind: typeof navigator !== "undefined" && navigator.onLine === false ? "offline" : "unavailable",
-   status: 0, code: "analytics_unavailable", details: [] };
+   status: 0, code: answerCode("analytics", method, path, "analytics_unavailable"), details: [] };
  }
 }
 
@@ -99,7 +100,8 @@ export function showValue(row: { state: string; unit: string; value: string | nu
  if (row.state === "SUPPRESSED" || row.state === "NO_DATA") return "—";
  const v = row.unit === "COUNT" || row.unit === "AMOUNT" || row.unit === "MINUTES" ? (row.value ?? row.numerator) : row.value;
  if (v === null || v === undefined) return "—";
- return row.unit === "PERCENT" || row.unit === "RATIO" ? percentText(v, lang) : plainText(v, lang);
+ // A waiting time says its unit: "21.5" alone could be hours.
+ return row.unit === "PERCENT" || row.unit === "RATIO" ? percentText(v, lang) : plainText(v, lang) + (row.unit === "MINUTES" ? " min" : "");
 }
 /** Series for the chart: the ALL dimension per period, numeric positions only (a chart position is not money). */
 export function seriesPoints(rows: ValueRow[], currency: string | null): { label: string; y: number | null; state: string }[] {

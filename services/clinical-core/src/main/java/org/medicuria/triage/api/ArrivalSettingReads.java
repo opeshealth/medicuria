@@ -19,6 +19,10 @@ public final class ArrivalSettingReads {
  private static String latest(String field,int fallback){
   return "COALESCE((SELECT (vs.options->>'"+field+"')::integer FROM consultation_arrival_settings vs ORDER BY vs.version DESC LIMIT 1),"+fallback+")";
  }
+ /** Latest visits of a patient whose signed notes a director may read. */
+ public static int directorNoteVisits(Connection c)throws SQLException{
+  return ArrivalOption.DIRECTOR_NOTE_VISITS.in(c) instanceof Integer visits?visits:20;
+ }
  /** Hours an open visit is continued by a new consultation (0: always a new visit); empty while the hospital leaves the installation's value in force. */
  public static OptionalInt visitReuseHours(Connection c)throws SQLException{
   return ArrivalOption.VISIT_REUSE_HOURS.in(c) instanceof Integer hours?OptionalInt.of(hours):OptionalInt.empty();

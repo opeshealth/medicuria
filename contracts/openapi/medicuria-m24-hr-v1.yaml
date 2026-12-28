@@ -202,7 +202,8 @@ paths:
       operationId: myProfile
       summary: My profile
       description: Requires `staff:self_profile`. `employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not
-        be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.
+        be shown. `employment.departmentNameFr` is the French name the hospital gave the department, null when it gave none. `identity` is the
+        caller's own birth date, nationality, identity card and marital status.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -808,6 +809,41 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DeptRequest'
+  /departments/{id}/french-name:
+    post:
+      operationId: deptNameFr
+      summary: French name of a department
+      description: Requires `m24:staff_manage`. Blank or null takes the name away. A closed or unknown department answers 404.
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '201':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FrenchName'
   /positions:
     post:
       operationId: position
@@ -987,7 +1023,8 @@ paths:
       operationId: changes
       summary: Changes
       description: Requires `m24:staff_read`. `reason` is null unless the caller holds `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`.
-        Each item carries `canDecide` and `singlePersonAllowed`.
+        Each item carries `canDecide` and `singlePersonAllowed`. Each person carries `signInId`, the staff ID they sign in with (null when there
+        is none); `staffNumber` is the payroll number.
       parameters:
       - name: status
         in: query
@@ -2016,7 +2053,8 @@ paths:
     get:
       operationId: accountChanges
       summary: Account changes
-      description: Requires `m24:comp_read`.
+      description: Requires `m24:comp_read`. Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber`
+        is the payroll number.
       parameters:
       - name: staffId
         in: query
@@ -2286,8 +2324,8 @@ paths:
       operationId: issueCard
       summary: Issue card
       description: Requires `m24:staff_manage`. Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed
-        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured
-        until the installation key is set.
+        card token MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. Nobody issues their
+        own card (403 decider_must_be_independent). 503 card_signing_not_configured until the installation key is set.
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
       - name: id
@@ -2323,6 +2361,29 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Invalid'
+    get:
+      operationId: cardOf
+      summary: Card of
+      description: Requires `m24:staff_manage`.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      x-permission: m24:staff_manage
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          $ref: '#/components/responses/Result'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/Invalid'
   /staff/{id}/card/revoke:
@@ -2583,6 +2644,9 @@ paths:
                     format: uuid
                   staffNumber:
                     type: string
+                  signInId:
+                    type: string
+                    description: The staff ID the person signs in with. Only for somebody who scans for themselves and has one.
                   visitId:
                     type: string
                     format: uuid
@@ -2613,7 +2677,8 @@ paths:
       operationId: myWorkday
       summary: My workday
       description: 'Requires `m24:self_workday_read`. Besides the caller''s shifts and attendance, `onCall` lists who is on call that day (confirmed
-        on-call duties of the facility, the caller''s own department first): givenName, familyName, department, hours. No telephone number.'
+        on-call duties of the facility, the caller''s own department first): givenName, familyName, department, hours. No telephone number. `signInId`
+        is the caller''s staff ID (or null), `staffNumber` the payroll number.'
       parameters:
       - name: date
         in: query
@@ -2893,7 +2958,8 @@ paths:
     get:
       operationId: unitShifts
       summary: Unit shifts
-      description: Requires a read permission checked in the service.
+      description: Requires a read permission checked in the service. Active staff only. State ON_LEAVE follows the hospital day on which the
+        shift starts. `signInId` is the staff ID (or null), `staffNumber` the payroll number.
       parameters:
       - name: date
         in: query
@@ -2922,7 +2988,8 @@ paths:
       operationId: rosterGet
       summary: Roster get
       description: Requires `m24:roster_read`. The head and the assistant of a department may read the own department without that permission;
-        lists then contain only that department. Adds `createdByMe`, `preparedByMe` and `canApprove`.
+        lists then contain only that department. Adds `createdByMe`, `preparedByMe` and `canApprove`. Each shift also carries `givenName`, `signInId`
+        (the staff ID, or null) and `onLeave` (approved leave covers the hospital day on which the shift starts; the kind of leave is not told).
       parameters:
       - name: id
         in: path
@@ -3249,7 +3316,8 @@ paths:
       operationId: swaps
       summary: Swaps
       description: Requires `m24:roster_read`. The head and the assistant of a department may read the own department without that permission;
-        lists then contain only that department.
+        lists then contain only that department. With `staff:self_profile`, everybody may read the swaps of their own staff file by naming it
+        in staffId.
       parameters:
       - name: staffId
         in: query
@@ -4126,7 +4194,8 @@ paths:
       operationId: adjustments
       summary: Adjustments
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
-        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
       parameters:
       - name: id
         in: path
@@ -4253,7 +4322,8 @@ paths:
       operationId: run
       summary: Run
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
-        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
       parameters:
       - name: id
         in: path
@@ -4522,7 +4592,8 @@ paths:
       operationId: payments
       summary: Payments
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
-        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
       parameters:
       - name: id
         in: path
@@ -4547,7 +4618,8 @@ paths:
       operationId: paymentList
       summary: Payment list
       description: 'Requires `m24:payroll_read`. Another person''s pay needs, besides `m24:payroll_read`, a payroll right (compensation, prepare,
-        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.'
+        approve, instruct, confirm, reconcile, export or pay rules), an HR right or `m24:staff_private_read`: otherwise `403 permission_denied`.
+        Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.'
       parameters:
       - name: status
         in: query
@@ -4668,7 +4740,8 @@ paths:
       operationId: contracts
       summary: Contracts
       description: Requires `m24:staff_read`. Contracts with end dates, newest end last. `expiringWithinDays` (0..3650) keeps ACTIVE contracts
-        ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes.
+        ending between today and today+N in the hospital time zone. `currency` and `baseAmount` appear only for `m24:comp_read`. No writes. Each
+        person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.
       parameters:
       - name: staffId
         in: query
@@ -5242,7 +5315,7 @@ paths:
     get:
       operationId: myPayslips
       summary: My payslips
-      description: Requires `staff:self_profile`.
+      description: Requires `staff:self_profile`. `signInId` is the caller's staff ID (or null), `staffNumber` the payroll number.
       x-permission: staff:self_profile
       responses:
         '401':
@@ -6569,6 +6642,12 @@ paths:
       summary: Pay questions
       description: Requires `staff:self_profile`.
       parameters:
+      - name: staffId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
       - name: status
         in: query
         required: false
@@ -8023,6 +8102,11 @@ paths:
                           type: string
                         name:
                           type: string
+                        nameFr:
+                          type:
+                          - string
+                          - 'null'
+                          description: The French name the hospital gave the department; null when it gave none.
                         role:
                           type: string
                           enum:
@@ -8091,6 +8175,10 @@ paths:
                           format: uuid
                         staffNumber:
                           type: string
+                        signInId:
+                          type:
+                          - string
+                          - 'null'
                         givenName:
                           type: string
                         familyName:
@@ -8644,6 +8732,14 @@ components:
         code:
           type: string
         name:
+          type: string
+        nameFr:
+          type: string
+    FrenchName:
+      type: object
+      additionalProperties: false
+      properties:
+        nameFr:
           type: string
     PositionRequest:
       type: object

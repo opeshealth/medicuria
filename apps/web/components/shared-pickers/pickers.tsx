@@ -8,7 +8,8 @@ import {useMayRead} from "../../lib/app-shell/viewer-access";
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {bff,uuid} from "../../lib/clinical-bff";
 import {readNamesTogether,rememberedName,type NameRecord} from "../../lib/registry/names-together";
-import {classifyQuery,recordNumber} from "../../lib/registry/patient-search";
+import {ageOf,classifyQuery,recordNumber} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import {patientNumber,patientNumberSearch} from "../../lib/registry/patient-number.mjs";
 import {everyPage} from "../../lib/clinical/vitals-line.mjs";
 import {fullAddress} from "../../lib/patient-context/plain-address.ts";
@@ -281,13 +282,15 @@ export function WardPicker({id,value,onChange,lang="en",label}:{id:string;value:
  * A patient already read is not read again when the list changes, and the same read asked by several panels at once is sent once.
  */
 export type PatientIdentity={name:string|null;age:number|null;sex?:string|null;/** Birth date (YYYY-MM-DD) when recorded. */dob?:string|null;/** The hospital patient number (SPH-0000123); null when this person has not been given it. */number?:string|null;
+ /** True when nobody knows the birth date and the age is the estimate of the registration: every page then says so. */ageEstimated?:boolean;
+ /** Whole months, only under two years and from a birth date: a baby is never "0 years". */ageMonths?:number|null;
+ /** A death is recorded for this patient (the registry's death mark). */deceased?:boolean;
  /** True only while the registry has not answered yet for this patient. Check it before putting a name in a sentence or acting on a row. */
  loading?:boolean};
 const identityOf=(v:NameRecord):PatientIdentity=>{
  const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
- const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,dob=birth?new Date(birth+"T00:00:00Z"):null;
- const age=dob?Math.floor((Date.now()-dob.getTime())/31557600000):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
- return {name,age,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth,number:typeof v.patientNumber==="string"?v.patientNumber:patientNumber(String(v.patientId??""))||null};
+ const birth=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null,{ageYears:age,ageMonths,ageEstimated}=ageOf(birth,v.estimatedAgeYears);
+ return {name,age,ageEstimated,ageMonths,deceased:v.deceased===true,sex:typeof v.administrativeSex==="string"?v.administrativeSex:null,dob:birth,number:typeof v.patientNumber==="string"?v.patientNumber:patientNumber(String(v.patientId??""))||null};
 };
 const LOADING_IDENTITY:PatientIdentity=Object.freeze({name:null,age:null,loading:true});
 /** Names of many patients, read together. A name that is still loading or cannot be read is told apart from "no name". */
@@ -321,11 +324,12 @@ export function usePatientIdentities(patientIds:string[]):Record<string,PatientI
   return waiting.length?{...found,...Object.fromEntries(waiting.map(patient=>{const last=rememberedName(patient);return [patient,last?identityOf(last):LOADING_IDENTITY];}))}:found;
  },[found,key]);
 }
-/** "Name, 42 yrs" in the chosen language; never shows an identifier. "Loading name…" while the registry has not answered, "Name not known" when it has no name to give. */
+/** "Name, 42 yrs" in the chosen language ("7 months" for a baby, "(est.)" for an estimated age, "Deceased" after a recorded death); never shows an identifier. "Loading name…" while the registry has not answered, "Name not known" when it has no name to give. */
 export function patientLabel(who:PatientIdentity|undefined,lang:PickerLocale):string{
  if(who?.loading)return lang==="fr"?"Chargement du nom…":"Loading name…";
  const name=who?.name??(lang==="fr"?"Nom inconnu":"Name not known");
- return who?.age!=null?name+", "+who.age+" "+(lang==="fr"?"ans":"yrs"):name;
+ const age=who?.ageMonths!=null?ageLine({ageMonths:who.ageMonths},lang):who?.age!=null?who.age+" "+(lang==="fr"?"ans":"yrs")+(who.ageEstimated?(lang==="fr"?" (estimé)":" (est.)"):""):"";
+ return name+(age?", "+age:"")+(who?.deceased?(lang==="fr"?" · Décédé(e)":" · Deceased"):"");
 }
 
 /** Picks one triage case from the facility queue. Delivers the row so the patient and case travel together. */

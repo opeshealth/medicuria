@@ -14,8 +14,9 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {api as referralApi,type Detail as ReferralDetail} from "../../../../lib/referrals/client";
 import {browserReferralIntents} from "../../../../lib/referrals/intents";
 import {EvidenceProofPicker} from "../../../referrals/EvidenceProofPicker";
+import {readTwice} from "../../../../lib/read-again.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../../../lib/clinical/server-message";
 import {Ambulance,ArrowRight,BarChart3,Bell,CalendarDays,Check,CircleAlert,CircleHelp,FolderOpen,Inbox,ListChecks,MessageSquare,MousePointerClick,PieChart,Send,ArrowRightLeft,User,XCircle,Archive,Building2,MailOpen} from "lucide-react";
 import {REFERRAL_REASONS,referralReasonLabel} from "../../../../lib/referrals/reason-codes";
 import {everyPage} from "../../../../lib/clinical/vitals-line.mjs";
@@ -29,12 +30,14 @@ import {CountRing,CountRows,DrawnChart,DrawnCharts,drawnMore,steady,useJsonRead,
 import {Pill,ReadLines,WhoCell,fill,pageKit as k,useOpenable,usePageLang,type Lang} from "./PageKit";
 import {Acts,Btn,Drawer,Field,cx} from "../drawn/Kit";
 import {DualPreview,type PreviewContent} from "../../../drawn-support/DualPreview";
+import type {Section} from "../../../print/print-doc";
+import {recordNumber} from "../../../../lib/registry/patient-search";
 import {FacilityDateTimeInput} from "../../kit";
 import {HospitalField,useHospitals} from "../../../referrals/ReceivingHospitals";
 import {letterSections} from "../../../../lib/referrals/letter";
 import {useMayRead,useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {hospitalName,hospitalNameOf,type Hospital} from "../../../../lib/referrals/hospitals.mjs";
-import {Printer} from "lucide-react";
+import {Printer,RefreshCw} from "lucide-react";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
 
 type Ref={id:string;received?:boolean;patientId:string|null;to:string;reason:string;status:string;urgency:string|null;at:string|null;version:number;
@@ -161,7 +164,7 @@ function Choose({id,label,lang,options,value,onChange}:{id:string;label:string;l
 function Where({r,lang}:{r:Ref;lang:Lang}){
  const t=TEXT[lang],step=stepOf(r);
  if(PREPARED.includes(r.status))return <Pill tone="warning">{t.prepared}</Pill>;
- if([...DECLINED,...CLOSED].includes(r.status))return <Pill tone={r.status==="REJECTED"?"urgent":r.status==="CLOSED"?"good":"neutral"}>{stateLabel(r.status,lang)}</Pill>;
+ if([...DECLINED,...CLOSED].includes(r.status))return <Pill tone={r.status==="REJECTED"?"urgent":"neutral"}>{stateLabel(r.status,lang)}</Pill>;
  return <><ol className={k.steps} aria-label={t.where}>{t.steps.map((s,i)=><li key={s} data-done={i<step||undefined}>{s}</li>)}</ol>
   {r.status==="SENT"&&!r.answer&&r.askedAt&&<Pill tone="warning">{t.asked}</Pill>}
   {r.status==="SENT"&&!r.received&&r.answer&&<Pill tone={r.answer==="ACCEPTED"?"good":"urgent"}>{t.kinds[r.answer]??r.answer}</Pill>}</>;
@@ -182,7 +185,7 @@ function useAllReferrals(again:number,onScope:(s:string)=>void,silent:{current:b
   void (async()=>{
    const rows:Ref[]=[];let after="";
    for(let i=0;i<PAGE_LIMIT;i++){
-    const r=await referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}});
+    const r=await readTwice(()=>referralApi<{items?:unknown;nextCursor?:unknown}>("GET","page",{query:after?{limit:100,after}:{limit:100}}),{stopped:()=>!live});
     if(!live)return;
     if(!r.ok){fail(r.status===401?"login":r.status===403||r.status===404?"denied":r.status===503?"off":"failed");return;}
     if(r.commandScope)onScope(r.commandScope);
@@ -225,8 +228,11 @@ const sentWords=(t:Words,place:Hospital|undefined)=>place?.onMedicuria?t.sentOk:
 /** The referral as a letter; `clinical` is its part from the patient's record. */
 function letterOf(r:Ref,name:string|null,lang:Lang,clinical:PreviewContent["sections"]=[]):PreviewContent{
  const t=TEXT[lang];
- return {title:t.letter,sections:[{heading:t.title,rows:[[t.patient,name],[r.received?t.from:t.to,r.to||null],
-  [t.reason,r.reason?reasonText(r,lang):null],[t.date,r.at?showTime(r.at,{part:"date"}):null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]]},...clinical]};
+ // The hospital that receives the patient reads the patient and the reason first, then the clinical part. One written answer is text under its heading.
+ const part=(s:NonNullable<PreviewContent["sections"]>[number]):Section=>s.rows.length===1?{type:"text",title:s.rows[0][0]===s.heading?s.heading:s.heading+" · "+s.rows[0][0],text:s.rows[0][1]||"—"}:{type:"facts",columns:1,title:s.heading,rows:s.rows};
+ return {title:t.letter,doc:{kind:"document",title:t.letter,date:r.at?showTime(r.at,{part:"date"}):null,signs:"standard",record:{kind:"REFERRAL_LETTER",ref:r.id},
+  subject:[[t.patient,name],...(r.patientId?[[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(r.patientId)] as [string,string]]:[]),[r.received?t.from:t.to,r.to||null],[t.urgency,t[levelOf(r)]],[t.where,t.steps[stepOf(r)-1]??stateLabel(r.status,lang)]],
+  sections:[{type:"text",title:t.reason,text:r.reason?reasonText(r,lang):"—"},...clinical.map(part)]}};
 }
 /** One command at a time, through the same intent ledger as the referral workbench: a retry after a lost reply reuses its key. True when recorded. */
 function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
@@ -240,7 +246,7 @@ function useReferralCommand(scope:()=>string,t:Words,lang:Lang){
    const r=await referralApi<unknown>("POST",route,{body,command:{key:intent.key,scope:scope()}});
    // A definite refusal settles the attempt; an answer that never arrived keeps its key for the retry.
    if(r.ok||(r.status>=400&&r.status<500))await ledger.finish(intent.key);
-   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:t.refused+serverMessage(r.error,lang));
+   if(!r.ok)setError(r.error==="document_not_signed"?t.notSigned:r.status===0||r.status>=500?t.uncertain:refusedMessage(t.refused,r.error,lang));
    if(r.ok)answer?.(r.data);
    return r.ok;
   }catch(e){setError(e instanceof Error&&e.message==="referral_pending_changed"?t.pending:t.refused+serverMessage("request_failed",lang));return false;}
@@ -319,7 +325,7 @@ export function ReferralsPage({lang:asked}:{lang?:Lang}){
         <td data-label={t.date}>{r.at?showTime(r.at,{part:"date"}):"—"}</td>
         <td data-label={t.urgency}><Urgency r={r} lang={lang}/></td>
         <td data-label={t.where}><Where r={r} lang={lang}/></td>
-        <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
+        <td data-action="">{r.form?<a className={"button-secondary "+drawn.rowAction} href={FORM_HREF+"?record="+encodeURIComponent(r.id)/* this referral, not the list where it would be searched again */}><ArrowRight aria-hidden="true"/>{t.open}</a>:<button type="button" className={(waiting?"button-primary ":"button-secondary ")+drawn.rowAction} onClick={()=>{setNotice("");if(r.received)setAnswering(r);else setOpened(r);}}>
          {waiting||reply?<MailOpen aria-hidden="true"/>:<ArrowRight aria-hidden="true"/>}{waiting?t.answerBtn:reply?t.readReply:t.open}</button>}
          {rowLetter&&<button type="button" className="button-secondary" onClick={()=>openLetter(r)}><Printer aria-hidden="true"/>{t.print}</button>}</td>
        </tr>;})}</tbody>
@@ -479,17 +485,17 @@ function useSignedNotes(start:ReferStart|undefined):string[]|"reading"|"unread"{
 }
 /** "Refer" in the consultation: the same form over the patient's page, for this patient and this visit. It closes with one line saying what happened. */
 export function ReferDrawer({start,lang,onClose}:{start:ReferStart;lang:Lang;onClose:()=>void}){
- const t=TEXT[lang],[ready,setReady]=useState<"reading"|"ready"|"failed">("reading"),[done,setDone]=useState("");
+ const t=TEXT[lang],[ready,setReady]=useState<"reading"|"ready"|"failed">("reading"),[done,setDone]=useState(""),[turn,setTurn]=useState(0);
  const [paper,setPaper]=useState<PreviewContent|null>(null),[shown,setShown]=useState(false);
  // The letter opens by itself after sending and can be opened again.
  const sent=(m:string,r:Ref,name:string|null)=>{setDone(m);void letterSections({id:r.id,patientId:r.patientId},lang).then(clinical=>{setPaper(letterOf(r,name??start.name,lang,clinical));setShown(true);});};
  const scope=useRef(""),read=useCallback(()=>scope.current,[]);
  // The command scope belongs to the signed-in person; without it a repeated press could not be recognised, so nothing is sent before it is read.
- useEffect(()=>{let live=true;void referralApi("GET","page",{query:{limit:1}}).then(r=>{if(!live)return;if(r.ok)scope.current=r.commandScope??"";setReady(r.ok?"ready":"failed");});return()=>{live=false;};},[]);
+ useEffect(()=>{let live=true;void readTwice(()=>referralApi("GET","page",{query:{limit:1}}),{stopped:()=>!live}).then(r=>{if(!live)return;if(r.ok)scope.current=r.commandScope??"";setReady(r.ok?"ready":"failed");});return()=>{live=false;};},[turn]);
  if(ready==="ready"&&!done)return <ReferPanel lang={lang} scope={read} fullScreen hospitals={[]} start={start} onClose={onClose} onDone={setDone} onSent={sent}/>;
  return <><Drawer title={t.refer+" · "+start.name} onClose={onClose} lang={lang}>
   <p role={ready==="failed"?"alert":"status"}>{done||(ready==="failed"?t.formFailed:t.formReading)}</p>
-  {ready==="failed"&&<Acts><PatientTaskLink screen="M16-S02" patient={start.patient} encounter={start.encounter} className={cx.sm}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink></Acts>}
+  {ready==="failed"&&<Acts><Btn icon={RefreshCw} onClick={()=>{setReady("reading");setTurn(n=>n+1);}}>{lang==="fr"?"Réessayer":"Try again"}</Btn><PatientTaskLink screen="M16-S02" patient={start.patient} encounter={start.encounter} className={cx.sm}><ArrowRight aria-hidden="true"/>{t.fullScreen}</PatientTaskLink></Acts>}
   {paper&&<Acts><Btn icon={Printer} onClick={()=>setShown(true)}>{t.print}</Btn></Acts>}
  </Drawer><DualPreview content={shown?paper:null} lang={lang} onClose={()=>setShown(false)}/></>;
 }

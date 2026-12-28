@@ -1,9 +1,12 @@
 /** The words of the deaths register: the printed list, the medical certificate of one signed death, and the body of its civil registration. Pure. */
+import {showLongDate} from "../facility-format.ts";
+import {identityAge} from "../consultation/queue-row-words.mjs";
+
 type Lang="en"|"fr";
 export type Civil={revision:number;declaredOn:string|null;actNumber:string|null;registryOffice:string|null;codeDirect:string|null;codeDueTo:string|null;codeUnderlying:string|null};
 export type RegisteredDeath={confirmationId:string;patientId:string;encounterId:string;confirmedBy:string;confirmedAt:string;causeDirect:string;causeDueTo:string|null;causeUnderlying:string|null;manner:string;
  /** The records office took this death back. */corrected:boolean;civil:Civil|null};
-type Person={name:string|null;age:number|null;sex?:string|null;dob?:string|null}|undefined;
+type Person={name:string|null;age:number|null;ageMonths?:number|null;ageEstimated?:boolean;sex?:string|null;dob?:string|null}|undefined;
 type Time=(at:string)=>string;
 const MANNER:Record<string,[string,string]>={NATURAL:["Natural","Naturelle"],ACCIDENT:["Accident","Accident"],VIOLENCE:["Violence","Violence"],UNKNOWN:["Unknown","Inconnue"]};
 export const registerTable=(items:readonly RegisteredDeath[],name:(id:string)=>string,civil:(d:RegisteredDeath)=>string,time:Time,columns:string[])=>
@@ -13,8 +16,8 @@ export function certificateSections(d:RegisteredDeath,who:Person,doctor:string|n
  const tr=(en:string,fr:string)=>lang==="fr"?fr:en,code=(cause:string|null,c:string|null|undefined)=>cause?cause+(c?" ("+c+")":""):c??null;
  const sex=/^m/i.test(who?.sex??"")?tr("Male","Masculin"):/^f/i.test(who?.sex??"")?tr("Female","Féminin"):null;
  return [
-  {heading:tr("The person who died","La personne décédée"),rows:[[tr("Name","Nom"),who?.name??null],[tr("Sex","Sexe"),sex],[tr("Date of birth","Date de naissance"),who?.dob??null],
-   [tr("Age","Âge"),who?.age==null?null:who.age+" "+tr("years","ans")]]},
+  {heading:tr("The person who died","La personne décédée"),rows:[[tr("Name","Nom"),who?.name??null],[tr("Sex","Sexe"),sex],[tr("Date of birth","Date de naissance"),who?.dob?showLongDate(who.dob,lang,"UTC"):null],
+   [tr("Age","Âge"),identityAge(who,lang)||null]]},
   {heading:tr("The death","Le décès"),rows:[[tr("Confirmed on","Constaté le"),time(d.confirmedAt)],[tr("Direct cause","Cause directe"),code(d.causeDirect,d.civil?.codeDirect)],[tr("Due to","Due à"),code(d.causeDueTo,d.civil?.codeDueTo)],
    [tr("Underlying cause","Cause initiale"),code(d.causeUnderlying,d.civil?.codeUnderlying)],[tr("Manner","Circonstance"),MANNER[d.manner]?.[lang==="fr"?1:0]??null]]},
   {heading:tr("Civil registry","État civil"),rows:[[tr("Declared on","Déclaré le"),d.civil?.declaredOn??null],[tr("Number of the act","Numéro de l’acte"),d.civil?.actNumber??null],[tr("Office","Centre"),d.civil?.registryOffice??null]]},

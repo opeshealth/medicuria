@@ -1,4 +1,5 @@
 "use client";
+import {showDate} from "../../lib/facility-profile";
 import {DateInput} from "../ui/DateInput";
 import {useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
@@ -6,7 +7,8 @@ import {Search,X,FolderOpen,UserPlus,UserCheck,CalendarPlus,Check,ListFilter,Ref
 import {bff} from "../../lib/clinical-bff";
 import {stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {classifyQuery,validBirthDate,birthDateMax,searchRequest,phoneSearchRequest,ageYears,sexLabel,recordNumber} from "../../lib/registry/patient-search";
+import {classifyQuery,validBirthDate,birthDateMax,searchRequest,phoneSearchRequest,ageOf,sexLabel,recordNumber} from "../../lib/registry/patient-search";
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {setPatientHandoff} from "../encounters/patient-handoff";
 import {Badge,StateMessage,WorklistTable,type Column,type StateProps,type Tone} from "../dashboards/kit";
 import s from "./patient-search.module.css";
@@ -14,7 +16,7 @@ import s from "./patient-search.module.css";
 type Lang="en"|"fr";
 type Hit={patientId:string;identityStatus:string};
 type Detail={patientId:string;identityStatus:string;legalName:string|null;dateOfBirth:string|null;estimatedAgeYears:number|null;administrativeSex?:string|null};
-export type FoundPatient={patientId:string;identityStatus:string;name:string|null;dob:string|null;age:number|null;sex:string|null};
+export type FoundPatient={patientId:string;identityStatus:string;name:string|null;dob:string|null;age:number|null;/** Whole months, only under two years. */ageMonths:number|null;/** The age is the estimate of the registration. */ageEstimated:boolean;sex:string|null};
 const MAX_ROWS=20;
 const dict={
  en:{query:"Name or phone number",queryHint:"Type a first or last name, or a phone number of 6 digits or more.",dob:"Date of birth (optional)",search:"Search",clear:"Clear",
@@ -47,7 +49,8 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(!r.ok||r.data?.patientId!==id)return null;
   const d=r.data;
-  return {patientId:id,identityStatus:d.identityStatus,name:d.legalName,dob:d.dateOfBirth,age:ageYears(d.dateOfBirth)??d.estimatedAgeYears??null,sex:d.administrativeSex??null};
+  const {ageYears:age,ageMonths,ageEstimated}=ageOf(d.dateOfBirth,d.estimatedAgeYears);
+  return {patientId:id,identityStatus:d.identityStatus,name:d.legalName,dob:d.dateOfBirth,age,ageMonths,ageEstimated,sex:d.administrativeSex??null};
  };
  const run=async()=>{
   setInputError("");
@@ -68,7 +71,7 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
     if(!r.ok){setState(fail(r.status,r.error));return;}
     const hits=Array.isArray(r.data?.items)?r.data.items:[];
     setTruncated(hits.length>MAX_ROWS);
-    const read=await Promise.all(hits.slice(0,MAX_ROWS).map(async h=>await detail(h.patientId)??{patientId:h.patientId,identityStatus:h.identityStatus,name:null,dob:null,age:null,sex:null}));
+    const read=await Promise.all(hits.slice(0,MAX_ROWS).map(async h=>await detail(h.patientId)??{patientId:h.patientId,identityStatus:h.identityStatus,name:null,dob:null,age:null,ageMonths:null,ageEstimated:false,sex:null}));
     if(epoch!==generation.current)return;
     found=read;
    }
@@ -82,9 +85,9 @@ export function PatientSearch({lang,onPick,showRegister=true}:{lang:Lang;onPick?
   <Link className={className} href={screenPath(screen)} onClick={()=>setPatientHandoff(p.patientId)} aria-label={label+": "+who(p)}>{icon}{label}</Link>;
  const columns:Column<FoundPatient>[]=[
   {key:"name",label:t.name,render:p=><strong className={s.name}>{p.name??t.unknownName}</strong>},
-  {key:"age",label:t.age,render:p=>p.age===null?"—":p.age+" "+t.years},
+  {key:"age",label:t.age,render:p=>identityAge(p,lang)||"—"},
   {key:"sex",label:t.sex,render:p=>sexLabel(p.sex,lang)},
-  {key:"born",label:t.born,render:p=>p.dob??"—"},
+  {key:"born",label:t.born,render:p=>p.dob?showDate(p.dob,lang,"UTC"):"—"},
   {key:"record",label:t.record,render:p=><span className={s.mono}>{recordNumber(p.patientId)}</span>},
   {key:"identity",label:t.identity,render:p=><Badge tone={tone(p.identityStatus)}>{stateLabel(p.identityStatus,lang)}</Badge>},
   {key:"actions",label:t.actions,render:p=><span className={s.actions}>{onPick

@@ -14,6 +14,7 @@ import {M24} from "../ui";
 import {Btn,Row} from "./blocks";
 import {PeopleFrame,usePeople,type FormSpec} from "./Frame";
 import {fmtDate} from "./lists";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 type Loaded<T>={phase:"loading"}|{phase:"ready";data:T}|{phase:"failed";failure:Failure};
 const SIZE=25;
@@ -93,7 +94,7 @@ function LeavingList(){
   <DwCard label={t("People leaving","Départs du personnel")}>
    {st.phase==="loading"?<p className="fnote" role="status">{t("Loading…","Chargement…")}</p>:st.phase==="failed"?<Unread failure={st.failure} again={again}/>:st.data.items.length===0?<DwEmpty>{t("Nobody in this list.","Personne dans cette liste.")}</DwEmpty>:<>
     <DwTable label={t("People leaving","Départs du personnel")} cols={[t("Person","Personne"),t("Last working day","Dernier jour"),t("Status","Statut"),t("Steps","Étapes"),t("Sign-in","Connexion"),""]} keys={st.data.items.map(x=>x.id)}
-     rows={st.data.items.map(x=>[<DwWho key="w" name={nameOf(x)} sub={`${x.positionTitle} · ${x.department}`}/>,<span key="d"><b>{fmtDate(x.lastDay,lang)}</b><small>{[reasonWord(x.reasonKind,fr),when(x)].filter(Boolean).join(" · ")}</small></span>,
+     rows={st.data.items.map(x=>[<DwWho key="w" name={nameOf(x)} sub={`${jobTitle(x.positionTitle,lang)} · ${departmentName(x.department,lang)}`}/>,<span key="d"><b>{fmtDate(x.lastDay,lang)}</b><small>{[reasonWord(x.reasonKind,fr),when(x)].filter(Boolean).join(" · ")}</small></span>,
       <StatusPill key="s" status={x.status}/>,`${x.stepsDone} / ${x.stepsRequired}`,<AccessPill key="a" access={x.access}/>,<Btn key="o" label={t("Open","Ouvrir")} icon={FolderOpen} href={leavingPath(x.id)}/>])}/>
     <DwPages page={page} size={SIZE} total={st.data.total} onPage={setPage} previous={t("Previous","Précédent")} next={t("Next","Suivant")}/></>}
   </DwCard></div>;
@@ -127,7 +128,7 @@ function LeavingFile({id}:{id:string}){
  const problem=c.access.state==="NOT_CLOSED_YET"||c.access.state==="ASKING_AGAIN"?accessProblem(c.access.lastError):null;
  const stepWords=(s:LeavingStep):[string,"ok"|"warn"|"rou"]=>s.state==="DONE"?[t("Done","Fait"),"ok"]:s.state==="NOT_NEEDED"?[t("Not needed","Sans objet"),"rou"]:[t("To do","À faire"),s.required?"warn":"rou"];
  return <div className="cx">
-  <DwHead title={nameOf(c)} sub={`${c.positionTitle} · ${c.department} · ${c.signInId??c.staffNumber}`} icon={UserMinus} acts={<Btn label={t("People leaving","Départs du personnel")} href={leavingListPath}/>}/>
+  <DwHead title={nameOf(c)} sub={`${jobTitle(c.positionTitle,lang)} · ${departmentName(c.department,lang)} · ${c.signInId??c.staffNumber}`} icon={UserMinus} acts={<Btn label={t("People leaving","Départs du personnel")} href={leavingListPath}/>}/>
   {error&&<DwNote tone="urg">{error}</DwNote>}
   {c.access.state==="NOT_CLOSED_YET"&&<DwNote tone="urg"><b>{t("Access not closed yet.","Accès pas encore fermé.")}</b> {problem?t(problem[0],problem[1]):t("The sign-in service has not answered yet.","Le service de connexion n’a pas encore répondu.")}</DwNote>}
   {c.access.state==="ASKING_AGAIN"&&problem&&<DwNote tone="warn">{t(problem[0],problem[1])}</DwNote>}
@@ -153,7 +154,7 @@ function LeavingFile({id}:{id:string}){
     return [<span key="n"><b>{t(w[0],w[1])}</b><small>{s.required?t("Required","Obligatoire"):t("Optional","Facultatif")}</small></span>,<DwPill key="s" tone={x[1]}>{x[0]}</DwPill>,
      s.confirmedAt?<span key="c">{s.confirmedByName??t("Name not on file","Nom non enregistré")}<small>{moment(s.confirmedAt)}</small></span>:"—",s.note??"—",
      c.can.confirmSteps?<span key="b" className="cx-row">{s.state==="OPEN"?<><Btn label={t("Confirm","Confirmer")} icon={Check} onClick={()=>stepForm(s,"DONE")}/><Btn label={t("Not needed","Sans objet")} onClick={()=>stepForm(s,"NOT_NEEDED")}/></>:<Btn label={t("Open again","Rouvrir")} onClick={()=>stepForm(s,"OPEN")}/>}</span>:""];})}/>
-   {c.leads.length>0&&<DwNote tone="warn">{c.leads.map(l=>`${l.post==="HEAD"?t("Head of","Chef de service :"):t("Assistant head of","Adjoint du chef de service :")} ${l.department}`).join(" · ")}. {t("Name somebody else for this role and tell the director.","Nommez une autre personne à ce rôle et informez le directeur.")}</DwNote>}
+   {c.leads.length>0&&<DwNote tone="warn">{c.leads.map(l=>`${l.post==="HEAD"?t("Head of","Chef de service :"):t("Assistant head of","Adjoint du chef de service :")} ${departmentName(l.department,lang)}`).join(" · ")}. {t("Name somebody else for this role and tell the director.","Nommez une autre personne à ce rôle et informez le directeur.")}</DwNote>}
    {!c.clinicalWork.readable&&<DwNote tone="warn">{t("Unsigned notes, critical results, open orders and admitted patients of this person cannot be read here. This does not mean that there are none: ask the head of department, then write who took them over.",
     "Les notes non signées, résultats critiques, demandes en cours et patients hospitalisés de cette personne ne peuvent pas être lus ici. Cela ne veut pas dire qu’il n’y en a pas : demandez au chef de service, puis notez qui les a repris.")}</DwNote>}
   </DwCard>

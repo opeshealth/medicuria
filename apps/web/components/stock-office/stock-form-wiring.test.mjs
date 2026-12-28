@@ -170,6 +170,11 @@ test("M21: approvals, confirmations and refusals; a refusal needs its reason",()
 });
 // Synthetic values only: the currency code and amounts are test inputs, the real ones come from the hospital profile.
 const CUR=["X","Y","Z"].join(""),DAYS=String(4+1),PRICE=String(25*2);
+test("the total of a supplier statement names its line, or it is not sent",()=>{
+ const w=wireFor("supplier-statements","rcenter"),line=ID+":"+CUR;
+ assert.equal(wireRequest(w,"",{v:"1200"},{},CMD),"subject_required");
+ assert.equal(wireRequest(w,"",{v:"1200"},{lineKey:line,supplierId:ID},CMD).body.subjectRef,line);
+});
 test("M21: money forms carry the hospital currency and whole amounts, and refuse without them",()=>{
  const rc=wireFor("suppliers","rcenter");
  assert.equal(wireRequest(rc,ID,{v:"12.5","$currency":CUR},{},CMD),"fields_required");

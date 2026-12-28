@@ -278,11 +278,13 @@ public class DepartmentService {
  public Map<String,Object> mine(Actor a){
   return db.scoped(a,()->{
    List<Map<String,Object>> out=new ArrayList<>();
+   Map<String,Object> french=new HashMap<>();
+   for(var x:db.rows("SELECT id,name_fr FROM medicuria_hr.departments WHERE name_fr IS NOT NULL"))french.put(String.valueOf(x.get("id")),x.get("nameFr"));
    for(Map<String,Object> d:leads(db,a.id())){
     boolean head=yes(d,"headIsActor"),assistant=yes(d,"assistantIsActor");
     if(yes(d,"closed")||!head&&!assistant&&!yes(d,"actorIsMember"))continue;
     boolean stands=acting(db,d);
-    out.add(m("id",d.get("departmentId"),"code",d.get("code"),"name",d.get("name"),"role",head?"HEAD":assistant?"ASSISTANT":"MEMBER","actingHead",stands,
+    out.add(m("id",d.get("departmentId"),"code",d.get("code"),"name",d.get("name"),"nameFr",french.get(String.valueOf(d.get("departmentId"))),"role",head?"HEAD":assistant?"ASSISTANT":"MEMBER","actingHead",stands,
      "head",person(d.get("headStaffId")),"headAway",yes(d,"headAway"),"assistant",person(d.get("assistantStaffId")),
      "canPrepareRoster",a.has(Perm.ROSTER_MANAGE)||capacityIn(db,d).isPresent(),
      "canDecideSwaps",a.has(Perm.ROSTER_REVIEW)||approves(db,a)||(head||stands)&&on(db,"department_head_decides_swaps")));
@@ -298,7 +300,7 @@ public class DepartmentService {
    if(!a.has(Perm.STAFF_READ)&&!a.has(Perm.ROSTER_READ)&&!d.map(x->yes(x,"headIsActor")||yes(x,"assistantIsActor")).orElse(false))throw new Violation("permission_denied");
    Map<String,Object> x=d.orElseThrow(()->new Violation("not_found"));
    Date day=Date.valueOf(today(db));
-   List<Map<String,Object>> items=db.rows("SELECT s.id,s.staff_number,s.given_name,s.family_name,p.title AS job_title,s.status,s.user_ref IS NOT NULL AS has_account,"+
+   List<Map<String,Object>> items=db.rows("SELECT s.id,s.staff_number,s.staff_id AS sign_in_id,s.given_name,s.family_name,p.title AS job_title,s.status,s.user_ref IS NOT NULL AS has_account,"+
     "EXISTS(SELECT 1 FROM medicuria_hr.leave_requests l WHERE l.staff_id=s.id AND l.status='APPROVED' AND l.from_date<=? AND l.to_date>=?) AS on_leave_today,"+
     "CASE WHEN s.id=?::uuid THEN 'HEAD' WHEN s.id=?::uuid THEN 'ASSISTANT' ELSE 'MEMBER' END AS role "+
     "FROM medicuria_hr.staff s JOIN medicuria_hr.positions p ON p.id=s.position_id WHERE s.department_id=? AND s.status<>'TERMINATED' ORDER BY s.family_name,s.given_name,s.id",

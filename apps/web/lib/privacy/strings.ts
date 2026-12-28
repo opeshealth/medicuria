@@ -2,7 +2,7 @@
  * English and French words of the privacy office screens: consent, privacy cases, retention, legal holds and erasure requests.
  * A new text is added in both languages. The words describe the rules; the privacy service enforces them.
  */
-import {serverMessage} from "../clinical/server-message.ts";
+import {refusedWith,serverMessage} from "../clinical/server-message.ts";
 export type Locale="en"|"fr";
 /** EN/FR strings for the retention, legal-hold, erasure and disclosure-accounting lists of the privacy screens. */
 export const gov={
@@ -39,7 +39,7 @@ export const gov={
   denyReason:"Reason for denial",cancel:"Cancel",
   accountingTitle:"Accounting of disclosures",
   accountingHelp:"Read-only report for the patient. It lists the purpose, the kind of recipient and the record class only: staff names, free-text reasons and clinical content are never included. Viewing this report is itself audited.",
-  accountingRun:"Generate report",accountingTotal:"Total disclosures",accountingGenerated:"Generated at",
+  accountingRun:"Generate report",accountingTotal:"Total disclosures",accountingPart:(a:number,b:number,n:number)=>`Disclosures ${a} to ${b} of ${n}. The other ones are on the other pages of the list.`,accountingGenerated:"Generated at",
   accountingEmpty:"No disclosures have been recorded for this patient.",
   requestedAt:"Requested",decidedAt:"Decided",purpose:"Purpose",recipient:"Recipient",operation:"Operation",
   recordClassCol:"Record class",print:"Print report",redacted:"Redacted report. No clinical data included.",
@@ -93,7 +93,7 @@ export const gov={
   denyReason:"Motif du refus",cancel:"Annuler",
   accountingTitle:"Registre des divulgations",
   accountingHelp:"Rapport en lecture seule pour le patient. Il indique uniquement la finalité, le type de destinataire et la catégorie de dossiers : aucun nom du personnel, motif libre ou contenu clinique. La consultation de ce rapport est elle-même journalisée.",
-  accountingRun:"Générer le rapport",accountingTotal:"Total des divulgations",accountingGenerated:"Généré le",
+  accountingRun:"Générer le rapport",accountingTotal:"Total des divulgations",accountingPart:(a:number,b:number,n:number)=>`Divulgations ${a} à ${b} sur ${n}. Les autres sont sur les autres pages de la liste.`,accountingGenerated:"Généré le",
   accountingEmpty:"Aucune divulgation n'a été enregistrée pour ce patient.",
   requestedAt:"Demandée",decidedAt:"Décidée",purpose:"Finalité",recipient:"Destinataire",operation:"Opération",
   recordClassCol:"Catégorie de dossiers",print:"Imprimer le rapport",redacted:"Rapport expurgé. Aucune donnée clinique incluse.",
@@ -117,5 +117,5 @@ export const gov={
 } as const;
 export function failureText(locale:Locale,codeValue:string):string{
  const t=gov[locale];
- return t.rejected+(t.errors[codeValue]||serverMessage(codeValue,locale));
+ return refusedWith(t.rejected,codeValue,t.errors[codeValue]||serverMessage(codeValue,locale));
 }

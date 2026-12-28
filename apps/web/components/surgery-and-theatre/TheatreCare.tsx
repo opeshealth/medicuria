@@ -16,7 +16,7 @@ import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {Card,Empty,Line,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type L} from "../drawn-work/DrawnKit";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
-import {routeWord} from "./PeriopCards";
+import {NotPrescribedYet,routeWord} from "./PeriopCards";
 
 type Given={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string};
 type PostOp={procedureDone:string|null;bloodLossMl:number|null;orders:string|null;recordedBy:string|null;recordedAt:string|null};
@@ -41,6 +41,7 @@ export function TheatreCareView({medications,postOp,lang}:{medications:unknown;p
     [pick(lang,"Blood loss (mL)","Pertes sanguines (mL)"),orders.bloodLossMl==null?"—":String(orders.bloodLossMl)],
     [pick(lang,"Written","Écrit"),(orders.recordedAt?showTime(orders.recordedAt):"—")+" · "+staffName(staff,orders.recordedBy,lang)]]}/>
    :<Empty icon={false}>{pick(lang,"No order after the operation was written.","Aucune consigne après l’opération n’a été écrite.")}</Empty>}
+  {orders?.orders?.trim()?<NotPrescribedYet lang={lang}/>:null}
  </div>;
 }
 

@@ -81,7 +81,7 @@ export function FormDialog({spec,lang,ctx,onClose,onDone}:{spec:FormSpec;lang:La
     <textarea name="why" rows={3} aria-required="true" value={typeof values.why==="string"?values.why:""} onChange={e=>set("why")(e.target.value)}/></label>:null}
    {spec.confirm&&<label className="chk"><input type="checkbox" name="ok" checked={values.ok===true} onChange={e=>set("ok")(e.target.checked)}/> {bi(spec.confirm,lang)}</label>}
    {spec.reason&&wire?.noReason&&<p className="fnote">{lang==="fr"?"Le service n’enregistre pas de motif pour cette étape.":"The service records no reason for this step."}</p>}
-   <p id={errId} role="alert" style={{color:"var(--danger,#B42318)",fontWeight:600,margin:"6px 0"}}>{error}</p>
+   <p id={errId} role="alert" style={{color:"var(--danger)",fontWeight:600,margin:"6px 0"}}>{error}</p>
    {!connected&&<div id={ncId} className={css.ncForm} role="note"><b>{t.notConnected}</b>{spec.create||!spec.row?t.notConnectedCreate:t.notConnectedStep}<br/>{t.notConnectedWhy}{spec.why}</div>}
    <button type="submit" className="button-primary b wide" disabled={!connected||busy||waiting} aria-describedby={!connected?ncId:undefined}><Ico name="check"/><span>{busy?t.sending:spec.submit}</span></button>
   </form>}

@@ -471,7 +471,7 @@ public class CashierService {
    // A currency is listed as soon as it has a payment, a deposit or money given back.
    java.util.function.Function<Map<String,Object>,Map<String,Object>> of=row->out.computeIfAbsent(row.get("currency").toString().trim(),k->{
     Map<String,Object> m=new LinkedHashMap<>();List<Map<String,Object>> all=new ArrayList<>();
-    for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1)){Map<String,Object> one=amount("day",x.toString(),0,0);one.put("depositsMinor",0L);all.add(one);}
+    for(java.time.LocalDate x=first;!x.isAfter(today);x=x.plusDays(1)){Map<String,Object> one=amount("day",x.toString(),0,0);one.put("depositsMinor",0L);one.put("depositReceipts",0L);all.add(one);}
     m.put("currency",k);m.put("todayMinor",0L);m.put("todayReceipts",0L);m.put("todayDepositsMinor",0L);m.put("todayDepositReceipts",0L);m.put("todayGivenBackMinor",0L);m.put("byDay",all);
     for(String part:List.of("byHour","byTender","byCategory","depositsByTender"))m.put(part,new ArrayList<Map<String,Object>>());
     return m;});
@@ -487,7 +487,7 @@ public class CashierService {
      "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+ARRIVED_DEPOSIT+"GROUP BY 1,2,3 ORDER BY 1,2,3",tz,a.cell(),a.facility(),from,until)){
     Map<String,Object> c=of.apply(r);
     long amount=((Number)r.get("amount")).longValue(),receipts=((Number)r.get("receipts")).longValue();
-    for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d")))x.merge("depositsMinor",amount,(o,n)->(Long)o+(Long)n);
+    for(Map<String,Object> x:list(c,"byDay"))if(x.get("day").equals(r.get("d"))){x.merge("depositsMinor",amount,(o,n)->(Long)o+(Long)n);x.merge("depositReceipts",receipts,(o,n)->(Long)o+(Long)n);}
     if(today.toString().equals(r.get("d"))){
      c.merge("todayDepositsMinor",amount,(o,n)->(Long)o+(Long)n);c.merge("todayDepositReceipts",receipts,(o,n)->(Long)o+(Long)n);
      list(c,"depositsByTender").add(amount("tenderCode",r.get("tender_code"),amount,receipts));

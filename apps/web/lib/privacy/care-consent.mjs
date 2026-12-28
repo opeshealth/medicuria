@@ -1,4 +1,6 @@
 /** Consent for care on the screens: what is sent for each answer, and the words for each state the privacy service returns. No rule is decided here. */
+import {hospitalDay,yearsOld} from "../facility-format.ts";
+
 const TEXT={
  en:{
   NOT_RECORDED:"Consent for care is not recorded. Reception can record it.",
@@ -50,11 +52,10 @@ export function consentRequest(choice,patientId,{emergency=false,source="RECEPTI
    ...(choice==="relative"&&relationship.trim()?{giverRelationship:relationship.trim().slice(0,80)}:{}),...(Number.isInteger(ageYears)?{subjectAgeYears:ageYears}:{}),...(language?{language}:{})}};
  return null;
 }
-/** Whole years between a birth date (YYYY-MM-DD) and today; null when it is not known. */
+/** Whole years between a birth date (YYYY-MM-DD) and today at the hospital; null when it is not known. */
 export function ageFrom(birth,today=new Date()){
- const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(birth??"");if(!m)return null;
- const years=today.getFullYear()-Number(m[1])-((today.getMonth()+1)*100+today.getDate()<Number(m[2])*100+Number(m[3])?1:0);
- return years>=0&&years<=150?years:null;
+ const years=yearsOld(String(birth??"").slice(0,10),hospitalDay(today));
+ return years!==null&&years<=150?years:null;
 }
 /** Said before anything is sent when a child's consent does not name the guardian. The privacy service refuses the same; "" when all is well or nothing is asked. */
 export function guardianProblem(choice,{ageYears=null,underAge=0,relativeName="",relationship=""}={},lang="en"){

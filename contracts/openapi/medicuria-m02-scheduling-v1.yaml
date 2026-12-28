@@ -184,8 +184,11 @@ components:
         mode: {type: string, enum: ['OFF', 'ON']}
         version: {type: integer, minimum: 0}
         reasonCode: {type: string}
-        viewerMayPublish: {type: boolean, description: 'True when the caller holds m02:slot_publish, or the setting is ON and the caller works the front desk (m02:book and m02:arrive).'}
+        viewerMayPublish: {type: boolean, description: 'True when the caller holds m02:slot_publish, or the setting is ON and the caller works the front desk (m02:book and m02:arrive). A receptionist who also holds m02:slot_publish (m02:book, m02:arrive and m02:no_show without m02:slot_block) follows the setting too.'}
         viewerMayBlock: {type: boolean, description: 'True when the caller holds m02:slot_block, or the setting is ON and the caller works the front desk (m02:book and m02:arrive).'}
+        viewerMayOffer: {type: boolean, description: 'True when the caller may offer a free time to a person on the waiting list.'}
+        viewerMayAccept: {type: boolean, description: 'True when the caller may write down that an offered time was accepted.'}
+        viewerMayWaitlist: {type: boolean, description: 'True when the caller may add a person to the waiting list.'}
     Recurrence:
       type: object
       required: [resourceId, localStart, durationMinutes, daysOfWeek, validFrom, validUntil]
@@ -578,7 +581,7 @@ paths:
   /api/v1/scheduling/slots:
     post:
       operationId: publishAvailableSlot
-      description: 'Allowed with m02:slot_publish; or, only while the hospital setting m02.reception.mayPublishSlots is ON (default ON), with the front-desk capabilities m02:book and m02:arrive together. A reception publish is stamped published_by_reception with the setting version (0 = never configured, installation default) and re-checked by the database (V564). Same rule for /recurrence-rules.'
+      description: 'Allowed with m02:slot_publish; or, only while the hospital setting m02.reception.mayPublishSlots is ON (default ON), with the front-desk capabilities m02:book and m02:arrive together. A reception publish is stamped published_by_reception with the setting version (0 = never configured, installation default) and re-checked by the database (V564). A receptionist who also holds m02:slot_publish (m02:book, m02:arrive and m02:no_show without m02:slot_block) follows the setting too. Same rule for /recurrence-rules.'
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:

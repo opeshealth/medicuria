@@ -39,6 +39,8 @@ import org.springframework.transaction.TransactionException;
 @Service
 public class ServerHealth {
  public record Probe(String name,String url){}
+ /** Only what max_connections limits: the server's own background processes and the copy to the second server take none of it. (backend_type is hidden from this login.) */
+ static final String CONNECTIONS_IN_USE="SELECT count(*) FROM pg_stat_activity WHERE datid IS NOT NULL AND usesysid IS NOT NULL";
  static final Duration TIMEOUT=Duration.ofSeconds(3);
  final Db db;final BackupConfig cfg;final List<Probe> probes;final HttpClient http;final Instant started=Instant.now();
  /** The stack's own https address (the one notices are sent through); its certificate is the one whose end date is shown. Null when none is configured. */
@@ -122,7 +124,7 @@ public class ServerHealth {
   return db.scoped(a,()->{
    Map<String,Object> d=m();
    Map<String,Object> pg=db.rows("SELECT current_setting('server_version') AS version,pg_database_size(current_database()) AS size_bytes,"+
-     "(SELECT count(*) FROM pg_stat_activity) AS connections,current_setting('max_connections')::int AS max_connections,"+
+     "("+CONNECTIONS_IN_USE+") AS connections,current_setting('max_connections')::int AS max_connections,"+
      "extract(epoch FROM now()-pg_postmaster_start_time())::bigint AS uptime_seconds").getFirst();
    pg.put("reachable",true);d.put("database",pg);
    Map<String,Object> e=db.rows("SELECT "+

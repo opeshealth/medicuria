@@ -59,7 +59,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   for(var r:rows){
    var b=basics.get((UUID)r.get("patientId"));
    if(b==null)continue;
-   r.put("ageYears",b.ageYears());r.put("ageEstimated",b.ageEstimated());r.put("administrativeSex",b.administrativeSex());
+   r.put("ageYears",b.ageYears());r.put("ageEstimated",b.ageEstimated());if(b.ageMonths()!=null)r.put("ageMonths",b.ageMonths());r.put("administrativeSex",b.administrativeSex());
   }
  }
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
@@ -93,6 +93,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   var proof=evidence.resolve(a,patient,capability,now);
   return proof!=null&&proof.isPresent();
  }
+ /** The patients of a list the caller may see, and how many are left out only because the consent check gave no answer. */
+ private record Access(Set<UUID> allowed,int unanswered){}
  /** How many consent answers (M32) this service waits for at once, over all queue reads. */
  private static final int EVIDENCE_PARALLEL=32;
  private final java.util.concurrent.Semaphore evidenceSlots=new java.util.concurrent.Semaphore(EVIDENCE_PARALLEL);
@@ -101,21 +103,22 @@ public final class ConsultationHttpHandler implements HttpHandler {
   * list used to wait for them one after the other, so its time grew with every waiting patient; they are now asked together. A failure of one
   * check fails the whole read, as before.
   */
- private Set<UUID> coveredAll(TrustedAccessContext a,Collection<UUID> patients,Instant now){
+ private Access coveredAll(TrustedAccessContext a,Collection<UUID> patients,Instant now){
   var out=new HashSet<UUID>();
-  var answers=new LinkedHashMap<UUID,java.util.concurrent.Future<Boolean>>();
+  int unanswered=0;
+  var answers=new LinkedHashMap<UUID,java.util.concurrent.Future<org.medicuria.security.ClinicalEvidenceAnswer>>();
   try(var pool=java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()){
    for(UUID patient:new LinkedHashSet<>(patients))answers.put(patient,pool.submit(()->{
     evidenceSlots.acquireUninterruptibly();
-    try{return covered(a,patient,"triage:read",now);}finally{evidenceSlots.release();}
+    try{return a.permittedPatientIds().contains(patient)?evidence.ask(a,patient,"triage:read",now):org.medicuria.security.ClinicalEvidenceAnswer.REFUSED;}finally{evidenceSlots.release();}
    }));
    for(var e:answers.entrySet()){
-    try{if(e.getValue().get())out.add(e.getKey());}
+    try{var answer=e.getValue().get();if(answer.granted())out.add(e.getKey());else if(answer.unanswered())unanswered++;}
     catch(java.util.concurrent.ExecutionException failed){if(failed.getCause() instanceof RuntimeException r)throw r;throw new IllegalStateException("evidence unavailable",failed);}
     catch(InterruptedException stopped){Thread.currentThread().interrupt();throw new IllegalStateException("evidence unavailable",stopped);}
    }
   }
-  return out;
+  return new Access(out,unanswered);
  }
  private static String text(Map<String,Object> b,String k,int min,int max){
   if(!(b.get(k) instanceof String s))throw new IllegalArgumentException(k);
@@ -279,7 +282,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
   }
   var queue=db.liveQueue(wanted,a.permittedPatientIds());
   var entries=queue.candidates();
-  var allowed=coveredAll(a,entries.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
+  var access=coveredAll(a,entries.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
+  var allowed=access.allowed();
   var visible=new ArrayList<>(entries.stream().filter(e->allowed.contains(e.patient())).toList());
   long hidden=queue.outsideScope()+entries.size()-visible.size();
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
@@ -288,7 +292,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   visible.sort(Comparator.comparing((ConsultationJdbc.Entry e)->!e.emergency()).thenComparingInt(e->label.apply(e).map(TriageAcuityPolicy.Label::rank).orElse(Integer.MAX_VALUE))
     .thenComparing(ConsultationJdbc.Entry::queuedAt).thenComparing(ConsultationJdbc.Entry::entryId));
   boolean truncated=visible.size()>100;
-  send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated),rid);
+  send(x,200,map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated),rid);
  }
  /** The rows of a queue as JSON. Numbers and notes are read once for the whole list, not per patient. */
  private List<Map<String,Object>> rows(TrustedAccessContext a,ConsultationJdbc db,List<ConsultationJdbc.Entry> shown,Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label,Instant now){
@@ -321,12 +325,13 @@ public final class ConsultationHttpHandler implements HttpHandler {
   boolean truncated=found.size()>ConsultationJdbc.OWN_CONSULTATIONS;
   // The newest are kept; they are shown with the earliest started first.
   var started=(truncated?found.subList(0,ConsultationJdbc.OWN_CONSULTATIONS):found).reversed();
-  var allowed=coveredAll(a,started.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
+  var access=coveredAll(a,started.stream().map(ConsultationJdbc.Entry::patient).toList(),now);
+  var allowed=access.allowed();
   var visible=started.stream().filter(e->allowed.contains(e.patient())).toList();
   var policy=visible.stream().anyMatch(e->e.priorityCode()!=null)?acuity.active(a).orElse(null):null;
   Function<ConsultationJdbc.Entry,Optional<TriageAcuityPolicy.Label>> label=e->policy==null||e.priorityCode()==null?Optional.empty():policy.label(e.priorityCode());
   long assigned=db.points().stream().filter(p->mine(a,p)).count();
-  send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",truncated),rid);
+  send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated),rid);
  }
  /**
   * My work, tabs "Awaiting investigations" and "Completed": the caller's own patients whose tests or scans have no result yet, one line per
@@ -348,7 +353,8 @@ public final class ConsultationHttpHandler implements HttpHandler {
    .forEach(o->orders.computeIfAbsent(o.patient(),p->new ArrayList<>()).add(o));
   var people=new LinkedHashSet<UUID>(orders.keySet());
   for(var t:finished)people.add(t.patient());
-  var allowed=coveredAll(a,people,now);
+  var access=coveredAll(a,people,now);
+  var allowed=access.allowed();
   var patientNumbers=db.patientNumbers(allowed);
   // The visit opened from a line is the patient's latest one with this doctor (tickets come newest first).
   var visit=new HashMap<UUID,UUID>();
@@ -361,7 +367,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
      "orders",e.getValue().stream().map(o->map("kind",o.kind(),"orderId",o.orderId(),"name",o.name(),"status",o.status(),"orderedAt",o.orderedAt())).toList())).toList(),
    "completed",finished.stream().filter(t->allowed.contains(t.patient())).map(t->map("entryId",t.entryId(),"patientId",t.patient(),"recordNumber",patientNumbers.get(t.patient()),
      "encounterId",t.encounterId(),"startedAt",t.startedAt(),"endedAt",t.endedAt())).toList(),
-   "hidden",people.size()-allowed.size(),"truncated",own.truncated(),"unavailable",unavailable),rid);
+   "hidden",people.size()-allowed.size(),"consentUnanswered",access.unanswered(),"truncated",own.truncated(),"unavailable",unavailable),rid);
  }
  /** The doctor's home settings (V1171). A doctor reads them to draw the page; only consultation:manage or consultation:settings_manage changes them, with a reason and the version seen. */
  private void homeSettings(HttpExchange x,TrustedAccessContext a,ConsultationJdbc db,Map<String,Object> b,Instant now,UUID rid)throws IOException{
@@ -414,7 +420,7 @@ public final class ConsultationHttpHandler implements HttpHandler {
   if(!covered(a,e.patient(),"triage:read",now))throw new ConsultationJdbc.Refused("not_found");
   if(e.triageCaseId()==null)throw new ConsultationJdbc.Refused("not_found");
   var scope=new TriagePersistencePort.Scope(a.tenantId(),a.facilityId(),e.patient(),e.triageCaseId());
-  TriageCase c=port.transaction(tx->tx.loadShared(scope));
+  TriageCase c=port.reading(tx->tx.loadShared(scope));
   if(c==null||!TriageAudit.verify(c))throw new ConsultationJdbc.Refused("not_found");
   db.viewed(a,entryId,e.patient(),now);
   // Built by the one builder that also serves the nurse's read of the same case (TriageRecordView), so the two answers cannot drift.

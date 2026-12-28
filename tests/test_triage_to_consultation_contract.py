@@ -324,7 +324,7 @@ class Shape(unittest.TestCase):
 
     def test_it_is_openapi_3_1_0_version_1_4_0_under_api_v1(self):
         self.assertEqual(SPEC["openapi"], "3.1.0")
-        self.assertEqual(SPEC["info"]["version"], "1.8.0")
+        self.assertEqual(SPEC["info"]["version"], "1.9.0")
         self.assertEqual(len(SPEC["servers"]), 1)
         self.assertTrue(SPEC["servers"][0]["url"].endswith("/api/v1"))
         self.assertEqual(SPEC["components"]["securitySchemes"]["bearerAuth"], {**SPEC["components"]["securitySchemes"]["bearerAuth"], "type": "http", "scheme": "bearer"})
@@ -332,7 +332,7 @@ class Shape(unittest.TestCase):
 
     def test_the_changelog_names_every_version_and_states_the_behaviour_changes(self):
         log = SPEC["x-changelog"]
-        self.assertEqual([entry["version"] for entry in log], ["1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
+        self.assertEqual([entry["version"] for entry in log], ["1.9.0", "1.8.0", "1.7.0", "1.6.0", "1.5.0", "1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"])
         self.assertEqual(log[0]["version"], SPEC["info"]["version"], "a new version needs its changelog entry, first in the list")
         self.assertIn("x-changelog", SPEC["info"]["description"])
         self.assertIn("no member and no problem code was removed", log[0]["summary"])
@@ -342,7 +342,8 @@ class Shape(unittest.TestCase):
         self.assertIn("no member and no problem code was removed", log[4]["summary"])
         self.assertIn("no member and no problem code was removed", log[5]["summary"])
         self.assertIn("no member and no problem code was removed", log[6]["summary"])
-        changes = " ".join(log[7]["Behaviour changes"])
+        self.assertIn("no member and no problem code was removed", log[7]["summary"])
+        changes = " ".join(log[8]["Behaviour changes"])
         for stated in ("START and COMPLETE", "triage:receive", "permission_denied", "one live ticket", "in_consultation", "already_consulted"):
             self.assertIn(stated, changes)
 
@@ -924,7 +925,7 @@ class Enumerations(unittest.TestCase):
             self.assertEqual(set(op["responses"]), {"200", "400", "401", "404", "406", "503"})
             self.assertEqual(op["tags"], ["Triage"])
         self.assertIn('var proof=evidence.resolve(actor.get(),r.patient(),"triage:read",now);\n      if(proof==null||proof.isEmpty()){reply(x,404,"not_found",requestId);return;}', read)
-        self.assertIn('TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);\n  return port.transaction(tx->{\n'
+        self.assertIn('TriageAuthorization.require(identity,proof,identity.tenantId(),identity.facilityId(),patient,"triage:read",trustedNow);\n  return port.reading(tx->{\n'
                       "   var c=tx.loadShared(new TriagePersistencePort.Scope(identity.tenantId(),identity.facilityId(),patient,caseId));\n"
                       '   if(c==null)throw new SecurityException("triage resource unavailable");', gateway)
         self.assertIn('"/api/v1/triage/patients/([0-9a-f-]{36})/cases/([0-9a-f-]{36})(/history|/handoff|/assessment)?"', read)
@@ -996,12 +997,25 @@ class Enumerations(unittest.TestCase):
         self.assertIn('UUID command=b.get("commandId")==null?null:id(b,"commandId");', handler)
         self.assertEqual(request["properties"]["commandId"]["oneOf"], [{"$ref": "#/components/schemas/Uuid"}, {"type": "null"}])
 
+    def test_a_consent_check_without_an_answer_is_counted_and_never_named(self):
+        """A patient nobody could check stays out of the list, and the list says how many there are."""
+        queue = java("triage/TriageFacilityQueueHttpHandler.java")
+        page = self.schemas["TriageQueuePage"]
+        self.assertEqual(set(page["properties"]), {"items", "truncated", "consentUnanswered"})
+        self.assertNotIn("consentUnanswered", page["required"], "absent when every check was answered")
+        self.assertIn('(found.unanswered()==0?"":",\\"consentUnanswered\\":"+found.unanswered())', queue)
+        self.assertIn("if(asked.unanswered())unanswered.incrementAndGet();\n      if(!asked.granted())return null;", queue)
+        source = java("production/ConsentBackedEvidenceSource.java")
+        self.assertIn("catch(RuntimeException e){return ClinicalEvidenceAnswer.UNANSWERED;}", source)
+        # no answer is never proof
+        self.assertIn('if(unanswered&&proof.isPresent())throw', java("security/ClinicalEvidenceAnswer.java"))
+
     def test_answer_members_are_those_the_handlers_write(self):
         handler = java("triage/ConsultationHttpHandler.java")
         cases = {
             "QueueAdmissionCreated": 'map("entryId",r.entryId(),"created",r.created(),"state",r.state(),"moved",r.moved(),"pointId",r.pointId())',
             "QueueActionResult": 'map("entryId",entryId,"state",done.state(),"revision",done.revision(),"encounterId",done.encounterId(),"replay",done.replay())',
-            "ConsultationQueuePage": 'map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"truncated",truncated)',
+            "ConsultationQueuePage": 'map("entries",rows(a,db,visible.stream().limit(100).toList(),label,now),"assignedPoints",assigned.size(),"hidden",hidden,"consentUnanswered",access.unanswered(),"truncated",truncated)',
         }
         for schema, written in cases.items():
             with self.subTest(schema=schema):
@@ -1017,7 +1031,7 @@ class Enumerations(unittest.TestCase):
         # the caller's own consultations: the whole query string, the same page members, at most 100, and truncated says when there were more
         self.assertIn('if("scope=mine-in-consultation".equals(query)){ownConsultations(x,a,db,now,rid);return;}', handler)
         self.assertIn('if(query!=null){if(!query.matches("pointId="+U)){refuse(x,400,"invalid_request",rid);return;}only=UUID.fromString(query.substring(8));}', handler)
-        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"truncated",truncated),rid);'
+        own = 'send(x,200,map("entries",rows(a,db,visible,label,now),"assignedPoints",assigned,"hidden",(long)(started.size()-visible.size()),"consentUnanswered",access.unanswered(),"truncated",truncated),rid);'
         self.assertIn(own, handler)
         self.assertEqual(set(re.findall(r'"([A-Za-z]+)",', own)), set(self.schemas["ConsultationQueuePage"]["properties"]))
         self.assertIn('need(a,"triage:read");\n  var found=db.inConsultationBy(a.actorId());', handler)
@@ -1038,7 +1052,9 @@ class Enumerations(unittest.TestCase):
         self.assertIn("startedBy", always)
         self.assertEqual(set(row["required"]) - always, {"waitedMinutes"})
         self.assertEqual(always - set(row["required"]), set())
-        self.assertEqual(set(row["properties"]) - set(row["required"]), {"ageYears", "ageEstimated", "administrativeSex"})
+        # the age in months is there only for a child under two years with a known birth date, so it is never required
+        self.assertEqual(set(row["properties"]) - set(row["required"]), {"ageYears", "ageMonths", "ageEstimated", "administrativeSex"})
+        self.assertIn('if(b.ageMonths()!=null)r.put("ageMonths",b.ageMonths());', handler)
         for member in self.schemas["TriageRecordForDoctor"]["properties"]:
             self.assertIn('"%s"' % member, java("triage/TriageRecordView.java"))
         summary = java("longitudinal/LongitudinalHttpHandler.java")
@@ -1235,8 +1251,15 @@ class ReceptionQueue(unittest.TestCase):
         self.assertEqual(request["properties"]["action"]["enum"], ["CALL", "CALL_AGAIN", "NO_ANSWER", "SENT_IN", "REMOVE"])
         for action in request["properties"]["action"]["enum"]:
             self.assertIn('"%s"' % action, self.handler)
-        for code in request["properties"]["reasonCode"]["enum"]:
-            self.assertIn('"%s"' % code, self.handler)
+        # a hospital may add its own reasons (V1621), so the contract gives the form of a code and names the standard ones;
+        # the handler has the same form, the same standard codes, and refuses a code that is on neither list
+        reason = request["properties"]["reasonCode"]
+        self.assertNotIn("enum", reason)
+        self.assertIn('!code.matches("%s")' % reason["pattern"].strip("^$"), self.handler)
+        standard = re.search(r"REMOVE_REASONS=Set\.of\((.*?)\);", self.handler).group(1)
+        named = re.search(r"A standard code \((.*?)\)", reason["description"]).group(1)
+        self.assertEqual(set(re.findall(r'"([A-Z_]+)"', standard)), set(named.split(", ")))
+        self.assertIn('if(desk.equals("REMOVE")&&!REMOVE_REASONS.contains(b.get("reasonCode"))&&!ArrivalOption.QUEUE_REMOVE_REASONS.has(db.options(),(String)b.get("reasonCode")))throw new IllegalArgumentException("reasonCode");', self.handler)
 
 
 if __name__ == "__main__":

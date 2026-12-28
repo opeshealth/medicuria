@@ -8,6 +8,8 @@ import {Ban,Check,Plus,QrCode,RefreshCw,RotateCw,Save,UserMinus,UserPlus,X} from
 import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from "react";
 import qrcode from "qrcode-generator";
 import {csrfHeader} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {badField,checkInUrl,readPoints,request,POINTS_BASE,ROLES,STAFF_PATH,type Draft,type Point,type PointRole,type Points,type Practitioner} from "../../lib/consultation/admin";
 import {assignPerson,staffCandidates,type Candidate,type RegisterEntry} from "../../lib/consultation/staff-candidates";
 import {readAccounts} from "../../lib/identity-and-access/staff-accounts";
@@ -18,6 +20,7 @@ import actions from "../shared-pickers/actions.module.css";
 import styles from "./consultation.module.css";
 import {PointDoor,usePointPlace} from "./PointDoor";
 import {PointPosters} from "./PointPosters";
+import {departmentName} from "../../lib/service-names";
 
 type Lang="en"|"fr";
 const TEXT={
@@ -68,7 +71,8 @@ async function register(entry:RegisterEntry):Promise<string|null>{
  try{await clinical("register/new",{commandId:clientIntents.id(intent),...entry});clientIntents.settle(intent,201);return null;}
  catch(e){const status=e instanceof SigningError?e.status:0;clientIntents.settle(intent,status);return e instanceof SigningError&&status>0?e.message:"unavailable";}
 }
-const problem=(t:T,status:number,code:string)=>code==="code_in_use"?t.code_in_use:code==="stale_revision"?t.stale_revision:status===401||status===403?t.forbidden:t.error;
+// Used after a save only: without a usable answer it may be saved, and the same press repeats the same key.
+const problem=(t:T,status:number,code:string)=>mayBeSaved({status,code})?answerLostText(t===TEXT.fr?"fr":"en"):code==="code_in_use"?t.code_in_use:code==="stale_revision"?t.stale_revision:status===401||status===403?t.forbidden:t.error;
 
 /** M29-S01: the administrator creates consultation points, assigns their staff and prints their QR codes. */
 export function ConsultationPoints({locale,departments=[]}:{locale:Lang;departments?:string[]}){
@@ -238,7 +242,7 @@ function QrBlock({point:p,lang,origin,onRotate}:{point:Point;lang:Lang;origin:st
  return <InFrontDisclosure label={t.print} icon={QrCode} title={t.qr+" · "+(lang==="fr"?p.nameFr:p.nameEn)} size="wide" lang={lang} initialFocus="close" onOpenChange={setOpen}>
   {open&&!url&&<p role="alert">{t.noOrigin}</p>}
   {image&&<>
-   {p.active?<PointPosters point={{...p,block:place?.block,floor:place?.floor}} door={door} qrImage={image} lang={lang}/>:<p role="status">{t.inactivePrint}</p>}
+   {p.active?<PointPosters point={{...p,departmentFr:departmentName(p.department,"fr")??undefined,block:place?.block,floor:place?.floor}} door={door} qrImage={image} lang={lang}/>:<p role="status">{t.inactivePrint}</p>}
    <div className={styles.actions}>
     <CloseFirst onClick={onRotate}><RotateCw aria-hidden="true"/>{t.rotate}</CloseFirst>
    </div>

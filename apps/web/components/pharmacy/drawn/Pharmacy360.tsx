@@ -6,9 +6,10 @@
  * quantity) are shown; everything else (supplier directory, purchase orders, goods received notes, cost, selling price) shows the
  * "Not connected" panel with its reason. No sample value from the drawing is ever shown. Contracts: docs/drawings/contracts-needed/5-pharmacy.yaml.
  */
+import {belowZero} from "../../../lib/status-colours";
 import Link from "next/link";
 import {useEffect,useState,type ReactNode} from "react";
-import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
+import {ArrowLeft,Building2,Coins,Contact,Files,FileText,History,Lock,MessageSquareWarning,Package,ReceiptText,Truck,Undo2,type LucideIcon} from "lucide-react";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {stateLabel} from "../../../lib/clinical/server-message";
@@ -17,7 +18,12 @@ import {amountText,useCurrencyNames} from "../../../lib/currency-names";
 import {css} from "./dw-classes";
 import {NotConnected} from "./NotConnected";
 import {readBatchCost,showMoney,type BatchCost} from "../../../lib/pharmacy/batch-cost";
+import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {supplierHref} from "../detail-links";
+import {followUpDay,followUpWords} from "../../../lib/pharmacy/supplier-claim";
+import {ClaimForm} from "./SupplierClaims";
+import {useMedicineNames} from "./data";
+import {useDrawer,useIo,useRead} from "./kit";
 
 type Lang="en"|"fr";
 type Row=Record<string,unknown>;
@@ -37,8 +43,8 @@ export function TabBar360<K extends string>({lang,label,tabs,active,onChange}:{l
 function Card({title,children}:{title:string;children:ReactNode}){return <section className={css.sec}><h2><span>{title}</span></h2>{children}</section>;}
 function Table({lang,head,rows,none}:{lang:Lang;head:Pair[];rows:ReactNode[][];none:Pair}){
  const say=(p:Pair)=>lang==="fr"?p[1]:p[0];
- return <div className={css.tWrap}><table className={css.t}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
-  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>):<tr><td colSpan={head.length}>{say(none)}</td></tr>}</tbody></table></div>;
+ return <div className={css.tWrap}><table className={css.t+" "+css.tCards}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
+  <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]?say(head[j]):undefined}><div>{c}</div></td>)}</tr>):<tr><td colSpan={head.length}>{say(none)}</td></tr>}</tbody></table></div>;
 }
 const gap=(lang:Lang,parts:Pair[])=><NotConnected lang={lang} parts={parts} reason={SUPPLY_REASON}/>;
 const dash=(lang:Lang)=><span className={css.g} title={lang==="fr"?"Non connecté":"Not connected"}>—</span>;
@@ -58,7 +64,7 @@ function Buys({lang,receipts,productCode=""}:{lang:Lang;receipts:Row[];productCo
 /** Cost and margin of each batch, read from the goods-received line that delivered it (operations M21 batch-cost). A refused or
  * failed read (the cost is for the head of pharmacy only, enforced by the server) leaves the row out. */
 export function useBatchCosts(batchNos:string[],productCode:string):BatchCost[]{
- const key=batchNos.join("|");const [rows,setRows]=useState<BatchCost[]>([]);
+ const may=useMayRead("billing"),key=may?batchNos.join("|"):"";const [rows,setRows]=useState<BatchCost[]>([]);
  useEffect(()=>{let live=true;const nos=key?key.split("|").filter(Boolean):[];setRows([]);if(!nos.length)return;
   Promise.all(nos.map(n=>readBatchCost(n,productCode).catch(()=>null))).then(r=>{if(live)setRows(r.filter((c):c is BatchCost=>Boolean(c&&c.received)));});
   return()=>{live=false;};},[key,productCode]);
@@ -125,8 +131,9 @@ const money=(minor:unknown,cur:unknown,lang:Lang,fallback:string|null)=>{const n
  * One supplier: orders, deliveries, invoices, returns, documents and contracts from procurement. Payments are read only for people who may see the
  * accounts.
  */
-export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:string;lang:Lang;accounts?:boolean}){
+export function SupplierProfilePage({supplier,lang,accounts=false,records=false}:{supplier:string;lang:Lang;accounts?:boolean;/** May write a claim; the service decides again. */records?:boolean}){
  useCurrencyNames();
+ const {toast}=useIo(),drawer=useDrawer(),med=useMedicineNames(lang),[tick,setTick]=useState(0),stock=useRead<Row[]>(records?"stock":null);
  const [t,setT]=useState<SK>("info");const say=(en:string,fr:string)=>lang==="fr"?fr:en;const p=(x:Pair)=>lang==="fr"?x[1]:x[0];
  const [read,setRead]=useState<SupplyRead>(null);const cur=useCurrencyCode();useFacilityProfile();
  useEffect(()=>{let live=true;setRead(null);(async()=>{const {call,OperationsError}=await import("../../../lib/facility-configuration/api");
@@ -134,15 +141,15 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
     call<Row[]>(B+"supplier-returns?limit=100"),accounts?call<Row[]>(B+"supplier-payments?limit=100"):Promise.resolve([] as Row[]),call<Row[]>(B+"supplier-documents?limit=100"),call<Row[]>(B+"contracts?limit=100")]);
    const key=supplier.trim().toLowerCase();const sup=list(sups).find(r=>s(r.supplierId).toLowerCase()===key||s(r.title).trim().toLowerCase()===key)??null;
    const id=sup?s(sup.supplierId).toLowerCase():key;const mine=(r:Row)=>s(r.supplierRef).toLowerCase()===id;
-   // Returns the pharmacy sent back itself are in its own register (GET supplier-returns); a failed read is a failed page, never an empty list.
-   const sent=await fetch("/api/pharmacy/proxy/supplier-returns",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
+   // What the pharmacy sent back or claimed itself, with the supplier's answer, is in its own register; a failed read is a failed page, never an empty list.
+   const sent=await fetch("/api/pharmacy/proxy/supplier-follow-up",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}});
    if(!sent.ok)throw new Error("supplier_returns_unavailable");
    const names=new Set([id,key,s(sup?.title).trim().toLowerCase()].filter(Boolean));
-   const own=list(await sent.json() as Row[]).filter(r=>names.has(s(r.supplierRef).trim().toLowerCase()))
-    .map(r=>({returnRef:r.batchNo,title:r.productCode,reasonCode:r.reason??r.reasonCode,returnedAt:r.decidedAt??r.proposedAt,pharmacyState:r.status}) as Row);
+   const both=await sent.json() as Row,ours=(rows:unknown,claim:boolean)=>list(rows).filter(r=>names.has(s(r.supplierRef).trim().toLowerCase())).map(r=>({...r,claim,ours:true}) as Row);
+   const own=[...ours(both.claims,true),...ours(both.returns,false)];
    if(live)setRead({sup,orders:list(orders).filter(mine),receipts:list(receipts).filter(mine),invoices:list(invoices).filter(mine),returns:[...own,...list(returns).filter(mine)],
     payments:list(payments).filter(mine),docs:list(docs).filter(mine),contracts:list(contracts).filter(r=>s(r.supplierId).toLowerCase()===id)});}
-  catch(e){if(live)setRead(e instanceof OperationsError&&(e.status===403||e.status===401)?"denied":"failed");}})();return ()=>{live=false;};},[supplier,accounts]);
+  catch(e){if(live)setRead(e instanceof OperationsError&&(e.status===403||e.status===401)?"denied":"failed");}})();return ()=>{live=false;};},[supplier,accounts,tick]);
  const ok=read&&typeof read==="object"?read:null;const sup=ok?.sup??null;
  // States in the reader's language, never the stored code.
  const stateWord=(v:unknown)=>s(v)?stateLabel(s(v),lang):"—";
@@ -163,9 +170,11 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
   expected:tbl(["Next expected supplies","Prochaines livraisons attendues"],[["Order","Commande"],["Due","Échéance"],["Medicines","Médicaments"],["State","État"]],["Nothing expected","Rien d’attendu"],
    (ok?.orders??[]).filter(o=>s(o.state??o.status)==="ORDERED"&&!s(o.receiptRef)).map(o=>[s(o.purchaseRef)||"—",dash(lang),s(o.title)||"—",stateWord(o.state??o.status)])),
   orders:tbl(["Purchase orders","Bons de commande"],[["Order","Commande"],["Date","Date"],["Medicine","Médicament"],["Quantity","Quantité"],["State","État"]],["No order","Aucune commande"],orderRows),
-  claims:tbl(["Returns and claims","Retours et réclamations"],[["Batch","Lot"],["Medicine","Médicament"],["Problem","Problème"],["State","État"]],["No return or claim","Aucun retour ni réclamation"],
-   (ok?.returns??[]).map(r=>[s(r.returnRef)||"—",s(r.title)||"—",stateWord(r.reasonCode),(r.pharmacyState==="PROPOSED"?say("Waiting for approval since ","En attente d’approbation depuis le "):r.pharmacyState==="REJECTED"?say("Not approved, ","Non approuvé, le "):say("Returned ","Retourné le "))+day(r.returnedAt)])),
-  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b>{ok&&ok.invoices.length?money([inv,paid,inv-paid][i],ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
+  claims:<>{tbl(["Returns and claims","Retours et réclamations"],[["Batch","Lot"],["Medicine","Médicament"],["Problem","Problème"],["State","État"]],["No return or claim","Aucun retour ni réclamation"],
+   (ok?.returns??[]).map(r=>r.ours===true?[s(r.batchNo)||"—",med(r.productCode),s(r.whatIsWrong)||s(r.reason)||"—",followUpWords(r,r.claim===true,lang)+", "+day(followUpDay(r))]
+    :[s(r.returnRef)||"—",s(r.title)||"—",stateWord(r.reasonCode),say("Returned ","Retourné le ")+day(r.returnedAt)]))}
+   {records&&ok&&<div className={css.bar}><button type="button" className={css.b} disabled={!Array.isArray(stock)} onClick={()=>drawer.open({title:say("Record a claim","Enregistrer une réclamation"),body:<ClaimForm batches={Array.isArray(stock)?stock:[]} supplier={s(sup?.title)||supplier} med={med} done={m=>{drawer.close();toast(m);setTick(n=>n+1);}}/>})}><MessageSquareWarning aria-hidden="true"/><span>{say("Record a claim","Enregistrer une réclamation")}</span></button></div>}</>,
+  money:<><Card title={say("Balance","Solde")}>{([["Invoiced","Facturé"],["Paid","Payé"],["Balance we owe","Solde dû"]] as Pair[]).map((k,i)=><div key={k[0]} className={css.line}><span className={css.g}>{p(k)}</span><b className={belowZero([inv,paid,inv-paid][i])}>{ok&&ok.invoices.length?money([inv,paid,inv-paid][i],ok.invoices[0].currency,lang,cur):"—"}</b></div>)}</Card>
    {tbl(["Payments","Paiements"],[["Payment","Paiement"],["Invoice","Facture"],["Date","Date"],["Amount","Montant"]],["No payment","Aucun paiement"],
     (ok?.payments??[]).map(v=>[s(v.paymentRef)||"—",s(v.invoiceRef)||"—",day(v.paidOn),money(v.amountMinor,v.currency,lang,cur)]))}</>,
   invoices:tbl(["Invoices","Factures"],[["Invoice","Facture"],["Order","Commande"],["Received note","Bon de réception"],["Amount","Montant"],["Paid","Payé"],["Due","Dû"],["State","État"]],["No invoice","Aucune facture"],
@@ -186,5 +195,6 @@ export function SupplierProfilePage({supplier,lang,accounts=false}:{supplier:str
   {read==="failed"&&<NotConnected lang={lang} parts={[["Supplier profile","Fiche fournisseur"]]} reason={["The procurement records could not be read. This does not mean there are none.","Les dossiers d’achat n’ont pas pu être lus. Cela ne signifie pas qu’il n’y en a pas."]}/>}
   {ok&&!sup&&<p className={css.g} role="status">{say("No recorded supplier has this name or reference.","Aucun fournisseur enregistré ne porte ce nom ou cette référence.")}</p>}
   {unread.includes(t)&&<NotConnected lang={lang} parts={[[...SUP_TABS,...HEAD_TABS].find(x=>x[0]===t)![2]]} reason={["Procurement records no product, return, payment or supplier document against a supplier yet.","Les achats n’enregistrent encore ni produit, ni retour, ni paiement, ni document par fournisseur."]}/>}
+  {drawer.node}
  </div>;
 }

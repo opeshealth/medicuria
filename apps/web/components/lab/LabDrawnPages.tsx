@@ -6,7 +6,7 @@
  * one-command-per-intent posts. Data comes only from the laboratory service; a drawn block with no read keeps its drawn place and says in
  * one quiet line that it is not available yet. No number is made up and no button pretends to work.
  */
-import {formatMinor} from "../../lib/billing-and-cashier/format";
+import {currencyDisplayName,formatMinor} from "../../lib/billing-and-cashier/format";
 import {useCallback,useEffect,useMemo,useState,type CSSProperties,type ReactNode} from "react";
 import {Check,ChevronLeft,ChevronRight,ClipboardCheck,Clock4,FileText,Pencil,Phone,Plus,Send,X} from "lucide-react";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -18,6 +18,7 @@ import {useLab,useLabList,useTestNames,rows,s,when,type Row} from "./lab-kit";
 import {useSteps} from "./drawn/LabDrawnFrame";
 import {Flow,criticalState,valueWords,resultLine,Who} from "./drawn/LabFlow";
 import {labStatus,plainCode} from "./lab-text";
+import {NOT_RELEASED,labUnreleased} from "../../lib/dashboards/doctor.mjs";
 import {LAB_PAGE_TEXT,type LabPage,type LabPageText} from "./lab-pages-text";
 import {LAB_REQUIRED,LAB_SECTIONS,LOCAL_CODE_SYSTEM,labSettingBody,labSettingProblems} from "../../lib/lab/settings";
 import {LAB_REFERENCE_SYSTEM,OfferedLabPicker} from "./OfferedLabPicker";
@@ -101,6 +102,8 @@ const LIST={
   noCrit:"no critical limits set",critShort:"critical",onlyNoCrit:"Without critical limits",critBtn:"Critical limits",critLow:"Critical when below",critHigh:"Critical when above",
   critHelp:"A validated result below or above these values alerts the doctor, who must read it back. The value itself is not critical. Enter the limits your hospital approved; one side alone is allowed.",critUnitHelp:"Write the unit exactly as results are entered. In another unit no alert is raised.",
   critUnit:(u:string)=>`The normal range of this line is in ${u}. Results in ${u} would raise no critical alert with this unit.`,timerNote:"These minutes count only until the hospital saves its own in the laboratory settings. Who is told always comes from here.",noTimer:"No escalation time of your own is approved: the time in the laboratory settings applies (30 minutes unless changed), then the doctors on duty are told. To change the time, open the laboratory settings; to name another role, propose it under Escalation timer.",
+  unset:{tests:"No test is set up yet, so no doctor can order one.",ranges:"No normal range is set yet: results are shown without High or Low.",critical:"No critical limit is set yet: no result can raise a critical alert. Results can still be entered, validated and released.",reasons:"No rejection reason is set yet: a sample cannot be rejected.",timer:"No escalation time of your own yet."},
+  fills:"Laboratory staff propose it with the button above; the laboratory manager approves it under Waiting for approval.",waitPart:"Part of what waits for approval could not be read: more may be waiting than is shown.",waitRetire:"The proposals to retire a setting could not be read, or your job may not see them: some may be waiting.",
   isNew:"New",now:"now",unitChange:"The range in the old unit is proposed for removal at the same time. Both need approval.",oldKept:"The new range was sent. The range in the old unit is still in use: its removal was not sent.",
   critical:(u:string)=>`The critical limit of this line is in ${u}. Results in the new unit raise no critical alert until a critical limit in that unit is also approved.`,
   fields:{name:"Name",terminology:"Terminology",sample:"Sample",section:"Section",analytes:"Result lines",readyIn:"Ready in (min)",container:"Container",volume:"Volume (mL)",collect:"How to collect",unit:"Unit",range:"Range"} as Record<ChangeField,string>},
@@ -114,6 +117,8 @@ const LIST={
   noCrit:"aucune limite critique fixée",critShort:"critique",onlyNoCrit:"Sans limites critiques",critBtn:"Limites critiques",critLow:"Critique en dessous de",critHigh:"Critique au-dessus de",
   critHelp:"Un résultat validé en dessous ou au-dessus de ces valeurs alerte le médecin, qui doit le relire. La valeur elle-même n’est pas critique. Entrez les limites approuvées par votre hôpital ; un seul côté suffit.",critUnitHelp:"Écrivez l’unité exactement comme à la saisie des résultats. Dans une autre unité, aucune alerte n’est donnée.",
   critUnit:(u:string)=>`Les valeurs normales de cette ligne sont en ${u}. Avec cette unité, les résultats en ${u} ne donneraient aucune alerte critique.`,timerNote:"Ces minutes ne comptent que jusqu’à ce que l’hôpital enregistre les siennes dans les paramètres du laboratoire. La personne prévenue vient toujours d’ici.",noTimer:"Aucun délai d’escalade propre n’est approuvé : le délai des paramètres du laboratoire s’applique (30 minutes sauf changement), puis les médecins de garde sont prévenus. Pour changer le délai, ouvrez les paramètres du laboratoire ; pour un autre rôle, proposez-le dans Minuteur d’escalade.",
+  unset:{tests:"Aucune analyse n’est encore configurée : aucun médecin ne peut en demander.",ranges:"Aucun intervalle normal n’est encore fixé : les résultats s’affichent sans Haut ni Bas.",critical:"Aucune limite critique n’est encore fixée : aucun résultat ne peut donner d’alerte critique. Les résultats peuvent quand même être saisis, validés et libérés.",reasons:"Aucun motif de rejet n’est encore fixé : un échantillon ne peut pas être rejeté.",timer:"Pas encore de délai d’escalade propre à l’hôpital."},
+  fills:"Le personnel du laboratoire propose avec le bouton ci-dessus ; le responsable du laboratoire approuve sous En attente d’approbation.",waitPart:"Une partie de ce qui attend une approbation n’a pas pu être lue : il peut y en avoir plus que ce qui est affiché.",waitRetire:"Les propositions de retrait n’ont pas pu être lues, ou votre poste ne peut pas les voir : il peut y en avoir.",
   isNew:"Nouveau",now:"actuellement",unitChange:"Le retrait de l’intervalle dans l’ancienne unité est proposé en même temps. Les deux doivent être approuvés.",oldKept:"Le nouvel intervalle est envoyé. L’intervalle dans l’ancienne unité reste en service : son retrait n’a pas été envoyé.",
   critical:(u:string)=>`La limite critique de cette ligne est en ${u}. Les résultats dans la nouvelle unité ne déclenchent aucune alerte critique tant qu’une limite critique dans cette unité n’est pas aussi approuvée.`,
   fields:{name:"Nom",terminology:"Terminologie",sample:"Échantillon",section:"Section",analytes:"Lignes de résultat",readyIn:"Délai (min)",container:"Récipient",volume:"Volume (mL)",collect:"Comment prélever",unit:"Unité",range:"Intervalle"} as Record<ChangeField,string>},
@@ -144,7 +149,7 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
   if(!live)return;
   if(own.ok&&Array.isArray(own.data)){const out=new Map<string,Price>();for(const p of own.data){const minor=Number(p.amountMinor);if(Number.isFinite(minor)&&!out.has(s(p.testCode)))out.set(s(p.testCode),fmt(minor,s(p.currency),lang==="fr"?p.currencyNameFr:p.currencyNameEn));}setV(out);return;}
   if(!mayRead("billing")){setV("refused");return;} // the full price setup is for whoever may open billing
-  const [maps,prices]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices")]);
+  const [maps,prices,setup]=await Promise.all([billingCall<Row[]>("GET","config/service-tariffs"),billingCall<Row[]>("GET","config/tariff-prices"),billingCall<unknown>("GET","settings")]);
   if(!live)return;
   if(!maps.ok||!prices.ok||!Array.isArray(maps.data)||!Array.isArray(prices.data)){setV("refused");return;}
   const now=Date.now();
@@ -155,7 +160,7 @@ function useLabTestPrices(lang:"en"|"fr"):Map<string,Price>|null|"refused"{
    if(Number.isFinite(from)&&from>now||Number.isFinite(until)&&until<=now)continue;
    const minor=Number(p.unit_price_minor);if(!Number.isFinite(minor))continue;
    // The currency's own minor unit (ISO 4217 through Intl: none for XAF, two for EUR); an unknown code shows the stored figure.
-   price.set(s(p.charge_code),fmt(minor,s(p.currency)));
+   price.set(s(p.charge_code),fmt(minor,s(p.currency),currencyDisplayName(setup.ok?setup.data:null,s(p.currency),lang)));
   }
   const out=new Map<string,Price>();
   for(const m of maps.data){if(s(m.status)==="ACTIVE"&&s(m.source_kind)==="LAB_TEST"){const x=price.get(s(m.charge_code));if(x)out.set(s(m.source_code),x);}}
@@ -172,15 +177,15 @@ const PROPOSE:Record<"en"|"fr",{titles:Record<Kind,string>;kind:string;send:stri
   kind:"Nature",send:"Envoyer pour approbation",sent:"Envoyé pour approbation"},
 };
 function TestCatalog({t}:{t:LabPageText}){
- const {lang,post,get,busy,confirm,t:lt}=useLab();
+ const {lang,post,get,busy,confirm,t:lt,notSavedText}=useLab();
  const {lists,failed,load}=useConfig();
  const own=lang==="fr"?"fr":"en",w=LIST[own],may=useSettingRights();
  const [page,setPage]=useState(0);
  // Sample types is not drawn: the tab shows only where the hospital switched it on (GET lab-settings, showSampleTypesTab, off by default).
  // One person may retire a setting only where the hospital switched the second person off (retireSecondPerson); the service enforces it.
  const [sampleTypes,setSampleTypes]=useState(false),[onePerson,setOnePerson]=useState(false);
- // The laboratory settings open the escalation timer here ("?tab=timer").
- useEffect(()=>{if(new URLSearchParams(window.location.search).get("tab")==="timer")setTab("timer");},[]);
+ // The laboratory settings open the escalation timer here ("?tab=timer"); the Reject form opens the rejection reasons ("?tab=reasons").
+ useEffect(()=>{const asked=new URLSearchParams(window.location.search).get("tab");if(asked==="timer"||asked==="reasons")setTab(asked);},[]);
  useEffect(()=>{let live=true;void get<{showSampleTypesTab?:unknown;retireSecondPerson?:unknown}>("lab-settings",true).then(r=>{if(live){setSampleTypes(r?.showSampleTypesTab===true);setOnePerson(r?.retireSecondPerson===false);}});return()=>{live=false;};},[get]);
  const staff=useStaffNames();
  const prices=useLabTestPrices(own),billingOn=useModuleOn("M19"),mayBill=useMayRead("billing"),maySetPrice=billingOn&&mayBill; // the way to the price list, only for whoever may open billing, and while it is switched on
@@ -261,7 +266,7 @@ function TestCatalog({t}:{t:LabPageText}){
    // The unit is part of a range's identity in the service: a new unit is a new range, so the one in the old unit is proposed for removal with it.
    const removed=!newUnit||await post("config/versions/"+s(was?.configId)+"/retirement",{sourceRef:body.sourceRef});
    setProposeKind(null);setPf({});setWas(null);toast(removed?PROPOSE[own].sent+". "+w.approver:w.oldKept);void load();if(newUnit)void loadRetiring();}
-  else setProposeErr(lt.notSaved);
+  else setProposeErr(notSavedText());
  };
  const proposeBtn=(label:string,kind:Kind,prefill:Record<string,string>,from:Row|null=null)=>(
   <button key={label} type="button" className={css.chip} disabled={busy||!may.propose} title={may.propose?undefined:w.noPropose} onClick={()=>openPropose(kind,prefill,from)}>{label}</button>);
@@ -298,13 +303,14 @@ function TestCatalog({t}:{t:LabPageText}){
  const body=():ReactNode=>{
   // A list that could not be read says so; it is never shown as empty.
   if(!lists)return <ReadLine failed={false} reload={()=>void load()}/>;
-  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&(failed||retiringFailed))return <ReadLine failed reload={()=>{void load();void loadRetiring();}}/>;
-  const none=<Empty inside>{needle||sec?t.noMatch:t.noRows}</Empty>,unset=<Empty inside>{t.noRows}</Empty>;
+  if(tab!=="waiting"&&!lists[TAB_KIND[tab]]||tab==="waiting"&&KINDS.every(k=>!lists[k]))return <ReadLine failed reload={()=>{void load();void loadRetiring();}}/>;
+  // Nothing set up yet is no fault: it says what this list is for and who fills it.
+  const unset=<Empty inside>{w.unset[tab==="ranges"||tab==="critical"||tab==="reasons"||tab==="timer"?tab:"tests"]}{tab!=="timer"&&" "+w.fills}</Empty>,none=needle||sec?<Empty inside>{t.noMatch}</Empty>:unset;
   switch(tab){
    // Drawn table: code, test, section, sample, analytes, price, ready in, state, Open. Section and ready in are the hospital's own settings (V523);
    // the price is read from billing (M19 service tariffs LAB_TEST and tariff prices); a dash when billing has no price or refuses the read.
    // The owner asked to read the ranges here (22 December 2026): the drawn count of analytes is the lines themselves, the first three, the rest under Open.
-   case "tests":{const at=pageOf(tests,page,PAGE_ROWS);return <><Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,w.unitRange,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&<Empty inside>{needle||sec?t.noMatch:t.noTests}</Empty>}>
+   case "tests":{const at=pageOf(tests,page,PAGE_ROWS);return <><Table label={t.catalogTabs.tests} head={[t.cols.code,t.cols.test,t.cols.section,t.cols.sample,w.unitRange,t.cols.price,t.cols.readyIn,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!tests.length&&(onlyBare&&found.length>0?<Empty inside>{t.noRows}</Empty>:none)}>
      {at.rows.map(r=><tr key={s(r.configId)}><td><b>{s(r.testCode)}</b></td><td>{name(r)}</td><td>{s(r.sectionCode)?plainCode(s(r.sectionCode),lang):"—"}</td><td>{plainCode(s(r.specimenTypeCode),lang)||"—"}</td>
       <td>{(()=>{const lines=testLines(r,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT"));return <>{lines.slice(0,3).map(l=><div key={l.analyte+l.unit}>{plainCode(l.analyte,lang)}: {lists.REFERENCE_INTERVAL?bounds(l.ref??{}):"?"} {l.unit}{critsRead&&<> · <span className={l.crit?css.red:css.muted}>{l.crit?w.critShort+" "+critical(l.crit):w.noCrit}</span></>}</div>)}{lines.length>3?<div className={css.muted}>+ {lines.length-3} {w.more}</div>:!lines.length&&"—"}</>;})()}</td><td title={prices instanceof Map?undefined:t.priceFromBilling}>{priceOf(r)}</td><td>{readyText(r)}</td><td>{state}</td>
       <td><button type="button" className={css.chip} aria-haspopup="dialog" onClick={()=>setOpen(s(r.configId))}>{t.open}</button></td></tr>)}</Table>{tests.length>0&&<Pager at={at} total={tests.length} go={setPage} lang={own}/>}</>;}
@@ -326,7 +332,9 @@ function TestCatalog({t}:{t:LabPageText}){
    case "timer":{const list=active("ESCALATION_TIMER");
     return <Table label={t.catalogTabs.timer} head={[t.cols.after,t.cols.escalateTo,t.cols.state,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!list.length&&unset}>
      {list.map(r=><tr key={s(r.configId)}><td>{Math.round(Number(r.timerSeconds)/60)} {t.minutes}</td><td>{escalationWords(s(r.escalateToRoleCode),lang==="fr"?"fr":"en")}</td><td>{state}</td><td>{proposeBtn(t.proposeChange,"ESCALATION_TIMER",{timerMin:String(Math.round(Number(r.timerSeconds)/60)),escalateToRoleCode:s(r.escalateToRoleCode)})}</td></tr>)}</Table>;}
-   case "waiting":return <><p className={css.hint}>{w.approver}</p><Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&<Empty inside>{t.noRows}</Empty>}>
+   case "waiting":return <><p className={css.hint}>{w.approver}</p>
+     {/* One list that could not be read does not hide the others; it is named, so nobody takes the page for complete. */}
+     {(failed||retiringFailed)&&<ReadLine failed words={failed?w.waitPart:w.waitRetire} reload={()=>{void load();void loadRetiring();}}/>}<Table label={t.catalogTabs.waiting} head={[t.cols.what,t.cols.change,t.cols.by,t.cols.source,<span key="a" className="visually-hidden">{t.cols.action}</span>]} note={!waiting.length&&!retiring?.length&&!failed&&!retiringFailed&&<Empty inside>{t.noRows}</Empty>}>
      {waiting.map(({kind,r})=>{const id=s(r.configId);return <tr key={id}><td>{t.kinds[kind]}</td><td>{value(kind,r)}{forWhom(r)}{changeLines(kind,r).map(x=><div key={x} className={css.muted} style={{whiteSpace:"normal"}}>{x}</div>)}</td><td>{who(r)}</td><td>{s(r.sourceRef)||"—"}</td>
       <td>{r.proposedByMe&&r.ownProposalAllowed!==true?<span className={css.muted}>{t.ownProposal}</span>:!may.review?<span className={css.muted}>{w.noReview}</span>:<span className={css.decide}>
        <button type="button" className={css.chip+" "+css.chipPrimary} disabled={busy} onClick={()=>void decide(kind,r,"ACTIVATE")}><Check aria-hidden="true"/>{t.approve}</button>
@@ -342,7 +350,8 @@ function TestCatalog({t}:{t:LabPageText}){
   }
  };
  // The button at the right adds what the open tab lists: a rejection reason had no way in, and a hospital without a timer could not propose its first.
- const newKind:Kind=tab==="reasons"?"REJECTION_REASON":tab==="timer"&&!active("ESCALATION_TIMER").length?"ESCALATION_TIMER":"TEST";
+ // On the ranges and the critical limits it proposes one of those, not a test.
+ const newKind:Kind=tab==="ranges"?"REFERENCE_INTERVAL":tab==="critical"?"CRITICAL_LIMIT":tab==="reasons"?"REJECTION_REASON":tab==="timer"&&!active("ESCALATION_TIMER").length?"ESCALATION_TIMER":"TEST";
  // The analytes of the opened test with their ranges and limits, all from the hospital's settings.
  const lines=chosen?testLines(chosen,active("REFERENCE_INTERVAL"),active("CRITICAL_LIMIT")):[];
  const pendingHere=chosen&&(waiting.some(x=>s(x.r.testCode)===s(chosen.testCode))||(retiring??[]).some(r=>s(r.testCode)===s(chosen.testCode)));
@@ -512,7 +521,7 @@ function Results({t}:{t:LabPageText}){
     tab==="critical"?<><b>{finding(r)}</b><small>{criticalState(r,lang)} · {t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>
      {x.amendsResultId?<small>{lang==="fr"?"au lieu de":"instead of"} {valueWords({valueKind:x.valueKind,valueNumeric:x.replacedValueNumeric,valueText:x.replacedValueText,unit:x.replacedUnit},lang)}</small>
       :x.waitingFor==="ACCEPTANCE"?<small>{lang==="fr"?"Automate : à accepter d’abord":"Analyser: accept it first"}</small>:null}</div>)}</>
-     :r.mainResultStatus?<b className={s(r.mainResultInterpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(r.mainResultAnalyteCode),lang)} {valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang)}{r.mainResultStatus==="ENTERED"?<small>{lang==="fr"?"Pas encore validé":"Not validated yet"}</small>:null}</b>
+     :r.mainResultStatus?<b className={s(r.mainResultInterpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(r.mainResultAnalyteCode),lang)} {valueWords({valueKind:r.mainResultValueKind,valueNumeric:r.mainResultValueNumeric,valueText:r.mainResultValueText,unit:r.mainResultUnit},lang)}{r.mainResultStatus==="ENTERED"?<small>{lang==="fr"?"Pas encore validé":"Not validated yet"}</small>:labUnreleased(r)?<small>{NOT_RELEASED[lang]}</small>:null}</b>
      :<span>—</span>;})(),
     <span className={css.pill+" "+tone}>{r.correction?"Correction":t.resultSteps[tab]}</span>,
     <div className={css.bar}>{action(r)}</div>]}</DrawnRow>)}</div>

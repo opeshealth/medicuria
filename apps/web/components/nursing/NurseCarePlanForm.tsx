@@ -24,7 +24,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,FilePen,NotebookText,Pencil,Plus,Save,Send,Undo2,X} from "lucide-react";
 import {WordIcon} from "../ui/WordIcon";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
@@ -129,7 +129,7 @@ export function NurseCarePlanForm({patientId,encounterId,onChanged}:{patientId:s
   if(busy)return;setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST",route,{commandId:cmds.id(kind,body),...body});
-   if(!r.ok){setMsg(t.refused+refusal(r.error,L,serverMessage));return;}
+   if(!r.ok){setMsg(refusedWith(t.refused,r.error,refusal(r.error,L,serverMessage)));return;}
    cmds.done(kind,body);setMsg(t.saved);setTick(n=>n+1);onChanged?.();
    if(after)await after(r.data);
   }finally{setBusy(false);}

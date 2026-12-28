@@ -35,6 +35,15 @@ public class FacilitySettings {
   SettingSpec.number("disk_warn_free_pct","Disk warning when less than this share is free (%)","Alerte disque quand il reste moins de cette part libre (%)",20,1,90),
   SettingSpec.number("certificate_warn_days","Days before the server certificate ends to start warning","Jours avant la fin du certificat du serveur pour commencer à prévenir",30,1,365),
   SettingSpec.number("nightly_backup_max_age_hours","Hours without a new nightly backup set before a warning (0 = not used)","Heures sans nouvelle sauvegarde de nuit avant une alerte (0 = non utilisé)",30,0,720),
+  // How the automatic backups wait: ServerWatch, AutoBackup and BackupDestinations read these three.
+  SettingSpec.number("backup_late_after_hours","Hours after its time when an automatic backup counts as late","Heures après son heure où une sauvegarde automatique est en retard",6,1,48),
+  SettingSpec.number("backup_retry_minutes","Minutes before a failed backup is tried again","Minutes avant de reprendre une sauvegarde qui a échoué",15,5,240),
+  SettingSpec.number("backup_copy_every_hours","Hours between two copies of the backups to the second place","Heures entre deux copies des sauvegardes vers le second emplacement",1,1,24),
+  // The colours of the processor and the memory on the server pages. A load above 100 % means that work is waiting for the processor.
+  SettingSpec.number("processor_warn_pct","Processor load shown as high from (%)","Charge du processeur affichée comme élevée à partir de (%)",80,1,400),
+  SettingSpec.number("processor_crit_pct","Processor load shown as too high from (%)","Charge du processeur affichée comme trop élevée à partir de (%)",100,1,400),
+  SettingSpec.number("memory_warn_pct","Memory shown as almost full from (%)","Mémoire affichée comme presque pleine à partir de (%)",85,1,100),
+  SettingSpec.number("memory_crit_pct","Memory shown as full from (%)","Mémoire affichée comme pleine à partir de (%)",95,1,100),
   SettingSpec.number("failover_takeover_seconds","Seconds without contact before the standby database takes over","Secondes sans contact avant que la base de secours prenne le relais",30,20,300),
   SettingSpec.number("failover_max_lag_kb","Most data (KB) the standby may be behind and still take over","Retard maximal (Ko) de la base de secours pour pouvoir prendre le relais",1024,0,1048576),
   SettingSpec.number("failover_synchronous","Confirm every save on both database servers","Confirmer chaque enregistrement sur les deux serveurs de base de données",1,0,1),
@@ -93,7 +102,8 @@ public class FacilitySettings {
    long version=now.isEmpty()?0:((Number)now.getFirst().get("version")).longValue();
    if(version!=c.expectedVersion())throw new Violation("stale_version");
    Map<String,Object> next=current(db);next.put(key,value);
-   for(String[] p:new String[][]{{"latency_warn_ms","latency_crit_ms"},{"error_rate_warn_pct","error_rate_crit_pct"},{"saturation_warn_pct","saturation_crit_pct"},{"backlog_warn","backlog_crit"}})
+   for(String[] p:new String[][]{{"latency_warn_ms","latency_crit_ms"},{"error_rate_warn_pct","error_rate_crit_pct"},{"saturation_warn_pct","saturation_crit_pct"},{"backlog_warn","backlog_crit"},
+     {"processor_warn_pct","processor_crit_pct"},{"memory_warn_pct","memory_crit_pct"}})
     if(number(next,p[0])>number(next,p[1]))throw new Violation("setting_order_invalid");
    String encoded=db.encode(value);
    if(now.isEmpty())db.jdbc.update("INSERT INTO medicuria_reliability.facility_settings(cell_id,facility_id,setting_key,value,updated_by) VALUES(?,?,?,?::jsonb,?)",a.cell(),a.facility(),key,encoded,a.id());

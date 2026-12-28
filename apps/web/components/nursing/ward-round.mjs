@@ -522,7 +522,7 @@ export const WARD_ROUND_TEXT=Object.freeze({
   reason_WOUND_PURULENT_EXUDATE:"pus from the wound",reason_WOUND_MALODOUR:"bad smell from the wound",reason_WOUND_SEVERE_PAIN:"severe wound pain",
   reason_DRIP_SITE_PHLEBITIS_SIGNS:"drip line problem: red, swollen or painful",reason_DRIP_SITE_INFILTRATION:"drip line problem: leaking",reason_DRIP_NOT_RUNNING:"drip line problem: not running",
   reason_HIGH_FALL_RISK:"high risk of falling",reason_PRESSURE_INJURY_RED_SKIN:"red skin over bones",reason_PRESSURE_INJURY_BROKEN_SKIN:"broken skin: start wound care",reason_INCIDENT_REPORTED:"incident reported",
-  ward:"Ward",loading:"Loading…",denied:"Your role cannot view this ward.",unavailable:"Could not be read. This does not mean there is nothing to do.",login:"Sign in again to see this ward.",noWards:"No wards are set up yet.",tryAgain:"Try again",
+  ward:"Ward",loading:"Loading…",denied:"Your role cannot view this ward.",unavailable:"Could not be read. This does not mean there is nothing to do.",login:"Sign in again to see this ward.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",tryAgain:"Try again",
  },
  fr:{
   title:"Tour de salle",intro:"Lit par lit. Ce que vous saisissez va au dossier sous votre nom.",
@@ -594,6 +594,6 @@ export const WARD_ROUND_TEXT=Object.freeze({
   reason_WOUND_PURULENT_EXUDATE:"pus dans la plaie",reason_WOUND_MALODOUR:"mauvaise odeur de la plaie",reason_WOUND_SEVERE_PAIN:"douleur forte de la plaie",
   reason_DRIP_SITE_PHLEBITIS_SIGNS:"problème de voie veineuse : rouge, gonflée ou douloureuse",reason_DRIP_SITE_INFILTRATION:"problème de voie veineuse : fuite",reason_DRIP_NOT_RUNNING:"problème de voie veineuse : ne coule pas",
   reason_HIGH_FALL_RISK:"risque de chute élevé",reason_PRESSURE_INJURY_RED_SKIN:"peau rouge sur les points d’appui",reason_PRESSURE_INJURY_BROKEN_SKIN:"peau lésée : commencer le soin de plaie",reason_INCIDENT_REPORTED:"incident signalé",
-  ward:"Service",loading:"Chargement…",denied:"Votre rôle ne permet pas de consulter ce service.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien à faire.",login:"Reconnectez-vous pour voir ce service.",noWards:"Aucun service n’est encore configuré.",tryAgain:"Réessayer",
+  ward:"Service",loading:"Chargement…",denied:"Votre rôle ne permet pas de consulter ce service.",unavailable:"Lecture impossible. Cela ne signifie pas qu’il n’y a rien à faire.",login:"Reconnectez-vous pour voir ce service.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",tryAgain:"Réessayer",
  },
 });

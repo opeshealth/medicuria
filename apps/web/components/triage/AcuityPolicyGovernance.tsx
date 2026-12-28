@@ -10,7 +10,7 @@ import {uuidV4} from "../../lib/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {Check,ListOrdered,Plus,RefreshCw,Trash2,X} from "lucide-react";
 import {Field,FormSection,StateMessage,useConfirmDialog} from "../dashboards/kit";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {csrfHeader} from "../../lib/clinical-bff";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import actions from "../shared-pickers/actions.module.css";
@@ -102,7 +102,7 @@ export function AcuityPolicyGovernance({lang}:{lang:Lang}){
    if(r.ok){setNotice(t.done);after?.();await load();}
    // SY-14: another reviewer decided or replaced this version first: reload and say so.
    else if(isStale(r.status,r.error)){await load();setStale(true);}
-   else{if(r.status===403)setDenied(d=>new Set(d).add(kind));setNotice(t.refused+serverMessage(r.error,lang));}
+   else{if(r.status===403)setDenied(d=>new Set(d).add(kind));setNotice(refusedMessage(t.refused,r.error,lang));}
   }finally{setBusy(false);}
  };
  const propose=()=>{

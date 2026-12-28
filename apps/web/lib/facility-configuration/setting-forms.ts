@@ -41,6 +41,7 @@ export const FORM_KEYS:ReadonlySet<string>=new Set([
  "m13.dispensing.technicianMayDispense",
  "m13.governedConfig",
  "m13.queue.prescriptionGroupMinutes",
+ "m13.stock.expiryWarningDays",
  "m15.compat",
  "m15.screening",
  "m15.storage",

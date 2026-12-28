@@ -47,7 +47,7 @@ function render({route="/workforce",language="en",statuses={},shell="workforce",
   if(name.includes("clinical-bff"))return {csrfHeader(){return {};}};
   if(name.endsWith("/viewer-access"))return localTsx(path.join(root,"apps/web/lib/app-shell/viewer-access.ts"));
   if(name.endsWith("/service-names"))return localTsx(path.join(root,"apps/web/lib/service-names.ts"));
-  if(name.endsWith("/print-branding"))return {usePrintBranding:()=>({})};
+  if(name.endsWith("/hospital-name"))return {useHospitalName:()=>"Synthetic facility"};
   if(name==="../brand/Brand"){
    const brandFile=path.join(root,"apps/web/components/brand/Brand.tsx"),brand={exports:{}};
    const js=ts.transpileModule(readFileSync(brandFile,"utf8"),{fileName:brandFile,compilerOptions:{esModuleInterop:true,jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
@@ -608,7 +608,10 @@ test("pharmacy bar as drawn: logo on the sidebar, wide search with a barcode but
  for(const profile of ["R01","R25"])assert.doesNotMatch(render({statuses:allAvailable(),extra:{roleProfile:profile}}),/data-drawn-bar|data-drawn-search/,profile);
 });
 test("the critical-results count is read only when its page is on the menu, and a failed read never shows zero",()=>{
- assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open";/);
+ assert.match(source,/const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="\/api\/lab\/proxy\/critical\/open",CRITICAL_IMAGING_API="\/api\/imaging\/proxy\/critical-alerts\?state=open";/);
+ // The page behind the line holds the critical imaging findings too: read only by a session that may open imaging, and a failed read of them leaves the laboratory's count.
+ assert.match(source,/criticalImaging=canOpen\("M12"\)/);
+ assert.match(source,/criticalImaging\?cachedGetJson\(CRITICAL_IMAGING_API,\{[^}]*\}\)\.catch\(\(\)=>null\):null\]/);
  assert.match(source,/if\(!criticalGroup\)\{setCriticalCount\(null\);return;\}/);
  assert.match(source,/\.catch\(\(\)=>\{if\(live\)setCriticalCount\(null\);\}\)/);
  assert.match(source,/count>0&&<b className=\{item\.queue\?styles\.navBadge\+" "\+styles\.navBadgePill:styles\.navBadge\} aria-hidden="true" data-nav-count>/);
@@ -723,4 +726,9 @@ test("every drawn menu marks the opened page in the very first render, in Englis
  }
  assert.ok(seen>100,"menus rendered: "+seen);
  assert.deepEqual(wrong,[]);
+});
+test("the programmes' Notifications line is left out for a job without the right to an inbox",()=>{
+ const menu=inbox=>sidebar(render({statuses:{programmes:"available","read.inbox":inbox},extra:{roleProfile:"R51"}}));
+ for(const known of ["available","check"])assert.match(menu(known),/href="\/workforce\/programmes\/notifications"/);
+ assert.doesNotMatch(menu("role"),/programmes\/notifications/);assert.match(menu("role"),/href="\/workforce\/programmes\/help"/);
 });

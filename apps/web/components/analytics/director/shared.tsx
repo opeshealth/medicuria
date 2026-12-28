@@ -3,12 +3,15 @@
  * proxy, the readers (one small hook per kind of list), and the pure helpers for money, dates and sorting.
  * No page is drawn here, and this file imports none of the other director files.
  */
+import {fetchTwice} from "../../../lib/read-again.mjs";
+import {LOST_CODE,sendSave,serviceOf,type Saved} from "../../../lib/answer-lost";
 import {Activity,ArrowLeftRight,Banknote,Bell,ChartColumn,CircleHelp,ClipboardCheck,Download,Hospital,ListChecks,Megaphone,Package,Paperclip,Settings,Shield,SquareCheck,Users,
  Wallet,type LucideIcon} from "lucide-react";
 import {useEffect,useState} from "react";
 import {Btn,Card,Empty,NotConnected,Row,Table} from "../../dashboards/dw/dw";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
+import {currencyNameNow} from "../../../lib/currency-words";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
 import {Busy} from "../../statistics/ui";
 
@@ -82,79 +85,45 @@ export type Incident={incidentId:string;number?:number|null;immediateAction?:str
  closedAt?:string|null;closedById?:string|null;
  assignedToMe?:boolean;assignmentNote?:string|null;affectedPerson?:string|null;sequenceOfEvents?:string|null;contributingFactors?:string|null;prevention?:string|null;
  witness?:string|null;whyItHappened?:string|null;reviewDueAt?:string|null};
-export function useIncidents(on:boolean,tick=0){
- const [rows,setRows]=useState<Incident[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/incidents/proxy/reports?scope=unit&limit=100",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as {incidents?:Incident[]}|null;
-   setRows(r.ok&&Array.isArray(b?.incidents)?b!.incidents!:"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[on,tick]);
- return rows;
-}
+const incidentsOf=(b:unknown)=>{const l=(b as {incidents?:unknown}|null)?.incidents;return Array.isArray(l)?l as Incident[]:null;};
+export const useIncidents=(on:boolean,tick=0)=>useRead("/api/incidents/proxy/reports?scope=unit&limit=100",on,incidentsOf,tick);
 /** A list of the director governance service (operations-core V610). The service checks gov:read; a refusal keeps the drawn "Not connected" table. */
 export type GovRow=Record<string,unknown>;
-export function useGovList(path:"complaints"|"actions"|"budgets",on:boolean,tick=0){
- const [rows,setRows]=useState<GovRow[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/operations/proxy/governance/"+path,
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as {items?:GovRow[]}|null;
-   setRows(r.ok&&Array.isArray(b?.items)?b!.items!:"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[path,on,tick]);
- return rows;
-}
+const itemsOf=(b:unknown)=>{const l=(b as {items?:unknown}|null)?.items;return Array.isArray(l)?l as GovRow[]:null;};
+export const useGovList=(path:"complaints"|"actions"|"budgets",on:boolean,tick=0)=>useRead("/api/operations/proxy/governance/"+path,on,itemsOf,tick);
+/** A 503 is a refusal only when the part is switched off or not set up. Any other one is a slow or stopped service, never "you may not". */
+const NOT_IN_USE=/not_authorized|not_configured|not_enabled|not_deployed|not_integrated/;
 /** Latest audit events of this facility (audit service GET /events, m34:search; the service scopes to the viewer's cell and facility).
  * Read only: the director job holds the audit read overview (pilot-roles.catalog). A refusal keeps the drawn "Not connected" table. */
 type AuditRow={id:string;occurred_at?:string;source_actor?:string;action?:string;outcome?:string};
-export function useAuditLatest(on:boolean){
- const [rows,setRows]=useState<AuditRow[]|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/audit/proxy/events?limit=10",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setRows("denied");return;}
-   const b=await r.json().catch(()=>null) as unknown;
-   setRows(r.ok&&Array.isArray(b)?(b as AuditRow[]).filter(x=>x&&typeof x.id==="string"):"unavailable");
-  }catch{if(!c.signal.aborted)setRows("unavailable");}})();
-  return()=>c.abort();
- },[on]);
- return rows;
-}
-/** One read for a director card: the service checks the permission and the facility; 401/403/404/503 keeps the drawn "Not connected" line. */
+const auditOf=(b:unknown)=>Array.isArray(b)?(b as AuditRow[]).filter(x=>x&&typeof x.id==="string"):null;
+export const useAuditLatest=(on:boolean,tick=0)=>useRead("/api/audit/proxy/events?limit=10",on,auditOf,tick);
+/**
+ * One read for a director card; the service checks the permission and the facility. null: still being read; "denied": refused, or the part is not in
+ * use; "unavailable": no answer. A first answer that is slow or lost is asked for once more by itself (reads only, lib/read-again.mjs).
+ */
 export function useRead<T>(url:string,on:boolean,pick:(b:unknown)=>T|null,tick=0,
  /** Rows of one page, for a list that is longer than one answer: the next pages are read too, so nothing is missed. */pageOf=0){
  const [v,setV]=useState<T|null|"denied"|"unavailable">(null);
  // Another address is another record: the answer of the one before is never shown under it.
  const [of,setOf]=useState(url);if(of!==url){setOf(url);setV(null);}
  useEffect(()=>{
+  // A read that failed is forgotten when it is asked again, or when its page is left: the next look starts with "Loading".
+  setV(x=>x==="unavailable"||x==="denied"&&!on?null:x);
   if(!on)return;
   const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404||r.status===503){setV("denied");return;}
-   let b=await r.json().catch(()=>null) as unknown;
+  const get=(at:string)=>fetchTwice(at,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
+  void (async()=>{
+   const r=await get(url),ok=r.status>=200&&r.status<300;if(c.signal.aborted)return;
+   if(r.status===401||r.status===403||r.status===404||r.status===503&&NOT_IN_USE.test(String(r.error??""))){setV("denied");return;}
+   let b=r.body as unknown;
    // At most 5000 rows. A page that fails makes the whole list "not read": a part of it is never shown as all of it.
-   if(r.ok&&pageOf&&Array.isArray(b))for(let last=b.length,at=pageOf;last===pageOf&&at<5000;at+=pageOf){
-    const n=await fetch(url+"&offset="+at,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-    const more=n.ok?await n.json().catch(()=>null) as unknown:null;if(!Array.isArray(more)){setV("unavailable");return;}
+   if(ok&&pageOf&&Array.isArray(b))for(let last=b.length,at=pageOf;last===pageOf&&at<5000;at+=pageOf){
+    const n=await get(url+"&offset="+at),more=n.status===200?n.body as unknown:null;if(c.signal.aborted)return;
+    if(!Array.isArray(more)){setV("unavailable");return;}
     b=[...b as unknown[],...more];last=more.length;}
-   const out=r.ok?pick(b):null;setV(out===null?"unavailable":out);
-  }catch{if(!c.signal.aborted)setV("unavailable");}})();
+   const out=ok?pick(b):null;setV(out===null?"unavailable":out);
+  })().catch(()=>{if(!c.signal.aborted)setV("unavailable");});
   return()=>c.abort();
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[url,on,tick]);
@@ -179,15 +148,12 @@ export function opsCsrf(){
  const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
  return pair?decodeURIComponent(pair.split("=").slice(1).join("=")):"";
 }
+/** The refusal code of a save, or nothing when saved. A lost answer keeps its own code (lib/answer-lost.ts): it may be saved, and the next press repeats it. */
+const refusedAs=(r:Saved):string|void=>r.ok?undefined:LOST_CODE.test(r.code)?r.code:r.code==="offline"?"unavailable"
+ :typeof r.said?.error==="string"?r.said.error:typeof r.said?.code==="string"?r.said.code:String(r.status);
 /** One change to the governance service: a new command id each time the form is sent; returns the refusal code, or nothing when saved. */
 export async function govPost(path:string,body:Record<string,unknown>,commandId:string=crypto.randomUUID()):Promise<string|void>{
- try{
-  const r=await fetch("/api/operations/proxy/governance/"+path,{method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":opsCsrf()},body:JSON.stringify({commandId,...body})});
-  if(r.ok)return;
-  const b=await r.json().catch(()=>null) as {error?:unknown}|null;
-  return typeof b?.error==="string"?b.error:String(r.status);
- }catch{return "unavailable";}
+ return refusedAs(await sendSave("operations","/api/operations/proxy/governance/"+path,{body:{commandId,...body},key:commandId,noKeyHeader:true,headers:{"x-synq-ops-csrf":opsCsrf()}}));
 }
 /** An amount typed in the currency's main unit, as whole minor units (the currency's own decimals); null when it is not a positive amount. */
 export function toMinor(typed:string,currency:unknown):number|null{
@@ -217,10 +183,12 @@ export function dayStart(d:string,zone:string|null|undefined):string{
  const local=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day),Number(p.hour),Number(p.minute),Number(p.second));
  return new Date(guess.getTime()-(local-guess.getTime())).toISOString();
 }
-/** One money figure per currency from the billing money summary (M19), each with the currency's own decimals. */
-export function summaryFigure(rows:unknown,field:"revenueMinor"|"invoicedMinor"|"owedByInsurersMinor",lang:"en"|"fr"="en"):string|null{
+/** Money received, as the cashier and finance count it: payments of bills and deposits (a direct payment at the desk is kept as a deposit). null: a service that does not give the deposits. */
+export const receivedOf=(x:DRow):number|null=>x.depositsMinor==null?null:nOf(x.revenueMinor)+nOf(x.depositsMinor);
+/** One money figure per currency from the billing money summary (M19), each with the currency's own decimals. receivedMinor is worked out here (receivedOf). */
+export function summaryFigure(rows:unknown,field:"revenueMinor"|"receivedMinor"|"invoicedMinor"|"owedByInsurersMinor"|"paidBackMinor",lang:"en"|"fr"="en"):string|null{
  if(!Array.isArray(rows)||rows.length===0)return null;
- const l=rows as Record<string,unknown>[];const nz=l.filter(x=>Number(x[field])!==0);
+ const l=(rows as DRow[]).map(x=>field==="receivedMinor"?{...x,receivedMinor:receivedOf(x)??nOf(x.revenueMinor)}:x) as Record<string,unknown>[];const nz=l.filter(x=>Number(x[field])!==0);
  return (nz.length?nz:l.slice(0,1)).map(x=>moneyOf(x[field],x.currency,lang)).join(" · ");
 }
 export const nOf=(v:unknown)=>typeof v==="number"?v:typeof v==="string"&&v!==""&&Number.isFinite(Number(v))?Number(v):0;
@@ -252,7 +220,7 @@ export function currencyDigits(code:unknown):number{
 /** An amount held in minor units, shown with its currency's own number of decimals. */
 export function moneyOf(minor:unknown,currency:unknown,lang:"en"|"fr"="en"):string{
  const n=typeof minor==="number"?Math.trunc(minor):typeof minor==="string"&&/^-?\d+$/.test(minor)?minor:0;
- return formatMinor(n,currencyDigits(currency),String(currency??""),lang);
+ return formatMinor(n,currencyDigits(currency),currencyNameNow(String(currency??""),lang),lang);
 }
 /** The sum of one amount for each currency ("44 000 XAF · 12.50 EUR"): two currencies are never added together. null when there is no line. */
 export function perCurrency(rows:unknown,field:string,lang:"en"|"fr"="en"):string|null{
@@ -277,34 +245,13 @@ export function noteParts(note:unknown):{purpose:string;proof:string;why:string}
 }
 export const isUrgent=(x:DRow)=>/^(?:URGENT|EMERGENCY|STAT|CRITICAL)$/.test(String(x.priority??""));
 /** Active staff headcount from the M24 staff register (m24:staff_read, held by the director). The server counts; a refusal leaves the tile "Not connected". */
-export function useStaffCount(on:boolean){
- const [n,setN]=useState<number|null|"denied"|"unavailable">(null);
- useEffect(()=>{
-  if(!on)return;
-  const c=new AbortController();
-  void (async()=>{try{
-   const r=await fetch("/api/hr/proxy/staff?status=ACTIVE&size=1",
-    {headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error",signal:c.signal});
-   if(r.status===401||r.status===403||r.status===404){setN("denied");return;}
-   const b=await r.json().catch(()=>null) as {total?:unknown}|null;
-   setN(r.ok&&typeof b?.total==="number"&&Number.isFinite(b.total)?b.total:"unavailable");
-  }catch{if(!c.signal.aborted)setN("unavailable");}})();
-  return()=>c.abort();
- },[on]);
- return n;
-}
+const totalOf=(b:unknown)=>{const n=(b as {total?:unknown}|null)?.total;return typeof n==="number"&&Number.isFinite(n)?n:null;};
+export const useStaffCount=(on:boolean,tick=0)=>useRead("/api/hr/proxy/staff?status=ACTIVE&size=1",on,totalOf,tick);
 /** One POST through a web proxy with the operations csrf token; the Idempotency-Key header carries the form's command id. Returns the refusal
  *  code; HR sends the precise reason beside a general code, and the precise one is what the person needs to read. */
 export async function proxyPost(url:string,body:Record<string,unknown>,key:string):Promise<string|void>{
- try{
-  const r=await fetch(url,{method:"POST",credentials:"same-origin",redirect:"error",cache:"no-store",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":opsCsrf(),"Idempotency-Key":key},body:JSON.stringify(body)});
-  if(r.ok)return;
-  const b=await r.json().catch(()=>null) as {error?:unknown;code?:unknown;details?:unknown}|null;
-  const exact=Array.isArray(b?.details)?b.details.map(String).find(x=>/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(x)):undefined;
-  if(exact)return exact;
-  return typeof b?.error==="string"?b.error:typeof b?.code==="string"?b.code:String(r.status);
- }catch{return "unavailable";}
+ const r=await sendSave(serviceOf(url),url,{body,key,headers:{"x-synq-ops-csrf":opsCsrf()}}),details=r.said?.details;
+ return (Array.isArray(details)?details.map(String).find(x=>/^(?:HEAD|RECRUITMENT)_[A-Z_]+$/.test(x)):undefined)??refusedAs(r);
 }
 /** A file chosen in the drawn Attach form, read as base64 with its SHA-256 for the V1240 attachment store. */
 export async function chosenFile(inputId:string):Promise<{fileName:string;contentType:string;contentBase64:string;contentSha256:string}|null>{
@@ -333,6 +280,6 @@ export function AttachmentsCard({reg,refId,tick,lang,personName,onAttach}:{reg:D
       <span key="s" className="tnum">{Math.ceil(nOf(x.sizeBytes)/1024)+(lang==="fr"?" Ko":" KB")}</span>,
       <a key="d" href={recordPath(reg,refId!)+"/attachments/"+String(x.attachmentId)} className="button-secondary b"><Download aria-hidden="true"/>
        {tr("Download","Télécharger")}</a>]}))}/>)
-   :<NotConnected why={tr("The attachments could not be read.","Les pièces jointes n’ont pas pu être lues.")}/>}
+   :<NotConnected title={tr("Not read","Non lu")} why={tr("The attachments could not be read.","Les pièces jointes n’ont pas pu être lues.")}/>}
   {ok&&onAttach&&<Row><Btn icon={Paperclip} label={tr("Attach","Joindre")} onClick={onAttach}/></Row>}</Card>;
 }

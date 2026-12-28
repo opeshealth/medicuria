@@ -48,7 +48,7 @@ export function HoldMedicineDrawer({lang,onClose}:{lang:Lang;onClose:()=>void}){
   const r=await medicationCall("POST","transition/"+o.orderId,kept.of(intent,()=>({commandId:uuidV4(),...change,effectiveAt:new Date().toISOString()})));
   setBusy(false);
   kept.settle(intent,r.status);
-  setMsg(r.ok?t.saved:t.refused+r.error);
+  setMsg(r.ok?t.saved:refusedMessage(t.refused,r.error,lang));
  };
  return <Drawer title={t.hold} onClose={onClose} lang={lang}>
   <p>{t.holdLine}</p>

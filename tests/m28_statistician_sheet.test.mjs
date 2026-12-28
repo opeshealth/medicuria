@@ -50,17 +50,15 @@ test("file names are plain ASCII with the day",()=>{
  assert.equal(sheetFilename("../../etc/passwd","2026-01-02T10:00:00Z"),"etc-passwd-2026-01-02.csv");
 });
 
-test("dashboard and reports offer preview, print and export through the shared preview",()=>{
+test("dashboard and reports offer print and export through the one print preview",()=>{
  for(const f of ["components/analytics/Dashboard.tsx","components/analytics/Reports.tsx","components/analytics/Analytics.tsx"]){
   const src=read(f);
   assert.ok(src.includes("SheetActions"),f+": uses the shared actions");
   assert.ok(!/window\.print\(\)/.test(src),f+": printing goes through the preview, not the whole page");
  }
  const preview=read("components/analytics/SheetPreview.tsx");
- assert.ok(preview.includes("showModal"),"a real modal dialog");
- assert.ok(preview.includes("createPortal"),"rendered beside the page so print shows only the sheet");
+ assert.ok(preview.includes("printDocument(sheetPaper(sheet,"),"the one print preview");
  assert.ok(preview.includes("sheetCsv")&&preview.includes("sheetFilename"));
- assert.ok(preview.includes("data-m28-print")&&read("app/globals.css").includes("data-m28-print"),"printing shows the in-flow copy alone");
  assert.ok(preview.includes("csvRows"),"the file carries plain values, not display text");
 });
 
@@ -99,7 +97,8 @@ test("the browser may reach the audit route, and every sheet is recorded before 
  assert.equal(isAllowed("GET","outputs"),false);
  const preview=read("components/analytics/SheetPreview.tsx");
  // No print window and no file without the record: both go through the one function that records first.
- assert.equal((preview.match(/window\.print\(\)|printWithRelease\(/g)??[]).length,1,"one print, through the universal print release");
+ assert.equal((preview.match(/printDocument\(/g)??[]).length,1,"one print, through the one preview");
+ assert.match(preview,/beforePrint:async\(\)=>await recorded\(sheet,"PRINT"\)\?null:w\.refused/);
  assert.equal((preview.match(/\bsave\(/g)??[]).length,2);
  assert.match(preview,/async function recorded\(/);
  assert.match(preview,/call\("POST","outputs"/);

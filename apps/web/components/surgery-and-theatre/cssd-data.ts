@@ -4,6 +4,8 @@
  * (contracts/openapi/medicuria-m14-cssd-v1.json). Every write carries a commandId made once per opened form, so a retry after a lost reply
  * replays the first result instead of recording twice. Nothing is made up: an empty list is an empty list.
  */
+import {LOST_CODE,sendSave} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {w13} from "../drawn-work/words13";
 import {plainWords} from "../../lib/surgery-and-theatre/theatre-workflow";
 import {useCallback,useEffect,useState} from "react";
@@ -14,7 +16,9 @@ export type CssdSet={setId:string;code:string;name:string;pieces:number;state:st
 export type CssdCycle={cycleId:string;code:string;sterilizerId:string;sterilizerName:string;programme:string;state:string;startedAt:string;startedBy:string;
  temperatureC:string|null;pressureBar:string|null;holdingMinutes:string|null;indicator:string|null;valuesBy:string|null;valuesAt:string|null;
  decidedBy:string|null;decidedAt:string|null;decisionNote:string|null;recalledAt:string|null;recallReason:string|null;version:number;setIds:string[]};
-export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number};
+export type CssdMachine={sterilizerId:string;name:string;state:string;dailyTestOn:string|null;dailyTestResult:string|null;maintenanceDue:string;version:number;
+ /** The equipment record of the machine and what maintenance holds now (V1830); absent from an older service. */assetRef?:string|null;heldByMaintenance?:boolean;heldKind?:string|null};
+export type EquipmentRecords={items:{assetRef:string;title:string|null}[]};
 export type CssdHistory={at:string;by:string;action?:string;kind?:string;result?:string|null;note?:string|null;fromState?:string|null;toState?:string|null;caseId?:string|null;cycleId?:string|null;sterilizerName?:string};
 export type CssdUse={caseId:string;setId?:string;scheduledStart:string|null;patientRef:string;procedureCode:string;roomCode:string|null;state:string};
 export type Programme={code:string;en:string;fr:string};
@@ -24,20 +28,10 @@ export type Machines={items:CssdMachine[];history:CssdHistory[];dailyTestRequire
 export type BioTests={items:{testId:string;at:string;result:string;by:string;sterilizerName:string}[]};
 
 const base="/api/operations/proxy/M14/";
-function csrf(){
- if(typeof document==="undefined")return "";
- const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return pair?decodeURIComponent(pair.slice("__Host-synq_ops_csrf=".length)):"";
-}
-/** POST one command. Returns the error code, or null when saved. */
+/** POST one command. Returns the error code, or null when saved; operations_answer_lost when it may be saved (the next press repeats the same command). */
 export async function post(path:string,body:Record<string,unknown>):Promise<string|null>{
- try{
-  const res=await fetch(base+path,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json","Content-Type":"application/json","x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
-  if(res.ok)return null;
-  let v:unknown=null;try{v=await res.json();}catch{/* generic below */}
-  return v&&typeof v==="object"&&"error" in v?String((v as {error:unknown}).error):"unavailable";
- }catch{return "unavailable";}
+ const r=await sendSave("operations",base+path,{body,key:String(body.commandId??newCommand()),noKeyHeader:true});
+ return r.ok?null:r.code;
 }
 export const newCommand=()=>crypto.randomUUID();
 
@@ -79,6 +73,7 @@ const SET_STATES:Record<string,[string,string]>={DIRTY:["To clean","À laver"],C
 export const setStateWord=(lang:"en"|"fr",state:string)=>SET_STATES[state]?.[lang==="fr"?1:0]??"—";
 /** Words for the refusal codes of the service, in the user's language. */
 export function cssdError(lang:"en"|"fr",code:string):string{
+ if(LOST_CODE.test(code))return answerLostText(lang);
  const m:Record<string,[string,string]>={
   m14_cssd_second_person_required:[w13("en","Another person releases."),w13("fr","Another person releases.")],
   m14_cssd_indicator_failed:[w13("en","This load cannot be released: fail it."),w13("fr","This load cannot be released: fail it.")],
@@ -96,6 +91,8 @@ export function cssdError(lang:"en"|"fr",code:string):string{
   m14_cssd_clean_method_required:[w13("en","Method"),w13("fr","Method")],
   m14_cssd_say_which_piece:[w13("en","Say which piece."),w13("fr","Say which piece.")],
   m14_cssd_issue_case_required:[w13("en","For case"),w13("fr","For case")],
+  asset_already_linked:["This equipment record is already linked to another steriliser.","Cette fiche d'équipement est déjà liée à un autre stérilisateur."],
+  invalid_asset_ref:["This equipment record is no longer in use. Choose another one.","Cette fiche d'équipement n'est plus utilisée. Choisissez-en une autre."],
   m14_cssd_steriliser_busy:[w13("en","A cycle is already running in it."),w13("fr","A cycle is already running in it.")],
   m14_cssd_programme_not_configured:["This programme is not one of the hospital's programmes.","Ce programme ne fait pas partie des programmes de l'hôpital."],
   m14_cssd_invalid_set_transition:["The set is not at that step any more. Reload the page.","La boîte n'est plus à cette étape. Rechargez la page."],

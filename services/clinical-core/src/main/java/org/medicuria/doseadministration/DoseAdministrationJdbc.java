@@ -297,7 +297,7 @@ public final class DoseAdministrationJdbc {
   String auth=gate.authorizationRef();Objects.requireNonNull(command);
   if(in==null||in.doseId()==null||in.patientId()==null||in.orderVersion()<1||in.identityMethod()==null||!DoseAdministrationModel.TOKEN.matcher(in.identityMethod()).matches()||(in.scanRef()!=null&&!DoseAdministrationModel.REF.matcher(in.scanRef()).matches())
      ||!DoseAdministrationModel.valid(in.medication())||in.doseValue()==null||!DoseAdministrationModel.valid(in.unit())||!DoseAdministrationModel.valid(in.route())
-     ||(in.scanUnavailableReason()!=null&&!DoseAdministrationModel.SCAN_UNAVAILABLE.contains(in.scanUnavailableReason())))throw new SafetyRefused("invalid_check");
+     ||(in.scanUnavailableReason()!=null&&!HospitalWords.CODE.matcher(in.scanUnavailableReason()).matches()))throw new SafetyRefused("invalid_check");
   if(in.alreadyGiven()&&in.givenAt()==null)throw new SafetyRefused("invalid_check");
   if(in.givenAt()!=null&&in.givenAt().isAfter(now))throw new SafetyRefused("given_in_future");
   String h=hash(a.actorId()+"|"+(in.givenAt()==null?in.toString().replace(", givenAt=null, alreadyGiven=false]","]"):in));   // without a time the hash is the one stored before V1390, so an old retry still replays
@@ -326,6 +326,7 @@ public final class DoseAdministrationJdbc {
    if(manual&&in.scanRef()!=null||!manual&&in.scanUnavailableReason()!=null)throw new SafetyRefused("invalid_check");
    if(manual){   // a stated reason, and a second person before the dose is given where the hospital asks for one (V1390, on by default); a controlled medicine always keeps its witness
     if(in.scanUnavailableReason()==null)throw new SafetyRefused("scan_reason_required");
+    if(!DoseAdministrationModel.SCAN_UNAVAILABLE.contains(in.scanUnavailableReason())&&!HospitalWords.known(c,a,"scanReasons",in.scanUnavailableReason()))throw new SafetyRefused("invalid_check");   // the hospital's own reasons (V1621)
     witness=witness||WorkflowRules.on(c,a,WorkflowRule.MEDICATION_MANUAL_DOSE_SECOND_PERSON);
    }
    if(!manual){

@@ -22,7 +22,6 @@ import {OFFICE_DASHBOARDS,OFFICE_TEXT,configuredDigits,derive,itemState,officeAc
 import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {onQueueChanged,announceQueueChanged} from "../../../lib/billing-and-cashier/queue-events";
 import {call} from "../../../lib/billing-and-cashier/client";
-import {printDocumentSrc} from "../../../lib/billing-and-cashier/stored-print.mjs";
 import type {PrintedDoc} from "../../../lib/billing-and-cashier/printed-doc";
 import dynamic from "next/dynamic";
 import {CriticalAlert,CriticalAlerts,Badge,DashboardGrid,DistributionBar,Panel,PanelAction,RadialGauge,StatTile,StateMessage,TileList,WorklistTable,type StateKind} from "../kit/index";
@@ -39,7 +38,8 @@ const FinanceHome=dynamic(()=>import("../cashier/FinanceHome").then(m=>m.Finance
 const BillingWorkbench=dynamic(()=>import("../../billing-and-cashier/BillingWorkbench").then(m=>m.BillingWorkbench),{ssr:false,loading:()=>null});
 import {MODULE_ICONS} from "../../app-shell/module-icons.mjs";
 import {HOME_TEXT,HomeFailed,HomeSkeleton,RoleHome,type HomeAction} from "../../app-shell/RoleDashboard";
-import {printFrameWithRelease} from "../../print/print-release";
+import {BillingLanguage} from "../../billing-and-cashier/ui";
+import {Preview as BillingPreview} from "../../billing-and-cashier/cx/Preview";
 
 const routes=new Map(catalog.groups.flatMap(g=>g.modules.flatMap(m=>m.screens)).map(s=>[s.id,s.route]));
 /** The registered address of a screen; next.config rewrites it to the canonical /workforce/clinical/<screen> renderer (coded paths are redirected here). */
@@ -399,7 +399,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
  const [doc,setDoc]=useState<PrintedDoc|null>(null);
  const [docTitle,setDocTitle]=useState<string>("");
  const [notice,setNotice]=useState<{tone:"ok"|"warn";text:string}|null>(null);
- const frameRef=useRef<HTMLIFrameElement>(null);
+ const [open,setOpen]=useState(false);
 
  const rows=useMemo(()=>{
   const src=loaded.patientDebt?.phase==="ready"?loaded.patientDebt.body:null;
@@ -425,7 +425,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
   const res=await call<PrintedDoc>("POST",`print/accounts/${aid}/preview-summary`,{body:{locale:ctx.lang}});
   setBusyKey(null);
   if(res.ok){
-   setDoc(res.data);
+   setDoc(res.data);setOpen(true);
    setDocTitle(fr?"Aperçu récapitulatif des soins & facture finale":"Read-Only Final Bill & Care Summary Preview");
   }else{
    setNotice({tone:"warn",text:fr?`Échec de l’aperçu (${res.code})`:`Preview failed (${res.code})`});
@@ -440,7 +440,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
   const res=await call<PrintedDoc>("POST",`print/accounts/${aid}/discharge-receipt`,{body:{locale:ctx.lang}});
   setBusyKey(null);
   if(res.ok){
-   setDoc(res.data);
+   setDoc(res.data);setOpen(true);
    setDocTitle(fr?"Quitus / Reçu final de sortie signé":"Final Signed Discharge Clearance Receipt");
    onRefresh();
   }else{
@@ -494,7 +494,7 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       {doc.signature&&<span style={{marginInlineStart:"0.75rem",fontSize:"0.8rem",opacity:0.8}}>SIG: <code>{doc.signature}</code></span>}
      </div>
      <div className={styles.rowActions}>
-      <button type="button" className={styles.chipPrimary} onClick={()=>void printFrameWithRelease(frameRef.current?.contentWindow,{documentKind:"OFFICE_DOCUMENT",documentRef:doc.docNumber??"",documentTitle:docTitle})}>
+      <button type="button" className={styles.chipPrimary} aria-haspopup="dialog" onClick={()=>setOpen(true)}>
        <Printer size={14} aria-hidden="true"/>{fr?"Imprimer A4":"Print A4"}
       </button>
       {verifyHref&&<Link className={styles.chipAction} href={verifyHref} onClick={(e:MouseEvent<HTMLAnchorElement>)=>workspaceNavigationIntent(e,verifyHref)}>
@@ -505,14 +505,8 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
       </button>
      </div>
     </div>
-    <iframe
-     key={doc.documentId}
-     ref={frameRef}
-     title={docTitle}
-     sandbox="allow-same-origin allow-modals"
-     src={printDocumentSrc(String(doc.documentId))}
-     style={{width:"100%",height:"440px",border:"1px solid #cbd5e1",borderRadius:"6px",background:"#fff"}}
-    />
+    {/* The stored copy, shown and printed as it was made; it opens as soon as it is issued. */}
+    {open&&<BillingLanguage lang={ctx.lang==="fr"?"fr":"en"}><BillingPreview doc={doc} title={docTitle} onClose={()=>setOpen(false)}/></BillingLanguage>}
    </div>}
    {rows.length===0?(
     <StateMessage kind="empty" message={fr?"Aucun patient hospitalisé actif.":"No active admitted inpatient."}/>

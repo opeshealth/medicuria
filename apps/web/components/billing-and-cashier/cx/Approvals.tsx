@@ -21,15 +21,21 @@ import type {Act,Col} from "./Kit";
 import {listOf,numv,receiptNo,stateWord,str,useFmt,useGet,useTenders} from "./data";
 import type {Row as R} from "./data";
 import {refusal} from "./CashierDesk";
+import {RecordLink} from "../../record-detail/RecordDetail";
+import {recordPath} from "../../record-detail/detail-routes.mjs";
 import {atLeast} from "../../dashboards/cashier/finance-home";
 import {WrittenOff,useIns} from "./Insurance";
 import {api as insApi} from "../../../lib/insurance/client";
 import {insuranceRefusal} from "../../../lib/insurance/settings";
 import {useW} from "./words";
+import {readFailed} from "../../../lib/billing-and-cashier/read-failed";
 
 /** The corrections a hospital may want a second person for, by the service's kind. */
 const CORRECTIONS:Record<string,Req["kind"]>={CREDIT_NOTE:"Credit note",CHARGE_REVERSAL:"Charge reversal",TREASURY_TRANSFER:"Money transfer",PAYER_SHARE:"Payer share"};
 type Req=R&{kind:"Refund"|"Deposit refund"|"Discount"|"Cancellation"|"Credit"|"Exemption"|"Write-off"|"Credit note"|"Charge reversal"|"Money transfer"|"Payer share";path:string};
+/** The bill or the receipt a request is about, so that it can be read before it is decided. Null when the request names neither. */
+const subjectPath=(r:Req):string|null=>r.kind==="Refund"?recordPath("payment",str(r.paymentId)):r.kind==="Cancellation"?recordPath("invoice",str(r.invoiceId))
+ :r.kind==="Credit note"||r.kind==="Payer share"?recordPath("invoice",str(r.subjectId)):null;
 export function Approvals(){
  const w=useW();const f=useFmt();const flow=useBillingFlow();const {lang}=useBilling();const toast=useToast();
  const [tick,setTick]=useState(0);const [sel,setSel]=useState<string|null>(null);const [open,setOpen]=useState<string|null>(null);
@@ -94,6 +100,7 @@ export function Approvals(){
    {r.kind==="Write-off"&&st(r)==="Approved"&&<WrittenOff r={r}/>}
    {alone&&!closed&&st(r)==="Waiting"&&<Note>{w("You decide your own request: this hospital allows one person")}</Note>}
    <Actions items={[st(r)==="Waiting"&&approve,st(r)==="Waiting"&&refuse,(r.kind==="Credit"||r.kind==="Exemption")&&st(r)==="Approved"&&revoke]} open={open} setOpen={setOpen} onDone={m=>{setTick(t=>t+1);toast.show(m);}}/>
+   {subjectPath(r)&&<Row><RecordLink href={subjectPath(r)} label={w("Open record")}/></Row>}
   </>;};
  const withN=(label:string,n:number|string|null)=>label+": "+(n===null?"—":n);
  const shN=sh.failure||sh.data===undefined?null:listOf(sh.data).length;
@@ -114,7 +121,7 @@ export function Approvals(){
     <Btn label={withN(w("Price changes"),prN)} icon={<Tags aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/billing-account?tab=prices"+(prN?"&view=proposed":"");}}/>
     <Btn label={withN(w("Setup proposals"),setN)} icon={<Settings aria-hidden="true"/>} onClick={()=>{window.location.href="/workforce/billing/prices-and-billing-setup"+(setupAt?"?view="+setupAt:"");}}/>
    </Row>
-  {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w("The billing service is not answering")}</Note>}
+  {(a.failure||b.failure||corr.failure)&&<Note tone="urg">{w(readFailed(a.failure??b.failure??corr.failure))}</Note>}
   {woFailed&&<Note tone="warn">{w("The write-offs of refused claims could not be read.")}</Note>}
   <List label={w("Approvals")} loading={[a,b,d,cxReq,corr,covR].some(x=>x.loading&&x.data===undefined)} rows={rows} cols={cols} rowKey={r=>r.path} search={r=>str(r.refundId)+" "+str(r.patientName)+" "+r.kind}
    chips={["Waiting","Approved","Refused"].map(k=>({key:k,label:w(k)}))} chipOf={r=>[st(r)==="Settled"?"Approved":st(r)]} sel={sel} onSel={k=>{setSel(k);setOpen(null);}} panel={panel} empty={w("Nothing to decide")}/>
@@ -139,7 +146,7 @@ function MobileCheckCard({tick,done}:{tick:number;done:(m:string)=>void}){
  const names=usePatientNames(rows.filter(p=>!p.patientName).map(p=>str(p.patientRef)).filter(Boolean));
  return <Card title={w("Mobile money, card and bank payments to check")}>
   {!pays.failure&&deps.failure&&<Note tone="warn">{w("The deposits could not be read, so they are missing from this list.")}</Note>}
-  {pays.failure?<Note tone="urg">{w("The billing service is not answering")}</Note>
+  {pays.failure?<Note tone="urg">{w(readFailed(pays.failure))}</Note>
    :pays.loading&&pays.data===undefined?<p style={{color:"var(--muted)"}}>{w("Working…")}</p>
    :!rows.length?<p style={{color:"var(--muted)"}}>{w("Nothing to check")}</p>
    :<table className="list-rows cx-tb"><caption className="sr">{w("Mobile money, card and bank payments to check")}</caption>

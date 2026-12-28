@@ -46,6 +46,11 @@ test("the figures of the machine are those of the answer, and the fullest disk i
  assert.match(m[2].note,/190 \/ 200 GB/);assert.match(m[2].note,/Almost full/);
  assert.match(S.meters(view(),"fr")[2].note,/Go/);
 });
+test("the disk warning follows the hospital's setting, compared as the overview does; the standard counts until it is read",()=>{
+ const at=(free,limit)=>S.meters(view({host:{processors:4,uptimeSeconds:1,serviceUptimeSeconds:1,disks:[{name:"server",totalBytes:100*GB,freeBytes:free*GB}]}}),"en",limit)[2].note;
+ assert.match(at(25,30),/Almost full/);assert.doesNotMatch(at(25,10),/Almost full/);
+ assert.match(at(19.9),/Almost full/);assert.doesNotMatch(at(20),/Almost full/);
+});
 test("a figure that could not be read is said, never drawn as zero",()=>{
  const m=S.meters(view({host:{processors:4,uptimeSeconds:null,serviceUptimeSeconds:1,disks:[{name:"server",totalBytes:null,freeBytes:null}]}}),"en");
  for(const x of m){assert.equal(x.value,null);assert.equal(x.percent,null);assert.match(x.note,/Could not be read/);}

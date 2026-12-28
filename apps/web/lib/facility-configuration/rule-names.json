@@ -319,6 +319,10 @@
 "Print letter on each row of the doctor's referral lists",
 "Imprimer la lettre depuis chaque ligne des listes de références du médecin"
 ],
+"M16:handover_requests_transport": [
+"A departure handover asks the transport desk for a vehicle",
+"La remise d’un patient au départ demande un véhicule au service de transport"
+],
 "m16.evidence.issuers": [
 "Authorities accepted as issuers of referral consent, receiving decision, handover and follow-up evidence",
 "Autorités acceptées comme émettrices des preuves de consentement, de décision d'accueil, de remise et de suivi des références"

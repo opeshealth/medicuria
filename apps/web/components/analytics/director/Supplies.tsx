@@ -2,7 +2,7 @@
  * One page of the director's workspace (drawing 12). Supplies: items below their level, purchase orders, and one order opened.
  */
 import {Clock,Eye,Plus,Printer,Send} from "lucide-react";
-import {Btn,Card,Crumb,DocTable,Empty,Head,Kv,NcTable,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
+import {Btn,Card,Crumb,DocTable,Empty,Head,Kv,NcTable,NotConnected,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {departmentName} from "../../../lib/service-names";
 import {showTime} from "../../../lib/facility-profile";
@@ -29,11 +29,11 @@ export function suppliesPage(w:Director){
  const waitRows=sv("su",waiting,x=>buyTitle(x.title));
  const suRows=sv("su",Array.isArray(orders)?orders:[],x=>String(x.purchaseRef??x.supplierTitle??""));
  const suOne=key&&Array.isArray(orders)?orders.find(x=>String(x.itemId)===key)??null:null;
- const ORDER_WORDS:Record<string,[string,string,"ok"|"warn"|"crit"]>={ORDERED:["Ordered","Commandé","warn"],APPROVED:["Approved","Approuvé","ok"],
+ const ORDER_WORDS:Record<string,[string,string,"ok"|"warn"|"urg"|"off"]>={ORDERED:["Ordered","Commandé","warn"],APPROVED:["Approved","Approuvé","ok"],
   RECEIVED:["Received","Reçu","ok"],PARTIALLY_RECEIVED:["Partly received","Reçu en partie","warn"],INVOICED:["Invoiced","Facturé","ok"],
-  MATCHED:["Invoice checked","Facture vérifiée","ok"],PAID:["Paid","Payé","ok"],CLOSED:["Closed","Clos","ok"],CANCELLED:["Cancelled","Annulé","crit"],
-  REJECTED:["Refused","Refusé","crit"],
-  ORDER_APPROVAL:["Approved","Approuvé","ok"],ORDER_REJECTION:["Refused","Refusé","crit"],ORDER_CANCEL:["Cancelled","Annulé","crit"]};
+  MATCHED:["Invoice checked","Facture vérifiée","ok"],PAID:["Paid","Payé","ok"],CLOSED:["Closed","Clos","off"],CANCELLED:["Cancelled","Annulé","off"],
+  REJECTED:["Refused","Refusé","urg"],
+  ORDER_APPROVAL:["Approved","Approuvé","ok"],ORDER_REJECTION:["Refused","Refusé","urg"],ORDER_CANCEL:["Cancelled","Annulé","off"]};
  /** The state of a purchase in words: a refusal or a cancellation outweighs the step it stood at. */
  const orderCode=(x:DRow)=>x.decision==="ORDER_REJECTION"||x.decision==="ORDER_CANCEL"?String(x.decision):String(x.orderState??x.state??"");
  const orderWord=(x:DRow)=>{const w=ORDER_WORDS[orderCode(x)];return w?tr(w[0],w[1]):whatOf(orderCode(x),L);};
@@ -61,6 +61,7 @@ export function suppliesPage(w:Director){
       ?<Kv rows={[[tr("Request","Demande"),buyTitle(suOne.title??suOne.purchaseRef)],[tr("Supplier","Fournisseur"),String(suOne.supplierTitle??"—")],
        [tr("Amount","Montant"),<span key="a" className="tnum">{amt(suOne.orderAmountMinor??suOne.amountMinor,suOne.currency)}</span>],
        [tr("Asked by","Par"),personName(suOne.askedBy)],...facts(suOne),[tr("State","État"),<span key="s">{orderPill(suOne)}</span>]]}/>
+      :!Array.isArray(orders)?<NotConnected title={tr("Not read","Non lu")} why={tr("The purchases could not be read.","Les achats n’ont pas pu être lus.")}/>
       :<Empty>{tr("This purchase is not in the list read.","Cet achat n’est pas dans la liste lue.")}</Empty>}
     </Card>
    </div>
@@ -81,7 +82,8 @@ export function suppliesPage(w:Director){
    <Head icon={PAGE.supplies.icon} title={PAGE.supplies[L]} sub={tr("What is short and what was ordered.","Ce qui manque et ce qui est commandé.")}>
     {more("supplies")}</Head>
    <Card title={tr("Below the agreed level","Sous le seuil")} id="su-low">
-    {belowPar===null?<Busy/>:Array.isArray(belowPar)?(belowPar.length===0?<Empty>{tr("Nothing below the agreed level.","Rien sous le seuil.")}</Empty>
+    {belowPar===null?<Busy/>:Array.isArray(belowPar)?(belowPar.length===0?<Empty>{"none" in belowPar&&belowPar.none===true?tr("No level is set for a ward cupboard yet. The stores set them.","Aucun seuil n’est encore défini pour une armoire de service. Le magasin les définit.")
+     :tr("Nothing below the agreed level.","Rien sous le seuil.")}</Empty>
      :<Table cols={lowCols}
       rows={belowPar.map(r=>({key:String(r.parId),
        cells:[<><b>{String(r.title??r.sku??"")}</b><small>{tr("Cupboard: ","Armoire : ")}{departmentName(String(r.unitCode??""),L)}</small></>,

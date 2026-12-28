@@ -38,8 +38,11 @@ import {allergyGapWords} from "../../lib/allergies/allergy-reading.mjs";
 import {allergyCall} from "../../lib/allergies/client";
 import {saveTriageAllergy} from "../../lib/triage/allergy-answer.mjs";
 import {usePatientIdentities} from "../shared-pickers/pickers";
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import {readConsultationPoints,readRecordedAssessment} from "../triage/signed-cases";
 import {useSignedCases} from "../triage/SignedPatients";
+import {ConsentCheckNotice} from "../triage/ConsentCheckNotice";
+import {consentUnanswered} from "../../lib/triage/consent-unanswered.mjs";
 import {ChartCard,ChartGrid,DrawnHead,ListFoot,ListTools,SortHead,kit,listClass,matches,usePages} from "./NurseKit";
 import {Dw3Page} from "./Dw3Page";
 import {EscalationReminder} from "../triage/EscalationReminder";
@@ -93,7 +96,7 @@ export const NURSE_TRIAGE_TEXT={
   okQueued:"Triage signed. Patient is in the doctor's queue.",okHeldPayment:"Triage signed. The patient joins the doctor's queue when payment is confirmed at the cashier.",
   okHeld:"Triage signed. The patient joins the doctor's queue once the triage record has been checked.",okNone:"Triage signed. Not sent to a doctor yet.",okUnknown:"Triage signed.",
   priorityOther:" A second clinician sets the priority; yours is in the triage note.",
-  noPriorityList:"This hospital has not approved its list of priorities yet. The priority is written in the triage note only and does not reach the doctor’s queue: tell the doctor, and ask an administrator to approve the list.",notStored:" Priority NOT recorded: tell the doctor.",emergencyPriority:"Emergency priority chosen at triage",
+  noPriorityList:"This hospital has not approved its list of priorities yet. The priority is written in the triage note only and does not reach the doctor’s queue: tell the doctor, and ask an administrator to approve the list.",notStored:" Priority NOT recorded: tell the doctor.",priorityUnsure:" It is not confirmed that the priority was recorded: tell the doctor the priority.",emergencyPriority:"Emergency priority chosen at triage",
   lost:"The answer did not arrive. Press the sign button again: nothing is recorded twice.",stale:"Someone else changed this patient's record. The list has been read again; check it and sign again.",
   noRight:"Your role cannot do this.",session:"Your session has ended. Sign in again.",refused:"Not recorded. Check the patient's row and try again.",
   payment:"Waiting for payment at the cashier: a routine patient is triaged once the consultation fee is paid. An emergency never waits.",
@@ -107,7 +110,7 @@ export const NURSE_TRIAGE_TEXT={
   triage:"Trier",triageAgain:"Trier à nouveau",awaiting:"Attend le triage",emergency:"Urgence",held:"En suspens",cashier:"En attente de paiement",being:"Triage en cours",
   nobody:"Personne n’attend.",triagedToday:"Triés aujourd’hui ({n})",complaint:"Motif",triaged:"Trié",priority:"Priorité",
   waitChart:"Attente",retry:"Réessayer",arrivals:"Arrivées",today:"Aujourd’hui",arrivalsLabel:"arrivées",triagedState:"Triés",
-  title:"Triage",outpatients:"Consultations externes, sans lit",formSub:"{name} · attend depuis {n}",years:"ans",female:"Femme",male:"Homme",allergy:"Allergie : {a}",
+  title:"Triage",outpatients:"Consultations externes, sans lit",formSub:"{name} · attend depuis {n}",years:"ans",female:"Féminin",male:"Masculin",allergy:"Allergie : {a}",
   arrived:"Arrivée",arrivedOpts:["À pied","Fauteuil roulant","Brancard","Ambulance"],main:"Motif principal",since:"Depuis quand",
   danger:"Signes de danger",choose:"Choisir",none:"Aucun",dangerOpts:["Difficulté à respirer","Saignement important","Inconscient ou confus","Douleur thoracique intense","Convulsions"],
   allergies:"Allergies",noAllergy:"Aucune allergie connue",penicillin:"Pénicilline",otherAllergy:"Autre (écrire ci-dessous)",
@@ -124,7 +127,7 @@ export const NURSE_TRIAGE_TEXT={
   okQueued:"Triage signé. Le patient est dans la file du médecin.",okHeldPayment:"Triage signé. Le patient rejoint la file du médecin dès que le paiement est confirmé à la caisse.",
   okHeld:"Triage signé. Le patient rejoint la file du médecin dès que le dossier de triage a été vérifié.",okNone:"Triage signé. Pas encore envoyé à un médecin.",okUnknown:"Triage signé.",
   priorityOther:" Un second clinicien définit la priorité ; la vôtre figure dans la note de triage.",
-  noPriorityList:"Cet hôpital n’a pas encore approuvé sa liste de priorités. La priorité figure seulement dans la note de triage et n’arrive pas dans la file du médecin : prévenez le médecin et demandez à un administrateur d’approuver la liste.",notStored:" Priorité NON enregistrée : prévenez le médecin.",emergencyPriority:"Priorité Urgence choisie au triage",
+  noPriorityList:"Cet hôpital n’a pas encore approuvé sa liste de priorités. La priorité figure seulement dans la note de triage et n’arrive pas dans la file du médecin : prévenez le médecin et demandez à un administrateur d’approuver la liste.",notStored:" Priorité NON enregistrée : prévenez le médecin.",priorityUnsure:" Rien ne confirme que la priorité est enregistrée : dites-la au médecin.",emergencyPriority:"Priorité Urgence choisie au triage",
   lost:"La réponse n’est pas arrivée. Appuyez de nouveau sur le bouton de signature : rien n’est enregistré deux fois.",stale:"Quelqu’un d’autre a modifié le dossier de ce patient. La liste a été relue ; vérifiez-la et signez de nouveau.",
   noRight:"Votre rôle ne permet pas cette action.",session:"Votre session a pris fin. Reconnectez-vous.",refused:"Non enregistré. Vérifiez la ligne du patient et réessayez.",
   payment:"En attente de paiement à la caisse : un patient non urgent est trié une fois les frais de consultation payés. Une urgence n’attend jamais.",
@@ -203,6 +206,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  const row=rows.find(r=>r.caseId===sel)??null;
  const allergy=usePatientAllergyStatus(row?.patientId,L);
 
+ const [unchecked,setUnchecked]=useState(0);
  const load=useCallback(async()=>{
   try{
    const r=await fetch("/api/clinical/triage/facility-queue?view=FACILITY_QUEUE",READ);noteServiceTime(r);
@@ -210,7 +214,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    if(r.status!==200){setPhase(p=>p==="ready"?p:"failed");return null;}
    const v=await r.json() as {items?:Row[];canSendToConsultation?:boolean};notePriorityRight(v);
    const list=Array.isArray(v.items)?v.items.filter(x=>UUID.test(x.caseId)&&UUID.test(x.patientId)&&Number.isInteger(x.revision)):[];
-   setRows(list);setCanSend(v.canSendToConsultation===true);setPhase("ready");return list;
+   setRows(list);setUnchecked(consentUnanswered(v));setCanSend(v.canSendToConsultation===true);setPhase("ready");return list;
   }catch{setPhase(p=>p==="ready"?p:"failed");return null;}
  },[]);
  // F-11: a list that could not be read is said, with a way to read it again; it never looks like an empty list.
@@ -489,7 +493,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
    let extra="",missing=false;
    {
     const p=await sendTriageSteps({ledger:ledger.current,caseId:row.caseId,revision:result.revision,screen:"M03-S03",steps:[{action:"CLINICIAN_PRIORITY_SET",extra:{text:form.ac}}],post:post(row.patientId,row.caseId)});
-    if(p.kind==="refused"&&p.code==="maker_checker_required")extra=t.priorityOther;else if(p.kind!=="done"){extra=t.notStored;missing=true;}
+    if(p.kind==="refused"&&p.code==="maker_checker_required")extra=t.priorityOther;else if(p.kind!=="done"){extra=p.kind==="unreachable"?t.priorityUnsure:t.notStored;missing=true;}
    }
    // A room without a doctor (or no room at all) is said in red with the answer: "in the doctor's queue" alone would mislead.
    const alone=!!roomNote&&(!to||hasDoctor(points.find(x=>x.pointId===to))===false);if(alone)extra+=" "+roomNote;
@@ -513,7 +517,7 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
  // ---- the triage card ----
  if(sel&&row){
   const mins=minutesSince(row.arrivedAt,now),ident=who[row.patientId];
-  const demo=[ident?.sex?(female?t.female:t.male):"",age!==null?age+" "+t.years:"",patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
+  const demo=[ident?.sex?(female?t.female:t.male):"",identityAge(ident,L),patientRef(row.patientId),stationName(row.station)||(urgent(row)?t.emergency:t.outpatients)].filter(Boolean).join(" · ");
   const fld=(id:keyof Form,label:string,Icon:typeof Users,extra:Record<string,string>={})=><div className={s.field} key={id}>
    <label className={s.label} htmlFor={"nt-"+id}><Icon aria-hidden="true"/>{label}</label>
    <input className={s.in} id={"nt-"+id} autoComplete="off" value={form[id]} onChange={set(id)} aria-invalid={bad===id||undefined} {...extra}/></div>;
@@ -596,11 +600,12 @@ export function NurseTriage({again:openAgain=false}:{again?:boolean}={}){
   <section className={kit.listCard} aria-label={t.queue} data-nurse-triage-list="">
    <ListTools lang={L} query={query} onQuery={setQuery} shown={listed.length} total={ready?open.length:null}/>
    {listsNote}
+   {ready&&<ConsentCheckNotice count={unchecked} lang={L} onRetry={()=>void load()}/>}
    {ready&&arrivalsUnread?<p className={s.g} role="alert">{w.unread}</p>:null}
    {ready&&hidden?<p className={s.g} role="status">{w.hidden.replace("{n}",String(hidden))}</p>:null}
    {open.some(feeMissing)?<p className={s.g} role="alert">{t.feeMissing}</p>:null}
    {phase==="loading"?<p className={s.g} role="status">{t.loading}</p>:phase==="denied"?<p className={s.g} role="status">{t.denied}</p>:phase==="failed"?<div className="cx-row"><p className={s.g} role="alert">{t.failed}</p><button type="button" className="button-secondary" onClick={()=>{setPhase("loading");void load();}}><RefreshCw aria-hidden="true"/><span>{t.retry}</span></button></div>
-   :!listed.length?<p className={s.g} role="status">{t.nobody}</p>
+   :!listed.length?!(unchecked&&!open.length)&&<p className={s.g} role="status">{t.nobody}</p>
    :<table className={listClass}><thead><tr>
      {head.map((h,i)=><SortHead key={h} label={h} on={sort?.col===i} dir={sort?.col===i?sort.dir:"asc"} onSort={()=>setSort(p=>p?.col===i?{col:i,dir:p.dir==="asc"?"desc":"asc"}:{col:i,dir:"asc"})}/>)}
      <th scope="col"><MousePointerClick aria-hidden="true" className={s.thIcon}/>{t.action}</th></tr></thead>

@@ -5,6 +5,7 @@
  * the one form engine every workflow uses (fields, required check, Cancel / Save), note, kv, line, badge, who, tabs and the charts.
  * Data and every command come from the pages; nothing here invents a figure.
  */
+import {pillOfState} from "../../../lib/status-colours";
 import {SavedNotice,useSavedNotice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
@@ -13,6 +14,7 @@ import {ArrowDown,ArrowUp,ArrowUpDown,ChevronLeft,ChevronRight,Inbox,Info,Layout
 import {Dw1} from "../../drawn/Dw1";
 import "./cx-overrides.css";
 import {useW} from "./words";
+import {READS} from "./refusal-words";
 import {useBilling} from "../ui";
 import {unreadAmount} from "../../../lib/billing-and-cashier/amount";
 import {AMOUNT_WORDS} from "../../../lib/typed-amount";
@@ -69,12 +71,9 @@ const CRIT=["Emergency","Critical"];
 const URG=["Disputed","Rejected","Refused","Denied","Not eligible"];
 const OFF=["Draft","Cancelled","Closed","Ended","Retired","Reversed","Expired","Not checked","Voided"];
 const INFO=["Counted","Captured","Open","Submitted","Sent"];
-/** Stored status codes of the insurance service (its labels are plain sentences, so the tone comes from the code itself). */
-const CODE_TONE:Record<string,"crit"|"urg"|"ok"|"warn"|"info"|"off">={DRAFT:"off",SUBMITTED:"info",VALIDATED:"info",ADJUDICATED:"info",APPROVED:"ok",DENIED:"urg",EXPIRED:"off",CANCELLED:"off",APPEALED:"warn",
- SETTLED:"ok",ELIGIBLE:"ok",NOT_ELIGIBLE:"urg",INCONCLUSIVE:"warn",PAID:"ok",PARTIAL:"warn",OVERTURNED:"ok",UPHELD:"urg",RECORDED:"warn",CONFIRMED:"ok",ACTIVE:"ok",SUSPENDED:"off",
- AUTHORIZATION_REQUIRED:"warn",CODE_NOT_CONFIGURED:"urg",NOT_CHECKED:"off"};
+/** Stored status codes of the insurance service (its labels are plain sentences, so the tone comes from the code itself, by the one list of lib/status-colours.ts). */
 export function Badge({s,code}:{s:string;code?:unknown}){const w=useW();
- const tone=(code!=null?CODE_TONE[String(code).toUpperCase()]:undefined)??(CRIT.includes(s)?"crit":URG.includes(s)?"urg":OK.includes(s)?"ok":OFF.includes(s)?"off":INFO.includes(s)?"info":"warn");
+ const tone=(code!=null?pillOfState(String(code)):undefined)??(CRIT.includes(s)?"crit":URG.includes(s)?"urg":OK.includes(s)?"ok":OFF.includes(s)?"off":INFO.includes(s)?"info":"warn");
  return <span className={cx("pill",tone)}>{w(s)}</span>;}
 
 export function initials(n:string){return n.split(/\s+/).filter(Boolean).map(x=>x[0]).slice(0,2).join("").toUpperCase();}
@@ -90,6 +89,8 @@ export function Tabs<T extends string>({items,value,onChange,label}:{items:{key:
 
 /* ---------------- the one form engine ---------------- */
 export type Field={k:string;label:string;type:"text"|"money"|"select"|"area"|"date"|"datetime"|"check"|"file"|"password"|"find";options?:{v:string;l:string}[];def?:string;optional?:boolean;wide?:boolean;disabled?:string;onFile?:(f:File)=>void;
+ /** Type "select": why the list is empty, and who fills it. Shown under a list without a choice, so nobody meets a "Choose" that cannot be answered. */
+ none?:string;
  /** Type "find": a list too long for one drop-down. The words typed are searched on the service; null = it did not answer. */
  find?:(q:string)=>Promise<{options:{v:string;l:string}[];total:number}|null>};
 export type FormDef={title:string;info?:ReactNode;ok:string;icon?:ReactNode;fields:Field[];live?:(v:Record<string,string>)=>ReactNode;
@@ -122,7 +123,8 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
  useEffect(()=>{const was=filled.current;filled.current=Object.fromEntries(d.fields.filter(f=>f.def!==undefined).map(f=>[f.k,f.def!]));
   setV(o=>{const n={...o};for(const f of d.fields){const same=was[f.k]!==undefined&&o[f.k]===was[f.k];if(f.def!==undefined?(o[f.k]===""||o[f.k]===undefined||same):same)n[f.k]=f.def??"";}return n;});},[defs]); // eslint-disable-line react-hooks/exhaustive-deps
  const set=(k:string,x:string)=>{setErr("");setV(o=>{const n={...o,[k]:x};d.onChange?.(k,x,n,o);return n;});};
- const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label;else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
+ const empty=(f:Field)=>f.type==="select"&&!!f.none&&!f.options?.length;
+ const required=()=>{for(const f of d.fields){if(f.optional||f.disabled)continue;const x=v[f.k]??"";if(f.type==="check"){if(x!=="1")return w("Tick:")+" "+f.label;}else if(!x)return w("Fill in:")+" "+f.label+(empty(f)?". "+f.none:"");else if(f.type==="money"&&!/^[\d\s.,]+$/.test(x))return f.label+" "+w("must be a number");}return "";};/* money fields: only digits, spaces, dots and commas, as drawn */
  /** A filled amount that cannot be read says how to write it, on every form: "Fill in: Amount" told nobody what was wrong with "25.000". */
  const amountSaid=(refused?:string)=>{const fill=w("Fill in:")+" ",label=unreadAmount(d.fields,v,digits,refused?.startsWith(fill)?refused.slice(fill.length):undefined);return label===null?"":label+": "+AMOUNT_WORDS[lang==="fr"?"fr":"en"];};
  const submit=async(e:React.FormEvent)=>{e.preventDefault();if(busy)return;const miss=required()||amountSaid();if(miss){setErr(miss);return;}setBusy(true);
@@ -135,7 +137,7 @@ export function Form({d,onCancel,onDone}:{d:FormDef;onCancel:()=>void;onDone:(ms
    const desc=dis&&reason?id(f.k)+"-why":undefined;
    const why=desc?<span id={desc} className="sr">{reason}</span>:null;
    if(f.type==="find")return <FindField key={f.k} f={f} id={id(f.k)} value={v[f.k]??""} onChange={x=>set(f.k,x)} disabled={dis} why={why} describedBy={desc}/>;
-   if(f.type==="select")return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<select id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{why}</label>;
+   if(f.type==="select")return <label key={f.k} className={f.wide?"w":undefined}>{f.label}<select id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc??(empty(f)?id(f.k)+"-none":undefined)} onChange={e=>set(f.k,e.target.value)}><option value="">{w("Choose")}</option>{(f.options??[]).map(o=><option key={o.v} value={o.v}>{o.l}</option>)}</select>{empty(f)&&<small id={id(f.k)+"-none"}>{f.none}</small>}{why}</label>;
    if(f.type==="check")return <label key={f.k} className={cx("c","w")}><input id={id(f.k)} type="checkbox" checked={v[f.k]==="1"} disabled={dis} aria-describedby={desc} onChange={e=>set(f.k,e.target.checked?"1":"")}/>{f.label}{why}</label>;
    if(f.type==="file")return <label key={f.k}>{f.label}<input id={id(f.k)} className="in" type="file" disabled={dis} aria-describedby={desc} onChange={e=>{const x=e.target.files?.[0];set(f.k,x?.name??"");if(x)f.onFile?.(x);}}/>{why}</label>;
    if(f.type==="area")return <label key={f.k} className="w">{f.label}<textarea id={id(f.k)} className="in" value={v[f.k]??""} disabled={dis} aria-describedby={desc} maxLength={240} onChange={e=>set(f.k,e.target.value)}/>{why}</label>;
@@ -203,27 +205,34 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
  const selected=sel?rows.find(r=>rowKey(r)===sel):undefined;const all=total??rows.length;
  const canNext=pg<pages-1||!!more?.has;
  const next=()=>{if(pg<pages-1)setPage(pg+1);else if(more?.has){more.load();setPage(pg+1);}};
+ // Where the panel stands under the list (a phone, a small tablet), the page goes to it: a tap otherwise only coloured the row.
+ const side=useRef<HTMLElement>(null),pressed=useRef(false);
+ const choose=(k:string)=>{pressed.current=true;onSel?.(k);if(k===sel)toPanel();};
+ const toPanel=()=>{pressed.current=false;if(window.matchMedia("(max-width:1100px)").matches)side.current?.scrollIntoView({block:"start"});};
+ useEffect(()=>{if(sel&&pressed.current&&side.current)toPanel();},[sel]);
  return <div className={cx("cx-split",selected&&panel&&"two")}><div className={cx("cx-card","cx-list")}>
   <div className="cx-bar"><label className="cx-search"><Search aria-hidden="true" size={16}/><input value={q} onChange={e=>{setQ(e.target.value);setPage(0);}} placeholder={w("Search")} aria-label={w("Search this list")} autoComplete="off"/></label><span className="cx-count" aria-live="polite">{server?server.total:shown.length} {w("of")} {server?server.all??server.total:all}</span></div>
   {wants&&!more?.busy&&<Note tone="warn">{w("The oldest records are not searched. Choose a period, or press Next on the last page to read more.")}</Note>}
   {seek?.failed&&q&&<Note tone="warn">{w("The search did not reach the older records. Only the list below is searched.")}</Note>}
   {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
-   <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>onSel?.(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onSel?.(k);}}}:{})}>
+   <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>choose(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(k);}}}:{})}>
     {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
    :server?.busy||(q&&seek?.busy)||(wants&&more?.busy)||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
    :q||chip!=="All"?<Empty icon={<Meh aria-hidden="true"/>} title={rows.length||server?w("Nothing matches"):empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>
+   /* A list that was not read is never called empty. */
+   :more?.failed&&!rows.length?<Empty icon={<Meh aria-hidden="true"/>} title={w(READS.notRead[0])}/>
    /* Nobody searched or filtered: the list is simply empty, so it does not ask for another search. */
    :<Empty icon={<Meh aria-hidden="true"/>} title={empty||w("Nothing here")}/>}
   {server&&(server.hasNext||server.page>0)&&<Pager page={server.page} pages={Math.max(1,Math.ceil(server.total/per))} hasNext={server.hasNext} busy={server.busy} onPage={server.onPage}/>}
   {!server&&(pages>1||more?.has)&&<div className="cx-pages"><Btn label={w("Previous")} icon={<ChevronLeft aria-hidden="true"/>} disabled={pg===0} reason={w("This is the first page")} onClick={()=>setPage(pg-1)}/><span>{w("Page")} {pg+1} {w("of")} {more?.has?pages+"+":pages}</span><Btn label={w("Next")} icon={<ChevronRight aria-hidden="true"/>} disabled={!canNext||!!more?.busy} reason={w("This is the last page")} onClick={next}/></div>}
  </div>
- {selected&&panel&&<aside className={cx("cx-card","cx-panel")} aria-label={label}><span className="cx-x"><Btn label={w("Close")} icon={<X aria-hidden="true"/>} onClick={()=>onSel?.(null)}/></span>{panel(selected)}</aside>}
+ {selected&&panel&&<aside ref={side} className={cx("cx-card","cx-panel")} style={{scrollMarginTop:80}} aria-label={label}><span className="cx-x"><Btn label={w("Close")} icon={<X aria-hidden="true"/>} onClick={()=>onSel?.(null)}/></span>{panel(selected)}</aside>}
  </div>;
 }
 
 /* ---------------- charts (drawn: columns, donut, horizontal bars) ---------------- */
-export const PALETTE=["#073656","#1D6FB8","#2E8B57","#C47F0E","#8B5CF6","#B42318","#0E7C86","#8A6D3B","#64748B"];
+export const PALETTE=["var(--navy)","var(--chart-blue)","var(--chart-green)","var(--chart-ochre)","var(--chart-violet)","var(--danger)","var(--chart-teal-deep)","var(--chart-brown)","var(--control-border)"];
 export function Chart({title,sub,children,wide}:{title:string;sub:string;children:ReactNode;wide?:boolean}){return <section className={cx("cx-card",wide&&"wide")}><h2>{title}</h2><small>{sub}</small>{children}</section>;}
 export function Grid2({children,insight}:{children:ReactNode;insight?:boolean}){return <div className={cx("cx-grid2",insight&&"cx-insight")}>{children}</div>;}
 export function HBars({rows,fmt,none}:{rows:[string,number][];fmt:(n:number)=>string;none:string}){

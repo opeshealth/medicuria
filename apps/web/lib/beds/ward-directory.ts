@@ -115,11 +115,11 @@ export function wardSpecialtyIcon(specialty: WardSpecialty): LucideIcon {
 
 export function wardSpecialtyLabel(specialty: WardSpecialty, lang: "en" | "fr"): string {
  const labels: Record<WardSpecialty, { en: string; fr: string }> = {
-  MEDICINE: { en: "Internal Medicine", fr: "Médecine interne" },
+  MEDICINE: { en: "Internal medicine", fr: "Médecine interne" },
   SURGERY: { en: "Surgery", fr: "Chirurgie" },
-  ICU: { en: "Critical Care", fr: "Réanimation / USI" },
+  ICU: { en: "Intensive care", fr: "Réanimation" },
   MATERNITY: { en: "Maternity", fr: "Maternité" },
-  PEDIATRICS: { en: "Pediatrics", fr: "Pédiatrie" },
+  PEDIATRICS: { en: "Paediatrics", fr: "Pédiatrie" },
   EMERGENCY: { en: "Emergency Obs.", fr: "Observation Urgences" },
   ISOLATION: { en: "Isolation", fr: "Isolement" },
   GENERAL: { en: "Inpatient Ward", fr: "Service d'hospitalisation" },

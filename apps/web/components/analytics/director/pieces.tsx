@@ -17,7 +17,7 @@ import {departmentName} from "../../../lib/service-names";
 import {knownLeave,leaveWords} from "../../../lib/hr/leave-words";
 import {showMoney} from "../../../lib/hr/client";
 import {showTime} from "../../../lib/facility-profile";
-import {displayValue,statusLabel} from "../../../lib/statistics/table.mjs";
+import {displayValue,noteWords,statusLabel} from "../../../lib/statistics/table.mjs";
 import type {FlatRow,StatArea} from "../../../lib/statistics/types";
 import {PeriodPicker} from "../../statistics/PeriodPicker";
 import type {AreaData} from "../../statistics/useAreaData";
@@ -27,7 +27,7 @@ import type {DirectorData} from "./data";
 
 /** The words, lists, tiles and buttons that more than one page shows. */
 export function directorPieces(w:DirectorData){
- const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,key,incidents}=w;
+ const {L,tr,go,inbox,waiting,state,showPeriod,setShowPeriod,lq,setLq,ls,setLs,choice,setChoice,hospital,people,fileOf,belowPar,stockShort,key,incidents}=w;
  const amt=(v:unknown,cur:unknown)=>moneyOf(v,cur,L==="fr"?"fr":"en");
  const stageLabel=(st:unknown)=>st==="FIRST_SIGNATURE"?tr("First signature","Première signature")
   :st==="SECOND_SIGNATURE"?tr("Second signature","Seconde signature"):tr("Waiting","En attente");
@@ -58,7 +58,7 @@ export function directorPieces(w:DirectorData){
  const moneyText=(x:DRow)=>x.amountMinor!=null?amt(x.amountMinor,x.currency)
   :x.amount!=null&&x.amount!==""?showMoney(String(x.amount),L)+" "+String(x.currency??cur).trim():"—";
  const askedBy=(x:DRow)=>x.requestedByName?String(x.requestedByName):x.requestedBy!=null?personName(x.requestedBy):x.who==null?"—":String(x.who);
- const decisionPill=(x:DRow)=>/REJECT|REFUS/.test(String(x.decision))?<Pill tone="crit" icon={X}>{tr("Refused","Refusé")}</Pill>
+ const decisionPill=(x:DRow)=>/REJECT|REFUS/.test(String(x.decision))?<Pill tone="urg" icon={X}>{tr("Refused","Refusé")}</Pill>
   :<Pill tone="ok" icon={Check}>{x.decision==="SIGNED"?tr("First signature given","Première signature donnée"):tr("Approved","Approuvé")}</Pill>;
  /** The lines of a list of requests, in the order given: `waiting` is already urgent first. */
  const inboxRows=(l:DRow[])=>l.map((x,i)=>({key:String(x.source??"")+String(x.id??i),urgent:isUrgent(x),
@@ -71,7 +71,7 @@ export function directorPieces(w:DirectorData){
  const SOURCE:Record<string,[string,string]>={M19:["billing","la facturation"],M21:["purchasing","les achats"],M22:["the stores","le magasin"],
   M24:["HR","les RH"],GOV:["outgoing reports","les rapports à envoyer"]};
  const unreadSources=inbox&&typeof inbox==="object"&&inbox.unavailable.length>0
-  ?<NotConnected why={tr("Not read just now: ","Non lu pour l’instant : ")+inbox.unavailable.map(s=>SOURCE[s]?tr(SOURCE[s][0],SOURCE[s][1]):s).join(", ")}/>:null;
+  ?<NotConnected title={tr("Not read","Non lu")} why={tr("Not read just now: ","Non lu pour l’instant : ")+inbox.unavailable.map(s=>SOURCE[s]?tr(SOURCE[s][0],SOURCE[s][1]):s).join(", ")}/>:null;
  const allowedModule=(m?:string)=>!m||isNavigableStatus(state.statuses[m]);
  /** The page's lesser actions and the screens that hold the work, all behind the one "More" button of the heading: the drawing shows none of them. */
  const more=(v:View,items:MoreItem[]=[])=><PageMore always lang={L}
@@ -104,7 +104,10 @@ export function directorPieces(w:DirectorData){
   if(st.kind==="loading")return {label,value:"…",icon,...extra};
   if(st.kind==="fail")return {label,value:"—",icon,tone:"off",hint:st.text};
   const r=rowOf(rows,k);
-  return {label,value:r?displayValue(r,L):statusLabel("MISSING",L),icon,...extra};
+  // A new hospital has no figure yet: that is said in words, never as "Missing", which reads like a fault.
+  if(!r||r.status!=="OBSERVED")return {label,value:"—",tone:"off",icon,...(extra?.go?{go:extra.go}:{}),
+   hint:!r||r.status==="MISSING"?tr("Nothing recorded yet","Rien d’enregistré pour l’instant"):r.status==="NOT_CAPTURED"&&r.note?noteWords(r.note,L):statusLabel(r.status,L)};
+  return {label,value:displayValue(r,L),icon,...extra};
  };
  const shown=(items:(Kpi|null)[])=>items.filter((k):k is Kpi=>k!==null);
  const retryBar=(d:AreaData)=>d.failed.some(f=>f.failure.kind!=="forbidden"&&!isOff(f.failure))
@@ -113,7 +116,7 @@ export function directorPieces(w:DirectorData){
   return s.kind==="hide"?null
    :s.kind==="loading"?<Busy/>
    :s.kind==="fail"
-   ?<StateMessage kind={s.off?"unavailable":"error"} message={s.text} lang={L} onRetry={s.off?undefined:d.reload} retryLabel={tr("Try again","Réessayer")}/>:body;};
+   ?<StateMessage kind={s.off?"unavailable":"error"} message={s.off?tr("Not switched on in this hospital. The administrator can switch it on.","Non activé dans cet hôpital. L’administrateur peut l’activer."):s.text} lang={L} onRetry={s.off?undefined:d.reload} retryLabel={tr("Try again","Réessayer")}/>:body;};
  const periodBar=showPeriod&&<div className="cx-card"><PeriodPicker id="dr-period" value={choice} onChange={setChoice}/></div>;
  const cur=String(hospital.values.defaultCurrency??"");
  const KIND_LABEL:Record<string,[string,string]>={ADVANCE:["Advance to director","Avance au directeur"],
@@ -136,7 +139,7 @@ export function directorPieces(w:DirectorData){
  const orUnrecorded=(v:number|null|undefined,c:unknown)=>v==null?tr("Not recorded","Non enregistré"):moneyOf(v,c,L);
  const approvalCols=[tr("Request","Demande"),tr("Amount","Montant"),tr("Asked by","Par"),tr("State","État"),""];
  const m=(v:number,c:unknown)=>moneyOf(v,c,L);
- const incidentTone=(i:Incident)=>i.status==="CLOSED"?"ok" as const:"warn" as const;
+ const incidentTone=(i:Incident)=>i.status==="CLOSED"?"off" as const:"warn" as const;
  const incidentWord=(i:Incident)=>i.status==="CLOSED"?tr("Closed","Clos"):i.status==="ASSIGNED"?tr("Assigned","Confié"):tr("Open","Ouvert");
  const incidentPill=(i:Incident)=><Pill tone={incidentTone(i)} icon={i.status==="CLOSED"?Check:Clock}>{incidentWord(i)}</Pill>;
  const incidentCols=[tr("Incident","Incident"),tr("Level","Gravité"),tr("State","État"),""];
@@ -148,6 +151,6 @@ export function directorPieces(w:DirectorData){
  const kindOf=(k:unknown)=>{const a=KIND_LABEL[String(k??"")];return a?tr(a[0],a[1]):whatOf(String(k??""),L);};
  return {amt,stageLabel,apState,moneyText,orUnrecorded,waiting,kindWord,apTitle,buyTitle,
   askedBy,decisionPill,inboxRows,unreadSources,allowedModule,more,periodItem,exportList,listBar,sv,areaState,kpi,shown,retryBar,
-  waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
+  waitFor,periodBar,cur,personName,personLink,staffLink,askedLink,lowStock,stockShort,noFigure,approvalCols,m,incidentWord,incidentPill,incidentCols,levelWord,incidentRow,one,kindOf};
 }
 export type DirectorPieces=ReturnType<typeof directorPieces>;

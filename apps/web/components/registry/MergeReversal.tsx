@@ -1,7 +1,7 @@
 "use client";
 import {StaleBanner,isStale} from "../dashboards/kit/StaleBanner";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {patientLabel,usePatientIdentities} from "../shared-pickers/pickers";
@@ -91,7 +91,7 @@ export function ReversalItems({lang,turn}:{lang:Locale;turn:number}){
    // SY-14: the item changed after it was opened (another reviewer, a new version): reload it with the shared banner, not a refusal.
    const moved=!r.ok&&isStale(r.status,r.error);
    setStale(moved);
-   setNote(r.ok?t.done:moved?"":t.refused+serverMessage(r.error,lang));
+   setNote(r.ok?t.done:moved?"":refusedMessage(t.refused,r.error,lang));
    if(r.ok){setPick("");setAbout("");setProof("");setProofKind("");setWhy("");}
    await load();
   }finally{setBusy(false);}

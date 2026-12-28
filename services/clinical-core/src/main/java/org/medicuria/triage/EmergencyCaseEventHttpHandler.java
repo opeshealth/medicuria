@@ -103,7 +103,7 @@ public final class EmergencyCaseEventHttpHandler {
   m.put("outcomeBy",text(s.outcomeBy()));m.put("outcomeConfirmedAt",text(s.outcomeConfirmedAt()));m.put("outcomeConfirmedBy",text(s.outcomeConfirmedBy()));
   m.put("secondOpinion",s.secondOpinion());m.put("secondOpinionAt",text(s.secondOpinionAt()));m.put("secondOpinionBy",text(s.secondOpinionBy()));
   m.put("reviewDueAt",text(s.reviewDueAt()));m.put("handoverTo",s.handoverTo());m.put("handoverSentAt",text(s.handoverSentAt()));m.put("handoverSentBy",text(s.handoverSentBy()));
-  m.put("handoverAcceptedAt",text(s.handoverAcceptedAt()));m.put("mortuarySentAt",text(s.mortuarySentAt()));
+  m.put("handoverAcceptedAt",text(s.handoverAcceptedAt()));m.put("mortuarySentAt",text(s.mortuarySentAt()));m.put("observationPlan",s.observationPlan());
   return m;
  }
  static Map<String,Object> view(EmergencySettings.Values v){
@@ -166,7 +166,12 @@ public final class EmergencyCaseEventHttpHandler {
    }
    var db=store.apply(a).stay(stay);
    Map<UUID,Boolean> seen=new HashMap<>();
-   java.util.function.Predicate<UUID> visible=p->seen.computeIfAbsent(p,q->covered(a,q,now));
+   // Patients left out only because the consent check gave no answer: a number for the board, never who.
+   var unanswered=new HashSet<UUID>();
+   java.util.function.Predicate<UUID> visible=p->seen.computeIfAbsent(p,q->{
+    if(!a.permittedPatientIds().contains(q))return false;
+    var asked=evidence.ask(a,q,READ,now);if(asked.unanswered())unanswered.add(q);return asked.granted();
+   });
    try{
     if(isSettings){
      var st=settings.apply(a);
@@ -220,7 +225,7 @@ public final class EmergencyCaseEventHttpHandler {
       for(var d:board.deaths()){if(visible.test(d.patientId()))deaths.add(view(d));else deathsHidden++;}
       var body=new LinkedHashMap<String,Object>();
       body.put("since",Resuscitations.midnight(now,zone.apply(a)).toString());
-      body.put("cases",cases);body.put("casesNotShown",hidden);
+      body.put("cases",cases);body.put("casesNotShown",hidden);body.put("consentUnanswered",unanswered.size());
       body.put("arrivalsByMode",board.arrivalsByMode());body.put("outcomesBySex",board.outcomesBySex());
       body.put("observationBedsInUse",board.observationBedsInUse());
       body.put("stageCounts",stageCounts);

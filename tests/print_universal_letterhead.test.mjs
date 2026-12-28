@@ -108,7 +108,7 @@ test("no national header, no hospital typed in the letterhead code, flat, colour
  const out=html(letterheadModel(profile,branding,"fr"),"a4","fr")+html(letterheadModel(profile,branding,"en"),"a4","en");
  for(const s of [src,out])assert.doesNotMatch(s,/R[ée]publique du Cameroun|Republic of Cameroon|Paix|Peace - Work|Padre Pio|Douala|\+237|Saint-Rapha/i);
  assert.doesNotMatch(LETTERHEAD_CSS,/shadow|gradient|glow/i);assert.doesNotMatch(LETTERHEAD_CSS,/<\//,"safe inside a style element");
- const globals=read("apps/web/app/globals.css");
+ const sheet=read("apps/web/app/globals.css"),globals=sheet.replace(/var\((--light-[a-z-]+)\)/g,(_,name)=>sheet.match(new RegExp(name+":(#[0-9A-F]{6})"))[1]); // The tokens read the colour list at the top of globals.css (--light-danger and the others).
  for(const [,token,hex] of LETTERHEAD_CSS.matchAll(/var\(--([a-z-]+),(#[0-9A-Fa-f]{6})\)/g)){
   const def=globals.match(new RegExp("--"+token+":(#[0-9A-Fa-f]{6})"));
   assert.ok(def,"token --"+token+" exists in globals.css");assert.equal(def[1].toUpperCase(),hex.toUpperCase(),"fallback of --"+token+" is the token's own value");
@@ -146,11 +146,6 @@ test("every printout with a hospital header uses the universal letterhead and fo
   "apps/web/components/print-bound/BoundDocument.tsx":"bound hospital forms P01-P14 and HT-BLO",
   "apps/web/app/documents/DocumentRenderer.tsx":"document template samples",
   "apps/web/app/ui/printables/PrintablePreview.tsx":"printable catalogue proofs",
-  "apps/web/components/pharmacy/PharmacyPrints.tsx":"pharmacy restock list",
-  "apps/web/components/consultation/ConsultationDrawers.tsx":"consultation summary and prescription",
-  "apps/web/components/clinical-documents/ClinicalDocuments.tsx":"clinical documents print window",
-  "apps/web/components/analytics/SheetPreview.tsx":"analytics sheets",
-  "apps/web/components/statistics/StatPrint.tsx":"statistical reports",
   "apps/web/components/forms-and-documents/TemplatePreview.tsx":"M31 template print preview",
  };
  for(const [f,what] of Object.entries(switched)){
@@ -160,8 +155,11 @@ test("every printout with a hospital header uses the universal letterhead and fo
   assert.match(s,/mc-lh-paper/,what+": paper holds the watermark");
   assert.doesNotMatch(s,/Saint-Raphaël University Hospital|Centre Hospitalier Universitaire Saint-Raphaël|Africa medical intelligence/,what+": no sample hospital in the letterhead");
  }
- assert.match(read("apps/web/components/blood-bank/BloodBankWorkbenchPrint.tsx"),/hospital=>slipHtml\(\{kind,lang,title:heading,hospital,/,"the slip is made on the letterhead its preview reads (DualPreview)");
- assert.match(read("apps/web/lib/blood-bank/print-slip.ts"),/letterheadHtml\(x\.hospital,"a4",x\.lang\)/);
+ // The papers of the doctors: made by the one print engine, no print of their own left.
+ for(const f of ["consultation/ConsultationDrawers.tsx","clinical-documents/ClinicalDocuments.tsx","encounters/ConsultationRecord.tsx","encounters/PatientRecord.tsx","notes/NoteWorkbench.tsx","care-chart/PatientCareChart.tsx","referrals/ReferralWorkbench.tsx","medication/MedicationWorkbench.tsx","dashboards/doctor/drawn/ReportSheet.tsx","dashboards/doctor/drawn/ResultReport.tsx"]){
+  const s=read("apps/web/components/"+f);assert.match(s,/print\/PrintPreview"|print\/print-doc"/,f);assert.doesNotMatch(s,/window\.print\(|printElement|window\.open\(""/,f);
+ }
+ // The pharmacy, blood bank, laboratory and imaging papers get the letterhead from the one print engine (tests/lab_imaging_blood_pharmacy_papers.test.mjs).
  assert.ok(existsSync(path.join(root,"apps/web/components/print/Letterhead.tsx")));
 });
 

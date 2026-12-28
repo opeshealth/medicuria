@@ -10,16 +10,16 @@ import {useState} from "react";
 import {Empty,Pill,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,pick,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
-import {setPath} from "./theatre-routes";
+import {THEATRE_ROUTES,setPath} from "./theatre-routes";
 import {cssdError,newCommand,post,setStateWord,useCssd,type CssdSet} from "./cssd-data";
 
 type CaseSet={setId:string;code:string;name:string;state:string;sterileUntil:string|null;cycleId:string|null;cycleCode:string|null;cycleState:string|null};
 
 /** Sterile instrument sets used in a case, chosen from those that are sterile now. */
-export function CaseSterileSets({caseId,lang}:{caseId:string;lang:L}){
+export function CaseSterileSets({caseId,lang,canReserve=true}:{caseId:string;lang:L;/** Only the jobs the service lets reserve a set, while the operation is not over. */canReserve?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<CaseSet[]>("cases/"+encodeURIComponent(caseId)+"/sets");
- const sterile=useCssd<{items:CssdSet[];today:string}>("cssd/sets?state=STERILE&limit=100");
+ const sterile=useCssd<{items:CssdSet[];today:string}>(canReserve?"cssd/sets?state=STERILE&limit=100":null);
  const [command,setCommand]=useState<string|null>(null);
  const offered=(sterile.data?.items??[]).filter(s=>!s.reservedCaseId&&!!s.sterileUntil&&s.sterileUntil>=(sterile.data?.today??""));
  const rows=list.data??[];
@@ -30,7 +30,9 @@ export function CaseSterileSets({caseId,lang}:{caseId:string;lang:L}){
    :<Table caption={w("Sterile sets")} cols={[w("Set"),w("Cycle"),w("State"),""]} rows={rows.map(s=>({key:s.setId,urgent:s.state==="QUARANTINE"||s.cycleState==="RECALLED",cells:[
     <b key="n">{s.code} · {s.name}</b>,s.cycleCode??"—",<Pill key="s" tone={s.state==="QUARANTINE"?"critical":s.state==="STERILE"||s.state==="ISSUED"?"done":"idle"}>{s.cycleState==="RECALLED"?w("Recalled"):setStateWord(lang,s.state)}</Pill>,
     <Link key="t" className="button-secondary b" href={setPath(s.setId)}><Box aria-hidden="true"/><span>{pick(lang,"Trace","Traçabilité")}</span></Link>]}))}/>}
-  <div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setCommand(newCommand())}><Scissors aria-hidden="true"/><span>{w("Reserve a sterile set")}</span></button></div>
+  {canReserve&&sterile.phase!=="loading"&&offered.length===0&&<p className="fnote" role="status">{sterile.phase!=="ready"?pick(lang,"The sterile sets could not be read. Reload the page.","Les boîtes stériles n’ont pas pu être lues. Rechargez la page.")
+   :<>{pick(lang,"No sterile set is free now. Sterilisation must release a load first: ","Aucune boîte stérile n’est libre. La stérilisation doit d’abord libérer une charge : ")}<Link href={THEATRE_ROUTES.sets}>{w("Instrument sets")}</Link></>}</p>}
+  {canReserve&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"||offered.length===0} onClick={()=>setCommand(newCommand())}><Scissors aria-hidden="true"/><span>{w("Reserve a sterile set")}</span></button></div>}
   {command&&<FormDialog title={w("Reserve a sterile set")} ok={w("Save")} lang={lang} close={w("Close")} onClose={()=>setCommand(null)}
    fields={[{name:"set",label:w("Set"),type:"select",required:true,options:offered.map(s=>[s.setId,s.code+" · "+s.name+" · "+s.sterileUntil] as [string,string])}]}
    onSubmit={async v=>{

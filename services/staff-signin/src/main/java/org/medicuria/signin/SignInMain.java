@@ -50,8 +50,24 @@ public final class SignInMain {
     server.withModulesReadSecret(System.getenv("MEDICURIA_SIGNIN_MODULES_READ_SECRET"));
     int port = server.start("0.0.0.0", Integer.parseInt(System.getenv().getOrDefault("MEDICURIA_SIGNIN_PORT", "8095")));
     System.out.println("staff-signin listening on " + port);
+    wakeDatabase("sign-in", () -> JdbcSource.open(url, user, pw, 0).close());
+    if (accountStatus != null) wakeDatabase("identity", accountStatus::wake);
     StaffNoticeSender.startFromEnvironment(server::cell, new StaffAdminController(server), store);
     AdministrationSettingsSync.start(server::cell, new StaffAdminController(server), store);
+  }
+
+  interface Waking { void open() throws java.sql.SQLException; }
+  /**
+   * Opens one connection in the background as soon as the pages are up, so that the first person to sign in after an update does not wait for it. No
+   * statement is sent. A database that does not answer is one line in the log: sign-in runs on and the pool keeps trying by itself (JdbcSource).
+   */
+  static Thread wakeDatabase(String which, Waking database) {
+    return Thread.ofVirtual().name("database-wake-up-" + which).start(() -> {
+      try { database.open(); }
+      catch (java.sql.SQLException | RuntimeException e) {
+        System.getLogger("medicuria.signin").log(System.Logger.Level.WARNING, "database wake-up (" + which + "): no connection yet (" + e.getClass().getSimpleName() + "), the pool keeps trying");
+      }
+    });
   }
 
   private static String need(String name) {

@@ -71,7 +71,7 @@ test("all print kinds have named layout profiles, with extra safeguards for rece
 });
 test("all print routes use register as source and keep clinical source separate from blank printing",()=>{
  for(const required of ["generateStaticParams","DOCUMENT_CATALOG.map","findPrintable(templateId)","notFound()","PrintablePreview"])assert.ok(page.includes(required),required);
- for(const required of ["window.print()","SAMPLE · NOT VALID","MODÈLE · NON VALIDE","isSafetyCritical","syn-doc-consent","syn-doc-signatures","syn-doc-finance","syn-doc-record-table","syn-doc-notice-strong","Not valid for patient care","No consent is given"]) {
+ for(const required of ["printDocument(samplePaper(","SAMPLE · NOT VALID","MODÈLE · NON VALIDE","isSafetyCritical","syn-doc-consent","syn-doc-signatures","syn-doc-finance","syn-doc-record-table","syn-doc-notice-strong","Not valid for patient care","No consent is given"]) {
   // The preview is always a blank sample. The bound document asks the issuance gate, and the gate asks whether the template is safety critical.
   if(required==="isSafetyCritical")assert.ok(read("apps/web/components/print-bound/BoundDocument.tsx").includes("checkPrintGate")&&read("apps/web/app/ui/printables/issuance-gate.ts").includes("if(isSafetyCritical(template))"));
   else assert.ok(render.includes(required),required);
@@ -82,24 +82,27 @@ test("all print routes use register as source and keep clinical source separate 
  assert.ok(registry.includes("CANONICAL_PRINT_IDS"));
 });
 test("printing has real A4/A5/receipt/label proofs, safe page breaks and no glow",()=>{
- for(const token of ["@page syn-doc-a4","@page syn-doc-landscape","@page syn-doc-a5","@page syn-doc-receipt","@page syn-doc-label","@media print","counter(page)","break-inside:avoid","table-header-group","width:min(210mm,100%)","max-width:360px","focus-visible"])assert.ok(printCss.includes(token),token);
+ // The paper is the one of the print engine, from the button and from the browser's own menu; the sizes are those of the template.
+ const page=read("apps/web/app/ui/printables/PrintablePreview.tsx"),proof=read("apps/web/app/documents/proof-paper.ts");
+ assert.doesNotMatch(printCss,/@page/);assert.match(page,/<PagePaper make=\{samplePaper\}/);assert.match(page,/printDocument\(samplePaper\(\)/);
+ for(const token of ['"80mm"','"A5"','"A4"','"landscape"'])assert.ok(proof.includes(token),token);
+ for(const token of ["width:min(210mm,100%)","max-width:360px","focus-visible"])assert.ok(printCss.includes(token),token);
  assert.doesNotMatch(printCss,/box-shadow\s*:|text-shadow\s*:|drop-shadow\s*\(|linear-gradient\s*\(|transform\s*:\s*scale\s*\(/i);
 });
 test("every document that is not validly issued carries the shared repeating page mark",()=>{
  const shared=read("apps/web/components/print-marks/print-marks.css"),mark=read("apps/web/components/print-marks/PrintMark.tsx");
- for(const token of ["display:table-header-group","break-inside:avoid",'counter(page) " / " counter(pages)',"color:#000"])assert.ok(shared.includes(token),token);
+ assert.match(shared,/@media screen\{\.print-mark\{display:none\}\}/,"without the engine the mark still heads the printed page");
+ // The print engine writes the mark on every sheet, in both languages, from the button and from the browser's own menu.
+ // The slanted words are faint and cannot be read back from a PDF: the foot of every sheet says the same upright, in full ink.
+ const engine=read("apps/web/components/print/print-engine.ts");assert.match(engine,/mp-foot">\$\{doc\.mark\?`<div class="mp-void">\$\{esc\(doc\.mark\)\}<\/div>`/);assert.match(engine,/\.mp-void\{[^}]*font-weight:700[^}]*color:var\(--print-ink\)/);
+ const proof=read("apps/web/app/documents/proof-paper.ts");for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(proof.includes(token),token);assert.match(proof,/mark:mark\[lang\]\+" \/ "\+mark\[other\]/);
  for(const token of ["SAMPLE · NOT VALID","MODÈLE · NON VALIDE","PREVIEW · NOT VALID","APERÇU · NON VALIDE"])assert.ok(mark.includes(token),token);
  for(const file of ["app/ui/printables/PrintablePreview.tsx","app/documents/DocumentRenderer.tsx","components/print-bound/BoundDocument.tsx","components/patient-portal/M18DocumentView.tsx","components/MortuaryWorkbench.tsx","components/forms-and-documents/TemplatePreview.tsx"]){
   assert.match(read("apps/web/"+file),/print-marked"[^\n]*>\r?\n\s*<PrintMark /,file+" must start with the repeating mark");
+  assert.match(read("apps/web/"+file),/<PagePaper (?:make|doc)=/,file+" gives the browser's own print menu the paper of the engine");
  }
- const pages=[...printCss.matchAll(/@page syn-doc-\w+\{.*/g)].map(m=>m[0]);
- assert.equal(pages.length,5);
- // 64a8eb10c sized the label page to the real 70 x 40 mm label with a 2 mm margin: a single label has no room for a page-number
- // margin box, so it is exempt; its "SAMPLE · NOT VALID" mark still comes from <PrintMark> inside the sheet (checked above).
- for(const rule of pages)if(!rule.startsWith("@page syn-doc-label{"))assert.ok(rule.includes('counter(page) " / " counter(pages)'),rule);
- assert.ok(pages.some(r=>r.startsWith("@page syn-doc-label{size:70mm 40mm")),"the label page is the real label size");
- // An unnamed @page mark would follow client-side navigation onto a validly issued document.
- assert.doesNotMatch(read("apps/web/app/documents/document-print.css"),/@page\s*\{[^}]*@bottom/);
+ // A page rule of these pages would follow client-side navigation onto a validly issued document.
+ assert.doesNotMatch(read("apps/web/app/documents/document-print.css")+shared,/@page/);
 });
 test("French drafts cover the canonical P01–P18 labels and every signer role, column and safety text",()=>{
  const fr=JSON.parse(read("apps/web/components/print-marks/print-fr.json"));

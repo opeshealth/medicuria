@@ -6,6 +6,7 @@
  */
 import {OperationsError,call} from "../facility-configuration/api";
 import {allPages} from "../all-pages";
+import {departmentName} from "../service-names";
 
 export {OperationsError};
 
@@ -80,7 +81,9 @@ const query=(o:Record<string,string|number|null|undefined>)=>{
 export const newCommandId=()=>crypto.randomUUID();
 
 // ---------- reads ----------
-export const getRequestUnits=()=>call<RequestUnit[]>(BASE+"request-units");
+/** A unit made from a department of Human Resources carries its English name twice: a French reader gets the name the header shows for that department. */
+export const inFrench=<U extends {en:string;fr:string}>(units:U[]):U[]=>units.map(u=>u.en===u.fr?{...u,fr:departmentName(u.fr,"fr")}:u);
+export const getRequestUnits=async()=>inFrench(await call<RequestUnit[]>(BASE+"request-units"));
 /** The unit code of the front desk (M22 setting reception_stock_unit): what the reception drawing alone asks for is shown for this unit. */
 export const getReceptionUnit=()=>call<{unitCode:string}>(BASE+"reception-unit");
 /** New request helpers of one department (round 3): cupboard per item from par levels, and active kits (stores classes only). */
@@ -117,7 +120,7 @@ export const undoPick=(requestNo:string,b:{expectedVersion:number;commandId:stri
 export const issueRequest=(requestNo:string,b:{carriedBy:string;expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/issue",b);
 /** Drawn "Create back-order": the rest of a received part delivery as a new approved request, which is returned. */
 export const createBackOrder=(requestNo:string,b:{expectedVersion:number;commandId:string})=>post<StockRequest>("requests/"+no(requestNo)+"/back-order",b);
-export const getUnitDirectory=()=>call<UnitDirectoryEntry[]>(BASE+"request-unit-directory");
+export const getUnitDirectory=async()=>inFrench(await call<UnitDirectoryEntry[]>(BASE+"request-unit-directory"));
 export const addUnitMember=(unitCode:string,b:{actorId:string;role:UnitRole;commandId:string})=>
  post<UnitMember[]>("request-units/"+encodeURIComponent(unitCode)+"/members",b);
 export const listShortDeliveries=()=>whole<ShortDelivery>("short-deliveries",{},r=>r.enquiryId);
@@ -160,7 +163,7 @@ export function failure(e:unknown):Failure{
  if(e.status===401||code==="sign_in_required")return {kind:"login",code};
  if(e.status===403&&code!=="self_approval_denied"&&code!=="not_unit_member"&&code!=="receipt_by_issuer_denied"&&code!=="self_membership_denied"&&code!=="laboratory_stock_requests_off")return {kind:"denied",code};
  if(e.status===404&&code==="not_found")return {kind:"notFound",code};
- if(e.status===503||code==="operations_unavailable"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
+ if(e.status===503||code==="operations_unavailable"||code==="operations_answer_lost"||code==="operations_upstream_unavailable")return {kind:"unavailable",code};
  return {kind:"refused",code};
 }
 /** A failure after which the same commandId must be kept, because the server may have done it (lost reply). */

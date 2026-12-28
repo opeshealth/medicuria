@@ -94,7 +94,7 @@ public final class BloodStore {
  private static final String UNIT_FROM="SELECT u.unit_id,u.unit_ref,u.product_code,u.group_code,u.state,u.version,u.storage_code,u.received_at,u.expires_at,u.origin_ref,u.intake_storage_code,u.collected_at,"+
   "(SELECT count(*) FROM medicuria_operations.blood_screening_results s WHERE s.cell_id=u.cell_id AND s.facility_id=u.facility_id AND s.unit_id=u.unit_id) AS screened,"+
   "(SELECT max(t.recorded_at) FROM medicuria_operations.blood_transfusion_events t WHERE t.reservation_id=r.reservation_id AND t.kind='COMPLETE') AS completed_at,"+
-  "r.reservation_id,r.patient_ref,r.request_ref,r.status AS reservation_status,r.reaction_open,r.issue_receiver,r.issued_at,r.reserved_at,r.ward_received_by,r.ward_received_at,r.emergency_release_id,"+
+  "medicuria_operations.patient_is_deceased(r.cell_id,r.facility_id,r.patient_ref::text) AS patient_deceased,r.reservation_id,r.patient_ref,r.request_ref,r.status AS reservation_status,r.reaction_open,r.issue_receiver,r.issued_at,r.reserved_at,r.ward_received_by,r.ward_received_at,r.emergency_release_id,"+
   "(r.emergency_release_id IS NOT NULL OR EXISTS(SELECT 1 FROM medicuria_operations.blood_requests q WHERE q.cell_id=r.cell_id AND q.facility_id=r.facility_id "+
   "AND q.request_id::text=r.request_ref AND q.urgency<>'ROUTINE')) AS urgent,"+
   "(SELECT count(*) FROM medicuria_operations.blood_bedside_checks c WHERE c.cell_id=u.cell_id AND c.facility_id=u.facility_id AND c.reservation_id=r.reservation_id AND c.outcome='PASS') AS passed "+
@@ -117,7 +117,7 @@ public final class BloodStore {
     reserved==null?null:reserved.plus(java.time.Duration.ofHours(holdHours)),rs.getObject("ward_received_by",UUID.class),inst(rs.getTimestamp("ward_received_at")),
     rs.getObject("emergency_release_id",UUID.class)!=null,completed==null?null:completed.plus(java.time.Duration.ofDays(lateDays)),
     // Only said, never done: the unit stays with the patient until a person of the blood bank frees it.
-    "RESERVED".equals(rs.getString("state"))&&reserved!=null&&!reserved.plus(java.time.Duration.ofHours(holdHours)).isAfter(now));
+    "RESERVED".equals(rs.getString("state"))&&reserved!=null&&!reserved.plus(java.time.Duration.ofHours(holdHours)).isAfter(now),rs.getBoolean("patient_deceased"));
    return new UnitView(rs.getObject("unit_id",UUID.class),rs.getString("unit_ref"),rs.getString("product_code"),rs.getString("group_code"),rs.getString("state"),
     rs.getLong("version"),rs.getString("storage_code"),rs.getTimestamp("received_at").toInstant(),exp,!exp.isAfter(now),res,
     exp.isAfter(now)&&!exp.isAfter(now.plus(java.time.Duration.ofDays(warnDays))),rs.getString("origin_ref"),rs.getString("intake_storage_code"),
@@ -142,7 +142,7 @@ public final class BloodStore {
   if(state!=null)try{State.valueOf(state);}catch(RuntimeException e){throw new WorkflowViolation("invalid_range");}
   String ref=unitRef==null||unitRef.isBlank()?null:code(unitRef.strip(),160);
   return withPayment(a,scoped(a,()->units(a,"AND (?::text IS NULL OR u.state=?::text) AND (NOT ?::boolean OR NOT "+FINISHED+") AND (?::text IS NULL OR upper(u.unit_ref)=upper(?::text)) "+
-   "AND (?::uuid IS NULL OR r.patient_ref=?::uuid) ORDER BY "+FINISHED+",u.expires_at,u.unit_id LIMIT ? OFFSET ?",
+   "AND (?::uuid IS NULL OR r.patient_ref=ANY(medicuria_operations.patient_records(u.cell_id,u.facility_id,?::uuid))) ORDER BY "+FINISHED+",u.expires_at,u.unit_id LIMIT ? OFFSET ?",
    state,state,open,ref,ref,patientRef,patientRef,limit,offset)));
  }
  public UnitView one(OperationWorkflow.Actor a,UUID id){
@@ -564,8 +564,15 @@ public final class BloodStore {
  private Basis basis(OperationWorkflow.Actor a,Snap u,UUID patient,boolean released){
   var groupings=jdbc.queryForList("SELECT evidence_id,group_code FROM medicuria_operations.blood_patient_evidence WHERE cell_id=? AND facility_id=? "+
    "AND patient_ref=? AND kind='GROUPING' AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a.cell(),a.facility(),patient);
-  if(groupings.isEmpty()){if(released)return null;throw new WorkflowViolation("patient_grouping_evidence_required");}
-  Set<Object> codes=new HashSet<>();for(var g:groupings)codes.add(g.get("group_code"));
+  // Records merged into this one count for a conflict: two different verified groups of one person stop the reservation. A group known only under a
+  // closed record is not used by itself: the sample is grouped again under the record that was kept. An emergency release looks at this record only, as before.
+  if(released&&groupings.isEmpty())return null;
+  Set<Object> codes=new HashSet<>(jdbc.queryForList("SELECT DISTINCT group_code FROM medicuria_operations.blood_patient_evidence WHERE cell_id=? AND facility_id=? "+
+   "AND patient_ref=ANY(medicuria_operations.patient_records(?,?,?)) AND kind='GROUPING' AND revoked_at IS NULL AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",String.class,
+   a.cell(),a.facility(),a.cell(),a.facility(),patient));
+  if(released){codes.clear();for(var g:groupings)codes.add(g.get("group_code"));}
+  if(codes.size()>1)throw new WorkflowViolation("patient_grouping_conflict");
+  if(groupings.isEmpty())throw new WorkflowViolation("patient_grouping_evidence_required");
   if(codes.size()!=1)throw new WorkflowViolation("patient_grouping_conflict");
   String recipient=(String)groupings.getFirst().get("group_code");UUID groupingId=(UUID)groupings.getFirst().get("evidence_id");
   long anyPolicy=count("blood_compat_policy","recipient_group_code<>'"+BloodRequestStore.GROUP_NOT_KNOWN+"' AND valid_from<=clock_timestamp() AND valid_until>clock_timestamp()",a);
@@ -937,18 +944,21 @@ public final class BloodStore {
   return new LabResultView(rs.getObject(1,UUID.class),rs.getString(2),rs.getObject(3,UUID.class),rs.getString(4),rs.getObject(5,UUID.class),rs.getString(6),rs.getString(7),
    rs.getString(8),inst(rs.getTimestamp(9)),rs.getObject(10,UUID.class),inst(rs.getTimestamp(11)),rs.getString(12),rs.getObject(13,UUID.class),inst(rs.getTimestamp(14)),
    rs.getString(15),rs.getObject(16,UUID.class),inst(rs.getTimestamp(17)),rs.getString(18),rs.getInt(19),
-   rs.getBoolean(20),rs.getObject(21,UUID.class),inst(rs.getTimestamp(22)),rs.getBoolean(23),rs.getString(24));
+   rs.getBoolean(20),rs.getObject(21,UUID.class),inst(rs.getTimestamp(22)),rs.getBoolean(23),rs.getString(24),null);
  }
  private LabResultView labView(OperationWorkflow.Actor a,UUID id){
   var rows=jdbc.query("SELECT "+LAB_COLS+LAB_FROM+"WHERE l.cell_id=? AND l.facility_id=? AND l.result_id=?",BloodStore::labRow,a.cell(),a.facility(),id);
   if(rows.size()!=1)throw new WorkflowViolation("not_found");
   return rows.getFirst();
  }
- public List<LabResultView> labResults(OperationWorkflow.Actor a,int limit){
+ public List<LabResultView> labResults(OperationWorkflow.Actor a,int limit){return labResults(a,limit,null);}
+ /** patientRef: only this patient's results, those kept under a record merged into it included; askedPatientRef then names the patient asked for. */
+ public List<LabResultView> labResults(OperationWorkflow.Actor a,int limit,UUID patientRef){
   a.require("m15:read");
   if(limit<1||limit>200)throw new WorkflowViolation("invalid_limit");
-  return scoped(a,()->jdbc.query("SELECT "+LAB_COLS+LAB_FROM+"WHERE l.cell_id=? AND l.facility_id=? ORDER BY (l.status='RECORDED') DESC,l.recorded_at DESC,l.result_id LIMIT ?",
-   BloodStore::labRow,a.cell(),a.facility(),limit));
+  var rows=scoped(a,()->jdbc.query("SELECT "+LAB_COLS+LAB_FROM+"WHERE l.cell_id=? AND l.facility_id=? AND (?::uuid IS NULL OR l.patient_ref=ANY(medicuria_operations.patient_records(l.cell_id,l.facility_id,?::uuid))) "+
+   "ORDER BY (l.status='RECORDED') DESC,l.recorded_at DESC,l.result_id LIMIT ?",BloodStore::labRow,a.cell(),a.facility(),patientRef,patientRef,limit));
+  return patientRef==null?rows:rows.stream().map(r->r.askedFor(patientRef)).toList();
  }
  /** Does this patient have an emergency blood request that is still open? Its blood is never stopped by the validity of a sample. */
  private boolean emergencyOpen(OperationWorkflow.Actor a,UUID patient){

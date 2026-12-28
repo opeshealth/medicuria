@@ -231,7 +231,6 @@
   "foreign-sql:operations-core:M28o->M19:m19_invoices:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
   "foreign-sql:operations-core:M28o->M19:m19_payer_allocations:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
   "foreign-sql:operations-core:M28o->M19:m19_payments:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
-  "foreign-sql:operations-core:M28o->M19:m19_refunds:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
   "foreign-sql:operations-core:M28o->OPS-ROOT:facility_settings:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
   "foreign-sql:operations-core:M28o->OPS-ROOT:m14_audit_events:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",
   "foreign-sql:operations-core:M28o->OPS-ROOT:m14_cases:services/operations-core/src/main/java/org/medicuria/operations/statistics/OperationsStatisticsService.java",

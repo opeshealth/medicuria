@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import * as hire from "../apps/web/lib/hr/hire-date.ts";
 import {cliniciansOf,isClinician} from "../apps/web/lib/hr/clinicians.ts";
+import {departmentName,jobTitle} from "../apps/web/lib/service-names.ts";
 import {isAllowed} from "../apps/web/lib/hr/proxy-policy.ts";
 import {jobOf} from "../deploy/synthetic/e2e/demo-jobs.mjs";
 const read=f=>fs.readFileSync(new URL("../"+f,import.meta.url),"utf8").replaceAll("\r\n","\n");
@@ -79,4 +80,14 @@ test("the employment record offers a form or a decision only to a job that holds
  for(const [right,legend] of [["staffManage","emp.requestChange"],["contractManage","emp.draftContract"],["contractManage","emp.account"]])
   assert.ok(x.includes(`{may(M24.${right})&&<form className="form-stack" noValidate onSubmit={e=>e.preventDefault()}><RequiredNote lang={lang}/><FormSection legend={t("${legend}")}`),legend);
  assert.match(x,/\{may\(M24\.staffApprove\)&&<div[^\n]*emp\.applyDue/);
+});
+test("jobs and departments are read in the reader's language, and the pay file names the department, not its code",()=>{
+ assert.equal(departmentName("Finance and billing","fr"),"Finances et facturation");assert.notEqual(jobTitle("Storekeeper","fr"),"Storekeeper");
+ assert.match(read("apps/web/components/stock-office/StockDrawnPages.tsx"),/releaseJobs\([^\n]*jobTitle\(role, lang\)/);
+ const pay=read("apps/web/components/hr/pay/Staff.tsx");
+ assert.equal(pay.match(/ · \$\{department\([sd]\.departmentCode\)\}`/g).length,2);assert.doesNotMatch(pay,/· \$\{(?:[sd]\.departmentCode|contract\.payBasis)\}/);
+ const desk=read("apps/web/components/hr/people/DepartmentDesk.tsx");
+ assert.doesNotMatch(desk,/<b key="d">\{d\.name\}|intro:`\$\{d\.name\}|intro:d\.name/);
+ for(const f of ["Directory","Employment"])assert.match(read(`apps/web/components/hr/${f}.tsx`),/value=\{p\.id\}>\{jobTitle\(p\.title,lang\)\}</,f);
+ assert.match(read("contracts/openapi/medicuria-m24-hr-v1.yaml").split("\n  /gate/punch:")[1].slice(0,2500),/signInId:/);
 });

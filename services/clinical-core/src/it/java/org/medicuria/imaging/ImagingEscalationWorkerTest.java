@@ -33,11 +33,27 @@ final class ImagingEscalationWorkerTest {
   assertEquals(nurse.toString(),ward.get("recipientRef"));assertEquals("/workforce/radiology/imaging-requests",ward.get("link"));assertNotEquals(ready.get("commandId"),ward.get("commandId"));
   assertEquals(ward,ImagingAlertRelay.wardMessage(ready,event,nurse,true),"a retry sends the same command");
  }
+ @Test void aWithdrawnFindingIsToldInBothLanguages(){
+  UUID event=UUID.randomUUID(),request=UUID.randomUUID();
+  var told=ImagingAlertRelay.message(event,ImagingAlertRelay.WITHDRAWN,Map.of("requestingClinicianId",actor.toString(),"requestId",request.toString(),"reasonCode","SYN_CLARIFY"));
+  assertEquals(actor.toString(),told.get("recipientRef"));assertEquals(event.toString(),told.get("commandId"),"a retry sends the same command");
+  String words=told.get("title")+" "+told.get("body");
+  assertTrue(words.contains("sent back for correction")&&words.contains("Attendez")&&words.contains("renvoyé pour correction"),words);
+  assertFalse(words.contains("SYN_CLARIFY"),"the reason is read on the request, where the permissions apply");
+  assertTrue(String.valueOf(told.get("title")).length()<=200,"M37 refuses a longer title");
+ }
  @Test void aScanWithoutAReportIsToldToTheDoctorWhoAsked(){
   UUID event=UUID.randomUUID();
   var told=ImagingAlertRelay.message(event,ImagingAlertRelay.UNREPORTED,Map.of("requestingClinicianId",actor.toString(),"requestId",UUID.randomUUID().toString()));
   assertEquals(actor.toString(),told.get("recipientRef"));assertEquals(event.toString(),told.get("commandId"),"a retry sends the same command");
   assertTrue(String.valueOf(told.get("title")).startsWith("Images ready, not reported"));assertEquals("MEDIUM",told.get("severity"));
+ }
+ @Test void aMachineFaultIsToldToMaintenance(){
+  UUID event=UUID.randomUUID();
+  var stopped=ImagingAlertRelay.message(event,ImagingAlertRelay.MACHINE_FAULT,Map.of("machineId",UUID.randomUUID().toString(),"machineCode","CT1","stateCode","OUT_OF_SERVICE"));
+  assertEquals("role:MAINTENANCE_TEAM",stopped.get("recipientRef"));assertEquals("HIGH",stopped.get("severity"));assertEquals(event.toString(),stopped.get("commandId"),"a retry sends the same command");
+  assertTrue(String.valueOf(stopped.get("title")).endsWith("CT1"));
+  assertEquals("MEDIUM",ImagingAlertRelay.message(event,ImagingAlertRelay.MACHINE_FAULT,Map.of("machineCode","CT1","stateCode","RESTRICTED")).get("severity"));
  }
  @Test void aReturnedOrRefusedExaminationIsToldToTheDoctorWhoAskedAndAnApprovalIsNot(){
   UUID event=UUID.randomUUID();

@@ -41,13 +41,11 @@ public class PortalStore {
   */
  public <T> T scoped(Actor actor,Supplier<T> op){
   return Objects.requireNonNull(transaction.execute(t->{
-   String current=jdbc.queryForObject("SELECT current_user",String.class);
-   Boolean restricted=jdbc.queryForObject("SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls "+
-     "AND NOT rolinherit AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication "+
-     "FROM pg_roles WHERE rolname=current_user",Boolean.class);
-   if(!expectedRole.equals(current)||!Boolean.TRUE.equals(restricted))throw new Problem("db_role_denied");
-   jdbc.queryForObject("SELECT set_config('medicuria.cell',?,true)",String.class,actor.cell().toString());
-   jdbc.queryForObject("SELECT set_config('medicuria.facility',?,true)",String.class,actor.facility().toString());
+   // One round trip for the role check and the limits of this transaction (they were four), so a busy page holds its connection for less time.
+   Map<String,Object> gate=jdbc.queryForMap("SELECT current_user::text AS principal,(SELECT rolcanlogin AND NOT rolsuper AND NOT rolbypassrls "+
+     "AND NOT rolinherit AND NOT rolcreaterole AND NOT rolcreatedb AND NOT rolreplication FROM pg_roles WHERE rolname=current_user) AS restricted,"+
+     "set_config('medicuria.cell',?,true) AS cell,set_config('medicuria.facility',?,true) AS facility",actor.cell().toString(),actor.facility().toString());
+   if(!expectedRole.equals(gate.get("principal"))||!Boolean.TRUE.equals(gate.get("restricted")))throw new Problem("db_role_denied");
    return op.get();
   }));
  }

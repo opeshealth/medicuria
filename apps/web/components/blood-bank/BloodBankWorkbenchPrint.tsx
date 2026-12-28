@@ -1,13 +1,13 @@
 "use client";
 /**
  * Blood bank printables (W5-08). Builds the crossmatch worksheet, issue slip and reaction report of the blood bank catalogue from the live unit,
- * and prints that sheet alone through a hidden frame, so the workspace around it is never printed. Values come only from the blood bank service.
+ * and opens them in the one print preview (components/print), so the workspace around them is never printed. Values come only from the blood bank service.
  */
 import {shownPatientNumber} from "../../lib/registry/patient-number.mjs";
 import {productWords} from "../../lib/blood-bank/bedside";
 import {useCallback} from "react";
 import catalog from "../../app/ui/printables/catalog-blo.json";
-import {slipHtml,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
+import {slipDoc,SLIP_TEMPLATE,type SlipKind,type SlipLang,type SlipSection} from "../../lib/blood-bank/print-slip";
 import type {LabResult,TxEvent,Unit} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
 import {usePreview} from "../drawn-support/DualPreview";
@@ -65,15 +65,13 @@ export function reactionSections(lang:SlipLang,unit:Unit,events:TxEvent[],n:Name
  ];
 }
 /**
- * Opens one sheet in the drawn two-view preview (17 December 2026): Print preview first (the paper, unchanged), then On screen. Printing is done
- * from the preview, in its frame, so the workspace around it is never printed. Render node once in the screen.
+ * Opens one sheet in the one print preview. Render node once in the screen.
  */
 export function useBloodSlip(lang:SlipLang){
  const {open,node}=usePreview(lang);
  const slip=useCallback((kind:SlipKind,sections:SlipSection[],warning?:string|null)=>{
   const heading=title(kind,lang);
-  const printedAt=showTime(new Date().toISOString(),{zone:true});
-  open({title:heading,sections,warning,html:hospital=>slipHtml({kind,lang,title:heading,hospital,sections,printedAt,warning})});
+  open({title:heading,doc:slipDoc({kind,lang,title:heading,sections,warning})});
  },[lang,open]);
  return {slip,node};
 }

@@ -466,12 +466,13 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
 
  // ---------------------------------------------------------------- scheduling and authorized redrive
- /** Schedules a still-QUEUED message for a future instant (max 30 days). Lease already honours next_attempt_at. */
+ /** Schedules a still-QUEUED message for a future instant, at most the hospital's days ahead (M29 message_plan_ahead_days, 30 as shipped). Lease already honours next_attempt_at. */
  public void schedule(OperationWorkflow.Actor a,UUID item,Instant at){
   a.require("m37:retry");
   Instant now=clock.instant();
-  if(at==null||at.isBefore(now)||at.isAfter(now.plus(Duration.ofDays(30))))throw new WorkflowViolation("invalid_schedule");
+  if(at==null||at.isBefore(now))throw new WorkflowViolation("invalid_schedule");
   store.scoped(a,()->{
+   if(at.isAfter(now.plus(Duration.ofDays(FacilitySettings.number(jdbc,a.cell(),a.facility(),"M29","message_plan_ahead_days")))))throw new WorkflowViolation("invalid_schedule");
    Job j=lockJob(a,item,"");
    if(j==null)throw new WorkflowViolation("not_found");
    if(!"QUEUED".equals(j.state())||j.lease()!=null)throw new WorkflowViolation("not_schedulable");
@@ -483,7 +484,7 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
  }
  /**
   * Authorized redrive of a dead letter: needs m37:redrive and a written reason. The message returns to QUEUED with
-  * fresh attempts and a new deadline; consent, channel settings and template checks all run again at dispatch.
+  * fresh attempts and a new deadline (M29 message_resend_hours); consent, channel settings and template checks all run again at dispatch.
   */
  public void redrive(OperationWorkflow.Actor a,UUID item,String reason){
   a.require("m37:redrive");
@@ -497,7 +498,8 @@ public final class NotificationDeliveryService implements org.medicuria.operatio
    jdbc.update("INSERT INTO medicuria_operations.notification_redrives(redrive_id,cell_id,facility_id,item_id,actor_id,reason,previous_error_code) VALUES(?,?,?,?,?,?,?)",
     UUID.randomUUID(),a.cell(),a.facility(),item,a.actor(),reason.strip(),prev);
    jdbc.update("UPDATE medicuria_operations.notification_jobs SET state='QUEUED',delivery_attempts=0,dead_lettered_at=NULL,escalated_at=NULL,local_escalated_at=NULL,delivery_ref=NULL,"+
-    "deliver_by=clock_timestamp()+interval '24 hours' WHERE cell_id=? AND facility_id=? AND item_id=?",a.cell(),a.facility(),item);
+    "deliver_by=clock_timestamp()+make_interval(hours=>?) WHERE cell_id=? AND facility_id=? AND item_id=?",
+    (int)FacilitySettings.number(jdbc,a.cell(),a.facility(),"M29","message_resend_hours"),a.cell(),a.facility(),item);
    move(a,j,"QUEUED","M37_REDRIVE",null,null,null,UUID.randomUUID().toString());
    return Boolean.TRUE;
   });

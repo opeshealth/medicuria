@@ -4,6 +4,10 @@ import type {Lang} from "../support-text";
 
 /** Refusals of these registers that need their own sentence: what is wrong and what to do next. Without it the person read only a support code. */
 const REFUSED:Record<string,Record<Lang,string>>={
+ mortuary_full:{en:"Every cold place is taken. Record the handover of a body that has left, or ask an administrator to correct the number of cold places in the mortuary settings.",fr:"Toutes les places froides sont occupées. Enregistrez la remise d’un corps déjà parti, ou demandez à un administrateur de corriger le nombre de places froides dans les paramètres de la morgue."},
+ sex_not_recorded:{en:"The sex is not recorded. Choose it from the examination of the body.",fr:"Le sexe n’est pas enregistré. Choisissez-le d’après l’examen du corps."},
+ mortuary_case_uses_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
+ currency_not_configured:{en:"The currency of the hospital could not be read, so no amount can be saved. Reload the page. If it stays, an administrator sets the currency in the hospital profile.",fr:"La devise de l’hôpital n’a pas pu être lue : aucun montant ne peut être enregistré. Rechargez la page. Si cela persiste, un administrateur la définit dans le profil de l’hôpital."},
  vehicle_check_required:{en:"This vehicle has no signed check that is recent enough. Record and sign one under Vehicle checks, then dispatch.",fr:"Ce véhicule n’a pas de contrôle signé assez récent. Faites et signez un contrôle dans Contrôles du véhicule, puis envoyez."},
  vehicle_out_of_service:{en:"This vehicle is out of service. Choose another one, or return it to service first.",fr:"Ce véhicule est hors service. Choisissez-en un autre, ou remettez-le d’abord en service."},
  vehicle_fault_open:{en:"A fault of this vehicle is not fixed yet. Choose another one, or mark the fault as fixed under Vehicle checks.",fr:"Une panne de ce véhicule n’est pas encore réparée. Choisissez-en un autre, ou marquez la panne comme réparée dans Contrôles du véhicule."},
@@ -31,6 +35,10 @@ const REFUSED:Record<string,Record<Lang,string>>={
  text_over_1000:{en:"The text is too long: this record keeps 1000 characters in all. Nothing was saved: shorten it and try again.",fr:"Le texte est trop long : ce dossier garde 1000 caractères en tout. Rien n’a été enregistré : raccourcissez-le et recommencez."},
  reason_required:{en:"Write the reason in a few words (500 letters at most).",fr:"Écrivez le motif en quelques mots (500 lettres au plus)."},
  invalid_transition:{en:"This step is no longer possible: the record has moved on. Reload the list.",fr:"Cette étape n’est plus possible : le dossier a avancé. Rechargez la liste."},
+ appointment_required:{en:"Write the day and the time the patient is expected.",fr:"Écrivez le jour et l’heure où le patient est attendu."},
+ invalid_appointment:{en:"The day and time the patient is expected must be in the future.",fr:"Le jour et l’heure où le patient est attendu doivent être à venir."},
+ already_answered:{en:"This hospital has already answered this referral. Reload the list.",fr:"Cet hôpital a déjà répondu à cette référence. Rechargez la liste."},
+ facility_time_zone_required:{en:"The time zone of the hospital could not be read. Reload the page.",fr:"Le fuseau horaire de l’hôpital n’a pas pu être lu. Rechargez la page."},
  use_working_screen:{en:"This record belongs to the working screen. Open it there to take this step.",fr:"Ce dossier appartient à l’écran de travail. Ouvrez-le là pour faire cette étape."},
 };
 /** An emergency may go on with a written reason after one of these refusals (setting emergency_leaves_with_reason). */

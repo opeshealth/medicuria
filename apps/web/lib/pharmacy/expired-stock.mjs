@@ -10,6 +10,9 @@ export const MOVES_READ=200;
 export const AT_ONCE=50;
 /** Expired as the service counts it: the last day itself is already too late (a batch is given only while its expiry is after today). */
 export const isExpired=(b,today)=>/^\d{4}-\d{2}-\d{2}/.test(s(b.expiryDate))&&s(b.expiryDate).slice(0,10)<=today;
+/** Still usable today, and its last day is within `days`, the hospital's own warning (expiry-warning.ts); not read: nothing is called "expires soon".
+ * Both days are calendar days of the hospital (YYYY-MM-DD). */
+export const expiresSoon=(day,today,days)=>{if(typeof days!=="number")return false;const left=(Date.parse(s(day).slice(0,10)+"T00:00:00Z")-Date.parse(today+"T00:00:00Z"))/864e5;return left>0&&left<=days;};
 /** The expired lines with something left to remove, the oldest first; a line whose removal already waits is left out. */
 export function expiredLines(stock,moves,today){
  const waiting=new Set(moves.filter(m=>s(m.status)==="PROPOSED"&&s(m.movementType)==="ADJUST_OUT").map(key));

@@ -7,32 +7,34 @@
  * All records are add-only: "Correct details" writes a new row naming the one it corrects. Each opened form keeps one commandId,
  * so a retry after a lost reply replays instead of recording twice. The service checks every permission and case state.
  */
-import {Activity,ClipboardCheck,FileText,PenLine,Syringe} from "lucide-react";
+import {Activity,ClipboardCheck,FileText,PenLine,Pill,Syringe} from "lucide-react";
 import {useRef,useState} from "react";
 import {facilityClock,facilityDayOf,facilityInstant,showTime} from "../../lib/facility-profile";
 import {Empty,Table} from "../drawn-work/DrawnWork";
 import {FormDialog,Kv,pick,type FieldSpec,type L} from "../drawn-work/DrawnKit";
 import {w13} from "../drawn-work/words13";
-import {colleague,staffName,useStaffNames} from "../notes/use-staff-names";
+import {colleague,useStaffNames} from "../notes/use-staff-names";
 import {useCurrentStaff} from "../app-shell/CurrentStaff";
 import {cssdError,newCommand,post,useCssd} from "./cssd-data";
 import {NowInput} from "./NowInput";
+import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {facilityInputToIso} from "../dashboards/kit";
 
-type Assessment={assessmentId:string;asaClass:number;emergency:boolean;airway:string;lastFoodAt:string|null;plannedAnaesthesia:string;bloodReserved:boolean;resultsSeen:boolean;correctsId:string|null;recordedBy:string;recordedAt:string};
+export type Assessment={assessmentId:string;asaClass:number;emergency:boolean;airway:string;lastFoodAt:string|null;plannedAnaesthesia:string;bloodReserved:boolean;resultsSeen:boolean;correctsId:string|null;recordedBy:string;recordedAt:string};
 type OpNote={noteId:string;procedureDone:string;findings:string;bloodLossMl:number;postOpOrders:string;countedAtClosing:boolean;correctsId:string|null;correctionReason:string|null;recordedBy:string;recordedAt:string;signedBy?:string|null;signedAt?:string|null};
-type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string;allergiesChecked?:boolean|null};
+export type Medication={entryId:string;kind:string;name:string;dose:string;route:string;givenAt:string;givenBy:string;correctsId:string|null;correctionReason:string|null;recordedAt:string;allergiesChecked?:boolean|null};
 
 const PLANS:[string,string,string][]=[["GENERAL","General","Générale"],["SPINAL","Spinal","Rachianesthésie"],["EPIDURAL","Epidural","Péridurale"],["REGIONAL_BLOCK","Regional block","Bloc régional"],["LOCAL","Local","Locale"],["SEDATION","Sedation","Sédation"]];
 const ROUTES:[string,string,string][]=[["IV","Into a vein (IV)","Intraveineuse (IV)"],["IM","Into a muscle (IM)","Intramusculaire (IM)"],["SC","Under the skin (SC)","Sous-cutanée (SC)"],["PO","By mouth","Par la bouche"],["INHALED","Inhaled","Inhalée"],["EPIDURAL","Epidural","Péridurale"],["SPINAL","Spinal","Rachidienne"],["INFILTRATION","Infiltration","Infiltration"],["OTHER","Other","Autre"]];
+export const planWord=(l:L,code:string)=>{const p=PLANS.find(x=>x[0]===code);return p?pick(l,p[1],p[2]):code;};
 export const routeWord=(l:L,code:string)=>{const r=ROUTES.find(x=>x[0]===code);return r?pick(l,r[1],r[2]):code;};
-const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
+export const yes=(l:L,v:boolean)=>v?pick(l,"Yes","Oui"):pick(l,"No","Non");
 const path=(caseId:string,leaf:string)=>"cases/"+encodeURIComponent(caseId)+"/"+leaf;
 const refusal=(l:L,code:string)=>code==="m14_periop_wrong_case_state"?pick(l,"This cannot be recorded at this step of the case.","Ceci ne peut pas être noté à cette étape de l'intervention.")
  :code==="m14_allergy_check_missing"?pick(l,"Tick that the allergies were checked before giving the medicine.","Cochez que les allergies ont été vérifiées avant de donner le médicament.")
  :code.startsWith("invalid_")?pick(l,"Check the values.","Vérifiez les valeurs."):cssdError(l,code);
 /** The latest row that no later row corrects. */
-function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):T|undefined{
+export function current<T extends {correctsId:string|null}>(rows:T[],id:(r:T)=>string):T|undefined{
  const corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
  return rows.find(r=>!corrected.has(id(r)));
 }
@@ -43,7 +45,6 @@ export function AssessmentCard({caseId,lang,canRecord=true}:{caseId:string;lang:
  const list=useCssd<{items:Assessment[]}>(path(caseId,"preop-assessments"));
  const [form,setForm]=useState<{command:string;corrects?:Assessment}|null>(null);
  const a=current(list.data?.items??[],r=>r.assessmentId);
- const plan=(c:string)=>{const p=PLANS.find(x=>x[0]===c);return p?(lang==="fr"?p[2]:p[1]):c;};
  const fields:FieldSpec[]=[
   {name:"asa",label:"ASA",type:"select",required:true,options:["1","2","3","4","5","6"].map(x=>[x,"ASA "+x] as [string,string]),value:a?String(a.asaClass):""},
   {name:"em",label:pick(lang,"Emergency (E)","Urgence (E)"),type:"checkbox",value:a?.emergency?"1":""},
@@ -58,7 +59,7 @@ export function AssessmentCard({caseId,lang,canRecord=true}:{caseId:string;lang:
   {list.phase==="loading"?<Empty icon={false}>{pick(lang,"Loading…","Chargement…")}</Empty>
    :list.phase!=="ready"?<Empty>{pick(lang,"The assessment could not be read.","L'évaluation n'a pas pu être lue.")}</Empty>
    :!a?<Empty>{w("Not assessed.")}</Empty>
-   :<Kv rows={[["ASA",String(a.asaClass)+(a.emergency?"E":"")],[w("Airway"),a.airway],[w("Last food"),a.lastFoodAt?showTime(a.lastFoodAt):"—"],[w("Planned anaesthesia"),plan(a.plannedAnaesthesia)],
+   :<Kv rows={[["ASA",String(a.asaClass)+(a.emergency?"E":"")],[w("Airway"),a.airway],[w("Last food"),a.lastFoodAt?showTime(a.lastFoodAt):"—"],[w("Planned anaesthesia"),planWord(lang,a.plannedAnaesthesia)],
      [w("Blood reserved"),yes(lang,a.bloodReserved)],[w("Results seen"),yes(lang,a.resultsSeen)],[pick(lang,"Recorded","Noté"),showTime(a.recordedAt)]]}/>}
   {/* The anaesthetist assesses; the others read. */}
   {canRecord&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:a})}>
@@ -77,8 +78,14 @@ export function AssessmentCard({caseId,lang,canRecord=true}:{caseId:string;lang:
  </>;
 }
 
+/** The orders after the operation are words: a medicine written there reaches no pharmacy. The link shows only to a job that may prescribe. */
+export function NotPrescribedYet({patient,lang}:{patient?:string;lang:L}){
+ return <div data-not-prescribed=""><p className="fnote">{pick(lang,"Medicines written in these orders are not prescribed yet: the pharmacy does not see them.","Les médicaments écrits dans ces consignes ne sont pas encore prescrits : la pharmacie ne les voit pas.")}</p>
+  {patient&&<div className="cx-row"><PatientTaskLink screen="M08-S03" patient={patient} className="button-secondary b"><Pill aria-hidden="true"/><span>{pick(lang,"Prescribe for this patient","Prescrire pour ce patient")}</span></PatientTaskLink></div>}</div>;
+}
+
 /** Operation note: write, sign, correct. A correction is a new entry that names the earlier one. */
-export function OperativeNoteCard({caseId,lang,canRecord=true,first=true}:{caseId:string;lang:L;canRecord?:boolean;/** The first record may be written here (not while another form on the page asks for it). */first?:boolean}){
+export function OperativeNoteCard({caseId,patient,lang,canRecord=true,first=true}:{caseId:string;/** Whose operation it is, for "Prescribe for this patient". */patient?:string;lang:L;canRecord?:boolean;/** The first record may be written here (not while another form on the page asks for it). */first?:boolean}){
  const w=(s:string)=>w13(lang,s);
  const list=useCssd<{items:OpNote[]}>(path(caseId,"operative-notes"));
  const [form,setForm]=useState<{command:string;corrects?:OpNote}|null>(null);
@@ -99,6 +106,7 @@ export function OperativeNoteCard({caseId,lang,canRecord=true,first=true}:{caseI
    :<Kv rows={[[w("Procedure done"),n.procedureDone],[w("Findings"),n.findings],[w("Blood loss (mL)"),String(n.bloodLossMl)],[w("Orders after the operation"),n.postOpOrders],
      [w("Counted at closing"),yes(lang,n.countedAtClosing)],[pick(lang,"Recorded","Noté"),showTime(n.recordedAt)+(n.correctionReason?" · "+n.correctionReason:"")],
      [w("Sign record"),n.signedAt?pick(lang,"Signed","Signé")+" · "+showTime(n.signedAt):pick(lang,"Not signed","Non signé")]]}/>}
+  {n&&n.postOpOrders.trim()!==""&&<NotPrescribedYet patient={patient} lang={lang}/>}
   {canRecord&&(n||first)&&<div className="cx-row"><button type="button" className="button-secondary b" aria-haspopup="dialog" disabled={list.phase!=="ready"} onClick={()=>setForm({command:newCommand(),corrects:n})}>
    {n?<PenLine aria-hidden="true"/>:<FileText aria-hidden="true"/>}<span>{n?w("Correct details"):w("Write the operation record")}</span></button>
    {/* "Sign record" (V1077): the surgeon signs their own record, once; the service refuses anyone else. Corrections stay new rows. */}
@@ -173,18 +181,6 @@ export function FinishOperation({caseId,lang,counted,off,words,confirm,finish}:{
  </form>;
 }
 
-/** The consent paper: what is agreed, and the lines to sign. The signed paper is then recorded under Consent; printing it proves nothing. */
-export function ConsentPaper({lang,surgeon}:{lang:L;surgeon:string}){
- const line=(en:string,fr:string)=><tr key={en}><th scope="row" style={{textAlign:"start"}}>{pick(lang,en,fr)}</th><td style={{height:44,minWidth:260,borderBlockEnd:"1px solid"}}/></tr>;
- return <>
-  <p>{pick(lang,"Surgeon","Chirurgien")}: <b>{surgeon}</b></p>
-  <p>{pick(lang,"The operation named above, its reason, its main risks and the other choices were explained to me in a language I understand. I could ask questions. I agree to this operation and to the anaesthesia it needs. I may change my mind before it starts.",
-   "L’opération nommée ci-dessus, sa raison, ses principaux risques et les autres choix m’ont été expliqués dans une langue que je comprends. J’ai pu poser des questions. J’accepte cette opération et l’anesthésie nécessaire. Je peux changer d’avis avant le début.")}</p>
-  <table><tbody>{line("Name of the person who agrees","Nom de la personne qui consent")}{line("Relationship, if not the patient","Lien avec le patient, si ce n’est pas le patient")}{line("Signature or thumbprint","Signature ou empreinte")}{line("Date and time","Date et heure")}
-   {line("Signature of the surgeon","Signature du chirurgien")}{line("Name and signature of the witness","Nom et signature du témoin")}</tbody></table>
- </>;
-}
-
 /** Medicines given during the operation, with dose, route, time and who gave them. A correction is a new entry. */
 export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;canRecord:boolean}){
  const w=(s:string)=>w13(lang,s);
@@ -227,20 +223,6 @@ export function MedicationCard({caseId,lang,canRecord}:{caseId:string;lang:L;can
     setForm(null);void list.reload();return null;
    }}/>}
  </>;
-}
-
-/** The same medicines on the printed anaesthesia record. A corrected entry stays, struck through; a list that cannot be read is said, never left out. */
-export function MedicationPaper({caseId,lang}:{caseId:string;lang:L}){
- const w=(s:string)=>w13(lang,s);
- const list=useCssd<{items:Medication[]}>(path(caseId,"medications")),staff=useStaffNames();
- const rows=list.data?.items??[],corrected=new Set(rows.map(r=>r.correctsId).filter(Boolean));
- if(list.phase==="loading")return <p>{pick(lang,"Loading…","Chargement…")}</p>;
- if(list.phase!=="ready")return <p role="alert"><b>{pick(lang,"The medicines given could not be read. This paper is not complete.","Les médicaments donnés n’ont pas pu être lus. Ce document n’est pas complet.")}</b></p>;
- if(rows.length===0)return <p>{w("Nothing recorded.")}</p>;
- return <table><thead><tr>{["Time","Medicine or fluid","Dose and route","Given by"].map(c=><th key={c}>{w(c)}</th>)}</tr></thead>
-  <tbody>{rows.map(m=>{const old=corrected.has(m.entryId),cell=(v:string)=>old?<s>{v}</s>:v;return <tr key={m.entryId}><td>{showTime(m.givenAt)}</td>
-   <td>{cell(m.name)}{old?" · "+pick(lang,"corrected","corrigé"):""}{m.correctsId?" · "+pick(lang,"correction","correction")+(m.correctionReason?": "+m.correctionReason:""):""}</td>
-   <td>{cell(m.dose+" · "+routeWord(lang,m.route))}</td><td>{staffName(staff,m.givenBy,lang)}</td></tr>;})}</tbody></table>;
 }
 
 /** One reading of the anaesthesia record, with the label of its configured field. */

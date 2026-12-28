@@ -7,6 +7,8 @@
 import {useCallback,useEffect,useRef,useState} from "react";
 import {ArrowLeft,BookOpen,Landmark,Printer,RefreshCw,Save} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {facilityToday,showDate,showTime} from "../../lib/facility-profile";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -83,7 +85,7 @@ function CivilForm({lang,death,label,onEdit,onSaved}:{lang:Lang;death:Registered
   try{
    const r=await bff<{civil:Civil}>("beds","POST","death-civil-registration/"+death.confirmationId,{body:{commandId:intent.current.id,...built.body},idempotencyKey:intent.current.id});
    if(r.ok&&r.data?.civil){intent.current=null;onSaved(r.data.civil);setSaid({text:t.saved,ok:true});}
-   else setSaid({text:!r.ok&&r.error==="stale_revision"?t.stale:!r.ok&&r.status===403?t.denied:t.notSaved,ok:false});
+   else setSaid({text:!r.ok&&r.error==="stale_revision"?t.stale:!r.ok&&r.status===403?t.denied:r.ok||mayBeSaved({status:r.status,code:r.error})?answerLostText(lang):t.notSaved,ok:false});
   }finally{setBusy(false);}
  };
  return <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void save();}}>

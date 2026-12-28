@@ -83,5 +83,7 @@ test("one answer reaches every part: the test can be ordered, and a list that fa
  assert.match(labCard(good.host),/FBC|Synthetic blood count/);await good.close();
  const bad=await openChart(p=>p===TESTS?[503,{}]:hospital(p));
  assert.doesNotMatch(labCard(bad.host),/FBC|Synthetic blood count/);assert.equal(times(TESTS),1);
+ // A slow service is asked once more by itself (lib/read-again.mjs), for all parts together; only then the failure is said.
+ await wait(1000);assert.equal(times(TESTS),2);
  assert.match(labCard(bad.host),/could not/i,"said, never an empty list");await bad.close();
 });

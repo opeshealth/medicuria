@@ -10,6 +10,7 @@ import {DateInput} from "../../ui/DateInput";
 import {facilityToday,useFacilityProfile} from "../../../lib/facility-profile";
 import type {Failure} from "../../../lib/hr/client";
 import {call} from "../../../lib/hr/client";
+import {leaveWords} from "../../../lib/hr/leave-words";
 import {accountState,jobName,jobState,readAccounts,type StaffAccount} from "../../../lib/identity-and-access/staff-accounts";
 import {addDays,clockOf,dayOf,hoursOf,leaveOn,loadStaffWork,loadTaskTotals,mondayOf,monthOf,nextExpiry,serviceYears,shiftsOn,weekDays,type StaffWork,type TaskRead,type WorkShift} from "../../../lib/hr/people/staff-work";
 import {DwCard,DwEmpty,DwKv,DwNote,DwPill,DwTable} from "../dw/Dw";
@@ -17,6 +18,7 @@ import {Btn,Kpi,Kpis,Row} from "./blocks";
 import {usePeople} from "./Frame";
 import {fmtDate} from "./lists";
 import styles from "./people.module.css";
+import {departmentName} from "../../../lib/service-names";
 
 type Read<T>={phase:"loading"}|{phase:"ready";data:T}|{phase:"failed";failure:Failure};
 export type WorkRead=Read<StaffWork>;
@@ -63,8 +65,8 @@ export function OverviewFigures({read,hireDate,hireDateKnown,credentials}:{read:
  const paper=nextExpiry(credentials),years=serviceYears(hireDate,hireDateKnown,today);
  return <Kpis>
   <Kpi icon="CalendarClock" label={t("Shift today","Garde du jour")} value={!w?unread:away?t("On leave","En congé"):now.length?now.map(s=>span(s,w.timeZone)).join(", "):t("None planned","Aucune prévue")}
-   sub={why??(now.length?now.map(s=>s.shiftCode+" · "+s.departmentName).join(", "):undefined)}/>
-  <Kpi icon="Umbrella" label={t("Leave, next 6 weeks","Congés, 6 prochaines semaines")} value={w?leave.length:unread} sub={why??(leave[0]?`${leave[0].leaveType} · ${fmtDate(leave[0].fromDate,lang)} · ${leaveStatus(t,leave[0].status)}`:undefined)}/>
+   sub={why??(now.length?now.map(s=>s.shiftCode+" · "+departmentName(s.departmentName,lang)).join(", "):undefined)}/>
+  <Kpi icon="Umbrella" label={t("Leave, next 6 weeks","Congés, 6 prochaines semaines")} value={w?leave.length:unread} sub={why??(leave[0]?`${leaveWords(leave[0].leaveType,lang)} · ${fmtDate(leave[0].fromDate,lang)} · ${leaveStatus(t,leave[0].status)}`:undefined)}/>
   <Kpi icon="Award" label={t("Licence ends","Fin de l’autorisation")} value={paper?fmtDate(paper.expiresOn,lang):"—"} tone={paper&&paper.expiresOn<today?"urg":undefined}
    sub={paper?(paper.expiresOn<today?t("Past its end date","Date de fin passée"):String(paper.title??"")):t("No end date recorded","Aucune date de fin enregistrée")}/>
   <Kpi icon="Briefcase" label={t("Years of service","Ancienneté (ans)")} value={years??"—"}
@@ -102,7 +104,7 @@ function MonthBar({from,setN}:{from:string;setN:(f:(n:number)=>number)=>void}){
 function ShiftTable({w}:{w:StaffWork}){
  const {t,lang}=usePeople();
  return w.shifts.length?<DwTable label={t("Shifts","Gardes")} cols={[t("Date","Date"),t("Shift","Garde"),t("Hours","Heures"),t("Department","Service"),t("Arrived","Arrivée")]} keys={w.shifts.map(s=>s.id)}
-  rows={w.shifts.map(s=>[fmtDate(dayOf(s.startsAt,w.timeZone),lang),s.shiftCode+(s.overtime?" · "+t("overtime","heures sup."):""),span(s,w.timeZone),s.departmentName,arrival(t,s,w)])}/>
+  rows={w.shifts.map(s=>[fmtDate(dayOf(s.startsAt,w.timeZone),lang),s.shiftCode+(s.overtime?" · "+t("overtime","heures sup."):""),span(s,w.timeZone),departmentName(s.departmentName,lang),arrival(t,s,w)])}/>
   :<DwEmpty>{t("No shift in the published rosters for this period.","Aucune garde dans les plannings publiés pour cette période.")}</DwEmpty>;
 }
 export function MonthRoster({staffId,fallback}:{staffId:string;fallback:ReactNode}){

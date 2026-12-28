@@ -84,6 +84,16 @@ class M32HttpConsentEvidencePortTest {
   answer="not json";tokenStatus=200;
   assertTrue(port().evaluate(ACTOR,P,"patient.demographics",NOW).isEmpty());
  }
+ /** Neither opens anything; only a missing answer may be told to staff as "the consent check does not answer". */
+ @Test void noAnswerIsToldApartFromARefusal()throws Exception{
+  evaluateStatus=500;assertTrue(port().reply(ACTOR,P,"patient.demographics",NOW).unanswered());
+  evaluateStatus=200;tokenStatus=401;assertTrue(port().reply(ACTOR,P,"patient.demographics",NOW).unanswered());
+  tokenStatus=200;answer="not json";
+  var silent=port().reply(ACTOR,P,"patient.demographics",NOW);assertTrue(silent.unanswered());assertTrue(silent.decision().isEmpty());
+  answer="{\"allowed\":false}";assertFalse(port().reply(ACTOR,P,"patient.demographics",NOW).unanswered());
+  answer="{\"allowed\":false,\"blocked\":true}";assertFalse(port().reply(ACTOR,P,"patient.demographics",NOW).unanswered());
+  assertFalse(port().reply(ACTOR,P,"note.read",NOW).unanswered(),"a right without a policy line is a refusal");
+ }
  @Test void tokenIsCachedPerFacility()throws Exception{
   var p=port();
   p.evaluate(ACTOR,P,"patient.demographics",NOW);p.evaluate(ACTOR,P,"patient.demographics",NOW);

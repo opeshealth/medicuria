@@ -28,7 +28,10 @@ export type CaseRow = {
   resourceNeeds?: string | null; cancelReason?: string | null;
   /** When an emergency took the room: the planned time and room no longer stand until the case is booked again. */
   displacedAt?: string | null;
+  /** The registry says the patient has died: the lists say so, a person cancels. */
+  patientDeceased?: boolean;
 };
+export const DECEASED = 'Patient deceased|Patient décédé' as const;
 export const needsNewTime = (c: CaseRow): boolean => !!c.displacedAt && ['PROPOSED', 'BOOKED', 'PRE_OP_VERIFIED'].includes(c.state);
 export type ConfigRow = { kind: string; code: string; phase: string | null; labelEn: string; labelFr: string; requiresLaterality: boolean; status: string };
 export type ChecklistAnswer = { phase: string; itemCode: string; result: string; note: string | null; recordedBy: string; recordedAt: string };

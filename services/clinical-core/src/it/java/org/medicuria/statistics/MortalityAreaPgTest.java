@@ -159,7 +159,7 @@ final class MortalityAreaPgTest {
   value(rows,0,"mortality.deaths_on_emergency_visits");
 
   assertEquals(0L,quality(json,"mortality.deaths_without_primary_diagnosis"));
-  for(String k:List.of("certified_underlying_cause_of_death","dead_on_arrival","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
+  for(String k:List.of("certified_underlying_cause_of_death","classification_version"))assertEquals("NO_SOURCE_FIELD",gap(json,"mortality."+k),k);
   assertEquals("NEEDS_HOSPITAL_DEFINITION",gap(json,"mortality.leading_causes_by_service"));
   for(UUID secret:List.of(o1,i2,p1,dead,tenant))assertFalse(json.contains(secret.toString()),"aggregates only: no identifier leaves the service");
  }
@@ -314,6 +314,28 @@ final class MortalityAreaPgTest {
    c.setAutoCommit(false);ScopedDbTransaction.bind(c,new TrustedAccessContext(tenant,other,UUID.randomUUID(),Set.of("statistics:read"),Set.of()));
    var rows=rows(json(new MortalityArea().compute(c,period)).replaceAll("\\s+",""));c.rollback();
    value(rows,0,"mortality.deaths");value(rows,0,"mortality.death_leading_diagnoses");
+  }
+ }
+ private void emergency(UUID p,UUID caseId,String kind,String code,Timestamp when)throws SQLException{
+  sql("INSERT INTO emergency_case_events(tenant_id,facility_id,event_id,command_id,case_id,patient_id,kind,code,content_digest,recorded_by,recorded_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+   tenant,fac,UUID.randomUUID(),UUID.randomUUID(),caseId,p,kind,code,hex()+hex(),"OUTCOME_CONFIRMED".equals(kind)?checker:staff,when);
+ }
+ /** Confirmed in the emergency department only: counted. With the signed form as well: once. Replaced by another outcome or corrected: not. Brought in dead: its own figure. */
+ @Test void deathsConfirmedInTheEmergencyDepartmentAreCounted()throws Exception{
+  ready();fixtures();Timestamp before=Timestamp.from(at.toInstant().minusSeconds(600)),after=Timestamp.from(at.toInstant().plusSeconds(600));
+  UUID only=adult(),both=adult(),replaced=adult(),corrected=adult(),arrived=adult(),replacedCase=UUID.randomUUID();
+  for(UUID p:List.of(only,both,corrected)){UUID k=UUID.randomUUID();emergency(p,k,"OUTCOME","DECEASED",before);emergency(p,k,"OUTCOME_CONFIRMED","DECEASED",at);}
+  signed(UUID.randomUUID(),both);
+  emergency(replaced,replacedCase,"OUTCOME","DECEASED",before);emergency(replaced,replacedCase,"OUTCOME_CONFIRMED","DECEASED",at);emergency(replaced,replacedCase,"OUTCOME","ADMITTED",after);
+  UUID k=UUID.randomUUID();emergency(arrived,k,"OUTCOME","DEAD_ON_ARRIVAL",before);emergency(arrived,k,"OUTCOME_CONFIRMED","DEAD_ON_ARRIVAL",at);
+  try(Connection c=admin()){
+   // Written as the registry writes it: the mark, then its correction after the death.
+   exec(c,"INSERT INTO patient_death_marks(tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at)"
+     +" SELECT tenant_id,facility_id,patient_id,max(revision)+1,'CORRECTED','RECORDS',?::uuid,'Wrong person',?::timestamptz,?::uuid,?::timestamptz FROM patient_death_marks WHERE tenant_id=? AND patient_id=? GROUP BY tenant_id,facility_id,patient_id",UUID.randomUUID(),after,staff,after,tenant,corrected);
+  }
+  try(Connection c=admin();PreparedStatement s=c.prepareStatement("SELECT (SELECT count(*) FROM "+MortalityArea.DEATHS+" x WHERE facility_id=?),(SELECT count(*) FROM "+MortalityArea.BROUGHT_IN_DEAD+" x WHERE facility_id=?)")){
+   s.setObject(1,fac);s.setObject(2,fac);
+   try(ResultSet r=s.executeQuery()){r.next();assertEquals(2,r.getLong(1),"the outcome alone, and outcome plus form once");assertEquals(1,r.getLong(2));}
   }
  }
 }

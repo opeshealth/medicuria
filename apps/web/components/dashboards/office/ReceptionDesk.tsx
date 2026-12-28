@@ -13,28 +13,32 @@ import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,C
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
-import {PointPosters} from "../../consultation/PointPosters";
+import {pointHint,pointPaper} from "../../consultation/PointPosters";
+import {PrintPreview} from "../../print/PrintPreview";
+import type {PrintDoc} from "../../print/print-doc";
 import {readPlaces,usePointPlace,type PointPlace} from "../../consultation/PointDoor";
 import {POINTS_BASE,checkInUrl,readPoints,request,type Point} from "../../../lib/consultation/admin";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {facilityZone,homeTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {useHomeSeal} from "../../../lib/nursing/home-seal";
 import {facilityDay} from "../../../lib/facility-format";
-import {frenchRoleTitle} from "../../../lib/app-shell/role-titles-fr.mjs";
+import {departmentName,jobTitle} from "../../../lib/service-names";
+import {useHospitalName} from "../../../lib/hospital-name";
 import {statusText,type Loaded} from "../../../lib/dashboards/office.mjs";
-import {PointWizard,PrintPreview,workflowText,type PrintLang} from "./ReceptionWorkflows";
+import {PointWizard,workflowText} from "./ReceptionWorkflows";
 import {downloadCsv,setSheetPrinter} from "./ReceptionOutputs";
 import {csrfHeader} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {List,ticketNo as screenNo,useReceptionSettings as usePlaceLists,type Col} from "./reception-kit";   // check-in points, phone and waiting room screen pages
 import {alertOutcome} from "../../../lib/alert-outcome";
-import {Chart,Columns,Donut,Empty,HBars,Head,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {Chart,Columns,Donut,Empty,HBars,Head,NoPointNote,Note,Pill,Problem,Who,call,reason,receptionStage,shownCount,ticketNo,useDisplayLocale,useRead,type Arrival,type Day,type DayState} from "./reception-kit";
+import {readTwice} from "../../../lib/read-again.mjs";
 import {RECEPTION_QUEUE_API} from "../../../lib/consultation/reception-queue-client";
 import {nursingCall} from "../../../lib/nursing/client";
 import {RECEPTION_VIEWS} from "./reception-views";
 import {unnamedPatients,withPatientNames} from "../../../lib/consultation/arrival-names";
 import {readNamesTogether} from "../../../lib/registry/names-together";
-import {ReceptionPage,useNames,type ReceptionPageId} from "./ReceptionPages";
+import {CLEARED_PAY,DocWait,ReceptionPage,payWords,useNames,type ReceptionPageId} from "./ReceptionPages";
 import {serviceName} from "../../../lib/scheduling/client";
 import {serviceWords} from "../../../lib/service-words";
 
@@ -109,10 +113,15 @@ type T=(typeof TEXT)[Lang];
 /* The day's arrivals (M03): the same read and the same identify command as the arrivals desk. */
 function useArrivals(on:boolean){
  const [state,setState]=useState<DayState>({kind:on?"loading":"off"});
+ const misses=useRef(0);
  const read=useCallback(async()=>{
   if(!on){setState({kind:"off"});return;}
   const r=await call<Day>("");
-  setState(r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&r.status===401?{kind:"signedout"}:!r.ok&&(r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
+  // A refresh that got no answer keeps the list already on the page, three times at most: one slow answer must not take the desk away. A refusal
+  // still closes it at once, and without a network the page says so at once.
+  misses.current=r.ok?0:misses.current+1;
+  const keep=misses.current<=3&&navigator.onLine!==false;
+  setState(was=>r.ok&&Array.isArray(r.data?.arrivals)?{kind:"ready",day:r.data}:!r.ok&&r.status===401?{kind:"signedout"}:!r.ok&&(r.status===403||r.status===404)?{kind:"denied"}:was.kind==="ready"&&keep?was:{kind:"failed"});
  },[on]);
  useEffect(()=>{void read();},[read]);
  useAutoRefresh(()=>void read(),on,15000);
@@ -147,7 +156,8 @@ function usePoints(on:boolean){
  const [state,setState]=useState<PointsState>({kind:on?"loading":"denied"});
  const load=useCallback(async()=>{
   if(!on){setState({kind:"denied"});return;}
-  const r=await request(POINTS_BASE+"/points");
+  // A read without an answer has no status here; it is asked once more by itself.
+  const {r}=await readTwice(async()=>{const r=await request(POINTS_BASE+"/points");return {r,status:r.ok?200:r.status??0};},{stopped:()=>!navigator.onLine});
   const read=r.ok?readPoints(r.data):null;
   setState(read?{kind:"ready",points:read.points,canManage:read.canManage}:!r.ok&&(r.status===401||r.status===403||r.status===404)?{kind:"denied"}:{kind:"failed"});
  },[on]);
@@ -252,9 +262,9 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
  const dc=day.kind==="ready"?day.day.counts:undefined;
  const tile=(server:number|undefined,listCount:number)=>day.kind==="ready"?shownCount(day.day,server,listCount):null;
  const go=useCallback((href:string)=>router.push(href),[router]);
- const job=who?.job?(lang==="fr"?frenchRoleTitle(who.job)??who.job:who.job):t.receptionist;
+ const job=who?.job?jobTitle(who.job,lang):t.receptionist;
  const words=dayWords(now??new Date(),lang,timeZone,locale);
- const line=[[job,who?.department||t.reception].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
+ const line=[[job,departmentName(who?.department,lang)||t.reception].filter(Boolean).join(" | "),words].filter(Boolean).join(" · ");
  const apptWhy=appts.phase==="loading"?t.loading:appts.phase==="off"||appts.phase==="denied"?t.denied:t.failed;
  const pointsWhy=points.kind==="loading"?t.loading:points.kind==="failed"?t.failed:t.denied;
  const called=list.filter(a=>stage(a)==="CALLED").length;
@@ -359,7 +369,7 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
-        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t}/>}</td>
+        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t} lang={lang}/>}</td>
       </tr>)}</tbody></table>}
    </Box>
    <div className="rc-stack">
@@ -378,8 +388,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
     <Box title={t.checkIn} id="reception-points-title" min="points" data={{"data-reception-points":points.kind}}
      acts={<Link href={receptionViewHref("points")} className="button-secondary" data-reception-action="points" onClick={e=>workspaceNavigationIntent(e,receptionViewHref("points"))}><ArrowRight aria-hidden="true"/><span>{t.viewAll}</span></Link>}>
      {points.kind!=="ready"?<Problem text={pointsWhy} retry={points.kind==="failed"?()=>void loadPoints():undefined} t={t}/>
-      :points.points.length===0?<p className="g">{t.noPoints}</p>
-      :points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}
+      :points.points.length===0?<NoPointNote lang={lang} canManage={points.canManage}/>
+      :<>{points.points.every(p=>!p.active)&&<NoPointNote lang={lang} canManage={points.canManage}/>}{points.points.map(p=><PointLine key={p.pointId} point={p} lang={lang}/>)}</>}
     </Box>
    </div>
   </div>
@@ -415,19 +425,17 @@ function Activity({list,entries,t}:{list:Arrival[];entries:QEntry[];t:T}){
  return lines.length===0?<p className="g">{t.nothing}</p>
   :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{homeTime(l.at,{part:"time"})}</b></div>)}</>;
 }
-const CLEARED_PAY=new Set(["PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS"]);
-const payWords=(s:string)=>s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
  * The drawn "Cashier confirmed" on the home desk, as a real read: the queue entry's paymentState (the
  * billing answer the gate holds) says whether the cashier has cleared this ticket. Cleared shows the drawn
  * confirmed state; anything else stays drawn and switched off, saying what is awaited. No write is invented:
  * the gate re-checks payment itself once billing clears.
  */
-function CashierConfirmed({a,entries,t}:{a:Arrival;entries:QEntry[]|null;t:T}){
+function CashierConfirmed({a,entries,t,lang}:{a:Arrival;entries:QEntry[]|null;t:T;lang:Lang}){
  const e=entries?.find(x=>x.arrivalId===a.arrivalId)??null;
  const state=e?.paymentState??null;
- if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{t.cashierConfirmed}</Pill>;
- const words=state?payWords(state):t.cashierPending;
+ if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{payWords(state,lang)}</Pill>;
+ const words=state?payWords(state,lang):t.cashierPending;
  return <button type="button" className="button-primary" disabled title={words} data-reception-action="cashier-confirmed"><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
 }
 /** "Alert emergency nurse": one urgent M37 message to alert:emergency; the server resolves the role from the hospital setting m37.emergencyAlertRole, and who forms the role is the
@@ -559,32 +567,26 @@ function PointsPage({points,load,lang,charts,waitingAt}:{points:PointsState;load
   {print&&<PosterPreview point={print.point} sheet={print.sheet} lang={lang} onClose={()=>setPrint(null)}/>}
  </Home>;
 }
-/** Poster or Door card in the drawn print preview: the point's real sheet, from its real QR code (the configured web address and the point's token). */
+/** Poster or Door card in the print preview: the point's real sheet, from its real QR code (the configured web address and the point's token). */
 function PosterPreview({point:p,sheet,lang,onClose}:{point:Point;sheet:"poster"|"card";lang:Lang;onClose:()=>void}){
- const t=TEXT[lang],w=workflowText(lang);
- const place=usePointPlace(p.pointId,p.revision);
+ const t=TEXT[lang],profile=useFacilityProfile().values,place=usePointPlace(p.pointId,p.revision);
  const lists=usePlaceLists(),floor=lists.floors.find(f=>f.code===place?.floor);
- // The preview's Print runs the sheet's own print (its A4 or A5 frame), handed over by PointPosters once the sheet is drawn.
- const printer=useRef<((kind:"poster"|"card")=>void)|null>(null);
- const [sheetLang,setSheetLang]=useState<PrintLang>("both");   // as every reception sheet: opens on FR + EN, or one language alone
- const [origin,setOrigin]=useState<string|null|undefined>(undefined);
+ const [origin,setOrigin]=useState<string|null|undefined>(undefined),[doc,setDoc]=useState<PrintDoc|null>(null);
  useEffect(()=>{let live=true;void request<{origin:string}>("/api/consultation/web-origin").then(o=>{if(live)setOrigin(o.ok?o.data.origin:null);});return()=>{live=false;};},[]);
  const url=checkInUrl(origin??null,p.qrToken);
  const image=useMemo(()=>{if(!url)return "";const qr=qrcode(0,"M");qr.addData(url);qr.make();return qr.createDataURL(8,32);},[url]);
- // Export: the facts printed on the sheet, in the language or languages chosen for the sheet itself.
- const staff=(role:string)=>(p.staff??[]).filter(s=>s.role===role).map(s=>s.displayName).join(", ")||"—";
- const both=sheetLang==="both",label=(fr:string,en:string)=>both?fr+" / "+en:sheetLang==="fr"?fr:en;
- const deptName=departmentWord(p.department,sheetLang==="fr"?"fr":"en",lists.departments);
- const floorName=both?[...new Set([floor?.fr,floor?.en??place?.floor].filter(Boolean))].join(" / "):(sheetLang==="fr"?floor?.fr:floor?.en)??place?.floor;
- const facts=()=>downloadCsv({title:p.code,file:(sheet==="poster"?"poster-":"door-card-")+p.code,head:[],rows:[...(sheetLang==="en"?[]:[["Français",p.nameFr]]),...(sheetLang==="fr"?[]:[["English",p.nameEn]]),[label("Département","Department"),deptName||"—"],
-  [label("Bloc","Block"),place?.block||"—"],[label("Étage","Floor"),floorName||"—"],[label("Porte","Door"),place?.door||"—"],
-  ...(sheet==="card"?[[label("Médecin","Doctor"),staff("DOCTOR")],[label("Infirmier(e)","Nurse"),staff("NURSE")]]:[])]});
- return <PrintPreview title={sheet==="poster"?t.posterSheet:t.doorCard} paper={sheet==="poster"?"A4":"A5"} t={w} onClose={onClose} onPrint={()=>printer.current?.(sheet)} onExport={facts} language={{value:sheetLang,set:setSheetLang}}
-  record={{documentType:sheet==="poster"?"CHECKIN_POSTER":"DOOR_CARD",documentRef:"point:"+p.pointId,title:sheet==="poster"?"Affiche d’enregistrement / Check-in wall poster":"Carte de porte / Door card"}}>
-  {origin===undefined?<p className="g" role="status">{t.loading}</p>
-   :!url?<p className="g" role="status">{t.noOrigin}</p>
-   :<div className={sheet==="poster"?"rc-only-poster":"rc-only-card"}><PointPosters drawn only={sheetLang==="both"?undefined:sheetLang} onPrintReady={print=>{printer.current=print;}} point={{...p,department:deptName,block:place?.block??null,floor:floor?.en??place?.floor??null,floorFr:floor?.fr??null}} door={place?.door} qrImage={image} lang={lang}/></div>}
- </PrintPreview>;
+ const department=(l:Lang)=>departmentWord(p.department,l,lists.departments),door=place?.door;
+ const point={...p,department:department("en"),departmentFr:department("fr"),block:place?.block??null,floor:floor?.en??place?.floor??null,floorFr:floor?.fr??null};
+ // The sheet is made once its place is read, and again when something on it changed, not at each refresh of the page behind.
+ const facts=JSON.stringify([point,door,profile]);
+ useEffect(()=>{if(!image)return;const id=setTimeout(()=>setDoc(pointPaper({kind:sheet,point,door,qrImage:image,lang,drawn:true,profile})),0);return()=>clearTimeout(id);},[facts,image,sheet,lang]);   // eslint-disable-line react-hooks/exhaustive-deps
+ // Export: the facts printed on the sheet, in both languages.
+ const staff=(role:string)=>(p.staff??[]).filter(s=>s.role===role).map(s=>s.displayName).join(", ")||"—",two=(...x:(string|null|undefined)[])=>[...new Set(x.filter(Boolean))].join(" / ")||"—";
+ const exportFacts=()=>downloadCsv({title:p.code,file:(sheet==="poster"?"poster-":"door-card-")+p.code,head:[],rows:[["Français",p.nameFr],["English",p.nameEn],["Département / Department",two(point.departmentFr,point.department)],
+  ["Bloc / Block",place?.block||"—"],["Étage / Floor",two(point.floorFr,point.floor)],["Porte / Door",door||"—"],
+  ...(sheet==="card"?[["Médecin / Doctor",staff("DOCTOR")],["Infirmier(e) / Nurse",staff("NURSE")]]:[])]});
+ if(origin!==undefined&&!url)return <DocWait text={t.noOrigin} onClose={onClose}/>;
+ return doc?<PrintPreview doc={doc} lang={lang} onClose={onClose} onExport={exportFacts} hint={pointHint(point,door,profile,lang)}/>:<DocWait text={t.loading}/>;
 }
 /** The point's waiting room screen (/queue-display?point=<id>) and its patient phone page (/check-in?point=<QR token>). */
 export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
@@ -596,7 +598,7 @@ export function pointLinks(p:Pick<Point,"pointId"|"qrToken">,lang:Lang){
  *  (/check-in?point=<QR token>), in the language picked on the frame; nothing here is a copy or a mock. */
 function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<void>;lang:Lang}){
  const t=TEXT[lang];
- const profile=useFacilityProfile() as {values?:{hospitalName?:string|null}}|undefined;
+ const hospitalName=useHospitalName(lang);
  const {phonePointPicker}=usePlaceLists();   // m01.reception.phonePointPicker: the drawing has only the phone, showing the first open point
  const [pick,setPick]=useState("");
  const [shown,setShown]=useState<Lang>("en");  // the drawn phone opens in English; its button says Français
@@ -610,7 +612,7 @@ function PhonePreview({state,retry,lang}:{state:PointsState;retry:()=>Promise<vo
   {phonePointPicker&&usable.length>1&&<label className="rc-pick"><span>{t.pickPoint}</span><select className="in" value={point?.pointId??""} onChange={e=>setPick(e.target.value)}>
    {usable.map(p=><option key={p.pointId} value={p.pointId}>{lang==="fr"?p.nameFr:p.nameEn}</option>)}</select></label>}
   <div className="rc-phone" data-reception-phone>
-   <div className="cx-row between"><b>{profile?.values?.hospitalName||"—"}</b>
+   <div className="cx-row between"><b>{hospitalName||"—"}</b>
     <button type="button" className="button-secondary" onClick={()=>setShown(other)} lang={other} data-reception-phone-lang><Languages aria-hidden="true"/><span>{other==="fr"?"Français":"English"}</span></button></div>
    <section className="cx-card rc-phone-card">{phone?<PhoneFrame key={phone} src={phone} title={t.phoneFrame}/>:<Empty icon={Smartphone} title={t.noPhone}/>}</section>
   </div>

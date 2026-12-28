@@ -113,6 +113,16 @@ final class PatientIdentityPgIntegrationTest {
   var noGrant=who(Set.of("patient:update"));refused("permission_denied",()->svc(noGrant).read(noGrant,p));
  }
 
+ /** A list says who has died; a job that may only read names is told nothing about it. */
+ @Test void theNamesOfAListSayWhoHasDied()throws Exception{
+  ready();fixtures();var reg=who(ALL);UUID dead=register(reg,"Closed Life"),alive=register(reg,"Open Life");
+  try(Connection c=admin()){exec(c,"INSERT INTO patient_death_marks(tenant_id,facility_id,patient_id,revision,state,source,source_id,reason,occurred_at,recorded_by,recorded_at) VALUES(?,?,?,1,'DECEASED','RECORDS',?,'Synthetic death',now(),?,now())",
+   tenant,fac,dead,UUID.randomUUID(),UUID.randomUUID());}
+  for(var o:(List<?>)svc(reg).names(reg,List.of(dead,alive)).get("items")){var m=(Map<?,?>)o;assertEquals(dead.toString().equals(m.get("patientId")),m.get("deceased"));}
+  var names=who(Set.of("patient:names"));var items=(List<?>)svc(names).names(names,List.of(dead,alive)).get("items");assertEquals(2,items.size());
+  for(var o:items){var m=(Map<?,?>)o;assertTrue(m.containsKey("deceased"));assertNull(m.get("deceased"));}
+ }
+
  @Test void commandIdReuseForADifferentEffectIsRefused()throws Exception{
   ready();fixtures();var reg=who(ALL);UUID p=register(reg,"Grace Hopper");var s=svc(reg);UUID cmd=UUID.randomUUID();
   s.changeDemographics(reg,cmd,p,1,known("Grace M Hopper"),false,"SPELLING_FIX",now);

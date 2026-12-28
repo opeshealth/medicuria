@@ -64,11 +64,12 @@ export function useStaffOptions(on=true){
 
 export type RunLine={run:Run;line:Line};
 /** The newest runs (not reversed) with the full lines, so a screen can show one person's pay or every payslip. `staffId` narrows to that person. */
-export function useRunLines(staffId?:string,limit=6){
+export function useRunLines(staffId?:string,limit=6,on=true){
  const [state,setState]=useState<{phase:"loading"|"ready"|"failed";runs:Run[];items:RunLine[];failure?:Failure}>({phase:"loading",runs:[],items:[]});
  const [tick,setTick]=useState(0);
  useEffect(()=>{
   const ctl=new AbortController();
+  if(!on)return()=>ctl.abort();
   setState(s=>({...s,phase:"loading"}));
   void (async()=>{
    const list=await call<Page<Run>>("GET","runs",{signal:ctl.signal,query:{page:0,size:24}});
@@ -84,6 +85,6 @@ export function useRunLines(staffId?:string,limit=6){
    setState({phase:"ready",runs,items});
   })();
   return()=>ctl.abort();
- },[tick,staffId,limit]);
+ },[tick,staffId,limit,on]);
  return {...state,reload:useCallback(()=>setTick(x=>x+1),[])};
 }

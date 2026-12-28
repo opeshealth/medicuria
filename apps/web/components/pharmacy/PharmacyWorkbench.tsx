@@ -9,13 +9,14 @@ import {quantityWords} from "../../lib/pharmacy/quantity-words.mjs";
 import {SIGN_IN_AGAIN,stayOpen,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {refusedWith,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
-import {OutsideShell} from "../app-shell/ShellControls";
+import {OutsideShell,useRefusedScreen} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {isOutage,ListReadContext,UnreadList,useListReads} from "../app-shell/ListRead";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {facilityToday,showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {isExpired as pastLastDay} from "../../lib/pharmacy/expired-stock.mjs";
 import {mayReadAgain} from "../../lib/pharmacy/keep-reading.mjs";
 import {useMedicineNames as useDrawnMedicineNames} from "./drawn/data";
 import Link from "next/link";
@@ -34,6 +35,8 @@ import styles from "./pharmacy.module.css";
 import {stashOrder,takeOrder,stashDispense,takeDispense,clearPharmacySelection} from "./task-context";
 import {PharmacySettings} from "./PharmacySettings";
 import {DrawnHost} from "./drawn/dw-classes";
+import {PharmacyTechnician} from "./drawn/dispense";
+import {StockRights} from "./drawn/PharmacyDrawnPages";
 import {LabelSheet,ManifestSheet,PRINT_TEXT} from "./PharmacyPrints";
 import {dispenseInOne} from "../../lib/pharmacy/dispense-in-one.mjs";
 import {WITNESS_WORDS} from "../../lib/pharmacy/witness-words.mjs";
@@ -263,7 +266,8 @@ function Table({head,rows,pick,selected,idKey,empty,action=false}:{head:string[]
  * The pharmacy screens M13. It picks the page from the address, sends every command under a key that is kept until a definite answer, and clears
  * everything on screen when another person signs in.
  */
-export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean}){
+export function PharmacyWorkbench({screen,records=true,approves=true,technician=false}:{screen:Screen;/** May decide on stock (pharmacy.stock.approve); the service decides again. */approves?:boolean;/** May register batches and record movements (pharmacy.stock.propose). */records?:boolean;/** A technician: the steps only a pharmacist may take are not offered. */technician?:boolean}){
+ const stockRights=useContext(StockRights);
  useFacilityProfile();
  // The drawing's two record pages open inside the screens the pharmacist already has: ?order= on the queue, ?medicine= on stock.
  const address=useSearchParams();
@@ -276,6 +280,7 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
  const [lang,setLang]=useShellLanguage();const t=dict[lang] as T;
  const requestScope=useRef(screen),admissionDenied=useRef(false),pending=useRef(false);requestScope.current=screen;
  const [notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[blocked,setBlocked]=useState<""|"signin"|"forbidden"|"dark"|"nocell">("");
+ const noPanel=useRefusedScreen("M29-S01");
  const [s03Tab,setS03Tab]=useState<"review"|"settings">("review");
  // The component stays mounted when the screen changes, so the tab is chosen again for each screen. The drawn sidebar's Settings
  // (5-pharmacy.html: the pharmacy rules) opens this tab with ?view=settings.
@@ -291,11 +296,12 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   if(error==="cell_not_integrated"){setBlocked("nocell");return;}
   if(status===401){setBlocked("signin");return;}
   if(status===403&&!(action&&(error==="permission_denied"||error.endsWith("_must_be_independent")))){setBlocked("forbidden");return;}
-  setNotice(t.denied+refusalText(error,lang));
+  setNotice(refusedWith(t.denied,error,refusalText(error,lang)));
  },[t.denied,lang]);
  const outages=useRef(new Set<string>());
  const get=useMemo(()=>Object.assign(async<X,>(route:string):Promise<X|null>=>{
-  const requested=screen;const r=await track(route,bff<X>("pharmacy","GET",route));
+  const requested=screen,r=await track(route,bff<X>("pharmacy","GET",route));
+  // A slow first answer was asked once more by the client itself (lib/clinical-bff.ts): not again here.
   if(!r.ok&&mayReadAgain(r.status,r.error))outages.current.add(route);else outages.current.delete(route);
   if(requestScope.current!==requested||admissionDenied.current)return null;
   if(r.ok){opened.current=true;return r.data;}
@@ -337,21 +343,23 @@ export function PharmacyWorkbench({screen,records=true}:{screen:Screen;/** May r
   {!blocked&&reads.failure&&isOutage(reads.failure)&&<div role="alert"><RefusalState status={reads.failure.status} code={reads.failure.code}>
    {num!=="S02"&&<button type="button" disabled={busy||reads.reading} onClick={()=>setAttempt(n=>n+1)}><RotateCw {...I}/>{t.retryRead}</button>}</RefusalState></div>}
   <ListReadContext.Provider value={reads}>{!blocked&&<fieldset key={screen+":"+person} disabled={busy} className={styles.content}>
-  {detail&&<DrawnHost>
+  {/* The drawers of these pages follow the same rights as on the drawn pages. */detail&&<StockRights.Provider value={{...stockRights,record:records,approve:approves}}><PharmacyTechnician.Provider value={technician}><DrawnHost>
   {detail==="order"&&<PrescriptionDetailPage key={orderParam} orderRef={orderParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="medicine"&&<DrugDetailPage records={records} key={medicineParam} medicine={medicineParam} lang={lang} get={get} stateWord={v=>label(t,v)}/>}
-  {detail==="batch"&&<BatchExpiryPage key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
+  {detail==="batch"&&<BatchExpiryPage records={records} key={batchParam} batchId={batchParam} lang={lang} get={get} medicine={medicineName} stateWord={v=>label(t,v)}/>}
   {detail==="expiry"&&<ExpiryListPage lang={lang} get={get} medicine={medicineName}/>}
   {detail==="out"&&<OutOfStockPage lang={lang} get={get} medicine={medicineName}/>}
-  {detail==="count"&&<StockCountPage lang={lang} get={get} medicine={medicineName}/>}
+  {detail==="count"&&<StockCountPage records={records} approve={approves} lang={lang} get={get} medicine={medicineName}/>}
   {detail==="interactions"&&<InteractionListPage lang={lang}/>}
-  </DrawnHost>}
+  </DrawnHost></PharmacyTechnician.Provider></StockRights.Provider>}
   {num==="S01"&&!detail&&<Queue {...p}/>}
   {num==="S02"&&<Workbench {...p}/>}
   {num==="S03"&&!detail&&<>
    <TabList idPrefix="pharmacy-s03" label={t.names["M13-S03"]} active={s03Tab} onChange={setS03Tab} tabs={[{key:"review",label:t.reviewTab},{key:"settings",label:t.settingsTab}]}/>
    <TabPanel idPrefix="pharmacy-s03" tabKey="review" active={s03Tab==="review"}><Release {...p}/></TabPanel>
-   <TabPanel idPrefix="pharmacy-s03" tabKey="settings" active={s03Tab==="settings"}><PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/></TabPanel>
+   <TabPanel idPrefix="pharmacy-s03" tabKey="settings" active={s03Tab==="settings"}><PharmacySettings lang={lang} get={get} post={post} busy={busy} setNotice={setNotice}/>
+    {/* This list holds only some of the pharmacy's rules; all of them stand in the control panel. */}
+    {!noPanel&&<p data-pharmacy-all-settings=""><Link className="button-secondary" href={screenPath("M29-S01")+"?view=settings&section=clinical&area=pharmacy"}><Settings {...I}/>{lang==="fr"?"Tous les paramètres de la pharmacie":"All pharmacy settings"}</Link></p>}</TabPanel>
   </>}
   {num==="S04"&&<HandoverScreen {...p}/>}
   {num==="S05"&&<Exceptions {...p}/>}
@@ -802,8 +810,8 @@ function Exceptions({t,get,post,busy,setNotice}:Props){
   {!selected&&outcomeForm}
  </>;
 }
-/** A batch whose expiry date has passed while it still holds stock (date-only compare, local day). */
-const isExpired=(r:Row)=>{const e=s(r.expiryDate);const d=new Date();const today=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return /^\d{4}-\d{2}-\d{2}$/.test(e)&&e<today&&Number(s(r.onHand)||s(r.available)||0)>0;};
+/** An expired batch that still holds stock: from its last day on, on the hospital's day, as the service refuses it. */
+const isExpired=(r:Row)=>{return pastLastDay(r,facilityToday())&&Number(s(r.onHand)||s(r.available)||0)>0;};
 /** Stock by batch. Taking a batch out of use needs a reason and is confirmed first. */
 function Stock({t,get,post,busy,setNotice}:Props){
  // Asked inside the open batch dialog with its own bar (no stacked modal); on the page, the usual dialog.
@@ -839,7 +847,7 @@ function Stock({t,get,post,busy,setNotice}:Props){
  const test={all:()=>true,expired:isExpired,held:isHeld,empty:isEmpty}[filter];
  // Original row positions that pass the filter, so selection still opens the right batch.
  const all=rows??[];const view=all.map((r,i)=>test(r)?i:-1).filter(i=>i>=0).sort((a,b)=>s(all[a].expiryDate).localeCompare(s(all[b].expiryDate)));
- const expiryNote=(r:Row)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s(r.expiryDate));if(!m)return "";const d=new Date();const days=Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/86400000);return days===0?t.expiresToday:days>0?days+" "+t.daysLeft:(-days)+" "+t.daysPast;};
+ const expiryNote=(r:Row)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s(r.expiryDate));if(!m)return "";const days=Math.round((Date.UTC(+m[1],+m[2]-1,+m[3])-Date.parse(facilityToday()+"T00:00:00Z"))/86400000);return days===0?t.expiresToday:days>0?days+" "+t.daysLeft:(-days)+" "+t.daysPast;};
  return <>
   <DrawnBar lang={langOfT(t)} items={[{icon:CalendarClock,en:"Expiry list",fr:"Liste des péremptions",href:stockViewHref("expiry")},{icon:PackageX,en:"Out of stock",fr:"Ruptures de stock",href:stockViewHref("out")},{icon:ClipboardList,en:"Stock count",fr:"Inventaire",href:stockViewHref("count")}]}/>
   <DrawnBar lang={langOfT(t)} items={[{icon:Truck,en:"Receive delivery",fr:"Réceptionner une livraison",primary:true,href:screenPath("M13-S07")},{icon:SlidersHorizontal,en:"Adjust stock",fr:"Ajuster le stock",href:screenPath("M13-S07")},

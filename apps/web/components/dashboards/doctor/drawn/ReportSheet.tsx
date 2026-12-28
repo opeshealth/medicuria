@@ -5,13 +5,14 @@
  * section says so when its list could not be read or is not the whole list; nothing is guessed. The "By when" words and the review target are
  * hospital settings (V1177). Also here: the two other printouts, today's patient list and the handover sheet.
  */
+import {identityAge} from "../../../../lib/consultation/queue-row-words.mjs";
 import {Fragment,type ReactNode,type Ref} from "react";
 import {ClipboardList,FileText,ListChecks} from "lucide-react";
 import {PrintFooter,PrintLetterhead,PrintWatermark,usePrintLetterhead} from "../../../print/Letterhead";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {recordNumber} from "../../../../lib/registry/patient-search";
 import {rowFacts,waitPhrase} from "../../../../lib/consultation/queue-row-words.mjs";
-import {queueAcuity} from "../../../../lib/dashboards/doctor.mjs";
+import {queueAcuity,reportNote} from "../../../../lib/dashboards/doctor.mjs";
 import {stateLabel} from "../../../../lib/clinical/server-message";
 import {showDate,showTime} from "../../../../lib/facility-profile";
 import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
@@ -19,8 +20,12 @@ import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {INCIDENT_CATEGORIES,INCIDENT_SEVERITIES,incidentNo} from "../../../../lib/nursing/incidents";
 import {documentNo,useDocumentTitles} from "../../../../lib/clinical-documents/own-documents";
 import qr from "../../../encounters/qr-placeholder.module.css";
+import {sectionsOf} from "../../../print/print-page";
+import type {ReportChart} from "../../../print/print-adapters";
+import type {PrintDoc,Section} from "../../../print/print-doc";
 import {cx,fill,type Lang} from "./Kit";
 import type {ByWhen,Listed,Order,ReportData} from "./report-data";
+import {departmentName,jobTitle} from "../../../../lib/service-names";
 
 /** The drawing's report types (TYPES), in its order, with the sections each one keeps. */
 export type SectionKey="about"|"summary"|"matters"|"figures"|"register"|"waiting"|"wards"|"results"|"rx"|"lab"|"img"|"blood"|"referrals"|"follow"|"safety"|"documents"|"limits"|"sign";
@@ -79,23 +84,22 @@ const TEXT={
 } as const;
 type W={[K in keyof typeof TEXT.en]:string};
 const s=(v:unknown)=>typeof v==="string"?v.trim():"";
+const UUID=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** A patient on paper: record number, sex, age. Never a name. */
 function usePaperPatient(ids:readonly string[],lang:Lang){
  const t:W=TEXT[lang],who=usePatientIdentities([...ids]);
- return (id:string|null|undefined)=>{if(!id)return "—";const p=who[id];
+ const word=(id:string|null|undefined)=>{if(!id)return "—";const p=who[id];
   const sex=p?.sex==="male"?t.male:p?.sex==="female"?t.female:p&&!p.loading?t.notRecorded:"";
-  return recordNumber(id)+(sex||p?.age!=null?" ("+[sex,p?.age!=null?fill(t.years,{n:p.age}):""].filter(Boolean).join(", ")+")":"");};
+  const age=identityAge(p,lang);
+  return recordNumber(id)+(sex||age?" ("+[sex,age].filter(Boolean).join(", ")+")":"");};
+ return [word,who] as const;
 }
 function PaperTable({cols,rows,none}:{cols:readonly string[];rows:readonly (readonly ReactNode[])[];none:string}){
  if(!rows.length)return <p>{none}</p>;
  return <table className={cx.dl}><thead><tr>{cols.map(c=><th key={c} scope="col">{c}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j}>{c}</td>)}</tr>)}</tbody></table>;
 }
 
-/** The paper's own rules travel with it into the print frame, which carries no page style; only the text colour is used. */
-const PAPER_CSS="[data-paper] table{width:100%;border-collapse:collapse;margin:6px 0 10px}[data-paper] th,[data-paper] td{border-bottom:1px solid currentColor;padding:4px 8px;text-align:left;vertical-align:top}"
- +"[data-paper] tr{break-inside:avoid}[data-paper] h2,[data-paper] h3{text-align:center}[data-paper] h4{break-after:avoid}[data-comment-line]{height:26px;border-bottom:1px solid currentColor}"
- +"[data-paper] [data-signs]{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}";
 export type Figure={key:string;label:string;value:string|null;how:string};
 export type SheetInput={data:ReportData;type:ReportType;figures:readonly Figure[];periodWords:string;check:string|null;number:string;checkQr:string|null};
 
@@ -111,7 +115,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
  const waiting=d.queue.rows.filter(e=>e.state==="WAITING"||e.state==="CALLED"),open=d.queue.rows.filter(e=>e.state==="IN_CONSULTATION"&&!!d.me&&e.startedBy===d.me);
  const ids=[...waiting,...open,...d.wards.rows,...d.results.rows,...d.rx.rows,...d.lab.rows,...d.img.rows,...d.documents.rows].map(x=>x.patientId.toLowerCase());
  const more=[...d.blood.rows.map(x=>x.patientRef),...d.referrals.rows.map(x=>s(x.patient_ref)),...d.follow.rows.map(x=>x.patientId??""),...d.incidents.rows.map(x=>x.patientId??""),...d.tasks.rows.map(x=>s(x.patientId))].filter(Boolean).map(x=>x.toLowerCase());
- const who=usePaperPatient([...ids,...more],lang);
+ const [who,names]=usePaperPatient([...ids,...more],lang);
  const minutes=(at:string|null)=>at?Math.max(0,Math.floor((d.now.getTime()-Date.parse(at))/60000)):null;
  const wait=(at:string|null)=>waitPhrase(minutes(at),lang)||"—";
  const acuity=(e:typeof waiting[number])=>queueAcuity({emergency:e.emergency,priorityCode:e.priorityCode||null,priorityLabelEn:e.priorityEn||null,priorityLabelFr:e.priorityFr||null});
@@ -122,8 +126,8 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
  const category=(c:string)=>(INCIDENT_CATEGORIES.find(x=>x.code===c)?.[lang]??c).toLocaleLowerCase(lang),harm=(c:string)=>(INCIDENT_SEVERITIES.find(x=>x.code===c)?.[lang]??c).toLocaleLowerCase(lang);
  const mine=me?.displayName??"—";
  const review=d.incidents.rows.filter(i=>i.status!=="CLOSED"),late=d.tasks.rows.filter(x=>x.overdue===true);
- const matters:(readonly [string,string,string,string])[]=[
-  ...critical.map(r=>[fill(t.mCritical,{what:r.procedure??r.modality??t.test,who:who(r.patientId)}),t.notReviewed,mine,by(rules?.criticalResultBy)] as const),
+ const matters:(readonly [ReactNode,string,string,string])[]=[
+  ...critical.map(r=>[<span key="c" data-critical="">{fill(t.mCritical,{what:r.procedure??r.modality??t.test,who:who(r.patientId)})}</span>,t.notReviewed,mine,by(rules?.criticalResultBy)] as const),
   ...late.map(x=>{const what=(s(x.description)||s(x.categoryDisplay)),p=s(x.patientId).toLowerCase();return [p?fill(t.mTask,{what,who:who(p)}):fill(t.mTaskWard,{what}),
    fill(t.lateBy,{t:typeof x.overdueSeconds==="number"?waitPhrase(Math.max(1,Math.floor(x.overdueSeconds/60)),lang):"—"}),mine,by(rules?.overdueTaskBy)] as const;}),
   ...drafts.map(x=>[fill(t.mDocument,{what:titleOf(x.noteId),no:documentNo(x.documentNumber)}),stateLabel(x.status??"DRAFT",lang),mine,by(rules?.unsignedDocumentBy)] as const),
@@ -144,7 +148,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
  const sends=new Map<string,{no:string;at:string;from:string;n:number;state:string}>();
  for(const h of d.handovers.rows){const key=s(h.sendId)||s(h.handoverId),x=sends.get(key);if(x)x.n++;else sends.set(key,{no:typeof h.number==="number"?"HO-"+h.number:"",at:s(h.submittedAt),from:directory.find(s(h.submittedBy)||s(h.senderId))?.displayName??"—",n:1,state:stateLabel(s(h.status),lang)});}
  const sections:Record<SectionKey,()=>ReactNode>={
-  about:()=><PaperTable cols={[t.item,t.detail]} none="" rows={[[t.preparedBy,[mine,me?.role].filter(Boolean).join(", ")],[t.preparedFor,t.preparedForValue],[t.period,periodWords+", "+t.until],[t.sourceWord,t.sourceValue],[t.confidential,t.confidentialValue]]}/>,
+  about:()=><PaperTable cols={[t.item,t.detail]} none="" rows={[[t.preparedBy,[mine,jobTitle(me?.role,lang)].filter(Boolean).join(", ")],[t.preparedFor,t.preparedForValue],[t.period,periodWords+", "+t.until],[t.sourceWord,t.sourceValue],[t.confidential,t.confidentialValue]]}/>,
   summary:()=><><p>{fill(t.sumPeriod,{seen:tot?.patientsSeen??"—",signed:tot?.consultationsSigned??"—"})}</p><p>{fill(t.sumQueue,{waiting:n(d.queue.ready,waiting.length),urgent:n(d.queue.ready,urgent.length),open:n(d.queue.ready,open.length),longest:d.queue.ready&&longest?wait(longest):"—"})}</p>
    <p>{fill(t.sumWards,{stays:n(d.wards.ready,d.wards.rows.length),results:n(d.results.ready,d.results.rows.length),critical:n(d.results.ready,critical.length),orders:n(ordersRead,orders)})}</p><p><b>{fill(t.sumMatters,{n:matterReads.every(([,l])=>l.ready)?matters.length:matters.length?matters.length+"+":"—"})}</b></p></>,
   // "Nothing outstanding" is written only when every list behind it was read in full; otherwise the lists that are missing are named.
@@ -157,7 +161,7 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   wards:()=>of(d.wards,d.wards.rows.length?d.wards.rows.map(w=>{const place=w.place==="unread"?", "+t.unreadPlace:w.place?", "+[w.place.ward,w.place.bed?fill(t.bed,{b:w.place.bed}):""].filter(Boolean).join(", "):"";
     const from=w.place!=="unread"&&w.place?.assignedAt||w.startedAt,days=from?Math.floor((d.now.getTime()-Date.parse(from))/86400000)+1:null,v=dx(w.encounterId);
     return <p key={w.encounterId}><b>{fill(t.stayLine,{who:who(w.patientId),place,d:days??"—"})}</b> {v===t.unreadDiagnosis||v===t.noDiagnosis||v==="…"?v:fill(t.diagnosis,{d:v})}</p>;}):<p>{t.noWard}</p>),
-  results:()=>of(d.results,<PaperTable cols={[t.patient,t.test,t.received,t.flag]} none={t.noResult} rows={d.results.rows.map(r=>[who(r.patientId),r.procedure??r.modality??(r.source==="imaging"?t.img:t.lab),r.at?showTime(r.at,{zone:true}):"—",r.critical?t.critical:t.normal])}/>),
+  results:()=>of(d.results,<PaperTable cols={[t.patient,t.test,t.received,t.flag]} none={t.noResult} rows={d.results.rows.map(r=>[who(r.patientId),r.procedure??r.modality??(r.source==="imaging"?t.img:t.lab),r.at?showTime(r.at,{zone:true}):"—",r.critical?<span key="f" data-critical="">{t.critical+(reportNote(r,lang)?" · "+reportNote(r,lang):"")}</span>:t.normal])}/>),
   rx:()=>orderSection(d.rx,t.noRx),lab:()=>orderSection(d.lab,t.noLab),img:()=>orderSection(d.img,t.noImg),
   blood:()=>of(d.blood,<><p>{fill(t.raised,{n:d.blood.rows.length})}</p><PaperTable cols={[t.patient,t.order,t.orderedAt,t.position]} none={t.noBlood}
    rows={d.blood.rows.map(b=>[who(b.patientRef.toLowerCase()),stateLabel(b.product,lang)+" · "+fill(t.units,{n:b.units}),showTime(b.createdAt,{zone:true}),stateLabel(b.status,lang)])}/></>),
@@ -168,17 +172,19 @@ export function ReportSheet({input,lang,innerRef}:{input:SheetInput;lang:Lang;in
   documents:()=>of(d.documents,<PaperTable cols={[t.number,t.document,t.patient,t.date,t.state]} none={t.noDocument} rows={d.documents.rows.map(x=>[documentNo(x.documentNumber),titleOf(x.noteId),who(x.patientId.toLowerCase()),showDate(x.signedAt??x.writtenAt,lang),x.status?stateLabel(x.status,lang):"—"])}/>),
   limits:()=><><p>{t.limitsText}</p>{unread.length>0&&<p>{fill(t.limitsUnread,{list:unread.join(", ")})}</p>}{partial.length>0&&<p>{fill(t.limitsPart,{list:partial.join(", ")})}</p>}</>,
   sign:()=><><p>{t.certify}</p>
-   <div className={cx.signs} data-signs=""><span><b>{mine}</b><br/>{t.doctor}</span><span><b>{t.director}</b><br/>{t.directorLine}</span></div>
-   <p>{t.comments}</p><div data-comment-line=""/><div data-comment-line=""/>
-   <div className={qr.qrRow} data-report-check=""><span className={qr.qrCell}>{checkQr?<img src={checkQr} alt={t.checkCode+" "+check} className={qr.qrBox}/>:<span aria-hidden="true" className={qr.qrBox}/>}<br/>
+   <div className={cx.signs} data-signs="" data-no-print=""><span><b>{mine}</b><br/>{t.doctor}</span><span><b>{t.director}</b><br/>{t.directorLine}</span></div>
+   <p data-no-print="">{t.comments}</p><div className={cx.commentLine}/><div className={cx.commentLine}/>
+   <div className={qr.qrRow} data-report-check="" data-no-print=""><span className={qr.qrCell}>{checkQr?<img src={checkQr} alt={t.checkCode+" "+check} className={qr.qrBox}/>:<span aria-hidden="true" className={qr.qrBox}/>}<br/>
     <span className={"g "+qr.qrLine}>{t.checkCode}: {check?check.slice(0,16):"—"}</span></span></div></>,
  };
- return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-paper="" data-report-sheet="">
-  <style>{PAPER_CSS}</style>
+ // Names and diagnoses still on their way: a paper is made only when they are here.
+ // The doctor's own name too: the paper said "Prepared by —" when the staff list answered last.
+ const waits=directory.phase==="loading"||[...ids,...more].some(id=>UUID.test(id)&&(!names[id]||names[id].loading===true))||(kept.includes("register")||kept.includes("wards"))&&[...d.signedVisits,...d.wards.rows].some(x=>d.diagnoses[x.encounterId.toLowerCase()]===undefined);
+ return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-report-sheet="" data-waits={waits||undefined}>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
-  <p>{t.reportNo}: <b>{number}</b></p>
-  <h2 className={cx.sheetTitle}><FileText aria-hidden="true"/>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
-  <h3>{[me?.department,periodWords].filter(Boolean).join(" · ")}</h3>
+  <p data-no-print="">{t.reportNo}: <b>{number}</b></p>
+  <h2 data-no-print="" className={cx.sheetTitle}><FileText aria-hidden="true"/>{type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+typeName}</h2>
+  <h3 data-no-print="">{[departmentName(me?.department,lang),periodWords].filter(Boolean).join(" · ")}</h3>
   {kept.map((k,i)=><Fragment key={k}><h4>{i+1+". "+t[k]}</h4>{sections[k]()}</Fragment>)}
   <PrintFooter model={head} lang={lang} printedAt={showTime(d.now,{zone:true})} printedBy={me?.displayName??null}/>
  </div>;
@@ -190,14 +196,31 @@ export function OtherPrintout({kind,data:d,lang,innerRef}:{kind:"queue"|"hand";d
  const list=d.queue.rows.filter(e=>e.state!=="DONE");
  const who=usePatientIdentities(kind==="queue"?list.map(e=>e.patientId):d.wards.rows.map(w=>w.patientId));
  // These two sheets stay with the care team, so they carry the name: the drawing prints it on both.
- const patient=(id:string)=><><b>{who[id]?.name??"—"}</b><br/>{[recordNumber(id),who[id]&&!who[id].loading?rowFacts({administrativeSex:who[id].sex??null,ageYears:who[id].age},lang):""].filter(Boolean).join(" · ")}</>;
+ const patient=(id:string)=><><b>{who[id]?.name??"—"}</b><br/>{[recordNumber(id),who[id]&&!who[id].loading?rowFacts({administrativeSex:who[id].sex??null,ageYears:who[id].age,ageMonths:who[id].ageMonths,ageEstimated:who[id].ageEstimated},lang):""].filter(Boolean).join(" · ")}</>;
  const dx=(e:string)=>{const v=d.diagnoses[e];return v===undefined?"…":v==="unread"?t.unreadDiagnosis:v.length?v.join("; "):t.noDiagnosis;};
- return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-paper="" data-report-printout={kind}>
-  <style>{PAPER_CSS}</style>
+ const waits=(kind==="queue"?list:d.wards.rows).some(x=>!who[x.patientId]||who[x.patientId].loading===true)||kind==="hand"&&d.wards.rows.some(w=>d.diagnoses[w.encounterId]===undefined);
+ return <div ref={innerRef} className={cx.sheet+" mc-lh-paper"} data-report-printout={kind} data-waits={waits||undefined}>
   <PrintWatermark model={head}/><PrintLetterhead model={head} lang={lang}/>
-  <h2 className={cx.sheetTitle}>{kind==="queue"?<ListChecks aria-hidden="true"/>:<ClipboardList aria-hidden="true"/>}{kind==="queue"?t.today:t.handover}</h2><h3>{showTime(d.now,{zone:true})}</h3>
+  <h2 data-no-print="" className={cx.sheetTitle}>{kind==="queue"?<ListChecks aria-hidden="true"/>:<ClipboardList aria-hidden="true"/>}{kind==="queue"?t.today:t.handover}</h2><h3 data-no-print="">{showTime(d.now,{zone:true})}</h3>
   {kind==="queue"?(d.queue.ready?<PaperTable cols={[t.patient,t.reason,t.acuity]} none={t.noneWaiting} rows={list.map(e=>[patient(e.patientId),e.reason||"—",(lang==="fr"?e.priorityFr:e.priorityEn)||(e.emergency?t.urgent:t.notGiven)])}/>:<p>{t.unread}</p>)
    :d.wards.ready?<PaperTable cols={[t.bedCol,t.patient,t.diagnosisCol]} none={t.noWard} rows={d.wards.rows.map(w=>[w.place==="unread"||!w.place?t.unreadPlace:[w.place.ward,w.place.bed].filter(Boolean).join(" · "),patient(w.patientId),dx(w.encounterId)])}/>:<p>{t.unread}</p>}
   <PrintFooter model={head} lang={lang} printedAt={showTime(d.now,{zone:true})} printedBy={directory.find(d.me)?.displayName??null}/>
  </div>;
+}
+
+export type SheetCharts={compared:{title:string;head:[string,string,string,string];rows:string[][];note?:string};charts:ReportChart[]};
+/** The report as a paper, from the sheet above: the period and the key figures first, then its numbered sections; after the activity figures the comparison
+ *  with the period before and the charts, each drawn from its own numbers. The two signatures, the director's comments and the check code close it. */
+export function reportPaper(node:HTMLElement,{type,figures,periodWords,check,number,checkQr}:SheetInput,extra:SheetCharts&{checkLine:string},me:{displayName:string;department?:string|null}|null|undefined,lang:Lang):PrintDoc{
+ const t:W=TEXT[lang],name=REPORT_TYPES.find(x=>x[0]===type)![lang==="fr"?2:1],all=sectionsOf(node),at=all.findIndex(x=>"title" in x&&typeof x.title==="string"&&x.title.endsWith(". "+t.figures));
+ const code=(checkQr?`<div style="display:flex;gap:12px;align-items:center;padding:4px 0 8px"><img src="${checkQr}" alt="" width="64" height="64"><div>`:"<div><div>")+`<b>${t.checkCode}: ${check?check.slice(0,16):"—"}</b><br>${extra.checkLine}</div></div>`;
+ const more:Section[]=at<0?[]:[{type:"table",title:extra.compared.title,columns:extra.compared.head.map((label,i)=>i?{label,align:"right" as const}:label),rows:extra.compared.rows,note:extra.compared.note},...extra.charts.filter(c=>c.points.length).map(c=>({type:"chart" as const,...c}))];
+ return {kind:"report",title:type==="all"?t.consolidated:type==="gen"?t.generalTitle:t.sheetTitle+" · "+name,number,period:periodWords,meta:me?.department?[[lang==="fr"?"Service":"Department",departmentName(me.department,lang)]]:undefined,
+  sections:[...(at<0?[]:[{type:"figures" as const,items:figures.slice(0,4).map(f=>({label:f.label,value:f.value}))}]),...all.slice(0,at+1||undefined),...(at<0?[]:[...more,...all.slice(at+1)]),
+   {type:"facts",rows:[[t.comments.replace(/\s*:$/,""),{blank:true}],["",{blank:true}]],columns:1},{type:"drawing",html:code}],
+  signs:[{label:me?.displayName??t.doctor,hint:t.doctor},{label:t.director,hint:t.directorLine}],printedBy:me?.displayName,record:{kind:"ACTIVITY_REPORT",ref:number}};
+}
+/** The patient list of the day or the handover sheet as a paper. */
+export function printoutPaper(node:HTMLElement,kind:"queue"|"hand",now:Date,lang:Lang):PrintDoc{
+ return {kind:"list",title:kind==="queue"?TEXT[lang].today:TEXT[lang].handover,date:showTime(now,{zone:true}),sections:sectionsOf(node),orientation:"portrait",record:{kind:kind==="queue"?"PATIENT_LIST":"HANDOVER_SHEET"}};
 }

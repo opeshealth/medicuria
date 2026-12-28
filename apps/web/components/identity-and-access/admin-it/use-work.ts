@@ -10,8 +10,10 @@ export function useMayWork():(step:string)=>boolean{
  const statuses=useContext(ViewerAccess);
  return useCallback((step:string)=>mayWork(statuses,step),[statuses]);
 }
+/** The steps of this person; none when the service refuses the question (an answer, not a failure); null when it did not answer. */
 export async function readAuthorities():Promise<string[]|null>{
  const r=await access<{screens?:unknown}>("GET","my-authorities",{base:SCREENS});
+ if(!r.ok&&r.status===403)return [];
  return r.ok&&Array.isArray(r.data.screens)?r.data.screens.filter((x):x is string=>typeof x==="string"):null;
 }
 /** The steps this person may take with access rights (REQUEST, APPROVE, REVOKE): undefined until known, null when the service does not say. */

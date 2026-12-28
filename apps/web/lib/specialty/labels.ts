@@ -1,5 +1,7 @@
 /** EN/FR display text for the state and refusal codes M17 already returns. Display only:
  * no code is added, no decision is made here, and an unknown code is shown as it is, never hidden. */
+import {LOST_CODE} from "../answer-lost.ts";
+import {answerLostText} from "../clinical/server-message.ts";
 import {PAYMENT_REFUSALS} from "../payment-state.ts";
 export type Locale="en"|"fr";
 type Pair={en:string;fr:string};
@@ -84,6 +86,7 @@ export const REFUSAL_LABELS:Record<string,Pair>={
 };
 /** Text for a refusal. An unknown code keeps its code visible so support can trace it. */
 export function refusalText(code:string|null|undefined,lang:Locale):string{
+ if(code&&LOST_CODE.test(code))return answerLostText(lang);
  if(code&&Object.hasOwn(REFUSAL_LABELS,code))return REFUSAL_LABELS[code][lang];
  const shown=typeof code==="string"&&/^[a-z0-9_]{1,80}$/.test(code)?code:"unknown";
  return (lang==="fr"?"Demande refusée (code : ":"Request refused (code: ")+shown+")";

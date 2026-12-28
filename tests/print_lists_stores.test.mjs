@@ -27,17 +27,17 @@ test("a list is read to its last page, a row that moved to the next page is kept
 });
 test("all stock: categories, French names and accents, unknown value left empty, total of the recorded values",()=>{
  const en=L.stockSheet(items,balances,bins,"en",clock),fr=L.stockSheet(items,balances,bins,"fr",clock);
- assert.deepEqual(heads(en),["Code","Item","Unit","Quantity","Reserved","On hold","Available","Location","Value of available stock","State"]);
+ assert.deepEqual(heads(en),["Code","Item","Unit","Quantity","Reserved","On hold","Available","Location","Value of stock on hand","State"]);
  assert.deepEqual(en.sections.map(s=>s.title),["General supplies","Stationery"]);assert.deepEqual(fr.sections.map(s=>s.title),["Fournitures générales","Papeterie"]);
  assert.deepEqual(en.sections[0].rows.map(r=>r[1]),["Bucket","Éponge","Zinc plate"]);
  assert.deepEqual(row(en,1),["GEN-001","Paper A4","piece",50,5,0,"45","Main store: A-01","112\u202f500\u00a0XAF","In stock"]);
  assert.deepEqual(row(en,0,1).slice(6),["0",null,null,"Out of stock"]);assert.equal(text(fr.sections[0].rows[0][9]),"Stock bas");
- assert.equal(fr.sections[1].rows[0][1],"Papier A4");assert.equal(fact(en,"Value of available stock"),"112\u202f500\u00a0XAF");
+ assert.equal(fr.sections[1].rows[0][1],"Papier A4");assert.equal(fact(en,"Value of stock on hand"),"112\u202f500\u00a0XAF");
  assert.ok(en.notes.some(x=>x.includes("not in the total value: 2 item(s)")));assert.ok(en.notes.some(x=>x.includes("not printed: 1")));
  const bare=L.stockSheet(items.map(r=>({...r,weightedAvgMinor:null,costCurrency:null})),null,null,"en",clock);
- assert.ok(!heads(bare).includes("Value of available stock"));assert.ok(bare.notes.some(x=>x.includes("locations could not be read")));
+ assert.ok(!heads(bare).includes("Value of stock on hand"));assert.ok(bare.notes.some(x=>x.includes("locations could not be read")));
  const two=L.stockSheet([items[0],item(6,{available:1,weightedAvgMinor:"150",costCurrency:"EUR",stockValueMinor:"150"})],[],[],"en",clock);
- assert.equal(fact(two,"Value of available stock"),"1.50\u00a0EUR · 112\u202f500\u00a0XAF","currencies are never added together");
+ assert.equal(fact(two,"Value of stock on hand"),"1.50\u00a0EUR · 112\u202f500\u00a0XAF","currencies are never added together");
 });
 test("batches: only those in stock, expiry against the hospital's day and warning period",()=>{
  const en=L.batchSheet(balances,items,bins,30,"en",clock);
@@ -114,10 +114,10 @@ test("open orders: refused, cancelled and closed ones are out; late and part rec
 });
 test("requests waiting: by step, most urgent first, department names or the code in plain words",()=>{
  const r=(no,status,o={})=>({requestNo:no,unitCode:"WARD_A",status,priority:"ROUTINE",neededBy:"2026-12-30",requestedBy:ID(1),createdAt:"2026-12-20 08:00:00+00",submittedAt:"2026-12-20 08:00:00+00",firstTitle:"Paper",lineCount:3,backOrderQuantity:0,...o});
- const rows=[r("REQ-0001","SUBMITTED"),r("REQ-0002","SUBMITTED",{priority:"EMERGENCY",neededBy:"2026-12-22",lineCount:1}),r("REQ-0003","APPROVED"),r("REQ-0004","ISSUED")];
+ const rows=[r("REQ-0001","SUBMITTED"),r("REQ-0002","SUBMITTED",{priority:"EMERGENCY",neededBy:"2026-12-22",lineCount:1}),r("REQ-0003","APPROVED"),r("REQ-0004","ISSUED"),r("REQ-0005","PART_ISSUED")];
  const fr=L.requestSheet(rows,[{unitCode:"WARD_A",en:"Ward A",fr:"Salle A",members:[]}],"fr",clock);
  assert.deepEqual(row(fr,0),["REQ-0002","Salle A","Paper","Urgence","20/12/2026","22/12/2026 (dépassé)"]);assert.deepEqual(row(fr,0,1),["REQ-0001","Salle A","Paper et 2 autres","Normal","20/12/2026","30/12/2026"]);
- assert.equal(fact(fr,"Demandes en attente"),"3");assert.equal(L.requestSheet(rows,null,"en",clock).sections[0].rows[0][1],"Ward a");
+ assert.equal(fact(fr,"Demandes en attente"),"4","the rest still owed is served by the store; an issued request is not");assert.equal(L.requestSheet(rows,null,"en",clock).sections[0].rows[0][1],"Ward a");
 });
 test("empty answers give empty sheets, every sheet has both languages, class names follow the shared list",()=>{
  for(const l of ["en","fr"])for(const s of [L.stockSheet([],[],[],l,clock),L.batchSheet([],[],[],90,l,clock),L.reorderSheet([],[],null,l,clock),L.expirySheet([],[],90,l,clock),L.countSheet([],[],[],"all","all",l,clock),L.catalogueSheet([],l,clock),L.placesSheet([],[],l,clock),L.supplierSheet([],l,clock),L.receiptSheet([],"2026-12",l,clock),L.movementSheet([],[],"2026-12",l,clock),L.orderSheet([],l,clock),L.requestSheet([],[],l,clock)]){

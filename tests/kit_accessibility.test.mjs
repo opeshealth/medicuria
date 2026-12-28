@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../apps/web/'+p,import.meta.url),'utf8');
-const kit=read('components/dashboards/kit/Kit.tsx'),form=read('components/dashboards/kit/Form.tsx'),css=read('components/dashboards/kit/kit.module.css'),globals=read('app/globals.css');
+const kit=read('components/dashboards/kit/Kit.tsx'),form=read('components/dashboards/kit/Form.tsx'),css=read('components/dashboards/kit/kit.module.css'),sheet=read('app/globals.css'),globals=sheet.replace(/var\((--light-[a-z-]+)\)/g,(_,name)=>sheet.match(new RegExp(name+":(#[0-9A-F]{6})"))[1]); // The tokens read the colour list at the top of globals.css (--light-danger and the others).
 const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
 const ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((m,n)=>n-m);return(x+.05)/(y+.05)};
 const token=n=>globals.match(new RegExp('--'+n+':(#[0-9A-Fa-f]{6})'))[1];
@@ -167,5 +167,5 @@ test('L-05: a page the role may not open returns to My work with the ?refused=1 
  for(const p of entries)assert.doesNotMatch(read(p),/statuses|access|role/,p+' must stay a plain entry forward, not a refusal');
  assert.match(read('components/record-detail/guard.ts'),/redirect\("\/workforce\?refused=1"\)/);
  assert.match(read('app/workforce/page.tsx'),/refused=\{query\.refused==="1"\}/);
- assert.match(read('components/app-shell/ModuleHome.tsx'),/\{refused&&<p className=\{styles\.refusedNotice\} role="status" data-refused-notice><ShieldCheck aria-hidden="true"\/>\{t\.refused\}<\/p>\}/);
+ assert.match(read('components/app-shell/ModuleHome.tsx'),/\{refused&&!state\.rightsLate&&<p className=\{styles\.refusedNotice\} role="status" data-refused-notice><ShieldCheck aria-hidden="true"\/>\{t\.refused\}<\/p>\}/);
 });

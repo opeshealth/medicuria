@@ -9,6 +9,7 @@ import {useCallback,useEffect,useRef,useState,type ReactNode} from "react";
 import {Activity,AlertTriangle,ArrowLeft,ArrowRight,Check,CheckCircle2,Circle,ClipboardCheck,ClipboardList,Clock,Droplet,FlaskConical,Gauge,HeartPulse,PenLine,Pill,Plus,Radiation,RefreshCw,Save,
  Send,ShieldCheck,Stethoscope,Thermometer,Undo2,Weight,Wind,X,type LucideIcon} from "lucide-react";
 import {call} from "../../lib/content/client";
+import {fetchTwice} from "../../lib/read-again.mjs";
 import {api as bloodApi} from "../../lib/blood-bank/client";
 import {showTime} from "../../lib/facility-profile";
 import {stateLabel} from "../../lib/clinical/server-message";
@@ -26,7 +27,7 @@ import {icd10Words} from "./use-icd10";
 import type {VisitNoteDesk} from "./use-visit-note";
 
 type Lang="en"|"fr";
-type Tone="good"|"warning"|"urgent";
+type Tone="critical"|"good"|"warning"|"urgent";
 /** One request of this visit with where it stands; `view` opens its result or report. */
 export type RequestLine={key:string;what:string;state:string;tone?:Tone;result?:string;view?:ReactNode};
 export type VitalTile={key:string;label:string;value:string|null;unit:string;at:string;abnormal:boolean;critical:boolean;/** Not all readings of this sign could be read: said in words, never shown as a value or as none. */unread?:boolean;/** How it was measured, shown under the value: "on oxygen". */note?:string};
@@ -37,7 +38,7 @@ const T={
  en:{triage:"Triage",vitals:"Vital signs",record:"Record",safety:"Safety and background",note:"History and examination",dx:"Diagnosis and plan",rx:"Prescription",lab:"Laboratory",img:"Imaging",blood:"Blood",
   history:"History — starts from the triage answers",exam:"Examination findings",plan:"Plan and advice to the patient",more:"Title and assessment",
   findDx:"Search diagnosis (ICD-10)…",findRx:"Search medicines…",findLab:"Search laboratory tests…",findImg:"Search scans and X-rays…",findBlood:"Order blood or cross-match…",
-  noMatch:"Nothing matches.",noExams:"No examination is set up for this hospital yet. Ask the administrator, or write it in the full form.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
+  noMatch:"Nothing matches.",noMeds:"No medicine is approved in the hospital’s list yet. Ask the pharmacist to add it.",noLabs:"No test is approved in the laboratory’s list yet. Ask the laboratory manager to add it.",noExams:"No examination is set up for this hospital yet. Ask the administrator, or write it in the full form.",otherDx:"Other diagnosis: type its code",fullForm:"Open the full form",reading:"Reading the list…",unread:"The list could not be read. This does not mean it is empty.",
   certainty:"Certainty",CONFIRMED:"Confirmed",PROVISIONAL:"Provisional",SUSPECTED:"Suspected",recordDx:"Record",remove:"Remove",chosen:"{n} chosen",
   question:"Question for the radiologist",bloodNote:"The blood bank reserves the units after the cross-match.",send:"Send requests",send1:"Send 1 request",sendN:"Send {n} requests",
   sendNone:"Choose a test, a scan or a blood product first.",needsForm:"The imaging request opens for its safety questions.",
@@ -52,7 +53,7 @@ const T={
  fr:{triage:"Triage",vitals:"Constantes",record:"Saisir",safety:"Sécurité et antécédents",note:"Anamnèse et examen",dx:"Diagnostic et conduite à tenir",rx:"Ordonnance",lab:"Laboratoire",img:"Imagerie",blood:"Sang",
   history:"Anamnèse — part des réponses du triage",exam:"Résultats de l’examen clinique",plan:"Conduite à tenir et conseils au patient",more:"Titre et évaluation",
   findDx:"Rechercher un diagnostic (CIM-10)…",findRx:"Rechercher des médicaments…",findLab:"Rechercher des analyses…",findImg:"Rechercher des examens et radiographies…",findBlood:"Commander du sang ou une épreuve de compatibilité…",
-  noMatch:"Aucune correspondance.",noExams:"Aucun examen n’est encore configuré pour cet hôpital. Demandez à l’administrateur, ou écrivez-le dans le formulaire complet.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
+  noMatch:"Aucune correspondance.",noMeds:"Aucun médicament n’est encore approuvé dans la liste de l’hôpital. Demandez au pharmacien de l’ajouter.",noLabs:"Aucune analyse n’est encore approuvée dans la liste du laboratoire. Demandez au responsable du laboratoire de l’ajouter.",noExams:"Aucun examen n’est encore configuré pour cet hôpital. Demandez à l’administrateur, ou écrivez-le dans le formulaire complet.",otherDx:"Autre diagnostic : saisir son code",fullForm:"Ouvrir le formulaire complet",reading:"Lecture de la liste…",unread:"La liste n’a pas pu être lue. Cela ne signifie pas qu’elle est vide.",
   certainty:"Certitude",CONFIRMED:"Confirmé",PROVISIONAL:"Provisoire",SUSPECTED:"Suspecté",recordDx:"Enregistrer",remove:"Retirer",chosen:"{n} choisi(s)",
   question:"Question au radiologue",bloodNote:"La banque de sang réserve les poches après l’épreuve de compatibilité.",send:"Envoyer les demandes",send1:"Envoyer 1 demande",sendN:"Envoyer {n} demandes",
   sendNone:"Choisissez d’abord une analyse, un examen ou un produit sanguin.",needsForm:"La demande d’imagerie s’ouvre pour ses questions de sécurité.",
@@ -80,7 +81,7 @@ function Sent({of,none}:{of:Lines;none?:string}){
  if("say" in of)return <div className="cv1-say">{of.say}</div>;
  if(!of.lines.length)return none?<p className="cv1-muted">{none}</p>:null;
  return <ul className="cv1-lines">{of.lines.map(r=><li key={r.key} data-tone={r.tone}><span className="cv1-line-name">{r.what}</span>
-  <span className="cv1-state" data-tone={r.tone??"wait"}>{r.tone==="urgent"?<AlertTriangle aria-hidden="true"/>:r.tone?<Check aria-hidden="true"/>:<Clock aria-hidden="true"/>}{r.result??r.state}</span>{r.view}</li>)}</ul>;
+  <span className="cv1-state" data-tone={r.tone??"wait"}>{r.tone==="urgent"||r.tone==="critical"?<AlertTriangle aria-hidden="true"/>:r.tone?<Check aria-hidden="true"/>:<Clock aria-hidden="true"/>}{r.result??r.state}</span>{r.view}</li>)}</ul>;
 }
 /** Chosen and not sent yet, with the way to take it back. */
 function Chosen({items,icon:Icon,remove}:{items:{id:string;label:string}[];icon:LucideIcon;remove:(id:string)=>[string,()=>void]}){
@@ -108,18 +109,18 @@ export function ConsultationOnePage(p:OnePageProps){
  const say=(ok:boolean,msg:string)=>setSaid({ok,msg});
 
  // The approved medicines, searched on the server as the words change.
- const [meds,setMeds]=useState<Formulary[]|"reading"|"failed">("reading"),medRun=useRef(0),medTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const [meds,setMeds]=useState<Formulary[]|"reading"|"failed">("reading"),medRun=useRef(0),medWords=useRef(""),medTimer=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const findMeds=useCallback((q:string)=>{
-  clearTimeout(medTimer.current);const run=++medRun.current;
-  medTimer.current=setTimeout(()=>{void fetch("/api/content/proxy/formulary?status=APPROVED&size=100"+(q.trim()?"&q="+encodeURIComponent(q.trim()):""),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
-   .then(r=>r.ok?r.json():null).catch(()=>null).then((v:{items?:Formulary[]}|null)=>{if(run===medRun.current)setMeds(Array.isArray(v?.items)?v.items:"failed");});},q?300:0);
+  clearTimeout(medTimer.current);const run=++medRun.current;medWords.current=q.trim();
+  medTimer.current=setTimeout(()=>{void fetchTwice("/api/content/proxy/formulary?status=APPROVED&size=100"+(q.trim()?"&q="+encodeURIComponent(q.trim()):""),{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"}})
+   .then(r=>{const v=r.status===200?r.body as {items?:Formulary[]}|null:null;if(run===medRun.current)setMeds(Array.isArray(v?.items)?v.items:"failed");});},q?300:0);
  },[]);
  useEffect(()=>()=>{medRun.current++;clearTimeout(medTimer.current);},[]);
  // The examinations this hospital offers.
- const [exams,setExams]=useState<OfferedExam[]|"reading"|"failed">("reading");
+ const [exams,setExams]=useState<OfferedExam[]|"reading"|"failed">("reading"),[examTurn,setExamTurn]=useState(0);
  useEffect(()=>{const c=new AbortController();
   void call<{items:OfferedExam[]}>("GET","stock-list/imaging/offered",{signal:c.signal}).then(r=>{if(!c.signal.aborted)setExams(r.ok&&Array.isArray(r.data?.items)?r.data.items:"failed");});
-  return()=>c.abort();},[]);
+  return()=>c.abort();},[examTurn]);
  const examName=(e:OfferedExam)=>lang==="fr"&&e.examFr?e.examFr:e.examEn;
  // Blood already asked for this patient, from the blood bank itself.
  const bloodOn=useModuleOn("M15"),[blood,setBlood]=useState<Lines>({say:t.reading}),bloodOffer=useBloodOptions(),products=bloodProducts(lang),{patientId,bloodTurn}=p;
@@ -175,7 +176,9 @@ export function ConsultationOnePage(p:OnePageProps){
  const area=(field:NoteField,label:string,size:"h"|"p"|"s")=><textarea className="cv1-area" data-size={size} data-note-field={field} aria-label={label} placeholder={label} maxLength={NOTE_LIMITS[field]}
   readOnly={s.phase==="loading"||s.phase==="signed"||s.signing} value={s.fields[field]} onChange={e=>note.set({[field]:e.target.value})} onBlur={()=>{if(s.dirty&&s.phase!=="conflict")void note.flush();}}/>;
  const formLink=(kind:Exclude<DrawerKind,null>,word:string)=><button type="button" className="cv1-link" data-open-drawer={kind} onClick={()=>p.openForm(kind)}><Plus aria-hidden="true"/>{word}</button>;
- const listState=(v:unknown)=>v==="reading"||v===null?t.reading:v==="failed"?t.unread:undefined;
+ // A list that could not be read offers a second read on the spot; it never stays unread for the whole visit.
+ const listState=(v:unknown,again?:()=>void)=>v==="reading"||v===null?t.reading:v!=="failed"?undefined:!again?t.unread
+  :<>{t.unread} <button type="button" className="cv1-link" onClick={again}><RefreshCw aria-hidden="true"/>{t.retry}</button></>;
  const count=(n:number)=>n?<span className="cv1-muted">{t.chosen.replace("{n}",String(n))}</span>:null;
 
  const triage=<Box n="1" icon={ClipboardCheck} title={t.triage} card="triage">{p.triage}</Box>;
@@ -198,19 +201,19 @@ export function ConsultationOnePage(p:OnePageProps){
    <button type="button" className="cv1-x" aria-label={t.remove+" "+desk.dx.display} onClick={()=>desk.dx.choose("","")}><X aria-hidden="true"/></button></div>}
   <Sent of={p.diagnoses}/>{area("plan",t.plan,"p")}</Box>;
  const prescription=<Box n="4" icon={Pill} title={t.rx} card="rx">
-  <SearchPick name="rx" label={t.findRx} icon={Pill} empty={t.noMatch} filter={false} onQuery={findMeds} state={listState(meds)}
+  <SearchPick name="rx" label={t.findRx} icon={Pill} empty={medWords.current?t.noMatch:t.noMeds} filter={false} onQuery={findMeds} state={listState(meds,()=>{setMeds("reading");findMeds(medWords.current);})}
    options={Array.isArray(meds)?meds.map(m=>({id:m.id,label:m.productDisplayEn??m.productCode,detail:[sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · ")})):[]}
    onPick={id=>{const m=Array.isArray(meds)?meds.find(x=>x.id===id):undefined;if(m){desk.rx.choose(m.id,String(m.versionNo),m.formulation,[m.productDisplayEn??m.productCode,sellingUnitLabel(m.formulation,lang),routeWords(m.route,lang)].filter(Boolean).join(" · "));p.openForm("rx");}}} more={formLink("rx",t.fullForm)}/>
   <Sent of={p.prescriptions} none={t.noneRx}/></Box>;
  const catalog=desk.lab.catalog,labName=(code:string)=>Array.isArray(catalog)?catalog.find(x=>x.testCode===code)?.display||stateLabel(code,lang):stateLabel(code,lang);
  const laboratory=<Box n="5" icon={FlaskConical} title={t.lab} card="lab" extra={count(labs)}>
-  <SearchPick name="lab" label={t.findLab} icon={FlaskConical} empty={t.noMatch} stayOpen state={listState(catalog)}
+  <SearchPick name="lab" label={t.findLab} icon={FlaskConical} empty={Array.isArray(catalog)&&!catalog.length?t.noLabs:t.noMatch} stayOpen state={listState(catalog,desk.lab.retry)}
    options={Array.isArray(catalog)?catalog.map(x=>({id:x.testCode,label:labName(x.testCode),group:x.specimenTypeCode?stateLabel(x.specimenTypeCode,lang):undefined,chosen:desk.lab.selected.includes(x.testCode)})).sort((a,b)=>(a.group??"").localeCompare(b.group??"")):[]}
    onPick={desk.lab.toggle} more={formLink("lab",t.fullForm)}/>
   <Chosen items={desk.lab.selected.map(id=>({id,label:labName(id)}))} icon={FlaskConical} remove={id=>[t.remove,()=>desk.lab.toggle(id)]}/>
   <Sent of={p.labs} none={labs?undefined:t.none}/></Box>;
  const imaging=<Box n="6" icon={Radiation} title={t.img} card="img" extra={count(scans)}>
-  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={/* An empty list is not a wrong word: say so. */Array.isArray(exams)&&!exams.length?t.noExams:t.noMatch} state={listState(exams)}
+  <SearchPick name="img" label={t.findImg} icon={Radiation} empty={/* An empty list is not a wrong word: say so. */Array.isArray(exams)&&!exams.length?t.noExams:t.noMatch} state={listState(exams,()=>{setExams("reading");setExamTurn(n=>n+1);})}
    options={Array.isArray(exams)?[...exams].sort((a,b)=>a.modality.localeCompare(b.modality)).map(e=>({id:e.refCode,label:examName(e),group:e.modality,chosen:desk.img.exam?.exam.refCode===e.refCode})):[]}
    onPick={id=>{const e=Array.isArray(exams)?exams.find(x=>x.refCode===id):undefined;if(e){desk.img.choose({exam:e,display:examName(e)});p.openForm("img");}}} more={formLink("img",t.fullForm)}/>
   {desk.img.exam&&<><Chosen items={[{id:desk.img.exam.exam.refCode,label:desk.img.exam.display}]} icon={Radiation} remove={()=>[t.remove,()=>desk.img.choose(null)]}/>

@@ -91,7 +91,7 @@ const ADAPTERS:Record<string,Adapter>={
  adjustments:{path:"periods",load:latestPeriodAdjustments,map:x=>{const r=base(x,remap({REQUESTED:"SUBMITTED"})(x.status));r.f={kind:s(x.kind),period:s(x._period),value:s(x.amount),reason:s(x.reason)};return r;}},
  contracts:{path:"contracts",map:x=>{const r=base({...x,createdAt:x.effectiveFrom},contractStatus(x));
   r.f={type:s(x.payBasis),from:day(x.effectiveFrom),to:day(x.effectiveTo),base:x.baseAmount===undefined?"":[s(x.baseAmount),s(x.currency)].filter(Boolean).join(" "),probation:"",hours:""};return r;}},
- "id-cards":{path:"badges",map:x=>{const r=base({...x,createdAt:x.issuedAt},s(x.status));r.f={why:""};return r;}},
+ "id-cards":{path:"badges",map:x=>{const r=base({...x,createdAt:x.cardStatus==="ACTIVE"&&s(x.cardIssuedAt)>s(x.issuedAt)?x.cardIssuedAt:x.issuedAt},s(x.status));r.f={why:""};return r;}},
  cover:{path:"roster-revisions",map:x=>{const r=base({...x,createdAt:x.createdAt},remap({DRAFT:"SUBMITTED",SUBMITTED:"SUBMITTED",PUBLISHED:"APPROVED",SUPERSEDED:"APPROVED"})(x.status));
   r.f={date:day(x.periodStart),shift:[s(x.departmentCode),x.revision?"rev. "+s(x.revision):""].filter(Boolean).join(" · "),by:"",why:s(x.reviewNote)};return r;}},
  "attendance-imports":{path:"attendance/imports",map:x=>{const n=Number(x.records)||0,ok=Number(x.approved)||0;const r=base({...x,createdAt:x.importedAt},n>0&&ok===n?"APPLIED":"UPLOADED");
@@ -183,6 +183,8 @@ export const WRITES:Record<string,string[]>={leave:["create","head","hr","reject
 /** Lists that not every person of the HR pages may read, with the right each one needs. */
 const NEEDS:Record<string,ReadName>={attendance:"hrAttendance","attendance-imports":"hrAttendanceImports",profile:"hrProfileReviews","account-links":"hrProfileReviews",
  visitors:"hrVisitors",stock:"stockRequests",access:"accessRequests"};
+/** The right a list needs, when the shell knows it. */
+export const readOfList=(key:string):ReadName|undefined=>NEEDS[key];
 /** False when the job is known not to hold the right to this list: it is then neither asked nor counted. */
 export const mayReadList=(key:string)=>!NEEDS[key]||mayRead(NEEDS[key]);
 

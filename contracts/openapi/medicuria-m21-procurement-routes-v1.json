@@ -725,6 +725,220 @@
     }
    }
   },
+  "/api/v1/operations/M21/procurement/office/suppliers/{supplierId}/supplied": {
+   "get": {
+    "operationId": "ProcurementOfficeApi_get_suppliers_supplierid_supplied",
+    "tags": [
+     "ProcurementOfficeApi"
+    ],
+    "security": [
+     {
+      "hospitalWorkforceBearer": []
+     }
+    ],
+    "x-java-controller": "ProcurementOfficeApi",
+    "x-scope-policy": "Live OIDC JWT and independently authoritative workforce grant; PostgreSQL hospital-cell/facility RLS",
+    "x-parity-level": "routes, methods and request DTO field shapes; response bodies are JSON objects/arrays documented by the Java service",
+    "responses": {
+     "200": {
+      "description": "What this supplier has delivered or quoted, at most 200 rows in each list, newest first. Rejected and cancelled orders are left out of products.",
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "supplierId": {
+           "type": "string",
+           "format": "uuid"
+          },
+          "products": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "One row for each product and currency, from its latest order.",
+           "items": {
+            "type": "object",
+            "properties": {
+             "stockItemId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid",
+              "description": "Null when the order line names no stock item; the written description then stands for the product."
+             },
+             "description": {
+              "type": "string"
+             },
+             "unit": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "lastQuantity": {
+              "type": "number"
+             },
+             "lastPriceMinor": {
+              "type": [
+               "integer",
+               "null"
+              ]
+             },
+             "currency": {
+              "type": "string"
+             },
+             "orderedAt": {
+              "type": "string"
+             },
+             "purchaseRef": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "itemId": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The purchase file of the latest order."
+             },
+             "orders": {
+              "type": "integer",
+              "description": "How many order lines named this product."
+             }
+            }
+           }
+          },
+          "quotations": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "Quotations of this supplier.",
+           "items": {
+            "type": "object",
+            "properties": {
+             "itemId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "quoteRef": {
+              "type": "string"
+             },
+             "title": {
+              "type": [
+               "string",
+               "null"
+              ]
+             },
+             "amountMinor": {
+              "type": "integer"
+             },
+             "currency": {
+              "type": "string"
+             },
+             "validUntil": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date"
+             },
+             "expired": {
+              "type": [
+               "boolean",
+               "null"
+              ],
+              "description": "By the hospital's date."
+             },
+             "recordedAt": {
+              "type": "string"
+             },
+             "ordered": {
+              "type": "boolean",
+              "description": "An order was placed with this supplier on the same purchase file."
+             }
+            }
+           }
+          },
+          "batches": {
+           "type": "array",
+           "maxItems": 200,
+           "description": "Batches received from this supplier.",
+           "items": {
+            "type": "object",
+            "properties": {
+             "lot": {
+              "type": "string"
+             },
+             "description": {
+              "type": "string"
+             },
+             "stockItemId": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "uuid"
+             },
+             "expiryDate": {
+              "type": [
+               "string",
+               "null"
+              ],
+              "format": "date"
+             },
+             "accepted": {
+              "type": "number"
+             },
+             "receiptRef": {
+              "type": "string"
+             },
+             "itemId": {
+              "type": "string",
+              "format": "uuid"
+             },
+             "receivedAt": {
+              "type": "string"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     "400": {
+      "description": "Malformed."
+     },
+     "401": {
+      "description": "Unauthenticated."
+     },
+     "403": {
+      "description": "Forbidden."
+     },
+     "404": {
+      "description": "Not found (supplier_not_found). A supplier without orders or quotations gives empty lists, not this refusal."
+     },
+     "409": {
+      "description": "Conflict."
+     },
+     "422": {
+      "description": "Unprocessable."
+     }
+    },
+    "x-java-service-method": "service.suppliedBy",
+    "parameters": [
+     {
+      "name": "supplierId",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "x-required-permission": "m21:read"
+   }
+  },
   "/api/v1/operations/M21/procurement/office/supplier-returns": {
    "get": {
     "operationId": "ProcurementOfficeApi_get_supplier_returns",

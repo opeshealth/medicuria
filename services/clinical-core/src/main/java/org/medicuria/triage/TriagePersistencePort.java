@@ -23,6 +23,11 @@ public interface TriagePersistencePort {
   void saveReceipt(Scope scope,Receipt receipt);
  }
  <T> T transaction(Function<Unit,T> work);
+ /**
+  * For work that only reads: all of it sees one moment, and nothing can be written. A list reads every open patient in its own transaction, so such a
+  * transaction must cost no write to the disk. Defaults to an ordinary transaction.
+  */
+ default <T> T reading(Function<Unit,T> work){return transaction(work);}
  /** Marks cases a list read found finished as not open (V219), only if unchanged since read. Best effort; default: nothing. */
  default void settleOpenWork(java.util.Collection<TriageCase> finished){}
  /** Same transaction, but also hands the caller the SAME JDBC connection so another reviewed M01 write set can join it (M03 emergency intake). Implementors without a shared connection refuse. */

@@ -1,5 +1,5 @@
 "use client";
-import {IdCard} from "lucide-react";
+import {IdCard,KeyRound} from "lucide-react";
 import {useEffect,useState} from "react";
 import {parseOwnStaffId} from "../../lib/identity-and-access/sign-ins.mjs";
 import {COPY} from "./profile-ui";
@@ -20,6 +20,8 @@ export function OwnStaffId({lang}:{lang:Lang}){
  },[]);
  return id?<section className={styles.identity} aria-label={COPY[lang].staffNumber} data-own-staff-id>
   <IdCard aria-hidden="true" className="icon-md"/>
-  <div><p className={styles.staffId}>{COPY[lang].staffNumber}: {id}</p></div>
+  <div><p className={styles.staffId}>{COPY[lang].staffNumber}: {id}</p>
+   {/* The PIN belongs to the sign-in, not to the staff file: it can be changed before the file is linked. */}
+   <p><a className="button-secondary" href="/staff-signin/change-pin"><KeyRound aria-hidden="true"/>{COPY[lang].changePin}</a></p></div>
  </section>:null;
 }

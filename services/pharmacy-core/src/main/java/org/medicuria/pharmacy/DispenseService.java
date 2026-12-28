@@ -113,6 +113,9 @@ public class DispenseService {
  static final Set<String> COUNSELLING_CASES=Set.of("NEW_MEDICINE","CONTROLLED","NONE"),DEFAULT_COUNSELLING=Set.of("NEW_MEDICINE","CONTROLLED");
  /** Orders of one patient that arrive within this time share a prescription number (display only). 0 gives every medicine its own number. */
  static final int DEFAULT_PRESCRIPTION_GROUP_MINUTES=60;
+ /** How many days before its expiry date a batch is shown as expiring soon. Default 90. */
+ public static final String MEDICINE_EXPIRY_WARNING_DAYS="MEDICINE_EXPIRY_WARNING_DAYS";
+ static final int DEFAULT_EXPIRY_WARNING_DAYS=90;
  /** Which medicines need a second, different person before the release. Default as drawn (5-pharmacy.html): controlled medicines. ALL adds every medicine; a controlled one always needs it. */
  static final Set<String> SECOND_CHECK_SCOPES=Set.of("CONTROLLED","ALL");
  /** Does the hospital ask a second person for every medicine, not only for those that need a witness? */

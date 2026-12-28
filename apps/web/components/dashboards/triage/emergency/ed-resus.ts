@@ -6,7 +6,8 @@
  * a lost reply never adds an entry twice. Entries are only added: a correction is a new entry.
  */
 import {useCallback,useEffect,useRef,useState} from "react";
-import {csrfHeader} from "../../../../lib/clinical-bff";
+import {withConsentUnanswered} from "../../../../lib/triage/consent-unanswered.mjs";
+import {sendSave} from "../../../../lib/answer-lost";
 import {uuidV4} from "../../../../lib/uuid";
 
 export type ResusEntry={entryId:string;seq:number;at:string;by:string;kind:string;note:string};
@@ -18,9 +19,14 @@ export type ResusRead=ResusRecord|null|"denied"|"unavailable"|undefined;
 const base="/api/clinical/triage/emergency/";
 type Res<T>={ok:true;data:T}|{ok:false;status:number;code:string};
 async function call<T>(method:"GET"|"POST",path:string,body?:unknown):Promise<Res<T>>{
+ if(method==="POST"){
+  // A lost answer may be saved: it gets its own code, and the next press is the same command with the time of the first one (lib/answer-lost.ts).
+  const r=await sendSave<T>("resuscitation",base+path,{body,key:String((body as {commandId?:unknown}|undefined)?.commandId??""),noKeyHeader:true});
+  return r.ok?{ok:true,data:r.data}:{ok:false,status:r.status,code:r.code};
+ }
  try{
   const res=await fetch(base+path,{method,credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{Accept:"application/json",...(method==="POST"?{"Content-Type":"application/json",...csrfHeader()}:{})},body:method==="POST"?JSON.stringify(body):undefined});
+   headers:{Accept:"application/json"}});
   let value:unknown=null;try{value=await res.json();}catch{value=null;}
   if(res.ok)return {ok:true,data:value as T};
   const v=value as {code?:unknown}|null;
@@ -43,16 +49,20 @@ export function useResus(caseId:string|null){
  return {rec,reload,setRec};
 }
 
+const LIST_AGAIN="ed-resuscitations-again";
+/** "Try again" under the department list. */
+export const reloadResusList=()=>{if(typeof window!=="undefined")window.dispatchEvent(new Event(LIST_AGAIN));};
 /** The department list (running first in the server's order). undefined while loading. */
 export function useResusList(enabled:boolean){
  const [list,setList]=useState<ResusRecord[]|"denied"|"unavailable"|undefined>(undefined);
  useEffect(()=>{
   if(!enabled){setList(undefined);return;}
   let live=true;
-  const read=()=>void call<{resuscitations:ResusRecord[]}>("GET","resuscitations").then(r=>{if(live)setList(r.ok&&Array.isArray(r.data.resuscitations)?r.data.resuscitations:r.ok?"unavailable":failed(r));});
+  const read=()=>void call<{resuscitations:ResusRecord[]}>("GET","resuscitations").then(r=>{if(live)setList(r.ok&&Array.isArray(r.data.resuscitations)?withConsentUnanswered(r.data.resuscitations,r.data):r.ok?"unavailable":failed(r));});
   read();
   const id=window.setInterval(()=>{if(document.visibilityState!=="hidden")read();},30000);
-  return ()=>{live=false;window.clearInterval(id);};
+  window.addEventListener(LIST_AGAIN,read);
+  return ()=>{live=false;window.clearInterval(id);window.removeEventListener(LIST_AGAIN,read);};
  },[enabled]);
  return list;
 }

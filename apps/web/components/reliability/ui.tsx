@@ -1,5 +1,6 @@
 "use client";
 /** Shared parts of the reliability screens (M40): frame, states, badges, pages and rights. Refused, failed and empty are three different messages. */
+import {areaTone,type AreaTone} from "../../lib/status-colours";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
@@ -102,22 +103,15 @@ export function Notice({children}:{children:ReactNode}){
  return <div className={`${styles.banner} ${styles.bannerOk}`} role="status">{children}</div>;
 }
 
-type Tone="info"|"ok"|"warn"|"danger"|"neutral";
-const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",neutral:undefined};
+type Tone=AreaTone;
+const KIT_TONE:Record<Tone,KitTone|undefined>={info:"info",ok:"good",warn:"warning",danger:"urgent",critical:"critical",neutral:undefined};
 /** A state in words; the colour only supports the word. */
 export function Badge({tone,children}:{tone:Tone;children:ReactNode}){
  return <KitBadge tone={KIT_TONE[tone]}>{children}</KitBadge>;
 }
 /** Colour of a state. An unknown state gets the neutral colour and is never shown as good. */
-export function toneFor(status:string|null|undefined):Tone{
- switch(status){
-  case "OK":case "SUCCEEDED":case "READY":case "APPROVED":case "VERIFIED":case "HEALTHY":case "PASS":case "RESOLVED":case "REOPENED":return "ok";
-  case "QUEUED":case "REQUESTED":case "PENDING":case "RUNNING":case "DRAFT":case "OPEN":case "PLANNED":case "RECORDED":case "INFO":case "DEBUG":return "info";
-  case "INCOMPLETE":case "STALE":case "DEGRADED":case "WARN":case "ACKNOWLEDGED":case "MITIGATING":case "MITIGATED":case "AUTHORIZED":case "FENCED":case "DB_RESTORED":case "OBJECTS_RECONCILED":case "AUDIT_RECOVERED":case "EFFECTS_RECONCILED":case "VALIDATING":case "UNKNOWN":return "warn";
-  case "FAILED":case "REJECTED":case "EXPIRED":case "SUSPENDED":case "DOWN":case "FAIL":case "ERROR":case "VERIFICATION_FAILED":case "ABORTED":return "danger";
-  default:return "neutral";
- }
-}
+/** The colour of a stored state, from the one list of the platform (lib/status-colours.ts). */
+export const toneFor=(status:string|null|undefined):Tone=>areaTone(status);
 
 /**
  * Loads a resource when the screen opens and keeps it fresh: it is read again every 30 seconds, when the page becomes visible and when the
@@ -130,7 +124,7 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
  const latest=useRef(0),quiet=useRef(false),phase=useRef(state.phase);phase.current=state.phase;
  useEffect(()=>{
   const id=++latest.current;const ctl=new AbortController();
-  const silent=quiet.current&&phase.current==="ready";quiet.current=false;
+  const silent=quiet.current&&phase.current!=="loading";quiet.current=false;
   if(!silent)setState(s=>({phase:"loading",data:s.data}));
   loader(ctl.signal).then(r=>{
    if(id!==latest.current)return;
@@ -141,8 +135,10 @@ export function useLoad<T>(loader:(signal:AbortSignal)=>Promise<Result<T>>,deps:
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[...deps,tick]);
  const reload=useCallback(()=>setTick(x=>x+1),[]);
+ // A read without an answer is asked again too; a refusal, a missing record and a part that is not set up are answers.
+ const lost=useRef(false);lost.current=state.phase==="failed"&&(state.failure?.kind==="unavailable"||state.failure?.kind==="offline");
  useAutoRefresh(()=>{
-  if(phase.current!=="ready"||document.activeElement?.matches("input,textarea,select"))return;
+  if((phase.current!=="ready"&&!lost.current)||document.activeElement?.matches("input,textarea,select"))return;
   quiet.current=true;setTick(x=>x+1);
  },live);
  return {...state,reload};

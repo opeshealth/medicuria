@@ -19,7 +19,7 @@ const LOG="/workforce/activity-log",FOREIGN=/Laborator|Imaging|Billing|Finance|M
 async function as(browser,who,work){
  const ctx=await browser.newContext({ignoreHTTPSErrors:true,locale:"en-CA",viewport:{width:1280,height:900}}),page=await ctx.newPage();
  // The print dialog is replaced before the page's own scripts run: the platform keeps the browser's print function from its first moment.
- await ctx.addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printed="1";};});
+ await ctx.addInitScript(()=>{window.print=()=>{const top=window.top;top.sentToPrint=document.documentElement.outerHTML;top.document.documentElement.dataset.printed="1";};});
  try{await personaSignIn(page,WEB,who,Blocked);await setShellLanguage(page,"en");await work(page);}
  catch(e){await page.screenshot({path:path.join(OUT,who+"-failed.png")}).catch(()=>{});note(who,"FAILED",String(e).split("\n")[0].slice(0,220));}
  finally{await ctx.close().catch(()=>{});}
@@ -71,10 +71,10 @@ const inMenu=async page=>{await page.locator("[data-shell-profile] summary").cli
   await page.locator('[data-print-list="activity-log"][data-state="ready"]').waitFor({timeout:60000});
   const button=page.locator("button.pl-main");
   if(await button.isDisabled()){note("print","NOT PROVEN","nothing to print");return;}
-  await button.click();await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
-  check("print with a reference",/LOG-\d{8}-\d{4}-\d{2}/.test(await page.locator(".pl-root").textContent()),"no reference");
-  // Kept last: page.pdf tells the page that printing ended, and the page then puts its paper away.
-  await page.pdf({path:path.join(OUT,"activity-log.pdf"),preferCSSPageSize:true,printBackground:true});
+  await button.click();await page.locator("[data-print-now]:not([disabled])").click({timeout:30000});await page.locator("html[data-printed]").waitFor({state:"attached",timeout:20000});
+  check("print with a reference",/LOG-\d{8}-\d{4}-\d{2}/.test(await page.evaluate(()=>window.sentToPrint)),"no reference");
+  const file=await page.context().newPage();await file.setContent(await page.evaluate(()=>window.sentToPrint),{waitUntil:"load"});
+  await file.pdf({path:path.join(OUT,"activity-log.pdf"),preferCSSPageSize:true,printBackground:true});
  });
  await as(browser,"jobpharmacist2",async page=>{
   let scope=await openLog(page);

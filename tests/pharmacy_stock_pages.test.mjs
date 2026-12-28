@@ -95,6 +95,27 @@ test("out of stock: nothing usable, with the reason and the prescriptions waitin
  assert.equal(out.length,4);
 });
 
+test("a medicine never received is out of stock when it has a reorder level, once, and never one that has a batch",()=>{
+ const list=load("apps/web/lib/pharmacy/medicine-list.ts"),entries=["Quin","Zinc","Amox","Free"].map((name,i)=>({id:"id-"+i,code:name.toUpperCase(),name}));
+ const references=["QUIN","ZINC","AMOX"].map(productCode=>({productCode,reorderLevel:"5"})),stock=[{batchId:"a",productCode:"AMOX",unit:"tablet",status:"ACTIVE",expiryDate:"2027-01-01",onHand:"9",available:"9"}];
+ const never=list.neverReceived(entries,stock,references,"2026-12-13");
+ assert.deepEqual(never.map(m=>m.code),["QUIN","ZINC"],"in stock, or without a level: not listed");
+ const out=pages.outOfStock(stock,[{orderRef:"o3",productCode:"id-0",quantity:"1"}],"2026-12-13",never);
+ assert.deepEqual(out.map(r=>[r.code,r.why,r.waiting.length]),[["id-0","never",1],["ZINC","never",0]]);
+});
+test("reserved stock is said on the stock list and on the expiry list, in both languages, and only when there is some",()=>{
+ const [b]=pages.batchTotals([{batchId:BATCH,unit:"tablet",onHand:"30",reserved:"6",available:"24"},{batchId:BATCH,unit:"tablet",onHand:"10",reserved:"2",available:"8"}]);
+ assert.equal(b.reserved,"8");
+ assert.match(pages.reservedWords(b,"","en"),/^Total: 40 · Reserved: 8 · Free: 32$/);assert.match(pages.reservedWords(b,"","fr"),/^Total : 40 · Réservé : 8 · Libre : 32$/);
+ assert.equal(pages.reservedWords({onHand:"40",available:"40",reserved:"0.0000"},"","en"),"");
+ assert.equal((read("apps/web/components/pharmacy/drawn/PharmacyDrawnPages.tsx").match(/reservedWords\(b,"",lang\)/g)??[]).length,2);
+});
+test("only a job that may approve is offered the decision on a count",()=>{
+ const page=read("apps/web/app/workforce/clinical/[screenId]/page.tsx"),calls=page.match(/<PharmacyWorkbench screen=\{screenId[^>]*>/g);
+ assert.equal(calls.length,2);for(const c of calls)assert.ok(c.includes("approves={shellState.pharmacyAccounts===true}"),c);
+ assert.ok(read("apps/web/components/pharmacy/PharmacyWorkbench.tsx").includes("<StockCountPage records={records} approve={approves} "));
+});
+
 test("the stock pages show none of the drawing's sample pairs, prices, suppliers or counts, and are linked from the pharmacy screens",()=>{
  const src=read("apps/web/components/pharmacy/PharmacyStockPages.tsx");
  for(const sample of ["Morphine","Diazepam","Amlodipine","Atorvastatin","Metronidazole","SAMPLE-REF","Drowsiness","drowsiness","muscle pain","FCFA","Central stores","Pharma supplier","CNT-0","B. Fotso","COUNT_VARIANCE"])

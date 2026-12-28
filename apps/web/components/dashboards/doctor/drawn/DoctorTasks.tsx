@@ -10,6 +10,7 @@
  * the same service (V496/V519/V600). The assignee is reminded automatically before the due time (V613, facility setting m10.tasks.reminderLeadMinutes,
  * delivered to the M37 inbox); the drawer shows when. "Remind" still sends an extra message at once (M37 compose).
  */
+import {LOST_CODE,sendSave} from "../../../../lib/answer-lost";
 import {DateInput} from "../../../ui/DateInput";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {AlertTriangle,ArrowLeftRight,Check,CircleCheck,Clock,Eye,FlaskConical,HeartPulse,History,Inbox,ListChecks,MessageSquare,OctagonAlert,Pencil,Phone,Pill as PillIcon,Plus,Send,Signature,User,X,Bell,ClipboardCheck} from "lucide-react";
@@ -18,7 +19,7 @@ import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {commandIds,directedTaskRequest,priorityLabel,refusal} from "../../../../lib/nursing/task-direction";
 import {facilityInputToIso} from "../../kit";
 import {NURSING_REASONS} from "../../../../lib/nursing/reason-codes";
-import {serverMessage,stateLabel} from "../../../../lib/clinical/server-message";
+import {answerLostText,serverMessage,stateLabel,refusedWith} from "../../../../lib/clinical/server-message";
 import {intentIds,uuidV4} from "../../../../lib/uuid";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
 import {showTime,useFacilityProfile} from "../../../../lib/facility-profile";
@@ -26,7 +27,6 @@ import {useStaffDirectory} from "../../../../lib/hr/staff-directory";
 import {usePatientIdentities,patientLabel} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {useAutoRefresh} from "../../../../lib/app-shell/auto-refresh";
-import {csrfHeader} from "../../../../lib/clinical-bff";
 import {EncounterPicker,PatientPicker,WardPicker} from "../../../shared-pickers/pickers";
 import {tooLong} from "../../../../lib/clinical/kept-text.mjs";
 import {Acts,Bars,Btn,Chart,Charts,Detail,Drawer,Field,Head,Ic,Page,Panel,PatientWho,Pill,Ring,Tabs,Tiles,Unread,cx,fill,useLang,useToast,type Lang} from "./Kit";
@@ -118,8 +118,8 @@ export function DoctorTasks({lang:asked}:{lang?:Lang}){
  const remindTask=async(x:Task)=>{const to=s(x.assignedTo);if(!UUID.test(to)){sayFailed(t.remindFailed);return;}
   const words=(s(x.description)||s(x.categoryDisplay)||t.task)+(s(x.dueAt)?" — "+showTime(s(x.dueAt)):"");
   const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
-  try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
-   if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(t.remindFailed);}catch{sayFailed(t.remindFailed);}};
+  try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+   if(r.ok)say(fill(t.remindSent,{n:name(x.assignedTo)??"—"}));else sayFailed(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);}catch{sayFailed(t.remindFailed);}};
  /** One task as drawn, with its patient, due time and the late warning in words. */
  const card=(x:Task)=>{const id=s(x.taskId),pid=s(x.patientId).toLowerCase(),urgent=urgentTask(x),late=x.overdue===true&&typeof x.overdueSeconds==="number"?x.overdueSeconds:null,side=isGiven(x),closed=!isOpen(x);
   return <div key={id+(side?"g":"m")} className={cx.item}>
@@ -180,11 +180,11 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   const loadComments=async()=>{const r=await nursingCall("GET","tasks/"+id+"/comments");if(r.ok&&Array.isArray(r.data.items))setComments(r.data.items as Record<string,unknown>[]);};
   const postComment=async()=>{const words=commentText.trim();if(!words)return;const inputs={task:id,body:words};setBusy("comment");setError("");
    const r=await nursingCall("POST","tasks/"+id+"/comments",{commandId:cmds.id("comment",inputs),body:words});setBusy("");
-   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.done("comment",inputs);setCommentText("");await loadComments();};
   const stopRepeating=async()=>{const inputs={task:id,version:Number(detail.version)};setBusy("stopRepeat");setError("");
    const r=await nursingCall("POST","tasks/"+id+"/stop-repeating",{commandId:cmds.id("stopRepeat",inputs),expectedVersion:Number(detail.version)});setBusy("");
-   if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
    cmds.done("stopRepeat",inputs);onDone(t.stopDone);};
  /** Sends one step of the task with the version read. Its command id is kept until the service confirms, so a retry records the step once. */
  const send=async(kind:"perform"|"assign"|"cancel",body:Record<string,unknown>,okWords:string)=>{
@@ -192,15 +192,15 @@ function TaskDrawer({task,mineSide,lang,who,name,staff,onClose,onDone}:{task:Tas
   setBusy(kind);setError("");
   const r=await nursingCall("POST","tasks/"+id+"/"+kind,{commandId:cmds.id(kind,inputs),expectedVersion:Number(detail.version),...body});
   setBusy("");
-  if(!r.ok){setError(t.refused+refusal(r.error,lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,refusal(r.error,lang,serverMessage)));return;}
   cmds.done(kind,inputs);onDone(okWords);
  };
  const reminderIds=useRef(intentIds()).current;
  const remindNow=async()=>{const to=s(detail.assignedTo);if(!UUID.test(to)){setError(t.remindFailed);return;}
    const words=(s(detail.description)||s(detail.categoryDisplay)||t.task)+(s(detail.dueAt)?" — "+showTime(s(detail.dueAt)):"");
    const intent=to+"|"+lang+"|"+words,key=reminderIds.id(intent);
-   try{const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",body:JSON.stringify({recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key})});reminderIds.settle(intent,r.status);
-    if(r.ok)onDone(fill(t.remindSent,{n:name(detail.assignedTo)??"—"}));else setError(t.remindFailed);}catch{setError(t.remindFailed);}};
+   try{const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{body:{recipientRef:"staff:"+to.toLowerCase(),title:t.remind+": "+words.slice(0,120),body:words.slice(0,500),severity:"MEDIUM",locale:lang,commandId:key},key});reminderIds.settle(intent,r.status);
+    if(r.ok)onDone(fill(t.remindSent,{n:name(detail.assignedTo)??"—"}));else setError(LOST_CODE.test(r.code)?answerLostText(lang):t.remindFailed);}catch{setError(t.remindFailed);}};
   const markDone=()=>{const words=[result.trim()&&t.result+": "+result.trim(),note.trim()].filter(Boolean).join(". ");
   if(!words){setError(t.writeFirst);return;}const long=tooLong(lang,t.result+" + "+t.note,words,500);if(long){setError(long);return;}void send("perform",{note:words},t.recorded);};
  const events=Array.isArray(detail.events)?(detail.events as Task[]):[];

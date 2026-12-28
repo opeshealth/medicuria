@@ -21,17 +21,23 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  private final KeyResolver keys;
  public TriageJdbcPersistence(DataSource source,KeyResolver keys){this.source=Objects.requireNonNull(source);this.keys=Objects.requireNonNull(keys);}
  @Override public <T> T transaction(Function<Unit,T> work){return transactionWithConnection((connection,unit)->work.apply(unit));}
+ /**
+  * One snapshot, refused by the database for any write. It replaces a shared lock on the case row: such a lock is itself a write, so every patient of
+  * every board refresh waited for the disk of both databases, and a nurse saving a case waited for the boards. The case and its ledger still belong together.
+  */
+ @Override public <T> T reading(Function<Unit,T> work){return run(true,(connection,unit)->work.apply(unit));}
  /** Runs the work in one transaction and commits it. A failure rolls back. The role is checked before the first read. */
- @Override public <T> T transactionWithConnection(java.util.function.BiFunction<Connection,Unit,T> work){
+ @Override public <T> T transactionWithConnection(java.util.function.BiFunction<Connection,Unit,T> work){return run(false,work);}
+ private <T> T run(boolean onlyReads,java.util.function.BiFunction<Connection,Unit,T> work){
   try(Connection c=source.getConnection()){
    if(!c.getAutoCommit())throw new SQLException("connection must not have an active unmanaged transaction");
    c.setAutoCommit(false);c.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
    // Both limits go to the database in one trip: a facility list opens one transaction per patient, so every trip counts.
    try(var timeout=c.createStatement()){
-    timeout.execute("SET LOCAL lock_timeout = '3000ms'; SET LOCAL statement_timeout = '10000ms'");
+    timeout.execute((onlyReads?"SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; ":"")+"SET LOCAL lock_timeout = '3000ms'; SET LOCAL statement_timeout = '10000ms'");
    }
    requireRestricted(c);
-   try{JdbcUnit unit=new JdbcUnit(c);T result=work.apply(c,unit);c.commit();unit.committed();return result;}
+   try{JdbcUnit unit=new JdbcUnit(c,onlyReads);T result=work.apply(c,unit);c.commit();unit.committed();return result;}
    catch(RuntimeException | Error failure){try{c.rollback();}catch(SQLException rollback){failure.addSuppressed(rollback);}throw failure;}
    finally{try{c.setAutoCommit(true);}catch(SQLException ignored){ /* Connection closes; never reuse failed transaction. */ }}
   }catch(SQLException e){throw new IllegalStateException("triage transaction unavailable",e);}
@@ -179,7 +185,8 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
  }
  private final class JdbcUnit implements Unit {
   private final Connection db;
-  JdbcUnit(Connection db){this.db=db;}
+  private final boolean onlyReads;
+  JdbcUnit(Connection db,boolean onlyReads){this.db=db;this.onlyReads=onlyReads;}
   /** The users whose writes this transaction holds; noted for the list caches once it has committed. */
   private final java.util.Set<String> writers=new java.util.HashSet<>();
   private void wrote(TriageCase c){UUID actor=lastActor(c);if(actor!=null)writers.add(writer(c.tenant(),c.facility(),actor));WRITES.incrementAndGet();}
@@ -202,8 +209,8 @@ public final class TriageJdbcPersistence implements TriagePersistencePort {
   }
   private TriageEnvelopeCrypto.Envelope encrypt(TriageCase c){return TriageEnvelopeCrypto.seal(new TriageEnvelopeCrypto.Scope(c.tenant(),c.facility(),c.patient(),c.id(),c.revision()),keys.activeId(),keys.activeKey(),TriageSnapshotCodec.encode(c));}
   @Override public TriageCase loadLocked(TriagePersistencePort.Scope sc){return load(sc,"FOR UPDATE");}
-  /** Projections only: FOR SHARE still keeps writers out while the snapshot and ledger are verified, but readers no longer block readers. */
-  @Override public TriageCase loadShared(TriagePersistencePort.Scope sc){return load(sc,"FOR SHARE");}
+  /** Projections only. In {@link #reading} the snapshot of the transaction keeps the case and its ledger together; elsewhere FOR SHARE keeps writers out. */
+  @Override public TriageCase loadShared(TriagePersistencePort.Scope sc){return load(sc,onlyReads?"":"FOR SHARE");}
   private TriageCase load(TriagePersistencePort.Scope sc,String lock){
    bind(sc);
    String sql="SELECT revision,encryption_key_id,encrypted_snapshot,state_digest FROM medicuria_triage_secure_cases_quarantine WHERE tenant_id=? AND facility_id=? AND patient_id=? AND case_id=? "+lock;

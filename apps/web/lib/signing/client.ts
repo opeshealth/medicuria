@@ -17,7 +17,8 @@ async function request<T>(url:string,body:Record<string,unknown>|undefined,heade
 }
 export const operations=<T>(path:string,body?:Record<string,unknown>)=>request<T>("/api/operations/proxy/"+path,body,{});
 /** M05 routes of the clinical service, through the diagnosis BFF. */
-export const clinical=<T>(route:string,body?:Record<string,unknown>)=>request<T>("/api/diagnoses/proxy/"+route,body,{"Idempotency-Key":uuidV4()});
+// The command id of the caller is the key too, so a repeat after a lost answer is the same command.
+export const clinical=<T>(route:string,body?:Record<string,unknown>,key?:string)=>request<T>("/api/diagnoses/proxy/"+route,body,{"Idempotency-Key":key??(typeof body?.commandId==="string"?body.commandId:uuidV4())});
 export async function attest():Promise<string>{
  const r=await clinical<{attestation?:unknown}>("attestation/self",{});
  if(typeof r.attestation!=="string")throw new SigningError("unavailable",0);

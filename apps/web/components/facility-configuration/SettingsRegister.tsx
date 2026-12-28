@@ -1,6 +1,8 @@
 "use client";
 /** Shows and changes registered hospital settings from their description in facility-settings.json: where each is read, written and approved. Each
  * value stays in the service that owns it, which checks the right and the version. */
+import {answerLostText} from "../../lib/clinical/server-message";
+import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
 import {uuidV4} from "../../lib/uuid";
 import {ArrowRight,Eye,Lock,Pencil,Plus,RefreshCw,Send,X} from "lucide-react";
 import Link from "next/link";
@@ -33,14 +35,18 @@ import {Explain,Facts} from "./Explain";
 import styles from "./facility-configuration.module.css";
 import {optionWord} from "../../lib/facility-configuration/facility-settings";
 
-export type Read={state:"loading"|"ready"|"denied"|"failed";data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
+export type Read={state:"loading"|"ready"|"denied"|"failed";/** Failed because this part is not installed on this server: asking again gives the same answer. */off?:boolean;data?:unknown;/** X-Referral-Scope of the answer: a referral setting is changed for the scope it was read in. */scope?:string};
 export type Reads=Record<string,Read>;
 /** The reads under way, by address: two lists that need the same address at the same time share one request. Nothing is kept after the answer. */
 const underWay=new Map<string,Promise<Read>>();
+/** What a service or its web door answers when a part is not installed here (the same codes as control-panel/Links.tsx). */
+const NOT_SET_UP=/_not_configured$|^module_not_authorized$|^cell_not_integrated$/;
+const refusal=async(res:Response)=>{const said=await res.json().catch(()=>null) as {code?:unknown;error?:unknown}|null;return String(said?.code??said?.error??"");};
 async function readOnce(url:string):Promise<Read>{
  try{
   const res=await fetch(url,{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}});
-  return res.ok?{state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined}:{state:res.status===401||res.status===403?"denied":"failed"};
+  if(!res.ok)return res.status===401||res.status===403?{state:"denied"}:res.status===503&&NOT_SET_UP.test(await refusal(res))?{state:"failed",off:true}:{state:"failed"};
+  return {state:"ready",data:await res.json(),scope:res.headers.get("X-Referral-Scope")??undefined};
  }catch{return {state:"failed"};}
 }
 /** Reads an address. `again`: after a save or a refresh the answer under way may be older than the change, so the service is asked anew. */
@@ -57,17 +63,20 @@ export function useReads(urls:string[]){
  const key=[...new Set(urls)].sort().join("\n");
  const [reads,setReads]=useState<Reads>({});
  const asked=useRef(new Map<string,number>());
- const load=useCallback(async(url:string,again=true)=>{
+ const load=useCallback(async(url:string,again=true,quiet=false)=>{
   const turn=(asked.current.get(url)??0)+1;
   asked.current.set(url,turn);
   // What was read stays while it is read again: a change started on another setting of the same address is not lost.
-  setReads(old=>old[url]?.state==="ready"?old:{...old,[url]:{state:"loading"}});
+  setReads(old=>quiet||old[url]?.state==="ready"?old:{...old,[url]:{state:"loading"}});
   const next=await readShared(url,again);
   // An older answer that comes late does not replace a newer one.
   if(asked.current.get(url)===turn)setReads(old=>({...old,[url]:next}));
  },[]);
  const reload=useCallback(()=>{if(key)key.split("\n").forEach(url=>void load(url));},[key,load]);
  useEffect(()=>{if(key)key.split("\n").forEach(url=>{if(!asked.current.has(url))void load(url,false);});},[key,load]);
+ // An address that did not answer is asked again by itself, so that one slow first answer does not stay on the screen as an error.
+ const lost=Object.keys(reads).filter(url=>reads[url].state==="failed"&&!reads[url].off&&key.split("\n").includes(url));
+ useAutoRefresh(()=>Promise.all(lost.map(url=>load(url,true,true))),lost.length>0);
  return {reads,load,reload};
 }
 export const when=(v:string)=>!v?"":/^\d{4}-\d{2}-\d{2}T/.test(v)&&!Number.isNaN(Date.parse(v))?showTime(v):v;
@@ -175,7 +184,9 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
  // Where the service says whether the reader may change the value, a reader who may not sees who can, and no form that would end in a refusal.
  // Elsewhere the right named in the register is compared with the rights of this sign-in (module-status.mjs, "set.").
  const holdsRight=useMayChange(settingRight(s.permission));
- const mayChange=changeable(s,read,holdsRight),mayWrite=mayChange&&!!s.web.write,mayEdit=mayChange&&!!s.web.module;
+ // A value that no service uses yet is shown, never changed: a change would look as if it had an effect.
+ const unused=/\(not in use yet\)/i.test(s.labelEn);
+ const mayChange=!unused&&changeable(s,read,holdsRight),mayWrite=mayChange&&!!s.web.write,mayEdit=mayChange&&!!s.web.module;
  const view=moduleView(s,read),own=view?.settings?.find(x=>x.key===s.web.module!.key);
  const installed=s.state==="installation";
  // A clinical value waits for a second person unless its form says how it is saved: a workflow rule, for one, applies at once, and the page must not say it was only sent.
@@ -196,18 +207,18 @@ export function SettingCard({s,locale,read,reload}:{s:Setting;locale:Locale;read
   if(yesNo&&(v==="1"||v===words.yes))return t.on;
   if(yesNo&&(v==="0"||v===words.no))return t.off;
   const said=meaning[v];return said?said.charAt(0).toUpperCase()+said.slice(1):sizeWords(full,v,locale)||v;};
- const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.state==="failed"?null:
+ const current=own?shown(own.value,locale,choicesOf(own).length>0):!s.web.read?installed?t.installationValue:t.valueElsewhere:!read||read.state==="loading"?t.valueLoading:read.state==="denied"?t.valueDenied:read.off?t.notSetUp:read.state==="failed"?null:
   rows.length===0?t.noEntries:single?show(rows[0]):rows.length===1?t.entry1:fill(t.entries,{n:rows.length});
  // The standard value in words; a service that does not know the setting yet (an update under way) is never shown as an empty choice.
  const standard=s.type==="secret"?t.secret:word(own&&own.default!==null?shown(own.default,locale,choicesOf(own).length>0):describe(s.default,{...words,notSet:words.none}));
  const inForce=valueNow(s,read),unread=read?.state==="ready"&&!inline&&!ListForm&&(!!view&&!own||yesNo&&!!s.web.valuePath&&(inForce===undefined||inForce===null));
  // What stands beside the name when there is no control: a short value; a long one is read behind the "?".
- const brief=!s.web.read||read?.state==="denied"||unread?"":current===null?"":current.length>60?current.slice(0,57)+"…":word(current);
+ const brief=!s.web.read||read?.state==="denied"||read?.off||unread?"":current===null?"":current.length>60?current.slice(0,57)+"…":word(current);
  const unit=/^\d+$/.test(brief)?unitFor(s,full,locale):"";
  const who=single?person(changedBy(meta(rows[0])),t):"",at=single?when(changedAt(meta(rows[0]))):"";
- const lock=!s.web.write&&!s.web.module?null:!mayChange&&read?.state==="ready"?(s.web.write?.mayPath?(locale==="fr"?s.web.write.whoFr:s.web.write.whoEn):whoChanges(s.permission,locale)??t.noRight)??t.noRight:null;
+ const lock=unused||!s.web.write&&!s.web.module?null:!mayChange&&read?.state==="ready"?(s.web.write?.mayPath?(locale==="fr"?s.web.write.whoFr:s.web.write.whoEn):whoChanges(s.permission,locale)??t.noRight)??t.noRight:null;
  // This page itself is not offered as "the page where it is changed".
- const elsewhere=owner&&!installed&&s.screenId!=="M29-S01"?owner:null;
+ const elsewhere=owner&&!installed&&!unused&&s.screenId!=="M29-S01"?owner:null;
  const seen=pageOfEffect(s,isScreen),seenOn=seen?ownerOf({screenId:seen},locale):null,since=sinceWhen(s.effect,locale);
  const parts=split(help??""),on=inForce===true||inForce===1||inForce==="1"||inForce==="ON"?true:inForce===false||inForce===0||inForce==="0"||inForce==="OFF"?false:null;
  // Whether another person approves is said only where it is known.
@@ -293,7 +304,7 @@ function ProposalForm({s,locale,read,scope,secondPerson,onSent,onClose}:{s:Setti
   const status=await post(write.path,body,command.current.id,write.method,write.scopeHeader&&scope?{[write.scopeHeader]:scope}:{}).catch(()=>0);
   setBusy(false);setBody(null);
   if(status>=200&&status<300){command.current={content:"",id:""};onSent(secondPerson||status===202);return;}
-  setError(status===401||status===403?t.cannotSave:t.notSaved);
+  setError(status===401||status===403?t.cannotSave:status===0||status>=500?answerLostText(locale):t.notSaved);
  };
  const change=(field:string,value:string|boolean)=>setInput(old=>({...old,[field]:value}));
  return <>

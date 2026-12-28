@@ -23,6 +23,7 @@ import {useModuleOn} from "../../../../lib/app-shell/viewer-access";
 import {usePatientIdentities} from "../../../shared-pickers/pickers";
 import {PatientTaskLink} from "../../../encounters/PatientTaskLink";
 import {OWN_ACTIVITY_URL,parseOwnActivity,patientsActedOnToday,type ActivityItem} from "../../../../lib/clinical/own-activity";
+import {departmentName} from "../../../../lib/service-names";
 
 type Shift={startsAt:string;endsAt:string|null};
 type OnCall={name:string;department:string;hours:string};
@@ -47,9 +48,9 @@ function parseAppts(body:unknown):ApptPage|null{const items=body&&typeof body===
  return {rows,total:typeof total==="number"?total:rows.length};}
 const parseHandovers=listOf("handovers");
 const source=(id:string)=>{const s=SOURCES.find(x=>x.id===id);if(!s)throw new Error("Unknown doctor read "+id);return s;};
-const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults");
+const LAB_CRITICAL=source("labCritical"),LAB_RESULTS=source("labResults"),IMAGING=source("imagingResults"),IMAGING_CRITICAL=source("imagingCritical");
 const asResults=(parse:(b:unknown)=>unknown[]|null)=>(body:unknown)=>parse(body) as Result[]|null;
-const pCrit=asResults(LAB_CRITICAL.parse),pLab=asResults(LAB_RESULTS.parse),pImg=asResults(IMAGING.parse);
+const pCrit=asResults(LAB_CRITICAL.parse),pLab=asResults(LAB_RESULTS.parse),pImg=asResults(IMAGING.parse),pImgCrit=asResults(IMAGING_CRITICAL.parse);
 const WEEKDAY={en:["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"],fr:["dimanche","lundi","mardi","mercredi","jeudi","vendredi","samedi"]};
 const TEXT={
  en:{back:"Back",title:"My workday",line:"Your day in one place",duty:"On duty",open:"Still open",openLine:"{t} tasks · {r} results · {h} handover",today:"Today",leave:"Ask for leave or a swap",
@@ -71,7 +72,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const shift={phase:workday.phase,data:workday.data?.shifts??null},onCall=workday.data?.onCall??[];
  const tasks=useAllPages("/api/nursing/proxy/my-tasks?limit=100","tasks","nextAfter","after");
  const handovers=useJsonRead("/api/nursing/proxy/my-handovers",parseHandovers);
- const crit=useJsonRead<Result[]>(LAB_CRITICAL.url(now),pCrit),lab=useJsonRead<Result[]>(LAB_RESULTS.url(now),pLab),img=useJsonRead<Result[]>(IMAGING.url(now),pImg);
+ const crit=useJsonRead<Result[]>(LAB_CRITICAL.url(now),pCrit),lab=useJsonRead<Result[]>(LAB_RESULTS.url(now),pLab),img=useJsonRead<Result[]>(IMAGING.url(now),pImg),imgCrit=useJsonRead<Result[]>(IMAGING_CRITICAL.url(now),pImgCrit);
  const queue=useJsonRead<QueueTicket[]>(QUEUE_API,parseQueue);
  const activity=useJsonRead<ActivityItem[]>(OWN_ACTIVITY_URL+"?limit=100",parseOwnActivity);
  const apptUrl=useMemo(()=>{const zone=facilityZone(),from=zone?dayStart(day,zone):new Date(day+"T00:00:00"),to=new Date(from.getTime()+86_400_000);
@@ -79,7 +80,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
  const appts=useJsonRead<ApptPage>(booking?apptUrl:null,parseAppts);
  const apptRows=appts.data?.rows??[],apptMissing=Math.max(0,(appts.data?.total??0)-apptRows.length);
  const apptWho=usePatientIdentities(apptRows.map(a=>a.patientId).filter((x):x is string=>!!x));
- const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[]});
+ const results=resultsToReview({labCritical:(crit.data??[]).filter(r=>r.status==="OPEN"||r.status===""),labResults:lab.data??[],imagingResults:img.data??[],imagingCritical:imgCrit.data??[]});
  const resultsKnown=[crit.phase,lab.phase,img.phase].some(p=>p==="ready");
  const openTasks=tasks.rows.filter(x=>!["PERFORMED","REVIEWED","CHECKED","NOT_DONE","CANCELLED"].includes(String(x.status??"").toUpperCase()));
  const [y,m,d]=day.split("-").map(Number);
@@ -92,7 +93,7 @@ export function DoctorWorkday({lang:asked}:{lang?:Lang}){
    <Card icon={UserCheck} title={t.duty} id="wd-duty">
     <Unread phase={shift.phase} lang={lang} what={t.what}/>
     {shift.phase==="ready"&&((shift.data??[]).length?(shift.data??[]).map(x=><p key={x.startsAt}><b className={cx.n}>{showTime(x.startsAt,{part:"time"})+(x.endsAt?" – "+showTime(x.endsAt,{part:"time"}):"")}</b></p>):<p className={cx.empty}>{t.notOnDuty}</p>)}
-    {workday.phase==="ready"&&(onCall.length?onCall.map((x,i)=><div key={i}><small>{(x.department?x.department+" · ":"")+t.onCall+" "+x.name+(x.hours?" · "+x.hours:"")}</small></div>):<small>{t.noOnCall}</small>)}
+    {workday.phase==="ready"&&(onCall.length?onCall.map((x,i)=><div key={i}><small>{(x.department?departmentName(x.department,lang)+" · ":"")+t.onCall+" "+x.name+(x.hours?" · "+x.hours:"")}</small></div>):<small>{t.noOnCall}</small>)}
    </Card>
    <Card icon={ListChecks} title={t.open} id="wd-open">
     <p><b className={cx.n}>{fill(t.openLine,{t:n(tasks.phase==="ready",openTasks.length)+(tasks.phase==="ready"&&!tasks.complete?"+":""),r:n(resultsKnown,results.length),h:n(handovers.phase==="ready",(handovers.data??[]).length)})}</b></p>

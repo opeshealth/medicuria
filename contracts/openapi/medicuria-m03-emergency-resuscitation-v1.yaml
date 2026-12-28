@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Medicuria M03 emergency resuscitation record
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     The timed resuscitation record of an emergency (triage) case, drawn in 10-emergency.html (tab "Resuscitation", forms "Start resuscitation",
     "Timed entry" and "End resuscitation", list "Resuscitation"). Replaces the draft paths /emergency/files/{caseId}/resuscitation* and
@@ -35,9 +35,10 @@ paths:
               schema:
                 type: object
                 additionalProperties: false
-                required: [resuscitations]
+                required: [resuscitations, consentUnanswered]
                 properties:
                   resuscitations: {type: array, maxItems: 200, items: {$ref: "#/components/schemas/ResuscitationRecord"}}
+                  consentUnanswered: {type: integer, minimum: 0, description: "Patients left out only because the consent check gave no answer. Never says who they are."}
         "401": {$ref: "#/components/responses/Problem"}
         "403": {$ref: "#/components/responses/Problem"}
         "503": {$ref: "#/components/responses/Problem"}

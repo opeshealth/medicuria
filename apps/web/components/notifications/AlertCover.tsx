@@ -6,7 +6,7 @@
  */
 import {Fragment,useCallback,useEffect,useState} from "react";
 import {Save} from "lucide-react";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {refusedMessage} from "../../lib/clinical/server-message";
 import {readJobs,type StaffJob} from "../../lib/identity-and-access/staff-accounts";
 import {ANNOUNCEMENT_GROUPS} from "../../lib/announcement-groups";
 import {showTime} from "../../lib/facility-profile";
@@ -61,7 +61,7 @@ export function AlertCover({api,lang,revision,onRevision}:{api:NotificationApi;l
   const sent=Object.fromEntries(Object.entries(chosen).filter(([role])=>!untouched.has(role)));
   if(Object.values(sent).some(l=>!l.length||l.length>10)){setNotice(t.need);return;}
   const {[SECOND]:escalationJobs,...roles}=sent;setBusy(true);setNotice("");
-  try{const r=await api<{revision:number}>("PUT",PATH,{roles,escalationJobs,expectedRevision:revision});setNotice(r.ok?t.ok:t.refused+serverMessage(r.error,lang));if(r.ok){onRevision(r.data.revision);await load();}}finally{setBusy(false);}};
+  try{const r=await api<{revision:number}>("PUT",PATH,{roles,escalationJobs,expectedRevision:revision});setNotice(r.ok?t.ok:refusedMessage(t.refused,r.error,lang));if(r.ok){onRevision(r.data.revision);await load();}}finally{setBusy(false);}};
  const empty=groups.filter(g=>g.holders===0),gaps=data.roles.filter(r=>r.gapFrom&&r.holders>0);
  return <div className={styles.panel}><h2>{t.heading}</h2><p>{t.note}</p>
   {(empty.length>0||gaps.length>0)&&<CriticalAlerts label={t.heading}>

@@ -11,7 +11,7 @@ const catalog=read("../../../../../deploy/synthetic/init/pilot-roles.catalog");
 const audit=read("../../../lib/audit/proxy-policy.ts");
 
 test("the audit card reads the latest events only on the quality page",()=>{
- assert.match(ws,/useAuditLatest\(view==="quality"\)/);
+ assert.match(ws,/useAuditLatest\(view==="quality",again\)/);
  assert.match(ws,/\/api\/audit\/proxy\/events\?limit=10/);
  assert.match(audit,/getters=\["events"/);
 });
@@ -32,7 +32,7 @@ test("money, supplies and staff cards read their own service only on their page"
  // The closings are those of the chosen period, and both the home and Money read them only for themselves (Reports prints them).
  assert.match(ws,/billing-and-cashier\/proxy\/shifts\?status=CLOSED"\+\(view!=="home"&&closeSpan\?"&from="/);
  assert.match(ws,/view==="home"\|\|forMoney&&!!closeSpan,listOf,tick\)/);assert.match(ws,/const forMoney=view==="money"\|\|view==="reports";/);
- assert.match(ws,/M22\/stores\/office\/par-levels\?limit=200",view==="supplies"/);
+ assert.match(ws,/M22\/stores\/office\/par-levels\?limit=200",mayAsk\("stockItems"\)&&\(view==="supplies"/);
  assert.match(ws,/hr\/proxy\/leave-requests\?status=APPROVED&size=100",view==="staff"/);
  for(const j of ["hospitaldirector","actingdirector"]){
   // A job's grant lines may be merged into one line per service: check the set of grants, not the line.
@@ -113,7 +113,7 @@ test("Approve and Refuse go to the module that owns the request, through its own
  for(const u of ["/api/operations/proxy/M21/items/","/first-signature","/api/operations/proxy/M22/stores/requests/","/api/billing-and-cashier/proxy/charges/","/api/billing-and-cashier/proxy/deposit-refunds/","/api/hr/proxy/leave-requests/","/api/hr/proxy/runs/","/held-pay/approval"])assert.ok(ws.includes(u),u);
  for(const w of ['PAYROLL_HELD_PAY:"M24-S06"',"Pay of an approver","Paie d’un approbateur"])assert.ok(ws.includes(w),w);
  assert.match(proxy,/M21\/procurement\/requisitions\/"\+uuid\+"\/first-signature\$/);
- assert.match(ws,/"Idempotency-Key":key/);
+ assert.match(ws,/sendSave\(serviceOf\(url\),url,\{body,key,/); // the key goes in the Idempotency-Key header (lib/answer-lost.ts)
 });
 
 test("every change of a staff file that the service lists is named in both languages and has its decision",()=>{
@@ -167,7 +167,7 @@ test("the register of decisions adds HR decisions read through the HR api",()=>{
 test("needs attention, staff summary, register HR note and department figures are wired",()=>{
  assert.match(ws,/useGovList\("actions",view==="followup"\|\|view==="home"/);
  assert.match(ws,/useGovList\("complaints",view==="quality"\|\|view==="home"/);
- assert.match(ws,/par-levels\?limit=200",view==="supplies"\|\|view==="home"/);
+ assert.match(ws,/par-levels\?limit=200",mayAsk\("stockItems"\)&&\(view==="supplies"\|\|view==="home"/);
  assert.match(ws,/id:"attn-stock"/);assert.match(ws,/id:"attn-actions"/);assert.match(ws,/id:"attn-complaints"/);
  assert.ok(!ws.includes("are not listed: no service holds them"));
  assert.equal((ws.match(/onClick=\{staffSummary\}/g)??[]).length,2);

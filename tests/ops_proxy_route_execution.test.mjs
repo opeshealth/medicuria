@@ -96,6 +96,21 @@ test("the personal M37 inbox reaches the upstream by GET with a complete cursor 
  assert.equal(item.status,200);assert.equal(new URL(item.upstream[0]).searchParams.get("itemId"),uuidB);
  for(const bad of ["itemId=invalid","beforeAt=2026-12-03T05:00:00.123Z","beforeAt=now&beforeId="+uuidA,"recipientRef="+uuidB,"limit=500"]){const r=await query(bad);assert.equal(r.status,400,bad);assert.equal(r.upstream.length,0,bad);}
 });
+test("the page of a supplier, an item and a batch may ask for the 200 rows its services give, and no more",async()=>{
+ const get=async(path,q)=>{
+  const state=globalThis.__opsProxy={exchanges:0,upstream:[]},original=globalThis.fetch;
+  globalThis.fetch=async url=>{state.upstream.push(String(url));return Response.json([],{status:200});};
+  try{const request=new Request("https://web.example.test/api/operations/proxy/"+path+"?"+q);Object.assign(request,{cookies:{get:()=>({value:"session"})},nextUrl:new URL(request.url)});
+   return {status:(await route.GET(request,{params:Promise.resolve({segments:path.split("/")})})).status,upstream:state.upstream};
+  }finally{globalThis.fetch=original;delete globalThis.__opsProxy;}
+ };
+ for(const [path,more] of [["M21/procurement/forms","&subjectId="+uuidA],...["supplier-documents","supplier-payments"].map(p=>["M21/procurement/office/"+p,"&supplierRef="+uuidA]),...["contracts","supplier-performance","supplier-returns-credit"].map(p=>["M21/procurement/office/"+p,""]),
+  ["M22/stores/lots/LOT-1/trace",""],["M22/stores/office/batches","&view=ALL&q=LOT-1"],["M22/stores/office/complaints",""],["M22/stores/office/supplier-scores",""]]){
+  const good=await get(path,"limit=200"+more);assert.equal(good.status,200,path);const sent=new URL(good.upstream[0]).searchParams;
+  for(const [k,v] of new URLSearchParams("limit=200"+more))assert.equal(sent.get(k),v,path+" "+k);
+  const bad=await get(path,"limit=201"+more);assert.equal(bad.status,400,path);assert.equal(bad.upstream.length,0,path);
+ }
+});
 test("unlisted paths of 6 to 9 segments are refused without any upstream call",async()=>{
  for(const path of [
   `M27/items/${uuidA}/evidence-requests/${uuidB}/decision`, // 6: module outside the evidence list
@@ -133,7 +148,7 @@ test("every https-only staff BFF proxy has a TLS edge route, certificate name an
 });
 
 // The director's follow-up: a person's own actions, the groups an announcement reaches, one account entry, the supplier debt.
-for(const path of ["governance/actions/mine","governance/announcement-audiences","governance/account-entries/"+uuidA,"M21/procurement/office/supplier-debts"])
+for(const path of ["governance/actions/mine","governance/announcement-audiences","governance/account-entries/"+uuidA,"M21/procurement/office/supplier-debts","M21/procurement/office/suppliers/"+uuidA+"/supplied"])
  test("reaches the upstream: "+path,()=>reaches("GET",path));
 test("an account statement without its two days is refused before the upstream",async()=>{
  const r=await call("GET",["governance","account-statement"]);

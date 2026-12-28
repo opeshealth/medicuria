@@ -82,6 +82,16 @@ class ReferralDetailWorklistIntegrationTest{
   problem("not_found",()->store.detail(reader,UUID.randomUUID()));
   problem("not_found",()->store.detail(actorAt(FAC_OTHER,CREATOR,"m16:read"),id));
  }
+ /** The history must not wait while somebody decides on the referral. */
+ @Test void historyIsShownWhileTheReferralIsLocked()throws Exception{
+  UUID id=sent();
+  try(Connection writer=admin.getDataSource().getConnection();var lock=writer.prepareStatement("SELECT 1 FROM medicuria_referral.referrals WHERE id=? FOR UPDATE")){
+   writer.setAutoCommit(false);lock.setObject(1,id);assertTrue(lock.executeQuery().next());
+   var h=assertTimeoutPreemptively(Duration.ofSeconds(10),()->store.transitions(actor(CREATOR,"m16:read"),id,10));
+   assertEquals("SENT",h.get(0).get("to_status"));
+   writer.rollback();
+  }
+ }
  @Test void statusFilterAppliesToListAndPage(){
   UUID a=draft(),b=authorized();
   var reader=actor(CREATOR,"m16:read");

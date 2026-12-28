@@ -1,12 +1,13 @@
 "use client";
 /** The drawn reception pages behind /workforce?desk=<page>, such as queue, identify, register, appointments, tasks and handover. Each page calls the
  * service that owns the data. No patient is created before the duplicate search has answered, except in an emergency (RegisterPage). */
+import {LOST_CODE} from "../../../lib/answer-lost";
 import {patientNumberSearch} from "../../../lib/registry/patient-number.mjs";
 import {SavedNotice as NoticeBox,useSavedNotice,type Notice} from "../../ui/SavedNotice";
 import {DateInput} from "../../ui/DateInput";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import Link from "next/link";
-import {AlertOctagon,RotateCcw,ArrowLeft,ArrowRight,ArrowRightLeft,Banknote,Bell,Calendar,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clock,Download,Eraser,Eye,FileText,Folder,Folders,Hourglass,IdCard,ListChecks,Lock,LockOpen,MailOpen,MessagesSquare,Pencil,Play,Plus,Printer,Search,Send,ShieldCheck,TriangleAlert,Tv,UserCheck,UserPlus,UserRoundSearch,UserX,Users,UsersRound,X} from "lucide-react";
+import {AlertOctagon,RotateCcw,ArrowLeft,ArrowRight,ArrowRightLeft,Banknote,Bell,Calendar,ChartColumn,Check,CheckCheck,CircleCheck,CircleHelp,Clock,Download,Eraser,Eye,FileText,Folder,Folders,Hourglass,TicketCheck,IdCard,ListChecks,Lock,LockOpen,MailOpen,MessagesSquare,Pencil,Play,Plus,Printer,Search,Send,ShieldCheck,TriangleAlert,Tv,UserCheck,UserPlus,UserRoundSearch,UserX,Users,UsersRound,X} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import {Baby,CornerDownRight,LoaderCircle,QrCode,RefreshCw,ShieldX,WifiOff} from "lucide-react";
 import {bff,newIntentKey} from "../../../lib/clinical-bff";
@@ -15,6 +16,8 @@ import {searchWords} from "../../../lib/app-shell/search-words";
 import {uuidV4} from "../../../lib/uuid";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
 import {facilityToday,facilityZone,showTime} from "../../../lib/facility-profile";
+import {ReportActions,ReportTable} from "../../reports/ReportParts";
+import {dayWord,totalRow,type ReportDoc} from "../../reports/report-model";
 import {facilityDay} from "../../../lib/facility-format";
 import {classifyQuery,recordNumber,sexShort} from "../../../lib/registry/patient-search";
 import {activeCodes,attributeBody,EMPTY_FORM,type AttributeItem,type FamilyRecord,type GovernedCode} from "../../../lib/registry/attributes";
@@ -29,13 +32,15 @@ import {readNamesTogether} from "../../../lib/registry/names-together";
 import {deskReadPhase} from "../../../lib/dashboards/reception-read.mjs";
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {RECEPTION_QUEUE_API,REMOVE_CODES,postDeskAction,type DeskAction,type DeskBody,type DeskEntry} from "../../../lib/consultation/reception-queue-client";
+import {useHospitalWords} from "../../../lib/triage/use-hospital-words";
+import {hospitalLabel,type HospitalWord} from "../../../lib/triage/hospital-words";
 import {sendQueueCommand,type QueueCommand} from "../../../lib/consultation/queue-commands.mjs";
 import {PatientPicker,WardPicker} from "../../shared-pickers/pickers";
 import {readPlaces,usePointPlace} from "../../consultation/PointDoor";
 import type {Point} from "../../../lib/consultation/admin";
 import type {Loaded} from "../../../lib/dashboards/office.mjs";
 import {dayWindow} from "../../../lib/dashboards/office.mjs";
-import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
+import {markSaved,Card,Chart,Donut,Empty,Field,FormCard,HBars,Head,Kv,List,NoPointNote,Note,Pill,Problem,Row,Tabs,Who,call,countBy,getJson,postJson,reason,useRead,useReceptionSettings,withFrenchWording,earlierDay,receptionStage,shownCount,ticketNo,useDisplayLocale,UnsavedScope,type ActivePoint,type Arrival,type Col,type DayState,type ReadState} from "./reception-kit";
 import {sendVisit,type VisitJob} from "./visit-job";
 import {call as privacyCall} from "../../../lib/privacy/client";
 import {ageFrom,careConsentText,consentFailure,consentRequest,guardianProblem,type CareConsent} from "../../../lib/privacy/care-consent.mjs";
@@ -45,18 +50,23 @@ import {nursingCall} from "../../../lib/nursing/client";
 import {facilityInputToIso} from "../kit";
 import {INCIDENT_CATEGORIES,INCIDENT_DESCRIPTION_MAX,incidentBody,incidentNo,incidentsCall,listIncidents,type IncidentRow} from "../../../lib/nursing/incidents";
 import {refusal as nursingRefusal} from "../../../lib/nursing/task-direction";
-import {serverMessage,stateLabel} from "../../../lib/clinical/server-message";
+import {answerLostText,serverMessage,stateLabel,refusedMessage,refusedWith} from "../../../lib/clinical/server-message";
 import {nameWords,nearName} from "../../../lib/registry/near-name";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {RegisterComplaint} from "./RegisterComplaint";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {GateAttendance} from "../../hr/GateAttendance";
+import {givePass,passSheet,type Pass,type Writing} from "../../gate/visitor-pass";
+import {call as hrCall} from "../../../lib/hr/client";
+import {useCapabilities} from "../../ui/ActionButton";
 import {BookForm,CancelForm,ChangeHistory,CorrectForm,Duplicates,MoveForm,OfferForm,SlotForm,VerifyForm,WaitForm,useDetail,useResources,useSlotBlock,useToast,conflictText,historyReason,workflowText,type SRow as WRow} from "./ReceptionWorkflows";
 import {historyLabel} from "../../scheduling/appointment-detail.mjs";
+import {ticketSections} from "../../check-in/ticket-paper";
 import {SheetButton,SheetDialog,downloadCsv,type Sheet} from "./ReceptionOutputs";
 import {StockPage} from "./ReceptionStock";
 import {tooLong} from "../../../lib/clinical/kept-text.mjs";
 import type {RECEPTION_PAGES} from "./reception-views";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 
 /**
  * The reception drawing's own pages (4-reception.html, 13 December 2026), opened from the drawn menu as /workforce?desk=<page>.
@@ -85,14 +95,14 @@ const P={
   arrivals:"Arrivals",arrivalsSub:"to handle · from QR codes, the desk and appointments",walkIn:"Add walk-in",printRegister:"Print arrivals register",confirm:"Confirm identity",
   cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",payLaterNeed:"Pay later needs an emergency visit and a reason",choosePay:"Choose how this visit is paid",chooseService:"Choose the service",sentCashier:"Sent to cashier",joinedQueue:"{n} joined the triage queue",
   calling:"Calling {n}",callingTo:"Calling {n} to Door {d}",calledAgain:"{n} called again. Shown on the waiting room screen.",
-  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
+  stRetry:"Retry",stLoading:"Fetching today's arrivals.",stUnread:"This page could not be read",stOffline:"No connection",stOfflineSub:"Nothing was saved. Use the paper queue list and enter it when the connection returns.",stReadFailed:"This page could not be read. Press Retry; if it stays, tell your head of department.",stOut:"You are signed out",stOutSub:"Sign in again with your staff ID and PIN.",stDenied:"Not allowed",stDeniedSub:"Your job does not include this screen. Ask your head of department.",stUnlinked:"Your account has no staff record yet",stUnlinkedSub:"The team list follows your staff record. Ask human resources to link your account to it.",consentRevoked:"Revoked",consentPending:"Not yet active",call:"Call",callAgain:"Call again",noAnswer:"No answer",goneIn:"Gone in",remove:"Remove",ticket:"Ticket",printTicket:"Print queue ticket",openRecord:"Open record",noArrivals:"Nobody has arrived yet today",
   record:"Record",notLinked:"Not linked yet",reason:"Reason",where:"Where",notChosen:"Not chosen",none:"None",
   walkTitle:"Walk-in",fullName:"Full name",phoneOpt:"Phone (optional)",visitReason:"Reason for visit",reasonAtTriage:"The triage nurse asks for the reason. To write it here, the hospital adds a written question to the consultation point.",add:"Add",walkNeed:"Enter the name, service and reason",walkNeedShort:"Enter the name and the service",
   removeTitle:"Remove {n} from the queue",reasons:["Patient left","Registered twice","Sent to emergency","Other"],movedPoint:"Sent to another check-in point",
   arriveAt:"Give a queue number",arrivePoint:"This service has no check-in point yet. Choose where the patient waits.",arriveNumber:"{p} marked as arrived. Number {n}",arriveKept:"The appointment is marked Arrived, but no queue number was given. Open it and press Give a queue number.",arriveNotToday:"Only an appointment of today that is marked Arrived gets a queue number.",chooseReason:"Choose a reason",
   noQueue:"The queue cannot be changed from your role.",holdExpired:"Request expired while waiting",sendAgain:"Send again",sentAgain:"{n} was sent to the queue again",hadTicket:"This person already has ticket {n}, still open. No new number was given.",queueNotFound:"This ticket is not in a queue you can change.",triageFirst:"The triage nurse sees this patient first. Then you can call.",
   stale:"Someone changed this ticket. The list has been read again.",already:"This patient already holds a ticket at this point today.",inactive:"This point is closed.",
-  scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",answerRequired:"This point asks a question that must be answered first.",
+  scope:"This patient is not available to you.",forbidden:"Your role cannot do this.",unknown:"Not recorded. Try again: nothing is recorded twice.",lost:answerLostText("en"),answerRequired:"This point asks a question that must be answered first.",
   identify:"Confirm identity",arrivedBy:"arrived",by:"by",back:"Arrivals",step1:"1. Is this person already registered?",
   askId:"Ask for name, date of birth and an identity document. Never pick a record on the name alone.",same:"Same person",linked:"Linked",changeLink:"Change",searchCut:"Only the first 20 records are shown. Add the date of birth to find the others.",
   noMatch:"No matching record",searching:"Looking for records with this name…",searchFailed:"The patient list could not be read.",searchLimited:"Too many patient searches in one minute. Nothing was saved; what you typed is still here. Wait a moment, then press Save patient again.",searchWaiting:"Many patient searches were made in this minute. Medicuria tries again by itself in a few seconds. Leave this page open; nothing you typed is lost.",changedWhileChecking:"The details changed during the check. Nothing was saved. Press Save patient again.",notChecked:" The check for an existing record could not be made. Look for a second record when there is time.",other:"Search by other details",
@@ -118,7 +128,7 @@ const P={
   date:"Date",time:"Time",doctor:"Doctor",noDoctor:"No doctor",openS:"Open",blocked:"Blocked",block:"Block",unblock:"Unblock",noSlots:"No clinic slot",answerBefore:"Answer before",
   queue:"Today's queue",queueSub:"Numbers in order. Calling shows the number and door on the waiting room screen.",screen:"Waiting room screen",printQueue:"Print queue list",
   byService:"Queue by service",byServiceSub:"Waiting or called now",byStateTitle:"Where today's arrivals are",byStateSub:"By step",empty:"Nobody in the queue",
-  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",followFailed:"The follow-ups asked by doctors could not be read.",followCut:"Not every follow-up asked by a doctor is shown.",showMore:"Show more",
+  patients:"Patients",patientsSub:"Search by name, phone, date of birth or record number. Contact and identity details only.",searchFirst:"Search by name to see records.",followFailed:"The follow-ups asked by doctors could not be read.",followCut:"Not every follow-up asked by a doctor is shown.",slotsOff:"In this hospital, reception does not publish, block or reopen slots. Ask the appointment planner or the head of reception. An administrator can change this in the settings.",showMore:"Show more",
   phoneNotYet:"Search by phone or record number is not available yet.",phoneReady:"Search also works by phone number or record number.",notRecorded:"Not recorded",healthId:"Health ID",verified:"Verified",provisional:"Provisional",merged:"Merged",linkedOhn:"Linked",proposed:"Proposed",notLinkedOhn:"Not linked",noPatient:"No patient found",
   byRecordState:"Records by state",byRecordSex:"Records by sex",everyRecord:"Every record",town2:"Town",kinShort:"Next of kin",healthIdOhn:"Health ID (OHN)",idDocument:"ID document",
   checkIn:"Check in today",bookFor:"Book appointment",correct:"Correct details",verify:"Verify identity",printCard:"Print patient card",printReg:"Print registration form",
@@ -154,14 +164,14 @@ const P={
   arrivals:"Arrivées",arrivalsSub:"à traiter · QR codes, guichet et rendez-vous",walkIn:"Ajouter sans rendez-vous",printRegister:"Imprimer le registre des arrivées",confirm:"Confirmer l’identité",
   cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",payLaterNeed:"Le paiement différé exige une visite d’urgence et un motif",choosePay:"Choisissez comment cette visite est payée",chooseService:"Choisissez le service",sentCashier:"Envoyé à la caisse",joinedQueue:"{n} est dans la file du triage",
   calling:"Appel de {n}",callingTo:"Appel de {n} à la porte {d}",calledAgain:"Nouvel appel : {n}. Affiché sur l’écran de la salle d’attente.",
-  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
+  stRetry:"Réessayer",stLoading:"Lecture des arrivées du jour.",stUnread:"Cette page n’a pas pu être lue",stOffline:"Pas de connexion",stOfflineSub:"Rien n’a été enregistré. Utilisez la liste d’attente papier et saisissez-la au retour de la connexion.",stReadFailed:"Cette page n’a pas pu être lue. Appuyez sur Réessayer ; si cela continue, prévenez votre chef de service.",stOut:"Vous êtes déconnecté(e)",stOutSub:"Reconnectez-vous avec votre identifiant et votre PIN.",stDenied:"Non autorisé",stDeniedSub:"Votre poste ne comprend pas cet écran. Adressez-vous à votre chef de service.",stUnlinked:"Votre compte n’a pas encore de dossier du personnel",stUnlinkedSub:"La liste de l’équipe suit votre dossier du personnel. Demandez aux ressources humaines d’y relier votre compte.",consentRevoked:"Révoqué",consentPending:"Pas encore actif",call:"Appeler",callAgain:"Rappeler",noAnswer:"Pas de réponse",goneIn:"Entré",remove:"Retirer",ticket:"Ticket",printTicket:"Imprimer le ticket",openRecord:"Ouvrir le dossier",noArrivals:"Personne n’est encore arrivé aujourd’hui",
   record:"Dossier",notLinked:"Pas encore lié",reason:"Motif",where:"Où",notChosen:"Non choisi",none:"Aucun",
   walkTitle:"Sans rendez-vous",fullName:"Nom complet",phoneOpt:"Téléphone (facultatif)",visitReason:"Motif de la visite",reasonAtTriage:"L’infirmier du triage demande le motif. Pour l’écrire ici, l’hôpital ajoute une question écrite au point de consultation.",add:"Ajouter",walkNeed:"Saisissez le nom, le service et le motif",walkNeedShort:"Saisissez le nom et le service",
   removeTitle:"Retirer {n} de la file",reasons:["Patient parti","Enregistré deux fois","Envoyé aux urgences","Autre"],movedPoint:"Envoyé à un autre point d’accueil",
   arriveAt:"Donner un numéro",arrivePoint:"Ce service n’a pas encore de point d’accueil. Choisissez où le patient attend.",arriveNumber:"{p} noté comme arrivé. Numéro {n}",arriveKept:"Le rendez-vous est noté Arrivé, mais aucun numéro n’a été donné. Ouvrez-le et appuyez sur Donner un numéro.",arriveNotToday:"Seul un rendez-vous du jour noté Arrivé reçoit un numéro.",chooseReason:"Choisissez un motif",
   noQueue:"Votre rôle ne permet pas de modifier la file.",holdExpired:"Demande expirée pendant l’attente",sendAgain:"Renvoyer",sentAgain:"{n} a été renvoyé dans la file",hadTicket:"Cette personne a déjà le ticket {n}, encore ouvert. Aucun nouveau numéro n’a été donné.",queueNotFound:"Ce ticket n’est pas dans une file que vous pouvez modifier.",triageFirst:"L’infirmier du triage voit d’abord ce patient. Vous pourrez ensuite l’appeler.",
   stale:"Quelqu’un a modifié ce ticket. La liste a été relue.",already:"Ce patient a déjà un ticket à ce point aujourd’hui.",inactive:"Ce point est fermé.",
-  scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
+  scope:"Ce patient ne vous est pas accessible.",forbidden:"Votre rôle ne permet pas cette action.",unknown:"Non enregistré. Réessayez : rien n’est enregistré deux fois.",lost:answerLostText("fr"),answerRequired:"Ce point pose une question à laquelle il faut d’abord répondre.",
   identify:"Confirmer l’identité",arrivedBy:"arrivé(e) à",by:"par",back:"Arrivées",step1:"1. Cette personne est-elle déjà enregistrée ?",
   askId:"Demandez le nom, la date de naissance et une pièce d’identité. Ne choisissez jamais un dossier sur le nom seul.",same:"Même personne",linked:"Lié",changeLink:"Changer",searchCut:"Seuls les 20 premiers dossiers sont affichés. Ajoutez la date de naissance pour trouver les autres.",
   noMatch:"Aucun dossier correspondant",searching:"Recherche des dossiers à ce nom…",searchFailed:"La liste des patients n’a pas pu être lue.",searchLimited:"Trop de recherches de patients en une minute. Rien n’a été enregistré ; votre saisie est toujours là. Patientez un instant, puis appuyez de nouveau sur Enregistrer le patient.",searchWaiting:"Beaucoup de recherches de patients ont été faites en une minute. Medicuria réessaie automatiquement dans quelques secondes. Laissez cette page ouverte ; votre saisie n’est pas perdue.",changedWhileChecking:"Les informations ont changé pendant la vérification. Rien n’a été enregistré. Appuyez de nouveau sur Enregistrer le patient.",notChecked:" La recherche d’un dossier existant n’a pas pu être faite. Cherchez un éventuel deuxième dossier dès que possible.",other:"Chercher par d’autres informations",
@@ -187,7 +197,7 @@ const P={
   date:"Date",time:"Heure",doctor:"Médecin",noDoctor:"Aucun médecin",openS:"Ouvert",blocked:"Bloqué",block:"Bloquer",unblock:"Débloquer",noSlots:"Aucun créneau",answerBefore:"Réponse avant",
   queue:"File du jour",queueSub:"Numéros dans l’ordre. L’appel affiche le numéro et la porte.",screen:"Écran de la salle d’attente",printQueue:"Imprimer la file",
   byService:"File par service",byServiceSub:"En attente ou appelé",byStateTitle:"Où en sont les arrivées du jour",byStateSub:"Par étape",empty:"Personne dans la file",
-  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",followFailed:"Les suivis demandés par les médecins n’ont pas pu être lus.",followCut:"Tous les suivis demandés par les médecins ne sont pas affichés.",showMore:"Afficher plus",
+  patients:"Patients",patientsSub:"Chercher par nom, téléphone, naissance ou dossier. Identité et contact seulement.",searchFirst:"Recherchez par nom pour voir les dossiers.",followFailed:"Les suivis demandés par les médecins n’ont pas pu être lus.",followCut:"Tous les suivis demandés par les médecins ne sont pas affichés.",slotsOff:"Dans cet hôpital, l’accueil ne publie, ne bloque et ne rouvre pas de créneaux. Adressez-vous au planificateur des rendez-vous ou au responsable de l’accueil. Un administrateur peut changer ce choix dans les paramètres.",showMore:"Afficher plus",
   phoneNotYet:"La recherche par téléphone ou numéro de dossier n’est pas encore disponible.",phoneReady:"La recherche fonctionne aussi par téléphone ou numéro de dossier.",notRecorded:"Non renseigné",healthId:"Identifiant santé",verified:"Vérifié",provisional:"Provisoire",merged:"Fusionné",linkedOhn:"Lié",proposed:"Proposé",notLinkedOhn:"Non lié",noPatient:"Aucun patient trouvé",
   byRecordState:"Dossiers par état",byRecordSex:"Dossiers par sexe",everyRecord:"Tous les dossiers",town2:"Ville",kinShort:"Proche à prévenir",healthIdOhn:"Identifiant santé (OHN)",idDocument:"Pièce d’identité",
   checkIn:"Accueillir aujourd’hui",bookFor:"Prendre rendez-vous",correct:"Corriger les informations",verify:"Vérifier l’identité",printCard:"Imprimer la carte du patient",printReg:"Imprimer la fiche d’enregistrement",
@@ -271,7 +281,8 @@ function RecordCharts({t,canRegistry,canOhn}:{t:T;canRegistry:boolean;canOhn:boo
  </>;
 }
 function refusal(t:T,r:{status:number;error:string}){
- return r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
+ // A lost answer may well be saved: never "Not recorded".
+ return LOST_CODE.test(r.error)?t.lost:r.error==="stale_revision"?t.stale:r.error==="already_arrived"?t.already:r.error==="point_inactive"?t.inactive:r.error==="answer_required"?t.answerRequired
   :r.error==="appointment_not_today"||r.error==="appointment_not_arrived"?t.arriveNotToday
   :r.status===404?t.scope:r.status===403?t.forbidden:t.unknown;
 }
@@ -290,18 +301,33 @@ const arrivalsOf=(day:DayState)=>day.kind==="ready"?day.day.arrivals:[];
 const usualPoint=(points:(ActivePoint&RoomStaff)[])=>usualRoom(points);
 /** The rooms to choose from, those with a doctor first; the staff of a room is known only where this job may read the consultation points. */
 const pointsOf=(ctx:DeskCtx):(ActivePoint&RoomStaff)[]=>ctx.day.kind==="ready"?doctorRoomsFirst(withRoomStaff(ctx.day.day.points??[],ctx.points.kind==="ready"?ctx.points.points:null)):[];
+/** Said where a consultation must be chosen and none is open. Only when the service named the points: an older one that does not is not "none". */
+function NeedPoint({ctx}:{ctx:DeskCtx}){
+ return ctx.day.kind==="ready"&&ctx.day.day.points?.length===0?<NoPointNote lang={ctx.lang} canManage={ctx.points.kind==="ready"&&ctx.points.canManage===true}/>:null;
+}
 /** Said under the list when no doctor will see the patient in the chosen room. */
 const RoomNote=({rooms,chosen,lang}:{rooms:(ActivePoint&RoomStaff)[];chosen:string;lang:Lang})=>{const said=roomWarning(rooms,chosen,lang);return said?<p className="cx-note urg" role="status" data-room-without-doctor="">{said}</p>:null;};
+/** "No connection" is said only when the computer has no network; a service that did not answer is a page that could not be read. */
+const noNetwork=()=>typeof navigator!=="undefined"&&navigator.onLine===false;
 function DayProblem({ctx,t}:{ctx:DeskCtx;t:T}){
  // The drawing's STATES card: icon, title, sentence, Retry. "signedout" (401) is told from "denied" (403) when the day state carries it.
  const kind:string=ctx.day.kind;
- const [I,title,sub]:[LucideIcon,string,string]=kind==="loading"?[LoaderCircle,t.loading,t.stLoading]:kind==="failed"?[WifiOff,t.stOffline,t.stOfflineSub]
+ const [I,title,sub]:[LucideIcon,string,string]=kind==="loading"?[LoaderCircle,t.loading,t.stLoading]:kind==="failed"?noNetwork()?[WifiOff,t.stOffline,t.stOfflineSub]:[RefreshCw,t.stUnread,t.stReadFailed]
   :kind==="signedout"?[Lock,t.stOut,t.stOutSub]:[ShieldX,t.stDenied,t.stDeniedSub];
  return <div className="cx-card cx-empty" role={kind==="loading"?"status":"alert"} data-reception-day-state={kind}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={()=>void ctx.read()}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
 }
+/** The arrivals of the hospital's present day. The list also carries earlier arrivals that still wait; they belong to their own day and are never counted as today's. */
+const todaysArrivals=(day:DayState):Arrival[]=>day.kind==="ready"?day.day.arrivals.filter(a=>!day.day.serviceDay||!a.serviceDay||a.serviceDay===day.day.serviceDay):[];
+/** Today's arrivals by step: the counts of the service, which cover the whole day; the list only where an older service sends none. */
+const stateRows=(day:DayState,t:T):[string,number][]=>{
+ const by=day.kind==="ready"?day.day.counts?.byStage:undefined;
+ if(!by)return countBy(todaysArrivals(day),a=>t[stepOf(a)]);
+ return (Object.entries(STAGE_KEY) as [keyof typeof STAGE_KEY,(typeof STAGE_KEY)[keyof typeof STAGE_KEY]][]).map(([k,key])=>[t[k],by[key]??0] as [string,number]).filter(x=>x[1]>0);
+};
+const STAGE_KEY={toConfirm:"TO_CONFIRM",atCashier:"AT_CASHIER",waiting:"WAITING",called:"CALLED",seen:"SEEN",removed:"REMOVED"} as const;
 function StateChart({ctx,t}:{ctx:DeskCtx;t:T}){
- return <Chart title={t.byStateTitle} sub={t.byStateSub}>{ctx.day.kind==="ready"?<Donut rows={countBy(arrivalsOf(ctx.day),a=>t[stepOf(a)])} label={t.byStateTitle} t={t}/>:<Problem text={ctx.why} t={t}/>}</Chart>;
+ return <Chart title={t.byStateTitle} sub={t.byStateSub}>{ctx.day.kind==="ready"?<Donut rows={stateRows(ctx.day,t)} label={t.byStateTitle} t={t}/>:<Problem text={ctx.why} t={t}/>}</Chart>;
 }
 function PlaceText({pointId,points,lang}:{pointId:string;points:PointsState;lang:Lang}){
  const p=points.kind==="ready"?points.points.find(x=>x.pointId===pointId):undefined;
@@ -343,11 +369,13 @@ function useQueueDesk(ctx:DeskCtx,t:T){
  const entries=state.phase==="ready"?state.data.entries:null;
  const [busy,setBusy]=useState(""),[error,setError]=useState("");
  const kept=useRef<DeskCommand|null>(null);
- /** `why` is one of the drawn reasons (t.reasons); REMOVE sends its code. */
+ const ownReasons=useHospitalWords("queueRemoveReasons");
+ /** `why` is one of the drawn reasons (t.reasons) or one the hospital added; REMOVE sends its code. */
  async function act(a:Arrival,action:DeskAction,why?:string){
   const e=entryOf(a,entries);
   if(!e){setError(state.phase==="ready"?t.queueNotFound:t.noQueue);return false;}
-  const code=action==="REMOVE"?REMOVE_CODES[Math.max(0,t.reasons.indexOf(why??""))]:undefined;
+  const at=t.reasons.indexOf(why??"");
+  const code=action!=="REMOVE"?undefined:at>=0?REMOVE_CODES[at]:ownReasons.find(o=>o.en===why||o.fr===why)?.code??REMOVE_CODES[0];
   const command:DeskCommand=samePress(kept.current,e,action,code)&&kept.current?kept.current
    :{entryId:e.entryId,body:{commandId:newIntentKey().toLowerCase(),action,expectedRevision:e.revision,...(code?{reasonCode:code}:{})}};
   kept.current=command;setBusy(a.arrivalId+action);setError("");
@@ -363,7 +391,7 @@ function useQueueDesk(ctx:DeskCtx,t:T){
    await Promise.all([read(),ctx.read()]);return true;
   }
   if(out.kind==="stale"){kept.current=null;setError(t.stale);await Promise.all([read(),ctx.read()]);return false;}
-  if(out.kind==="unreachable"){setError(t.unknown);return false;}
+  if(out.kind==="unreachable"){setError(t.lost);return false;}
   kept.current=null;setError(out.status===403||out.status===404?t.forbidden:t.unknown);return false;
  }
  return {entries,phase:state.phase,busy,error,act,setError,said,setSaid};
@@ -377,7 +405,7 @@ const slug=(s:string)=>s+"-"+facilityToday();
 let SHEET_WORDING:"CORRECTED"|"DRAWING"="CORRECTED";
 const PL=(l:Lang)=>withFrenchWording(P[l] as T,l,SHEET_WORDING);
 /** A sheet with the drawn parts below or instead of its table: a total line, signature lines, or a body of its own (the ticket). */
-type DeskSheet=Sheet&{total?:string;signs?:string[];body?:ReactNode};
+type DeskSheet=Sheet;
 /** The drawn queue ticket: a very large number, the service in both languages, where to go, when the person arrived. Never the patient's name. */
 function ticketSheet(a:Arrival,place:{block:string|null;floor:string|null;door:string|null}|undefined,floors:{code:string;en:string;fr:string}[]){
  return (l:Lang):DeskSheet=>{
@@ -386,10 +414,7 @@ function ticketSheet(a:Arrival,place:{block:string|null;floor:string|null;door:s
   const facts:[string,string][]=[[fr?"Bloc":"Block",place?.block||"—"],[fr?"Étage":"Floor",floor],[fr?"Porte":"Door",place?.door||"—"],[fr?"Arrivée":"Arrived",time(a.recordedAt)]];
   const yours=fr?"Votre numéro":"Your number";
   return {title:fr?"Ticket de file d’attente":"Queue ticket",file:slug("ticket-"+n),number:n,head:[yours,n],rows:[["Service",service],...facts],
-   // Inline sizes: the sheet is copied into a print window that does not have the page's styles.
-   body:<><div style={{textAlign:"center"}}><div>{yours}</div><div style={{fontSize:54,fontWeight:800,lineHeight:1.2,color:"var(--navy)"}}>{n}</div><b>{service}</b></div>
-    <div className="cx-meta" style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"4px 12px",margin:"12px 0"}}>{facts.flatMap(([k,v])=>[<span key={k}>{k}</span>,<b key={k+"-v"}>{v}</b>])}</div>
-    <p style={{textAlign:"center"}}>{fr?"Gardez ce ticket. Vous serez appelé par ce numéro.":"Keep this ticket. You will be called by this number."}</p></>};};
+   sections:ticketSections(yours,n,service,facts,fr?"Gardez ce ticket. Vous serez appelé par ce numéro.":"Keep this ticket. You will be called by this number.")};};
 }
 /** The button that opens the ticket: the place is the one kept for the check-in point. */
 function TicketButton({a,label,lang}:{a:Arrival;label:string;lang:Lang}){
@@ -397,18 +422,18 @@ function TicketButton({a,label,lang}:{a:Arrival;label:string;lang:Lang}){
  return <SheetButton doc="ticket" label={label} make={ticketSheet(a,place,floors)} lang={lang} paper="80mm"/>;
 }
 /** The drawn daily arrivals register. */
-const registerSheet=(list:Arrival[],entries:DeskEntry[]|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),number:dmy(facilityToday()),
+const registerSheet=(list:Arrival[],entries:DeskEntry[]|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Registre des arrivées":"Daily arrivals register",file:slug("register"),period:dmy(facilityToday()),
  head:fr?["N°","Heure","Nom","Mode","Étape"]:["No.","Time","Name","Came by","Step"],
  rows:[...list].sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),time(a.recordedAt),a.declaredName||"—",t[a.channel]??a.channel,t[shownStep(a,entries)]]),
  total:"Total : "+list.length,signs:["Réception · Reception"]};};
 /** The drawn paper back-up of the queue: only the people still waiting or called, each with the door to go to. */
-const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{door:string|null}>|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Liste d’attente (secours)":"Queue list (paper back-up)",file:slug("queue"),number:dmy(facilityToday()),
+const queueSheet=(list:Arrival[],entries:DeskEntry[]|null,places:Map<string,{door:string|null}>|null)=>(l:Lang):DeskSheet=>{const t=PL(l),fr=l==="fr";return {title:fr?"Liste d’attente (secours)":"Queue list (paper back-up)",file:slug("queue"),period:dmy(facilityToday()),
  head:fr?["N°","Nom","Service","Porte","Étape"]:["No.","Name","Service","Door","Step"],
  rows:list.filter(a=>["waiting","called"].includes(shownStep(a,entries))).sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),a.declaredName||"—",pointOf(a,l),places?.get(a.pointId)?.door||"—",t[shownStep(a,entries)]]),
  signs:["Réception · Reception"]};};
 /** Payment states the queue gate counts as cleared (the same words the triage reads use): paid, insured, approved credit or
  *  exemption, not required by the hospital's rule, or an emergency called without a payment check. */
-const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
+export const CLEARED_PAY=new Set(["FEE_NOT_CONFIGURED","PAID","INSURED","CREDIT","EXEMPT","NOT_REQUIRED","EMERGENCY_BYPASS","PAYMENT_NOT_REQUIRED"]);
 /** The drawn step 2 codes (V521), in the drawn words' order (t.visitTypes / t.payments). */
 const VISIT_CODES=["NEW_PROBLEM","FOLLOW_UP","EMERGENCY"],PAY_CODES=["SEND_TO_CASHIER","INSURANCE_CHECKED","EMERGENCY_PAY_LATER"];
 /** Arrival paymentState codes in plain words (arrivals read); an older or unknown code is shown as its own words. */
@@ -418,7 +443,7 @@ const PAY_WORDS:Record<string,{en:string;fr:string}>={FEE_NOT_CONFIGURED:{en:"No
  NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"},CREDIT:{en:"On credit",fr:"À crédit"},EXEMPT:{en:"Exempt from payment",fr:"Exonéré de paiement"},
  EMERGENCY_BYPASS:{en:"No payment needed",fr:"Pas de paiement requis"},PAYMENT_NOT_REQUIRED:{en:"No payment needed",fr:"Pas de paiement requis"}};
 const DEFERRED_PAY=new Set(["EMERGENCY_PAYMENT_DEFERRED","PAY_LATER"]);
-const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
+export const payWords=(s:string,lang:Lang="en")=>PAY_WORDS[s]?.[lang]??s.charAt(0)+s.slice(1).toLowerCase().replace(/_/g," ");
 /**
  * The drawn "Cashier confirmed" (arrBtns, state pay), as a real read: the queue entry's paymentState is the billing answer the
  * gate holds for this ticket. Cleared shows the drawn confirmed state; anything else stays drawn and switched off, saying what
@@ -469,24 +494,24 @@ function ArrivalActions({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueD
  </div>;
 }
 /** Why a removed arrival left, in the viewer's language: the desk's reasons (by code, or as an older cancel stored them), else as it was written. */
-function removalWords(a:Arrival,t:T):string{
+function removalWords(a:Arrival,t:T,own:readonly HospitalWord[],fr:boolean):string{
  const code=a.removalReasonCode,at=code?(REMOVE_CODES as readonly string[]).indexOf(code):-1;
  if(at>=0)return t.reasons[at];
- if(code)return code==="MOVED"?t.movedPoint:"";
- const text=a.removalReason??"",known=Math.max(P.en.reasons.indexOf(text),P.fr.reasons.indexOf(text));
- return known>=0?t.reasons[known]:text===P.en.patientLeft||text===P.fr.patientLeft?t.patientLeft:text;
+ if(code)return code==="MOVED"?t.movedPoint:hospitalLabel(own,code,fr)??"";
+ const text=a.removalReason??"",known=Math.max(P.en.reasons.indexOf(text),P.fr.reasons.indexOf(text)),word=own.find(o=>o.en===text||o.fr===text);
+ return known>=0?t.reasons[known]:text===P.en.patientLeft||text===P.fr.patientLeft?t.patientLeft:word?(fr?word.fr:word.en):text;
 }
 /** The chosen arrival's panel (arrPanel). */
 function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onRemove:(a:Arrival)=>void}){
  const {panelVisitType}=useReceptionSettings();   // m01.reception.panelVisitType: the drawn panel has eight lines, without the visit type
- const lang=ctx.lang,s=shownStep(a,q.entries),e=entryOf(a,q.entries);
+ const lang=ctx.lang,s=shownStep(a,q.entries),e=entryOf(a,q.entries),left=removalWords(a,t,useHospitalWords("queueRemoveReasons"),lang==="fr");
  return <>
   <h2>{ticketNo(a.queueNumber)+" · "+(a.declaredName||"—")}</h2><Pill tone={toneOf(s)}>{t[s]}</Pill>
   <Kv rows={[[t.record,a.patientId?recordNumber(a.patientId):t.notLinked],[t.cameBy,t[a.channel]??a.channel],[t.arrived,time(a.recordedAt)],[t.reason,reason(a,lang)||"—"],
    [t.service,(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"],[t.where,<PlaceText key="w" pointId={a.pointId} points={ctx.points} lang={lang}/>],[t.payment,panelPay(a,e,t,lang)],
     ...(panelVisitType&&a.visitType?[[t.visitType,t.visitTypes[VISIT_CODES.indexOf(a.visitType)]??payWords(a.visitType)] as [string,string]]:[]),
    [t.phone,a.declaredPhone||t.none]]}/>
-  {(a.payLaterReason||(s==="removed"&&removalWords(a,t)))&&<Note>{a.payLaterReason||removalWords(a,t)}</Note>}
+  {(a.payLaterReason||(s==="removed"&&left))&&<Note>{a.payLaterReason||left}</Note>}
   <ArrivalActions a={a} ctx={ctx} t={t} q={q} onRemove={onRemove}/>
   <Row><TicketButton a={a} label={t.printTicket} lang={lang}/>
    {a.patientId&&<Go href={deskHref("patients","patient="+encodeURIComponent(a.patientId))} icon={Folder}>{t.openRecord}</Go>}
@@ -496,6 +521,7 @@ function ArrivalPanel({a,ctx,t,q,onRemove}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDes
 /** The drawn "Remove G-012 from the queue" card: a reason, then the queue's REMOVE (a ticket in the queue) or the arrival's cancel (before the queue). */
 function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;onDone:()=>void}){
  const [why,setWhy]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const ownReasons=useHospitalWords("queueRemoveReasons");
  async function run(){
   if(!why){setError(t.chooseReason);return;}
   const s=stepOf(a);
@@ -509,7 +535,7 @@ function RemoveForm({a,ctx,t,q,onDone}:{a:Arrival;ctx:DeskCtx;t:T;q:QueueDesk;on
  return <Card data="remove"><FormCard title={fill(t.removeTitle,{n:ticketNo(a.queueNumber)})} data="remove"
   actions={<><button type="button" className="button-secondary" onClick={onDone}><X aria-hidden="true"/><span>{t.cancel}</span></button>
    <button type="button" className="button-primary" disabled={busy} onClick={()=>void run()}><X aria-hidden="true"/><span>{t.remove}</span></button></>}>
-  <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}</select></Field>
+  <Field label={t.reason}><select className="in" value={why} onChange={e=>{setWhy(e.target.value);setError("");}}><option value="">{t.choose}</option>{t.reasons.map(r=><option key={r}>{r}</option>)}{ownReasons.map(o=><option key={o.code}>{ctx.lang==="fr"?o.fr:o.en}</option>)}</select></Field>
  </FormCard>{(error||q.error)&&<p className="cx-note urg" role="alert">{error||q.error}</p>}</Card>;
 }
 
@@ -554,7 +580,7 @@ function WalkInForm({ctx,t,onDone}:{ctx:DeskCtx;t:T;onDone:(arrivalId:string|nul
   <Field label={t.fullName}><input className="in" value={name} onChange={e=>setName(e.target.value)} autoComplete="off" readOnly={!!patient}/></Field>
   <Field label={t.phoneOpt}><input className="in" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} autoComplete="off"/></Field>
   <Field label={t.service}><select className="in" value={point} onChange={e=>setPoint(e.target.value)}><option value="">{t.choose}</option>{points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
-  <RoomNote rooms={points} chosen={point} lang={lang}/>
+  <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={point} lang={lang}/>
   {asks?<Field label={t.visitReason}><input className="in" value={why} onChange={e=>setWhy(e.target.value)} autoComplete="off"/></Field>:<p className="cx-note">{t.reasonAtTriage}</p>}
  </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
 }
@@ -626,7 +652,7 @@ function VisitFields({ctx,t,visit:v,patient}:{ctx:DeskCtx;t:T;visit:VisitChoice;
    {(points.length+(own?1:0)>1||!v.point)&&<Field label={t.service}><select className="in" value={v.point} onChange={e=>v.setPoint(e.target.value)} data-reception-service-point>{!v.point&&<option value="">{t.choose}</option>}
     {own&&<option value={own.pointId}>{(lang==="fr"?own.pointNameFr:own.pointNameEn)||"—"}</option>}
     {points.map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>}
-   <RoomNote rooms={points} chosen={v.point} lang={lang}/>
+   <NeedPoint ctx={ctx}/><RoomNote rooms={points} chosen={v.point} lang={lang}/>
    {asks?<Field label={t.visitReason}><input id="rx-visit-why" className="in" maxLength={200} value={v.why} onChange={e=>v.setWhy(e.target.value)} autoComplete="off" data-reception-visit-reason/></Field>:null}
    <Field label={t.visitType}><select className="in" value={v.type} onChange={e=>v.setType(e.target.value)} data-reception-visit-type>{VISIT_CODES.map((c,i)=><option key={c} value={c}>{t.visitTypes[i]}</option>)}</select></Field>
    <Field label={t.payment}><select className="in" value={v.pay} onChange={e=>v.choosePay(e.target.value)} data-reception-payment-intent>{PAY_CODES.map((c,i)=><option key={c} value={c}>{t.payments[i]}</option>)}</select></Field>
@@ -671,12 +697,42 @@ function VisitToday({ctx,t,patient,name="",phone="",onDone,onClose}:{ctx:DeskCtx
   <Row end>{onClose&&<button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>}
    <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void send()} data-reception-send-queue><Send aria-hidden="true"/><span>{t.sendQueue}</span></button></Row></Card>;
 }
+const PASS_WORD={
+ en:{title:"Visitor pass",give:"Give the pass",name:"Visitor name",phone:"Phone",going:"Going to",hours:"Valid for (hours)",hoursHint:(n:number)=>"Write 1 to "+n+" hours.",blocked:"This person is on the list of people not allowed in. Send them to the gate.",check:"Check the name, the phone and the hours.",
+  failed:"Not saved. Check the network and try again.",denied:"Your job does not include this step."},
+ fr:{title:"Laissez-passer visiteur",give:"Délivrer le laissez-passer",name:"Nom du visiteur",phone:"Téléphone",going:"Se rend à",hours:"Valable pendant (heures)",hoursHint:(n:number)=>"Écrivez de 1 à "+n+" heures.",blocked:"Cette personne est sur la liste des entrées interdites. Orientez-la vers le poste de garde.",check:"Vérifiez le nom, le téléphone et les heures.",
+  failed:"Non enregistré. Vérifiez le réseau et réessayez.",denied:"Votre fonction ne permet pas cette étape."}} as const;
+/** A pass for a visitor, given at the desk and shown at the gate. The longest visit is the hospital's setting; it comes with the list of passes. */
+function VisitorPassForm({t,lang,onGiven,onClose}:{t:T;lang:Lang;onGiven:(p:Pass)=>void;onClose:()=>void}){
+ const w=PASS_WORD[lang],[v,setV]=useState({name:"",phone:"",going:"",hours:""}),[longest,setLongest]=useState(24),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const writing:Writing=useRef<Writing["current"]>(null),set=(k:keyof typeof v)=>(x:string)=>{setV(s=>({...s,[k]:x}));setError("");};
+ useEffect(()=>{let live=true;void hrCall<{maxHours?:number}>("GET","visitors/passes").then(r=>{const n=r.ok?Number(r.data?.maxHours):0;if(live&&n>=1){setLongest(n);setV(s=>({...s,hours:s.hours||String(Math.min(4,n))}));}});return()=>{live=false;};},[]);
+ async function give(){
+  const hours=Number(v.hours);
+  if(!v.name.trim()){setError(w.check);return;}
+  if(!Number.isInteger(hours)||hours<1||hours>longest){setError(w.hoursHint(longest));return;}
+  setBusy(true);setError("");
+  const r=await givePass({name:v.name.trim(),phone:v.phone.trim(),going:v.going.trim(),hours:v.hours},writing);
+  setBusy(false);
+  if(!r.ok){const c=r.failure.code;setError(c==="visitor_blocked"?w.blocked:c==="invalid_visitor"?w.check:r.failure.kind==="forbidden"?w.denied:w.failed);return;}
+  markSaved();onGiven(r.pass);
+ }
+ return <Card data="visitor-pass"><FormCard title={w.title} data="visitor-pass" actions={<><button type="button" className="button-secondary" onClick={onClose}><X aria-hidden="true"/><span>{t.cancel}</span></button>
+   <button type="button" className="button-primary" disabled={busy} aria-busy={busy||undefined} onClick={()=>void give()} data-reception-give-pass><Check aria-hidden="true"/><span>{w.give}</span></button></>}>
+  <Field label={w.name+" *"}><input className="in" value={v.name} maxLength={120} autoComplete="off" onChange={e=>set("name")(e.target.value)}/></Field>
+  <Field label={w.phone}><input className="in" type="tel" value={v.phone} maxLength={30} autoComplete="off" onChange={e=>set("phone")(e.target.value)}/></Field>
+  <Field label={w.going}><input className="in" value={v.going} maxLength={120} autoComplete="off" onChange={e=>set("going")(e.target.value)}/></Field>
+  <Field label={w.hours+" *"}><input className="in" type="number" min={1} max={longest} value={v.hours} onChange={e=>set("hours")(e.target.value)}/></Field>
+ </FormCard>{error&&<p className="cx-note urg" role="alert">{error}</p>}</Card>;
+}
 function ArrivalCharts({ctx}:{ctx:DeskCtx}){return grid(<div key="h">{ctx.charts.byHour}</div>,<div key="w">{ctx.charts.byHow}</div>);}
 /** Everybody who arrived today, with the queue actions of the desk. The emergency mark is a hospital setting, on by default. */
 function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const {emergencyMark}=useReceptionSettings();   // m01.reception.emergencyMark: shown by default, a patient-safety cue
  const list=arrivalsOf(ctx.day),lang=ctx.lang,q=useQueueDesk(ctx,t);
  const canRegister=ctx.day.kind==="ready"&&ctx.day.day.canRegister;
+ // A visitor pass is the HR service's: the button shows only to who is known to hold that right. The pass just given opens as a paper.
+ const mayPass=useCapabilities("hr",["m24:visitor_issue"]).can("m24:visitor_issue")===true,[visitor,setVisitor]=useState(false),[pass,setPass]=useState<Pass|null>(null);
  const [walk,setWalk]=useState(ctx.params.get("walkin")==="1"),[removing,setRemoving]=useState<Arrival|null>(null),[sel,setSel]=useState<string|null>(null);
  const cols:Col<Arrival>[]=[
   {t:t.number,f:a=><b>{ticketNo(a.queueNumber)}</b>,sort:a=>String(a.queueNumber).padStart(6,"0")},
@@ -693,8 +749,11 @@ function ArrivalsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  if(ctx.day.kind!=="ready")return <><h1 className="visually-hidden">{t.arrivals}</h1><DayProblem ctx={ctx} t={t}/><Said text={q.said}/></>;
  return <>
   <Head icon={UserCheck} title={t.arrivals} sub={`${todo} ${t.arrivalsSub}`}
-   acts={<><button type="button" className="button-primary" disabled={!canRegister} title={canRegister?undefined:t.denied} onClick={()=>{setWalk(true);setRemoving(null);}} data-reception-walk-in><UserPlus aria-hidden="true"/><span>{t.walkIn}</span></button>
-    <SheetButton label={t.printRegister} make={registerSheet(list,q.entries)} lang={ctx.lang} doc="register"/></>}/>
+   acts={<><button type="button" className="button-primary" disabled={!canRegister} title={canRegister?undefined:t.denied} onClick={()=>{setWalk(true);setRemoving(null);setVisitor(false);}} data-reception-walk-in><UserPlus aria-hidden="true"/><span>{t.walkIn}</span></button>
+    <SheetButton label={t.printRegister} make={registerSheet(todaysArrivals(ctx.day),q.entries)} lang={ctx.lang} doc="register"/>
+    {mayPass&&<button type="button" className="button-secondary" aria-expanded={visitor} onClick={()=>{setVisitor(x=>!x);setWalk(false);setRemoving(null);}} data-reception-visitor-pass><TicketCheck aria-hidden="true"/><span>{PASS_WORD[lang].title}</span></button>}</>}/>
+  {visitor&&<VisitorPassForm t={t} lang={lang} onClose={()=>setVisitor(false)} onGiven={p=>{setVisitor(false);setPass(p);}}/>}
+  {pass&&<SheetDialog make={passSheet(pass)} lang={lang} paper="80mm" onClose={()=>setPass(null)}/>}
   {/* A known patient ("Check in today", or a record just saved): one card, one press. */}
   {walk&&canSendVisit(ctx)&&ctx.params.get("patient")?<VisitToday ctx={ctx} t={t} patient={ctx.params.get("patient")!} onClose={()=>ctx.go(deskHref("arrivals"))} onDone={text=>{saidNext=text;ctx.go(deskHref("arrivals"));}}/>
   :walk&&canRegister&&<WalkInForm ctx={ctx} t={t} onDone={(id,note)=>{setWalk(false);if(note)say(note);const known=ctx.params.get("patient");if(id)ctx.go(deskHref("identify","arrival="+encodeURIComponent(id)+(known?"&patient="+encodeURIComponent(known):"")));
@@ -923,7 +982,7 @@ function FamilyRecords({patientId,family,lang,onLinked}:{patientId:string;family
   setBusy(true);setError("");
   const r=await bff("registry","POST","attributes/"+patientId,{body:{commandId:command.current.id,kind:"PARENT",value:parent}});
   setBusy(false);
-  if(!r.ok){setError(w.failed+serverMessage(r.error,lang));return;}
+  if(!r.ok){setError(refusedMessage(w.failed,r.error,lang));return;}
   command.current=null;setOpen(false);setParent("");onLinked();
  };
  return <div data-reception-family="">
@@ -990,7 +1049,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const job=p.job,r=await sendVisit(job);
    if(r.ok){p.said=r.had?fill(t.hadTicket,{n:ticketNo(r.number)}):sentLine(lang,p.name,job.pay,r.number,r.to);p.arrivalId=job.arrival?.id??"";p.job=null;visit.clear();}
    else{
-    left.push(fill(w.visit,{w:r.reply.status?refusal(t,r.reply):w.noAnswer}));
+    left.push(fill(w.visit,{w:r.reply.status&&!LOST_CODE.test(r.reply.error)?refusal(t,r.reply):w.noAnswer}));
     // Refused before any arrival was made: the corrected choices go with a new command. Without an answer the same command is sent again.
     p.again=r.refused;
    }
@@ -1089,7 +1148,7 @@ function RegisterPage({ctx,t}:{ctx:DeskCtx;t:T}){
    const payload={legalName:full,dateOfBirth:dob,estimatedAgeYears:v.bk==="ESTIMATED_AGE"?Number(v.age):null,birthInformation:v.bk,language:v.lg,administrativeSex:v.sex,duplicateReviewCleared:true,...documentBody(docForm,docLater)};
    const key=JSON.stringify(payload);if(command.current?.key!==key)command.current={key,id:uuidV4()};
    const r=await bff<{patientId:string}>("registry","POST","register",{body:{commandId:command.current.id,...payload}});
-   if(!r.ok){setError(t.refused+(documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
+   if(!r.ok){setError(refusedWith(t.refused,r.error,documentRefusal(r.error,lang)?.text??refusal(t,r)));return;}
    const id=r.data.patientId;command.current=null;
    const extras:[string,Record<string,string>|null][]=[];
    const make=(label:string,f:Partial<typeof EMPTY_FORM>)=>extras.push([label,attributeBody({...EMPTY_FORM,...f},codes??[],"")]);
@@ -1220,7 +1279,7 @@ const daysAround=(now:Date,timeZone:string|null|undefined,back:number,span:numbe
 const apptWords=(x:T):Record<string,string>=>({REQUESTED:x.requested,CONFIRMED:x.confirmed,ARRIVED:x.arrivedS,FULFILLED:x.completed,CANCELLED:x.cancelled,NO_SHOW:x.missed});
 /** The drawn list of the day: the day stands as its number, each language with its own state words, and the reception signature line. */
 const apptListSheet=(rows:SRow[],nameOf:(r:SRow)=>string,today:string)=>(l:Lang):Sheet=>{const x=PL(l),state=apptWords(x);
- return {title:x.apptList,file:slug("appointments"),number:dmy(today||null),head:[x.time,x.patient,x.service,x.reason,x.state],
+ return {title:x.apptList,file:slug("appointments"),period:dmy(today||null),head:[x.time,x.patient,x.service,x.reason,x.state],
   rows:[...rows].sort((a,b)=>(a.starts_at??"").localeCompare(b.starts_at??"")).map(r=>[time(r.starts_at),nameOf(r),svcOf(r,l),r.reason||"—",state[r.status]??r.status]),
   signs:["Réception · Reception"]};};
 /** The drawn appointment slip: seven facts, what to do before coming, the reception signature. Its copies are counted per appointment. */
@@ -1259,9 +1318,11 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const slots=useSchedList("slots",tab==="slots",ahead);
  // Publish slot is offered only when the server says this viewer may publish: m02:slot_publish, or the hospital setting
  // m02.reception.mayPublishSlots is ON and the viewer books. The server holds the default and re-checks on save.
- const pub=useRead<{viewerMayPublish:boolean;viewerMayBlock?:boolean}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
-  (v):v is {viewerMayPublish:boolean;viewerMayBlock?:boolean}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
+ const pub=useRead<{viewerMayPublish:boolean;viewerMayBlock?:boolean;mode?:string}>(tab==="slots"?"/api/scheduling/proxy/reception-publish-settings":null,60000,
+  (v):v is {viewerMayPublish:boolean;viewerMayBlock?:boolean;mode?:string}=>!!v&&typeof (v as {viewerMayPublish?:unknown}).viewerMayPublish==="boolean");
  const mayPublish=pub.state.phase==="ready"&&pub.state.data.viewerMayPublish;
+ // The hospital switched it off for reception: the page says why the buttons are gone and who can do it.
+ const slotsOff=pub.state.phase==="ready"&&pub.state.data.mode==="OFF"&&!pub.state.data.viewerMayPublish;
  // Block and Unblock follow the same setting. They stay hidden only when the server says no; the server re-checks every press.
  const mayBlock=pub.state.phase!=="ready"||pub.state.data.viewerMayBlock!==false;
  const cur=tab==="cal"?cal:tab==="wait"?wait:slots;
@@ -1301,7 +1362,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   let r=confirm?await send("appointments/"+confirm.id+"/confirm",{expectedVersion:confirm.version}):null;
   if(!r||r.ok)r=await send(route,body);
   setBusy("");
-  if(!r.ok)setError(r.status===409?conflictText(w,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:t.unknown);
+  if(!r.ok)setError(r.status===409?conflictText(w,route,r.error):r.status===412?t.stale:r.status===403||r.status===404?t.forbidden:LOST_CODE.test(r.error)?t.lost:t.unknown);
   else if(route.endsWith("/reminders"))setSaid(t.reminderSaid);
   else if(route.endsWith("/accept"))setSaid(t.booked);
   setActed(n=>n+1);
@@ -1322,7 +1383,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   if(!r.ok){
    setSel(id);
    if(r.error==="point_required"){setAtPoint("");setAskPoint(id);}
-   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"?refusal(t,r):t.arriveKept);
+   else setError(r.error==="appointment_not_today"||r.error==="appointment_not_arrived"||r.error==="point_inactive"||LOST_CODE.test(r.error)?refusal(t,r):t.arriveKept);
    await cur.read();return;
   }
   delete keys.current[key];setAskPoint(null);markSaved();
@@ -1352,7 +1413,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   WAITING:x.waiting,OFFERED:x.offered,BOOKED:x.booked,EXPIRED:x.expired,OPEN:x.openS,BLOCKED:x.blocked});
  const W=words(t);
  // The drawing's colours: Blocked red, Booked blue, Cancelled grey, Confirmed green like Arrived; Expired amber with the waiting states.
- const tone=(s:string):"ok"|"warn"|"urg"|"info"|"off"=>s==="BLOCKED"?"urg":s==="BOOKED"?"info":["ARRIVED","FULFILLED","OPEN","CONFIRMED"].includes(s)?"ok":s==="CANCELLED"?"off":"warn";
+ const tone=(s:string):"ok"|"warn"|"urg"|"info"|"off"=>s==="BOOKED"?"info":["ARRIVED","FULFILLED","OPEN","CONFIRMED"].includes(s)?"ok":s==="CANCELLED"?"off":"warn";
  const badge=(s:string)=><Pill tone={tone(s)}>{W[s]??s}</Pill>;
  const live=(r:SRow)=>r.status==="REQUESTED"||r.status==="CONFIRMED",isToday=(r:SRow)=>!!r.starts_at&&facilityDay(new Date(r.starts_at),ctx.timeZone)===today;
  const btn=(route:string,label:string,icon:LucideIcon,primary?:boolean,body:object={},hook?:string,confirm?:SRow)=>{const I=icon;   // hook: optional data-reception-* test attribute; confirm: see run()
@@ -1372,7 +1433,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <p className="g">{t.arrivePoint}</p>
   <Field label={t.service}><select className="in" value={atPoint} onChange={e=>setAtPoint(e.target.value)}><option value="">{t.choose}</option>
    {pointsOf(ctx).map(p=><option key={p.pointId} value={p.pointId}>{roomLabel(p,lang)}</option>)}</select></Field>
-  <RoomNote rooms={pointsOf(ctx)} chosen={atPoint} lang={lang}/>
+  <NeedPoint ctx={ctx}/><RoomNote rooms={pointsOf(ctx)} chosen={atPoint} lang={lang}/>
  </FormCard>;
  const apptPanel=(r:SRow)=><ApptPanel key={r.id} r={r} t={t} lang={lang} acted={acted} staffName={id=>staffDir.find(id)?.displayName||""} name={nameOf(r)} badge={badge(r.status)}
   when={r.starts_at?dmy(facilityDay(new Date(r.starts_at),ctx.timeZone))+" "+time(r.starts_at):"—"}
@@ -1446,6 +1507,7 @@ function AppointmentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   {form==="slotadd"&&tab==="slots"&&mayPublish&&<SlotForm lang={lang} t={w} timeZone={ctx.timeZone} onDone={done}/>}
   <Tabs tabs={[["cal",t.calendar],["wait",t.waitList],["slots",t.slots]]} hooks={{cal:"calendar",wait:"waitlist",slots:"slots"}} value={tab} onChange={k=>{setTab(k);setSel(null);setError("");setForm("");setBookAsk(null);}}/>
   {error&&<p className="cx-note urg" role="alert">{error}</p>}
+  {tab==="slots"&&slotsOff&&<Note role="status">{t.slotsOff}</Note>}
   {body}
   {tab==="wait"&&(followUps==="failed"||followUps?.more)&&<Note>{followUps==="failed"?t.followFailed:t.followCut}</Note>}
   {cur.state.phase==="ready"&&cur.more&&<Row><button type="button" className="button-secondary" onClick={()=>void cur.readMore()} data-appointments-more><Plus aria-hidden="true"/><span>{t.showMore}</span></button></Row>}
@@ -1465,6 +1527,8 @@ const APPT_HISTORY:Record<Lang,Record<string,string>>={
  fr:{REQUEST:"Réservé",CONFIRMED:"Confirmé",ARRIVED:"Arrivé",FULFILLED:"Terminé",CANCELLED:"Annulé",NO_SHOW:"Noté comme non venu",RESCHEDULE:"Déplacé",REMINDER_REQUESTED:"Rappel noté"}};
 /** actor_id is sent only to viewers who may read patients (m02:read_patient). */
 type ApptEvent={action:string;created_at:string;actor_id?:string|null;reason_code?:string|null};
+/** The record number of a patient, leading to the record: no further button beside the steps. */
+function RecordLink({id}:{id:string}){const href=deskHref("patients","patient="+encodeURIComponent(id));return <Link href={href} data-reception-record-link onClick={e=>workspaceNavigationIntent(e,href)}>{recordNumber(id)}</Link>;}
 /** acted: changes after each command, so the history is read again. staffName: the name behind a staff reference, "" when unknown. */
 function ApptPanel({r,t,lang,acted,staffName,name,badge,when,acts,form}:{r:SRow;t:T;lang:Lang;acted:number;staffName:(ref:string)=>string;name:string;badge:ReactNode;when:string;acts:ReactNode;form?:ReactNode}){
  const {state,read}=useRead<{events:ApptEvent[]}>("/api/scheduling/proxy/appointments/"+r.id+"/history?limit=50",0,(v):v is {events:ApptEvent[]}=>!!v&&Array.isArray((v as {events?:unknown}).events));
@@ -1475,7 +1539,7 @@ function ApptPanel({r,t,lang,acted,staffName,name,badge,when,acts,form}:{r:SRow;
   return (phoned?(lang==="fr"?"Rappel par téléphone noté":"Reminder by phone recorded"):APPT_HISTORY[lang][e.action]??historyLabel(e.action,lang)??e.action.charAt(0)+e.action.slice(1).toLowerCase().replace(/_/g," "))
    +(by?(lang==="fr"?" par ":" by ")+by:"")+(reason?(lang==="fr"?" : ":": ")+reason:"");};
  return <div data-reception-appt-panel><h2>{name}</h2>{badge}
-  <Kv rows={[[t.number,r.id.slice(0,8).toUpperCase()],[t.record,r.patient_ref?recordNumber(r.patient_ref):"—"],[t.when,when],[t.service,svcOf(r,lang)],[t.where,r.location||"—"],[t.reason,r.reason||"—"],
+  <Kv rows={[[t.number,r.id.slice(0,8).toUpperCase()],[t.record,r.patient_ref?<RecordLink key="r" id={r.patient_ref}/>:"—"],[t.when,when],[t.service,svcOf(r,lang)],[t.where,r.location||"—"],[t.reason,r.reason||"—"],
    // The number of reminders recorded, counted in the history; unreadable stays "—".
    [t.reminders,state.phase==="ready"?String(state.data.events.filter(e=>e.action==="REMINDER_REQUESTED").length):"—"]]}/>
   <Row>{acts}</Row>{form}
@@ -1599,6 +1663,27 @@ function cardSheet(f:{patientId:string;name:string|null;born:(t:T)=>string;sex:s
   return {title:docTitle("card",l),file:slug("card-"+recordNumber(f.patientId)),number:recordNumber(f.patientId),head:[],rows,
    signs:["Réception · Reception"],record:{documentType:"PATIENT_CARD",subjectRef:f.patientId}};};
 }
+const VISIT_LIST={
+ en:{title:"Appointments and visits",none:"No appointment and no visit today.",failed:"The appointments could not be read.",today:"Today",earlier:"Consultation ended",more:"Older appointments are not listed here."},
+ fr:{title:"Rendez-vous et passages",none:"Aucun rendez-vous et aucun passage aujourd’hui.",failed:"Les rendez-vous n’ont pas pu être lus.",today:"Aujourd’hui",earlier:"Consultation terminée",more:"Les rendez-vous plus anciens ne sont pas listés ici."}} as const;
+const PATIENT_VISITS=8;
+/** What this patient has at the hospital: today's ticket, the appointments (newest first) and the finished consultations still open to a follow-up. Read only. */
+function PatientVisits({patientId,ctx,t}:{patientId:string;ctx:DeskCtx;t:T}){
+ const lang=ctx.lang,w=VISIT_LIST[lang],may=ctx.can?.("M02")??false,earlier=useEarlierVisits(patientId);
+ const {state}=useRead<{items:SRow[];nextCursor?:string}>(may?"/api/scheduling/proxy/appointments/page?limit=50&patient="+encodeURIComponent(patientId):null,0,isPage);
+ const words:Record<string,string>={REQUESTED:t.requested,CONFIRMED:t.confirmed,ARRIVED:t.arrivedS,FULFILLED:t.completed,CANCELLED:t.cancelled,NO_SHOW:t.missed};
+ const today=arrivalsOf(ctx.day).filter(a=>a.patientId?.toLowerCase()===patientId.toLowerCase());
+ const all=state.phase==="ready"?[...state.data.items].sort((a,b)=>(b.starts_at??"").localeCompare(a.starts_at??"")):[],booked=all.slice(0,PATIENT_VISITS),past=earlier?.visits??[];
+ const point=(id:string)=>{const p=pointsOf(ctx).find(x=>x.pointId===id);return p?(lang==="fr"?p.nameFr:p.nameEn):"";};
+ return <div data-reception-visits=""><h3 className="cx-h">{w.title}</h3>
+  {today.map(a=><div key={a.arrivalId} className="cx-line"><span>{(ctx.day.kind==="ready"&&earlierDay(a,ctx.day.day,lang))||w.today} {time(a.recordedAt)} · {ticketNo(a.queueNumber)} · {(lang==="fr"?a.pointNameFr:a.pointNameEn)||"—"}</span><b><Pill tone={toneOf(stepOf(a))}>{t[stepOf(a)]}</Pill></b></div>)}
+  {booked.map(r=><div key={r.id} className="cx-line"><span>{r.starts_at?dmy(facilityDay(new Date(r.starts_at),ctx.timeZone))+" "+time(r.starts_at):"—"} · {svcOf(r,lang)}</span><b>{words[r.status]??r.status}</b></div>)}
+  {past.map(v=><div key={v.pointId+v.endedAt} className="cx-line"><span>{dmy(facilityDay(new Date(v.endedAt),ctx.timeZone))}{point(v.pointId)?" · "+point(v.pointId):""}</span><b>{w.earlier}</b></div>)}
+  {/* Arrivals not read are said, never taken for "no visit today". */ctx.day.kind!=="ready"&&<p className="g">{w.today+(lang==="fr"?" : ":": ")+ctx.why}</p>}
+  {state.phase==="failed"?<p className="g">{w.failed}</p>:state.phase==="loading"?<p className="g">{t.loading}</p>:!today.length&&!booked.length&&!past.length&&may&&ctx.day.kind==="ready"&&<p className="g">{w.none}</p>}
+  {state.phase==="ready"&&(all.length>booked.length||!!state.data.nextCursor)&&<p className="g">{w.more}</p>}
+ </div>;
+}
 /** One patient at the desk: details, other registry values and family links, read from the registry. */
 function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=>void}){
  const lang=ctx.lang,w=workflowText(lang);
@@ -1643,6 +1728,7 @@ function PatientPanel({p,ctx,t,onChanged}:{p:Match;ctx:DeskCtx;t:T;onChanged:()=
   {form==="correct"&&detail&&<CorrectForm key={detail.revision} patientId={p.patientId} detail={detail} phone={p.phone??""} t={w} onDone={done}/>}
   {form==="verify"&&detail&&<VerifyForm key={detail.revision} patientId={p.patientId} detail={detail} t={w} onDone={done}/>}
   <Said text={said}/>
+  <PatientVisits key={"visits-"+p.patientId} patientId={p.patientId} ctx={ctx} t={t}/>
   <h3 className="cx-h">{t.dups}</h3><Duplicates patientId={p.patientId} t={w} who={who} lang={lang}/>
   <h3 className="cx-h">{t.changes}</h3><ChangeHistory patientId={p.patientId} detail={d} t={w} lang={lang} nameOf={ref=>staff.find(ref)?.displayName??""}/>
   {card&&cardSrc&&<SheetDialog lang={lang} paper="A5" onClose={()=>setCard(false)}
@@ -1735,7 +1821,7 @@ const docTitle=(id:string,l:Lang)=>DOCS[id][l].replace(/'/g,"’");
    arrival, the first confirmed appointment, the first check-in point. Each part reads only what its own document needs, once it is open. */
 type DocPick={id:string;patient?:Match;appt?:SRow};
 /** What is said instead of a sheet: loading, or why there is none (it stays until it is closed). */
-function DocWait({text,onClose}:{text:string;onClose?:()=>void}){
+export function DocWait({text,onClose}:{text:string;onClose?:()=>void}){
  if(onClose)return <NoticeBox notice={{text,error:true,clear:onClose}} className="toast" data={{"data-reception-doc-wait":""}}/>;
  return <div role="status" data-reception-doc-wait><div className="toast">{text}</div></div>;
 }
@@ -1773,7 +1859,7 @@ function DaySheet({queue,ctx,t,onClose}:{queue:boolean;ctx:DeskCtx;t:T;onClose:(
  const {entries}=useQueueDesk(ctx,t),list=arrivalsOf(ctx.day);
  const [places,setPlaces]=useState<Map<string,{door:string|null}>|null>(null);
  useEffect(()=>{if(!queue)return;let live=true;void readPlaces(false).then(m=>{if(live)setPlaces(m);});return()=>{live=false;};},[queue]);
- return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(list,entries)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
+ return <SheetDialog make={queue?queueSheet(list,entries,places):registerSheet(todaysArrivals(ctx.day),entries)} lang={ctx.lang} paper="A4" onClose={onClose}/>;
 }
 /** The appointment list of the day, or the slip of the first confirmed appointment. */
 function ApptSheet({slip,ctx,t,onClose}:{slip:boolean;ctx:DeskCtx;t:T;onClose:()=>void}){
@@ -1881,7 +1967,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
   setBusy(true);setError("");
   const r=await postJson("/api/operations/proxy/connectors/M37/compose",{...payload,commandId:key.current.id},key.current.id);
   setBusy(false);
-  if(!r.ok){setError(r.status===403?t.forbidden:t.msgRefused+t.unknown);return;}
+  if(!r.ok){setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?answerLostText(ctx.lang):t.msgRefused+t.unknown);return;}
   markSaved();onDone(t.msgSent);
  }
  return <div data-reception-card="compose"><FormCard title={replying?t.reply:t.newMessage} data="compose"
@@ -1901,7 +1987,7 @@ function MessageCompose({ctx,t,to,subject,replying,onDone,onClose}:{ctx:DeskCtx;
 function StateCard({phase:read,signedOut,t,retry,offline}:{offline?:string;phase:string;signedOut?:boolean;t:T;retry:()=>void}){
  const phase=signedOut?"signedout":read;
  const [I,title,sub]:[LucideIcon,string,string]=phase==="loading"?[LoaderCircle,t.loading,t.stLoading]:phase==="signedout"?[Lock,t.stOut,t.stOutSub]
-  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:[WifiOff,t.stOffline,offline??t.stOfflineSub];
+  :phase==="denied"||phase==="off"?[ShieldX,t.stDenied,t.stDeniedSub]:phase==="unlinked"?[UsersRound,t.stUnlinked,t.stUnlinkedSub]:noNetwork()?[WifiOff,t.stOffline,offline??t.stOfflineSub]:[RefreshCw,t.stUnread,t.stReadFailed];
  return <div className="cx-card cx-empty" role={phase==="loading"?"status":"alert"} data-reception-state={phase}><I aria-hidden="true"/><b>{title}</b><span>{sub}</span>
   <button type="button" className="button-primary" onClick={retry}><RefreshCw aria-hidden="true"/><span>{t.stRetry}</span></button></div>;
 }
@@ -1937,7 +2023,7 @@ function MessagesPage({ctx,t}:{ctx:DeskCtx;t:T}){
   }
   const key=keys.get(m.item_id)??newIntentKey();keys.set(m.item_id,key);
   const r=await postJson("/api/operations/proxy/connectors/M37/"+encodeURIComponent(m.item_id)+"/acknowledge",{},key);
-  if(r.ok)keys.delete(m.item_id);else setError(r.status===403?t.forbidden:t.unknown);
+  if(r.ok)keys.delete(m.item_id);else setError(r.status===403?t.forbidden:LOST_CODE.test(r.error)?t.lost:t.unknown);
   await read();
  }
  // A text of the system comes in both languages: the desk sees one. A colleague's message stays as written.
@@ -2008,7 +2094,7 @@ function WorkdayPage({ctx,t}:{ctx:DeskCtx;t:T}){
   const r=await postJson(DAY_PLAN,{commandId,stepTime:at},commandId);
   setBusy("");
   // 409 or 422: the day plan changed meanwhile, so the list is read again.
-  if(!r.ok)setError(t.refused+(r.status===401||r.status===403?t.forbidden:r.status===409||r.status===422?t.stale:t.unknown));
+  if(!r.ok)setError(LOST_CODE.test(r.error)?answerLostText(ctx.lang):t.refused+(r.status===401||r.status===403?t.forbidden:r.status===409||r.status===422?t.stale:t.unknown));
   if(r.ok||r.status===409||r.status===422)await plan.read();
  }
  const date=facilityDay(ctx.now,ctx.timeZone)??"";
@@ -2081,7 +2167,7 @@ function TaskAddForm({ctx,t,ward,onWard,onDone,onClose}:{ctx:DeskCtx;t:T;ward:st
   setBusy(true);setError("");
   const r=await nursingCall("POST","wards/"+dept.toLowerCase()+"/tasks",{commandId:intent.current.id,...body});
   setBusy(false);
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   intent.current=null;markSaved();onDone(t.taskAdded,tkStr(r.data.taskId).toLowerCase());
  }
  return <div data-reception-card="task-add"><FormCard title={t.addTaskTitle} data="task-add"
@@ -2141,7 +2227,7 @@ function useDeskTasks(ctx:DeskCtx,t:T,tick:number,say:(m:string)=>void){
   setBusy(id+cmd);setError("");
   const res=await nursingCall("POST","tasks/"+id+"/"+cmd,{commandId,expectedVersion:version,...extra});
   setBusy("");
-  if(!res.ok){setError(t.refused+nursingRefusal(res.error,lang,serverMessage));return;}
+  if(!res.ok){setError(refusedWith(t.refused,res.error,nursingRefusal(res.error,lang,serverMessage)));return;}
   keys.current.delete(intent);setWhy(null);say(t.taskUpdated);setAgain(n=>n+1);
  }
  const status=(r:DeskTask)=>tkStr(r.status).toUpperCase();
@@ -2201,7 +2287,7 @@ function ConsentFollowups({follow,lang,t,onClosed,timeZone}:{follow:FollowState;
   const intent=f.id+":"+f.version+":"+r0;keys.current[intent]??=uuidV4();
   try{
    const r=await privacyCall("POST","consent-followups/"+f.id+"/close",{key:keys.current[intent],body:{expectedVersion:f.version,reason:r0}});
-   if(!r.ok){setError(t.refused+(r.status===403?t.forbidden:r.status===409||r.code==="stale_revision"?t.stale:t.unknown));return;}
+   if(!r.ok){setError(LOST_CODE.test(r.code)?t.lost:t.refused+(r.status===403?t.forbidden:r.status===409||r.code==="stale_revision"?t.stale:t.unknown));return;}
    setNote(t.followClosed);onClosed();
   }finally{setBusy("");}
  }
@@ -2307,7 +2393,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy(n.noteId);setError("");
   const r=await nursingCall("POST","handover-notes/"+n.noteId+"/acknowledge",{commandId:key});
   setBusy("");
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   ackKeys.current.delete(n.noteId);await load();
  }
  /** Leaves a handover note for reception; the same text keeps its command id until it is saved. */
@@ -2318,7 +2404,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy("new");setError("");
   const r=await nursingCall("POST","handover-notes",{commandId:addKey.current.id,toRole:"RECEPTION",body:bodyText});
   setBusy("");
-  if(!r.ok){setError(t.refused+nursingRefusal(r.error,ctx.lang,serverMessage));return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,nursingRefusal(r.error,ctx.lang,serverMessage)));return;}
   addKey.current=null;setNoteText("");setShowForm(false);setSaid(t.noteWritten);await load();
  }
  // The drawn foot of the sheet: how many wait at the desk (identity or cashier) and in the queue now; a dash when the day was not read.
@@ -2332,7 +2418,7 @@ function HandoverPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Head icon={ArrowRightLeft} title={t.handover} sub={t.handoverSub} acts={<>
    <button type="button" className="button-primary" aria-expanded={showForm} onClick={()=>{setShowForm(v=>!v);setSaid("");setError("");}} data-reception-handover-add><Plus aria-hidden="true"/><span>{t.addNote}</span></button>
    <SheetButton label={t.printHandover} lang={ctx.lang} disabled={!read} make={(l):DeskSheet=>{const x=PL(l),head=[x.time,x.noteSheet,x.byCol,x.state],lines=rows.map(n=>[time(n.createdAt),n.body,nameOf(n.senderId),wordOf(n,x)]);
-    return {title:x.handoverSheet,file:slug("handover"),number:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
+    return {title:x.handoverSheet,file:slug("handover"),period:dmy(facilityToday()),head,rows:lines,signs:["Sortant · Outgoing","Entrant · Incoming"],
      // The drawn sheet prints the table and, under it, the two figures of the desk.
      facts:[[x.waitingDesk,nowAt("toConfirm","atCashier")],[x.inQueue,nowAt("waiting")]]};}}/></>}/>
   <Said text={said}/>
@@ -2395,7 +2481,7 @@ function IncidentsPage({ctx,t}:{ctx:DeskCtx;t:T}){
   setBusy(true);setError("");
   const r=await incidentsCall("POST","reports",built.body);
   setBusy(false);
-  if(!r.ok){setError(t.refused+(r.status===403?t.forbidden:t.unknown));return;}
+  if(!r.ok){setError(LOST_CODE.test(r.error)?t.lost:t.refused+(r.status===403?t.forbidden:t.unknown));return;}
   intent.current=null;setKind("");setSev("");setWhat("");setShowForm(false);setSaid(t.incSentMsg);setTick(n=>n+1);
  }
  const rows=read.rows??[];
@@ -2470,9 +2556,9 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
  const mine=useRead<{staffNumber?:string|null}>(today?"/api/hr/proxy/me/workday?date="+today:null,0,(v):v is {staffNumber?:string|null}=>!!v&&typeof v==="object");
  const me=mine.state.phase==="ready"?mine.state.data.staffNumber??null:null;
  const unit=state.phase==="ready"?state.data.unit:null;
- const cols:Col<TeamShift>[]=[{t:t.name,f:s=><Who name={s.displayName||"—"} sub={s.role||""}/>,sort:s=>s.displayName??""},
+ const cols:Col<TeamShift>[]=[{t:t.name,f:s=><Who name={s.displayName||"—"} sub={jobTitle(s.role,ctx.lang)||""}/>,sort:s=>s.displayName??""},
   // Place is where the person works: the unit this list was read for. The shift code stays as a hint and in the search.
-  {t:t.place,f:s=><span title={s.shiftCode??undefined}>{unit?.name||unit?.code||"—"}</span>,sort:()=>unit?.name??""},
+  {t:t.place,f:s=><span title={s.shiftCode??undefined}>{departmentName(unit?.name,ctx.lang)||unit?.code||"—"}</span>,sort:()=>unit?.name??""},
   {t:t.hours,f:s=>`${time(s.startsAt)} – ${time(s.endsAt)}`,sort:s=>s.startsAt},{t:t.state,f:s=><Pill tone={onDutyNow(s.state)?"ok":"warn"}><span title={word(s.state)}>{onDutyNow(s.state)?t.onDutyS:t.offDuty}</span></Pill>},
   {t:t.action,f:s=>{if(me&&s.staffNumber===me)return t.you;
    const ref=staff.find(s.staffId)?.userRef??null;
@@ -2484,19 +2570,19 @@ function TeamPage({ctx,t}:{ctx:DeskCtx;t:T}){
   <Head icon={UsersRound} title={t.team} sub={t.teamSub}/>
   {teamExtended&&<Row><Field label={t.date}><DateInput className="in" type="date" value={date} onChange={e=>setDate(e.target.value||today)} data-reception-team-date/></Field></Row>}
   {state.phase!=="ready"?<StateCard phase={state.phase} signedOut={state.signedOut} t={t} offline={t.stReadFailed} retry={()=>void read()}/>
-   :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,s.shiftCode,word(s.state)].join(" ")}
+   :<List rows={rows} cols={cols} rowKey={s=>s.shiftId+":"+s.staffId} lang={ctx.lang} empty={t.noTeam} data="team" search={s=>[s.displayName,s.staffNumber,s.role,jobTitle(s.role,ctx.lang),s.shiftCode,word(s.state)].join(" ")}
      chips={[["on",t.onDutyS],["off",t.offDuty]]} chipOf={s=>onDutyNow(s.state)?"on":"off"}/>}
   {teamExtended&&vacant&&vacant.length>0&&<Card data="team-vacant"><table className="list-rows"><caption className="visually-hidden">{t.vacant}</caption>
    <thead><tr><th scope="col">{t.name}</th><th scope="col">{t.place}</th><th scope="col">{t.hours}</th></tr></thead>
    <tbody>{vacant.map(v=><tr key={v.id}><td data-label={t.name}><Pill tone="warn">{t.vacant}</Pill></td><td data-label={t.place}>{v.dept}</td><td data-label={t.hours}>{time(v.startsAt)} – {time(v.endsAt)}</td></tr>)}</tbody></table></Card>}
   {grid(<Chart key="j" title={t.teamToday} sub={t.byJob}>{state.phase!=="ready"?<Problem text={why(t,state.phase)} t={t}/>
-   :<Donut rows={countBy(rows,s=>s.role||"—")} label={t.teamToday} t={t}/>}</Chart>)}
+   :<Donut rows={countBy(rows,s=>jobTitle(s.role,ctx.lang)||"—")} label={t.teamToday} t={t}/>}</Chart>)}
  </>;
 }
 
 /* ---------------- Reports ---------------- */
 function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
- const lang=ctx.lang,list=arrivalsOf(ctx.day),ready=ctx.day.kind==="ready";
+ const lang=ctx.lang,list=todaysArrivals(ctx.day),ready=ctx.day.kind==="ready";
  const [tab,setTab]=useState<"a"|"q"|"p"|"r">("a");
  const day=ctx.loaded?.day;const counts=(day?.phase==="ready"?(day.body as {statusCounts?:Record<string,number>})?.statusCounts:undefined)??null;
  const total=day?.phase==="ready"?(day.body as {total?:number})?.total??null:null;
@@ -2506,7 +2592,6 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  // Arrival figures: server counts when the arrivals reply carries them; else the list ("N+" when cut at 500).
  const dc=ctx.day.kind==="ready"?ctx.day.day.counts:undefined;
  const fig=(server:number|undefined,listCount:number)=>ctx.day.kind==="ready"?shownCount(ctx.day.day,server,listCount):null;
- const STAGE_KEY={toConfirm:"TO_CONFIRM",atCashier:"AT_CASHIER",waiting:"WAITING",called:"CALLED",seen:"SEEN",removed:"REMOVED"} as const;
  // "of N today" leaves cancelled appointments out.
  const liveTotal=total===null?null:total-(counts?.CANCELLED??0);
  const kpi=(n:number,icon:LucideIcon,label:string,v:number|string|null,sub:string,href:string,tone?:"ok"|"warn"|"urg")=>{const I=icon;return <Link key={n} href={href} className={"cx-kpi"+(tone?" "+tone:"")} data-tone={tone} onClick={e=>workspaceNavigationIntent(e,href)}>
@@ -2522,14 +2607,28 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
  /** Export: today's arrivals as a spreadsheet file, as drawn. The daily figures are exported from the daily report's own preview. */
  const arrivalsFile=():Sheet=>({title:t.arrivals,file:"reception-"+facilityToday(),head:[t.number,t.name,t.cameBy,t.arrived,lang==="fr"?"Étape":"Step"],
   rows:[...list].sort((a,b)=>a.queueNumber-b.queueNumber).map(a=>[ticketNo(a.queueNumber),a.declaredName||"—",t[a.channel]??a.channel,time(a.recordedAt),t[stepOf(a)]])});
- const daily=(l:Lang):Sheet=>{const x=PL(l),fr=l==="fr";return {title:docTitle("daily",l),file:slug("daily-report"),number:dmy(facilityToday()),head:fr?["Mesure","Nombre"]:["Measure","Number"],
+ const daily=(l:Lang):Sheet=>{const x=PL(l),fr=l==="fr",sheet:Sheet={title:docTitle("daily",l),file:slug("daily-report"),period:dmy(facilityToday()),report:true,head:fr?["Mesure","Nombre"]:["Measure","Number"],
   signs:["Réception · Reception","Chef de service · Head of department"],
   rows:[[x.kArrivals,String(fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length)??"—")],...(["toConfirm","atCashier","waiting","called","seen","removed"] as const).map(k=>[x[k],String(fig(dc?.byStage[STAGE_KEY[k]],list.filter(a=>stepOf(a)===k).length)??"—")]),
-   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)]]};};
+   [x.apptsToday,liveTotal===null?"—":String(liveTotal)],[x.kMissed,counts?String(counts.NO_SHOW??0):"—"],[fr?"Dossiers à vérifier":"Records to verify",provN===null?"—":String(provN)]]};
+  // On paper: the four figures of the day first, then where each arrival stands, as a table and as bars. The file keeps every row.
+  const figures=[0,7,8,9].map(i=>({label:sheet.rows[i][0],value:sheet.rows[i][1]})),stages=sheet.rows.slice(1,7);
+  return {...sheet,sections:[{type:"figures",items:figures},{type:"table",title:x.byStateTitle,columns:sheet.head,rows:stages},
+   {type:"chart",title:x.byStateTitle,points:stages.map(([label,n])=>({label,value:n==="—"?null:Number(n)}))}]};};
+ // The desk service answers today and the arrivals of the last seven days, nothing older: that is said, and no other period is offered.
+ const week=ctx.day.kind==="ready"?ctx.day.day.lastSevenDays??null:null,arrived=dc?.total??null,yesterday=week&&week.length>1?week[week.length-2].arrivals:null;
+ const say2=(en:string,fr:string)=>lang==="fr"?fr:en;
+ const weekRows=(week??[]).map(d=>[dayWord(d.serviceDay,lang,{weekday:"long",day:"numeric",month:"long"}),String(d.arrivals)]);
+ const report:ReportDoc={title:say2("Reception report","Rapport de la réception"),period:dayWord(facilityToday(),lang),before:week&&week.length>1?dayWord(week[week.length-2].serviceDay,lang):undefined,file:"reception-report",
+  figures:[{key:"a",label:t.kArrivals,value:fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length),before:yesterday},{key:"s",label:t.seen,value:fig(dc?.byStage.SEEN,list.filter(a=>stepOf(a)==="seen").length)},
+   {key:"p",label:t.apptsToday,value:liveTotal},{key:"m",label:t.kMissed,value:counts?counts.NO_SHOW??0:null},{key:"v",label:t.kVerify,value:provN}],
+  charts:[{key:"state",title:t.byStateTitle,rows:stateRows(ctx.day,t)},...(counts?[{key:"appt",title:t.apptsToday,rows:Object.entries(counts).filter(([,v])=>typeof v==="number"&&v>0).map(([k,v])=>[apptWords(t)[k]??k,v] as [string,number])}]:[]),...(booked?[{key:"booked",title:t.bookings+" ("+t.allDates+")",rows:booked}]:[])],
+  detail:{title:say2("Arrivals, last 7 days","Arrivées, 7 derniers jours"),head:[t.date,t.arrivals],numeric:[1],rows:weekRows,total:weekRows.length?totalRow(weekRows,[1],lang):undefined,unread:ready?week?undefined:t.failed:ctx.why},
+  notes:[say2("The desk service gives today and the arrivals of the last 7 days. Older days are not available on this page.","Le service d’accueil donne le jour présent et les arrivées des 7 derniers jours. Les jours plus anciens ne sont pas disponibles sur cette page.")]};
  return <>
   <Head icon={ChartColumn} title={t.reports} sub={t.reportsSub+ctx.dayWords} acts={<><SheetButton label={t.printDaily} make={daily} lang={lang} primary disabled={!ready}/><button type="button" className="button-secondary" disabled={!ready} onClick={()=>{downloadCsv(arrivalsFile());say(workflowText(lang).exported);}} data-reception-report-export><Download aria-hidden="true"/><span>{t.export}</span></button></>}/>
   <div className="cx-kpis" data-reception-report-counts>
-   {kpi(1,UserCheck,t.kArrivals,fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length),t.today.toLowerCase(),deskHref("arrivals"))}
+   {kpi(1,UserCheck,t.kArrivals,fig(dc?.total,list.filter(a=>a.state!=="CANCELLED").length),yesterday!==null&&arrived!==null?say2(`${yesterday} yesterday`,`${yesterday} hier`):t.today.toLowerCase(),deskHref("arrivals"))}
    {kpi(2,CheckCheck,t.seen,fig(dc?.byStage.SEEN,list.filter(a=>stepOf(a)==="seen").length),t.goneInS,deskHref("queue"),"ok")}
    {kpi(3,UserX,t.kMissed,counts?counts.NO_SHOW??0:null,counts===null?(day?.phase==="loading"?t.loading:day?.phase==="denied"?t.denied:t.failed):liveTotal!==null?`${t.of} ${liveTotal} ${t.today.toLowerCase()}`:t.today.toLowerCase(),deskHref("appointments"),"urg")}
    {kpi(4,ShieldCheck,t.kVerify,provN,t.records,deskHref("patients"),"warn")}
@@ -2541,6 +2640,10 @@ function ReportsPage({ctx,t}:{ctx:DeskCtx;t:T}){
    {tab==="p"&&<>{grid(apptChart,<Chart key="b" title={t.bookings} sub={t.allDates}>{booked?<HBars rows={booked} t={t}/>:<Problem text={t.failed} t={t}/>}</Chart>)}{docTable(["apptlist","slip"])}</>}
    {tab==="r"&&<>{grid(<RecordCharts key="r" t={t} canRegistry={ctx.can?.("M01")??false} canOhn={ctx.can?.("programmes")??false}/>)}{docTable(["regform","card"])}</>}
   </div>
+  {/* The numbers of the charts as a table, and the whole report on paper or in a file. */}
+  {tab==="a"&&<ReportTable lang={lang} detail={report.detail!}/>}
+  <Row><ReportActions lang={lang} doc={report} off={!ready}/></Row>
+  <p className="cx-note">{report.notes![0]}</p>
   {pick&&<DocPreview key={pick.id} pick={pick} ctx={ctx} t={t} daily={daily} onClose={()=>setPick(null)}/>}
   {toast}
  </>;

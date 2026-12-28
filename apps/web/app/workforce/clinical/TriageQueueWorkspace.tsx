@@ -7,13 +7,17 @@ import {rememberPatientNumbers} from "../../../lib/registry/patient-number.mjs";
 import {clientIntents,requestIntent,uuidV4} from "../../../lib/uuid";
 import {stateLabel} from "../../../lib/clinical/server-message";
 import {screenLabel,screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {IfOpen} from "../../../components/app-shell/IfOpen";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState,type MouseEvent} from "react";
 import Link from "next/link";
 import q from "./triage-queue.module.css";
-import {facilityToday,showTime,useFacilityProfile} from "../../../lib/facility-profile";
-import {yearsOld} from "../../../lib/facility-format";
+import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
+import {ageOf} from "../../../lib/registry/patient-search";
+import {identityAge} from "../../../lib/consultation/queue-row-words.mjs";
 import {csrfHeader} from "../../../lib/clinical-bff";
+import {ConsentCheckNotice} from "../../../components/triage/ConsentCheckNotice";
+import {consentUnanswered} from "../../../lib/triage/consent-unanswered.mjs";
 import {RecordArrival} from "../../../components/triage/RecordArrival";
 import {usePatientIdentities} from "../../../components/shared-pickers/pickers";
 import {useWaitingArrivals} from "../../../lib/triage/use-waiting-arrivals";
@@ -69,7 +73,7 @@ const text={
   hold:"Safety hold: do not call or move this patient until the hold is cleared.",paused:"Paused",escalated:"Manual escalation",
   fSearch:"Search patient",fSearchPlaceholder:"Name, queue no. or stage…",
   fStation:"Station",fUrgency:"Urgency",fLook:"First look",fReassess:"Reassessment",fReady:"Ready or held",all:"All",lookNeeded:"Needed",lookNone:"No emergency signs",lookEmergency:"Emergency",due:"Due",overdue:"Overdue",notDue:"Not due",ready_:"Ready",held:"Held or paused",
-  enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsLoading:"Loading stations…",pickStation:"Choose a station",shown1:"{n} patient shown",shownN:"{n} patients shown",filters:"More filters",filtersActive:"More filters ({n} in use)",
+  enqueueStation:"Station",noStations:"No triage station is set up. Ask your administrator.",stationsUnread:"The triage stations could not be read. Close this window and open it again to retry.",stationsLoading:"Loading stations…",pickStation:"Choose a station",shown1:"{n} patient shown",shownN:"{n} patients shown",filters:"More filters",filtersActive:"More filters ({n} in use)",
   signedOut1:"{n} patient with a signed assessment is not in a doctor's queue.",signedOutN:"{n} patients with a signed assessment are not in a doctor's queue.",
   signedUnchecked1:"Where {n} patient with a signed assessment is could not be checked.",signedUncheckedN:"Where {n} patients with a signed assessment are could not be checked.",
   signedFailed:"The signed assessments could not be loaded. This does not mean every patient has been sent.",signedShow:"See the list",arrivalFind:"Patients registered today who wait for triage",arrivalPick:"Choose",partUnread:"Some priorities or names could not be read.",truncated:"This list is long: not every patient is shown. Use the filters to narrow it.",arrival:"Record the arrival of a registered patient",already:"This patient is already in the queue below.",
@@ -85,7 +89,7 @@ const text={
   hold:"Blocage de sécurité\u00a0: ne pas appeler ni déplacer ce patient avant la levée du blocage.",paused:"Suspendu",escalated:"Escalade manuelle",
   fSearch:"Chercher un patient",fSearchPlaceholder:"Nom, rang ou étape…",
   fStation:"Poste",fUrgency:"Urgence",fLook:"Premier regard",fReassess:"Réévaluation",fReady:"Prêt ou bloqué",all:"Tous",lookNeeded:"À faire",lookNone:"Aucun signe d'urgence",lookEmergency:"Urgence",due:"Prévue",overdue:"En retard",notDue:"Non prévue",ready_:"Prêt",held:"Bloqué ou suspendu",
-  enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",shown1:"{n} patient affiché",shownN:"{n} patients affichés",filters:"Plus de filtres",filtersActive:"Plus de filtres ({n} utilisés)",
+  enqueueStation:"Poste",noStations:"Aucun poste de triage n'est configuré. Contactez votre administrateur.",stationsUnread:"Les postes de triage n’ont pas pu être lus. Fermez cette fenêtre et rouvrez-la pour réessayer.",stationsLoading:"Chargement des postes…",pickStation:"Choisir un poste",shown1:"{n} patient affiché",shownN:"{n} patients affichés",filters:"Plus de filtres",filtersActive:"Plus de filtres ({n} utilisés)",
   signedOut1:"{n} patient dont l'évaluation est signée n'est dans la file d'aucun médecin.",signedOutN:"{n} patients dont l'évaluation est signée ne sont dans la file d'aucun médecin.",
   signedUnchecked1:"L'emplacement de {n} patient dont l'évaluation est signée n'a pas pu être vérifié.",signedUncheckedN:"L'emplacement de {n} patients dont l'évaluation est signée n'a pas pu être vérifié.",
   signedFailed:"Les évaluations signées n'ont pas pu être chargées. Cela ne signifie pas que tous les patients ont été envoyés.",signedShow:"Voir la liste",arrivalFind:"Patients enregistrés aujourd’hui qui attendent le triage",arrivalPick:"Choisir",partUnread:"Certaines priorités ou certains noms n'ont pas pu être lus.",truncated:"Cette liste est longue\u00a0: tous les patients ne sont pas affichés. Utilisez les filtres pour la réduire.",arrival:"Enregistrer l'arrivée d'un patient enregistré",already:"Ce patient est déjà dans la file ci-dessous.",
@@ -99,9 +103,9 @@ const fetchOpts={credentials:"same-origin" as const,cache:"no-store" as const,re
 export default function TriageQueueWorkspace(){
  const [locale]=useShellLanguage();
  useFacilityProfile();
- const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false);
+ const [rows,setRows]=useState<Row[]>([]),[phase,setPhase]=useState<Phase>("loading"),[truncated,setTruncated]=useState(false),[unchecked,setUnchecked]=useState(0);
  const [lastOk,setLastOk]=useState<number|null>(null),[failed,setFailed]=useState(false),[online,setOnline]=useState(true),[now,setNow]=useState(()=>Date.now());
- const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null;dob:string|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
+ const [ann,setAnn]=useState<Record<string,Ann>>({}),[identity,setIdentity]=useState<Record<string,{status:string;name:string|null;age:number|null;ageMonths:number|null;ageEstimated:boolean;dob:string|null}>>({}),[canAssess,setCanAssess]=useState<boolean|null>(null),[canSend,setCanSend]=useState(false);
  /** Whether a priority or a name of the list shown was refused or not read: said in one line, never left silent (F-08, F-09). */
  const [annUnread,setAnnUnread]=useState(false),[nameUnread,setNameUnread]=useState(false);
  const [arriving,setArriving]=useState<string|null>(null),[arrivingTicket,setArrivingTicket]=useState<string|undefined>(undefined),[arrivalOpen,setArrivalOpen]=useState(false);
@@ -150,8 +154,8 @@ export default function TriageQueueWorkspace(){
     const status=v.mergedInto?"merged":v.identityStatus==="PROVISIONAL"?"provisional":v.identityStatus==="VERIFIED"||v.identityStatus==="ACTIVE"?"verified":"";
     const name=typeof v.legalName==="string"&&v.legalName.trim()?v.legalName.trim().slice(0,120):null;
     const dob=typeof v.dateOfBirth==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v.dateOfBirth)?v.dateOfBirth:null;
-    const age=dob?yearsOld(dob,facilityToday()):Number.isInteger(v.estimatedAgeYears)?Number(v.estimatedAgeYears):null;
-    setIdentity(p=>({...p,[patient]:{status,name,age,dob}}));
+    const {ageYears:age,ageMonths,ageEstimated}=ageOf(dob,v.estimatedAgeYears);
+    setIdentity(p=>({...p,[patient]:{status,name,age,ageMonths,ageEstimated,dob}}));
    }catch{unread=true;/* identity stays unknown */}
   }
   if(!controller.signal.aborted)setNameUnread(unread);
@@ -160,7 +164,9 @@ export default function TriageQueueWorkspace(){
  async function probeAssess(row:Row,controller:AbortController){
   try{
    const r=await fetch("/api/clinical/triage/"+encodeURIComponent(row.patientId)+"/"+encodeURIComponent(row.caseId),{headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal});
-   if(!controller.signal.aborted)setCanAssess(r.status===200);else probed.current=false;
+   if(controller.signal.aborted){probed.current=false;return;}
+   // Only a refusal is a "no". A slow or failed answer says nothing about the right: the next refresh asks again, instead of hiding the buttons for good.
+   if(r.status===200)setCanAssess(true);else if(r.status===403||r.status===404)setCanAssess(false);else probed.current=false;
   }catch{probed.current=false;/* stays unknown: assessment buttons stay hidden */}
  }
  const load=useCallback(async function load(background=false){
@@ -175,7 +181,7 @@ export default function TriageQueueWorkspace(){
    if(controller.signal.aborted)return;
    const result=Array.isArray(raw.items)?raw.items as Row[]:null;
    if(!result||result.some(row=>!uuid.test(row.caseId)||!uuid.test(row.patientId)||!Number.isInteger(row.revision))){setFailed(true);setPhase(p=>p==="ready"?p:"unavailable");return;}
-   setRows(result);setTruncated(raw.truncated===true);setCanSend(raw.canSendToConsultation===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
+   setRows(result);setTruncated(raw.truncated===true);setUnchecked(consentUnanswered(raw));setCanSend(raw.canSendToConsultation===true);setPhase("ready");setFailed(false);setLastOk(Date.now());
    if(!deepLinkApplied.current&&typeof window!=="undefined"){
     deepLinkApplied.current=true;
     const params=new URLSearchParams(fullAddress().search);
@@ -200,6 +206,13 @@ export default function TriageQueueWorkspace(){
   document.addEventListener("visibilitychange",onVis);window.addEventListener("online",on);window.addEventListener("offline",off);
   return()=>{clearInterval(tick);clearInterval(clock);abort.current?.abort();document.removeEventListener("visibilitychange",onVis);window.removeEventListener("online",on);window.removeEventListener("offline",off);};
  },[load]);
+ // Read when the page opens, and again when the window that needs them opens after a failed reading.
+ const askStations=pending?.kind==="enq"&&stationsState==="error";
+ const [stationsAsk,setStationsAsk]=useState(0),askedStations=useRef(false);
+ useEffect(()=>{
+  if(!pending)askedStations.current=false;
+  else if(askStations&&!askedStations.current){askedStations.current=true;setStationsState("loading");setStationsAsk(n=>n+1);}
+ },[pending,askStations]);
  useEffect(()=>{
   const controller=new AbortController();
   fetch("/api/clinical/triage/stations",{headers:{Accept:"application/json"},...fetchOpts,signal:controller.signal}).then(async r=>{
@@ -209,7 +222,7 @@ export default function TriageQueueWorkspace(){
    setStationList(list);setStationsState(list.length?"ready":"none");
   }).catch(()=>{if(!controller.signal.aborted)setStationsState("error");});
   return()=>controller.abort();
- },[]);
+ },[stationsAsk]);
  // One command id per intent (case, revision, action, inputs): a retry after a lost 200 replays and reads "done", not "changed".
  // One command at a time from this screen, so a double press cannot send two.
  const sending=useRef(false);
@@ -378,7 +391,7 @@ export default function TriageQueueWorkspace(){
  }
  // The drawn row has one button; the name opens the panel above the list with this patient's facts, other steps and links (keyboard too).
  const openPanel=(r:Row)=>{setFocusedCaseId(r.caseId);requestAnimationFrame(()=>document.getElementById("m03-focused")?.focus());};
- const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identity[r.patientId]?.age!=null?" · "+identity[r.patientId]!.age+" "+t.years:""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}<SameNameNote is={same.get(r.patientId)} lang={locale==="fr"?"fr":"en"}/></>;
+ const who=(r:Row)=><><button type="button" className={q.open} aria-expanded={focusedCaseId===r.caseId} aria-controls="m03-focused" onClick={e=>{e.stopPropagation();openPanel(r);}} aria-label={t.handoffNav+" · "+(identity[r.patientId]?.name??t.unnamed)+" · "+t.position+" "+position(r)}>{identity[r.patientId]?.name??t.unnamed}</button><span className={q.sub}>{t.position} {position(r)}{identityAge(identity[r.patientId],locale)?" · "+identityAge(identity[r.patientId],locale):""}</span>{idLabel(r)&&<Badge>{idLabel(r)}</Badge>}<SameNameNote is={same.get(r.patientId)} lang={locale==="fr"?"fr":"en"}/></>;
  const stale=phase==="ready"&&(failed||(lastOk!==null&&now-lastOk>STALE_MS));
  const sel=(label:string,value:string,set:(v:string)=>void,opts:[string,string][])=><label>{label}<select value={value} onChange={e=>set(e.target.value)}><option value="all">{t.all}</option>{opts.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>;
  const pendingName=pending?identity[pending.row.patientId]?.name??t.unnamed:"";
@@ -419,8 +432,8 @@ export default function TriageQueueWorkspace(){
      <Link className="button-secondary" href={caseHref(focusedRow)} onClick={handoff(focusedRow.patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
      <Link className="button-secondary" href={`${screenPath("M03-S04")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><RotateCcw aria-hidden="true"/>{t.toReassess}</Link>
      <Link className="button-secondary" href={`${screenPath("M03-S05")}?${caseQs(focusedRow)}`} onClick={handoff(focusedRow.patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
-     <Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(focusedRow.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
-     <Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(focusedRow.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
+     <IfOpen screen="M05-S01"><Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(focusedRow.patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link></IfOpen>
+     <IfOpen screen="M04-S04"><Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(focusedRow.patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link></IfOpen>
     </nav>
    </section>
   )}
@@ -438,6 +451,8 @@ export default function TriageQueueWorkspace(){
    </InFrontDisclosure></div>
    {rows.length>0&&(annUnread||nameUnread)&&<StateMessage kind="unavailable" message={t.partUnread} onRetry={()=>void load(true)} lang={locale}/>}
    {truncated&&<p role="note" className="form-note">{t.truncated}</p>}
+   {/* The list of signed assessments below counts the same open cases: said once for both. */}
+   <ConsentCheckNotice count={Math.max(unchecked,signed.read?.state==="ready"?signed.read.unanswered:0)} lang={locale==="fr"?"fr":"en"} onRetry={()=>{void load(true);void signed.reload();}}/>
    {/* On a phone only the search stays open; the other filters open with one control, which says how many are in use. */}
    <button type="button" className={"button-secondary "+q.filterToggle} aria-expanded={filtersOpen} aria-controls="m03-queue-filters" onClick={()=>setFiltersOpen(open=>!open)}><SlidersHorizontal aria-hidden="true"/>{filtersInUse?fill(t.filtersActive,{n:String(filtersInUse)}):t.filters}</button>
    <div id="m03-queue-filters" className={q.filters} data-open={filtersOpen||undefined}>
@@ -456,7 +471,7 @@ export default function TriageQueueWorkspace(){
    {reception.unread&&<p role="alert" className="form-note">{wt.unread}</p>}
    {reception.hidden>0&&<p role="note" className="form-note">{wt.hidden.replace("{n}",String(reception.hidden))}</p>}
    {receptionSaid&&<p role="alert" className="form-note">{receptionSaid}</p>}
-   {listed.length===0?<StateMessage kind="empty" message={rows.length+reception.waiting.length?t.noMatch:t.noRows}/>:<>
+   {listed.length===0?(rows.length+reception.waiting.length||!unchecked)&&<StateMessage kind="empty" message={rows.length+reception.waiting.length?t.noMatch:t.noRows}/>:<>
     <p className="visually-hidden">{countText(listed.length,t.shown1,t.shownN)}</p>
     <div className={"list-rows-wrap "+q.rows+" "+listIn}><table className="list-rows"><caption className="visually-hidden">{t.ready}</caption><thead><tr><th scope="col">{t.patient}</th><th scope="col">{t.said}</th><th scope="col">{t.waitingCol}</th><th scope="col">{t.stateCol}</th><th scope="col">{t.sentTo}</th><th scope="col">{t.actions}</th></tr></thead>
      <tbody>{listed.map(item=>{
@@ -479,7 +494,7 @@ export default function TriageQueueWorkspace(){
    {pending&&<form method="dialog" className="form-stack" onSubmit={e=>{e.preventDefault();confirmPending();}}>
     <h2 id="triage-row-dialog">{pending.kind==="lookE"?t.dialogLook:pending.kind==="lookN"?c.dialogWithdraw:t.dialogEnq} · {pendingName}</h2>
     {pending.kind!=="enq"&&<label className={q.field}>{pending.kind==="lookN"?c.withdrawReason:c.reason}<input type="text" required maxLength={500} autoComplete="off" value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-    {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<StateMessage kind={stationsState==="loading"?"loading":"empty"} message={stationsState==="loading"?t.stationsLoading:t.noStations}/>)}
+    {pending.kind==="enq"&&(stationsState==="ready"?<label className={q.field}>{t.enqueueStation}<select required value={queueStation} onChange={e=>setQueueStation(e.target.value)}><option value="">{t.pickStation}</option>{stationList.map(s=><option key={s.id} value={s.id}>{stationName(s.id)}</option>)}</select></label>:<StateMessage kind={stationsState==="loading"?"loading":stationsState==="error"?"unavailable":"empty"} message={stationsState==="loading"?t.stationsLoading:stationsState==="error"?t.stationsUnread:t.noStations}/>)}
     <div className="form-actions"><button type="submit" className="button-primary" disabled={pending.kind!=="enq"?!reason.trim():!uuid.test(enqueueTo)}><Check aria-hidden="true"/>{t.confirm}</button><button type="button" className="button-secondary" onClick={()=>setPending(null)}><X aria-hidden="true"/>{t.cancel}</button></div>
    </form>}
   </dialog>

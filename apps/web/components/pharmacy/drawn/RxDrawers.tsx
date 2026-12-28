@@ -11,19 +11,24 @@ import {Info,PlusCircle,ShieldCheck} from "lucide-react";
 import {Line,Note,PharmacyFrame,s,useDrawer,useIo,useSay,type Row} from "./kit";
 import {useMedicineNames} from "./data";
 import {PatientOf} from "./dispense";
+import {ClaimForm} from "./SupplierClaims";
 import {batchCodes} from "../../../lib/pharmacy/medicine-codes.mjs";
-import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,ScanForm,StoresRequestForm,useQueue,useStock} from "./PharmacyDrawnPages";
+import {AskForm,HoldForm,LabelPreview,More,MoveForm,ReceiveForm,RegisterForm,GivenDetail,ScanForm,StoresRequestForm,useQueue,useStock} from "./PharmacyDrawnPages";
 
 /** What to open. `n` grows by one for each press, so the same drawer opens again after it was closed. */
 export type DrawerAsk={n:number;kind:"act"|"more"|"scan"|"ask"|"hold";order?:string;/** Used only for a question or a hold on a prescription that has already left the queue. */row?:Row}
  |{n:number;kind:"receive"|"adjust"|"register";codes:string[];batch?:string}
  /** One medicine asked from the medicine store. The general stock office never holds medicines. */
  |{n:number;kind:"request";code:string}
+ /** One supply already handed over: its label, a return, given in error, reconcile. */
+ |{n:number;kind:"given";row:Row}
+ /** A claim to the supplier about one batch. */
+ |{n:number;kind:"claim";batch:Row;supplier:string}
  |{n:number;kind:"cover";lines:[string,string][];active:boolean};
 
 export default function PharmacyDrawers({ask,onChanged}:{ask:DrawerAsk;onChanged:()=>void}){
  return <PharmacyFrame bare title={["Pharmacy","Pharmacie"]}>
-  {ask.kind==="request"?<RequestPanel ask={ask} onChanged={onChanged}/>:ask.kind==="receive"||ask.kind==="adjust"||ask.kind==="register"?<StockPanel ask={ask} onChanged={onChanged}/>
+  {ask.kind==="given"?<GivenPanel ask={ask} onChanged={onChanged}/>:ask.kind==="claim"?<ClaimPanel ask={ask} onChanged={onChanged}/>:ask.kind==="request"?<RequestPanel ask={ask} onChanged={onChanged}/>:ask.kind==="receive"||ask.kind==="adjust"||ask.kind==="register"?<StockPanel ask={ask} onChanged={onChanged}/>
    :ask.kind==="cover"?<CoverPanel ask={ask}/>:<OrderPanel ask={ask as Extract<DrawerAsk,{kind:"act"|"more"|"scan"|"ask"|"hold"}>} onChanged={onChanged}/>}
  </PharmacyFrame>;
 }
@@ -63,6 +68,22 @@ function OrderPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"act"|"more"|"s
  return <>{q.drawer.node}<LabelPreview id={q.labelFor} onClose={()=>q.setLabelFor("")} med={q.med}/></>;
 }
 
+function GivenPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"given"}>;onChanged:()=>void}){
+ const {lang}=useSay();const {toast}=useIo();const med=useMedicineNames(lang),drawer=useDrawer(),opened=useRef(0),named=useNamesReady(med),[label,setLabel]=useState("");
+ useEffect(()=>{
+  if(!named||opened.current===ask.n)return;opened.current=ask.n;
+  drawer.open({title:<PatientOf r={ask.row}/>,body:<GivenDetail d={ask.row} med={med} label={()=>setLabel(s(ask.row.dispenseId))} done={m=>{drawer.close();toast(m);onChanged();}}/>});
+ });
+ return <>{drawer.node}<LabelPreview id={label} onClose={()=>setLabel("")} med={med}/></>;
+}
+function ClaimPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"claim"}>;onChanged:()=>void}){
+ const {lang,say}=useSay();const {toast}=useIo();const med=useMedicineNames(lang),drawer=useDrawer(),opened=useRef(0),named=useNamesReady(med);
+ useEffect(()=>{
+  if(!named||opened.current===ask.n)return;opened.current=ask.n;
+  drawer.open({title:say("Record a claim","Enregistrer une réclamation"),body:<ClaimForm batches={[ask.batch]} supplier={ask.supplier} med={med} done={m=>{drawer.close();toast(m);onChanged();}}/>});
+ });
+ return <>{drawer.node}</>;
+}
 /** Receive delivery, Adjust stock and Register batch for one medicine: the batches offered are only this medicine's (or this one batch). */
 /** "Request from stores" of the medicine, batch and out of stock pages: the same form as in Inventory. */
 function RequestPanel({ask,onChanged}:{ask:Extract<DrawerAsk,{kind:"request"}>;onChanged:()=>void}){

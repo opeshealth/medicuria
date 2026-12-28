@@ -1,4 +1,6 @@
 /* The one-record pages inside a drawing (AGENTS section 6 deviations only, after the verbatim sheet): a visible focus ring, the 44px and 48px controls, tokens. */
+/* Critical is solid red in every drawing (COLOURS.md); in some of them .crit is the wide alert bar, so the state word keeps its own size here. */
+.root :global(.pill.crit){display:inline-flex;gap:4px;margin:0;padding:0 9px;background:var(--danger);color:var(--on-danger);border:1px solid var(--danger)}
 .root{min-width:0}
 .nt{display:block;min-width:0}
 .root .nt{position:static!important;inset:auto!important;z-index:auto!important;overflow:visible!important;background:transparent!important}

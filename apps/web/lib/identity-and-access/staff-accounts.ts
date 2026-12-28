@@ -96,12 +96,14 @@ export const noAnswer=(code:string)=>!Object.hasOwn(REFUSALS,code);
 export const noAnswerWords=(lang:Lang):Two=>lang==="fr"?["Sans réponse, peut-être déjà fait :","Regardez d’abord dans la liste, puis réessayez : rien n’est fait deux fois."]:["No answer, it may already be done:","Look in the list first, then try again: nothing is done twice."];
 /** May this person start an account or a job? No only when the service listed their steps and preparing is not among them (Human Resources approve). */
 export const mayPrepare=(held:readonly string[]|null)=>!held||held.includes("ONBOARD");
-export const refusalText=(lang:Lang,code:string)=>say(REFUSALS[code]??["The service did not answer. Try again: nothing is done twice.","Le service n’a pas répondu. Réessayez : rien n’est fait deux fois."],lang);
+/** Why this reader may not decide a waiting request (decision_block), in the words of the same refusal: without them the page said "the service did not answer". */
+const BLOCKS:Record<string,string>={YOU_PREPARED_IT:"maker_checker_required",IT_IS_YOURS:"maker_checker_required",HUMAN_RESOURCES_DECIDES:"human_resources_approves",SECOND_ADMINISTRATOR_DECIDES:"second_administrator_approves"};
+export const refusalText=(lang:Lang,code:string)=>say(REFUSALS[BLOCKS[code]??code]??["The service did not answer. Try again: nothing is done twice.","Le service n’a pas répondu. Réessayez : rien n’est fait deux fois."],lang);
 
 const STATES:Record<string,readonly [string,string,"ok"|"warn"|"urg"|"rou"]>={
  waiting_for_approval:["Waiting for approval","En attente d’approbation","warn"],refused:["Refused","Refusé","urg"],not_started:["Approved, starts later","Approuvé, commence plus tard","rou"],
  no_current_job:["No current job","Aucun poste en cours","warn"],ready_for_first_sign_in:["Approved, first sign-in to come","Approuvé, première connexion à venir","rou"],active:["Active","Actif","ok"],
- suspended:["Suspended","Suspendu","urg"],closed:["Closed","Fermé","rou"]};
+ suspended:["Suspended","Suspendu","warn"],closed:["Closed","Fermé","rou"]};
 export const accountState=(lang:Lang,s:string)=>{const x=STATES[s];return {text:x?say([x[0],x[1]],lang):s.replaceAll("_"," "),tone:x?.[2]??"rou" as const};};
 const JOB_STATES:Record<string,readonly [string,string,"ok"|"warn"|"urg"|"rou"]>={PENDING:["Waiting for approval","En attente d’approbation","warn"],ACTIVE:["Active","Actif","ok"],NOT_STARTED:["Starts later","Commence plus tard","rou"],
  EXPIRED:["Past its end date","Date de fin passée","rou"],REJECTED:["Refused","Refusé","urg"],ENDED:["Ended","Terminé","rou"]};

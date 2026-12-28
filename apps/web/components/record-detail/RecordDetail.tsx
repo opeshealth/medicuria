@@ -6,6 +6,7 @@
  * page itself, to browser storage or to logs. Each failure has its own wording: not found, not permitted, signed out,
  * switched off, not set up, offline and unavailable.
  */
+import {identityAge} from "../../lib/consultation/queue-row-words.mjs";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {ArrowLeft,ClipboardList,ExternalLink,FolderOpen,History,Link2,type LucideIcon} from "lucide-react";
@@ -191,12 +192,12 @@ export function RecordPatient({patientId,detail}:{patientId:unknown;detail?:stri
  if(drawn){
   const allergyWords=allergy.status==="present"?(lang==="fr"?"Allergies : ":"Allergies: ")+(allergy.summary??""):allergy.status==="none"?(lang==="fr"?"Aucune allergie connue":"No known allergies"):allergyGapWords(allergy.why,lang);
   return <Panel title={t.patient} icon={FolderOpen} action={<Link className={drawn==="nt"?"nt-b":"button-secondary b"} href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/><span>{t.openChart}</span></Link>}>
-   <DrawnFacts facts={[{label:t.patient,value:<b>{person?.name??patientLabel(person,lang)}</b>},{label:lang==="fr"?"Âge et sexe":"Age and sex",value:[person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):"",sex].filter(Boolean).join(" · ")||t.notRecorded},
+   <DrawnFacts facts={[{label:t.patient,value:<b>{person?.name??patientLabel(person,lang)}</b>},{label:lang==="fr"?"Âge et sexe":"Age and sex",value:[identityAge(person,lang),sex].filter(Boolean).join(" · ")||t.notRecorded},
     {label:lang==="fr"?"N° de dossier":"Record no.",value:recordNumber(id)},{label:lang==="fr"?"Allergies":"Allergies",value:allergyWords}]}/>
   </Panel>;
  }
  // The one patient banner: name, age, sex, record number and allergies (UI_RULES 3.5).
- return <PatientBanner name={person?.name??patientLabel(person,lang)} age={person?.age!=null?person.age+" "+(lang==="fr"?"ans":"yrs"):undefined} sex={sex||undefined}
+ return <PatientBanner name={person?.name??patientLabel(person,lang)} age={identityAge(person,lang)||undefined} sex={sex||undefined}
   identifier={recordNumber(id)} demographics={detail} allergy={allergy} lang={lang}
   action={<Link className="button-secondary" href={screenPath("M05-S01")} onClick={()=>setPatientHandoff(id)}><FolderOpen aria-hidden="true"/>{t.openChart}</Link>}/>;
 }

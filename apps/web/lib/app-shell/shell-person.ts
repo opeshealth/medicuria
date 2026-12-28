@@ -9,6 +9,8 @@ import {serviceBearer} from "../service-token";
 export type ShellPerson={
  /** All three are null when the account has no staff record; the bar then keeps the account's own name. */
  name:string|null;title:string|null;department:string|null;
+ /** The French name the hospital gave the department; absent when it gave none. */
+ departmentFr?:string;
  /** null: the setting could not be read, so the bar says only "Online". */
  onPremises:boolean|null;
 };
@@ -37,7 +39,8 @@ export function personOf(profile:unknown):Omit<ShellPerson,"onPremises">|null{
  const {linked,employment}=profile as {linked?:unknown;employment?:Record<string,unknown>|null};
  if(typeof linked!=="boolean")return null;
  if(!linked||!employment)return {name:null,title:null,department:null};
- return {name:[text(employment.givenName),text(employment.familyName)].filter(Boolean).join(" ")||null,title:text(employment.positionTitle),department:text(employment.departmentName)};
+ const departmentFr=text(employment.departmentNameFr);
+ return {name:[text(employment.givenName),text(employment.familyName)].filter(Boolean).join(" ")||null,title:text(employment.positionTitle),department:text(employment.departmentName),...(departmentFr?{departmentFr}:{})};
 }
 /** true or false from the reception settings answer, null when it does not say. */
 export function onPremisesOf(body:unknown):boolean|null{

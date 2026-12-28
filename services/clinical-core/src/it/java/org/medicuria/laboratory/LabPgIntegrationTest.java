@@ -757,6 +757,19 @@ final class LabPgIntegrationTest {
   assertEquals(result.toString(), String.valueOf(rows.get(0).get("resultId")));
   assertEquals(beingCorrected, rows.get(0).get("beingCorrected"));
  }
+ /** The laboratory reports and the hospital statistics give the same figures: one verified result and one correction. */
+ private void oneResultOneCorrection() throws Exception {
+  var head = fx.ctx(verifier); var now = Instant.now().plusSeconds(1); var utc = java.time.ZoneOffset.UTC;
+  var service = new LabAggregateService(fx.kernel(head));
+  var day = (Map<?, ?>) service.dayFigures(head, utc, now).get("today");
+  assertEquals("1|1", day.get("resultsVerified") + "|" + day.get("corrections"));
+  var report = service.summary(head, "TODAY", utc, now);
+  var test = (Map<?, ?>) ((List<?>) report.get("byTest")).get(0);
+  assertEquals("1|1", test.get("verified") + "|" + test.get("corrections"));
+  long verified = 0, corrections = 0;
+  for (var row : (List<?>) report.get("staff")) { verified += ((Number) ((Map<?, ?>) row).get("verified")).longValue(); corrections += ((Number) ((Map<?, ?>) row).get("corrections")).longValue(); }
+  assertEquals("1|1", verified + "|" + corrections);
+ }
  @Test void amendmentKeepsTheOriginalAndLinksTheReportLineage() throws Exception {
   ready();
   setUpTest("SYN-T1");
@@ -785,6 +798,7 @@ final class LabPgIntegrationTest {
   assertEquals("VERIFIED", scalar("SELECT status FROM lab_results WHERE result_id=?", amend));
   assertEquals(res.toString(), scalar("SELECT amends_result_id::text FROM lab_results WHERE result_id=?", amend));
   shownOnTheHome(ta, r.order(), res, true);
+  oneResultOneCorrection();
   UUID v2 = reports(verifier).amend(va, UUID.randomUUID(), v1, "SYN_CORRECTION", "synthetic note", new LabReportService.Lineage(doc, 2, "b".repeat(64)), Instant.now()).id();
   assertEquals("2", scalar("SELECT report_version::text FROM lab_reports WHERE report_id=?", v2));
   shownOnTheHome(ta, r.order(), amend, false);

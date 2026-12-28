@@ -25,8 +25,9 @@ public final class BillingApi {
  private final CashierService cashier;
  private final BillingPrintService print;
  private final PaymentClearance clearance;
- public BillingApi(BillingAdmission admission,BillingConfigService config,BillingService billing,CashierService cashier,BillingPrintService print,PaymentClearance clearance){
-  this.admission=admission;this.config=config;this.billing=billing;this.cashier=cashier;this.print=print;this.clearance=clearance;
+ private final ServicePayments servicePayments;
+ public BillingApi(BillingAdmission admission,BillingConfigService config,BillingService billing,CashierService cashier,BillingPrintService print,PaymentClearance clearance,ServicePayments servicePayments){
+  this.admission=admission;this.config=config;this.billing=billing;this.cashier=cashier;this.print=print;this.clearance=clearance;this.servicePayments=servicePayments;
  }
  private OperationWorkflow.Actor actor(Jwt jwt){return admission.requireAuthoritativeGrant(jwt);}
  private Cmd cmd(Jwt jwt,String key){
@@ -44,7 +45,7 @@ public final class BillingApi {
  /** Selling price of each medicine, for the pharmacy's medicine list. Open to m19:medicine_price_read (a narrow grant for pharmacy jobs) or m19:read. */
  @GetMapping("/medicine-prices") public List<Map<String,Object>> medicinePrices(@AuthenticationPrincipal Jwt jwt){return config.medicinePrices(actor(jwt));}
  /** Payment state of one ordered laboratory test (item: the order item id). */
- @GetMapping("/lab-payment") public Map<String,Object> labPayment(@RequestParam String item,@AuthenticationPrincipal Jwt jwt){return config.labPayment(actor(jwt),id(item));}
+ @GetMapping("/lab-payment") public Map<String,Object> labPayment(@RequestParam String item,@AuthenticationPrincipal Jwt jwt){return servicePayments.labTest(actor(jwt),id(item));}
  /** Laboratory money report for a window (ISO instants, at most 366 days). */
  @GetMapping("/lab-money") public List<Map<String,Object>> labMoney(@RequestParam String from,@RequestParam String to,@AuthenticationPrincipal Jwt jwt){
   try{return config.labMoney(actor(jwt),java.time.Instant.parse(from),java.time.Instant.parse(to));}catch(java.time.format.DateTimeParseException e){throw BillingException.bad("invalid_window");}

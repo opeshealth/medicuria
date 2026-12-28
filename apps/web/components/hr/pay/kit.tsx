@@ -163,7 +163,7 @@ const ERR:Record<string,[string,string]>={
  period_locked:["That month is locked.","Ce mois est verrouillé."],
  forbidden:["Your role does not include this action.","Votre rôle ne comprend pas cette action."],
  not_found:["Not found.","Introuvable."],
- hr_unavailable:["The payroll service did not answer. Try again.","Le service de paie n’a pas répondu. Réessayez."],
+ hr_answer_lost:["We do not know yet whether it was saved. Press again: it will not be recorded twice.","Nous ne savons pas encore si c’est enregistré. Appuyez de nouveau : rien ne sera enregistré deux fois."],hr_unavailable:["The payroll service did not answer. Try again.","Le service de paie n’a pas répondu. Réessayez."],
  hr_not_configured:["Payroll is not switched on for this hospital.","La paie n’est pas activée pour cet hôpital."],
  offline:["You are offline.","Hors connexion."],
  invalid_rule_set:["The rule set is not valid.","Le jeu de règles n’est pas valide."],
@@ -253,7 +253,7 @@ export function PayDialog({title,onClose,children}:{title:string;onClose:()=>voi
   return()=>{document.removeEventListener("keydown",key);document.body.style.overflow=prev;opener?.focus?.();};
   // eslint-disable-next-line react-hooks/exhaustive-deps
  },[]);
- return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <div id="veil" style={{display:"block",zIndex:"var(--layer-modal)"/* above the bar at the top, which hid the title and Close */}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div id="box" className="page cx" role="dialog" aria-modal="true" aria-labelledby="pay-dialog-title" ref={box}>
    <div className="ch"><h2 id="pay-dialog-title">{title}</h2>
     <button type="button" className="button-secondary b" onClick={onClose}><X aria-hidden="true"/><span>{t("c.close")}</span></button></div>

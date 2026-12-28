@@ -170,6 +170,8 @@ extraQuery.push({test:p=>p==="M21/procurement/forms",keys:["kind","subjectId"],v
 extraPost.push(new RegExp("^M21/procurement/office/(?:supplier-categories/"+uuid+"/state|supplier-returns/"+uuid+"/credit)$"));
 // First save of the stock and buying registers (StockOfficeApi, ProcurementOfficeApi); the service checks the permission of each.
 extraPost.push(/^M22\/stores\/office\/(?:temperature|donations|loans|complaints|inspections|disposals|recalls|kits)$/,/^M21\/procurement\/office\/(?:budgets|supplier-categories)$/);
+// Products, quotations and batches of one supplier (ProcurementOfficeApi, m21:read).
+extraGet.push(new RegExp("^M21/procurement/office/suppliers/"+uuid+"/supplied$"));
 extraGet.push(new RegExp("^M21/procurement/office/documents/"+uuid+"/(?:purchase-requisition|request-for-quotation)$"));
 // ===== proxy slot M21 end =====
 // ===== proxy slot M22 begin =====
@@ -512,13 +514,15 @@ extraLimited.push(/^M14\/cases$/);
 extraGet.push(new RegExp("^M14/patients/"+uuid+"/cases$"));
 // A stay ends with an operation still booked: the list, and asking theatre to cancel (M14StayEndApi).
 extraGet.push(new RegExp("^M14/patients/"+uuid+"/still-booked$"));
+// What a record holds before a merge closes it (contract medicuria-merge-check-v1): numbers only.
+extraGet.push(new RegExp("^M(?:14|25)/merge-check/"+uuid+"$"));
 extraPost.push(new RegExp("^M14/cases/"+uuid+"/stay-ended$"));
 extraPost.push(new RegExp(m14Case.replace(/^\^?/,"^")+"/ward-preparation$"));
 extraGet.push(/^M14\/theatre-requests$/);
 extraPost.push(new RegExp("^M14/theatre-requests/"+uuid+"/close$"));
 // M14 theatre sterilisation (contracts/openapi/medicuria-m14-cssd-v1.json): sets, cycles, sterilisers, biological tests, the sets of a case, and the M14 facility settings.
-const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
-const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
+const m14CssdReads=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests|equipment-records)$|^M14/cssd/(?:sets|cycles)/"+uuid+"$|"+m14Case+"/sets$|^M14/facility-settings$");
+const m14CssdWrites=new RegExp("^M14/cssd/(?:sets|cycles|sterilisers|biological-tests)$|^M14/cssd/sets/"+uuid+"/advance$|^M14/cssd/cycles/"+uuid+"/(?:values|release|recall)$|^M14/cssd/sterilisers/"+uuid+"/(?:daily-test|service|asset)$|"+m14Case+"/sets$|^M14/facility-settings/[a-z][a-z0-9_]{2,59}$");
 extraGet.push(m14CssdReads);
 extraPost.push(m14CssdWrites);
 // M14 settings second person (V1070): decide a proposed change; the service refuses the proposer (second_person_required).
@@ -696,9 +700,10 @@ const MAX_PATH_SEGMENTS=9;
 const pagedLists=/^(?:M22\/stores\/(?:office\/(?:items-overview|stores-bins|ledger|batch-reconciliation|transfers|held-batches|counts|controlled|audit|par-levels|disposals)|reports\/(?:reorder|expiry)|adjustments|issued-lines)|M21\/procurement\/office\/(?:requisitions|orders|suppliers|invoices|receipts))$/;
 // Read page after page, 200 at a time, but not searched by this rule: the department lists (StockRequestApi, MedicineRequestApi), what to buy
 // (StockOfficeReadsApi reorder-suggestions) and the movements of a stock card.
-const offsetLists=(path:string)=>/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path);
-// Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use).
-const wideLists=new RegExp("^(?:M27/registers|M22/stores/reports/returns-review|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
+const offsetLists=(path:string)=>path==="M23/items"||path==="M31/items"||/^M22\/stores\/(?:request-catalogue|requests|short-deliveries|medicine-requests|office\/reorder-suggestions)$/.test(path)||m22StockCard.test(path);
+// Other reads whose service gives up to 200 rows and whose screens ask for 200 (mortuary registers, returns to review, trip timeline, vehicle use;
+// the page of one supplier, one item, one batch and one order: ProcurementOfficeApi, ProcurementFormsApi, StockOfficeApi, StockOfficeReadsApi, StockControlApi).
+const wideLists=new RegExp("^(?:M27/registers|M21/procurement/(?:forms|office/(?:contracts|supplier-(?:documents|payments|performance|returns-credit)))|M22/stores/(?:reports/returns-review|lots/"+storesCode+"/trace|office/(?:batches|complaints|supplier-scores))|M25/transport/(?:trips/"+uuid+"/timeline|reports/utilization))$");
 function send(error:string,status:number){return NextResponse.json({error},{status,headers:{"Cache-Control":"no-store"}});}
 async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST"|"PUT"){
  if(!operationsSegmentAuthorized((await context.params).segments?.[0],process.env))return send("module_not_authorized",503);

@@ -32,7 +32,7 @@ export function readPlaces(fresh:boolean){
    if(!Array.isArray(v.points))return null;
    return new Map(v.points.filter((p):p is {pointId:string;door?:unknown;block?:unknown;floor?:unknown}=>!!p&&typeof (p as {pointId?:unknown}).pointId==="string")
     .map(p=>[p.pointId,{door:label(p.door),block:label(p.block),floor:label(p.floor)}]));
-  }).catch(()=>null);
+  }).catch(()=>null).then(read=>{if(!read)places=null;return read;});   // a read that failed is not kept: the next question asks again
  return places;
 }
 const NONE:PointPlace={door:null,block:null,floor:null};

@@ -16,6 +16,7 @@ import org.medicuria.persistence.RecordReadAudit;
 import org.medicuria.persistence.RecordReasonRequired;
 import org.medicuria.registration.api.PatientRecordNumbers;
 import org.medicuria.security.TrustedAccessContext;
+import org.medicuria.triage.api.ArrivalSettingReads;
 import org.medicuria.workflowrules.WorkflowRule;
 import org.medicuria.workflowrules.WorkflowRules;
 import org.springframework.stereotype.Controller;
@@ -36,7 +37,6 @@ public class DirectorNotesHttpHandler {
  public static final String PATH="/api/v1/clinical/director-notes";
  /** The kind of reading in the audit log. */
  public static final String READ=org.medicuria.persistence.ClinicalAuditEntry.DIRECTOR_READ;
- private static final int VISITS=20;
  private static final String U="([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})";
  private static final Pattern BODY=Pattern.compile("^\\{\"patientNumber\":\"([A-Za-z0-9-]{1,40})\"(?:,\"encounterId\":\""+U+"\",\"noteId\":\""+U+"\")?}$");
  public static boolean handles(String path){return PATH.equals(path)||(PATH+"/open").equals(path);}
@@ -100,22 +100,22 @@ public class DirectorNotesHttpHandler {
   return p;
  }
  private String list(TrustedAccessContext a,String number,Instant now)throws SQLException{
-  UUID patient;List<UUID> visits=new ArrayList<>();
+  UUID patient;List<UUID> visits=new ArrayList<>();int most;
   try(Connection c=connections.forActor(a).open()){
-   patient=patient(c,number);
+   patient=patient(c,number);most=ArrivalSettingReads.directorNoteVisits(c);
    try(PreparedStatement s=c.prepareStatement("SELECT encounter_id FROM note_signature_worklist_index WHERE tenant_id=? AND facility_id=? AND patient_id=? AND signed_at IS NOT NULL"
      +" GROUP BY encounter_id ORDER BY max(signed_at) DESC,encounter_id LIMIT ?")){
-    s.setQueryTimeout(10);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setInt(4,VISITS+1);
+    s.setQueryTimeout(10);s.setObject(1,a.tenantId());s.setObject(2,a.facilityId());s.setObject(3,patient);s.setInt(4,most+1);
     try(ResultSet r=s.executeQuery()){while(r.next())visits.add(r.getObject(1,UUID.class));}
    }
    c.rollback();
   }
-  boolean more=visits.size()>VISITS;
+  boolean more=visits.size()>most;
   TrustedAccessContext reader=reader(a,patient);
   var proof=evidence.resolve(reader,patient,"note.read",now);
   if(proof==null||proof.isEmpty())throw new SecurityException("no legal basis");
   StringBuilder rows=new StringBuilder();
-  for(UUID visit:more?visits.subList(0,VISITS):visits){
+  for(UUID visit:more?visits.subList(0,most):visits){
    var scope=new ClinicalCaseCore.Scope(a.tenantId(),a.facilityId(),patient,visit);
    for(var n:notes.noteIndex(reader,proof.get(),scope,null,100,now).rows())if(n.signedAt()!=null&&!n.confidential())
     rows.append(rows.isEmpty()?"":",").append("{\"encounterId\":").append(q(visit.toString())).append(",\"noteId\":").append(q(n.id().toString())).append(",\"title\":").append(q(n.title()))

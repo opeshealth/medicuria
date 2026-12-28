@@ -16,6 +16,10 @@ import java.util.*;
 public final class TriageCommandHttpHandler implements HttpHandler {
  @FunctionalInterface public interface ClinicalEvidenceSource {
   Optional<TrustedClinicalAccessEvidence> resolve(TrustedAccessContext actor,UUID patient,String capability,Instant now);
+  /** The same check, which also says when it got no answer. A source that cannot tell the difference answers as a refusal. */
+  default org.medicuria.security.ClinicalEvidenceAnswer ask(TrustedAccessContext actor,UUID patient,String capability,Instant now){
+   return new org.medicuria.security.ClinicalEvidenceAnswer(resolve(actor,patient,capability,now),false);
+  }
  }
  private final BearerAdmission bearer;
  private final ClinicalEvidenceSource evidence;

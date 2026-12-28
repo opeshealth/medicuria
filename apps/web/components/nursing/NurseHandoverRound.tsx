@@ -15,11 +15,12 @@
 import {useEffect,useRef,useState} from "react";
 import {BedMark} from "../ui/BedMark";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {commandIds,isId,refusal} from "../../lib/nursing/task-direction";
 import {Pencil,Send} from "lucide-react";
 import {SOURCES,boardUrl,hasRows,parserFor,readPhase,validId,type Read} from "../../lib/dashboards/nurse.mjs";
 import {nursingCall} from "../../lib/nursing/client";
+import {fetchTwice} from "../../lib/read-again.mjs";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
 import {usePatientIdentities} from "../shared-pickers/pickers";
 import {ordersOf,readWardChecks,readWardChecksTogether,toCheckToday,WARD_ROUND_TEXT,type NursingCall,type Plan} from "./ward-round.mjs";
@@ -35,12 +36,12 @@ export const ROUND_TEXT={
   handTo:"Hand over to",choose:"Choose",add:"Anything to add",send:"Send handover",sending:"Sending…",
   chooseReceiver:"Choose who receives the handover",sentOk:"Handover sent for {n} patients to {name}. Nothing is handed over until they accept it.",
   refused:"Not sent: ",defaultRec:"Continue the checks still listed above and hand over any change to the receiving nurse.",
-  loading:"Loading…",noBeds:"No patient is in a bed on your ward.",failed:"The ward could not be read. This does not mean there is nothing to hand over.",staffDown:"The staff list could not be loaded."},
+  loading:"Loading…",noBeds:"No patient is in a bed on your ward.",noWards:"No ward has been created yet. The ward manager or the hospital administrator adds the wards and their beds on the Bed board.",failed:"The ward could not be read. This does not mean there is nothing to hand over.",staffDown:"The staff list could not be loaded."},
  fr:{title:"Issu du tour de salle d'aujourd'hui",stillToCheck:"reste à vérifier : {c}",nothing:"rien n’est listé",unread:"la liste des contrôles n’a pas pu être lue",bed:"Lit",
   handTo:"Transmettre à",choose:"Choisir",add:"À ajouter",send:"Envoyer la transmission",sending:"Envoi…",
   chooseReceiver:"Choisissez qui reçoit la transmission",sentOk:"Transmission envoyée pour {n} patients à {name}. Rien n’est transmis tant qu’elle n’est pas acceptée.",
   refused:"Non envoyé : ",defaultRec:"Poursuivez les contrôles encore listés ci-dessus et transmettez tout changement à l’infirmier qui prend le relais.",
-  loading:"Chargement…",noBeds:"Aucun patient n’occupe de lit dans votre service.",failed:"Le service n’a pas pu être lu. Cela ne veut pas dire qu’il n’y a rien à transmettre.",staffDown:"La liste du personnel n’a pas pu être chargée."},
+  loading:"Chargement…",noBeds:"Aucun patient n’occupe de lit dans votre service.",noWards:"Aucun service n’est encore créé. Le responsable du service ou l’administrateur de l’hôpital ajoute les services et leurs lits sur le tableau des lits.",failed:"Le service n’a pas pu être lu. Cela ne veut pas dire qu’il n’y a rien à transmettre.",staffDown:"La liste du personnel n’a pas pu être chargée."},
 } as const;
 /** Who wrote a received handover (read from the handover the server returns; never sent by the page). */
 export const senderOf=(h:Record<string,unknown>):string=>typeof h.senderId==="string"?h.senderId:"";
@@ -49,7 +50,7 @@ type Ward={wardId:string;ward:string;name:string;occupied?:number};
 
 const get=async(url:string,key:string,signal:AbortSignal):Promise<Read<any>>=>{
  if(typeof navigator!=="undefined"&&!navigator.onLine)return {phase:"unavailable"};
- try{const r=await fetch(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});let body:unknown=null;try{body=await r.json();}catch{body=null;}return readPhase(r.status,body,parserFor(key));}
+ try{const r=await fetchTwice(url,{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",signal});return readPhase(r.status,r.body,parserFor(key));}
  catch{return {phase:"unavailable"};}
 };
 
@@ -117,7 +118,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
   setBusy(true);setMsg("");
   try{
    const r=await nursingCall("POST","handovers/ward",{commandId:cmds.id("ward-handover",body),...body});
-   if(!r.ok){setMsg(t.refused+(handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
+   if(!r.ok){setMsg(refusedWith(t.refused,r.error,handoverRefusal(r.error,lang)||refusal(r.error,lang,serverMessage)));return;}
    cmds.done("ward-handover",body);
    const n=typeof r.data.patientCount==="number"?r.data.patientCount:beds.length;
    setMsg(t.sentOk.replace("{n}",String(n)).replace("{name}",staff.find(to)?.displayName??to.slice(0,8)));
@@ -126,7 +127,7 @@ export function NurseHandoverRound({lang,onSent}:{lang:Lang;onSent?:()=>void}){
  };
  return <section className={d2.roundCard} aria-labelledby="ho-round-title" data-handover-round="">
   <h2 id="ho-round-title">{t.title}</h2>
-  {phase==="loading"?<p className={d2.quiet} role="status">{t.loading}</p>:phase==="failed"?<p className={d2.quiet} role="status">{t.failed}</p>:phase==="none"?<p className={d2.quiet} role="status">{t.noBeds}</p>
+  {phase==="loading"?<p className={d2.quiet} role="status">{t.loading}</p>:phase==="failed"?<p className={d2.quiet} role="status">{t.failed}</p>:phase==="none"?<p className={d2.quiet} role="status">{ward?t.noBeds:t.noWards}</p>
    :<ul className={d2.roundList}>{beds.map(b=>{const id=(b.patientId as string).toLowerCase(),n=who[id];
     return <li key={b.bedId}><b>{n?.loading?"…":n?.name??"—"}</b> · <BedMark/>{[wardName,t.bed+" "+b.bed].filter(Boolean).join(" · ")}<br/>{line(b)}</li>;})}</ul>}
   <div className={d2.roundForm}>

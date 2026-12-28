@@ -318,6 +318,10 @@
           "readinessConfirmed": {
             "type": "boolean"
           },
+          "patientDeceased": {
+            "type": "boolean",
+            "description": "V1810: the registry says the patient has died: cancel this case."
+          },
           "displacedAt": {
             "type": [
               "string",

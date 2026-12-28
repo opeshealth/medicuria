@@ -29,6 +29,6 @@ export const opsCreate=async(module:string,recordType:string,fields:R,intentKey:
 /** One command id per intended step, kept until the service answers, so a retry after a lost reply makes no duplicate. */
 const intentOf=(k:string)=>{let c=opsIntents.get(k);if(!c){c=uuidV4();opsIntents.set(k,c);}return c;};
 export const opsOnce=async(intent:string,path:string,body:R):Promise<ActResult>=>{
- const r=await opsPost(path,{...body,commandId:intentOf(intent)});if(r.ok||!/unavailable|^5/.test(r.code))opsIntents.delete(intent);return r;};
+ const r=await opsPost(path,{...body,commandId:intentOf(intent)});if(r.ok||!/unavailable|answer_lost|^5/.test(r.code))opsIntents.delete(intent);return r;};
 export const opsRead=async<T,>(path:string):Promise<{ok:true;data:T}|{ok:false;kind:Kind;code:string}>=>{
  try{return {ok:true,data:await operations<T>(path)};}catch(e){return fromThrown(e);}};

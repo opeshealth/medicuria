@@ -5,6 +5,7 @@
  * Each document is refused as a whole when its main fact is absent: no crossmatch VERIFIED by a second person, no issue in the unit's trace,
  * or no reported reaction. A recorded-but-unverified, rejected or revoked crossmatch is never printed as a verification.
  */
+import {showLongDate} from "../facility-format.ts";
 import type {Cell,Gap,Json,Loaded,Locale,Presented,Read} from "../print-bound/bindings";
 
 export const BLOOD_CODES=["HT-BLO-005","HT-BLO-006","HT-BLO-008"] as const;
@@ -91,7 +92,7 @@ export function presentBlood(code:BloodCode,records:Record<string,unknown>,local
  const numberOf=(o:Optional|undefined):Cell=>o&&"body" in o?cell(obj(o.body).patientNumber):{gap:o?o.gap:"noSource"};
  const u=obj(records.unit),p=records.patient as Optional|undefined;
  const unitLine=join(u.unitRef,w.product+" "+s(u.productCode),w.group+" "+s(u.groupCode),s(u.expiresAt)?w.expires+" "+stamp(u.expiresAt,zone):"");
- if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(b.dateOfBirth);fields.patient_5=cell(b.identityStatus);}
+ if(p&&"body" in p){const b=obj(p.body);fields.patient_1=cell(b.legalName);fields.patient_4=cell(s(b.dateOfBirth)?showLongDate(s(b.dateOfBirth),locale,"UTC"):"");fields.patient_5=cell(b.identityStatus);}
  else for(const k of ["patient_1","patient_4","patient_5"])fields[k]={gap:p?p.gap:"noSource"};
  fields.patient_3={gap:"policy"};
  for(const n of [1,2,3,4,5,6])fields["signature_"+n]={gap:"notSigned"};

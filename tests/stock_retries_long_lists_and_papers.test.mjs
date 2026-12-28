@@ -114,8 +114,10 @@ test("only a second print of the same paper says DUPLICATA: another patient's la
  assert.notEqual(docRecord("daily",{...base,summary:{from:"2026-12-17"}}),docRecord("daily",{...base,summary:{from:"2026-12-24"}}));
  assert.notEqual(docRecord("moves",{...base,drug:{code:"AMOX500",name:"Amoxicillin"}}),docRecord("moves",base),"the movements of one medicine");
  assert.doesNotMatch(docRecord("slip",{...base,rx:{...rx(1),orderRef:""}}),/Synthetic/,"never a name");
- const seen=[];
- const real=loader(link)(P+"prints.tsx");// one copy of the module for all three previews, as in one session
+ const seen=[],React=web("react");
+ // The one print preview (components/print) is drawn by its own browser test; here it stands for "print this paper".
+ const PrintPreview=({doc,onPrinted})=>React.createElement("section",null,doc.mark??"",React.createElement("button",{type:"button",onClick:()=>{seen.push(/DUPLICATA/.test(doc.mark??""));onPrinted?.(null);}},"Print"));
+ const real=loader({...link,"print/PrintPreview":{PrintPreview}})(P+"prints.tsx");// one copy of the module for all three previews, as in one session
  const p=await draw("wrap","Papers",{},async()=>json({},404),{});
  async function draw(_f,_n,_p,fetcher){
   const {JSDOM}=createRequire(path.join(root,"package.json"))("jsdom");
@@ -144,7 +146,7 @@ test("the ward home reads every ward, six at a time",async()=>{
 });
 test("papers write quantities, places and dates as people read them, in both languages",()=>{
  const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
- const d={today:"2026-12-25",med:()=>"AMOXICILLIN 500MG TABS",person:()=>"Test Patient",stock:[{productCode:"A",batchNo:"B1",locationCode:"MAIN_SHELVES",available:"94.0000",reserved:"0.0000",onHand:"94.0000",unit:"TABLET",status:"ACTIVE",expiryDate:"2027-02-28"}]};
+ const d={today:"2026-12-25",soonDays:90,med:()=>"AMOXICILLIN 500MG TABS",person:()=>"Test Patient",stock:[{productCode:"A",batchNo:"B1",locationCode:"MAIN_SHELVES",available:"94.0000",reserved:"0.0000",onHand:"94.0000",unit:"TABLET",status:"ACTIVE",expiryDate:"2027-02-28"}]};
  const restock=docTable("restock",d).rows[0];
  assert.equal(restock[2],"Rayons principaux · Main shelves");assert.equal(restock[3],"94");assert.equal(restock[5],"28/02/2027");
  assert.equal(docTable("expiry",d).rows[0][4],"94 comprimés · tablets");
@@ -152,7 +154,7 @@ test("papers write quantities, places and dates as people read them, in both lan
 });
 test("the controlled register names who received a delivery and who approved it, never one person twice",()=>{
  const {docTable}=loader()("apps/web/components/pharmacy/drawn/prints-data.ts");
- const d={today:"2026-12-25",med:()=>"DIAZEPAM",person:()=>"Test Patient",staff:id=>({t:"Technician",p:"Pharmacist"})[id],clock:v=>v,register:{from:"2026-12-01",to:"2026-12-25",medicines:[{productCode:"D",unit:"UNIT",opening:"0",closing:"35",lines:[
+ const d={today:"2026-12-25",soonDays:90,med:()=>"DIAZEPAM",person:()=>"Test Patient",staff:id=>({t:"Technician",p:"Pharmacist"})[id],clock:v=>v,register:{from:"2026-12-01",to:"2026-12-25",medicines:[{productCode:"D",unit:"UNIT",opening:"0",closing:"35",lines:[
   {batchNo:"B1",at:"2026-12-25",entryType:"RECEIPT",change:"40",actorId:"p",proposedBy:"t",witnessId:"p",balance:"40"},
   {batchNo:"B1",at:"2026-12-25",entryType:"DISPENSE",patientRef:"x",change:"-5",actorId:"p",witnessId:"t",balance:"35"}]}]}};
  const rows=docTable("controlled",d).rows;
@@ -184,4 +186,12 @@ test("the reasons of a stock count are words on the pharmacy's movements, in bot
  const {stateLabel}=loader()("apps/web/lib/clinical/server-message.ts"),{COUNT_REASON_FALLBACK}=loader()("apps/web/lib/pharmacy/settings.ts");
  for(const [code,en,fr] of COUNT_REASON_FALLBACK.filter(r=>r[0]!=="DAMAGED"))assert.deepEqual([stateLabel(code,"en"),stateLabel(code,"fr")],[en,fr],code);
  for(const f of ["PharmacyStockPages.tsx","PharmacyDetailPages.tsx"])assert.doesNotMatch(read("apps/web/components/pharmacy/"+f),/s\(m\.reasonCode\)\|\|/,f);
+});
+test("the temperature log prints the hour of each reading and invents no number; the list of inpatients prints states in words",()=>{
+ const stock=read("apps/web/components/stock-office/StockDetailPages.tsx"),ward=read("apps/web/components/wards-maternity/WardDialogs.tsx");
+ assert.match(stock,/readings\.map\(r => \[str\(r\.recordedAt\) \? momentOf\(r\.recordedAt\)/);
+ assert.match(stock,/kind === "TEMPERATURE_LOG" \? "" : docRef/);
+ assert.match(ward,/stateLabel\(x\.status,l\)/);assert.doesNotMatch(ward,/"—",x\.status\]/);
+ const {stateLabel}=loader()("apps/web/lib/clinical/server-message.ts");
+ assert.deepEqual([stateLabel("IN_SERVICE","en"),stateLabel("IN_SERVICE","fr")],["In service","En service"]);
 });

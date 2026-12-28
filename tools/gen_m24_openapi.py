@@ -205,6 +205,14 @@ gate_response("/gate/access", "get", {"self": "boolean", "attendant": "boolean",
 gate_response("/gate/intent", "post", {"origin": "String", "challenge": "String"})
 gate_response("/gate/punch", "post", {"commandId": "UUID", "staffNumber": "String", "visitId": "UUID",
                                       "direction": "String", "at": "Instant", "gate": "String"})
+# Optional: the staff ID is there only for somebody who scans for themselves and has one.
+_punch = paths["/gate/punch"]["post"]["responses"]["200"]["content"]["application/json"]["schema"]["properties"]
+_fields = list(_punch.items())
+_punch.clear()
+for _name, _shape in _fields:
+    _punch[_name] = _shape
+    if _name == "staffNumber":
+        _punch["signInId"] = {"type": "string", "description": "The staff ID the person signs in with. Only for somebody who scans for themselves and has one."}
 gate_response("/staff/{id}/badge", "post", {"staffNumber": "String", "scan": "String", "revision": "long"})
 badge = paths["/staff/{id}/badge"]["post"]
 badge["description"] += " The badge code is returned once and stored only as a hash. A replay confirms the issue with a null `scan`; issue a replacement badge if the first reply was lost."
@@ -213,7 +221,7 @@ gate_response("/staff/{id}/badge/revoke", "post", {"status": "String", "revision
 # V736 staff card verification: the public read needs no sign-in; issue and mine return the signed QR token.
 gate_response("/staff/{id}/card", "post", {"status": "String", "revision": "long", "token": "String"})
 paths["/staff/{id}/card"]["post"]["description"] += (" Issues (or reissues, raising the revision so every earlier printed card stops verifying) the signed card token "
-    "MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. 503 card_signing_not_configured until the installation key is set.")
+    "MCV1.<payload>.<signature> printed in the card's QR code. Not a credential; different from the gate badge. Nobody issues their own card (403 decider_must_be_independent). 503 card_signing_not_configured until the installation key is set.")
 gate_response("/staff/{id}/card/revoke", "post", {"status": "String", "revision": "long"})
 paths["/final-settlements"]["post"]["description"] += (" When the settlement owes end-of-service pay (dismissal at or beyond `severance_min_years`) and any governed "
     "severance tier (`severance_percent_years_1_5`, `severance_percent_years_6_10`, `severance_percent_years_over_10`) has not been set by the hospital, "
@@ -270,7 +278,7 @@ READ_NOTES = {
     "staffWork": "One person's work from `from` to `to` (both required, at most 45 days): published `shifts` (each with `arrivedAt`, `minutesLate` and `withoutClockRecord`), `attendance`, `absences`, `leave` and `totals` counted from exactly those rows. "
                  "Open to the person, to `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`; the head and the assistant of the person's department read shifts and leave only (`attendance`, `absences` and `accountRef` null). "
                  "Needs no linked sign-in account (`accountLinked`). Each reading of another person writes an audit record. `422 invalid_range` for a missing, reversed or longer period.",
-    "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `identity` is the caller's own birth date, nationality, identity card and marital status.",
+    "myProfile": "`employment.hireDateKnown` false means the hire date is not known yet and `hireDate` must not be shown. `employment.departmentNameFr` is the French name the hospital gave the department, null when it gave none. `identity` is the caller's own birth date, nationality, identity card and marital status.",
     "staffRecords": "Personal kinds (note, attachment, documents, dependants, discipline, appraisals and the like) also need `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read`: `403 permission_denied` when named, left out of a list that names no kind. "
                     "Pay kinds (promotions, premiums, bonuses, attachments and the like) need a payroll, HR or director right, or are the caller's own. Reading them writes an audit record. Each item carries `may`, the steps the reader can take on it now. The setting `hr_occupational_health_visible_to_hr` opens the occupational-health kinds to `m24:staff_manage` and `m24:staff_approve`. The kind exposures alone is also read by the job that the setting `exposure_report_reader` names: MEDICAL_DIRECTOR (default, `m24:exposure_treat`, which needs no `m24:staff_read` and opens no other kind), HR (`m24:staff_approve`) or EITHER.",
     "roster": _LEAD_WRITE, "shiftRemove": _LEAD_WRITE,
@@ -291,8 +299,10 @@ READ_NOTES = {
     "domainSteps": "Each item carries `canDecide`, true when the reader can decide it now.",
     "staffRecordStep": _RECRUITS + " This covers approve and reject of `vacancies` and `workforce-plan`, approve, freeze and thaw of `establishment`, and approve of `offers`. The finance check (`fin`) of a plan is also open to `m24:payroll_prepare`; every other step needs `m24:staff_approve`. The asker of these four kinds gets a message when it is approved or rejected.",
     "onDutyNow": "Counts each person once: an open clock-in, or an entry at the gate without an exit, in the last hours (setting `on_duty_window_hours`, 24 by default).",
-    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`.",
-    "rosters": _LEAD_READ, "swaps": _LEAD_READ,
+    "rosterGet": _LEAD_READ + " Adds `createdByMe`, `preparedByMe` and `canApprove`. Each shift also carries `givenName`, `signInId` (the staff ID, or null) and `onLeave` (approved leave covers the hospital day on which the shift starts; the kind of leave is not told).",
+    "rosters": _LEAD_READ, "swaps": _LEAD_READ + " With `staff:self_profile`, everybody may read the swaps of their own staff file by naming it in staffId.",
+    "unitShifts": "Active staff only. State ON_LEAVE follows the hospital day on which the shift starts. `signInId` is the staff ID (or null), `staffNumber` the payroll number.",
+    "deptNameFr": "Blank or null takes the name away. A closed or unknown department answers 404.",
     "leaves": _LEAD_READ + " Deciding a request still needs `m24:leave_decide`. With `staffId`, `m24:staff_manage`, `m24:staff_approve` or `m24:staff_private_read` reads that one person's leave. Each item carries `post` (HEAD, ASSISTANT or null) and `canDecide`, true when the reader can decide it now.", "templates": "The head and the assistant of any department may read it too.",
     "swapDecision": "Also open to whoever approves rosters, and, once the roster is PUBLISHED, to the head of its department or the assistant acting for the head (setting `department_head_decides_swaps`). Never the requester (`403 decider_must_be_independent`) or a person taking part in the swap (`403 decider_is_subject`).",
     "attDecision": "Nobody decides hours about themselves, whoever entered them (`403 decider_is_subject`), nor hours they entered (`403 reviewer_must_be_independent`).",
@@ -327,6 +337,11 @@ for _name in ("adjustments", "runs", "run", "paymentList", "payments", "reconcil
     READ_NOTES[_name] = _PAY
 for _name in ("advances", "advanceGet", "partMonthList", "partMonthGet", "settlements", "settlementGet"):
     READ_NOTES[_name] = _OWN_PAY
+for _name in ("myWorkday", "myPayslips"):
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "`signInId` is the caller's staff ID (or null), `staffNumber` the payroll number.").strip()
+for _name in ("run", "paymentList", "payments", "adjustments", "changes", "accountChanges", "contracts"):
+    READ_NOTES[_name] = (READ_NOTES.get(_name, "") + " " + "Each person carries `signInId`, the staff ID they sign in with (null when there is none); `staffNumber` is the payroll number.").strip()
+paths["/departments/{id}/french-name"]["post"]["summary"] = "French name of a department"
 for _path, _item in paths.items():
     for _op in _item.values():
         if _op["operationId"] in READ_NOTES:

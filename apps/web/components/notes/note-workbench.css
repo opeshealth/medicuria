@@ -30,7 +30,3 @@
 .m05-links a:hover{background:var(--surface-subtle)}
 .m05-links a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 @media(max-width:767px){.syn-note :is(button,input,select),.m05-links a{min-height:var(--control-height-touch)}}
-@media print{
- .syn-note-noprint,.syn-note fieldset,.syn-note .syn-note-actions,.syn-note [data-diagnosis-status],.syn-note [data-patient-context] button,.m05-links{display:none!important}
- .syn-note-body{border:0;padding:0}
-}

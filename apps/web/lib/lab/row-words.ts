@@ -37,8 +37,8 @@ export function dispatchBatch<T extends Sendout>(all:T[],opened:T,dayOf:(at:stri
 }
 /** Who can be told of a critical result nobody answered: the notice service knows hospital management and every job by these codes. */
 const ESCALATE_TO:Record<string,[string,string]>={HOSPITAL_MANAGEMENT:["Hospital management","Direction de l’hôpital"],DOCTOR_ON_DUTY:["Doctor on duty","Médecin de garde"],JOB_MEDICAL_DIRECTOR:["Medical director","Directeur médical"],
- JOB_DOCTOR:["Doctors","Médecins"],JOB_SPECIALIST_DOCTOR:["Specialist doctors","Médecins spécialistes"],JOB_WARD_MANAGER:["Ward managers","Majors de service"],
- JOB_LABORATORY_MANAGER:["Laboratory manager","Major du laboratoire"]};
+ JOB_DOCTOR:["Doctors","Médecins"],JOB_SPECIALIST_DOCTOR:["Specialist doctors","Médecins spécialistes"],JOB_WARD_MANAGER:["Ward managers","Responsables de service"],
+ JOB_LABORATORY_MANAGER:["Laboratory manager","Responsable du laboratoire"]};
 /** The choices of "Escalate to", in words. A code of the hospital's own that is already saved stays in the list, so opening the form never changes it. */
 export function escalationChoices(saved:string,lang:"en"|"fr"):{code:string;words:string}[]{
  const codes=Object.keys(ESCALATE_TO);

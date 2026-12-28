@@ -23,6 +23,12 @@ public class StockListService {
  private volatile List<Map<String,Object>> reference;
  private volatile StockMatcher matcher;
  public StockListService(Db db){this.db=db;}
+ /** The hospital's time zone (M02, else the zone of the installation). */
+ private FacilityZones zones=FacilityZones.fixed("");
+ @org.springframework.beans.factory.annotation.Autowired
+ void installZone(@org.springframework.beans.factory.annotation.Value("${medicuria.content.facility-zone:}")String zone){zones(FacilityZones.from(System.getenv(),"MEDICURIA_CONTENT_",zone,db.clock));}
+ void zones(FacilityZones z){zones=z;}
+ LocalDate today(Actor a){return LocalDate.ofInstant(db.clock.instant(),zones.read(a.cell(),a.facility()).orElse(java.time.ZoneId.of("UTC")));}
 
  public static final String SYSTEM_URI="urn:medicuria:cm-national-medicines";
  public record LineIn(String name,String strength,String form,String amm){}
@@ -42,7 +48,7 @@ public class StockListService {
     if(reference==null){
      List<Map<String,Object>> rows=db.scoped(a,()->db.rows("SELECT ref_code,release_label,source_kind,inn_fr,inn_en,brand_presentation,strength,form,amm_number,holder,"+
       "facility_tiers,therapeutic_class,authorization_end,source_url,category_key,category_en,category_fr,category_basis FROM medicuria_content.national_drug_reference WHERE active_for_clinical_use=false ORDER BY source_kind DESC,inn_fr,ref_code"));
-     LocalDate today=LocalDate.now();
+     LocalDate today=today(a);
      List<StockMatcher.Ref> refs=new ArrayList<>();
      for(Map<String,Object> x:rows){
       Object end=x.get("authorizationEnd");

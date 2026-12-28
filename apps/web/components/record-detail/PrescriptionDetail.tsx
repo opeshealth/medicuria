@@ -43,7 +43,7 @@ const obj=(v:unknown):Row=>v&&typeof v==="object"&&!Array.isArray(v)?v as Row:{}
 const first=(v:unknown):Row=>obj(rows(v)[0]);
 /** The coding of a route ({coding:[…]}) or a timing ({code:{coding:[…]}}). */
 const coding=(v:unknown):Code=>{const inner=obj(v).code,c=first(obj(inner??v).coding);return {system:s(c.system),code:s(c.code)};};
-const STATUS_TONE:Record<string,Tone|undefined>={AUTHORIZED:"good",HELD:"warning",DRAFT:"info",CANCELLED:"urgent",DISCONTINUED:"urgent"};
+const STATUS_TONE:Record<string,Tone|undefined>={AUTHORIZED:"good",HELD:"warning"};
 const STEP_SCREEN:Record<PrescriptionStep,string>={review:"M08-S04",dispense:"M13-S02",change:"M08-S06"};
 const STEP_ICON={review:ShieldCheck,dispense:Truck,change:PauseCircle};
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;

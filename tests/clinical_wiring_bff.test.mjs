@@ -68,6 +68,12 @@ test("facility queue passes the row's patient through and keeps truncation hones
  assert.equal(b.items[0].patientId,P);assert.equal(b.truncated,true);
  assert.equal(c.calls.at(-1).path,"/api/v1/triage/facility-queue?view=FACILITY_QUEUE");
 });
+test("facility queue says how many patients the consent check gave no answer about, as a number only",async()=>{
+ const read=extra=>readFacilityTriageQueue(queueReq("?view=FACILITY_QUEUE"),{env,fetcher:cell(()=>json({items:[],truncated:false,...extra})).fetcher,sessionResolver:staff(QUEUE)});
+ const told=await read({consentUnanswered:2});assert.equal(told.status,200);assert.equal((await told.json()).consentUnanswered,2);
+ assert.equal("consentUnanswered" in await (await read({})).json(),false);
+ for(const bad of [0,-1,1.5,"2",null,[P]])assert.equal((await read({consentUnanswered:bad})).status,503);
+});
 test("a list of signed cases carries the visit reason and where each patient stands; a standing of another shape is refused",async()=>{
  const read=async extra=>readFacilityTriageQueue(queueReq("?view=AWAITING_PRIORITY"),{env,fetcher:cell(()=>json({items:[{...row,...extra}],truncated:false})).fetcher,sessionResolver:staff(QUEUE)});
  const standing={handoff:{outcome:"QUEUED",pointId:E},ticketState:"WAITING"};

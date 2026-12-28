@@ -155,11 +155,11 @@ export function Who({name,line,kind}:{name:string;line?:string|null;kind?:string
 
 /** A patient from the registry: the glyph by sex and age, the name, "Female · 34 years" (or the line given). */
 export function PatientWho({who,lang,line}:{who:PatientIdentity|undefined;lang:Lang;line?:string|null}){
- const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age},lang):"");
+ const facts=line??(who&&!who.loading?rowFacts({administrativeSex:who.sex??null,ageYears:who.age,ageMonths:who.ageMonths,ageEstimated:who.ageEstimated},lang):"");
  return <Who name={patientLabel(who?{...who,age:null}:undefined,lang)} line={facts||null} kind={faceKind(who?.sex,who?.age)}/>;
 }
 
-export type Tone="urg"|"rou"|"ok"|"warn"|"grey";
+export type Tone="crit"|"urg"|"rou"|"ok"|"warn"|"grey";
 export function Pill({tone,icon,children}:{tone:Tone;icon?:Icon;children:ReactNode}){return <span className={s.pill+" "+s[tone]}>{icon&&<Ic icon={icon}/>}{children}</span>;}
 
 /** The drawn progress circles with the word under them; the steps reached are navy. */
@@ -230,7 +230,9 @@ export function useToast():[ReactNode,(m:string)=>void,(m:string)=>void]{
 /** A read that failed or was refused is said, never shown as an empty list. */
 export function Unread({phase,lang,what}:{phase:"reading"|"failed"|"denied"|"ready"|"off"|"login";lang:Lang;what:string}){
  if(phase==="ready")return null;
- const t=phase==="reading"?(lang==="fr"?"Lecture…":"Reading…"):phase==="failed"||phase==="login"?(lang==="fr"?"Lecture impossible : "+what+". Cela ne signifie pas qu’il n’y a rien.":"Could not read "+what+". This does not mean there is nothing.")
+ // "off" is a 503: the service gave no answer, or the hospital has not switched it on. It is never a matter of the person's job.
+ const t=phase==="off"?(lang==="fr"?"Lecture impossible : "+what+". Le service ne répond pas, ou cette partie n’est pas activée dans cet hôpital. Rouvrez la page dans une minute ; si cela continue, prévenez l’administrateur.":"Could not read "+what+". The service does not answer, or this part is not switched on in this hospital. Open the page again in a minute; if this stays, tell the administrator.")
+  :phase==="reading"?(lang==="fr"?"Lecture…":"Reading…"):phase==="failed"||phase==="login"?(lang==="fr"?"Lecture impossible : "+what+". Cela ne signifie pas qu’il n’y a rien.":"Could not read "+what+". This does not mean there is nothing.")
   :(lang==="fr"?"Non ouvert à votre rôle ici : "+what+".":"Not open to your role here: "+what+".");
  return <p className={s.empty} role="status">{t}</p>;
 }

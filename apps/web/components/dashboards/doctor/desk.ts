@@ -4,7 +4,7 @@
  * reviewed results (V1172), the drawn steps of each kind of order, and the internal message to a department (M37 compose, never to a patient).
  * The settings and reviews go through the beds proxy; until they can be read the drawing's own defaults apply. Nothing here decides access.
  */
-import {csrfHeader} from "../../../lib/clinical-bff";
+import {sendSave} from "../../../lib/answer-lost";
 import {intentIds} from "../../../lib/uuid";
 import {useJsonRead} from "./DrawnMore";
 
@@ -47,7 +47,7 @@ export function parseReviews(body:unknown):Reviews|null{
 
 /** What the drawer and the lists need to know of one result, whichever service it comes from. */
 export type ResultItem={key:string;source:Source;/** Critical notification, or the blood result; else the same as sourceId. */ownId:string;sourceId:string;versionRef:string|null;patientId:string;
- name:string;dept:string;at:string|null;critical:boolean;/** The critical value in words, or a blood result. */value:string|null;/** Laboratory critical value: NOT_VALIDATED, VALIDATED or REPLACED. */state?:string|null;/** Validated by the laboratory, but not in a released report yet. */unreleased?:boolean;/** The service says this person may acknowledge it. */mayAcknowledge:boolean;blood?:{kind:string;value:string}};
+ name:string;dept:string;at:string|null;critical:boolean;/** The critical value in words, or a blood result. */value:string|null;/** Laboratory critical value: NOT_VALIDATED, VALIDATED or REPLACED. */state?:string|null;/** Validated by the laboratory, but not in a released report yet. */unreleased?:boolean;/** A critical imaging finding whose report nobody verified yet. */notVerified?:boolean;/** Its report was sent back or replaced. */finding?:import("../../../lib/imaging/finding-state.mjs").FindingState|null;/** The service says this person may acknowledge it. */mayAcknowledge:boolean;blood?:{kind:string;value:string}};
 
 /** An internal message to a department's role. One command id per message until the service answers. ok:false carries the refusal code. */
 const messages=intentIds();
@@ -55,14 +55,10 @@ const messages=intentIds();
  * so a retry does not send the message twice. */
 export async function askDepartment(role:string,title:string,body:string,lang:Lang):Promise<{ok:boolean;error:string}>{
  const intent=JSON.stringify([role,title,body]),key=messages.id(intent);
- try{
-  const r=await fetch("/api/operations/proxy/connectors/M37/compose",{method:"POST",headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,...csrfHeader()},credentials:"same-origin",cache:"no-store",
-   body:JSON.stringify({recipientRef:"role:"+role,title:title.slice(0,150),body:body.slice(0,1000),severity:"MEDIUM",locale:lang,commandId:key})});
-  messages.settle(intent,r.status);
-  if(r.ok)return {ok:true,error:""};
-  const j=await r.json().catch(()=>null) as {error?:unknown;code?:unknown}|null;
-  return {ok:false,error:text(j?.code)??text(j?.error)??"request_failed"};
- }catch{return {ok:false,error:"operations_unavailable"};}
+ const r=await sendSave("operations","/api/operations/proxy/connectors/M37/compose",{key,
+  body:{recipientRef:"role:"+role,title:title.slice(0,150),body:body.slice(0,1000),severity:"MEDIUM",locale:lang,commandId:key}});
+ messages.settle(intent,r.status);
+ return {ok:r.ok,error:r.code};
 }
 
 /** The four drawn steps of each kind (OSTEP). */

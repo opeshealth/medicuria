@@ -1,5 +1,6 @@
 import {BadgeCheck,ShieldCheck,ShieldX,User} from "lucide-react";
 import s from "./staff-card.module.css";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {IssuedDay} from "./IssuedDay";
 
 /**
@@ -54,8 +55,8 @@ export default async function StaffCardCheck({searchParams}:{searchParams:Promis
       <div className={s.photo} role="img" aria-label={t.photo}><User aria-hidden="true"/></div>
       <dl className={s.facts}>
        <dt>{t.name}</dt><dd>{v(a.name)}</dd>
-       <dt>{t.job}</dt><dd>{v(a.jobTitle)}</dd>
-       <dt>{t.department}</dt><dd>{v(a.department)}</dd>
+       <dt>{t.job}</dt><dd>{v(jobTitle(a.jobTitle,p.lang==="fr"?"fr":"en"))}</dd>
+       <dt>{t.department}</dt><dd>{v(departmentName(a.department,p.lang==="fr"?"fr":"en"))}</dd>
        <dt>{t.staffId}</dt><dd>{v(a.staffNumber)}</dd>
        <dt>{t.issued}</dt><dd>{a.issuedAt&&a.issuedAt!=="null"?<IssuedDay at={a.issuedAt}/>:t.notRecorded}</dd>
       </dl>

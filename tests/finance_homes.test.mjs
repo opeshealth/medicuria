@@ -27,7 +27,7 @@ function load(file){
   if(name.includes("workforce-routes"))return {billingTabPath:t=>"/workforce/billing/billing-account?tab="+t};
   if(name.includes("staff-directory"))return {useStaffDirectory:()=>({phase:"ready",entries:[],find:()=>null})};
   if(name.includes("patient-names"))return {usePatientNames:()=>id=>id?String(id).slice(0,8):"—"};
-  if(name.includes("facility-profile"))return {useFacilityProfile:()=>({timeZone:"Africa/Douala"}),showTime:v=>String(v).slice(11,16)};
+  if(name.includes("facility-profile"))return {useFacilityProfile:()=>({timeZone:"Africa/Douala",values:{}}),showTime:v=>String(v).slice(11,16)};
   if(name.startsWith(".")&&!path.extname(name)){const t=path.resolve(path.dirname(file),name);return load([".ts",".tsx"].map(x=>t+x).find(existsSync));}
   if(name.startsWith("."))return from(name);
   return appRequire(name);
@@ -105,6 +105,18 @@ test("cashier home: with categories in the read, the chart shows them",()=>{
  assert.match(html,/Consultation/);assert.match(html,/Laboratory/);assert.doesNotMatch(html,/does not say which service/);
 });
 
+test("cashier home: a bill of several services is shared over them, in the main currency only, and a list that was cut says so",()=>{
+ const items=[{invoiceId:"i1",patientRef:"p1",currency:"XAF",patientDueMinor:1000,orderCategory:"LAB_TEST",categories:[{category:"LAB_TEST",amountMinor:3000},{category:"IMAGING",amountMinor:1000}]},
+  {invoiceId:"i2",patientRef:"p2",currency:"XAF",patientDueMinor:40,orderCategory:"IMAGING"},{invoiceId:"i3",patientRef:"p3",currency:"EUR",patientDueMinor:77777,orderCategory:"IMAGING"}];
+ const html=cashier({...base,unpaid:R({total:900,complete:false,items})}),chart=html.slice(html.indexOf('data-finance-chart="bycategory"'));
+ assert.match(chart,/750\sFCFA/);assert.match(chart,/290\sFCFA/);assert.doesNotMatch(chart,/77\s?[78]/);assert.match(html,/at least/);
+ const fr=cashier({...base,unpaid:R({total:900,complete:false,items})},"fr");assert.match(fr,/au moins/);assert.match(fr,/Laboratoire/);
+ assert.doesNotMatch(cashier(base),/at least/);
+});
+test("finance manager home: what patients owe is the whole debt before deposits; a cut list says at least",()=>{
+ const src={...cur,payments,totals,refunds:R([]),discounts:R([]),debt:R({complete:false,total:900,items:[{currency:"XAF",outstandingDebtMinor:7000,depositsHeldMinor:6000,netPayableMinor:1000}]}),expenses:R({items:[]}),reconciliations:R({items:[]}),shifts:R([]),trial:R([]),disputes:R([]),tariffs:R({items:[],total:0}),serviceTariffs:R({items:[],total:0}),claims:{phase:"off"},auths:{phase:"off"}};
+ for(const [lang,least] of [["en",/at least 7\s000\sFCFA/],["fr",/au moins 7\s000\sFCFA/]])assert.match(renderToStaticMarkup(React.createElement(FinanceManagerHomeView,{lang,statuses:{M19:"available"},now:NOW,src,refresh(){}})),least);
+});
 test("billing officer home: billing blocks only; no claims or permissions (owner decision, 16 Dec 2026)",()=>{
  const src={...cur,uninvoiced:R({items:[{status:"CALCULATED"},{status:"POSTED"}]}),drafts:R([{}]),disputes:R([{status:"OPEN"}]),debt:R({items:[{isAdmitted:true,outstandingDebtMinor:6000,currency:"XAF"}]})};
  const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:open,now:NOW,src,refresh(){}}));
@@ -238,4 +250,14 @@ test("received today counts deposits, and says what was given back only when mon
  const html=cashier({...base,totals:day});assert.match(html,/1\s300\s000\sFCFA/);assert.match(html,/252 receipts · given back: 2\s000\sFCFA/);
  assert.match(cashier({...base,totals:day},"fr"),/252 reçus · rendu\s?: 2\s000\sFCFA/);
  assert.doesNotMatch(cashier(base),/given back/);
+});
+test("cashier home: Resume payment opens the receipts while a payment waits for an answer; without one it is closed and says so",()=>{
+ const src={...cur,...base};
+ const part=html=>html.match(/<(a|button)[^>]*data-finance-action="resume"[^>]*>/)?.[0]??"";
+ const none=part(cashier({...src,payments:R([])}));assert.match(none,/^<button/);assert.match(none,/No payment is waiting for an answer\./);
+ const one=part(cashier({...src,payments:R([{paymentId:"p1",status:"UNKNOWN_PENDING_LOOKUP",amountMinor:1,currency:"XAF",createdAt:NOW.toISOString()}])}));assert.match(one,/^<a/);assert.match(one,/href="\/workforce\/billing\//);
+});
+test("billing officer home: drafts and disputes open the invoices on that filter",()=>{
+ const html=renderToStaticMarkup(React.createElement(BillingOfficerHomeView,{lang:"en",statuses:open,now:NOW,src:{uninvoiced:R({items:[]}),drafts:R([{}]),disputes:R([]),debt:R({items:[]})},refresh(){}}));
+ assert.equal(html.split("invoice-review-and-issue?view=draft").length-1,2);assert.ok(html.includes("invoice-review-and-issue?view=disputed"));
 });

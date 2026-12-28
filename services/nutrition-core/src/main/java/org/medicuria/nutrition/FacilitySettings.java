@@ -32,6 +32,12 @@ public class FacilitySettings {
   // 1: an allergy the kitchen's list has no code for is shown in words, and the person who approves the diet confirms it. 0: such a patient gets no diet order.
   SettingSpec.number("allergies_in_words_accepted","A person may confirm a diet against allergies written in words (1: yes, 0: only allergies with a code)","Une personne peut confirmer un régime d’après des allergies écrites en mots (1 : oui, 0 : seulement les allergies codées)",1,0,1),
   SettingSpec.governed("meal_window_minutes","Length of a meal service checked against fasting periods, in minutes","Durée d’un service de repas comparée aux périodes de jeûne, en minutes",15,720),
+  // When each meal starts, on the hospital's clock: a meal is compared with the patient's fasting from this hour (Safety.nominalStart). The limits keep the
+  // four meals in the order of the day. A wrong hour could let a meal through before an operation, so a change waits for a second person.
+  SettingSpec.guarded("breakfast_start_hour","Hour when breakfast starts (7 = 07:00)","Heure du petit-déjeuner (7 = 07:00)",7,5,9),
+  SettingSpec.guarded("lunch_start_hour","Hour when lunch starts (12 = 12:00)","Heure du déjeuner (12 = 12:00)",12,10,14),
+  SettingSpec.guarded("snack_start_hour","Hour when the afternoon snack starts (15 = 15:00)","Heure du goûter (15 = 15:00)",15,15,16),
+  SettingSpec.guarded("dinner_start_hour","Hour when dinner starts (18 = 18:00)","Heure du dîner (18 = 18:00)",18,17,21),
   // R-W6-02: who a delivery incident can be escalated to, chosen from this list instead of a typed role. A meal the system stops goes to the first one. Codes use capital letters and underscores only.
   SettingSpec.codes("incident_escalation_roles","Roles a delivery incident can be escalated to","Rôles vers lesquels un incident de distribution peut être escaladé",40,Set.of("NURSE_IN_CHARGE"),
    "DIETITIAN","Dietitian","Diététicien","NUTRITION_MANAGER","Nutrition service manager","Responsable du service de nutrition",

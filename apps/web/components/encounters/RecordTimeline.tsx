@@ -57,7 +57,7 @@ function emergencyEntries(body:unknown,patientId:string,fr:boolean):TimelineEntr
 }
 export function RecordTimeline({patientId,lang,visits,known}:{patientId:string;lang:Lang;visits:readonly string[];known:TimelineSource[]}){
  const t=text[lang],words=CARE_CHART_TEXT[lang],zone=useFacilityProfile().timeZone??undefined,staff=useStaffNames();
- const MAR="/api/dose-administration/proxy/mar/"+patientId,units=["ADMINISTERED","ISSUED"].map(s=>"/api/blood-bank/proxy/units?state="+s+"&limit=200");
+ const MAR="/api/dose-administration/proxy/mar/"+patientId,units=["ADMINISTERED","ISSUED"].map(s=>"/api/blood-bank/proxy/units?state="+s+"&limit=200&patientRef="+patientId.toLowerCase());
  const tasks=visits.slice(0,VISITS_READ).map(e=>"/api/nursing/proxy/encounters/"+e+"/tasks?limit=100");
  const PREGNANCIES="/api/maternity/proxy/pregnancies?patientId="+patientId;
  const EMERGENCY="/api/clinical/triage/emergency/patients/"+patientId.toLowerCase()+"/events";

@@ -11,4 +11,3 @@
 .syn-vt-line{stroke:var(--focus);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .syn-vt-dot{fill:var(--focus);stroke:var(--surface);stroke-width:1.5}
 .syn-vt-label{font-size:var(--type-helper);fill:var(--muted);font-family:inherit}
-@media print{.syn-vt{break-inside:avoid;border-color:CanvasText}}

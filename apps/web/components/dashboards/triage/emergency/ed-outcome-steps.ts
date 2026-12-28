@@ -90,18 +90,19 @@ export async function signDeath(patientId:string,v:Record<string,string>,tr:Tr,L
 
 /**
  * Makes the second opinion the priority of the triage case (CLINICIAN_PRIORITY_REVISED). "same" when it already is; "kept" when the case is past
- * triage or the service refused (the opinion itself is still recorded on the file); "lost" when no answer came.
+ * triage or the service refused (the opinion itself is still recorded on the file); "lost" when it was sent and no answer came (the next press repeats the
+ * same step); "failed" when it was certainly not changed: the case could not be read, or changed meanwhile.
  */
-export async function revisePriority(patientId:string,caseId:string,current:string|null,code:string,reason:string):Promise<"done"|"same"|"kept"|"lost">{
+export async function revisePriority(patientId:string,caseId:string,current:string|null,code:string,reason:string):Promise<"done"|"same"|"kept"|"lost"|"failed">{
  if(current===code)return "same";
  const read=await readRecordedAssessment(patientId,caseId);
- if(read.state!=="ready")return "lost";
+ if(read.state!=="ready")return "failed";
  if(!["PRIORITIZED","ASSIGNED"].includes(read.record.stage))return "kept";
  const r=await sendTriageSteps({ledger:triageIds,caseId,revision:read.record.revision,screen:"M03-S04",
   steps:[{action:"CLINICIAN_PRIORITY_REVISED",extra:{text:code,rationale:reason.replace(/\s+/g," ").trim().slice(0,500)}}],
   post:async(text:string)=>{const res=await fetch("/api/clinical/triage/commands/"+patientId+"/"+caseId,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
    headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},body:text,signal:AbortSignal.timeout(20_000)});return {status:res.status,json:()=>res.json()};}});
- return r.kind==="done"?"done":r.kind==="unreachable"||r.kind==="stale"?"lost":"kept";
+ return r.kind==="done"?"done":r.kind==="unreachable"?"lost":r.kind==="stale"?"failed":"kept";
 }
 
 /**

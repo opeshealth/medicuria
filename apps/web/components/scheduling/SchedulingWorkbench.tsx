@@ -7,7 +7,7 @@ import {useModuleOn} from "../../lib/app-shell/viewer-access";
 import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
 import {SHARED_ROWS} from "../identity-and-access/admin-it/shared-rows";
@@ -52,9 +52,9 @@ type Locale="en"|"fr";
 /** Badge tone for a slot, appointment or waiting-list status. The badge always shows the status word; colour only supports it. */
 function statusTone(status:string|null|undefined):"good"|"info"|"warning"|"urgent"|undefined{
  const s=(status??"").toUpperCase();
- if(["ARRIVED","FULFILLED","COMPLETED","OPEN"].includes(s))return "good";
- if(["CONFIRMED","BOOKED","OFFERED"].includes(s))return "info";
- if(["NO_SHOW","BLOCKED","CANCELLED"].includes(s))return "warning";
+ if(["ARRIVED","FULFILLED","COMPLETED","CONFIRMED","OPEN"].includes(s))return "good";
+ if(["BOOKED","OFFERED"].includes(s))return "info";
+ if(["NO_SHOW","BLOCKED"].includes(s))return "warning";
  return undefined;
 }
 const SCREEN_ICONS={"M02-S01":CalendarDays,"M02-S02":CalendarPlus,"M02-S03":FileText,"M02-S04":Hourglass,"M02-S05":Boxes};
@@ -451,7 +451,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{
    const reply=await api<Page>("GET",table+"/page",{query:{limit:50,after:cursor}});
    if(reply.ok){setRows(r=>[...r,...reply.data.items]);setCursor(reply.data.nextCursor);}
-   else setMessage(t.error+serverMessage(reply.error,lang));
+   else setMessage(refusedMessage(t.error,reply.error,lang));
   }finally{setBusy(false);}
  };
  /** The appointment on the page now: a slow answer for the one before is not shown under it. */
@@ -482,7 +482,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   if(!uuid.test(form.resourceId)){setAltNote(t.altUnknown);return;}
   const from=new Date(),to=new Date(from.getTime()+7*86400000);
   const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",{query:{from:from.toISOString(),to:to.toISOString(),limit:10}});
-  if(!reply.ok){setAltNote(t.error+serverMessage(reply.error,lang));return;}
+  if(!reply.ok){setAltNote(refusedMessage(t.error,reply.error,lang));return;}
   if(reply.data.slots.length)setAlternatives(reply.data);else setAltNote(t.noAlternatives);
  };
  const intents=useRef<Record<string,string>>({});
@@ -506,10 +506,10 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
      // A proof the service no longer accepts is forgotten, so the next booking checks the identity again.
      if(result.error==="evidence_unavailable"||result.error==="identity_proof_expired"){forgetProof(form.proofId);setForm(f=>({...f,patientRef:"",proofId:""}));}
      // Any other 409 is a real refusal (slot in use, offer expired ...): the list is refreshed and the reason is named.
-     await refresh();setMessage(t.error+serverMessage(result.error,lang));return;
+     await refresh();setMessage(refusedMessage(t.error,result.error,lang));return;
     }
     if(result.status===0||result.status===503){await refresh();setMessage(t.unknown);return;}
-    setMessage(t.error+serverMessage(result.error,lang));return;
+    setMessage(refusedMessage(t.error,result.error,lang));return;
    }
    setDirty(false);
    if(route==="appointments"&&result.data.id&&uuid.test(result.data.id)){
@@ -588,7 +588,7 @@ export function SchedulingWorkbench({screen}:{screen:Screen}){
   try{
    const reply=await api<Open>("GET","resources/"+form.resourceId+"/availability",
     {query:{from:from.toISOString(),to:to.toISOString(),limit:50}});
-   if(reply.ok)setOpen(reply.data);else{setOpen(null);setMessage(t.error+serverMessage(reply.error,lang));}
+   if(reply.ok)setOpen(reply.data);else{setOpen(null);setMessage(refusedMessage(t.error,reply.error,lang));}
   }finally{setBusy(false);}
  };
  const saveLinks=()=>{

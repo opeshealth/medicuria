@@ -2,7 +2,7 @@
 import { takeCharge } from '../../../consult/charge';
 import { ApiError } from '../../../api/client';
 import { mx, seg } from '../../../medicuria/gateway';
-import { listCases, needsNewTime, type CaseRow } from '../../../theatre/api';
+import { DECEASED, listCases, needsNewTime, type CaseRow } from '../../../theatre/api';
 import { act, listUnits, type Unit } from '../../../transfusion/api';
 import { getWardPatients, getWorklist, type WardAdmission } from '../../../ward/api';
 import type { Bi } from '../../spec';
@@ -196,10 +196,10 @@ const theatreDay = (ctx: Ctx) => {
   return listCases({ from, to, limit: 100 }).then(async (all) => ({ all: all.filter((c) => c.state !== 'CANCELLED'), who: await people(all.map((c) => c.patientRef), ctx) }));
 };
 const theatreList = doc(async (ctx) => {
-  const { all, who } = await theatreDay(ctx);
+  const { all, who } = await theatreDay(ctx), named = (c: CaseRow) => join(who(c.patientRef).name, c.patientDeceased === true && say(DECEASED, ctx));
   return {
     facts: [['Date|Date', showDate(hospitalToday(), ctx.lang)]], head: ['Time|Heure', 'Patient|Patient', 'Operation|Intervention', 'Room|Salle'],
-    lines: all.map((c) => needsNewTime(c) ? ['', who(c.patientRef).name, words(c.procedureCode), say(NEW_TIME, ctx)] : [showTime(c.scheduledStart, ctx.lang), who(c.patientRef).name, words(c.procedureCode), words(c.roomCode)]),
+    lines: all.map((c) => needsNewTime(c) ? ['', named(c), words(c.procedureCode), say(NEW_TIME, ctx)] : [showTime(c.scheduledStart, ctx.lang), named(c), words(c.procedureCode), words(c.roomCode)]),
     ...(all.length ? {} : { text: [say('No operation is planned today.|Aucune intervention n’est prévue aujourd’hui.', ctx)] }),
   };
 });
@@ -298,7 +298,7 @@ const SIDE: Record<string, Bi> = { LEFT: 'Left|Gauche', RIGHT: 'Right|Droite', B
 async function caseRows(all: CaseRow[], ctx: Ctx): Promise<WireRow[]> {
   const who = await people(all.map((c) => c.patientRef), ctx);
   return all.map((c) => { const waits = needsNewTime(c), start = waits ? null : c.scheduledStart, room = waits ? '' : words(c.roomCode); return {
-    id: c.caseId, title: who(c.patientRef).name, sub: join(showTime(start, ctx.lang), words(c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), room),
+    id: c.caseId, title: who(c.patientRef).name, sub: join(c.patientDeceased === true && say(DECEASED, ctx), showTime(start, ctx.lang), words(c.procedureCode), SIDE[c.laterality] && say(SIDE[c.laterality], ctx), room),
     status: waits ? { label: NEW_TIME, tone: 'bad' as const } : /EMERG/.test(c.priority) && !['COMPLETED', 'RECOVERY'].includes(c.state) ? { label: 'Emergency|Urgence', tone: 'bad' as const } : status(CASE, c.state),
     facts: [['Operation|Intervention', words(c.procedureCode)], ['Side|Côté', SIDE[c.laterality] ? say(SIDE[c.laterality], ctx) : ''], ['Planned|Prévu', showDateTime(start, ctx.lang)], ['Room|Salle', room], ['Stage|Étape', say(status(CASE, c.state).label, ctx)]],
     raw: c,
@@ -313,7 +313,7 @@ const recovery = (...s: string[]) => ({ ...opens((row) => `/(staff)/periop-case?
 async function unitRows(ctx: Ctx): Promise<WireRow[]> {
   const all = (await Promise.all([listUnits('ADMINISTERED'), listUnits('ISSUED')])).flat().filter((u) => u.reservation && !['COMPLETED', 'CLOSED'].includes(u.reservation.status)), who = await people(all.map((u) => u.reservation?.patientRef), ctx);
   return all.map((u) => ({
-    id: u.unitId, title: who(u.reservation?.patientRef).name, sub: join(productName(u.productCode, ctx), `${say('Unit|Poche', ctx)} ${u.unitRef}`),
+    id: u.unitId, title: who(u.reservation?.patientRef).name, sub: join(u.reservation?.patientDeceased === true && say(DECEASED, ctx), productName(u.productCode, ctx), `${say('Unit|Poche', ctx)} ${u.unitRef}`),
     status: u.expired ? { label: 'Expired: do not give|Périmée : ne pas donner', tone: 'bad' } : u.reservation?.reactionOpen ? { label: 'Reaction reported|Réaction signalée', tone: 'bad' } : u.state === 'ADMINISTERED' ? { label: 'Running|En cours', tone: 'ok' } : { label: 'To check at the bed|À vérifier au lit', tone: 'warn' },
     facts: [['Blood group|Groupe sanguin', u.groupCode], ['Bedside checks done|Vérifications au lit faites', u.reservation?.bedsideChecksPassed], ['Given out|Délivrée le', showDateTime(u.reservation?.issuedAt, ctx.lang)], ['Expires|Expire le', showDateTime(u.expiresAt, ctx.lang)]],
     raw: { ...u, patientRef: u.reservation?.patientRef },

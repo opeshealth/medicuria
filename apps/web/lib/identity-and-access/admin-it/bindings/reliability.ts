@@ -4,6 +4,7 @@
  */
 import {call as reliability} from "../../../reliability/client";
 import type {Bi} from "../spec-types.ts";
+import {SPEC} from "../spec.ts";
 import {partWord,stateWord as word} from "../../../../components/reliability/state-words";
 import {s,pageList,versions,row,stateOf,when,fromKind,pick,type Binding,type ActResult,type Wire} from "./shared";
 
@@ -36,10 +37,17 @@ export const INTERRUPTIONS:Binding={
 const REL_WHY:Bi=["Reliability steps are made on the reliability screens with the service's own versions and checks; the drawn forms are not sent from here yet.",
  "Les étapes de fiabilité se font sur les écrans de fiabilité avec les versions et contrôles du service ; les formulaires dessinés ne sont pas encore envoyés d’ici."];
 
+/** The key the service knows a service by, per row of the list. */
+const serviceKeys=new Map<string,string>();
+
 export const HEALTH:Binding={
+ /* Open an incident: declared in the incident register for this service, with the reason as its impact. */
+ acts:{inc:{add:SPEC.screens.incidents.f.filter(f=>f.k==="sev"),check:v=>SEV[s(v.sev)]?s(v.why).trim()?null:"reason":"sev",
+  run:async (row,v)=>relPost("incidents",{title:s(row.title).slice(0,200),severity:SEV[s(v.sev)],serviceKey:serviceKeys.get(row.key)||null,impact:s(v.why).trim().slice(0,500)})}},
  read:async()=>{const r=await reliability<{services:unknown[]}>("GET","health-board");return r.ok?{ok:true,items:r.data.services}:fromKind(r);},
  map:r=>{const sig=(r.signals as Record<string,unknown>)||{};
-  return row(s(r.id??r.serviceKey),stateOf(r.health),
+  serviceKeys.set(s(r.id??r.serviceKey),s(r.serviceKey));
+  return row(s(r.id??r.serviceKey),r.health==="UNHEALTHY"?"FAILED":stateOf(r.health),
    {svc:s(r.name),resp:s(sig.responseMs??sig.response_ms??""),back:s(sig.backlog??""),cap:s(sig.capacityPct??sig.capacity_pct??"")},{title:s(r.name)});},
  /* An empty list would read as "all is well". */
  none:["No service reports its health to this list yet, so an empty list does not mean that everything works. The state of the server and of the links between services is under Other forms.",
@@ -80,6 +88,11 @@ export const INCIDENTS:Binding={
 /** A small backup is told in kB: "0 MB" would look like an empty one. */
 const sizeWord=(n:number)=>n<1048576?Math.ceil(n/1024)+" kB":Math.round(n/1048576)+" MB";
 
+/** What a backup holds, as staff read it. */
+const BACKUP_KIND:Record<string,[string,string]>={FULL:["Full","Complète"],INCREMENTAL:["Changes since the last one","Changements depuis la dernière"],WAL_ARCHIVE:["Running log","Journal continu"]};
+/** A backup is tested once: the service refuses a second test, so a tested one reads Checked. */
+const BACKUP_STATE:Record<string,string>={RECORDED:"DONE",SUCCEEDED:"DONE",COMPLETED:"DONE",VERIFIED:"CHECKED",VERIFICATION_FAILED:"FAILED"};
+
 export const BACKUPS:Binding={
  /* Record a restore test: the service's artifact verification, with the drawn result as the restore-readiness evidence. */
  acts:{verify:{noReason:true,check:v=>{const x=s(v.res).trim();return x&&x.length<=500?null:"res";},
@@ -93,13 +106,12 @@ export const BACKUPS:Binding={
   const targets=sc.data.targets??[];if(!targets.length)return {ok:false,code:"backup_target_unknown"};
   for(const target of targets){const r=await reliability<unknown>("POST","backup-runs",{body:{target,keyRef,background:true}});if(!r.ok&&r.code!=="backup_already_running")return {ok:false,code:r.code};}
   return {ok:true,text:"started"};}},
- map:(r,ctx)=>row(s(r.id),r.status==="VERIFIED"||r.status==="SUCCEEDED"||r.status==="COMPLETED"?"DONE":stateOf(r.status),
-  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
+ map:(r,ctx)=>row(s(r.id),BACKUP_STATE[s(r.status)]??stateOf(r.status),
+  {at:when(r.finishedAt,ctx.lang),what:[r.snapshotId?partWord(ctx.lang,r.snapshotId):"",BACKUP_KIND[s(r.kind)]?.[ctx.lang==="fr"?1:0]??word(ctx.lang,r.kind)].filter(Boolean).join(" · "),size:r.sizeBytes!=null?sizeWord(Number(r.sizeBytes)):"",
    keys:r.keyRef?(ctx.lang==="fr"?"Oui":"Yes"):"",restore:""},{title:when(r.finishedAt,ctx.lang),at:s(r.finishedAt)}),
  why:REL_WHY
 };
 const recVer=new Map<string,number>();
-const STEP_OPTS="Fence|Isolement;Restore db|Restaurer la base;Reconcile objects|Rapprocher les objets;Recover audit|Récupérer l’audit;Reconcile effects|Rapprocher les effets;Begin validation|Commencer la validation";
 const ITEM_OPTS="Smoke tests|Tests de base;Identity continuity|Continuité des identités;Clinical reconciliation|Rapprochement clinique;Financial reconciliation|Rapprochement financier;Audit continuity|Continuité de l’audit;Egress state|État des sorties";
 const RECOVERY_ACTS:Record<string,Wire>={
  /* Approve: the service's authorization of the recovery plan (a second person, checked by the service). */
@@ -107,16 +119,6 @@ const RECOVERY_ACTS:Record<string,Wire>={
  /* Refuse: the plan is aborted with the reason. */
  no:{check:v=>s(v.why).trim().length>=5?null:"reason",
   run:async (row,v)=>relPost("recoveries/"+row.key+"/abort",{expectedVersion:recVer.get(row.key)??0,reason:s(v.why).trim().slice(0,300)})},
- /* Run the recovery: one recorded step of the service's runbook, with its evidence reference. */
- run:{noReason:true,add:[{k:"step",en:"Runbook step",fr:"Étape du protocole",type:"select",opts:STEP_OPTS,req:true},
-   {k:"evidence",en:"Evidence reference",fr:"Référence de la preuve",type:"text",opts:"",req:true},
-   {k:"fenced",en:"Outside sending and writers are stopped (fence step)",fr:"Envois sortants et écritures arrêtés (étape d’isolement)",type:"check",opts:"",
-    req:false}],
-  check:v=>pick(v.step,STEP_OPTS)&&s(v.evidence).trim()?null:"step",
-  run:async (row,v)=>{const step=pick(v.step,STEP_OPTS);const f=step==="FENCE"&&v.fenced===true;
-   return relPost("recoveries/"+row.key+"/steps",{expectedVersion:recVer.get(row.key)??0,step,evidenceRef:s(v.evidence).trim().slice(0,160),
-     egressDisabled:f?true:null,writersStopped:f?true:null,
-    restoredLsn:null,objectsMissing:null,auditChainDigest:null,effectsPending:null,lastRecoveredTransactionAt:null});}},
  /* Validate: one validation item with its result; the drawn record and residual risk are the evidence and risk. */
  valid:{noReason:true,add:[{k:"item",en:"Validation item",fr:"Point de validation",type:"select",opts:ITEM_OPTS,req:true},
    {k:"result",en:"Result",fr:"Résultat",type:"select",opts:"Pass|Réussi;Fail|Échec",req:true}],
@@ -132,12 +134,19 @@ const RECOVERY_ACTS:Record<string,Wire>={
    {expectedVersion:recVer.get(row.key)??0,scope:s(v.scope).split(",").map(x=>x.trim()).filter(Boolean).slice(0,50)})}
 };
 
-export const RECOVERY:Binding={
+/** The steps of a recovery in the service, in the drawing's states. While it is being checked, the checks are recorded and it may then be reopened. */
+const RECOVERY_STATE:Record<string,string>={PLANNED:"SUBMITTED",AUTHORIZED:"CHECKED",FENCED:"CHECKED",DB_RESTORED:"CHECKED",OBJECTS_RECONCILED:"CHECKED",AUDIT_RECOVERED:"CHECKED",
+ EFFECTS_RECONCILED:"CHECKED",VALIDATING:"OPEN",REOPENED:"CLOSED",ABORTED:"REJECTED"};
+
+/* Restore: each step of the runbook asks for its own proof (the point reached, the files missing, the audit digest), which only the working form carries. */
+export const RECOVERY:Binding={working:["create","run"],
  acts:RECOVERY_ACTS,
  read:()=>pageList(reliability("GET","recoveries",{query:{page:0,size:50}})),
  map:(r,ctx)=>(recVer.set(s(r.id),Number(r.version??0)),
-  row(s(r.id),stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):r.baseSnapshot?partWord(ctx.lang,r.baseSnapshot):"",
+  row(s(r.id),RECOVERY_STATE[s(r.state)]??stateOf(r.state),{point:s(r.targetTime)?when(r.targetTime,ctx.lang):r.baseSnapshot?partWord(ctx.lang,r.baseSnapshot):"",
     why:r.exercise?(ctx.lang==="fr"?"Exercice":"Exercise"):word(ctx.lang,r.scenario),scope:word(ctx.lang,r.scenario)},
-   {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt)})),
+   {title:when(r.outageStartedAt,ctx.lang),at:s(r.outageStartedAt),...(r.state==="VALIDATING"?{also:["valid"]}:{}),
+    /* The service refuses the planner as approver, and the planner and the approver as the one who reopens. */
+    notBy:{ok:[s(r.plannedBy)],open:[s(r.plannedBy),s(r.authorizedBy)]}})),
  why:REL_WHY
 };

@@ -4,6 +4,7 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import org.medicuria.operations.api.MoneyFigures;
+import org.medicuria.operations.api.MoneyMovements;
 import org.medicuria.operations.domain.OperationWorkflow;
 import org.medicuria.operations.domain.WorkflowViolation;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Component;
 /** M19's money figures for the director (revenue, invoiced, deposits, insurers, money paid back, supplier bills to pay), read from M19's own tables only. Read-only.
  * A transfer marked "Not received" is neither money received nor money paid back, as in payments/totals. */
 @Component
-public class M19MoneyFigures implements MoneyFigures {
+public class M19MoneyFigures implements MoneyFigures,MoneyMovements {
  private final BillingCore core;
  public M19MoneyFigures(BillingCore core){this.core=core;}
 
@@ -34,6 +35,21 @@ public class M19MoneyFigures implements MoneyFigures {
    a.cell(),a.facility(),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),
    a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),
    a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to),a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to)));
+ }
+
+ @Override public List<Sum> between(OperationWorkflow.Actor a,Instant from,Instant to){
+  if(!a.permissions().contains("ops:statistics_read"))a.require("m19:read");
+  if(from==null||to==null||!to.isAfter(from))throw new WorkflowViolation("invalid_range");
+  Object[] scope={a.cell(),a.facility(),Timestamp.from(from),Timestamp.from(to)};
+  List<Object> args=new ArrayList<>();for(int i=0;i<4;i++)args.addAll(List.of(scope));
+  String back="SELECT currency,amount_minor FROM medicuria_operations.%s WHERE cell_id=? AND facility_id=? AND status='SETTLED' AND kind IS DISTINCT FROM 'NOT_RECEIVED' AND settled_at>=? AND settled_at<? ";
+  return core.scoped(a,()->core.jdbc.query(
+   "SELECT 'BILL_PAYMENT' AS kind,btrim(p.currency) AS currency,p.tender_code AS tender,sum(p.amount_minor)::bigint AS amount,count(*) AS receipts FROM medicuria_operations.m19_payments p "+
+   "WHERE p.cell_id=? AND p.facility_id=? AND p.resolved_at>=? AND p.resolved_at<? AND p.status='CONFIRMED' "+CashierService.ARRIVED_PAYMENT+"GROUP BY 2,3 "+
+   "UNION ALL SELECT 'DEPOSIT',btrim(d.currency),d.tender_code,sum(d.amount_minor)::bigint,count(*) FROM medicuria_operations.m19_folio_deposits d "+
+   "WHERE d.cell_id=? AND d.facility_id=? AND d.issued_at>=? AND d.issued_at<? "+CashierService.ARRIVED_DEPOSIT+"GROUP BY 2,3 "+
+   "UNION ALL SELECT 'PAID_BACK',btrim(r.currency),NULL,sum(r.amount_minor)::bigint,count(*) FROM ("+back.formatted("m19_refunds")+"UNION ALL "+back.formatted("m19_deposit_refunds")+") r GROUP BY 2 ORDER BY 1,2,3",
+   (row,i)->new Sum(Kind.valueOf(row.getString("kind")),row.getString("currency"),row.getString("tender"),row.getLong("amount"),row.getLong("receipts")),args.toArray()));
  }
 
  @Override public List<Map<String,Object>> supplierBillsToPay(OperationWorkflow.Actor a){

@@ -19,7 +19,7 @@
 import { mx, seg } from '../medicuria/gateway';
 
 export type Reservation = {
-  reservationId: string; patientRef: string; requestRef: string; status: string; reactionOpen: boolean;
+  reservationId: string; patientRef: string; requestRef: string; status: string; reactionOpen: boolean; patientDeceased?: boolean;
   bedsideChecksPassed: number; issueReceiver: string | null; issuedAt: string | null;
 };
 export type Unit = {

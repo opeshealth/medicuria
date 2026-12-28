@@ -131,6 +131,28 @@ test("the director reads why a supplier bill or a price cannot be approved",()=>
 test("a transfer never received is in no sum of money received, and the daily report counts deposits",()=>{
  const j=f=>read("services/operations-core/src/main/java/org/medicuria/operations/billing/"+f);
  assert.equal((j("CashierService.java").match(/\+ARRIVED_(PAYMENT|DEPOSIT)/g)??[]).length,3);
- assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,4);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,4);
+ assert.equal((j("M19MoneyFigures.java").match(/CashierService\.ARRIVED_/g)??[]).length,6);assert.equal((j("M19MoneyFigures.java").match(/IS DISTINCT FROM 'NOT_RECEIVED'/g)??[]).length,5);
  assert.match(j("BillingPrintService.java"),/e\.getValue\(\)\[0\]\+e\.getValue\(\)\[2\]-e\.getValue\(\)\[1\]/);
+});
+test("the notes written with a charge are accepted by the service, kept with it and shown again",()=>{
+ const java=read("services/operations-core/src/main/java/org/medicuria/operations/billing/BillingService.java"),web=cx("Accounts.tsx");
+ // Every field the form sends is one the service takes: an unknown one is refused, and the charge with it.
+ const sent=web.match(/call\("POST","charges",\{body:\{([^}]*)\}/)[1].split(",").map(x=>x.split(":")[0].trim()),taken=java.match(/capture\(Cmd c[\s\S]*?Body\.of\(raw,([^)]*)\)/)[1];
+ for(const k of sent)assert.ok(taken.includes('"'+k+'"'),k+" is accepted");
+ const doc=JSON.parse(read("contracts/openapi/medicuria-operations-m19-billing-v1.json")).paths["/api/v1/operations/M19/billing/charges"].post.requestBody.content["application/json"].schema;
+ assert.deepEqual(Object.keys(doc.properties).sort(),[...sent].sort());
+ assert.match(java,/b\.optText\("notes",240\)/);assert.match(web,/str\(ch\.notes\)\?\[\[w\("Notes"\)/);assert.match(cx("words.ts"),/"Notes: at most 240 characters":"Notes : 240 caractères au plus"/);
+});
+test("each waiting thing has its next step: draft an account's invoice, open the bill of a request, print a slip or a closed reconciliation",()=>{
+ const a=cx("Accounts.tsx"),p=cx("Approvals.tsx"),b=cx("Books.tsx");
+ // One form for the draft invoice, on the account and in "Not yet invoiced"; never offered there while a charge still has to be posted.
+ assert.equal(a.split('"/interim-bill"').length-1,1);
+ assert.match(a,/if\(str\(r\.status\)!=="POSTED"\)m\[k\]\.toPost=true;/);
+ assert.match(a,/flow\.can\("m19:invoice"\)&&<td>\{!x\.toPost&&<Actions items=\{\[draft\(/);
+ assert.match(a,/recordPath\("invoice",str\(i\.invoiceId\)\)/);
+ assert.match(p,/r\.kind==="Refund"\?recordPath\("payment",str\(r\.paymentId\)\)/);assert.match(p,/r\.kind==="Credit note"\|\|r\.kind==="Payer share"\?recordPath\("invoice",str\(r\.subjectId\)\)/);
+ // The petty cash voucher keeps its one drawn button; a closed reconciliation and a transfer print with the print right only.
+ assert.match(b,/str\(r\.kind\)!=="PETTY_CASH"&&<Btn label=\{w\("Print"\)\}[^\n]*disabled=\{pr\.busy\|\|!!noPrint\}[^\n]*"print\/transfer-slips\/"/);
+ assert.match(b,/st\(r\)==="Closed"&&<Row><Btn label=\{w\("Print"\)\}[^\n]*disabled=\{pr\.busy\|\|!!noPrint\}[^\n]*"print\/bank-reconciliation-statements\/"/);
+ for(const x of ["vendorBillNumber","billDate","categoryName","paymentRef"])assert.ok(b.includes("e."+x),x);
 });

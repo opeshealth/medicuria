@@ -22,3 +22,7 @@ export function resolveScreenId(catalog,href){
  return null;
 }
 export function isNavigableStatus(status){return status==="available"||status==="check";}
+/** The areas whose starting tasks the platform home (/platform) lists. It is offered only to a person who can open one of them; for anybody else it is empty. */
+export const PLATFORM_HOME_AREAS=Object.freeze(["M39","M40","M34","M35"]);
+/** True when the server read the rights and the platform home would hold nothing for this person: the page then leads back to their own work. */
+export const platformHomeEmpty=state=>!!state.identityReady&&!!state.signedIn&&!PLATFORM_HOME_AREAS.some(id=>isNavigableStatus(state.statuses[id]));

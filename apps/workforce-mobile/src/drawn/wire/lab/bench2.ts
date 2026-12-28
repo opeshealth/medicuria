@@ -214,6 +214,7 @@ const PHARMACY: Record<string, Bi> = {
   SUBSTITUTION_SECOND_PERSON: 'A change of medicine needs a second person|Un changement de médicament demande une seconde personne', TECHNICIAN_MAY_DISPENSE: 'Technicians may dispense ordinary medicines|Les préparateurs peuvent dispenser les médicaments ordinaires',
   PARTIAL_REASON_REQUIRED: 'Giving less than ordered needs a reason|Délivrer moins que prescrit exige un motif', PARTIAL_REASONS: 'Reasons for giving less|Motifs pour délivrer moins', NOT_SUPPLIED_REASONS: 'Reasons for not supplying|Motifs de non-remise',
   RECIPIENT_NAME_REQUIRED: 'Name of the person who collects|Nom de la personne qui retire', COUNSELLING_REQUIRED_FOR: 'Patients to counsel|Patients à conseiller', COUNSELLING_BLOCKS_HANDOVER: 'Counselling before the hand-over|Conseil avant la remise',
+  MEDICINE_EXPIRY_WARNING_DAYS: 'Warn before a medicine expires, days|Alerte avant péremption, jours',
   PRESCRIPTION_GROUP_MINUTES: 'Medicines grouped in one prescription, minutes|Médicaments réunis en une ordonnance, minutes', RETURN_DEFAULT: 'A medicine brought back|Un médicament rapporté', QUARANTINE_PLACES: 'Places for expired or recalled stock|Emplacements du stock périmé ou rappelé',
 };
 const RULE: Record<string, Bi> = {
@@ -227,7 +228,7 @@ async function pharmacySettings(ctx: Ctx): Promise<WireRow[]> {
   return Object.entries(PHARMACY).map(([k, l]): WireRow => {
     const row = got.find((x) => s(x.configKey) === k && s(x.status) === 'ACTIVE'), body = (typeof row?.body === 'string' ? JSON.parse(row.body) : row?.body) as R | undefined;
     const value = !body ? say('Standard rule, not changed by the hospital|Règle standard, non modifiée par l’hôpital', ctx.lang)
-      : typeof body.required === 'boolean' ? say(body.required ? 'Yes|Oui' : 'No|Non', ctx.lang) : body.minutes !== undefined ? s(body.minutes) : list(body.codes).map((c) => say(label(RULE, c), ctx.lang)).join(', ');
+      : typeof body.required === 'boolean' ? say(body.required ? 'Yes|Oui' : 'No|Non', ctx.lang) : body.minutes !== undefined ? s(body.minutes) : body.days !== undefined ? s(body.days) : list(body.codes).map((c) => say(label(RULE, c), ctx.lang)).join(', ');
     return { id: k, title: say(l, ctx.lang), sub: value, raw: { key: k } };
   });
 }

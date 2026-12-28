@@ -43,7 +43,7 @@ test("a record address opens the drawn page that holds it; any other screen is n
  assert.deepEqual(pharmacyRoute("M13-S02",{view:"substitution"}),{page:"substitution"});
  assert.deepEqual(pharmacyRoute("M13-S02",{}),{page:"dispensing"});
  // The workbench renders only its drawn flows for the pharmacist: substitution (pending owner decision, above) and the drawn detail pages (prescription, drug, batch, expiry, out of stock, interaction list), which are built inside it and read their record from the address.
-  assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>','<PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true}/>','<PharmacyWorkbench screen="M13-S03"/>'],"only the substitution flow and the drawn detail pages");
+  assert.deepEqual([...block.matchAll(/<PharmacyWorkbench [^>]*>/g)].map(m=>m[0]),['<PharmacyWorkbench screen="M13-S02"/>','<PharmacyWorkbench screen={screenId as PharmacyScreen} records={shellState.pharmacyRecords===true} approves={shellState.pharmacyAccounts===true} technician={pharmacyTechnician}/>','<PharmacyWorkbench screen="M13-S03"/>'],"only the substitution flow and the drawn detail pages");
  assert.match(block,/if\(route\.page==="substitution"\)return <PharmacyWorkbench screen="M13-S02"\/>;/);
  assert.doesNotMatch(block,/LabWorkbench/,"no older laboratory screen for these roles");
  const drawer=read(web+"components/pharmacy/drawn/dispense.tsx");
@@ -88,7 +88,7 @@ test("the drawn pages are built from the drawing's own scoped sheet, flat, with 
  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g,""),/box-shadow|gradient|text-shadow/);
  const pages=read(dir+"PharmacyDrawnPages.tsx")+kit;
  assert.match(pages,/"list-rows",css\.tbl/,"every drawn table carries the platform list class");
- assert.doesNotMatch(read(dir+"PharmacyDrawnPages.tsx"),/PharmacyWorkbench|InFrontDialog|TabbedScreenStack|DrawnFirst/,"no old pharmacy screen is rendered under a drawn page");
+ assert.doesNotMatch(read(dir+"PharmacyDrawnPages.tsx"),/PharmacyWorkbench|TabbedScreenStack|DrawnFirst/,"no old pharmacy screen is rendered under a drawn page");
  assert.ok(!existsSync(new URL("../"+dir+"pharmacy-pages.module.css",import.meta.url)),"the copied drawing sheet is gone: the drawing's own scoped sheet replaces it");
 });
 

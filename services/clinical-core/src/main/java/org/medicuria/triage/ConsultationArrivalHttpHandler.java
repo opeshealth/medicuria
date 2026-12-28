@@ -45,7 +45,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  public static final String SELF_ACTOR="MEDICURIA_M03_SELF_CHECKIN_ACTOR_ID",SELF_FACILITY="MEDICURIA_M03_SELF_CHECKIN_FACILITY_ID",SELF_TENANT="MEDICURIA_M03_SELF_CHECKIN_TENANT_ID",ZONE="MEDICURIA_M03_SERVICE_DAY_ZONE";
  private static final String U="[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
  private static final Pattern ROUTE=Pattern.compile("^/api/v1/triage/consultation-arrivals(?:/(self)(?:/(point|status))?|/(questions)(?:/("+U+"))?|/("+U+")/(identify|cancel|send-again)|/(settings|from-appointment))?$");
- private static final int SELF_PER_POINT_PER_MINUTE=20,SELF_PER_MINUTE=240,MAX_LIST=2000,FEE_READS=8;
+ private static final int SELF_PER_MINUTE=240,MAX_LIST=2000,FEE_READS=8;
  public static boolean handles(String rawPath){return rawPath!=null&&ROUTE.matcher(rawPath).matches();}
 
  private final BearerAdmission bearer;
@@ -224,6 +224,18 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
  /** The service day in the time zone of the caller's hospital: an arrival just after local midnight belongs to the new day. */
  LocalDate today(TrustedAccessContext a,Instant now){return zone.today(a,now);}
  /** A fixed-window limit per point and overall, so a QR code cannot be used to flood the day's numbers. */
+ /** The hospital's number of self check-ins a point takes in a minute (SELF_CHECKINS_PER_MINUTE), read at most once a minute: a flood of requests must not reach the database. */
+ private record SelfLimit(long minute,int perPoint){}
+ private volatile SelfLimit selfLimit=new SelfLimit(-1,20);
+ private int selfPerPoint(ConsultationJdbc db,Instant now){
+  long minute=now.getEpochSecond()/60;var seen=selfLimit;
+  if(seen.minute()==minute)return seen.perPoint();
+  int limit=seen.perPoint();
+  try{if(db.options().get(ArrivalOption.SELF_CHECKINS_PER_MINUTE.field) instanceof Integer chosen)limit=chosen;}
+  catch(ConsultationJdbc.Refused unavailable){System.err.println("self check-in limit: settings unavailable: "+unavailable.getMessage());}
+  selfLimit=new SelfLimit(minute,limit);
+  return limit;
+ }
  boolean allow(String key,int limit,Instant now){
   long minute=now.getEpochSecond()/60;
   if(buckets.size()>10000)buckets.clear();
@@ -290,7 +302,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   if(read){
    if("point".equals(sub)){
     if(query==null||!query.matches("token=[A-Za-z0-9_-]{43}")){refuse(x,400,"invalid_request",rid);return;}
-    if(!allow("read|"+query,SELF_PER_POINT_PER_MINUTE*6,now)){refuse(x,429,"rate_limited",rid);return;}
+    if(!allow("read|"+query,selfPerPoint(db,now)*6,now)){refuse(x,429,"rate_limited",rid);return;}
     var p=db.byToken(query.substring(6)).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
     var qs=p.active()?store.questions(true,p.pointId()):List.<ConsultationArrivals.Question>of();
     send(x,200,map("nameEn",p.nameEn(),"nameFr",p.nameFr(),"department",p.department(),"active",p.active(),"questions",qs.stream().map(ConsultationArrivalHttpHandler::questionJson).toList()),rid);
@@ -323,7 +335,7 @@ public final class ConsultationArrivalHttpHandler implements HttpHandler {
   var b=body(x);
   fields(b,Set.of("commandId","pointToken","name"),"phone","language","answers");
   if(!(b.get("pointToken") instanceof String token)||!token.matches("[A-Za-z0-9_-]{43}"))throw new IllegalArgumentException("pointToken");
-  if(!allow("self|"+token,SELF_PER_POINT_PER_MINUTE,now)||!allow("self",SELF_PER_MINUTE,now)){refuse(x,429,"rate_limited",rid);return;}
+  if(!allow("self|"+token,selfPerPoint(db,now),now)||!allow("self",SELF_PER_MINUTE,now)){refuse(x,429,"rate_limited",rid);return;}
   var point=db.byToken(token).orElseThrow(()->new ConsultationJdbc.Refused("not_found"));
   if(!point.active())throw new ConsultationJdbc.Refused("point_inactive");
   var answers=answers(b.get("answers"),store.questions(true,point.pointId()));

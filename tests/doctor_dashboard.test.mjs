@@ -105,7 +105,7 @@ test("reads are gated on server-derived module status",()=>{
 test("each page reads only the lists it draws, and the home names only the results it shows",()=>{
  const every=Object.fromEntries(["M02","M03","M04","M05","M06","M08","M11","M12","M14","M16"].map(m=>[m,"available"]));
  const ids=view=>doc.viewSources(every,view).map(s=>s.id).sort();
- assert.deepEqual(ids("home"),["alerts","clinic","imagingResults","labCritical","labResults","medication","referrals","triage"]);
+ assert.deepEqual(ids("home"),["alerts","clinic","imagingCritical","imagingResults","labCritical","labResults","medication","referrals","triage"]);
  assert.deepEqual(ids("notes"),["notes"]);
  assert.deepEqual(ids(),doc.selectSources(every).map(s=>s.id).sort(),"the full worklists read every list");
  assert.deepEqual(doc.viewSources({},"home"),[],"a module the session cannot open is never read");

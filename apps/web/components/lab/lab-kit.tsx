@@ -34,6 +34,8 @@ export type Lab={
  /** Reads from the laboratory service. Null means the read failed; the list then offers "Try again". An optional read never closes the page. */
  get:<X,>(route:string,optional?:boolean)=>Promise<X|null>;
  post:(route:string,body?:Record<string,unknown>)=>Promise<boolean>;
+ /** What a form says after post answered false: "Not saved", or, when the answer was lost, that it is not known yet. */
+ notSavedText:()=>string;
  confirm:(request:ConfirmRequest)=>Promise<boolean>;
  openSettings:()=>void;
 };

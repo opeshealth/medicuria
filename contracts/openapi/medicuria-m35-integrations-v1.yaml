@@ -140,7 +140,7 @@ components:
           required: [attemptNo, deadLettered]
           properties:
             status: {$ref: '#/components/schemas/DeliveryOutcome'}
-            attemptNo: {type: integer, minimum: 1, maximum: 3}
+            attemptNo: {type: integer, minimum: 1, maximum: 12}
             deadLettered: {type: boolean}
             deadLetterId: {type: string, format: uuid}
     DeliveryRun:
@@ -160,7 +160,7 @@ components:
               replayId: {type: string, format: uuid}
               result: {type: string, enum: [PENDING, COMPLETED, DEAD_LETTERED, BLOCKED, EXPIRED, LEASE_LOST, ERROR]}
               detail: {type: string, description: Reason for a refused or expired attempt or a processing error.}
-              attemptNo: {type: integer, minimum: 1, maximum: 3}
+              attemptNo: {type: integer, minimum: 1, maximum: 12}
               outcome: {$ref: '#/components/schemas/DeliveryOutcome'}
               nextAttemptAt: {type: string, format: date-time}
               deadLetterId: {type: string, format: uuid}
@@ -293,6 +293,7 @@ paths:
   /api/v1/integrations/partners/{id}/{action}:
     post:
       operationId: transitionPartner
+      description: A suspended partner is enabled again with enable, by the same rule as the first time (m35:partner_enable, another person than its author and its verifier, a valid proof).
       parameters:
         - $ref: '#/components/parameters/Idempotency'
         - name: id
@@ -504,6 +505,7 @@ paths:
   /api/v1/integrations/replay_requests:
     post:
       operationId: requestReplayReview
+      description: A message with an open or approved request is refused with 409 replay_already_asked, until its delivery failed for good and a person advised sending it again, or its schedule expired before the first attempt. The same refusal answers the approval of a second request.
       parameters:
         - $ref: '#/components/parameters/Idempotency'
       requestBody:
@@ -604,7 +606,7 @@ paths:
       operationId: dispatchIntegrationReplay
       summary: Record a delivery attempt for an approved replay
       description: >-
-        Rechecks source proof, partner, event registration and mapping before calling the adapter. A pending schedule, existing delivery or dead letter blocks manual dispatch. Only a validated partner acknowledgement yields DELIVERED.
+        Rechecks source proof, partner, event registration and mapping before calling the adapter. A pending schedule, existing delivery or dead letter blocks manual dispatch. A replay whose schedule expired before the first attempt is refused with 409 replay_already_asked once a newer request of the same message is open or approved. Only a validated partner acknowledgement yields DELIVERED.
       x-permission: m35:replay_dispatch
       parameters:
         - $ref: '#/components/parameters/Idempotency'
@@ -615,7 +617,7 @@ paths:
             schema: {$ref: '#/components/schemas/Dispatch'}
       responses:
         '201':
-          description: Recorded attempt. A missing adapter produces NOT_CONFIGURED and a permanent failure or the third unsuccessful attempt opens a dead letter.
+          description: Recorded attempt. A missing adapter produces NOT_CONFIGURED and a permanent failure or the last allowed unsuccessful attempt (setting delivery_max_attempts, 3 by default) opens a dead letter.
           content:
             application/json: {schema: {$ref: '#/components/schemas/DispatchReply'}}
         '400': {$ref: '#/components/responses/BadRequest'}

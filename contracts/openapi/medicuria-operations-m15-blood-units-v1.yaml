@@ -32,6 +32,34 @@ servers:
 security:
   - hospitalWorkforceBearer: []
 paths:
+  /api/v1/operations/M15/lab-results:
+    get:
+      operationId: listBloodLabResults
+      x-required-permission: m15:read
+      summary: Groupings and cross-matches recorded by the laboratory, waiting ones first, then the latest
+      parameters:
+        - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 200, default: 100}}
+        - {name: patientRef, in: query, required: false, description: 'Only the results of this patient, those kept under a record merged into it included', schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [resultId, kind, patientRef, status]
+                  properties:
+                    resultId: {type: string, format: uuid}
+                    kind: {type: string, enum: [GROUPING, CROSSMATCH]}
+                    patientRef: {type: string, format: uuid}
+                    askedPatientRef: {type: [string, 'null'], format: uuid, description: The patientRef of the question; null when none was given}
+                    groupCode: {type: [string, 'null']}
+                    status: {type: string}
+                    recordedAt: {type: string, format: date-time}
+        '401': {description: Not signed in}
+        '403': {description: capability_denied}
   /api/v1/operations/M15/units:
     get:
       operationId: listBloodUnits
@@ -154,6 +182,7 @@ components:
         wardReceivedBy: {type: [string, 'null'], format: uuid, description: 'V1292: who received the bag on the ward'}
         wardReceivedAt: {type: [string, 'null'], format: date-time}
         emergencyRelease: {type: boolean, description: 'V1334: reserved on a signed emergency release'}
+        patientDeceased: {type: boolean, description: 'V1810: the registry says the patient has died: release the unit'}
         reactionReportUntil: {type: [string, 'null'], format: date-time, description: 'Finished transfusion only: REPORT_REACTION is accepted until then (setting blood_reaction_report_days_after_end), afterwards reaction_report_too_late'}
         holdEnded: {type: boolean, description: 'True while the unit is still RESERVED although holdUntil has passed (setting blood_reservation_hold_hours). Only shown: a person frees the unit with RELEASE_RESERVATION'}
     BloodUnit:

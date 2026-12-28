@@ -5,7 +5,7 @@
  */
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {buildPath,hasActiveLicence,HIDDEN_AMOUNT,shiftHours,showMoney,shownAmount,uniqueShifts,weekDates} from "./client.ts";
+import {buildPath,call,hasActiveLicence,HIDDEN_AMOUNT,shiftHours,showMoney,shownAmount,uniqueShifts,weekDates} from "./client.ts";
 
 test("the week runs Monday to Sunday around the given day",()=>{
  assert.deepEqual(weekDates("2026-12-13"),["2026-12-07","2026-12-08","2026-12-09","2026-12-10","2026-12-11","2026-12-12","2026-12-13"]);
@@ -49,4 +49,27 @@ test("only a verified, unexpired licence counts as active",()=>{
 test("profile reads go through the HR proxy",()=>{
  assert.equal(buildPath("me/workday",{date:"2026-12-13"}),"/api/hr/proxy/me/workday?date=2026-12-13");
  assert.equal(buildPath("me/leave"),"/api/hr/proxy/me/leave");
+});
+/** Answers each request in turn and counts them. */
+async function asked(answers,run){
+ const real=globalThis.fetch;let n=0;
+ globalThis.fetch=async()=>{const [status,body]=answers[Math.min(n++,answers.length-1)];return new Response(JSON.stringify(body),{status});};
+ try{return {result:await run(),times:n};}finally{globalThis.fetch=real;}
+}
+test("a read whose first answer came too late is asked once more by itself",async()=>{
+ const late=[503,{error:"hr_unavailable"}];
+ const {result,times}=await asked([late,[200,{linked:true}]],()=>call("GET","me/leave"));
+ assert.equal(result.ok,true);assert.equal(times,2);
+ const down=await asked([late],()=>call("GET","me/leave"));
+ assert.equal(down.result.ok,false);assert.equal(down.times,2,"twice, never endlessly");
+});
+test("a save, a refusal and a service that is not set up are never repeated",async()=>{
+ assert.equal((await asked([[503,{error:"hr_unavailable"}]],()=>call("POST","me/leave-requests",{key:"k",body:{}}))).times,1);
+ assert.equal((await asked([[403,{error:"permission_denied"}]],()=>call("GET","staff/1"))).times,1);
+ assert.equal((await asked([[503,{error:"hr_not_configured"}]],()=>call("GET","staff/1"))).times,1);
+});
+test("a page that was left asks nothing again",async()=>{
+ const left=new AbortController();left.abort();
+ const {result,times}=await asked([[503,{error:"hr_unavailable"}]],()=>call("GET","me/leave",{signal:left.signal}));
+ assert.equal(times,1);assert.equal(result.ok,false);
 });

@@ -13,10 +13,10 @@ import {bff,uuid} from "../../../../lib/clinical-bff";
  */
 export type EdRead<T>=T|"denied"|"unavailable"|null;
 export type PendingOutcome={outcomeId:string;encounterId:string;patientId:string;outcome:string;reason:string;proposedAt:string;ownProposal:boolean};
-export type Throughput={admissions:number|null;discharged:number|null;deceased:number|null;transfersOut:number|null};
+export type Throughput={admissions:number|null;discharged:number|null;deceased:number|null;transfersOut:number|null;sentElsewhere:number|null};
 export type Provisional={patientId:string;reason:string;recordedAt:string};
 
-const phaseOf=(status:number)=>status===401||status===403?"denied" as const:"unavailable" as const;
+const phaseOf=(status:number)=>status===401||status===403||status===404?"denied" as const:"unavailable" as const;
 const int=(v:unknown)=>typeof v==="number"&&Number.isSafeInteger(v)&&v>=0?v:null;
 
 export function usePendingOutcomes(on:boolean):EdRead<PendingOutcome[]>{
@@ -41,10 +41,25 @@ export function useThroughput(on:boolean,days:number):EdRead<Throughput>{
    if(!live)return;
    if(!r.ok){setV(phaseOf(r.status));return;}
    const f=r.data?.facility;
-   setV(f&&typeof f==="object"?{admissions:int(f.admissions),discharged:int(f.discharged),deceased:int(f.deceased),transfersOut:int(f.transfersOut)}:"unavailable");
+   setV(f&&typeof f==="object"?{admissions:int(f.admissions),discharged:int(f.discharged),deceased:int(f.deceased),transfersOut:int(f.transfersOut),sentElsewhere:int(f.sentElsewhere)}:"unavailable");
   });
   return()=>{live=false;};
  },[on,days]);
+ return v;
+}
+
+/** The emergency accesses to records and how far their review is (identity service). It names no patient and no reason. */
+export type AccessUsed={grantId:string;actorName?:string;actorRef:string;grantedAt:string;reviewStatus:string;overdue:boolean};
+export function useAccessUsed(on:boolean):EdRead<AccessUsed[]>{
+ const [v,setV]=useState<EdRead<AccessUsed[]>>(null);
+ useEffect(()=>{
+  if(!on)return;let live=true;
+  void fetch("/api/identity-and-access/emergency-access-overview",{headers:{Accept:"application/json"},cache:"no-store",credentials:"same-origin",redirect:"error"}).then(async r=>{
+   const items=r.ok?(await r.json() as {items?:unknown}).items:null;
+   if(live)setV(Array.isArray(items)?items as AccessUsed[]:phaseOf(r.status));
+  }).catch(()=>{if(live)setV("unavailable");});
+  return()=>{live=false;};
+ },[on]);
  return v;
 }
 

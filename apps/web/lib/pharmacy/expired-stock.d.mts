@@ -6,6 +6,7 @@ export type SentAll={done:number;failed:{item:Row;error:string}[];/** The rest w
 export const MOVES_READ:number;
 export const AT_ONCE:number;
 export function isExpired(b:Row,today:string):boolean;
+export function expiresSoon(day:unknown,today:string,/** The hospital's days of warning; null or absent: not read. */days?:number|null):boolean;
 export function expiredLines(stock:Row[],moves:Row[],today:string):Row[];
 export function roomFor(moves:Row[]):number;
 export function expiredToApprove(moves:Row[],stock:Row[],today:string,me:string|null):Row[];

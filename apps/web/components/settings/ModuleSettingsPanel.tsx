@@ -1,4 +1,6 @@
 "use client";
+import {mayBeSaved} from "../../lib/answer-lost";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {Plus,RefreshCw,Save,Settings,Trash2,UsersRound} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -83,7 +85,7 @@ export function ModuleSettingsPanel({base,lang}:{base:string;lang:Lang}){
  </InFrontDisclosure>;
 }
 /** Why a module setting was not saved, in words. */
-export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed;};
+export const refusedWords=(r:{status:number;code:string},lang:Lang):string=>{const t=TEXT[lang];return r.code==="stale_version"?t.stale:r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:mayBeSaved(r)?answerLostText(lang):t.failed;};
 /** The words of a number that only means yes or no, or whose numbers have names; empty when it is an ordinary number. */
 export function numberAnswers(s:{type?:string;min?:number;max?:number;labelEn?:string;labelFr?:string},lang:Lang):{value:string;label:string}[]{
  if(s.type!=="INTEGER")return [];
@@ -150,7 +152,7 @@ export function SettingRow({base,lang,setting:s,canEdit,onView,reload,notice,set
   setBusy(false);
   if(r.ok){setNotice(governed?t.proposed:t.saved);onView(r.view);return;}
   if(r.code==="stale_version"){setNotice(t.stale);await reload();return;}
-  setNotice(r.code==="setting_order_invalid"?t.order:r.code==="invalid_setting_value"?t.invalid:r.status===403?t.readOnly:t.failed);
+  setNotice(refusedWords(r,lang));
  };
  const off=!canEdit||busy;
  const textRule=(s.min>0?t.textRequired.replace("{min}",String(s.min)):t.textRule).replace("{max}",String(s.max));

@@ -3,9 +3,10 @@ import {uuidV4} from "../../lib/uuid";
 import {useEffect,useRef,useState} from "react";
 import {Stethoscope} from "lucide-react";
 import {csrfHeader,uuid} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
 import {readVisit} from "../encounters/visit-commands";
 
-type State="idle"|"saving"|"signin"|"denied"|"conflict"|"unavailable";
+type State="idle"|"saving"|"signin"|"denied"|"conflict"|"unavailable"|"lost";
 const text={
  en:{lead:"This patient has no visit open. Start one to continue.",start:"Start a visit for this patient",saving:"Starting the visit",
   signin:"Sign in again, then retry.",denied:"Your role cannot open a visit. Ask reception or the ward to open one, then choose it above.",
@@ -35,16 +36,17 @@ export function StartVisit({patient,lang,onStarted,auto=false}:{auto?:boolean;pa
    if(r.status===200){
     const receipt=await r.json();
     if(receipt?.provisioned===true&&receipt.patientId===chosen&&receipt.encounterId===encounter){retry.current=null;setState("idle");onStarted(encounter);return;}
-    setState("unavailable");return;
+    setState("lost");return;
    }
    // The first answer was lost but the visit was opened: it is the one of this press, so it is used.
    if(r.status===409&&typeof await readVisit(chosen,encounter)==="object"){retry.current=null;setState("idle");onStarted(encounter);return;}
-   setState(r.status===401?"signin":r.status===403||r.status===404?"denied":r.status===409?"conflict":"unavailable");
-  }catch{setState("unavailable");}
+   setState(r.status===401?"signin":r.status===403||r.status===404?"denied":r.status===409?"conflict":r.status>=500?"lost":"unavailable");
+   // No answer: the visit may be open. The next press asks for the same visit.
+  }catch{setState("lost");}
   finally{pending.current=false;}
  };
  startRef.current=start;
- const message=state==="saving"?t.saving:state==="idle"?"":t[state];
+ const message=state==="saving"?t.saving:state==="idle"?"":state==="lost"?answerLostText(lang):t[state];
  return <div data-start-visit>
   <p>{t.lead}</p>
   <button type="button" disabled={state==="saving"} onClick={()=>{void start();}}><Stethoscope className="icon-md" aria-hidden="true"/>{t.start}</button>

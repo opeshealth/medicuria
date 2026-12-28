@@ -42,7 +42,8 @@ public class IntegrationStore{
  public record DeadLetterDecision(long expectedVersion,String resolution){}
  public record ScheduleRequest(UUID replayId,Long deadlineSeconds){}
  public record RunRequest(Integer limit){}
- public static final int MAX_ATTEMPTS=3;
+ /** Tries of one delivery where the hospital chose nothing (setting delivery_max_attempts); the database takes no more than MOST_ATTEMPTS (V404). */
+ public static final int MAX_ATTEMPTS=3,MOST_ATTEMPTS=12;
  private static final Set<String> TABLES=Set.of("partners","api_products","developer_apps",
   "mapping_versions","messages","replay_requests","event_types","delivery_attempts","dead_letters","delivery_schedules","developer_app_credentials");
  private final Map<String,OutboundAdapter> adapters=new HashMap<>();
@@ -180,7 +181,7 @@ public class IntegrationStore{
    " WHERE cell_id=? AND facility_id=? ORDER BY created_at DESC,id LIMIT ?",
     a.cell(),a.facility(),limit));
  }
- /** Per-facility settings (V008). No row means the deployment default. The limit of three attempts is fixed by the database (V005) and is not a setting. */
+ /** Per-facility settings (V008). No row means the deployment default. The database takes at most twelve tries of one delivery (V404). */
  public record SettingChange(Object value,Long expectedVersion,String reason){}
  /** The settings a hospital can change here, with their defaults and limits. */
  private List<SettingSpec> specs(){
@@ -188,6 +189,7 @@ public class IntegrationStore{
    SettingSpec.number("retry_base_seconds","Seconds before the first delivery retry","Secondes avant la première reprise de livraison",retry.baseSeconds(),1,3600),
    SettingSpec.number("retry_cap_seconds","Longest wait between delivery retries, in seconds","Attente maximale entre deux reprises, en secondes",retry.capSeconds(),1,21600),
    SettingSpec.number("default_deadline_seconds","Delivery deadline when none is given, in seconds","Délai de livraison par défaut, en secondes",retry.defaultDeadlineSeconds(),60,MAX_DEADLINE_SECONDS),
+   SettingSpec.number("delivery_max_attempts","Tries before a message stops and waits for a person","Essais avant qu’un message s’arrête et attende une personne",MAX_ATTEMPTS,1,MOST_ATTEMPTS),
    SettingSpec.codes("partner_types","Partner types","Types de partenaire",24,Set.of(),"HOSPITAL","Hospital","Hôpital","LABORATORY","Laboratory","Laboratoire",
     "PAYER","Payer","Payeur","GOVERNMENT","Government","Administration","VENDOR","Vendor","Fournisseur"));
  }
@@ -258,7 +260,7 @@ public class IntegrationStore{
  }
  /**
   * Moves a partner to verified, enabled, suspended or retired, in that order. Verifying needs a proof of who the partner is and another person than its
-  * author; enabling needs a third person.
+  * author; enabling needs a third person. A suspended partner is enabled again in the same way: same right, same persons, same proof (V404).
   */
  public Reply partnerAction(Actor a,UUID key,UUID id,String op,Version req){
   String grant=switch(op){
@@ -277,6 +279,7 @@ public class IntegrationStore{
    };
    if(!((before.equals("PENDING")&&next.equals("VERIFIED"))||
     (before.equals("VERIFIED")&&next.equals("ENABLED"))||
+    (before.equals("SUSPENDED")&&next.equals("ENABLED"))||
     (before.equals("ENABLED")&&next.equals("SUSPENDED"))||
     (before.equals("SUSPENDED")&&next.equals("RETIRED"))))
     throw new Problem("invalid_transition");
@@ -479,6 +482,26 @@ public class IntegrationStore{
    return reply(200,id,"ACCEPTED",req.expectedVersion()+1);
   });
  }
+ /** A request (q) whose planned tries ran out of time before the first one: nothing was sent, and it cannot be planned again. */
+ private static final String NEVER_TRIED="(EXISTS (SELECT 1 FROM medicuria_integration.delivery_schedules s WHERE s.cell_id=q.cell_id "+
+  "AND s.facility_id=q.facility_id AND s.replay_id=q.id AND s.status='EXPIRED') AND NOT EXISTS (SELECT 1 FROM medicuria_integration.delivery_attempts t "+
+  "WHERE t.cell_id=q.cell_id AND t.facility_id=q.facility_id AND t.replay_id=q.id))";
+ private boolean neverTried(Actor a,UUID replayId){
+  return !jdbc.queryForList("SELECT 1 FROM medicuria_integration.replay_requests q WHERE q.cell_id=? AND q.facility_id=? AND q.id=? AND "+NEVER_TRIED,
+   a.cell(),a.facility(),replayId).isEmpty();
+ }
+ /**
+  * Is there another request of this message in one of these states? The caller holds the lock on the message, so two requests cannot pass together.
+  * A request whose delivery failed for good no longer counts once a person advised sending the message again. One that
+  * ran out of time before its first try does not count either.
+  */
+ private boolean askedElsewhere(Actor a,UUID message,UUID except,String... states){
+  for(String state:states)if(!jdbc.queryForList("SELECT 1 FROM medicuria_integration.replay_requests q WHERE q.cell_id=? AND q.facility_id=? AND q.message_id=? "+
+    "AND q.status=? AND q.id IS DISTINCT FROM ?::uuid AND NOT EXISTS (SELECT 1 FROM medicuria_integration.dead_letters d WHERE d.cell_id=q.cell_id "+
+    "AND d.facility_id=q.facility_id AND d.replay_id=q.id AND d.resolution='REPLAY_RECOMMENDED') AND NOT "+NEVER_TRIED,
+    a.cell(),a.facility(),message,state,except==null?null:except.toString()).isEmpty())return true;
+  return false;
+ }
  /** Asks to deliver a held message again, with a reason. Needs m35:replay_request. */
  public Reply replay(Actor a,UUID key,Replay req){
   a.require("m35:replay_request");
@@ -487,6 +510,7 @@ public class IntegrationStore{
    code(req.reasonCode());
    var m=row(a,"messages",req.messageId());
    if(!"QUARANTINED".equals(m.get("status")))throw new Problem("message_not_quarantined");
+   if(askedElsewhere(a,req.messageId(),null,"REQUESTED","APPROVED_PENDING_DELIVERY"))throw new Problem("replay_already_asked");
    UUID id=UUID.randomUUID();
    jdbc.update("INSERT INTO medicuria_integration.replay_requests(id,cell_id,facility_id,"+
     "message_id,reason_code,requested_by) VALUES(?,?,?,?,?,?)",
@@ -506,6 +530,7 @@ public class IntegrationStore{
    var m=row(a,"messages",(UUID)r.get("message_id"));
    if(!"QUARANTINED".equals(m.get("status")))throw new Problem("message_not_quarantined");
    if(req.approve()){
+    if(askedElsewhere(a,(UUID)r.get("message_id"),id,"APPROVED_PENDING_DELIVERY"))throw new Problem("replay_already_asked");
     var partner=row(a,"partners",(UUID)m.get("partner_id"));
     if(!"ENABLED".equals(partner.get("status")))throw new Problem("partner_not_enabled");
     proof(a,(UUID)m.get("source_proof_id"),"SOURCE_MESSAGE",
@@ -598,6 +623,8 @@ public class IntegrationStore{
   }
   return new Ctx(m,partner,reg.get("adapter_code")==null?"NONE":(String)reg.get("adapter_code"),mapSha);
  }
+ /** Tries of one delivery in force for the hospital of the current transaction. */
+ private long maxAttempts(){return ((Number)inForce().get("delivery_max_attempts")).longValue();}
  private int attemptCount(Actor a,UUID replayId){
   return jdbc.queryForObject("SELECT count(*) FROM medicuria_integration.delivery_attempts WHERE "+
    "cell_id=? AND facility_id=? AND replay_id=?",Integer.class,a.cell(),a.facility(),replayId);
@@ -633,12 +660,13 @@ public class IntegrationStore{
    "message_id,attempt_no,adapter_code,outcome,ack_ref,error_code,dispatched_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
    attempt,a.cell(),a.facility(),replayId,c.message().get("id"),n,c.adapterCode(),r.outcome(),r.ack(),r.err(),a.id());
   audit(a,key,"delivery",attempt,r.outcome(),n);
+  long most=maxAttempts();
   boolean dead=!"DELIVERED".equals(r.outcome())&&
-   (n>=MAX_ATTEMPTS||"PERMANENT_FAILURE".equals(r.outcome())||forcedDeadReason!=null);
+   (n>=most||"PERMANENT_FAILURE".equals(r.outcome())||forcedDeadReason!=null);
   UUID letter=null;
   if(dead){
    letter=UUID.randomUUID();
-   String reason=forcedDeadReason!=null&&n<MAX_ATTEMPTS&&!"PERMANENT_FAILURE".equals(r.outcome())
+   String reason=forcedDeadReason!=null&&n<most&&!"PERMANENT_FAILURE".equals(r.outcome())
     ?forcedDeadReason:r.err();
    jdbc.update("INSERT INTO medicuria_integration.dead_letters(id,cell_id,facility_id,replay_id,"+
     "message_id,reason_code,attempt_count,created_by) VALUES(?,?,?,?,?,?,?,?)",
@@ -658,6 +686,9 @@ public class IntegrationStore{
   return command(a,key,"DISPATCH_REPLAY",req,()->{
    var ctx=deliveryContext(a,req.replayId());
    if(scheduled(a,req.replayId()))throw new Problem("delivery_not_allowed");
+   // A newer request may have taken the place of one that ran out of time: only one of them sends the message.
+   if(neverTried(a,req.replayId())&&askedElsewhere(a,(UUID)ctx.message().get("id"),req.replayId(),"REQUESTED","APPROVED_PENDING_DELIVERY"))
+    throw new Problem("replay_already_asked");
    int n=attemptCount(a,req.replayId())+1;
    Rec rec=record(a,key,req.replayId(),ctx,n,invoke(ctx,n),null);
    Map<String,Object> body=new LinkedHashMap<>();
@@ -769,7 +800,7 @@ public class IntegrationStore{
    if(s==null)return result(c,"LEASE_LOST",null);   // a newer fence exists: discard this result
    Instant now=clock.instant();
    Instant next=now.plusSeconds(facilityBackoff(plan.n()));
-   boolean noRoom=!"DELIVERED".equals(norm.outcome())&&plan.n()<MAX_ATTEMPTS
+   boolean noRoom=!"DELIVERED".equals(norm.outcome())&&plan.n()<maxAttempts()
     &&!next.isBefore(instant(s.get("deadline_at")));
    Rec rec=record(a,runId,c.replayId(),plan.ctx(),plan.n(),norm,noRoom?"DEADLINE_EXCEEDED":null);
    String state=rec.dead()?"DEAD_LETTERED":"DELIVERED".equals(rec.outcome())?"COMPLETED":"PENDING";

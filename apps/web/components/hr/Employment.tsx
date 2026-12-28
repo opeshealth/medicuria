@@ -21,6 +21,7 @@ import type {Failure,Page,Result} from "../../lib/hr/client";
 import {enumLabel} from "../../lib/hr/i18n";
 import {fullAddress,linkAddress} from "../../lib/patient-context/plain-address.ts";
 import {ActionButton,M24,ActionError,Badge,Empty,FailureView,Field,fmtDay,fmtTime,HrFrame,Loading,Notice,styles,toneFor,useHr,useLoad} from "./ui";
+import {departmentName,jobTitle} from "../../lib/service-names";
 
 type Staff={id:string;staffId?:string|null;staffNumber:string;givenName:string;familyName:string;status:string;classification:string;departmentCode:string;positionId:string;positionTitle:string;hireDate:string;hireDateKnown?:boolean;terminationDate:string|null;
  lastEffectiveDate:string;version:number;changes:any[];history:any[];contracts?:any[];canManageBadge?:boolean};
@@ -163,7 +164,7 @@ function Inner(){
     return;
    }
    if(!r.data||typeof r.data!=="object"){
-    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_answer_lost",details:[]});
     return;
    }
    const acknowledgement=r.data as {id?:unknown;staffId?:unknown;version?:unknown;status?:unknown;applied?:unknown};
@@ -174,7 +175,8 @@ function Inner(){
      &&typeof acknowledgement.status==="string"&&acknowledgement.status.length>0
      &&(!scope||acknowledgement.staffId===scope);
    if(!acknowledged){
-    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_unavailable",details:[]});
+    // Sent, but the answer is not the one expected: it may be saved, and the kept key makes the next press the same command.
+    setFailure({ok:false,kind:"unavailable",status:0,code:"hr_answer_lost",details:[]});
     return;
    }
    if(activeDecision.current)decisionKeys.current.delete(activeDecision.current);
@@ -267,7 +269,7 @@ function Inner(){
     {s&&<section className={styles.panel} aria-label={t("nav.employment")} aria-live="polite">
      <h2>{s.familyName}, {s.givenName} <Badge tone={toneFor(s.status)}>{enumLabel(lang,"staff",s.status)}</Badge>{s.classification==="CONFIDENTIAL"&&<> <Badge tone="warn">{enumLabel(lang,"class",s.classification)}</Badge></>}</h2>
      <dl className={styles.kv}>
-      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffId??s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{(org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode} · {s.positionTitle}</dd>
+      <dt>{t("dir.number")}</dt><dd className={styles.mono}>{s.staffId??s.staffNumber}</dd><dt>{t("common.department")}</dt><dd>{departmentName((org.data?.departments??[]).find((d:any)=>d.code===s.departmentCode)?.name||s.departmentCode,lang)} · {jobTitle(s.positionTitle,lang)}</dd>
       <dt>{t("emp.hire")}</dt><dd>{hireDateText(s,lang==="fr",fmtDay)}</dd><dt>{t("emp.last")}</dt><dd>{fmtDay(s.lastEffectiveDate)}</dd>
       {s.terminationDate&&<><dt>{enumLabel(lang,"kind","TERMINATE")}</dt><dd>{fmtDay(s.terminationDate)}</dd></>}
      </dl>
@@ -280,7 +282,7 @@ function Inner(){
       <Field id="ch-d" required label={t("emp.effective")}><DateInput id="ch-d" type="date" value={ch.date} onChange={e=>{editChange({...ch,date:e.target.value});key.current=newKey();}}/></Field>
       {ch.kind==="TRANSFER"&&<>
        <Field id="ch-td" required label={t("emp.toDept")}><select id="ch-td" value={ch.dept} onChange={e=>editChange({...ch,dept:e.target.value,pos:""})}><option value="">—</option>{(org.data?.departments??[]).map((d:any)=><option key={d.id} value={d.id}>{d.name||d.code}</option>)}</select></Field>
-       <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{p.title}</option>)}</select></Field></>}
+       <Field id="ch-tp" required label={t("emp.toPos")}><select id="ch-tp" value={ch.pos} onChange={e=>editChange({...ch,pos:e.target.value})}><option value="">—</option>{posForDept.map((p:any)=><option key={p.id} value={p.id}>{jobTitle(p.title,lang)}</option>)}</select></Field></>}
       <Field id="ch-r" required label={t("common.reason")} wide><input id="ch-r" maxLength={300} value={ch.reason} onChange={e=>{editChange({...ch,reason:e.target.value});key.current=newKey();}}/></Field>
      </FormSection>
      <div className={styles.actions}><ActionButton need={M24.staffManage} icon={Send} tone="primary" label={t("emp.requestAction")} confirmFor={s?`${s.familyName}, ${s.givenName} · ${enumLabel(lang,"kind",ch.kind)}`:undefined} reason={changeReason} busy={busy}

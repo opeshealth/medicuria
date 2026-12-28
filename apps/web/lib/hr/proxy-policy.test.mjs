@@ -24,6 +24,9 @@ test("read-only HR lists are reachable by GET only",()=>{
  for(const p of ["contracts","credentials","badges",`staff/${ID}/account-link`,"roster-revisions","attendance/imports","overtime","visitors/on-site","visitors/blocked"]){
   assert.equal(isAllowed("GET",p),true,p);
  }
+ // The gate's list of people not allowed in: added to and taken off, never deleted.
+ assert.equal(isAllowed("POST","visitors/blocked"),true);assert.equal(isAllowed("POST",`visitors/blocked/${ID}/remove`),true);
+ for(const p of [`visitors/blocked/${ID}`,`visitors/blocked/${ID}/delete`,"visitors/blocked/x/remove"])assert.equal(isAllowed("POST",p),false,p);
  assert.equal(isAllowed("POST","badges"),false);
  assert.equal(isAllowed("POST","overtime"),false);
  for(const p of ["me/request-choices","overtime/requests"])assert.equal(isAllowed("GET",p),true,p);

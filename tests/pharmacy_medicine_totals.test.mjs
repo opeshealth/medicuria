@@ -8,12 +8,12 @@ const read=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),
 const b=(available,x={})=>({productCode:"M1",status:"ACTIVE",expiryDate:"2028-01-31",available,...x});
 
 test("batches of one medicine share one total; what cannot be given does not count",()=>{
- const rows=withMedicineTotals([b("0"),b("40"),b("30",{status:"QUARANTINED"}),b("20",{expiryDate:"2026-12-23"}),b("7",{productCode:"M2"})],"2026-12-24");
+ const rows=withMedicineTotals([b("0"),b("40"),b("30",{status:"QUARANTINED"}),b("20",{expiryDate:"2026-12-24"}),b("7",{productCode:"M2"})],"2026-12-24");
  assert.deepEqual(rows.map(r=>r.medicineAvailable),[40,40,40,40,7]);
 });
-test("two saved codes of the same medicine are one medicine; the last day of a batch still counts",()=>{
- const rows=withMedicineTotals([b("5",{productCode:"A",medicineCodes:["ID"]}),b("6",{productCode:"B",medicineCodes:["ID"],expiryDate:"2026-12-24"})],"2026-12-24");
- assert.deepEqual(rows.map(r=>r.medicineAvailable),[11,11]);
+test("two saved codes of the same medicine are one medicine; tablets and boxes are never added together",()=>{
+ const rows=withMedicineTotals([b("5",{productCode:"A",medicineCodes:["ID"]}),b("6",{productCode:"B",medicineCodes:["ID"],expiryDate:"2026-12-25"}),b("40",{productCode:"A",medicineCodes:["ID"],unit:"TABLET"})],"2026-12-24");
+ assert.deepEqual(rows.map(r=>r.medicineAvailable),[11,11,40]);
 });
 test("the stock state, the lists and the restock paper use the medicine's total",()=>{
  assert.match(read("pharmacy/drawn/data.ts"),/medicineAvailable/);assert.match(read("pharmacy/drawn/prints-data.ts"),/withMedicineTotals\(d\.stock/);

@@ -18,13 +18,17 @@ import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {uuid,reason as reasonPattern} from "../../lib/clinical-bff";
 import {medicationCall} from "../../lib/medication/client";
-import {signedOrders} from "../../lib/consultation/prescription-paper.mjs";
+import {paperLine,signedOrders} from "../../lib/consultation/prescription-paper.mjs";
+import {paperAllergy,paperMedicines} from "../consultation/prescription-doc";
+import {printDocument} from "../print/PrintPreview";
+import {allergyWords} from "../../lib/allergies/allergy-reading.mjs";
+import {recordNumber} from "../../lib/registry/patient-search";
 import {usePatientAllergyStatus} from "../../lib/allergies/use-patient-allergy";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {dict,errorText,label,refusalText,type Lang,type Key} from "./medication-i18n";
 import {InteractionPanel,type InteractionChoice,type InteractionScreen} from "./InteractionPanel";
 import styles from "../../app/workforce/referrals/referrals.module.css";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {MedicationSettings} from "./MedicationSettings";
 import {FirstDoseChoice,useInBed} from "./FirstDoseChoice";
 import {FormularyPicker} from "./FormularyPicker";
@@ -144,7 +148,7 @@ function lineBody(l:Line):Record<string,unknown>|null{
  if(Boolean(ref)===Boolean(rep)||(ref&&(!uuid.test(ref)||!/^[1-9][0-9]*$/.test(l.formularyVersion.trim())))||(l.discrepancy&&!l.discrepancyNote.trim()))return null;
  return {sourceType:l.sourceType,discrepancy:l.discrepancy,disposition:l.disposition,...(ref?{formularyEntryId:ref,formularyVersion:Number(l.formularyVersion)}:{reportedText:rep}),...(l.sourceRef.trim()?{sourceRef:l.sourceRef.trim()}:{}),...(l.doseText.trim()?{doseText:l.doseText.trim()}:{}),...(l.lastDoseAt?{lastDoseAt:new Date(l.lastDoseAt).toISOString()}:{}),...(l.discrepancyNote.trim()?{discrepancyNote:l.discrepancyNote.trim()}:{})};
 }
-const priorityTone=(priority:string)=>urgency(priority)<2?"urgent" as const:urgency(priority)===2?"warning" as const:undefined;
+const priorityTone=(priority:string)=>urgency(priority)<=2?"urgent" as const:undefined;
 function Field({id,label:text,value,onChange,type,lang,required,numeric,wide,hint}:{id:string;label:string;value:string;onChange:(v:string)=>void;type?:string;lang:Lang;required?:boolean;numeric?:boolean;wide?:boolean;hint?:string}){
  return <KitField label={text} lang={lang} required={required} wide={wide} hint={hint}><DateInput id={id} type={type??"text"} inputMode={numeric?"decimal":undefined} value={value} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value)}/></KitField>;
 }
@@ -263,7 +267,11 @@ export function MedicationWorkbench({screen}:{screen:MedicationScreen}){
   const r=await medicationCall<unknown>("GET","detail/"+created.orderId);
   if(!r.ok)return setError(W.printUnread[lang]);
   if(signedOrders([r.data]).length===0)return setError(W.printUnsigned[lang]);
-  window.print();
+  const fr=lang==="fr",line=paperLine(r.data,lang),patientId=(r.data as Detail).patientId;
+  printDocument({kind:"document",title:fr?"Ordonnance médicale":"Medical prescription",date:showDate(Date.now(),lang),
+   subject:[["Patient",name(patientId)],[fr?"N° de dossier":"Hospital number",recordNumber(patientId)],["Allergies",paperAllergy(allergyWords(allergyStatus,lang),allergyStatus.status!=="none")]],
+   sections:[paperMedicines(fr?"Médicaments prescrits":"Prescribed medicines",line?[line]:[],fr,who)],
+   signs:[{label:fr?"Signature du médecin praticien":"Attending Physician Signature"}],record:{kind:"PRESCRIPTION",ref:created.orderId}},lang);
  };
  const loadDetail=async(id=order,after=false)=>{
   // After a save (after=true) the order is read again only while it is still the chosen one: another may have been opened meanwhile.

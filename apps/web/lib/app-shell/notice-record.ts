@@ -9,6 +9,7 @@ import {cachedGetJson} from "../request-cache.mjs";
 import {readNamesTogether} from "../registry/names-together";
 import {patientNumber} from "../registry/patient-number.mjs";
 import {plainCode} from "../dashboards/plain-code";
+import {testLabel,testNameMap} from "../consultation/lab-test-names.mjs";
 
 type Lang="en"|"fr";
 type Fact={patientId:string;test:string};
@@ -37,13 +38,14 @@ export function criticalFacts(body:unknown):Record<string,Fact>{
  }
  return facts;
 }
-/** "Patient SPH-0000123 · Potassium"; the test alone while the number is not known. */
-export const criticalWords=(fact:Fact,number:string,lang:Lang)=>[number&&"Patient "+number,plainCode(fact.test,lang)].filter(Boolean).join(" · ");
+/** "Patient SPH-0000123 · Potassium"; the test alone while the number is not known. The laboratory sends the test as a code: the hospital's own test list
+ * gives its name, and a test that is not listed there keeps its code. */
+export const criticalWords=(fact:Fact,number:string,lang:Lang,names:Record<string,string>={})=>[number&&"Patient "+number,plainCode(testLabel(fact.test,names),lang)].filter(Boolean).join(" · ");
 
 /** The words of each reference on the page. The laboratory is asked only while `on`, and only when a critical result is among them. */
 export function useNoticeRecords(refs:readonly (string|null|undefined)[],lang:Lang,on=true):(ref:string|null|undefined)=>string{
  const wanted=on?[...new Set(refs.map(criticalId).filter(Boolean))].sort().join(","):"";
- const [facts,setFacts]=useState<Record<string,Fact>>({}),[,numbered]=useState(0);
+ const [facts,setFacts]=useState<Record<string,Fact>>({}),[names,setNames]=useState<Record<string,string>>({}),[,numbered]=useState(0);
  useEffect(()=>{
   if(!wanted)return;
   const stop=new AbortController();
@@ -53,11 +55,14 @@ export function useNoticeRecords(refs:readonly (string|null|undefined)[],lang:La
     if(stop.signal.aborted||r.status!==200)return;
     const all=criticalFacts(r.body),mine=Object.fromEntries(wanted.split(",").filter(id=>all[id]).map(id=>[id,all[id]]));
     setFacts(mine);
+    // Read beside the patients' numbers and never waited for: without the list the code stays.
+    if(Object.keys(mine).length)void cachedGetJson("/api/lab/proxy/config/TEST",{signal:stop.signal}).then(l=>{
+     if(!stop.signal.aborted&&l.status===200)setNames(testNameMap((l.body as {versions?:unknown}|null)?.versions));}).catch(()=>{/* the code stays */});
     const ids=Object.values(mine).map(f=>f.patientId);
     if(ids.length)await readNamesTogether(ids,()=>{if(!stop.signal.aborted)numbered(n=>n+1);},{signal:stop.signal,ttlMs:30_000});
    }catch{/* not read: the sentence says where to look */}
   })();
   return()=>stop.abort();
  },[wanted]);
- return ref=>{const fact=facts[criticalId(ref)??""];return fact?criticalWords(fact,patientNumber(fact.patientId),lang):noticeRecord(ref,lang);};
+ return ref=>{const fact=facts[criticalId(ref)??""];return fact?criticalWords(fact,patientNumber(fact.patientId),lang,names):noticeRecord(ref,lang);};
 }

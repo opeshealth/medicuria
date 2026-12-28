@@ -78,6 +78,18 @@ class SchedulingLinksAvailabilityIntegrationTest{
   code("not_found",()->store.availability(stranger("m02:read"),res,Instant.now(),future(86400),10));
  }
 
+ /** Showing free times or shifts must not wait while somebody books or changes the same clinic. */
+ @Test void freeTimesAndShiftsAreShownWhileTheResourceIsLocked()throws Exception{
+  UUID res=resource(),s1=slot(res,3600);
+  try(Connection writer=admin.getDataSource().getConnection();var lock=writer.prepareStatement("SELECT 1 FROM medicuria_schedule.resources WHERE id=? FOR UPDATE")){
+   writer.setAutoCommit(false);lock.setObject(1,res);assertTrue(lock.executeQuery().next());
+   var free=assertTimeoutPreemptively(Duration.ofSeconds(10),()->store.availability(actor("m02:read"),res,Instant.now(),future(86400),50));
+   assertEquals(List.of(s1.toString()),((List<?>)free.get("slots")).stream().map(m->((Map<?,?>)m).get("slotId")).toList());
+   assertNotNull(assertTimeoutPreemptively(Duration.ofSeconds(10),()->store.shifts(actor("m02:read"),res,Instant.now(),future(86400),50)));
+   writer.rollback();
+  }
+ }
+
  @SuppressWarnings("unchecked")
  @Test void dayWindowListsAppointmentsEarliestFirstWithPatientLinkageOnlyForReadPatient()throws Exception{
   UUID res=resource();UUID late=booked(slot(res,7200)),early=booked(slot(res,3600));booked(slot(res,40*3600));

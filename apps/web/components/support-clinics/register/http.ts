@@ -1,4 +1,6 @@
 ﻿import {uuidV4} from "../../../lib/uuid";
+import {LOST_CODE,answerCode,sameCommand,serviceOf} from "../../../lib/answer-lost";
+import {answerLostText} from "../../../lib/clinical/server-message";
 import {facilityClock,facilityDayOf} from "../../../lib/facility-profile";
 import {dictionaries,type Key} from "../../../lib/nutrition/i18n";
 import {operationsRefusal} from "../../../lib/operations/refusals.mjs";
@@ -18,17 +20,23 @@ export type Http<T>={ok:true;status:number;data:T}|{ok:false;status:number;error
 export async function http<T>(method:"GET"|"POST",url:string,opts?:{body?:unknown;key?:string;signal?:AbortSignal}):Promise<Http<T>>{
  if(typeof navigator!=="undefined"&&navigator.onLine===false)return {ok:false,status:0,error:"offline"};
  const headers:Record<string,string>={Accept:"application/json"};
- if(method==="POST"){headers["Content-Type"]="application/json";headers["Idempotency-Key"]=opts?.key??newKey();headers["x-synq-ops-csrf"]=csrf();}
+ if(method==="POST"){headers["Content-Type"]="application/json";headers["x-synq-ops-csrf"]=csrf();}
+ // Pressed again after a lost answer, it is the first command with its own id and its own time (lib/answer-lost.ts).
+ const service=serviceOf(url),sent=method==="POST"?sameCommand(service,method,url,opts?.body??{},opts?.key??newKey()):null;
+ if(sent)headers["Idempotency-Key"]=sent.command.key;
+ const told=(code:string)=>{const c=answerCode(service,method,url,code);sent?.settle(c);return c;};
  try{
-  const res=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",signal:opts?.signal,body:method==="POST"?JSON.stringify(opts?.body??{}):undefined});
-  let body:unknown=null;
-  try{body=await res.json();}catch{body=null;}
+  const res=await fetch(url,{method,headers,credentials:"same-origin",cache:"no-store",signal:opts?.signal,body:sent?JSON.stringify(sent.command.body):undefined});
+  let body:unknown=null,readable=true;
+  try{body=await res.json();}catch{readable=false;}
+  if(res.ok&&!readable&&sent&&res.status!==204)return {ok:false,status:503,error:told("invalid_response")};
+  if(res.ok)sent?.settle(null);
   if(res.ok)return {ok:true,status:res.status,data:body as T};
   const b=body as {error?:unknown;code?:unknown}|null;
-  return {ok:false,status:res.status,error:typeof b?.code==="string"?b.code:typeof b?.error==="string"?b.error:"request_failed"};
+  return {ok:false,status:res.status,error:told(typeof b?.code==="string"?b.code:typeof b?.error==="string"?b.error:sent&&res.status>=500?service+"_unavailable":"request_failed")};
  }catch(e){
   if((e as Error)?.name==="AbortError")return {ok:false,status:0,error:"aborted"};
-  return {ok:false,status:0,error:"unavailable"};
+  return {ok:false,status:0,error:sent?told(service+"_unavailable"):"unavailable"};
  }
 }
 export function phaseOf(status:number,error:string):Phase{
@@ -56,6 +64,7 @@ export const short=(v:unknown):string=>str(v).slice(0,8).toUpperCase();
 
 /** What a failed step says to the person. The code is the service's own; nothing is invented. */
 export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]):string{
+ if(LOST_CODE.test(error))return answerLostText(lang);
  const allergy=allergyRefusal(error,details,lang);
  if(allergy)return allergy;
  const known:Record<string,Both>={
@@ -72,6 +81,22 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
   conflict:["This was already asked for, or the record changed. The list was read again.","La demande existe déjà ou le dossier a changé. La liste a été relue."],
   patient_merged:["This record was already merged into another one.","Ce dossier est déjà fusionné avec un autre."],
   open_work:["Work is still open on the record that would close. Close this form, open the step again and check what is open.","Du travail est encore ouvert sur le dossier à fermer. Fermez ce formulaire, rouvrez l'étape et vérifiez ce qui est ouvert."],
+  evidence_mismatch:["What the patient said is not what the record says. Check that this is the right patient.","Ce que dit le patient ne correspond pas au dossier. Vérifiez que c'est le bon patient."],
+  date_of_birth_required:["Write the date of birth the patient told you.","Écrivez la date de naissance dite par le patient."],
+  verified_identity_required:["The identity of this patient must be verified first.","L'identité de ce patient doit d'abord être vérifiée."],
+  patient_deceased:["This patient is recorded as deceased.","Ce patient est enregistré comme décédé."],
+  outside_preferred_window:["This time is not in the days the patient asked for.","Cette heure n'est pas dans les jours souhaités par le patient."],
+  slot_not_open:["This time was just taken or closed. Open the form again.","Cette heure vient d'être prise ou fermée. Rouvrez le formulaire."],
+  invalid_offer_expiry:["The answer day must be from today to 30 days ahead.","La date de réponse doit être entre aujourd'hui et 30 jours."],
+  offer_expired:["The day to answer has passed. Press Offer expired.","La date de réponse est passée. Appuyez sur Proposition expirée."],
+  end_after_start:["The end must be after the start.","La fin doit être après le début."],
+  repeat_until_required:["Write the day the repeat ends, not before the first day.","Écrivez le dernier jour de la répétition, pas avant le premier."],
+  slot_overlaps:["It overlaps a slot that already exists.","Elle chevauche une plage existante."],
+  invalid_recurrence:["A repeat lasts at most 92 days, and a slot at least 5 minutes.","Une répétition dure au plus 92 jours, et une plage au moins 5 minutes."],
+  evidence_unavailable:["The identity check of this patient is no longer valid. Check the identity again.","Le contrôle d'identité de ce patient n'est plus valable. Contrôlez de nouveau son identité."],
+  invalid_slot:["Check the day and the hours: a slot starts in the future.","Vérifiez le jour et les heures : une plage commence dans le futur."],
+  choices_not_read:["The choices could not be read. Close this form and try again.","Les choix n'ont pas pu être lus. Fermez ce formulaire et réessayez."],
+  no_slot_made:["No slot was made: they already exist, or none of the days falls in the period.","Aucune plage n'a été créée : elles existent déjà, ou aucun jour ne tombe dans la période."],
   same_patient:["The two records are the same one. Choose the other record.","Les deux dossiers sont le même. Choisissez l'autre dossier."],
   document_template_not_published:["Choose a published template. If the list is empty, publish one in Document templates first.","Choisissez un modèle publié. Si la liste est vide, publiez-en d'abord un dans Modèles de documents."],
   invalid_evidence:["Choose the document and write the number shown on it.","Choisissez la pièce et écrivez le numéro inscrit dessus."],
@@ -101,6 +126,21 @@ export function refusal(error:string,lang:"en"|"fr",details:readonly string[]=[]
   tray_required:["Choose the tray from the list.","Choisissez le plateau dans la liste."],
   role_required:["Choose who it goes to.","Choisissez le destinataire."],
   invalid_role:["This person is no longer on the hospital's list. Open the form again.","Ce destinataire n'est plus dans la liste de l'hôpital. Rouvrez le formulaire."],
+  invalid_quantity:["Write a quantity above zero, with at most three decimals.","Écrivez une quantité supérieure à zéro, avec trois décimales au plus."],
+  invalid_unit:["Write a short unit without spaces, for example PCS or L.","Écrivez une unité courte sans espace, par exemple PCS ou L."],
+  invalid_amount:["Write the amount with figures only, for example 25 000.","Écrivez le montant en chiffres, par exemple 25 000."],
+  invalid_currency:["Write the three letters of the currency.","Écrivez les trois lettres de la devise."],
+  invalid_issuer:["Write who issued the paper.","Écrivez qui a émis le document."],
+  work_order_closed:["This repair is finished and checked: no part can be added.","Cette réparation est terminée et vérifiée : aucune pièce ne peut être ajoutée."],
+  part_already_recorded:["This part with this lot is already on the repair.","Cette pièce avec ce lot figure déjà sur la réparation."],
+  cost_already_recorded:["This cost is already on the repair. Give another invoice number for a second one.","Ce coût figure déjà sur la réparation. Donnez un autre numéro de facture pour un second."],
+  reference_already_recorded:["This paper is already on the repair.","Ce document figure déjà sur la réparation."],
+  invalid_asset_serial:["Write the serial number with 3 to 64 letters or figures, without spaces.","Écrivez le numéro de série avec 3 à 64 lettres ou chiffres, sans espace."],
+  invalid_asset_manufacturer:["Write the maker with simple letters and figures.","Écrivez le fabricant avec des lettres et chiffres simples."],
+  invalid_asset_model:["Write the type with simple letters and figures.","Écrivez le type avec des lettres et chiffres simples."],
+  invalid_asset_supplier:["Write the supplier with simple letters and figures.","Écrivez le fournisseur avec des lettres et chiffres simples."],
+  invalid_asset_warranty_date:["Check the end of the warranty.","Vérifiez la fin de la garantie."],
+  invalid_asset_installation_date:["Check the installation date.","Vérifiez la date d'installation."],
   invalid_asset:["Write the name of the equipment.","Écrivez le nom de l'équipement."],
   invalid_work_order:["Choose the equipment, and write the fault and the due day.","Choisissez l'équipement, puis écrivez la panne et l'échéance."],
   work_order_required:["Choose the work order from the list.","Choisissez l'ordre de travail dans la liste."],

@@ -1,44 +1,28 @@
 "use client";
 /**
- * Preview and print of a drawn imaging register or report document: the sheet is previewed on the page on the universal
- * hospital letterhead (M29 profile and M31 branding, nothing invented), then printed through the browser's own print with only
- * the copy under <body> visible — the pattern of the M19 price list. Values are React text; nothing is written as HTML.
- * A document with no rows is not offered: an empty register would look like a finished one.
+ * The print button of a drawn imaging register or of a document of one request: the paper opens in the one print preview (components/print), nothing is
+ * invented. A document with no rows is not offered: an empty register would look like a finished one.
  */
-import {useEffect,useState} from "react";
-import {createPortal} from "react-dom";
-import {Printer} from "lucide-react";
-import {PrintFooter,PrintLetterhead,PrintTitle,PrintWatermark,usePrintLetterhead} from "../print/Letterhead";
+import {FileText,Printer} from "lucide-react";
 import {imagingTime as showTime} from "../../lib/imaging/department-settings";
+import {printDocument} from "../print/PrintPreview";
+import type {PrintDoc} from "../print/print-doc";
 import {cx,imagingCss as css} from "../drawn-work/DrawnWork";
 import type {Lang} from "../drawn-work/DrawnWork";
-import "./imaging-drawn-print.css";
-import {printWithRelease} from "../print/print-release";
 
 export type PrintLine={key:string;cells:string[]};
-export function ImagingPrintDoc({lang,label,title,head,lines,note,startOpen,buttonClass}:{lang:Lang;label:string;title:string;head:string[];lines:PrintLine[];note?:string;startOpen?:boolean;buttonClass?:string}){
- const [preview,setPreview]=useState(startOpen??false),[printedAt,setPrintedAt]=useState("");
- const model=usePrintLetterhead(lang,preview||!!printedAt);
- useEffect(()=>{
-  if(!printedAt)return;
-  document.body.dataset.imagingPrint="register";
-  const done=()=>{delete document.body.dataset.imagingPrint;setPrintedAt("");};
-  window.addEventListener("afterprint",done,{once:true});
-  const frame=window.requestAnimationFrame(()=>void printWithRelease({documentKind:"IMAGING_REGISTER",documentRef:""}));
-  return()=>{window.cancelAnimationFrame(frame);window.removeEventListener("afterprint",done);delete document.body.dataset.imagingPrint;};
- },[printedAt]);
- const sheet=<article className="imaging-print-sheet mc-lh-paper" lang={lang}>
-  <PrintWatermark model={model}/><PrintLetterhead model={model} lang={lang}/><PrintTitle title={title} lang={lang} date={printedAt?showTime(printedAt,{zone:true}):undefined}/>
-  {note&&<p>{note}</p>}
-  <table><thead><tr>{head.map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-   <tbody>{lines.map(l=><tr key={l.key}>{l.cells.map((c,i)=><td key={i}>{c}</td>)}</tr>)}</tbody></table>
-  <PrintFooter model={model} lang={lang} printedAt={printedAt?showTime(printedAt,{zone:true}):null}/>
- </article>;
- return <>
-  <button type="button" className={buttonClass??cx("button-secondary",css.btn)} disabled={lines.length===0} aria-expanded={preview} onClick={()=>setPreview(p=>!p)}><Printer aria-hidden="true"/>{label}</button>
-  {preview&&<div className={css.card}>{sheet}
-   <button type="button" className={cx("button-primary",css.btn)} disabled={!!printedAt} onClick={()=>setPrintedAt(new Date().toISOString())}><Printer aria-hidden="true"/>{lang==="fr"?"Imprimer":"Print"}</button>
-  </div>}
-  {printedAt&&typeof document!=="undefined"&&createPortal(<div className="imaging-print-root" lang={lang} aria-hidden="true">{sheet}</div>,document.body)}
- </>;
+/** A place to sign, as studyDocLines gives it: a line of underscores. */
+const TO_SIGN=/^_+$/;
+/** The paper: a list with its columns, or the names and values of one request, on A4 or on its 80 mm label. */
+export function imagingDoc({title,head,lines,note,period,facts}:{title:string;head:string[];lines:PrintLine[];note?:string;period?:string;facts?:"document"|"label"}):PrintDoc{
+ const record={kind:"IMAGING_REGISTER"},date=showTime(new Date().toISOString(),{zone:true});
+ if(!facts)return {kind:"list",title,period,date,sections:[{type:"table",columns:head,rows:lines.map(l=>l.cells),note}],record};
+ const said=lines.filter(l=>!TO_SIGN.test(l.cells[1])),rows=said.map((l):[string,string]=>[l.cells[0],l.cells[1]]);
+ if(facts==="label")return {kind:"label",label:{width:80,height:50},title:title.replace(/ \(80 mm\)$/,""),sections:[{type:"facts",rows}],record};
+ const signs=lines.filter(l=>TO_SIGN.test(l.cells[1])).map(l=>({label:l.cells[0]}));
+ return {kind:"document",title,date,sections:[{type:"facts",rows},...(note?[{type:"text" as const,text:note}]:[])],...(signs.length?{signs}:{}),record};
+}
+export function ImagingPrintDoc({lang,label,buttonClass,opens,...paper}:{lang:Lang;label:string;buttonClass?:string;/** A document of a list of documents, not the print of the page. */opens?:boolean}&Parameters<typeof imagingDoc>[0]){
+ const Icon=opens?FileText:Printer;
+ return <button type="button" className={buttonClass??cx("button-secondary",css.btn)} disabled={!paper.lines.length} aria-haspopup="dialog" onClick={()=>printDocument(imagingDoc(paper),lang)}><Icon aria-hidden="true"/><span>{label}</span></button>;
 }

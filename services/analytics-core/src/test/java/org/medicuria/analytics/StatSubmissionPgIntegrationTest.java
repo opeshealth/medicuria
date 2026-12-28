@@ -373,7 +373,9 @@ class StatSubmissionPgIntegrationTest {
   assertEquals("dhis2_template_missing",code(()->stats.dhis2(p.reader,id(flat))));
   UUID weekly=template("MAPE_WEEKLY","1");activate(weekly,"2026-01");
   Map<String,Object> week=signed("MAPE_WEEKLY",LocalDate.parse("2026-10-26"),LocalDate.parse("2026-11-01"),weekly,figures("2"));
-  assertEquals("dhis2_data_set_missing",code(()->stats.dhis2(p.reader,id(week))),"no data set setting exists for a weekly report yet");
+  assertEquals("dhis2_data_set_missing",code(()->stats.dhis2(p.reader,id(week))),"the data set of the weekly report is not set");
+  set("stat_dhis2_dataset_mape","mBcDeFgHiJ7");
+  assertEquals("mBcDeFgHiJ7",((Map<?,?>)stats.dhis2(p.reader,id(week)).get("dataValueSet")).get("dataSet"),"each type is sent to its own data set");
   assertEquals("permission_denied",code(()->stats.dhis2(p.actor(Perm.STAT_PREPARE),id(d))));
   assertEquals("not_found",code(()->stats.dhis2(new People(cell,UUID.randomUUID()).reader,id(d))));
  }

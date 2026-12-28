@@ -73,7 +73,7 @@ export type FormProps={title:string;intro?:string;fields:FieldSpec[];ok:string;c
   /** Something to know before saving, above the fields. It never holds the form. */
   notice?:ReactNode};
 
-/** Drawn dialog: the sheet over the page (#veil > #box), closes on Escape, keeps the focus inside, returns it on close. */
+/** Drawn dialog: the sheet over the page (#veil > #box), closes on Escape, keeps the focus inside, returns it on close. The wide one is never wider than the screen. */
 export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:()=>void;children:ReactNode;wide?:boolean}){
   const box=useRef<HTMLDivElement>(null);
   const id=useId();
@@ -96,8 +96,8 @@ export function DrawnDialog({label,onClose,children,wide}:{label:string;onClose:
     return()=>{document.removeEventListener("keydown",key,true);before?.focus?.();};
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[]);
-  return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
-    <div id="box" ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={wide?{maxWidth:980}:undefined}><span id={id} className="visually-hidden">{label}</span>{children}</div>
+  return <div id="veil" style={{display:"block",zIndex:"var(--layer-modal)"/* above the bar at the top, which hid the title and Close */}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+    <div id="box" ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} style={wide?{maxWidth:"min(980px,100%)"}:undefined}><span id={id} className="visually-hidden">{label}</span>{children}</div>
   </div>;
 }
 

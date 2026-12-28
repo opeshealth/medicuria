@@ -53,7 +53,7 @@ export function MyDocuments({lang,again,onOpen}:{lang:"en"|"fr";again:number;onO
       return <tr key={x.noteId}>
        <td data-label={t.number} className="tabular">{documentNo(x.documentNumber)}</td>
        <td data-primary="" data-label={t.document}><span className={styles.docTitle}>{row?.confidential?<Lock className="icon-md" aria-label={t.hidden}/>:<FileText className="icon-md" aria-hidden="true"/>}<span>{title}</span></span></td>
-       <td data-label={t.patient}><span className={styles.docText}><b>{p?.loading?t.loadingName:p?.name??t.noName}</b><span className="text-helper">{p&&!p.loading?rowFacts({administrativeSex:p.sex??null,ageYears:p.age},lang):""}</span></span></td>
+       <td data-label={t.patient}><span className={styles.docText}><b>{p?.loading?t.loadingName:p?.name??t.noName}</b><span className="text-helper">{p&&!p.loading?rowFacts({administrativeSex:p.sex??null,ageYears:p.age,ageMonths:p.ageMonths,ageEstimated:p.ageEstimated},lang):""}</span></span></td>
        <td data-time="" data-label={t.date}>{showTime(x.signedAt??x.writtenAt)}</td>
        <td data-label={t.state}><span className={drawn.pill} data-tone={signed?"good":x.status==="ENTERED_IN_ERROR"?"urgent":"warning"}>{x.status?stateLabel(x.status,lang):"—"}</span></td>
        <td data-action=""><button type="button" className={"button-open "+styles.rowOpen} aria-haspopup="dialog" aria-label={t.open+": "+documentNo(x.documentNumber)+" "+title} onClick={()=>onOpen(x,title,row?.confidential===true)}><FileText aria-hidden="true"/>{t.open}</button></td>

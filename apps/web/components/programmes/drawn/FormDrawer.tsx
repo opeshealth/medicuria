@@ -79,7 +79,7 @@ export function FormDrawer({spec,lang,onClose}:{spec:FormSpec;lang:Lang;onClose:
   if(f.type==="area")return <textarea id={name} name={f.k} rows={3} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
   return <DateInput id={name} name={f.k} type={f.type==="number"?"number":f.type==="date"?"date":"text"} min={f.type==="number"?0:undefined} inputMode={f.type==="number"?"decimal":undefined} value={v} aria-required={f.req} onChange={e=>set(f.k,e.target.value)}/>;
  };
- return <div id="veil" style={{display:"block"}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
+ return <div id="veil" style={{display:"block",zIndex:"var(--layer-modal)"/* above the bar at the top, which hid the title and Close */}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
   <div id="box" className="page cx" role="dialog" aria-modal="true" aria-labelledby={id+"t"} ref={box}>
    <form className="cx-form" noValidate onSubmit={submit}>
     <div className="ch"><h2 id={id+"t"}>{spec.title}</h2>

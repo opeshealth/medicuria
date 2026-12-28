@@ -14,6 +14,7 @@ import org.medicuria.security.TrustedAccessContext;
 /**
  * GET /api/v1/triage/facility-queue?view=VIEW[&stationOrClinician=UUID][&after=INSTANT] for M03-S01. Lists the triage cases of the patients in the caller's care scope.
  * Each patient is read under the existing patient-scoped case policy and needs its own fresh evidence: a patient without evidence is left out, never disclosed.
+ * Patients left out because the consent check gave no answer are counted in "consentUnanswered" (a number only), so an outage never looks like an empty list.
  * Scope is bounded, and "truncated" says so when a bound was reached, so a partial queue is never presented as the whole queue.
  */
 public final class TriageFacilityQueueHttpHandler implements HttpHandler {
@@ -99,7 +100,8 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  }
  /** What one patient-scoped read gives for one patient; null: nothing. */
  @FunctionalInterface private interface PatientRead<T> { T of(UUID patient,List<UUID> caseIds,org.medicuria.security.TrustedClinicalAccessEvidence proof); }
- private record Found<T>(Map<UUID,T> patients,boolean truncated){}
+ /** @param unanswered patients with a case whose consent check gave no answer; a refusal is not counted, so it is not revealed */
+ private record Found<T>(Map<UUID,T> patients,boolean truncated,int unanswered){}
  /** Reads patient by patient, each under its own evidence. Reaching a bound sets "truncated". */
  private <T> Found<T> eachPatient(TrustedAccessContext actor,boolean onlyOpen,Instant now,PatientRead<T> read){
    var patients=new TreeSet<>(actor.permittedPatientIds());
@@ -118,12 +120,15 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
     work.put(entry.getKey(),ids);
    }
    // Each patient is independent (own evidence, own RLS-scoped transaction), so they are read concurrently, within the two limits above.
-   return new Found<>(together(work.keySet(),patient->{
-      var proof=within(network,()->evidence.resolve(actor,patient,"triage:read",now));
-      if(proof==null||proof.isEmpty())return null;
-      try{return within(database,()->read.of(patient,work.get(patient),proof.get()));}
+   var unanswered=new java.util.concurrent.atomic.AtomicInteger();
+   Map<UUID,T> shown=together(work.keySet(),patient->{
+      var asked=within(network,()->evidence.ask(actor,patient,"triage:read",now));
+      if(asked.unanswered())unanswered.incrementAndGet();
+      if(!asked.granted())return null;
+      try{return within(database,()->read.of(patient,work.get(patient),asked.proof().get()));}
       catch(SecurityException denied){return null;/* this patient stays undisclosed; the others are unaffected */}
-   }),truncated);
+   });
+   return new Found<>(shown,truncated,unanswered.get());
  }
  /** Runs one piece of work for each patient at the same time. Any failure other than a per-patient denial fails the whole request closed. */
  private static <T> Map<UUID,T> together(Collection<UUID> patients,java.util.function.Function<UUID,T> work){
@@ -161,7 +166,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
    boolean truncated=found.truncated();
    items.sort(Comparator.comparing((Item i)->i.summary().arrivedAt()).thenComparing(i->i.summary().id()));
    if(items.size()>MAX_ITEMS){truncated=true;items=items.subList(0,MAX_ITEMS);}
-  return "{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+"}";
+  return "{\"items\":["+String.join(",",items.stream().map(TriageFacilityQueueHttpHandler::render).toList())+"],\"truncated\":"+truncated+(found.unanswered()==0?"":",\"consentUnanswered\":"+found.unanswered())+"}";
  }
 
  /**
@@ -190,7 +195,7 @@ public final class TriageFacilityQueueHttpHandler implements HttpHandler {
  private static Found<List<TriageReadService.Summary>> only(Found<Map<TriageAuthenticatedReadGateway.View,List<TriageReadService.Summary>>> all,TriageAuthenticatedReadGateway.View kind){
   Map<UUID,List<TriageReadService.Summary>> out=new LinkedHashMap<>();
   all.patients().forEach((patient,lists)->{var rows=lists.get(kind);if(rows!=null&&!rows.isEmpty())out.put(patient,rows);});
-  return new Found<>(out,all.truncated());
+  return new Found<>(out,all.truncated(),all.unanswered());
  }
 
  /** A result is kept for a few seconds per user and query and dropped when a triage case is written (after a one-second settle, so a burst of writes cannot force a re-read per request).

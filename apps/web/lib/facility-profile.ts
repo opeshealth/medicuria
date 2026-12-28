@@ -2,7 +2,7 @@
 import {createContext,useContext,useEffect,useSyncExternalStore} from "react";
 import {NEUTRAL_PROFILE,readFacilityProfile,type Profile} from "./facility-configuration/facility-settings.ts";
 import {setFacilityLanguage} from "./app-shell/lang-sync.ts";
-import {facilityDay,showDateTime,showLongDate,type DateStyle} from "./facility-format.ts";
+import {facilityDay,keepHospitalZone,showDateTime,showLongDate,type DateStyle} from "./facility-format.ts";
 import {dayStart} from "./dashboards/my-work-totals.ts";
 
 // One read of the M29 hospital profile for the whole page. A failed read gives the neutral profile; it is tried again after two and after six seconds, and
@@ -13,7 +13,7 @@ let current:Profile=NEUTRAL_PROFILE;
 let reading:Promise<void>|null=null;
 const listeners=new Set<()=>void>();
 function take(p:Profile):void{
- current=p;
+ current=p;keepHospitalZone(p.timeZone);
  if(p.configured)setFacilityLanguage(p.values.defaultLanguage);
  listeners.forEach(f=>f());
 }
@@ -39,9 +39,16 @@ export async function refreshFacilityProfile():Promise<void>{
  * and one o'clock in Douala it still wrote yesterday, and the browser another day (React error 418). FacilitySeedProvider gives them before any screen is
  * drawn, on the server and in the browser's first picture alike. Nothing about a person: one installation is one hospital with one time zone. */
 let seeded:{timeZone:string|null;values:{dateFormat:string;timeFormat:string}}|null=null;
-export function seedFacilityClock(p:Profile|null):void{if(p?.timeZone)seeded={timeZone:p.timeZone,values:{dateFormat:p.values.dateFormat,timeFormat:p.values.timeFormat}};}
+export function seedFacilityClock(p:Profile|null):void{if(!p?.timeZone)return;keepHospitalZone(p.timeZone);seeded={timeZone:p.timeZone,values:{dateFormat:p.values.dateFormat,timeFormat:p.values.timeFormat}};}
 const clock=()=>current===NEUTRAL_PROFILE&&seeded?seeded:current;
 const subscribe=(f:()=>void)=>{listeners.add(f);return ()=>{listeners.delete(f);};};
+/** Waits until the profile is read, `ms` at most: a paper is laid out with the hospital's name on it, not before. */
+export function facilityProfileRead(ms:number):Promise<void>{
+ load();
+ return current!==NEUTRAL_PROFILE?Promise.resolve():new Promise(done=>{
+  const end=()=>{clearTimeout(timer);stop();done();},timer=setTimeout(end,ms),stop=subscribe(()=>{if(current!==NEUTRAL_PROFILE)end();});
+ });
+}
 /** What the server already knew when it made the page (name, address, seal: the public hospital identity), so the first picture carries the
  * hospital's own seal and name instead of the default ones. It is used only until the full profile is read. */
 export const FacilitySeed=createContext<Profile>(NEUTRAL_PROFILE);

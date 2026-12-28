@@ -12,7 +12,10 @@ export type RegistryDetail={revision:number;legalName:string|null;dateOfBirth:st
 export type IdentityPatch={legalName?:string;administrativeSex?:"male"|"female";estimatedAgeYears?:number;dateOfBirth?:string;language?:"en"|"fr"};
 
 export async function readIdentity(patientId:string):Promise<RegistryDetail|"denied"|"unavailable">{
- const r=await bff<RegistryDetail>("registry","GET","read/"+patientId);
+ // A read that never answers ends as failed: the wristband waits for it.
+ const late=new Promise<null>(done=>AbortSignal.timeout(30000).addEventListener("abort",()=>done(null),{once:true}));
+ const r=await Promise.race([bff<RegistryDetail>("registry","GET","read/"+patientId),late]);
+ if(!r)return "unavailable";
  return r.ok?r.data:r.status===401||r.status===403?"denied":"unavailable";
 }
 

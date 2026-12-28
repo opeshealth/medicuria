@@ -105,8 +105,14 @@ public final class ResuscitationHttpHandler {
     if(list){
      need(a,READ);
      var rows=new ArrayList<Map<String,Object>>();
-     for(var l:db.list(Resuscitations.midnight(now,zone.apply(a))))if(covered(a,l.patientId(),now))rows.add(l.record());
-     send(x,200,Map.of("resuscitations",rows),rid);return;
+     // A patient whose consent check gave no answer is counted, never named, so an outage does not look like "nobody".
+     var unanswered=new HashSet<UUID>();
+     for(var l:db.list(Resuscitations.midnight(now,zone.apply(a)))){
+      if(!a.permittedPatientIds().contains(l.patientId()))continue;
+      var asked=evidence.ask(a,l.patientId(),READ,now);
+      if(asked.granted())rows.add(l.record());else if(asked.unanswered())unanswered.add(l.patientId());
+     }
+     send(x,200,Map.of("resuscitations",rows,"consentUnanswered",unanswered.size()),rid);return;
     }
     UUID caseId=UUID.fromString(m.group(2));
     if(!write){

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Medicuria - what a patient record still holds before a merge closes it
-  version: 1.0.0
+  version: 1.1.0
   description: >
-    Four services answer the same question for the person who decides a merge of two patient records (registry, patient:merge-decide): how much is
+    Eight parts of the hospital answer the same question for the person who decides a merge of two patient records (registry, patient:merge-decide): how much is
     still held under the record that will be closed. Each path is served by its own service, with its own narrow right, and answers with numbers
     only: no amount, insurer, medicine or date. Nothing is moved. A service that does not answer is shown as "Not read", never as nothing held.
 servers:
@@ -49,6 +49,42 @@ paths:
         '401': {description: Authentication required}
         '403': {description: permission_denied}
         '503': {description: module_not_authorized}
+  /api/v1/operations/M15/merge-check/{patientRef}:
+    get:
+      operationId: bloodMergeCheck
+      x-required-permission: m15:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Verified groups, open requests and bags still kept or in use', content: {application/json: {schema: {type: object, required: [BLOOD_GROUP, BLOOD_REQUEST, BLOOD_RESERVATION], properties: {BLOOD_GROUP: {$ref: '#/components/schemas/Count'}, BLOOD_REQUEST: {$ref: '#/components/schemas/Count'}, BLOOD_RESERVATION: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied or capability_denied}
+  /api/v1/operations/M14/merge-check/{patientRef}:
+    get:
+      operationId: theatreMergeCheck
+      x-required-permission: m14:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Operations not completed or cancelled', content: {application/json: {schema: {type: object, required: [THEATRE_CASE], properties: {THEATRE_CASE: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied or capability_denied}
+  /api/v1/operations/M25/merge-check/{patientRef}:
+    get:
+      operationId: transportMergeCheck
+      x-required-permission: m25:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Transport requests and trips not finished', content: {application/json: {schema: {type: object, required: [TRIP], properties: {TRIP: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied or capability_denied}
+  /api/v1/referrals/merge-check/{patientRef}:
+    get:
+      operationId: referralMergeCheck
+      x-required-permission: m16:merge_check
+      parameters: [{$ref: '#/components/parameters/PatientRef'}]
+      responses:
+        '200': {description: 'Referrals not finished', content: {application/json: {schema: {type: object, required: [REFERRAL], properties: {REFERRAL: {$ref: '#/components/schemas/Count'}}}}}}
+        '401': {description: Authentication required}
+        '403': {description: permission_denied or capability_denied}
 components:
   securitySchemes:
     hospitalWorkforceBearer: {type: http, scheme: bearer, bearerFormat: JWT}

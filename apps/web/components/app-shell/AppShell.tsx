@@ -16,15 +16,15 @@ import {csrfHeader} from "../../lib/clinical-bff";
 import {cachedGetJson} from "../../lib/request-cache.mjs";
 import type {ShellState} from "../../lib/app-shell/load-shell-state";
 import {Activity,Printer,TestTubeDiagonal,ArrowLeftRight,ArrowRightLeft,Banknote,Barcode,BarChart3,Bed,BookOpen,Box,Building2,Calendar,ChartColumn,Clock,HeartPulse,History,Hospital,House,LayoutDashboard,Microscope,ChevronDown,CircleHelp,CircleUserRound,ClipboardList,FileText,FlaskConical,HeartHandshake,Keyboard,LayoutGrid,Link as LinkIcon,ListChecks,ListOrdered,Lock,LogIn,LogOut,Menu,MessageSquare,MessagesSquare,Monitor,Moon,OctagonAlert,Package,Pill,QrCode,Search,Settings,ShieldCheck,ShoppingCart,Smartphone,Stethoscope,Sun,TestTube,Truck,Tv,Undo2,User,UserCheck,UserPlus,Users,UsersRound,Wallet,Wifi,WifiOff,X,type LucideIcon,CheckCheck,FileBadge,Folders,Landmark,ReceiptText,Tags,BriefcaseMedical,Calculator,CalendarClock,CalendarDays,CirclePlus,ClipboardCheck,Diff,DoorOpen,Droplet,FileOutput,FilePlus,FileSignature,FileSpreadsheet,GitCompare,IdCard,Image as ImageIcon,Inbox,Layers,LockKeyhole,MessageSquareWarning,PackageCheck,PackageMinus,PiggyBank,Radiation,Repeat,Replace,Route as RouteIcon,Scale,ScanBarcode,ScanLine,Send,Shapes,ShoppingBasket,Signature,SlidersHorizontal,SquareCheck,Store,Tag,Thermometer,Trash2,TriangleAlert,Warehouse,Wrench} from "lucide-react";
-import {resolveScreenId,isNavigableStatus} from "../../lib/app-shell/navigation-contract.mjs";
+import {resolveScreenId,isNavigableStatus,PLATFORM_HOME_AREAS} from "../../lib/app-shell/navigation-contract.mjs";
 import {OWN_SEARCH_WORDS,patientSearchBy} from "../../lib/registry/own-patients.ts";
 import {isAdministrator,isDirector,recordsOf,RECORD_WORDS} from "../../lib/app-shell/own-records.ts";
 import {profileHome} from "../../lib/app-shell/role-profile.mjs";
 import {screenOffered} from "../../lib/app-shell/module-status.mjs";
 import styles from "./app-shell.module.css";
 import {Seal} from "../brand/Brand";
-import {usePrintBranding} from "../print/print-branding";
-import {departmentName} from "../../lib/service-names";
+import {useHospitalName} from "../../lib/hospital-name";
+import {departmentName,jobTitle as translatedJobTitle} from "../../lib/service-names";
 import type {DisplaySize} from "../../lib/app-shell/display-size";
 import {frenchRoleTitle} from "../../lib/app-shell/role-titles-fr.mjs";
 import {DrawnReception,DrawnSidebar,OnlyScreens,SidebarRoutes} from "./ShellControls";
@@ -42,6 +42,7 @@ import {NotificationBell} from "./NotificationBell";
 import {ScreenLock} from "./ScreenLock";
 import {SessionKeeper,askSession} from "./SessionKeeper";
 import {IdleWarning} from "./IdleWarning";
+import {RightsLate} from "./RightsLate";
 import {answerTabs,hasUnsavedText,leaveForGood,otherTabsUnsaved,watchTyping} from "./unsaved-text.ts";
 import {SignOutQuestion} from "./SignOutQuestion";
 import {OffModuleLinks} from "./OffModuleLinks";
@@ -65,8 +66,7 @@ const AREA_ICONS:Record<string,LucideIcon>={"patient-access":Users,clinical:Stet
 // Only registered task paths and the two workspace homes can receive post-route focus.
 const FOCUS_DESTINATIONS=new Set(["/workforce","/platform",...Object.values(roleHomes),...catalog.shared.screens,...catalog.groups.flatMap(group=>group.modules.flatMap(module=>module.screens))].map(entry=>typeof entry==="string"?entry:new URL(entry.route,"https://medicuria.invalid").pathname).filter(path=>/^\/(?:workforce|platform)(?:\/|$)/.test(path)));
 let nextShellFocus:string|null=null;
-const STAFF_TITLE_FR:Record<string,string>={"General practitioner": "Médecin généraliste", "Specialist physician": "Médecin spécialiste", "Triage officer": "Agent de triage", "Ward nurse": "Infirmier de service", "Nursing supervisor": "Superviseur des soins infirmiers", "Receptionist": "Réceptionniste", "Appointment officer": "Agent des rendez-vous", "Pharmacist": "Pharmacien", "Laboratory technician": "Technicien de laboratoire", "Radiographer": "Technicien en radiologie", "Surgeon": "Chirurgien", "Blood bank officer": "Agent de la banque de sang", "Referral coordinator": "Coordonnateur des références", "Accountant": "Comptable", "Insurance officer": "Agent d’assurance", "Procurement officer": "Agent des achats", "Storekeeper": "Magasinier", "Biomedical engineer": "Ingénieur biomédical", "HR officer": "Agent des ressources humaines", "Ambulance dispatcher": "Régulateur d’ambulances", "Dietitian": "Diététicien", "Mortuary officer": "Agent de la morgue", "Medical records officer": "Agent des dossiers médicaux", "Hospital director": "Directeur de l’hôpital", "Hospital administrator": "Administrateur de l’hôpital", "Clinical content administrator": "Administrateur du contenu clinique", "Privacy officer": "Responsable de la protection des données", "Auditor": "Auditeur", "Security administrator": "Administrateur de la sécurité", "IT/integration officer": "Agent informatique et intégration", "Infrastructure administrator": "Administrateur de l’infrastructure", "Platform administrator": "Administrateur de la plateforme", "UHC officer": "Agent de la couverture santé universelle", "Communications officer": "Agent de communication", "Medical device data verifier": "Vérificateur des données des dispositifs médicaux", "Staff member": "Membre du personnel"};
-const staffTitle=(raw:string|null,lang:string)=>{const name=raw??"";return lang==="fr"?STAFF_TITLE_FR[name]||frenchRoleTitle(name)||name:name;};
+const staffTitle=(raw:string|null,lang:string)=>{const name=raw??"";return lang==="fr"?frenchRoleTitle(name)||name:name;};
 // Role menus from the design specification: labels and candidate destinations only. They grant nothing; a destination is offered
 // only when the server-derived status lets this session open its work area, and every page still re-authorises.
 const NURSE_SCREENS=nurseScreens(roleNav);
@@ -115,7 +115,7 @@ const gapStyle=(name:string,px:number|undefined)=>px?{[name]:px+"px"} as CSSProp
 /** The job title of a menu in the reader's language: the job sign-in card names it in French, the designed menus use the staff titles. */
 const JOB_TITLES=jobCards as {menu:string;en:string;fr:string;second:boolean}[];
 /** The menu page whose group shows a count: critical laboratory results waiting for acknowledgement (M11-S08), from the same read the doctor home uses. */
-const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="/api/lab/proxy/critical/open";
+const CRITICAL_RESULTS_SCREEN="M11-S08",CRITICAL_RESULTS_API="/api/lab/proxy/critical/open",CRITICAL_IMAGING_API="/api/imaging/proxy/critical-alerts?state=open";
 /** The pharmacy drawing's count on Prescription Queue: the active orders on the pharmacy queue (the service lists at most 200), from the read the pharmacist home uses. */
 const PHARMACY_QUEUE_API="/api/pharmacy/proxy/queue",PHARMACY_QUEUE_CAP=200;
 /** The session-lock screen (G-S07): it ends the sign-in. The lock button uses it only where the PIN screen lock is not configured. */
@@ -152,8 +152,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const facility=useFacilityProfile().values;
  const [lang,change]=useShellLanguage();
  // In French the hospital's own French name (setting m31.branding.nameFr) when it has given one.
- const frenchName=usePrintBranding(state.signedIn&&lang==="fr").nameFr;
- const hospital=lang==="fr"&&typeof frenchName==="string"&&frenchName.trim()?frenchName.trim():facility.hospitalName;
+ const hospital=useHospitalName(lang,state.signedIn);
  const t=T[lang];
  // The tab title is made on the server from the language cookie: after an in-page EN/FR change the server renders the page again so the title follows.
  const shownLang=useRef(lang);
@@ -379,7 +378,9 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const effectiveRoleKey=!state.signedIn?null:confirmedProfile??(titled?ROLE_AREAS[titled]??null:null);
  const roleArea=state.signedIn?profileArea??titled:null;
  const hiddenMenu=useMemo(()=>new Set(state.signedIn?state.hiddenMenu??[]:[]),[state.signedIn,state.hiddenMenu]);
- const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !key||!hiddenMenu.has(key);};
+ // The notifications page of the health programmes is the person's own inbox and nothing else: without the right to an inbox it could only refuse.
+ const noInbox=(href:string)=>href==="/workforce/programmes/notifications"&&state.statuses["read.inbox"]==="role";
+ const usable=(id:string,href:string)=>{const key=entryKey(id,href);return !noInbox(href)&&(!key||!hiddenMenu.has(key));};
  const here=new URL(currentHref,"https://medicuria.invalid");
  // A drawn desk page (?desk=patients) stays the current menu item when it is opened on a search or a record (&search=, &patient=).
  const sameDesk=(target:URL)=>[...target.searchParams.keys()].join()==="desk"&&target.searchParams.get("desk")===here.searchParams.get("desk");
@@ -475,17 +476,21 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  /** What the bell counts, for the menu line Notifications; the bell reads the inbox, the menu asks nothing itself. */
  const [noticeCount,setNoticeCount]=useState<number|null>(null);
  const criticalGroup=drawnSections.flatMap(section=>section.items).find(item=>item.count)?.key??null;
- const [criticalCount,setCriticalCount]=useState<number|null>(null);
+ const [criticalCount,setCriticalCount]=useState<number|null>(null),criticalImaging=canOpen("M12");
  useEffect(()=>{
   if(!criticalGroup){setCriticalCount(null);return;}
   let live=true;
   // A failed read shows no count (never zero): the results page itself says what failed and offers "Try again".
   // Shared only with a card of the page that asks in the same moment; nothing is kept.
-  cachedGetJson(CRITICAL_RESULTS_API,{ttlMs:0,sameMoment:true})
-   .then(({status,body:answer})=>{const body=(status===200?answer:null) as {notifications?:{status?:string}[]}|null;if(live)setCriticalCount(Array.isArray(body?.notifications)?body.notifications.filter(n=>n.status==="OPEN"||n.status===""||n.status==null).length:null);})
+  // The page behind this line holds the critical imaging findings too: those this person may acknowledge are counted with the laboratory's, once for each
+  // examination. Without the imaging list the laboratory's own count stands.
+  void Promise.all([cachedGetJson(CRITICAL_RESULTS_API,{ttlMs:0,sameMoment:true}),criticalImaging?cachedGetJson(CRITICAL_IMAGING_API,{ttlMs:0,sameMoment:true}).catch(()=>null):null])
+   .then(([{status,body:answer},images])=>{const body=(status===200?answer:null) as {notifications?:{status?:string}[]}|null;
+    const alerts=(images?.status===200?images.body as {items?:{requestId?:string;canAcknowledge?:boolean}[]}|null:null)?.items,findings=Array.isArray(alerts)?new Set(alerts.filter(a=>a.canAcknowledge===true).map(a=>a.requestId)).size:0;
+    if(live)setCriticalCount(Array.isArray(body?.notifications)?body.notifications.filter(n=>n.status==="OPEN"||n.status===""||n.status==null).length+findings:null);})
    .catch(()=>{if(live)setCriticalCount(null);});
   return()=>{live=false;};
- },[criticalGroup,pathname,activeScope]);
+ },[criticalGroup,criticalImaging,pathname,activeScope]);
  // Count on the drawn Prescription Queue item: read only when that item is on this session's drawn menu. A failed read shows no count (never zero).
  const queueGroup=drawnSections.flatMap(section=>section.items).find(item=>item.queue)?.key??null;
  const [queueCount,setQueueCount]=useState<number|null>(null);
@@ -549,19 +554,19 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // The signed-in person's own staff record: name, department and position. The server read it with the session (state.person), so the bar is right in the
  // first picture and nothing in it is replaced. Only when the server had no answer in time is it read here (GET /api/hr/proxy/me/profile, the read of
  // "My profile"). Without a linked staff record the bar keeps the account's name, which for job sign-ins is only the job ("Doctor"), and the work area.
- const [ownRecord,setMe]=useState<{name:string|null;title:string|null;department:string|null}|null>(null);
+ const [ownRecord,setMe]=useState<{name:string|null;title:string|null;department:string|null;departmentFr?:string}|null>(null);
  const personRead=!!state.person,me=state.person??ownRecord;
  useEffect(()=>{
   if(personRead||!state.signedIn){setMe(null);return;}
   const control=new AbortController();
   fetch("/api/hr/proxy/me/profile",{credentials:"same-origin",cache:"no-store",headers:{Accept:"application/json"},signal:control.signal})
    .then(res=>res.ok?res.json():null)
-   .then((body:{linked?:boolean;employment?:{givenName?:unknown;familyName?:unknown;positionTitle?:unknown;departmentName?:unknown}}|null)=>{
+   .then((body:{linked?:boolean;employment?:{givenName?:unknown;familyName?:unknown;positionTitle?:unknown;departmentName?:unknown;departmentNameFr?:unknown}}|null)=>{
     if(control.signal.aborted)return;
     const record=body?.linked?body.employment:undefined;
     const text=(value:unknown)=>typeof value==="string"&&value.trim()?value.trim():null;
     const name=record?[text(record.givenName),text(record.familyName)].filter(Boolean).join(" "):"";
-    setMe(record?{name:name||null,title:text(record.positionTitle),department:text(record.departmentName)}:null);
+    setMe(record?{name:name||null,title:text(record.positionTitle),department:text(record.departmentName),departmentFr:text(record.departmentNameFr)??undefined}:null);
    })
    .catch(()=>{if(!control.signal.aborted)setMe(null);});
   return()=>control.abort();
@@ -569,7 +574,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  // Top bar: the hospital over the person's department (else the work area); the person's name over the job title of this sign-in's menu
  // (else their position), once, when the name already is the title.
  // A drawing that names the line under the hospital (cashier, billing officer, finance manager) shows its words; the hospital and seal stay the profile's.
- const place=drawn?.place?.[lang]??departmentName(me?.department??null,lang)??area;
+ const place=drawn?.place?.[lang]??(lang==="fr"&&me?.departmentFr||departmentName(me?.department??null,lang))??area;
  // drawnBar: the search and scan box of a drawing (pharmacy, laboratory). ownBar: the pharmacy drawing's own bar, the only one that really differs.
  const drawnBar=drawn?.bar??null,ownBar=drawnBar?.sideLogo?drawnBar:null;
  // The drawn words promise a patient search: a job whose service refuses it gets words for what the box does look in (its own lists, or pages).
@@ -584,7 +589,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  const personName=me?.name??staffTitle(state.account??state.user,lang);
  const menuTitle=effectiveRoleKey?ROLE_MENUS[effectiveRoleKey]?.name??null:null;
  const jobTitle=menuTitle?(lang==="fr"?frenchRoleTitle(menuTitle)??JOB_TITLES.find(card=>card.menu===effectiveRoleKey&&card.en===menuTitle)?.fr??staffTitle(menuTitle,"fr"):menuTitle):null;
- const titleLine=jobTitle&&jobTitle!==personName?jobTitle:me?.title&&me.title!==personName?me.title:null;
+ const titleLine=jobTitle&&jobTitle!==personName?jobTitle:me?.title&&me.title!==personName?translatedJobTitle(me.title,lang):null;
  const receptionist=useMemo(()=>reception?{name:personName,job:titleLine}:null,[reception,personName,titleLine]);
  const helpHref=SCREEN_INDEX.get("G-S11")?.route??null;
  // What the open workbenches hold is cleared before the session ends, by sign-out and by the lock screen alike.
@@ -737,8 +742,8 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
  };
  signOutRef.current=signOut;
  // Workforce / Platform switch: in the account menu.
- // PG-17: "Platform" is offered only to a person who can open a page of it (reports and documents, M28 and M31, are in the own menu of many jobs).
- const platformLink=shell==="platform"||workAreas.some(group=>group.id==="platform"&&group.modules.some(module=>!["M28","M31"].includes(module.id)));
+ // PG-17: "Platform" is offered only to a person for whom its page holds something; the other administration areas are in the menu and in "All my pages".
+ const platformLink=shell==="platform"||PLATFORM_HOME_AREAS.some(id=>canOpen(id));
  const spaces=<nav className={styles.spaces} aria-label={t.spaces}>
   <Link href={home} onClick={event=>navigateIntent(event,home)} aria-current={shell==="workforce"?"page":undefined}><Users size={20} aria-hidden="true"/>{t.workforce}</Link>
   {platformLink&&<Link href="/platform" onClick={event=>navigateIntent(event,"/platform")} aria-current={shell==="platform"?"page":undefined}><Settings size={20} aria-hidden="true"/>{t.platform}</Link>}
@@ -872,6 +877,7 @@ export function AppShell({shell,state,size="large",children}:{shell:"workforce"|
     {/* The hospital seal, very faint, behind the workspace: it shows on the page background only (cards and tables are opaque), is not announced and is not printed. */}
     {/* Reception: only My work has the seal, and it draws its own (useHomeSeal); its inner pages are plain, as drawn. */}
     {state.signedIn&&onHome&&!receptionist&&<div className={styles.watermark} aria-hidden="true" data-workspace-seal><Seal hospitalName={facility.hospitalName} city={facility.city} sealMediaType={facility.sealMediaType} sealBase64={facility.sealBase64} size={480} id="workspace-seal"/></div>}
+    {state.signedIn&&state.rightsLate&&!locked&&<RightsLate lang={lang}/>}
     <ViewerAccess.Provider value={state.signedIn?state.statuses:null}><SidebarRoutes.Provider value={sidebarRoutes}><OnlyScreens.Provider value={state.signedIn&&designed==="R06"?NURSE_SCREENS:null}><DrawnSidebar.Provider value={state.signedIn}><DrawnReception.Provider value={receptionist}><CurrentStaff.Provider value={state.signedIn?state.staffId??null:null}><CurrentFacility.Provider value={state.signedIn?state.facility??null:null}><main id="app-content" className={styles.main} lang={lang} tabIndex={-1} key={state.scopeKey??(state.signedIn?"unresolved-session":"signed-out")}>{children}{state.signedIn&&isHelpAddress(currentHref)&&!drawn?.total&&<SupportLine lang={lang} maySet={state.statuses["read.hospitalSettings"]==="available"}/>}</main></CurrentFacility.Provider></CurrentStaff.Provider></DrawnReception.Provider></DrawnSidebar.Provider></OnlyScreens.Provider></SidebarRoutes.Provider></ViewerAccess.Provider>
    </div>
   </div>

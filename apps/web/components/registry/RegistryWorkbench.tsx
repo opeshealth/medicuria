@@ -9,9 +9,9 @@ import {stayOpen} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import "../drawn/Dw21";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {serverMessage,stateLabel,refusedMessage} from "../../lib/clinical/server-message";
 import {detailedPath} from "../../lib/app-shell/detailed-view.mjs";
-import {showTime,useFacilityProfile} from "../../lib/facility-profile";
+import {showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {RefusalState} from "../app-shell/RefusalState";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
@@ -24,7 +24,8 @@ import {PatientSearch} from "./PatientSearch";
 import {Panel,Badge,StateMessage,type Tone} from "../dashboards/kit";
 import {Save,ShieldCheck,GitMerge,RefreshCw,Check,Printer,UserPlus,PencilLine,Users} from "lucide-react";
 import {identityCardPrintPath} from "../../lib/print-bound/source-links";
-import {recordNumber,sexLabel,ageYears} from "../../lib/registry/patient-search";
+import {recordNumber,sexLabel,ageOf} from "../../lib/registry/patient-search";
+import {ageLine} from "../../lib/consultation/queue-row-words.mjs";
 import s from "./patient-search.module.css";
 import {MergeGovernance} from "./MergeGovernance";
 import {CHANGE_REASONS,EVIDENCE_KINDS,codeLabel,evidenceRef,inList} from "../../lib/registry/governed-codes";
@@ -108,7 +109,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
   const epoch=++pickEpoch.current;setSel(prev=>prev?.patientId===id?prev:null);setCands(null);setCandErr(false);
   const r=await bff<Detail>("registry","GET","read/"+id);
   if(epoch!==pickEpoch.current)return;
-  if(!r.ok){setNotice(t.denied+serverMessage(r.error,lang));return;}
+  if(!r.ok){setNotice(refusedMessage(t.denied,r.error,lang));return;}
   if(r.data.patientId!==id){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
   setSel(r.data);
   if(screen==="M01-S05"){const c=await bff<{items:Cand[]}>("registry","GET","candidates/"+id);if(epoch!==pickEpoch.current)return;if(c.ok)setCands(c.data.items);else setCandErr(true);}
@@ -122,7 +123,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    let r=await bff<Record<string,unknown>>("registry","POST",route,{body});
    // The service has two rights for one change: updating and correcting. Whoever holds only the other one is sent that way; the service checks it again.
    if(!r.ok&&r.status===403&&other){r=await bff<Record<string,unknown>>("registry","POST",route,{body:other.body});if(r.ok)delete intents.current[other.intent];}
-   if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:t.denied+serverMessage(r.error,lang));return;}
+   if(!r.ok){setNotice(r.error==="administrative_sex_required"?t.sexRequired:refusedMessage(t.denied,r.error,lang));return;}
    delete intents.current[intent];
    setNotice(t.success);await load();if(sel)await pick(sel.patientId);
   }finally{setBusy(false);}
@@ -166,7 +167,7 @@ export function RegistryWorkbench({screen}:{screen:Screen}){
    <dl className={s.facts}><div><dt>{t.name}</dt><dd><strong>{sel.legalName??"—"}</strong></dd></div><div><dt>{t.record}</dt><dd className={s.mono}>{recordNumber(sel.patientId)}</dd></div>
     <div><dt>{t.status}</dt><dd><Badge tone={tone(sel.identityStatus)}>{stateLabel(sel.identityStatus,lang)}</Badge></dd></div>
     <div><dt>{t.sex}</dt><dd>{sexLabel(sel.administrativeSex,lang)}</dd></div>
-    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth??(sel.estimatedAgeYears!=null?"~"+sel.estimatedAgeYears:"—")}{sel.dateOfBirth&&ageYears(sel.dateOfBirth)!==null?" ("+ageYears(sel.dateOfBirth)+")":""}</dd></div>
+    <div><dt>{t.dob}</dt><dd>{sel.dateOfBirth?showDate(sel.dateOfBirth,lang,"UTC"):ageLine(ageOf(null,sel.estimatedAgeYears),lang)||"—"}{sel.dateOfBirth&&ageLine(ageOf(sel.dateOfBirth),lang)?" ("+ageLine(ageOf(sel.dateOfBirth),lang)+")":""}</dd></div>
     {sel.mergedInto&&<div><dt>{t.merged}</dt><dd className={s.mono}>{recordNumber(sel.mergedInto)}</dd></div>}</dl>
    {(()=>{const href=identityCardPrintPath(sel.patientId,sel.identityStatus,sel.mergedInto,sel.legalName);return href?<p><a className={s.secondary} href={href}><Printer size={20} aria-hidden="true"/>{t.printCard}</a></p>:null;})()}</Panel>}
   {screen==="M01-S02"&&<div className={styles.panel}>

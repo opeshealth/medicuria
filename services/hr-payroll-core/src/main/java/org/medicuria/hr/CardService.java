@@ -64,7 +64,9 @@ public class CardService {
   a.require(Perm.STAFF_MANAGE);
   if(key==null)throw new Violation("card_signing_not_configured");
   return db.command(a,cmd,"CARD_ISSUE",staffId,()->{
-   var person=db.one("SELECT status FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   var person=db.one("SELECT status,user_ref FROM medicuria_hr.staff WHERE id=? FOR UPDATE",staffId);
+   // Nobody issues a card to themselves: another person of Human Resources does it.
+   if(a.id().equals(person.get("userRef")))throw new Violation("decider_must_be_independent");
    if(!"ACTIVE".equals(person.get("status")))throw new Violation("invalid_transition");
    long revision=db.jdbc.queryForObject("""
     INSERT INTO medicuria_hr.staff_cards(cell_id,facility_id,staff_id,revision,status,issued_by) VALUES (?,?,?,1,'ACTIVE',?)
@@ -85,6 +87,19 @@ public class CardService {
    long revision=((Number)rows.getFirst().get("revision")).longValue();
    db.audit(a,cmd,"STAFF_CARD",staffId,"REVOKE","ACTIVE","REVOKED",revision,Map.of());
    return new Reply(200,m("status","REVOKED","revision",revision));
+  });
+ }
+ /** The state of one person's card for who issues it, with the token to print while the card is current. Needs m24:staff_manage. */
+ public Map<String,Object> of(Actor a,UUID staffId){
+  a.require(Perm.STAFF_MANAGE);
+  return db.scoped(a,()->{
+   db.one("SELECT id FROM medicuria_hr.staff WHERE id=?",staffId);
+   var rows=db.rows("SELECT revision,status,issued_at,revoked_at FROM medicuria_hr.staff_cards WHERE staff_id=?",staffId);
+   if(rows.isEmpty())return m("status","NOT_ISSUED","token",null);
+   var c=rows.getFirst();long rev=((Number)c.get("revision")).longValue();boolean current="ACTIVE".equals(c.get("status"));
+   return m("status",c.get("status"),"revision",rev,"issuedAt",String.valueOf(c.get("issuedAt")),
+    "revokedAt",c.get("revokedAt")==null?null:String.valueOf(c.get("revokedAt")),
+    "token",current&&key!=null?token(a.cell(),a.facility(),staffId,rev):null);
   });
  }
  /** The signed-in person's own card token, for printing. Null token when no current card was issued. */

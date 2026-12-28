@@ -7,6 +7,7 @@
 import {Download,Printer,Search,type LucideIcon} from "lucide-react";
 import {createContext,useContext,useId,useMemo,useState,type ReactNode} from "react";
 import {Dw15} from "../drawn/Dw15";
+import {printRegister} from "../print/print-register";
 import css from "./drawn15.module.css";
 
 export {Dw15};
@@ -44,6 +45,8 @@ export function DrawnList({lang,name,cols,rows,stateLabel,emptyText}:{lang:Lang;
   const body=[cols,...shown.map(r=>r.csv)].map(r=>r.map(esc).join(";")).join("\r\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+body],{type:"text/csv;charset=utf-8"}));a.download=name+".csv";a.click();URL.revokeObjectURL(a.href);
  };
+ /** The rows as they are filtered, in the words of the exported file; a column without a heading holds only buttons. */
+ const printList=()=>printRegister({title:name,filters:[active&&stateLabel(active),q.trim()].filter(Boolean),table:{columns:cols.slice(0,shown[0].csv.length),rows:shown.map(r=>r.csv)}},lang);
  return <>
   <div className="cx-card cx-list">
    {states.length>1&&<div className="cx-chips" role="group" aria-label={name}>
@@ -62,7 +65,7 @@ export function DrawnList({lang,name,cols,rows,stateLabel,emptyText}:{lang:Lang;
   </div>
   <div className="listtools">
    <button type="button" className={"button-secondary b "+css.rowBtn} disabled={!shown.length} onClick={exportCsv}><Download aria-hidden="true" className={css.ico}/><span>{t.export}</span></button>
-   <button type="button" className={"button-secondary b "+css.rowBtn} onClick={()=>window.print()}><Printer aria-hidden="true" className={css.ico}/><span>{t.print}</span></button>
+   <button type="button" className={"button-secondary b "+css.rowBtn} disabled={!shown.length} aria-haspopup="dialog" onClick={printList}><Printer aria-hidden="true" className={css.ico}/><span>{t.print}</span></button>
   </div>
  </>;
 }

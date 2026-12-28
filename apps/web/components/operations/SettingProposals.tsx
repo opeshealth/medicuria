@@ -1,5 +1,6 @@
 "use client";
 import {uuidV4} from "../../lib/uuid";
+import {sendSave,serviceOf} from "../../lib/answer-lost";
 import {Check,RefreshCw,X} from "lucide-react";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useStaffDirectory} from "../../lib/hr/staff-directory";
@@ -30,11 +31,6 @@ const TEXT={
   note:"Note (obligatoire pour rejeter, 5 à 300 caractères)",approve:"Approuver",reject:"Rejeter",own:"Vous avez proposé cette modification, ou votre rôle ne permet pas d'en décider. Une autre personne autorisée doit décider.",
   noteNeeded:"Indiquez une note d'au moins 5 caractères pour rejeter.",done:"Décision enregistrée.",offline:"Aucune réponse du service. Rien n'est confirmé ; réessayez."}
 } as const;
-function csrf():string{
- if(typeof document==="undefined")return "";
- const pair=document.cookie.split("; ").find(x=>x.startsWith("__Host-synq_ops_csrf="));
- return pair?decodeURIComponent(pair.slice(pair.indexOf("=")+1)):"";
-}
 /** A stored value in words: codes by their name in the chosen language, lists joined, nothing as "Not set". */
 export function settingValueText(value:unknown,lang:Lang,notSet:string):string{
  if(value===null||value===undefined||value==="")return notSet;
@@ -72,12 +68,11 @@ export function SettingProposals({base,lang}:{base:string;lang:Lang}){
   let key=intents.current.get(intent);if(!key){key=uuidV4();intents.current.set(intent,key);}
   setBusy(true);setNotice("");
   try{
-   const r=await fetch(path,{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-    headers:{Accept:"application/json","Content-Type":"application/json","Idempotency-Key":key,"x-synq-ops-csrf":csrf()},body:JSON.stringify(body)});
-   const v=await r.json().catch(()=>null) as {error?:unknown;settings?:Setting[]}|null;
+   // A lost answer is told as such (lib/answer-lost.ts), never as "Nothing was saved"; the kept key makes the next press the same decision.
+   const r=await sendSave<{settings?:Setting[]}>(serviceOf(path),path,{body,key}),v=r.data;
    if(r.ok){intents.current.delete(intent);setNotice(t.done);setNotes(o=>({...o,[s.key]:""}));if(Array.isArray(v?.settings))setSettings(v!.settings!);else await load();}
-   else setNotice(operationsRefusalText(typeof v?.error==="string"?v.error:"status_"+r.status,lang));
-  }catch{setNotice(t.offline);}
+   else setNotice(r.code==="offline"?t.offline:operationsRefusalText(r.code,lang));
+  }
   finally{setBusy(false);}
  };
  const waiting=(settings??[]).filter(s=>s.proposal);

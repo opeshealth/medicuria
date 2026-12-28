@@ -24,8 +24,12 @@ export type Row={key:string;st:string;v:Record<string,string>;title?:string;at?:
  links?:{label:string;href:string}[];
  /** Drawn steps that make no sense for this record, so they are not offered. */
  without?:readonly string[];
+ /** Drawn steps the service takes from this state although the drawing starts them from another one. */
+ also?:readonly string[];
  /** Steps the service says another person takes, and who. */
  decides?:Record<string,Bi>;
+ /** Staff ids the service refuses for a step, because they took an earlier one on this record. */
+ notBy?:Record<string,readonly string[]>;
  /** A change of this record waits for a decision, taken here. */
  change?:boolean;
  /** Kept from an older form that only wrote a note: no service knows this record. */
@@ -72,7 +76,7 @@ const PAGE_OF_SCREEN:Record<string,string>={
  "M30-S01":"terms","M30-S02":"formulary","M30-S03":"rules","M30-S04":"validations","M30-S05":"validations",
  "M37-S01":"notices","M37-S02":"notices","M37-S03":"messages","M37-S04":"delivery",
  "M36-S01":"devices","M36-S05":"devices","M36-S02":"enrolments","M36-S03":"associations","M36-S04":"quarantine",
- "M35-S01":"partners","M35-S02":"apps","M35-S03":"apps","M35-S04":"integration","M35-S05":"mappings","M35-S06":"replay",
+ "M35-S01":"partners","M35-S03":"apps","M35-S02":"apps","M35-S04":"integration","M35-S05":"mappings","M35-S06":"replay",
  "M38-S01":"sync","M38-S02":"sync","M38-S03":"conflicts","M38-S04":"transfers","M38-S05":"interruptions",
  "M40-S01":"health","M40-S02":"incidents","M40-S03":"backups","M40-S07":"backups","M40-S04":"recovery","M40-S05":"recovery",
  "M39-S01":"fleet","M39-S02":"provisioning","M39-S04":"rollout",
@@ -102,7 +106,9 @@ export const bi=(p:readonly [string,string]|undefined,lang:Lang)=>p?p[lang==="en
 export const fieldLabel=(f:FieldDef,lang:Lang,currency?:string|null)=>(lang==="fr"?f.fr:f.en)+(f.money&&currency?" ("+currency+")":"");
 export const actLabel=(a:{en:string;fr:string},lang:Lang)=>lang==="fr"?a.fr:a.en;
 /** Drawn words that would name two different things: "Reset PIN" also stands above, on the staff account, where it does something else. */
-const STEP_WORDS:Record<string,Bi>={"accounts.pin":["Give a recovery code","Donner un code de récupération"]};
+const STEP_WORDS:Record<string,Bi>={"accounts.pin":["Give a recovery code","Donner un code de récupération"],
+ /* The service stops the rollout; no site goes back to the earlier version. */
+ "rollout.back":["Stop the rollout","Arrêter le déploiement"]};
 export const stepLabel=(page:string,a:{id:string;en:string;fr:string},lang:Lang)=>bi(STEP_WORDS[page+"."+a.id],lang)||actLabel(a,lang);
 export const optionPairs=(f:FieldDef,lang:Lang):[string,string][]=>f.opts.split(";").filter(Boolean).map(o=>[o,L2(o,lang)]);
 /** The English half of an option, which is what a service takes ("Nurse|Infirmier" is sent as "Nurse"). */
@@ -124,7 +130,7 @@ export function stateLook(code:string):StateLook{
 export const stateWord=(code:string,lang:Lang)=>{const s=stateLook(code);return lang==="fr"?s.fr:s.en;};
 export const isDone=(st:string)=>SPEC.done.includes(st);
 
-export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>a.from.includes(row.st)&&allowed(a.by,role)&&!row.without?.includes(a.id));
+export const actsFor=(s:ScreenDef,row:Row,role:RoleKey):ActDef[]=>row.fixed?[]:s.acts.filter(a=>(a.from.includes(row.st)||!!row.also?.includes(a.id))&&allowed(a.by,role)&&!row.without?.includes(a.id));
 export const canCreate=(s:ScreenDef,role:RoleKey)=>!!s.create&&allowed(s.create.by,role);
 
 /** What the person must still give before a form can be sent; null when it is complete. */

@@ -34,7 +34,7 @@ test("the database puts the list on the check and never touches the fixed list o
 });
 test("no answer keeps the rows and the typed dose and offers the same step again",()=>{
  const x=read("apps/web/components/nursing/NurseMedicationRound.tsx"),words=read("apps/web/components/nursing/nurse-medication-round-i18n.ts");
- assert.match(x,/if\(!opts\?\.quiet&&!lost&&isRefusalCode\(r\.error\)\)setRefusal/);
+ assert.match(x,/if\(!opts\?\.quiet&&!lost&&isRefusalCode\(r\.error\)&&!stepOnly\(r\.status,r\.error\)\)setRefusal/);
  assert.match(x,/else if\(!r\.ok&&!noAnswer\(r\.status,r\.error\)&&isRefusalCode/);assert.match(x,/else if\(work\)setWorkStale\(true\)/);
  assert.match(x,/lost\.step==="give"\?give\(d\):notGiven\(d,lost\.why,lost\.escalation\)/);assert.match(x,/if\(!r\.ok&&r\.lost\)return askAgain\(d\)/);
  assert.equal([...words.matchAll(/noAnswer:"/g)].length,2);

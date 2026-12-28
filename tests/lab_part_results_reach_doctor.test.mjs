@@ -66,7 +66,7 @@ test("closing a sample: route, reason, both refusals in words, audit and message
 });
 test("the answer of an outside laboratory is on the result pages and stands for its test",()=>{
  assert.match(read(JAVA+"LabResultService.java"),/outsideResults/);assert.match(read(JAVA+"LabSendoutService.java"),/closeTest/);
- for(const p of ["components/dashboards/doctor/drawn/ResultReviewDrawer.tsx","components/consultation/ConsultationOverview.tsx","components/encounters/record-data.ts"])assert.match(read(WEB+p),/"outsideResults"/,p);
+ for(const p of ["components/dashboards/doctor/drawn/ResultReport.tsx","components/consultation/ConsultationOverview.tsx","components/encounters/record-data.ts"])assert.match(read(WEB+p),/"outsideResults"/,p);
  assert.match(read(WEB+"components/lab/drawn/LabAnalyserSendout.tsx"),/testCode:nf\.code/);
 });
 test("a value waiting for the second person is named on consultation and inbox without its value",()=>{

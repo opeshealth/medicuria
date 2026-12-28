@@ -79,7 +79,9 @@ class M31DocumentsContractTest(unittest.TestCase):
         fields = lambda name: set(self.schemas[name]["properties"])
         self.assertEqual(put(self.print, "Map<String,Object> contentView(", "public Map<String,Object> content("), fields("DocumentContent"))
         self.assertEqual(put(self.print, "Map<String,Object> view(", "Map<String,Object> row("), fields("ArchiveRow"))
-        self.assertEqual(fields("ArchiveRow") | {"versions", "prints"}, fields("ArchiveDocument"))
+        document = put(self.print, "Map<String,Object> document(", "return out;")
+        self.assertEqual({"versions", "prints", "printPurposes"}, document)  # printPurposes: the hospital's usual reasons for a print
+        self.assertEqual(fields("ArchiveRow") | document, fields("ArchiveDocument"))
         self.assertEqual(put(self.print, "Map<String,Object> released(", "return out;"), fields("PrintRelease"))
         result = re.search(r"result\(OperationWorkflow\.Item item\)\{(.*?);\n", self.signing, re.S).group(1)
         self.assertEqual({"itemId", "itemVersion", "status", "contentDigest"}, set(re.findall(r'"(\w+)",item\.', result)))

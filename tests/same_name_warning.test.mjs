@@ -32,6 +32,8 @@ test("the warning says the record number and the birth date, or the age, or that
  assert.match(show({number:"11111111",dob:"1980-03-12",age:46},"en"),/Same name as another patient in this list.*No\. 11111111 · born 12 March 1980/);
  assert.match(show({number:"11111111",dob:"1980-03-12",age:46},"fr"),/Même nom qu’un autre patient de cette liste.*N° 11111111 · date de naissance : 12 mars 1980/);
  assert.match(show({number:"22222222",dob:null,age:9},"en"),/No\. 22222222 · 9 years/);assert.match(show({number:"22222222",dob:null,age:1},"fr"),/N° 22222222 · 1 an</);
+ assert.match(show({number:"22222222",dob:null,age:40,ageEstimated:true},"en"),/40 years \(est\.\)</);assert.match(show({number:"22222222",dob:null,age:40,ageEstimated:true},"fr"),/40 ans \(estimé\)</);
+ assert.equal(sameNames([id(1),id(2)],()=>({name:"Synthetic Same",age:40,ageEstimated:true})).get(id(1)).ageEstimated,true,"the estimate reaches the warning");
  assert.match(show({number:"22222222",dob:null,age:null},"en"),/birth date not recorded/);
  assert.equal(show(undefined,"en"),"");
 });

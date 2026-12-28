@@ -411,7 +411,7 @@ async function takeFee(at, s) {
 }
 /** After a payment the receipt opens at the desk, over the list; closing it leaves the cashier ready for the next patient. */
 async function receiptShown(page, s) {
-  const paper = page.locator("#cx-preview");
+  const paper = page.locator("[data-print-preview]");
   await paper.frameLocator("iframe").locator("body").filter({ hasText: is(s.given) }).waitFor({ timeout: 20000 })
     .catch(() => { throw new Error("the money was taken but the receipt with the patient's name is not shown"); });
   await paper.getByRole("button", { name: "Close", exact: true }).click();

@@ -8,6 +8,8 @@
 import {useEffect,useRef,useState,type RefObject} from "react";
 import {ArrowRight,Check,HeartPulse,NotebookText,Pencil,Pill} from "lucide-react";
 import {bff} from "../../lib/clinical-bff";
+import {answerLostText} from "../../lib/clinical/server-message";
+import {mayBeSaved} from "../../lib/answer-lost";
 import {medicationCall} from "../../lib/dose-administration/client";
 import {showTime} from "../../lib/facility-profile";
 import {uuidV4} from "../../lib/uuid";
@@ -79,7 +81,7 @@ export function WardRoundNote({lang,role,wardId,bedId,patientId,encounterId,vita
    const r=await bff("beds","POST","rounds/"+wardId.toLowerCase(),{idempotencyKey:id,body:{commandId:id,bedId,encounterId,roundType:role==="doctor"?"PHYSICIAN_ROUND":"NURSING_HOURLY",
     checkPain:false,checkPosition:false,checkToileting:false,checkPossessions:false,checkIvSite:false,checkSkinFalls:false,painScore:null,news2Score:null,escalationNeeded:false,note:text}});
    if(!live.current)return;
-   if(!r.ok){setMsg({bad:true,text:r.status===401||r.status===403?t.refused:r.status===404||r.status===409?t.moved:t.failed});return;}
+   if(!r.ok){setMsg({bad:true,text:r.status===401||r.status===403?t.refused:r.status===404||r.status===409?t.moved:mayBeSaved({status:r.status,code:r.error})?answerLostText(lang):t.failed});return;}
    draft.current=null;typed.current=false;setNote("");setMsg({bad:false,text:t.saved});setTick(n=>n+1);onSaved?.();
    if(goOn)onNext();
   }catch{if(live.current)setMsg({bad:true,text:t.failed});}

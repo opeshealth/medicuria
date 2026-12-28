@@ -9,6 +9,7 @@ import {triageWord} from "../../../components/triage/TriageCommandPanel";
 import "./triage-review.css";
 import {showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
+import {IfOpen} from "../../../components/app-shell/IfOpen";
 import {Button,PatientBanner,RefreshNotice,WorklistTable,useSafeVisibilityRefresh,type Column,type StateProps} from "../../../components/dashboards/kit";
 import {recordNumber} from "../../../lib/registry/patient-search";
 import {usePatientAllergyStatus} from "../../../lib/allergies/use-patient-allergy";
@@ -111,8 +112,8 @@ export default function TriageReassessmentReview(){
     <Link className="button-secondary" href={`${screenPath("M03-S01")}?${caseQs}`} onClick={handoff(patientId)}><ListOrdered aria-hidden="true"/>{t.toQueue}</Link>
     <Link className="button-secondary" href={`${screenPath("M03-S03")}?${caseQs}`} onClick={handoff(patientId)}><ClipboardCheck aria-hidden="true"/>{t.toAssess}</Link>
     <Link className="button-secondary" href={`${screenPath("M03-S05")}?${caseQs}`} onClick={handoff(patientId)}><MessagesSquare aria-hidden="true"/>{t.toHandover}</Link>
-    <Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link>
-    <Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link>
+    <IfOpen screen="M05-S01"><Link className="button-secondary" href={screenPath("M05-S01")} onClick={handoff(patientId)}><FileText aria-hidden="true"/>{t.toChart}</Link></IfOpen>
+    <IfOpen screen="M04-S04"><Link className="button-secondary" href={screenPath("M04-S04")} onClick={handoff(patientId)}><BedDouble aria-hidden="true"/>{t.toBeds}</Link></IfOpen>
    </nav>
   </>}
   <WorklistTable caption={t.history} columns={columns} rows={records} rowKey={e=>String(e.revision)} state={state}/>

@@ -19,13 +19,13 @@ import {SidePanel} from "./SidePanel";
 import {useLab,rows,s,when,type Row} from "../lab-kit";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {plainCode,asCode} from "../lab-text";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {refusedMessage} from "../../../lib/clinical/server-message";
 import {useFacilityProfile,facilityToday} from "../../../lib/facility-profile";
 import {escalationWords} from "../../../lib/lab/row-words";
 import {nursingCall} from "../../../lib/nursing/client";
 import {canReassign,commandIds,directedTaskRequest,isId} from "../../../lib/nursing/task-direction";
 import {call as hrCall} from "../../../lib/hr/client";
-import {mayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
+import {mayRead,useMayRead,useModuleOn} from "../../../lib/app-shell/viewer-access";
 import {useStaffDirectory} from "../../../lib/hr/staff-directory";
 import {WardPicker} from "../../shared-pickers/pickers";
 import {getRequestUnits,listRequests,type StockRequestSummary} from "../../../lib/stock-requests/api";
@@ -54,7 +54,7 @@ const TASK_KINDS:[string,string,string][]=[["BENCH","Bench work","Travail de pai
 const TASK_STATE:Record<string,[string,string]>={NOT_ASSIGNED:["Not assigned","Non attribuée"],ASSIGNED:["Assigned","Attribuée"],IN_PROGRESS:["In progress","En cours"],DONE:["Done","Terminée"],CANCELLED:["Cancelled","Annulée"]};
 /** Drawn: one list under the tabs, "Assign a task" above it at the right. onTasks gives the rows to the page, for the count on its tab. */
 function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
- const {lang,get,post,busy,t:lt}=useLab();const fr=lang==="fr",i=fr?1:0;
+ const {lang,get,post,busy,t:lt,notSavedText}=useLab();const fr=lang==="fr",i=fr?1:0;
  const directory=useStaffDirectory();
  const [data,setData]=useState<Row|null>(null),[failed,setFailed]=useState(false),[form,setForm]=useState<{task:Row|null}|null>(null),[err,setErr]=useState("");
  const blank={what:"",kind:"BENCH",prio:"ROUTINE",due:"",who:"",note:""};
@@ -70,7 +70,7 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
   const who=v.who?{assigneeId:v.who.toLowerCase()}:{},at=due?{dueAt:due}:{};
   const ok=task?await post("tasks/"+s(task.taskId)+"/assign",{expectedVersion:Number(task.version),...who,...at})
    :await post("tasks",{what:v.what.trim(),taskKind:v.kind,priority:v.prio,...who,...at,...(v.note.trim()?{note:v.note.trim()}:{})});
-  if(ok){setForm(null);void load();}else setErr(lt.notSaved);
+  if(ok){setForm(null);void load();}else setErr(notSavedText());
  };
  const step=async(r:Row,progress:string)=>{if(await post("tasks/"+s(r.taskId)+"/progress",{progress,expectedVersion:Number(r.version)}))void load();};
  const open=(r:Row|null)=>{setV({...blank,who:s(r?.assigneeId)});setErr("");setForm({task:r});};
@@ -103,6 +103,8 @@ function LabTasks({t,onTasks}:{t:LabPageText;onTasks:(tasks:Row[])=>void}){
 // ---------------- Team and tasks ----------------
 export function Team({t}:{t:LabPageText}){
  const {lang,t:lt,confirm}=useLab();
+ // The staff roster page opens only for a job that may read rosters; without it the way there would end on a refusal.
+ const mayRoster=useMayRead("hrRosters");
  const [tab,setTab]=useState<"tasks"|"timetable"|"technicians">("tasks");
  const [tasks,setTasks]=useState<Row[]|null>(null),[tasksFailed,setTasksFailed]=useState<"denied"|"failed"|null>(null);
  // The laboratory's own rows, kept while another tab is open; null until they were read.
@@ -136,7 +138,7 @@ export function Team({t}:{t:LabPageText}){
   if(!req.ok){setAssignErr(lt.checkFields);return;}
   setAssignErr("");setSaved(false);
   const r=await nursingCall("POST",req.route,{commandId:cmds.id("lab-create",req),...req.body});
-  if(!r.ok){setAssignErr(lt.notSaved+" "+serverMessage(r.error,lang));return;}
+  if(!r.ok){setAssignErr(refusedMessage(lt.notSaved+" ",r.error,lang));return;}
   cmds.done("lab-create",req);setSaved(true);setAssigning(false);void loadTasks();
  };
  const input=(id:string,label:string,value:string,onChange:(e:{target:{value:string}})=>void,extra:Record<string,unknown>={})=>
@@ -226,7 +228,7 @@ export function Team({t}:{t:LabPageText}){
   setChangeBusy(true);setChangeErr("");
   const r=await nursingCall("POST","tasks/"+s(changing.taskId).toLowerCase()+"/assign",{commandId:cmds.id("lab-reassign",intent),expectedVersion:Number(changing.version),assigneeId:newPerson.toLowerCase()});
   setChangeBusy(false);
-  if(!r.ok){setChangeErr(lt.notSaved+" "+serverMessage(r.error,lang));if(r.error==="version_conflict")void loadTasks();return;}
+  if(!r.ok){setChangeErr(refusedMessage(lt.notSaved+" ",r.error,lang));if(r.error==="version_conflict")void loadTasks();return;}
   cmds.done("lab-reassign",intent);setChanging(null);setSaved(true);void loadTasks();
  };
  /** One drawn task line: what, who (red while nobody has it), until when, state, and Assign or Change while the task is open. */
@@ -243,7 +245,7 @@ export function Team({t}:{t:LabPageText}){
   if(!draft){setShiftErr(t.teamNoDraft);return;}
   setShiftErr("");setShiftSaved(false);
   const r=await hrCall("POST","rosters/"+s(draft.id)+"/shifts",{body:{templateId:shiftTemplate,staffId:shiftStaff||null,date:shiftDate,overtime:false}});
-  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  if(!r.ok){setShiftErr(refusedMessage(lt.notSaved+" ",r.code,lang));return;}
   setShiftSaved(true);setSettingShift(false);void loadRoster();
  };
  /** Sends the draft roster to the HR service for approval, after a confirmation. */
@@ -251,7 +253,7 @@ export function Team({t}:{t:LabPageText}){
   if(!draft)return;
   if(!await confirm({title:t.sendApproval,message:`${t.title.team}: ${when(draft.periodStart)} – ${when(draft.periodEnd)}`,confirmLabel:t.sendApproval,tone:"primary"}))return;
   const r=await hrCall("POST","rosters/"+s(draft.id)+"/submit",{body:{expectedVersion:Number(draft.version)}});
-  if(!r.ok){setShiftErr(lt.notSaved+" "+serverMessage(r.code,lang));return;}
+  if(!r.ok){setShiftErr(refusedMessage(lt.notSaved+" ",r.code,lang));return;}
   setShiftSaved(true);void loadRoster();
  };
  const technicians=useMemo(()=>{
@@ -353,7 +355,7 @@ export function Team({t}:{t:LabPageText}){
      <button type="button" className={css.chip+" "+css.chipPrimary} disabled={!shiftTemplate||!shiftDate} onClick={()=>void submitShift()}><Check aria-hidden="true"/>{t.teamSaveShift}</button>
      <button type="button" className={css.chip} onClick={()=>setSettingShift(false)}>{t.cancel}</button></div>
    </div>}
-   {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft} <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></p>}
+   {!draft&&!settingShift&&<p className={css.hint}>{t.teamNoDraft}{mayRoster&&<> <Link href="/workforce/hr/roster">{t.teamOpenRoster}</Link></>}</p>}
    {deptFailed?<ReadLine failed reload={()=>void loadRoster()} words={t.teamNoDept}/>
     :!rosterLoaded?<EmptyLine kind="loading">{lt.loading}</EmptyLine>
     :!grid?<EmptyLine>{deptId?t.teamNoRoster:t.teamAskDept}</EmptyLine>
@@ -380,14 +382,14 @@ export function Team({t}:{t:LabPageText}){
 
 /** Drawn row "Who may validate and release results" (lab.resultReleaseRoles, V1178). The service and the database enforce it. */
 function ReleaseRolesRow({t,version,onSaved,now}:{t:LabPageText;version:number;onSaved:()=>void;now:LabSettingsNow}){
- const {lang,post,busy,t:lt}=useLab();const fr=lang==="fr";
+ const {lang,post,busy,t:lt,notSavedText}=useLab();const fr=lang==="fr";
  const inForce=s((now as unknown as Row).resultReleaseRoles);
  const [open,setOpen]=useState(false),[role,setRole]=useState(inForce),[reason,setReason]=useState(""),[err,setErr]=useState("");
  const word=(r:string)=>r==="SUPERVISOR_ONLY"?(fr?"Responsable seulement":"Supervisor only"):fr?"Responsable et techniciens":"Supervisor and technicians";
  const save=async()=>{
   const code=asCode(reason);
   if(!/^[A-Z][A-Z0-9_]{2,63}$/.test(code)){setErr(t.setErrForm);return;}
-  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,resultReleaseRoles:role,reasonCode:code,version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(lt.notSaved);
+  if(await post("lab-settings",{statTurnaroundMinutes:now.statTurnaroundMinutes,qcStopOnFail:now.qcStopOnFail,resultReleaseRoles:role,reasonCode:code,version})){setOpen(false);setReason("");setErr("");onSaved();}else setErr(notSavedText());
  };
  if(!inForce)return null;
  return <div><DrawnRow c="1fr 150px 90px" children={[<><b>{fr?"Qui peut valider et publier les résultats":"Who may validate and release results"}</b><small>{fr?"Personne ne valide un résultat qu’il a saisi":"A person never validates a result they entered"}</small></>,
@@ -539,9 +541,10 @@ export function StockRequests({t}:{t:LabPageText}){
  const {t:lt,lang}=useLab();
  const [tab,setTab]=useState(0),[query,setQuery]=useState("");
  const [list,setList]=useState<StockRequestSummary[]|null>(null),[failed,setFailed]=useState(false);
+ const [asked,setAsked]=useState(0);
  useEffect(()=>{let live=true;
   void listRequests({scope:"mine"}).then(r=>{if(live){setList(r);setFailed(false);}}).catch(()=>{if(live)setFailed(true);});
-  return()=>{live=false;};},[]);
+  return()=>{live=false;};},[asked]);
  // m22.laboratory.mayRequestStock off: no way into a form the service refuses; the earlier requests stay readable.
  const [requestsOff,setRequestsOff]=useState(false),storesOn=useModuleOn("M22");
  useEffect(()=>{let live=true;void getRequestUnits().then(u=>{if(live)setRequestsOff(u.length>0&&u.every(x=>x.requestsOff===true));}).catch(()=>{});return()=>{live=false;};},[]);
@@ -563,7 +566,7 @@ export function StockRequests({t}:{t:LabPageText}){
     onClick={()=>setTab(i)}>{n} ({list?(!statusAt(i)?list.length:list.filter(r=>r.status===statusAt(i)||(statusAt(i)==="DRAFT"&&r.status==="HEAD_APPROVAL")).length):"—"})</button>)}
   </div>
   <div className={css.bar}><input className={css.input+" "+css.inputWide} type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={t.searchRequests} placeholder={t.searchRequests}/></div>
-  {!list?<EmptyLine kind={failed?"failed":"loading"}>{failed?lt.listFailedTitle+" "+t.stockManageNote:lt.loading}</EmptyLine>
+  {!list?<EmptyLine kind={failed?"failed":"loading"} onRetry={failed&&storesOn?()=>{setFailed(false);setAsked(n=>n+1);}:undefined}>{!failed?lt.loading:storesOn?lt.listFailedTitle+". "+t.stockManageNote:lang==="fr"?"Le magasin n’est pas activé dans cet hôpital. L’administrateur peut l’activer.":"The hospital stores are not switched on in this hospital. The administrator can switch them on."}</EmptyLine>
    :shown.length?<div>{shown.map(r=><DrawnRow key={r.requestNo} c="180px 1fr 140px 150px 120px" children={[
     <b key="n">{r.requestNo}<small>{serviceWords(r.unitCode,lang)}</small></b>,
     <span key="w">{when(r.createdAt)}</span>,

@@ -26,6 +26,9 @@ final class AccountStatusReader implements CredentialStore.AccountStatus {
     return new AccountStatusReader(u, n, System.getenv().getOrDefault("MEDICURIA_SIGNIN_IDENTITY_SCREENS_DB_PASSWORD", ""), 3);
   }
 
+  /** Opens the connections to the identity database and reads nothing (SignInMain.wakeDatabase). */
+  void wake() throws java.sql.SQLException { JdbcSource.open(url, user, password, timeoutSeconds).close(); }
+
   @Override public Optional<String> of(UUID cell, UUID userRef) {
     try (var c = JdbcSource.open(url, user, password, timeoutSeconds)) {
       c.setAutoCommit(false);

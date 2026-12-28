@@ -3,7 +3,8 @@
 import {SIGN_IN_AGAIN,useForgetOnNewPerson} from "../../lib/ui/forget-on-new-person";
 import {DateInput} from "../ui/DateInput";
 import {uuidV4} from "../../lib/uuid";
-import {serverMessage,stateLabel} from "../../lib/clinical/server-message";
+import {answerCode} from "../../lib/answer-lost";
+import {refusedMessage,serverMessage,stateLabel} from "../../lib/clinical/server-message";
 import {OutsideShell} from "../app-shell/ShellControls";
 import {screenLabel} from "../../lib/app-shell/workforce-routes.mjs";
 import {usePatientNames} from "../../lib/app-shell/patient-names";
@@ -106,9 +107,9 @@ export function DiagnosisWorkbench(){
    const value=await response.json().catch(()=>null);
    if(scope.current!==requested)return;
    if(response.status===401){setNotice(SIGN_IN_AGAIN[lang]);return;}
-   if(!response.ok){if([403,404].includes(response.status)){clearPrivate();setState("forbidden");}setNotice(t.denied+serverMessage(value?.error||value?.code||"request_failed",lang));return;}
+   if(!response.ok){if([403,404].includes(response.status)){clearPrivate();setState("forbidden");}setNotice(refusedMessage(t.denied,answerCode("diagnoses","POST",route,value?.error||value?.code||(response.status>=500?"diagnoses_unavailable":"request_failed")),lang));return;}
    // Require an object acknowledgement. An uncertain response retains the exact retry identity.
-   if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(t.denied+serverMessage("invalid_response",lang));return;}
+   if(!value||typeof value!=="object"||Array.isArray(value)||(route.startsWith("error/")?value.status!=="ENTERED_IN_ERROR":!uuid.test(value.diagnosisId)||typeof value.replay!=="boolean")){setNotice(refusedMessage(t.denied,"diagnoses_answer_lost",lang));return;}
    retry.current=null;setTried(false);setF(s=>({...s,...emptyFields}));setLoaded(false);setLoadedFor("");
    const refreshed=await load();setNotice(refreshed?t.ok:t.okReload);
   }catch{setNotice(t.unavailable);}

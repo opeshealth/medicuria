@@ -6,6 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {certificateSections,civilBody} from "../apps/web/lib/beds/death-register.ts";
 import {createRequire} from "node:module";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const J="services/clinical-core/src/main/java/org/medicuria/";
@@ -15,7 +16,12 @@ const load=p=>{const m={exports:{}};new Function("module","exports",ts.transpile
 test("every figure of deaths reads the same list, which holds the signed deaths",()=>{
  const m=read(J+"statistics/MortalityArea.java");
  assert.match(read(J+"facility/api/DeathReads.java"),/UNION ALL SELECT tenant_id,facility_id,confirmation_id[^"]*FROM death_confirmations/);
- assert.match(m,/DeathReads\.DEATHS/);
+ // One list for all: confirmed outcomes, signed deaths and the deaths confirmed in the emergency department.
+ assert.match(m,/String DEATHS=DeathReads\.deaths\(EmergencyDeathReads\.confirmed\("DECEASED"\)\);/);
+ assert.match(m,/String EXITS=DeathReads\.exits\(DEATHS\);/);
+ assert.doesNotMatch(m,/FROM (encounter_outcomes|death_confirmations|emergency_case_events)\b/);
+ assert.match(read(J+"facility/api/DeathReads.java"),/FROM encounter_outcomes WHERE outcome='DECEASED' AND status='CONFIRMED'/);
+ assert.match(read(J+"facility/api/DeathReads.java"),/UNION ALL SELECT e\.tenant_id[^"]*FROM \("\+emergency\+"\) e\) z/);
  assert.match(read(J+"facility/api/DeathReads.java"),/NOT "\+DeathMarks\.correctedSince/);
  for(const f of ["TriageArea","MaternityArea","StatRecordsSources"])assert.match(read(J+"statistics/"+f+".java"),/MortalityArea\.DEATHS/,f);
  assert.doesNotMatch(read(J+"statistics/MaternityArea.java"),/FROM encounter_outcomes o/);
@@ -43,7 +49,6 @@ test("an emergency access without a review shift is due after the hospital's hou
  assert.ok(read("services/identity/db/restore-order.txt").includes("break_glass_review_delay_v1.sql"));
 });
 test("the deaths register is read by year and holds the civil registration and the codes",()=>{
- const {civilBody,certificateSections}=load("lib/beds/death-register.ts");
  const empty={declaredOn:"",actNumber:"",registryOffice:"",codeDirect:"",codeDueTo:"",codeUnderlying:""};
  assert.equal(civilBody(empty,0).why,"empty");assert.equal(civilBody({...empty,actNumber:"12"},0).why,"actDay");assert.equal(civilBody({...empty,codeDirect:"??"},0).why,"code");
  assert.deepEqual(civilBody({...empty,declaredOn:"2026-12-20",codeUnderlying:" j18.9 "},1).body,{expectedRevision:1,declaredOn:"2026-12-20",codeUnderlying:"J18.9"});

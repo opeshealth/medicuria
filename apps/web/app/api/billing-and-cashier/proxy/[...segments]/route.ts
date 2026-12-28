@@ -60,7 +60,7 @@ async function proxy(request:NextRequest,context:RouteContext,method:"GET"|"POST
   try{const ins=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"insurance");if(ins.ok&&ins.token&&ins.token.length>=80&&ins.token.length<=16000)headers["X-Medicuria-Insurance-Token"]=ins.token;}
   catch{/* insurance cannot be asked here: billing keeps the share and marks it as not checked */}
  }
- // A printed paper names the cashier: billing reads the staff register with the person's own HR token. Without it the paper keeps a short staff reference.
+ // A printed paper names the cashier: billing reads the staff register with the person's own HR token. Without it the paper says that the name is not available.
  if(method==="POST"&&path.startsWith("print/")&&!path.startsWith("print/templates")){
   try{const hr=await serviceBearer(request.cookies.get(OPS_COOKIE.token)?.value,"hr");if(hr.ok&&hr.token&&hr.token.length>=80&&hr.token.length<=16000)headers["X-Medicuria-Hr-Token"]=hr.token;}
   catch{/* HR is not configured here: the paper is printed all the same */}

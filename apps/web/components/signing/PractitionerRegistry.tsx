@@ -112,7 +112,7 @@ export function PractitionerRegistry(){
  const send=(route:string,fields:(f:FormData)=>Record<string,unknown>|null,withCommand=true)=>(e:FormEvent<HTMLFormElement>)=>{
   e.preventDefault();const form=e.currentTarget,body=fields(new FormData(form));
   if(!body){setNotice(t.failed+t.invalidDate);return;}
-  void run(route+JSON.stringify(body),commandId=>clinical(route,withCommand?{...body,commandId}:body),t.done).then(async ok=>{if(ok){form.reset();setSaved(n=>n+1);}await load();if(selected)await open(selected);});
+  void run(route+JSON.stringify(body),commandId=>clinical(route,withCommand?{...body,commandId}:body,commandId),t.done).then(async ok=>{if(ok){form.reset();setSaved(n=>n+1);}await load();if(selected)await open(selected);});
  };
  const text=(f:FormData,...names:string[])=>Object.fromEntries(names.map(n=>[n,String(f.get(n)??"").trim()]));
  const dated=(f:FormData,base:Record<string,unknown>)=>{

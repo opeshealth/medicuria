@@ -424,6 +424,14 @@ public final class MedicationJdbc extends MedicationSupport {
   */
  public void recheckOthers(TrustedAccessContext a,UUID command,UUID ofPatient,UUID except,Instant now){
   if(!gate.enabled())return;
+  // The person's own act is saved already. With several prescriptions, or a slow content service, this took longer than the web server waits, and a nurse who
+  // recorded a refused dose read that it was not known whether it was saved. So the answer waits a short time only; the assessment goes on by itself.
+  Thread work=Thread.ofVirtual().name("medication-recheck").start(()->recheckNow(a,command,ofPatient,except,now));
+  try{work.join(RECHECK_ANSWER_WAIT);}catch(InterruptedException e){Thread.currentThread().interrupt();}
+ }
+ /** Software timing, not a hospital choice: usually the assessment is done within it, and the page that is read next shows its result. */
+ private static final java.time.Duration RECHECK_ANSWER_WAIT=java.time.Duration.ofSeconds(2);
+ private void recheckNow(TrustedAccessContext a,UUID command,UUID ofPatient,UUID except,Instant now){
   try{
    UUID patient=ofPatient!=null?ofPatient:patientOf(a,except);
    if(outside(a,patient))return;

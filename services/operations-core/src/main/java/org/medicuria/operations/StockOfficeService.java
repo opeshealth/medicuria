@@ -212,6 +212,9 @@ public final class StockOfficeService {
  }
 
  // ---------------------------------------------------------------- M22 overviews (existing balances/ledger)
+ /** The batch of a balance row (alias b), and whether it may still be used by the hospital's date. A batch without an expiry date never expires. */
+ private static final String LOT = " LEFT JOIN medicuria_operations.stock_lots l ON l.cell_id=b.cell_id AND l.facility_id=b.facility_id AND l.item_id=b.item_id AND l.lot_code=b.lot_code";
+ private static final String IN_DATE = "(l.expiry_date IS NULL OR l.expiry_date>=medicuria_operations.hospital_today())";
  /** One row per stock item with summed positions and its reorder level, for the drawn Items page. */
  public List<Map<String,Object>> itemsOverview(OperationWorkflow.Actor a, int limit) { return itemsOverview(a, ListPage.first(limit)); }
  public List<Map<String, Object>> itemsOverview(OperationWorkflow.Actor a, ListPage page) {
@@ -225,7 +228,9 @@ public final class StockOfficeService {
     + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS \"onHand\","
     + "COALESCE((SELECT sum(b.reserved) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS reserved,"
     + "COALESCE((SELECT sum(b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS held,"
-    + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available,"
+    // Expired batches are on the shelf but cannot be given out: they are in onHand and in expiredOnHand, never in available.
+    + "COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b" + LOT + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND " + IN_DATE + "),0) AS available,"
+    + "COALESCE((SELECT sum(b.on_hand) FROM medicuria_operations.stock_balances b" + LOT + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND NOT " + IN_DATE + "),0) AS \"expiredOnHand\","
     // Drawn "Stock in the cold room": the batches on the shelf, the first to expire first. Null for an item that is not cold-chain or has none.
     + "CASE WHEN i.fields->>'coldChain'='true' THEN (SELECT string_agg(y.lot_code,', ' ORDER BY y.expiry NULLS LAST,y.lot_code) FROM (SELECT b.lot_code,min(t.expiry_date) AS expiry"
     + " FROM medicuria_operations.stock_balances b LEFT JOIN medicuria_operations.stock_lots t ON t.cell_id=b.cell_id AND t.facility_id=b.facility_id AND t.item_id=b.item_id AND t.lot_code=b.lot_code"
@@ -245,9 +250,11 @@ public final class StockOfficeService {
     + " AND pl.facility_id=i.facility_id AND pl.stock_item_id=i.id ORDER BY pl.recorded_at DESC LIMIT 1) AS \"lastPriceMinor\","
     + "coalesce(p.lead_time_days,0) AS \"leadTimeDays\",coalesce(p.safety_stock,0) AS \"safetyStock\","
     + "p.minimum_level AS \"minimumLevel\",c.weighted_avg_minor::text AS \"weightedAvgMinor\",c.currency AS \"costCurrency\","
-    + "round(COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
-    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) "
-    + " * COALESCE(c.weighted_avg_minor,0))::text AS \"stockValueMinor\""
+    // As in the report tab "Stock": what is on hand, at the cost of the batch, else the average. Null when nothing on hand has a cost.
+    + "(SELECT round(sum(b.on_hand*" + StockOfficeReadsService.COST + "))::text FROM medicuria_operations.stock_balances b" + StockOfficeReadsService.LOT_COST_JOINS
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND b.on_hand>0 AND c.currency IS NOT NULL) AS \"stockValueMinor\","
+    + "(SELECT count(*) FROM medicuria_operations.stock_balances b" + StockOfficeReadsService.LOT_COST_JOINS
+    + " WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND b.on_hand>0 AND (" + StockOfficeReadsService.COST + " IS NULL OR c.currency IS NULL)) AS \"batchesWithoutCost\""
     + " FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_reorder_levels r"
     + "  ON r.cell_id=i.cell_id AND r.facility_id=i.facility_id AND r.item_id=i.id"
     + " LEFT JOIN medicuria_operations.stock_item_profiles p"
@@ -1670,6 +1677,7 @@ public final class StockOfficeService {
    return out;
   });
  }
+ private static final String COUNT_DAY="(max(c.requested_at) AT TIME ZONE COALESCE(NULLIF(current_setting('medicuria.zone',true),''),current_setting('TimeZone')))::date";
  /** Cycle-count due list: every item with its ABC/VEN class, last counted date, the hospital's days between two counts of its class
   *  (count_frequency_a/b/c_days; an item without a class counts as C) and whether it is due. What is due longest comes first, never counted before all. */
  public List<Map<String,Object>> countPlan(OperationWorkflow.Actor a,int limit){
@@ -1684,6 +1692,9 @@ public final class StockOfficeService {
    +"p.abc_class AS \"abcClass\",p.default_bin AS \"defaultBin\","
    +"(SELECT max(c.requested_at)::text FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
    +" AND c.facility_id=i.facility_id AND c.item_id=i.id) AS \"lastCountedAt\","
+   // The hospital's own day of that count, by the same time zone as hospital_today() (V1327).
+   +"(SELECT ("+COUNT_DAY+")::text FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
+   +" AND c.facility_id=i.facility_id AND c.item_id=i.id) AS \"lastCountedOn\","
    +"EXISTS(SELECT 1 FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id AND c.facility_id=i.facility_id "
    +" AND c.item_id=i.id) AS \"everCounted\","
    +"COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b "
@@ -1691,7 +1702,7 @@ public final class StockOfficeService {
    +"FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_profiles p "
    +" ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id "
    +"WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' "
-   +"ORDER BY COALESCE((SELECT max(c.requested_at)::date FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
+   +"ORDER BY COALESCE((SELECT "+COUNT_DAY+" FROM medicuria_operations.stock_counts c WHERE c.cell_id=i.cell_id "
    +" AND c.facility_id=i.facility_id AND c.item_id=i.id),'-infinity'::date)"
    +"+CASE p.abc_class WHEN 'A' THEN ?::int WHEN 'B' THEN ?::int ELSE ?::int END,p.ven_class NULLS LAST,i.fields->>'sku' LIMIT ?",
    a.cell(),a.facility(),freqA,freqB,freqC,limit);
@@ -1699,7 +1710,7 @@ public final class StockOfficeService {
    for(var row:rows){
     long freq="A".equals(row.get("abcClass"))?freqA:"B".equals(row.get("abcClass"))?freqB:freqC;
     row.put("frequencyDays",freq);
-    Object last=row.get("lastCountedAt");
+    Object last=row.get("lastCountedOn");
     boolean due=true;
     if(last!=null&&last.toString().length()>=10){
      try{java.time.LocalDate lastDay=java.time.LocalDate.parse(last.toString().substring(0,10));
@@ -1892,8 +1903,8 @@ public final class StockOfficeService {
    // Stock value at weighted-average cost (stock_item_costs, V524): on-hand x cost, per category (stockClass, else category).
    // Items out of stock now, and the vital ones by name: counted over every item in use, not over one page of the list.
    String left="WITH s AS(SELECT i.id,COALESCE(NULLIF(i.fields->>'title',''),i.fields->>'sku') AS title,p.ven_class AS ven,"
-    +"COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"
-    +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id),0) AS available"
+    +"COALESCE((SELECT sum(b.on_hand-b.reserved-b.held) FROM medicuria_operations.stock_balances b"+LOT
+    +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id AND "+IN_DATE+"),0) AS available"
     +" FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_profiles p"
     +" ON p.cell_id=i.cell_id AND p.facility_id=i.facility_id AND p.item_id=i.id"
     +" WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM' AND NOT EXISTS("
@@ -1902,20 +1913,19 @@ public final class StockOfficeService {
    out.put("itemsInUse",num(outNow.get("items")));
    out.put("outOfStockItems",num(outNow.get("out")));
    out.put("vitalOut",jdbc.queryForList(left+"SELECT id::text AS \"itemId\",title FROM s WHERE available<=0 AND ven='V' ORDER BY title,id",a.cell(),a.facility()));
+   // One line for each batch on hand, valued as in the report tab "Stock": the cost of the batch, else the average.
    String onHand="SELECT i.id,COALESCE(NULLIF(i.fields->>'stockClass',''),NULLIF(i.fields->>'category',''),'UNCATEGORISED') AS category,"
-    +"c.weighted_avg_minor AS cost,c.currency,(SELECT COALESCE(sum(b.on_hand),0) FROM medicuria_operations.stock_balances b"
-    +" WHERE b.cell_id=i.cell_id AND b.facility_id=i.facility_id AND b.item_id=i.id) AS qty"
-    +" FROM medicuria_operations.items i LEFT JOIN medicuria_operations.stock_item_costs c"
-    +" ON c.cell_id=i.cell_id AND c.facility_id=i.facility_id AND c.item_id=i.id"
-    +" WHERE i.cell_id=? AND i.facility_id=? AND i.module_id='M22' AND i.record_type='STOCK_ITEM'";
-   var val=jdbc.queryForMap("WITH s AS("+onHand+") SELECT round(sum(qty*cost) FILTER(WHERE qty>0 AND cost IS NOT NULL)) AS total,"
-    +"count(*) FILTER(WHERE qty>0 AND cost IS NULL) AS uncosted,count(DISTINCT currency) FILTER(WHERE qty>0 AND cost IS NOT NULL) AS currencies,"
-    +"min(currency) FILTER(WHERE qty>0 AND cost IS NOT NULL) AS currency FROM s",a.cell(),a.facility());
+    +"trim(c.currency) AS currency,CASE WHEN c.currency IS NOT NULL THEN b.on_hand*"+StockOfficeReadsService.COST+" END AS worth"
+    +" FROM medicuria_operations.stock_balances b JOIN medicuria_operations.items i ON i.cell_id=b.cell_id AND i.facility_id=b.facility_id AND i.id=b.item_id"+StockOfficeReadsService.LOT_COST_JOINS
+    +" WHERE b.cell_id=? AND b.facility_id=? AND b.on_hand>0 AND i.module_id='M22' AND i.record_type='STOCK_ITEM'";
+   var val=jdbc.queryForMap("WITH s AS("+onHand+") SELECT round(sum(worth)) AS total,"
+    +"count(DISTINCT id) FILTER(WHERE worth IS NULL) AS uncosted,count(DISTINCT currency) FILTER(WHERE worth IS NOT NULL) AS currencies,"
+    +"min(currency) FILTER(WHERE worth IS NOT NULL) AS currency FROM s",a.cell(),a.facility());
    out.put("stockValueMinor",val.get("total")==null?null:num(val.get("total")));
    out.put("stockValueCurrency",num(val.get("currencies"))==1?val.get("currency"):null);
    out.put("stockValueUncostedItems",num(val.get("uncosted")));
-   out.put("stockValueByCategory",jdbc.queryForList("WITH s AS("+onHand+") SELECT category,round(sum(qty*cost)) AS \"valueMinor\" FROM s"
-    +" WHERE qty>0 AND cost IS NOT NULL GROUP BY category ORDER BY 2 DESC,1",a.cell(),a.facility()));
+   out.put("stockValueByCategory",jdbc.queryForList("WITH s AS("+onHand+") SELECT category,round(sum(worth)) AS \"valueMinor\" FROM s"
+    +" WHERE worth IS NOT NULL GROUP BY category ORDER BY 2 DESC,1",a.cell(),a.facility()));
    return out;
   });
  }

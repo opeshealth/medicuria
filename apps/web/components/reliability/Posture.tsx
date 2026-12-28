@@ -46,7 +46,7 @@ function Body(){
    <h2 id="po-h">{t("po.posture")}</h2>
    {post.phase==="loading"&&!P?<Loading/>:post.phase==="failed"||!P?<FailureView failure={post.failure!} onRetry={post.reload}/>:<>
     <dl className={styles.kv}>
-     <dt>{t("po.overall")}</dt><dd><Badge tone={P.overall==="UNKNOWN"?"neutral":toneFor(P.overall)}>{enumLabel(lang,"posture",P.overall)}</Badge></dd>
+     <dt>{t("po.overall")}</dt><dd><Badge tone={toneFor(P.overall)}>{enumLabel(lang,"posture",P.overall)}</Badge></dd>
      {P.overall==="UNKNOWN"?<><dt>{t("common.details")}</dt><dd>{t("po.noPolicyReason")}</dd></>:<>
       <dt>{t("po.backup")}</dt><dd><Badge tone={toneFor(P.backup?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.backup?.state)}</Badge> {P.backup?.lastVerifiedFullAt?fmtTime(lang,P.backup.lastVerifiedFullAt):t("po.noEvidence")}</dd>
       <dt>{t("po.drill")}</dt><dd><Badge tone={toneFor(P.restoreDrill?.state==="FRESH"?"OK":"STALE")}>{enumLabel(lang,"pstate",P.restoreDrill?.state)}</Badge> {P.restoreDrill?.lastReopenedExerciseAt?fmtTime(lang,P.restoreDrill.lastReopenedExerciseAt):t("po.noEvidence")}</dd>

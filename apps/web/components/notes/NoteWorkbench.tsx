@@ -16,6 +16,9 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {bff,csrfHeader} from "../../lib/clinical-bff";
 import {notSavedMessage,SIGNING_RIGHT_MISSING} from "../consultation/drawer-commands";
 import "./note-workbench.css";
+import {printDocument} from "../print/PrintPreview";
+import {noteTitle} from "../../lib/clinical-documents/note-title";
+import {recordNumber} from "../../lib/registry/patient-search";
 import actions from "../shared-pickers/actions.module.css";
 import {staffName,useStaffNames} from "./use-staff-names";
 import {takeContext,dropContext} from "../../lib/clinical-notes-and-diagnoses/task-context";
@@ -360,6 +363,15 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   ?<div><label>{x.staffId}<input value={reviewer} maxLength={36} disabled={busy} onChange={e=>reviewerChange(e.target.value)}/></label><p>{x.staffUnavailable}</p></div>
   :<label>{x.reviewer}<select value={reviewer} disabled={busy||staff.state==="loading"} onChange={e=>reviewerChange(e.target.value)}><option value="">{x.chooseReviewer}</option>{staff.people.filter(p=>p.practitionerId.toLowerCase()!==note?.author.toLowerCase()).map(p=><option key={p.practitionerId} value={p.practitionerId.toLowerCase()}>{p.displayName}</option>)}</select></label>;
  const retryButton=<button type="button" className={actions.secondary} disabled={busy} onClick={()=>{void load();}}><RefreshCcw className="icon-md" aria-hidden="true"/>{x.retry}</button>;
+ /** The signed note on the hospital's paper, with its patient, its sections and the diagnoses of the visit. */
+ const print=()=>{
+  if(!note)return;
+  const said=(k:string)=>(SECTION_KEYS as readonly string[]).includes(k)?x[k as typeof SECTION_KEYS[number]]:k,order=[...SECTION_KEYS.filter(k=>note.sections[k]!==undefined),...Object.keys(note.sections).filter(k=>!(SECTION_KEYS as readonly string[]).includes(k)).sort()];
+  printDocument({kind:"document",title:noteTitle(note.title,lang),record:{kind:"CLINICAL_NOTE",ref:note.id},warnings:note.confidential?[lang==="fr"?"Confidentiel":"Confidential"]:undefined,
+   subject:[["Patient",patientName(patient)],[lang==="fr"?"N° de dossier":"Hospital number",recordNumber(patient)],[x.status,stateLabel(status,lang)],[x.author,staffName(staff,note.author,lang)]],
+   sections:[...(note.body.trim()?[{type:"text" as const,title:x.body,text:note.body}]:[]),...order.map(k=>({type:"text" as const,title:said(k),text:note.sections[k]||"—"})),
+    ...(screen==="M05-S04"&&active.length?[{type:"table" as const,title:x.diagnoses,columns:[x.dxCode,x.dxDisplay,x.dxCertainty,x.dxRole],rows:active.map(d=>[d.codeSystem+" "+d.code,d.display,stateLabel(d.certainty,lang),stateLabel(d.role,lang)])}]:[])]},lang);
+ };
  return <section className="syn-note" lang={lang} data-real-screen-id={screen}>
   <header><h1>{screenLabel(screen,lang)}</h1>
    <OutsideShell><button type="button" className={actions.secondary} aria-pressed={lang==="fr"} onClick={()=>setLang(lang==="en"?"fr":"en")}><Languages className="icon-md" aria-hidden="true"/>{x.lang}</button></OutsideShell></header>
@@ -384,7 +396,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   </div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
    <div className="syn-note-head">
-    <dl><div><dt>{x.status}</dt><dd><Badge tone={status==="SIGNED"||status==="AMENDED"?"good":undefined}>{stateLabel(status,lang)}</Badge></dd></div><div><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></div></dl>
+    <dl><div><dt>{x.status}</dt><dd><Badge tone={status==="SIGNED"?"good":status==="AMENDED"?"info":undefined}>{stateLabel(status,lang)}</Badge></dd></div><div><dt>{x.author}</dt><dd>{staffName(staff,note.author,lang)}</dd></div></dl>
     {screen==="M05-S02"&&status==="DRAFT"&&<div className="syn-note-actions">
      <Badge tone={editorDirty?"warning":"good"}>{editorDirty?x.unsaved:x.allSaved}</Badge>
      {btn(x.saveAll,()=>{void saveAllDraft();},status==="DRAFT"&&editorDirty,Save,true)}
@@ -422,7 +434,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
     <div className="syn-note-actions">{btn(x.requestReview,()=>{void send("note.request_review",{...nid,reviewerId:reviewer});},status==="DRAFT"&&uuid.test(reviewer)&&!editorDirty,Send)}</div>
     </FormSection>
    </>}
-   {screen!=="M05-S02"&&(status==="SIGNED"||status==="AMENDED")&&<div className="syn-note-actions syn-note-noprint"><button type="button" className={actions.secondary} onClick={()=>window.print()}><Printer className="icon-md" aria-hidden="true"/>{x.print}</button></div>}
+   {screen!=="M05-S02"&&(status==="SIGNED"||status==="AMENDED")&&<div className="syn-note-actions syn-note-noprint"><button type="button" className={actions.secondary} aria-haspopup="dialog" onClick={print}><Printer className="icon-md" aria-hidden="true"/>{x.print}</button></div>}
    {screen!=="M05-S02"&&<><h2>{x.body}</h2><pre className="syn-note-body">{note.body}</pre>
     {Object.keys(note.sections).length>0&&<><h2>{x.sections}</h2>
      {[...SECTION_KEYS.filter(k=>note.sections[k]!==undefined),...Object.keys(note.sections).filter(k=>!(SECTION_KEYS as readonly string[]).includes(k)).sort()].map(k=><div key={k}>

@@ -29,7 +29,8 @@ public final class BloodModels {
   UUID wardReceivedBy,Instant wardReceivedAt,
   /** V1334: reserved on a doctor's signed emergency release, before the group and crossmatch were known. */ boolean emergencyRelease,
   /** Finished transfusions only: until when a reaction can still be reported here. Null while it runs. */ Instant reactionReportUntil,
-  /** The unit is still reserved although blood_reservation_hold_hours have passed. Nothing frees it by itself. */ boolean holdEnded){}
+  /** The unit is still reserved although blood_reservation_hold_hours have passed. Nothing frees it by itself. */ boolean holdEnded,
+  /** V1810: the registry says the patient has died; a person of the blood bank releases the unit. */ boolean patientDeceased){}
  public record UnitView(UUID unitId,String unitRef,String productCode,String groupCode,String state,long version,
   String storageCode,Instant receivedAt,Instant expiresAt,boolean expired,ReservationView reservation,boolean expiringSoon,String originRef,String intakeStorageCode,
   Instant collectedAt,int screeningResults,
@@ -61,7 +62,11 @@ public final class BloodModels {
  public record LabResultView(UUID resultId,String kind,UUID patientRef,String groupCode,UUID unitId,String unitRef,String resultCode,String sampleRef,Instant validUntil,
   UUID recordedBy,Instant recordedAt,String status,UUID decidedBy,Instant decidedAt,String note,UUID revokedBy,Instant revokedAt,String revokeReason,int version,
   /** V1334: recorded and validated by the same person; another person confirms it afterwards (secondCheckedBy). */ boolean singlePerson,UUID secondCheckedBy,Instant secondCheckedAt,
-  /** V1690: the sample is used longer than the hospital's days, and why (null: no reason was sent). */ boolean pastValidity,String pastValidityReason){}
+  /** V1690: the sample is used longer than the hospital's days, and why (null: no reason was sent). */ boolean pastValidity,String pastValidityReason,
+  /** Set when the list was asked for one patient: that patient, also on a result kept under a record merged into it. */ UUID askedPatientRef){
+  LabResultView askedFor(UUID patient){return new LabResultView(resultId,kind,patientRef,groupCode,unitId,unitRef,resultCode,sampleRef,validUntil,recordedBy,recordedAt,status,decidedBy,decidedAt,note,revokedBy,revokedAt,revokeReason,version,
+   singlePerson,secondCheckedBy,secondCheckedAt,pastValidity,pastValidityReason,patient);}
+ }
  /** A unit whose transfusion has an open reaction waiting for a physician review. */
  public record OpenReaction(UUID unitId,String unitRef,String productCode,String groupCode,UUID patientRef,long version,String category,String severity,
   Boolean transfusionStopped,Instant onsetAt,UUID reportedBy,Instant reportedAt){}

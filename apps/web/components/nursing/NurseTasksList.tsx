@@ -15,7 +15,7 @@ import {AlarmClock,Ban,Check,CheckCheck,CircleCheck,ClipboardCheck,Send,UserRoun
 import {WordIcon} from "../ui/WordIcon";
 import {InFrontDialog,Field,StateMessage} from "../dashboards/kit";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
-import {serverMessage} from "../../lib/clinical/server-message";
+import {serverMessage,refusedWith} from "../../lib/clinical/server-message";
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {NURSING_REASONS} from "../../lib/nursing/reason-codes";
@@ -106,7 +106,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
   setBusy(kind+str(task.taskId));setError("");setNotice("");
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/"+kind,{commandId:cmds.id(kind,inputs),expectedVersion:Number(task.version)});
   setBusy("");
-  if(!r.ok){setError(t.refused+say(r.error));if(r.error==="version_conflict")setTick(n=>n+1);return;}
+  if(!r.ok){setError(refusedWith(t.refused,r.error,say(r.error)));if(r.error==="version_conflict")setTick(n=>n+1);return;}
   cmds.done(kind,inputs);setNotice(kind==="accept"?t.acceptedOk:kind==="verify"?t.verifiedOk:t.doneOk);setTick(n=>n+1);onChanged?.();
  };
  const recordNotDone=async()=>{
@@ -115,7 +115,7 @@ export function NurseTasksList({lang,onOpen,onChanged}:{lang:Lang;onOpen?:(task:
   const task=notDone.task,note=notDone.note.trim(),inputs={task:str(task.taskId),version:task.version,reason:notDone.reason,note};
   setNotDone({...notDone,busy:true,error:""});
   const r=await nursingCall("POST","tasks/"+str(task.taskId).toLowerCase()+"/not-done",{commandId:cmds.id("not-done",inputs),expectedVersion:Number(task.version),reasonCode:notDone.reason,...(note?{note}:{})});
-  if(!r.ok){setNotDone(x=>x&&{...x,busy:false,error:t.refused+say(r.error)});if(r.error==="version_conflict")setTick(n=>n+1);return;}
+  if(!r.ok){setNotDone(x=>x&&{...x,busy:false,error:refusedWith(t.refused,r.error,say(r.error))});if(r.error==="version_conflict")setTick(n=>n+1);return;}
   cmds.done("not-done",inputs);setNotDone(null);setNotice(t.notDoneOk);setTick(n=>n+1);onChanged?.();
  };
  const fig=(r:ListRead,n:number)=>r.rows?n:"—";

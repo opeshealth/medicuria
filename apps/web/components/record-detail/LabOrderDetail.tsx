@@ -5,6 +5,7 @@
  * verified, released); nothing is inferred. The one next step opens the existing laboratory screen with the order carried in memory.
  */
 // The drawing's own sheet first, so this page's overrides come after it.
+import {badgeTone} from "../../lib/status-colours";
 import {Dw6} from "../drawn/Dw6";
 import Link from "next/link";
 import {useCallback,useMemo} from "react";
@@ -55,7 +56,7 @@ export function LabOrderDetail({orderId}:{orderId:string}){
  const resultRows=results.kind==="ready"?rows(results.data.results):[];
  const reportRows=reports.kind==="ready"?rows(reports.data.reports):[];
  const status=(code:unknown)=>{const tone:Tone|undefined=code==="VERIFIED"?"good":code==="RECOLLECT_REQUIRED"||code==="REJECTED"||code==="RETURNED"?"warning":code==="CANCELLED"||code==="SUPERSEDED"?undefined:"info";return <Badge tone={tone}>{labStatus(t,lang,code)}</Badge>;};
- const flag=(code:unknown)=>{const v=s(code);return v?<Badge tone={v.startsWith("CRITICAL")?"urgent":v==="NORMAL"?"good":v==="NOT_EVALUATED"?undefined:"warning"}>{labFlag(t,lang,v)}</Badge>:"—";};
+ const flag=(code:unknown)=>{const v=s(code);return v?<Badge tone={v.startsWith("CRITICAL")?"critical":v==="NORMAL"||v==="WITHIN_REFERENCE"?"good":v==="NOT_EVALUATED"?undefined:"warning"}>{labFlag(t,lang,v)}</Badge>:"—";};
  const events:TimelineEvent[]=order?[
   {key:"requested",at:order.requestedAt,title:x.stepRequested,detail:who(order.orderingClinicianId)},
   ...(order.acceptedAt?[{key:"accepted",at:order.acceptedAt,title:x.stepAccepted}]:[]),
@@ -78,7 +79,7 @@ export function LabOrderDetail({orderId}:{orderId:string}){
    <RecordPatient patientId={order.patientId} detail={testNames(order.tests)}/>
    <Facts facts={[
     {label:t.status,value:status(order.status)},
-    {label:t.priority,value:<Badge tone={order.priority==="STAT"?"urgent":order.priority==="ASAP"||order.priority==="URGENT"?"warning":undefined}>{stateLabel(order.priority,lang)}</Badge>},
+    {label:t.priority,value:<Badge tone={badgeTone(order.priority)}>{stateLabel(order.priority,lang)}</Badge>},
     {label:x.tests,value:testNames(order.tests)},
     {label:t.requested,value:when(order.requestedAt)},
     {label:x.clinician,value:who(order.orderingClinicianId)},

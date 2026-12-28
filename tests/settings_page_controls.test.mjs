@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {differs,fieldControl,nameAndWords,numberControl,offMeans,ownField,sizeWords,switchHelp,unitOf} from "../apps/web/lib/facility-configuration/setting-view.ts";
+import {bytesOf,differs,fieldControl,inBytes,megabytes,nameAndWords,numberControl,offMeans,ownField,sizeWords,switchHelp,unitOf} from "../apps/web/lib/facility-configuration/setting-view.ts";
 const all=JSON.parse(readFileSync(new URL("../apps/web/lib/facility-configuration/facility-settings.json",import.meta.url),"utf8"));
 test("the words of the numbers leave the name of the setting",()=>{
  const {name,words}=nameAndWords("Discounts need approval (1 = yes, 0 = no: the cashier decides)");
@@ -38,4 +38,29 @@ test("a switch's help says on and off, and a file size is read in megabytes",()=
  assert.equal(switchHelp("1: the patient goes on. 0: the patient waits.","On","Off"),"On: the patient goes on. Off: the patient waits.");
  for(const s of all)if(s.min===0&&s.max===1&&s.helpEn)assert.doesNotMatch(switchHelp(s.helpEn,"On","Off"),/(^|\s)[01] ?[:=]/,s.key);
  assert.equal(sizeWords("Largest file, in bytes","5242880","en"),"5 MB");assert.equal(sizeWords("Plus gros fichier, en octets","5242880","fr"),"5 Mo");assert.equal(sizeWords("Days","5","en"),"");
+});
+test("a file size is typed in megabytes and sent in whole bytes, and its name does not say bytes",()=>{
+ const sizes=all.filter(s=>s.web.module&&inBytes(s.labelEn));assert.ok(sizes.length>=3);
+ for(const s of sizes){
+  assert.equal(bytesOf(megabytes(String(s.default),"fr")),String(s.default),s.key);assert.equal(bytesOf(megabytes(String(s.max),"en")),String(s.max),s.key);
+  assert.ok(Number(bytesOf(megabytes(String(s.min),"en")))>=s.min,s.key);
+  for(const l of [s.labelEn,s.labelFr]){assert.ok(inBytes(l),s.key);assert.doesNotMatch(nameAndWords(l).name,/bytes|octets|\s,|,$/,s.key);}
+ }
+ assert.equal(megabytes("1572864","fr"),"1,5");assert.equal(bytesOf("1,5"),"1572864");assert.equal(bytesOf(" 1.5 "),"1572864");
+ for(const bad of ["","abc","-1","1.","1 000"])assert.equal(bytesOf(bad),"",bad);
+});
+test("a value no service uses yet is shown without a way to change it, in the control panel and on the pay page",()=>{
+ const text=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8"),unused=all.filter(s=>/\(not in use yet\)/i.test(s.labelEn));
+ assert.deepEqual(unused.map(s=>s.key).sort(),["pay_currency","pay_day_of_month","pay_hours_per_month","payroll_cutoff_day","thirteenth_month_enabled"]);
+ assert.match(text("facility-configuration/SettingsRegister.tsx"),/mayChange=!unused&&changeable\(/);assert.match(text("hr/pay/Misc.tsx"),/live=!NOT_USED\.has\(r\.k\)&&/);
+});
+test("the request for a vehicle at departure can be switched off by the hospital",()=>{
+ const s=all.find(x=>x.key==="handover_requests_transport");
+ assert.equal(s.default,true);assert.equal(s.web.write.fixed.key,s.key);assert.equal(s.web.write.secondPersonFrom,"changesNeedSecond");
+});
+test("the control panel follows the room it has, and its controls are 48px on a phone",()=>{
+ const css=f=>readFileSync(new URL("../apps/web/components/facility-configuration/"+f,import.meta.url),"utf8");
+ assert.match(css("facility-configuration.module.css"),/\.room\{container-type:inline-size/);assert.match(css("facility-configuration.module.css"),/@container \(min-width:900px\)/);
+ assert.match(css("control-panel/Server.module.css"),/@container \(min-width:760px\)/);
+ assert.match(css("control-panel/control-panel.module.css"),/@media\(max-width:767px\)\{\.tabs button,\.sw,\.fl input[^}]*min-height:var\(--control-height-bedside\)/);
 });

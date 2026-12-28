@@ -17,7 +17,7 @@ import {DecideCard,type Case} from "./DecideCard";
 import type {Director} from "./context";
 
 export function approvalsPage(w:Director){
- const {apQ,apTitle,kindWord,askedBy,apSort,apKind,setApKind,apState,moneyText,waiting,key,inbox,decided,tr,askedMore,L,go,decisionPill,mayDecide,role,form_,doc,amt,twoSig,cur,decidedOps,payRunId,
+ const {apQ,apTitle,kindWord,askedBy,apSort,apKind,setApKind,apState,moneyText,waiting,key,inbox,decided,tr,askedMore,L,go,decisionPill,mayDecide,role,form_,doc,amt,twoSig,cur,decidedOps,decidedHr,payRunId,
   payRun,tick,chip,more,setChip,setApQ,setApSort,approvalCols,inboxRows,unreadSources,exportList,personName,decideOpen,askedLink}=w;
  /* Approvals list: local search and sort over the rows already read (drawn "Sort: As listed / By name"). */
  const apView=(all:DRow[])=>{const q=apQ.trim().toLowerCase(),l=apKind?all.filter(x=>x.kind===apKind):all;
@@ -109,7 +109,7 @@ export function approvalsPage(w:Director){
         :[...detailRows(apAny),[tr("Asked by","Par"),askedLink(apAny)],...(apAny.reason?[[tr("Reason","Motif"),String(apAny.reason)]]:[]),
          ...(apAny.note?[[tr("Your note","Votre note"),String(apAny.note)]]:[]),[tr("State","État"),decisionPill(apAny)]] as [string,ReactNode][])]}/>
       :inbox===null||decidedOps===null?<Busy/>
-      :inbox==="denied"||inbox==="unavailable"?<NotConnected why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>
+      :inbox==="denied"||inbox==="unavailable"?<NotConnected title={tr("Not read","Non lu")} why={tr("The approvals inbox could not be read.","La boîte d’approbations n’a pas pu être lue.")}/>
       :<Empty>{tr("This request no longer waits for a decision.","Cette demande n’attend plus de décision.")}</Empty>}
     </Card>
     <DecideCard key={key} open={apCase} back={()=>go("approvals")} next={apNext?()=>go("approvals",String(apNext.id)):undefined}/>
@@ -126,7 +126,7 @@ export function approvalsPage(w:Director){
         [tr("Net to pay","Net à payer"),<b key="n" className="tnum">{big(r.totalNet)}</b>],
         [tr("Previous month net","Net du mois précédent"),
          <span key="p" className="tnum">{prevNet===null?tr("No previous run","Aucune paie précédente"):big(prevNet)}</span>]]}/>;})(payRun)
-      :<NotConnected why={tr("The payroll figures could not be read.","Les chiffres de la paie n’ont pas pu être lus.")}/>}
+      :<NotConnected title={tr("Not read","Non lu")} why={tr("The payroll figures could not be read.","Les chiffres de la paie n’ont pas pu être lus.")}/>}
     </Card>}
     <AttachmentsCard reg="director-approvals" refId={key} tick={tick} lang={L==="fr"?"fr":"en"} personName={personName} onAttach={form_("attach")}/></div>
   </div>
@@ -171,7 +171,9 @@ export function approvalsPage(w:Director){
         :chip==="no"?tr("Nothing refused in the last 30 days.","Rien de refusé ces 30 derniers jours.")
         :tr("No request in this list.","Aucune demande dans cette liste.")}
      </Empty>}
-     {unreadSources}</div>
+     {unreadSources}
+     {[decidedOps,decidedHr].some(x=>x!==null&&!Array.isArray(x))&&<p className="note">{tr("Some of your decisions of the last 30 days could not be read: this list may be shorter.",
+      "Certaines de vos décisions des 30 derniers jours n’ont pas pu être lues : cette liste peut être incomplète.")}</p>}</div>
     <ListTools>{exportList("approvals",approvalCols.slice(0,4),plain)}
      <Btn icon={Printer} label={tr("Print list","Imprimer la liste")} disabled={!rows.length}
       onClick={()=>doc(PAGE.approvals[L],<DocTable head={approvalCols.slice(0,4)} rows={plain}/>)}/></ListTools>

@@ -144,7 +144,7 @@ public class BillingService implements BillingLedgerPort {
  /** Calculated charge at the currently approved tariff price. No active tariff entry => fail closed. */
  public Map<String,Object> capture(Cmd c,Map<String,Object> raw){
   OperationWorkflow.Actor a=c.actor();a.require("m19:capture");
-  Body b=Body.of(raw,"accountId","chargeCode","quantity","sourceKind","sourceRef");
+  Body b=Body.of(raw,"accountId","chargeCode","quantity","sourceKind","sourceRef","notes");
   return core.command(c,BillingCore.fingerprint("charge.capture","body",new TreeMap<>(raw)),()->{
    UUID accountId=b.uuid("accountId");String code=b.code("chargeCode");int qty=b.integer("quantity",1,100000);
    Map<String,Object> acc=account(a,accountId,true);
@@ -171,9 +171,9 @@ public class BillingService implements BillingLedgerPort {
    UUID id=UUID.randomUUID();
    try{
     core.jdbc.update("INSERT INTO medicuria_operations.m19_charges(cell_id,facility_id,charge_id,account_id,charge_code,description,quantity,currency,price_id,unit_price_minor,"+
-     "tax_code,tax_rate_bp,net_minor,tax_minor,source_kind,source_ref,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+     "tax_code,tax_rate_bp,net_minor,tax_minor,source_kind,source_ref,created_by,notes) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
      a.cell(),a.facility(),id,accountId,code,cc.get("description"),qty,cc.get("currency"),price.get("price_id"),unit,taxCode,rate,net,tax,
-     b.code("sourceKind"),b.text("sourceRef",120),a.actor());
+     b.code("sourceKind"),b.text("sourceRef",120),a.actor(),b.optText("notes",240));
    }catch(org.springframework.dao.DuplicateKeyException e){throw BillingException.conflict("charge_already_captured");}
    core.event(c,"CHARGE",id,"CALCULATED",null,"CALCULATED",null,Map.of("netMinor",net,"taxMinor",tax));
    clearance.recalculate(c,accountId);
@@ -328,7 +328,7 @@ public class BillingService implements BillingLedgerPort {
   a.require("m19:read");
   return core.scoped(a,()->core.jdbc.queryForList("SELECT charge_id AS \"chargeId\",charge_code AS \"chargeCode\",description,quantity,currency,unit_price_minor AS \"unitPriceMinor\","+
    "discount_minor AS \"discountMinor\",discount_basis_ref AS \"discountBasisRef\",tax_code AS \"taxCode\",tax_rate_bp AS \"taxRateBp\",net_minor AS \"netMinor\",tax_minor AS \"taxMinor\","+
-   "source_kind AS \"sourceKind\",source_ref AS \"sourceRef\",status,invoice_id AS \"invoiceId\",version,created_at AS \"createdAt\","+
+   "source_kind AS \"sourceKind\",source_ref AS \"sourceRef\",notes,status,invoice_id AS \"invoiceId\",version,created_at AS \"createdAt\","+
    "discount_request_status AS \"discountRequestStatus\",discount_requested_minor AS \"discountRequestedMinor\",discount_request_basis AS \"discountRequestBasis\","+
    "discount_decision_note AS \"discountDecisionNote\",(discount_requested_by=?) AS \"discountRequestedByMe\",(created_by=?) AS \"capturedByMe\" "+
    "FROM medicuria_operations.m19_charges WHERE cell_id=? AND facility_id=? AND account_id=? ORDER BY created_at,charge_id LIMIT 1000",a.actor(),a.actor(),a.cell(),a.facility(),accountId));

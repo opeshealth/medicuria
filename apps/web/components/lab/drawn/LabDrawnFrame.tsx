@@ -15,7 +15,8 @@ import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} 
 import {Clock4,QrCode,RotateCw,X} from "lucide-react";
 import {useShellLanguage} from "../../../lib/app-shell/lang-sync";
 import {useFacilityProfile} from "../../../lib/facility-profile";
-import {serverMessage} from "../../../lib/clinical/server-message";
+import {answerLostText,serverMessage,refusedWith} from "../../../lib/clinical/server-message";
+import {LOST_CODE} from "../../../lib/answer-lost";
 import {bff} from "../../../lib/clinical-bff";
 import {uuidV4} from "../../../lib/uuid";
 import {LabContext,type Lab} from "../lab-kit";
@@ -37,8 +38,8 @@ import {SHELL_SCAN_EVENT} from "../../app-shell/AppShell";
 type Blocked=""|"off"|"setup"|"signin"|"denied";
 type Step={kind:"order";id:string;reject?:boolean;correct?:boolean;bench?:boolean}|{kind:"critical";id:string}|{kind:"patient";id:string}|{kind:"register"}|null;
 /** openOrder options: reject opens the Reject form at once (drawn row button "Reject"), correct the correction form, bench the work on the sample that has arrived. lastId: the id the service gave the last saved command.
- *  setWide: the result report's paper needs the drawn 890px panel. followUp: the drawn switch between the results and the awaited results. */
-type Steps={openOrder:(id:string,open?:{reject?:boolean;correct?:boolean;bench?:boolean})=>void;openScan:()=>void;lastId:()=>string;setWide:(wide:boolean)=>void;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;/** The request panel; the patient (and visit) given here, or handed to this page, is already chosen in it. */openRegister:(who?:{patient:string;encounter?:string|null})=>void;close:()=>void;toast:(m:string)=>void;/** Where the page puts its More button: the end of the heading card. */headSlot:HTMLElement|null;changed:number};
+ *  followUp: the drawn switch between the results and the awaited results. */
+type Steps={openOrder:(id:string,open?:{reject?:boolean;correct?:boolean;bench?:boolean})=>void;openScan:()=>void;lastId:()=>string;followUp:boolean;toggleFollowUp:()=>void;openCritical:(id:string)=>void;openPatient:(id:string)=>void;/** The request panel; the patient (and visit) given here, or handed to this page, is already chosen in it. */openRegister:(who?:{patient:string;encounter?:string|null})=>void;close:()=>void;toast:(m:string)=>void;/** Where the page puts its More button: the end of the heading card. */headSlot:HTMLElement|null;changed:number};
 const StepContext=createContext<Steps|null>(null);
 export function useSteps():Steps{const x=useContext(StepContext);if(!x)throw new Error("Laboratory steps need LabDrawnScreen");return x;}
 
@@ -56,9 +57,9 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  const [busy,setBusy]=useState(false),[blocked,setBlocked]=useState<Blocked>(""),[problem,setProblem]=useState("");
  const notice=useSavedNotice(),toast=notice.say;
  const [step,setStep]=useState<Step>(null),[changed,setChanged]=useState(0);
- const [wide,setWide]=useState(false),[followUp,setFollowUp]=useState(false);
+ const [followUp,setFollowUp]=useState(false);
  const savedId=useRef("");
- const pending=useRef(false),commands=useRef<Record<string,string>>({});
+ const lastLost=useRef(false),pending=useRef(false),commands=useRef<Record<string,string>>({});
  const opened=useRef(false);
  const refuse=useCallback((status:number,error:string)=>{
   if(error==="module_not_authorized"){setBlocked("off");return true;}
@@ -75,17 +76,19 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  },[refuse]);
  const post=useCallback(async(route:string,body:Record<string,unknown>={}):Promise<boolean>=>{
   if(pending.current)return false;
-  pending.current=true;setBusy(true);setProblem("");
+  pending.current=true;lastLost.current=false;setBusy(true);setProblem("");
   const intent=route+" "+JSON.stringify(body),commandId=commands.current[intent]??=uuidV4();
   try{
    const r=await bff<unknown>("lab","POST",route,{body:{commandId,...body},idempotencyKey:commandId});
    if(r.ok||(r.status>0&&r.status<500&&r.status!==401))delete commands.current[intent];
    if(r.ok){const id=(r.data as {id?:unknown}|null)?.id;savedId.current=typeof id==="string"?id.toLowerCase():"";setChanged(n=>n+1);return true;}
+   lastLost.current=LOST_CODE.test(r.error);
    // A refused action is said beside the page; only a refused read closes it.
-   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(t.notSaved+" "+(t.errors[r.error]??serverMessage(r.error,lang)));
+   if((r.status===403&&r.error==="permission_denied")||!refuse(r.status,r.error))setProblem(refusedWith(t.notSaved+" ",r.error,t.errors[r.error]??serverMessage(r.error,lang)));
    return false;
   }finally{pending.current=false;setBusy(false);}
  },[refuse,t,lang]);
+ const notSavedText=useCallback(()=>lastLost.current?answerLostText(lang):t.notSaved,[t,lang]);
  // While a command is being saved, leaving the page is held back so the answer is not lost.
  useEffect(()=>{
   const hold=(event:MouseEvent)=>{if(pending.current&&(event.target as Element|null)?.closest?.("a[href]")){event.preventDefault();event.stopPropagation();}};
@@ -96,12 +99,12 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
  // A drawn confirmation (the drawing has none of its own; a command that cannot be undone still asks once).
  const [ask,setAsk]=useState<{title:string;message:string;ok:string;resolve:(v:boolean)=>void}|null>(null);
  const confirm=useCallback((request:Parameters<Lab["confirm"]>[0])=>new Promise<boolean>(resolve=>setAsk({title:String(request.title??""),message:String(request.message??""),ok:String(request.confirmLabel??""),resolve})),[]);
- const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,confirm]);
+ const lab=useMemo<Lab>(()=>({lang,t,busy,get,post,notSavedText,confirm,openSettings:()=>window.location.assign(LAB_PAGE_ROUTES.settings)}),[lang,t,busy,get,post,notSavedText,confirm]);
  const [scanOpen,setScanOpen]=useState(false),[headSlot,setHeadSlot]=useState<HTMLElement|null>(null);
  // The patient handed to this page by the page before (chart, list, alert). Kept in memory for the request panel, never in the address.
  const handed=useRef<{patient:string;encounter?:string|null}|null>(null);
  const register=useCallback((who?:{patient:string;encounter?:string|null})=>{const known=who??handed.current;if(known)handOffActivePatient(known);setStep({kind:"register"});},[]);
- const steps=useMemo<Steps>(()=>({openOrder:(id,open)=>setStep({kind:"order",id,...open}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,setWide,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
+ const steps=useMemo<Steps>(()=>({openOrder:(id,open)=>setStep({kind:"order",id,...open}),openScan:()=>setScanOpen(true),lastId:()=>savedId.current,followUp,toggleFollowUp:()=>setFollowUp(x=>!x),
   openCritical:id=>setStep({kind:"critical",id}),openPatient:id=>setStep({kind:"patient",id}),
   openRegister:register,close:()=>{setStep(null);setProblem("");},toast,changed,headSlot}),[toast,changed,followUp,headSlot,register]);
  // An order, a critical result or a patient handed over by the dashboard or another page, or an order named in the address, opens once.
@@ -151,7 +154,7 @@ export function LabDrawnScreen({page,start}:{page:LabFlowPage|LabPage;start?:"re
       <p className={pages.hint}>{say("This list belongs to the clinician who ordered the test. It stays empty for an account that may not order tests.","Cette liste est celle du clinicien qui a demandé l’analyse. Elle reste vide pour un compte qui ne peut pas demander d’analyses.")}</p></>
     :page==="samples"?<Samples/>:page==="worklist"?<Worklist/>:<LabDrawnPage page={page}/>}
    {step&&<div ref={stepBox} className={f.veil} onClick={e=>{if(e.target===e.currentTarget)close();}}>
-    <div className={f.box} style={wide?{width:890}:undefined} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
+    <div className={f.box} role="dialog" aria-modal="true" aria-labelledby="lab-step-title">
      <button type="button" className={f.close} aria-label={lang==="fr"?"Fermer":"Close"} onClick={close} autoFocus><X aria-hidden="true"/></button>
      {step.kind==="order"?<OrderPanel key={step.id+changed} id={step.id} problem={problem} reject={step.reject} correct={step.correct} bench={step.bench}/>:step.kind==="critical"?<CriticalPanel key={step.id+changed} id={step.id} problem={problem}/>
       :step.kind==="patient"?<PatientPanel id={step.id}/>:<RegisterPanel problem={problem}/>}

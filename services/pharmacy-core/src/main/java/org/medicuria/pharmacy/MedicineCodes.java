@@ -68,6 +68,13 @@ final class MedicineCodes {
   return out;
  }
 
+ /** Gives what is known under one code of a medicine to every code of the same medicine. The first one given wins, so pass the newest first. */
+ static <T> Map<String,T> spread(List<Entry> list,Map<String,T> newestFirst){
+  Map<String,T> out=new HashMap<>();
+  newestFirst.forEach((code,value)->{for(String c:match(list,code).codes())out.putIfAbsent(c,value);});
+  return out;
+ }
+
  /**
   * The code to save for a medicine a person chose: the id of the entry in force. A product code of two medicines in force is refused.
   * A code the list does not hold, or a list that could not be read, is kept as it came: it is resolved again when the stock is used.

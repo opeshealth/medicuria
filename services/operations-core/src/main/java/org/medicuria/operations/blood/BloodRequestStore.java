@@ -51,7 +51,8 @@ public final class BloodRequestStore {
  }
  public record RequestView(UUID requestId,UUID patientRef,String product,int units,String urgency,BigDecimal haemoglobin,String indication,
   boolean consentRecorded,String status,long version,UUID requestedBy,Instant createdAt,UUID decidedBy,Instant decidedAt,Instant requiredBy,String refusalReason,
-  String emergencyReason,UUID emergencySignedBy,Instant emergencySignedAt,UUID emergencyReviewedBy,Instant emergencyReviewedAt,String emergencyReviewOutcome){}
+  String emergencyReason,UUID emergencySignedBy,Instant emergencySignedAt,UUID emergencyReviewedBy,Instant emergencyReviewedAt,String emergencyReviewOutcome,
+  /** V1810: the registry says the patient has died; the request stands until a person cancels it. */ boolean patientDeceased){}
  /** V630 lifecycle; mirrored by the database guard blood_request_guard. */
  static final Set<String> STATUSES=Set.of("REQUESTED","ACKNOWLEDGED","CROSSMATCHED","RESERVED","ISSUED","CLOSED","CANCELLED","REFUSED");
  static final Map<String,Set<String>> NEXT=Map.of("REQUESTED",Set.of("ACKNOWLEDGED","CROSSMATCHED","RESERVED","CANCELLED","REFUSED"),
@@ -95,9 +96,9 @@ public final class BloodRequestStore {
    rs.getLong("version"),rs.getObject("requested_by",UUID.class),rs.getTimestamp("created_at").toInstant(),rs.getObject("decided_by",UUID.class),
    dec==null?null:dec.toInstant(),by==null?null:by.toInstant(),rs.getString("refusal_reason"),
    rs.getString("emergency_reason"),rs.getObject("emergency_signed_by",UUID.class),signed==null?null:signed.toInstant(),
-   rs.getObject("emergency_reviewed_by",UUID.class),reviewed==null?null:reviewed.toInstant(),rs.getString("emergency_review_outcome"));
+   rs.getObject("emergency_reviewed_by",UUID.class),reviewed==null?null:reviewed.toInstant(),rs.getString("emergency_review_outcome"),rs.getBoolean("patient_deceased"));
  }
- private static final String COLS="request_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,consent_recorded,status,version,requested_by,created_at,decided_by,decided_at,required_by,refusal_reason,"+
+ private static final String COLS="medicuria_operations.patient_is_deceased(cell_id,facility_id,patient_ref::text) AS patient_deceased,request_id,patient_ref,product,units,urgency,haemoglobin_g_dl,indication,consent_recorded,status,version,requested_by,created_at,decided_by,decided_at,required_by,refusal_reason,"+
   released("reason","emergency_reason")+","+released("signed_by","emergency_signed_by")+","+released("signed_at","emergency_signed_at")+","+
   released("reviewed_by","emergency_reviewed_by")+","+released("reviewed_at","emergency_reviewed_at")+","+released("review_outcome","emergency_review_outcome");
  /** One column of the request's emergency release (at most one per request, V1334). */
@@ -334,7 +335,7 @@ public final class BloodRequestStore {
   if(!bank)a.require("m15:request");
   if(status!=null&&!STATUSES.contains(status))throw new WorkflowViolation("invalid_blood_action");
   return scoped(a,()->jdbc.query("SELECT "+COLS+" FROM medicuria_operations.blood_requests WHERE cell_id=? AND facility_id=? "+
-   "AND (? OR requested_by=?) AND (?::uuid IS NULL OR patient_ref=?::uuid) AND (?::text IS NULL OR status=?::text) ORDER BY created_at DESC,request_id DESC LIMIT ? OFFSET ?",
+   "AND (? OR requested_by=?) AND (?::uuid IS NULL OR patient_ref=ANY(medicuria_operations.patient_records(cell_id,facility_id,?::uuid))) AND (?::text IS NULL OR status=?::text) ORDER BY created_at DESC,request_id DESC LIMIT ? OFFSET ?",
    BloodRequestStore::row,a.cell(),a.facility(),bank,a.actor(),patientRef,patientRef,status,status,limit,offset));
  }
 

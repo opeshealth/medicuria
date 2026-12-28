@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.medicuria.safety.HospitalWords;
 import org.medicuria.safety.SafetyPgFixture;
 import org.medicuria.security.TrustedAccessContext;
 import static org.junit.jupiter.api.Assertions.*;
@@ -102,6 +103,23 @@ final class QueueCallsPgIntegrationTest {
   assertNull(calls.patient(patient,start.plusSeconds(31*60)).call());
   db.act(staff,entry,"NO_ANSWER",2,null,start.plusSeconds(20));db.act(staff,entry,"CALL",3,null,start.plusSeconds(30));
   assertEquals(1,SafetyPgFixture.count("SELECT count(*) FROM clinical_outbox WHERE aggregate_type='consultation_call' AND correlation_id=? AND payload->>'shownMinutes'='30'",entry));
+ }
+
+ /** V1621: a word is the hospital's own only on the list it was added to, only while it stands there, and only for that facility. */
+ @Test void theHospitalAddsItsOwnWords() throws Exception {
+  assertFalse(own(staff,"scanReasons","POWER_CUT"),"the list starts empty");
+  var settings=new ConsultationArrivals(f.scoped(staff));
+  var words=List.of(Map.of("code","POWER_CUT","en","Power cut","fr","Coupure de courant"));
+  UUID command=UUID.randomUUID();
+  assertEquals(1,settings.changeOption(staff,command,0,ArrivalOption.SCAN_REASONS,words,"HOSPITAL_POLICY",start).version());
+  assertEquals(1,settings.changeOption(staff,command,0,ArrivalOption.SCAN_REASONS,words,"HOSPITAL_POLICY",start).version(),"the same change again is the same version");
+  assertTrue(own(staff,"scanReasons","POWER_CUT"));assertFalse(own(staff,"newbornCare","POWER_CUT"));assertFalse(own(staff,"scanReasons","POWER"));
+  assertFalse(own(f.who(f.tenant,f.fac2,Set.of("triage:read")),"scanReasons","POWER_CUT"));
+  settings.changeOption(staff,UUID.randomUUID(),1,ArrivalOption.SCAN_REASONS,"","HOSPITAL_POLICY",start);
+  assertFalse(own(staff,"scanReasons","POWER_CUT"),"taken off the list");
+ }
+ private boolean own(TrustedAccessContext a,String list,String code)throws Exception{
+  try(Connection c=f.scoped(a).open()){boolean known=HospitalWords.known(c,a,list,code);c.rollback();return known;}
  }
 
  /** Inserts one call row directly (as the migration owner), the way ConsultationJdbc.act records it, with a ticket number. */

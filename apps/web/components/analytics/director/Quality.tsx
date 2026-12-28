@@ -4,7 +4,7 @@
  */
 import {ArrowRight,Check,Clock,Eye,MessageSquareWarning,Plus,Printer,Send,ShieldAlert,UserCog} from "lucide-react";
 import {StateMessage} from "../../dashboards/kit";
-import {Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,NcTable,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
+import {Btn,Card,Chips,Crumb,DocTable,Empty,Head,Kv,NcTable,NotConnected,Pill,Row,Table,Timeline} from "../../dashboards/dw/dw";
 import {whatOf} from "../../../lib/audit/activity";
 import {INCIDENT_CATEGORIES,incidentNo} from "../../../lib/nursing/incidents";
 import {screenPath} from "../../../lib/app-shell/workforce-routes.mjs";
@@ -90,10 +90,10 @@ export function qualityPage(w:Director){
   run:()=>gov("complaints/"+String(c.complaintId)+"/close",{expectedVersion:c.version}).then(e=>e?refusal(e):reread())});
  const oneNo=one?.number?incidentNo({number:one.number}):tr("Incident","Incident");
  const categoryWord=(code:string)=>INCIDENT_CATEGORIES.find(c=>c.code===code)?.[L]??whatOf(code,L);
- const CPL:Record<string,[string,string,"ok"|"warn"]>={OPEN:["Open","Ouverte","warn"],ASSIGNED:["Assigned","Confiée","warn"],ANSWERED:["Answered","Répondue","ok"],
-  CLOSED:["Closed","Close","ok"]};
+ const CPL:Record<string,[string,string,"ok"|"warn"|"off"]>={OPEN:["Open","Ouverte","warn"],ASSIGNED:["Assigned","Confiée","warn"],ANSWERED:["Answered","Répondue","ok"],
+  CLOSED:["Closed","Close","off"]};
  const cplPill=(c:GovRow)=>{const w=CPL[String(c.state)];
-  return <Pill tone={w?.[2]??"warn"} icon={w?.[2]==="ok"?Check:Clock}>{w?tr(w[0],w[1]):whatOf(String(c.state),L)}</Pill>;};
+  return <Pill tone={w?.[2]??"warn"} icon={w&&w[2]!=="warn"?Check:Clock}>{w?tr(w[0],w[1]):whatOf(String(c.state),L)}</Pill>;};
  const CPL_FROM:Record<string,[string,string]>={PATIENT:["Patient","Patient"],FAMILY:["Family","Famille"],VISITOR:["Visitor","Visiteur"],STAFF:["Staff","Personnel"],
   OTHER:["Other","Autre"]};
  const cplFrom=(c:GovRow)=>{const w=CPL_FROM[String(c.source)];return w?tr(w[0],w[1]):"";};
@@ -114,7 +114,8 @@ export function qualityPage(w:Director){
    {cpl
     ?<><p><b>{String(cpl.subject??"")}</b></p><p>{String(cpl.detail??"")}</p>
      {cpl.assignedTo!=null&&<Kv rows={[[tr("Answered by","Qui répond"),personLink(cpl.assignedTo)]]}/>}</>
-    :complaints===null?<Busy/>:<Empty>{tr("This complaint is not in the list read.","Cette réclamation n’est pas dans la liste lue.")}</Empty>}
+    :complaints===null?<Busy/>:!Array.isArray(complaints)?<NotConnected title={tr("Not read","Non lu")} why={tr("The complaints could not be read.","Les réclamations n’ont pas pu être lues.")}/>
+     :<Empty>{tr("This complaint is not in the list read.","Cette réclamation n’est pas dans la liste lue.")}</Empty>}
   </Card>
   <Card title={tr("Answer","Réponse")} id="qu-ca">
    {cpl?.response?<><p>{String(cpl.response)}</p>{cpl.answeredAt!=null&&<p className="fnote">{showTime(String(cpl.answeredAt))}</p>}</>
@@ -143,7 +144,8 @@ export function qualityPage(w:Director){
      ?<Kv rows={[[tr("Category","Catégorie"),categoryWord(one.category)],[tr("Severity","Gravité"),levelWord(one.severity)],[tr("Place","Lieu"),one.place??"—"],
       [tr("Followed up by","Suivi par"),personLink(one.assigneeId)],[tr("What happened","Faits"),one.description],
       [tr("Done at once","Fait aussitôt"),one.immediateAction??"—"],...detailRows(one)]}/>
-     :incidents===null?<Busy/>:<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}
+     :incidents===null?<Busy/>:!Array.isArray(incidents)?<NotConnected title={tr("Not read","Non lu")} why={tr("The incident list could not be read.","La liste des incidents n’a pas pu être lue.")}/>
+      :<Empty>{tr("This incident is not in the list read.","Cet incident n’est pas dans la liste lue.")}</Empty>}
    </Card>
    <Card title={tr("History","Historique")} id="qu-h">
     <Timeline empty={tr("Nothing recorded.","Rien d’enregistré.")}

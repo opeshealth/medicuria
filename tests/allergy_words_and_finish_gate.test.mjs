@@ -70,24 +70,24 @@ test("bedside, theatre, ward, pharmacy and printed displays say why an allergy s
  assert.match(read("components/nutrition/Worklist.tsx"),/noKnownAllergies===true\?/);
 });
 
-const ok=body=>({status:200,body}),good=(o={})=>({lab:ok({orders:[]}),imaging:ok({items:[]}),critical:ok({notifications:[]}),...o});
+const ok=body=>({status:200,body}),good=(o={})=>({lab:ok({orders:[]}),imaging:ok({items:[]}),critical:ok({notifications:[]}),imagingCritical:ok({items:[]}),...o});
 test("a failed read of orders is never counted as no orders",()=>{
  assert.deepEqual(finishGate(good(),P,E),{phase:"ready",unread:[],tests:0,critical:[]});
- for(const part of ["lab","imaging","critical"])for(const bad of [{status:0,body:null},{status:500,body:{}},{status:403,body:{code:"permission_denied"}},{status:404,body:null},ok(null),ok({}),ok({orders:"x",items:"x",notifications:"x"})]){
+ for(const part of ["lab","imaging","critical","imagingCritical"])for(const bad of [{status:0,body:null},{status:500,body:{}},{status:403,body:{code:"permission_denied"}},{status:404,body:null},ok(null),ok({}),ok({orders:"x",items:"x",notifications:"x"})]){
   const g=finishGate(good({[part]:bad}),P,E);
   assert.equal(g.phase,"failed",part+" "+JSON.stringify(bad));assert.deepEqual(g.unread,[part]);
  }
- assert.deepEqual(finishGate({lab:{status:0},imaging:{status:0},critical:{status:0}},P,E).unread,["lab","imaging","critical"]);
+ assert.deepEqual(finishGate({lab:{status:0},imaging:{status:0},critical:{status:0},imagingCritical:{status:0}},P,E).unread,["lab","imaging","critical","imagingCritical"]);
 });
 test("imaging that the hospital has not switched on is not a failed read; the same answer for critical results is a failed read",()=>{
  const off={status:503,body:{code:"module_not_authorized"}};
- assert.equal(finishGate(good({imaging:off}),P,E).phase,"ready");
+ assert.equal(finishGate(good({imaging:off,imagingCritical:off}),P,E).phase,"ready");
  assert.equal(finishGate(good({critical:off}),P,E).phase,"failed");assert.equal(finishGate(good({lab:off}),P,E).phase,"failed");
 });
 test("the orders of this visit and the open critical results of this patient are counted",()=>{
  const g=finishGate({lab:ok({items:[{encounterId:E.toUpperCase()},{encounterId:null},{encounterId:Q}]}),
   imaging:ok({items:[{patientId:P,encounterId:E},{patientId:Q,encounterId:E},{patientId:P,encounterId:Q}]}),
-  critical:ok({notifications:[{patientId:P,status:"OPEN",resultId:Q,testCode:"ELEC",analyteCode:"K",value:"6.9",unit:"mmol/L"},{patientId:P,status:"ACKNOWLEDGED"},{patientId:Q,status:"OPEN"}]})},P,E);
+  imagingCritical:ok({items:[]}),critical:ok({notifications:[{patientId:P,status:"OPEN",resultId:Q,testCode:"ELEC",analyteCode:"K",value:"6.9",unit:"mmol/L"},{patientId:P,status:"ACKNOWLEDGED"},{patientId:Q,status:"OPEN"}]})},P,E);
  assert.deepEqual(g,{phase:"ready",unread:[],tests:3,critical:[{resultId:Q,words:"K 6.9 mmol/L"}]});
 });
 test("an open critical result is still told when another read failed, and its id is what the finish carries",()=>{
@@ -95,6 +95,13 @@ test("an open critical result is still told when another read failed, and its id
  const g=finishGate(good({lab:{status:500,body:null},critical:ok({notifications:[row]})}),P,E);
  assert.equal(g.phase,"failed");assert.deepEqual(seenResults(g.critical),[Q]);
  assert.deepEqual(seenResults(null),[]);assert.deepEqual(seenResults([{resultId:"",words:""}]),[]);
+});
+test("an open critical imaging finding of this patient is told, and its id is never sent as a laboratory result",()=>{
+ const alert=(o={})=>({alertId:Q,patientId:P.toUpperCase(),status:"OPEN",procedureDisplay:"CT head",...o});
+ const g=finishGate(good({imagingCritical:ok({items:[alert(),alert({patientId:Q}),alert({status:"ACKNOWLEDGED"})]})}),P,E);
+ assert.equal(g.phase,"ready");assert.deepEqual(g.critical.map(r=>r.words),["CT head"]);assert.deepEqual(seenResults(g.critical),[]);
+ // The service sends 200 at most: a full list without this patient is not proof that there is none.
+ assert.deepEqual(finishGate(good({imagingCritical:ok({items:Array(200).fill(alert({patientId:Q}))})}),P,E).unread,["imagingCritical"]);
 });
 test("the chart never stops the doctor on a critical result or a failed read: one tick, recorded with the result",()=>{
  const src=read("components/encounters/EncounterOverview.tsx");
@@ -105,8 +112,8 @@ test("the chart never stops the doctor on a critical result or a failed read: on
 });
 test("the consultation screen names the part that could not be read, in both languages",()=>{
  const src=read("components/encounters/EncounterOverview.tsx");
- assert.ok(src.includes("finishGate({lab,imaging,critical},visit.patient,visit.encounter)"));
- for(const part of ["lab","imaging","critical"])assert.equal(src.split("unread_"+part+":").length,3,part);
+ assert.ok(src.includes("finishGate({lab,imaging,critical,imagingCritical},visit.patient,visit.encounter)"));
+ for(const part of ["lab","imaging","critical","imagingCritical"])assert.equal(src.split("unread_"+part+":").length,3,part);
  assert.match(src,/\{l\} could not be read\. This does not mean there are none/);
 });
 
@@ -129,7 +136,9 @@ test("no page takes its message away with a short timer of its own",()=>{
  assert.deepEqual(short,[]);
 });
 test("screens say Consultation and Not available yet, not Rencontre or Not built yet",()=>{
- const said=sources.filter(f=>/\brencontres?\b|not built yet|pas encore construit/i.test(read(f)));
+ // A stored copy of a bill is recognised by the words its service printed on it; those are read there (two patterns), never said by the page.
+ const words=f=>f==="lib/billing-and-cashier/stored-copy.ts"?read(f).replace("|référence de la rencontre|","|").replace("|référence de la rencontre)$/i",")$/i"):read(f);
+ const said=sources.filter(f=>/\brencontres?\b|not built yet|pas encore construit/i.test(words(f)));
  assert.deepEqual(said,[]);
 });
 

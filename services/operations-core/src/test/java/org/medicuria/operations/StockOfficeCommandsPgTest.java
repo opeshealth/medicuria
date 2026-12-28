@@ -215,7 +215,49 @@ final class StockOfficeCommandsPgTest {
     + " VALUES(?,?,?,?,1,'gauze',1,5000,?,?,'box')", UUID.randomUUID(), cell, facility, req, keeper, item);
   var groups = (List<Map<String, Object>>) c.reorderPreview(actor(keeper, facility, "m22:read")).get("groups");
   assertEquals(1, groups.size());
-  assertEquals(25L * 50L, ((Number) groups.getFirst().get("amountMinor")).longValue());
+  // 25 pieces are missing: one whole box of 100 is bought, as the Reorder page says.
+  assertEquals(100L * 50L, ((Number) groups.getFirst().get("amountMinor")).longValue());
+  var line = ((List<Map<String, Object>>) groups.getFirst().get("items")).getFirst();
+  assertEquals(item.toString(), line.get("stockItemId"));
+  assertEquals(100L, ((Number) line.get("quantity")).longValue()); assertEquals(1L, ((Number) line.get("packs")).longValue());
+  // Once its requisition is sent, the item is already being bought and is not raised a second time.
+  admin().update("UPDATE medicuria_operations.items SET status='SUBMITTED' WHERE id=?", req);
+  var later = c.reorderPreview(actor(keeper, facility, "m22:read"));
+  assertTrue(((List<?>) later.get("groups")).isEmpty());
+  assertEquals("already_being_bought", ((List<Map<String, Object>>) later.get("skipped")).getFirst().get("reason"));
+ }
+
+ /** The Items page, the reorder list and the reports say the same of an expired batch: on the shelf, worth its cost, never available. */
+ @Test @SuppressWarnings("unchecked") void anExpiredBatchIsOnHandButNotAvailableAndIsValuedLikeTheReport() {
+  ready(); var c = commands(); var s = store(); var jdbc = new JdbcTemplate(ds);
+  UUID item = stockItem("EXP-1"); // 5 of batch L1 without an expiry date
+  for (var lot : List.of(Map.entry("L2", -3), Map.entry("L3", 40))) {
+   admin().update("INSERT INTO medicuria_operations.stock_lots(cell_id,facility_id,item_id,lot_code,expiry_date,recorded_by) VALUES(?,?,?,?,(clock_timestamp() AT TIME ZONE ?)::date+?,?)",
+     cell, facility, item, lot.getKey(), TEST_ZONE, lot.getValue(), keeper);
+   admin().update("INSERT INTO medicuria_operations.stock_balances(cell_id,facility_id,item_id,lot_code,bin_code,on_hand,reserved,version) VALUES(?,?,?,?,'B1',10,0,1)",
+     cell, facility, item, lot.getKey());
+  }
+  admin().update("INSERT INTO medicuria_operations.stock_item_costs(cell_id,facility_id,item_id,weighted_avg_minor,currency) VALUES(?,?,?,100,'XAF')", cell, facility, item);
+  var reader = actor(keeper, facility, "m22:read");
+  var row = new StockOfficeService(s, jdbc).itemsOverview(reader, 50).stream().filter(x -> item.toString().equals(x.get("itemId"))).findFirst().orElseThrow();
+  assertEquals(25L, ((Number) row.get("onHand")).longValue());
+  assertEquals(15L, ((Number) row.get("available")).longValue(), "the expired batch cannot be given out");
+  assertEquals(10L, ((Number) row.get("expiredOnHand")).longValue());
+  assertEquals("2500", row.get("stockValueMinor")); assertEquals(0L, ((Number) row.get("batchesWithoutCost")).longValue());
+  var reads = new StockOfficeReadsService(s, jdbc, new ProcurementService(s, jdbc), List.of(), TEST_ZONE);
+  assertEquals(2500L, ((Number) ((List<Map<String, Object>>) reads.report(reader, "stock").get("stockValue")).getFirst().get("valueMinor")).longValue(), "the report says the same");
+  // Only what can be given out counts for the reorder: 15 is below 16.
+  admin().update("INSERT INTO medicuria_operations.stock_reorder_levels(cell_id,facility_id,item_id,reorder_point,reorder_quantity,max_level,updated_by)"
+    + " VALUES(?,?,?,16,20,30,?)", cell, facility, item, keeper);
+  assertEquals(1, ((List<?>) c.reorderPreview(reader).get("skipped")).size());
+  // The bands of the expiry report follow the hospital's limits.
+  assertEquals(List.of("EXPIRED", "DAYS_31_90"), labels(reads.report(reader, "expiry")));
+  admin().update("INSERT INTO medicuria_operations.facility_settings(cell_id,facility_id,module_id,setting_key,value,updated_by) VALUES(?,?,'M22','expiry_report_days','[60,120]'::jsonb,?)", cell, facility, keeper);
+  var chosen = reads.report(reader, "expiry");
+  assertEquals(List.of("EXPIRED", "DAYS_60"), labels(chosen)); assertEquals(List.of(60, 120), chosen.get("bandDays"));
+ }
+ @SuppressWarnings("unchecked") private static List<Object> labels(Map<String, Object> report) {
+  return ((List<Map<String, Object>>) report.get("byExpiry")).stream().map(x -> x.get("label")).toList();
  }
 
  @Test @SuppressWarnings("unchecked") void createRequisitionForAllSkipsItemsWithoutSupplierOrCostCentre() {

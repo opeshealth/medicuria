@@ -26,7 +26,8 @@ try{
  const css=path.join(temporary,"css.cjs");await writeFile(css,'module.exports=function(){return "export default new Proxy({},{get:(_,key)=>String(key)});";};');
  const link=path.join(temporary,"link.js");await writeFile(link,'import React from "react";export default function Link({children,...props}){return <a {...props}>{children}</a>;}');
  const entry=path.join(temporary,"entry.tsx");await writeFile(entry,`import React from "react";import {createRoot} from "react-dom/client";import {Attendance} from ${JSON.stringify(process.env.ATTENDANCE_SOURCE||path.join(root,"apps/web/components/hr/Attendance.tsx"))};import {StaffBadge} from ${JSON.stringify(path.join(root,"apps/web/components/hr/StaffBadge.tsx"))};import {WorkforceAttendance} from ${JSON.stringify(path.join(root,"apps/web/components/hr/WorkforceAttendance.tsx"))};createRoot(document.getElementById("root")).render(<React.StrictMode>{location.search==="?attendance"?<WorkforceAttendance lang="fr"/>:<><Attendance/><StaffBadge lang="en" active id="${A}" number="STAFF01" name="Staff Fixture"/></>}</React.StrictMode>);`);
- await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},module:{rules:[{test:/\.[jt]sx?$/,exclude:/node_modules/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules")],alias:{"next/link":link,react:path.dirname(require.resolve("react/package.json")),"react-dom":path.dirname(require.resolve("react-dom/package.json"))}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
+ // One file: the script is put into the page without an address, so a part loaded later could not be found and the page would stay empty.
+ await new Promise((resolve,reject)=>webpack({mode:"development",entry,output:{path:temporary,filename:"bundle.js"},plugins:[new webpack.optimize.LimitChunkCountPlugin({maxChunks:1})],module:{rules:[{test:/\.[jt]sx?$/,exclude:/node_modules/,use:loader},{test:/\.css$/,use:css}]},resolve:{extensions:[".tsx",".ts",".js"],modules:[path.join(root,"node_modules")],alias:{"next/link":link,react:path.dirname(require.resolve("react/package.json")),"react-dom":path.dirname(require.resolve("react-dom/package.json"))}},devtool:false,performance:{hints:false}},(error,stats)=>error||stats.hasErrors()?reject(error||Error(stats.toString({all:false,errors:true}))):resolve()));
  browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_PATH||"C:/Program Files/Google/Chrome/Application/chrome.exe"});const page=await browser.newPage();page.on("pageerror",e=>errors.push(e.name));
  await page.route("https://attendance.fixture/**",async route=>{
   const req=route.request(),url=new URL(req.url());
@@ -78,6 +79,7 @@ try{
   await route.fulfill({contentType:"text/plain",body:"SYNTHETIC_GATE_PROOF"});
  });
  await page.goto("https://attendance.fixture/");await page.addScriptTag({path:path.join(temporary,"bundle.js")});
+ assert.deepEqual(errors,[],"the page starts without an error");
  if(!process.env.ATTENDANCE_SOURCE){
   // The camera receives pixels from a real QR encoder. The browser's decoder runs unchanged.
   async function cameraImage(url){
@@ -98,9 +100,10 @@ try{
   const image=await page.getByAltText("Staff attendance QR code").getAttribute("src");
   await cameraImage(image);
   await page.getByRole("button",{name:"Print staff ID"}).click();
-  const printed=page.frameLocator('iframe[title="Print staff ID"]');
+  // The badge is laid out inside the frame of the one print preview.
+  const printed=page.frameLocator("[data-print-preview] iframe").locator(".mp-page article.sb");
   assert.equal(await printed.locator("img").getAttribute("src"),image);
-  assert.equal(await printed.locator("article p").last().textContent(),"Staff ID · STAFF01");
+  assert.equal(await printed.locator("p").last().textContent(),"Staff ID · STAFF01");
   // Each part opens in front of the page; it is closed before the next one is opened.
   const part=name=>page.getByRole("button",{name,exact:true}).first();
   const shut=async()=>{for(let i=0;i<4&&await page.locator("dialog[open]").count();i++){await page.locator("dialog[open]").last().getByRole("button",{name:"Close",exact:true}).first().click();await page.waitForTimeout(80);}assert.equal(await page.locator("dialog[open]").count(),0);};
@@ -109,7 +112,8 @@ try{
   await page.getByText("The result is unconfirmed. Retry this crossing.").waitFor();
   assert.equal(await page.evaluate(()=>window.fixtureStream.getTracks()[0].readyState),"ended");
   await page.getByRole("button",{name:"Retry this crossing"}).click();
-  await page.getByText(/Check-in recorded.*Staff ID STAFF01/).waitFor();
+  // The answer of the gate carries the payroll number only, and the page calls it so (lib/hr/staff-number.ts).
+  await page.getByText(/Check-in recorded.*Staff number \(payroll\) STAFF01/).waitFor();
   assert.deepEqual(gatePosts[0],gatePosts[1]);
   assert.deepEqual(gatePosts[0].body,{scan:badge,direction:"IN",proof:"SYNTHETIC_GATE_PROOF"});
   assert.deepEqual(witnessPosts,["a".repeat(64)]);

@@ -15,6 +15,7 @@ import {M24} from "../ui";
 import type {Posts} from "./DepartmentDesk";
 import {facilityCurrencyCode} from "../../../lib/facility-profile";
 import {AMOUNT_WORDS,typedMajor} from "../../../lib/typed-amount";
+import {departmentName,jobTitle} from "../../../lib/service-names";
 import {ownWord} from "../../../lib/hr/own-requests";
 import {col,pick,statusOf} from "../../../lib/hr/people/model";
 import {DwCard,DwEmpty,DwTable} from "../dw/Dw";
@@ -50,12 +51,12 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   return()=>c.abort();
  },[headcount,decidesOwn,p.caps.phase]);
  useEffect(()=>load(),[load]);
- const position=(id:string)=>org?.positions.find(x=>x.id===id)?.title??id.slice(0,8);
+ const position=(id:string)=>jobTitle(org?.positions.find(x=>x.id===id)?.title,lang)??t("Position not shown","Poste non affiché");
  const decide=(path:string,version:number,approve:boolean,title:string,detail:string)=>p.openForm({title,/* The case stays in view while it is decided. */intro:detail,ok:approve?t("Approve","Approuver"):t("Refuse","Refuser"),
   fields:[{k:"note",label:t("Note","Note"),type:"area",req:!approve}],onDone:load,
   run:(v,key)=>call("POST",path,{key,body:{expectedVersion:version,approve,note:(v.note??"").trim()||undefined}})});
  const propose=()=>p.openForm({title:t("Propose a headcount","Proposer un effectif"),ok:t("Save and send","Enregistrer et envoyer"),onDone:load,
-  fields:[{k:"position",label:t("Position","Poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.code} · ${x.title}`] as [string,string])},
+  fields:[{k:"position",label:t("Position","Poste"),type:"select",req:true,opts:(org?.positions??[]).map(x=>[x.id,`${x.code} · ${jobTitle(x.title,lang)}`] as [string,string])},
    {k:"count",label:t("Approved posts","Postes autorisés"),type:"number",req:true},{k:"reason",label:t("Reason","Motif"),type:"area"}],
   run:(v,key)=>call("POST","establishment/proposals",{key,body:{positionId:v.position,plannedHeadcount:Number(v.count),reason:(v.reason??"").trim()||undefined}})});
  const kindLabel=(k:string)=>k==="CONTRACT_END"?t("End of contract","Fin de contrat"):k==="UNIT_CLOSE"?t("Close a unit","Fermeture d’un service"):k;
@@ -66,11 +67,11 @@ export function DecisionsCard({headcount=true}:{headcount?:boolean}){
   ...(plans??[]).map(x=>({key:"h"+x.id,what:t("Headcount","Effectif"),detail:`${position(x.positionId)} · ${x.plannedHeadcount}${x.reason?` · ${x.reason}`:""}`,at:x.proposedAt,
    path:`establishment/proposals/${x.id}/decision`,version:x.version,can:x.canDecide!==false})),
   // The person who named the head cannot confirm it, so it is shown here only to somebody who can.
-  ...posts.filter(d=>d.pendingId&&d.pendingCanDecide).map(d=>({key:"c"+d.pendingId,what:t("Head of department","Chef de service"),detail:`${d.name} · ${d.pendingHeadName??t("Name not shown","Nom non affiché")}`,at:undefined,
+  ...posts.filter(d=>d.pendingId&&d.pendingCanDecide).map(d=>({key:"c"+d.pendingId,what:t("Head of department","Chef de service"),detail:`${departmentName(d.name,lang)} · ${d.pendingHeadName??t("Name not shown","Nom non affiché")}`,at:undefined,
    path:`department-head-changes/${d.pendingId}/decision`,version:d.pendingVersion??1,can:true})),
   ...posts.filter(d=>d.assistantPendingId&&d.assistantPendingCanDecide).map(d=>({key:"a"+d.assistantPendingId,what:d.assistantPendingAction==="END"?t("End of an assistant’s post","Fin de fonction d’un adjoint"):t("Assistant head of department","Adjoint au chef de service"),
-   detail:`${d.name} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
-  ...own.map(x=>({key:"q"+x.id,what:ownWord(x.kind,lang==="fr"),detail:[`${x.familyName} ${x.givenName}`,x.toPosition&&`${x.toPosition}, ${x.toDepartment}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
+   detail:`${departmentName(d.name,lang)} · ${d.assistantPendingName??t("Name not shown","Nom non affiché")}`,at:undefined,path:`department-assistant-changes/${d.assistantPendingId}/decision`,version:d.assistantPendingVersion??1,can:true})),
+  ...own.map(x=>({key:"q"+x.id,what:ownWord(x.kind,lang==="fr"),detail:[`${x.familyName} ${x.givenName}`,x.toPosition&&`${jobTitle(x.toPosition,lang)}, ${departmentName(x.toDepartment,lang)}`,ownTimes(x),x.reason].filter(Boolean).join(" · "),at:x.requestedAt,
    path:`self-requests/${x.id}/decision`,version:x.version,can:x.canDecide!==false,
    // a badge is printed at the staff file, because its code is shown once, to whoever prints it
    }))];

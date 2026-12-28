@@ -1,5 +1,6 @@
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
 import {readHandoffState} from "../triage-handoff.mjs";
+import {consentUnanswered} from "../triage/consent-unanswered.mjs";
 // Triage station home (spec R05, "Triage station / Poste de triage") for work area M03.
 // Every figure comes from the existing M03 facility-queue BFF read (/api/clinical/triage/facility-queue) and its server views.
 // The server decides who is listed and in what order; this file never re-sorts the queue and never invents a clinical rule.
@@ -71,8 +72,9 @@ export function readPhase(status,body){
  if(status<200||status>=300)return {phase:"unavailable"};
  const rows=parseQueue(body);
  if(!rows)return {phase:"unavailable"};
- const more=body.truncated===true;
- return rows.length===0&&!more?{phase:"empty",rows:[],more:false}:{phase:"ready",rows,more};
+ // Patients left out because the consent check gave no answer: the list is then never "empty" and its counts are lower bounds.
+ const unanswered=consentUnanswered(body),more=body.truncated===true||unanswered>0;
+ return rows.length===0&&!more?{phase:"empty",rows:[],more:false}:{phase:"ready",rows,more,...(unanswered?{unanswered}:{})};
 }
 export const hasRows=s=>s?.phase==="ready"||s?.phase==="empty";
 
@@ -99,7 +101,7 @@ export function urgentView(figures){
 
 /** One state per list this job may read, for the all-clear of the alert card (alert-verdict.mjs): rows kept after a failed refresh are not fresh. */
 export function attentionStates(loaded){
- return SOURCE_KEYS.map(k=>loaded[k]).filter(r=>r?.phase!=="denied").map(r=>!r||r.phase==="loading"?"loading":hasRows(r)&&!r.failed?"ok":"unread");
+ return SOURCE_KEYS.map(k=>loaded[k]).filter(r=>r?.phase!=="denied").map(r=>!r||r.phase==="loading"?"loading":hasRows(r)&&!r.failed&&!r.unanswered?"ok":"unread");
 }
 
 /**
@@ -108,15 +110,18 @@ export function attentionStates(loaded){
  */
 export function mergeDepartment(first,later){
  if(!hasRows(first))return first;
- const rows=[...(first.rows??[])],seen=new Set(rows.map(r=>r.caseId));let more=!!first.more,waiting=false;
+ const rows=[...(first.rows??[])],seen=new Set(rows.map(r=>r.caseId));let more=!!first.more,waiting=false,unanswered=first.unanswered??0;
  for(const l of later){
   if(!l){waiting=true;continue;}
   if(!hasRows(l)){more=true;continue;}
   if(l.more)more=true;
+  // Every view counts the same open cases, so the largest number is taken, not the sum.
+  unanswered=Math.max(unanswered,l.unanswered??0);
   for(const r of l.rows??[])if(!seen.has(r.caseId)){seen.add(r.caseId);rows.push(r);}
  }
- if(waiting)return {phase:"ready",rows,more:true,waiting:true};
- return rows.length||more?{phase:"ready",rows,more}:first;
+ const missing=unanswered?{unanswered}:{};
+ if(waiting)return {phase:"ready",rows,more:true,waiting:true,...missing};
+ return rows.length||more?{phase:"ready",rows,more,...missing}:first;
 }
 
 /** Counts by the server's stage, in the canonical stage order; null unless the queue read succeeded. Truncated -> "more". */

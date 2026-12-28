@@ -42,7 +42,7 @@ const TEXT={
 type Entry=Row&{id?:string;entryKey?:string;versionNo?:number;productVersionId?:string;productCode?:string;formulation?:string;route?:string;permittedUse?:string;
  restrictions?:unknown;status?:string;supersedesId?:string|null;authorId?:string;approverId?:string|null;approvedAt?:string|null;decisionNote?:string|null;history?:unknown};
 const SEGMENT=/^[A-Za-z0-9._-]{1,64}$/;
-const STATUS_TONE:Record<string,Tone|undefined>={APPROVED:"good",SUBMITTED:"info",DRAFT:"info",REJECTED:"urgent",WITHDRAWN:"warning",SUPERSEDED:"warning"};
+const STATUS_TONE:Record<string,Tone|undefined>={APPROVED:"good",SUBMITTED:"warning",REJECTED:"urgent"};
 /** Route codes are stored in capitals without spaces; they are shown as words. */
 const words=(v:unknown)=>{const t=s(v).replace(/[_.-]+/g," ").trim().toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):"";};
 const today=()=>facilityToday();
