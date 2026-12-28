@@ -102,14 +102,18 @@ test("contract, migration and hospital settings agree on the two values",()=>{
  const contract=read("contracts/openapi/medicuria-staff-signin-v1.yaml");
  assert.match(contract,/\/internal\/unlock:/);assert.match(contract,/\/internal\/screen-lock-settings:/);
  assert.match(contract,/unlockTries: \{type: integer, minimum: 1, maximum: 10, default: 3\}/);
- assert.match(contract,/idleMinutes: \{type: integer, minimum: 1, maximum: 120, default: 5\}/);
+ assert.match(contract,/idleMinutes: \{type: integer, minimum: 1, maximum: 600, default: 5\}/);
  const sql=read("services/staff-signin/db/migration/V004__screen_lock.sql");
  assert.match(sql,/screen_unlock_tries[^,]*DEFAULT 3[^,]*BETWEEN 1 AND 10/);
  assert.match(sql,/idle_lock_minutes[^,]*DEFAULT 5[^,]*BETWEEN 1 AND 120/);
+ // The owner's decision of 28 December 2026: a hospital may choose up to 10 hours (V446); the service and the table say the same.
+ assert.match(read("services/staff-signin/db/migration/V446__screen_lock_up_to_ten_hours.sql"),/CHECK\(idle_lock_minutes BETWEEN 1 AND 600\)/);
+ assert.match(read("services/staff-signin/src/main/java/org/medicuria/signin/AdminSettingsStore.java"),/case "lock" -> range\(v, 1, 600\);/);
+ assert.match(read("services/staff-signin/src/main/java/org/medicuria/signin/CredentialStore.java"),/idleLockMinutes > 600/);
  const settings=JSON.parse(read("registers/facility-settings.d/screen-lock.json"));
  const by=Object.fromEntries(settings.map(s=>[s.key,s]));
  assert.deepEqual([by["m33.screenLock.unlockTries"].default,by["m33.screenLock.unlockTries"].min,by["m33.screenLock.unlockTries"].max],[3,1,10]);
- assert.deepEqual([by["m33.screenLock.idleMinutes"].default,by["m33.screenLock.idleMinutes"].min,by["m33.screenLock.idleMinutes"].max],[5,1,120]);
+ assert.deepEqual([by["m33.screenLock.idleMinutes"].default,by["m33.screenLock.idleMinutes"].min,by["m33.screenLock.idleMinutes"].max],[5,1,600]);
  const generated=read("apps/web/lib/facility-configuration/facility-settings.json");
  assert.ok(generated.includes("m33.screenLock.unlockTries")&&generated.includes("m33.screenLock.idleMinutes"));
 });

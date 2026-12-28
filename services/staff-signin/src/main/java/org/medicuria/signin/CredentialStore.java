@@ -53,7 +53,7 @@ public final class CredentialStore {
 
   /**
    * @param screenUnlockTries wrong PINs at the lock screen before the person must sign in again (1 to 10)
-   * @param idleLockMinutes minutes without use before the screen locks itself (1 to 120)
+   * @param idleLockMinutes minutes without use before the screen locks itself (1 to 600)
    * @param lockAfter wrong recovery codes before the code is closed. With lockMinutes and adminLockAfter it once paused accounts; no wrong
    *     try does that any more (V439)
    */
@@ -62,7 +62,7 @@ public final class CredentialStore {
       new PinPolicy(pinLength);
       if (lockAfter < 1 || lockMinutes < 1 || adminLockAfter <= lockAfter) throw new IllegalArgumentException("lockAfter and lockMinutes must be at least 1, adminLockAfter above lockAfter");
       if (screenUnlockTries < 1 || screenUnlockTries > 10) throw new IllegalArgumentException("screenUnlockTries must be 1 to 10");
-      if (idleLockMinutes < 1 || idleLockMinutes > 120) throw new IllegalArgumentException("idleLockMinutes must be 1 to 120");
+      if (idleLockMinutes < 1 || idleLockMinutes > 600) throw new IllegalArgumentException("idleLockMinutes must be 1 to 600");
     }
     public Settings(int pinLength, int lockAfter, int lockMinutes, int adminLockAfter, boolean pinSignInEnabled) {
       this(pinLength, lockAfter, lockMinutes, adminLockAfter, pinSignInEnabled, DEFAULT_SCREEN_UNLOCK_TRIES, DEFAULT_IDLE_LOCK);

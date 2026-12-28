@@ -33,6 +33,7 @@ import {DetailPanel} from "../ui/DetailPanel";
 import type {EncounterRow} from "../shared-pickers/pickers";
 import {PatientContextBar,takeHandedPatient} from "../encounters/PatientContext";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
+import {SignOwnDraft} from "./SignOwnDraft";
 import {staffName,useStaffNames} from "../notes/use-staff-names";
 import {MyDocuments} from "./MyDocuments";
 import {documentNo,useDocumentNumbers} from "../../lib/clinical-documents/own-documents";
@@ -419,7 +420,9 @@ export default function ClinicalDocuments({role,pageMore}:{role?:"nurse";pageMor
     <button type="button" className="button-primary" disabled={printed[openPatient]?.loading} onClick={()=>print(d)}><Printer className="icon-md" aria-hidden="true"/>{t.print}</button>
     {printForm(d)&&<a className="button-secondary" href={printForm(d)} target="_blank" rel="noopener"><FileSignature className="icon-md" aria-hidden="true"/>{t.printForm}</a>}
     {d.type==="note"&&d.encounterId&&!ofMerged&&(d.status==="SIGNED"||d.status==="AMENDED"||d.status==="ENTERED_IN_ERROR")&&<PatientTaskLink screen="M05-S05" patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><FileSignature className="icon-md" aria-hidden="true"/>{t.signing}</PatientTaskLink>}
-    {d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
+    {/* The nurse has no note editor page: her draft is signed here (launch test NW1). */}
+    {nurse&&d.type==="note"&&d.encounterId&&!ofMerged&&d.status==="DRAFT"&&<SignOwnDraft key={d.id} patientId={openPatient} encounterId={d.encounterId} noteId={d.id} lang={lang==="fr"?"fr":"en"} onSigned={()=>{setOpened(null);setReload(n=>n+1);}}/>}
+    {!nurse&&d.type==="note"&&d.encounterId&&!ofMerged&&["DRAFT","REVIEW","READY"].includes(d.status)&&<PatientTaskLink screen={d.status==="DRAFT"?"M05-S02":"M05-S04"} patient={openPatient} encounter={d.encounterId} note={d.id} className="button-secondary"><PenLine className="icon-md" aria-hidden="true"/>{d.status==="DRAFT"?t.editor:t.previewSign}</PatientTaskLink>}
     <button type="button" className="button-secondary" disabled title={t.showFrNc} aria-label={t.showFr+". "+t.showFrNc}><ListTree className="icon-md" aria-hidden="true"/>{t.showFr}</button>
     {d.type==="note"&&(d.status==="SIGNED"||d.status==="AMENDED")&&<button type="button" className="button-secondary" onClick={()=>setSending(true)}><Send className="icon-md" aria-hidden="true"/>{t.sendPt}</button>}
    </>}>

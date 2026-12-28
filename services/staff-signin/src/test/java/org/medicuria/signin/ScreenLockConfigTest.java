@@ -25,7 +25,7 @@ class ScreenLockConfigTest {
     assertEquals(3, s.screenUnlockTries());
     assertEquals(5, s.idleLockMinutes());
     assertEquals(10, new CredentialStore.Settings(6, 5, 15, 10, true, 10, 120).screenUnlockTries());
-    for (int[] bad : new int[][] {{0, 5}, {11, 5}, {3, 0}, {3, 121}})
+    for (int[] bad : new int[][] {{0, 5}, {11, 5}, {3, 0}, {3, 601}})
       assertThrows(IllegalArgumentException.class, () -> new CredentialStore.Settings(6, 5, 15, 10, true, bad[0], bad[1]));
   }
 

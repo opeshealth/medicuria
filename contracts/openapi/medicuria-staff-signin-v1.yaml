@@ -145,7 +145,7 @@ paths:
                 required: [unlockTries, idleMinutes]
                 properties:
                   unlockTries: {type: integer, minimum: 1, maximum: 10, default: 3}
-                  idleMinutes: {type: integer, minimum: 1, maximum: 120, default: 5}
+                  idleMinutes: {type: integer, minimum: 1, maximum: 600, default: 5}
                   emergencyAccessPinRecheck: {type: boolean, default: true, description: 'Hospital setting emergency_access_pin_recheck: the M33 emergency access request needs a PIN step-up proof.'}
         '401':
           $ref: '#/components/responses/Unauthorized'
@@ -786,7 +786,7 @@ paths:
                 facility_id: {type: string, format: uuid}
                 command_id: {type: string, format: uuid}
                 reason: {type: string, minLength: 5, maxLength: 300}
-                lock: {type: string, description: 'Screen locks after this many idle minutes, 1 to 120'}
+                lock: {type: string, description: 'Screen locks after this many idle minutes, 1 to 600'}
                 try: {type: string, description: 'Wrong PINs before the account waits, 1 to 20 and below the administrator lock count'}
                 len: {type: string, description: 'PIN length, 6 to 8'}
                 ema: {type: string, description: 'Emergency access minutes, 5 to 1440'}
