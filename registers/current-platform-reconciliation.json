@@ -1,7 +1,7 @@
 {
   "schemaVersion": "medicuria.reconciliation.v1",
-  "generatedAtUtc": "2026-12-27T19:11:58+00:00",
-  "mainShaInspected": "9824367e77b5533cbd73de887cfc1a051cc99c4c",
+  "generatedAtUtc": "2026-12-28T01:32:54+00:00",
+  "mainShaInspected": "199c903a2970c5517f726aeadc56daf36a4decc1",
   "canonical": {
     "plannedModules": 40,
     "canonicalScreens": 261
@@ -21,7 +21,7 @@
     "confirmedUnbuiltModules": null,
     "confirmedFullyBuiltModules": null,
     "clinicallyAcceptedModules": 0,
-    "openPrs": 1
+    "openPrs": 0
   },
   "activeWork": {
     "claude": {
@@ -225,16 +225,7 @@
       "lastCompleted": "Claude MEGA-600 original PR #100 M01 merged 61d93ed36d1ce5c85d607b3cd1361b9d5ff82472 and #102 M02 merged 34c446a5a0e25a3adc9a58cd8cdf4b99a46893b6. Remaining M04/M05/M06/M16 source+PG tests and 14 unknown evidence dossiers PRs #103-106,#108-121 exact blob sources integrated through merged PR #123 51d274f9a797c7beff58f08ee09fb57414cf0454; 10/10 combined CI green after additive PG R001+R002 authorization overlays applied together. All 18 original overlapping PRs closed with explicit source-integrated (not individually merged) comments, all 20 module registers in main. 99/600 Claude author-reported checkpoints, independent review still pending and unknown modules remain UNKNOWN."
     }
   },
-  "openPullRequests": [
-    {
-      "number": 701,
-      "title": "Full profiles, missing buttons, results, previews and report pages",
-      "head": "c70c3c92ef06d978101b9e6d9d7e0daed15e79a4",
-      "branch": "release/owner-order-2026-12-27",
-      "base": "main",
-      "draft": true
-    }
-  ],
+  "openPullRequests": [],
   "modules": [
     {
       "id": "M01",
@@ -310,7 +301,7 @@
     },
     {
       "id": "M04",
-      "codeSignals": 69,
+      "codeSignals": 71,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V024__m04_ward_bed_occupancy.sql",
         "services/clinical-core/db/migration/V040__m04_ward_privilege_admission_consent.sql",
@@ -448,7 +439,7 @@
     },
     {
       "id": "M10",
-      "codeSignals": 73,
+      "codeSignals": 74,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V080__m10_nursing_task_policy.sql",
         "services/clinical-core/db/migration/V081__m10_nursing_care_plans.sql",
@@ -494,7 +485,7 @@
     },
     {
       "id": "M12",
-      "codeSignals": 63,
+      "codeSignals": 66,
       "exampleSourcePaths": [
         "services/clinical-core/db/migration/V100__m12_imaging_configuration.sql",
         "services/clinical-core/db/migration/V101__m12_imaging_requests.sql",
@@ -540,7 +531,7 @@
     },
     {
       "id": "M14",
-      "codeSignals": 34,
+      "codeSignals": 38,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V080__m14_surgery_config_and_audit.sql",
         "services/operations-core/db/migration/V081__m14_theatre_cases.sql",
@@ -563,7 +554,7 @@
     },
     {
       "id": "M15",
-      "codeSignals": 21,
+      "codeSignals": 25,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V090__m15_blood_bank_transfusion.sql",
         "services/operations-core/db/migration/V091__m15_compatibility_authority_fence.sql",
@@ -575,8 +566,8 @@
         "services/operations-core/db/migration/V1690__m15_blood_request_list_and_sample_validity_are_settings.sql",
         "services/operations-core/db/migration/V1691__m15_last_second_person_rules_are_settings.sql",
         "services/operations-core/db/migration/V1780__m14_m15_blood_checks_and_recovery_handover_by_one_person_are_settings.sql",
-        "services/operations-core/db/migration/V210__m15_policy_proposals.sql",
-        "services/operations-core/db/migration/V443__m15_lab_results_and_reaction_detail.sql"
+        "services/operations-core/db/migration/V1810__m14_m15_m25_facts_about_a_patient_record.sql",
+        "services/operations-core/db/migration/V1811__m15_lab_results_of_one_patient.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -655,7 +646,7 @@
     },
     {
       "id": "M19",
-      "codeSignals": 82,
+      "codeSignals": 84,
       "exampleSourcePaths": [
         "apps/web/lib/synthetic-preview/m19-state.mjs",
         "services/clinical-core/db/migration/V1144__m19_charge_capture_keyset_indexes.sql",
@@ -779,7 +770,7 @@
     },
     {
       "id": "M24",
-      "codeSignals": 91,
+      "codeSignals": 93,
       "exampleSourcePaths": [
         "services/audit-relay/config/source-extra/m24.hr.sql",
         "services/hr-payroll-core/db/migration/V001__m24_hr_payroll.sql",
@@ -802,7 +793,7 @@
     },
     {
       "id": "M25",
-      "codeSignals": 16,
+      "codeSignals": 18,
       "exampleSourcePaths": [
         "services/operations-core/db/migration/V017__m25_vehicle_positions.sql",
         "services/operations-core/db/migration/V019__m25_trip_events_costs_responses.sql",
@@ -814,8 +805,8 @@
         "services/operations-core/db/migration/V1700__m25_vehicle_rules_at_every_departure.sql",
         "services/operations-core/db/migration/V1701__m25_trip_delay_by_one_person_is_a_setting.sql",
         "services/operations-core/db/migration/V1704__m23_m25_hold_repair_and_trip_cost_by_one_person_are_settings.sql",
-        "services/operations-core/db/migration/V622__m25_fleet_vehicle_checks_trip_cost_decisions.sql",
-        "services/operations-core/db/migration/V920__m25_drawn_transport_register_cases.sql"
+        "services/operations-core/db/migration/V1810__m14_m15_m25_facts_about_a_patient_record.sql",
+        "services/operations-core/db/migration/V622__m25_fleet_vehicle_checks_trip_cost_decisions.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "engineering_source_claimed_needs_system_acceptance",
@@ -1038,7 +1029,7 @@
     },
     {
       "id": "M35",
-      "codeSignals": 11,
+      "codeSignals": 13,
       "exampleSourcePaths": [
         "services/integration-management-core/db/migration/V001__m35_partner_integration_control.sql",
         "services/integration-management-core/db/migration/V002__m35_immutable_control_transitions.sql",
@@ -1050,7 +1041,8 @@
         "services/integration-management-core/db/migration/V400__m35_facility_partner_types.sql",
         "services/integration-management-core/db/migration/V401__m35_policy_named_roles.sql",
         "services/integration-management-core/db/migration/V402__m35_foreign_key_indexes.sql",
-        "services/integration-management-core/db/migration/V403__m35_developer_app_credential_references.sql"
+        "services/integration-management-core/db/migration/V403__m35_developer_app_credential_references.sql",
+        "services/integration-management-core/db/migration/V404__m35_more_tries_and_a_partner_resumes.sql"
       ],
       "sourceEvidence": "located",
       "implementation": "evidence_review_required",
@@ -1103,7 +1095,7 @@
     },
     {
       "id": "M38",
-      "codeSignals": 74,
+      "codeSignals": 75,
       "exampleSourcePaths": [
         "apps/web/components/offline/Conflicts.tsx",
         "apps/web/components/offline/ConnectionIndicator.tsx",
@@ -1129,7 +1121,7 @@
     },
     {
       "id": "M39",
-      "codeSignals": 83,
+      "codeSignals": 84,
       "exampleSourcePaths": [
         "apps/web/components/fleet/Configuration.tsx",
         "apps/web/components/fleet/Fleet.tsx",
@@ -1155,7 +1147,7 @@
     },
     {
       "id": "M40",
-      "codeSignals": 66,
+      "codeSignals": 68,
       "exampleSourcePaths": [
         "apps/web/components/reliability/BackupRuns.tsx",
         "apps/web/components/reliability/Backups.tsx",
