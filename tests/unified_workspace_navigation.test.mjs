@@ -352,8 +352,6 @@ const DRAWN_9_21=[["R31","9-hr","HR officer"],["R31R","9-hr","HR officer"],["JOB
 // A ward manager is drawn in two drawings: 14 (the wards) and 13 (theatre). The one menu holds both, so theatre's three pages follow the ward pages; the
 // hospital setting theatre_ward_manager_menu can hide them.
 const DRAWN_EXTRA={"14-wards-maternity|Ward manager":["Theatre schedule","Book a procedure","Readiness"],
- // The queue is drawn for the nurse (drawing 3); the triage nurse of the emergency works from it too (launch test, 28 December 2026).
- "10-emergency|Triage nurse":["Triage queue"],
  "15-administration-it|System administrator":["Module competency"],"15-administration-it|Security and privacy officer":["Data erasure requests"],
  "17-insurance-referrals-transport|Transport dispatcher":["Trip costs"],"17-insurance-referrals-transport|Ambulance crew":["Trip costs","Dispatch assignment"],
  "18-support-services-clinics|Dietitian":["Meal substitutions","Kitchen incidents"],"18-support-services-clinics|Kitchen lead":["Meal substitutions","Kitchen incidents"],
