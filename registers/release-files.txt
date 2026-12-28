@@ -1620,3 +1620,4 @@ services/staff-signin/db/undo/U442__director_reviews_emergency_access.sql
 services/staff-signin/db/undo/U443__module_switches.sql
 services/staff-signin/db/undo/U444__pharmacy_witness_jobs_are_a_setting.sql
 services/staff-signin/db/undo/U445__sign_in_tries_and_emergency_access.sql
+services/staff-signin/db/undo/U446__screen_lock_up_to_ten_hours.sql
