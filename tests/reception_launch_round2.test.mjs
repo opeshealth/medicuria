@@ -167,7 +167,15 @@ test("R6: everything that is wrong is said at once, each field is marked, and th
  const said=[...p.host.querySelectorAll("[data-reception-register-wrong] p")].map(e=>e.textContent);
  assert.equal(said.length,6,said.join(" | "));
  for(const want of [/at least one name/,/day\/month\/year/,/Choose the sex/,/phone number in digits/,/document/i,/service/i])assert.ok(said.some(x=>want.test(x)),String(want)+" in "+said.join(" | "));
- assert.deepEqual(invalid(p).sort(),["rx-reg-dob","rx-reg-fn","rx-reg-idt","rx-reg-ph","rx-reg-sex"]);
+ // 28 Dec 2026: the service of the visit is a field like the others: marked, with its words under it (it was only said in the box).
+ assert.deepEqual(invalid(p).sort(),["rx-reg-dob","rx-reg-fn","rx-reg-idt","rx-reg-ph","rx-reg-sex","rx-visit-point"]);
+ // Each message stands under its own field, which is described by it; one line at the top counts them.
+ for(const [id,want] of [["rx-reg-fn",/at least one name/],["rx-reg-sex",/Choose the sex/],["rx-reg-idt",/document/i],["rx-visit-point",/service/i]]){
+  const box=q(p,"#"+id),under=box.closest("label")?.querySelector("[data-reception-field-error]");
+  assert.match(under?.textContent??"",want,id);assert.ok((box.getAttribute("aria-describedby")??"").split(" ").includes(under.id),id+" is described by its message");
+ }
+ assert.match(q(p,"[data-reception-wrong-count]").textContent,/^6 fields need attention$/);
+ assert.ok(q(p,"[data-reception-register-wrong]").compareDocumentPosition(q(p,"#rx-reg-fn"))&4,"the line stands above the first field");
  assert.equal(dom.window.document.activeElement?.id,"rx-reg-fn","the first wrong field of the form");
  assert.equal(q(p,"[data-reception-register-wrong]").getAttribute("role"),"alert");
 });

@@ -1,0 +1,156 @@
+openapi: 3.1.0
+info:
+  title: Medicuria M24 Staff record made by mistake
+  version: 1.0.0
+  description: |
+    A staff record that was made by mistake (a duplicate, the wrong person, a trial entry) is removed. It is never erased: the row stays with
+    who removed it, when and why (`status` `REMOVED`), and no list, picker, roster or count of this service shows it any more. Its staff
+    number and staff ID are never given to anybody else. Its gate badge stops and its sign-in is closed by the order used for a person who
+    leaves.
+
+    **A person with recorded work is not removed.** `409 staff_has_recorded_work` names the groups in `details`; such a person leaves through
+    the leaving case (`POST /staff/{id}/leaving`, medicuria-m24-leaving-v1.yaml) and every record stays. The groups:
+    `EMPLOYMENT` (suspended, left, a dated change applied, a leaving case), `OPEN_REQUEST` (a change waits for a decision), `ACTED` (the
+    account acted in this service), `ATTENDANCE`, `ROSTER`, `LEAVE`, `PAY`, `CONTRACT` (a contract was approved), `DEPARTMENT_ROLE` (head or
+    assistant), `RECORDS` (an entry in a staff register), `STAFF_CARD` (an identity card is active: revoke it first), `SIGN_IN` (somebody
+    signed in with the staff ID) and `SIGN_IN_UNKNOWN` (the sign-in service gave no answer, so nothing is removed).
+
+    **Rules that are never settings.** Nobody removes, proposes or approves the removal of their own record (`decider_is_subject`). The
+    database counts the recorded work again when the record is removed.
+
+    **A hospital setting.** `staff_removal_second_person_required` (0 by default): with 1 the first person proposes (`202`, `PROPOSED`) and
+    another person approves; the database refuses the same person on both.
+
+    **Scope, permissions, retries.** `m24:staff_manage` or `m24:staff_approve` (Human Resources, the hospital director, the administrator who
+    prepares staff records). Hospital scope comes from the verified token and forced row-level security. Every POST needs `Idempotency-Key`; a
+    repeated key returns the first answer. Every change writes its audit record, with the reason, and its outbox row in the same transaction.
+servers:
+- url: /api/v1/hr
+security:
+- bearer: []
+paths:
+  /staff/{id}/removal:
+    parameters: [{$ref: '#/components/parameters/id'}]
+    get:
+      operationId: previewStaffRemoval
+      summary: May this record be removed, and what stands against it (`m24:staff_manage` or `m24:staff_approve`)
+      responses:
+        '200':
+          description: The answer for this record now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removable, own, groups, secondPersonRequired, request, canDecide, staffVersion]
+                properties:
+                  removable: {type: boolean, description: No recorded work and not the caller's own record}
+                  own: {type: boolean}
+                  groups: {type: array, items: {$ref: '#/components/schemas/WorkGroup'}}
+                  secondPersonRequired: {type: boolean}
+                  request: {oneOf: [{$ref: '#/components/schemas/RemovalRequest'}, {type: 'null'}], description: The proposal that waits}
+                  canDecide: {type: boolean, description: A proposal waits and the caller is neither its author nor the person}
+                  staffVersion: {type: integer}
+        default: {$ref: '#/components/responses/Refused'}
+    post:
+      operationId: removeStaffRecord
+      summary: Remove the record, or propose it where a second person is required
+      parameters: [{$ref: '#/components/parameters/key'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion, reason]
+              properties:
+                expectedVersion: {type: integer, description: The `version` of the staff record that was read}
+                reason: {type: string, minLength: 5, maxLength: 500}
+      responses:
+        '200':
+          description: Removed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, staffId, version]
+                properties:
+                  status: {type: string, enum: [REMOVED]}
+                  staffId: {type: string, format: uuid}
+                  version: {type: integer}
+        '202':
+          description: Proposed; another person decides
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, requestId, staffId]
+                properties:
+                  status: {type: string, enum: [PROPOSED]}
+                  requestId: {type: string, format: uuid}
+                  staffId: {type: string, format: uuid}
+        default: {$ref: '#/components/responses/Refused'}
+  /staff-removals/{id}/decision:
+    parameters: [{$ref: '#/components/parameters/id'}, {$ref: '#/components/parameters/key'}]
+    post:
+      operationId: decideStaffRemoval
+      summary: The second person approves or refuses a proposed removal (never its author, never the person)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expectedVersion, approve]
+              properties:
+                expectedVersion: {type: integer, description: The `version` of the proposal}
+                approve: {type: boolean}
+                note: {type: [string, 'null'], maxLength: 300, description: At least 5 letters for a refusal}
+      responses:
+        '200':
+          description: Removed, or refused
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, staffId]
+                properties:
+                  status: {type: string, enum: [REMOVED, REFUSED]}
+                  staffId: {type: string, format: uuid}
+                  requestId: {type: string, format: uuid}
+                  version: {type: integer}
+        default: {$ref: '#/components/responses/Refused'}
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    id: {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    key: {name: Idempotency-Key, in: header, required: true, schema: {type: string, format: uuid}}
+  responses:
+    Refused:
+      description: >-
+        `error` is a code: permission_denied (403), not_found (404; also a record already removed), decider_is_subject (403),
+        approver_must_be_independent (403), stale_version (409), staff_has_recorded_work (409; details: the groups), duplicate_record (409; a
+        proposal already waits), invalid_transition (409), invalid_field (422; details: reason or note), idempotency_key_required,
+        idempotency_collision.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties: {error: {type: string}, details: {type: array, items: {type: string}}}
+  schemas:
+    WorkGroup:
+      type: string
+      enum: [EMPLOYMENT, OPEN_REQUEST, ACTED, ATTENDANCE, ROSTER, LEAVE, PAY, CONTRACT, DEPARTMENT_ROLE, RECORDS, STAFF_CARD, SIGN_IN, SIGN_IN_UNKNOWN]
+    RemovalRequest:
+      type: object
+      required: [id, reason, status, requestedBy, requestedAt, version]
+      properties:
+        id: {type: string, format: uuid}
+        reason: {type: string}
+        status: {type: string, enum: [PROPOSED]}
+        requestedBy: {type: string, format: uuid}
+        requestedAt: {type: string, format: date-time}
+        version: {type: integer}

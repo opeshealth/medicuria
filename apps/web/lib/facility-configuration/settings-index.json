@@ -601,6 +601,7 @@
 {"key":"leaving_access_end_hour","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"leaving_access_end_hour"}}},
 {"key":"leaving_required_steps","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"leaving_required_steps"}}},
 {"key":"leaving_open_work_rule","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"leaving_open_work_rule"}}},
+{"key":"staff_removal_second_person_required","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"staff_removal_second_person_required"}}},
 {"key":"staff_work_phone_in_directory","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"staff_work_phone_in_directory"}}},
 {"key":"recruitment_approver","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"recruitment_approver"}}},
 {"key":"head_leave_approver","module":"M24","web":{"screen":"module","module":{"base":"/api/hr/proxy/facility-settings","key":"head_leave_approver"}}},

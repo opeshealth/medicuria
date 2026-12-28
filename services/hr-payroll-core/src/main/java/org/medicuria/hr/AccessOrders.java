@@ -53,6 +53,8 @@ public class AccessOrders {
    List<Map<String,Object>> r=db.rows("UPDATE medicuria_hr.staff_access_orders SET attempts=attempts+1,next_attempt_at=clock_timestamp()+least(interval '15 minutes',interval '15 seconds'*power(2,least(attempts,6))) "
     +"WHERE id=? AND state='WAITING' AND next_attempt_at<=clock_timestamp() RETURNING action,staff_id",w.id());
    if(r.isEmpty())return Optional.<LeavingService.Order>empty();
+   // The sign-in of a removed record is closed too (V1570): its row is read only here and in the removal itself.
+   if("CLOSE".equals(r.getFirst().get("action")))db.seeRemoved();
    Map<String,Object> s=db.one("SELECT user_ref,staff_id AS sign_in_id FROM medicuria_hr.staff WHERE id=?",r.getFirst().get("staffId"));
    return Optional.of(new LeavingService.Order(w.id(),w.cell(),w.facility(),(String)r.getFirst().get("action"),w.onBehalfOf(),(UUID)s.get("userRef"),(String)s.get("signInId")));
   });

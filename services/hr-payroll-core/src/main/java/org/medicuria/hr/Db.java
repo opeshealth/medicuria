@@ -113,6 +113,8 @@ public class Db {
  void lockAttendance(UUID employee){
   jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?::text,0))",employee.toString());
  }
+ /** Inside the scope: this transaction also reads staff records that were removed (V1570). Only the removal itself and the closing of its sign-in ask for it. */
+ void seeRemoved(){jdbc.queryForObject("SELECT set_config('medicuria.hr_removed','on',true)",String.class);}
  Object decode(String s){return json.readValue(s,Object.class);}
  static String sha(String text){
   try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));}

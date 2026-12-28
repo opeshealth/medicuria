@@ -243,7 +243,7 @@ export function Backups({locale}:PanelProps){
   <Card icon={History} title={tr("Last backups","Dernières sauvegardes")}>
    {list.phase==="failed"&&list.failure?<Failed failure={list.failure} locale={locale} retry={list.reload}/>:!list.data?<StateMessage kind="loading" lang={locale} message={tr("Reading the backups…","Lecture des sauvegardes…")}/>:
     list.data.items.length===0?<StateMessage kind="empty" lang={locale} message={tr("No backup has been made yet.","Aucune sauvegarde n’a encore été faite.")}/>:<div className={own.wrap}>
-    <table className={own.table}>
+    <table className={"list-rows "+own.table}>
      <thead><tr><th scope="col">{tr("When","Quand")}</th><th scope="col">{tr("What","Quoi")}</th><th scope="col">{tr("Size","Taille")}</th><th scope="col">{tr("Checked","Vérifiée")}</th></tr></thead>
      <tbody>{list.data.items.map(r=><tr key={r.id}>
       <td data-l={tr("When","Quand")}>{showTime(r.finishedAt)}</td>

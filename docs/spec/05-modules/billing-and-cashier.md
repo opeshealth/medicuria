@@ -221,3 +221,5 @@ How settings work: [configuration](../04-configuration.md).
 | Module code | M19 |
 | Switch | On. Off only with `MEDICURIA_M19_ENABLED=false` |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m19-batch-cost-v1.yaml`, `medicuria-operations-m19-billing-v1.json`, `medicuria-operations-m19-pharmacy-cover-v1.yaml` |
+
+- 28 December 2026 (written, not checked): each row of the cashier desk has a filled "Take payment" button that opens the patient's bills.

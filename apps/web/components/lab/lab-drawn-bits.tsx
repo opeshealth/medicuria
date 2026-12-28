@@ -22,7 +22,7 @@ export function DrawnRow({c,children}:{c:string;children:ReactNode[]}){
 }
 /** A drawn table in its white box. `note`: what stands under the head while there is no row (an EmptyLine or ReadLine with `inside`). */
 export function DrawnTable({label,head,children,note}:{label:string;head:ReactNode[];children?:ReactNode;note?:ReactNode}){
- return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table>{note}</div>;
+ return <div className={css.box} tabIndex={0} role="region" aria-label={label}><table className={"list-look "+css.table} aria-label={label}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{h}</th>)}</tr></thead><tbody>{children}</tbody></table>{note}</div>;
 }
 const LINE_ICON={empty:Inbox,loading:Clock3,failed:TriangleAlert,denied:Lock};
 /** A list with nothing to show: its own white card with an icon and the words; `inside` a drawn table or card it has no border of its own.

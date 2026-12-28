@@ -461,7 +461,7 @@ export default function ObservationCapture({embedded}:{embedded?:EmbeddedVitals}
    {listPhase==="ready"&&listed.length===0&&<StateMessage kind="empty" message={x.listEmpty} lang={lang}/>}
    <div role="status" aria-live="polite" data-list-status={listPhase}>{listPhase==="ready"&&listed.length>0&&listMore?x.listMore:""}</div>
    {listed.length>0&&<ListTools lang={lang} query={listQuery} onQuery={setListQuery} shown={shownList.length} total={listed.length}/>}
-   {listed.length>0&&<div className={"syn-m06-scroll "+listIn}><table><thead><tr><th scope="col">{x.measure}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.meaning}</th></tr></thead>
+   {listed.length>0&&<div className={"syn-m06-scroll "+listIn}><table className="list-rows"><thead><tr><th scope="col">{x.measure}</th><th scope="col">{x.value}</th><th scope="col">{x.unit}</th><th scope="col">{x.at}</th><th scope="col">{x.status}</th><th scope="col">{x.meaning}</th></tr></thead>
     <tbody>{shownList.map(o=><tr key={o.id} data-observation-id={o.id}><td>{measureName(o.code)}</td><td>{o.value}</td><td>{o.unit}</td><td>{showTime(o.measuredAt)}</td><td>{stateLabel(o.status,lang)}</td><td>{interpretationText(o.interpretation,lang)}</td></tr>)}</tbody></table></div>}
    <ListFoot/>
   </section>

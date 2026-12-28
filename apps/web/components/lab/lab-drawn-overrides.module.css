@@ -152,3 +152,15 @@
 /* "More" in a row: the row control size. */
 .host:global(.dw-6) .rowMore summary{min-height:32px}
 @media(max-width:767px),(pointer:coarse){.host:global(.dw-6) .rowMore summary{min-height:48px}}
+/* The laboratory tables are the model list (table.list-look of globals.css, 768px and wider, screen only): each row its own strip with the navy edge,
+   the header small bold navy words without a fill. The drawing's rules for .rows are heavier than the global look, so the look is repeated here at
+   their weight; narrower and on paper the drawing keeps its own table. The white box around such a table gives up its edge: the rows are the frame. */
+@media screen and (min-width:768px){
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table{border-collapse:separate;border-spacing:0 var(--space-2)}
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table thead th{block-size:auto;padding:var(--space-2) var(--space-3);background:none;border:0;color:var(--navy);font-size:var(--type-helper);font-weight:700;vertical-align:bottom}
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table tbody td{block-size:var(--list-row-height);padding:var(--space-2) var(--space-3);background:var(--surface);border:0;border-block:1px solid var(--navy);overflow:visible}
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table tbody td:first-child{border-inline-start:1px solid var(--navy);border-start-start-radius:var(--radius-card);border-end-start-radius:var(--radius-card)}
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table tbody td:last-child{border-inline-end:1px solid var(--navy);border-start-end-radius:var(--radius-card);border-end-end-radius:var(--radius-card)}
+ .host:global(.dw-6) table:global(.rows):global(.list-look).table tbody tr:hover>td{background:var(--surface-hover)}
+ .host .tableBox:has(>table:global(.list-look)){border:0;border-radius:0;background:none}
+}

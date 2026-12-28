@@ -6500,6 +6500,70 @@
    "count": 1,
    "category": "technical_timeout",
    "reason": "How long an open page keeps the picked colours before it reads them again."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "decided_by<>requested_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "r.decided_by=NEW.removed_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql",
+   "kind": "second_person",
+   "text": "r.requested_by<>r.decided_by",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"approver_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Whether a second person removes a staff record made by mistake is the setting staff_removal_second_person_required, read by the service and by the trigger staff_removal_guard (V1570). A proposal exists only where the hospital asks for two people; its author then never approves it."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"decider_is_subject\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Nobody removes, proposes or approves the removal of their own staff record (V1570): it would take away one's own file and access records."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/ProfileService.java",
+   "kind": "second_person",
+   "text": "throw new Violation(\"editor_must_be_independent\"",
+   "count": 1,
+   "category": "never_setting",
+   "reason": "Nobody enters a licence or diploma on their own file by the office route (addStaffCredential): their own entry goes through POST /me/credentials and is verified by another person."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(5)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait to reach the sign-in service when it is asked whether a staff ID was ever used; no answer refuses the removal."
+  },
+  {
+   "file": "services/hr-payroll-core/src/main/java/org/medicuria/hr/StaffRemovalService.java",
+   "kind": "duration",
+   "text": "Duration.ofSeconds(10)",
+   "count": 1,
+   "category": "technical_timeout",
+   "reason": "Longest wait for the sign-in service's answer about the use of a staff ID; no answer refuses the removal."
   }
  ]
 }

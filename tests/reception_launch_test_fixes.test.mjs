@@ -8,9 +8,10 @@ const pages=read("ReceptionPages.tsx"),flows=read("ReceptionWorkflows.tsx");
 /** The source of one function, from its declaration to the next top-level declaration. */
 const part=(src,start)=>{const at=src.indexOf(start);assert.ok(at>=0,"missing: "+start);const end=src.slice(at+start.length).search(/\r?\n(?:export )?(?:function|const|type) /);return src.slice(at,end<0?undefined:at+start.length+end);};
 
-test("RA5: a form's refusal stands inside its card, above the buttons, and moves to the field it names",()=>{
+test("RA5: a form's refusal stands inside its card, at its top since 28 Dec 2026, and moves to the field it names",()=>{
  assert.doesNotMatch(flows,/<\/FormCard>\s*<Error /,"no refusal under the card, away from Save");
- assert.ok((flows.match(/<Error text=\{error\} need=\{t\.need\}\/>\s*<\/FormCard>/g)??[]).length>=8,"each form card holds its own refusal");
+ // Launch test of 28 Dec 2026: the refusal is the card's `error` (the top of the card, under the title); it was the last line above the buttons.
+ assert.ok((flows.match(/<FormCard error=\{<Error text=\{error\} need=\{t\.need\}\/>\} wrong=\{\{text:error,need:t\.need\}\}/g)??[]).length>=8,"each form card holds its own refusal");
  const error=part(flows,"function Error(");
  assert.match(error,/className="cx-note urg w"/,"the refusal takes the whole width of the field grid");
  assert.match(error,/role="alert"/);

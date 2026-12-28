@@ -41,10 +41,10 @@ export function StaffResources({locale,onSaved}:FormProps){
   <PanelHead actions={<HeadAction primary hook="staff-resource-link" label={tr("Link a staff member","Lier un membre du personnel")} icon={Link2} onClick={()=>{setError("");setLinking(true);}}/>}>{null}</PanelHead>
   {!linking&&<FormError message={error||null}/>}
   {links.length===0?<StateMessage kind="empty" lang={locale} message={tr("No staff member is linked yet.","Aucun membre du personnel n’est encore lié.")}/>:
-   <div className={styles.scroll} role="region" tabIndex={0} aria-label={tr("Linked staff","Personnel lié")}><table>
+   <div className={styles.scroll} role="region" tabIndex={0} aria-label={tr("Linked staff","Personnel lié")}><table className="list-rows">
     <thead><tr><th scope="col">{tr("Staff member","Membre du personnel")}</th><th scope="col">{tr("Clinic, room or person","Consultation, salle ou personne")}</th><th scope="col">{tr("State","État")}</th><th scope="col">{tr("Change","Changement")}</th></tr></thead>
     <tbody>{links.map(l=><tr key={l.staffRef}><td>{nameOf(l.staffRef)}</td><td>{resourceName(resources.rows.find(r=>r.id===l.resourceId),locale)}</td><td>{l.active?tr("Linked","Lié"):tr("Switched off","Désactivé")}</td>
-     <td><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(l.staffRef,l.resourceId,!l.active)}>{l.active?<UserRoundX aria-hidden="true"/>:<UserRoundCheck aria-hidden="true"/>}{l.active?tr("Switch off","Désactiver"):tr("Switch on","Réactiver")}<span className="visually-hidden">: {nameOf(l.staffRef)}</span></button></td></tr>)}</tbody></table></div>}
+     <td data-action=""><button type="button" className="button-secondary" disabled={busy} onClick={()=>void save(l.staffRef,l.resourceId,!l.active)}>{l.active?<UserRoundX aria-hidden="true"/>:<UserRoundCheck aria-hidden="true"/>}{l.active?tr("Switch off","Désactiver"):tr("Switch on","Réactiver")}<span className="visually-hidden">: {nameOf(l.staffRef)}</span></button></td></tr>)}</tbody></table></div>}
   <p role="status" aria-live="polite">{done}</p>
   <InFrontDialog open={linking} onClose={()=>setLinking(false)} title={tr("Link a staff member","Lier un membre du personnel")} icon={Link2} lang={locale} busy={busy}>
   <form className="form-stack" noValidate onSubmit={e=>{e.preventDefault();void save(person,resource,true);}}>

@@ -29,7 +29,7 @@ test("changed words go into the same draft; another visit is another document",(
 });
 test("both forms use these steps, and another kind or patient starts an empty form",()=>{
  for(const f of ["clinical-documents/ClinicalDocuments.tsx","clinical-documents/NurseDocumentCreate.tsx"]){
-  const s=read(f);assert.match(s,/afterStep\(cmd,r\.status,uuidV4\)/);assert.ok(!s.includes("toast.includes("),f);
+  const s=read(f);assert.match(s,/afterStep\(cmd,(?:r\.)?status,uuidV4\)/);assert.ok(!s.includes("toast.includes("),f);
  }
  const page=read("clinical-documents/ClinicalDocuments.tsx");
  assert.match(page,/<NurseDocumentCreate key=\{createKind\+patient\}/);assert.match(page,/<DoctorDocumentCreate key=\{doctorKind\+patient\}/);

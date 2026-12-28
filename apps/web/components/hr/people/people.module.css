@@ -72,3 +72,14 @@
 /* The drawing's own sheet comes later on some pages and took the filters back to 34px: 44px on a desktop, 48px on a phone. */
 .root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:44px}
 @media(max-width:900px){.root.root :global(.cx-chips) button,.root.root :global(.cx-search) input{min-height:48px}}
+/* "Edit details" and "Delete staff record" of a staff file (28 December 2026): the groups of the form, two fields side by side on a wide screen, and the outlined danger action. */
+.group{border:1px solid var(--border);border-radius:8px;padding:12px;margin:0 0 12px;min-width:0}
+.group legend{display:flex;align-items:center;gap:6px;font-weight:600;padding:0 6px}
+.group legend svg{width:var(--icon-button);height:var(--icon-button);flex:none}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.tick.tick{display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px;align-self:end}
+.tick.tick input{width:20px;height:20px;min-height:0;flex:none;margin:0}
+.plain{margin:0 0 10px;padding-inline-start:18px;font-size:13px}
+.root .dangerLine.dangerLine{color:var(--danger);border-color:var(--danger-border);background:var(--surface)}
+.root .dangerLine.dangerLine:hover:not(:disabled){background:var(--danger-bg);border-color:var(--danger);color:var(--danger-hover)}
+@media (max-width:640px){.fields{grid-template-columns:minmax(0,1fr)}.tick.tick{min-height:48px}}

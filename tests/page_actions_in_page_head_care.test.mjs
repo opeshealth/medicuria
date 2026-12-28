@@ -172,7 +172,7 @@ test("appointments set-up and the control panel: a new resource, open times, shi
  assert.match(shifts,/setV\(EMPTY\);setTried\(false\);setAdding\(false\);/);assert.doesNotMatch(shifts,/first one below|ci-dessous/);
  formsInFront(shifts,"shift templates");
  const links=read("components/facility-configuration/control-panel/forms/StaffResources.tsx");
- before(links,'<HeadAction primary hook="staff-resource-link" label={tr("Link a staff member","Lier un membre du personnel")} icon={Link2}',"<table>","linked staff");
+ before(links,'<HeadAction primary hook="staff-resource-link" label={tr("Link a staff member","Lier un membre du personnel")} icon={Link2}',"<table className=\"list-rows\">","linked staff");
  assert.ok(links.includes('<InFrontDialog open={linking} onClose={()=>setLinking(false)} title={tr("Link a staff member","Lier un membre du personnel")}'));
  assert.match(links,/setPerson\(""\);setResource\(""\);setLinking\(false\);/);
  formsInFront(links,"linked staff");

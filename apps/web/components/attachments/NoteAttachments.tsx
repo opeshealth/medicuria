@@ -127,12 +127,12 @@ export function NoteAttachments({patient,encounter,noteId,lang,patientName}:{pat
   {state==="signin"&&<StateMessage kind="login" message={t.signin}/>}
   {state==="denied"&&<StateMessage kind="denied" message={t.denied}/>}
   {state==="failed"&&<StateMessage kind="unavailable" message={t.failed} action={<button type="button" className="button button-secondary" onClick={()=>{setState("loading");void load();}}><RefreshCcw aria-hidden="true"/>{t.retry}</button>}/>}
-  {state==="ready"&&(rows.length===0?<StateMessage kind="empty" message={t.none}/>:<div className="syn-note-table"><table>
+  {state==="ready"&&(rows.length===0?<StateMessage kind="empty" message={t.none}/>:<div className="syn-note-table"><table className="list-rows">
    <thead><tr><th scope="col">{t.type}</th><th scope="col">{t.size}</th><th scope="col">{t.scan}</th><th scope="col">{t.consent}</th><th scope="col">{t.added}</th><th scope="col">{t.action}</th></tr></thead>
    <tbody>{rows.map(r=><tr key={r.attachmentId}><td>{r.mediaType}</td><td>{sizeLabel(r.sizeBytes,lang)}</td>
     <td><Badge tone={r.scanStatus==="CLEAN"?"good":r.scanStatus==="PENDING"?"warning":"urgent"}>{scanLabel(r.scanStatus,lang)}</Badge></td>
     <td>{r.consentWithdrawn?<Badge tone="urgent">{t.withdrawn}</Badge>:t.given}</td><td>{showTime(r.registeredAt)}</td>
-    <td><button type="button" className="button button-secondary" aria-pressed={open===r.attachmentId} onClick={()=>void view(r.attachmentId)}><Eye aria-hidden="true"/>{t.view}</button>
+    <td data-action=""><button type="button" className="button button-secondary" aria-pressed={open===r.attachmentId} onClick={()=>void view(r.attachmentId)}><Eye aria-hidden="true"/>{t.view}</button>
      {!r.consentWithdrawn&&<button type="button" className="button button-danger" disabled={busy} onClick={()=>void withdraw(r)}><Ban aria-hidden="true"/>{t.withdraw}</button>}</td></tr>)}</tbody>
   </table></div>)}
   {opened&&<section aria-labelledby="note-attachment-detail-h"><h3 id="note-attachment-detail-h">{t.details}</h3>

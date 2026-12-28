@@ -80,3 +80,5 @@ How settings work: [configuration](../04-configuration.md).
 |---|---|
 | Module | M38, `offline-synchronization` |
 | Contracts (`contracts/openapi/`) | `medicuria-m38-offline-v1.yaml` |
+
+- 28 December 2026 (written, not checked): offline administration: propose contract and register head are head buttons; devices are a list with the row buttons Session and Replace device.

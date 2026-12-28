@@ -6,7 +6,9 @@
  * saved as a note of the visit with its kind in the title. The nurse signs it here, as the doctor signs a certificate on the doctor's form:
  * the note service decides whether she may (her own note, the hospital's review rule, her signing right). When it refuses, the draft is kept and
  * the form says so; nobody is sent to the doctor's editor page, which is not a nurse's page. One command id per step per intent: a retry
- * after a lost answer replays the same commands, never a second document.
+ * after a lost answer replays the same commands, never a second document. The steps of one press travel in one call (command-sequence): the
+ * person, the disclosure decision and the patient are then checked once for the press and not once per step; clinical-core still checks and records
+ * every step. The visit's revision is read when the visit is chosen, so the press does not wait for that read either.
  */
 import {PaperSheetLine} from "../notes/PaperSheetLine";
 import {withPaperLine} from "../../lib/clinical/paper-sheet";
@@ -47,6 +49,15 @@ export const DOCUMENT_CREATE_TEXT={
 } as const;
 const TITLES:Record<NurseDocumentKind,{en:string;fr:string}>={nursing:{en:"Nursing note",fr:"Note infirmière"},transfer:{en:"Transfer note",fr:"Note de transfert"},discharge:{en:"Discharge instructions",fr:"Consignes de sortie"}};
 type Visit={encounterId:string;stage:string;startedAt:string|null};
+const visitBase=(patientId:string,encounter:string)=>"/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
+/** The revision of the visit now, or the status of the read that did not give it. */
+async function visitRevision(patientId:string,encounter:string):Promise<{revision:number}|{status:number}>{
+ const r=await fetch(visitBase(patientId,encounter)+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
+ const j=r.status===200?await r.json() as {patientId?:string;encounterId?:string;data?:{revision?:number}}:null;
+ if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision))return {status:r.status};
+ return {revision:j.data!.revision as number};
+}
+type Step=[string,Record<string,string>];
 
 export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:string;kind:NurseDocumentKind;onClose:()=>void;onSaved?:()=>void}){
  const [lang]=useShellLanguage();const L:Lang=lang==="fr"?"fr":"en";const t=DOCUMENT_CREATE_TEXT[L];
@@ -62,6 +73,12 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
  const intent=useRef<Draft|null>(null);
  const alive=useRef(true);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ /** The revision of the chosen visit, read ahead of the press and used once. Out of date at the press (409 at the first step): it is read again and the
+  * steps are sent once more, which is what the press did before. A failed read ahead says nothing: the press reads for itself. */
+ const ahead=useRef<{encounter:string;revision:number}|null>(null);
+ useEffect(()=>{ahead.current=null;if(!encounter)return;let live=true;
+  void visitRevision(patientId,encounter).then(a=>{if(live&&"revision" in a)ahead.current={encounter,revision:a.revision};}).catch(()=>{});
+  return()=>{live=false;};},[patientId,encounter]);
  useEffect(()=>{let live=true;setVisits({phase:"loading",rows:[]});
   void bff<{items?:Array<Record<string,unknown>>}>("beds","GET","encounter-worklist-patient/"+patientId.toLowerCase()).then(r=>{
    if(!live)return;
@@ -81,22 +98,33 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   if(kind==="discharge"&&extra2.trim())parts.push(t.followUp+": "+extra2.trim());
   return parts.filter(Boolean).join("\n");
  };
- /** One step of saving the draft: create, title or body. The ids are kept with the step reached, so pressing Save again after a lost answer continues
-  * there and never makes a second document. */
- async function runStep(op:string,inputs:Record<string,string>,cmd:Draft,base:string):Promise<number|null>{
-  const r=await fetch(base+"/commands",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
-   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
-   body:JSON.stringify({commandId:cmd!.ids[cmd!.next],expectedRevision:cmd!.revision,operation:op,inputs})});
-  afterStep(cmd,r.status,uuidV4);
-  if(r.status===401){if(alive.current)setToast(t.session);return null;}
+ /** What the form says and keeps after a step that was not accepted. The ids are kept with the step reached, so pressing Save again after a lost answer
+  * continues there and never makes a second document. */
+ function notAccepted(op:string,status:number,cmd:Draft){
+  afterStep(cmd,status,uuidV4);
+  if(!alive.current)return;
+  if(status===401){setToast(t.session);return;}
   // The text is saved by now: a refused signature (no right, or a second person must review) keeps the draft and says so.
-  if(op==="note.sign"&&[400,403,404,422].includes(r.status)){if(alive.current){setSavedNote(cmd.noteId);setToast(t.signRefused);}return null;}
-  if(r.status===403||r.status===404){if(alive.current)setToast(t.denied);return null;}
-  if(r.status===409){if(alive.current)setToast(t.conflict);return null;}
-  if(r.status!==200){if(alive.current)setToast(r.status>=500?t.lost:t.refused);return null;}
-  const j=await r.json() as {revision?:number};
-  if(!Number.isSafeInteger(j.revision)||j.revision!==cmd!.revision!+1){if(alive.current)setToast(t.lost);return null;}
-  cmd!.revision=j.revision as number;cmd!.next+=1;return j.revision as number;
+  if(op==="note.sign"&&[400,403,404,422].includes(status)){setSavedNote(cmd.noteId);setToast(t.signRefused);return;}
+  if(status===403||status===404){setToast(t.denied);return;}
+  if(status===409){setToast(t.conflict);return;}
+  setToast(status>=500?t.lost:t.refused);
+ }
+ /**
+  * The steps not confirmed yet, in one call. Each step the service accepted moves the draft on (its revision, its next step). Gives null when all were
+  * accepted, or the step that was not and its status; -1: the answer could not be read, so nothing is known and the same commands are sent again.
+  */
+ async function runSteps(steps:Step[],cmd:Draft,base:string):Promise<null|{op:string;status:number;moved:boolean}>{
+  const first=cmd.next,from=cmd.revision as number;
+  const r=await fetch(base+"/command-sequence",{method:"POST",credentials:"same-origin",cache:"no-store",redirect:"error",
+   headers:{"Content-Type":"application/json",Accept:"application/json",...csrfHeader()},
+   body:JSON.stringify({commands:steps.slice(first).map(([operation,inputs],i)=>({commandId:cmd.ids[first+i],expectedRevision:from+i,operation,inputs}))})});
+  if(r.status!==200)return {op:steps[first][0],status:r.status,moved:false};
+  const j=await r.json() as {steps?:Array<{revision?:number}>;stopped?:{step?:number;status?:number}|null};
+  const done=Array.isArray(j.steps)?j.steps:null,stopped=j.stopped??null;
+  if(!done||done.length>steps.length-first||done.some((x,i)=>x?.revision!==from+i+1)||(stopped?stopped.step!==done.length||done.length>=steps.length-first||!Number.isSafeInteger(stopped.status):done.length!==steps.length-first))return {op:steps[first][0],status:-1,moved:false};
+  cmd.revision=from+done.length;cmd.next=first+done.length;
+  return stopped?{op:steps[cmd.next][0],status:stopped.status as number,moved:done.length>0}:null;
  }
  async function save(sign:boolean){
   if(busy||under.current)return;
@@ -111,21 +139,32 @@ export function NurseDocumentCreate({patientId,kind,onClose,onSaved}:{patientId:
   // The note service refuses an empty title: a cleared one falls back to the kind of document.
   const named=(title.trim()||TITLES[kind][L]).slice(0,160);
   const cmd=intent.current=draftFor(intent.current,JSON.stringify([patientId,encounter,kind]),JSON.stringify([named,text]),uuidV4);
-  const base="/api/clinical/longitudinal/"+encodeURIComponent(patientId.toLowerCase())+"/"+encodeURIComponent(encounter.toLowerCase());
+  const base=visitBase(patientId,encounter);
   under.current=true;setSigning(sign);setBusy(true);setToast("");setBad("");
   try{
-   if(cmd.revision===null){
-    const r=await fetch(base+"/summary",{credentials:"same-origin",cache:"no-store",redirect:"error",headers:{Accept:"application/json"}});
-    if(r.status===401){setToast(t.session);return;}
-    if(r.status===403||r.status===404){setToast(t.denied);return;}
-    const j=r.status===200?await r.json() as {patientId?:string;encounterId?:string;data?:{revision?:number}}:null;
-    if(!j||j.patientId?.toLowerCase()!==patientId.toLowerCase()||j.encounterId?.toLowerCase()!==encounter.toLowerCase()||!Number.isSafeInteger(j.data?.revision)){setToast(t.loadFailed);return;}
-    cmd.revision=j.data!.revision as number;
+   const steps:Step[]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}],...(sign?[["note.sign",{noteId:cmd.noteId}] as Step]:[])];
+   for(let again=false;;again=true){
+    let readAhead=false;
+    if(cmd.revision===null){
+     const kept=ahead.current;ahead.current=null;
+     if(!again&&kept&&kept.encounter===encounter){cmd.revision=kept.revision;readAhead=true;}
+     else{
+      const now=await visitRevision(patientId,encounter);
+      if("status" in now){setToast(now.status===401?t.session:now.status===403||now.status===404?t.denied:t.loadFailed);return;}
+      cmd.revision=now.revision;
+     }
+    }
+    if(cmd.next>=steps.length)break;
+    const end=await runSteps(steps,cmd,base);
+    if(end===null)break;
+    if(end.status===-1){if(alive.current)setToast(t.lost);return;}
+    // The revision read ahead was out of date and nothing was written: read it now and send the steps once more, as the press always did.
+    if(readAhead&&end.status===409&&!end.moved){afterStep(cmd,409,uuidV4);continue;}
+    notAccepted(end.op,end.status,cmd);
+    if(end.op==="note.sign"&&end.status!==401&&end.status!==409&&end.status<500){intent.current=null;onSaved?.();}
+    return;
    }
-   const steps:[string,Record<string,string>][]=[["note.create_draft",{noteId:cmd.noteId}],["note.title_draft",{noteId:cmd.noteId,title:named}],["note.write_draft",{noteId:cmd.noteId,body:text}],...(sign?[["note.sign",{noteId:cmd.noteId}] as [string,Record<string,string>]]:[])];
-   for(let i=cmd.next;i<steps.length;i++){
-    if(await runStep(steps[i][0],steps[i][1],cmd,base)===null){if(steps[i][0]==="note.sign"){intent.current=null;onSaved?.();}return;}
-   }
+   // Said as soon as the service answered; the list below reads itself again behind the form.
    setSavedNote(cmd.noteId);setSigned(sign);intent.current=null;onSaved?.();
   }catch{setToast(t.lost);}
   finally{under.current=false;if(alive.current)setBusy(false);}

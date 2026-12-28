@@ -177,6 +177,8 @@ const en = {
  "ad.reasonNeeded": "Give a reason of at least 5 characters.",
  "ad.replace": "Replace device",
  "ad.replaced": "Device replaced.",
+ "ad.session": "Session",
+ "ad.noDevices": "No device is enrolled.",
  "ad.pendingErasures": "Pending erasures",
  "ad.noErasures": "No erasures pending."
 } as const;
@@ -354,6 +356,8 @@ const fr: Record<Key, string> = {
  "ad.reasonNeeded": "Indiquez un motif d’au moins 5 caractères.",
  "ad.replace": "Remplacer l’appareil",
  "ad.replaced": "Appareil remplacé.",
+ "ad.session": "Session",
+ "ad.noDevices": "Aucun appareil n’est enregistré.",
  "ad.pendingErasures": "Effacements en attente",
  "ad.noErasures": "Aucun effacement en attente."
 };

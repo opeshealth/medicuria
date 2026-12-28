@@ -145,3 +145,5 @@ How settings work: [configuration](../04-configuration.md).
 | Module ID | M01 |
 | Contracts (`contracts/openapi/`) | `medicuria-m01-identity-extensions-fail-closed-v1.json`, `medicuria-m01-patient-attributes-v1.json`, `medicuria-m01-patient-registry-v1.json`, `medicuria-merge-check-v1.yaml`, `medicuria-registration-draft.yaml`, `medicuria-registration-release-gate.yaml` |
 | Screens | M01-S01, M01-S02, M01-S03, M01-S04, M01-S05, M01-S06, G-S05 |
+
+- 28 December 2026 (written, not checked): reception forms show each error under its own field, with one counted line at the top of the form; the boxes under the form are gone.

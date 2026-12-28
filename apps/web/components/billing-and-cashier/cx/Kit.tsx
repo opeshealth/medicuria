@@ -174,7 +174,8 @@ export function useToast(){
 }
 
 /* ---------------- the drawn list ---------------- */
-export type Col<T>={t:string;f:(r:T)=>ReactNode;sort?:(r:T)=>string|number;num?:boolean};
+/** `act`: the column of the row's button (the last one): as wide as its button, and without a label on a phone card. */
+export type Col<T>={t:string;f:(r:T)=>ReactNode;sort?:(r:T)=>string|number;num?:boolean;act?:boolean};
 /** A list the service searches, filters, sorts and pages: the rows given are the page to show, and the counts are the service's. */
 export type ServerList={q:string;onQ:(q:string)=>void;chip:string;onChip:(k:string)=>void;counts?:Record<string,number>;sort:number;onSort:(n:number)=>void;
  page:number;onPage:(n:number)=>void;total:number;all?:number;hasNext:boolean;busy:boolean};
@@ -223,7 +224,7 @@ export function List<T>({rows,total,cols,rowKey,search,chips,chipOf,chipIcons,pa
   {chips&&<div className="cx-chips" role="group" aria-label={label}>{[{key:"All",label:w("All")},...chips].map(ch=><button key={ch.key} type="button" aria-pressed={chip===ch.key} onClick={()=>{setChip(ch.key);setPage(0);}}>{chipIcons?.[ch.key]??(chipIcons&&ch.key==="All"?<LayoutList aria-hidden="true"/>:null)}{ch.label}<em>{counts[ch.key]??0}</em></button>)}</div>}
   {part.length?<table className="list-rows cx-tb"><caption className="sr">{label}</caption><thead><tr>{cols.map((col,k)=><th key={col.t} scope="col" className={col.num?"n":undefined} aria-sort={sort===k+1?"ascending":sort===-(k+1)?"descending":undefined}>{col.sort?<button type="button" onClick={()=>setSort(sort===k+1?-(k+1):k+1)}>{col.t}{sort===k+1?<ArrowUp aria-hidden="true"/>:sort===-(k+1)?<ArrowDown aria-hidden="true"/>:<ArrowUpDown aria-hidden="true"/>}</button>:col.t}</th>)}</tr></thead>
    <tbody>{part.map(r=>{const k=rowKey(r);return <tr key={k} className={cx(k===sel&&"on",rowUrgent?.(r)&&"rurg")||undefined} {...(panel?{"data-row":k,tabIndex:0,"aria-selected":k===sel,onClick:()=>choose(k),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();choose(k);}}}:{})}>
-    {cols.map(col=><td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
+    {cols.map(col=>col.act?<td key={col.t} data-action="">{col.f(r)}</td>:<td key={col.t} className={col.num?"n":undefined} data-l={col.t} data-label={col.t}>{col.f(r)}</td>)}</tr>;})}</tbody></table>
    :server?.busy||(q&&seek?.busy)||(wants&&more?.busy)||(loading&&!rows.length)?<Empty icon={<Search aria-hidden="true"/>} title={loading?w("Loading…"):w("Searching…")}/>
    :q||chip!=="All"?<Empty icon={<Meh aria-hidden="true"/>} title={rows.length||server?w("Nothing matches"):empty||w("Nothing matches")} sub={w("Change the search or the filter.")}/>
    /* A list that was not read is never called empty. */

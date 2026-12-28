@@ -225,7 +225,7 @@ export function PolicyReview(){
   }catch{setPhase("unavailable");}
  },[notes,lookup,history,readWaiting,x]);
  const measurement=(c:string)=>MEASUREMENT_CHOICES.find(m=>m.code===c)?.[lang]??c;
- const table=(caption:string,list:Policy[])=><div className="syn-m06-scroll"><table><caption>{caption}</caption><thead><tr><th scope="col">{x.code}</th><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
+ const table=(caption:string,list:Policy[])=><div className="syn-m06-scroll"><table className="list-rows"><caption>{caption}</caption><thead><tr><th scope="col">{x.code}</th><th scope="col">{x.version}</th><th scope="col">{x.kind}</th><th scope="col">{x.unit}</th>
    <th scope="col">{x.ages}</th><th scope="col">{x.lower}</th><th scope="col">{x.upper}</th><th scope="col">{x.maxAge}</th><th scope="col">{x.maxFuture}</th><th scope="col">{x.sourceRef}</th><th scope="col">{x.status}</th><th scope="col">{x.note}</th></tr></thead>
    <tbody>{list.map(p=><tr key={p.policyId}><td>{measurement(p.code)}</td><td>{p.version}</td><td>{stateLabel(p.kind,lang)}</td><td>{p.unit}</td><td>{typeof p.ageFromMonths==="number"?p.ageFromMonths+"–"+p.ageToMonths:p.kind==="CRITICAL"?x.everyAge:"—"}</td><td>{p.lower??"—"}</td><td>{p.upper??"—"}</td><td>{p.maxAgeSeconds??"—"}</td><td>{p.maxFutureSkewSeconds??"—"}</td>
     <td>{p.sourceRef}</td><td>{stateLabel(p.status,lang)}</td><td>{(p.status==="PROPOSED"||p.status==="ACTIVE")&&<>

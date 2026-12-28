@@ -113,11 +113,16 @@ export function CashierDesk(){
  const many=(g:Group)=>g.bills.length>1;
  const catsOfGroup=(g:Group):[Cat,number][]=>{const by=new Map<Cat,number>();for(const r of g.bills)for(const [k,v] of catsOf(r))by.set(k,(by.get(k)??0)+v);return [...by];};
  const fromOf=(r:Row)=>str(r.sourceLabel)||str(r.orderSummary);
+ /** A patient is chosen, by the row or by its "Take payment" button: the bills open with the payment form, and the row's alerts are seen. */
+ const pick=(k:string|null)=>{setSel(k);setWant(null);setWhole(true);setOpen(k?"pay":null);if(k)for(const b of groups.find(g=>g.key===k)?.bills??[])flow.ackQueueAlerts(rowOf(b));};
  const cols:Col<Group>[]=[
   {t:w("Patient"),f:g=><Who n={nameOf(g.lead)} sub={str(g.lead.mrn)||(!many(g)&&str(g.lead.invoiceNumber)?w("Invoice")+" "+str(g.lead.invoiceNumber):"")}/>,sort:g=>nameOf(g.lead)},
   {t:w("From"),f:g=><>{many(g)?g.bills.length+" "+w("bills"):fromOf(g.lead)||"—"}<small>{f.when(g.lead.createdAt??g.lead.issuedAt)}</small>{g.emergency&&<Badge s="Emergency"/>}</>,sort:g=>fromOf(g.lead)},
   {t:w("Bill by category"),f:g=><>{catsOfGroup(g).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,g.currency)}</b></span>)}</>},
-  {t:w("Balance"),num:true,f:g=><b className={belowZero(g.dueMinor)}>{f.money(g.dueMinor,g.currency)}</b>,sort:g=>g.dueMinor}];
+  {t:w("Balance"),num:true,f:g=><b className={belowZero(g.dueMinor)}>{f.money(g.dueMinor,g.currency)}</b>,sort:g=>g.dueMinor},
+  // The row says what it does (launch test, 28 Dec 2026): a filled button with its words, the same class and icon as "Take payment" of the panel.
+  // It opens what a click on the row opens (the bills of the patient and the payment form); the row itself stays clickable.
+  {t:w("Action"),act:true,f:g=><button type="button" className="button-primary" data-take-payment={g.key} onClick={()=>pick(g.key)}><Banknote aria-hidden="true"/><span>{w("Take payment")}</span><span className="sr">: {nameOf(g.lead)}</span></button>}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=sel?rows.find(r=>namedBy(r,sel))??(issuedAs?.row===sel?rows.find(r=>namedBy(r,issuedAs.invoice)):undefined):undefined;
  // The chosen row is a patient: named by the row itself, or by one of its bills (a link from My work, Bill and settle).
@@ -151,7 +156,7 @@ export function CashierDesk(){
   <List label={w("Cashier desk")} rows={groups} total={allRead?groups.length:unpaid.total} cols={cols} rowKey={g=>g.key} rowUrgent={g=>g.emergency}
    search={g=>g.bills.map(r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)).join(" ")}
    chips={chips} chipOf={g=>[...catsOfGroup(g).map(c=>c[0]),...(g.emergency?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
-   sel={group?group.key:sel} onSel={k=>{setSel(k);setWant(null);setWhole(true);setOpen(k?"pay":null);if(k)for(const b of groups.find(g=>g.key===k)?.bills??[])flow.ackQueueAlerts(rowOf(b));}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
+   sel={group?group.key:sel} onSel={pick} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
    panel={g=>{
     // One bill: its own panel, as before. Several: the patient's panel, and under it the one bill the cashier opened.
     const one=many(g)?(whole?undefined:selected&&g.bills.includes(selected)?selected:undefined):g.bills[0];

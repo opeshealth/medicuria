@@ -150,3 +150,5 @@ How settings work: [configuration](../04-configuration.md).
 | File stem | stores |
 | Issue #71 gate | not gated |
 | Contracts (`contracts/openapi/`) | `medicuria-operations-m22-stock-requests-v1.json`, `medicuria-operations-m22-stores-v1.json`, `medicuria-operations-m22-transfers-returns-v1.yaml` |
+
+- 28 December 2026 (written, not checked): the stores controls forms open in front from head buttons (record lot, reorder level, transfer, count) and row buttons (destination, condition, disposition, adjustment); a saved step closes its form.

@@ -34,6 +34,22 @@ public class TrustedSessionAdmissionTest {
   boolean unavailable=false;try{failure.admit(token,now);}catch(AdmissionUnavailable e){unavailable=true;}
   ok(unavailable,"a verifier that fails lets nobody in and does not call the session ended");
   ok(calls.get()==1,"invalid identities never query grants");
+  // One object that is both the fence and the source of rights is asked once: its privilege answer already refuses whom the fence refuses.
+  var fenceAsked=new AtomicInteger();var rightsAsked=new AtomicInteger();var held=new boolean[]{true};
+  var both=new TrustedSessionAdmission.FencedPrivilegeSource(){
+   @Override public Optional<TrustedSessionAdmission.Privileges> forVerifiedIdentity(TrustedSessionAdmission.VerifiedIdentity i){
+    rightsAsked.incrementAndGet();return held[0]?Optional.of(new TrustedSessionAdmission.Privileges(Set.of("patient:read"),Set.of(),true,true)):Optional.empty();}
+   @Override public boolean current(TrustedSessionAdmission.VerifiedIdentity i,Instant at){fenceAsked.incrementAndGet();return held[0];}
+  };
+  var once=new TrustedSessionAdmission(t->Optional.of(valid),both,valid.issuer(),valid.audience(),both);
+  ok(once.admit(token,now).isPresent(),"fenced source admits");
+  ok(rightsAsked.get()==1&&fenceAsked.get()==0,"the rights of a fenced source are read once per request");
+  held[0]=false;
+  ok(once.admit(token,now).isEmpty(),"a person the fenced source no longer holds is refused at the next request");
+  // A separate fence is still asked, also beside a fenced source: only the same object is trusted to have answered already.
+  held[0]=true;var apart=new AtomicInteger();
+  var split=new TrustedSessionAdmission(t->Optional.of(valid),both,valid.issuer(),valid.audience(),(i,at)->{apart.incrementAndGet();return false;});
+  ok(split.admit(token,now).isEmpty()&&apart.get()==1,"a separate fence still decides");
   System.out.println("PASS: "+n+" session admission assertions (verifier stub, NO OIDC signature test)");
  }
 }

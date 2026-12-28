@@ -336,6 +336,10 @@
 .dw-4 .cx-fields .rc-lab{display:block;min-inline-size:0;block-size:var(--lh-helper);line-height:var(--lh-helper);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dw-4 .cx-fields.cx-fields :is(input:not([type="checkbox"],[type="radio"]),select).in{block-size:var(--control-height);min-block-size:var(--control-height)}
 .dw-4 .cx-fields.cx-fields textarea.in{max-inline-size:var(--content-form-max)}
+/* What is wrong with a field stands directly under its control (Field, reception-kit.tsx): small words in the error colour; the control itself has
+   the error colour on its border through aria-invalid (globals.css). The line at the top of the form says how many fields are concerned. */
+.dw-4 .cx-fields .rc-err{display:block;color:var(--danger);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:400}
+.dw-4 .cx-fields :is(input,select,textarea).in[aria-invalid="true"]{border-color:var(--danger)}
 /* A small heading for a group of fields inside a card (Next of kin). */
 .dw-4 .cx-card>h3.rc-group{margin-block:var(--space-4) var(--space-2);font-size:var(--type-helper);line-height:var(--lh-helper);font-weight:700;color:var(--navy)}
 .dw-4 .cx-card>.cx-fields+:is(.cx-fields,[class*="picker"]){margin-block-start:var(--space-4)}

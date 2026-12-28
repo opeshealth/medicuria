@@ -511,19 +511,19 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
    {rows.length===0?(
     <StateMessage kind="empty" message={fr?"Aucun patient hospitalisé actif.":"No active admitted inpatient."}/>
    ):(
-    <div style={{overflowX:"auto"}}>
-     <table style={{width:"100%",borderCollapse:"collapse",fontSize:"0.88rem"}}>
+    <div className="list-rows-wrap">
+     <table className="list-rows">
       <thead>
-       <tr style={{borderBottom:"1px solid var(--border-subtle, #e2e8f0)",textAlign:"left"}}>
-        <th style={{padding:"0.5rem"}}>{fr?"Patient":"Patient"}</th>
-        <th style={{padding:"0.5rem"}}><BedMark/>{fr?"Service / Lit":"Ward / Bed"}</th>
-        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
-        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
-        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
-        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Avances (4191)":"Advances (4191)"}</th>
-        <th style={{padding:"0.5rem",textAlign:"right"}}>{fr?"Reste net à payer":"Net Payable"}</th>
-        <th style={{padding:"0.5rem"}}>{fr?"Statut Quitus 4111":"4111 Clearance Status"}</th>
-        <th style={{padding:"0.5rem"}}>{fr?"Actions Quitus & Aperçu":"Clearance & Preview Actions"}</th>
+       <tr>
+        <th>{fr?"Patient":"Patient"}</th>
+        <th><BedMark/>{fr?"Service / Lit":"Ward / Bed"}</th>
+        <th style={{textAlign:"right"}}>{fr?"En-cours non facturé (4181)":"Unbilled WIP (4181)"}</th>
+        <th style={{textAlign:"right"}}>{fr?"Facturé dû (4111)":"Billed Due (4111)"}</th>
+        <th style={{textAlign:"right"}}>{fr?"Dette en cours (4181 + 4111)":"Outstanding Debt (4181 + 4111)"}</th>
+        <th style={{textAlign:"right"}}>{fr?"Avances (4191)":"Advances (4191)"}</th>
+        <th style={{textAlign:"right"}}>{fr?"Reste net à payer":"Net Payable"}</th>
+        <th>{fr?"Statut Quitus 4111":"4111 Clearance Status"}</th>
+        <th>{fr?"Actions Quitus & Aperçu":"Clearance & Preview Actions"}</th>
        </tr>
       </thead>
       <tbody>
@@ -541,25 +541,25 @@ function FinanceDischargeClearance({loaded,ctx,resolvePatientName,onRefresh}:{
         const status=dischargeStatus(r,ctx.lang);
         const cleared=status?status.done:r.cleared===true;
         const bd=(r.chargeBreakdown&&typeof r.chargeBreakdown==="object")?(r.chargeBreakdown as Record<string,number>):{};
-        return <tr key={aid} style={{borderBottom:"1px solid var(--border-subtle, #f1f5f9)"}}>
-         <td style={{padding:"0.55rem 0.5rem"}}><strong>{pname}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem"}}>{r.bedCode?<BedMark/>:null}{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
-         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>
+        return <tr key={aid}>
+         <td><strong>{pname}</strong></td>
+         <td>{r.bedCode?<BedMark/>:null}{[r.wardCode,r.bedCode].filter(Boolean).join(" · ")||"—"}</td>
+         <td style={{textAlign:"right"}}>
           <div>{fmt(wip,r.currency)}</div>
           <small style={{opacity:0.75,fontSize:"0.75rem"}}>
            {fr?"Lit":"Bed"}: {fmt(bd.BED_DAY??0,r.currency)} · eMAR: {fmt(bd.EMAR_DOSE??0,r.currency)} · {fr?"Labo":"Lab"}: {fmt(bd.LAB_TEST??0,r.currency)}
           </small>
          </td>
-         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>{fmt(billed,r.currency)}</td>
-         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(debt,r.currency)}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}>{fmt(adv,r.currency)}</td>
-         <td style={{padding:"0.55rem 0.5rem",textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
-         <td style={{padding:"0.55rem 0.5rem"}}>
+         <td style={{textAlign:"right"}}>{fmt(billed,r.currency)}</td>
+         <td style={{textAlign:"right"}}><strong>{fmt(debt,r.currency)}</strong></td>
+         <td style={{textAlign:"right"}}>{fmt(adv,r.currency)}</td>
+         <td style={{textAlign:"right"}}><strong>{fmt(net,r.currency)}</strong></td>
+         <td>
           <Badge tone={cleared?"good":"warning"}>
            {status?status.text:cleared?(fr?"4111 Soldé — Prêt sortie":"4111 Settled — Cleared"):(fr?"4111 Non soldé":"4111 Settlement Required")}
           </Badge>
          </td>
-         <td style={{padding:"0.55rem 0.5rem"}}>
+         <td>
           <div className={styles.rowActions}>
            <button
             type="button"

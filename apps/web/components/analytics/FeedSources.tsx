@@ -1,13 +1,15 @@
 "use client";
 /** Data sources of the statistics service, shown inside the Reports page: a source is registered by one person and verified by another. Calls the
  * analytics service through lib/analytics/client. The credential of a source never reaches the browser. */
-import {Check,Pause,Plus,RotateCcw,Save,X} from "lucide-react";
+import {Check,Pause,PenLine,Plus,Save,X} from "lucide-react";
 import {showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useEffect,useState} from "react";
 import {ActionButton,ActionError,Badge,Empty,Field,FailureView,Loading,Notice,styles,toneFor,useAn,useLoad} from "./ui";
 import {call} from "../../lib/analytics/client";
 import type {Failure} from "../../lib/analytics/client";
 import {enumLabel} from "../../lib/analytics/i18n";
+import {InFrontDialog} from "../dashboards/kit";
+import {HeadAction,PanelHead} from "../ui/PanelHead";
 
 type Source={id:string;sourceKey:string;name:string;domain:string;ownerRef:string;contractVersion:number;requiredFields:string[];maxLatenessMinutes:number;maxStalenessMinutes:number;
  status:"PENDING"|"VERIFIED"|"SUSPENDED";version:number;watermark?:string|null;credentialExpiresAt?:string|null};
@@ -25,6 +27,8 @@ export default function FeedSources(){
  const {t,lang}=useAn();
  const [f,setF]=useState(EMPTY);
  const [pending,setPending]=useState<{kind:Kind;source:Source}|null>(null);const [note,setNote]=useState("");
+ /** The empty form of a new source, open in front of the list from the button in the head. */
+ const [registering,setRegistering]=useState(false);
  const [set,setSet]=useState<Record<"runIntervalSeconds"|"overlapMinutes"|"batchSize"|"maxPages",string>|null>(null);
  const [fail,setFail]=useState<Failure|null>(null);const [msg,setMsg]=useState<string|null>(null);const [busy,setBusy]=useState(false);
  const list=useLoad<Source[]>(s=>call("GET","sources",{signal:s}),[]);
@@ -34,7 +38,7 @@ export default function FeedSources(){
  const act=async(p:ReturnType<typeof call>,done:string)=>{
   setBusy(true);setFail(null);setMsg(null);
   const r=await p;setBusy(false);
-  if(r.ok){setPending(null);setNote("");setF(EMPTY);setMsg(done);list.reload();settings.reload();}else setFail(r);
+  if(r.ok){setPending(null);setRegistering(false);setNote("");setF(EMPTY);setMsg(done);list.reload();settings.reload();}else setFail(r);
  };
  const fields=f.requiredFields.split(",").map(x=>x.trim()).filter(Boolean);
  const why=!KEY.test(f.sourceKey)||!f.name.trim()||!f.domain||!f.ownerRef.trim()||fields.length<1||fields.length>40||fields.some(x=>!FIELD.test(x))?t("disabled.input"):
@@ -43,7 +47,7 @@ export default function FeedSources(){
   maxLatenessMinutes:Number(f.maxLatenessMinutes),maxStalenessMinutes:Number(f.maxStalenessMinutes)});
  const correcting=pending?.kind==="resubmit";
  const open=(kind:Kind,source:Source)=>{
-  setPending({kind,source});setNote("");
+  setPending({kind,source});setRegistering(false);setNote("");setFail(null);setMsg(null);
   setF(kind!=="resubmit"?EMPTY:{sourceKey:source.sourceKey,name:source.name,domain:source.domain,ownerRef:source.ownerRef,contractVersion:String(source.contractVersion),
    requiredFields:source.requiredFields.join(", "),maxLatenessMinutes:String(source.maxLatenessMinutes),maxStalenessMinutes:String(source.maxStalenessMinutes)});
  };
@@ -67,19 +71,25 @@ export default function FeedSources(){
   <input id={`fs-${id}`} className={styles.input} maxLength={max} readOnly={locked} value={f[id]} onChange={e=>setF({...f,[id]:e.target.value})}/></Field>;
  const tune=(id:"runIntervalSeconds"|"overlapMinutes"|"batchSize"|"maxPages",label:string)=><Field id={`fs-${id}`} label={label}>
   <input id={`fs-${id}`} inputMode="numeric" className={styles.input} value={set?.[id]??""} onChange={e=>set&&setSet({...set,[id]:e.target.value})}/></Field>;
- return <section className={styles.panel} aria-labelledby="fs-h">
-  <h2 id="fs-h">{t("fs.title")}</h2>
-  <p className={styles.hint}>{t("fs.intro")}</p>
-  {pending&&<div className={`${styles.banner} ${styles.bannerWarn}`} role="alertdialog" aria-labelledby="fs-cf">
+ const inFront=registering||correcting;
+ const closeForm=()=>{setRegistering(false);setPending(null);setNote("");setF(EMPTY);setFail(null);};
+ // The question of a step: on the page for approve, refuse and suspend; inside the open form for a correction, whose contract stands under it.
+ const banner=pending&&<div className={`${styles.banner} ${styles.bannerWarn}`} role={correcting?"group":"alertdialog"} aria-labelledby="fs-cf" data-confirm-step={pending.kind}>
    <strong id="fs-cf">{t(`fs.confirm.${pending.kind}`)}</strong><p>{pending.source.sourceKey} · {pending.source.name}</p>
    {pending.kind!=="approve"&&<Field id="fs-note" label={t("fs.reason")}><input id="fs-note" className={styles.input} maxLength={300} value={note} onChange={e=>setNote(e.target.value)}/></Field>}
    {correcting&&<p className={styles.hint}>{t("fs.correctBelow")}</p>}
-   <div className={styles.actions}>
-    <ActionButton icon={Check} label={t("fs.confirmYes")} tone={pending.kind==="approve"||correcting?"primary":"danger"} busy={busy} reason={confirmWhy} onClick={confirm}/>
+   {!correcting&&<div className={styles.actions}>
+    <ActionButton icon={Check} label={t("fs.confirmYes")} tone={pending.kind==="approve"?"primary":"danger"} busy={busy} reason={confirmWhy} onClick={confirm}/>
     <ActionButton icon={X} label={t("common.cancel")} tone="secondary" onClick={()=>{setPending(null);setF(EMPTY);}}/>
-   </div>
-  </div>}
-  <ActionError failure={fail} onReload={()=>{list.reload();settings.reload();}}/>
+   </div>}
+  </div>;
+ return <section className={styles.panel} aria-labelledby="fs-h">
+  <PanelHead actions={<HeadAction primary label={t("fs.registerHead")} icon={Plus} hook="register-source" disabled={busy} onClick={()=>{setPending(null);setNote("");setF(EMPTY);setFail(null);setMsg(null);setRegistering(true);}}/>}>
+   <h2 id="fs-h">{t("fs.title")}</h2>
+   <p className={styles.hint}>{t("fs.intro")}</p>
+  </PanelHead>
+  {!correcting&&banner}
+  {!inFront&&<ActionError failure={fail} onReload={()=>{list.reload();settings.reload();}}/>}
   {msg&&<Notice>{msg}</Notice>}
   {list.phase==="loading"&&!list.data?<Loading/>:list.phase==="failed"||!list.data?<FailureView failure={list.failure!} onRetry={list.reload}/>:
    list.data.length===0?<Empty message="fs.none" hint={false}/>:
@@ -91,10 +101,12 @@ export default function FeedSources(){
      <td><span className={styles.actions}>
       {x.status==="PENDING"&&<><ActionButton icon={Check} label={t("fs.approve")} busy={busy} onClick={()=>open("approve",x)}/><ActionButton icon={X} label={t("fs.reject")} tone="danger" busy={busy} onClick={()=>open("reject",x)}/></>}
       {x.status==="VERIFIED"&&<ActionButton icon={Pause} label={t("fs.suspend")} tone="danger" busy={busy} onClick={()=>open("suspend",x)}/>}
-      {x.status==="SUSPENDED"&&<ActionButton icon={RotateCcw} label={t("fs.resubmit")} busy={busy} onClick={()=>open("resubmit",x)}/>}</span></td>
+      {x.status==="SUSPENDED"&&<ActionButton icon={PenLine} label={t("fs.correctRow")} tone="secondary" busy={busy} onClick={()=>open("resubmit",x)}/>}</span></td>
     </tr>)}</tbody>
    </table></div>}
-  <h3>{correcting?t("fs.correct"):t("fs.register")}</h3>
+  <InFrontDialog open={inFront} onClose={closeForm} title={correcting&&pending?t("fs.correct")+": "+pending.source.sourceKey:t("fs.registerHead")} icon={correcting?PenLine:Plus} size="wide" lang={lang} busy={busy}>
+  {correcting&&banner}
+  <ActionError failure={fail} onReload={()=>{closeForm();list.reload();settings.reload();}}/>
   <div className={styles.formGrid}>
    {input("sourceKey",t("fs.key"),48,correcting)}{input("name",t("fs.name"),160)}
    <Field id="fs-domain" label={t("sp.domain")}><select id="fs-domain" className={styles.input} disabled={correcting} value={f.domain} onChange={e=>setF({...f,domain:e.target.value})}>
@@ -102,7 +114,10 @@ export default function FeedSources(){
    {input("ownerRef",t("fs.owner"),120)}{input("contractVersion",t("fs.contract"),5)}{input("requiredFields",t("fs.fields"),400)}
    {input("maxLatenessMinutes",t("fs.lateness"),5)}{input("maxStalenessMinutes",t("fs.staleness"),5)}
   </div>
-  {!correcting&&<div className={styles.actions}><ActionButton icon={Plus} label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract()}),t("fs.registered"))}/></div>}
+  <div className={styles.actions}>{correcting
+   ?<><ActionButton icon={Check} label={t("fs.resubmit")} busy={busy} reason={confirmWhy} onClick={confirm}/><ActionButton icon={X} label={t("common.cancel")} tone="secondary" onClick={closeForm}/></>
+   :<ActionButton icon={Plus} label={t("fs.register")} busy={busy} reason={why} onClick={()=>act(call("POST","sources",{body:contract()}),t("fs.registered"))}/>}</div>
+  </InFrontDialog>
   <h3>{t("fs.settings")}</h3>
   <p className={styles.hint}>{t("fs.settingBounds")}</p>
   {settings.phase==="failed"?<FailureView failure={settings.failure!} onRetry={settings.reload}/>:<>

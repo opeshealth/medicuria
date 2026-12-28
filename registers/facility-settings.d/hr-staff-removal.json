@@ -1,0 +1,24 @@
+[
+ {
+  "key": "staff_removal_second_person_required",
+  "module": "M24",
+  "labelEn": "A second person must approve the removal of a staff record made by mistake (1 = yes, 0 = no)",
+  "labelFr": "Une seconde personne doit approuver le retrait d’une fiche du personnel créée par erreur (1 = oui, 0 = non)",
+  "helpEn": "Off: Human Resources, the director or the administrator removes a record that was made by mistake (a duplicate, the wrong person) alone, with a reason. On: one person proposes and another approves. Only a record without recorded work can be removed; a person who worked leaves through Exit and keeps every record. Never for one’s own record. A change of this setting needs a reason and a second person.",
+  "helpFr": "Désactivé : les ressources humaines, le directeur ou l’administrateur retire seul, avec un motif, une fiche créée par erreur (un doublon, la mauvaise personne). Activé : une personne propose et une autre approuve. Seule une fiche sans travail enregistré peut être retirée ; une personne qui a travaillé part par la procédure de départ et garde tous ses dossiers. Jamais pour sa propre fiche. Changer ce réglage demande un motif et une seconde personne.",
+  "type": "INTEGER",
+  "default": 0,
+  "min": 0,
+  "max": 1,
+  "scope": "facility",
+  "ownerService": "hr-payroll-core",
+  "readApi": "GET /api/v1/hr/facility-settings",
+  "writeApi": "POST /api/v1/hr/facility-settings/{key}",
+  "screenId": "M24-S03",
+  "permission": "m24:rules_manage",
+  "effect": "immediate",
+  "approval": "two-person",
+  "clinical": false,
+  "basis": "Owner, 28 December 2026: Human Resources, the director and the administrator can remove a staff record made by mistake. Shortest real path by default: the record carries no recorded work (the database counts it again, V1570), nothing is erased and the reason is audited. A hospital that wants two people switches it on; the database then refuses the same person on both steps. Never a setting: nobody removes their own record, and a record with recorded work is not removed."
+ }
+]

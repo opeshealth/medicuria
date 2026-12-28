@@ -23,6 +23,8 @@ import {DwCard,DwEmpty,DwHead,DwKv,DwTable} from "../dw/Dw";
 import {Btn,Crumb,Kpi,Kpis,NotConnected,Pill,Row,Timeline,Two} from "./blocks";
 import {Entries} from "./entries";
 import {DepartmentRoleDialog} from "./DepartmentRole";
+import {EditStaffDetails} from "./EditStaffDetails";
+import {RemoveStaffRecord} from "./RemoveStaffRecord";
 import {createSpec,mayCreate,editDetailsSpec,EXTRA_KINDS,extraSpec,type Env} from "./forms";
 import {StaffLeaving,startLeavingSpec} from "./Leaving";
 import {M24} from "../ui";
@@ -186,9 +188,13 @@ export function StaffFile({id}:{id:string}){
  useEffect(()=>{if(s)rememberResume(HR_PATH.file(id,tab),`${s.givenName} ${s.familyName}`);},[s,id,tab]);
  const go=(k:string)=>router.replace(HR_PATH.file(id,k));
  const env:Env={lang,t,role,openForm:p.openForm,say:p.say};
+ const [editing,setEditing]=useState(false);
  const [left,setLeft]=useState(0); // reads the leaving card again after a leaving was started
  const reload=useCallback(()=>setTick(x=>x+1),[]);
  const staffAdmin=role==="officer"||role==="manager";
+ // Owner, 28 December 2026: Human Resources, the hospital director and the administrator edit the details of a staff file and delete a record
+ // made by mistake (m24:staff_manage or m24:staff_approve; the service checks again). Never in the own file: that one keeps "My profile".
+ const keeper=!own&&(staffAdmin||(role==="director"&&p.caps.can(M24.staffApprove)===true));
  const gradeDecider=role==="payroll"||role==="manager"||role==="director";
 
  if(staff.phase==="loading")return <p className="fnote" role="status">{t("Loading…","Chargement…")}</p>;
@@ -241,7 +247,8 @@ export function StaffFile({id}:{id:string}){
     <p>{contacts?.workPhone||contacts?.personalPhone||"—"} &nbsp; {contacts?.workEmail||contacts?.personalEmail||"—"}</p>
     <Pill tone={st.tone}>{st.l[lang==="fr"?1:0]}</Pill></div>
    <div className="cx-row">
-    {(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))} disabled={staffAdmin&&!own&&profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
+    {keeper&&<Btn kind="p" label={t("Edit details","Modifier les informations")} icon={Pencil} onClick={()=>setEditing(true)} disabled={profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
+    {!keeper&&(staffAdmin||own)&&<Btn kind="p" label={t("Edit details","Modifier")} icon={Pencil} onClick={()=>p.openForm(editDetailsSpec(env,own||!staffAdmin,{staffId:s.id,staffVersion:s.version,identity:s.identity,names:{given:s.givenName,family:s.familyName},profile:(own||!staffAdmin)?mine.data?.profile??null:prof.data?.profile??null,grade:s.grade?.grade??null,onDone:reload}))} disabled={staffAdmin&&!own&&profileLost} title={t("The contact details did not answer: press Try again below first.","Les coordonnées n’ont pas répondu : appuyez d’abord sur Réessayer ci-dessous.")}/>}
     {(own||role==="officer"||role==="head"||role==="manager")&&<Btn label={t("Request leave","Demander un congé")} icon={CalendarPlus} onClick={()=>p.openForm(createSpec(col("leave")!,env,{staffId:s.id,own,onDone:reload}))}/>}
     <Btn label={t("Staff card","Fiche")} icon={Printer} onClick={card}/>
     {seesFiles&&role!=="self"&&<Btn label={t("Employment record","Dossier d’emploi")} icon={FolderOpen} href={`${screenPath("M24-S02")}?staffId=${s.id}`}/>}
@@ -253,8 +260,12 @@ export function StaffFile({id}:{id:string}){
      <Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/></>}
     {/* The hospital director may offboard a member of staff too (m24:staff_approve); never the own file. Suspension stays with Human Resources. */}
     {role==="director"&&!own&&s.status!=="TERMINATED"&&p.caps.can(M24.staffApprove)===true&&<Btn label={t("Start leaving","Lancer le départ")} icon={DoorOpen} onClick={exit}/>}
+    {/* Last in the head, outlined in the danger colour: a record made by mistake. A person with recorded work leaves through "Start leaving". */}
+    {keeper&&<RemoveStaffRecord staffId={s.id} name={name} number={idOf(s)} onExit={s.status!=="TERMINATED"?exit:undefined} onChanged={reload}/>}
    </div>
   </div>
+  {keeper&&editing&&<EditStaffDetails open onClose={()=>setEditing(false)} staff={s} profile={prof.data?.profile??null} credentials={prof.data?.credentials??[]}
+   shown={{number:idOf(s),job,department:deptName,status:st.l[lang==="fr"?1:0],grade:s.grade?.grade??null}} onSaved={reload}/>}
   <div className="ptabs" role="tablist" aria-label={t("Staff file","Dossier")}>
    {TABS.filter(x=>tabs.includes(x[0])).map(x=>{const I=icon(x[1]);return <button key={x[0]} type="button" role="tab" aria-selected={tab===x[0]} onClick={()=>go(x[0])}><I aria-hidden="true"/><span>{t(x[2],x[3])}</span></button>;})}
   </div>

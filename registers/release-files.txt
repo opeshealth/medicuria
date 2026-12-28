@@ -843,6 +843,7 @@ services/hr-payroll-core/db/migration/V1566__m24_leaving_needs_linked_files.sql
 services/hr-payroll-core/db/migration/V1567__m24_switching_a_check_off_needs_two.sql
 services/hr-payroll-core/db/migration/V1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/migration/V1569__m24_leaving_open_work.sql
+services/hr-payroll-core/db/migration/V1570__m24_staff_record_removed.sql
 services/hr-payroll-core/db/migration/V365__m24_staff_self_profile.sql
 services/hr-payroll-core/db/migration/V366__m24_self_staff_id.sql
 services/hr-payroll-core/db/migration/V502__m24_visitor_passes.sql
@@ -889,6 +890,7 @@ services/hr-payroll-core/db/undo/U1566__m24_leaving_needs_linked_files.sql
 services/hr-payroll-core/db/undo/U1567__m24_switching_a_check_off_needs_two.sql
 services/hr-payroll-core/db/undo/U1568__m24_french_name_of_a_department.sql
 services/hr-payroll-core/db/undo/U1569__m24_leaving_open_work.sql
+services/hr-payroll-core/db/undo/U1570__m24_staff_record_removed.sql
 services/identity/db/access_decisions_v1.sql
 services/identity/db/access_request_notice_v1.sql
 services/identity/db/access_review_viewer_v1.sql

@@ -22,10 +22,10 @@ final class StaffTokenGate implements HandlerInterceptor {
   private static final String GUARDED = "/internal/workforce/";
   /**
    * Addresses that no signed-in person calls. staff-names: names for the activity log, where the audit service has already decided which people the
-   * reader may see, and nobody is named as acting. approved-accounts and leavings: the HR service, which its handlers recognise by a secret of its own;
+   * reader may see, and nobody is named as acting. approved-accounts, leavings and sign-in-use: the HR service, which its handlers recognise by a secret of its own;
    * the web server's secret is refused there.
    */
-  private static final Set<String> SERVICES = Set.of("/internal/workforce/staff-names", "/internal/workforce/approved-accounts", "/internal/workforce/leavings/{orderId}");
+  private static final Set<String> SERVICES = Set.of("/internal/workforce/staff-names", "/internal/workforce/approved-accounts", "/internal/workforce/leavings/{orderId}", "/internal/workforce/sign-in-use");
   private final Predicate<String> webServer;
   private final Supplier<UUID> cell;
   private final StaffTokenVerifier verifier;

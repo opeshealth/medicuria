@@ -38,6 +38,8 @@ type Diagnosis={diagnosisId:string;codeSystem:string;code:string;display:string;
 type DxState={state:"idle"|"loading"|"ok"|"signin"|"denied"|"unavailable";rows:Diagnosis[]};
 /** The four section keys named by the M05-S02 screen specification; note.set_section stores them as given. */
 const SECTION_KEYS=["history","examination","assessment","plan"] as const;
+/** A signature: stored when clinical-core answers. The page says so at once and reads the note again behind that line (the other steps wait for the read, they build on it). */
+const SIGNATURES=["note.sign","note.sign_amendment","note.cosign"];
 type PendingNoteCommand={fingerprint:string;commandId:string;patient:string;encounter:string;note:string;screen:NoteScreen;operation:string;inputs:Record<string,string>;revision:number};
 type Phase="idle"|"loading"|"ready"|"saving"|"login"|"denied"|"unavailable"|"invalid"|"conflict"|"unsigned";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[89ab0-9a-f]{12}$/;
@@ -50,7 +52,7 @@ const t={
   retry:"Try again",start:"Start a new note",noNotes:"No note has been written for this visit yet.",noteSection:"Note",sections:"Note sections",reviewSection:"Review",history:"History",examination:"Examination",assessment:"Assessment",plan:"Plan",saveSection:"Save section",removeSection:"Remove section",unsaved:"Not saved",allSaved:"All changes saved",saveFirst:"Save your changes before asking for a review or signing.",reloadRequired:"Open the note again before the next step.",
   templates:"Start from a template",tplProgress:"Progress note",tplAdmission:"Admission note",tplDischarge:"Discharge note",
   diagnoses:"Active diagnoses for this visit",dxLoading:"Loading the diagnoses.",dxNone:"No active diagnosis is recorded for this visit.",dxSignin:"Sign in again to see the diagnoses. This is not a statement that none exist.",dxDenied:"Your role cannot see the diagnoses. This is not a statement that none exist.",dxUnavailable:"The diagnoses could not be loaded. This is not a statement that none exist.",dxCode:"Code",dxDisplay:"Diagnosis",dxCertainty:"Certainty",dxRole:"Role",
-  done:"Saved.",confirmFor:"Patient",confirmFinal:"This cannot be undone.",unsavedTitle:"Unsaved changes",lang:"Français"},
+  done:"Saved.",signed:"Signed.",refresh:"The page could not show the signed note again just now. The signature is stored; read the note again when you need the next step.",confirmFor:"Patient",confirmFinal:"This cannot be undone.",unsavedTitle:"Unsaved changes",lang:"Français"},
  fr:{note:"Note",title:"Titre",body:"Texte de la note",status:"Statut",author:"Rédigée par",
   reviewer:"Réviseur",chooseReviewer:"Choisir un collègue",staffUnavailable:"La liste du personnel n’a pas pu être chargée. Saisissez la référence du réviseur.",staffId:"Référence du réviseur",reason:"Motif",saveAll:"Tout enregistrer",saveTitle:"Enregistrer le titre",saveText:"Enregistrer le texte",requestReview:"Demander une révision",ready:"Prête à signer",revise:"Renvoyer pour correction",sign:"Signer la note",
   print:"Imprimer la note",cosignReq:"Demander une cosignature",cosign:"Cosigner",amend:"Ajouter un amendement",amendText:"Texte de l’amendement",saveAmend:"Enregistrer l’amendement",signAmend:"Signer l’amendement",error:"Marquer comme saisie par erreur",
@@ -59,7 +61,7 @@ const t={
   retry:"Réessayer",start:"Commencer une nouvelle note",noNotes:"Aucune note n’a encore été rédigée pour cette consultation.",noteSection:"Note",sections:"Sections de la note",reviewSection:"Révision",history:"Anamnèse",examination:"Examen",assessment:"Évaluation",plan:"Plan",saveSection:"Enregistrer la section",removeSection:"Retirer la section",unsaved:"Non enregistré",allSaved:"Toutes les modifications sont enregistrées",saveFirst:"Enregistrez vos modifications avant de demander une révision ou de signer.",reloadRequired:"Rouvrez la note avant l’étape suivante.",
   templates:"Partir d’un modèle",tplProgress:"Note d’évolution",tplAdmission:"Note d’admission",tplDischarge:"Note de sortie",
   diagnoses:"Diagnostics actifs de cette consultation",dxLoading:"Chargement des diagnostics.",dxNone:"Aucun diagnostic actif n’est enregistré pour cette consultation.",dxSignin:"Reconnectez-vous pour voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxDenied:"Votre rôle ne permet pas de voir les diagnostics. Cela ne signifie pas qu’il n’y en a aucun.",dxUnavailable:"Les diagnostics n’ont pas pu être chargés. Cela ne signifie pas qu’il n’y en a aucun.",dxCode:"Code",dxDisplay:"Diagnostic",dxCertainty:"Certitude",dxRole:"Rôle",
-  done:"Enregistré.",confirmFor:"Patient",confirmFinal:"Cette action est définitive.",unsavedTitle:"Modifications non enregistrées",lang:"English"}
+  done:"Enregistré.",signed:"Signé.",refresh:"La page n’a pas pu réafficher la note signée pour l’instant. La signature est enregistrée ; relisez la note quand vous avez besoin de l’étape suivante.",confirmFor:"Patient",confirmFinal:"Cette action est définitive.",unsavedTitle:"Modifications non enregistrées",lang:"English"}
 };
 /**
  * Writing, signing, correcting and co-signing of clinical notes for one visit. A note is read between two reads of the visit's revision, so an edit
@@ -80,6 +82,8 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const [title,setTitle]=useState(""),[body,setBody]=useState(""),[reviewer,setReviewer]=useState(""),[reason,setReason]=useState("");
  const [amendId,setAmendId]=useState(""),[amendBody,setAmendBody]=useState("");
  const [phase,setPhase]=useState<Phase>("idle"),[message,setMessage]=useState("");
+ /** The read after a signature did not come back: a quiet line with "Try again", never an error over a note that is signed. */
+ const [unread,setUnread]=useState(false);
  const staff=useStaffNames();
  const base="/api/clinical/longitudinal/"+patient+"/"+encounter;
  const ids=uuid.test(patient)&&uuid.test(encounter);
@@ -102,7 +106,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
  const invalidateRecord=useCallback(()=>{
   recordRequest.current++;dxRequest.current++;recordAbort.current?.abort();recordAbort.current=null;retryCommand.current=null;acceptedReadbackPending.current=false;
   setAutoLoad(false);setNoNotes(false);setNote(null);setLoadedFor(null);setLoadedRevision(0);setTitle("");setBody("");setEdits({});setReviewer("");setReason("");
-  setAmendId("");setAmendBody("");setDx({state:"idle",rows:[]});setPhase("idle");setMessage("");
+  setAmendId("");setAmendBody("");setDx({state:"idle",rows:[]});setPhase("idle");setMessage("");setUnread(false);
  },[]);
  const changeContext=useCallback(async(next:{patient:string;encounter:string;note:string})=>{
   if(commandPending.current||!(await confirmDiscard()))return;
@@ -141,15 +145,17 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
   if(r.ok&&Array.isArray(r.data?.diagnoses))setDx({state:"ok",rows:r.data.diagnoses});
   else setDx({state:!r.ok&&r.status===401?"signin":!r.ok&&(r.status===403||r.status===404)?"denied":"unavailable",rows:[]});
  },[patient,encounter,screen,scrubDenied]);
- const readNote=useCallback(async(id:string,preserve?:{previous:Note;draft:EditorDraft;saved:SavedNotePart},minimumRevision:number=acceptedReadbackPending.current&&retryCommand.current?retryCommand.current.revision+1:0):Promise<boolean>=>{
-  if(!ids||!uuid.test(id)){setPhase("invalid");return false;}
+ const readNote=useCallback(async(id:string,preserve?:{previous:Note;draft:EditorDraft;saved:SavedNotePart},minimumRevision:number=acceptedReadbackPending.current&&retryCommand.current?retryCommand.current.revision+1:0,quiet=false):Promise<boolean>=>{
+  // quiet: the read behind a stored signature. When it does not come back the page keeps saying "Signed"; an ended session or a refusal is still acted on.
+  const failed=(p:Phase)=>{if(!quiet)setPhase(p);return false;};
+  if(!ids||!uuid.test(id))return failed("invalid");
   const request=++recordRequest.current;
   recordAbort.current?.abort();const controller=new AbortController();recordAbort.current=controller;
   const current=()=>request===recordRequest.current&&activeScope.current.patient===patient&&activeScope.current.encounter===encounter&&activeScope.current.note===id&&activeScope.current.screen===screen;
   try{
    const permitted=(response:Response)=>{
     if(response.status===401||response.status===403||response.status===404){scrubDenied(response.status);return false;}
-    if(response.status!==200){setPhase("unavailable");return false;}
+    if(response.status!==200)return failed("unavailable");
     return true;
    };
    // Note reads do not carry their aggregate revision. Bracket the note with
@@ -159,7 +165,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    if(!current()||!permitted(beforeResponse))return false;
    const before=await beforeResponse.json();
    if(!current())return false;
-   if(before.patientId!==patient||before.encounterId!==encounter||!Number.isSafeInteger(before.data?.revision)||before.data.revision<minimumRevision){setPhase("unavailable");return false;}
+   if(before.patientId!==patient||before.encounterId!==encounter||!Number.isSafeInteger(before.data?.revision)||before.data.revision<minimumRevision)return failed("unavailable");
    const noteResponse=await fetch(base+"/notes/"+id,{credentials:"same-origin",cache:"no-store",redirect:"error",signal:controller.signal});
    if(!current()||!permitted(noteResponse))return false;
    const nj=await noteResponse.json();
@@ -168,19 +174,17 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    if(!current()||!permitted(afterResponse))return false;
    const sj=await afterResponse.json();
    if(!current())return false;
-   if(sj.patientId!==patient||sj.encounterId!==encounter||!Number.isSafeInteger(sj.data?.revision)||sj.data.revision<minimumRevision){setPhase("unavailable");return false;}
-   if(before.data.revision!==sj.data.revision){setPhase("conflict");return false;}
+   if(sj.patientId!==patient||sj.encounterId!==encounter||!Number.isSafeInteger(sj.data?.revision)||sj.data.revision<minimumRevision)return failed("unavailable");
+   if(before.data.revision!==sj.data.revision)return failed("conflict");
    const incoming=nj.data as Note|undefined;
-   if(nj.patientId!==patient||nj.encounterId!==encounter||!incoming||incoming.id!==id||typeof incoming.title!=="string"||typeof incoming.body!=="string"||!incoming.sections||typeof incoming.sections!=="object"||Array.isArray(incoming.sections)||Object.values(incoming.sections).some(v=>typeof v!=="string")){
-    setPhase("unavailable");return false;
-   }
+   if(nj.patientId!==patient||nj.encounterId!==encounter||!incoming||incoming.id!==id||typeof incoming.title!=="string"||typeof incoming.body!=="string"||!incoming.sections||typeof incoming.sections!=="object"||Array.isArray(incoming.sections)||Object.values(incoming.sections).some(v=>typeof v!=="string"))return failed("unavailable");
    const values=preserve?reconcileNoteDraft(preserve.previous,incoming,preserve.draft,preserve.saved):{title:incoming.title,body:incoming.body,sections:{},amendmentBody:incoming.body};
    setLoadedRevision(sj.data.revision);setNote(incoming);setTitle(values.title);setBody(values.body);setEdits(values.sections);setAmendBody(values.amendmentBody);
    retryCommand.current=null;acceptedReadbackPending.current=false;
-   setLoadedFor({patient,encounter,note:id,screen});setPhase("ready");
+   setLoadedFor({patient,encounter,note:id,screen});setUnread(false);setPhase("ready");
    if(screen==="M05-S04"||screen==="M05-S02")void loadDiagnoses();
    return true;
-  }catch{if(current()&&!controller.signal.aborted)setPhase("unavailable");return false;}
+  }catch{if(current()&&!controller.signal.aborted)failed("unavailable");return false;}
   finally{if(recordAbort.current===controller)recordAbort.current=null;}
  },[base,ids,patient,encounter,screen,loadDiagnoses,scrubDenied]);
  const load=useCallback(async(id:string=noteId)=>{
@@ -220,12 +224,22 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    if(operation==="note.start_amendment")setAmendId(target);
    if(operation==="note.request_review"||operation==="note.request_cosign")setReviewer("");
    if(operation==="note.entered_in_error")setReason("");
-   const refreshed=await readNote(target,previous&&previous.id===target?{previous,draft:values,saved:savedNotePart(operation,inputs)}:undefined);
+   const kept=previous&&previous.id===target?{previous,draft:values,saved:savedNotePart(operation,inputs)}:undefined;
+   if(SIGNATURES.includes(operation)){
+    // Signed is said now. The buttons stay closed until the note was read again (acceptedReadbackPending), so no next step rests on the old picture.
+    if(operation==="note.sign"&&previous&&previous.id===target)setNote({...previous,status:"SIGNED"});
+    setMessage(x.signed);setPhase("ready");
+    void readNote(target,kept,undefined,true).then(read=>{
+     if(!read&&acceptedReadbackPending.current&&activeScope.current.patient===patient&&activeScope.current.encounter===encounter&&activeScope.current.note===target&&activeScope.current.screen===screen){setUnread(true);setMessage(x.signed+" "+x.refresh);}
+    });
+    return true;
+   }
+   const refreshed=await readNote(target,kept);
    if(!refreshed&&activeScope.current.patient===patient&&activeScope.current.encounter===encounter&&activeScope.current.note===target)setMessage(x.done+" "+x.reloadRequired);
    return true;
   }catch{if(current())setPhase("unavailable");return false;}
   finally{commandPending.current=false;}
- },[base,ids,loadedRevision,loadedCurrent,editorDirty,noteId,note,title,body,edits,amendBody,patient,encounter,screen,readNote,scrubDenied,x.done,x.saveFirst,x.reloadRequired]);
+ },[base,ids,loadedRevision,loadedCurrent,editorDirty,noteId,note,title,body,edits,amendBody,patient,encounter,screen,readNote,scrubDenied,x.done,x.signed,x.refresh,x.saveFirst,x.reloadRequired]);
  const startDraft=useCallback(async()=>{
   if(commandPending.current||!(await confirmDiscard()))return;
   if(!ids){setPhase("invalid");return;}
@@ -393,6 +407,7 @@ export default function NoteWorkbench({screen}:{screen:NoteScreen}){
    {phase==="unavailable"&&<StateMessage kind="unavailable" message={x.unavailable} action={retryButton}/>}
    {phase==="idle"&&noNotes&&!note&&<StateMessage kind="empty" message={x.noNotes}/>}
    <div role="status" aria-live="polite">{message}</div>
+   {unread&&phase==="ready"&&<div className="syn-note-actions">{retryButton}</div>}
   </div>
   {note&&loadedCurrent&&<section aria-label={x.status}>
    <div className="syn-note-head">

@@ -43,7 +43,7 @@ export function TabBar360<K extends string>({lang,label,tabs,active,onChange}:{l
 function Card({title,children}:{title:string;children:ReactNode}){return <section className={css.sec}><h2><span>{title}</span></h2>{children}</section>;}
 function Table({lang,head,rows,none}:{lang:Lang;head:Pair[];rows:ReactNode[][];none:Pair}){
  const say=(p:Pair)=>lang==="fr"?p[1]:p[0];
- return <div className={css.tWrap}><table className={css.t+" "+css.tCards}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
+ return <div className={css.tWrap}><table className={"list-rows "+css.t+" "+css.tCards}><thead><tr>{head.map((h,i)=><th key={i} scope="col">{say(h)}</th>)}</tr></thead>
   <tbody>{rows.length?rows.map((r,i)=><tr key={i}>{r.map((c,j)=><td key={j} data-label={head[j]?say(head[j]):undefined}><div>{c}</div></td>)}</tr>):<tr><td colSpan={head.length}>{say(none)}</td></tr>}</tbody></table></div>;
 }
 const gap=(lang:Lang,parts:Pair[])=><NotConnected lang={lang} parts={parts} reason={SUPPLY_REASON}/>;
