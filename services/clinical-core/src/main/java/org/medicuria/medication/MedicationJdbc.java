@@ -670,7 +670,10 @@ public final class MedicationJdbc extends MedicationSupport {
   if(patient!=null)return tx(c->{var rows=SafetySql.query(c,"SELECT "+WORK_COLS+TAKEN_COLS+WORK_FROM+" AND o.patient_id=? ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::patientRow,a.tenantId(),a.facilityId(),patient);
    if(!rows.isEmpty()){SafetyAudit.record(c,a,patient,MedicationModel.MODULE,"medication.read.list",null,auth,"OK",null);org.medicuria.persistence.RecordReadAudit.write(c,a,patient,"medication:read");}
    return rows;});
-  return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",MedicationJdbc::workRow,a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
+  // stayEnded: the visit of the order is over (discharged, died, bed given back). The row stays, since the pharmacy and the doctor still read a discharge
+  // prescription here; a ward list leaves it out, so no nurse is asked to give a dose to a patient who has gone home.
+  return tx(c->SafetySql.query(c,"SELECT "+WORK_COLS+","+org.medicuria.facility.api.StayReads.ended("o")+WORK_FROM+" AND (? OR o.patient_id=ANY(?)) AND o.status IN ('DRAFT','AUTHORIZED','HELD') ORDER BY o.updated_at DESC LIMIT 200",
+   r->{Map<String,Object> m=new LinkedHashMap<>(workRow(r));m.put("stayEnded",r.getBoolean(14));return m;},a.tenantId(),a.facilityId(),a.capabilities().contains(MedicationModel.FACILITY),scope(c,a)));
  }
  /**
   * The payment state of the reader's own authorized prescriptions, so a doctor sees whether the medicine was paid: billing's word (UNKNOWN when it did

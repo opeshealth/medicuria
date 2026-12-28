@@ -15,6 +15,8 @@ export type FieldDef={k:string;en:string;fr:string;type:FieldType;opts:readonly 
  init?:string|(()=>string);
  /** Said under a list that has nothing to choose, so the person knows what must come first. */
  none?:Both;
+ /** A person is named (who does the work): a list of one name stays a question and is never written by itself, so nobody is put on a record without being chosen. */
+ ask?:boolean;
  /** Optional and seldom used: shown behind "More details". */
  later?:boolean};
 export type ActDef={id:string;en:string;fr:string;icon:string;from:readonly string[];to:string;by:readonly string[];second:boolean;reason:boolean;confirm:boolean;

@@ -17,7 +17,7 @@ import {showTime} from "../../../lib/facility-profile";
 import {pageOf} from "../../../lib/list-output";
 import {useMayRead} from "../../../lib/app-shell/viewer-access";
 import {TEXT} from "../../../lib/identity-and-access/admin-it/text";
-import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,readerWords,registerText,savedWord,stepLabel,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
+import {bi,canCreate,csvText,fieldLabel,LIST_PAGE,listColumns,readerWords,registerText,savedWord,stepLabel,type RoleKey,type Row} from "../../../lib/identity-and-access/admin-it/model";
 import {stepsFor,type Rights} from "../../../lib/identity-and-access/admin-it/who-decides";
 import type {ActDef,ScreenDef,ToolDef} from "../../../lib/identity-and-access/admin-it/spec-types";
 import {FormDialog,type FormSpec} from "./FormDialog";
@@ -138,7 +138,7 @@ function ListView({s,page,role,user,rights,data,rows,phase,forms,name,why,onOpen
  const {lang}=data,t=TEXT[lang];
  const [tab,setTab]=useState("");const [q,setQ]=useState("");const [sort,setSort]=useState("");const [shownPage,setPage]=useState(0);
  useEffect(()=>{setPage(0);},[page,tab,q,sort]);
- const cols=s.f.slice(0,s.show);
+ const cols=listColumns(s,BINDINGS[page]?.columns);
  const states=useMemo(()=>[...new Set(rows.map(r=>r.st))],[rows]);
  const active=tab&&states.includes(tab)?tab:"";
  const term=q.trim().toLowerCase();

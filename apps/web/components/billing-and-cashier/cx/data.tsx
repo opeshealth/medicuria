@@ -14,9 +14,10 @@ import {formatMinor} from "../../../lib/billing-and-cashier/format";
 import {decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {ACCOUNT_MISSING,accountMissing} from "../../../lib/billing-and-cashier/posting-account";
 import type {PostingRole} from "../../../lib/billing-and-cashier/posting-account";
-import {facilityZone,useFacilityProfile} from "../../../lib/facility-profile";
+import {facilityZone,showTime,useFacilityProfile} from "../../../lib/facility-profile";
 import {shortestReference} from "../../../lib/billing-and-cashier/hospital-choices";
 import {useW} from "./words";
+import {readStaffNames} from "../../../lib/hr/staff-names";
 import {fullAddress} from "../../../lib/patient-context/plain-address.ts";
 import {READS_BACK} from "../../../lib/steady-reads.mjs";
 import {useBilling,useOptionLabel} from "../ui";
@@ -47,11 +48,20 @@ export function useFmt(){
  const money=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,c?currencyName(c):"",lang);},[digits,lang,currencyName]);
  const bare=useCallback((minor:unknown,cur:unknown)=>{const c=str(cur);const d=decimalsFor(digits,c);if(d===null)return "—";return formatMinor(numv(minor),d,"",lang).trim();},[digits,lang]);
  const short=useCallback((minor:number,cur:string)=>{const d=decimalsFor(digits,cur)??0;const n=minor/Math.pow(10,d);return n>=1e6?(n/1e6).toFixed(1)+" M":n>=1000?Math.round(n/1000)+" k":String(Math.round(n));},[digits]);
- const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleTimeString(lang==="fr"?"fr-FR":"en-GB",{hour:"2-digit",minute:"2-digit",timeZone:zone});},[lang,zone]);
- const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s)return "";const t=new Date(s);if(Number.isNaN(t.getTime()))return "";return t.toLocaleDateString(lang==="fr"?"fr-FR":"en-GB",{day:"numeric",month:"short",timeZone:zone});},[lang,zone]);
+ // One form for every date of the cashier pages, the hospital's own (control panel: date and time format; DD/MM/YYYY HH:mm as shipped), in the
+ // hospital's time zone: the desk said "25 Dec 19:23" while the receipt said "28/12/2026 05:23".
+ const time=useCallback((iso:unknown)=>{const s=str(iso);if(!s||Number.isNaN(new Date(s).getTime()))return "";return showTime(s,{part:"time"});},[zone,lang]); // eslint-disable-line react-hooks/exhaustive-deps
+ const day=useCallback((iso:unknown)=>{const s=str(iso);if(!s||Number.isNaN(new Date(s).getTime()))return "";return showTime(s,{part:"date"});},[zone,lang]); // eslint-disable-line react-hooks/exhaustive-deps
  /** The clock of today, with the day in front for anything older: a bill or a shift of two days ago must not look like one of today. */
  const when=useCallback((iso:unknown)=>isToday(iso)||!str(iso)?time(iso):day(iso)+" "+time(iso),[time,day]);
  return {money,bare,short,time,day,when};
+}
+/** The name of a member of staff by account reference, from the names read every member of staff may use (HR GET /staff-names: name and job only).
+ * A cashier may not always read the staff directory, and the receipt then named nobody. "" until the names are read, and for a person not in them. */
+export function useStaffName(){
+ const [names,setNames]=useState<Map<string,string>>(()=>new Map());
+ useEffect(()=>{let live=true;void readStaffNames().then(l=>{if(live&&l.length)setNames(new Map(l.map(e=>[e.userRef.toLowerCase(),e.displayName])));});return()=>{live=false;};},[]);
+ return useCallback((ref:unknown)=>names.get(str(ref).toLowerCase())??"",[names]);
 }
 /** "Today" in the hospital's time zone, for "Received today". */
 export function isToday(iso:unknown,tz=facilityZone()??FALLBACK_ZONE){const s=str(iso);if(!s)return false;const f=(d:Date)=>d.toLocaleDateString("en-CA",{timeZone:tz});const t=new Date(s);return !Number.isNaN(t.getTime())&&f(t)===f(new Date());}

@@ -32,7 +32,7 @@ import {stateLabel} from "../../lib/clinical/server-message";
 import {mayBeSaved} from "../../lib/answer-lost";
 import {facilityClock,facilityDayOf,facilityInstant,showDate,showTime,useFacilityProfile} from "../../lib/facility-profile";
 import {useAutoRefresh} from "../../lib/app-shell/auto-refresh";
-import {motherNeedsLook,newbornDetails} from "../../lib/maternity/birth-reading";
+import {apgarLow,babyNeedsLook,dueDateFromLastPeriod,latestVisit,motherNeedsLook,newbornDetails} from "../../lib/maternity/birth-reading";
 import {useShellLanguage} from "../../lib/app-shell/lang-sync";
 import {useHospitalWords} from "../../lib/triage/use-hospital-words";
 import {screenPath} from "../../lib/app-shell/workforce-routes.mjs";
@@ -161,6 +161,8 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const [cut,setCut]=useState<string[]>([]);
  const [pregChecks,setPregChecks]=useState<PostnatalCheck[]>([]);
  const [bedNote,setBedNote]=useState<string|null>(null);
+ /** What the last save did, said on the page once the form is closed (MA9: after "Record the birth" the woman just disappeared from the list). */
+ const [saved,setSaved]=useState<{text:string;birth?:string;low?:boolean}|null>(null);
  const [checks,setChecks]=useState<PostnatalCheck[]>([]);
  const [care,setCare]=useState<NewbornCare[]>([]);
  const [careBusy,setCareBusy]=useState<string|null>(null);
@@ -252,7 +254,9 @@ export function MaternityDrawn({view="anc",id}:{view?:MaternityView;id?:string}=
  const matIdentities=usePatientIdentities(matIds),bloodOf=useBloodGroups(preg.length>0);
  const matWho=(ref:string)=>matIdentities[ref]?.name?patientLabel(matIdentities[ref],locale):t.nameMissing;
  const activeLabours=labours.filter(x=>x.state==="ACTIVE");
- const openForm=(k:MaternityFormKey,about="")=>{setIntent(newIntentKey());setOpened(new Date().toISOString());setPregPatient("");setFormFor(about);setForm(k);};
+ const openForm=(k:MaternityFormKey,about="")=>{setSaved(null);setIntent(newIntentKey());setOpened(new Date().toISOString());setPregPatient("");setFormFor(about);setForm(k);};
+ // What a save said belongs to the page it was said on.
+ useEffect(()=>{setSaved(null);},[view,id]);
  // A button on another list names the labour, the birth or the pregnancy (&id=) and the form it is for (&do=): both open at once, one time.
  const asked=useRef("");
  useEffect(()=>{
@@ -384,9 +388,9 @@ const w=(s:string)=>w14(locale,s);
    let r;
    switch(k){
     case "pregnancy":{const woman=ancEpisode?.patient_ref??pregPatient;if(!woman)return why("Choose the woman first.","Choisissez d’abord la patiente.");
-     r=await post("pregnancies",{patientId:woman.toLowerCase(),gravida:n(v.g),para:n(v.p),dueDate:v.edd||null,bloodGroup:v.blood||null});break;}
+     r=await post("pregnancies",{patientId:woman.toLowerCase(),gravida:n(v.g),para:n(v.p),dueDate:v.edd||dueDateFromLastPeriod(v.lmp??"")||null,bloodGroup:v.blood||null});break;}
     case "background":if(!ancPreg)return need;if(!v.hiv)return pick(locale,"Fill in: ","Renseignez : ")+w("HIV");
-     r=await post("pregnancies/"+ancPreg.pregnancyId+"/background",{expectedVersion:ancPreg.backgroundVersion,hivStatus:v.hiv,risk:v.risk||null,dueDate:v.edd||null,bloodGroup:v.blood||null});break;
+     r=await post("pregnancies/"+ancPreg.pregnancyId+"/background",{expectedVersion:ancPreg.backgroundVersion,hivStatus:v.hiv,risk:v.risk||null,dueDate:v.edd||dueDateFromLastPeriod(v.lmp??"")||null,bloodGroup:v.blood||null});break;
     case "visit":if(!ancPreg)return need;r=await post("pregnancies/"+ancPreg.pregnancyId+"/visits",{bloodPressure:v.bp,weightKg:n(v.weight),fundalHeightCm:n(v.fundal??""),fetalHeartRate:n(v.fhr??""),note:v.note||null,nextVisitOn:v.next});break;
     case "labstart":{
      const choice=bedChoices.find(b=>b.key===v.bed),woman=preg.find(p=>p.pregnancyId===v.pregnancyId)?.patientId;
@@ -396,7 +400,8 @@ const w=(s:string)=>w14(locale,s);
       // The same form id again: saving once more replays the labour and only tries the bed request again.
       const bad=await askBed(woman,choice);
       setBedNote(bad===""?why("She already holds another bed. Request a transfer to move her to this one.","Elle occupe déjà un autre lit. Demandez un transfert pour la déplacer vers celui-ci."):bad??why("Admission requested: the admissions desk gives the bed.","Admission demandée : les admissions attribuent le lit."));
-      if(bad)return bad;
+      // MA11: the labour is saved even when the bed is not: the list shows her at once, and the form stays for the bed to be tried again.
+      if(bad){await loadMat(locale);return bad;}
      }else if(r.ok)setBedNote(null);
      break;}
     case "reading":{const lab=labourOpen??v.labourId;if(!lab)return need;r=await post("labours/"+lab+"/readings",{dilationCm:n(v.cm),fetalHeartRate:n(v.fhr),contractionsPer10Min:n(v.contr),bloodPressure:v.bp,note:v.note||null,takenAt:at(v,opened)});if(r.ok&&lab!==labourSel)setLabourSel(lab);break;}
@@ -425,6 +430,10 @@ const w=(s:string)=>w14(locale,s);
    setForm(null);await Promise.all([loadMat(locale),askWoman?loadWoman(askWoman,locale):null]);if(k==="reading"||k==="birth")await loadReadings(k==="birth"&&v.more!=="1"?null:labourSel);if((k==="birth"&&v.more!=="1")||k==="closure")setLabourSel(null);
    if(k==="pncheck"){if(view==="anc"&&ancPreg)await loadAfter(ancPreg.pregnancyId);else await loadBirth(birthSel);}
    if(k==="visit"&&ancPreg)await loadVisits(ancPreg.pregnancyId);
+   // Said on the page once the form is closed. A birth names what comes next; a low Apgar score at five minutes is said in red (MA9).
+   const born=k==="birth"?r.data as Partial<Birth>|null|undefined:undefined;
+   setSaved(k==="birth"?{text:why("Birth recorded.","Naissance enregistrée."),birth:typeof born?.birthId==="string"?born.birthId:"",low:!/still/i.test(born?.outcome??v.outcome)&&apgarLow(born?.apgar5??n(v.a5))}
+    :k==="labstart"?{text:why("Admitted in labour.","Admise en travail.")}:k==="reading"?{text:why("Reading saved.","Relevé enregistré.")}:k==="visit"?{text:why("Visit saved.","Visite enregistrée.")}:null);
    return null;
   };
   const tab=(k:MaternityView)=>WARD_ROUTES.maternity+"?view="+k;
@@ -455,6 +464,24 @@ const w=(s:string)=>w14(locale,s);
      form==="withdraw"&&labourSelected?.theatreToldAt?<p className="fnote">{why("Theatre already has this request. Call theatre too, so that the team stands down.","Le bloc a déjà reçu cette demande. Appelez aussi le bloc pour que l’équipe soit prévenue.")}</p>:firstStep(form)} onSubmit={off?undefined:(v)=>submit(form,v)} onClose={()=>setForm(null)}/>;})();
   const matError=matErr?<StateMessage kind={mayMat?"unavailable":"denied"} message={matErr} lang={locale} onRetry={mayMat?()=>void loadMat(locale):undefined} retryLabel={t.retry}/>:null;
   const checkMother=why("Check the mother now","Voir la mère maintenant");
+  // One red alert component for every reading outside the hospital's limits. The service judges each reading against the hospital's own settings
+  // (maternity.pressure.*, maternity.partograph.*) and stamps "alert" on it; no limit is kept here.
+  const checkBaby=why("Low Apgar score at 5 minutes: the baby needs help now","Score d’Apgar bas à 5 minutes : le bébé a besoin d’aide maintenant");
+  const checkLabour=why("Labour reading outside the limits: see the mother and the baby now","Relevé de travail hors limites : voir la mère et le bébé maintenant");
+  const checkVisit=why("Antenatal visit outside the limits: a doctor must see her now","Visite prénatale hors limites : un médecin doit la voir maintenant");
+  const highRisk=why("High risk: last visit outside the limits","Risque élevé : dernière visite hors limites");
+  const babyAlerts=births.filter(b=>babyNeedsLook(b,Date.now()));
+  const labourAlerts=activeLabours.filter(x=>x.lastAlert);
+  const visitAlerts=preg.filter(p=>p.lastVisitAlert&&!p.delivered&&!p.closedAt);
+  /** The visit that decides the risk of the open record: the latest one. Before the service names it on the pregnancy, the visits read here do. */
+  const lastVisit=latestVisit(visits),ancHigh=!!ancPreg&&!ancPreg.delivered&&!ancPreg.closedAt&&(lastVisit?!!lastVisit.alert:!!ancPreg.lastVisitAlert);
+  const riskOf=(p:Pregnancy,high:boolean):ReactNode=>high?<span><span className="pill urg">{highRisk}</span>{p.risk?" "+p.risk:""}</span>:(p.risk??"—");
+  const readingWords=(fhr:number|null|undefined,bp:string|null|undefined)=>[fhr==null?"":w("Fetal heart")+" "+fhr+"/min",bp?w("Pressure")+" "+bp:""].filter(Boolean).join(" · ");
+  /** What the last save did; a birth leads on to the newborn's care. */
+  const savedNote=saved&&<div data-maternity-saved="">
+   {saved.low&&view!=="births"&&<CriticalAlerts label={checkBaby}><CriticalAlert id={"apgar-saved-"+(saved.birth??"")} title={checkBaby} detail={why("Call for help, keep the baby warm and breathing, and tell the doctor.","Appelez de l’aide, gardez le bébé au chaud et veillez à sa respiration, et prévenez le médecin.")}/></CriticalAlerts>}
+   <p className="fnote" role="status">{saved.text}{saved.birth!==undefined&&<> <Link className="lnk" href={tab("births")+(saved.birth?"&id="+encodeURIComponent(saved.birth):"")} onClick={()=>{if(saved.birth)setBirthSel(saved.birth);setSaved(null);}}>{w("Newborn care")}</Link></>}</p>
+  </div>;
   const motherAlerts=births.filter(b=>motherNeedsLook(b,Date.now()));
   const printBtnFor=(k:DocKind,label:string)=><button key={k} type="button" className="button-secondary b" aria-haspopup="dialog" onClick={()=>printDoc(k,label)}><Printer aria-hidden="true"/><span>{label}</span></button>;
   /** Register number, the hospital's patient record number, the name, and which baby of several. */
@@ -511,6 +538,8 @@ const w=(s:string)=>w14(locale,s);
     <OutsideShell><label className="fsel" htmlFor="mat-lang"><span>{t.language}</span><select id="mat-lang" aria-label={t.langLabel} value={locale} onChange={e=>setLocale(e.target.value as "en"|"fr")}><option value="en">English</option><option value="fr">Français</option></select></label></OutsideShell></>}/>
 
    {view==="anc"&&!id&&<>
+    {visitAlerts.length>0&&<CriticalAlerts label={checkVisit}>{visitAlerts.map(p=><CriticalAlert key={p.pregnancyId} id={"visit-"+p.pregnancyId} title={checkVisit}
+     detail={matWho(p.patientId)+(p.dueDate?" · "+w("Due date")+" "+showDate(p.dueDate,locale):"")} href={tab("anc")+"&id="+encodeURIComponent(p.pregnancyId)} actionLabel={w("Open")}/>)}</CriticalAlerts>}
     <Kpis label={t.anc} items={[
      {key:"anc",icon:Baby,label:t.anc,value:listRead.pregnancies?openPregnancies+(cut.includes("pregnancies")?"+":""):listErr.pregnancies?"—":"…"},
      {key:"occ",icon:HeartPulse,label:t.occupied,value:bedCount(occupiedTotal),tone:occupiedTotal?"warn":undefined},
@@ -520,7 +549,7 @@ const w=(s:string)=>w14(locale,s);
      <div className="cx-bar fil"><SearchBox value={pregQuery} onChange={setPregQuery} label={t.search}/></div>
      <PatientCombobox id="mat-preg-woman" value={pregWoman} onChange={setPregWoman} lang={locale} label={why("Find a woman among all pregnancies, also older ones","Chercher une patiente parmi toutes les grossesses, même anciennes")}/>
      <Table caption={why("Pregnancies","Grossesses")} cols={[w("Woman"),"G / P",w("Due date"),w("Blood group"),w("Risk"),""]} rows={preg.filter(p=>!pregWoman||p.patientId.toLowerCase()===pregWoman.toLowerCase()).filter(p=>!pregQuery.trim()||matWho(p.patientId).toLowerCase().includes(pregQuery.trim().toLowerCase())).map(p=>({key:p.pregnancyId,cells:[
-      <b key="w">{matWho(p.patientId)}</b>,p.gravida+" / "+p.para,(p.dueDate?showDate(p.dueDate,locale):notRecorded),<span key="g">{groupCell(p)}</span>,p.risk??"—",
+      <b key="w">{matWho(p.patientId)}</b>,p.gravida+" / "+p.para,(p.dueDate?showDate(p.dueDate,locale):notRecorded),<span key="g">{groupCell(p)}</span>,<span key="r">{riskOf(p,!!p.lastVisitAlert&&!p.delivered&&!p.closedAt)}</span>,
       <span key="o" className="cx-row">{mayWrite&&!p.delivered&&!p.closedAt&&<Link className="button-primary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&do=visit&id="+encodeURIComponent(p.pregnancyId)}><Baby aria-hidden="true"/><span>{w("Antenatal visit")}</span></Link>}
        <Link className="button-secondary b" style={{whiteSpace:"nowrap"}} href={tab("anc")+"&id="+encodeURIComponent(p.pregnancyId)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link></span>]}))}/>
      {pregWoman&&ofWoman?.patient===pregWoman&&ofWoman.items.length===0&&<Empty>{why("No pregnancy is registered for this woman.","Aucune grossesse n’est enregistrée pour cette patiente.")}</Empty>}
@@ -549,10 +578,13 @@ const w=(s:string)=>w14(locale,s);
 
    {view==="anc"&&id&&(()=>{const e=ancEpisode;return <>
     <p className="crumb"><Link className="lnk" href={tab("anc")}>{w("Antenatal care")}</Link> / {ancPreg?matWho(ancPreg.patientId):e?who(e.patient_ref):"…"}</p>
+    {savedNote}
+    {ancHigh&&ancPreg&&<CriticalAlerts label={checkVisit}><CriticalAlert id={"visit-"+ancPreg.pregnancyId} title={checkVisit}
+     detail={matWho(ancPreg.patientId)+(lastVisit?" · "+showTime(lastVisit.visitedAt)+" · "+readingWords(lastVisit.fetalHeartRate,lastVisit.bloodPressure):"")}/></CriticalAlerts>}
     <Card id="anc-bg" title={w("Background")} actions={ancPreg?<div className="cx-row">{formOpener("background",ClipboardCheck)}{!ancPreg.delivered&&!ancPreg.closedAt&&formOpener("pregend",DoorClosed)}{printBtnFor("anc",w("Antenatal card"))}</div>:notInList?undefined:formOpener("pregnancy",ClipboardCheck,true)}>
      {(e||ancPreg)&&<Kv rows={[...(e?[[t.status,stateLabel(e.status,locale)],[t.since,e.episode_start?showTime(e.episode_start):"—"],[t.nextDue,e.next_followup_due??"—"]] as [string,ReactNode][]:[]),
       ...(ancPreg?[[w("Pregnancies (gravida)"),String(ancPreg.gravida)],[w("Births (para)"),String(ancPreg.para)],[w("Due date"),(ancPreg.dueDate?showDate(ancPreg.dueDate,locale):notRecorded)],[w("Blood group"),groupCell(ancPreg)],
-       [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),ancPreg.risk??"—"],...(ancPreg.closedAt?[[why("Closed","Close"),showTime(ancPreg.closedAt)+" · "+(maternityForm("pregend",locale).fields[0].options?.find(o=>o[0]===ancPreg.closeReason)?.[1]??"")+(ancPreg.closeNote?" · "+ancPreg.closeNote:"")]]:[])] as [string,ReactNode][]:[])]}/>}
+       [w("HIV"),ancPreg.hivStatus?stateLabel(ancPreg.hivStatus,locale):"—"],[w("Risk"),riskOf(ancPreg,ancHigh)],...(ancPreg.closedAt?[[why("Closed","Close"),showTime(ancPreg.closedAt)+" · "+(maternityForm("pregend",locale).fields[0].options?.find(o=>o[0]===ancPreg.closeReason)?.[1]??"")+(ancPreg.closeNote?" · "+ancPreg.closeNote:"")]]:[])] as [string,ReactNode][]:[])]}/>}
      {matError}
      {matRead&&notInList&&!matErr&&<Line>{why("This pregnancy is not among the 200 most recent. Go back to Antenatal care and choose the woman there.","Cette grossesse n’est pas parmi les 200 plus récentes. Revenez au Suivi prénatal et choisissez-y la patiente.")}</Line>}
      {matRead&&!ancPreg&&!notInList&&!matErr&&<Line>{why("No pregnancy is registered for this woman yet.","Aucune grossesse n'est encore enregistrée pour cette patiente.")}</Line>}
@@ -560,7 +592,7 @@ const w=(s:string)=>w14(locale,s);
     {ancPreg&&<MaternityPaidFirst pregnancyId={ancPreg.pregnancyId} lang={locale} recorded={visits.length}/>}
     <Card id="anc-visits" title={w("Visits")} actions={<div className="cx-row">{ancPreg&&!ancPreg.closedAt&&formOpener("visit",Baby,true)}{e&&!noVisitScreen&&<Link className="button-secondary b" href={screenPath("M17-P01-S03")} onClick={()=>handOffEpisode(e.id)}><ClipboardCheck aria-hidden="true"/><span>{t.open}</span></Link>}</div>}>
      <Table caption={w("Visits")} cols={[w("Date"),w("Weeks"),w("Pressure"),w("Weight"),w("Fundal height"),w("Fetal heart"),w("Note"),w("Next")]} rows={visits.map(x=>({key:x.visitId,cells:[
-      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
+      showTime(x.visitedAt),x.gestationWeeks==null?"—":String(x.gestationWeeks),x.alert?<span key="p"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.bloodPressure}</span>:x.bloodPressure,String(x.weightKg),x.fundalHeightCm==null?"—":String(x.fundalHeightCm),x.fetalHeartRate==null?"—":String(x.fetalHeartRate),x.note??"—",x.nextVisitOn?showDate(x.nextVisitOn,locale):"—"]}))}/>
      {ancPreg&&readNote("visits",()=>void loadVisits(ancPreg.pregnancyId))}
      {!reads.visits&&visits.length===0&&!notInList&&<Empty>{ancPreg?why("No visit is recorded yet.","Aucune visite n'est encore enregistrée."):why("Register the pregnancy to record visits.","Enregistrez la grossesse pour noter les visites.")}</Empty>}
     </Card>
@@ -571,6 +603,10 @@ const w=(s:string)=>w14(locale,s);
     </Card>}</>;})()}
 
    {view==="labour"&&<>
+    {savedNote}
+    {labourAlerts.length>0&&<CriticalAlerts label={checkLabour}>{labourAlerts.map(x=><CriticalAlert key={x.labourId} id={"labour-"+x.labourId} title={checkLabour}
+     detail={matWho(x.patientId)+" · "+w("Bed")+" "+x.bed+" · "+readingWords(x.lastFetalHeartRate,x.lastBloodPressure)}
+     href={tab("labour")+"&id="+encodeURIComponent(x.labourId)} actionLabel={w("Open")} onNavigate={(e)=>{e.preventDefault();setLabourSel(x.labourId);}}/>)}</CriticalAlerts>}
     <Kpis label={t.labour} items={[
      {key:"lab",icon:HeartPulse,label:w("In labour"),value:listRead.labours?activeLabours.length:listErr.labours?"—":"…",tone:"urg"},
      {key:"occ",icon:HeartPulse,label:t.occupied,value:bedCount(occupiedTotal),tone:occupiedTotal?"warn":undefined},
@@ -580,7 +616,7 @@ const w=(s:string)=>w14(locale,s);
      {bedNote&&<p className="fnote" role="status">{bedNote}</p>}
      <Table caption={w("Labour ward")} cols={[w("Woman"),w("Since"),w("Dilation"),w("Fetal heart"),w("State"),""]} rows={activeLabours.map(x=>({key:x.labourId,cells:[
       <b key="w">{matWho(x.patientId)}</b>,showTime(x.startedAt),x.lastDilationCm==null?"—":x.lastDilationCm+" cm",x.lastFetalHeartRate==null?"—":String(x.lastFetalHeartRate),
-      <span key="s" className={cx("pill",(x.lastAlert||x.theatreCalledAt)&&"warn")}>{x.lastAlert?why("Check now","À vérifier"):x.theatreCalledAt?w("Sent to theatre"):stateLabel(x.state,locale)}</span>,
+      <span key="s" className={cx("pill",x.lastAlert?"urg":x.theatreCalledAt&&"warn")}>{x.lastAlert?why("Check now","À vérifier"):x.theatreCalledAt?w("Sent to theatre"):stateLabel(x.state,locale)}</span>,
       <span key="o" className="cx-row">{mayWrite&&<><button type="button" className="button-primary b" style={{whiteSpace:"nowrap"}} aria-haspopup="dialog" onClick={()=>{setLabourSel(x.labourId);openForm("reading");}}><HeartPulse aria-hidden="true"/><span>{w("Labour reading")}</span></button>
         {/* A reading out of range: the call to theatre is one press away on her own row. The indication is always written by a person. */}
         {x.lastAlert&&!x.theatreCalledAt&&<button type="button" className="button-secondary b" style={{whiteSpace:"nowrap"}} aria-haspopup="dialog" onClick={()=>{setLabourSel(x.labourId);openForm("caesarean");}}><ClipboardCheck aria-hidden="true"/><span>{w("Call for caesarean")}</span></button>}
@@ -592,13 +628,13 @@ const w=(s:string)=>w14(locale,s);
      {labourSelected&&<Line>{matWho(labourSelected.patientId)} · <BedMark/>{w("Bed")+" "+labourSelected.bed}</Line>}
      {/* What the birth team must know of the pregnancy, without leaving the partograph. */}
      {labourSelected&&listRead.pregnancies&&(()=>{const p=preg.find(x=>x.pregnancyId===labourSelected.pregnancyId);
-      return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+((p.dueDate?showDate(p.dueDate,locale):notRecorded)),w("Blood group")+": "+groupOf(p).text,w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
+      return <Line>{p?["G / P "+p.gravida+" / "+p.para,w("Due date")+": "+((p.dueDate?showDate(p.dueDate,locale):notRecorded)),w("Blood group")+": "+groupOf(p).text,w("HIV")+": "+(p.hivStatus?stateLabel(p.hivStatus,locale):notRecorded),w("Risk")+": "+(p.lastVisitAlert?highRisk+(p.risk?" · "+p.risk:""):p.risk??notRecorded)].join(" · "):why("Her pregnancy record is older than this list: open it under Antenatal care.","Son dossier de grossesse est plus ancien que cette liste : ouvrez-le sous Suivi prénatal.")}</Line>;})()}
      {labourSelected?.theatreCalledAt&&<Line>{w("Sent to theatre")+" · "+showTime(labourSelected.theatreCalledAt)+(labourSelected.theatreIndication?" · "+w("Indication")+": "+labourSelected.theatreIndication:"")}</Line>}
      {labourSelected?.theatreCalledAt&&<p className="fnote" role="status">{labourSelected.theatreToldAt?why("Theatre was told at ","Le bloc a été prévenu à ")+showTime(labourSelected.theatreToldAt):why("Theatre has not confirmed the request yet. Call theatre by phone too.","Le bloc n’a pas encore confirmé la demande. Appelez aussi le bloc par téléphone.")}</p>}
      {(labourSelected?.babies??0)>0&&<Line>{why("Babies already born in this labour: ","Bébés déjà nés dans ce travail : ")+labourSelected?.babies}</Line>}
      <Cols data={readings.map(x=>[showTime(x.recordedAt),Number(x.dilationCm)] as [string,number])} label={w("Partograph")}/>
      <Table caption={w("Readings")} cols={[w("Time"),w("Dilation"),w("Fetal heart"),w("Contractions per 10 min"),w("Pressure"),w("Note")]} rows={readings.map(x=>({key:x.readingId,cells:[
-      showTime(x.recordedAt),x.dilationCm+" cm",x.alert?<span key="f"><span className="pill warn">{why("Check now","À vérifier")}</span> {x.fetalHeartRate}</span>:String(x.fetalHeartRate),String(x.contractionsPer10Min),x.bloodPressure,x.note??"—"]}))}/>
+      showTime(x.recordedAt),x.dilationCm+" cm",x.alert?<span key="f"><span className="pill urg">{why("Check now","À vérifier")}</span> {x.fetalHeartRate}</span>:String(x.fetalHeartRate),String(x.contractionsPer10Min),x.bloodPressure,x.note??"—"]}))}/>
      {readNote("readings",()=>void loadReadings(labourSel))}
      {!reads.readings&&readings.length===0&&<Empty>{labourSelected?why("No reading is recorded yet.","Aucun relevé n'est encore enregistré."):why("Open a woman in labour to see her partograph.","Ouvrez une femme en travail pour voir son partogramme.")}</Empty>}
     </Card>
@@ -615,6 +651,10 @@ const w=(s:string)=>w14(locale,s);
    </>}
 
    {view==="births"&&<>
+    {savedNote}
+    {babyAlerts.length>0&&<CriticalAlerts label={checkBaby}>{babyAlerts.map(b=><CriticalAlert key={b.birthId} id={"apgar-"+b.birthId} title={checkBaby}
+     detail={babyLine(b)+" · "+matWho(b.motherPatientId)+" · "+showTime(b.bornAt)+" · Apgar "+(b.apgar1??"—")+" / "+b.apgar5}
+     href={tab("births")+"&id="+encodeURIComponent(b.birthId)} actionLabel={w("Open")} onNavigate={(e)=>{e.preventDefault();setBirthSel(b.birthId);}}/>)}</CriticalAlerts>}
     {motherAlerts.length>0&&<CriticalAlerts label={checkMother}>{motherAlerts.map(b=><CriticalAlert key={b.birthId} id={"mother-"+b.birthId} title={checkMother}
      detail={matWho(b.motherPatientId)+" · "+showTime(b.bornAt)+" · "+(b.lastCheckAt?why("Last check ","Dernier contrôle ")+showTime(b.lastCheckAt):b.placentaComplete===false?w("Placenta complete")+": "+w("No"):w("Blood loss (mL)")+": "+b.bloodLossMl)}
      href={tab("births")} actionLabel={w("Open")} onNavigate={(e)=>{e.preventDefault();setBirthSel(b.birthId);}}/>)}</CriticalAlerts>}
@@ -629,7 +669,7 @@ const w=(s:string)=>w14(locale,s);
     {birthSelected&&<Card id="mat-birthrec" title={w("Delivery")}><Kv rows={[[w("How"),stateLabel(birthSelected.mode,locale)],[w("Outcome"),stateLabel(birthSelected.outcome,locale)],
      [w("Blood loss (mL)"),birthSelected.bloodLossMl==null?"—":String(birthSelected.bloodLossMl)],[w("Placenta complete"),birthSelected.placentaComplete==null?"—":w(birthSelected.placentaComplete?"Yes":"No")],
      [w("Perineum"),birthSelected.perineum??"—"],[w("Sex"),w(birthSelected.babySex==="F"?"Female":"Male")],[w("Weight (g)"),String(birthSelected.weightGrams)],
-     ["Apgar 1 / 5",birthSelected.apgar1==null?"—":birthSelected.apgar1+" / "+(birthSelected.apgar5??"—")]]}/>
+     ["Apgar 1 / 5",birthSelected.apgar1==null?"—":<span key="a">{birthSelected.outcome==="LIVE_BIRTH"&&apgarLow(birthSelected.apgar5)&&<><span className="pill urg">{why("Low at 5 minutes","Bas à 5 minutes")}</span> </>}{birthSelected.apgar1+" / "+(birthSelected.apgar5??"—")}</span>]]}/>
      <div className="cx-row">{printBtnFor("birthcert",w("Birth notification"))}{birthSelected.babyRecordNo&&printBtnFor("babyband",w("Baby wristband"))}{formOpener("correct",PencilLine)}</div>
      {birthSelected.correctedAt&&<Line>{why("Corrected ","Corrigé ")+showTime(birthSelected.correctedAt)+" · "+(birthSelected.correctionReason??"")}</Line>}</Card>}
     {careCard}

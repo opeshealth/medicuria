@@ -1,0 +1,9 @@
+/* Transfers and Discharges of the wards desk (WardStayList). The drawn sheet lets a button of a table cell break its words, and under 1200px a cell
+   may break inside a word; the cell of the row buttons is as narrow as it can be, so "Open" and "Authorise" stood one letter per line.
+   The row buttons keep their words on one line and stand side by side; the cell is as wide as they are. On a phone the row is a card. */
+.list :global(table.list-rows) td[data-action]{overflow-wrap:normal}
+.list :global(table.list-rows) td[data-action] :is(a,button){flex:none;white-space:nowrap;overflow-wrap:normal}
+@media(min-width:901px){
+ .list :global(table.list-rows) td[data-action]{white-space:nowrap}
+ .list :global(table.list-rows) td[data-action] :global(.cx-row){flex-wrap:nowrap;margin-top:0}
+}

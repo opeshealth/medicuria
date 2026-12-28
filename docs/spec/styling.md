@@ -1,129 +1,98 @@
-# MEDICURIA — Master Styling Specification
-**ID:** MED-STYLE-003 | **Version:** 3.0 | **Date:** 2026-12-05
+# Medicuria: the master styling document
+**ID:** MED-STYLE-004 | **Version:** 4.0 | **Date:** 2026-12-28
 
 ## 1. Authority and scope
-This is the single visual implementation contract for MEDICURIA Integrated Hospital Information System. It supersedes conflicting styling instructions, not functional requirements. Preserve the Warm Clinical identity, existing workflows, navigation semantics, permissions and clinical data. Apply to every route, role, module, modal, printable preview and state. No new branding, arbitrary local tokens or decorative dashboard redesigns. Values are CSS pixels unless stated. Use logical CSS properties; support English and French. Exact geometry below is normative; content-dependent heights are minimums, never clipping limits. Existing approved clinical meaning takes precedence over decorative styling.
+This is the one styling document of Medicuria. It applies to every desk, job, page, dialog and list. No desk has its own colours, sizes, sidebar or buttons. The values live as tokens in `apps/web/app/globals.css`; this page states the rules and names the tokens. A style sheet uses the tokens, never a literal colour or size. Where this page and a token differ, correct both in the same change. The owner's words (latest: 28 December 2026) and [03-ui.md](03-ui.md) win over this page. The approved drawings decide the layout of a screen; this page decides the look of every button, list, title, icon and sidebar on it.
 
-## 2. Mandatory color tokens
-Use semantic CSS variables, not literal colors in feature components. Light theme is the reference. Dark theme only if supported end-to-end; do not auto-invert or ship a partial dark theme. No gradients, glow, glassmorphism, blur, neon, colored shadows, translucent content surfaces, decorative color blocks or random chart palettes.
+`tests/one_button_look.test.mjs` fails when a token of this page is missing, when the shared button rules stop using the tokens, when a gradient appears in a style sheet, or when this page no longer states a rule.
 
-| Token | Light | Dark |
+## 2. Colours: one palette
+Flat. No gradients, no shadows, no glow, no blur, no bevels. Borders are 1px. Every colour of meaning is shown with a word or an icon, never by colour alone.
+
+| Use | Token | Light value |
 |---|---|---|
-| canvas | #F7F5F0 | #111827 |
-| surface | #FFFFFF | #1B2533 |
-| surface-subtle | #F3F5F7 | #243244 |
-| text | #172B4D | #F1F5F9 |
-| secondary | #475569 | #CBD5E1 |
-| muted | #526174 | #A9B8CA |
-| brand | #073656 | #073656 |
-| on-brand | #FFFFFF | #FFFFFF |
-| action | #073656 | #B8D9F2 |
-| on-action | #FFFFFF | #10263A |
-| action-hover | #0D456A | #D0E7F8 |
-| focus | #1664D4 | #93C5FD |
-| divider | #D9E0E7 | #3C4B5E |
-| control-border | #77879A | #8293A8 |
-| selected | #E7F0F7 | #293E53 |
-| selected-text | #073656 | #E2F0FC |
-| disabled-bg | #E9EDF1 | #303B49 |
-| disabled-text | #526174 | #A9B8CA |
-| overlay | rgba(15,23,42,.48) | rgba(0,0,0,.60) |
+| Page background | `--canvas` | #F7F5F0 |
+| Card, field, outlined button | `--surface` | #FFFFFF |
+| Quiet band, row hover | `--surface-subtle`, `--surface-hover` | #F3F5F7, #F5F7FA |
+| Text | `--text` | #172B4D |
+| Supporting text | `--muted` | #526174 |
+| **Main action: fill of every filled button** | `--action` | **#073656** |
+| Words and icon on a filled button | `--on-action` | #FFFFFF |
+| Filled button under the pointer, pressed | `--action-hover`, `--action-pressed` | #104766, #092C46 |
+| Headings, outlined-button words | `--navy` | #073656 |
+| **Link** | `--link` | #073656, underlined. There is no separate link blue |
+| Sidebar and top of the shell | `--sidebar-bg`, `--sidebar-fg` | #073656, #FFFFFF |
+| **Current sidebar item** | `--nav-active` | **#14667F** (rgb 20, 102, 127): the only second blue |
+| Card edge, divider | `--border` | #D9E0E7 |
+| Field and outlined-button edge | `--control-border` | #64748B |
+| Focus ring | `--focus` | #1664D4, 2px, 2px away |
+| Selected row or option | `--selected-bg`, `--selected-fg` | #E8F0FE, #073656 |
+| Delete, cancel, destructive; critical | `--danger`, `--danger-bg`, `--danger-border` | #B42318, #FDECEC, #C47B7B |
+| Warning | `--warning`, `--warning-bg`, `--warning-border` | #854D0E, #FFF4D6, #B28A48 |
+| Information | `--info`, `--info-bg`, `--info-border` | #174EA6, #EAF2FF, #759BC6 |
+| Success | `--success`, `--success-bg`, `--success-border` | #166534, #E8F5EC, #72A483 |
+| Not live, neutral | `--neutral-fg`, `--neutral-bg`, `--neutral-border` | #475569, #EDF1F5, #8897A8 |
 
-Status tokens are paired foreground/background/border. Icons use foreground. Never put white text on a pale status background.
+The blues of the platform are two: #073656 and #14667F. The focus ring and the information status are not action colours. A hospital may pick another shade for a meaning (urgent, below zero, not live) in the control panel; the tokens carry it to screens and papers together. The dark theme overrides the same token names in the dark block of `globals.css` and is a preview.
 
-| Status | Light fg / bg / border | Dark fg / bg / border |
+## 3. Type
+One font: `--font-ui` (Inter, bundled; no network font). Codes and figures use tabular figures, not another font.
+
+| Text | Token | Size / line / weight |
 |---|---|---|
-| info | #174B83 / #EAF2FB / #759BC6 | #C5E1FF / #20374F / #759BC6 |
-| success | #166534 / #EAF6ED / #72A483 | #B8E8C8 / #203D30 / #72A483 |
-| warning | #854D0E / #FFF4D8 / #B28A48 | #FFE0A0 / #44351D / #C6A15B |
-| danger | #991B1B / #FDECEC / #C47B7B | #FFCACA / #492A31 / #D68E8E |
-| neutral | #475569 / #EDF1F5 / #8897A8 | #D4DEEA / #303D4D / #8897A8 |
+| **Page title** (one `h1` per page) | `--type-page-title`, `--weight-title` | **28px / 36px / 600** |
+| Section title | `--type-section-title` | 20px / 28px / 600 |
+| Card title | `--type-card-title` | 16px / 24px / 600 |
+| Body, table, field | `--type-body` | 16px / 24px / 400 |
+| Label, helper | `--type-helper` | 14px / 20px (label 500) |
+| **Button words** | `--weight-button` | **weight 600** |
 
-Destructive button: #991B1B on white text in light; #FFCACA on #492A31 in dark (foreground/background). Critical clinical alerts use danger pair with explicit text and icon; never imply clinical severity by decorative color. Pending is neutral or warning according to workflow semantics; completed success; cancelled neutral; critical danger. Do not use red for ordinary negative financial numbers unless meaningful and accompanied by sign. Links underlined in prose. Sidebar navy in both themes, white labels, selected row #E7F0F7 with #073656 text; hover #164A6B with white. Disabled controls have explicit disabled semantics; no opacity applied to whole panels. Focus is a solid 2px outline, offset 2px, not a shadow; on navy use #FFFFFF or #93C5FD. Contrast gates: WCAG 2.2 AA text 4.5:1 (large text 3:1), meaningful nontext controls/indicators 3:1 against adjacent colors. Decorative dividers need not meet control contrast; never use divider as the only input boundary. Check every actual composited state including charts, focus, hover, selected and dark theme. No claims of conformance without rendered checks.
+Sentence case everywhere ("Quick actions", never "Quick Actions"). Nothing is smaller than 12px on a screen.
 
-## 3. Typography
-Inter, locally bundled WOFF2; fallback system-ui, Arial, sans-serif. No network font dependency. Base 16/24, weight 400; page title 28/36 600 (mobile 24/32); section title 20/28 600; card title 16/24 600; subheading 14/20 600; body 16/24 400; table and input 14/20 or 16/24 for clinical reading; label 14/20 500; helper 13/20; metadata 12/18 (never essential clinical data); KPI 28/36 600; dense KPI 24/32. Numeric data tabular-nums; no all-caps paragraphs; no letter spacing except short labels up to .02em. No text scaling via transforms. Respect browser zoom and user font settings. Critical values, units, medication doses, allergies, patient identifiers and warnings must not truncate. No fixed text containers that fail at 200% text size.
+## 4. Sizes and shape
+- **Two control heights on a desktop:** 44px (`--control-height`) for every button, field, select and tab; 32px (`--control-height-row`) for a button inside a list row. On a phone and at the bedside both are 48px (`--control-height-bedside`).
+- **Radius 6px for buttons and cards:** `--radius-control` and `--radius-card` (dialogs too). A badge is 4px (`--radius-tag`). **A filter chip is the only round shape** (`--radius-chip`); an avatar is a circle.
+- Spacing scale `--space-0` to `--space-9`: 0, 4, 8, 12, 16, 24, 32, 40, 48, 64.
+- Card padding 16px (`--card-padding`), gap 12px (`--card-gap`).
 
-## 4. Spacing, borders and geometry
-Spacing scale: 0,4,8,12,16,24,32,40,48,64. Use 4 for icon-to-small-label, 8 for icon-to-label and inline controls, 12 for compact grouped controls, 16 for card internals and mobile gutters, 24 for desktop content and section gaps, 32 for major section separation. Borders 1px; selected/focus outlines 2px; radius: controls 6, cards/panels 8, dialogs 8, tags 4, avatars 50%; never giant pill buttons or rounded tables per cell. Default shadow none. Floating menu/dialog only: neutral shadow 0 4px 12px rgba(0,0,0,.12); no shadow on cards, buttons, focus or badges. Separate regions using whitespace and borders, not stacked shadows.
+## 5. Buttons: one look
+The cashier's "Take payment" is the reference.
 
-## 5. Universal shell and responsive layout
-Desktop ≥1280: sidebar 248, optional collapsed 72, header min-height 64, content padding 24, grid gap 16 or 24. 1024–1279: sidebar rail 72 with labeled tooltips and accessible names; content padding 24. 768–1023: off-canvas sidebar, padding 16, header min-height 64. ≤767: off-canvas sidebar, padding 16, header min-height 56; drawer width min(320px,100vw - 32px); safe-area insets for bottom actions. Main width fluid, max 1600 for dashboard composition; full width for data-heavy tables/clinical workspaces; forms max 960, single column reading max 760. Sidebar row min-height 44, icon 20, label 14/20, inset 12, gap 8. Sidebar section gap 16. Header controls min 44; breadcrumbs wrap or collapse intermediate items; no spec codes visible. Sidebar scrolls vertically independently; main content has one primary scroll region. Sticky headers/actions must reserve space and not cover focused controls, table rows or alerts. No fixed viewport heights on clinical content; use min-height:100dvh for shell with fallback. No horizontal page scroll at 320px. Local scrolling allowed for genuinely two-dimensional tables, imaging and timelines; provide accessible scroll labels. Layout based on available container width, not viewport alone. Use min-width:0 on flexible children, minmax(0,1fr) on grid tracks, flex-wrap for actions, box-sizing:border-box globally. Do not hide overflow to conceal layout bugs.
+| Kind | Look | Used for |
+|---|---|---|
+| **Filled** | fill `--action` (#073656), words and icon `--on-action` (white), 1px edge of the same colour | Every main action, and **every action in a list row**: Open, Ticket, Call, Consult, Triage, Authorise, Requisition, Take payment |
+| **Outlined** | fill `--surface`, words `--navy`, 1px `--control-border` | Cancel, back, print, export, refresh, filters: every second action. One outlined look |
+| **Red** | fill `--danger` with `--on-danger` words (or a red outline for a small one) | Delete, cancel a record, and other destructive actions **only**. A confirmation that destroys nothing ("Sign discharge") is filled, not red |
+| Quiet | words only, `--link` | A text action inside a sentence or a card foot |
 
-## 6. Exact component dimensions
-All heights below are minimums unless explicitly fixed for icon or avatar. Widths are responsive target/minimums, not forced widths on narrow screens. No card fixed-height cropping. Cards in the same row align at top and may stretch to equal height only if all content fits. Never stretch text/icons/images to fill space.
+Every button: height 44px (32px in a row), radius 6px, words at weight 600, one icon on the left, 8px from the words. A view has one filled main action outside its lists. A row button shows its word, **never wraps and never shrinks** (`white-space:nowrap`; it keeps the width of its words), and the cell that holds it keeps its width.
 
-| Component | Width rule | Min height | Padding | Gap |
-|---|---|---:|---|---:|
-| KPI card | target min 220; 1fr | 112 | 16 | 8 |
-| Compact KPI | target min 180 | 88 | 12 | 8 |
-| Quick action card | target min 180 | 88 | 16 | 12 |
-| General content card | target min 280 | 120 | 16 desktop/mobile | 12 |
-| Clinical summary card | target min 280 | 144 | 16 | 12 |
-| Patient identity panel | full width | 88 | 16 | 12 |
-| Patient queue item | full width | 72 | 12 | 12 |
-| Alert panel | full width | 56 | 12 | 8 |
-| Chart card | target min 320 | 320 | 16 | 12 |
-| Empty state | full width | 160 | 24 | 12 |
-| Standard button | content width | 44 | 0 16 | 8 |
-| Small button (dense desktop only) | content width | 36 | 0 12 | 8 |
-| Bedside/touch button | content width | 48 | 0 16 | 8 |
-| Icon-only action | 44 (48 bedside) | 44/48 | 0 | 0 |
-| Text input/select/date | full available | 44 | 10 12 | 8 |
-| Bedside input | full available | 48 | 12 | 8 |
-| Textarea | full available | 112 | 12 | 8 |
-| Checkbox/radio | 20 visual; 44 target | 44 target | 0 | 8 |
-| Status badge | intrinsic, wrap allowed | 24 | 4 8 | 4 |
-| Tabs | intrinsic | 44 | 0 12 | 8 |
-| Table header | column-dependent | 44 | 12 | 8 |
-| Table row | column-dependent | 48; 56 clinical | 12 | 8 |
-| Dense desktop table row | column-dependent | 40 | 8 12 | 8 |
-| Menu item | full width | 44 | 8 12 | 8 |
-| Toast | min(360px, available) | 56 | 12 | 8 |
-| Modal | 480 small/640 standard/960 complex max | content | 24 desktop/16 mobile | 16 |
-| Detail drawer | 480 standard/640 complex max | viewport | 24 desktop/16 mobile | 16 |
+Classes: `.button-primary` (filled), `.button-secondary` (outlined), `.button-danger` (red), `.button-quiet`, `.button-open`. The drawn pages' `.b`, `.sm` and `.btn` (with `.p` for filled, `.r` for red) are held to the same look by the ONE LOOK block at the end of `globals.css`. A new screen uses the `.button-*` classes and adds no button colours, heights or radii of its own.
 
-Cards: header flex-wrap; title and actions separated by 12; body grows; footer separated by 16 and optional divider. No nested card inside card unless genuinely separate content; use section divider instead. KPI label above value, context below; never duplicate same KPI. Quick actions precede statistics where applicable. Card grids: use repeat(auto-fit,minmax(min(100%,220px),1fr)) for KPI; max four columns, three at typical 1024–1279 content widths, two at tablet when space permits; one on narrow phones. General cards min 280; clinical detail two columns only when both fit, otherwise stack; no masonry for clinical reading order. Chart plotting area min-height 220, responsive legend, no clipped ticks. Cards remain visually stable on loading; skeleton uses same geometry, neutral static fill (no shimmer).
+## 6. Icons
+Lucide only, **one stroke width** (`--icon-stroke`, 2), the colour of the words beside it. **18px inside a 44px button (`--icon-button`), 14px inside a row button (`--icon-button-row`).** Elsewhere: 16px in dense text (`--icon-sm`), 20px in menus and tables (`--icon-md`), 24px page level (`--icon-lg`), 32px empty state (`--icon-xl`), 21px in the sidebar (`--sidebar-icon`). Every navigation item and action has an icon. An icon is never stretched.
 
-## 7. Iconography and imagery
-Lucide only for interface icons; stroke-width 1.75 or 2 consistently (default 2), round caps/joins, currentColor. 16 for compact metadata and badge, 18 for compact table actions, 20 default navigation/buttons/inputs, 24 for key actions and card illustrations, 32 for empty states, 40 maximum for exceptional empty-state illustrations. Icon boxes fixed square, flex-shrink:0; no aspect distortion. Icon-only buttons require accessible names and tooltip on hover/focus; essential clinical actions have visible text. Avatars 32 compact, 40 standard, 48 patient identity, 64 profile; object-fit:cover; no stretched faces. Logos preserve natural ratio, max-height 32 header, 40 login; use approved brand assets. Medical images preserve aspect ratio with object-fit:contain; no diagnostic cropping or filters; specialist viewer controls remain independent. No emoji icons, filled decorative circles, mixed icon libraries, excessive icons, or redundant symbols.
+## 7. Lists: one list look
+Every list of the platform (patients, staff, stock, laboratory tests, orders, bills) is `table.list-rows` inside `.list-rows-wrap`: each row a bordered strip (1px `--border`, radius `--radius-card`) with 8px to the next, a header of 14px / 600 in `--muted`, the row action a filled 32px button with its word in the last cell (`td[data-action]`), times in tabular figures (`td[data-time]`), the main value in weight 600 (`td[data-primary]`). The row hover is `--surface-hover`. A cell breaks between words, never inside one. The list fits the window from 1024 to 1920px wide; the action cell never gives way. Search, filter chips, the counter and Export / Print stand in the same place on every list. Below 768px each row becomes a labelled card.
 
-## 8. Forms, tables, dialogs and clinical workspaces
-Forms: label above input, 8 gap; field group 16; section 24; two columns only if each ≥280; mobile one column. Input text 16 mobile, avoid browser zoom; required markers explained; helper/error wraps; error border and text, not color alone. Never remove field label on focus. Long select options wrap in popup; selected value may use accessible disclosure if nonclinical. Buttons wrap into multiple rows without overlap; primary action first in visual hierarchy, destructive separated; one primary per logical action group. Loading retains label/width and prevents double submission. Table: actual semantic table, sticky header only within scroll region; cell vertical alignment top for multiline, middle for single line; text left, numbers right, units adjacent, actions right; row hover neutral, selection paired token + checkbox. Default columns allow wrapping; essential clinical values never ellipsized. Nonessential long text may truncate with keyboard/touch-accessible full disclosure. At narrow widths use prioritized columns with explicit details access or responsive stacked rows; never silently drop clinical data. Pagination and filters wrap; search min 200 when space allows, full width otherwise. Empty/error/loading/no-permission states distinct. Modal max-height calc(100dvh - 32px), scroll body, header/footer remain accessible; mobile complex forms full-screen. Focus trap, Escape where safe, return focus. No nested modals except approved blocking safety confirmation. Toasts max 3 visible, others queued; no critical alert only in toast; do not obscure active controls. Patient identity/allergy context visible where clinical workflow requires; identifiers and warnings wrap, no hidden critical information. Doctor/nurse/lab/pharmacy/radiology/triage workspaces use same tokens; queue-detail split only when queue ≥280 and detail ≥560, otherwise stack or navigate to detail with return context. Administrative and accounting screens same system, not separate color schemes. Print A4: white background, dark text, hide shell/action controls; preserve warnings, identifiers, page-break rules and readable tables.
+## 8. Shell: one sidebar and one top bar
+One sidebar on every desk, with no variant for a job: background `--sidebar-bg`, words `--sidebar-fg`, width `--sidebar-width` (254px; 204px from 1024 to 1279px, `--sidebar-width-laptop`), rows `--sidebar-item-height` (36px, growing for a wrapped label with 4px above and below) set `--sidebar-item-gap` (1px) apart, radius 6px, icons `--sidebar-icon` (21px), the current row and the row under the pointer on `--nav-active`, the current row bold, section titles 12px bold capitals in `--nav-section-text` over a 1px `--nav-section-rule`. One top bar, white with a 1px `--border` under it. One page background, `--canvas`. The shell is `components/app-shell`; no page draws its own.
 
-## 9. Collision, distortion and density prevention
-Never use absolute positioning for normal layout, negative margins, arbitrary z-index, scale transforms for fitting, line-clamp on clinical data, nowrap on whole panels, viewport-width children inside padded containers, fixed card heights, tiny fonts to force fit, or overflow:hidden as a repair. Absolute positioning permitted only for anchored overlays and intentional decorative-free indicators. Layer tokens: base 0, sticky 10, dropdown 30, drawer backdrop 40, drawer 50, modal backdrop 60, modal 70, toast 80, tooltip 90; portal within active modal when needed. Popovers flip/shift within viewport and scroll internally. No more than two density modes: standard and compact desktop tables; bedside always comfortable. Preserve 44 target default and 48 bedside; compact controls only desktop non-touch, minimum target 24 under WCAG exceptions not relied on for clinical actions. Reduced motion: disable nonessential animation; default transitions 120–160ms opacity/color only; no bouncing, pulsing or animated glow. Do not use color alone to express state; no adjacent saturated competing actions. Limit visible accent to primary action and meaningful status. Never suppress system high-contrast or forced-colors modes.
+## 9. Dates and numbers
+**One date format: DD/MM/YYYY HH:mm** (28/12/2026 05:23), 24-hour, in the hospital's time zone (setting; default Africa/Douala). A date alone is DD/MM/YYYY. Never 2026-12-28 05:19 and never "25 Dec 19:23" on a screen or a paper. Amounts and codes use tabular figures.
 
-## 10. Implementation contract
-Centralize tokens in shared CSS variables and typed theme mapping; expose shared Button, IconButton, Card, KPI, Input, Select, Badge, Table, Dialog, Drawer, Tabs, Alert, EmptyState, Skeleton and Shell primitives. Existing component framework may remain; remove conflicting default styles. Use container queries or intrinsic grid with fallback. Reference CSS:
+## 10. Forms, dialogs and states
+Label above the field, 8px between them; a required field is marked; an error is told in words beside the field, with the red edge. Dialogs: radius 6px, 1px edge, `--overlay` behind, no shadow; the buttons at the foot, the main action last. Every screen has its loading, empty, error, no-permission and offline states, each with words. Every visible text is in English and French; WCAG 2.2 AA.
 
-```css
-*, *::before, *::after { box-sizing: border-box; }
-.app-main, .card, .flex-child { min-inline-size: 0; }
-.card { background: var(--surface); color: var(--text); border: 1px solid var(--divider); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-.kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:16px; }
-.actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-.button { min-block-size:44px; max-inline-size:100%; display:inline-flex; align-items:center; justify-content:center; gap:8px; padding:8px 16px; border-radius:6px; white-space:normal; }
-.button svg { width:20px; height:20px; flex:none; }
-:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
-.text-wrap { overflow-wrap:anywhere; }
-.table-scroll { max-inline-size:100%; overflow-x:auto; }
-img, video { max-inline-size:100%; block-size:auto; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration:0.01ms !important; transition-duration:0.01ms !important; } }
-```
-This is a reference, not a replacement for semantic components or contrast verification. Do not apply generic image CSS to specialist viewer canvases. Lint feature code for raw hex colors, gradients, glow/filter effects, arbitrary spacing, unsupported icon sizes, hard-coded fixed heights and unsafe overflow rules; allow documented semantic exceptions only. Replace conflicting styles at source, not via accumulating !important patches. Do not modify API, RBAC, workflow or database to solve styling.
+## 11. Release checks for every screen
+1. Looked at in the browser, in English and French, at 1920, 1440, 1280 and 1024px wide (the phone widths belong to the phone app): no sideways scroll, nothing cut, no words broken inside a button.
+2. Computed values agree with this page: button fill and words, heights 44 and 32, radius 6, weight 600, icon 18 and 14, title 28 / 600, link colour, date format.
+3. Keyboard: every control reachable, the focus ring visible, nothing hidden under the bar.
+4. Normal, hover, focus, pressed, disabled, loading, empty, error, long text and no-permission states seen.
+5. A CI run or a rendered page is not clinical approval.
 
-## 11. Release acceptance gates — mandatory for every screen
-1. Inventory every route and role, including settings, nested detail pages, dialogs and print previews. Record route, role, theme, language, viewport, state, screenshot and pass/fail.
-2. Test 1920×1080, 1440×900, 1280×800, 1024×768, 768×1024, 390×844, 360×800, 320×568. Include portrait/landscape, 200% text/zoom, 400% zoom reflow equivalent to 320 CSS px, keyboard and touch. Verify both languages; long French labels, long names, long codes, large numeric values, multiline addresses, long allergy/medication text, missing values and 0/1/100+ rows.
-3. Zero unintended page horizontal overflow (scrollWidth ≤ clientWidth + 1px); zero clipped essential labels, hidden focus, overlapping unrelated controls, distorted icons/images, offscreen dialog buttons or blocked scrolling. Programmatic bounding-box checks plus human visual review; intentional overlays and table scrollers excluded with documented reason.
-4. Verify computed token values, icon dimensions, card padding and min heights, button targets, font sizes, grid gaps, focus indicators, all semantic pairs and state contrast. Automated axe checks with zero unresolved serious/critical violations plus manual WCAG 2.2 AA review; automation alone is insufficient.
-5. Capture normal, hover, focused, active, selected, disabled, loading, empty, error, critical, long-content, permission-limited and offline states. No decorative glow/gradient/shimmer in any state. Test sticky elements against scrolling and focused content.
-6. Use visual regression baselines approved by reviewer; investigate each unexpected diff. Do not auto-accept baselines to pass tests. Run actual browser checks on Chromium, Firefox and WebKit; test supported mobile runtime separately if applicable.
-7. Report per-screen evidence, unresolved exceptions with owner and deadline, and before/after screenshots. Fix all visual blockers before declaring styling complete. Clinical safety and broader production readiness remain separate gates.
+## 12. How a style is changed
+Change the token in `globals.css` and this page together. Do not add a second token for a value that has one, a second component library or a desk's own override. The drawn sheets in `apps/web/styles/drawn` are generated from the drawings by `tools/scope-drawing-css.mjs` and are not edited by hand: what the look needs from them is in the ONE LOOK block of `globals.css`, which carries more weight than they do. An element that must keep its own look for a stated reason carries `data-own-look`.
 
-## 12. Developer execution order
-Inventory existing tokens/components; map conflicting styles; implement shared tokens and primitives; correct shell and responsive geometry; migrate all screens without changing workflows; run automated checks; review every role and edge state; fix failures; repeat until acceptance gates pass. Do not build another parallel design system. Do not claim 100% completion from specification alone.
-
-## 13. Limits
-This page is about styling only. The owner's words, the approved drawings and [03-ui.md](03-ui.md) win over it. Dark theme values are a proposal.
+## 13. What is not yet held by the style sheets
+Kept on the goal page and in the pull request, not here.

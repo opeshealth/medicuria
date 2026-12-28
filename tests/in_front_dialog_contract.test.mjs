@@ -74,8 +74,8 @@ test("converted screens open their forms and panels in front, not as a disclosur
   assert.match(src,/<(?:InFront(Dialog|Disclosure)|DualPreview)\b/,file);
  }
  assert.match(read("components/surgery-and-theatre/M14Workbench.tsx"),/caseDialog\(caseRow&&details&&/);
- // Imaging: every opened request, booking, acquisition, study and report is shown in front (8 places).
- assert.equal(read("components/imaging/ImagingWorkbench.tsx").match(/\{sheet\(/g)?.length,8);
+ // Imaging: every opened request, booking, acquisition, study and report is shown in front (9 places: the report already sent is shown read-only, 28 December 2026).
+ assert.equal(read("components/imaging/ImagingWorkbench.tsx").match(/\{sheet\(/g)?.length,9);
  // A failed batch read is said inside the batch dialog, with a retry.
  assert.match(read("components/pharmacy/PharmacyWorkbench.tsx"),/batchFailed\s*\n?\s*\?<div role="alert">/);
  // Files that keep a technical-details disclosure: only the action moved in front.

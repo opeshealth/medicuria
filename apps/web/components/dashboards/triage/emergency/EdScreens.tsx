@@ -14,7 +14,7 @@ import {useCurrentStaff} from "../../../app-shell/CurrentStaff";
 import {facilityDayOf,facilityToday,homeTime,showTime} from "../../../../lib/facility-profile";
 import {nextForTriage,waitsForPayment} from "../../../../lib/triage/next-patient.mjs";
 import {screenPath} from "../../../../lib/app-shell/workforce-routes.mjs";
-import {SCREENS,attentionStates,durationText,edBoard,hasRows,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
+import {SCREENS,attentionStates,durationText,edBoard,hasRows,prioritySegments,screenRoute,urgentFigures,urgentView,waitMinutes} from "../../../../lib/dashboards/triage.mjs";
 import {failure,getRequest,listRequests,type Failure,type StockRequest,type StockRequestSummary} from "../../../../lib/stock-requests/api";
 import {DEPT_STATUS,DEPT_TONE} from "../../../../lib/stock-requests/labels";
 import {EmergencyIntakeWorkbench} from "../../../triage/EmergencyIntakeWorkbench";
@@ -85,6 +85,8 @@ export function HomeView(){
  const attention=fview.shown.filter(x=>x.count!==undefined&&x.count>0);
  const attentionKey:Record<string,keyof EmText["uOne"]>={emergency:"uEmergency",reassess:"uReassess",holds:"uHolds",handovers:"uHandovers"};
  const ed2=edBoard(loaded.queue,{labels:labels??null,lang:L,now,unrankedLabel:t.notTriaged});
+ // "By priority" counts the patients of the lists of this page (those waiting for triage, registered at reception, included), from the signed triage only (T2).
+ const byPriority=ed2?prioritySegments(inDept,{labels:labels??null,lang:L,unrankedLabel:t.notTriaged}).segments:null;
  const latest=latestSteps(inDept,states.values(),5);
  const canArrival=useMayRead("emergencyIntake")&&MENUS[role].includes("arrival"),mayTriage=useMayRead("triageEntry");
  const resumeRow=resume?queue.find(r=>r.caseId===resume[0]):undefined;
@@ -163,7 +165,7 @@ export function HomeView(){
      {clinical&&(resusRunning??0)>0&&<Alerts label={t.attention}><CriticalAlert id="ed-resus-running" title={resusRunning+" "+(resusRunning===1?tr("resuscitation running","réanimation en cours"):tr("resuscitations running","réanimations en cours"))} href="/workforce/emergency?view=resus" actionLabel={t.uOpen}/></Alerts>}
     </Card>
     <Card title={t.byPriority} id="em-prio">
-     {ed2?<Bars items={ed2.segments.map(g=>[g.label,g.value] as [string,number])} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
+     {byPriority?<Bars items={byPriority.map(g=>[g.label,g.value] as [string,number])} empty={t.nothingHere}/>:<StateMessage {...(queueState??{kind:"loading",message:t.loading,lang:L})}/>}
      {ed2?.more&&!loaded.queue?.unanswered&&<p className="note"><Info aria-hidden="true" width={14} height={14}/> {t.truncated}</p>}
     </Card>
    </div>

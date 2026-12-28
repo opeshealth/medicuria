@@ -1,7 +1,7 @@
 /* The one shell for workforce and platform pages (docs/ui/UI_RULES.md section 1). Colours, type, spacing, radii and icon sizes come
    from the tokens in app/globals.css. Layout widths and layers that have no token are named once on .shell. Flat: borders and spacing only. */
 .shell{
- --side-width:254px;--frame-inset:var(--space-5);
+ --side-width:var(--sidebar-width);--frame-inset:var(--space-5);
  --side-bg:var(--sidebar-bg,var(--navy));--side-fg:var(--sidebar-fg,var(--surface));
  --layer-menu:30;--layer-bar:40;--layer-drawer:50;--layer-skip:90;
  --side-line:color-mix(in srgb,var(--side-fg) 22%,transparent);
@@ -108,25 +108,28 @@
 .profileMenu a[aria-current="page"]{background:var(--subtle);font-weight:700}
 .profileMenu a svg,.profileMenuAction svg{flex:none;fill:none}
 
-/* Sidebar exactly as the drawings: a 254px navy column; 232px rows 36px high, 1px apart, radius 6, 14px in, 21px icons 13px from 15.5px labels;
+/* ONE SIDEBAR on every desk (owner, 28 Dec 2026; docs/spec/styling.md): its width, row height, row gap, icon size and the colour of the current row are
+   the --sidebar-* and --nav-active tokens of app/globals.css. No desk has its own: the pharmacy's, the laboratory's and the drawings 9 to 21 variants
+   were removed below. The sizes are those of the first drawings: a 254px navy column; 232px rows 36px high, 1px apart, radius 6, 14px in, 21px icons 13px from 15.5px labels;
    the current row and hover on #14667F, the current row bold; section titles 11.5px bold capitals in #9FC3D8. Gaps the drawing leaves above a section
    or a row come from the drawn menu (--section-gap, --item-gap). */
 .body{display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);align-items:start}
 .sidebar{position:sticky;top:var(--nav-top,68px);height:calc(var(--window-h) - var(--nav-top,68px));display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;background:var(--side-bg);color:var(--side-fg);padding:10px 9px 10px 13px;min-width:0}
-.sidebar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}
+.sidebar ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--sidebar-item-gap)}
 .sidebar li{margin-top:var(--item-gap,0px)}
 .sidebar [data-menu-section]{margin-top:var(--section-gap,6px)}
-/* A long label wraps onto a second line, as the drawings do, and the column never scrolls sideways. The row grows from 36px only for a second line;
+/* A long label wraps onto a second line, as the drawings do, and the column never scrolls sideways. The row grows from 36px only for a second line,
+   and its 4px above and below keep two wrapped labels from touching ("Points d'enregistrement" over "Téléphone du patient");
    the bold of the current row is reserved in advance (the hidden copy in ::after, same cell, set bold) so the rows below never move when it lights. */
-.sidebar a{position:relative;display:flex;align-items:center;gap:13px;min-height:36px;padding:0 0 0 14px;border-radius:6px;color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:19px;white-space:normal;text-decoration:none}
+.sidebar a{position:relative;display:flex;align-items:center;gap:13px;min-height:var(--sidebar-item-height);padding:4px 0 4px 14px;border-radius:var(--radius-control);color:var(--side-fg);font-size:15.5px;font-weight:500;line-height:19px;white-space:normal;text-decoration:none}
 .sidebar a span{min-width:0;overflow:hidden;overflow-wrap:break-word}
 /* The label keeps the width of its bold (current) form so a row never reflows when it becomes current. A zero-height copy, not a grid cell:
    a grid put the text on a second row and made every row 37-38px instead of the drawn 36 (W2/W5/W6/W7 18 Dec). */
 .sidebar a>span[data-text]{display:flex;flex-direction:column}
 .sidebar a>span[data-text]::after{content:attr(data-text);height:0;overflow:hidden;font-weight:700;visibility:hidden;pointer-events:none;user-select:none}
-.sidebar svg{width:21px;height:21px;flex:none;fill:none;stroke-width:2;color:inherit}
-.sidebar a:hover{background:var(--nav-selected-bg)}
-.sidebar a[aria-current="page"]{background:var(--nav-selected-bg);font-weight:700}
+.sidebar svg{width:var(--sidebar-icon);height:var(--sidebar-icon);flex:none;fill:none;stroke-width:var(--icon-stroke);color:inherit}
+.sidebar a:hover{background:var(--nav-active)}
+.sidebar a[aria-current="page"]{background:var(--nav-active);font-weight:700}
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline:2px solid var(--side-fg);outline-offset:2px}
 .sideLabel{width:215px;margin:0 0 3px 15px;padding:0 0 2px;border-bottom:1px solid var(--nav-section-rule);font-size:12px;font-weight:700;line-height:14px;letter-spacing:.8px;text-transform:uppercase;color:var(--nav-section-text)}
 /* The sidebar's own column: menu sections first, Help at the foot. In a drawn menu Help follows the last row, as drawn. */
@@ -186,7 +189,7 @@ main.main[tabindex="-1"]:focus-visible{outline:2px solid var(--focus);outline-of
 @media(min-width:768px) and (max-width:1199px){.profileName,.profile>summary>svg:last-child{display:none}.profileText{min-width:0}}
 /* 1024 to 1279: the sidebar keeps its labels at 204px (the drawings' 254px scaled to a 1024 window); the bar stays one row and the hospital name gives way first. */
 @media(min-width:1024px) and (max-width:1279px){
- .shell{--side-width:204px;display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+ .shell{--side-width:var(--sidebar-width-laptop);display:grid;grid-template-columns:var(--side-width) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
  .body{display:contents}
  .shell::before{content:"";grid-column:1;grid-row:2;background:var(--side-bg)}
  .top{grid-column:1/-1;grid-row:1;flex-wrap:nowrap}
@@ -439,39 +442,23 @@ html body dialog.signOutAsk,html body dialog.signOutAsk:modal{box-sizing:border-
  .barScan{min-width:var(--space-8);min-height:var(--space-8)}
  .shell[data-drawn-bar] .tools{margin-left:auto;padding-left:0}
 }
-/* <total-pharmacy-lab> The pharmacist's and the laboratory's sidebars, copied from their drawings (owner, 13 Dec 2026: "copy the styling from the HTML").
-   5-pharmacy.html: side 258px #073656; .nav left 17px, 241px x 43px, radius 7px, 15px/500, icon 26px at 14px, label at 61px; .nav.on #1F6F94;
-   section titles 12.5px, letter-spacing 1px, #C3D2E0. 6-laboratory.html: .side 185px; .nav 177px x 56px, margin 0 0 6px, gap 16px, padding 0 10px 0 24px,
-   14px/500, line-height 1.25, radius 0 8px 8px 0, icon 25px; .nav.on #1F6F94. Desktop only (from 1280px, where the drawn sidebar is shown in full). */
-@media(min-width:1280px){
- .shell[data-drawn-role="pharmacy"]{--side-width:258px}
- .shell[data-drawn-role="pharmacy"] .sidebar{padding:10px 0 10px 17px;background:var(--sidebar-bg)}
- .shell[data-drawn-role="pharmacy"] .sidebar ul{gap:2px}
- .shell[data-drawn-role="pharmacy"] .sidebar a{height:43px;padding:0 0 0 14px;gap:21px;border-radius:7px;font-size:15px;font-weight:500;color:var(--sidebar-fg)}
- .shell[data-drawn-role="pharmacy"] .sidebar a[aria-current="page"]{background:var(--nav-selected);font-weight:500}
- .shell[data-drawn-role="pharmacy"] .sidebar a:hover{background:var(--nav-selected)}
- .shell[data-drawn-role="pharmacy"] .sidebar svg{width:26px;height:26px}
- .shell[data-drawn-role="pharmacy"] .sideLabel{margin:0 0 3px 12px;border-bottom:0;font-size:12.5px;font-weight:400;letter-spacing:1px;color:var(--sidebar-muted)}
- .shell[data-drawn-role="laboratory"]{--side-width:185px}
- .shell[data-drawn-role="laboratory"] .sidebar{padding:0;background:var(--sidebar-bg)}
- .shell[data-drawn-role="laboratory"] .sidebar ul{gap:6px}
- .shell[data-drawn-role="laboratory"] .sidebar a{width:177px;height:56px;padding:0 10px 0 24px;gap:16px;border-radius:0 8px 8px 0;font-size:14px;font-weight:500;line-height:1.25;white-space:normal;color:var(--sidebar-fg)}
- .shell[data-drawn-role="laboratory"] .sidebar a[aria-current="page"],.shell[data-drawn-role="laboratory"] .sidebar a:hover{background:var(--nav-selected);font-weight:500}
- .shell[data-drawn-role="laboratory"] .sidebar svg{width:25px;height:25px}
-}
+/* <total-pharmacy-lab> The pharmacist's and the laboratory's own sidebars (258px and 185px wide, rows 43px and 56px, icons 26px and 25px, the current row
+   on a third blue) stood here, copied from 5-pharmacy.html and 6-laboratory.html. Removed on 28 Dec 2026 (owner: one sidebar on every desk): both desks
+   now have the shared sidebar above. */
 /* 6-laboratory.html: the Menu button above the items leaves a 64px column of icons (.mini). The words stay the links' names. */
 .miniToggle{display:none}
 @media(min-width:1280px){
- .miniToggle{display:flex;align-items:center;width:177px;height:62px;margin:0 0 6px;padding:0 10px 0 24px;border:0;border-radius:0 8px 8px 0;background:transparent;color:var(--sidebar-fg);cursor:pointer}
- .miniToggle:hover{background:var(--nav-selected)}
+ .miniToggle{display:flex;align-items:center;min-height:var(--sidebar-item-height);margin:0 0 var(--sidebar-item-gap);padding:0 0 0 14px;border:0;border-radius:var(--radius-control);background:transparent;color:var(--sidebar-fg);cursor:pointer}
+ .miniToggle:hover{background:var(--nav-active)}
  .shell[data-side="icons"]{--side-width:64px}
+ .shell[data-side="icons"] .sidebar{padding-inline:4px}
  .shell[data-side="icons"] .miniToggle,.shell[data-side="icons"] .sidebar a{width:56px;padding:0 0 0 16px}
  .shell[data-side="icons"] .sidebar a>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .shell[data-side="icons"] .navBadge{left:30px;top:-24px}
 }
 /* </total-pharmacy-lab> */
 /* French words are longer: at 14px the drawn labels of the six daily menus stay on one line, as drawn. */
-@media(min-width:1280px){.shell[lang="fr"]:not([data-drawn-set]) .sidebar a{font-size:14px;gap:12px}.shell[lang="fr"][data-drawn-role="pharmacy"] .sidebar a{gap:16px}.shell[lang="fr"][data-drawn-role="laboratory"] .sidebar a{gap:16px}}
+@media(min-width:1280px){.shell[lang="fr"]:not([data-drawn-set]) .sidebar a{font-size:14px;gap:12px}}
 /* Drawings 9 to 21 (18 December 2026): the shell of 9-hr to 21-records-corrections.html, values copied from their style sheets (header.top and nav#side, e.g.
    12-director.theme.css): a 68px bar with 24px sides, the logo in a 210px box with a 1px divider after it, hospital over department 20px on, a search
    box 44px high (470px at most, 30px in), the server chip on #E8F5EC (7px radius, 7px by 14px) pushed right, the bell, and a 34px person (14px name, 12px title);
@@ -496,13 +483,7 @@ html body dialog.signOutAsk,html body dialog.signOutAsk:modal{box-sizing:border-
  .shell[data-drawn-set="b"] .profileText>*{line-height:18px}
  .shell[data-drawn-set="b"] .profileName{font-size:14px}
  .shell[data-drawn-set="b"] .profileTitle{font-size:12px;color:var(--muted)}
- .shell[data-drawn-set="b"] .sidebar{padding:6px 11px 10px}
- .shell[data-drawn-set="b"] .sidebar ul{gap:0}
- .shell[data-drawn-set="b"] .sidebar a{height:auto;min-height:34px;padding:0 12px;gap:14px;font-size:14.5px;line-height:19px;white-space:normal}
- .shell[data-drawn-set="b"] .sidebar a span{line-height:1.2}
- .shell[data-drawn-set="b"] .sidebar svg{width:20px;height:20px}
- .shell[data-drawn-set="b"] .sideLabel{width:auto;margin:9px 8px 2px;font-size:12px;letter-spacing:.8px}
- .shell[data-drawn-set="b"] .sidebar [data-menu-section]{margin-top:0}
+ /* The sidebar of these drawings (rows 34px with no gap, 14.5px labels, 20px icons) is the shared one since 28 Dec 2026: wrapped labels touched. */
  .shell[data-drawn-set="b"] .navBadge{left:auto;inset-inline-end:10px}
 }
 .topActions{display:flex;align-items:center;gap:8px;margin-left:12px}

@@ -40,7 +40,9 @@ export async function publishedNames(systemUri:string,lang:"en"|"fr"):Promise<Re
 }
 /** Not a code: the last line of the values, which brings back the choice of the list. */
 const OTHER="__another-list__";
-export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onChange,required,kind,preset}:{kind?:ListKind;/** A code written by itself while the field is empty, only when the published list holds it. Never for a dose, a route or a time. */preset?:string;id:string;lang:"en"|"fr";systemLabel?:string;codeLabel?:string;system:string;code:string;onChange:(system:string,code:string)=>void;required?:boolean}){
+export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onChange,required,kind,preset,onList,error}:{kind?:ListKind;/** A code written by itself while the field is empty, only when the published list holds it (several: the first one the list holds, whatever its capitals). Used for the unit the pharmacy counts and for the unit of the strength written in the medicine's name; never for a route or a time. */preset?:string|readonly string[];
+ /** Told the codes of the one published list that fits, once it is read (empty while it is not): a form that works a value out (the times a day of the day boxes) writes only a code this list holds. */onList?:(systemUri:string,codes:string[])=>void;
+ /** Said under the field when the form was sent without it. */error?:string;id:string;lang:"en"|"fr";systemLabel?:string;codeLabel?:string;system:string;code:string;onChange:(system:string,code:string)=>void;required?:boolean}){
  const t=text[lang];
  const [systems,setSystems]=useState<{kind:"loading"}|{kind:"ok";items:Sys[]}|{kind:"denied"|"fail"}>({kind:"loading"});
  const [concepts,setConcepts]=useState<{systemUri:string;kind:"loading"|"ok"|"fail";items:Concept[]}|null>(null);
@@ -63,16 +65,22 @@ export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onC
   })();
   return()=>controller.abort();
  },[chosen?.id,chosen?.systemUri]);
- const presetOf=preset&&quiet&&!code&&concepts?.kind==="ok"&&concepts.systemUri===own?.systemUri&&concepts.items.some(c=>c.code===preset)?own.systemUri:"";
- useEffect(()=>{if(presetOf&&preset)onChange(presetOf,preset);
+ const ready=quiet&&concepts?.kind==="ok"&&concepts.systemUri===own?.systemUri?concepts.items:null;
+ const held=(codes:readonly string[])=>{for(const want of codes){const c=ready?.find(x=>x.code.toUpperCase()===want.toUpperCase());if(c)return c.code;}return "";};
+ const presetCode=preset&&!code?held(typeof preset==="string"?[preset]:preset):"",presetOf=presetCode&&own?own.systemUri:"";
+ useEffect(()=>{if(presetOf&&presetCode)onChange(presetOf,presetCode);
   // The callback of the form is new at every drawing; the field is written once, when the list is there and the field is empty.
   // eslint-disable-next-line react-hooks/exhaustive-deps
- },[presetOf,preset]);
+ },[presetOf,presetCode]);
+ const readOf=ready&&own?own.systemUri:"";
+ useEffect(()=>{onList?.(readOf,readOf&&ready?ready.map(c=>c.code):[]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[readOf,ready?.length]);
  const typed=systems.kind==="denied"||systems.kind==="fail"||(concepts?.kind==="fail");
  if(typed)return <>
   <p role="status" className="form-note field-wide">{systems.kind==="denied"?t.denied:t.fail}</p>
   <Field label={systemLabel??t.typedSystem} lang={lang} required={required}><input id={id+"-s"} value={system} spellCheck={false} autoComplete="off" onChange={e=>onChange(e.target.value,code)}/></Field>
-  <Field label={codeLabel??t.typedCode} lang={lang} required={required}><input id={id+"-c"} value={code} spellCheck={false} autoComplete="off" onChange={e=>onChange(system,e.target.value)}/></Field></>;
+  <Field label={codeLabel??t.typedCode} lang={lang} required={required} error={error}><input id={id+"-c"} value={code} spellCheck={false} autoComplete="off" onChange={e=>onChange(system,e.target.value)}/></Field></>;
  const items=systems.kind==="ok"?systems.items:[];
  const listed=concepts?.items.some(c=>c.code===code)??false;
  return <>
@@ -80,7 +88,7 @@ export function TerminologyPicker({id,lang,systemLabel,codeLabel,system,code,onC
    <select id={id+"-s"} value={system} onChange={e=>onChange(e.target.value,"")}>
     <option value="">{t.none}</option>{system&&!chosen&&<option value={system}>{t.kept}</option>}
     {items.map(s=><option key={s.id} value={s.systemUri}>{s.name}</option>)}</select></Field>}
-  <Field label={codeLabel??t.code} lang={lang} required={required} hint={concepts?.kind==="loading"?t.loading:concepts?.kind==="ok"&&concepts.items.length===0?t.noConcepts:undefined}>
+  <Field label={codeLabel??t.code} lang={lang} required={required} error={error} hint={concepts?.kind==="loading"?t.loading:concepts?.kind==="ok"&&concepts.items.length===0?t.noConcepts:undefined}>
    <select id={id+"-c"} value={code} disabled={!chosen} onChange={e=>{const v=e.target.value;if(quiet&&v===OTHER){setAsk(true);onChange("","");}else onChange(quiet?(v?own.systemUri:""):system,v);}}>
     <option value="">{t.none}</option>{code&&!listed&&<option value={code}>{t.kept}</option>}
     {(concepts?.items??[]).map(c=><option key={c.code} value={c.code}>{lang==="fr"&&c.displayFr?c.displayFr:c.displayEn}</option>)}{quiet&&items.length>1&&<option value={OTHER}>{t.other}</option>}</select></Field></>;

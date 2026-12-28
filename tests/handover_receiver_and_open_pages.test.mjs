@@ -9,11 +9,11 @@ import {NURSE_INPATIENTS,nurseScreens} from "../apps/web/lib/app-shell/nurse-pag
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8").replace(/\r\n/g,"\n");
 const C="apps/web/components/",nav=JSON.parse(read("apps/web/lib/app-shell/role-nav.json"));
 
-test("nurses of the sender's department come first, nobody is lost, the sender is not offered",()=>{
+test("nurses of the sender's department come first, only nursing staff are offered, the sender is not offered",()=>{
  const p=(userRef,role,department)=>({userRef,role,department,displayName:userRef??"-"});
  const all=[p("DRIVER","Driver","Transport"),p("ME","Nurse","Nursing and wards"),p("A","Infirmière","Nursing and Wards"),p("B","Nurse","Emergency"),p("C","Sage-femme","Nursing and wards"),p(null,"Nurse","Nursing and wards"),p("D","Doctor","Nursing and wards")];
  const g=handoverReceivers(all,"me"),ids=l=>l.map(e=>e.userRef);
- assert.deepEqual(ids(g.ward),["A","C"]);assert.deepEqual(ids(g.nurses),["B"]);assert.deepEqual(ids(g.others),["DRIVER","D"]);
+ assert.deepEqual(ids(g.ward),["A","C"]);assert.deepEqual(ids(g.nurses),["B"]);assert.deepEqual(ids(g.others),[]); // launch test NW4: a driver or a doctor is not offered a nursing handover
  // The sender is not known: no department to compare, and still the nurses come before the rest.
  const u=handoverReceivers(all,null);assert.equal(u.ward.length,0);assert.deepEqual(ids(u.nurses),["ME","A","B","C"]);
 });

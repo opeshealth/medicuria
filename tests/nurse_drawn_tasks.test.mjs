@@ -23,7 +23,7 @@ test("a nurse's M10 pages (except the S01 worklist) open the drawn page alone",(
 
 test("drawnOnly hides the old task panel, care-plan review, task rules, patient strip and gated note",()=>{
  for(const guarded of [
-  '{!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}',
+  '{state==="gated"&&!drawnOnly&&<p className={styles.warning} role="note">{t.gated}</p>}', // launch test NW6: only when the service refused the module
   '{!drawnOnly&&view==="M10-S03"&&!locked&&<div className={styles.panel}>',
   '{!drawnOnly&&view==="M10-S05"&&!locked&&<div className={styles.panel}>',
   '{!drawnOnly&&view==="M10-S05"&&!locked&&<NursingTaskRules lang={lang}/>}',

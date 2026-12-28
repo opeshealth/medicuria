@@ -156,4 +156,6 @@ export function checkForm(fields:FieldDef[],values:Record<string,string|boolean|
 export const csvCell=(v:string)=>'"'+(/^[=+\-@]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"';
 export const csvText=(cols:string[],rows:string[][])=>"\ufeff"+[cols,...rows].map(r=>r.map(csvCell).join(";")).join("\r\n");
 
+/** The columns of a register's list: the drawn first fields, or the fields its service binding names (unknown keys are left out). */
+export const listColumns=(s:ScreenDef,named?:readonly string[]):FieldDef[]=>{const cols=named?.flatMap(k=>s.f.filter(f=>f.k===k))??[];return cols.length?cols:s.f.slice(0,s.show);};
 export const registerText=(s:ScreenDef,r:Row,lang:Lang)=>[r.title??"",...s.f.map(f=>r.v[f.k]??"")].join(" ").toLowerCase();

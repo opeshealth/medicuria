@@ -119,15 +119,17 @@ export function AllergyReading({id,patientId,lang,reloadKey=0,onChoice,onRecorde
  </section>;
 }
 
-/** "This medicine matches a recorded allergy": the prescriber decides and writes why; the service keeps the reason with the signing. */
-export function AllergyMatchNotice({id,matches,lang,reason,onReason,required=true}:{id:string;matches:readonly AllergyMatch[];lang:Lang;reason:string;onReason:(v:string)=>void;required?:boolean}){
+/** "This medicine matches a recorded allergy": the prescriber decides and writes why; the service keeps the reason with the signing.
+ * `plain`: the form already says the match in its critical alert (the consultation), so only the question is drawn here. `error`: said under the field. */
+export function AllergyMatchNotice({id,matches,lang,reason,onReason,required=true,plain,error}:{id:string;matches:readonly AllergyMatch[];lang:Lang;reason:string;onReason:(v:string)=>void;required?:boolean;plain?:boolean;error?:string}){
  const fr=lang==="fr",lines=matchLines(matches,fr);
  if(!lines.length)return null;
- return <section className="form-stack" aria-labelledby={id+"-h"} data-allergy-match="">
-  <p id={id+"-h"} role="alert"><ShieldAlert className="icon-md" aria-hidden="true"/> <strong>{fr?"Ce médicament correspond à une allergie enregistrée":"This medicine matches a recorded allergy"}</strong></p>
-  <ul>{lines.map(x=><li key={x} style={{overflowWrap:"anywhere"}}>{x}</li>)}</ul>
+ return <section className="form-stack" aria-labelledby={plain?undefined:id+"-h"} data-allergy-match="">
+  {!plain&&<><p id={id+"-h"} role="alert"><ShieldAlert className="icon-md" aria-hidden="true"/> <strong>{fr?"Ce médicament correspond à une allergie enregistrée":"This medicine matches a recorded allergy"}</strong></p>
+  <ul>{lines.map(x=><li key={x} style={{overflowWrap:"anywhere"}}>{x}</li>)}</ul></>}
   <label htmlFor={id}>{fr?"Pourquoi le prescrire quand même":"Why prescribe it anyway"}{required&&<span aria-hidden="true"> *</span>}
-   <input id={id} type="text" value={reason} maxLength={REASON_MAX} required={required} aria-required={required} aria-invalid={reason!==""&&!matchReasonReady(reason)||undefined} autoComplete="off" onChange={e=>onReason(e.target.value)}/></label>
+   <input id={id} type="text" value={reason} maxLength={REASON_MAX} required={required} aria-required={required} aria-invalid={!!error||reason!==""&&!matchReasonReady(reason)||undefined} aria-describedby={error?id+"-error":undefined} autoComplete="off" onChange={e=>onReason(e.target.value)}/></label>
+  {error&&<span id={id+"-error"} className="field-error" role="alert">{error}</span>}
  </section>;
 }
 

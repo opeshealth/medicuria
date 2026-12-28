@@ -18,7 +18,7 @@
  /* Surfaces: page, card, quiet band, row hover, row pressed, backdrop behind a dialog. */
  --canvas:#F7F5F0;--surface:#FFFFFF;--surface-subtle:#F3F5F7;--surface-hover:#F5F7FA;--surface-pressed:#E2E8F0;--overlay:rgba(15,23,42,.48);
  /* Drawn colours from the owner's workspace drawings (13 Dec 2026), copied exactly. */
- --kbd-text:#757575;--status-online:#14934B;--nav-selected-bg:#14667F;--nav-section-rule:#3D6A86;--nav-section-text:#9FC3D8;--violet-bg:#F1E9FE;--violet:#5B21B6;--orange:#C2620E;--tile-bg:#F8FAFC;--amber-ring:#D9A400;--amber-strong:#B98900;--person-icon:#14507E;--link-strong:#0B3A7E;--navy-hover-drawn:#0A4A72;--border-soft:#C3CCD8;--chart-teal:#1F6F8B;--chart-sky:#7FA7C9;--chart-gold:#C9A227;--chart-blue:#1D6FB8;--chart-green:#2E8B57;--chart-amber:#B7791F;--chart-ochre:#C47F0E;--chart-violet:#8B5CF6;--chart-teal-deep:#0E7C86;--chart-brown:#8A6D3B;--chart-steel-blue:#2E6DA4;--print-ink:#17202A;--print-muted:#52606D;
+ --kbd-text:#757575;--status-online:#14934B;--nav-active:#14667F;--nav-selected-bg:var(--nav-active);--nav-section-rule:#3D6A86;--nav-section-text:#9FC3D8;--violet-bg:#F1E9FE;--violet:#5B21B6;--orange:#C2620E;--tile-bg:#F8FAFC;--amber-ring:#D9A400;--amber-strong:#B98900;--person-icon:#14507E;--link-strong:#0B3A7E;--navy-hover-drawn:#0A4A72;--border-soft:#C3CCD8;--chart-teal:#1F6F8B;--chart-sky:#7FA7C9;--chart-gold:#C9A227;--chart-blue:#1D6FB8;--chart-green:#2E8B57;--chart-amber:#B7791F;--chart-ochre:#C47F0E;--chart-violet:#8B5CF6;--chart-teal-deep:#0E7C86;--chart-brown:#8A6D3B;--chart-steel-blue:#2E6DA4;--print-ink:#17202A;--print-muted:#52606D;
  /* <total-pharmacy-lab> Drawn colours from 5-pharmacy.html and 6-laboratory.html with no matching token (13 Dec 2026). The print pair sits on
     --paper, so it is the same in light and dark. */
  --drawn-ink:#17212B;--drawn-canvas:#F5F7F9;--drawn-new-bg:#FFFBEB;--drawn-print-black:#000000;--drawn-print-rule:#777777;
@@ -36,16 +36,19 @@
  --light-urgent:#B42318;--light-urgent-bg:#FDECEC;--light-urgent-border:#C47B7B;--light-urgent-hover:#912018;--light-negative:#B42318;
  --light-off:#475569;--light-off-bg:#EDF1F5;--light-off-border:#8897A8;
  --critical-on-light:var(--light-danger);--critical-on-light-bg:var(--light-danger-bg);--critical-on-light-border:var(--light-danger-border);--critical-on-light-hover:var(--light-danger-hover);
- /* Text: body, supporting, headings and outlined-button labels, links. */
- --text:#172B4D;--muted:#526174;--navy:var(--light-navy);--link:#0B4AA2;
+ /* Text: body, supporting, headings and outlined-button labels, links. A link is the navy, underlined: there is no separate link blue (owner, 28 Dec 2026). */
+ --text:#172B4D;--muted:#526174;--navy:var(--light-navy);--link:var(--light-navy);
  /* Lines: card and divider, stronger divider, input and outlined-button edge (3:1 on the surface), focus ring. */
  --border:#D9E0E7;--border-strong:#CBD2D5;--control-border:#64748B;--focus:#1664D4;
  /* total-doctor-pages: the doctor drawing's staff record rule and staff ID card colours (2-doctor.html). */
  --record-rule:#C9C2B2;--card-teal:#0F8B9D;--card-deep:#104766;--card-gold:#B8923B;--card-tint:#E6F4F6;--card-chip:#EEF7F8;
  /* Selected row, option or toggle inside the page. */
- --selected-bg:#E8F0FE;--selected-fg:#0B4AA2;
- /* Sidebar and other navy panels. Text is --sidebar-fg on all three backgrounds; the selected item uses --nav-selected-fg. */
- --sidebar-bg:var(--light-navy);--sidebar-fg:#FFFFFF;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--nav-selected:#1F6F94;--nav-selected-fg:#FFFFFF;
+ --selected-bg:#E8F0FE;--selected-fg:var(--light-navy);
+ /* Sidebar and other navy panels. Text is --sidebar-fg on all three backgrounds; the selected item uses --nav-selected-fg. The current row is
+    --nav-active (#14667F), the only second blue of the platform; --nav-selected-bg and --nav-selected are older names of it. One sidebar on every
+    desk: its width, row height, row gap and icon size are the --sidebar-* sizes (components/app-shell reads them). */
+ --sidebar-bg:var(--light-navy);--sidebar-fg:#FFFFFF;--sidebar-muted:#C3D2E0;--nav-hover:#104766;--nav-selected:var(--nav-active);--nav-selected-fg:#FFFFFF;
+ --sidebar-width:254px;--sidebar-width-laptop:204px;--sidebar-item-height:36px;--sidebar-item-gap:1px;--sidebar-icon:21px;
  /* Status: the plain name is the text and fill colour, -bg the tinted background, -border a quiet edge. Always with a word or icon. */
  --danger:var(--light-danger);--danger-bg:var(--light-danger-bg);--danger-border:var(--light-danger-border);--danger-hover:var(--light-danger-hover);--on-danger:#FFFFFF;
  --warning:var(--light-warning);--warning-bg:var(--light-warning-bg);--warning-border:var(--light-warning-border);
@@ -62,18 +65,20 @@
  --type-card-title:1rem;--lh-card-title:1.5rem;
  --type-body:1rem;--lh-body:1.5rem;
  --type-helper:.875rem;--lh-helper:1.25rem;
- --weight-title:600;--weight-label:500;
+ --weight-title:600;--weight-label:500;--weight-button:600;
  /* Spacing scale. Authority: the values on the next line. UI_RULES section 4 rule 2 names this file as the only source, so if a
     document or a design file shows another number, the number here is the one in force until this line is changed. */
  --space-0:0;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:24px;--space-6:32px;--space-7:40px;--space-8:48px;--space-9:64px;
- /* Radius scale: cards and dialogs 8px, controls 6px, badges 4px. Authority: the values on the next line (UI_RULES section 4 rule 2),
-    the same numbers as geometry.panelRadius, controlRadius and statusRadius in packages/ux-core/src/tokens.ts. Screens that still
-    write their own radius (8px, 10px, 12px, 16px literals) are not the rule; they move to these tokens when the file is next restyled. */
- --radius-card:8px;--radius-control:6px;--radius-tag:4px;
- /* Icon scale (lucide, stroke 2): inside dense text, default (buttons, menus, tables), page-level, empty-state. */
- --icon-sm:16px;--icon-md:20px;--icon-lg:24px;--icon-xl:32px;--icon-stroke:2;
- /* Sizes: one control height for buttons, inputs, selects and tabs; bedside and touch controls use the 48px bedside height. */
- --control-height:44px;--control-height-bedside:48px;--badge-height:24px;--card-padding:16px;--card-padding-compact:12px;--card-gap:12px;
+ /* Radius scale (owner, 28 Dec 2026): buttons, cards and dialogs 6px, badges 4px; a filter chip is the only round shape. Authority: the values on
+    the next line. Screens that still write their own radius (8px, 10px, 12px, 16px literals) are not the rule; they move to these tokens when
+    the file is next restyled. */
+ --radius-card:6px;--radius-control:6px;--radius-tag:4px;--radius-chip:999px;
+ /* Icon scale (lucide, one stroke width): inside dense text, default (menus, tables), page-level, empty-state. Inside a button the icon is 18px,
+    and 14px inside a row button. */
+ --icon-sm:16px;--icon-md:20px;--icon-lg:24px;--icon-xl:32px;--icon-stroke:2;--icon-button:18px;--icon-button-row:14px;
+ /* Sizes: two control heights on a desktop, 44px for buttons, inputs, selects and tabs and 32px for a button inside a list row; bedside and touch
+    controls use the 48px bedside height. */
+ --control-height:44px;--control-height-bedside:48px;--control-height-row:32px;--badge-height:24px;--card-padding:16px;--card-padding-compact:12px;--card-gap:12px;
  --table-row-height:48px;--table-row-clinical:56px;--content-form-max:960px;--content-reading-max:760px;--content-dashboard-max:1600px;
  /* Layers: the ONE stacking scale, lowest to highest. Never a raw z-index number in a stylesheet.
     sticky (table heads, sticky form actions) < menu (dropdowns, popovers) < bar (sticky top bar) < drawer < modal < toast < tooltip < skip link.
@@ -102,7 +107,7 @@
  --type-small:var(--type-helper);--lh-small:var(--lh-helper);--type-label:var(--type-helper);--type-subheading:var(--type-helper);--type-meta:var(--type-helper);--lh-meta:var(--lh-helper);
  --type-kpi:var(--type-page-title);--lh-kpi:var(--lh-page-title);--type-kpi-dense:var(--type-page-title-mobile);--lh-kpi-dense:var(--lh-page-title-mobile);
  --radius:var(--radius-card);--radius-dialog:var(--radius-card);--radius-sm:var(--radius-control);--radius-status:var(--radius-tag);
- --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-row:32px;--control-height-touch:var(--control-height-bedside);
+ --tab-height:var(--control-height);--table-head-height:var(--control-height);--control-height-small:var(--control-height);--control-height-touch:var(--control-height-bedside);
  --icon-xs:var(--icon-sm);--icon-table:var(--icon-md)}
 
 /* Prototype shell. Used only by preview/*.html and the tests/test_*.py that load them, plus .entry (error pages), .breadcrumb and
@@ -147,7 +152,8 @@ summary{min-block-size:var(--control-height);cursor:pointer}
 :where(summary){padding-block:var(--space-2);line-height:var(--lh-body)}
 
 /* ==========================================================================
-   BUTTONS (UI_RULES section 4.4). One height, one icon on the left at --icon-md, gap --space-2.
+   BUTTONS (docs/spec/styling.md). One height, one icon on the left at --icon-button, gap --space-2. The ONE LOOK block at the end of this file
+   holds every button family of the platform to these rules.
      primary   filled       .button-primary, and every submit button (with no class, or with .button)
      secondary outlined     .button-secondary, .button, and every other button that sets no colours of its own
      quiet     text only    .button-quiet
@@ -180,7 +186,7 @@ button{min-height:var(--control-height);padding:0 var(--space-4);border-radius:v
 :is(a,button).button-open.button-open:hover:not(:disabled){background:var(--nav-hover);border-color:var(--nav-hover);color:var(--sidebar-fg)}
 :is(a,button).button-open.button-open[aria-pressed="true"]{background:var(--nav-selected);border-color:var(--nav-selected-fg);color:var(--nav-selected-fg)}
 :is(a,button).button-open.button-open:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-:is(a,button).button-open.button-open svg{width:var(--icon-md);height:var(--icon-md);flex:none;fill:none;color:inherit}
+:is(a,button).button-open.button-open svg{width:var(--icon-button);height:var(--icon-button);flex:none;fill:none;color:inherit}
 button.button-open.button-open:disabled{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
 @media(forced-colors:active){:is(a,button).button-open.button-open{border-color:ButtonText}}
 /* Row lists (patients, visits, appointments): each row is its own bordered strip with a small gap to the next, never a shared
@@ -252,7 +258,7 @@ table.list-rows td[data-action]{inline-size:1%;white-space:nowrap}
 .cx-chips.cx-chips>button{flex:none}
 button:disabled,.button[aria-disabled="true"],.button-primary[aria-disabled="true"],.button-secondary[aria-disabled="true"],.button-danger[aria-disabled="true"]{background:var(--action-disabled);color:var(--on-action-disabled);border-color:var(--border-strong);cursor:not-allowed}
 .button-quiet:disabled{background:none;border-color:transparent}
-.button svg,.button-primary svg,.button-secondary svg,.button-quiet svg,.button-danger svg,button svg{width:var(--icon-md);height:var(--icon-md);flex:none}
+.button svg,.button-primary svg,.button-secondary svg,.button-quiet svg,.button-danger svg,button svg{width:var(--icon-button);height:var(--icon-button);flex:none}
 :where(button,input[type="submit"])[aria-busy="true"]{cursor:progress;opacity:.75}
 
 /* ==========================================================================
@@ -521,3 +527,52 @@ body{zoom:var(--page-zoom)}
 /* The drawings' own reset (tools/scope-drawing-css.mjs). It stands here, in the file every page loads first, so a component's own padding and margin
    always win over it, whichever page was opened before. */
 :is(.dw-1,.dw-3,.dw-4,.dw-5,.dw-6,.dw-7,.dw-8,.dw-9,.dw-10,.dw-11,.dw-12,.dw-13,.dw-14,.dw-15,.dw-16,.dw-17,.dw-18,.dw-19,.dw-20,.dw-21),:is(.dw-1,.dw-3,.dw-4,.dw-5,.dw-6,.dw-7,.dw-8,.dw-9,.dw-10,.dw-11,.dw-12,.dw-13,.dw-14,.dw-15,.dw-16,.dw-17,.dw-18,.dw-19,.dw-20,.dw-21) *{box-sizing:border-box;margin:0;padding:0}
+
+/* ==========================================================================
+   ONE LOOK (owner, 28 Dec 2026; docs/spec/styling.md). The cashier's "Take payment" is the reference: every main action and every action in a
+   list row is filled with --action (#073656) with white words and a white icon; cancel, back and print share one outlined look; red is for delete,
+   cancel and other destructive actions only. Two heights (44px, 32px in a row), radius 6px, words at weight 600, icon 18px (14px in a row), one stroke.
+   Why it stands here and weighs this much: the drawn sheets (styles/drawn, generated by tools/scope-drawing-css.mjs, never edited by hand) and the
+   desks' own sheets each gave .b, .sm and .btn their own height, radius and colours (.dw-5 .b 36px and 7px, .dw-1 .sm 33px and 5px, .btn 53px and 8px).
+   [class][class][class] gives these rules more weight than any of them without !important. Not held to the look: the sign-in gate, printed
+   papers, the text-only .button-quiet, and an element that carries data-own-look. Sizes are for a desktop; a phone keeps its 48px controls.
+   ========================================================================== */
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]{border-radius:var(--radius-control);font-weight:var(--weight-button);text-decoration:none}
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class] :is(svg,i){flex:none;stroke-width:var(--icon-stroke)}
+/* Filled: the main action. */
+:is(a,button):is(.button-primary,.button-open,.b.p,.sm.p,.btn.p,.button[type="submit"]:not(.button-secondary,.button-danger)):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r,[aria-pressed="true"]):not(:disabled,[aria-disabled="true"]){background:var(--action);border:1px solid var(--action);color:var(--on-action)}
+:is(a,button):is(.button-primary,.button-open,.b.p,.sm.p,.btn.p,.button[type="submit"]:not(.button-secondary,.button-danger)):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r,[aria-pressed="true"]):not(:disabled,[aria-disabled="true"]):hover{background:var(--action-hover);border-color:var(--action-hover);color:var(--on-action)}
+:is(a,button):is(.button-primary,.button-open,.b.p,.sm.p,.btn.p,.button[type="submit"]:not(.button-secondary,.button-danger)):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r,[aria-pressed="true"]):not(:disabled,[aria-disabled="true"]):active{background:var(--action-pressed);border-color:var(--action-pressed)}
+/* Outlined: cancel, back, print and every other second action outside a list row. A pressed toggle, a tab and a current step keep their own state colours. */
+:is(a,button):is(.button,.button-secondary,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-primary,.button-open,.button-danger,.p,.r,[aria-current],.button[type="submit"]:not(.button-secondary,.button-danger)):not(:where(:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) *)):not([aria-pressed],[aria-selected="true"],[role="tab"],.on):not(:disabled,[aria-disabled="true"]){background:var(--surface);border:1px solid var(--control-border);color:var(--navy)}
+:is(a,button):is(.button,.button-secondary,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-primary,.button-open,.button-danger,.p,.r,[aria-current],.button[type="submit"]:not(.button-secondary,.button-danger)):not(:where(:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) *)):not([aria-pressed],[aria-selected="true"],[role="tab"],.on):not(:disabled,[aria-disabled="true"]):hover{background:var(--surface-hover);border-color:var(--navy);color:var(--navy)}
+/* A list row (a table row, a row-action group, a line of the alerts list): every action is filled, whatever class the desk gave it; only a
+   destructive one stays red. The row lowers the icon to its 14px through the one token. */
+:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li){--icon-button:var(--icon-button-row)}
+:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) :is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r):not([aria-pressed],[aria-selected="true"],[role="tab"],.on):not(:disabled,[aria-disabled="true"]){background:var(--action);border:1px solid var(--action);color:var(--on-action)}
+:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) :is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r):not([aria-pressed],[aria-selected="true"],[role="tab"],.on):not(:disabled,[aria-disabled="true"]):hover{background:var(--action-hover);border-color:var(--action-hover);color:var(--on-action)}
+:is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) :is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:not(.button-danger,.r):not([aria-pressed],[aria-selected="true"],[role="tab"],.on):not(:disabled,[aria-disabled="true"]):active{background:var(--action-pressed);border-color:var(--action-pressed)}
+/* The icon has the colour of the words and the size of its button. */
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class] :is(svg,i){color:inherit}
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class] svg{inline-size:var(--icon-button);block-size:var(--icon-button)}
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class] i{font-size:var(--icon-button)}
+:where(svg.lucide){stroke-width:var(--icon-stroke)}
+/* A keyboard user sees where they are on every one of them. */
+:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+@media(min-width:768px){
+ /* 44px everywhere; a longer label makes the button taller, never shorter. */
+ :is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn,.cvw-primary,.cvw-secondary):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]{min-block-size:var(--control-height);block-size:auto}
+ /* 32px in a row. The button keeps the width of its words: it never wraps, never shrinks and never scrolls ("Requisition", "Authorise"). */
+ :is(tbody td:not([data-roomy]),[data-row-actions],[class*="rowActions"],.alerts li) :is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]{min-block-size:var(--control-height-row);block-size:var(--control-height-row);padding-block:0;padding-inline:var(--space-3);gap:var(--space-2);flex:none;min-inline-size:max-content;max-inline-size:none;white-space:nowrap;overflow:visible;overflow-wrap:normal;word-break:normal}
+ tbody td>:is(div,span):has(>:is(a,button):is(.button,.button-primary,.button-secondary,.button-danger,.button-open,.b,.sm,.btn):not(:where(#gate *,.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,[data-own-look],[hidden],.button-quiet))[class][class][class]){flex-shrink:0;overflow:visible}
+ /* One page title in the signed-in shell: 28px at weight 600 (desks wrote 22px, 23px, 24px and weight 700). A printed paper keeps its own. */
+ html:has([data-shell-header]) h1:not(:where(.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,dialog *,[role="dialog"] *,aside *,#box *,[data-own-look]))[class],html:has([data-shell-header]) [class][class][class] h1:not(:where(.mc-lh-paper *,.syn-doc-paper *,.syn-doc-sheet *,dialog *,[role="dialog"] *,aside *,#box *,[data-own-look])){font-size:var(--type-page-title);line-height:var(--lh-page-title);font-weight:var(--weight-title)}
+ /* Inside a drawn page the words of a button and of a tab are 600: the drawings' `button{font:inherit}` made some 400 and an open tab 700. A filter chip keeps its own. */
+ [class*="dw-"][class] :is(button,[role="tab"]):not(:where([role="option"],[role="menuitem"],[role="switch"],[role="checkbox"],[role="radio"],.lnk,.srt,.cx-chips *,.chip,#gate *,[data-own-look])){font-weight:var(--weight-button)}
+ /* A table cell breaks between words, never inside one: a column is as wide as its longest word (the laboratory's test names stood one letter per line). */
+ [class*="dw-"][class] :is(table.list-rows,table.rows,.cx-tb table,table.tb) :is(td,th){overflow-wrap:break-word;word-break:normal}
+}
+/* Cards, tiles and tabs of the drawn pages have the one radius; a filter chip (.cx-chips) is the only round shape. */
+[class*="dw-"][class][class] :is(.card,.cx-card,.cx-greet,.greet,.tile,.kpi,.cx-kpi,.g4tile,.g4head,.g4card,.nt-card,.mp-card,.ds-card,.page,.m,.crit,.row,.tableBox):not(:where(#gate *,[data-own-look])){border-radius:var(--radius-card)}
+[class*="dw-"][class][class] :is([role="tab"],.ds-tab,.tab):not(:where(.cx-chips *,#gate *,[data-own-look])){border-radius:var(--radius-control)}
+[class*="dw-"][class][class] .cx-chips:not(.tabs)>button{border-radius:var(--radius-chip)}

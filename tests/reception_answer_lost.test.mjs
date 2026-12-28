@@ -50,7 +50,9 @@ test("a registration whose answer was lost is not called unrecorded ("+lang+")",
  for(const [q,v] of [["#rx-reg-fn","Person"],["#rx-reg-gn","New"],["#rx-reg-dob","01/02/1990"]])await change(p.host.querySelector(q),v);
  await change([...p.host.querySelectorAll("select")].find(x=>[...x.options].some(o=>o.value==="female")),"female");await change(p.host.querySelector("[data-reception-id-type]"),"NONE");
  const save=()=>p.host.querySelector("[data-reception-save-patient]");
- await press(save());await wait();const said=[...p.host.querySelectorAll("p[role=alert]")].map(e=>e.textContent).join(" ");
+ await press(save());await wait();
+ // Launch test R5: an empty consent is asked about once; the same press again saves without it.
+ assert.ok(p.host.querySelector("[data-reception-consent-ask]"));await press(save());await wait();const said=[...p.host.querySelectorAll("p[role=alert]")].map(e=>e.textContent).join(" ");
  assert.match(said,yes);assert.doesNotMatch(said,no);await press(save());await wait();
  assert.equal(sent.length,2);assert.equal(sent[0].commandId,sent[1].commandId);
 });

@@ -1,0 +1,10 @@
+/* The prescription line of the consultation: the strength beside the medicine's name, the boxes of the day, the line beside a missing field.
+   Flat, tokens only (styling.md). */
+.err{display:block;margin-top:var(--space-1)}
+.strength{display:inline-flex;align-items:center;min-height:var(--space-5);padding:0 var(--space-2);border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);color:var(--text);font-size:var(--type-helper);font-weight:var(--weight-title);font-variant-numeric:tabular-nums;white-space:nowrap}
+.boxes{display:grid;gap:var(--space-2);min-width:0;margin:0;padding:0;border:0}
+.boxes legend{padding:0;color:var(--text);font-size:var(--type-label);font-weight:var(--weight-title)}
+.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
+.row input{text-align:center;font-variant-numeric:tabular-nums}
+.note{margin:0;color:var(--text-muted);font-size:var(--type-helper);line-height:var(--lh-helper)}
+.worked{margin:0;color:var(--text);font-size:var(--type-body);font-weight:var(--weight-title);overflow-wrap:anywhere}

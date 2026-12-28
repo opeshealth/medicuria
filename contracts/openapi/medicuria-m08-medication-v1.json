@@ -52,7 +52,7 @@
       }
      }
     },
-    "description": "givenLateAt: the time of the last dose given of the order when that was after its time limit, else null."
+    "description": "givenLateAt: the time of the last dose given of the order when that was after its time limit, else null. stayEnded: true when the visit of the order is over (discharged, died, bed given back); a ward list leaves such a row out."
    }
   },
   "/api/v1/medication/worklists/reassessment": {

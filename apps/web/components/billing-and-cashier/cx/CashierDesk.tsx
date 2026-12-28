@@ -3,13 +3,15 @@
  * Cashier desk, as drawn (1-cashier-billing-finance.html, PAGES["Cashier desk"]): head, four figures, the list of everyone with a balance
  * (emergencies first) with category chips, and the side panel of the chosen bill with its drawn actions:
  * Take payment (patient, bill, way to pay, amount, cash received and change, transaction number, two ways), Take a deposit,
- * Discount, Credit or exemption and Check a payment. A posted charge is here at once, as drawn: a row the service calls TO_ISSUE has no invoice yet,
+ * Discount, Credit or exemption and Check a payment. The list has one row per patient (launch test, 28 Dec 2026): a patient with several bills is
+ * one row with the total, and one cash payment settles them all (PatientBillsPanel). A posted charge is here at once, as drawn: a row the service calls TO_ISSUE has no invoice yet,
  * and it becomes one when the money is taken. Every amount is the service's; every command is the service's own route.
  */
 import {belowZero} from "../../../lib/status-colours";
 import {coverageKinds} from "../../../lib/billing-and-cashier/clearance-now";
 import {facilityInstant} from "../../../lib/facility-profile";
 import {Fragment,useEffect,useMemo,useRef,useState} from "react";
+import type {ReactNode} from "react";
 import {BedMark} from "../../ui/BedMark";
 import {Bell,Eye,Banknote,Clock,Coins,HeartHandshake,Lock,Percent,PiggyBank,Printer,Search,Send,ShieldCheck,Siren,Users} from "lucide-react";
 import {dischargeStatus} from "../../../lib/beds/discharge-payment.mjs";
@@ -22,13 +24,15 @@ import type {Page as Paged,PriceItem} from "../../../lib/billing-and-cashier/pri
 import {useAutoRefresh} from "../../../lib/app-shell/auto-refresh";
 import {usePatientNames} from "../../../lib/app-shell/patient-names";
 import {totalsOf} from "../../../lib/billing-and-cashier/totals";
+import {billsByPatient,cashOverBills} from "../../../lib/billing-and-cashier/patient-bills";
+import type {PatientBills} from "../../../lib/billing-and-cashier/patient-bills";
 import {toMinor,decimalsFor} from "../../../lib/billing-and-cashier/amount";
 import {minorToMajorInput} from "../../../lib/billing-and-cashier/format";
 import {useBilling,useBillingFlow,useOptionLabel} from "../ui";
 import {search} from "../../../lib/billing-and-cashier/client";
 import {Actions,Amount,Badge,Btn,Card,Chart,Donut,Grid2,HBars,Head,Kpis,List,Note,Page,Who,useToast} from "./Kit";
 import type {Act,Col} from "./Kit";
-import {CAT_ICON,CATS,catOf,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useTenders} from "./data";
+import {CAT_ICON,CATS,catOf,isToday,listOf,numv,receiptNo,shareByCategory,str,useAccountMissing,useFmt,useGet,usePaged,useReferenceShort,useTenders} from "./data";
 import type {Cat,Row} from "./data";
 import {PriceMissing,QuantityMissing,usePriceMissing} from "./BillingGaps";
 import {missingFor} from "../../../lib/billing-and-cashier/price-missing";
@@ -66,6 +70,8 @@ export function CashierDesk(){
  // Read once for the desk, not again for each patient: the payment form waits for it, so it never opens without its way to pay and its cash.
  const tenders=useTenders();
  const [tick,setTick]=useState(0);
+ // A patient with several bills is shown whole (all bills, one payment) until the cashier opens one of the bills.
+ const [whole,setWhole]=useState(true);const [toPrint,setToPrint]=useState<string[]>([]);
  // One account asked for by name (Bill and settle, or ?account=): its rows are read apart, so they open even when the list has not reached them.
  const [want,setWant]=useState<string|null>(null);
  // A row whose invoice was issued here while the payment itself was refused: its next name is that invoice, so it stays selected.
@@ -102,14 +108,32 @@ export function CashierDesk(){
  const today=totalsOf(pays.data);const todayCur=today[0]?.currency??"";const received=today.length>1?null:today[0]?.receivedMinor??0,back=today.length===1?today[0].givenBackMinor:0;
  // A patient can have two bills (the consultation, then the laboratory and the medicines): counted once here, as on My work.
  const patients=allRead&&!unpaid.failure?new Set(rows.map(r=>str(r.patientRef)||rowOf(r))).size:null;
- const otherBills=(r:Row)=>str(r.patientRef)?rows.filter(x=>str(x.patientRef)===str(r.patientRef)&&rowOf(x)!==rowOf(r)):[];
- const cols:Col<Row>[]=[
-  {t:w("Patient"),f:r=><Who n={nameOf(r)} sub={str(r.mrn)||(str(r.invoiceNumber)?w("Invoice")+" "+str(r.invoiceNumber):"")}/>,sort:r=>nameOf(r)},
-  {t:w("From"),f:r=><>{str(r.sourceLabel)||str(r.orderSummary)||"—"}<small>{f.when(r.createdAt??r.issuedAt)}</small>{emg(r)&&<Badge s="Emergency"/>}</>,sort:r=>str(r.sourceLabel)||str(r.orderSummary)},
-  {t:w("Bill by category"),f:r=><>{catsOf(r).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,r.currency)}</b></span>)}</>},
-  {t:w("Balance"),num:true,f:r=><b className={belowZero(r.patientDueMinor)}>{f.money(r.patientDueMinor,r.currency)}</b>,sort:r=>numv(r.patientDueMinor)}];
+ // One row per patient (launch test C8 and NW11): a patient with a consultation bill and a laboratory bill stood twice here and paid twice.
+ const groups=useMemo(()=>billsByPatient(rows,rowOf).sort((a,b)=>Number(b.emergency)-Number(a.emergency)),[rows]);
+ const many=(g:Group)=>g.bills.length>1;
+ const catsOfGroup=(g:Group):[Cat,number][]=>{const by=new Map<Cat,number>();for(const r of g.bills)for(const [k,v] of catsOf(r))by.set(k,(by.get(k)??0)+v);return [...by];};
+ const fromOf=(r:Row)=>str(r.sourceLabel)||str(r.orderSummary);
+ const cols:Col<Group>[]=[
+  {t:w("Patient"),f:g=><Who n={nameOf(g.lead)} sub={str(g.lead.mrn)||(!many(g)&&str(g.lead.invoiceNumber)?w("Invoice")+" "+str(g.lead.invoiceNumber):"")}/>,sort:g=>nameOf(g.lead)},
+  {t:w("From"),f:g=><>{many(g)?g.bills.length+" "+w("bills"):fromOf(g.lead)||"—"}<small>{f.when(g.lead.createdAt??g.lead.issuedAt)}</small>{g.emergency&&<Badge s="Emergency"/>}</>,sort:g=>fromOf(g.lead)},
+  {t:w("Bill by category"),f:g=><>{catsOfGroup(g).map(([k,v])=><span key={k} className="cx-cat">{CAT_ICON[k]}{w(k)}<b>{f.bare(v,g.currency)}</b></span>)}</>},
+  {t:w("Balance"),num:true,f:g=><b className={belowZero(g.dueMinor)}>{f.money(g.dueMinor,g.currency)}</b>,sort:g=>g.dueMinor}];
  const chips=[...CATS.filter(k=>k!=="Other").map(k=>({key:k,label:w(k)})),{key:"Emergency",label:w("Emergency")}];
  const selected=sel?rows.find(r=>namedBy(r,sel))??(issuedAs?.row===sel?rows.find(r=>namedBy(r,issuedAs.invoice)):undefined):undefined;
+ // The chosen row is a patient: named by the row itself, or by one of its bills (a link from My work, Bill and settle).
+ const group=sel?groups.find(g=>g.key===sel)??(selected?groups.find(g=>g.bills.includes(selected)):undefined):undefined;
+ // A shift opened on an earlier day is still this cashier's drawer; "Received today" counts today only. Said here, so the two are not read as one (C4).
+ const shiftOld=!!myShift&&!!str(myShift.openedAt)&&!isToday(myShift.openedAt);
+ // The receipts of the payments just taken open one after the other: the next one when the one before is closed.
+ useEffect(()=>{if(!toPrint.length||receipt.showing||receipt.busy)return;const [next,...rest]=toPrint;setToPrint(rest);
+  void receipt.print("payments/"+next+"/receipt/print",w("Payment receipt")).then(e=>{if(e)toast.fail(w("The payment is recorded.")+" "+refusal(w,e));});},[toPrint,receipt.showing,receipt.busy]); // eslint-disable-line react-hooks/exhaustive-deps
+ const changed=()=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();};
+ /** Money received: the receipt opens here and the cashier stays at the desk for the next patient. Only an answer still to come goes on to Receipts & refunds. */
+ const done=(msg:string,paymentId?:string|string[],unsure?:boolean)=>{changed();toast.show(msg);
+  const ids=Array.isArray(paymentId)?paymentId:paymentId?[paymentId]:[];if(!ids.length)return;
+  if(unsure){flow.go("S05",{paymentId:ids[0],print:true});return;}
+  setOpen(null);setToPrint(q=>[...q,...ids]);};
+ const shown=open==="pay"&&!tenders.known?null:open;
  return <Page>
   {/* As drawn: My shift stands in the heading, solid while no shift is open (cash cannot be taken before it is). The owner asked for the drawn page, 22 Dec 2026. */}
   <Head icon={<Banknote/>} title={w("Cashier desk")} sub={w("Everyone with a balance, emergencies first")}>
@@ -118,27 +142,101 @@ export function CashierDesk(){
   <Kpis items={[
    {t:w("Waiting to pay"),v:(unpaid.loading||unpaid.failure)&&!unpaid.items.length?"—":String(patients??unpaid.total),icon:<Users/>},
    {t:w("Total outstanding"),v:outstanding===null?"—":f.money(outstanding,cur||only),icon:<Coins/>},
-   {t:w("Received today"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),sub:back>0?w("Given back")+": "+f.money(back,todayCur):undefined,icon:<Banknote/>,tone:"ok"},
+   {t:w("Received today, all tills"),v:received===null||pays.failure||!pays.data?"—":f.money(received,todayCur||only),sub:back>0?w("Given back")+": "+f.money(back,todayCur):undefined,icon:<Banknote/>,tone:"ok"},
    {t:w("Shift"),v:myShift?w("Open since")+" "+f.when(myShift.openedAt):shiftRead?w("Closed"):"—",icon:<Clock/>,tone:myShift?"ok":shiftRead?"urg":undefined}]}/>
   <ReadFailed failure={unpaid.failure??shifts.failure} reload={()=>{unpaid.reload();shifts.reload();}}/>
   <MoneySetup tenders={tenders}/>
+  {shiftOld&&<Note tone="warn" icon={<Clock aria-hidden="true"/>}>{w("Your shift has been open since")} {f.day(myShift?.openedAt)} {f.time(myShift?.openedAt)}. {w("Its cash is counted since it opened, while \"Received today\" counts today only. Hand it over for the count on My shift, then open a new one for today.")}</Note>}
   {noFee>0&&<Note tone="warn">{w("Arrivals that cannot be charged because no consultation fee is set:")} {noFee}. {fees.data?.holdsPatient?w("They wait until it is set."):w("They go on to triage and the doctor without paying it.")} {w("The billing officer or the finance manager chooses it on the Price list (open the item, Use as consultation fee); the finance manager approves it in Billing setup.")}</Note>}
-  <List label={w("Cashier desk")} rows={rows} total={unpaid.total} cols={cols} rowKey={rowOf} rowUrgent={emg} search={r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)}
-   chips={chips} chipOf={r=>[...catsOf(r).map(c=>c[0]),...(emg(r)?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
-   sel={selected?rowOf(selected):sel} onSel={k=>{setSel(k);setWant(null);setOpen(k?"pay":null);if(k)flow.ackQueueAlerts(k);}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
-   panel={r=><DeskPanel key={rowOf(r)} r={r} others={otherBills(r)} openBill={x=>{setSel(rowOf(x));setWant(null);setOpen("pay");}} tenders={tenders} issued={invoice=>setIssuedAs({row:rowOf(r),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(r)} shift={myShift} shiftRead={shiftRead} open={open==="pay"&&!tenders.known?null:open} setOpen={setOpen} digits={digits}
-    done={(msg,paymentId,unsure)=>{setTick(x=>x+1);flow.refreshQueue();announceQueueChanged();toast.show(msg);if(!paymentId)return;
-     // Money received: the receipt opens here and the cashier stays at the desk for the next patient. Only an answer still to come goes on to Receipts & refunds.
-     if(unsure){flow.go("S05",{paymentId,print:true});return;}
-     setOpen(null);void receipt.print("payments/"+paymentId+"/receipt/print",w("Payment receipt")).then(e=>{if(e)toast.fail(w("The payment is recorded.")+" "+refusal(w,e));});}}/>}/>
-  {selected===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
+  <List label={w("Cashier desk")} rows={groups} total={allRead?groups.length:unpaid.total} cols={cols} rowKey={g=>g.key} rowUrgent={g=>g.emergency}
+   search={g=>g.bills.map(r=>nameOf(r)+" "+str(r.mrn)+" "+str(r.invoiceNumber)+" "+str(r.orderSummary)).join(" ")}
+   chips={chips} chipOf={g=>[...catsOfGroup(g).map(c=>c[0]),...(g.emergency?["Emergency"]:[])]} chipIcons={CAT_ICON} more={unpaid.more}
+   sel={group?group.key:sel} onSel={k=>{setSel(k);setWant(null);setWhole(true);setOpen(k?"pay":null);if(k)for(const b of groups.find(g=>g.key===k)?.bills??[])flow.ackQueueAlerts(rowOf(b));}} loading={unpaid.loading} empty={w("Nobody is waiting to pay")}
+   panel={g=>{
+    // One bill: its own panel, as before. Several: the patient's panel, and under it the one bill the cashier opened.
+    const one=many(g)?(whole?undefined:selected&&g.bills.includes(selected)?selected:undefined):g.bills[0];
+    const bill=one&&<DeskPanel key={rowOf(one)} r={one} others={[]} openBill={()=>{}} tenders={tenders} issued={invoice=>setIssuedAs({row:rowOf(one),invoice})} reload={()=>setTick(x=>x+1)} name={nameOf(one)} shift={myShift} shiftRead={shiftRead} open={shown} setOpen={setOpen} digits={digits} done={done}/>;
+    if(!many(g))return bill;
+    return <PatientBillsPanel key={g.key} g={g} name={nameOf(g.lead)} one={one} tenders={tenders} shift={myShift} shiftRead={shiftRead} digits={digits} reload={()=>setTick(x=>x+1)}
+     open={one?null:shown==="pay"?"payall":shown} setOpen={setOpen} openBill={x=>{setSel(rowOf(x));setWant(null);setWhole(false);setOpen(null);}} allBills={()=>{setSel(g.key);setWhole(true);setOpen("pay");}}
+     done={done} partly={(msg,paid)=>{changed();setOpen(null);toast.fail(msg);setToPrint(q=>[...q,...paid]);}}>{bill}</PatientBillsPanel>;}}/>
+  {group===undefined&&sel&&!unpaid.loading&&<span className="sr" role="status">{w("Nothing matches")}</span>}
   <QuantityMissing/>
   <PriceMissing read={noPrice}/>
   <DeskExtras noPrice={noPrice.all} rows={rows} reading={unpaid.loading&&!unpaid.items.length} allRead={allRead} shiftOpen={!!myShift} shiftRead={shiftRead}
-   settleRow={(account,row)=>{setWant(account);setSel(row);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
+   settleRow={(account,row)=>{setWant(account);setSel(row);setWhole(false);setOpen("pay");document.querySelector(".cx-split")?.scrollIntoView({block:"start"});}} done={m=>{setTick(x=>x+1);flow.refreshQueue();toast.show(m);}}/>
   {receipt.node}
   {toast.node}
  </Page>;
+}
+
+type Group=PatientBills<Row>;
+/**
+ * Every bill of one patient together (launch test C8 and NW11): the bills, their total, and one cash payment that settles them one after the other.
+ * Each bill keeps its own payment, its own entry in the ledger and its own numbered receipt: the service records them exactly as when they are taken one
+ * by one (the same route, the same key that counts a payment once), and nothing is added together in the books. The cash received is shared over the
+ * bills so that the change of the whole payment stands once, on the last receipt. Mobile money, two ways, a part payment, a deposit, a discount and
+ * credit are taken on the bill itself: one transaction number cannot pay two bills, the service refuses a number used twice.
+ */
+function PatientBillsPanel({g,name,one,tenders,shift,shiftRead,digits,open,setOpen,openBill,allBills,reload,done,partly,children}:{g:Group;name:string;/** The one bill the cashier opened, shown under the list of bills. */one?:Row;
+ tenders:ReturnType<typeof useTenders>;shift?:Row;shiftRead:boolean;digits:Record<string,number>;open:string|null;setOpen:(x:string|null)=>void;openBill:(x:Row)=>void;allBills:()=>void;reload:()=>void;
+ done:(msg:string,paymentIds?:string[])=>void;/** Some bills were paid and one was not: said as a failure, and the receipts of the paid ones open. */partly:(msg:string,paymentIds:string[])=>void;children?:ReactNode}){
+ const w=useW();const f=useFmt();const flow=useBillingFlow();
+ const cur=g.currency,total=g.dueMinor,dec=decimalsFor(digits,cur);
+ const cashTender=tenders.active.find(x=>str(x.kind)==="CASH");
+ const minor=(s:string)=>{const m=toMinor(s,dec);return m.ok?m.minor:null;};
+ const label=(r:Row)=>str(r.sourceLabel)||str(r.orderSummary)||catsOf(r).map(c=>w(c[0])).join(", ")||w("Bill");
+ /** The invoice of each bill: a row without one gets it when the money is taken, for the amount shown; a second press uses the same invoice. */
+ const made=useRef(new Map<string,string>());
+ const invoiceOf=async(r:Row):Promise<{id:string;error:string}>=>{
+  if(str(r.billState)!=="TO_ISSUE")return {id:str(r.invoiceId),error:""};
+  const had=made.current.get(rowOf(r));if(had)return {id:had,error:""};
+  const res=await call<Row>("POST",`accounts/${str(r.accountId)}/payable-invoice`,{body:{expectedMinor:numv(r.patientDueMinor)}});
+  if(res.ok){made.current.set(rowOf(r),str(res.data.invoiceId));return {id:str(res.data.invoiceId),error:""};}
+  if(res.code==="bill_changed"||res.code==="nothing_to_bill")return {id:"",error:w("This bill has just changed. Check the new amount, then take the payment.")};
+  if(res.code==="maker_checker_violation")return {id:"",error:w("Another cashier must take this payment: you prepared this bill or posted its charges.")};
+  if(res.code==="draft_invoice_for_payer")return {id:"",error:w("Billing must first issue the invoice of the other payer on this account.")};
+  return {id:"",error:refusal(w,res.code)};
+ };
+ const noShift=w(shiftRead?"Open a shift first. A drawer already handed over takes no more money.":READS.shiftUnread[0]);
+ const payAll:Act={id:"payall",label:w("Take payment"),icon:<Banknote aria-hidden="true"/>,kind:"p",form:{title:w("Take payment for all bills"),ok:w("Record payment and print receipts"),icon:<Printer aria-hidden="true"/>,
+  info:!shift&&shiftRead?w("Your shift is closed. Open it before taking any money."):w("One cash payment settles every bill of this patient. Each bill keeps its own receipt. For mobile money, two ways or a part payment, open the bill."),
+  disabled:dec===null?w("The decimal places of this currency are not known: nothing can be taken until the currency list is read."):cashTender?undefined:w("No way to pay in cash is approved. Open each bill to take another way to pay."),
+  fields:[{k:"got",label:w("Cash received"),type:"money",def:dec===null?"":minorToMajorInput(total,dec)}],
+  live:v=>{const got=minor(v.got??"");return <p className="cx-big" aria-live="polite">{got===null?w("Change to give: —"):got<total?w("Still short:")+" "+f.money(total-got,cur):w("Change to give:")+" "+f.money(got-total,cur)}</p>;},
+  run:async v=>{
+   if(!shift)return noShift;
+   const got=minor(v.got??""),bills=g.bills,shares=got===null?null:cashOverBills(bills.map(r=>numv(r.patientDueMinor)),got);
+   if(!shares)return w("Not enough cash");
+   const paid:string[]=[];let paidMinor=0;
+   for(const [i,r] of bills.entries()){
+    // A bill that cannot be paid stops the rest. Nothing paid yet: the reason is said in the form. Otherwise what is paid is said and its receipts open.
+    const stop=(why:string)=>{reload();if(!paid.length)return why;
+     partly(w("Paid")+": "+f.money(paidMinor,cur)+" ("+paid.length+" "+w("receipts")+"). "+w("Not paid:")+" "+label(r)+", "+f.money(r.patientDueMinor,cur)+". "+why+" "+w("The rest is still owed: take it from the list, or give that cash back."),paid);return "keep";};
+    const bill=await invoiceOf(r);if(bill.error)return stop(bill.error);
+    const once=paymentIntent({bill:bill.id,ways:[str(cashTender?.code)],amountMinor:shares[i].amountMinor});
+    const res=await call<Row>("POST","payments",{body:{invoiceId:bill.id,tenderCode:str(cashTender?.code),amountMinor:shares[i].amountMinor,businessKey:once.key,receivedMinor:shares[i].receivedMinor}});
+    once.answered(res);if(!res.ok)return stop(moneyRefusal(w,res));
+    // Cash is confirmed at once; any other answer is not money received.
+    if(str(res.data.status)!=="CONFIRMED")return stop(w("The billing service refused this"));
+    paid.push(str(res.data.paymentId));paidMinor+=shares[i].amountMinor;
+   }
+   // "keep": the form is closed here, so that these words are not replaced by "Saved".
+   setOpen(null);done(w("Paid")+": "+f.money(paidMinor,cur)+" ("+paid.length+" "+w("receipts")+")",paid);return "keep";
+  }}};
+ return <>
+  <Who n={name} sub={[str(g.lead.mrn),g.bills.length+" "+w("bills")].filter(Boolean).join(" · ")}/>
+  {g.emergency&&<Note tone="urg" icon={<Siren aria-hidden="true"/>}>{w("Emergency: care does not wait for payment.")}</Note>}
+  <Amount label={w("Total to pay")}><span className={belowZero(total)}>{f.money(total,cur)}</span></Amount>
+  {g.bills.map(r=><div key={rowOf(r)} className="cx-group"><span>{label(r)}{str(r.invoiceNumber)?" · "+str(r.invoiceNumber):""}</span><b>{f.money(r.patientDueMinor,cur)}</b></div>)}
+  {!shift&&shiftRead&&<><Note tone="warn" icon={<Lock aria-hidden="true"/>}>{w("Your shift is closed.")}</Note><Btn kind="p" label={w("My shift")} icon={<Clock aria-hidden="true"/>} onClick={()=>flow.go("S07")}/></>}
+  {!one&&<Actions items={[payAll]} open={open} setOpen={setOpen} onDone={m=>done(m)}/>}
+  <Note icon={<Coins aria-hidden="true"/>}>{w("Open one bill for another way to pay, a part payment, a discount or a deposit:")}</Note>
+  <div className="cx-row">{g.bills.map(r=><Btn key={rowOf(r)} label={label(r)+" · "+f.money(r.patientDueMinor,cur)} icon={<Banknote aria-hidden="true"/>} pressed={one===r} onClick={()=>openBill(r)}/>)}
+   {one&&<Btn label={w("All bills of this patient")} icon={<Users aria-hidden="true"/>} onClick={allBills}/>}</div>
+  {one&&<Note icon={<Banknote aria-hidden="true"/>}>{w("This bill only:")} {label(one)}</Note>}
+  {children}
+ </>;
 }
 
 /** A payment sent to the operator that has no final answer yet: neither received nor refused. It takes the balance of the bill until it has one. */

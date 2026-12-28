@@ -13,15 +13,17 @@ export function maternityForm(k:MaternityFormKey,l:L):{title:string;ok:string;fi
  const w=(s:string)=>w14(l,s);
  const notKnown=pick(l,"Leave empty when it is not known; it can be added later.","Laissez vide si ce n’est pas connu ; à ajouter plus tard.");
  const BLOOD=opt(l,["O+","O-","A+","A-","B+","B-","AB+","AB-"]);
+ // MA3: midwives know the first day of the last period. The due date is worked out from it; a due date typed below is kept as typed.
+ const lastPeriod:FieldSpec={name:"lmp",label:pick(l,"Last period (first day)","Dernières règles (premier jour)"),type:"date",hint:pick(l,"The due date is worked out from it when the due date below is left empty.","La date prévue est calculée à partir de cette date lorsque la date prévue ci-dessous reste vide.")};
  const early=pick(l,"Leave empty early in the pregnancy.","Laissez vide en début de grossesse.");
  switch(k){
   case "pregnancy":return {title:w("Register a pregnancy"),ok:w("Save"),fields:[
    {name:"record",label:w("Record number"),required:true},{name:"age",label:w("Age"),type:"number",required:true,min:10,max:60},
    {name:"g",label:w("Pregnancies (gravida)"),type:"number",required:true,min:1},{name:"p",label:w("Births (para)"),type:"number",required:true,min:0},
-   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
+   lastPeriod,{name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
   case "background":return {title:w("Background"),ok:w("Save"),fields:[
    {name:"hiv",label:w("HIV"),type:"select",options:opt(l,["Negative","Positive","Not tested"])},{name:"risk",label:w("Risk"),type:"textarea"},
-   {name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
+   lastPeriod,{name:"edd",label:w("Due date"),type:"date",hint:notKnown},{name:"blood",label:w("Blood group")+" ("+pick(l,TOLD_LABEL[0],TOLD_LABEL[1])+")",type:"select",options:BLOOD,hint:notKnown}]};
   case "visit":return {title:w("Antenatal visit"),ok:w("Save"),fields:[
    {name:"bp",label:w("Blood pressure"),required:true},{name:"weight",label:w("Weight (kg)"),type:"number",required:true},
    {name:"fundal",label:w("Fundal height (cm)"),type:"number",hint:early},{name:"fhr",label:w("Fetal heart rate"),type:"number",hint:early},

@@ -9,7 +9,7 @@ import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "reac
 import qrcode from "qrcode-generator";
 import Link from "next/link";
 import {useRouter,useSearchParams} from "next/navigation";
-import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,ExternalLink,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,Search,Smartphone,TriangleAlert,Tv,UserCheck,Users,X,Volume2} from "lucide-react";
+import {Ambulance,ArrowRight,ArrowRightLeft,Banknote,Calendar,Check,CheckCheck,CircleCheck,DoorOpen,ExternalLink,History,IdCard,Info,Languages,Lock,LockOpen,Pencil,PieChart,Play,Plus,QrCode,RefreshCw,Search,Smartphone,TriangleAlert,Tv,UserCheck,Users,X,Volume2} from "lucide-react";
 import type {LucideIcon} from "lucide-react";
 import catalog from "../../../lib/app-shell/catalog.json";
 import {workspaceNavigationIntent} from "../../../lib/app-shell/navigation-intent";
@@ -62,7 +62,7 @@ const TEXT={
   toConfirm:"To confirm",atDesk:"at the desk",atCashier:"At cashier",toPay:"waiting to pay",inQueue:"In the queue",called:"called",apptsLeft:"Appointments left",today:"today",
   arrivalsToday:"Arrivals today",seen:"seen",counts:"Counts",
   desk:"Waiting at the desk",viewAll:"View all",number:"Number",person:"Person",cameBy:"Came by",action:"Action",nobody:"Nobody is waiting",
-  confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",register:"Register patient",
+  confirm:"Confirm identity",cashierConfirmed:"Cashier confirmed",cashierPending:"Waiting for the cashier",refreshPay:"Refresh payment",payRead:"Payment state of {n} read again",register:"Register patient",
   nextAppts:"Next appointments",noAppts:"None left today.",checkIn:"Self check-in",noPoints:"No check-in point has been set up.",open:"Open",closed:"Closed",openPage:"Open the check-in page in a new window",
   block:"Block",door:"Door",floor:"Floor",SELF:"QR code",GATE:"Desk",TRIAGE:"Triage",APPOINTMENT:"Appointment",
   byHour:"Arrivals by hour",byHourSub:"Today",byHow:"How they came",byHowSub:"Today's arrivals",byPoint:"Queue by service",byPointSub:"Waiting or called now",
@@ -87,7 +87,7 @@ const TEXT={
   toConfirm:"À confirmer",atDesk:"au guichet",atCashier:"À la caisse",toPay:"en attente de paiement",inQueue:"Dans la file",called:"appelés",apptsLeft:"Rendez-vous restants",today:"aujourd’hui",
   arrivalsToday:"Arrivées du jour",seen:"vus",counts:"Compteurs",
   desk:"En attente au guichet",viewAll:"Tout voir",number:"Numéro",person:"Personne",cameBy:"Venu par",action:"Action",nobody:"Personne n’attend",
-  confirm:"Confirmer l’identité",cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",register:"Enregistrer un patient",
+  confirm:"Confirmer l’identité",cashierConfirmed:"Caissier : confirmé",cashierPending:"En attente de la caisse",refreshPay:"Actualiser le paiement",payRead:"État du paiement de {n} relu",register:"Enregistrer un patient",
   nextAppts:"Prochains rendez-vous",noAppts:"Plus aucun aujourd’hui.",checkIn:"Auto-enregistrement",noPoints:"Aucun point d’enregistrement n’a été créé.",open:"Ouvert",closed:"Clôturé",openPage:"Ouvrir la page d’enregistrement dans une nouvelle fenêtre",
   block:"Bloc",door:"Porte",floor:"Étage",SELF:"QR code",GATE:"Guichet",TRIAGE:"Triage",APPOINTMENT:"Rendez-vous",
   byHour:"Arrivées par heure",byHourSub:"Aujourd’hui",byHow:"Mode d’arrivée",byHowSub:"Arrivées du jour",byPoint:"File par service",byPointSub:"En attente ou appelé",
@@ -369,7 +369,8 @@ export function ReceptionDesk({lang,arrivals,statuses,loaded,now,who}:{lang:Lang
        <td data-label={t.action}>{a.state==="AWAITING_IDENTITY"
         ?(canIdentify?<Link href={identifyHref(a)} className="button-primary" onClick={e=>workspaceNavigationIntent(e,identifyHref(a))}><IdCard aria-hidden="true"/><span>{t.confirm}</span></Link>
          :<button type="button" className="button-primary" disabled title={t.denied}><IdCard aria-hidden="true"/><span>{t.confirm}</span></button>)
-        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t} lang={lang}/>}</td>
+        :<CashierConfirmed a={a} entries={queueRead.state.phase==="ready"?queueRead.state.data.entries:null} t={t} lang={lang}
+          onRefresh={async()=>{await Promise.all([queueRead.read(),read()]);setSaid(t.payRead.replace("{n}",ticketNo(a.queueNumber)));}}/>}</td>
       </tr>)}</tbody></table>}
    </Box>
    <div className="rc-stack">
@@ -426,17 +427,20 @@ function Activity({list,entries,t}:{list:Arrival[];entries:QEntry[];t:T}){
   :<>{lines.map(l=><div key={l.key} className="cx-line"><span>{l.text}</span><b>{homeTime(l.at,{part:"time"})}</b></div>)}</>;
 }
 /**
- * The drawn "Cashier confirmed" on the home desk, as a real read: the queue entry's paymentState (the
- * billing answer the gate holds) says whether the cashier has cleared this ticket. Cleared shows the drawn
- * confirmed state; anything else stays drawn and switched off, saying what is awaited. No write is invented:
- * the gate re-checks payment itself once billing clears.
+ * The drawn "Cashier confirmed" on the home desk, as a real read: the queue entry's paymentState (the billing answer the gate holds), or
+ * the arrival's own, says whether the cashier has cleared this ticket. Cleared shows the drawn confirmed state. Anything else is said in
+ * plain words, with a second button that reads the payment again and is named for that: a switched-off main button "Cashier confirmed"
+ * on an unpaid patient looked like a way for the desk to pass the patient as paid (launch test R14, as RA7 on the Arrivals page). Only
+ * the cashier confirms a payment; no write is invented here: the gate re-checks payment itself once billing clears.
  */
-function CashierConfirmed({a,entries,t,lang}:{a:Arrival;entries:QEntry[]|null;t:T;lang:Lang}){
+function CashierConfirmed({a,entries,t,lang,onRefresh}:{a:Arrival;entries:QEntry[]|null;t:T;lang:Lang;onRefresh:()=>Promise<void>}){
+ const [busy,setBusy]=useState(false);
  const e=entries?.find(x=>x.arrivalId===a.arrivalId)??null;
- const state=e?.paymentState??null;
+ const state=e?.paymentState??a.paymentState??null;
  if(state&&CLEARED_PAY.has(state))return <Pill tone="ok">{payWords(state,lang)}</Pill>;
- const words=state?payWords(state,lang):t.cashierPending;
- return <button type="button" className="button-primary" disabled title={words} data-reception-action="cashier-confirmed"><Banknote aria-hidden="true"/><span>{t.cashierConfirmed}</span><span className="visually-hidden"> ({words})</span></button>;
+ const words=state&&state!=="AWAITING_PAYMENT"?payWords(state,lang):t.cashierPending;
+ return <div className="rc-row-acts" data-reception-cashier-wait=""><Pill tone="warn">{words}</Pill>
+  <button type="button" className="button-secondary" disabled={busy} aria-busy={busy||undefined} onClick={()=>{setBusy(true);void onRefresh().finally(()=>setBusy(false));}} data-reception-action="refresh-payment"><RefreshCw aria-hidden="true"/><span>{t.refreshPay}</span></button></div>;
 }
 /** "Alert emergency nurse": one urgent M37 message to alert:emergency; the server resolves the role from the hospital setting m37.emergencyAlertRole, and who forms the role is the
  * facility's two-person m37 role route). One Idempotency-Key per press, kept until the server answers, so a retry after a lost reply sends once. */

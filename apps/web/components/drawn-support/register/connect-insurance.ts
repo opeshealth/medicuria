@@ -23,7 +23,10 @@ const WHY:Bi=b("this step records a payer decision, adjudication or appeal with 
  "cette étape enregistre une décision du payeur, une adjudication ou un recours avec l’empreinte d’un document, des codes et des montants que le formulaire dessiné ne porte pas. Utilisez l’écran de travail.");
 const NO_CREATE:Bi=b("the service creates this record from a registered patient, a registered payer and coded services; typed names and numbers are not enough.",
  "le service crée ce dossier à partir d’un patient enregistré, d’un payeur enregistré et de services codés ; des noms et numéros saisis ne suffisent pas.");
-type Ctx={payers:Record<string,string>;/** The names of the insurers in use, to choose from. */active?:string[]};
+type Ctx={payers:Record<string,string>;/** The names of the insurers in use, to choose from. */active?:string[];
+ /** Insurers saved and not in use (new, or suspended): named in the list with what that means, so a saved insurer is never missing without a word. */waiting?:string[]};
+/** New, waiting to be put in use (the service's DRAFT) or suspended: saved, and no record can be joined to it. A refused insurer is closed for good. */
+const notInUse=(p:Row)=>["DRAFT","SUSPENDED"].includes(upper(p.status));
 const payerName=(c:Ctx,id:unknown)=>c.payers[str(id)]||(str(id)?short(id):"");
 const money=(minor:unknown,cur:unknown)=>str(minor)!==""&&Number.isFinite(Number(minor))?moneyText(minor,str(cur)):"";
 
@@ -36,6 +39,7 @@ async function load(route:string,map:(r:Row,c:Ctx)=>RegRow|null):Promise<ReadRes
  if(payers.ok&&Array.isArray(payers.data)){
   for(const p of payers.data)c.payers[str(p.id)]=first(p,["name","display_name","payer_name","code"]);
   c.active=payers.data.filter(p=>upper(p.status)==="ACTIVE").map(p=>c.payers[str(p.id)]).filter(Boolean);
+  c.waiting=payers.data.filter(notInUse).map(p=>c.payers[str(p.id)]).filter(n=>n&&!c.active!.includes(n));
  }
  return {phase:"ready",rows:(Array.isArray(list.data)?list.data:[]).filter(r=>r.source!=="REGISTER").map(r=>map(r,c)).filter((x):x is RegRow=>!!x),ctx:c,cut:full(list.data)};
 }
@@ -66,12 +70,22 @@ const createPayer=async(input:Record<string,string|boolean>):Promise<ActResult>=
   patientSharePercent:share?Number(share):null,exclusions:str(input.f4).trim()||null}});
  return r.ok?{ok:true}:{ok:false,error:r.error,status:r.status};
 };
+/** A new insurer is saved "Not in use". The record says what puts it in use, and where it is corrected or refused: the service keeps those steps
+ * (accepted codes, change of terms, refusal) on the insurer's set-up. */
+const NEW_PAYER:RegRow["warning"]={text:b("New insurer, not in use yet: no cover, request or claim can be joined to it. To put it in use, write at least one code it accepts in the insurer's set-up; then a person who may put insurers in use presses Reactivate (another person than the one who added it, unless the hospital lets one person do both). Its patient share is corrected, and a wrong insurer is refused, in the set-up.",
+  "Nouvel assureur, pas encore en service : aucune prise en charge, demande ou facture ne peut lui être liée. Pour le mettre en service, écrivez au moins un code qu’il accepte dans le paramétrage de l’assureur ; puis une personne autorisée à mettre les assureurs en service appuie sur Réactiver (une autre personne que celle qui l’a ajouté, sauf si l’hôpital permet à une seule personne de faire les deux). Son ticket modérateur se corrige, et un assureur erroné se refuse, dans le paramétrage."),
+ link:{l:b("Open the insurer's set-up","Ouvrir le paramétrage de l’assureur"),href:base+"/payers-and-plans?classic=1"}};
+/** The state of an insurer as the page says it: in use, refused for good, otherwise not in use (new or suspended). */
+export const payerState=(x:Row)=>["ACTIVE","IN_USE"].includes(upper(x.status))||x.active===true?"ACTIVE":upper(x.status)==="REFUSED"?"REJECTED":"OFF";
 const payers:Connector={...common,classic:base+"/payers-and-plans?classic=1",act:{a0:payerStatus("SUSPENDED"),a1:payerStatus("ACTIVE")},create:createPayer,
+ // Putting an insurer in use belongs to the job that holds that right: whoever added it reads who is waited for, not an empty record.
+ waits:{may:"insurerActivate",steps:["a1"],who:b("Waiting to be put in use by an authorised person","En attente de mise en service par une personne autorisée")},
  read:async()=>{
   const r=await api<Row[]>("GET","payers",{query:{limit:100}});
   if(!r.ok)return {phase:phaseOf(r.status,r.error)};
-  return {phase:"ready",cut:full(r.data),rows:(Array.isArray(r.data)?r.data:[]).map(x=>base_(x,["ACTIVE","IN_USE"].includes(upper(x.status))||x.active===true?"ACTIVE":"OFF",
-   {f0:first(x,["name","display_name","payer_name","code"]),f1:first(x,["plan","plan_name"]),f2:first(x,["covers","coverage_summary"]),f3:str(x.patient_share_percent??x.patient_share),f4:first(x,["exclusions"])}))};
+  return {phase:"ready",cut:full(r.data),rows:(Array.isArray(r.data)?r.data:[]).map(x=>({...base_(x,payerState(x),
+   {f0:first(x,["name","display_name","payer_name","code"]),f1:first(x,["plan","plan_name"]),f2:first(x,["covers","coverage_summary"]),f3:str(x.patient_share_percent??x.patient_share),f4:first(x,["exclusions"])}),
+   ...(upper(x.status)==="DRAFT"?{mark:b("New","Nouveau"),warning:NEW_PAYER}:{})}))};
  }};
 const eligibility:Connector={...common,classic:base+"/payer-eligibility-review?classic=1",
  read:()=>load("coverages",(r,c)=>{
@@ -124,6 +138,26 @@ const eligibilityWithCover:Connector={...eligibilityCases,detail:async row=>{
  return {...(d??{}),extra:[[label,made?"\u2713 "+row.v.f2:"\u2014 "+(typeof document!=="undefined"&&document.documentElement.lang==="fr"?no.fr:no.en)]]};
 }};
 const registered=(row:RegRow)=>(row.raw as Row|undefined)?.source==="REGISTER";
+const ISO_DAY=/^\d{4}-\d{2}-\d{2}$/;
+/** What stops a cover check: its validity is not two dates in order, or (today given) the hospital's day is outside it. The service refuses the same. */
+export function coverFault(from:unknown,to:unknown,today:string|null):"invalid_dates"|"cover_not_valid_today"|null{
+ const first_=str(from).trim(),last=str(to).trim();
+ if(!ISO_DAY.test(first_)||!ISO_DAY.test(last)||last<first_)return "invalid_dates";
+ return today&&ISO_DAY.test(today)&&(today<first_||today>last)?"cover_not_valid_today":null;
+}
+const COVER_FAULT:Record<"invalid_dates"|"cover_not_valid_today",Bi>={
+ invalid_dates:b("“Valid to” is before “Valid from”, or a date is missing: this check cannot be recorded as covered. Record it as not covered, then check again with the right dates.",
+  "« Valable jusqu’au » est avant « Valable du », ou une date manque : cette vérification ne peut pas être enregistrée comme couverte. Enregistrez-la comme non couverte, puis vérifiez à nouveau avec les bonnes dates."),
+ cover_not_valid_today:b("This cover is not valid today: it cannot be recorded as covered. Record it as not covered; check again on a day inside its validity.",
+  "Cette prise en charge n’est pas valable aujourd’hui : elle ne peut pas être enregistrée comme couverte. Enregistrez-la comme non couverte ; vérifiez à nouveau un jour compris dans sa validité.")};
+/** A cover check is saved only with its dates in order, and "Record covered" is offered only while the hospital's day lies inside them. */
+const coverDates=(conn:Connector):Connector=>({...conn,
+ create:conn.create&&(async(input,ctx)=>coverFault(input.f4,input.f5,null)?{ok:false,error:"invalid_dates",status:400}:conn.create!(input,ctx)),
+ offers:(row,step)=>conn.offers?.(row,step)!==false&&!(step==="a0"&&registered(row)&&!!coverFault(row.v.f4,row.v.f5,facilityToday())),
+ read:async()=>{
+  const r=await conn.read!(),today=facilityToday();
+  return r.phase!=="ready"?r:{...r,rows:r.rows.map(x=>{const fault=x.st==="NEW"&&registered(x)?coverFault(x.v.f4,x.v.f5,today):null;return fault?{...x,warning:{text:COVER_FAULT[fault]}}:x;})};
+ }});
 /** The payer's answer: approved or refused, and the limit it gives. */
 const LIMIT:Field={k:"limit",l:b("Approved limit","Plafond accordé"),t:"number",r:false};
 const ANSWER:Field[]=[{k:"outcome",l:b("Answer","Réponse"),t:"select",r:true,o:[{v:"APPROVED",l:b("Approved","Accordé")},{v:"REFUSED",l:b("Refused","Refusé")}]},LIMIT];
@@ -142,13 +176,18 @@ const paidCheck=(step:string,input:Input):Record<string,unknown>|{error:string}=
 const againFact=async(row:RegRow):Promise<[Bi,string][]>=>row.v.f9?[[b("Claimed again because","Demandé de nouveau parce que"),row.v.f9]]:[];
 const moneyPlace=async():Promise<[Bi,Bi][]>=>[[b("Insurer's money","Argent de l’assureur"),
  b("Not settled by this record. The billing office settles the insurer's share on the invoice.","Non réglé par ce dossier. Le bureau de facturation règle la part de l’assureur sur la facture.")]];
+/** The insurers to choose from: those in use, then those saved and not in use yet, named as such and with what choosing one means. */
+export const insurerChoices=(active:readonly string[],waiting:readonly string[]):NonNullable<Choices[string]["list"]>=>[
+ ...active.map(n=>({v:n,l:b(n,n)})),
+ ...waiting.map(n=>({v:n,l:b(n+" (not in use yet)",n+" (pas encore en service)"),
+  warn:b("This insurer is saved and not in use yet: the record will not be joined to it. It is put in use under Payers and plans.","Cet assureur est enregistré mais pas encore en service : le dossier ne lui sera pas lié. Il se met en service dans Assureurs et régimes.")}))];
 /** The insurer is chosen from the hospital's own list; the only one in use is already written. */
 const payerChoices=(conn:Connector):Connector=>({...conn,read:async()=>{
  const r=await conn.read!();
  if(r.phase!=="ready")return r;
  const c=(r.ctx??{}) as Partial<Ctx>,active=c.active;
- const choices:Choices={f1:{list:active?active.map(n=>({v:n,l:b(n,n)})):null,
-  other:b("This insurer is not in use at the hospital: the record will not be joined to an insurer.","Cet assureur n’est pas en service à l’hôpital : le dossier ne sera pas lié à un assureur."),
+ const choices:Choices={f1:{list:active?insurerChoices(active,c.waiting??[]):null,
+  other:b("This insurer is not in the hospital's list (Payers and plans): the record will not be joined to an insurer. Choose one from the list, or add it there first.","Cet assureur n’est pas dans la liste de l’hôpital (Assureurs et régimes) : le dossier ne sera pas lié à un assureur. Choisissez-en un dans la liste, ou ajoutez-le d’abord."),
   unread:b("The insurers could not be read. Write the name carefully.","Les assureurs n’ont pas pu être lus. Écrivez le nom avec soin.")}};
  return {...r,ctx:{...c,choices,start:active?.length===1?{f1:active[0]}:{}}};
 }});
@@ -263,7 +302,7 @@ const insurerFile=async(row:RegRow)=>{
  return {related:ofInsurer(row.v.f0,row.key,{eligibility:eligibility_,preauth:preauth_,claims:claims_},stateWords,answerWords,facilityDayText)};
 };
 export const INSURANCE:Connectors={payers:{...payers,detail:insurerFile,may:{create:"insurerAdd",act:{a0:"insurerActivate",a1:"insurerActivate"}}},
- eligibility:{may:{create:"coverCheck",act:{a0:"coverCheck",a1:"coverCheck"}},...withPatient(payerChoices(eligibilityWithCover),"f0"),follow:eligibilityKnown},
+ eligibility:{may:{create:"coverCheck",act:{a0:"coverCheck",a1:"coverCheck"}},...withPatient(payerChoices(coverDates(eligibilityWithCover)),"f0"),follow:eligibilityKnown},
  preauth:{waits:{may:"insurerAnswer",steps:["a1","a2"],who:FINANCE,ask:askAnswer},may:{create:"insurerRequest",act:{a0:"insurerRequest"}},...withPatient({...payerChoices(withFollowers(withCases(preauth,"preauth",io,{amountField:"f4",patient:pf,more:(step,input)=>step==="a1"?limit(input):{}}),["tracking"],io)),actFields:(row,step)=>step==="a1"&&registered(row)?[LIMIT]:[]},"f0"),plain:["a0"],follow:preauthKnown,start:()=>({f5:facilityToday()}),money:["f4","limit"]},
  // Chasing the payer records no answer: the officer who asked does it. Only the answer (a1) waits for the job the hospital chose.
  tracking:{waits:{may:"insurerAnswer",steps:["a1"],create:true,who:FINANCE,ask:askAnswer},may:{act:{a0:"insurerRequest"}},...withLimit(withCases(tracking,"tracking",io,{amountField:"f2",more:(step,input)=>step==="a1"?answer(input):{}})),actFields:(row,step)=>step==="a1"&&registered(row)?ANSWER:[],money:["f2","limit"]},

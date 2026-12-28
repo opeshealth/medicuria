@@ -54,7 +54,7 @@ test("every text exists in English and French",()=>{assert.deepEqual(Object.keys
 
 test("cashier home: the drawn blocks in order, one primary action, and the only chart is To collect, by category",()=>{
  const html=cashier(base);
- const order=["data-finance-welcome","data-home-actions","data-finance-figures",'data-finance-card="quick"','data-finance-card="next"','data-finance-card="shift"','data-finance-card="alerts"','data-finance-card="receipts"','data-finance-chart="bycategory"'];
+ const order=["data-finance-welcome","data-home-actions","data-finance-figures",'data-finance-card="next"','data-finance-card="shift"','data-finance-card="alerts"','data-finance-card="receipts"','data-finance-chart="bycategory"'];
  const at=order.map(k=>html.indexOf(k));assert.ok(at.every(i=>i>=0),order.filter((k,i)=>at[i]<0).join());assert.deepEqual([...at].sort((a,b)=>a-b),at);
  assert.equal((html.match(/data-finance-chart=/g)||[]).length,1);
  const nav=html.slice(html.indexOf("data-home-actions"),html.indexOf("</nav>"));assert.equal((nav.match(/data-primary="true"/g)||[]).length,1);
@@ -89,15 +89,17 @@ test("cashier home in French",()=>{
  assert.doesNotMatch(html,/Take next payment|Quick actions|Latest receipts/);
  assert.match(html,/data-finance-card="receipts"[\s\S]*Espèces/);assert.doesNotMatch(html,/>Cash</);
 });
-// Added 2026-12-13 (side-by-side check against the drawing): six quick actions, the last "Print a report" opening the cashier's drawn Reports page.
-test("cashier home: the drawn quick actions the cashier may use (five: Cover & permission is not in the cashier menu, W4 18 Dec), Print a report last, opening the drawn Reports page",()=>{
- for(const [lang,words] of [["en",["Take a payment","My shift","Reprint or refund","Check a price","Print a report"]],["fr",["Encaisser un paiement","Mon poste","Réimprimer ou rembourser","Vérifier un prix","Imprimer un rapport"]]]){
-  const html=cashier(base,lang),start=html.indexOf('data-finance-card="quick"'),quick=html.slice(start,html.indexOf("</ul>",start));
-  assert.deepEqual([...quick.matchAll(/<span>([^<]*)<\/span><\/a>/g)].map(m=>m[1].replaceAll("&amp;","&")),words,lang);
-  assert.match(quick,/<a[^>]*href="\/workforce\/billing\/billing-account\?tab=reports"[^>]*>[\s\S]*?<span>(?:Print a report|Imprimer un rapport)<\/span><\/a><\/li>$/);
- }
- // Without billing open to the session the action is not offered (a home grants nothing).
- assert.doesNotMatch(cashier(base,"en",{M20:"available",M28:"available"}),/Print a report/);
+// Changed 2026-12-28 (launch test C5): the drawn "Quick actions" row is gone from the cashier home, because its five links repeated the sidebar
+// (AGENTS.md 6: page actions never repeat the sidebar). Until then this test asked for the five drawn quick actions.
+test("cashier home: no Quick actions row; a shift open since an earlier day is an alert, and the shift card says since when",()=>{
+ for(const lang of ["en","fr"]){const html=cashier(base,lang);assert.doesNotMatch(html,/data-finance-card="quick"|Quick actions|Actions rapides|Print a report|Imprimer un rapport|Check a price|Vérifier un prix/,lang);}
+ const shift=at=>R([{shiftId:"s1",mine:true,status:"OPEN",currency:"XAF",openingFloatMinor:1000,expectedCashMinor:6000,openedAt:at}]);
+ const old=cashier({...base,shifts:shift("2026-12-01T18:23:00Z")});
+ assert.match(old,/Your shift has been open since/);assert.match(old,/Hand it over for the count, then open a new one for today/);
+ assert.match(old,/Open since/);assert.match(old,/Cash taken in this shift/);assert.match(old,/Received today, all tills/);
+ const today=cashier({...base,shifts:shift("2026-12-04T07:00:00Z")});
+ assert.doesNotMatch(today,/Your shift has been open since/,"a shift opened today is not an alert");assert.match(today,/Open since/);
+ assert.match(cashier({...base,shifts:shift("2026-12-01T18:23:00Z")},"fr"),/Votre poste est ouvert depuis le/);
 });
 test("cashier home: with categories in the read, the chart shows them",()=>{
  const items=unpaid.data.items.map((r,i)=>({...r,orderCategory:i?"LAB_TEST":"CONSULTATION"}));

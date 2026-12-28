@@ -287,6 +287,11 @@ async function registerAndSend(page, s, { document, consent, emergency = false }
   const answer = page.waitForResponse(r => r.request().method() === "POST" && register.test(new URL(r.url()).pathname), { timeout: 45000 });
   answer.catch(() => {});
   await saveButton.click();
+  // An empty consent is asked about once in words (launch test R5, 28 December 2026): the same press again saves.
+  if (!consent) {
+    const asked = await reg.locator("[data-reception-consent-ask]").waitFor({ timeout: 5000 }).then(() => true, () => false);
+    if (asked) await saveButton.click();
+  }
   // "This may be the same person": the clerk ticks that it is somebody else, then saves again.
   const sameQuestion = reg.locator('[role="alert"] input[type="checkbox"]');
   const first = await Promise.race([answer.then(() => "sent"), sameQuestion.waitFor({ timeout: 45000 }).then(() => "asked")]).catch(() => "none");

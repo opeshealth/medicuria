@@ -18,6 +18,7 @@ import {serverMessage,stateLabel,refusedWith} from "../../lib/clinical/server-me
 import {uuidV4} from "../../lib/uuid";
 import {nursingCall} from "../../lib/nursing/client";
 import {reasonLabel} from "../../lib/nursing/reason-codes";
+import {nursingStaff} from "../../lib/nursing/handover-receivers";
 import {PRIORITIES,TEXT,canReassign,commandIds,directedTaskRequest,fill,isId,priorityLabel,refusal,taskProgress,type DirectedForm,type Locale,type Progress} from "../../lib/nursing/task-direction";
 import {patientLabel,usePatientIdentities,WardPicker} from "../shared-pickers/pickers";
 import styles from "./task-direction.module.css";
@@ -36,7 +37,7 @@ export function NursePicker({id,lang,label,value,onChange,exclude}:{id:string;la
 /** The nurse list itself, without the person named in "exclude" (who already holds the task). */
 function NursePickerRead({id,lang,label,value,onChange,exclude,retry}:{id:string;lang:Locale;label:string;value:string;onChange:(v:string)=>void;exclude?:string;retry:()=>void}){
  const t=TEXT[lang];const staff=useStaffDirectory();
- const people=staff.entries.filter(e=>e.userRef&&e.userRef.toLowerCase()!==(exclude??"").toLowerCase());
+ const people=nursingStaff(staff.entries).filter(e=>e.userRef&&e.userRef.toLowerCase()!==(exclude??"").toLowerCase());
  if(staff.phase==="loading")return <StateMessage kind="loading" message={t.loading}/>;
  if(staff.phase==="failed")return <div className={styles.actions}><StateMessage kind="unavailable" message={label+": "+t.staffDown}/><button type="button" className={styles.button} onClick={retry}><RefreshCw aria-hidden="true"/>{t.retry}</button></div>;
  if(!people.length)return <StateMessage kind="empty" message={label+": "+t.noStaff}/>;
@@ -72,11 +73,15 @@ function InpatientSelect({lang,ward,value,onPick}:{lang:Locale;ward:string;value
 }
 
 /** Gives nursing tasks to nurses of a ward and moves them to somebody else. */
-export function TaskAssignment({initialWard="",heading=true}:{
+export function TaskAssignment({initialWard="",heading=true,openRequest=0,ownOpenButton=true}:{
  /** The ward already chosen on the host screen; the assigner is not asked for it again. */
  initialWard?:string;
  /** False when the host already shows a heading for this panel. */
  heading?:boolean;
+ /** The host's own button: each new number opens the task form. */
+ openRequest?:number;
+ /** False when the host shows the button that opens the form (one button, not two). */
+ ownOpenButton?:boolean;
 }){
  const [lang]=useShellLanguage();const t=TEXT[lang];
  const profile=useFacilityProfile();
@@ -140,6 +145,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
  const err=(k:string)=>missing.includes(k)?t.missing:null;
  // Opens with the usual answers written: routine, the next full hour. Each can be changed; what to do is always asked.
  const start=()=>{setNotice("");setSaved(false);setF(p=>({...p,priority:p.priority||"ROUTINE",dueLocal:p.dueLocal||isoToFacilityInput(new Date(Math.floor(Date.now()/3600000+1)*3600000),profile.timeZone||undefined)}));setOpen(true);};
+ useEffect(()=>{if(openRequest>0)start();},[openRequest]);
  // One active task category: it is not asked.
  useEffect(()=>{const only=policies.rows?.length===1?str(policies.rows[0].policyId):"";if(only&&open)setF(p=>p.policyId?p:{...p,policyId:only});},[policies.rows,open]);
  // The one nurse in charge of the chosen patient is proposed; a nurse the person chose is never changed.
@@ -160,7 +166,7 @@ export function TaskAssignment({initialWard="",heading=true}:{
    {heading?<h2 id="ta-heading">{t.assignedByMe}</h2>:<span id="ta-heading" hidden>{t.assignedByMe}</span>}
    <div className={styles.actions}>
     <button type="button" className={styles.button} onClick={()=>setTick(n=>n+1)}><RefreshCw aria-hidden="true"/>{t.refresh}</button>
-    <button type="button" className={`${styles.button} ${styles.primary}`} onClick={start}><ClipboardPlus aria-hidden="true"/>{t.assignOpen}</button>
+    {ownOpenButton&&<button type="button" className={`${styles.button} ${styles.primary}`} onClick={start}><ClipboardPlus aria-hidden="true"/>{t.assignOpen}</button>}
    </div>
   </div>
   <p className={styles.notice} role="status" aria-live="polite">{notice}</p>

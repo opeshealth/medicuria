@@ -6160,6 +6160,14 @@
    "reason": "The postnatal period of six weeks (42 days) as WHO defines it; it only decides when an old alert leaves the list."
   },
   {
+   "file": "apps/web/lib/maternity/birth-reading.ts",
+   "kind": "duration",
+   "text": "PREGNANCY_DAYS=280",
+   "count": 1,
+   "category": "protocol_constant",
+   "reason": "Naegele's rule: the due date is 280 days after the first day of the last period, the same in every hospital; a due date typed by the midwife always wins."
+  },
+  {
    "file": "services/clinical-core/src/main/java/org/medicuria/nursing/TheatreChangeRelay.java",
    "kind": "duration",
    "text": "Duration.ofMinutes(1)",

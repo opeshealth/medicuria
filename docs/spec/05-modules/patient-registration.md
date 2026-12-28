@@ -125,6 +125,7 @@ How settings work: [configuration](../04-configuration.md).
 - The registration form does not check the phone number: letters are kept as typed.
 - The check for a similar patient runs only when Save is pressed.
 - Automatic tests use invented patients; they are not hospital approval.
+- Launch test repairs of 28 December 2026, written and not yet checked on the demo: the date of birth on the reception forms adds its separators while typing; removing a paid ticket warns and asks for a tick (a refund task to the cashier is not built); a linked walk-in shows the record's name and number; form errors sit above the buttons.
 
 ## Done when
 

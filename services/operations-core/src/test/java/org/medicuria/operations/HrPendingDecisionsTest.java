@@ -47,7 +47,7 @@ final class HrPendingDecisionsTest {
   UUID me = UUID.randomUUID(), other = UUID.randomUUID();
   String token = "e30." + Base64.getUrlEncoder().withoutPadding().encodeToString(("{\"sub\":\"" + me + "\"}").getBytes(StandardCharsets.UTF_8)) + ".x";
   HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0);
-  server.createContext("/api/v1/hr/staff-directory", x -> {
+  server.createContext("/api/v1/hr/staff-names", x -> {
    byte[] b = ("{\"items\":[{\"userRef\":\"" + other + "\",\"displayName\":\"Test Cashier\"},{\"userRef\":null,\"displayName\":\"No Account\"}]}").getBytes(StandardCharsets.UTF_8);
    x.getResponseHeaders().add("Content-Type", "application/json");
    x.sendResponseHeaders(200, b.length); x.getResponseBody().write(b); x.close();

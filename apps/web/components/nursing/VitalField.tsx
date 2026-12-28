@@ -5,13 +5,13 @@
  * outside the typing-error range, so a true but extreme value (a pulse of 0) can be recorded once somebody says it is right.
  */
 import {Ban,Check,PenLine,type LucideIcon} from "lucide-react";
-import {NOT_MEASURED,VITAL_FIELDS,canConfirm} from "../../lib/triage-vitals.mjs";
+import {NOT_MEASURED,VITAL_FIELDS,canConfirm,impossible} from "../../lib/triage-vitals.mjs";
 import s from "./nurse-triage.module.css";
 
 type Lang="en"|"fr";
 export const VITAL_FIELD_TEXT={
- en:{not:"Not measurable",type:"Enter a value",why:"{l}: why not measured",choose:"Choose the reason",eWhy:"Say why {l} was not measured",confirm:"Confirm this value",confirmed:"Value confirmed",eConfirm:"{l} is unusual. Correct it, or press Confirm this value if it is right."},
- fr:{not:"Non mesurable",type:"Saisir une valeur",why:"{l} : pourquoi non mesuré",choose:"Choisissez le motif",eWhy:"Indiquez pourquoi {l} n’a pas été mesuré",confirm:"Confirmer cette valeur",confirmed:"Valeur confirmée",eConfirm:"{l} est inhabituel. Corrigez, ou appuyez sur Confirmer cette valeur si elle est juste."}
+ en:{not:"Not measurable",type:"Enter a value",why:"{l}: why not measured",choose:"Choose the reason",eWhy:"Say why {l} was not measured",confirm:"Confirm this value",confirmed:"Value confirmed",eConfirm:"{l} is unusual. Correct it, or press Confirm this value if it is right.",eImpossible:"{l}: no living person can have {v}. Correct the value, or press Not measurable."},
+ fr:{not:"Non mesurable",type:"Saisir une valeur",why:"{l} : pourquoi non mesuré",choose:"Choisissez le motif",eWhy:"Indiquez pourquoi {l} n’a pas été mesuré",confirm:"Confirmer cette valeur",confirmed:"Valeur confirmée",eConfirm:"{l} est inhabituel. Corrigez, ou appuyez sur Confirmer cette valeur si elle est juste.",eImpossible:"{l} : aucune personne vivante ne peut avoir {v}. Corrigez la valeur, ou appuyez sur Non mesurable."}
 } as const;
 /** The card's field ids and the keys of lib/triage-vitals. */
 export const VITAL_KEY:Record<string,string>={t:"temperature",sys:"systolic",dia:"diastolic",hr:"heartRate",rr:"respRate",o2:"spo2",wt:"weight"};
@@ -32,6 +32,8 @@ export function vitalProblem(ids:readonly {id:string;label:string}[],form:Record
   const raw=(form[id]??"").trim();
   if(!raw)return id+":"+enter.replace("{l}",label);
   if(Number.isNaN(Number(raw.replace(",","."))))return id+":"+wrong.replace("{l}",label);
+  // A value no body can have is refused outright: it is never offered for confirmation (T1).
+  if(impossible(VITAL_KEY[id],raw))return id+":"+w.eImpossible.replace("{l}",label).replace("{v}",raw);
   if(canConfirm(VITAL_KEY[id],raw)&&!sure.includes(id))return id+":"+w.eConfirm.replace("{l}",label);
  }
  return "";

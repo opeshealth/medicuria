@@ -43,15 +43,20 @@ export function readDateInput(text:string,kind:DateInputKind,f:DateInputFormat):
  if(hour>23||Number(t[2])>59||Number(t[3]??0)>59)return null;
  return day+"T"+two(hour)+":"+t[2]+(t[3]&&t[3]!=="00"?":"+t[3]:"");
 }
-/** Puts the separators in while the person types digits at the end of the box, so a number keypad is enough. Deleting is left alone. */
+/** Puts the separators in while the person types digits at the end of the box, so a number keypad is enough. Deleting is left alone; the
+ * separator a deletion took away comes back with the next digit. Pasted digits (14031985) get theirs too. A date holds eight digits, no more. */
 export function typeDateInput(before:string,next:string,kind:DateInputKind,f:DateInputFormat):string{
- if(next.length!==before.length+1||!next.startsWith(before))return next;
+ if(next.length!==before.length+1||!next.startsWith(before)) // not one key at the end: a paste, a deletion, or typing in the middle
+  return next.length>before.length&&/^\d{2,}$/.test(next)?[...next].reduce((t,c)=>typeDateInput(t,t+c,kind,f),""):next;
  if(/[\s/.:-]$/.test(before)&&/[\s/.:-]$/.test(next))return before; // the separator is already there
  if(!/\d$/.test(next))return next;
- const o=order(f);
- if(o==="YMD"?/^(\d{4}|\d{4}-\d{2})$/.test(next):/^(\d{2}|\d{2}\/\d{2})$/.test(next))return next+(o==="YMD"?"-":"/");
+ const o=order(f),sep=o==="YMD"?"-":"/",whole=o==="YMD"?/^\d{4}-\d{2}-\d{2}$/:/^\d{2}\/\d{2}\/\d{4}$/;
+ if(o==="YMD"?/^(\d{4}|\d{4}-\d{2})$/.test(next):/^(\d{2}|\d{2}\/\d{2})$/.test(next))return next+sep;
+ // A digit after a complete part whose separator was deleted: the separator first.
+ if(o==="YMD"?/^(\d{4}|\d{4}-\d{2})$/.test(before):/^(\d{2}|\d{2}\/\d{2})$/.test(before))return before+sep+next.slice(-1);
+ if(whole.test(before))return kind==="date"?before:before+" "+next.slice(-1);
  if(kind==="datetime-local"){
-  if(o==="YMD"?/^\d{4}-\d{2}-\d{2}$/.test(next):/^\d{2}\/\d{2}\/\d{4}$/.test(next))return next+" ";
+  if(whole.test(next))return next+" ";
   if(f.timeFormat!=="12H"&&/ \d{2}$/.test(next))return next+":";
  }
  return next;

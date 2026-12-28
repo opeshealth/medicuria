@@ -5,6 +5,15 @@
 type Row=Record<string,unknown>;
 const num=(v:unknown)=>{const n=Number(v);return v!=null&&Number.isFinite(n)?n:0;};
 export const owedOf=(r:Row):number=>r.outstandingDebtMinor!=null?num(r.outstandingDebtMinor):num(r.unbilledWipMinor)+num(r.billedDueMinor)+num(r.draftedMinor);
+/** Of what an account owes, the part that no issued invoice carries yet: charges not billed and draft bills. The Invoices page ("Issued, unpaid") and the
+ * ageing table count issued invoices only, so this part is the whole difference between "Still owed" on a home and those two figures. */
+export const notInvoicedOf=(r:Row):number=>Math.min(owedOf(r),num(r.unbilledWipMinor)+num(r.draftedMinor));
+/** The same part added up, one entry per currency (never added together); empty when everything owed is on issued invoices. */
+export function notInvoiced(data:unknown):{currency:string;notInvoicedMinor:number}[]{
+ const d=(data??{}) as {items?:unknown;currency?:unknown},by=new Map<string,number>();
+ for(const r of (Array.isArray(d.items)?d.items as Row[]:[])){const m=notInvoicedOf(r);if(m>0){const c=String(r.currency??d.currency??"").trim();by.set(c,(by.get(c)??0)+m);}}
+ return [...by].map(([currency,notInvoicedMinor])=>({currency,notInvoicedMinor}));
+}
 export type Debt={/** One entry per currency, never added together. */owed:{currency:string;owedMinor:number}[];patients:number;/** Not every account could be read: the amount is "at least". */atLeast:boolean;/** The rows that owe. */rows:Row[]};
 /** The answer of worklists/patient-debt (kind UNCLEARED), read whole or in part. The service's own total, when it gives one, is the whole list. */
 export function debtOf(data:unknown):Debt{

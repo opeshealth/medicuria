@@ -36,7 +36,9 @@ import {SidePanel} from "./drawn/SidePanel";
 import {changesOf,populationText,criticalLeftBehind,criticalText,withoutCritical,matchesTest,pageOf,rangeText,testLines,type ChangeField,type Price} from "../../lib/lab/test-list";
 import {LabTestListOutput} from "./LabTestListOutput";
 
-const cols=(c:string)=>({"--cols":c} as CSSProperties);
+/** The drawn column widths. A free column (1fr) never gets narrower than 160px: squeezed to nothing, a test name was printed one letter per line. */
+const FREE=/(^| )1fr(?= |$)/g;
+const cols=(c:string)=>({"--cols":c.replace(FREE,"$1minmax(160px,1fr)")} as CSSProperties);
 /** A drawn line: one white row with the drawn column widths. */
 function DrawnRow({c,children,urgent}:{c:string;children:ReactNode[];urgent?:boolean}){return <div className={urgent?css.row+" "+css.rowUrgent:css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;}
 
@@ -515,7 +517,7 @@ function Results({t}:{t:LabPageText}){
   <div className={css.bar}><button type="button" className={css.chip} aria-pressed={false} onClick={toggleFollowUp}><Clock4 aria-hidden="true"/>{t.awaited}</button>{may("lab:critical_sweep")&&<button type="button" className={css.chip} disabled={busy} onClick={()=>void escalate()}><Phone aria-hidden="true"/>{t.escalateOverdue}</button>}</div>
   <Flow now={4}/>
   {!list?<ReadLine failed={failed} reload={reread}/>
-   :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="250px 1fr 180px 130px 260px">{[
+   :list.length?<div>{list.map(r=><DrawnRow key={s(r.notificationId)||s(r.orderId)} urgent={tab==="critical"} c="minmax(150px,250px) 1fr minmax(130px,180px) 130px minmax(130px,260px)">{[
     <Who key="w" patientId={r.patientId} name={nameAlone(patient(r.patientId))} sub={recordNumber(s(r.patientId))}/>,
     tab==="critical"?<b>{testNames(r.testCode)}</b>:<><b>{testNames(r.testCodes)}</b><small>{r.correction?(lang==="fr"?"Correction envoyée":"Correction sent"):t.since} {when(r.requestedAt)}</small></>,
     tab==="critical"?<><b>{finding(r)}</b><small>{criticalState(r,lang)} · {t.due} {when(r.dueAt)}</small></>:(()=>{const values=valuesOf(r);return values.length&&(tab==="validate"||tab==="release")?<>{values.map(x=><div key={s(x.resultId)}><b className={s(x.interpretation).startsWith("CRITICAL")?css.red:undefined}>{plainCode(s(x.analyteCode),lang)} {valueWords(x,lang)}</b>

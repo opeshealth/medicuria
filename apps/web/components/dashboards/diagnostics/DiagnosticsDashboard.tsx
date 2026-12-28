@@ -767,7 +767,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
  // A target is a screen of the catalogue or one of the drawn laboratory pages (an address under /workforce/laboratory).
  const target=(screen:string)=>screen.startsWith("/")?screen:href(screen);
  const link=(screen:string,label:ReactNode,className:string)=>{const to=target(screen);return to?<Link href={to} className={className} onClick={e=>workspaceNavigationIntent(e,to)}>{label}</Link>:null;};
- const viewAll=(screen:string)=>link(screen,w("View All","Tout voir"),("link "+lab.lhLink));
+ const viewAll=(screen:string)=>link(screen,w("View all","Tout voir"),("link "+lab.lhLink));
  const benchPhase=combinedPhase(reads,["bench"]);
  // Today against yesterday up to the same hour, in the hospital's day (GET day-figures). A refused or failed read keeps the counts of the lists.
  const dayKey=useDayKey();
@@ -789,8 +789,8 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
   // Drawn "Pending (time)": every sample not yet with a result entered (requested, to collect, collected, received), as the drawing counts it.
   {title:w("Pending (time)","En attente (durée)"),sub:w("Since the request","Depuis la demande"),n:count(["REQUESTED","ACCEPTED","COLLECTED","RECOLLECT_REQUIRED","RECEIVED"]),icon:IconClock,tone:("warn "+lab.lhWarn),to:g.bench}];
  // Drawn: Scan Barcode, Enter Results and Validate Results open a side panel here ("panel:..."); the others open their page.
- const quick:[Icon,string,string|null][]=[...(mayRegister?[[IconBarcode,w("Register Sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan Barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View Worklist","Voir la liste de travail"),g.bench],
-  [IconFileText,w("Enter Results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate Results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print Report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient Search","Patients"),LAB_PAGE_ROUTES.patients]];
+ const quick:[Icon,string,string|null][]=[...(mayRegister?[[IconBarcode,w("Register sample","Enregistrer un échantillon"),href("M11-S01")?href("M11-S01")+"?register=1":null] as [Icon,string,string|null]]:[]),[IconQrcode,w("Scan barcode","Scanner le code-barres"),"panel:scan"],[IconListDetails,w("View worklist","Voir la liste de travail"),g.bench],
+  [IconFileText,w("Enter results","Saisir les résultats"),"panel:enter"],[IconCircleCheck,w("Validate results","Valider les résultats"),"panel:validate"],[IconPrinter,w("Print report","Imprimer"),"M11-S09"],[IconChartLine,w("Manage QC","Gérer le CQ"),LAB_PAGE_ROUTES.qc],[IconSearch,w("Patient search","Patients"),LAB_PAGE_ROUTES.patients]];
  const retry=useContext(Retry);
  // Alerts of the drawing, each with a second line, a time and its page. Every line comes from a read of this page; a time nobody recorded is a dash.
  // The critical results and the samples to collect again are not drawn here but were on this card before, so they stay.
@@ -848,7 +848,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
    // Each figure opens its list, as in the drawing; a figure whose read failed shows "—", never zero.
    return <section key={i} className={lab.lhKpi} data-k={i} data-lab-kpi>{to?<Link href={to} className={lab.lhKpiLink} onClick={e=>workspaceNavigationIntent(e,to)}>{body}</Link>:<span className={lab.lhKpiLink}>{body}</span>}</section>;})}
 
-  <section className={lab.lhQuick}><header><h2 className={("h "+lab.lhH)}>{w("Quick Actions","Actions rapides")}</h2></header><div>
+  <section className={lab.lhQuick}><header><h2 className={("h "+lab.lhH)}>{w("Quick actions","Actions rapides")}</h2></header><div>
    {quick.map(([I,label,screen])=>{
     // One sample waits: the button opens its form at once. With several, the person says which one in the panel; a list not read yet also opens it.
     const kind=screen==="panel:enter"?"enter":screen==="panel:validate"?"validate":null,one=kind&&known(queuePhase)?waitingFor(kind):[];
@@ -876,7 +876,7 @@ function LabHome({reads,t,lang,now,who,round}:{reads:Reads;t:T;lang:Lang;now:num
     <span><b>{total||work.every(x=>x.n!==null)?total:"—"}</b><small>{w("Samples","Échantillons")}</small></span></div>
    <ul className={lab.lhLegend}>{work.map(x=><li key={x.key} data-part={x.key}><i aria-hidden="true"/><span>{w(x.en,x.fr)}</span><b>{x.text}</b></li>)}</ul></div></section>
 
-  <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View All","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analysers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analysers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
+  <section className={lab.lhEquipment}><header><h2 className={("h "+lab.lhH)}>{w("Equipment status","État des équipements")}</h2>{link(LAB_PAGE_ROUTES.equipment,w("View all","Tout voir")+(analyzers&&analyzers.length>6?" ("+analyzers.length+")":""),"link "+lab.lhLink)}</header>{analyzers===null?notConnected(w("Analysers could not be read.","Les analyseurs n’ont pas pu être lus.")):analyzers.length===0?notConnected(w("No analysers registered yet.","Aucun analyseur enregistré pour l’instant.")):<ul className={lab.lhMachines}>{analyzers.slice(0,6).map(a=>{const x=machineState(a,lang);return <li key={String(a.analyzerId??a.analyzerCode)}><button type="button" className={lab.lhMachine} aria-haspopup="dialog" onClick={()=>setMachine(a)}>
     <MachineIcon name={machineName(a)}/><span>{machineName(a)}</span><i className={"dot "+lab.lhDot} data-dot={x.dot} aria-hidden="true"/><span className={"pill "+lab.lhPill} data-tone={x.tone}>{x.label}</span></button></li>;})}</ul>}</section>
 
   <section className={lab.lhRecent}><header><h2 className={("h "+lab.lhH)}>{w("Recent results","Résultats récents")}</h2>{viewAll(LAB_PAGE_ROUTES.results)}</header>
@@ -1122,6 +1122,10 @@ export function DiagnosticsView({role,lang,reads,readAt,round=0,refresh,now=Date
  const t=DIAGNOSTICS_TEXT[lang] as T,head=t[role];
  // Page actions: RoleHome leaves out what the role menu already offers and keeps at most three.
  const actions:HomeAction[]=Object.entries((head.actions??{}) as Record<string,string>).flatMap(([key,label])=>{const target=href(TARGETS[role][key]);return target?[{key,label,href:target,icon:ROLE_ICON[role]}]:[];});
+ // A viewer whose job has none of the laboratory lists (every read refused) gets one line, not the frame of a dashboard with empty cards.
+ if(role==="laboratory"&&SOURCES.laboratory.length>0&&SOURCES.laboratory.every(s=>reads[s.id]?.phase==="denied"))return <div data-role-home data-diagnostics-home="laboratory" data-lab-home-refused="" lang={lang}>
+  <h1 id="my-work" className="visually-hidden">{HOME_TEXT[lang].title}</h1>
+  <StateMessage kind="denied" message={lang==="fr"?"Votre poste ne comprend pas le laboratoire : rien du laboratoire n’est affiché ici.":"Your job does not include the laboratory: nothing of the laboratory is shown here."}/></div>;
  if(role==="laboratory")return <Retry.Provider value={{refresh,lang}}><LabHome reads={reads} t={t} lang={lang} now={now} who={who} round={round}/></Retry.Provider>;
  // The pharmacist home is the owner's drawing itself (its own welcome card and quick actions), so it is not framed by RoleHome.
  if(role==="pharmacy")return <PharmacyHome reads={reads} t={t} lang={lang} now={now} who={who} readAt={readAt} round={round} refresh={refresh}/>;

@@ -252,6 +252,23 @@ class InsuranceRegisterPgTest{
   assertEquals("own_access_forbidden",refusal(()->reg.decideSetting(own,UUID.randomUUID(),proposal,new InsuranceRegisterStore.SettingDecision(true,null))));
   assertEquals("invalid_request",refusal(()->reg.proposeSetting(holding(CLERK,"m20:configure"),UUID.randomUUID(),new InsuranceRegisterStore.SettingProposal(null,"Hospital choice","insurer_answer_recorder",null,"NURSE"))));
  }
+ /** Launch test of 28 December 2026: a cover check never ends before it starts, and "covered" means covered on the hospital's day. */
+ @Test void aCoverCheckKeepsItsDatesInOrderAndIsCoveredOnlyOnTheDay(){
+  java.time.LocalDate today=reg.today(who(CLERK),java.time.Instant.now());
+  java.util.function.BiFunction<String,String,InsuranceRegisterStore.CreateRequest> check=(from,to)->
+   new InsuranceRegisterStore.CreateRequest("eligibility",Map.of("f0","a","f1","b","f2","c","f3","d","f4",from,"f5",to),null,null,null);
+  assertEquals("invalid_dates",assertThrows(Problem.class,()->reg.create(who(CLERK),UUID.randomUUID(),check.apply("2027-01-01","2026-01-01"))).code);
+  assertEquals("invalid_dates",assertThrows(Problem.class,()->reg.create(who(CLERK),UUID.randomUUID(),check.apply("soon","2026-01-01"))).code);
+  Reply later=reg.create(who(CLERK),UUID.randomUUID(),check.apply(today.plusDays(1).toString(),today.plusDays(30).toString()));
+  assertEquals("cover_not_valid_today",assertThrows(Problem.class,()->reg.step(who(CLERK),UUID.randomUUID(),id(later),new InsuranceRegisterStore.StepRequest(1,"a0","card seen"))).code);
+  assertEquals("NEW",admin.queryForObject("SELECT status FROM medicuria_insurance.register_cases WHERE id=?",String.class,id(later)),"a refused step changes nothing");
+  assertEquals("REJECTED",body(reg.step(who(CLERK),UUID.randomUUID(),id(later),new InsuranceRegisterStore.StepRequest(1,"a1","starts tomorrow"))).get("status"));
+  Reply now=reg.create(who(CLERK),UUID.randomUUID(),check.apply(today.minusDays(1).toString(),today.plusDays(1).toString()));
+  assertEquals("OK",body(reg.step(who(CLERK),UUID.randomUUID(),id(now),new InsuranceRegisterStore.StepRequest(1,"a0","card seen"))).get("status"));
+  // The database refuses the same around the service (V1302).
+  assertThrows(org.springframework.dao.DataAccessException.class,()->admin.update("INSERT INTO medicuria_insurance.register_cases(id,cell_id,facility_id,screen,status,fields,created_by,command_id,last_actor) "+
+   "VALUES(?,?,?,'eligibility','NEW','{\"f4\":\"2027-01-01\",\"f5\":\"2026-01-01\"}'::jsonb,?,?,?)",UUID.randomUUID(),CELL,FAC,CLERK,UUID.randomUUID(),CLERK));
+ }
  @Test void missingRequiredFieldAndStaleVersionAreRefused(){
   assertEquals("field_required_f5",assertThrows(Problem.class,()->reg.create(who(CLERK),UUID.randomUUID(),
    new InsuranceRegisterStore.CreateRequest("eligibility",Map.of("f0","a","f1","b","f2","c","f3","d","f4","2026-01-01"),null,null,null))).code);

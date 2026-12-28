@@ -110,16 +110,18 @@ test("a drawn control without a backend stays drawn, disabled, with its reason f
 test("taking a payment: the button opens that patient's form, filled in, and the receipt opens at the desk",()=>{
  const read=p=>readFileSync(new URL("../apps/web/components/"+p,import.meta.url),"utf8");
  const desk=read("billing-and-cashier/cx/CashierDesk.tsx"),home=read("dashboards/cashier/CashierHome.tsx"),kit=read("billing-and-cashier/cx/Kit.tsx");
- assert.match(home,/label:t\.takeNext,icon:Play,href:nextPay/);assert.match(home,/t\.takePayment,nextPay/);
+ // 28 Dec 2026 (launch test C5): the "Quick actions" row, which repeated the sidebar, is gone from the home; "Take next payment" stays.
+ assert.match(home,/label:t\.takeNext,icon:Play,href:nextPay/);assert.doesNotMatch(home,/t\.takePayment,nextPay/);
  assert.match(desk,/setOpen\(k\?"pay":null\)/);assert.doesNotMatch(desk,/Paying for"\),type/);
  assert.match(desk,/label:w\("Way to pay"\),type:"select",options:tenderOpts,def:usual/);assert.match(desk,/label:w\("Cash received"\),type:"money" as const,def:dueText/);
- assert.match(desk,/receipt\.print\("payments\/"\+paymentId\+"\/receipt\/print"/);assert.match(kit,/open===a\.id&&a\.kind!=="p"\?null:a\.id/);
+ // 28 Dec 2026: the receipts of one payment for several bills open one after the other, so the desk prints from its list of receipts to open.
+ assert.match(desk,/receipt\.print\("payments\/"\+next\+"\/receipt\/print"/);assert.match(kit,/open===a\.id&&a\.kind!=="p"\?null:a\.id/);
 });
 // 25 Dec 2026: the money forms open ready to confirm; nothing is asked that the system knows.
 test("a bill or a shift of an earlier day shows its day, and an invoice number says what it is",()=>{
  const desk=read("CashierDesk.tsx");
- assert.match(desk,/f\.when\(myShift\.openedAt\)/);assert.match(desk,/f\.when\(r\.createdAt/);assert.match(read("MyShift.tsx"),/f\.when\(current\.openedAt\)/);
- assert.match(desk,/w\("Invoice"\)\+" "\+str\(r\.invoiceNumber\)/);
+ assert.match(desk,/f\.when\(myShift\.openedAt\)/);assert.match(desk,/f\.when\(g\.lead\.createdAt/);assert.match(read("MyShift.tsx"),/f\.when\(current\.openedAt\)/);
+ assert.match(desk,/w\("Invoice"\)\+" "\+str\(g\.lead\.invoiceNumber\)/);   // 28 Dec 2026: a row is a patient (g), named by its first bill
 });
 test("cashier desk: while it is read, no shift is called closed and nothing is called empty",()=>{
  const desk=read("CashierDesk.tsx");
@@ -154,8 +156,9 @@ test("the desk names automatic charges, an approved exemption and a discount tha
  const desk=read("CashierDesk.tsx");assert.match(desk,/autoReady&&readyCharge\(c\)/);assert.match(desk,/Exemption approved: the patient goes on without paying\./);assert.match(desk,/toIssue\?undefined:w\("This bill is already issued/);assert.match(desk,/The deposit is saved, but its receipt was not printed\./);
  assert.equal((read("CheckDocument.tsx").match(/numberOf\((hit|x)\)/g)||[]).length,2);
 });
-test("a patient with two bills is counted once and the other bill is one press away; Close never covers the name",()=>{
- const desk=read("CashierDesk.tsx");assert.match(desk,/String\(patients\?\?unpaid\.total\)/);assert.match(desk,/others=\{otherBills\(r\)\}/);assert.match(desk,/Open the other bill/);
+// Changed 28 Dec 2026 (launch test C8, NW11): a patient with two bills is one row with one payment, no longer two rows with "Open the other bill".
+test("a patient with two bills is counted once and is one row with all the bills; Close never covers the name",()=>{
+ const desk=read("CashierDesk.tsx");assert.match(desk,/String\(patients\?\?unpaid\.total\)/);assert.match(desk,/billsByPatient\(rows,rowOf\)/);assert.match(desk,/All bills of this patient/);assert.doesNotMatch(desk,/others=\{otherBills\(r\)\}/);
  assert.match(read("cx-overrides.css"),/\.cx-panel \{\s*padding-top: 62px/);
 });
 test("the cashier desk reads everyone who waits, so the search finds the last arrival",()=>{

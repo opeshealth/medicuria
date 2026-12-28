@@ -180,7 +180,13 @@ public final class BillingApi {
  /** Direct payment with no invoice yet (advance deposit on the patient's open account, FolioService). */
  @PostMapping("/payments/manual") public Map<String,Object> manualPayment(@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return folios.directPayment(cmd(jwt,k),body);}
  /** The cashier's print is a P11 copy in the one receipt register. */
- @PostMapping("/payments/{id}/receipt/print") public Map<String,Object> printReceipt(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return print.printReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));}
+ @PostMapping("/payments/{id}/receipt/print") public Map<String,Object> printReceipt(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,
+  @RequestHeader(value="X-Medicuria-Hr-Token",required=false) String hrToken,@AuthenticationPrincipal Jwt jwt){
+  // The receipt names its cashier: the staff register is asked with the person's own HR token before the print's transaction starts (as PrintApi does).
+  // Without it the paper said "name not available", or a code on an older copy. A receipt is never refused because HR does not answer.
+  if(staff!=null&&jwt!=null&&hrToken!=null)staff.ask(jwt.getSubject(),hrToken);
+  return print.printReceipt(cmd(jwt,k),id(id),Body.of(body,"locale").text("locale",2));}
+ @org.springframework.beans.factory.annotation.Autowired(required=false) private org.medicuria.operations.api.StaffNames staff;
  @PostMapping("/payments/{id}/refunds") public Map<String,Object> requestRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.requestRefund(cmd(jwt,k),id(id),body);}
  @GetMapping("/refunds") public List<Map<String,Object>> refunds(@RequestParam(required=false) String status,@AuthenticationPrincipal Jwt jwt){return cashier.refunds(actor(jwt),status);}
  @PostMapping("/refunds/{id}/decision") public Map<String,Object> decideRefund(@PathVariable String id,@RequestBody Map<String,Object> body,@RequestHeader(value="Idempotency-Key",required=false) String k,@AuthenticationPrincipal Jwt jwt){return cashier.decideRefund(cmd(jwt,k),id(id),body);}

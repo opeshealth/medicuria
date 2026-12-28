@@ -59,7 +59,7 @@ import {MoreDetails} from "../MoreDetails";
 import {orderReason,paperLine} from "../../../lib/clinical/paper-sheet";
 
 const L=(lang:Lang)=>(en:string,fr:string)=>lang==="fr"?fr:en;
-const cols=(c:string)=>({"--cols":c} as CSSProperties);
+const cols=(c:string)=>({"--cols":c.replace(/(^| )1fr(?= |$)/g,"$1minmax(160px,1fr)")} as CSSProperties);// a free column is never squeezed to nothing
 const RANK:Record<string,number>={STAT:0,ASAP:1,URGENT:2,ROUTINE:3};
 const urgent=(a:Row,b:Row,k:string)=>(RANK[s(a.priority)]??4)-(RANK[s(b.priority)]??4)||s(a[k]).localeCompare(s(b[k]));
 const ACCESSION=/^LAB[A-HJ-NP-Z2-9]{10}$/;
@@ -528,11 +528,13 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
  const lines=useLines(order,results,specimen);
  const [vals,setVals]=useState<Record<string,{value:string;unit:string}>>({}),[kind,setKind]=useState("QUANTITY"),[method,setMethod]=useState(""),[at,setAt]=useState(nowLocal),[err,setErr]=useState("");
  const [sheet,setSheet]=useState("");// number of the paper sheet the values are copied from; the real time then stands in "Measured at"
- const [ranges,setRanges]=useState<Record<string,Row>>({});
+ const [ranges,setRanges]=useState<Record<string,Row>>({}),[byGroup,setByGroup]=useState<Record<string,Row>>({}),[limits,setLimits]=useState<Set<string>|null>(null);
  const [analyzers,setAnalyzers]=useState<Row[]|null>(null),[analyzersFailed,setAnalyzersFailed]=useState(false),[analyzer,setAnalyzer]=useState("");
  useEffect(()=>{void get<{analyzers:Row[]}>("analyzers",true).then(r=>{setAnalyzers(r?rows(r.analyzers):[]);setAnalyzersFailed(!r);});},[get]);
- useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE"&&!populationText(v,"en"))m[s(v.testCode)+"|"+s(v.analyteCode)]=v;setRanges(m);});},[get]);
- const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?rawValue(l.current):"",unit:s(l.current?.unit)||s(ranges[l.key]?.unit)};
+ useEffect(()=>{void get<{versions:Row[]}>("config/REFERENCE_INTERVAL",true).then(r=>{const m:Record<string,Row>={};const some:Record<string,Row>={};for(const v of rows(r?.versions))if(v.status==="ACTIVE"){const k=s(v.testCode)+"|"+s(v.analyteCode);if(!populationText(v,"en"))m[k]=v;else some[k]??=v;}setRanges(m);setByGroup(some);});},[get]);
+ // The lines with a critical limit in force. null: not read, so nothing is said about a missing limit.
+ useEffect(()=>{void get<{versions:Row[]}>("config/CRITICAL_LIMIT",true).then(r=>setLimits(r?new Set(rows(r.versions).filter(v=>v.status==="ACTIVE").map(v=>s(v.testCode)+"|"+s(v.analyteCode))):null));},[get]);
+ const val=(l:Line)=>vals[l.key]??{value:l.current&&l.current.status!=="VERIFIED"?rawValue(l.current):"",unit:s(l.current?.unit)||s((ranges[l.key]??byGroup[l.key])?.unit)};
  // What a line is sent with: the number with a decimal point and the unit without spaces; other kinds keep the words.
  const typed=(l:Line)=>{const v=val(l).value.trim(),n=kind==="QUANTITY"?readNumber(v):null;return n?.ok?n.value:v;};
  const submit=async()=>{
@@ -555,12 +557,15 @@ function Enter({order,results,problem,onReject}:P&{onReject?:()=>void}){
   }
   toast(say("Result saved, waiting for validation","Résultat enregistré, en attente de validation"));
  };
- const range=(l:Line)=>{const r=ranges[l.key];return r?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):say("range not set","intervalle non défini");};
+ const range=(l:Line)=>{const r=ranges[l.key];return r?s(r.lowerBound??"…")+"–"+s(r.upperBound??"…"):byGroup[l.key]?say("range by sex or age","intervalle selon le sexe ou l’âge"):say("range not set","intervalle non défini");};
+ const noLimit=(l:Line)=>kind==="QUANTITY"&&limits!==null&&!limits.has(l.key);
  return <><Head title={say("Enter result","Saisir le résultat")} now={3} order={order}/>
   {received.length>1&&<><label htmlFor="le-pick">{say("Sample","Échantillon")}</label><select id="le-pick" className={f.in} value={specimen} onChange={e=>{setPick(e.target.value);setVals({});}}>{received.map(x=><option key={s(x.specimenId)} value={s(x.specimenId)}>{s(x.accessionNo)} · {plainCode(s(x.specimenTypeCode),lang)}</option>)}</select></>}
   {lines.map(l=><div key={l.key}><label htmlFor={"le-"+l.key}>{testNames(l.test)} · {plainCode(l.analyte,lang)} {say("result","résultat")}{l.current&&<Flag r={l.current}/>}</label>
    <div className={f.f} style={{gap:8}}><input id={"le-"+l.key} className={f.in} value={val(l).value} disabled={l.current?.status==="VERIFIED"} placeholder={kind==="QUANTITY"?range(l):""} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),value:e.target.value}}))}/>
-    {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div></div>)}
+    {kind==="QUANTITY"&&<input className={f.in} style={{width:120}} aria-label={say("Unit","Unité")} value={val(l).unit} disabled={l.current?.status==="VERIFIED"} onChange={e=>setVals(x=>({...x,[l.key]:{...val(l),unit:e.target.value}}))}/>}</div>
+   {noLimit(l)&&<small className={pages.red} data-no-critical-limit="">{say("No critical limit is set for this line: a dangerous value raises no alert.","Aucune limite critique n’est définie pour cette ligne : une valeur dangereuse ne déclenche aucune alerte.")}</small>}</div>)}
+  {lines.some(noLimit)&&<div role="note"><W tone="r" icon={<AlertTriangle aria-hidden="true"/>}>{say("Lines marked in red have no critical limit. Medicuria will not warn about a dangerous value on them: tell the doctor yourself, and mark the result as critical when it is validated. The laboratory manager sets critical limits on the Test Catalog page.","Les lignes marquées en rouge n’ont pas de limite critique. Medicuria ne préviendra pas d’une valeur dangereuse sur ces lignes : prévenez le médecin vous-même, et marquez le résultat comme critique à la validation. Le responsable du laboratoire définit les limites critiques dans le Catalogue des analyses.")}</W></div>}
   {!lines.length&&<div className={f.acts}><p className={pages.empty}>{say("The tests of this order list no result line, so no result can be entered. Add the result lines to the test on the Test Catalog page; the laboratory manager approves them.","Les analyses de cette demande n’ont aucune ligne de résultat : aucun résultat ne peut être saisi. Ajoutez les lignes de résultat à l’analyse dans le Catalogue des analyses ; le responsable du laboratoire les approuve.")}</p><Link className={pages.chip} href={LAB_PAGE_ROUTES.catalog}><Settings aria-hidden="true"/>{LAB_PAGE_TEXT[lang].title.catalog}</Link></div>}
   <label htmlFor="le-an">{say("Analyser","Automate")}</label><select id="le-an" className={f.in} value={analyzer} disabled={analyzers===null} onChange={e=>setAnalyzer(e.target.value)}>
    <option value="">{analyzers===null?say("Loading…","Chargement…"):say("Manual","Manuel")}</option>
@@ -590,8 +595,9 @@ const rangeText=(r:Row,lang:Lang)=>r.referenceLower!=null||r.referenceUpper!=nul
 /** The reason of a correction in the drawn words; any other stored code is read as words. */
 const amendWhy=(code:unknown,lang:Lang)=>{const x=AMEND.find(([en])=>asCode(en)===s(code));return x?L(lang)(x[0],x[1]):plainCode(s(code),lang);};
 function Flag({r}:{r:Row}){const {lang}=useLab();const v=s(r.interpretation);if(!v||v==="NOT_EVALUATED")return null;return <span className={v.startsWith("CRITICAL")?pages.red:undefined}> · {stateLabel(v,lang)}</span>;}
-/** Said to the person who validates or releases: no critical limit was compared with this value, so no critical alert follows. */
-function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang);return g&&<small className={g.warn?pages.red:undefined}>{g.words}</small>;}
+/** Said to the person who validates or releases: no critical limit was compared with this value, so no critical alert follows. In the laboratory every
+ * such line is red, also "no critical limit is set": a dangerous value then reaches the doctor only when the laboratory marks it. */
+function CriticalGap({r}:{r:Row}){const {lang}=useLab();const g=criticalGap(r,lang);return g&&<small className={pages.red} data-critical-gap="">{g.words}</small>;}
 /** The laboratory marks a result critical itself, with the reason: a result in words is never compared with a limit. The doctor is told at once. */
 function MarkCritical({r}:{r:Row}){
  const {lang,post}=useLab();const say=L(lang);const {toast}=useSteps();const id="lv-crit-"+s(r.resultId);

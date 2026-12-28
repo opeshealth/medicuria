@@ -23,10 +23,12 @@ test("v2.2 shared geometry and warm clinical tokens remain aligned",()=>{
  ["navy","navy","#073656"],["text","textPrimary","#172B4D"],
  ["muted","textSecondary","#526174"],["surface-hover","surfaceHover","#F5F7FA"],
  ["surface-pressed","surfacePressed","#E2E8F0"],["success-bg","successBackground","#E8F5EC"],
- ["link","link","#0B4AA2"],["focus","focus","#1664D4"]
+ ["focus","focus","#1664D4"]
  ]){assert.equal(cssToken(css),value,css);assert.equal(tsToken(ts),value,ts)}
+ // Updated 2026-12-28 (owner: one palette): a link is the navy, there is no separate link blue; cards have the 6px of the buttons.
+ assert.equal(cssToken("link"),"#073656");assert.match(sheet,/--link:var\(--light-navy\);/);
  // One radius scale; the older names are aliases of it.
- for(const [name,value] of [["radius-card","8px"],["radius-control","6px"],["radius-tag","4px"],["radius","var(--radius-card)"],["radius-sm","var(--radius-control)"],["radius-status","var(--radius-tag)"]])assert.equal(cssToken(name),value);
+ for(const [name,value] of [["radius-card","6px"],["radius-control","6px"],["radius-tag","4px"],["radius","var(--radius-card)"],["radius-sm","var(--radius-control)"],["radius-status","var(--radius-tag)"]])assert.equal(cssToken(name),value);
  for(const [name,value] of [["bodyPx",16],["labelPx",14],["desktopTitlePx",28],["mobileTitlePx",24],["minimumTouchPx",44],["bedsideTouchPx",48],["clinicalTablePx",16],["sidebarWidth",248]])assert.match(tokens,new RegExp("\\b"+name+"\\s*:\\s*"+value+"\\b"));
 });
 test("light-theme semantic text pairs retain 4.5:1 contrast",()=>{
@@ -37,9 +39,9 @@ test("light-theme semantic text pairs retain 4.5:1 contrast",()=>{
 test("shared shell and dashboard styles retain the v2.2 baseline",()=>{
  // UI rules 4.2: shell sizes come from tokens; the token values are the baseline.
  assert.match(shell,/\.body\{[^}]*grid-template-columns:var\(--side-width\) minmax\(0,1fr\)/);
- assert.match(shell,/\.shell\{[^}]*--side-width:\d+px/);
+ assert.match(shell,/\.shell\{[^}]*--side-width:var\(--sidebar-width\)/);assert.equal(cssToken("sidebar-width"),"254px");
  // Updated 2026-12-13: sidebar rows copy the owner's drawings (36px rows, 15.5px labels); the phone drawer keeps the 48px touch height.
- assert.match(shell,/\.sidebar a\{[^}]*height:36px[^}]*font-size:15\.5px/);assert.match(shell,/@media\(max-width:1023px\)\{[^@]*\.sidebar a\{height:auto;min-height:var\(--space-8\)\}/);
+ assert.match(shell,/\.sidebar a\{[^}]*min-height:var\(--sidebar-item-height\)[^}]*font-size:15\.5px/);assert.equal(cssToken("sidebar-item-height"),"36px");assert.match(shell,/@media\(max-width:1023px\)\{[^@]*\.sidebar a\{height:auto;min-height:var\(--space-8\)\}/);
  assert.equal(cssToken("control-height"),"44px");assert.equal(cssToken("type-small"),"var(--type-helper)");assert.equal(cssToken("type-helper"),".875rem");
  assert.doesNotMatch(shell,/font-size:\s*20px\s*!important/);
  // Kit sizes come from the tokens; the token values are the baseline.

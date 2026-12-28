@@ -15,7 +15,7 @@ import {OperationsError,call} from "../../lib/facility-configuration/api";
 import {ALL_DATED_LOTS_DAYS,STORES_READ_LIMIT,labMarker,labShelf,stockProblem,type StockLot,type StockProblem} from "./lab-stock";
 import {pages as css} from "./lab-classes";
 
-export const cols=(c:string)=>({"--cols":c} as CSSProperties);
+export const cols=(c:string)=>({"--cols":c.replace(/(^| )1fr(?= |$)/g,"$1minmax(160px,1fr)")} as CSSProperties);// a free column is never squeezed to nothing
 /** A drawn line: one white row with the drawn column widths. */
 export function DrawnRow({c,children}:{c:string;children:ReactNode[]}){
  return <div className={css.row} style={cols(c)}>{children.map((x,i)=><div key={i}>{x}</div>)}</div>;

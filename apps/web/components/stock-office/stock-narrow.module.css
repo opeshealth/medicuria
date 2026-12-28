@@ -1,0 +1,9 @@
+/* Stock office and procurement: what the shared drawing sheets do not say for a narrow desk (1000px).
+   .sheet: a form opened from a row button stands inside the action cell of the list, which keeps its words on one line (white-space:nowrap);
+   the form inherited that, so labels and boxes stood on one line and ran out of the panel. Inside the form, words wrap and each label stands over its box.
+   .keep: a row button keeps its width and its words on one line, however narrow the list. */
+.sheet{white-space:normal;text-align:start}
+.sheet :global(.cx-form) label:not(:global(.chk))>span{display:block;margin-block-end:4px}
+.sheet :global(.cx-form) :is(select,input,textarea){max-inline-size:100%;min-inline-size:0;box-sizing:border-box}
+.sheet :global(.cx-form){max-inline-size:100%;min-inline-size:0;overflow-wrap:break-word}
+.keep.keep.keep.keep{white-space:nowrap;overflow-wrap:normal;word-break:normal;flex:none;inline-size:auto;min-inline-size:max-content}

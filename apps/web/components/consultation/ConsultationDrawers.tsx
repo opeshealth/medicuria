@@ -12,11 +12,14 @@ import {cachedGetJson} from "../../lib/request-cache.mjs";
 import {readTwice} from "../../lib/read-again.mjs";
 import {medicationCall} from "../../lib/medication/client";
 import {routeWords} from "../../lib/medication/route-words.mjs";
-import {PACK_UNIT,packFieldLabel} from "../../lib/pharmacy/selling-unit.mjs";
+import {PACK_UNIT,packFieldLabel,quantityInPacks,sellingUnit} from "../../lib/pharmacy/selling-unit.mjs";
+import {askedInSingles,boxesFor,dayBoxes,doseOfBoxes,fieldWords,heldCode,missingFields,missingWords,packsFor,singlesNeeded,strengthOf,TIMES_CODES,type RxField} from "../../lib/medication/rx-line.mjs";
+import {DayDoseBoxes} from "../medication/DayDoseBoxes";
+import rxLine from "../medication/rx-line.module.css";
 import {PackQuantity} from "../medication/PackQuantity";
 import {askClearNumber} from "../../lib/clear-number";
 import {weightInKg} from "../../lib/pharmacy/dose-line.mjs";
-import {matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
+import {matchLines,matchReasonReady,type AllergyMatch} from "../../lib/medication/allergy-match.mjs";
 import {dispenseUnitNeeded,notSentText,sendToPharmacy} from "../../lib/medication/send-to-pharmacy.mjs";
 import {stopFindings,type StopFinding} from "../../lib/medication/stop-reason.mjs";
 import {unknownTick} from "../../lib/medication/unknown-inputs.mjs";
@@ -42,7 +45,7 @@ import {AllergyMatchNotice,AllergyReading,type AllergyChoice} from "../medicatio
 import {StopReason} from "../medication/StopReason";
 import {PatientTaskLink} from "../encounters/PatientTaskLink";
 import {OfferedImagingPicker,type OfferedExam} from "../imaging/OfferedImagingPicker";
-import {InFrontDialog} from "../dashboards/kit";
+import {CriticalAlert,CriticalAlerts,InFrontDialog} from "../dashboards/kit";
 import type {VisitNoteDesk} from "./use-visit-note";
 import {icd10Words,useIcd10,type Icd10Search} from "./use-icd10";
 import {tooLong} from "../../lib/clinical/kept-text.mjs";
@@ -124,6 +127,8 @@ const FREQ_TEXT:Record<string,{en:string;fr:string}>={
 /** The prescribing form before anything is chosen; it returns to this after every sending. */
 const EMPTY_RX={entry:"",version:"",formulation:"",priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,
  duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false};
+/** The boxes of the day (morning, afternoon, evening, night) before anything is typed in them. */
+const NO_BOXES=["","","",""];
 /** Routes a patient takes by mouth themselves: the instructions say "Take"; every other route says "Give". */
 const TAKEN=["ORAL","PO","SUBLINGUAL","BUCCAL"];
 
@@ -222,6 +227,15 @@ export function ConsultationDrawers({
  const [rx,setRx]=useState(EMPTY_RX);
  /** The name of the medicine already picked on the page (or prescribed before), shown instead of asking for it again. */
  const [rxName,setRxName]=useState({entry:"",name:""});
+ /** The strength written in the chosen medicine's name ("500 mg"); null when the name carries none, or more than one. */
+ const strength=useMemo(()=>strengthOf(rx.entry&&rxName.entry===rx.entry?rxName.name.split(" · ")[0]:""),[rx.entry,rxName]);
+ // The boxes of the day, and why they wrote nothing when they did not.
+ const [boxes,setBoxes]=useState<string[]>(NO_BOXES),[boxProblem,setBoxProblem]=useState<""|"uneven"|"invalid"|"noCode"|"noUnit">("");
+ // The codes of the hospital's unit, frequency and duration lists, told by their fields: the form writes only a code the list holds.
+ const [rxLists,setRxLists]=useState({unit:{system:"",codes:[] as string[]},freq:{system:"",codes:[] as string[]},days:{system:"",codes:[] as string[]}});
+ const tellList=(of:"unit"|"freq"|"days")=>(system:string,codes:string[])=>setRxLists(l=>l[of].system===system&&l[of].codes.length===codes.length?l:{...l,[of]:{system,codes}});
+ // The quantity counted one by one (tablets) for a medicine sold in boxes; `typed` is false while the form works it out from dose, times and days.
+ const [count,setCount]=useState({singles:"",typed:false});
  // The allergies this prescriber read for this prescription; a new reading is asked after every sending.
  const [allergyRead,setAllergyRead]=useState<AllergyChoice>({ready:false});const [allergyTurn,setAllergyTurn]=useState(0);
  /** The patient whose "no known allergies" was just saved here: the earlier warning "not yet assessed" is no longer true for them. */
@@ -232,6 +246,9 @@ export function ConsultationDrawers({
  const [unknownAsk,setUnknownAsk]=useState<string[]>([]);const [unknownTicked,setUnknownTicked]=useState(false);
  // The medicine matches a recorded allergy (said by the service): the prescriber writes why they go on. Cleared after every sending and with the medicine.
  const [matchAsk,setMatchAsk]=useState<AllergyMatch[]>([]);const [matchWhy,setMatchWhy]=useState("");
+ // The hospital's setting does not ask for a written reason on a match (the service says so with the match). It starts as "asked", and the match
+ // itself is always shown.
+ const [matchWhyFree,setMatchWhyFree]=useState(false),matchRequired=!matchWhyFree;
  // A safety check held the draft and asks for a reason of the hospital's list. The choice belongs to this one draft and starts empty.
  const [stopAsk,setStopAsk]=useState<{of:"rule_reason_needed"|"interaction_override";reasons:string[];findings:StopFinding[]}|null>(null);const [ruleWhy,setRuleWhy]=useState("");const [ixWhy,setIxWhy]=useState("");
  // When the answer asks for a reason, the field for that reason stands far below it: the view goes to the field, never back up to the words.
@@ -259,7 +276,9 @@ export function ConsultationDrawers({
     if(!live)return;
     filled=prescribeAgain(d.data,more?.items);
    }
-   setRx(filled.form);setTried(false);
+   setRx(filled.form);setTried(false);setBoxProblem("");
+   // The earlier quantity is kept as it was written, shown one by one when the medicine is sold in boxes; it is not worked out again.
+   {const f=filled.form,pack=askedInSingles(f.formulation,f.qtyUnit)&&/^[1-9][0-9]{0,4}$/.test(f.qty)?sellingUnit(f.formulation):null;setCount({singles:pack?String(Number(f.qty)*pack.size):"",typed:f.qty!==""});}
    const before=d.data.medicationDisplay;setRxName({entry:filled.found&&typeof before==="string"&&before?filled.form.entry:"",name:typeof before==="string"?before:""});
    if(!filled.found)setFeedback({ok:false,msg:fr?"Choisissez de nouveau le médicament : l’ancien n’est plus dans la liste approuvée. Le reste est rempli.":"Choose the medicine again: the earlier one is no longer in the approved list. The rest is filled in."});
   });
@@ -277,6 +296,22 @@ export function ConsultationDrawers({
   const d=rx.duration.trim()&&rx.durationUnit?(fr?` pendant ${rx.duration.trim()} ${rx.durationUnit}`:` for ${rx.duration.trim()} ${rx.durationUnit}`):"";
   return (fr?`Administrer ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`:`${TAKEN.includes(rx.routeCode.toUpperCase())?"Take":"Give"} ${rx.dose.trim()} ${rx.unitCode} ${r}, ${f}`)+(rx.asNeeded?(fr?" (si besoin)":" (as needed)"):"")+d+".";
  },[rx,locale,fr]);
+
+ // The boxes of the day follow the dose and the frequency when those are changed in their own fields.
+ useEffect(()=>{setBoxes(b=>boxesFor(b,rx.dose,rx.unitCode,strength,rx.freqCode));},[rx.dose,rx.unitCode,rx.freqCode,strength]);
+ // Dose x times a day x days: the tablets of the whole treatment, written as the quantity until the prescriber writes another one (launch test D4).
+ const needed=useMemo(()=>singlesNeeded({dose:rx.dose,doseUnit:rx.unitCode,strength,frequency:rx.freqCode,duration:rx.duration,durationUnit:rx.durationUnit,asNeeded:rx.asNeeded}),
+  [rx.dose,rx.unitCode,rx.freqCode,rx.duration,rx.durationUnit,rx.asNeeded,strength]);
+ // A medicine sold in boxes is asked in tablets and the boxes are worked out; the pharmacy, the stock and the bill still receive boxes.
+ const inSingles=askedInSingles(rx.formulation,rx.qtyUnit);
+ useEffect(()=>{
+  if(count.typed||!rx.entry)return;
+  const soldByOne=sellingUnit(rx.formulation)?.size===1&&["","UNIT"].includes(rx.qtyUnit.toUpperCase());
+  if(!inSingles&&!soldByOne)return;
+  const singles=needed===null?"":String(needed),qty=inSingles?String(packsFor(singles,rx.formulation)?.packs??""):singles;
+  if(inSingles)setCount(c=>c.typed||c.singles===singles?c:{singles,typed:false});
+  setRx(x=>x.qty===qty?x:{...x,qty});
+ },[needed,count.typed,inSingles,rx.entry,rx.formulation,rx.qtyUnit]);
 
  // Lab state: tests of the hospital's active laboratory catalogue (M11 governed configuration).
  const [labCatalog,setLabCatalog]=useState<LabTest[]|null|"failed">(null);
@@ -390,13 +425,44 @@ export function ConsultationDrawers({
    record:{kind:docKind==="rx"?"PRESCRIPTION":docKind==="lab"?"TEST_REQUEST":"CONSULTATION_SUMMARY",ref:patient.encounterId}};
  };
 
+ /**
+  * The medicine of the form is chosen, changed or taken away ("Change"), from the page or from the list in the form: one way in, so nothing of the
+  * medicine before can stay (launch test D1, D2). Its dose, unit, route, frequency, duration and quantity go, and with them every answer given to a
+  * safety check and the draft those answers belonged to: the next sending is a new prescription and the service checks it again from the start.
+  * The allergies are read and ticked again, because the tick says that this medicine was checked against them. The reason for prescribing is the
+  * patient's, so it stays. Unit and route are then written from the new medicine by their own fields.
+  */
+ function changeMedicine(entry:string,version:string,formulation:string,name=""){
+  setRxName({entry:name&&entry?entry:"",name:entry?name:""});
+  if(entry===rx.entry&&version===rx.version)return;
+  unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setMatchWhyFree(false);setStopAsk(null);setRuleWhy("");setIxWhy("");setIxTicked(false);
+  setFeedback(null);setBoxes(NO_BOXES);setBoxProblem("");setCount({singles:"",typed:false});
+  if(rx.entry&&(name||!entry))setAllergyTurn(n=>n+1);
+  setRx(x=>({...EMPTY_RX,entry,version,formulation,indication:x.indication}));
+ }
+ /** The boxes of the day write the dose and the frequency, only with codes the hospital's lists hold. Uneven numbers write nothing: one order carries one dose. */
+ function writeBoxes(values:string[]){
+  setBoxes(values);
+  const b=dayBoxes(values);
+  if(b.invalid||b.uneven){setBoxProblem(b.invalid?"invalid":"uneven");return;}
+  if(b.each===null||!strength){setBoxProblem("");return;}
+  const unit=heldCode(rxLists.unit.codes,strength.codes),freq=heldCode(rxLists.freq.codes,TIMES_CODES[b.times]);
+  if(!unit||!freq){setBoxProblem(unit?"noCode":"noUnit");return;}
+  setBoxProblem("");
+  setRx(x=>({...x,dose:doseOfBoxes(b.each,strength),unitSystem:rxLists.unit.system,unitCode:unit,freqSystem:rxLists.freq.system,freqCode:freq}));
+ }
+ /** Tablets typed for a medicine sold in boxes: the boxes the pharmacy hands over are worked out, rounded up. */
+ function writeSingles(value:string){
+  setCount({singles:value,typed:true});
+  const packs=packsFor(value.trim(),rx.formulation);
+  setRx(x=>({...x,qty:packs?String(packs.packs):""}));
+ }
  const desk:ConsultationDesk={busy,said:kind?null:feedback,
   dx:{code:dxCode,display:dxDisplay,certainty:dxCertainty,choose:(code,display)=>{setDxCode(code);setDxDisplay(display);setFeedback(null);},setCertainty:setDxCertainty,send:()=>recordDx(),list:icd},
   lab:{catalog:labCatalog,retry:()=>setLabCatalog(null),selected:labSelected,toggle:code=>{setFeedback(null);setLabSelected(prev=>prev.includes(code)?prev.filter(x=>x!==code):[...prev,code]);},send:()=>sendLab()},
   img:{exam:imgExam,choose:x=>{setImgExam(x);setScrAnswers({});setScrOutcome("");setScrWhy("");if(!x)setImgQuestion("");},question:imgQuestion,setQuestion:setImgQuestion},
   // Another medicine starts from an empty form: a dose, route or duration written for the one before is never carried over.
-  rx:{choose:(entry,version,formulation,name="")=>{setRxName({entry:name?entry:"",name});if(entry===rx.entry&&version===rx.version)return;unsent.current=null;setTried(false);setUnknownAsk([]);setUnknownTicked(false);setMatchAsk([]);setMatchWhy("");setStopAsk(null);setRuleWhy("");setIxWhy("");setIxTicked(false);
-   setRx({entry,version,formulation,priority:"routine",dose:"",unitSystem:"",unitCode:"",routeSystem:"",routeCode:"",freqSystem:"",freqCode:"",asNeeded:false,duration:"",durationSystem:"",durationUnit:"",qty:"",qtySystem:"",qtyUnit:"",indication:"",notes:"",takeHome:false});}}};
+  rx:{choose:changeMedicine}};
  // The page keeps the same place in the tree with and without an open form, so nothing written on it is lost when one opens.
  const page=children?.(desk)??null;
  if(!kind)return <>{page}{null}</>;
@@ -459,6 +525,9 @@ export function ConsultationDrawers({
   e.preventDefault();
   if(busy)return;
   setTried(true);
+  // Every missing field is named in one go, and each is marked beside its box (launch test D6).
+  const missing=missingFields(rx);
+  if(missing.length){setFeedback({ok:false,msg:missingWords(missing,fr)});return;}
   // "1.000" is asked again before anything is sent: it would be kept as 1.
   const doseAsk=askClearNumber(rx.dose,fr),qtyAsk=askClearNumber(rx.qty,fr);
   if(doseAsk||qtyAsk){setFeedback({ok:false,msg:doseAsk?(fr?"Dose : ":"Dose: ")+doseAsk:(fr?"Quantité à délivrer : ":"Quantity to dispense: ")+qtyAsk});return;}
@@ -474,10 +543,12 @@ export function ConsultationDrawers({
   }
   const bodyWeight=kg&&weight.trim()?quantity(weight.replace(",","."),kg.system,kg.code):undefined;
   if(bodyWeight===null){setFeedback({ok:false,msg:fr?"Le poids doit être un nombre en kilogrammes, par exemple 9.5.":"The weight must be a number in kilograms, for example 9.5."});return;}
-  if(!allergyRead.ready){setFeedback({ok:false,msg:fr?"Lisez les allergies du patient et cochez que vous les avez lues avant d’envoyer.":"Read the patient's allergies and tick that you read them before sending."});return;}
-  if(unknownAsk.length&&!unknownTicked&&unsent.current){setFeedback({ok:false,msg:notSentText("inputs_unknown",fr)});return;}
-  if(matchAsk.length&&unsent.current&&!matchReasonReady(matchWhy)){setFeedback({ok:false,msg:notSentText("allergy_match_reason_required",fr)});return;}
-  if(ixAsk&&!ixTicked){setFeedback({ok:false,msg:fr?"Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez.":"Tick \"I checked the interactions with the patient's other medicines\", then send."});return;}
+  // Every answer the prescriber still owes is asked in one go, each beside its box (launch test D6). None is ever given on their behalf.
+  const asks:string[]=[];
+  if(!allergyRead.ready)asks.push(fr?"Lisez les allergies du patient et cochez que vous les avez lues avant d’envoyer.":"Read the patient's allergies and tick that you read them before sending.");
+  if(unknownAsk.length&&!unknownTicked&&unsent.current)asks.push(notSentText("inputs_unknown",fr));
+  if(matchAsk.length&&matchRequired&&unsent.current&&!matchReasonReady(matchWhy))asks.push(notSentText("allergy_match_reason_required",fr));
+  if(ixAsk&&!ixTicked)asks.push(fr?"Cochez « J’ai vérifié les interactions avec les autres médicaments du patient », puis envoyez.":"Tick \"I checked the interactions with the patient's other medicines\", then send.");
   // The reason and the instructions are kept as one line of 390 characters: a longer one is refused, so that no instruction is lost.
   const indicationText=rx.indication.trim()+(rx.notes.trim()?" — "+rx.notes.trim():"");
   const long=tooLong(fr?"fr":"en",fr?"Indication + instructions":"Indication + notes",indicationText,390);if(long){setFeedback({ok:false,msg:long});return;}
@@ -487,7 +558,11 @@ export function ConsultationDrawers({
   const intent="rx "+JSON.stringify(order),commandId=intents.current.id(intent);
   // A reason answers one draft only: when the prescription was changed, it is a new one and the check asks again.
   const same=unsent.current?.intent===intent;
-  if(same&&stopAsk&&!(stopAsk.of==="interaction_override"?ixWhy:ruleWhy)){setFeedback({ok:false,msg:notSentText(stopAsk.of,fr)});return;}
+  if(same&&stopAsk&&!(stopAsk.of==="interaction_override"?ixWhy:ruleWhy))asks.push(notSentText(stopAsk.of,fr));
+  // While an answer is missing nothing is signed. For a patient with recorded allergies the draft is still written at this first press, so that the
+  // service compares the medicine with them and the match is shown at once (launch test D3); with none recorded there is nothing to compare, and
+  // nothing is written yet. A draft already written for these same entries is not written twice.
+  if(asks.length&&(same||!patient.allergies.length)){setFeedback({ok:false,msg:asks.join(" ")});return;}
   setBusy(true);setFeedback(null);
   try{
    let o:Outcome<{orderId:string;status:string}>;
@@ -501,10 +576,11 @@ export function ConsultationDrawers({
    if(o.kind==="refused"&&o.code==="invalid_order"){setFeedback({ok:false,msg:fr?"Les règles de médicaments de l’hôpital n’acceptent pas encore cette fréquence, cette unité ou cette voie. Rien n’a été enregistré. Choisissez-en une autre, ou demandez au responsable des listes de l’hôpital de l’ajouter aux règles.":"The hospital's medicine rules do not accept this frequency, unit or route yet. Nothing was saved. Choose another one, or ask the person who keeps the hospital's lists to add it to the rules."});return;}
    if(o.kind!=="saved"){show(o);return;}
    // One action: the saved draft is authorised straight away, so the pharmacy sees it. The service still decides (allergy, dose rules, interactions).
-   const sent=await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
+   // "answers_missing": the draft is written and read, never signed; the signing waits for the prescriber's answers.
+   const sent:Awaited<ReturnType<typeof sendToPharmacy>>=asks.length?{sent:false,reason:"answers_missing"}:await sendToPharmacy(medicationCall,o.value.orderId,intents.current.id("rxsend "+o.value.orderId),allergyRead.digest,ixTicked,
     {acceptedUnknown:unknownTicked?unknownAsk:[],newId:uuidV4,allergyMatchReason:matchReasonReady(matchWhy)?matchWhy:"",ruleReason:same?ruleWhy:"",interactionReason:same?ixWhy:""});
    const missing=!sent.sent&&sent.reason==="inputs_unknown"?sent.unknown??[]:[];
-   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required"].includes(sent.reason)||!sent.sent&&!!sent.reasons?.length;
+   const waiting=!sent.sent&&["interaction_not_acknowledged","inputs_unknown","allergy_match_reason_required","answers_missing"].includes(sent.reason)||!sent.sent&&!!sent.reasons?.length;
    const matched=!sent.sent&&sent.reason==="allergy_match_reason_required"?sent.matches??[]:[];
    setUnknownAsk(missing);setUnknownTicked(false);
    if(matched.length)setMatchAsk(matched);else if(!waiting){setMatchAsk([]);setMatchWhy("");}
@@ -517,16 +593,21 @@ export function ConsultationDrawers({
    // The answer to the signature can be lost although it was recorded: what the service holds decides. While it is still a draft, or could not be
    // read, the next press goes on with this prescription instead of writing the same medicine a second time.
    const went=sent.sent||text("status")==="AUTHORIZED";
+   // What the service found when it compared this medicine with the recorded allergies is shown whatever else is still asked.
+   const seen=!went&&d.ok&&Array.isArray(d.data?.allergyMatches)?d.data.allergyMatches as AllergyMatch[]:[],whyAsked=d.ok&&d.data?.allergyMatchReasonRequired===true;
+   if(seen.length){setMatchAsk(seen);setMatchWhyFree(!whyAsked);}
    unsent.current=!went&&(waiting||draftStillOpen(d.ok?d.data:null))?{intent,orderId:o.value.orderId}:null;
    setStopAsk(went?null:stopped);if(went||!waiting||!same){setRuleWhy("");setIxWhy("");}else if(stopped?.of==="rule_reason_needed")setRuleWhy("");else if(stopped)setIxWhy("");
    onRxSaved({orderId:o.value.orderId,medication:text("medicationDisplay"),doseLine:`${dose.value} ${dose.unitCode} · ${routeWords(order.route.code,locale)} · ${frequencyWords(order.frequency.code,locale)}`,status:text("status")||(went?"AUTHORIZED":o.value.status),priority:rx.priority,
     openStop:false,reviewRequired:d.ok&&d.data?.reviewRequired===true,updatedAt:new Date().toISOString()});
    announceQueueChanged(); // this tab and other open billing tabs
-   setTried(false);
+   // Not sent: what is still asked stays marked beside its box.
+   setTried(!went);
    // Sent: the form is empty again, so a second press never prescribes the same medicine twice and the next medicine can be chosen at once.
    // When it was not sent, everything written stays for the next press.
-   if(went){setRx(EMPTY_RX);setRxName({entry:"",name:""});}
-   setFeedback(sent.sent||went?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:notSentText(sent.reason,fr)});
+   if(went){setRx(EMPTY_RX);setRxName({entry:"",name:""});setBoxes(NO_BOXES);setBoxProblem("");setCount({singles:"",typed:false});}
+   const owed=!sent.sent&&sent.reason==="answers_missing"?[...asks,...(seen.length&&whyAsked&&!matchReasonReady(matchWhy)?[notSentText("allergy_match_reason_required",fr)]:[])].join(" "):"";
+   setFeedback(sent.sent||went?{ok:true,msg:fr?"Prescription envoyée à la pharmacie.":"Prescription sent to the pharmacy."}:{ok:false,msg:owed||notSentText(sent.reason,fr)});
   }finally{setBusy(false);}
  }
 
@@ -604,6 +685,12 @@ export function ConsultationDrawers({
  };
  // A regular medicine for a patient in a bed: its first dose waits for a round unless the prescriber says now. An as-needed or a take-home medicine has no round.
  const firstDose=patient.inBed===true&&!rx.asNeeded&&!rx.takeHome;
+ // After a press on "send": what is missing, said beside its own box.
+ const rxMissing:RxField[]=kind==="rx"&&tried?missingFields(rx):[];
+ const rxAsk=(k:RxField)=>rxMissing.includes(k)?fieldWords(k,fr).ask:undefined;
+ const rxErr=(text:string|undefined|false,of:string)=>text?<span className={"field-error "+rxLine.err} role="alert" data-rx-missing={of}>{text}</span>:null;
+ const tickIt=fr?"Cochez cette ligne pour poursuivre.":"Tick this line to go on.";
+ const packed=inSingles?packsFor(count.singles.trim(),rx.formulation):null;
  const HeaderIcon=titles[kind].icon;
 
  // Behaviour from the shared InFrontDialog (native modal: page behind inert, Tab contained, Escape and unsaved-input guard,
@@ -676,38 +763,58 @@ export function ConsultationDrawers({
 
     {kind==="rx"&&<form className="cvw-form" noValidate onSubmit={submitRx}>
      {/* Owner's drug-allergy guard box. It says what is true today: the medicine is compared by name and family only, so the prescriber checks it. */}
+     {/* The real match, said by the medicine service for this medicine, in the one critical alert, at the top (launch test D3). Gone with the medicine. */}
+     {matchAsk.length>0&&<CriticalAlerts label={fr?"Allergie au médicament choisi":"Allergy to the chosen medicine"}><CriticalAlert id="rx-allergy-match" title={fr?"Ce médicament correspond à une allergie enregistrée":"This medicine matches a recorded allergy"} detail={matchLines(matchAsk,fr).join(" ; ")}/></CriticalAlerts>}
+     <AllergyMatchNotice id="cvw-rx-match" plain matches={matchAsk} lang={locale} reason={matchWhy} onReason={setMatchWhy} required={matchRequired} error={tried&&matchRequired&&!matchReasonReady(matchWhy)?(fr?"Écrivez pourquoi vous le prescrivez quand même.":"Write why you prescribe it anyway."):undefined}/>
      {patient.allergies.length>0&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{fr?"Allergies documentées":"Documented allergies"}: {patient.allergies.join(", ")}. {fr?"Comparez-les vous-même au médicament : le système compare seulement les noms et les familles.":"Compare them with the medicine yourself: the system compares names and families only."}</p></div></div>}
      {patient.allergies.length===0&&patient.allergyGap&&noneKnownFor!==patient.patientId&&<div className="cvw-allergy-stop" role="note"><ShieldAlert size={20} aria-hidden="true"/><div><strong>{fr?"Contrôle Allergie–Médicament":"Drug–Allergy Safety Guard"}</strong><p>{patient.allergyGap}</p></div></div>}
      <AllergyReading id="cvw-rx-al" patientId={patient.patientId} lang={locale} reloadKey={allergyTurn} onChoice={setAllergyRead} onRecorded={()=>setNoneKnownFor(patient.patientId)}/>
+     {rxErr(tried&&!allergyRead.ready&&(fr?"Lisez les allergies ci-dessus et cochez leur ligne.":"Read the allergies above and tick their line."),"allergies")}
      {/* The medicine picked on the page is not asked for again; "Change" brings the search back. */}
-     {rx.entry&&rxName.entry===rx.entry?<div className="cv1-dx" data-rx-chosen=""><Pill size={18} aria-hidden="true"/><strong className="cv1-line-name">{rxName.name}</strong><button type="button" className="cvw-secondary" onClick={()=>setRxName({entry:"",name:""})}><PenLine size={18} aria-hidden="true"/>{fr?"Changer":"Change"}</button></div>
-     :<FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} onChange={(entry,version,formulation="")=>setRx(x=>({...x,entry,version,formulation,routeSystem:"",routeCode:""}))}/>}
+     {rx.entry&&rxName.entry===rx.entry?<div className="cv1-dx" data-rx-chosen=""><Pill size={18} aria-hidden="true"/><strong className="cv1-line-name">{rxName.name}</strong>{strength&&<span className={rxLine.strength} data-rx-strength="">{strength.words}</span>}<button type="button" className="cvw-secondary" onClick={()=>changeMedicine("","","","")}><PenLine size={18} aria-hidden="true"/>{fr?"Changer":"Change"}</button></div>
+     :<FormularyPicker id="cvw-rx-f" lang={locale} placeholder={fr?"Rechercher des médicaments…":"Search medicines…"} required entry={rx.entry} version={rx.version} error={rxAsk("medicine")} onChange={(entry,version,formulation="",name="")=>changeMedicine(entry,version,formulation,name)}/>}
+     {strength&&<DayDoseBoxes id="cvw-rx-day" lang={locale} one={strength.words} values={boxes} problem={boxProblem} times={dayBoxes(boxes).times} onChange={writeBoxes}/>}
      <div className="cvw-form-row">
-      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||!!askClearNumber(rx.dose,fr))||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/></label>
+      <label>{fr?"Dose":"Dose"} <span aria-hidden="true">*</span><input type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.dose.trim())||!!askClearNumber(rx.dose,fr))||undefined} value={rx.dose} maxLength={12} onChange={e=>setRxField("dose")(e.target.value)}/>{rxErr(rxAsk("dose"),"dose")}</label>
      </div>
-     <TerminologyPicker kind="unit" id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} onChange={(sys,c)=>setRx(x=>({...x,unitSystem:sys,unitCode:c}))}/>
-     <RoutePicker id="cvw-rx-r" lang={locale} entry={rx.entry} version={rx.version} invalid={tried} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))} onWeightUnits={setWeightUnits}/>
+     <TerminologyPicker kind="unit" id="cvw-rx-u" lang={locale} required systemLabel={fr?"Système d’unité":"Unit system"} codeLabel={fr?"Unité":"Unit"} system={rx.unitSystem} code={rx.unitCode} preset={strength?.codes} error={rxAsk("unit")} onList={tellList("unit")} onChange={(sys,c)=>setRx(x=>{
+      // The strength of the medicine ("500 mg") is written as the dose together with its own unit, never without it; when the unit is changed to
+      // another one, that number goes: 500 was milligrams, not tablets (launch test D5).
+      const of=strength?.codes??[],was=of.includes(x.unitCode.toUpperCase()),now=of.includes(c.toUpperCase());
+      return {...x,unitSystem:sys,unitCode:c,dose:strength&&now&&x.dose===""?strength.value:strength&&was&&!now&&x.dose===strength.value?"":x.dose};})}/>
+     <RoutePicker id="cvw-rx-r" lang={locale} entry={rx.entry} version={rx.version} invalid={tried} prefill error={rxAsk("route")} system={rx.routeSystem} code={rx.routeCode} onChange={(sys,c)=>setRx(x=>({...x,routeSystem:sys,routeCode:c}))} onWeightUnits={setWeightUnits}/>
      <label>{fr?"Poids (kg)":"Weight (kg)"}<input type="text" inputMode="decimal" value={weight} maxLength={8} disabled={!kg} aria-describedby="cvw-rx-kg" onChange={e=>setWeightTyped({of:patient.patientId,value:e.target.value})}/></label>
      <small id="cvw-rx-kg">{patient.weight?(fr?`Dernier poids mesuré : ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Corrigez-le s’il a changé.`:`Last weight measured: ${patient.weight.value} ${patient.weight.unit}, ${patient.weight.at}. Correct it if it has changed.`)
       :patient.weightUnread?(fr?"Le poids n’a pas pu être lu. Pesez le patient ou saisissez son poids actuel.":"The weight could not be read. Weigh the patient, or type the current weight.")
       :(fr?"Aucun poids enregistré. Pesez le patient, surtout un enfant.":"No weight recorded. Weigh the patient, above all a child.")}{rx.entry&&!kg&&(fr?" Les règles de dose de l’hôpital n’acceptent pas encore de poids : il n’est pas envoyé avec l’ordonnance.":" The hospital's dose rules do not accept a weight yet: it is not sent with the prescription.")}</small>
-     <TerminologyPicker kind="frequency" id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
+     <TerminologyPicker kind="frequency" id="cvw-rx-q" lang={locale} required systemLabel={fr?"Système de fréquence":"Frequency system"} codeLabel={fr?"Fréquence":"Frequency"} system={rx.freqSystem} code={rx.freqCode} error={rxAsk("frequency")} onList={tellList("freq")} onChange={(sys,c)=>setRx(x=>({...x,freqSystem:sys,freqCode:c}))}/>
      {firstDose&&<FirstDoseChoice id="cvw-rx-first" lang={locale} frequency={rx.freqCode} priority={rx.priority} onPriority={setRxField("priority")}/>}
      <div className="cvw-form-row">
-      <label>{fr?"Durée":"Duration"}<input type="text" inputMode="decimal" value={rx.duration} maxLength={12} onChange={e=>setRxField("duration")(e.target.value)}/></label>
+      <label>{fr?"Durée":"Duration"}<input type="text" inputMode="decimal" value={rx.duration} maxLength={12} aria-invalid={rxMissing.includes("duration")||undefined} onChange={e=>{const v=e.target.value;setRx(x=>{
+       // A number of days is what is nearly always meant: "days" is written with the first figure when the hospital's list holds it, and goes with the last one.
+       if(!v.trim())return {...x,duration:v,durationSystem:"",durationUnit:""};
+       const day=x.durationUnit===""?heldCode(rxLists.days.codes,["D","DAY","DAYS"]):"";
+       return day?{...x,duration:v,durationSystem:rxLists.days.system,durationUnit:day}:{...x,duration:v};});}}/>{rxErr(rxAsk("duration"),"duration")}</label>
       <label className="cvw-check"><input type="checkbox" checked={rx.asNeeded} onChange={e=>setRxField("asNeeded")(e.target.checked)}/>{fr?"Si besoin":"As needed"}</label>
       {patient.inBed&&<label className="cvw-check"><input type="checkbox" checked={rx.takeHome} onChange={e=>setRx(x=>({...x,takeHome:e.target.checked}))}/>{fr?"Pour la maison (pas pour la tournée du service)":"To take home (not for the ward round)"}</label>}
      </div>
-     <TerminologyPicker kind="duration" id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
+     <TerminologyPicker kind="duration" id="cvw-rx-d" lang={locale} systemLabel={fr?"Système d’unité de durée":"Duration unit system"} codeLabel={fr?"Unité de durée":"Duration unit"} system={rx.durationSystem} code={rx.durationUnit} error={rxAsk("durationUnit")} onList={tellList("days")} onChange={(sys,c)=>setRx(x=>({...x,durationSystem:sys,durationUnit:c}))}/>
      <div className="cvw-form-row">
-      <label>{(rx.qtyUnit===""||rx.qtyUnit===PACK_UNIT)&&packFieldLabel(rx.formulation,locale)||(fr?"Quantité à délivrer":"Quantity to dispense")} <span aria-hidden="true">*</span><input id="cvw-rx-qty" type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>setRxField("qty")(e.target.value)}/></label>
+      {/* A medicine sold in boxes is asked in tablets; the boxes are worked out and it is boxes that are sent (launch test D4). */}
+      {inSingles?<label>{fr?"Quantité à remettre, comptée à l’unité (comprimés, gélules, ampoules)":"Quantity to hand over, counted one by one (tablets, capsules, ampoules)"} <span aria-hidden="true">*</span><input id="cvw-rx-qty" type="text" inputMode="numeric" required aria-required="true" aria-invalid={rxMissing.includes("quantity")||undefined} aria-describedby="cvw-rx-packs" value={count.singles} maxLength={6} onChange={e=>writeSingles(e.target.value)}/>{rxErr(rxAsk("quantity"),"quantity")}</label>
+      :<label>{(rx.qtyUnit===""||rx.qtyUnit===PACK_UNIT)&&packFieldLabel(rx.formulation,locale)||(fr?"Quantité à délivrer":"Quantity to dispense")} <span aria-hidden="true">*</span><input id="cvw-rx-qty" type="text" inputMode="decimal" required aria-required="true" aria-invalid={tried&&(!/^[0-9]{1,6}([.][0-9]{1,4})?$/.test(rx.qty.trim())||!!askClearNumber(rx.qty,fr))||undefined} aria-describedby="cvw-rx-packs" value={rx.qty} maxLength={12} onChange={e=>{setCount({singles:"",typed:e.target.value.trim()!==""});setRxField("qty")(e.target.value);}}/>{rxErr(rxAsk("quantity"),"quantity")}</label>}
      </div>
-     <PackQuantity id="cvw-rx-packs" quantity={rx.qty} unit={rx.qtyUnit} formulation={rx.formulation} lang={locale} onChange={setRxField("qty")}/>
-     <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} preset={PACK_UNIT} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
+     {inSingles?<div data-rx-packs="" style={{display:"grid",gap:"var(--space-2)",justifyItems:"start"}}>
+       <p id="cvw-rx-packs" role="status" className={rxLine.worked}>{(!count.typed&&needed!==null?(fr?`Calculé (dose × prises par jour × jours) : ${needed}. `:`Worked out (dose × times a day × days): ${needed}. `):"")
+        +(packed?(fr?"La pharmacie remet ":"The pharmacy hands over ")+quantityInPacks(String(packed.packs),rx.formulation,locale)+".":(fr?"Les boîtes sont calculées à partir de ce nombre.":"The boxes are worked out from this number."))}</p>
+       {count.typed&&needed!==null&&count.singles.trim()!==String(needed)&&<button type="button" className="cvw-secondary" onClick={()=>setCount({singles:"",typed:false})}><RefreshCw size={18} aria-hidden="true"/>{fr?`Écrire ${needed} (dose × prises par jour × jours)`:`Write ${needed} (dose × times a day × days)`}</button>}
+      </div>
+      :<PackQuantity id="cvw-rx-packs" quantity={rx.qty} unit={rx.qtyUnit} formulation={rx.formulation} lang={locale} onChange={v=>{setCount({singles:"",typed:true});setRxField("qty")(v);}}/>}
+     <TerminologyPicker kind="unit" id="cvw-rx-n" lang={locale} preset={PACK_UNIT} systemLabel={fr?"Système d’unité à délivrer":"Dispensing unit system"} codeLabel={fr?"Unité à délivrer (ce que la pharmacie remet)":"Dispensing unit (what the pharmacy hands over)"} system={rx.qtySystem} code={rx.qtyUnit} error={rxAsk("dispenseUnit")} onChange={(sys,c)=>setRx(x=>({...x,qtySystem:sys,qtyUnit:c}))}/>
      <div className="cvw-sig-box" aria-live="polite"><strong>{fr?"Posologie lisible (Sig)":"Live Patient Sig Preview"}:</strong> {sigPreview||(fr?"Complétez dose, unité, voie et fréquence pour voir la posologie.":"Complete dose, unit, route and frequency to see the instructions.")}
       {/* Said before the signature and never a stop; a single dose needs no duration. */}
       {sigPreview&&!rx.duration.trim()&&!/^(STAT|ONCE)$/i.test(rx.freqCode)&&<p data-no-duration=""><strong>{fr?"Sans durée : jusqu’à l’arrêt par le médecin.":"No duration: until the doctor stops it."}</strong></p>}</div>
-     <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/></label>
+     <label>{fr?"Indication":"Indication"} <span aria-hidden="true">*</span><input type="text" required aria-required="true" aria-invalid={tried&&!rx.indication.trim()||undefined} value={rx.indication} maxLength={390} onChange={e=>setRxField("indication")(e.target.value)}/>{rxErr(rxAsk("indication"),"indication")}</label>
      {/* The diagnoses this visit already holds: one press writes one here. Never written without that press. */}
      {!rx.indication.trim()&&!!patient.activeDx?.length&&<div className="cvw-form-row" data-rx-reasons="">{patient.activeDx.slice(0,3).map(d=><button key={d.code} type="button" className="cvw-secondary" onClick={()=>setRxField("indication")(d.display.slice(0,390))}><Plus size={18} aria-hidden="true"/>{d.display}</button>)}</div>}
      <MoreDetails lang={locale} show={(rx.priority!=="routine"&&!(firstDose&&rx.priority==="asap"))||rx.notes!==""}>
@@ -715,10 +822,11 @@ export function ConsultationDrawers({
        {["routine","urgent","asap","stat"].map(v=><option key={v} value={v}>{PRIORITY_WORDS[v.toUpperCase()][locale]}</option>)}</select></label>
      <label>{fr?"Instructions pharmacien / patient":"Counseling / pharmacist notes"}<input type="text" value={rx.notes} maxLength={200} onChange={e=>setRxField("notes")(e.target.value)} placeholder={fr?"Ex: Prendre au milieu des repas…":"e.g. Take with meals, complete full course…"}/></label>
      </MoreDetails>
-     <AllergyMatchNotice id="cvw-rx-match" matches={matchAsk} lang={locale} reason={matchWhy} onReason={setMatchWhy}/>
      {stopAsk&&<StopReason key={stopAsk.of} id="cvw-rx-stop" lang={locale} findings={stopAsk.findings} allergies={patient.allergies} reasons={stopAsk.reasons} value={stopAsk.of==="interaction_override"?ixWhy:ruleWhy} onChange={stopAsk.of==="interaction_override"?setIxWhy:setRuleWhy} invalid={tried}/>}
      {unknownAsk.length>0&&<label className="cvw-check" htmlFor="cvw-rx-unknown"><input id="cvw-rx-unknown" type="checkbox" checked={unknownTicked} onChange={e=>setUnknownTicked(e.target.checked)}/>{unknownTick(unknownAsk,fr)}</label>}
+     {rxErr(tried&&unknownAsk.length>0&&!unknownTicked&&tickIt,"unknown")}
      {ixAsk&&<label className="cvw-check" htmlFor="cvw-rx-ix"><input id="cvw-rx-ix" type="checkbox" required checked={ixTicked} onChange={e=>setIxTicked(e.target.checked)}/>{fr?"J’ai vérifié les interactions avec les autres médicaments du patient (l’hôpital n’a pas de liste d’interactions : le système n’a rien vérifié)":"I checked the interactions with the patient's other medicines (the hospital has no interaction list: the system checked nothing)"}</label>}
+     {rxErr(tried&&!!ixAsk&&!ixTicked&&tickIt,"interactions")}
      <div className="cvw-drawer-foot">
       <button type="button" className="cvw-secondary cvw-inline-btn" onClick={()=>requestClose("close")}><X size={18} aria-hidden="true"/>{fr?"Fermer":"Close"}</button>
       <button type="submit" className="cvw-primary cvw-inline-btn" disabled={busy}><Pill size={18} aria-hidden="true"/>{busy?(fr?"Envoi…":"Sending…"):(fr?"Prescrire et envoyer à la pharmacie":"Prescribe and send to pharmacy")}</button>

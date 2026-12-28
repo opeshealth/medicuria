@@ -14,7 +14,11 @@ export type Kind="signin"|"forbidden"|"error"|"offline"|"off";
 export type ReadResult={ok:true;items:unknown[];stepsUnread?:"forbidden"|"error";/** The service may hold more records than these. */cut?:boolean;/** A second list of this page that did not answer: named, so that the page never seems complete. */missing?:Bi}|{ok:false;kind:Kind;code:string};
 export type Values=Record<string,string|boolean|File|null|undefined>;
 export type ActResult={ok:true;shown?:{label:string;value:string;note:string}}|{ok:false;code:string};
-export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string};
+export type Ctx={lang:Lang;who:(id:unknown)=>string;patient:(id:unknown)=>string;
+ /** Who stands on an audit line: name, staff ID and job, or the system in words. Given by the page for the registers that name their people in `actorRefs`. */
+ actor?:(id:unknown,action?:unknown)=>string;
+ /** What an audit line is about: the patient with the record number, a member of staff by name, otherwise a dash. */
+ record?:(id:unknown)=>string};
 export type Wire={
  run:(row:Row,values:Values,ctx:Ctx)=>Promise<ActResult>;
  /** Fields the service needs that the drawing does not have, shown after the drawn ones. */
@@ -35,6 +39,10 @@ export type Binding={
  /** History lines the list does not carry and the service gives for one record; shown on the record page, newest first. Empty when it was not read. */
  history?:(key:string,ctx:Ctx)=>Promise<Row["log"]>;
  patientRefs?:(raw:Record<string,unknown>)=>unknown[];
+ /** The people on the lines of the list, for a list that shows them with staff ID and job. */
+ actorRefs?:(raw:Record<string,unknown>)=>unknown[];
+ /** The fields shown as columns of the list, in this order, where the drawn first fields leave out what the list must say. */
+ columns?:readonly string[];
  /** Said when the list was read and holds nothing, where a plain "nothing here" would mislead. */
  none?:Bi;
  /** Why the steps and forms that are not connected are not. */

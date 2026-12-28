@@ -145,7 +145,7 @@ test("M21: a supplier already in the list is registered on its own record, witho
  assert.ok(read("../../app/api/operations/proxy/[...segments]/route.ts").includes("edit|registration|approve"),"the web lets it through");
 });
 test("a lost reply is never told as \"Nothing was saved\", and the second press repeats the same command",()=>{
- const page=read("./StockDrawnForms.tsx"),submit=page.slice(page.indexOf("let sent=false"),page.indexOf("return <Dw7><FormDialog lang={lang} title={title??"));
+ const page=read("./StockDrawnForms.tsx"),submit=page.slice(page.indexOf("let sent=false"),page.indexOf("return <Dw7 className={narrow.sheet}><FormDialog lang={lang} title={title??"));
  // Only what was really sent may be saved; the reading of the version before it saves nothing.
  assert.ok(submit.indexOf("sent=true")>submit.indexOf("version=typeof item.version"));
  assert.match(submit,/sent=true;const answer=await call/);

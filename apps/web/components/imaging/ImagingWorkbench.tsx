@@ -260,7 +260,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const [tab,setTab]=useState("all"),[search,setSearch]=useState(""),[modalityFilter,setModalityFilter]=useState("");
  const [state,setState]=useState<"open"|"signin"|"forbidden"|"dark"|"cell">("open");
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState("");
- const pending=useRef(false),live=useRef(true),scopeEpoch=useRef(0),detailEpoch=useRef(0),reads=useRef<Record<string,number>>({}),selected=useRef(""),commands=useRef<Record<string,string>>({}),slotTicket=useRef(0);
+ const pending=useRef(false),live=useRef(true),scopeEpoch=useRef(0),listEpoch=useRef(0),detailEpoch=useRef(0),reads=useRef<Record<string,number>>({}),selected=useRef(""),commands=useRef<Record<string,string>>({}),slotTicket=useRef(0);
  const arrival=useRef<{id:string;screen:Screen}|null>(null);
  const baseline=useRef(EMPTY_REPORT),current=useRef(f);current.current=f;
  const dirty=useRef(false);dirty.current=reportKey(f)!==baseline.current;
@@ -269,8 +269,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const settingsAllowed=useImagingSettingsAccess(screen==="M12-S05"&&state==="open");
  const confirmDiscard=useCallback(async()=>{if(pending.current)return false;if(!dirty.current)return true;return confirmAccessible(words.current.discard,locale.current,{title:words.current.discardTitle,confirmLabel:words.current.discardConfirm,tone:"danger"});},[]);
  const resetReport=useCallback(()=>{dirty.current=false;baseline.current=EMPTY_REPORT;setF(previous=>({...previous,...blankReport}));},[]);
- const clearPrivate=useCallback(()=>{scopeEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setAlerts(null);setAckFor("");setReadBack(false);setAckNote("");setAttemptFor("");setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
- useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;detailEpoch.current++;};},[]);
+ const clearPrivate=useCallback(()=>{scopeEpoch.current++;listEpoch.current++;detailEpoch.current++;slotTicket.current++;reads.current={};selected.current="";dirty.current=false;baseline.current=EMPTY_REPORT;commands.current={};setF(initialForm());setDetail(null);setViewer(null);setRows(null);setQueue(null);setResults(null);setAlerts(null);setAckFor("");setReadBack(false);setAckNote("");setAttemptFor("");setProtocols(null);setDefinitions(null);setTemplates(null);setFailures({});setSlots(null);setTarget(null);setTried("");setTab("all");setSearch("");},[]);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;scopeEpoch.current++;listEpoch.current++;detailEpoch.current++;};},[]);
  const previousScreen=useRef(screen);useEffect(()=>{if(previousScreen.current!==screen){previousScreen.current=screen;arrival.current=null;clearPrivate();setState("open");setNotice("");}},[screen,clearPrivate]);
  const [seeded,setSeeded]=useState(false),opened=useRef(false);
  useEffect(()=>{
@@ -291,7 +291,10 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   return !!next;
  },[clearPrivate]);
  useForgetOnNewPerson(clearPrivate);
- const readCurrent=useCallback(async<T,>(route:string)=>{const generation=scopeEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===scopeEpoch.current&&reads.current[route]===ticket?result:null;},[]);
+ // A list belongs to the person and the screen, not to the request opened in front of it: opening a request (scopeEpoch) never throws a list read away.
+ // It did: a request carried from the previous step was opened while the list was still being read, and the page said "Loading" until the next
+ // refresh, 30 seconds later (launch test of 28 December 2026).
+ const readCurrent=useCallback(async<T,>(route:string)=>{const generation=listEpoch.current,ticket=(reads.current[route]??0)+1;reads.current[route]=ticket;const result=await imaging<T>("GET",route);return live.current&&generation===listEpoch.current&&reads.current[route]===ticket?result:null;},[]);
  /** One list read. A background refresh keeps the rows on screen when it fails; a refused settings list never closes the screen. */
  const read=useCallback(async<T,>(name:string,route:string,apply:(items:T[]|null)=>void,quiet:boolean,gated=true)=>{
   const r=await readCurrent<{items:T[]}>(route);if(!r)return;
@@ -390,6 +393,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   return()=>{on=false;};
  },[alone,rows]); // eslint-disable-line react-hooks/exhaustive-deps -- read again with each refresh of the list, so its version is the current one
  const acquiredModality=chosen?.modalityCode||"";
+ /** Projection radiography and mammography: a dose-area product, never a CT dose index or a fluoroscopy time. */
+ const plainXray=["DX","CR","MG"].includes(acquiredModality);
  /** The machines that can have made this examination: in use, and of its kind. An X-ray room is registered as CR, DX or DR; each makes the X-rays asked under the others. */
  const kindOf=(code:string)=>["CR","DX","DR","XR"].includes(code)?"XR":code;
  const usable=(machines??[]).filter(m=>m.stateCode!=="OUT_OF_SERVICE"&&(!acquiredModality||kindOf(m.modalityCode)===kindOf(acquiredModality)));
@@ -516,6 +521,8 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
  const reportValid=()=>{const d=f.criticalDef.trim();return d===""||(f.critical&&uuid.test(d));};
  const open1=detail?.reports.find(x=>x.status==="DRAFT");
  const reportNotOffered=screen==="M12-S06"&&detail?.modalityCode==="US"&&!open1&&!rules.sonographerPreliminaryReports&&!mayVerify;
+ // Signed and waiting for the verifier: the report is shown as it was sent, never an empty editor that looks as if the text was lost (launch test of 28 December 2026, I4).
+ const sentReport=screen==="M12-S06"&&!open1&&detail?[...detail.reports].sort((x,y)=>y.versionNo-x.versionNo)[0]?.status==="SUBMITTED":false;
  const othersDraft=!!open1&&rows?.find(r=>r.requestId===detail?.requestId)?.reportByMe===false;
  const unsaved=reportKey(f)!==baseline.current;
  const amendCode=reasonCode(f.amendReason);
@@ -607,7 +614,7 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     </table></div>}</TabPanel>)}
   </DwCard>;
  };
- const banner=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string},allergy:ReturnType<typeof usePatientAllergyStatus>)=><PatientBanner name={who(r.patientId)} demographics={studyName(r)} allergy={allergy} lang={lang}/>;
+ const banner=(r:{patientId?:string;procedureDisplay?:string;accessionNumber:string},allergy:ReturnType<typeof usePatientAllergyStatus>)=><div className={styles.band}><PatientBanner name={who(r.patientId)} demographics={studyName(r)} allergy={allergy} lang={lang}/></div>;
  const activePatient=detail?.patientId??chosen?.patientId??(screen==="M12-S02"&&uuid.test(f.patient)?f.patient:null);
  const allergy=usePatientAllergyStatus(activePatient,lang);
  const requestFacts=detail&&<dl className="kv">
@@ -765,10 +772,11 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
     {/* Ultrasound and MRI give no radiation dose: the figures are one press away. */}
     {fold(["US","MR"].includes(acquiredModality),t.dose,tried==="acquire"&&![f.ctdi,f.dlp,f.dap].every(decimalOk),
     <FormSection legend={t.dose} columns={2} note={t.doseNote}>
-     <Field label={t.ctdi} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.ctdi))}><input id="im-ctdi" inputMode="decimal" value={f.ctdi} maxLength={14} autoComplete="off" onChange={e=>set("ctdi")(e.target.value)}/></Field>
-     <Field label={t.dlp} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dlp))}><input id="im-dlp" inputMode="decimal" value={f.dlp} maxLength={14} autoComplete="off" onChange={e=>set("dlp")(e.target.value)}/></Field>
+     {/* A plain X-ray has no CT dose and no fluoroscopy time: only the dose-area product is asked (launch test of 28 December 2026, I6). */}
+     {!plainXray&&<Field label={t.ctdi} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.ctdi))}><input id="im-ctdi" inputMode="decimal" value={f.ctdi} maxLength={14} autoComplete="off" onChange={e=>set("ctdi")(e.target.value)}/></Field>}
+     {!plainXray&&<Field label={t.dlp} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dlp))}><input id="im-dlp" inputMode="decimal" value={f.dlp} maxLength={14} autoComplete="off" onChange={e=>set("dlp")(e.target.value)}/></Field>}
      <Field label={t.dap} lang={lang} hint={t.numberHint} error={need("acquire",decimalOk(f.dap))}><input id="im-dap" inputMode="decimal" value={f.dap} maxLength={14} autoComplete="off" onChange={e=>set("dap")(e.target.value)}/></Field>
-     <Field label={t.fluoro} lang={lang}><input id="im-fl" type="number" min={0} max={86400} step={1} inputMode="numeric" value={f.fluoro} onChange={e=>set("fluoro")(e.target.value)}/></Field>
+     {!plainXray&&<Field label={t.fluoro} lang={lang}><input id="im-fl" type="number" min={0} max={86400} step={1} inputMode="numeric" value={f.fluoro} onChange={e=>set("fluoro")(e.target.value)}/></Field>}
     </FormSection>)}
     {/* The images are kept with the scan by whoever made it: no report is needed for the doctor to see them. */}
     <AttachImages lang={lang} requestId={chosen.requestId}/>
@@ -829,7 +837,9 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
   {/* Where only the radiologist writes ultrasound reports, nobody else is offered a new one; a draft already started is still finished. */}
   {sheet(reportNotOffered&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} action={closeButton}>{requestFacts}
    <StateMessage kind="empty" message={serverMessage("sonographer_reports_off",lang)}/></Panel>{reportsList}{nextSteps}</>,closeDetail,detail)}
-  {sheet(screen==="M12-S06"&&!reportNotOffered&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
+  {sheet(sentReport&&!reportNotOffered&&detail&&<>{banner(detail,allergy)}<Panel title={studyName(detail)} action={closeButton}>{requestFacts}
+   <p className={styles.notice} role="status" data-report-sent="">{lang==="fr"?"Signé et envoyé pour vérification. Le compte rendu est affiché ci-dessous tel qu’il a été envoyé ; le vérificateur l’accepte ou vous le renvoie pour correction.":"Signed and sent for verification. The report is shown below as it was sent; the verifier accepts it or sends it back to you for correction."}</p></Panel>{reportsList}{nextSteps}</>,closeDetail,detail)}
+  {sheet(screen==="M12-S06"&&!reportNotOffered&&!sentReport&&detail&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(submitDraft)}>
    <Panel title={studyName(detail)} description={open1?t.draftOpen+" "+open1.versionNo+" · "+t.author+": "+staff(open1.authorId):undefined} action={closeButton}>{requestFacts}</Panel>
    {othersDraft&&open1&&<DrawnSection legend={lang==="fr"?"Brouillon d’un collègue":"A colleague's draft"}><p className="full note">{lang==="fr"?"Seul l’auteur peut finir ce brouillon. S’il est absent, reprenez-le : son texte est gardé à son nom et recopié dans votre compte rendu.":"Only the author can finish this draft. If they are away, take it over: their text is kept under their name and copied into your report."}</p>
     {reasonField("im-to",lang==="fr"?"Motif de la reprise":"Reason for taking over","takeover",true)}
@@ -845,7 +855,6 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
    <AttachImages lang={lang} requestId={detail.requestId}/>
    <DrawnSection legend={t.criticalShort} note={t.criticalNote}>
     <DrawnCheck id="im-cr" label={t.critical} lang={lang} checked={f.critical} onChange={v=>{if(!pending.current)setF(previous=>({...previous,critical:v,criticalDef:v?previous.criticalDef:""}));}}/>
-    <NcField lang={lang} kind="check" label={["Sign and send for verification (leave unticked to keep a draft)","Signer et envoyer pour vérification (laisser décoché pour garder un brouillon)"]} why={["use the Sign and send for verification button below","utilisez le bouton Signer et envoyer pour vérification ci-dessous"]}/>
     {f.critical&&<DrawnField label={t.criticalDef} lang={lang} error={need("report",reportValid())}><select id="im-cd" value={f.criticalDef} onChange={e=>set("criticalDef")(e.target.value)}><option value="">{t.none}</option>
      {f.criticalDef&&!definitions?.some(d=>d.configId===f.criticalDef)&&<option value={f.criticalDef}>{t.recorded}</option>}
      {definitions?.map(d=><option key={d.configId} value={d.configId}>{configName(d)}</option>)}</select></DrawnField>}
@@ -869,7 +878,6 @@ export function ImagingWorkbench({screen}:{screen:Screen}){
       {key:"action",label:t.action,render:v=><button type="button" className={secondary} disabled={busy} onClick={()=>void open(v.requestId)}><FileText {...I}/>{t.openResult}</button>}]}/></TabPanel></Panel>
    {sheet(detail&&verifying&&<>{banner(detail,allergy)}<form className="cx-form" noValidate onSubmit={submit(()=>verify(verifying,detail))}>
     <Panel title={studyName(detail)} action={closeButton}>{requestFacts}{detail.reports.filter(r=>r.versionId===verifying.versionId).map(reportText)}</Panel>
-    <NcField lang={lang} kind="check" label={["I have reviewed the images and the report","J’ai revu les images et le compte rendu"]} why={NO_STORE_WHY}/>
     <DrawnSection legend={t.returnReport}>{reasonField("im-vr",t.returnReason,"return",false)}
      <div className={"row "+styles.actions}><button type="button" className="b s" disabled={busy} onClick={()=>returnIt(verifying)}><Undo2 {...I}/>{t.returnReport}</button></div></DrawnSection>
     <DrawnActions primary={t.verify} icon={<ShieldCheck {...I}/>} busy={busy} disabled={!detail.reports.some(r=>r.versionId===verifying.versionId)}/></form>{nextSteps}</>,closeDetail,detail)}</>}
