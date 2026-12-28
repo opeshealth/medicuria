@@ -29,10 +29,11 @@ test("who wrote and who signed: a name the audit service gives before the short 
 test("a button that is working keeps its colour and a word: busy, never disabled",()=>{
  const sign=read("SignOwnDraft.tsx");
  assert.match(sign,/<button type="button" className="button-primary" aria-busy=\{busy\|\|undefined\} onClick=\{\(\)=>void sign\(\)\} data-sign-own-draft="">/);
- assert.match(sign,/\{busy\?t\.signing:t\.sign\}<\/button>/);assert.match(sign,/async function sign\(\)\{\s*if\(busy\)return;/,"a second press does nothing");
+ assert.match(sign,/\{busy\?t\.signing:t\.sign\}<\/button>/);assert.match(sign,/async function sign\(\)\{\s*if\(busy\|\|pressed\.current\)return;/,"a second press does nothing");
  for(const [file,src] of [["ClinicalDocuments.tsx",page],["NurseDocumentCreate.tsx",read("NurseDocumentCreate.tsx")]]){
   assert.doesNotMatch(src,/<button type="submit" className="button-primary" disabled=\{busy\}/,file);
-  assert.match(src,/<button type="submit" className="button-primary" aria-busy=\{busy\|\|undefined\}/,file);
-  assert.match(src,/if\(busy\)return;/,file);
+  // The button that was pressed stays filled and says it is working; in the nurse form the other of the two buttons is switched off meanwhile.
+  assert.match(src,/<button type="submit" className="button-primary" (disabled=\{busy&&!signing\} aria-busy=\{\(busy&&signing\)\|\|undefined\}|aria-busy=\{busy\|\|undefined\})/,file);
+  assert.match(src,/if\(busy(\|\|under\.current)?\)return;/,file);
  }
 });

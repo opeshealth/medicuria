@@ -83,7 +83,7 @@ public class SchedulingStore {
   * as a shorter visit. The whole window when no visit length is given.
   */
  static List<Instant[]> visits(Instant from,Instant to,Integer visitMinutes){
-  if(visitMinutes==null)return List.of(new Instant[]{from,to});
+  if(visitMinutes==null)return List.<Instant[]>of(new Instant[]{from,to});
   if(visitMinutes<VISIT_MIN||visitMinutes>VISIT_MAX)throw new Denied("invalid_visit_minutes");
   Duration visit=Duration.ofMinutes(visitMinutes);List<Instant[]> out=new ArrayList<>();
   for(Instant at=from;!at.plus(visit).isAfter(to);at=at.plus(visit))out.add(new Instant[]{at,at.plus(visit)});
