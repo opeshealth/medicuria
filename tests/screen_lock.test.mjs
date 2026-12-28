@@ -38,7 +38,8 @@ test("the shared rules: marker, idle delay from the hospital setting, and the fo
  assert.ok(lockMarkerPresent("a=b; "+LOCKED_MARKER+"=1"));
  assert.ok(!lockMarkerPresent(LOCKED_MARKER+"=0")&&!lockMarkerPresent("")&&!lockMarkerPresent(undefined));
  assert.equal(idleDelay(5),300000);
- for(const bad of [0,121,2.5,"5",null,undefined])assert.equal(idleDelay(bad),null,"an unknown setting never locks on a made-up time");
+ assert.equal(idleDelay(600),36000000,"the longest time the sign-in service accepts");
+ for(const bad of [0,601,2.5,"5",null,undefined])assert.equal(idleDelay(bad),null,"an unknown setting never locks on a made-up time");
  assert.equal(unlockAnswer(200,{result:"ok"}),"unlocked");
  assert.equal(unlockAnswer(403,{result:"refused",signOut:false}),"refused");
  assert.equal(unlockAnswer(403,{result:"refused",signOut:true}),"signOut");

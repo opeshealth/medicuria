@@ -18,7 +18,7 @@ export function lockMarkerPresent(cookie){
 }
 /** Milliseconds of idle time before the screen locks itself, from the hospital setting in minutes; null when the setting is not known. */
 export function idleDelay(minutes){
- return Number.isInteger(minutes)&&minutes>=1&&minutes<=120?minutes*60_000:null;
+ return Number.isInteger(minutes)&&minutes>=1&&minutes<=600?minutes*60_000:null;
 }
 /** How long before the lock the warning is shown. At least 20 seconds are needed (WCAG 2.2.1); it never moves the lock itself, which is the hospital setting. */
 export const LOCK_WARNING_MS=60_000;
