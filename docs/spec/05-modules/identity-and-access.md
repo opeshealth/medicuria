@@ -24,7 +24,7 @@ Signs staff in with their staff ID and password or PIN, gives jobs and rights, h
 - The first sign-in uses a one-time password that works for 72 hours.
 - Roles and permissions shows each job. The administrator adds a right to a job, but not to a job they hold.
 - In an emergency a doctor can open a record outside their rights for 30 minutes (`m33.adminSettings.emergencyAccessMinutes`) with the PIN and a reason. Another person always reviews it afterwards. The director reads the list and may review only when `m33.emergencyAccess.directorReviews` is on. Changing the length needs two people.
-- The screen locks after 5 minutes without use (`m33.screenLock.idleMinutes`). The lock is kept by the server.
+- The screen locks after 5 minutes without use (`m33.screenLock.idleMinutes`); a hospital may choose 1 to 600 minutes (10 hours, since 28 December 2026). The lock is kept by the server.
 - Access ends by itself on the last working day of a person who leaves, and when a suspension approved in human resources starts. Opening it again after a suspension needs a second person.
 - "End now" also ends the jobs that gave the access, so the next sign-in does not bring it back.
 

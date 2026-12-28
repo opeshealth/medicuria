@@ -69,7 +69,7 @@ final class AdminSettingsStore {
     String v = raw == null ? "" : raw.strip();
     try {
       switch (key) {
-        case "lock" -> range(v, 1, 120);
+        case "lock" -> range(v, 1, 600);
         case "try" -> range(v, 1, 20);
         case "len" -> range(v, 6, 8);
         case "ema" -> range(v, 5, 1440);
